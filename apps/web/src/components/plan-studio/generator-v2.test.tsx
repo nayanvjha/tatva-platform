@@ -3,6 +3,7 @@ import type { PlanSite } from '@tatva/contracts';
 import {
   allowedFootprint,
   DEFAULT_BRIEF,
+  generateHome,
   generatePlansV2,
   nationalRuleSet,
   openSpaceOf,
@@ -19,12 +20,15 @@ import { area } from './format';
 import {
   BriefWizard,
   CannotFitBlock,
+  CHECKED_MORE,
   ENGINE_LABEL,
+  RELAX_SHOWN,
   SCORE_NOTE,
   VASTU_NEEDS_FACING,
   VASTU_NOTE,
   VariantScore,
 } from './BriefWizard';
+import { HONESTY_LABELS } from './honesty';
 
 /** DS-019: the wizard's generator v2 cards (score, reasons, Vastu line, engine label). */
 
@@ -73,7 +77,9 @@ describe('generator v2 layout card', () => {
   });
 
   it('labels the engine as rule based, never AI generated', () => {
-    expect(ENGINE_LABEL).toBe('Tatva layout engine (rule based, no AI)');
+    // BF-043: the layout honesty label (BF-020), imported from `honesty.ts`.
+    expect(ENGINE_LABEL).toBe(HONESTY_LABELS.layout);
+    expect(ENGINE_LABEL).toBe("Made by Tatva's layout rules (not AI)");
   });
 });
 
@@ -200,5 +206,75 @@ describe('plot limits on the layout card (BF-042)', () => {
     for (const r of res.cannot_fit.relax_suggestions)
       expect(html).toContain(r.label.replace(/&/g, '&amp;'));
     expect(html).not.toMatch(/\b(illegal|approved|compliant)\b/i);
+  });
+});
+
+describe('the wizard generates through generateHome (BF-043)', () => {
+  let root: Root | null = null;
+  let host: HTMLDivElement | null = null;
+  afterEach(() => {
+    act(() => root?.unmount());
+    host?.remove();
+    root = null;
+  });
+  const mountWizard = (engine: 'v1' | 'v2') => {
+    (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
+    host = document.createElement('div');
+    document.body.append(host);
+    root = createRoot(host);
+    act(() =>
+      root!.render(<BriefWizard onCancel={() => {}} onDone={() => {}} defaultEngine={engine} />),
+    );
+    const click = (text: string) => {
+      const b = [...host!.querySelectorAll('button')].find((x) => x.textContent === text);
+      if (!b) throw new Error(`No button ${text}`);
+      act(() => b.click());
+    };
+    for (let i = 0; i < 5; i++) click('Next');
+    click(engine === 'v2' ? 'Generate layouts' : 'Generate 3 layouts');
+    return host;
+  };
+
+  it('shows the options generateHome returns, with the layout label and the checked note', () => {
+    const h = mountWizard('v2');
+    const res = generateHome({ ...DEFAULT_BRIEF }, null, { engine: 'v2' });
+    if (!res.ok) throw new Error('fixture');
+    for (const o of res.options) expect(h.textContent).toContain(`${o.key}. ${o.title}`);
+    expect(h.textContent).toContain(HONESTY_LABELS.layout);
+    expect(h.textContent).not.toContain('Tatva layout engine (rule based, no AI)');
+    // The note says layouts were checked, never how many failed.
+    if (res.removed.count > 0) expect(h.textContent).toContain(CHECKED_MORE);
+    expect(CHECKED_MORE).not.toMatch(/\d/);
+  });
+
+  it('a refusal shows the engine reason and up to three changes, with no rule ids', () => {
+    // The wizard's own default brief (30 by 40 ft, 2BHK) on v1: every v1 layout has a room under
+    // its minimum, so generateHome refuses with the reason and the changes that pass the precheck.
+    const h = mountWizard('v1');
+    expect(h.textContent).toContain('Every layout Tatva tried left a room below its minimum size.');
+    expect(h.textContent).toContain('Use the new layout engine');
+    const items = h.querySelectorAll('[aria-label="Changes that would fit"] li');
+    expect(items.length).toBeGreaterThan(0);
+    expect(items.length).toBeLessThanOrEqual(RELAX_SHOWN);
+    expect(h.textContent).not.toMatch(/\b(RM|PL)-[A-Z0-9]/);
+    expect(h.textContent).not.toMatch(/\b(error|warning)s?\b/i);
+  });
+
+  it('CannotFitBlock shows at most three relax suggestions', () => {
+    const html = renderToStaticMarkup(
+      <CannotFitBlock
+        cf={{
+          cause: 'too_small',
+          numbers: { need_mm2: 80_000_000, allowed_mm2: 40_000_000 },
+          relax_suggestions: ['a', 'b', 'c', 'd'].map((x) => ({
+            kind: 'remove_extra' as const,
+            label: `Leave out ${x}.`,
+            brief_patch: {},
+          })),
+        }}
+      />,
+    );
+    expect(html).toContain('Leave out c.');
+    expect(html).not.toContain('Leave out d.');
   });
 });

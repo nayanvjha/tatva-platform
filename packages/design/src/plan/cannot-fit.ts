@@ -14,14 +14,22 @@ import { type AllowedFootprint, allowedFootprint } from './site-limits';
 /**
  * A structured "cannot fit" answer (BF-042; `09` section 4.5). The engines still refuse with
  * words; this rides along so the screens and the regression set read the cause and the numbers
- * without parsing text. BF-043 reuses the type; it is not in contracts yet.
+ * without parsing text. BF-043 reuses the type and adds it to contracts (`PlanCannotFit`).
  *
  * Every number is calculated (from `briefAreaNeed` and `allowedFootprint`), never typed, and a
  * relax suggestion is offered only when the relaxed brief passes the same fit precheck.
  */
 
+/** BF-043 adds `too_long` (the time limit) and `engine_error` (an unexpected exception), so every
+ * refusal has a cause; the shape matches contracts `PlanCannotFit` (0.77.0). */
 export type CannotFitCause =
-  'too_small' | 'too_narrow' | 'rule_cap' | 'shape_unsupported' | 'stair_no_space';
+  | 'too_small'
+  | 'too_narrow'
+  | 'rule_cap'
+  | 'shape_unsupported'
+  | 'stair_no_space'
+  | 'too_long'
+  | 'engine_error';
 
 export type CannotFitLimitKind = 'coverage' | 'far' | 'envelope' | 'height' | 'floors';
 
@@ -33,7 +41,7 @@ export interface RelaxSuggestion {
   /** Plain words for the person, numbers filled in from the engine. */
   label: string;
   /** The change to the brief (empty for a plot change). */
-  brief_patch: Partial<PlanBrief>;
+  brief_patch: Partial<Pick<PlanBrief, 'bedrooms' | 'bathrooms' | 'extras'>>;
   /** `more_floors`: the floors above the ground to build. */
   floors_above_ground?: number;
   /** `larger_plot`: the smallest plot area (whole m²) that passes the precheck. */

@@ -11,7 +11,6 @@ import {
   applyPlanCommand,
   checkBrief,
   checkBriefOnSite,
-  generatePlansOnSite,
   NON_RECTANGLE_ENVELOPE,
   DEFAULT_BRIEF,
   HOME_TYPOLOGIES,
@@ -29,22 +28,20 @@ import {
   type GeneratedVariantV2,
   type GenerationStageMF,
   type GenerationStageV2,
-  generatePlans,
-  generatePlansMultiFloor,
-  generatePlansV2,
+  generateHome,
   isMultiFloorBrief,
   LEVEL_NAMES,
   levelView,
   TOO_LONG,
   interiorPoint,
   planBounds,
-  validatePlan,
   explainVariant,
   cannotFitWords,
   type CannotFit,
 } from '@tatva/design';
 import { useState } from 'react';
 import { FloorRooms, floorsProblem, FloorsStep, withFloorSummary } from './FloorsStep';
+import { HONESTY_LABELS } from './honesty';
 import { DescribeStep } from './DescribeStep';
 import { coverageLine, OpenSpaceShape } from './canvas/OpenSpace';
 import { area, len, lenBoth } from './format';
@@ -79,8 +76,14 @@ const STAGE_LABEL: Record<GenerationStageV2 | GenerationStageMF, string> = {
   checking: 'Checking rules',
 };
 
-/** DS-019: the label on every layout card (nothing else says "AI generated"). */
-export const ENGINE_LABEL = 'Tatva layout engine (rule based, no AI)';
+/** DS-019: the label on every layout card (nothing else says "AI generated"). BF-043: the layout
+ * honesty label from `honesty.ts` (BF-020), imported, never retyped. */
+export const ENGINE_LABEL = HONESTY_LABELS.layout;
+/** BF-043: shown when the engine removed layouts with an important problem (never a count). */
+export const CHECKED_MORE =
+  'Tatva checked more layouts and is showing only the ones that pass every important check.';
+/** BF-043: how many relax suggestions the refusal shows. */
+export const RELAX_SHOWN = 3;
 export const SCORE_NOTE =
   'The score adds six parts, each out of 100: room sizes against the brief, rooms that should touch, outside walls for daylight, passage space, room shapes and plumbing rooms together. The weights are Tatva assumptions, not a rule and not a measure of what you will like.';
 // BF-191: the note comes from the engine (`generate-v2/vastu-score.ts`), not a copy here.
@@ -236,7 +239,7 @@ export function CannotFitBlock({ cf }: { cf: CannotFit }) {
         <>
           <p className={styles.openSpaceNote}>Changes that would fit:</p>
           <ul className={styles.list} aria-label="Changes that would fit">
-            {cf.relax_suggestions.map((r) => (
+            {cf.relax_suggestions.slice(0, RELAX_SHOWN).map((r) => (
               <li key={r.kind + r.label} className={styles.caption}>
                 {r.label}
               </li>
@@ -331,6 +334,8 @@ export function BriefWizard({
   // DS-019: which layout engine runs, and why some layouts are missing.
   const [engine, setEngine] = useState<'v1' | 'v2'>(defaultEngine);
   const [problems, setProblems] = useState<string[]>([]);
+  // BF-043: whether the engine removed layouts with a hard finding (said in words, never a count).
+  const [checkedMore, setCheckedMore] = useState(false);
 
   const set = (p: Partial<PlanBrief>) => setBrief((b) => ({ ...b, ...p }));
   // DS-021: steps by name (a flat has no Floors step).
@@ -378,6 +383,7 @@ export function BriefWizard({
     setResult(null);
     setRefused(null);
     setProblems([]);
+    setCheckedMore(false);
     // Generation runs here in the browser; each stage is reported by the engine as it happens.
     const stage = (
       s: GenerationStageV2 | GenerationStageMF,
@@ -387,36 +393,32 @@ export function BriefWizard({
       const floor = l ? LEVEL_NAMES[Number(l.slice(1)) - 1]?.toLowerCase() : null;
       seen.push(`${STAGE_LABEL[s]}${v ? ` (layout ${v}${floor ? `, ${floor}` : ''})` : ''}`);
     };
-    let res:
-      | ReturnType<typeof generatePlansV2>
-      | ReturnType<typeof generatePlans>
-      | ReturnType<typeof generatePlansMultiFloor>;
-    if (multi) {
-      // DS-021: two or three floors always use the new engine's multi-floor path.
-      const mf = generatePlansMultiFloor(
-        { brief: withFloorSummary(brief), site: site?.site ?? null },
-        stage,
-      );
-      setProblems(mf.problems);
-      res = mf;
-    } else if (use === 'v2') {
-      const v2 = generatePlansV2({ brief, site: site?.site ?? null }, stage);
-      setProblems(v2.problems);
-      res = v2;
-    } else res = site ? generatePlansOnSite(brief, site.site, stage) : generatePlans(brief, stage);
+    // BF-043: every layout comes through `generateHome`, which routes two or three floors to the
+    // multi-floor path and one floor to the engine chosen here, removes any layout with a hard
+    // finding and refuses with the engine's reason and calculated numbers.
+    const res = generateHome(multi ? withFloorSummary(brief) : brief, site?.site ?? null, {
+      engine: use,
+      onStage: stage,
+    });
     setStages(seen);
+    setCheckedMore(res.ok && res.removed.count > 0);
     if (!res.ok) {
-      setRefused({
-        reason: res.reason,
-        suggestion: res.suggestion,
-        ...('cannot_fit' in res && res.cannot_fit ? { cannot_fit: res.cannot_fit } : {}),
-      });
+      if ('cannot_fit' in res) {
+        setProblems(res.problems);
+        setRefused({
+          reason: res.reason,
+          suggestion: res.suggestion,
+          cannot_fit: res.cannot_fit,
+        });
+      } else
+        setRefused({
+          reason: res.reason ?? 'Some details of the home are missing.',
+          suggestion: res.suggestion ?? '',
+        });
       return;
     }
-    const list = res.variants.map((variant) => ({
-      variant,
-      findings: validatePlan(variant.scene),
-    }));
+    setProblems(res.problems);
+    const list = res.options.map((o) => ({ variant: o.variant, findings: o.soft_findings }));
     setResult(list);
     setPick(list[0]?.variant.key ?? null);
   };
@@ -954,7 +956,13 @@ export function BriefWizard({
           {refused ? (
             <div className={styles.row}>
               <p className={styles.error}>
-                {refused.reason === TOO_LONG ? TOO_LONG : `${refused.reason} ${refused.suggestion}`}
+                {refused.reason === TOO_LONG
+                  ? TOO_LONG
+                  : refused.cannot_fit?.relax_suggestions
+                        .slice(0, RELAX_SHOWN)
+                        .some((r) => r.label === refused.suggestion)
+                    ? refused.reason
+                    : `${refused.reason} ${refused.suggestion}`.trim()}
               </p>
               {refused.cannot_fit ? <CannotFitBlock cf={refused.cannot_fit} /> : null}
               {engine === 'v2' && !multi ? (
@@ -975,6 +983,11 @@ export function BriefWizard({
                 </button>
               ) : null}
             </div>
+          ) : null}
+          {result && checkedMore ? (
+            <p className={styles.notice} role="note">
+              {CHECKED_MORE}
+            </p>
           ) : null}
           {result && problems.length ? (
             <p className={styles.notice} role="note">

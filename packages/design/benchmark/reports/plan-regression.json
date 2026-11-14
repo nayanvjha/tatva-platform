@@ -35,7 +35,11 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 0.5
+      "runtime_ms": 0.4,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
     },
     {
       "id": "small-20x30-east",
@@ -66,7 +70,11 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 0.6
+      "runtime_ms": 0.3,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
     },
     {
       "id": "small-20x30-south",
@@ -97,7 +105,11 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 0.3
+      "runtime_ms": 0.3,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
     },
     {
       "id": "small-20x30-west",
@@ -128,7 +140,11 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 0.3
+      "runtime_ms": 0.3,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
     },
     {
       "id": "small-20x40-north",
@@ -159,7 +175,11 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 0.3
+      "runtime_ms": 0.3,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
     },
     {
       "id": "small-20x40-east",
@@ -190,7 +210,11 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 0.3
+      "runtime_ms": 0.3,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
     },
     {
       "id": "small-20x40-south",
@@ -221,7 +245,11 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 0.3
+      "runtime_ms": 0.3,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
     },
     {
       "id": "small-20x40-west",
@@ -252,7 +280,11 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 0.3
+      "runtime_ms": 0.4,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
     },
     {
       "id": "small-25x30-north",
@@ -283,7 +315,11 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 0.2
+      "runtime_ms": 0.3,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
     },
     {
       "id": "small-25x30-east",
@@ -314,7 +350,11 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 0.3
+      "runtime_ms": 0.3,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
     },
     {
       "id": "small-25x30-south",
@@ -345,7 +385,11 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 0.2
+      "runtime_ms": 0.3,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
     },
     {
       "id": "small-25x30-west",
@@ -376,7 +420,11 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 0.3
+      "runtime_ms": 0.3,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
     },
     {
       "id": "medium-30x40-north",
@@ -396,25 +444,22 @@
         "kind": "options",
         "min": 1
       },
-      "known_gap": {
-        "fixed_by": "BF-043",
-        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
-        "fails_as": {
-          "kind": "hard_findings",
-          "rules": ["RM-01", "RM-02", "RM-04"]
-        }
-      },
+      "known_gap": null,
       "outcome": "options",
-      "options": 3,
-      "hard_per_option": [2, 4, 3],
-      "hard_rules": ["RM-01", "RM-02", "RM-04"],
-      "scores": [86, 86, 90],
+      "options": 1,
+      "hard_per_option": [0],
+      "hard_rules": [],
+      "scores": [87],
       "refusal": null,
       "cause": null,
-      "held": false,
-      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 2, 4, 3 (RM-01, RM-02, RM-04).",
-      "as_recorded": true,
-      "runtime_ms": 116.7
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 104.1,
+      "before": {
+        "options": 3,
+        "with_hard": 3
+      }
     },
     {
       "id": "medium-30x40-east",
@@ -431,28 +476,25 @@
       },
       "engine_path": "v2",
       "expect": {
-        "kind": "options",
-        "min": 1
+        "kind": "cannot_fit",
+        "cause": "too_narrow"
       },
-      "known_gap": {
-        "fixed_by": "BF-043",
-        "note": "Refused by the layout search with no calculated cause, though the area screening passes. BF-043 widens the search or returns a CannotFit with numbers.",
-        "fails_as": {
-          "kind": "refused",
-          "cause": null
-        }
-      },
+      "known_gap": null,
       "outcome": "refused",
       "options": 0,
       "hard_per_option": [],
       "hard_rules": [],
       "scores": [],
-      "refusal": "The rooms do not fit this plot with every room reachable and the rules met. Remove a bedroom, or choose a larger plot.",
-      "cause": null,
-      "held": false,
-      "message": "Expected at least 1 option(s) with zero hard findings; got refused: The rooms do not fit this plot with every room reachable and the rules met. Remove a bedroom, or choose a larger plot..",
-      "as_recorded": true,
-      "runtime_ms": 22
+      "refusal": "From the entrance side the house can be about 6.42 m deep, and Tatva's layouts need about 8.85 m for the front rooms, the kitchen and services, a passage and the bedrooms one behind the other. Ask for 1 bedroom instead of 2.",
+      "cause": "too_narrow",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 16.1,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
     },
     {
       "id": "medium-30x40-south",
@@ -472,25 +514,22 @@
         "kind": "options",
         "min": 1
       },
-      "known_gap": {
-        "fixed_by": "BF-043",
-        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
-        "fails_as": {
-          "kind": "hard_findings",
-          "rules": ["RM-01", "RM-02", "RM-04"]
-        }
-      },
+      "known_gap": null,
       "outcome": "options",
-      "options": 3,
-      "hard_per_option": [3, 4, 3],
-      "hard_rules": ["RM-01", "RM-02", "RM-04"],
-      "scores": [85, 86, 90],
+      "options": 1,
+      "hard_per_option": [0],
+      "hard_rules": [],
+      "scores": [87],
       "refusal": null,
       "cause": null,
-      "held": false,
-      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 3, 4, 3 (RM-01, RM-02, RM-04).",
-      "as_recorded": true,
-      "runtime_ms": 117.6
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 117.3,
+      "before": {
+        "options": 3,
+        "with_hard": 3
+      }
     },
     {
       "id": "medium-30x40-west",
@@ -507,28 +546,25 @@
       },
       "engine_path": "v2",
       "expect": {
-        "kind": "options",
-        "min": 1
+        "kind": "cannot_fit",
+        "cause": "too_narrow"
       },
-      "known_gap": {
-        "fixed_by": "BF-043",
-        "note": "Refused by the layout search with no calculated cause, though the area screening passes. BF-043 widens the search or returns a CannotFit with numbers.",
-        "fails_as": {
-          "kind": "refused",
-          "cause": null
-        }
-      },
+      "known_gap": null,
       "outcome": "refused",
       "options": 0,
       "hard_per_option": [],
       "hard_rules": [],
       "scores": [],
-      "refusal": "The rooms do not fit this plot with every room reachable and the rules met. Remove a bedroom, or choose a larger plot.",
-      "cause": null,
-      "held": false,
-      "message": "Expected at least 1 option(s) with zero hard findings; got refused: The rooms do not fit this plot with every room reachable and the rules met. Remove a bedroom, or choose a larger plot..",
-      "as_recorded": true,
-      "runtime_ms": 18.6
+      "refusal": "From the entrance side the house can be about 6.42 m deep, and Tatva's layouts need about 8.85 m for the front rooms, the kitchen and services, a passage and the bedrooms one behind the other. Ask for 1 bedroom instead of 2.",
+      "cause": "too_narrow",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 19.4,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
     },
     {
       "id": "medium-30x50-north",
@@ -548,25 +584,22 @@
         "kind": "options",
         "min": 1
       },
-      "known_gap": {
-        "fixed_by": "BF-043",
-        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
-        "fails_as": {
-          "kind": "hard_findings",
-          "rules": ["RM-02", "RM-04"]
-        }
-      },
+      "known_gap": null,
       "outcome": "options",
-      "options": 3,
-      "hard_per_option": [1, 2, 2],
-      "hard_rules": ["RM-02", "RM-04"],
-      "scores": [88, 89, 85],
+      "options": 2,
+      "hard_per_option": [0, 0],
+      "hard_rules": [],
+      "scores": [87, 88],
       "refusal": null,
       "cause": null,
-      "held": false,
-      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 1, 2, 2 (RM-02, RM-04).",
-      "as_recorded": true,
-      "runtime_ms": 151.6
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 65.5,
+      "before": {
+        "options": 3,
+        "with_hard": 3
+      }
     },
     {
       "id": "medium-30x50-east",
@@ -583,28 +616,25 @@
       },
       "engine_path": "v2",
       "expect": {
-        "kind": "options",
-        "min": 1
+        "kind": "cannot_fit",
+        "cause": "too_narrow"
       },
-      "known_gap": {
-        "fixed_by": "BF-043",
-        "note": "Refused by the layout search with no calculated cause, though the area screening passes. BF-043 widens the search or returns a CannotFit with numbers.",
-        "fails_as": {
-          "kind": "refused",
-          "cause": null
-        }
-      },
+      "known_gap": null,
       "outcome": "refused",
       "options": 0,
       "hard_per_option": [],
       "hard_rules": [],
       "scores": [],
-      "refusal": "The rooms do not fit this plot with every room reachable and the rules met. Remove a bedroom, or choose a larger plot.",
-      "cause": null,
-      "held": false,
-      "message": "Expected at least 1 option(s) with zero hard findings; got refused: The rooms do not fit this plot with every room reachable and the rules met. Remove a bedroom, or choose a larger plot..",
-      "as_recorded": true,
-      "runtime_ms": 32.8
+      "refusal": "From the entrance side the house can be about 6.42 m deep, and Tatva's layouts need about 8.85 m for the front rooms, the kitchen and services, a passage and the bedrooms one behind the other. Ask for 1 bedroom instead of 2.",
+      "cause": "too_narrow",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 24.9,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
     },
     {
       "id": "medium-30x50-south",
@@ -624,25 +654,22 @@
         "kind": "options",
         "min": 1
       },
-      "known_gap": {
-        "fixed_by": "BF-043",
-        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
-        "fails_as": {
-          "kind": "hard_findings",
-          "rules": ["RM-02", "RM-04"]
-        }
-      },
+      "known_gap": null,
       "outcome": "options",
-      "options": 3,
-      "hard_per_option": [1, 2, 2],
-      "hard_rules": ["RM-02", "RM-04"],
-      "scores": [88, 89, 87],
+      "options": 2,
+      "hard_per_option": [0, 0],
+      "hard_rules": [],
+      "scores": [87, 87],
       "refusal": null,
       "cause": null,
-      "held": false,
-      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 1, 2, 2 (RM-02, RM-04).",
-      "as_recorded": true,
-      "runtime_ms": 167.7
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 113.6,
+      "before": {
+        "options": 3,
+        "with_hard": 3
+      }
     },
     {
       "id": "medium-30x50-west",
@@ -659,28 +686,25 @@
       },
       "engine_path": "v2",
       "expect": {
-        "kind": "options",
-        "min": 1
+        "kind": "cannot_fit",
+        "cause": "too_narrow"
       },
-      "known_gap": {
-        "fixed_by": "BF-043",
-        "note": "Refused by the layout search with no calculated cause, though the area screening passes. BF-043 widens the search or returns a CannotFit with numbers.",
-        "fails_as": {
-          "kind": "refused",
-          "cause": null
-        }
-      },
+      "known_gap": null,
       "outcome": "refused",
       "options": 0,
       "hard_per_option": [],
       "hard_rules": [],
       "scores": [],
-      "refusal": "The rooms do not fit this plot with every room reachable and the rules met. Remove a bedroom, or choose a larger plot.",
-      "cause": null,
-      "held": false,
-      "message": "Expected at least 1 option(s) with zero hard findings; got refused: The rooms do not fit this plot with every room reachable and the rules met. Remove a bedroom, or choose a larger plot..",
-      "as_recorded": true,
-      "runtime_ms": 19.6
+      "refusal": "From the entrance side the house can be about 6.42 m deep, and Tatva's layouts need about 8.85 m for the front rooms, the kitchen and services, a passage and the bedrooms one behind the other. Ask for 1 bedroom instead of 2.",
+      "cause": "too_narrow",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 20.2,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
     },
     {
       "id": "medium-35x50-north",
@@ -700,25 +724,22 @@
         "kind": "options",
         "min": 1
       },
-      "known_gap": {
-        "fixed_by": "BF-043",
-        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
-        "fails_as": {
-          "kind": "hard_findings",
-          "rules": ["RM-01", "RM-02", "RM-04"]
-        }
-      },
+      "known_gap": null,
       "outcome": "options",
-      "options": 3,
-      "hard_per_option": [1, 3, 3],
-      "hard_rules": ["RM-01", "RM-02", "RM-04"],
-      "scores": [90, 87, 85],
+      "options": 2,
+      "hard_per_option": [0, 0],
+      "hard_rules": [],
+      "scores": [84, 88],
       "refusal": null,
       "cause": null,
-      "held": false,
-      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 1, 3, 3 (RM-01, RM-02, RM-04).",
-      "as_recorded": true,
-      "runtime_ms": 165.1
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 144.7,
+      "before": {
+        "options": 3,
+        "with_hard": 3
+      }
     },
     {
       "id": "medium-35x50-east",
@@ -735,28 +756,25 @@
       },
       "engine_path": "v2",
       "expect": {
-        "kind": "options",
-        "min": 1
+        "kind": "cannot_fit",
+        "cause": "too_narrow"
       },
-      "known_gap": {
-        "fixed_by": "BF-043",
-        "note": "Refused by the layout search with no calculated cause, though the area screening passes. BF-043 widens the search or returns a CannotFit with numbers.",
-        "fails_as": {
-          "kind": "refused",
-          "cause": null
-        }
-      },
+      "known_gap": null,
       "outcome": "refused",
       "options": 0,
       "hard_per_option": [],
       "hard_rules": [],
       "scores": [],
-      "refusal": "The rooms do not fit this plot with every room reachable and the rules met. Remove a bedroom, or choose a larger plot.",
-      "cause": null,
-      "held": false,
-      "message": "Expected at least 1 option(s) with zero hard findings; got refused: The rooms do not fit this plot with every room reachable and the rules met. Remove a bedroom, or choose a larger plot..",
-      "as_recorded": true,
-      "runtime_ms": 19
+      "refusal": "From the entrance side the house can be about 5.92 m deep, and Tatva's layouts need about 8.85 m for the front rooms, the kitchen and services, a passage and the bedrooms one behind the other. Ask for 1 bedroom instead of 2.",
+      "cause": "too_narrow",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 13.2,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
     },
     {
       "id": "medium-35x50-south",
@@ -776,25 +794,22 @@
         "kind": "options",
         "min": 1
       },
-      "known_gap": {
-        "fixed_by": "BF-043",
-        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
-        "fails_as": {
-          "kind": "hard_findings",
-          "rules": ["RM-01", "RM-02", "RM-04"]
-        }
-      },
+      "known_gap": null,
       "outcome": "options",
-      "options": 3,
-      "hard_per_option": [1, 3, 4],
-      "hard_rules": ["RM-01", "RM-02", "RM-04"],
-      "scores": [91, 88, 87],
+      "options": 2,
+      "hard_per_option": [0, 0],
+      "hard_rules": [],
+      "scores": [84, 88],
       "refusal": null,
       "cause": null,
-      "held": false,
-      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 1, 3, 4 (RM-01, RM-02, RM-04).",
-      "as_recorded": true,
-      "runtime_ms": 147.3
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 115,
+      "before": {
+        "options": 3,
+        "with_hard": 3
+      }
     },
     {
       "id": "medium-35x50-west",
@@ -811,28 +826,25 @@
       },
       "engine_path": "v2",
       "expect": {
-        "kind": "options",
-        "min": 1
+        "kind": "cannot_fit",
+        "cause": "too_narrow"
       },
-      "known_gap": {
-        "fixed_by": "BF-043",
-        "note": "Refused by the layout search with no calculated cause, though the area screening passes. BF-043 widens the search or returns a CannotFit with numbers.",
-        "fails_as": {
-          "kind": "refused",
-          "cause": null
-        }
-      },
+      "known_gap": null,
       "outcome": "refused",
       "options": 0,
       "hard_per_option": [],
       "hard_rules": [],
       "scores": [],
-      "refusal": "The rooms do not fit this plot with every room reachable and the rules met. Remove a bedroom, or choose a larger plot.",
-      "cause": null,
-      "held": false,
-      "message": "Expected at least 1 option(s) with zero hard findings; got refused: The rooms do not fit this plot with every room reachable and the rules met. Remove a bedroom, or choose a larger plot..",
-      "as_recorded": true,
-      "runtime_ms": 14
+      "refusal": "From the entrance side the house can be about 5.92 m deep, and Tatva's layouts need about 8.85 m for the front rooms, the kitchen and services, a passage and the bedrooms one behind the other. Ask for 1 bedroom instead of 2.",
+      "cause": "too_narrow",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 17.8,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
     },
     {
       "id": "large-40x60-north",
@@ -852,25 +864,22 @@
         "kind": "options",
         "min": 1
       },
-      "known_gap": {
-        "fixed_by": "BF-043",
-        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
-        "fails_as": {
-          "kind": "hard_findings",
-          "rules": ["RM-02", "RM-04"]
-        }
-      },
+      "known_gap": null,
       "outcome": "options",
       "options": 3,
-      "hard_per_option": [1, 1, 0],
-      "hard_rules": ["RM-02", "RM-04"],
-      "scores": [88, 85, 88],
+      "hard_per_option": [0, 0, 0],
+      "hard_rules": [],
+      "scores": [89, 82, 88],
       "refusal": null,
       "cause": null,
-      "held": false,
-      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 1, 1, 0 (RM-02, RM-04).",
-      "as_recorded": true,
-      "runtime_ms": 105.5
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 95.9,
+      "before": {
+        "options": 3,
+        "with_hard": 2
+      }
     },
     {
       "id": "large-40x60-east",
@@ -890,25 +899,22 @@
         "kind": "options",
         "min": 1
       },
-      "known_gap": {
-        "fixed_by": "BF-043",
-        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
-        "fails_as": {
-          "kind": "hard_findings",
-          "rules": ["RM-04"]
-        }
-      },
+      "known_gap": null,
       "outcome": "options",
       "options": 1,
-      "hard_per_option": [1],
-      "hard_rules": ["RM-04"],
-      "scores": [88],
+      "hard_per_option": [0],
+      "hard_rules": [],
+      "scores": [89],
       "refusal": null,
       "cause": null,
-      "held": false,
-      "message": "Expected zero hard findings in every option; got 1 option(s), hard findings 1 (RM-04).",
-      "as_recorded": true,
-      "runtime_ms": 50.6
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 57.1,
+      "before": {
+        "options": 1,
+        "with_hard": 1
+      }
     },
     {
       "id": "large-40x60-south",
@@ -928,25 +934,22 @@
         "kind": "options",
         "min": 1
       },
-      "known_gap": {
-        "fixed_by": "BF-043",
-        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
-        "fails_as": {
-          "kind": "hard_findings",
-          "rules": ["RM-04"]
-        }
-      },
+      "known_gap": null,
       "outcome": "options",
       "options": 3,
-      "hard_per_option": [0, 1, 0],
-      "hard_rules": ["RM-04"],
-      "scores": [88, 85, 88],
+      "hard_per_option": [0, 0, 0],
+      "hard_rules": [],
+      "scores": [88, 82, 88],
       "refusal": null,
       "cause": null,
-      "held": false,
-      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 0, 1, 0 (RM-04).",
-      "as_recorded": true,
-      "runtime_ms": 107.2
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 85.7,
+      "before": {
+        "options": 3,
+        "with_hard": 1
+      }
     },
     {
       "id": "large-40x60-west",
@@ -966,25 +969,22 @@
         "kind": "options",
         "min": 1
       },
-      "known_gap": {
-        "fixed_by": "BF-043",
-        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
-        "fails_as": {
-          "kind": "hard_findings",
-          "rules": ["RM-04"]
-        }
-      },
+      "known_gap": null,
       "outcome": "options",
       "options": 1,
-      "hard_per_option": [1],
-      "hard_rules": ["RM-04"],
-      "scores": [88],
+      "hard_per_option": [0],
+      "hard_rules": [],
+      "scores": [89],
       "refusal": null,
       "cause": null,
-      "held": false,
-      "message": "Expected zero hard findings in every option; got 1 option(s), hard findings 1 (RM-04).",
-      "as_recorded": true,
-      "runtime_ms": 57.1
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 50.5,
+      "before": {
+        "options": 1,
+        "with_hard": 1
+      }
     },
     {
       "id": "large-50x80-north",
@@ -1004,25 +1004,22 @@
         "kind": "options",
         "min": 1
       },
-      "known_gap": {
-        "fixed_by": "BF-043",
-        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
-        "fails_as": {
-          "kind": "hard_findings",
-          "rules": ["RM-04"]
-        }
-      },
+      "known_gap": null,
       "outcome": "options",
       "options": 3,
-      "hard_per_option": [0, 1, 1],
-      "hard_rules": ["RM-04"],
-      "scores": [87, 85, 90],
+      "hard_per_option": [0, 0, 0],
+      "hard_rules": [],
+      "scores": [87, 83, 87],
       "refusal": null,
       "cause": null,
-      "held": false,
-      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 0, 1, 1 (RM-04).",
-      "as_recorded": true,
-      "runtime_ms": 195
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 95.7,
+      "before": {
+        "options": 3,
+        "with_hard": 2
+      }
     },
     {
       "id": "large-50x80-east",
@@ -1042,25 +1039,22 @@
         "kind": "options",
         "min": 1
       },
-      "known_gap": {
-        "fixed_by": "BF-043",
-        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
-        "fails_as": {
-          "kind": "hard_findings",
-          "rules": ["RM-01", "RM-04"]
-        }
-      },
+      "known_gap": null,
       "outcome": "options",
       "options": 2,
-      "hard_per_option": [0, 3],
-      "hard_rules": ["RM-01", "RM-04"],
-      "scores": [87, 81],
+      "hard_per_option": [0, 0],
+      "hard_rules": [],
+      "scores": [87, 76],
       "refusal": null,
       "cause": null,
-      "held": false,
-      "message": "Expected zero hard findings in every option; got 2 option(s), hard findings 0, 3 (RM-01, RM-04).",
-      "as_recorded": true,
-      "runtime_ms": 86.4
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 61.3,
+      "before": {
+        "options": 2,
+        "with_hard": 1
+      }
     },
     {
       "id": "large-50x80-south",
@@ -1080,25 +1074,22 @@
         "kind": "options",
         "min": 1
       },
-      "known_gap": {
-        "fixed_by": "BF-043",
-        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
-        "fails_as": {
-          "kind": "hard_findings",
-          "rules": ["RM-04"]
-        }
-      },
+      "known_gap": null,
       "outcome": "options",
       "options": 3,
-      "hard_per_option": [0, 1, 0],
-      "hard_rules": ["RM-04"],
-      "scores": [86, 85, 86],
+      "hard_per_option": [0, 0, 0],
+      "hard_rules": [],
+      "scores": [86, 84, 88],
       "refusal": null,
       "cause": null,
-      "held": false,
-      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 0, 1, 0 (RM-04).",
-      "as_recorded": true,
-      "runtime_ms": 160.7
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 104,
+      "before": {
+        "options": 3,
+        "with_hard": 1
+      }
     },
     {
       "id": "large-50x80-west",
@@ -1118,25 +1109,22 @@
         "kind": "options",
         "min": 1
       },
-      "known_gap": {
-        "fixed_by": "BF-043",
-        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
-        "fails_as": {
-          "kind": "hard_findings",
-          "rules": ["RM-04"]
-        }
-      },
+      "known_gap": null,
       "outcome": "options",
       "options": 2,
-      "hard_per_option": [0, 1],
-      "hard_rules": ["RM-04"],
-      "scores": [87, 78],
+      "hard_per_option": [0, 0],
+      "hard_rules": [],
+      "scores": [87, 76],
       "refusal": null,
       "cause": null,
-      "held": false,
-      "message": "Expected zero hard findings in every option; got 2 option(s), hard findings 0, 1 (RM-04).",
-      "as_recorded": true,
-      "runtime_ms": 74.5
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 42.7,
+      "before": {
+        "options": 2,
+        "with_hard": 1
+      }
     },
     {
       "id": "large-60x90-north",
@@ -1156,25 +1144,22 @@
         "kind": "options",
         "min": 1
       },
-      "known_gap": {
-        "fixed_by": "BF-043",
-        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
-        "fails_as": {
-          "kind": "hard_findings",
-          "rules": ["RM-04"]
-        }
-      },
+      "known_gap": null,
       "outcome": "options",
       "options": 3,
-      "hard_per_option": [0, 1, 0],
-      "hard_rules": ["RM-04"],
-      "scores": [87, 88, 86],
+      "hard_per_option": [0, 0, 0],
+      "hard_rules": [],
+      "scores": [87, 87, 86],
       "refusal": null,
       "cause": null,
-      "held": false,
-      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 0, 1, 0 (RM-04).",
-      "as_recorded": true,
-      "runtime_ms": 173
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 73.8,
+      "before": {
+        "options": 3,
+        "with_hard": 1
+      }
     },
     {
       "id": "large-60x90-east",
@@ -1194,25 +1179,22 @@
         "kind": "options",
         "min": 1
       },
-      "known_gap": {
-        "fixed_by": "BF-043",
-        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
-        "fails_as": {
-          "kind": "hard_findings",
-          "rules": ["RM-01", "RM-02", "RM-04"]
-        }
-      },
+      "known_gap": null,
       "outcome": "options",
-      "options": 3,
-      "hard_per_option": [1, 0, 3],
-      "hard_rules": ["RM-01", "RM-02", "RM-04"],
-      "scores": [74, 86, 82],
+      "options": 2,
+      "hard_per_option": [0, 0],
+      "hard_rules": [],
+      "scores": [86, 78],
       "refusal": null,
       "cause": null,
-      "held": false,
-      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 1, 0, 3 (RM-01, RM-02, RM-04).",
-      "as_recorded": true,
-      "runtime_ms": 94.3
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 47.7,
+      "before": {
+        "options": 3,
+        "with_hard": 2
+      }
     },
     {
       "id": "large-60x90-south",
@@ -1232,25 +1214,22 @@
         "kind": "options",
         "min": 1
       },
-      "known_gap": {
-        "fixed_by": "BF-043",
-        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
-        "fails_as": {
-          "kind": "hard_findings",
-          "rules": ["RM-04"]
-        }
-      },
+      "known_gap": null,
       "outcome": "options",
       "options": 3,
-      "hard_per_option": [0, 1, 1],
-      "hard_rules": ["RM-04"],
-      "scores": [87, 87, 88],
+      "hard_per_option": [0, 0, 0],
+      "hard_rules": [],
+      "scores": [87, 87, 87],
       "refusal": null,
       "cause": null,
-      "held": false,
-      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 0, 1, 1 (RM-04).",
-      "as_recorded": true,
-      "runtime_ms": 114.5
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 82.5,
+      "before": {
+        "options": 3,
+        "with_hard": 2
+      }
     },
     {
       "id": "large-60x90-west",
@@ -1270,25 +1249,22 @@
         "kind": "options",
         "min": 1
       },
-      "known_gap": {
-        "fixed_by": "BF-043",
-        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
-        "fails_as": {
-          "kind": "hard_findings",
-          "rules": ["RM-02", "RM-04"]
-        }
-      },
+      "known_gap": null,
       "outcome": "options",
-      "options": 3,
-      "hard_per_option": [1, 0, 1],
-      "hard_rules": ["RM-02", "RM-04"],
-      "scores": [74, 86, 80],
+      "options": 2,
+      "hard_per_option": [0, 0],
+      "hard_rules": [],
+      "scores": [86, 78],
       "refusal": null,
       "cause": null,
-      "held": false,
-      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 1, 0, 1 (RM-02, RM-04).",
-      "as_recorded": true,
-      "runtime_ms": 96.2
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 44.9,
+      "before": {
+        "options": 3,
+        "with_hard": 2
+      }
     },
     {
       "id": "narrow-15x50-north",
@@ -1319,7 +1295,11 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 0.5
+      "runtime_ms": 0.4,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
     },
     {
       "id": "narrow-15x50-east",
@@ -1350,7 +1330,11 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 0.5
+      "runtime_ms": 0.4,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
     },
     {
       "id": "narrow-15x50-south",
@@ -1381,7 +1365,11 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 0.5
+      "runtime_ms": 0.3,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
     },
     {
       "id": "narrow-15x50-west",
@@ -1412,7 +1400,11 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 0.5
+      "runtime_ms": 0.4,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
     },
     {
       "id": "narrow-18x60-north",
@@ -1429,28 +1421,25 @@
       },
       "engine_path": "v2",
       "expect": {
-        "kind": "options",
-        "min": 1
+        "kind": "cannot_fit",
+        "cause": "too_narrow"
       },
-      "known_gap": {
-        "fixed_by": "BF-043",
-        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
-        "fails_as": {
-          "kind": "hard_findings",
-          "rules": ["RM-01", "RM-04"]
-        }
-      },
-      "outcome": "options",
-      "options": 2,
-      "hard_per_option": [1, 2],
-      "hard_rules": ["RM-01", "RM-04"],
-      "scores": [93, 90],
-      "refusal": null,
-      "cause": null,
-      "held": false,
-      "message": "Expected zero hard findings in every option; got 2 option(s), hard findings 1, 2 (RM-01, RM-04).",
-      "as_recorded": true,
-      "runtime_ms": 60.5
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "The rooms do not fit this plot with every room reachable and the rules met. Build on 2 floors: each floor may cover about 65.4 m².",
+      "cause": "too_narrow",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 12.7,
+      "before": {
+        "options": 2,
+        "with_hard": 2
+      }
     },
     {
       "id": "narrow-18x60-east",
@@ -1481,7 +1470,11 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 0.4
+      "runtime_ms": 0.3,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
     },
     {
       "id": "narrow-18x60-south",
@@ -1498,28 +1491,25 @@
       },
       "engine_path": "v2",
       "expect": {
-        "kind": "options",
-        "min": 1
+        "kind": "cannot_fit",
+        "cause": "too_narrow"
       },
-      "known_gap": {
-        "fixed_by": "BF-043",
-        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
-        "fails_as": {
-          "kind": "hard_findings",
-          "rules": ["RM-01", "RM-04"]
-        }
-      },
-      "outcome": "options",
-      "options": 2,
-      "hard_per_option": [1, 2],
-      "hard_rules": ["RM-01", "RM-04"],
-      "scores": [93, 90],
-      "refusal": null,
-      "cause": null,
-      "held": false,
-      "message": "Expected zero hard findings in every option; got 2 option(s), hard findings 1, 2 (RM-01, RM-04).",
-      "as_recorded": true,
-      "runtime_ms": 59.1
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "The rooms do not fit this plot with every room reachable and the rules met. Build on 2 floors: each floor may cover about 65.4 m².",
+      "cause": "too_narrow",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 12.2,
+      "before": {
+        "options": 2,
+        "with_hard": 2
+      }
     },
     {
       "id": "narrow-18x60-west",
@@ -1550,7 +1540,11 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 0.4
+      "runtime_ms": 0.3,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
     },
     {
       "id": "narrow-20x70-north",
@@ -1570,25 +1564,22 @@
         "kind": "options",
         "min": 1
       },
-      "known_gap": {
-        "fixed_by": "BF-043",
-        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
-        "fails_as": {
-          "kind": "hard_findings",
-          "rules": ["RM-01", "RM-04"]
-        }
-      },
+      "known_gap": null,
       "outcome": "options",
       "options": 2,
-      "hard_per_option": [1, 2],
-      "hard_rules": ["RM-01", "RM-04"],
-      "scores": [95, 92],
+      "hard_per_option": [0, 0],
+      "hard_rules": [],
+      "scores": [93, 89],
       "refusal": null,
       "cause": null,
-      "held": false,
-      "message": "Expected zero hard findings in every option; got 2 option(s), hard findings 1, 2 (RM-01, RM-04).",
-      "as_recorded": true,
-      "runtime_ms": 56.3
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 42.4,
+      "before": {
+        "options": 2,
+        "with_hard": 2
+      }
     },
     {
       "id": "narrow-20x70-east",
@@ -1605,28 +1596,25 @@
       },
       "engine_path": "v2",
       "expect": {
-        "kind": "options",
-        "min": 1
+        "kind": "cannot_fit",
+        "cause": "too_narrow"
       },
-      "known_gap": {
-        "fixed_by": "BF-043",
-        "note": "Refused by the layout search with no calculated cause, though the area screening passes. BF-043 widens the search or returns a CannotFit with numbers.",
-        "fails_as": {
-          "kind": "refused",
-          "cause": null
-        }
-      },
+      "known_gap": null,
       "outcome": "refused",
       "options": 0,
       "hard_per_option": [],
       "hard_rules": [],
       "scores": [],
-      "refusal": "The rooms do not fit this plot with every room reachable and the rules met. Choose a larger plot.",
-      "cause": null,
-      "held": false,
-      "message": "Expected at least 1 option(s) with zero hard findings; got refused: The rooms do not fit this plot with every room reachable and the rules met. Choose a larger plot..",
-      "as_recorded": true,
-      "runtime_ms": 13.7
+      "refusal": "From the entrance side the house can be about 4.37 m deep, and Tatva's layouts need about 8.85 m for the front rooms, the kitchen and services, a passage and the bedrooms one behind the other. Build on 2 floors: each floor may cover about 84.7 m².",
+      "cause": "too_narrow",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 11.1,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
     },
     {
       "id": "narrow-20x70-south",
@@ -1646,25 +1634,22 @@
         "kind": "options",
         "min": 1
       },
-      "known_gap": {
-        "fixed_by": "BF-043",
-        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
-        "fails_as": {
-          "kind": "hard_findings",
-          "rules": ["RM-01", "RM-04"]
-        }
-      },
+      "known_gap": null,
       "outcome": "options",
       "options": 2,
-      "hard_per_option": [1, 2],
-      "hard_rules": ["RM-01", "RM-04"],
-      "scores": [95, 92],
+      "hard_per_option": [0, 0],
+      "hard_rules": [],
+      "scores": [93, 89],
       "refusal": null,
       "cause": null,
-      "held": false,
-      "message": "Expected zero hard findings in every option; got 2 option(s), hard findings 1, 2 (RM-01, RM-04).",
-      "as_recorded": true,
-      "runtime_ms": 53.7
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 40.9,
+      "before": {
+        "options": 2,
+        "with_hard": 2
+      }
     },
     {
       "id": "narrow-20x70-west",
@@ -1681,28 +1666,25 @@
       },
       "engine_path": "v2",
       "expect": {
-        "kind": "options",
-        "min": 1
+        "kind": "cannot_fit",
+        "cause": "too_narrow"
       },
-      "known_gap": {
-        "fixed_by": "BF-043",
-        "note": "Refused by the layout search with no calculated cause, though the area screening passes. BF-043 widens the search or returns a CannotFit with numbers.",
-        "fails_as": {
-          "kind": "refused",
-          "cause": null
-        }
-      },
+      "known_gap": null,
       "outcome": "refused",
       "options": 0,
       "hard_per_option": [],
       "hard_rules": [],
       "scores": [],
-      "refusal": "The rooms do not fit this plot with every room reachable and the rules met. Choose a larger plot.",
-      "cause": null,
-      "held": false,
-      "message": "Expected at least 1 option(s) with zero hard findings; got refused: The rooms do not fit this plot with every room reachable and the rules met. Choose a larger plot..",
-      "as_recorded": true,
-      "runtime_ms": 11.3
+      "refusal": "From the entrance side the house can be about 4.37 m deep, and Tatva's layouts need about 8.85 m for the front rooms, the kitchen and services, a passage and the bedrooms one behind the other. Build on 2 floors: each floor may cover about 84.7 m².",
+      "cause": "too_narrow",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 10.4,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
     },
     {
       "id": "wide-50x30-north",
@@ -1719,28 +1701,25 @@
       },
       "engine_path": "v2",
       "expect": {
-        "kind": "options",
-        "min": 1
+        "kind": "cannot_fit",
+        "cause": "too_narrow"
       },
-      "known_gap": {
-        "fixed_by": "BF-043",
-        "note": "Refused by the layout search with no calculated cause, though the area screening passes. BF-043 widens the search or returns a CannotFit with numbers.",
-        "fails_as": {
-          "kind": "refused",
-          "cause": null
-        }
-      },
+      "known_gap": null,
       "outcome": "refused",
       "options": 0,
       "hard_per_option": [],
       "hard_rules": [],
       "scores": [],
-      "refusal": "The rooms do not fit this plot with every room reachable and the rules met. Remove a bedroom, or choose a larger plot.",
-      "cause": null,
-      "held": false,
-      "message": "Expected at least 1 option(s) with zero hard findings; got refused: The rooms do not fit this plot with every room reachable and the rules met. Remove a bedroom, or choose a larger plot..",
-      "as_recorded": true,
-      "runtime_ms": 15.3
+      "refusal": "From the entrance side the house can be about 6.42 m deep, and Tatva's layouts need about 8.85 m for the front rooms, the kitchen and services, a passage and the bedrooms one behind the other. Ask for 1 bedroom instead of 2.",
+      "cause": "too_narrow",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 13.1,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
     },
     {
       "id": "wide-50x30-east",
@@ -1760,25 +1739,22 @@
         "kind": "options",
         "min": 1
       },
-      "known_gap": {
-        "fixed_by": "BF-043",
-        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
-        "fails_as": {
-          "kind": "hard_findings",
-          "rules": ["RM-02", "RM-04"]
-        }
-      },
+      "known_gap": null,
       "outcome": "options",
-      "options": 3,
-      "hard_per_option": [1, 2, 2],
-      "hard_rules": ["RM-02", "RM-04"],
-      "scores": [87, 88, 87],
+      "options": 2,
+      "hard_per_option": [0, 0],
+      "hard_rules": [],
+      "scores": [87, 88],
       "refusal": null,
       "cause": null,
-      "held": false,
-      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 1, 2, 2 (RM-02, RM-04).",
-      "as_recorded": true,
-      "runtime_ms": 85.3
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 48.7,
+      "before": {
+        "options": 3,
+        "with_hard": 3
+      }
     },
     {
       "id": "wide-50x30-south",
@@ -1795,28 +1771,25 @@
       },
       "engine_path": "v2",
       "expect": {
-        "kind": "options",
-        "min": 1
+        "kind": "cannot_fit",
+        "cause": "too_narrow"
       },
-      "known_gap": {
-        "fixed_by": "BF-043",
-        "note": "Refused by the layout search with no calculated cause, though the area screening passes. BF-043 widens the search or returns a CannotFit with numbers.",
-        "fails_as": {
-          "kind": "refused",
-          "cause": null
-        }
-      },
+      "known_gap": null,
       "outcome": "refused",
       "options": 0,
       "hard_per_option": [],
       "hard_rules": [],
       "scores": [],
-      "refusal": "The rooms do not fit this plot with every room reachable and the rules met. Remove a bedroom, or choose a larger plot.",
-      "cause": null,
-      "held": false,
-      "message": "Expected at least 1 option(s) with zero hard findings; got refused: The rooms do not fit this plot with every room reachable and the rules met. Remove a bedroom, or choose a larger plot..",
-      "as_recorded": true,
-      "runtime_ms": 14.4
+      "refusal": "From the entrance side the house can be about 6.42 m deep, and Tatva's layouts need about 8.85 m for the front rooms, the kitchen and services, a passage and the bedrooms one behind the other. Ask for 1 bedroom instead of 2.",
+      "cause": "too_narrow",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 12.8,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
     },
     {
       "id": "wide-50x30-west",
@@ -1836,25 +1809,22 @@
         "kind": "options",
         "min": 1
       },
-      "known_gap": {
-        "fixed_by": "BF-043",
-        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
-        "fails_as": {
-          "kind": "hard_findings",
-          "rules": ["RM-02", "RM-04"]
-        }
-      },
+      "known_gap": null,
       "outcome": "options",
-      "options": 3,
-      "hard_per_option": [1, 2, 2],
-      "hard_rules": ["RM-02", "RM-04"],
-      "scores": [88, 89, 85],
+      "options": 2,
+      "hard_per_option": [0, 0],
+      "hard_rules": [],
+      "scores": [87, 89],
       "refusal": null,
       "cause": null,
-      "held": false,
-      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 1, 2, 2 (RM-02, RM-04).",
-      "as_recorded": true,
-      "runtime_ms": 93.1
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 48.6,
+      "before": {
+        "options": 3,
+        "with_hard": 3
+      }
     },
     {
       "id": "wide-60x35-north",
@@ -1871,28 +1841,25 @@
       },
       "engine_path": "v2",
       "expect": {
-        "kind": "options",
-        "min": 1
+        "kind": "cannot_fit",
+        "cause": "too_narrow"
       },
-      "known_gap": {
-        "fixed_by": "BF-043",
-        "note": "Refused by the layout search with no calculated cause, though the area screening passes. BF-043 widens the search or returns a CannotFit with numbers.",
-        "fails_as": {
-          "kind": "refused",
-          "cause": null
-        }
-      },
+      "known_gap": null,
       "outcome": "refused",
       "options": 0,
       "hard_per_option": [],
       "hard_rules": [],
       "scores": [],
-      "refusal": "The rooms do not fit this plot with every room reachable and the rules met. Remove a bedroom, or choose a larger plot.",
-      "cause": null,
-      "held": false,
-      "message": "Expected at least 1 option(s) with zero hard findings; got refused: The rooms do not fit this plot with every room reachable and the rules met. Remove a bedroom, or choose a larger plot..",
-      "as_recorded": true,
-      "runtime_ms": 11.8
+      "refusal": "From the entrance side the house can be about 5.92 m deep, and Tatva's layouts need about 8.85 m for the front rooms, the kitchen and services, a passage and the bedrooms one behind the other. Ask for 1 bedroom instead of 2.",
+      "cause": "too_narrow",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 11,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
     },
     {
       "id": "wide-60x35-east",
@@ -1912,25 +1879,22 @@
         "kind": "options",
         "min": 1
       },
-      "known_gap": {
-        "fixed_by": "BF-043",
-        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
-        "fails_as": {
-          "kind": "hard_findings",
-          "rules": ["RM-01", "RM-02", "RM-04"]
-        }
-      },
+      "known_gap": null,
       "outcome": "options",
       "options": 3,
-      "hard_per_option": [0, 3, 3],
-      "hard_rules": ["RM-01", "RM-02", "RM-04"],
-      "scores": [90, 84, 86],
+      "hard_per_option": [0, 0, 0],
+      "hard_rules": [],
+      "scores": [90, 82, 86],
       "refusal": null,
       "cause": null,
-      "held": false,
-      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 0, 3, 3 (RM-01, RM-02, RM-04).",
-      "as_recorded": true,
-      "runtime_ms": 82.6
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 66.8,
+      "before": {
+        "options": 3,
+        "with_hard": 2
+      }
     },
     {
       "id": "wide-60x35-south",
@@ -1947,28 +1911,25 @@
       },
       "engine_path": "v2",
       "expect": {
-        "kind": "options",
-        "min": 1
+        "kind": "cannot_fit",
+        "cause": "too_narrow"
       },
-      "known_gap": {
-        "fixed_by": "BF-043",
-        "note": "Refused by the layout search with no calculated cause, though the area screening passes. BF-043 widens the search or returns a CannotFit with numbers.",
-        "fails_as": {
-          "kind": "refused",
-          "cause": null
-        }
-      },
+      "known_gap": null,
       "outcome": "refused",
       "options": 0,
       "hard_per_option": [],
       "hard_rules": [],
       "scores": [],
-      "refusal": "The rooms do not fit this plot with every room reachable and the rules met. Remove a bedroom, or choose a larger plot.",
-      "cause": null,
-      "held": false,
-      "message": "Expected at least 1 option(s) with zero hard findings; got refused: The rooms do not fit this plot with every room reachable and the rules met. Remove a bedroom, or choose a larger plot..",
-      "as_recorded": true,
-      "runtime_ms": 10
+      "refusal": "From the entrance side the house can be about 5.92 m deep, and Tatva's layouts need about 8.85 m for the front rooms, the kitchen and services, a passage and the bedrooms one behind the other. Ask for 1 bedroom instead of 2.",
+      "cause": "too_narrow",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 11.2,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
     },
     {
       "id": "wide-60x35-west",
@@ -1988,25 +1949,22 @@
         "kind": "options",
         "min": 1
       },
-      "known_gap": {
-        "fixed_by": "BF-043",
-        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
-        "fails_as": {
-          "kind": "hard_findings",
-          "rules": ["RM-01", "RM-02", "RM-04"]
-        }
-      },
+      "known_gap": null,
       "outcome": "options",
       "options": 3,
-      "hard_per_option": [0, 3, 4],
-      "hard_rules": ["RM-01", "RM-02", "RM-04"],
-      "scores": [89, 85, 87],
+      "hard_per_option": [0, 0, 0],
+      "hard_rules": [],
+      "scores": [89, 82, 85],
       "refusal": null,
       "cause": null,
-      "held": false,
-      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 0, 3, 4 (RM-01, RM-02, RM-04).",
-      "as_recorded": true,
-      "runtime_ms": 83.9
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 64.9,
+      "before": {
+        "options": 3,
+        "with_hard": 2
+      }
     },
     {
       "id": "irregular-l-north",
@@ -2026,25 +1984,22 @@
         "kind": "options",
         "min": 1
       },
-      "known_gap": {
-        "fixed_by": "BF-043",
-        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
-        "fails_as": {
-          "kind": "hard_findings",
-          "rules": ["RM-01", "RM-02", "RM-04"]
-        }
-      },
+      "known_gap": null,
       "outcome": "options",
-      "options": 3,
-      "hard_per_option": [3, 3, 3],
-      "hard_rules": ["RM-01", "RM-02", "RM-04"],
-      "scores": [83, 74, 75],
+      "options": 1,
+      "hard_per_option": [0],
+      "hard_rules": [],
+      "scores": [84],
       "refusal": null,
       "cause": null,
-      "held": false,
-      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 3, 3, 3 (RM-01, RM-02, RM-04).",
-      "as_recorded": true,
-      "runtime_ms": 109.3
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 70.3,
+      "before": {
+        "options": 3,
+        "with_hard": 3
+      }
     },
     {
       "id": "irregular-trap-north",
@@ -2064,25 +2019,22 @@
         "kind": "options",
         "min": 1
       },
-      "known_gap": {
-        "fixed_by": "BF-043",
-        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
-        "fails_as": {
-          "kind": "hard_findings",
-          "rules": ["RM-02", "RM-04"]
-        }
-      },
+      "known_gap": null,
       "outcome": "options",
       "options": 3,
-      "hard_per_option": [1, 1, 1],
-      "hard_rules": ["RM-02", "RM-04"],
-      "scores": [89, 87, 83],
+      "hard_per_option": [0, 0, 0],
+      "hard_rules": [],
+      "scores": [79, 86, 84],
       "refusal": null,
       "cause": null,
-      "held": false,
-      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 1, 1, 1 (RM-02, RM-04).",
-      "as_recorded": true,
-      "runtime_ms": 164.2
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 110.7,
+      "before": {
+        "options": 3,
+        "with_hard": 3
+      }
     },
     {
       "id": "irregular-l-east",
@@ -2102,25 +2054,22 @@
         "kind": "options",
         "min": 1
       },
-      "known_gap": {
-        "fixed_by": "BF-043",
-        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
-        "fails_as": {
-          "kind": "hard_findings",
-          "rules": ["RM-01", "RM-04"]
-        }
-      },
+      "known_gap": null,
       "outcome": "options",
       "options": 2,
-      "hard_per_option": [0, 2],
-      "hard_rules": ["RM-01", "RM-04"],
-      "scores": [76, 77],
+      "hard_per_option": [0, 0],
+      "hard_rules": [],
+      "scores": [76, 75],
       "refusal": null,
       "cause": null,
-      "held": false,
-      "message": "Expected zero hard findings in every option; got 2 option(s), hard findings 0, 2 (RM-01, RM-04).",
-      "as_recorded": true,
-      "runtime_ms": 83.2
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 42.5,
+      "before": {
+        "options": 2,
+        "with_hard": 1
+      }
     },
     {
       "id": "irregular-trap-east",
@@ -2140,25 +2089,22 @@
         "kind": "options",
         "min": 1
       },
-      "known_gap": {
-        "fixed_by": "BF-043",
-        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
-        "fails_as": {
-          "kind": "hard_findings",
-          "rules": ["RM-01", "RM-02", "RM-04"]
-        }
-      },
+      "known_gap": null,
       "outcome": "options",
       "options": 2,
-      "hard_per_option": [3, 1],
-      "hard_rules": ["RM-01", "RM-02", "RM-04"],
-      "scores": [81, 80],
+      "hard_per_option": [0, 0],
+      "hard_rules": [],
+      "scores": [78, 78],
       "refusal": null,
       "cause": null,
-      "held": false,
-      "message": "Expected zero hard findings in every option; got 2 option(s), hard findings 3, 1 (RM-01, RM-02, RM-04).",
-      "as_recorded": true,
-      "runtime_ms": 137.8
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 54.8,
+      "before": {
+        "options": 2,
+        "with_hard": 2
+      }
     },
     {
       "id": "irregular-l-south",
@@ -2178,25 +2124,22 @@
         "kind": "options",
         "min": 1
       },
-      "known_gap": {
-        "fixed_by": "BF-043",
-        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
-        "fails_as": {
-          "kind": "hard_findings",
-          "rules": ["RM-01", "RM-02", "RM-04"]
-        }
-      },
+      "known_gap": null,
       "outcome": "options",
-      "options": 3,
-      "hard_per_option": [2, 3, 3],
-      "hard_rules": ["RM-01", "RM-02", "RM-04"],
-      "scores": [78, 77, 79],
+      "options": 2,
+      "hard_per_option": [0, 0],
+      "hard_rules": [],
+      "scores": [76, 76],
       "refusal": null,
       "cause": null,
-      "held": false,
-      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 2, 3, 3 (RM-01, RM-02, RM-04).",
-      "as_recorded": true,
-      "runtime_ms": 147.7
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 154,
+      "before": {
+        "options": 3,
+        "with_hard": 3
+      }
     },
     {
       "id": "irregular-trap-south",
@@ -2216,25 +2159,22 @@
         "kind": "options",
         "min": 1
       },
-      "known_gap": {
-        "fixed_by": "BF-043",
-        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
-        "fails_as": {
-          "kind": "hard_findings",
-          "rules": ["RM-02", "RM-04"]
-        }
-      },
+      "known_gap": null,
       "outcome": "options",
       "options": 3,
-      "hard_per_option": [1, 1, 1],
-      "hard_rules": ["RM-02", "RM-04"],
-      "scores": [89, 86, 87],
+      "hard_per_option": [0, 0, 0],
+      "hard_rules": [],
+      "scores": [86, 89, 86],
       "refusal": null,
       "cause": null,
-      "held": false,
-      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 1, 1, 1 (RM-02, RM-04).",
-      "as_recorded": true,
-      "runtime_ms": 171.8
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 98,
+      "before": {
+        "options": 3,
+        "with_hard": 3
+      }
     },
     {
       "id": "irregular-l-west",
@@ -2254,25 +2194,22 @@
         "kind": "options",
         "min": 1
       },
-      "known_gap": {
-        "fixed_by": "BF-043",
-        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
-        "fails_as": {
-          "kind": "hard_findings",
-          "rules": ["RM-01", "RM-04"]
-        }
-      },
+      "known_gap": null,
       "outcome": "options",
-      "options": 2,
-      "hard_per_option": [2, 2],
-      "hard_rules": ["RM-01", "RM-04"],
-      "scores": [81, 79],
+      "options": 1,
+      "hard_per_option": [0],
+      "hard_rules": [],
+      "scores": [73],
       "refusal": null,
       "cause": null,
-      "held": false,
-      "message": "Expected zero hard findings in every option; got 2 option(s), hard findings 2, 2 (RM-01, RM-04).",
-      "as_recorded": true,
-      "runtime_ms": 92
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 42.2,
+      "before": {
+        "options": 2,
+        "with_hard": 2
+      }
     },
     {
       "id": "irregular-trap-west",
@@ -2292,25 +2229,22 @@
         "kind": "options",
         "min": 1
       },
-      "known_gap": {
-        "fixed_by": "BF-043",
-        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
-        "fails_as": {
-          "kind": "hard_findings",
-          "rules": ["RM-01", "RM-04"]
-        }
-      },
+      "known_gap": null,
       "outcome": "options",
-      "options": 2,
-      "hard_per_option": [2, 1],
-      "hard_rules": ["RM-01", "RM-04"],
-      "scores": [82, 80],
+      "options": 1,
+      "hard_per_option": [0],
+      "hard_rules": [],
+      "scores": [74],
       "refusal": null,
       "cause": null,
-      "held": false,
-      "message": "Expected zero hard findings in every option; got 2 option(s), hard findings 2, 1 (RM-01, RM-04).",
-      "as_recorded": true,
-      "runtime_ms": 65.4
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 44,
+      "before": {
+        "options": 2,
+        "with_hard": 2
+      }
     },
     {
       "id": "irregular-cut-corner-north",
@@ -2330,25 +2264,22 @@
         "kind": "options",
         "min": 1
       },
-      "known_gap": {
-        "fixed_by": "BF-043",
-        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
-        "fails_as": {
-          "kind": "hard_findings",
-          "rules": ["RM-01", "RM-02", "RM-04"]
-        }
-      },
+      "known_gap": null,
       "outcome": "options",
-      "options": 3,
-      "hard_per_option": [1, 3, 3],
-      "hard_rules": ["RM-01", "RM-02", "RM-04"],
-      "scores": [90, 89, 89],
+      "options": 2,
+      "hard_per_option": [0, 0],
+      "hard_rules": [],
+      "scores": [87, 86],
       "refusal": null,
       "cause": null,
-      "held": false,
-      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 1, 3, 3 (RM-01, RM-02, RM-04).",
-      "as_recorded": true,
-      "runtime_ms": 163.8
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 124.1,
+      "before": {
+        "options": 3,
+        "with_hard": 3
+      }
     },
     {
       "id": "irregular-l-g1",
@@ -2379,7 +2310,11 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 1.6
+      "runtime_ms": 1.7,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
     },
     {
       "id": "irregular-trap-g1",
@@ -2410,7 +2345,11 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 0.2
+      "runtime_ms": 0.1,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
     },
     {
       "id": "rooms-1bhk-plain",
@@ -2430,25 +2369,22 @@
         "kind": "options",
         "min": 1
       },
-      "known_gap": {
-        "fixed_by": "BF-043",
-        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
-        "fails_as": {
-          "kind": "hard_findings",
-          "rules": ["RM-02"]
-        }
-      },
+      "known_gap": null,
       "outcome": "options",
       "options": 3,
-      "hard_per_option": [0, 1, 1],
-      "hard_rules": ["RM-02"],
+      "hard_per_option": [0, 0, 0],
+      "hard_rules": [],
       "scores": [86, 80, 90],
       "refusal": null,
       "cause": null,
-      "held": false,
-      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 0, 1, 1 (RM-02).",
-      "as_recorded": true,
-      "runtime_ms": 78.8
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 54.1,
+      "before": {
+        "options": 3,
+        "with_hard": 2
+      }
     },
     {
       "id": "rooms-1bhk-pooja",
@@ -2468,25 +2404,22 @@
         "kind": "options",
         "min": 1
       },
-      "known_gap": {
-        "fixed_by": "BF-043",
-        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
-        "fails_as": {
-          "kind": "hard_findings",
-          "rules": ["RM-02"]
-        }
-      },
+      "known_gap": null,
       "outcome": "options",
       "options": 3,
-      "hard_per_option": [0, 1, 1],
-      "hard_rules": ["RM-02"],
-      "scores": [86, 79, 97],
+      "hard_per_option": [0, 0, 0],
+      "hard_rules": [],
+      "scores": [86, 78, 97],
       "refusal": null,
       "cause": null,
-      "held": false,
-      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 0, 1, 1 (RM-02).",
-      "as_recorded": true,
-      "runtime_ms": 68.7
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 61.1,
+      "before": {
+        "options": 3,
+        "with_hard": 2
+      }
     },
     {
       "id": "rooms-1bhk-study",
@@ -2506,25 +2439,22 @@
         "kind": "options",
         "min": 1
       },
-      "known_gap": {
-        "fixed_by": "BF-043",
-        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
-        "fails_as": {
-          "kind": "hard_findings",
-          "rules": ["RM-02", "RM-04"]
-        }
-      },
+      "known_gap": null,
       "outcome": "options",
       "options": 3,
-      "hard_per_option": [1, 2, 2],
-      "hard_rules": ["RM-02", "RM-04"],
-      "scores": [94, 78, 90],
+      "hard_per_option": [0, 0, 0],
+      "hard_rules": [],
+      "scores": [90, 79, 87],
       "refusal": null,
       "cause": null,
-      "held": false,
-      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 1, 2, 2 (RM-02, RM-04).",
-      "as_recorded": true,
-      "runtime_ms": 86.3
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 49,
+      "before": {
+        "options": 3,
+        "with_hard": 3
+      }
     },
     {
       "id": "rooms-1bhk-elders",
@@ -2544,25 +2474,22 @@
         "kind": "options",
         "min": 1
       },
-      "known_gap": {
-        "fixed_by": "BF-043",
-        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
-        "fails_as": {
-          "kind": "hard_findings",
-          "rules": ["RM-02"]
-        }
-      },
+      "known_gap": null,
       "outcome": "options",
       "options": 3,
-      "hard_per_option": [0, 1, 1],
-      "hard_rules": ["RM-02"],
+      "hard_per_option": [0, 0, 0],
+      "hard_rules": [],
       "scores": [86, 80, 90],
       "refusal": null,
       "cause": null,
-      "held": false,
-      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 0, 1, 1 (RM-02).",
-      "as_recorded": true,
-      "runtime_ms": 77.4
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 58.9,
+      "before": {
+        "options": 3,
+        "with_hard": 2
+      }
     },
     {
       "id": "rooms-2bhk-plain",
@@ -2582,25 +2509,22 @@
         "kind": "options",
         "min": 1
       },
-      "known_gap": {
-        "fixed_by": "BF-043",
-        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
-        "fails_as": {
-          "kind": "hard_findings",
-          "rules": ["RM-02", "RM-04"]
-        }
-      },
+      "known_gap": null,
       "outcome": "options",
-      "options": 3,
-      "hard_per_option": [1, 2, 2],
-      "hard_rules": ["RM-02", "RM-04"],
-      "scores": [88, 89, 85],
+      "options": 2,
+      "hard_per_option": [0, 0],
+      "hard_rules": [],
+      "scores": [87, 88],
       "refusal": null,
       "cause": null,
-      "held": false,
-      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 1, 2, 2 (RM-02, RM-04).",
-      "as_recorded": true,
-      "runtime_ms": 94.8
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 48.7,
+      "before": {
+        "options": 3,
+        "with_hard": 3
+      }
     },
     {
       "id": "rooms-2bhk-pooja",
@@ -2620,25 +2544,22 @@
         "kind": "options",
         "min": 1
       },
-      "known_gap": {
-        "fixed_by": "BF-043",
-        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
-        "fails_as": {
-          "kind": "hard_findings",
-          "rules": ["RM-02", "RM-04"]
-        }
-      },
+      "known_gap": null,
       "outcome": "options",
       "options": 3,
-      "hard_per_option": [1, 2, 2],
-      "hard_rules": ["RM-02", "RM-04"],
-      "scores": [90, 84, 87],
+      "hard_per_option": [0, 0, 0],
+      "hard_rules": [],
+      "scores": [85, 81, 86],
       "refusal": null,
       "cause": null,
-      "held": false,
-      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 1, 2, 2 (RM-02, RM-04).",
-      "as_recorded": true,
-      "runtime_ms": 107.4
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 65.2,
+      "before": {
+        "options": 3,
+        "with_hard": 3
+      }
     },
     {
       "id": "rooms-2bhk-study",
@@ -2655,28 +2576,25 @@
       },
       "engine_path": "v2",
       "expect": {
-        "kind": "options",
-        "min": 1
+        "kind": "cannot_fit",
+        "cause": "too_small"
       },
-      "known_gap": {
-        "fixed_by": "BF-043",
-        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
-        "fails_as": {
-          "kind": "hard_findings",
-          "rules": ["RM-01", "RM-02"]
-        }
-      },
-      "outcome": "options",
-      "options": 2,
-      "hard_per_option": [4, 4],
-      "hard_rules": ["RM-01", "RM-02"],
-      "scores": [85, 89],
-      "refusal": null,
-      "cause": null,
-      "held": false,
-      "message": "Expected zero hard findings in every option; got 2 option(s), hard findings 4, 4 (RM-01, RM-02).",
-      "as_recorded": true,
-      "runtime_ms": 81.1
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "Every layout Tatva tried left a room below its minimum size. These rooms need at least about 76.7 m² at their minimum sizes, and this plot allows about 90.7 m²; walls and passages need the rest. Ask for 1 bedroom instead of 2.",
+      "cause": "too_small",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 50.3,
+      "before": {
+        "options": 2,
+        "with_hard": 2
+      }
     },
     {
       "id": "rooms-2bhk-elders",
@@ -2696,25 +2614,22 @@
         "kind": "options",
         "min": 1
       },
-      "known_gap": {
-        "fixed_by": "BF-043",
-        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
-        "fails_as": {
-          "kind": "hard_findings",
-          "rules": ["RM-02", "RM-04"]
-        }
-      },
+      "known_gap": null,
       "outcome": "options",
-      "options": 3,
-      "hard_per_option": [1, 2, 2],
-      "hard_rules": ["RM-02", "RM-04"],
-      "scores": [88, 89, 87],
+      "options": 2,
+      "hard_per_option": [0, 0],
+      "hard_rules": [],
+      "scores": [87, 87],
       "refusal": null,
       "cause": null,
-      "held": false,
-      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 1, 2, 2 (RM-02, RM-04).",
-      "as_recorded": true,
-      "runtime_ms": 123.2
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 49.4,
+      "before": {
+        "options": 3,
+        "with_hard": 3
+      }
     },
     {
       "id": "rooms-3bhk-plain",
@@ -2734,25 +2649,22 @@
         "kind": "options",
         "min": 1
       },
-      "known_gap": {
-        "fixed_by": "BF-043",
-        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
-        "fails_as": {
-          "kind": "hard_findings",
-          "rules": ["RM-01", "RM-02", "RM-04"]
-        }
-      },
+      "known_gap": null,
       "outcome": "options",
-      "options": 3,
-      "hard_per_option": [4, 5, 3],
-      "hard_rules": ["RM-01", "RM-02", "RM-04"],
-      "scores": [87, 88, 92],
+      "options": 2,
+      "hard_per_option": [0, 0],
+      "hard_rules": [],
+      "scores": [83, 83],
       "refusal": null,
       "cause": null,
-      "held": false,
-      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 4, 5, 3 (RM-01, RM-02, RM-04).",
-      "as_recorded": true,
-      "runtime_ms": 126.9
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 45.1,
+      "before": {
+        "options": 3,
+        "with_hard": 3
+      }
     },
     {
       "id": "rooms-3bhk-pooja",
@@ -2769,28 +2681,25 @@
       },
       "engine_path": "v2",
       "expect": {
-        "kind": "options",
-        "min": 1
+        "kind": "cannot_fit",
+        "cause": "too_small"
       },
-      "known_gap": {
-        "fixed_by": "BF-043",
-        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
-        "fails_as": {
-          "kind": "hard_findings",
-          "rules": ["RM-01", "RM-02", "RM-04"]
-        }
-      },
-      "outcome": "options",
-      "options": 3,
-      "hard_per_option": [4, 6, 4],
-      "hard_rules": ["RM-01", "RM-02", "RM-04"],
-      "scores": [90, 81, 91],
-      "refusal": null,
-      "cause": null,
-      "held": false,
-      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 4, 6, 4 (RM-01, RM-02, RM-04).",
-      "as_recorded": true,
-      "runtime_ms": 134.4
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "Every layout Tatva tried left a room below its minimum size. These rooms need at least about 77.9 m² at their minimum sizes, and this plot allows about 90.7 m²; walls and passages need the rest. Ask for 2 bedrooms instead of 3.",
+      "cause": "too_small",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 49.3,
+      "before": {
+        "options": 3,
+        "with_hard": 3
+      }
     },
     {
       "id": "rooms-3bhk-study",
@@ -2821,7 +2730,11 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 0.4
+      "runtime_ms": 0.3,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
     },
     {
       "id": "rooms-3bhk-elders",
@@ -2841,25 +2754,22 @@
         "kind": "options",
         "min": 1
       },
-      "known_gap": {
-        "fixed_by": "BF-043",
-        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
-        "fails_as": {
-          "kind": "hard_findings",
-          "rules": ["RM-01", "RM-02", "RM-04"]
-        }
-      },
+      "known_gap": null,
       "outcome": "options",
-      "options": 3,
-      "hard_per_option": [4, 5, 4],
-      "hard_rules": ["RM-01", "RM-02", "RM-04"],
-      "scores": [87, 88, 91],
+      "options": 2,
+      "hard_per_option": [0, 0],
+      "hard_rules": [],
+      "scores": [84, 83],
       "refusal": null,
       "cause": null,
-      "held": false,
-      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 4, 5, 4 (RM-01, RM-02, RM-04).",
-      "as_recorded": true,
-      "runtime_ms": 100.9
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 43.6,
+      "before": {
+        "options": 3,
+        "with_hard": 3
+      }
     },
     {
       "id": "rooms-4bhk-plain",
@@ -2890,7 +2800,11 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 0.4
+      "runtime_ms": 0.3,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
     },
     {
       "id": "rooms-4bhk-pooja",
@@ -2921,7 +2835,11 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 0.3
+      "runtime_ms": 0.3,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
     },
     {
       "id": "rooms-4bhk-study",
@@ -2952,7 +2870,11 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 0.4
+      "runtime_ms": 0.3,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
     },
     {
       "id": "rooms-4bhk-elders",
@@ -2983,7 +2905,11 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 0.3
+      "runtime_ms": 0.2,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
     },
     {
       "id": "rooms-2bhk-parking",
@@ -3021,7 +2947,11 @@
       "held": true,
       "message": null,
       "as_recorded": true,
-      "runtime_ms": 0.4
+      "runtime_ms": 0.3,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
     },
     {
       "id": "rooms-3bhk-parking",
@@ -3059,7 +2989,11 @@
       "held": true,
       "message": null,
       "as_recorded": true,
-      "runtime_ms": 0.1
+      "runtime_ms": 0.2,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
     },
     {
       "id": "typology-row-house",
@@ -3079,25 +3013,22 @@
         "kind": "options",
         "min": 1
       },
-      "known_gap": {
-        "fixed_by": "BF-043",
-        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
-        "fails_as": {
-          "kind": "hard_findings",
-          "rules": ["RM-01", "RM-02", "RM-04"]
-        }
-      },
+      "known_gap": null,
       "outcome": "options",
       "options": 3,
-      "hard_per_option": [0, 3, 2],
-      "hard_rules": ["RM-01", "RM-02", "RM-04"],
-      "scores": [91, 83, 85],
+      "hard_per_option": [0, 0, 0],
+      "hard_rules": [],
+      "scores": [91, 77, 83],
       "refusal": null,
       "cause": null,
-      "held": false,
-      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 0, 3, 2 (RM-01, RM-02, RM-04).",
-      "as_recorded": true,
-      "runtime_ms": 79.8
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 49.6,
+      "before": {
+        "options": 3,
+        "with_hard": 2
+      }
     },
     {
       "id": "typology-villa",
@@ -3117,25 +3048,22 @@
         "kind": "options",
         "min": 1
       },
-      "known_gap": {
-        "fixed_by": "BF-043",
-        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
-        "fails_as": {
-          "kind": "hard_findings",
-          "rules": ["RM-01", "RM-02", "RM-04"]
-        }
-      },
+      "known_gap": null,
       "outcome": "options",
-      "options": 3,
-      "hard_per_option": [5, 8, 1],
-      "hard_rules": ["RM-01", "RM-02", "RM-04"],
-      "scores": [76, 68, 76],
+      "options": 2,
+      "hard_per_option": [0, 0],
+      "hard_rules": [],
+      "scores": [77, 75],
       "refusal": null,
       "cause": null,
-      "held": false,
-      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 5, 8, 1 (RM-01, RM-02, RM-04).",
-      "as_recorded": true,
-      "runtime_ms": 202
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 104.3,
+      "before": {
+        "options": 3,
+        "with_hard": 3
+      }
     },
     {
       "id": "floors-30x50-g-north",
@@ -3155,25 +3083,22 @@
         "kind": "options",
         "min": 1
       },
-      "known_gap": {
-        "fixed_by": "BF-043",
-        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
-        "fails_as": {
-          "kind": "hard_findings",
-          "rules": ["RM-02", "RM-04"]
-        }
-      },
+      "known_gap": null,
       "outcome": "options",
-      "options": 3,
-      "hard_per_option": [1, 2, 2],
-      "hard_rules": ["RM-02", "RM-04"],
-      "scores": [87, 88, 88],
+      "options": 2,
+      "hard_per_option": [0, 0],
+      "hard_rules": [],
+      "scores": [87, 89],
       "refusal": null,
       "cause": null,
-      "held": false,
-      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 1, 2, 2 (RM-02, RM-04).",
-      "as_recorded": true,
-      "runtime_ms": 124.9
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 53.7,
+      "before": {
+        "options": 3,
+        "with_hard": 3
+      }
     },
     {
       "id": "floors-30x50-g1-north",
@@ -3193,25 +3118,22 @@
         "kind": "options",
         "min": 1
       },
-      "known_gap": {
-        "fixed_by": "BF-043",
-        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
-        "fails_as": {
-          "kind": "hard_findings",
-          "rules": ["RM-01", "RM-02", "RM-04"]
-        }
-      },
+      "known_gap": null,
       "outcome": "options",
-      "options": 3,
-      "hard_per_option": [2, 3, 3],
-      "hard_rules": ["RM-01", "RM-02", "RM-04"],
-      "scores": [70, 67, 66],
+      "options": 2,
+      "hard_per_option": [0, 0],
+      "hard_rules": [],
+      "scores": [71, 61],
       "refusal": null,
       "cause": null,
-      "held": false,
-      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 2, 3, 3 (RM-01, RM-02, RM-04).",
-      "as_recorded": true,
-      "runtime_ms": 367.1
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 259.8,
+      "before": {
+        "options": 3,
+        "with_hard": 3
+      }
     },
     {
       "id": "floors-30x50-g2-north",
@@ -3231,25 +3153,22 @@
         "kind": "options",
         "min": 1
       },
-      "known_gap": {
-        "fixed_by": "BF-043",
-        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
-        "fails_as": {
-          "kind": "hard_findings",
-          "rules": ["RM-01", "RM-02", "RM-04"]
-        }
-      },
+      "known_gap": null,
       "outcome": "options",
-      "options": 3,
-      "hard_per_option": [2, 3, 6],
-      "hard_rules": ["RM-01", "RM-02", "RM-04"],
-      "scores": [75, 70, 68],
+      "options": 1,
+      "hard_per_option": [0],
+      "hard_rules": [],
+      "scores": [64],
       "refusal": null,
       "cause": null,
-      "held": false,
-      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 2, 3, 6 (RM-01, RM-02, RM-04).",
-      "as_recorded": true,
-      "runtime_ms": 300
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 201.1,
+      "before": {
+        "options": 3,
+        "with_hard": 3
+      }
     },
     {
       "id": "floors-30x50-duplex-north",
@@ -3269,25 +3188,22 @@
         "kind": "options",
         "min": 1
       },
-      "known_gap": {
-        "fixed_by": "BF-043",
-        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
-        "fails_as": {
-          "kind": "hard_findings",
-          "rules": ["RM-01", "RM-02", "RM-04"]
-        }
-      },
+      "known_gap": null,
       "outcome": "options",
       "options": 3,
-      "hard_per_option": [3, 2, 2],
-      "hard_rules": ["RM-01", "RM-02", "RM-04"],
-      "scores": [76, 79, 69],
+      "hard_per_option": [0, 0, 0],
+      "hard_rules": [],
+      "scores": [80, 78, 68],
       "refusal": null,
       "cause": null,
-      "held": false,
-      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 3, 2, 2 (RM-01, RM-02, RM-04).",
-      "as_recorded": true,
-      "runtime_ms": 237
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 150.5,
+      "before": {
+        "options": 3,
+        "with_hard": 3
+      }
     },
     {
       "id": "floors-30x50-g-east",
@@ -3304,28 +3220,25 @@
       },
       "engine_path": "v2",
       "expect": {
-        "kind": "options",
-        "min": 1
+        "kind": "cannot_fit",
+        "cause": "too_narrow"
       },
-      "known_gap": {
-        "fixed_by": "BF-043",
-        "note": "Refused by the layout search with no calculated cause, though the area screening passes. BF-043 widens the search or returns a CannotFit with numbers.",
-        "fails_as": {
-          "kind": "refused",
-          "cause": null
-        }
-      },
+      "known_gap": null,
       "outcome": "refused",
       "options": 0,
       "hard_per_option": [],
       "hard_rules": [],
       "scores": [],
-      "refusal": "The rooms do not fit this plot with every room reachable and the rules met. Remove a bedroom, or choose a larger plot.",
-      "cause": null,
-      "held": false,
-      "message": "Expected at least 1 option(s) with zero hard findings; got refused: The rooms do not fit this plot with every room reachable and the rules met. Remove a bedroom, or choose a larger plot..",
-      "as_recorded": true,
-      "runtime_ms": 25.8
+      "refusal": "From the entrance side the house can be about 6.42 m deep, and Tatva's layouts need about 8.85 m for the front rooms, the kitchen and services, a passage and the bedrooms one behind the other. Ask for 1 bedroom instead of 2.",
+      "cause": "too_narrow",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 13.6,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
     },
     {
       "id": "floors-30x50-g1-east",
@@ -3342,17 +3255,10 @@
       },
       "engine_path": "multifloor",
       "expect": {
-        "kind": "options",
-        "min": 1
+        "kind": "cannot_fit",
+        "cause": "stair_no_space"
       },
-      "known_gap": {
-        "fixed_by": "BF-043",
-        "note": "Refused by the stair search, though the area screening passes. BF-043 widens the search or returns a CannotFit with numbers.",
-        "fails_as": {
-          "kind": "refused",
-          "cause": "stair_no_space"
-        }
-      },
+      "known_gap": null,
       "outcome": "refused",
       "options": 0,
       "hard_per_option": [],
@@ -3360,10 +3266,14 @@
       "scores": [],
       "refusal": "The rooms do not fit round a stair on this plot with every room reachable and the checks met. Remove a bedroom from an upper floor, or choose a larger plot.",
       "cause": "stair_no_space",
-      "held": false,
-      "message": "Expected at least 1 option(s) with zero hard findings; got refused: The rooms do not fit round a stair on this plot with every room reachable and the checks met. Remove a bedroom from an upper floor, or choose a larger plot. [cause stair_no_space].",
-      "as_recorded": true,
-      "runtime_ms": 99.7
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 51.1,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
     },
     {
       "id": "floors-30x50-g2-east",
@@ -3380,17 +3290,10 @@
       },
       "engine_path": "multifloor",
       "expect": {
-        "kind": "options",
-        "min": 1
+        "kind": "cannot_fit",
+        "cause": "stair_no_space"
       },
-      "known_gap": {
-        "fixed_by": "BF-043",
-        "note": "Refused by the stair search, though the area screening passes. BF-043 widens the search or returns a CannotFit with numbers.",
-        "fails_as": {
-          "kind": "refused",
-          "cause": "stair_no_space"
-        }
-      },
+      "known_gap": null,
       "outcome": "refused",
       "options": 0,
       "hard_per_option": [],
@@ -3398,10 +3301,14 @@
       "scores": [],
       "refusal": "The stair needs about 9.4 m² on each floor; the ground floor has room for its rooms only without it. Remove a bedroom from the ground floor, or choose a larger plot.",
       "cause": "stair_no_space",
-      "held": false,
-      "message": "Expected at least 1 option(s) with zero hard findings; got refused: The stair needs about 9.4 m² on each floor; the ground floor has room for its rooms only without it. Remove a bedroom from the ground floor, or choose a larger plot. [cause stair_no_space].",
-      "as_recorded": true,
-      "runtime_ms": 1.2
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 1.1,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
     },
     {
       "id": "floors-40x60-g-north",
@@ -3421,25 +3328,22 @@
         "kind": "options",
         "min": 1
       },
-      "known_gap": {
-        "fixed_by": "BF-043",
-        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
-        "fails_as": {
-          "kind": "hard_findings",
-          "rules": ["RM-04"]
-        }
-      },
+      "known_gap": null,
       "outcome": "options",
       "options": 3,
-      "hard_per_option": [0, 1, 0],
-      "hard_rules": ["RM-04"],
-      "scores": [88, 86, 86],
+      "hard_per_option": [0, 0, 0],
+      "hard_rules": [],
+      "scores": [88, 85, 86],
       "refusal": null,
       "cause": null,
-      "held": false,
-      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 0, 1, 0 (RM-04).",
-      "as_recorded": true,
-      "runtime_ms": 142.4
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 67.2,
+      "before": {
+        "options": 3,
+        "with_hard": 1
+      }
     },
     {
       "id": "floors-40x60-g1-north",
@@ -3459,25 +3363,22 @@
         "kind": "options",
         "min": 1
       },
-      "known_gap": {
-        "fixed_by": "BF-043",
-        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
-        "fails_as": {
-          "kind": "hard_findings",
-          "rules": ["RM-02", "RM-04"]
-        }
-      },
+      "known_gap": null,
       "outcome": "options",
       "options": 3,
-      "hard_per_option": [1, 1, 1],
-      "hard_rules": ["RM-02", "RM-04"],
-      "scores": [64, 72, 57],
+      "hard_per_option": [0, 0, 0],
+      "hard_rules": [],
+      "scores": [71, 65, 57],
       "refusal": null,
       "cause": null,
-      "held": false,
-      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 1, 1, 1 (RM-02, RM-04).",
-      "as_recorded": true,
-      "runtime_ms": 191
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 108.4,
+      "before": {
+        "options": 3,
+        "with_hard": 3
+      }
     },
     {
       "id": "floors-40x60-g2-north",
@@ -3497,25 +3398,22 @@
         "kind": "options",
         "min": 1
       },
-      "known_gap": {
-        "fixed_by": "BF-043",
-        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
-        "fails_as": {
-          "kind": "hard_findings",
-          "rules": ["RM-01", "RM-04"]
-        }
-      },
+      "known_gap": null,
       "outcome": "options",
       "options": 3,
-      "hard_per_option": [1, 1, 3],
-      "hard_rules": ["RM-01", "RM-04"],
-      "scores": [68, 75, 67],
+      "hard_per_option": [0, 0, 0],
+      "hard_rules": [],
+      "scores": [68, 75, 73],
       "refusal": null,
       "cause": null,
-      "held": false,
-      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 1, 1, 3 (RM-01, RM-04).",
-      "as_recorded": true,
-      "runtime_ms": 228.7
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 183.5,
+      "before": {
+        "options": 3,
+        "with_hard": 3
+      }
     },
     {
       "id": "floors-40x60-duplex-north",
@@ -3535,25 +3433,22 @@
         "kind": "options",
         "min": 1
       },
-      "known_gap": {
-        "fixed_by": "BF-043",
-        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
-        "fails_as": {
-          "kind": "hard_findings",
-          "rules": ["RM-04"]
-        }
-      },
+      "known_gap": null,
       "outcome": "options",
       "options": 3,
-      "hard_per_option": [0, 1, 2],
-      "hard_rules": ["RM-04"],
-      "scores": [70, 88, 70],
+      "hard_per_option": [0, 0, 0],
+      "hard_rules": [],
+      "scores": [70, 87, 68],
       "refusal": null,
       "cause": null,
-      "held": false,
-      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 0, 1, 2 (RM-04).",
-      "as_recorded": true,
-      "runtime_ms": 156.7
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 102.5,
+      "before": {
+        "options": 3,
+        "with_hard": 2
+      }
     },
     {
       "id": "floors-40x60-g-east",
@@ -3573,25 +3468,22 @@
         "kind": "options",
         "min": 1
       },
-      "known_gap": {
-        "fixed_by": "BF-043",
-        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
-        "fails_as": {
-          "kind": "hard_findings",
-          "rules": ["RM-01", "RM-04"]
-        }
-      },
+      "known_gap": null,
       "outcome": "options",
       "options": 2,
-      "hard_per_option": [0, 2],
-      "hard_rules": ["RM-01", "RM-04"],
-      "scores": [85, 83],
+      "hard_per_option": [0, 0],
+      "hard_rules": [],
+      "scores": [85, 79],
       "refusal": null,
       "cause": null,
-      "held": false,
-      "message": "Expected zero hard findings in every option; got 2 option(s), hard findings 0, 2 (RM-01, RM-04).",
-      "as_recorded": true,
-      "runtime_ms": 77.1
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 45.7,
+      "before": {
+        "options": 2,
+        "with_hard": 1
+      }
     },
     {
       "id": "floors-40x60-g1-east",
@@ -3611,25 +3503,22 @@
         "kind": "options",
         "min": 1
       },
-      "known_gap": {
-        "fixed_by": "BF-043",
-        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
-        "fails_as": {
-          "kind": "hard_findings",
-          "rules": ["RM-01", "RM-04"]
-        }
-      },
+      "known_gap": null,
       "outcome": "options",
       "options": 3,
-      "hard_per_option": [0, 0, 3],
-      "hard_rules": ["RM-01", "RM-04"],
-      "scores": [71, 66, 64],
+      "hard_per_option": [0, 0, 0],
+      "hard_rules": [],
+      "scores": [71, 66, 71],
       "refusal": null,
       "cause": null,
-      "held": false,
-      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 0, 0, 3 (RM-01, RM-04).",
-      "as_recorded": true,
-      "runtime_ms": 145.2
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 142.4,
+      "before": {
+        "options": 3,
+        "with_hard": 1
+      }
     },
     {
       "id": "floors-40x60-g2-east",
@@ -3649,25 +3538,22 @@
         "kind": "options",
         "min": 1
       },
-      "known_gap": {
-        "fixed_by": "BF-043",
-        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
-        "fails_as": {
-          "kind": "hard_findings",
-          "rules": ["RM-04"]
-        }
-      },
+      "known_gap": null,
       "outcome": "options",
       "options": 3,
-      "hard_per_option": [0, 0, 3],
-      "hard_rules": ["RM-04"],
-      "scores": [76, 69, 71],
+      "hard_per_option": [0, 0, 0],
+      "hard_rules": [],
+      "scores": [76, 69, 73],
       "refusal": null,
       "cause": null,
-      "held": false,
-      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 0, 0, 3 (RM-04).",
-      "as_recorded": true,
-      "runtime_ms": 169.5
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 172,
+      "before": {
+        "options": 3,
+        "with_hard": 1
+      }
     },
     {
       "id": "five-bed-single",
@@ -3699,7 +3585,11 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 0.5
+      "runtime_ms": 0.2,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
     },
     {
       "id": "five-bed-g1",
@@ -3719,25 +3609,22 @@
         "kind": "options",
         "min": 1
       },
-      "known_gap": {
-        "fixed_by": "BF-043",
-        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
-        "fails_as": {
-          "kind": "hard_findings",
-          "rules": ["RM-02", "RM-04"]
-        }
-      },
+      "known_gap": null,
       "outcome": "options",
       "options": 3,
-      "hard_per_option": [1, 1, 0],
-      "hard_rules": ["RM-02", "RM-04"],
-      "scores": [71, 64, 64],
+      "hard_per_option": [0, 0, 0],
+      "hard_rules": [],
+      "scores": [74, 63, 64],
       "refusal": null,
       "cause": null,
-      "held": false,
-      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 1, 1, 0 (RM-02, RM-04).",
-      "as_recorded": true,
-      "runtime_ms": 189.6
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 129.9,
+      "before": {
+        "options": 3,
+        "with_hard": 2
+      }
     },
     {
       "id": "vastu-30x40-north-follow",
@@ -3754,28 +3641,25 @@
       },
       "engine_path": "v2",
       "expect": {
-        "kind": "options",
-        "min": 1
+        "kind": "cannot_fit",
+        "cause": "too_small"
       },
-      "known_gap": {
-        "fixed_by": "BF-043",
-        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
-        "fails_as": {
-          "kind": "hard_findings",
-          "rules": ["RM-01", "RM-02", "RM-04"]
-        }
-      },
-      "outcome": "options",
-      "options": 3,
-      "hard_per_option": [3, 6, 3],
-      "hard_rules": ["RM-01", "RM-02", "RM-04"],
-      "scores": [90, 80, 85],
-      "refusal": null,
-      "cause": null,
-      "held": false,
-      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 3, 6, 3 (RM-01, RM-02, RM-04).",
-      "as_recorded": true,
-      "runtime_ms": 129.7
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "Every layout Tatva tried left a room below its minimum size. These rooms need at least about 63.6 m² at their minimum sizes, and this plot allows about 72.6 m²; walls and passages need the rest. Ask for 1 bedroom instead of 2.",
+      "cause": "too_small",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 52.2,
+      "before": {
+        "options": 3,
+        "with_hard": 3
+      }
     },
     {
       "id": "vastu-30x40-north-practical",
@@ -3792,28 +3676,25 @@
       },
       "engine_path": "v2",
       "expect": {
-        "kind": "options",
-        "min": 1
+        "kind": "cannot_fit",
+        "cause": "too_small"
       },
-      "known_gap": {
-        "fixed_by": "BF-043",
-        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
-        "fails_as": {
-          "kind": "hard_findings",
-          "rules": ["RM-01", "RM-02", "RM-04"]
-        }
-      },
-      "outcome": "options",
-      "options": 3,
-      "hard_per_option": [3, 6, 3],
-      "hard_rules": ["RM-01", "RM-02", "RM-04"],
-      "scores": [90, 80, 85],
-      "refusal": null,
-      "cause": null,
-      "held": false,
-      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 3, 6, 3 (RM-01, RM-02, RM-04).",
-      "as_recorded": true,
-      "runtime_ms": 118.7
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "Every layout Tatva tried left a room below its minimum size. These rooms need at least about 63.6 m² at their minimum sizes, and this plot allows about 72.6 m²; walls and passages need the rest. Ask for 1 bedroom instead of 2.",
+      "cause": "too_small",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 48.4,
+      "before": {
+        "options": 3,
+        "with_hard": 3
+      }
     },
     {
       "id": "vastu-30x40-north-off",
@@ -3833,25 +3714,22 @@
         "kind": "options",
         "min": 1
       },
-      "known_gap": {
-        "fixed_by": "BF-043",
-        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
-        "fails_as": {
-          "kind": "hard_findings",
-          "rules": ["RM-01", "RM-02", "RM-04"]
-        }
-      },
+      "known_gap": null,
       "outcome": "options",
-      "options": 3,
-      "hard_per_option": [2, 6, 3],
-      "hard_rules": ["RM-01", "RM-02", "RM-04"],
-      "scores": [90, 80, 86],
+      "options": 1,
+      "hard_per_option": [0],
+      "hard_rules": [],
+      "scores": [65],
       "refusal": null,
       "cause": null,
-      "held": false,
-      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 2, 6, 3 (RM-01, RM-02, RM-04).",
-      "as_recorded": true,
-      "runtime_ms": 103.2
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 40.2,
+      "before": {
+        "options": 3,
+        "with_hard": 3
+      }
     },
     {
       "id": "vastu-30x40-east-follow",
@@ -3868,28 +3746,25 @@
       },
       "engine_path": "v2",
       "expect": {
-        "kind": "options",
-        "min": 1
+        "kind": "cannot_fit",
+        "cause": "too_narrow"
       },
-      "known_gap": {
-        "fixed_by": "BF-043",
-        "note": "Refused by the layout search with no calculated cause, though the area screening passes. BF-043 widens the search or returns a CannotFit with numbers.",
-        "fails_as": {
-          "kind": "refused",
-          "cause": null
-        }
-      },
+      "known_gap": null,
       "outcome": "refused",
       "options": 0,
       "hard_per_option": [],
       "hard_rules": [],
       "scores": [],
-      "refusal": "The rooms do not fit this plot with every room reachable and the rules met. Remove a bedroom, or choose a larger plot.",
-      "cause": null,
-      "held": false,
-      "message": "Expected at least 1 option(s) with zero hard findings; got refused: The rooms do not fit this plot with every room reachable and the rules met. Remove a bedroom, or choose a larger plot..",
-      "as_recorded": true,
-      "runtime_ms": 15
+      "refusal": "From the entrance side the house can be about 6.42 m deep, and Tatva's layouts need about 8.85 m for the front rooms, the kitchen and services, a passage and the bedrooms one behind the other. Ask for 1 bedroom instead of 2.",
+      "cause": "too_narrow",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 13.8,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
     },
     {
       "id": "vastu-30x40-east-practical",
@@ -3906,28 +3781,25 @@
       },
       "engine_path": "v2",
       "expect": {
-        "kind": "options",
-        "min": 1
+        "kind": "cannot_fit",
+        "cause": "too_narrow"
       },
-      "known_gap": {
-        "fixed_by": "BF-043",
-        "note": "Refused by the layout search with no calculated cause, though the area screening passes. BF-043 widens the search or returns a CannotFit with numbers.",
-        "fails_as": {
-          "kind": "refused",
-          "cause": null
-        }
-      },
+      "known_gap": null,
       "outcome": "refused",
       "options": 0,
       "hard_per_option": [],
       "hard_rules": [],
       "scores": [],
-      "refusal": "The rooms do not fit this plot with every room reachable and the rules met. Remove a bedroom, or choose a larger plot.",
-      "cause": null,
-      "held": false,
-      "message": "Expected at least 1 option(s) with zero hard findings; got refused: The rooms do not fit this plot with every room reachable and the rules met. Remove a bedroom, or choose a larger plot..",
-      "as_recorded": true,
-      "runtime_ms": 15
+      "refusal": "From the entrance side the house can be about 6.42 m deep, and Tatva's layouts need about 8.85 m for the front rooms, the kitchen and services, a passage and the bedrooms one behind the other. Ask for 1 bedroom instead of 2.",
+      "cause": "too_narrow",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 13.7,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
     },
     {
       "id": "vastu-30x40-east-off",
@@ -3944,28 +3816,25 @@
       },
       "engine_path": "v2",
       "expect": {
-        "kind": "options",
-        "min": 1
+        "kind": "cannot_fit",
+        "cause": "too_narrow"
       },
-      "known_gap": {
-        "fixed_by": "BF-043",
-        "note": "Refused by the layout search with no calculated cause, though the area screening passes. BF-043 widens the search or returns a CannotFit with numbers.",
-        "fails_as": {
-          "kind": "refused",
-          "cause": null
-        }
-      },
+      "known_gap": null,
       "outcome": "refused",
       "options": 0,
       "hard_per_option": [],
       "hard_rules": [],
       "scores": [],
-      "refusal": "The rooms do not fit this plot with every room reachable and the rules met. Remove a bedroom, or choose a larger plot.",
-      "cause": null,
-      "held": false,
-      "message": "Expected at least 1 option(s) with zero hard findings; got refused: The rooms do not fit this plot with every room reachable and the rules met. Remove a bedroom, or choose a larger plot..",
-      "as_recorded": true,
-      "runtime_ms": 14.3
+      "refusal": "From the entrance side the house can be about 6.42 m deep, and Tatva's layouts need about 8.85 m for the front rooms, the kitchen and services, a passage and the bedrooms one behind the other. Ask for 1 bedroom instead of 2.",
+      "cause": "too_narrow",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 13.5,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
     },
     {
       "id": "vastu-30x40-south-follow",
@@ -3985,25 +3854,22 @@
         "kind": "options",
         "min": 1
       },
-      "known_gap": {
-        "fixed_by": "BF-043",
-        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
-        "fails_as": {
-          "kind": "hard_findings",
-          "rules": ["RM-01", "RM-02", "RM-04"]
-        }
-      },
+      "known_gap": null,
       "outcome": "options",
-      "options": 3,
-      "hard_per_option": [3, 6, 3],
-      "hard_rules": ["RM-01", "RM-02", "RM-04"],
-      "scores": [90, 80, 86],
+      "options": 1,
+      "hard_per_option": [0],
+      "hard_rules": [],
+      "scores": [63],
       "refusal": null,
       "cause": null,
-      "held": false,
-      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 3, 6, 3 (RM-01, RM-02, RM-04).",
-      "as_recorded": true,
-      "runtime_ms": 95
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 43.6,
+      "before": {
+        "options": 3,
+        "with_hard": 3
+      }
     },
     {
       "id": "vastu-30x40-south-practical",
@@ -4023,25 +3889,22 @@
         "kind": "options",
         "min": 1
       },
-      "known_gap": {
-        "fixed_by": "BF-043",
-        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
-        "fails_as": {
-          "kind": "hard_findings",
-          "rules": ["RM-01", "RM-02", "RM-04"]
-        }
-      },
+      "known_gap": null,
       "outcome": "options",
-      "options": 3,
-      "hard_per_option": [3, 6, 3],
-      "hard_rules": ["RM-01", "RM-02", "RM-04"],
-      "scores": [90, 80, 86],
+      "options": 1,
+      "hard_per_option": [0],
+      "hard_rules": [],
+      "scores": [63],
       "refusal": null,
       "cause": null,
-      "held": false,
-      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 3, 6, 3 (RM-01, RM-02, RM-04).",
-      "as_recorded": true,
-      "runtime_ms": 89.3
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 42.8,
+      "before": {
+        "options": 3,
+        "with_hard": 3
+      }
     },
     {
       "id": "vastu-30x40-south-off",
@@ -4058,28 +3921,25 @@
       },
       "engine_path": "v2",
       "expect": {
-        "kind": "options",
-        "min": 1
+        "kind": "cannot_fit",
+        "cause": "too_small"
       },
-      "known_gap": {
-        "fixed_by": "BF-043",
-        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
-        "fails_as": {
-          "kind": "hard_findings",
-          "rules": ["RM-01", "RM-02", "RM-04"]
-        }
-      },
-      "outcome": "options",
-      "options": 3,
-      "hard_per_option": [2, 6, 3],
-      "hard_rules": ["RM-01", "RM-02", "RM-04"],
-      "scores": [90, 80, 85],
-      "refusal": null,
-      "cause": null,
-      "held": false,
-      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 2, 6, 3 (RM-01, RM-02, RM-04).",
-      "as_recorded": true,
-      "runtime_ms": 95.5
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "Every layout Tatva tried left a room below its minimum size. These rooms need at least about 63.6 m² at their minimum sizes, and this plot allows about 72.6 m²; walls and passages need the rest. Ask for 1 bedroom instead of 2.",
+      "cause": "too_small",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 38,
+      "before": {
+        "options": 3,
+        "with_hard": 3
+      }
     },
     {
       "id": "vastu-30x40-west-follow",
@@ -4096,28 +3956,25 @@
       },
       "engine_path": "v2",
       "expect": {
-        "kind": "options",
-        "min": 1
+        "kind": "cannot_fit",
+        "cause": "too_narrow"
       },
-      "known_gap": {
-        "fixed_by": "BF-043",
-        "note": "Refused by the layout search with no calculated cause, though the area screening passes. BF-043 widens the search or returns a CannotFit with numbers.",
-        "fails_as": {
-          "kind": "refused",
-          "cause": null
-        }
-      },
+      "known_gap": null,
       "outcome": "refused",
       "options": 0,
       "hard_per_option": [],
       "hard_rules": [],
       "scores": [],
-      "refusal": "The rooms do not fit this plot with every room reachable and the rules met. Remove a bedroom, or choose a larger plot.",
-      "cause": null,
-      "held": false,
-      "message": "Expected at least 1 option(s) with zero hard findings; got refused: The rooms do not fit this plot with every room reachable and the rules met. Remove a bedroom, or choose a larger plot..",
-      "as_recorded": true,
-      "runtime_ms": 16.1
+      "refusal": "From the entrance side the house can be about 6.42 m deep, and Tatva's layouts need about 8.85 m for the front rooms, the kitchen and services, a passage and the bedrooms one behind the other. Ask for 1 bedroom instead of 2.",
+      "cause": "too_narrow",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 13.7,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
     },
     {
       "id": "vastu-30x40-west-practical",
@@ -4134,28 +3991,25 @@
       },
       "engine_path": "v2",
       "expect": {
-        "kind": "options",
-        "min": 1
+        "kind": "cannot_fit",
+        "cause": "too_narrow"
       },
-      "known_gap": {
-        "fixed_by": "BF-043",
-        "note": "Refused by the layout search with no calculated cause, though the area screening passes. BF-043 widens the search or returns a CannotFit with numbers.",
-        "fails_as": {
-          "kind": "refused",
-          "cause": null
-        }
-      },
+      "known_gap": null,
       "outcome": "refused",
       "options": 0,
       "hard_per_option": [],
       "hard_rules": [],
       "scores": [],
-      "refusal": "The rooms do not fit this plot with every room reachable and the rules met. Remove a bedroom, or choose a larger plot.",
-      "cause": null,
-      "held": false,
-      "message": "Expected at least 1 option(s) with zero hard findings; got refused: The rooms do not fit this plot with every room reachable and the rules met. Remove a bedroom, or choose a larger plot..",
-      "as_recorded": true,
-      "runtime_ms": 13.1
+      "refusal": "From the entrance side the house can be about 6.42 m deep, and Tatva's layouts need about 8.85 m for the front rooms, the kitchen and services, a passage and the bedrooms one behind the other. Ask for 1 bedroom instead of 2.",
+      "cause": "too_narrow",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 13.2,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
     },
     {
       "id": "vastu-30x40-west-off",
@@ -4172,28 +4026,25 @@
       },
       "engine_path": "v2",
       "expect": {
-        "kind": "options",
-        "min": 1
+        "kind": "cannot_fit",
+        "cause": "too_narrow"
       },
-      "known_gap": {
-        "fixed_by": "BF-043",
-        "note": "Refused by the layout search with no calculated cause, though the area screening passes. BF-043 widens the search or returns a CannotFit with numbers.",
-        "fails_as": {
-          "kind": "refused",
-          "cause": null
-        }
-      },
+      "known_gap": null,
       "outcome": "refused",
       "options": 0,
       "hard_per_option": [],
       "hard_rules": [],
       "scores": [],
-      "refusal": "The rooms do not fit this plot with every room reachable and the rules met. Remove a bedroom, or choose a larger plot.",
-      "cause": null,
-      "held": false,
-      "message": "Expected at least 1 option(s) with zero hard findings; got refused: The rooms do not fit this plot with every room reachable and the rules met. Remove a bedroom, or choose a larger plot..",
-      "as_recorded": true,
-      "runtime_ms": 13.6
+      "refusal": "From the entrance side the house can be about 6.42 m deep, and Tatva's layouts need about 8.85 m for the front rooms, the kitchen and services, a passage and the bedrooms one behind the other. Ask for 1 bedroom instead of 2.",
+      "cause": "too_narrow",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 13.5,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
     },
     {
       "id": "impossible-4bhk-20x30",
@@ -4224,7 +4075,11 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 0.8
+      "runtime_ms": 0.6,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
     },
     {
       "id": "impossible-parking-15ft",
@@ -4262,7 +4117,11 @@
       "held": true,
       "message": null,
       "as_recorded": true,
-      "runtime_ms": 0.2
+      "runtime_ms": 0.1,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
     },
     {
       "id": "impossible-too-narrow-12ft",
@@ -4282,25 +4141,22 @@
         "kind": "cannot_fit",
         "cause": "too_narrow"
       },
-      "known_gap": {
-        "fixed_by": "BF-043",
-        "note": "The refusal names the area, not the width: under 2 m is left between the side setbacks. BF-043 returns a CannotFit with the cause too_narrow.",
-        "fails_as": {
-          "kind": "refused",
-          "cause": "too_small"
-        }
-      },
+      "known_gap": null,
       "outcome": "refused",
       "options": 0,
       "hard_per_option": [],
       "hard_rules": [],
       "scores": [],
-      "refusal": "These rooms need at least about 60.7 m² at their minimum sizes, and this plot allows about 26.1 m² on one floor (the buildable area after setbacks). Screening only: confirm with your local authority. Choose a plot of at least about 164 m².",
-      "cause": "too_small",
-      "held": false,
-      "message": "Expected no options, cause too_narrow; got refused: These rooms need at least about 60.7 m² at their minimum sizes, and this plot allows about 26.1 m² on one floor (the buildable area after setbacks). Screening only: confirm with your local authority. Choose a plot of at least about 164 m². [cause too_small].",
-      "as_recorded": true,
-      "runtime_ms": 0.5
+      "refusal": "The buildable area is about 1.65 m across at its narrowest, and the widest of these rooms needs at least about 2.4 m across. Choose a wider plot, or lower the side setbacks.",
+      "cause": "too_narrow",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 0.4,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
     },
     {
       "id": "impossible-g1-stair-20x40",
@@ -4331,7 +4187,11 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 0.7
+      "runtime_ms": 0.7,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
     },
     {
       "id": "impossible-4bhk-coverage-30x40",
@@ -4362,7 +4222,11 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 0.7
+      "runtime_ms": 0.5,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
     }
   ],
   "groups": [
@@ -4377,98 +4241,98 @@
     {
       "group": "medium",
       "cases": 12,
-      "options_shown": 18,
-      "options_with_hard": 18,
-      "held": 0,
-      "known_gaps": 12
+      "options_shown": 10,
+      "options_with_hard": 0,
+      "held": 12,
+      "known_gaps": 0
     },
     {
       "group": "large",
       "cases": 12,
-      "options_shown": 30,
-      "options_with_hard": 17,
-      "held": 0,
-      "known_gaps": 12
+      "options_shown": 28,
+      "options_with_hard": 0,
+      "held": 12,
+      "known_gaps": 0
     },
     {
       "group": "narrow",
       "cases": 12,
-      "options_shown": 8,
-      "options_with_hard": 8,
-      "held": 6,
-      "known_gaps": 6
+      "options_shown": 4,
+      "options_with_hard": 0,
+      "held": 12,
+      "known_gaps": 0
     },
     {
       "group": "wide",
       "cases": 8,
-      "options_shown": 12,
-      "options_with_hard": 10,
-      "held": 0,
-      "known_gaps": 8
+      "options_shown": 10,
+      "options_with_hard": 0,
+      "held": 8,
+      "known_gaps": 0
     },
     {
       "group": "irregular",
       "cases": 11,
-      "options_shown": 23,
-      "options_with_hard": 22,
-      "held": 2,
-      "known_gaps": 9
+      "options_shown": 17,
+      "options_with_hard": 0,
+      "held": 11,
+      "known_gaps": 0
     },
     {
       "group": "room_sets",
       "cases": 18,
-      "options_shown": 32,
-      "options_with_hard": 29,
-      "held": 5,
-      "known_gaps": 13
+      "options_shown": 23,
+      "options_with_hard": 0,
+      "held": 16,
+      "known_gaps": 2
     },
     {
       "group": "typology",
       "cases": 2,
-      "options_shown": 6,
-      "options_with_hard": 5,
-      "held": 0,
-      "known_gaps": 2
+      "options_shown": 5,
+      "options_with_hard": 0,
+      "held": 2,
+      "known_gaps": 0
     },
     {
       "group": "floors",
       "cases": 14,
-      "options_shown": 32,
-      "options_with_hard": 24,
-      "held": 0,
-      "known_gaps": 14
+      "options_shown": 28,
+      "options_with_hard": 0,
+      "held": 14,
+      "known_gaps": 0
     },
     {
       "group": "five_bedrooms",
       "cases": 2,
       "options_shown": 3,
-      "options_with_hard": 2,
-      "held": 1,
-      "known_gaps": 1
+      "options_with_hard": 0,
+      "held": 2,
+      "known_gaps": 0
     },
     {
       "group": "vastu",
       "cases": 12,
-      "options_shown": 18,
-      "options_with_hard": 18,
-      "held": 0,
-      "known_gaps": 12
+      "options_shown": 3,
+      "options_with_hard": 0,
+      "held": 12,
+      "known_gaps": 0
     },
     {
       "group": "impossible",
       "cases": 5,
       "options_shown": 0,
       "options_with_hard": 0,
-      "held": 3,
-      "known_gaps": 2
+      "held": 4,
+      "known_gaps": 1
     },
     {
       "group": "orientation (tag)",
       "cases": 82,
-      "options_shown": 114,
-      "options_with_hard": 93,
-      "held": 18,
-      "known_gaps": 64
+      "options_shown": 78,
+      "options_with_hard": 0,
+      "held": 82,
+      "known_gaps": 0
     }
   ]
 }

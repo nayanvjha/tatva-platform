@@ -14,12 +14,14 @@ import { CONV_COPY as C } from './copy';
 import styles from './conversation.module.css';
 import { type ConversationDraft, writeDraft } from './draft-store';
 import { type Interpret, ruleInterpret, startRequirements } from './interpret';
+import { emptyFlow } from './requirement-flow';
 
 /**
  * BF-020: the conversation screen before a plan exists: the empty plan area ("Your plan will
  * appear here") with the conversation beside it (panel), over it (drawer) or below it (sheet).
- * The draft (turns and requirements) is kept on this device through `draft-store.ts` after every
- * change; when storage is blocked or full, it lasts for this visit and says so once.
+ * The draft (turns, requirements and, from BF-021, the requirement flow) is kept on this device
+ * through `draft-store.ts` after every change, so a reload resumes at the same question; when
+ * storage is blocked or full, it lasts for this visit and says so once.
  */
 export function ConversationScreen({
   draft: initialDraft,
@@ -28,6 +30,7 @@ export function ConversationScreen({
   onBack,
   onConfirm,
   interpret = ruleInterpret,
+  onUpload,
 }: {
   draft: ConversationDraft;
   initialText: string | null;
@@ -35,6 +38,8 @@ export function ConversationScreen({
   onBack: () => void;
   onConfirm: (draft: ConversationDraft) => Promise<ConfirmOutcome>;
   interpret?: Interpret;
+  /** BF-021: "Upload a plan I have" when the plot is not known (the existing upload). */
+  onUpload?: () => void;
 }) {
   const layout = useConversationLayout();
   const [draft, setDraft] = useState<ConversationDraft>(initialDraft);
@@ -80,6 +85,9 @@ export function ConversationScreen({
           mode={mode}
           initialText={initialText}
           onRequirements={(next) => save({ requirements: next })}
+          flow={draft.flow ?? emptyFlow()}
+          onFlow={(flow) => save({ flow })}
+          onUpload={onUpload}
           onConfirm={() => onConfirm(latest.current)}
         />
       </div>

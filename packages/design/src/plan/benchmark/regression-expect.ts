@@ -1,46 +1,30 @@
 import type { PlanFinding } from '@tatva/contracts';
 import type { CannotFitCause } from '../cannot-fit';
-import { HARD_RULE_IDS, isHardFinding as isHardSiteFinding } from '../hard-checks';
+import { HARD_ROOM_MINIMUM_RULE_IDS, HARD_SITE_RULE_IDS, isHardFinding } from '../hard-checks';
 
 /**
- * What the plan generator regression set (BF-041) counts as a hard finding, in one place
- * (D-BF-0410). `09` section 4.2 lists the hard checks of the Phase 04 end state; this is the part
- * of that list the plan checks raise today. BF-042 moved the hard site limits into the engine
- * (`plan/hard-checks.ts`, D-BF-0422): the generators never show an option with one, and this list
- * calls the engine's `isHardFinding` for them, so there is one list. BF-043 moves the rest.
- *
- * Hard today:
- * - any finding with severity `error` (rooms not closed, walls on top of each other, an opening
- *   that does not fit its wall, overlapping rooms);
- * - `PL-GEO-04`: a room that cannot be reached through doors from the main door (this also covers
- *   an upper floor with no stair);
- * - `PL-SITE-01` to `PL-SITE-04` as a warning: outside the buildable area, coverage over the
- *   limit, FAR over the limit, height or floors over the limit. The `info` form (a check skipped
- *   because two rules could apply) is not a broken limit and is not hard;
- * - `RM-01`, `RM-02`, `RM-04` with basis `regulation`: a room under its minimum area or width.
- *
- * Everything else (light and air, guidelines, Vastu, preferences) is soft: it ranks and explains,
- * and never removes an option.
+ * What the plan generator regression set (BF-041) counts as a hard finding (D-BF-0410). BF-043
+ * completed the engine's hard class (`plan/hard-checks.ts`, `09` section 4.2), so this file now
+ * calls the engine's `isHardFinding`: there is one list in code. Hard: any `error`; `PL-GEO-04`
+ * (a room no door path reaches, or an upper floor no stair reaches); `PL-SITE-01` to `PL-SITE-04`
+ * as a warning; `RM-01`, `RM-02`, `RM-04` with basis `regulation`; the engine-only `PL-GEN-STAIR`
+ * and `PL-GEN-ADJ`. Everything else (light and air, guidelines, Vastu, preferences) is soft.
  */
 
 /** The hard site limits, from the engine (BF-042). */
-export const HARD_SITE_RULES: readonly string[] = HARD_RULE_IDS;
-export const HARD_ROOM_MINIMUM_RULES: readonly string[] = ['RM-01', 'RM-02', 'RM-04'];
+export const HARD_SITE_RULES: readonly string[] = HARD_SITE_RULE_IDS;
+export const HARD_ROOM_MINIMUM_RULES: readonly string[] = HARD_ROOM_MINIMUM_RULE_IDS;
 
-/** True when the finding is hard for the regression set (see the list above). */
+/** True when the finding is hard: the engine's `isHardFinding` (BF-043). */
 export function isRegressionHard(f: Pick<PlanFinding, 'rule_id' | 'severity' | 'basis'>): boolean {
-  if (f.severity === 'error') return true;
-  if (f.rule_id === 'PL-GEO-04') return true;
-  if (isHardSiteFinding(f)) return true;
-  if (HARD_ROOM_MINIMUM_RULES.includes(f.rule_id)) return f.basis === 'regulation';
-  return false;
+  return isHardFinding(f);
 }
 
-/** The findings that are hard (D-BF-0410). */
+/** The findings that are hard (D-BF-0410, the engine's list since BF-043). */
 export function hardFindingsOf<T extends Pick<PlanFinding, 'rule_id' | 'severity' | 'basis'>>(
   findings: readonly T[],
 ): T[] {
-  return findings.filter(isRegressionHard);
+  return findings.filter(isHardFinding);
 }
 
 /**

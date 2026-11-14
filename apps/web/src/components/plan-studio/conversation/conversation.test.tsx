@@ -21,6 +21,7 @@ import {
 import { ruleInterpretNow } from './interpret';
 import { startRequirements } from './interpret';
 import { Harness, RESULTS, TEXTS, turnsFor } from './test-fixtures';
+import { emptyFlow } from './requirement-flow';
 import { initialTurnState } from './turn-machine';
 
 /** BF-020: the conversation shell, read by accessible names and visible text. */
@@ -115,11 +116,14 @@ describe('sending (BF-020 requirements 6, 10)', () => {
     type('A 3BHK house on a 30 by 40 feet plot, east facing');
     click(C['conv.send']);
     await flush();
+    // BF-021: the understanding card, then the first missing essential (floors) as a question.
     const replies = tatvaMessages();
-    expect(replies).toHaveLength(1);
+    expect(replies).toHaveLength(2);
     expect(replies[0]!.textContent).toContain(C['understanding.title']);
-    expect(replies[0]!.textContent).toContain('3 bedrooms');
+    expect(replies[0]!.textContent).toContain('Bedrooms: 3');
     expect(replies[0]!.textContent).toContain(HONESTY_LABELS.ruleReader);
+    expect(replies[1]!.textContent).toContain('How many floors would you like?');
+    expect(replies[1]!.textContent).toContain(HONESTY_LABELS.ruleReader);
   });
 
   it('says it could not understand, with the home examples as chips', async () => {
@@ -202,8 +206,9 @@ describe('errors and cancel (BF-020 section 14)', () => {
     click(C['common.retry']);
     await flush();
     expect(interpret).toHaveBeenLastCalledWith('A 3BHK house', expect.anything());
-    expect(tatvaMessages()).toHaveLength(1);
-    expect(host.querySelector('section')!.getAttribute('data-status')).toBe('confirming');
+    // BF-021: the card, then the plot question (the machine's `ask`).
+    expect(tatvaMessages()).toHaveLength(2);
+    expect(host.querySelector('section')!.getAttribute('data-status')).toBe('asking');
     expect(button(C['common.retry'])).toBeNull();
   });
 
@@ -232,6 +237,8 @@ describe('errors and cancel (BF-020 section 14)', () => {
         initial={turnsFor('requirements')}
         initialState={{ ...initialTurnState(), status: 'confirming' }}
         onConfirm={onConfirm}
+        confirmGenerates
+        flow={{ ...emptyFlow(), confirmed: true, readySaid: true }}
       />,
     );
     click(C['understanding.go']);
@@ -281,7 +288,8 @@ describe('keeping turns on this device (BF-020 requirement 7)', () => {
       host.querySelector('form')!.requestSubmit();
     });
     await flush();
-    expect(tatvaMessages()).toHaveLength(1);
+    // BF-021: the card, then the floors question.
+    expect(tatvaMessages()).toHaveLength(2);
     expect(host.textContent).toContain(C['conv.plan_empty']);
     unmount();
 
@@ -290,7 +298,7 @@ describe('keeping turns on this device (BF-020 requirement 7)', () => {
     click(C['home.continue_draft']);
     await flush();
     expect(log().textContent).toContain('A 3BHK house on a 30 by 40 feet plot');
-    expect(tatvaMessages()).toHaveLength(1);
+    expect(tatvaMessages()).toHaveLength(2);
     // The draft holds the requirements read so far, and never the mode.
     const raw = window.localStorage.getItem(DRAFT_KEY)!;
     expect(raw).not.toContain('"mode"');
@@ -335,7 +343,7 @@ describe('keeping turns on this device (BF-020 requirement 7)', () => {
     await flush();
     expect(host.textContent).toContain(C['conv.not_saved']);
     expect(host.textContent.split(C['conv.not_saved'])).toHaveLength(2);
-    expect(tatvaMessages()).toHaveLength(1);
+    expect(tatvaMessages()).toHaveLength(2);
     setItem.mockRestore();
   });
 

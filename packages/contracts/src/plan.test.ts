@@ -25,6 +25,8 @@ import {
   SavePlan,
   GeneratePlanRequest,
   GeneratePlanResult,
+  PlanCannotFit,
+  PlanGeneratorStamp,
   PlanSite,
   PlanVariant,
   isSimpleRing,
@@ -1055,6 +1057,83 @@ describe('DS-051 home kinds and Vastu preference choices (additive)', () => {
       expect(PlanBrief.safeParse({ ...brief, vastu_preferences: [bad] }).success, bad).toBe(false);
     expect(
       PlanBrief.safeParse({ ...brief, vastu_preferences: Array(21).fill('PL-VASTU-01') }).success,
+    ).toBe(false);
+  });
+});
+
+describe('BF-043 generator stamp and cannot fit (0.77.0)', () => {
+  it('planOrigin takes an optional generator stamp, strict', () => {
+    const plan = v2();
+    expect(PlanScene.safeParse(plan).success).toBe(true);
+    const stamped = {
+      ...plan,
+      origin: {
+        kind: 'generated',
+        variant: 'v2:A',
+        seed: 1,
+        edited: false,
+        generator: { engine: 'v2-mf', version: '2.1.0' },
+      },
+    };
+    expect(PlanScene.safeParse(stamped).success).toBe(true);
+    const bad = (generator: unknown) =>
+      PlanScene.safeParse({ ...stamped, origin: { ...stamped.origin, generator } }).success;
+    expect(bad({ engine: 'gpt', version: '2.1.0' })).toBe(false);
+    expect(bad({ engine: 'v2', version: 'latest' })).toBe(false);
+    expect(bad({ engine: 'v2', version: '2.1.0', model: 'x' })).toBe(false);
+    expect(PlanGeneratorStamp.safeParse({ engine: 'v1', version: '2.1.0' }).success).toBe(true);
+  });
+
+  const cf = {
+    cause: 'too_small',
+    numbers: { need_mm2: 60_685_000, available_mm2: 26_070_000 },
+    limit: { kind: 'coverage', value: 65, basis: 'guideline', source: 'National guidance' },
+    relax_suggestions: [
+      {
+        kind: 'fewer_bedrooms',
+        label: 'Ask for 2 bedrooms instead of 3.',
+        brief_patch: { bedrooms: 2, bathrooms: 2 },
+      },
+      {
+        kind: 'larger_plot',
+        label: 'Choose a plot of at least about 164 m².',
+        brief_patch: {},
+        min_plot_m2: 164,
+      },
+    ],
+  };
+
+  it('PlanCannotFit takes every cause, numbers and relax suggestions; unknown keys refused', () => {
+    expect(PlanCannotFit.safeParse(cf).success).toBe(true);
+    for (const cause of [
+      'too_small',
+      'too_narrow',
+      'rule_cap',
+      'shape_unsupported',
+      'stair_no_space',
+      'too_long',
+      'engine_error',
+    ])
+      expect(PlanCannotFit.safeParse({ ...cf, cause }).success).toBe(true);
+    expect(PlanCannotFit.safeParse({ ...cf, cause: 'no_reason' }).success).toBe(false);
+    expect(PlanCannotFit.safeParse({ ...cf, extra: 1 }).success).toBe(false);
+    expect(PlanCannotFit.safeParse({ ...cf, numbers: { need_mm2: 'big' } }).success).toBe(false);
+    expect(
+      PlanCannotFit.safeParse({
+        ...cf,
+        relax_suggestions: [{ kind: 'fewer_bedrooms', label: 'x', brief_patch: { home: 'flat' } }],
+      }).success,
+    ).toBe(false);
+  });
+
+  it('GeneratePlanResult takes an optional cannot_fit', () => {
+    expect(
+      GeneratePlanResult.safeParse({ variants: [], refused: 'Does not fit.', cannot_fit: cf })
+        .success,
+    ).toBe(true);
+    expect(
+      GeneratePlanResult.safeParse({ variants: [], refused: null, cannot_fit: { cause: 'x' } })
+        .success,
     ).toBe(false);
   });
 });

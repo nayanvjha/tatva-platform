@@ -352,3 +352,131 @@
   background: transparent;
   color: var(--tv-action-tertiary-text);
 }
+
+/* ---------- BF-021: the understanding card and the question card ---------- */
+.ucard {
+  display: grid;
+  gap: var(--tv-space-8);
+}
+.ulines {
+  display: grid;
+  gap: var(--tv-space-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.uline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--tv-space-4) var(--tv-space-8);
+  padding-bottom: var(--tv-space-8);
+  border-bottom: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  font-size: var(--tv-type-body-size);
+  line-height: var(--tv-type-body-line);
+}
+.uline:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+.utext {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.badge {
+  padding: 0 var(--tv-space-8);
+  border-radius: var(--tv-radius-xs);
+  font-size: var(--tv-type-caption-size);
+  font-weight: var(--tv-font-weight-medium);
+  line-height: var(--tv-type-caption-line);
+  white-space: nowrap;
+}
+.badgeSaid {
+  background: var(--tv-status-success-bg);
+  color: var(--tv-status-success-text);
+}
+.badgeAssumed {
+  background: var(--tv-status-info-bg);
+  color: var(--tv-status-info-text);
+}
+.badgeUnknown {
+  background: var(--tv-status-neutral-bg);
+  color: var(--tv-status-neutral-text);
+}
+.uquote {
+  flex-basis: 100%;
+  color: var(--tv-text-secondary);
+  font-size: var(--tv-type-small-size);
+  line-height: var(--tv-type-small-line);
+}
+.qcard {
+  display: grid;
+  gap: var(--tv-space-12);
+}
+.qtext {
+  margin: 0;
+  font-size: var(--tv-type-body-size);
+  font-weight: var(--tv-font-weight-medium);
+  line-height: var(--tv-type-body-line);
+}
+.qtext:focus-visible {
+  outline: var(--tv-border-width-focus) solid var(--tv-focus-ring);
+  outline-offset: var(--tv-border-width-focus);
+}
+/* Two options per row, so four fit on a 375 wide phone in two rows. */
+.qoptions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--tv-space-8);
+}
+.qoption {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: var(--tv-space-4);
+  min-height: var(--tv-target-min);
+  padding: var(--tv-space-8);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-control);
+  border-radius: var(--tv-radius-ctl);
+  background: var(--tv-surface-card);
+  color: var(--tv-text-primary);
+  font: inherit;
+  font-size: var(--tv-type-small-size);
+  line-height: var(--tv-type-small-line);
+  text-align: center;
+  cursor: pointer;
+}
+.qoption:hover:not(:disabled) {
+  border-color: var(--tv-border-selected);
+}
+.qoption:focus-visible {
+  outline: var(--tv-border-width-focus) solid var(--tv-focus-ring);
+  outline-offset: var(--tv-border-width-focus);
+}
+.qoption:disabled {
+  color: var(--tv-text-disabled);
+  cursor: not-allowed;
+}
+/* Drawings at most 64 px (4rem); 3rem keeps two rows of four options short on a phone. */
+.picture {
+  width: 3rem;
+  max-width: 4rem;
+  height: 3rem;
+  color: var(--tv-text-secondary);
+}
+.qtype {
+  display: grid;
+  gap: var(--tv-space-8);
+}
+.qerror {
+  margin: 0;
+  color: var(--tv-status-danger-text);
+  font-size: var(--tv-type-small-size);
+  line-height: var(--tv-type-small-line);
+}
+.qanswer {
+  margin: 0;
+  color: var(--tv-text-secondary);
+  font-size: var(--tv-type-small-size);
+  line-height: var(--tv-type-small-line);
+}

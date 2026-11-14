@@ -2,6 +2,7 @@ import type { InterpretResult, PlanConversationTurn } from '@tatva/contracts';
 import { useState } from 'react';
 import { Conversation, type ConversationLayout } from './Conversation';
 import { type Interpret, ruleInterpret, startRequirements } from './interpret';
+import type { RequirementFlowDraft } from './requirement-flow';
 import type { TurnState } from './turn-machine';
 
 /** BF-020 test fixtures: one Tatva reply of every `InterpretResult` kind, on the rule path. */
@@ -71,12 +72,16 @@ export function Harness({
   layout = 'panel',
   initialState,
   onConfirm,
+  confirmGenerates,
+  flow,
 }: {
   interpret?: Interpret;
   initial?: PlanConversationTurn[];
   layout?: ConversationLayout;
   initialState?: TurnState;
   onConfirm?: () => Promise<'generated' | 'cancelled' | 'failed'>;
+  confirmGenerates?: boolean;
+  flow?: RequirementFlowDraft;
 }) {
   const [turns, setTurns] = useState(initial);
   return (
@@ -89,6 +94,8 @@ export function Harness({
       mode="simple"
       initialState={initialState}
       onConfirm={onConfirm}
+      confirmGenerates={confirmGenerates}
+      flow={flow}
     />
   );
 }

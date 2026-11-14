@@ -1,4 +1,5 @@
 import type { PlanBrief } from '@tatva/contracts';
+import { type NetMinimum, netMinimumMiss } from './net-minimums';
 import type { Point } from '../../geometry';
 import { interiorPoint } from '../analyse';
 import { activeVastuPreferences, PASSAGE_MM, WALL_TYPES } from '../india';
@@ -39,6 +40,9 @@ import { type Frame, type StrategyKey, toWorld, zoneRooms } from './zoning';
 export const SEARCH_BUDGET = 360;
 /** How many ranked layouts per strategy are kept for building and checking. */
 export const KEEP = 12;
+/** BF-043 (D-BF-0431): ranked layouts tried per strategy when the hard check hook is on (room
+ * minimums now remove candidates, so more are tried before a strategy gives up). A tuning value. */
+export const KEEP_HARD = 24;
 const STEP = 50;
 const snap = (v: number) => Math.round(v / STEP) * STEP;
 const P = PASSAGE_MM;
@@ -67,6 +71,9 @@ export interface LayoutCtx {
   doorSegs?: ReadonlyMap<string, readonly [Point, Point][]>;
   /** DS-021: added to a layout's score when ranking (wet rooms over the floor below). */
   bias?: (cells: Cell[]) => number;
+  /** BF-043: regulation minimums inside the walls, by room id; a layout whose room cannot meet
+   * one is dropped before ranking (only with the hard check hook). */
+  netMin?: ReadonlyMap<string, NetMinimum>;
 }
 
 export interface Candidate {
@@ -786,6 +793,8 @@ function evaluate(
     const r = ctx.p.rooms.find((x) => x.id === id)!;
     if (area < r.min_area_mm2 * 0.6) return null;
     if (Math.min(w, h) < Math.min(r.min_width_mm, 1_000) - 1) return null;
+    const nm = ctx.netMin?.get(id);
+    if (nm && netMinimumMiss(nm, area, w, h)) return null;
     rooms.set(id, {
       area,
       w,

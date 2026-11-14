@@ -441,6 +441,29 @@ const DRAFTS: Draft[] = [
       'The weights are a Tatva assumption used to rank options; the reasons listed with a layout come from this score.',
     source: GENERATOR_SCORE_SOURCE,
   },
+  // BF-043: two engine-only hard checks; a layout with one is removed before it is shown.
+  {
+    id: 'PL-GEN-STAIR',
+    title: 'Floors joined by a stair',
+    kind: 'generator',
+    basis: 'geometric',
+    what_it_checks:
+      'The generator never offers a home with walls on more than one floor and no stair joining the floors.',
+    why_it_matters:
+      'Every floor must be reachable from the main door; a layout without a stair between its floors is removed before it is shown.',
+    source: null,
+  },
+  {
+    id: 'PL-GEN-ADJ',
+    title: 'Rooms that must touch',
+    kind: 'generator',
+    basis: 'assumption',
+    what_it_checks:
+      'The generator removes a layout where rooms the brief needs side by side, such as a bedroom and its attached bathroom, do not touch.',
+    why_it_matters:
+      'Which rooms must touch is a Tatva assumption used to start a layout; a layout that misses one is removed before it is shown.',
+    source: null,
+  },
 ];
 
 function finish(d: Draft): PlanRuleEntry {
