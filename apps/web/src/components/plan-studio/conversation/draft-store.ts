@@ -7,6 +7,7 @@ import {
   type PlanConversationTurn,
   PlanId,
 } from '@tatva/contracts';
+import { deviceRead, deviceRemove, deviceWrite } from '../store';
 import { RequirementFlowDraft } from './requirement-flow';
 
 /**
@@ -15,8 +16,8 @@ import { RequirementFlowDraft } from './requirement-flow';
  * the conversation moves to `tatva.plans.conversation.v1.<planId>` and the draft key is cleared.
  * Only this file reads or writes these keys; later prompts add turns through it and never keep a
  * second copy. Neither key holds the mode (D-BF-0115). Every read is parsed with the contracts and
- * a damaged entry (or one from a newer version) is dropped, never trusted. BF-080 moves both keys
- * into IndexedDB.
+ * a damaged entry (or one from a newer version) is dropped, never trusted. BF-080 moved both keys
+ * into IndexedDB (through `store.ts`'s device view; the key names stay as the names here).
  *
  * BF-070 (D-BF-0709, REVIEW): the locks ("Keep the Pooja room") live only here, in the same two
  * keys: a `locks` field beside `conversation` and `requirements` in the draft, and beside `turns`
@@ -42,41 +43,20 @@ export interface ConversationDraft {
 const REQUIRED_KEYS = ['conversation', 'id', 'requirements'];
 const OPTIONAL_KEYS = ['flow', 'locks'];
 
-function storage(): Storage | null {
-  try {
-    return typeof window === 'undefined' ? null : window.localStorage;
-  } catch {
-    return null;
-  }
-}
-
+// BF-080: the storage under these keys is `store.ts`'s device view: IndexedDB once the store has
+// opened there (the draft in `drafts`, each plan's entry in `design`), localStorage otherwise. The
+// keys, the shapes and every function here are unchanged.
 function readJson(key: string): unknown {
-  try {
-    const raw = storage()?.getItem(key);
-    return raw ? (JSON.parse(raw) as unknown) : null;
-  } catch {
-    return null;
-  }
+  return deviceRead(key);
 }
 
 /** False when storage is blocked or full: the conversation then lasts for this visit only. */
 function writeJson(key: string, value: unknown): boolean {
-  const s = storage();
-  if (!s) return false;
-  try {
-    s.setItem(key, JSON.stringify(value));
-    return true;
-  } catch {
-    return false;
-  }
+  return deviceWrite(key, value);
 }
 
 function remove(key: string): void {
-  try {
-    storage()?.removeItem(key);
-  } catch {
-    /* storage blocked: nothing to remove */
-  }
+  deviceRemove(key);
 }
 
 /** The locks in a stored value, each parsed with the contract; damaged ones are dropped. */

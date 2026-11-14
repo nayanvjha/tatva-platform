@@ -140,7 +140,7 @@ describe('floors in the editor (DS-015)', () => {
 });
 
 describe('multi-floor plans on this device (DS-015)', () => {
-  it('save and reload give the same plan; a single-floor draft opens unchanged', () => {
+  it('save and reload give the same plan; a single-floor draft opens unchanged', async () => {
     const p = applyPlanCommand(twoFloors(), {
       type: 'add_stair',
       from_level_id: 'l1',
@@ -149,10 +149,10 @@ describe('multi-floor plans on this device (DS-015)', () => {
       width_mm: 1_000,
       going_mm: 250,
     });
-    expect(savePlan('m1', p).ok).toBe(true);
-    expect(loadPlan('m1')).toEqual(PlanScene.parse(p));
+    expect((await savePlan('m1', p)).ok).toBe(true);
+    expect(await loadPlan('m1')).toEqual(PlanScene.parse(p));
     const one = ground();
-    expect(savePlan('m2', one).ok).toBe(true);
-    expect(loadPlan('m2')).toEqual(one);
+    expect((await savePlan('m2', one)).ok).toBe(true);
+    expect(await loadPlan('m2')).toEqual(one);
   });
 });

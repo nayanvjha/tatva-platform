@@ -4,7 +4,7 @@ import { defineConfig, devices } from '@playwright/test';
 // test server and adds the plan-perf and plan-behaviour projects. The default run is unchanged.
 const planStudio = process.env.PLAN_STUDIO_E2E === 'on';
 const PLAN_SPECS =
-  /plan-(perf|behaviour|a11y|touch|floors|generator-v2|boq|modes|home|conversation|requirements)\.spec\.ts$/;
+  /plan-(perf|behaviour|a11y|touch|floors|generator-v2|boq|modes|home|conversation|requirements|durable-save)\.spec\.ts$/;
 // BF-011: PLAN_STUDIO_SIMPLE_E2E=on also turns the Simple mode switch on, for plan-modes,
 // plan-home (BF-012), plan-conversation (BF-020) and plan-requirements (BF-021) only, so the
 // other plan specs keep running with it off.
@@ -146,6 +146,17 @@ export default defineConfig({
             name: 'plan-requirements-phone',
             testMatch: /plan-requirements\.spec\.ts$/,
             use: { ...devices['Pixel 7'] },
+          },
+          // BF-080: durable browser save, on a laptop and at a 390 px phone width.
+          {
+            name: 'plan-durable-save',
+            testMatch: /plan-durable-save\.spec\.ts$/,
+            use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
+          },
+          {
+            name: 'plan-durable-save-phone',
+            testMatch: /plan-durable-save\.spec\.ts$/,
+            use: { ...devices['Pixel 7'], viewport: { width: 390, height: 844 } },
           },
           {
             name: 'plan-touch',

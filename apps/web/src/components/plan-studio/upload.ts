@@ -3,6 +3,7 @@ import { type DetectedWall, detectWalls, joinWallEnds, toGrey } from '@tatva/des
 /**
  * Uploaded plans stay in this browser (spec §3.2, §11): the file becomes an object URL used as the
  * canvas underlay, and nothing is sent anywhere. PDFs are drawn from their first page with pdf.js.
+ * BF-080: the image is also kept in this browser's IndexedDB (`store.ts` `saveUnderlayImage`).
  */
 
 export const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
@@ -20,6 +21,9 @@ function withTimeout<T>(p: Promise<T>, ms = 30_000): Promise<T> {
 
 export interface LoadedPlanImage {
   url: string;
+  /** BF-080: the image behind `url`, kept in the browser so a reopened plan shows it again. For a
+   * PDF this is the drawn page (PNG), the image the plan is traced on. */
+  blob: Blob;
   width: number;
   height: number;
   name: string;
@@ -96,6 +100,7 @@ export async function loadPlanFile(
         ok: true,
         image: {
           url: URL.createObjectURL(blob),
+          blob,
           width: canvas.width,
           height: canvas.height,
           name: file.name,
@@ -113,7 +118,7 @@ export async function loadPlanFile(
   const url = URL.createObjectURL(file);
   try {
     const { width, height } = await imageSize(url);
-    return { ok: true, image: { url, width, height, name: file.name } };
+    return { ok: true, image: { url, blob: file, width, height, name: file.name } };
   } catch {
     URL.revokeObjectURL(url);
     return { ok: false, reason: 'The image could not be opened. Try another file.' };

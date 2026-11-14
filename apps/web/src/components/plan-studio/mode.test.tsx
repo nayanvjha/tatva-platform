@@ -62,12 +62,17 @@ let root: Root | null = null;
 let host: HTMLElement;
 
 /** Mounts the studio with one saved plan and opens it from the home screen. */
-function openStudio(simpleAvailable: boolean) {
-  savePlan('m1', twoRooms());
+async function openStudio(simpleAvailable: boolean) {
+  await savePlan('m1', twoRooms());
   host = document.createElement('div');
   document.body.appendChild(host);
   root = createRoot(host);
   act(() => root!.render(<PlanStudioApp simpleAvailable={simpleAvailable} />));
+  // BF-080: the studio opens the browser store before its first screen shows.
+  for (let i = 0; i < 6; i++)
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 0));
+    });
   // BF-012: the Simple home lists saved designs under "Continue my design"; "Open Modes".
   const more = [...host.querySelectorAll('button')].find((b) => nameOf(b) === 'Continue my design');
   if (more) act(() => more.click());
@@ -151,10 +156,10 @@ describe('mode preference (BF-011, D-BF-0110)', () => {
 });
 
 describe('Simple and Advanced modes (BF-011)', () => {
-  it('switch off shows PS-1 unchanged', { timeout: 30_000 }, () => {
+  it('switch off shows PS-1 unchanged', { timeout: 30_000 }, async () => {
     // Even a saved Simple choice is ignored when the server switch is off.
     window.localStorage.setItem(PLAN_MODE_KEY, 'simple');
-    openStudio(false);
+    await openStudio(false);
     expect(host.querySelector('[data-testid="plan-mode-switch"]')).toBeNull();
     expect(button('Advanced editing')).toBeNull();
     expect(button('Back to simple view')).toBeNull();
@@ -164,8 +169,8 @@ describe('Simple and Advanced modes (BF-011)', () => {
     expect(host.querySelector('[role="toolbar"][aria-label="Drawing tools"]')).not.toBeNull();
   });
 
-  it('Simple hides the PS-1 tools', { timeout: 30_000 }, () => {
-    openStudio(true);
+  it('Simple hides the PS-1 tools', { timeout: 30_000 }, async () => {
+    await openStudio(true);
     // Hidden (requirement 5).
     for (const name of [
       'Isometric',
@@ -187,6 +192,8 @@ describe('Simple and Advanced modes (BF-011)', () => {
     expect(headerControls()).toEqual([
       'Plans',
       'Plan name',
+      // BF-080: the save status explains where the design is kept.
+      'What does this mean?',
       'Undo',
       'Redo',
       '2D',
@@ -204,8 +211,8 @@ describe('Simple and Advanced modes (BF-011)', () => {
       expect(b.textContent?.trim(), nameOf(b)).not.toBe('');
   });
 
-  it('opens the plan as a list in a dialog in Simple mode', { timeout: 30_000 }, () => {
-    openStudio(true);
+  it('opens the plan as a list in a dialog in Simple mode', { timeout: 30_000 }, async () => {
+    await openStudio(true);
     act(() => button('Read my plan as a list')!.click());
     flushFrames();
     const dialog = host.querySelector('dialog[open]');
@@ -214,14 +221,14 @@ describe('Simple and Advanced modes (BF-011)', () => {
     expect(dialog!.textContent).toMatch(/Kitchen/);
   });
 
-  it('turns single-key shortcuts off in Simple mode', { timeout: 30_000 }, () => {
+  it('turns single-key shortcuts off in Simple mode', { timeout: 30_000 }, async () => {
     const pressQuestion = () =>
       act(() => {
         document.body.dispatchEvent(
           new window.KeyboardEvent('keydown', { key: '?', bubbles: true, cancelable: true }),
         );
       });
-    openStudio(true);
+    await openStudio(true);
     pressQuestion();
     // In Simple nothing opens.
     expect(host.querySelector('dialog[open]')).toBeNull();
@@ -238,7 +245,7 @@ describe('Simple and Advanced modes (BF-011)', () => {
       timeout: 30_000,
     },
     async () => {
-      openStudio(true);
+      await openStudio(true);
       const toAdvanced = button('Advanced editing')!;
       act(() => toAdvanced.focus());
       act(() => toAdvanced.click());
@@ -272,22 +279,22 @@ describe('Simple and Advanced modes (BF-011)', () => {
     },
   );
 
-  it('remembers the mode on this device', { timeout: 30_000 }, () => {
+  it('remembers the mode on this device', { timeout: 30_000 }, async () => {
     window.localStorage.setItem(PLAN_MODE_KEY, 'advanced');
-    openStudio(true);
+    await openStudio(true);
     expect(button('Back to simple view')).not.toBeNull();
     expect(button('Isometric')).not.toBeNull();
   });
 
-  it('reads a corrupt stored mode as Simple', { timeout: 30_000 }, () => {
+  it('reads a corrupt stored mode as Simple', { timeout: 30_000 }, async () => {
     window.localStorage.setItem(PLAN_MODE_KEY, 'expert');
-    openStudio(true);
+    await openStudio(true);
     expect(button('Advanced editing')).not.toBeNull();
     expect(button('Isometric')).toBeNull();
   });
 
-  it('starts Simple sizes in feet for a PS-1 plan', { timeout: 30_000 }, () => {
-    openStudio(true);
+  it('starts Simple sizes in feet for a PS-1 plan', { timeout: 30_000 }, async () => {
+    await openStudio(true);
     act(() => button('Advanced editing')!.click());
     flushFrames();
     // PS-1 plans are "both"; Simple started them in feet, and Advanced keeps that choice.

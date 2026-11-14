@@ -43,12 +43,17 @@ const nameOf = (el: Element) =>
 let root: Root | null = null;
 let host: HTMLElement;
 
-function mount(node: React.ReactNode) {
+async function mount(node: React.ReactNode) {
   (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
   host = document.createElement('div');
   document.body.appendChild(host);
   root = createRoot(host);
   act(() => root!.render(node));
+  // BF-080: the studio opens the browser store before its first screen shows.
+  for (let i = 0; i < 6; i++)
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 0));
+    });
 }
 
 const buttons = () => [...document.querySelectorAll('button')];
@@ -82,16 +87,16 @@ afterEach(() => {
 });
 
 describe('home screen switch (BF-012)', () => {
-  it('switch off keeps the PS-1 start screen', () => {
-    mount(<PlanStudioApp />);
+  it('switch off keeps the PS-1 start screen', async () => {
+    await mount(<PlanStudioApp />);
     expect(host.querySelector('h1')!.textContent).toBe('Plan your home, then make it real.');
     expect(host.textContent).not.toContain(HOME_COPY['home.title']);
     expect(button('New plan')).toBeTruthy();
     expect(buttons().some((b) => nameOf(b).startsWith('Generate from a brief'))).toBe(true);
   });
 
-  it('switch on shows "What would you like to build?" in the sheet order, with no word AI', () => {
-    mount(<PlanStudioApp simpleAvailable />);
+  it('switch on shows "What would you like to build?" in the sheet order, with no word AI', async () => {
+    await mount(<PlanStudioApp simpleAvailable />);
     expect(host.querySelectorAll('h1')).toHaveLength(1);
     expect(host.querySelector('h1')!.textContent).toBe(HOME_COPY['home.title']);
     const text = host.textContent;
@@ -125,22 +130,22 @@ describe('home screen switch (BF-012)', () => {
     expect(link!.getAttribute('href')).toBe('/studio/plan/examples');
   });
 
-  it('starts focus on the ask box when nothing is saved, on the heading otherwise', () => {
-    mount(<PlanStudioApp simpleAvailable />);
+  it('starts focus on the ask box when nothing is saved, on the heading otherwise', async () => {
+    await mount(<PlanStudioApp simpleAvailable />);
     expect(document.activeElement).toBe(ask());
     act(() => root!.unmount());
     root = null;
     document.body.innerHTML = '';
-    savePlan('p1', oneRoom('Our new home'));
-    mount(<PlanStudioApp simpleAvailable />);
+    await savePlan('p1', oneRoom('Our new home'));
+    await mount(<PlanStudioApp simpleAvailable />);
     expect(document.activeElement).toBe(host.querySelector('h1'));
   });
 });
 
 describe('ask box (BF-012)', () => {
-  it('a chip fills the box and moves focus to it, without submitting', () => {
+  it('a chip fills the box and moves focus to it, without submitting', async () => {
     const onAsk = vi.fn();
-    mount(
+    await mount(
       <HomeAsk
         plans={[]}
         canSave
@@ -158,9 +163,9 @@ describe('ask box (BF-012)', () => {
     expect(onAsk).not.toHaveBeenCalled();
   });
 
-  it('an empty or blank submit shows the error, linked and announced, and does not proceed', () => {
+  it('an empty or blank submit shows the error, linked and announced, and does not proceed', async () => {
     const onAsk = vi.fn();
-    mount(
+    await mount(
       <HomeAsk
         plans={[]}
         canSave
@@ -186,9 +191,9 @@ describe('ask box (BF-012)', () => {
     expect(alert.textContent).toBe('');
   });
 
-  it('a valid submit calls onAsk with the words', () => {
+  it('a valid submit calls onAsk with the words', async () => {
     const onAsk = vi.fn();
-    mount(
+    await mount(
       <HomeAsk
         plans={[]}
         canSave
@@ -205,7 +210,7 @@ describe('ask box (BF-012)', () => {
   });
 
   it('hands the words to the conversation; the wizard stays behind "Other ways to start" (BF-020)', async () => {
-    mount(<PlanStudioApp simpleAvailable />);
+    await mount(<PlanStudioApp simpleAvailable />);
     type(ask(), 'Teen kamre ka ghar chahiye, ek pooja room bhi');
     click(HOME_COPY['home.submit']);
     await act(async () => {});
@@ -220,7 +225,7 @@ describe('ask box (BF-012)', () => {
   });
 
   it('shows markup as text, never as HTML', async () => {
-    mount(<PlanStudioApp simpleAvailable />);
+    await mount(<PlanStudioApp simpleAvailable />);
     const markup = '<b>bold</b><img src=x onerror=alert(1)>';
     type(ask(), markup);
     click(HOME_COPY['home.submit']);
@@ -229,8 +234,8 @@ describe('ask box (BF-012)', () => {
     expect(document.querySelector('b, img')).toBeNull();
   });
 
-  it('says when this browser cannot save', () => {
-    mount(
+  it('says when this browser cannot save', async () => {
+    await mount(
       <HomeAsk
         plans={[]}
         canSave={false}
@@ -247,8 +252,8 @@ describe('ask box (BF-012)', () => {
 });
 
 describe('other starts (BF-012)', () => {
-  it('"Other ways to start" opens the choose dialog with every PS-1 start and the file', () => {
-    mount(<PlanStudioApp simpleAvailable />);
+  it('"Other ways to start" opens the choose dialog with every PS-1 start and the file', async () => {
+    await mount(<PlanStudioApp simpleAvailable />);
     click(HOME_COPY['home.other_ways']);
     const dialog = document.querySelector('dialog[open]')!;
     expect(dialog.textContent).toContain('Start a plan');
@@ -260,23 +265,23 @@ describe('other starts (BF-012)', () => {
     );
   });
 
-  it('"Upload a plan I have" opens the upload dialog', () => {
-    mount(<PlanStudioApp simpleAvailable />);
+  it('"Upload a plan I have" opens the upload dialog', async () => {
+    await mount(<PlanStudioApp simpleAvailable />);
     click(HOME_COPY['home.upload']);
     expect(document.querySelector('dialog[open]')!.textContent).toContain('Upload a floor plan');
   });
 });
 
 describe('Continue my design (BF-012)', () => {
-  it('is hidden with no saved plan', () => {
-    mount(<PlanStudioApp simpleAvailable />);
+  it('is hidden with no saved plan', async () => {
+    await mount(<PlanStudioApp simpleAvailable />);
     expect(button(HOME_COPY['home.continue'])).toBeNull();
   });
 
-  it('Continue lists saved projects', () => {
-    savePlan('p1', oneRoom('Our new home'));
-    savePlan('p2', oneRoom('<i>Second</i> home'));
-    mount(<PlanStudioApp simpleAvailable />);
+  it('Continue lists saved projects', async () => {
+    await savePlan('p1', oneRoom('Our new home'));
+    await savePlan('p2', oneRoom('<i>Second</i> home'));
+    await mount(<PlanStudioApp simpleAvailable />);
     const more = button(HOME_COPY['home.continue'])!;
     expect(more.getAttribute('aria-expanded')).toBe('false');
     click(HOME_COPY['home.continue']);
@@ -300,10 +305,10 @@ describe('Continue my design (BF-012)', () => {
     expect(host.querySelector('input[aria-label="Plan name"]')).toBeTruthy();
   });
 
-  it('keeps the "could not be read" handling for a damaged saved plan', () => {
-    savePlan('p1', oneRoom('Fine'));
+  it('keeps the "could not be read" handling for a damaged saved plan', async () => {
+    await savePlan('p1', oneRoom('Fine'));
     window.localStorage.setItem('tatva.plans.plan.v1.p1', '{"broken":true}');
-    mount(<PlanStudioApp simpleAvailable />);
+    await mount(<PlanStudioApp simpleAvailable />);
     click(HOME_COPY['home.continue']);
     expect(host.textContent).toContain(HOME_COPY['home.unreadable']);
     expect(button('Open Fine')!.disabled).toBe(true);
