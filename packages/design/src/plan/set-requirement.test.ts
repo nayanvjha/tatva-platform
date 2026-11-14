@@ -82,9 +82,9 @@ describe('set_requirement (BF-032)', () => {
     expect(r.valid).toBe(false);
     expect(r.dropped).toEqual(['bedrooms']);
     expect(r.requirements).toBe(base);
-    expect(applySetRequirement(base, { name: 'swap_rooms', args: { a: 'r1', b: 'r2' } }).valid).toBe(
-      false,
-    );
+    expect(
+      applySetRequirement(base, { name: 'swap_rooms', args: { a: 'r1', b: 'r2' } }).valid,
+    ).toBe(false);
   });
 
   it('produces no plan command: the enumeration lists none and the plan mapper refuses it', () => {

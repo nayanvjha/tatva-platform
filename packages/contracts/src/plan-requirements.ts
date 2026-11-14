@@ -71,7 +71,6 @@ export const HomeRequirements = z
   });
 export type HomeRequirements = z.infer<typeof HomeRequirements>;
 
-
 /**
  * BF-070 (0.76.0, D-BF-0701, D-BF-0708; REVIEW): a compass zone as the engine reads it from the
  * facing (`compassZone`), or `unknown` when the facing is not set. True north (BF-191) is not used
