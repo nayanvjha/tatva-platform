@@ -265,6 +265,33 @@ export const ADJACENCY_RULES = {
     weight: 2,
     reason: 'A bathroom door should not open into the kitchen or dining area.',
   },
+  // BF-044 (D-BF-0443): the car porch and the elders' bedroom.
+  parking_entrance: {
+    id: 'ADJ-11',
+    kind: 'must',
+    basis: 'assumption',
+    weight: 1,
+    reason: 'The car porch is on the road side, open to the road for the full width of its cars.',
+  },
+  parking_hall: {
+    id: 'ADJ-12',
+    kind: 'should',
+    basis: 'assumption',
+    weight: 1,
+    reason: 'The car porch is beside the foyer or the living room.',
+  },
+  elders_bath: {
+    id: 'ADJ-13',
+    kind: 'must',
+    basis: 'assumption',
+    weight: 1,
+    reason:
+      "The elders' bedroom has its own bathroom, or a common bathroom next to it a few steps from its door.",
+  },
 } as const satisfies Record<string, AdjacencyRule>;
+
+/** BF-044 (D-BF-0442): the longest door to door walk from the elders' bedroom to a common
+ * bathroom beside it (a Tatva assumption, a starting value). */
+export const ELDERS_BATH_PATH_MM = 3_000;
 
 export type AdjacencyRuleKey = keyof typeof ADJACENCY_RULES;
