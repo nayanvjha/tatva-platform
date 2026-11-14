@@ -21,7 +21,9 @@ const vastuIds = (f: readonly PlanFinding[], v2: boolean) =>
   );
 
 describe('BF-191 v1 against v2 on the benchmark fixtures', () => {
-  it('counts the changed Vastu findings', () => {
+  // int-5: generator v2 over every benchmark fixture takes about 6 s alone and over 30 s under the
+  // full check's load (BF-043 widened the search), so it gets the benchmark tests' longer limit.
+  it('counts the changed Vastu findings', { timeout: 120_000 }, () => {
     let plans = 0;
     let v1Total = 0;
     let v2Total = 0;
