@@ -367,7 +367,15 @@ export interface ChecksView {
 export interface ChecksViewOptions {
   /** Called once for each finding whose rule id the catalogue does not hold. */
   onUnknownRule?: (ruleId: string) => void;
+  /**
+   * BF-193 (D-BF-1932, REVIEW): Vastu findings and the "Vastu was not checked" item leave the
+   * building checks for the separate Vastu section, so they never change the pill's count.
+   */
+  separateVastu?: boolean;
 }
+
+/** BF-193: a Vastu finding (the old preference ids and the engine v2 ids). */
+export const isVastuRuleId = (id: string): boolean => /^(?:PL-VASTU-|VR-)/.test(id);
 
 /** Copy deck `finding.setback.*` (the Not checked example). */
 export const NOT_CHECKED_SITE: Omit<NotCheckedItem, 'key' | 'element_ids' | 'level_id'> = {
@@ -566,12 +574,15 @@ export function checksView(
 ): ChecksView {
   const empty = scene.walls.length === 0 && scene.rooms.length === 0;
   const names = planElementNames(scene);
-  const cards = findings
+  const kept = opts.separateVastu ? findings.filter((f) => !isVastuRuleId(f.rule_id)) : findings;
+  const cards = kept
     .map((f, i) => cardOf(f, i, scene, names, opts))
     .map((c, i) => ({ c, i }))
     .sort((a, b) => RANK[a.c.status] - RANK[b.c.status] || a.i - b.i)
     .map(({ c }) => c);
-  const not_checked = empty ? [] : notCheckedItems(scene, findings);
+  const not_checked = empty
+    ? []
+    : notCheckedItems(scene, findings).filter((n) => !(opts.separateVastu && n.key === 'vastu'));
   const counts: Record<CheckStatus, number> = {
     important_issue: cards.filter((c) => c.status === 'important_issue').length,
     needs_attention: cards.filter((c) => c.status === 'needs_attention').length,
