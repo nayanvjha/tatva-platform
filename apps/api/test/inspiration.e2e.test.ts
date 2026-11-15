@@ -55,7 +55,9 @@ describe('inspiration tags (EC-007, spec 12.2 item 2)', () => {
   it('a professional tags a project and reads the tags back', async () => {
     const path = `/api/v1/professionals/me/portfolio-projects/${tagged.projectId}`;
     expect(
-      InspirationBands.parse((await asUser(tagged.token, `${path}/inspiration-tags`).expect(200)).body),
+      InspirationBands.parse(
+        (await asUser(tagged.token, `${path}/inspiration-tags`).expect(200)).body,
+      ),
     ).toEqual({ home_type: null, budget: null, room_size: null });
     await request(server())
       .patch(path)
@@ -63,7 +65,9 @@ describe('inspiration tags (EC-007, spec 12.2 item 2)', () => {
       .send({ home_type_band: '2bhk', budget_band: 'comfort', room_size_band: 'medium' })
       .expect(200);
     expect(
-      InspirationBands.parse((await asUser(tagged.token, `${path}/inspiration-tags`).expect(200)).body),
+      InspirationBands.parse(
+        (await asUser(tagged.token, `${path}/inspiration-tags`).expect(200)).body,
+      ),
     ).toEqual({ home_type: '2bhk', budget: 'comfort', room_size: 'medium' });
   });
 
@@ -83,7 +87,11 @@ describe('inspiration tags (EC-007, spec 12.2 item 2)', () => {
 
   it('clearing a tag takes the project out of the filter', async () => {
     const path = `/api/v1/professionals/me/portfolio-projects/${tagged.projectId}`;
-    await request(server()).patch(path).set(bearer(tagged.token)).send({ budget_band: null }).expect(200);
+    await request(server())
+      .patch(path)
+      .set(bearer(tagged.token))
+      .send({ budget_band: null })
+      .expect(200);
     const page = IdeaList.parse(
       (await request(server()).get(`${IDEAS}?budget=comfort`).expect(200)).body,
     );
@@ -147,7 +155,9 @@ describe('trending (EC-007)', () => {
     await asUser(members[0]!.token, `${IDEAS}/${tagged.images[0]}`).expect(200);
     await asUser(members[0]!.token, `${IDEAS}/${tagged.images[0]}`).expect(200);
     await asUser(members[1]!.token, `${IDEAS}/${tagged.images[0]}`).expect(200);
-    const two = TrendingIdeas.parse((await request(server()).get(`${IDEAS}/trending`).expect(200)).body);
+    const two = TrendingIdeas.parse(
+      (await request(server()).get(`${IDEAS}/trending`).expect(200)).body,
+    );
     expect(two).toEqual({ data: [], window_days: 14 });
     await asUser(members[2]!.token, `${IDEAS}/${tagged.images[0]}`).expect(200);
     const three = TrendingIdeas.parse(

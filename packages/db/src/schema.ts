@@ -749,7 +749,11 @@ export const inspirationBudgetBand = pgEnum('inspiration_budget_band', [
   'premium',
   'luxury',
 ]);
-export const inspirationRoomSize = pgEnum('inspiration_room_size', ['compact', 'medium', 'spacious']);
+export const inspirationRoomSize = pgEnum('inspiration_room_size', [
+  'compact',
+  'medium',
+  'spacious',
+]);
 
 export const portfolioProjects = pgTable('portfolio_projects', {
   id: uuid('id').primaryKey().defaultRandom(),

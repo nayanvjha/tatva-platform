@@ -10,6 +10,7 @@ import {
   type AdminStudioCategory,
   type ContentChannel,
   type LibraryAssetStatus,
+  INSPIRATION_LABEL,
   type LibraryContentKind,
   type LicenceId,
   type RoomType,
@@ -534,6 +535,10 @@ export function EditDetails({
   const [slug, setSlug] = useState(current);
   const [room, setRoom] = useState<RoomType | ''>(asset.room_type ?? '');
   const [kind, setKind] = useState<LibraryContentKind>(asset.content_kind);
+  // EC-007 (EC-A-07): inspiration tags; '' is "Not tagged" (never guessed by the filters).
+  const [homeType, setHomeType] = useState<string>(asset.home_type_band ?? '');
+  const [budget, setBudget] = useState<string>(asset.budget_band ?? '');
+  const [roomSize, setRoomSize] = useState<string>(asset.room_size_band ?? '');
   if (asset.status === 'removed' || asset.status === 'rejected') return null;
   if (!canAct) return <Locked label="Edit details" />;
   const changes: Record<string, unknown> = {};
@@ -542,6 +547,9 @@ export function EditDetails({
   if (slug && slug !== current) changes.category_slug = slug;
   if ((room || null) !== asset.room_type) changes.room_type = room || null;
   if (kind !== asset.content_kind) changes.content_kind = kind;
+  if ((homeType || null) !== asset.home_type_band) changes.home_type_band = homeType || null;
+  if ((budget || null) !== asset.budget_band) changes.budget_band = budget || null;
+  if ((roomSize || null) !== asset.room_size_band) changes.room_size_band = roomSize || null;
   return (
     <>
       <Button
@@ -554,6 +562,9 @@ export function EditDetails({
           setSlug(current);
           setRoom(asset.room_type ?? '');
           setKind(asset.content_kind);
+          setHomeType(asset.home_type_band ?? '');
+          setBudget(asset.budget_band ?? '');
+          setRoomSize(asset.room_size_band ?? '');
           w.show();
         }}
       >
@@ -638,9 +649,51 @@ export function EditDetails({
             </option>
           ))}
         </SelectField>
+        <BandSelect
+          label="Home type"
+          value={homeType}
+          onChange={setHomeType}
+          labels={INSPIRATION_LABEL.home_type}
+        />
+        <BandSelect
+          label="Budget"
+          value={budget}
+          onChange={setBudget}
+          labels={INSPIRATION_LABEL.budget}
+        />
+        <BandSelect
+          label="Room size"
+          value={roomSize}
+          onChange={setRoomSize}
+          labels={INSPIRATION_LABEL.room_size}
+        />
         <RefusalList lines={w.lines} />
       </ReasonDialog>
     </>
+  );
+}
+
+/** EC-007 (EC-A-07): one inspiration tag; "Not tagged" keeps the item out of that filter. */
+function BandSelect({
+  label,
+  value,
+  onChange,
+  labels,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  labels: Record<string, string>;
+}) {
+  return (
+    <SelectField label={label} value={value} onChange={(e) => onChange(e.target.value)}>
+      <option value="">Not tagged</option>
+      {Object.entries(labels).map(([v, text]) => (
+        <option key={v} value={v}>
+          {text}
+        </option>
+      ))}
+    </SelectField>
   );
 }
 
