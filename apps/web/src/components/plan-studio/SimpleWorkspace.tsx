@@ -11,7 +11,7 @@ import type { PlanCommand, PlanHistory, SelectionSet } from '@tatva/design';
 import { List, Maximize, ZoomIn, ZoomOut } from 'lucide-react';
 import { type ReactNode, type Ref, useRef, useState } from 'react';
 import { ChecksPillLite, PILL_COPY } from './ChecksPillLite';
-import { Conversation, useConversationLayout } from './conversation/Conversation';
+import { Conversation, type SheetHeight, useConversationLayout } from './conversation/Conversation';
 import conv from './conversation/conversation.module.css';
 import { readPlanConversation, writePlanConversation } from './conversation/draft-store';
 import { ruleInterpret, startRequirements } from './conversation/interpret';
@@ -140,6 +140,23 @@ export function SimpleWorkspace({
     () => readPlanConversation(planId)?.turns ?? [],
   );
   const [flow, setFlow] = useState<RequirementFlowDraft>(CHOSEN_FLOW);
+  const [sheetRequest, setSheetRequest] = useState<{ height: SheetHeight; key: number } | null>(
+    null,
+  );
+  // int-7 (BF-051 with BF-060): "Show me other designs" sits under the plan on a laptop and in the
+  // conversation's bottom sheet on a phone, as on the option cards screen; the plan's lower edge
+  // is under the sheet there, so the panel could not be reached. New designs raise the sheet.
+  const regenInSheet = layout === 'sheet';
+  const regenerate = (
+    <RegeneratePanel
+      planId={planId}
+      plan={doc}
+      onReplace={onReplacePlan}
+      onDesigns={() =>
+        regenInSheet && setSheetRequest((r) => ({ height: 'full', key: (r?.key ?? 0) + 1 }))
+      }
+    />
+  );
   const view2d = view === '2d';
   const hasRooms = doc.rooms.length > 0;
 
@@ -218,8 +235,8 @@ export function SimpleWorkspace({
               </span>
             ) : null}
           </div>
-          {/* BF-051: "Show me other designs" under the plan bar. */}
-          <RegeneratePanel planId={planId} plan={doc} onReplace={onReplacePlan} />
+          {/* BF-051: "Show me other designs" under the plan bar (in the sheet on a phone). */}
+          {regenInSheet ? null : regenerate}
         </main>
         <Conversation
           turns={turns}
@@ -238,6 +255,10 @@ export function SimpleWorkspace({
           onFlow={setFlow}
           initialSheet="peek"
           initialDrawerOpen={false}
+          sheetRequest={sheetRequest}
+          belowComposer={
+            regenInSheet ? <div className={styles.wsSheetRegen}>{regenerate}</div> : null
+          }
         />
       </div>
       <Modal

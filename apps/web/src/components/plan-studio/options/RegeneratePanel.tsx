@@ -108,10 +108,13 @@ export function RegeneratePanel({
   planId,
   plan,
   onReplace,
+  onDesigns,
 }: {
   planId: string;
   plan: PlanScene;
   onReplace: (scene: PlanScene) => void;
+  /** New designs are ready to look at (the phone sheet rises to show them). */
+  onDesigns?: () => void;
 }) {
   const requirements: HomeRequirements = readPlanRequirements(planId) ?? {
     ...emptyRequirements(),
@@ -168,6 +171,7 @@ export function RegeneratePanel({
           if (r.ok) {
             save({ ...state, variation, lastResult: storedResult(r, hash) });
             setStatus({ kind: 'idle' });
+            onDesigns?.();
           } else {
             save({ ...state, variation, lastResult: null });
             setStatus(statusOf(r, locks, units));

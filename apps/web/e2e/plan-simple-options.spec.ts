@@ -247,9 +247,12 @@ test.describe('Regenerate with locks and preferences (BF-051)', () => {
       await shot51(page, 'chips-375.png');
       await chip.click();
       await page.getByRole('button', { name: 'Show me other designs' }).click();
-      // The sheet lowers by itself when the new designs arrive.
-      const less = page.getByRole('button', { name: 'Show less', exact: true });
-      if (await less.isVisible()) await less.click().catch(() => undefined);
+      // The sheet lowers by itself when the new designs arrive (no "Show less" race).
+      await expect(page.locator('section[data-layout="sheet"]')).toHaveAttribute(
+        'data-sheet',
+        'peek',
+        { timeout: 120_000 },
+      );
     } else {
       await expect(page.getByRole('button', { name: 'Follow Vastu', exact: true })).toBeVisible();
       const box = page.getByRole('textbox', { name: 'Tell Tatva what you would like' });
@@ -291,6 +294,12 @@ test.describe('Regenerate with locks and preferences (BF-051)', () => {
       await cardsIn(page);
     }
     await plan(page).getByRole('button', { name: 'Choose design A' }).click();
+    // BF-060: on a phone the plan's lower edge is under the conversation sheet, so "Show me other
+    // designs" is in the sheet, as on the option cards screen: raise it first.
+    if (onPhone) {
+      await expect(page.getByTestId('simple-workspace')).toBeVisible({ timeout: 30_000 });
+      await page.getByRole('button', { name: 'Show more', exact: true }).click();
+    }
     const other = page.getByRole('button', { name: 'Show me other designs' });
     await expect(other).toBeVisible({ timeout: 30_000 });
     await other.scrollIntoViewIfNeeded();

@@ -2507,6 +2507,15 @@
   min-height: 0;
 }
 
+/* int-7: on a phone "Show me other designs" and its designs sit in the conversation sheet, under
+   the input, and scroll there (the plan's lower edge is under the sheet). */
+.wsSheetRegen {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  border-top: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+}
+
 /* The pill and the empty-plan note sit over the plan's top-left corner, above the hints. */
 .wsPlan .hud {
   z-index: 1;
