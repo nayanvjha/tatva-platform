@@ -504,15 +504,26 @@ Relax suggestions reuse BF-042's builder and are kept only when the relaxed inpu
 
 ## 2.7z Simple workspace (BF-060)
 
-`apps/web/src/components/plan-studio/`: `SimpleWorkspace.tsx`, `SimpleTopBar.tsx` (`SIMPLE_SAVE_TEXT`), `ProjectMenu.tsx`, `ChecksPillLite.tsx` (BF-120 replaces it). Behind `PLAN_STUDIO_SIMPLE=on` and the Simple mode; Advanced and the switch off are the PS-1 editor, unchanged.
+`apps/web/src/components/plan-studio/`: `SimpleWorkspace.tsx`, `SimpleTopBar.tsx` (`SIMPLE_SAVE_TEXT`), `ProjectMenu.tsx`; the checks pill and list are BF-120's (`ChecksPill.tsx`, `ChecksList.tsx`; `ChecksPillLite.tsx` is removed). Behind `PLAN_STUDIO_SIMPLE=on` and the Simple mode; Advanced and the switch off are the PS-1 editor, unchanged.
 
 - **How it wraps the editor** (D-BF-0600): `Editor` keeps the one plan history, the selection, the canvas and the save status; in Simple mode it returns `SimpleWorkspace` with `doc`, `plan`, `run`, `undo`, `redo`, `history`, `selection`, `units`, the save words, the canvas node and its hints. Neither component holds the mode (D-BF-0115). The editor never unmounts on a switch, so one undo history spans Simple and Advanced.
 - **Regions** (at most three): the top bar (name, save status, Undo, Redo, 2D or 3D, Get drawings, Project, Advanced editing); the plan (checks pill top-left, rooms labelled with name and width by depth in the person's units, "Read my plan as a list", zoom); the conversation (panel 400 px from 1200 px, a closed drawer with "Talk to Tatva" from 768 px, the bottom sheet at peek below). No left or right panel.
 - **Hidden in Simple** (D-BF-0601): drawing tools and the bottom toolbar, the left panel and tabs, the inspector, the status ladder badge, Isometric, Walk, mm and ft, Shortcuts, "Plan as a list" in the top bar, Render and Share. Single-key tool shortcuts do nothing (BF-011).
 - **Units** (D-BF-0603): the requirements the plan was made from now move with its conversation (`moveDraftToPlan`, `readPlanRequirements` in `draft-store.ts`); their units are used, else feet and inches unless the plan is metric. The engine stays in millimetres.
 - **Room sizes** (D-BF-0604): Simple labels show "12 ft x 14 ft" (bounding size) in place of the area; the per-plan automatic room size choice (DS-029) is not written.
-- **Checks pill** (D-BF-0602): errors, else warnings, else "All checks look good"; info not counted; opens the existing checks list in a dialog.
+- **Checks pill** (D-BF-0602, replaced by BF-120): see 2.7z "Checks in plain words".
 - **Project menu** (D-BF-0601): Rename, Download my project, Open a project file (BF-080's two, moved out of the Export dialog in Simple), Start a new design (asks first, then Home). Entries are a prop.
+
+## 2.7z Checks in plain words (BF-120)
+
+`packages/design/src/plan/checks-view.ts` (pure, no second validation pass): `checksView(scene, findings, opts)` returns `{ empty, overall, counts, cards, not_checked }` from the findings `validatePlan` already raised. `apps/web/src/components/plan-studio/`: `ChecksPill.tsx`, `ChecksList.tsx`, `FindingCard.tsx`; `Canvas2D` takes `highlight`. Simple mode only; the Advanced Checks panel is unchanged.
+
+- **Four statuses** (D-BF-1200): error is Important issue, warning is Needs attention, info is Needs attention only for the ids in `INFO_ACT_ON` (D-BF-1201), else a note under Looks good. Overall is the worst present: Important issue, Needs attention, Not checked, Looks good. Each status is a word, an icon and a colour (`ok`, `warn`, `err`, `info` tokens).
+- **Not checked** comes from the view: no site set (copy deck `finding.setback.*`); Vastu asked for with neither facing nor north ("Where north is is not known, so Vastu was not checked."); a check family whose catalogue entry should carry a source and has none; each room not closed by walls ("This room could not be checked. Check its walls.").
+- **Cards**: plain title and next step per rule id (`PLAIN_RULE_WORDS`, every catalogue id, tested), where (element and floor names), why (catalogue, or `PLAIN_WHY` where the catalogue uses an engine word), rule and source (`PLAIN_RULE_NAME` or the catalogue title, with `plainSource`: the document, edition, clause and read date without Tatva's internal paths and row ids), "Source checked" or "Source not yet checked" (none for geometry), "Show on plan", "Why?" (the DS-046 panel, rule id hidden), the reader label "From Tatva's rule table" and the screening line. An unknown rule id gets "Tatva found something to look at here." and `NO_EXPLANATION_TEXT`.
+- **Word guard** (D-BF-1202): tests fail on approval, compliance, guarantee, certification or legal words in `checks-view.ts` and the three components; the exact screening line is allowed. No card shows a rule id or a `06` section 6 engine word; numbers trace to the finding, the catalogue or the plan.
+- **Show on plan**: closes the list (on a phone the sheet drops to peek), switches to the finding's floor, selects and outlines the elements and pans them into view; announces "Shown on the plan: {name}."
+- **Status ladder**: not shown anywhere in Simple; the Advanced badge and Status tab are unchanged.
 
 ## 2.7z Regenerate with locks and preferences (BF-051)
 

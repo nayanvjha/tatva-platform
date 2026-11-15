@@ -54,3 +54,60 @@ Regenerate after a rule change: `node -e "console.log(require('./packages/design
 | PL-VENT-02 | Kitchen outside air | check | regulation | Haryana Building Code 2017, 2017, consolidation to 25.05.2023, 7.4(3)(iv) with 7.4(2)(iii) | Yes |
 | PL-GEN-ROOMS | Generated room sizes | generator | assumption | Tatva assumption (spec 03 §10), not a code value | No |
 | PL-GEN-SCORE | Layout score | generator | assumption | Tatva assumption (D-DS-157): generator v2 score weights and bands, not a code value | No |
+
+## Plain words in Simple mode (BF-120)
+
+Simple mode shows each finding as a card in homeowner words (`checksView` in `packages/design/src/plan/checks-view.ts`). The plain title (at most 60 characters) and the next step come from `PLAIN_RULE_WORDS`; the "Why it matters" line is the catalogue's own, except where it uses an engine word (`PLAIN_WHY`). Rule ids show in Advanced only. Errors are "Important issue", warnings "Needs attention"; an info finding is "Needs attention" when its id is in `INFO_ACT_ON`, else a note under "Looks good" (D-BF-1200, D-BF-1201). Every check screen says "This is a screening check, not a building approval."
+
+Regenerate: `node -e "console.log(require('./packages/design/dist/index.js').plainRuleWordsTable())"` after building `@tatva/design`.
+
+| Id | Plain title | Next step | When raised as info |
+|---|---|---|---|
+| PL-GEO-01 | A room is not fully closed by walls | Close the walls around this room in Advanced editing. |  |
+| PL-GEO-02 | Two walls are drawn on top of each other | Remove one of the two walls in Advanced editing. |  |
+| PL-GEO-03 | A door or window does not fit its wall | Make the door or window narrower, or move it along the wall. |  |
+| PL-GEO-04 | A room cannot be reached from the main door | Add a door so this room can be reached from the rest of the home. |  |
+| PL-GEO-05 | Part of the house is outside the plot | Move or shorten the walls so the house sits inside the plot. |  |
+| PL-GEO-06 | A corner is drawn in a simpler way | Nothing to do. Sizes close to this corner may be slightly off. | Note |
+| PL-COL-01 | A column sits over a door or window | Move the column, or the door or window, so they do not overlap. |  |
+| RM-01 | A living room or bedroom is smaller than the minimum | Make the room larger, or ask your architect to look at it. |  |
+| RM-02 | The kitchen is smaller than the minimum | Make the kitchen larger, or ask your architect to look at it. |  |
+| RM-04 | A bathroom is smaller than the minimum | Make the bathroom larger, or ask your architect to look at it. |  |
+| PL-DOOR-01 | A door is narrower than the minimum | Make the door wider. |  |
+| PL-WIN-01 | A room has too little window for daylight | Add a window, or make the windows in this room larger. |  |
+| PL-MEAS-01 | Some wall lengths are guesses and need checking | Measure these walls and type their lengths in Advanced editing. | Needs attention |
+| PL-VASTU-01 | Kitchen is not in the south-east (Vastu preference) | If this matters to you, look at another design or move the room. It is a preference, not a building rule. | Note |
+| PL-VASTU-02 | Master bedroom is not in the south-west (Vastu preference) | If this matters to you, look at another design or move the room. It is a preference, not a building rule. | Note |
+| PL-VASTU-03 | Pooja room is not in the north-east (Vastu preference) | If this matters to you, look at another design or move the room. It is a preference, not a building rule. | Note |
+| VR-ROOM-05 | Kitchen is not in the south-east (Vastu preference) | If this matters to you, look at another design or move the room. It is a preference, not a building rule. | Note |
+| VR-ROOM-02 | Master bedroom is not in the south-west (Vastu preference) | If this matters to you, look at another design or move the room. It is a preference, not a building rule. | Note |
+| VR-ROOM-07 | Pooja room is not in the north-east (Vastu preference) | If this matters to you, look at another design or move the room. It is a preference, not a building rule. | Note |
+| PL-NORTH-01 | Where north is does not match the way the front faces | Check which way the front of the house faces, and where north is. | Needs attention |
+| PL-STAIR-01 | A stair step is taller than the limit | Give the stair more steps, so each step is lower. |  |
+| PL-STAIR-02 | A stair step is not deep enough | Make the stair longer, so each step is deeper. |  |
+| PL-STAIR-03 | A stair is narrower than the minimum | Make the stair wider. |  |
+| PL-STAIR-04 | A stair landing is not deep enough | Make the landing at least as deep as the stair is wide. |  |
+| PL-STAIR-05 | A stair has too many steps without a landing | Add a landing partway up the stair. |  |
+| PL-STAIR-06 | A stair does not start and end inside rooms | Move the stair so both of its ends sit inside rooms. |  |
+| PL-STAIR-07 | A spiral stair is not checked | Ask your architect to look at the spiral stair. | Needs attention |
+| PL-VOID-01 | The floor above has no opening for the stair | Add an opening in the floor above the stair, at least as large as the stair. |  |
+| PL-VOID-02 | A floor opening crosses a room's walls | Move the floor opening or the wall, so the opening sits inside one room. |  |
+| PL-VOID-03 | A floor opening is outside the home | Move the floor opening inside the outer walls, or remove it. |  |
+| PL-LVL-01 | The floors do not stack neatly | Check the floor heights in Advanced editing. |  |
+| PL-SITE-01 | The house reaches into the open space at the plot edges | Move the walls in from the plot edges. Ask your architect or the local authority to confirm. | Needs attention |
+| PL-SITE-02 | The house may cover too much of the plot | Make the ground floor smaller. Ask your architect or the local authority to confirm. | Needs attention |
+| PL-SITE-03 | The total built area may be more than the limit | Make the floors smaller, or have fewer floors. Ask your architect or the local authority to confirm. | Needs attention |
+| PL-SITE-04 | The house may be too tall or have too many floors | Have fewer floors, or lower the floor heights. Ask your architect or the local authority to confirm. | Needs attention |
+| PL-SITE-05 | The road side of the plot is not set | Set which side of the plot faces the road. Ask your architect or the local authority to confirm. | Needs attention |
+| PL-SITE-06 | The plot's rules came from an older list | Nothing to change now. Ask your architect or the local authority to confirm. | Note |
+| PL-WET-01 | A bathroom or kitchen is far from the other wet rooms | If you can, place it next to another bathroom, kitchen or utility. A plumber designs the pipes. |  |
+| PL-WET-02 | Two wet rooms share a wall, likely for pipes | Nothing to change. Show your plumber which walls these are. | Note |
+| PL-WET-03 | A bathroom or kitchen sits above another room | Ask your plumber or architect how water will be kept from the room below. | Note |
+| PL-KIT-01 | The kitchen work triangle does not fit well | Try another place for the sink, hob or fridge, or another kitchen shape. |  |
+| PL-KIT-02 | The kitchen counter may be too short | Make the kitchen longer along one wall. |  |
+| PL-VENT-01 | The bathroom has no window or exhaust fan | Add an exhaust fan, or move the bathroom to an outside wall. |  |
+| PL-VENT-02 | The kitchen has no window to the outside | Move the kitchen to an outside wall and give it a window. |  |
+| PL-GEN-ROOMS | Room sizes started from Tatva's room table | Nothing to do. Change any room size you like. |  |
+| PL-GEN-SCORE | How Tatva ranked this design | Nothing to do. |  |
+| PL-GEN-STAIR | The floors are not joined by a stair | Add a stair between the floors. |  |
+| PL-GEN-ADJ | Rooms that should touch do not | Move the rooms so they touch, for example a bedroom and its bathroom. |  |
