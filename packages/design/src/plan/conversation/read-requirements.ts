@@ -182,7 +182,7 @@ const VASTU_PRACTICAL = re(
   String.raw`${B0}(?:${VASTU_WORD} (?:if|where|wherever|as far as) (?:possible|practical)|${VASTU_WORD} (?:jahan|jitna) (?:tak )?(?:ho sake|possible)|(?:some|thoda|thodi|basic|partial|light) ${VASTU_WORD}|${VASTU_WORD} if we can|जहाँ तक हो सके ${VASTU_WORD}|${VASTU_WORD} जहाँ तक हो सके|थोड़ा ${VASTU_WORD})${B1}`,
 );
 const VASTU_FOLLOW = re(
-  String.raw`${B0}(?:as per ${VASTU_WORD}|${VASTU_WORD}[- ]compliant|strictly ${VASTU_WORD}|strict ${VASTU_WORD}|full ${VASTU_WORD}|100 ?% ${VASTU_WORD}|${VASTU_WORD} ke (?:hisaab|hisab|anusar) se|${VASTU_WORD} के अनुसार|${VASTU_WORD} के हिसाब से|${VASTU_WORD} ke according)${B1}`,
+  String.raw`${B0}(?:as per ${VASTU_WORD}|(?:follow|according to) ${VASTU_WORD}|${VASTU_WORD}[- ]compliant|strictly ${VASTU_WORD}|strict ${VASTU_WORD}|full ${VASTU_WORD}|100 ?% ${VASTU_WORD}|${VASTU_WORD} ke (?:hisaab|hisab|anusar) se|${VASTU_WORD} के अनुसार|${VASTU_WORD} के हिसाब से|${VASTU_WORD} ke according)${B1}`,
 );
 const VASTU_BARE = re(String.raw`${B0}${VASTU_WORD}${B1}`);
 
