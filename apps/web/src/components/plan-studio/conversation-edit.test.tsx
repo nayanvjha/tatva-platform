@@ -92,6 +92,9 @@ const conv = () => host.querySelector<HTMLElement>('section[data-layout]')!;
 const field = () => conv().querySelector('textarea')!;
 
 async function say(words: string) {
+  // BF-073: an applied change is saved before the next turn; wait for the message box.
+  for (let i = 0; i < 100 && conv().querySelector('[data-testid="composer-hold"]'); i++)
+    await wait(10);
   const t = field();
   act(() => {
     Reflect.set(HTMLTextAreaElement.prototype, 'value', words, t);
@@ -195,7 +198,8 @@ describe('edits in words in the Simple workspace (BF-072)', () => {
     await say('make the kitchen 1 ft wider');
     const card = preview();
     expect(card, conv().textContent ?? '').not.toBeNull();
-    expect(card!.textContent).toContain('Make the kitchen 1 ft wider.');
+    // BF-073: the shared ChangePreview; its one line is the engine's summary of the change.
+    expect(card!.querySelector('[data-testid="preview-summary"]')!.textContent).toMatch(/Kitchen/);
     expect(card!.textContent).toContain(HONESTY_LABELS.ruleReader);
     expect(lastTatva().textContent).toContain(HONESTY_LABELS.ruleReader);
     assertNoAiWord(conv().textContent ?? '');
@@ -209,8 +213,10 @@ describe('edits in words in the Simple workspace (BF-072)', () => {
     expect(button('Undo')!.disabled).toBe(false);
     // "It" is now the kitchen.
     await say('make it 1 ft bigger');
-    expect(preview()?.textContent).toContain('Make the kitchen 1 ft bigger.');
-    act(() => button(EDIT_UI_COPY['edit.discard'])!.click());
+    expect(preview()?.querySelector('[data-testid="preview-summary"]')?.textContent).toMatch(
+      /Kitchen/,
+    );
+    act(() => button(EDIT_UI_COPY['edit.cancel'])!.click());
     await wait(10);
     expect(lastTatva().textContent).toContain(EDIT_UI_COPY['edit.discarded']);
   });
@@ -223,7 +229,9 @@ describe('edits in words in the Simple workspace (BF-072)', () => {
     expect(preview()).toBeNull();
     act(() => button('1 ft')!.click());
     await wait(10);
-    expect(preview()?.textContent).toContain('Make the kitchen 1 ft bigger.');
+    expect(preview()?.querySelector('[data-testid="preview-summary"]')?.textContent).toMatch(
+      /Kitchen/,
+    );
   });
 
   it('"keep the pooja room" is a proposal; Apply writes the lock to the draft store', async () => {
@@ -233,7 +241,8 @@ describe('edits in words in the Simple workspace (BF-072)', () => {
     expect(preview()?.textContent).toContain('Keep the Pooja room from now on?');
     expect(readPlanLocks('e3')).toEqual([]);
     act(() => button(EDIT_UI_COPY['edit.apply'])!.click());
-    await wait(10);
+    // BF-073: the lock is saved with its design history entry, through the save queue.
+    for (let i = 0; i < 200 && !readPlanLocks('e3').length; i++) await wait(10);
     expect(readPlanLocks('e3').map((l) => l.kind)).toEqual(['room']);
     expect(lastTatva().textContent).toContain(EDIT_UI_COPY['edit.done_lock']);
   });

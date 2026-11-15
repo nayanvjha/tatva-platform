@@ -3154,3 +3154,88 @@
   flex-direction: column;
   gap: var(--tv-space-4);
 }
+
+/* BF-073: the change preview's measured-length confirmation (a 44 px target). */
+.previewConfirm {
+  display: flex;
+  align-items: center;
+  gap: var(--tv-space-8);
+  min-height: var(--tv-target-min);
+  font-size: var(--tv-type-body-size);
+  cursor: pointer;
+}
+
+.previewConfirm input {
+  width: var(--tv-icon-size-md);
+  height: var(--tv-icon-size-md);
+  accent-color: var(--tv-color-brand);
+}
+
+/* BF-073: preview outlines fade in (no motion when the person asks for less; rule above). */
+.proposalGhost {
+  animation: proposalFade var(--tv-motion-duration-hover) var(--tv-motion-easing-enter);
+}
+
+@keyframes proposalFade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* BF-073: "Not saved yet. Retry" (or the browser that does not allow saving) under the top bar. */
+.saveRetry {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tv-space-8);
+  margin: var(--tv-space-8) var(--tv-space-12);
+  padding: var(--tv-space-8) var(--tv-space-12);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  border-radius: var(--tv-radius-card);
+  background: var(--tv-surface-card);
+  font-size: var(--tv-type-body-size);
+}
+
+.saveRetry p {
+  margin: 0;
+}
+
+/* BF-073: the undo toast at the plan's bottom; on a phone it rides above the sheet. */
+.undoToast {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--ws-sheet-over, 0px) + var(--tv-space-16));
+  z-index: 2;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: var(--tv-space-12);
+  max-width: calc(100% - 2 * var(--tv-space-16));
+  padding: var(--tv-space-8) var(--tv-space-8) var(--tv-space-8) var(--tv-space-16);
+  border-radius: var(--tv-radius-field);
+  background: var(--tv-surface-inverse);
+  color: var(--tv-text-on-inverse);
+  font-size: var(--tv-type-body-size);
+  box-shadow: var(--tv-shadow-soft);
+}
+
+.undoToastBtn {
+  flex: none;
+  min-height: var(--tv-target-min);
+  min-width: var(--tv-target-min);
+  padding: 0 var(--tv-space-12);
+  border: var(--tv-border-width-hairline) solid var(--tv-text-on-inverse);
+  border-radius: var(--tv-radius-ctl);
+  background: transparent;
+  color: var(--tv-text-on-inverse);
+  font: inherit;
+  cursor: pointer;
+}
+
+.undoToastBtn:focus-visible {
+  outline: var(--tv-border-width-focus) solid var(--tv-text-on-inverse);
+  outline-offset: var(--tv-space-2);
+}

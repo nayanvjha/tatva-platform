@@ -2,6 +2,7 @@
 
 import type {
   InterpretResult,
+  Lock,
   PlanAssistantProposal,
   PlanConversationTurn,
   PlanScene,
@@ -9,10 +10,11 @@ import type {
   RegeneratePreference,
 } from '@tatva/contracts';
 import {
+  analysePlan,
   applyLockChanges,
-  applyPlanCommands,
   checkToolStep,
-  checksView,
+  describeLock,
+  type DesignStep,
   type EditContext,
   type EditMemory,
   emptyEditMemory,
@@ -22,42 +24,47 @@ import {
   pendingEdit,
   readEdit,
   rememberTurn,
+  removeLockQuestion,
   type SimpleUnits,
 } from '@tatva/design';
 import { Info } from 'lucide-react';
 import { useLayoutEffect, useRef, useState } from 'react';
+import { ChangePreview, keptThing } from '../ChangePreview';
 import { HONESTY_LABELS } from '../honesty';
 import styles from './conversation.module.css';
-import { readPlanLocks, writePlanLocks } from './draft-store';
 import { type ConversationContext, type Interpret, ruleInterpretNow } from './interpret';
 
 /**
  * BF-072 (D-BF-0720, D-BF-0726, REVIEW): edits in words in the Simple workspace. Every turn goes
  * to the one interpreter (`ruleInterpretNow`) with the design context: the whole plan, the
- * selected rooms, the active floor, the locks (`draft-store.ts`), the person's units and the
- * conversation's memory of the last six turns. A `commands` result becomes a preview through
- * BF-071's `checkToolStep` (locks, geometry, hard checks, trade-offs, why Apply is off); nothing
- * changes until Apply. Apply puts the previewed plan in the editor's history as one undo step
- * (`onApplyPlan`) and writes lock changes to `draft-store.ts`. A request for new designs goes to
- * "Show me other designs" (`onRegenerate`). `PS/Editor.tsx` and `PS/store.ts` are not changed.
+ * selected rooms, the active floor, the locks, the person's units and the conversation's memory of
+ * the last six turns. A `commands` result becomes a preview through BF-071's `checkToolStep`
+ * (locks, geometry, hard checks, trade-offs, why Apply is off); nothing changes until Apply.
+ *
+ * BF-073 (D-BF-0730 to D-BF-0732, REVIEW): the preview is the shared `ChangePreview`, with the
+ * after-state outlines on the plan while it is open. A held change offers its own way forward:
+ * "Stop keeping ..." for a lock (the `remove_lock` proposal), "Ask for a different change" for a
+ * new Important issue, and "Yes, change the length I gave" for a measured length, which checks the
+ * change again with that length allowed. Apply is one step of the editor's design history (plan
+ * commands and lock changes together, `onApplyStep`), saved before the next turn is read. The
+ * locks come from the editor's history (`locks`), never from a second store. If reading or
+ * checking throws, the plan is unchanged and the conversation offers Try again.
  */
 
 export const EDIT_UI_COPY = {
   'edit.apply': 'Apply',
-  'edit.discard': 'Discard',
+  'edit.cancel': 'Cancel',
   'edit.title': 'Change to apply',
-  'edit.also': 'What else changes',
-  'edit.new_issues': 'New things the checks will mention',
-  'edit.kept': 'Checked against what you asked to keep',
   'edit.failed': 'That change could not be made. Your design is unchanged.',
   'edit.done_plan': 'Done. Undo at the top takes it back.',
   'edit.done_lock': 'Done. Tatva will keep this from now on.',
   'edit.done_unlock': 'Done. Tatva no longer keeps this.',
   'edit.discarded': 'Discarded. Your design is unchanged.',
   'edit.advanced': 'Use Advanced editing',
+  'preview.confirm_length': 'Yes, change the length I gave',
 } as const;
 
-interface Preview {
+export interface Preview {
   summary: string;
   calls: PlanToolCall[];
   said: string;
@@ -69,21 +76,35 @@ interface Preview {
   rooms: string[];
   proposal: PlanAssistantProposal | null;
   blocked: string | null;
+  /** BF-073: the person ticked "Yes, change the length I gave" (D-BF-0732). */
+  confirmed: boolean;
+  /** BF-073: with a lock in the way, the lock to offer "Stop keeping ..." for. */
+  lock: Lock | null;
+  /** BF-073: why Apply is off, as a code (a lock may hold a change before a proposal is made). */
+  why: PlanAssistantProposal['blocked_reason'] | null;
 }
 
 type Built = { ok: true; preview: Preview } | { ok: false; reply: InterpretResult };
 
-/** Each call through BF-071's validation order, on a copy, one after another. */
+export interface PreviewOptions {
+  selection: readonly string[];
+  level_id: string | null;
+  units: SimpleUnits;
+  /** The locks in force (the editor's design history). */
+  locks: readonly Lock[];
+  /** BF-073: the person confirmed moving a length they gave. */
+  confirm_measured?: boolean;
+}
+
+/**
+ * Each call through BF-071's validation order, on a copy, one after another. Throws when the
+ * engine throws (BF-073 item 11: the conversation then says so and offers Try again).
+ */
 export function buildPreview(
   calls: readonly PlanToolCall[],
   plan: PlanScene,
   said: string,
-  opts: {
-    selection: readonly string[];
-    level_id: string | null;
-    units: SimpleUnits;
-    planId: string;
-  },
+  opts: PreviewOptions,
   summary: string,
 ): Built {
   const say = (text: string): Built => ({
@@ -91,56 +112,62 @@ export function buildPreview(
     reply: { kind: 'answer', reader: 'rule', text: text.slice(0, 2_000), sources: [] },
   });
   let current = plan;
-  let locks = readPlanLocks(opts.planId);
+  let locks: Lock[] = [...opts.locks];
   const commands: PlanCommand[] = [];
   const lockChanges: LockChange[] = [];
   const rooms: string[] = [];
   let proposal: PlanAssistantProposal | null = null;
   let blocked: string | null = null;
-  try {
-    for (const call of calls) {
-      const step = checkToolStep(call, current, said, {
-        selection: opts.selection,
-        level_id: opts.level_id,
-        locks,
-        units: opts.units,
-      });
-      if (!step.ok) {
-        if (step.question)
-          return {
-            ok: false,
-            reply: {
-              kind: 'question',
-              reader: 'rule',
-              question: step.question.text.slice(0, 200),
-              ...(step.question.options.length
-                ? {
-                    options: step.question.options
-                      .slice(0, 6)
-                      .map((o) => ({ id: o.id.slice(0, 40), label: o.label.slice(0, 80) })),
-                  }
-                : {}),
-            },
-          };
-        if (step.proposal?.apply_blocked) {
-          // Shown with Apply off and the reason (a lock, a new Important issue, a measured length).
-          proposal = step.proposal;
-          blocked = step.proposal.apply_blocked;
-          rooms.push(...step.proposal.room_ids);
-          break;
-        }
-        return say(step.detail);
+  let why: Preview['why'] = null;
+  for (const call of calls) {
+    const step = checkToolStep(call, current, said, {
+      selection: opts.selection,
+      level_id: opts.level_id,
+      locks,
+      units: opts.units,
+      confirm_measured: opts.confirm_measured ?? false,
+    });
+    if (!step.ok) {
+      if (step.question)
+        return {
+          ok: false,
+          reply: {
+            kind: 'question',
+            reader: 'rule',
+            question: step.question.text.slice(0, 200),
+            ...(step.question.options.length
+              ? {
+                  options: step.question.options
+                    .slice(0, 6)
+                    .map((o) => ({ id: o.id.slice(0, 40), label: o.label.slice(0, 80) })),
+                }
+              : {}),
+          },
+        };
+      if (step.proposal?.apply_blocked) {
+        // Shown with Apply off and the reason (a lock, a new Important issue, a measured length).
+        proposal = step.proposal;
+        blocked = step.proposal.apply_blocked;
+        why = step.proposal.blocked_reason ?? null;
+        rooms.push(...step.proposal.room_ids);
+        break;
       }
-      commands.push(...step.commands);
-      lockChanges.push(...step.lock_changes);
-      rooms.push(...step.rooms);
-      if (step.proposal) proposal = step.proposal;
-      current = step.after;
-      locks = applyLockChanges(locks, step.lock_changes);
+      if (step.stage === 'lock') {
+        // A lock stopped it before a proposal was made: still a held preview, with its reason.
+        blocked = step.detail;
+        why = 'lock';
+        break;
+      }
+      return say(step.detail);
     }
-  } catch {
-    return say(EDIT_UI_COPY['edit.failed']);
+    commands.push(...step.commands);
+    lockChanges.push(...step.lock_changes);
+    rooms.push(...step.rooms);
+    if (step.proposal) proposal = step.proposal;
+    current = step.after;
+    locks = applyLockChanges(locks, step.lock_changes);
   }
+  const lock = why === 'lock' ? blockingLock(calls, plan, said, opts) : null;
   return {
     ok: true,
     preview: {
@@ -149,27 +176,71 @@ export function buildPreview(
       said,
       on: plan,
       after: current,
-      commands,
-      lockChanges,
+      commands: blocked ? [] : commands,
+      lockChanges: blocked ? [] : lockChanges,
       rooms: [...new Set(rooms)],
       proposal,
       blocked,
+      confirmed: opts.confirm_measured ?? false,
+      lock,
+      why,
     },
   };
 }
 
-const sayTurn = (text: string): PlanConversationTurn => ({
-  id: (() => {
+/** The lock that holds a change: the one whose removal lets the change past the lock step. */
+export function blockingLock(
+  calls: readonly PlanToolCall[],
+  plan: PlanScene,
+  said: string,
+  opts: PreviewOptions,
+): Lock | null {
+  for (const lock of opts.locks) {
+    const rest = opts.locks.filter((l) => l.id !== lock.id);
     try {
-      return crypto.randomUUID();
+      const again = buildPreview(calls, plan, said, { ...opts, locks: rest }, '');
+      if (!again.ok || again.preview.why !== 'lock') return lock;
     } catch {
-      return `t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+      /* not this one */
     }
-  })(),
+  }
+  return null;
+}
+
+/** The touched rooms' outlines after the change, for the canvas (none while Apply is off). */
+export function previewOutlines(preview: Preview | null): { x: number; y: number }[][] | null {
+  if (!preview || preview.blocked || !preview.commands.length || !preview.rooms.length) return null;
+  try {
+    const lines = analysePlan(preview.after)
+      .rooms.filter((r) => preview.rooms.includes(r.room.id) && r.polygon)
+      .map((r) => r.polygon!);
+    return lines.length ? lines : null;
+  } catch {
+    return null;
+  }
+}
+
+const newTurnId = () => {
+  try {
+    return crypto.randomUUID();
+  } catch {
+    return `t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+  }
+};
+
+export const sayTurn = (text: string): PlanConversationTurn => ({
+  id: newTurnId(),
   at: new Date().toISOString(),
   from: 'tatva',
   text,
   result: { kind: 'answer', reader: 'rule', text, sources: [] },
+});
+
+const personTurn = (text: string): PlanConversationTurn => ({
+  id: newTurnId(),
+  at: new Date().toISOString(),
+  from: 'person',
+  text,
 });
 
 /**
@@ -177,46 +248,67 @@ const sayTurn = (text: string): PlanConversationTurn => ({
  * handler and the preview card.
  */
 export function useWorkspaceEdits({
-  planId,
   doc,
   levelId,
   selection,
   units,
-  onApplyPlan,
+  locks,
+  onApplyStep,
   onRegenerate,
   onSay,
+  onPreview,
+  onAskDifferent,
 }: {
-  planId: string;
   /** The whole plan (every floor). */
   doc: PlanScene;
   levelId: string | null;
   /** Selected room ids. */
   selection: readonly string[];
   units: SimpleUnits;
-  /** The previewed plan, as one undo step in the editor's history. */
-  onApplyPlan: (scene: PlanScene) => void;
-  /** New designs (BF-051), after any locks in the same sentence were written. */
+  /** The locks in force (the editor's design history). */
+  locks: readonly Lock[];
+  /**
+   * BF-073: plan commands and lock changes as one step of the editor's design history, with the
+   * one-line summary for the undo toast. False when the editor refused it.
+   */
+  onApplyStep: (step: DesignStep, summary: string) => boolean;
+  /** New designs (BF-051), after any locks in the same sentence were kept. */
   onRegenerate: (prefer: RegeneratePreference[]) => void;
-  /** A Tatva message in the conversation (after Apply or Discard). */
+  /** A message in the conversation (after Apply or Cancel). */
   onSay: (turn: PlanConversationTurn) => void;
+  /** The after-state outlines on the plan while a preview is open (null clears them). */
+  onPreview?: (outlines: { x: number; y: number }[][] | null) => void;
+  /** "Ask for a different change": the preview closes and the message box takes focus. */
+  onAskDifferent?: () => void;
 }) {
-  const [preview, setPreview] = useState<Preview | null>(null);
+  const [preview, setPreviewState] = useState<Preview | null>(null);
   const memory = useRef<EditMemory>(emptyEditMemory());
-  const live = useRef({ doc, levelId, selection, units });
+  const live = useRef({ doc, levelId, selection, units, locks });
   useLayoutEffect(() => {
-    live.current = { doc, levelId, selection, units };
+    live.current = { doc, levelId, selection, units, locks };
+  });
+  const setPreview = (next: Preview | null) => {
+    setPreviewState(next);
+    onPreview?.(previewOutlines(next));
+  };
+  const opts = (extra: Partial<PreviewOptions> = {}): PreviewOptions => ({
+    selection: live.current.selection,
+    level_id: live.current.levelId,
+    units: live.current.units,
+    locks: live.current.locks,
+    ...extra,
   });
 
   const editContext = (): EditContext => ({
     plan: live.current.doc,
     selection: live.current.selection,
     level_id: live.current.levelId,
-    locks: readPlanLocks(planId),
+    locks: [...live.current.locks],
     units: live.current.units,
     memory: memory.current,
   });
 
-  const interpret: Interpret = (text, context: ConversationContext) => {
+  const read = (text: string, context: ConversationContext): InterpretResult => {
     const words = text.slice(0, 600);
     const edit = editContext();
     const pending = pendingEdit(memory.current);
@@ -226,29 +318,17 @@ export function useWorkspaceEdits({
     let rooms = fromEdit ? reading.rooms : [];
     const isRegen =
       result.kind === 'commands' && result.commands.some((c) => c.name === 'regenerate');
+    let next: Preview | null = null;
     if (result.kind === 'commands' && !isRegen) {
       // Quotes may come from the words of the question this answers ("2 ft" for "By how much?").
       const said = pending && fromEdit ? `${pending.said} ${words}`.trim() : words;
-      const built = buildPreview(
-        result.commands,
-        live.current.doc,
-        said,
-        {
-          selection: live.current.selection,
-          level_id: live.current.levelId,
-          units: live.current.units,
-          planId,
-        },
-        result.summary,
-      );
+      const built = buildPreview(result.commands, live.current.doc, said, opts(), result.summary);
       if (built.ok) {
-        setPreview(built.preview);
+        next = built.preview;
         rooms = built.preview.rooms.length ? built.preview.rooms : rooms;
-      } else {
-        setPreview(null);
-        result = built.reply;
-      }
+      } else result = built.reply;
     }
+    setPreview(next);
     memory.current = rememberTurn(memory.current, {
       text: words,
       kind: result.kind,
@@ -258,82 +338,68 @@ export function useWorkspaceEdits({
         ? { pending: reading.pending }
         : {}),
     });
-    return Promise.resolve(result);
+    return result;
+  };
+
+  // BF-073 (item 11): a reader or engine error leaves the plan as it was; the conversation shows
+  // "Something went wrong reading that. Your design is unchanged. Try again." with Try again.
+  const interpret: Interpret = (text, context) => {
+    try {
+      return Promise.resolve(read(text, context));
+    } catch (err) {
+      setPreview(null);
+      return Promise.reject(err instanceof Error ? err : new Error(String(err)));
+    }
   };
 
   /** BF-051 through words: "show me another design", "keep the pooja room and show me others". */
   const onCommands = (result: Extract<InterpretResult, { kind: 'commands' }>, words: string) => {
     const regen = result.commands.find((c) => c.name === 'regenerate');
     if (!regen || regen.name !== 'regenerate') return;
-    const locks = result.commands.filter((c) => c.name === 'add_lock');
-    if (locks.length) {
-      // The person asked to keep these in the same sentence as new designs: written now.
-      const built = buildPreview(
-        locks,
-        live.current.doc,
-        words,
-        {
-          selection: live.current.selection,
-          level_id: live.current.levelId,
-          units: live.current.units,
-          planId,
-        },
-        result.summary,
-      );
-      if (built.ok && built.preview.lockChanges.length) {
-        try {
-          writePlanLocks(
-            planId,
-            applyLockChanges(readPlanLocks(planId), built.preview.lockChanges),
-          );
-        } catch {
-          /* A lock that cannot be kept: new designs still come, with the locks there are. */
-        }
+    const adds = result.commands.filter((c) => c.name === 'add_lock');
+    if (adds.length) {
+      // The person asked to keep these in the same sentence as new designs: one history step now.
+      try {
+        const built = buildPreview(adds, live.current.doc, words, opts(), result.summary);
+        if (built.ok && built.preview.lockChanges.length)
+          onApplyStep({ commands: [], lock_changes: built.preview.lockChanges }, result.summary);
+      } catch {
+        /* A lock that cannot be kept: new designs still come, with the locks there are. */
       }
     }
     onRegenerate(regen.args.prefer);
   };
 
+  const failed = () => {
+    setPreview(null);
+    onSay(sayTurn(EDIT_UI_COPY['edit.failed']));
+  };
+
   const apply = () => {
     const p = preview;
     if (!p || p.blocked) return;
-    let after = p.after;
-    let commands = p.commands;
-    let lockChanges = p.lockChanges;
+    let { commands, lockChanges } = p;
     if (live.current.doc !== p.on) {
       // The plan changed since the preview: check the same change again on today's plan.
-      const again = buildPreview(
-        p.calls,
-        live.current.doc,
-        p.said,
-        {
-          selection: live.current.selection,
-          level_id: live.current.levelId,
-          units: live.current.units,
-          planId,
-        },
-        p.summary,
-      );
-      if (!again.ok || again.preview.blocked) {
-        setPreview(null);
-        onSay(sayTurn(EDIT_UI_COPY['edit.failed']));
-        return;
+      let again: Built;
+      try {
+        again = buildPreview(
+          p.calls,
+          live.current.doc,
+          p.said,
+          opts({ confirm_measured: p.confirmed }),
+          p.summary,
+        );
+      } catch {
+        return failed();
       }
-      ({ after, commands, lockChanges } = again.preview);
+      if (!again.ok || again.preview.blocked) return failed();
+      ({ commands, lockChanges } = again.preview);
     }
-    try {
-      if (commands.length) {
-        // The preview's plan, checked once more by the engine, as one undo step.
-        applyPlanCommands(live.current.doc, commands);
-        onApplyPlan(after);
-      }
-      if (lockChanges.length)
-        writePlanLocks(planId, applyLockChanges(readPlanLocks(planId), lockChanges));
-    } catch {
-      setPreview(null);
-      onSay(sayTurn(EDIT_UI_COPY['edit.failed']));
-      return;
-    }
+    // D-BF-0732: a confirmed measured length is recorded in the conversation as the person's turn.
+    if (p.confirmed) onSay(personTurn(EDIT_UI_COPY['preview.confirm_length']));
+    if (!onApplyStep({ commands, lock_changes: lockChanges }, p.proposal?.summary ?? p.summary))
+      return failed();
     memory.current = markApplied(memory.current, p.rooms.length ? p.rooms : undefined);
     setPreview(null);
     onSay(
@@ -352,92 +418,87 @@ export function useWorkspaceEdits({
     onSay(sayTurn(EDIT_UI_COPY['edit.discarded']));
   };
 
+  /** "Yes, change the length I gave": the same change checked again with that length allowed. */
+  const confirmMeasured = (yes: boolean) => {
+    const p = preview;
+    if (!p) return;
+    try {
+      const again = buildPreview(
+        p.calls,
+        live.current.doc,
+        p.said,
+        opts({ confirm_measured: yes }),
+        p.summary,
+      );
+      if (!again.ok) return failed();
+      // Unticked, the held preview stays (its reason and the box); ticked, Apply is on.
+      setPreview({ ...again.preview, confirmed: yes });
+    } catch {
+      failed();
+    }
+  };
+
+  /** "Stop keeping the Pooja room": the `remove_lock` proposal, as its own preview. */
+  const stopKeeping = (lock: Lock) => {
+    const call = { name: 'remove_lock', args: { lock_id: lock.id } } as PlanToolCall;
+    try {
+      const built = buildPreview(
+        [call],
+        live.current.doc,
+        '',
+        opts(),
+        removeLockQuestion(lock, live.current.doc),
+      );
+      if (built.ok) setPreview(built.preview);
+      else failed();
+    } catch {
+      failed();
+    }
+  };
+
   const card = preview ? (
-    <PreviewCard preview={preview} onApply={apply} onDiscard={discard} />
+    <section
+      className={styles.editCard}
+      aria-label={EDIT_UI_COPY['edit.title']}
+      data-testid="edit-preview"
+    >
+      <ChangePreview
+        proposal={preview.proposal}
+        summary={preview.proposal?.summary ?? preview.summary}
+        units={units}
+        canApply={
+          !preview.blocked && (preview.commands.length > 0 || preview.lockChanges.length > 0)
+        }
+        onApply={apply}
+        onCancel={discard}
+        blocked={preview.blocked}
+        blockedReason={preview.why}
+        stopKeeping={
+          preview.lock
+            ? {
+                thing: keptThing(describeLock(preview.lock, doc)),
+                onSelect: () => stopKeeping(preview.lock!),
+              }
+            : null
+        }
+        onAskDifferent={() => {
+          setPreview(null);
+          onAskDifferent?.();
+        }}
+        measured={
+          preview.why === 'measured_length' || preview.confirmed
+            ? { confirmed: preview.confirmed, onChange: confirmMeasured }
+            : null
+        }
+        title={false}
+        footer={
+          <p className={styles.honest}>
+            <Info size={16} aria-hidden="true" />
+            <span>{HONESTY_LABELS.ruleReader}</span>
+          </p>
+        }
+      />
+    </section>
   ) : null;
   return { interpret, onCommands, card, preview };
-}
-
-/** The preview of one change: what it does, what else changes, and Apply or Discard. */
-function PreviewCard({
-  preview,
-  onApply,
-  onDiscard,
-}: {
-  preview: Preview;
-  onApply: () => void;
-  onDiscard: () => void;
-}) {
-  const p = preview.proposal;
-  const C = EDIT_UI_COPY;
-  const blockedId = 'ws-edit-blocked';
-  // New checks in BF-120's homeowner words (never the engine's technical messages).
-  const issues = (() => {
-    if (!p?.findings_added.length) return [];
-    try {
-      return [
-        ...new Set(
-          checksView(preview.after, p.findings_added)
-            .cards.filter((c) => c.status === 'important_issue' || c.status === 'needs_attention')
-            .map((c) => (c.where ? `${c.title} (${c.where})` : c.title)),
-        ),
-      ].slice(0, 5);
-    } catch {
-      return [];
-    }
-  })();
-  return (
-    <section className={styles.editCard} aria-label={C['edit.title']} data-testid="edit-preview">
-      <p className={styles.body}>{preview.summary}</p>
-      {p && p.summary !== preview.summary ? <p className={styles.body}>{p.summary}</p> : null}
-      {p?.tradeoffs?.length ? (
-        <>
-          <p className={styles.editHead}>{C['edit.also']}</p>
-          <ul className={styles.lines}>
-            {p.tradeoffs.map((t) => (
-              <li key={t}>{t}</li>
-            ))}
-          </ul>
-        </>
-      ) : null}
-      {issues.length ? (
-        <>
-          <p className={styles.editHead}>{C['edit.new_issues']}</p>
-          <ul className={styles.lines}>
-            {issues.map((t) => (
-              <li key={t}>{t}</li>
-            ))}
-          </ul>
-        </>
-      ) : null}
-      {p?.locks_checked?.length ? (
-        <p className={styles.editHead}>
-          {C['edit.kept']}: {p.locks_checked.join(', ')}
-        </p>
-      ) : null}
-      {preview.blocked ? (
-        <p className={styles.body} id={blockedId} role="note">
-          {preview.blocked}
-        </p>
-      ) : null}
-      <div className={styles.row}>
-        <button
-          type="button"
-          className={`${styles.btn} ${styles.btnPrimary}`}
-          onClick={onApply}
-          disabled={Boolean(preview.blocked)}
-          aria-describedby={preview.blocked ? blockedId : undefined}
-        >
-          {C['edit.apply']}
-        </button>
-        <button type="button" className={`${styles.btn} ${styles.btnGhost}`} onClick={onDiscard}>
-          {C['edit.discard']}
-        </button>
-      </div>
-      <p className={styles.honest}>
-        <Info size={16} aria-hidden="true" />
-        <span>{HONESTY_LABELS.ruleReader}</span>
-      </p>
-    </section>
-  );
 }

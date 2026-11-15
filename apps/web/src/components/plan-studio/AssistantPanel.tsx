@@ -19,6 +19,8 @@ import {
   WHY_NOT_FOUND_REPLY,
 } from '@tatva/design';
 import { useId, useRef, useState } from 'react';
+import { ChangePreview } from './ChangePreview';
+import type { Units } from './format';
 import { HONESTY_LABELS } from './honesty';
 import styles from './studio.module.css';
 import { WhyPanel } from './WhyPanel';
@@ -27,7 +29,7 @@ import { WhyPanel } from './WhyPanel';
  * DS-045 plan assistant panel (sub-tasks 10, 11 and 13; D-DS-263, D-DS-266). The person asks for a
  * change in their own words; the answer comes back as a reply and, when there is a change, a
  * proposal card: the engine's area lines, the checks that appear and disappear, and Apply or
- * Discard. Nothing changes until Apply, which runs the commands through the editor's undo history
+ * Cancel (BF-073: the shared `ChangePreview`). Nothing changes until Apply, which runs the commands through the editor's undo history
  * as one step. Applied proposals are listed under "Assistant changes"; only the latest step can be
  * undone from here (Undo in the toolbar goes further back).
  *
@@ -89,6 +91,7 @@ export function AssistantPanel({
   onApply,
   onUndo,
   onPreview,
+  units = 'metric',
   ask = localAsk,
 }: {
   plan: PlanScene;
@@ -101,6 +104,8 @@ export function AssistantPanel({
   /** The after-state room outlines to show on the canvas while a card is open (null: none). */
   onPreview?: (outlines: { x: number; y: number }[][] | null) => void;
   ask?: AssistantAsk;
+  /** BF-073: the units the preview's sizes are shown in (the editor's). */
+  units?: Units;
 }) {
   const inputId = useId();
   const seq = useRef(1);
@@ -262,53 +267,18 @@ export function AssistantPanel({
         ) : null}
       </div>
       {card ? (
+        // BF-073 (D-BF-0730): the same change preview as the Simple workspace.
         <section className={styles.preview} aria-label="Proposed change">
-          <strong>Proposed change</strong>
-          <p className={styles.muted}>{card.proposal.summary}</p>
-          <ul className={styles.list} aria-label="What changes">
-            {card.proposal.lines.map((l, i) => (
-              <li key={i} className={styles.muted}>
-                {l}
-              </li>
-            ))}
-          </ul>
-          {card.proposal.findings_added.length ? (
-            <ul className={styles.list} aria-label="Checks that appear">
-              {card.proposal.findings_added.map((f, i) => (
-                <li key={i} className={f.severity === 'error' ? styles.error : styles.muted}>
-                  New: {f.rule_id}: {f.message}
-                </li>
-              ))}
-            </ul>
-          ) : null}
-          {card.proposal.findings_removed.length ? (
-            <ul className={styles.list} aria-label="Checks that clear">
-              {card.proposal.findings_removed.map((f, i) => (
-                <li key={i} className={styles.muted}>
-                  Clears: {f.rule_id}: {f.message}
-                </li>
-              ))}
-            </ul>
-          ) : null}
-          {card.proposal.apply_blocked ? (
-            <p className={styles.error} id={`${inputId}-blocked`}>
-              {card.proposal.apply_blocked}
-            </p>
-          ) : null}
-          <div className={styles.row}>
-            <button
-              type="button"
-              className={styles.btnPrimary}
-              onClick={apply}
-              disabled={Boolean(card.proposal.apply_blocked)}
-              aria-describedby={card.proposal.apply_blocked ? `${inputId}-blocked` : undefined}
-            >
-              Apply
-            </button>
-            <button type="button" className={styles.btn} onClick={discard}>
-              Discard
-            </button>
-          </div>
+          <ChangePreview
+            proposal={card.proposal}
+            summary={card.proposal.summary}
+            units={units}
+            canApply={!card.proposal.apply_blocked}
+            onApply={apply}
+            onCancel={discard}
+            title={false}
+            testId="assistant-preview"
+          />
         </section>
       ) : null}
       <form

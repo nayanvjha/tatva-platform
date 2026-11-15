@@ -10,7 +10,6 @@ import {
   DEFAULT_ANGLE_STEP,
   pointAtLengthAndAngle,
   tracedSource,
-  amendPlan,
   analysePlan,
   hittable,
   layerState,
@@ -32,23 +31,23 @@ import {
   type PlanCommand,
   parseLength,
   pruneSelection,
-  redoPlan,
   rotateSelectionCommand,
-  runPlan,
   selectionSummary,
   type SelectionSet,
   singleItem,
-  startPlanHistory,
   statusLadder,
-  undoPlan,
   validatePlan,
-  pushPlan,
   defaultLevel,
   focusLevel,
   levelsByElevation,
   STAIR_RULES,
   type VastuEngineVersion,
   withActiveLevel,
+  type DesignState,
+  type DesignStep,
+  redoDesign,
+  startDesignHistory,
+  undoDesign,
 } from '@tatva/design';
 import {
   ArrowLeft,
@@ -113,12 +112,15 @@ import { openingLabel, roomLabel, wallLabel } from './a11y/names';
 import { type OpenedProject, OpenProjectFile } from './ProjectFileActions';
 import { downloadProject } from './project-file';
 import { SAVE_COPY, StorageNotice } from './SaveNotice';
-import { savePlan, type SaveResult } from './store';
+import { type SaveResult, storageAvailable } from './store';
+import { amendPlanStep, pushDesign, runDesignStep, runPlanStep } from './design-steps';
+import { createSaveQueue, SAFETY_COPY } from './save-queue';
+import { UndoToast } from './UndoToast';
 import { type KitchenPick, wetDrawing } from './wet-overlay';
 import styles from './studio.module.css';
 import { findWalls } from './upload';
 import { simpleUnits } from './units-display';
-import { readPlanRequirements } from './conversation/draft-store';
+import { readPlanLocks, readPlanRequirements } from './conversation/draft-store';
 import { SimpleWorkspace } from './SimpleWorkspace';
 import { useConversationLayout } from './conversation/Conversation';
 import { SIMPLE_SAVE_TEXT } from './SimpleTopBar';
@@ -198,10 +200,13 @@ export function Editor({
   const simple = simpleAvailable && mode === 'simple';
   // BF-062: under 768 px the simple workspace uses the phone layout (the conversation's sheet).
   const phone = useConversationLayout() === 'sheet';
-  const [history, setHistory] = useState(() => startPlanHistory(initial));
+  // BF-073 (D-BF-0731): BF-070's design history: each entry is the plan and its locks, so Undo
+  // and Redo restore both, and every edit (Simple or Advanced) is checked against the locks.
+  const [history, setHistory] = useState(() => startDesignHistory(initial, readPlanLocks(planId)));
   // DS-015: `doc` is the whole plan (saved, undone, exported as a file); `plan` is the active
   // floor as the canvas and panels see it (`focusLevel`, D-DS-137). Commands always run on `doc`.
-  const doc = history.present;
+  const doc = history.present.plan;
+  const locks = history.present.locks;
   const [activeState, setActiveLevel] = useState(() => defaultLevel(initial).id);
   const activeLevel = doc.levels.some((l) => l.id === activeState)
     ? activeState
@@ -255,6 +260,9 @@ export function Editor({
   const [saved, setSaved] = useState<string>('Saved');
   // BF-080: a failed save keeps its reason on screen; storage full also shows the notice (item 13).
   const [saveFailed, setSaveFailed] = useState(false);
+  const [saveCode, setSaveCode] = useState<Exclude<SaveResult, { ok: true }>['code'] | null>(null);
+  // BF-073 (item 10): "Changed: <summary>." with Undo after each applied change.
+  const [undoToast, setUndoToast] = useState<{ key: number; summary: string } | null>(null);
   const [storageFull, setStorageFull] = useState(false);
   const [fitKey, setFitKey] = useState(0);
   // DS-030: the zoom buttons (a single-pointer way to zoom, SC 2.5.1).
@@ -347,11 +355,11 @@ export function Editor({
   const lastAction = useRef<'undo' | 'redo' | null>(null);
   const undo = useCallback(() => {
     lastAction.current = 'undo';
-    setHistory((h) => undoPlan(h));
+    setHistory((h) => undoDesign(h));
   }, []);
   const redo = useCallback(() => {
     lastAction.current = 'redo';
-    setHistory((h) => redoPlan(h));
+    setHistory((h) => redoDesign(h));
   }, []);
   const setSnapBack = useCallback((on: boolean) => {
     setSnapBackState(on);
@@ -420,7 +428,7 @@ export function Editor({
     (c: PlanCommand | PlanCommand[]) => {
       setHistory((h) => {
         try {
-          return runPlan(h, onLevel(c));
+          return runPlanStep(h, onLevel(c));
         } catch (e) {
           fail(e instanceof PlanCommandError ? e.message : 'That change could not be made.');
           return h;
@@ -428,24 +436,6 @@ export function Editor({
       });
     },
     [fail, onLevel],
-  );
-
-  /**
-   * DS-045: an assistant proposal applied as one undo step (the same `runPlan` as manual edits);
-   * the new plan, or null when the engine refuses it.
-   */
-  const applyAssistant = useCallback(
-    (commands: PlanCommand[]): PlanScene | null => {
-      try {
-        const next = runPlan(history, onLevel(commands));
-        setHistory(next);
-        return next.present;
-      } catch (e) {
-        fail(e instanceof PlanCommandError ? e.message : 'That change could not be made.');
-        return null;
-      }
-    },
-    [history, onLevel, fail],
   );
 
   /** DS-015: the Stair tool needs two floors; it says so instead of doing nothing. */
@@ -492,7 +482,7 @@ export function Editor({
       const before = new Set(doc.stairs.map((x) => x.id));
       setHistory((h) => {
         try {
-          const next = runPlan(h, {
+          const next = runPlanStep(h, {
             type: 'add_stair',
             from_level_id: activeLevel,
             x_mm: foot.x - (right.x * width) / 2,
@@ -501,7 +491,7 @@ export function Editor({
             width_mm: width,
             going_mm: STAIR_RULES.going_min.value,
           });
-          const added = next.present.stairs.find((x) => !before.has(x.id));
+          const added = next.present.plan.stairs.find((x) => !before.has(x.id));
           if (added) {
             setPart({ kind: 'stair', id: added.id });
             setRightOpen(true);
@@ -554,36 +544,99 @@ export function Editor({
     [plan, analysis, units],
   );
 
-  // Autosave, debounced.
+  // Autosave through BF-073's save queue (one save in flight, the latest queued behind it).
   // BF-080: saving is asynchronous (IndexedDB); the change stays on screen whatever the result.
+  // The design history's present entry is saved: the plan and its locks.
+  const queue = useMemo(() => createSaveQueue(), []);
+  /** An entry already saved by `applyDesignStep`, so the debounced save skips it. */
+  const savedNow = useRef<DesignState | null>(null);
+  const report = useCallback((r: SaveResult) => {
+    setSaveFailed(!r.ok);
+    if (!r.ok && r.code === 'quota') setStorageFull(true);
+    if (r.ok) setStorageFull(false);
+    setSaveCode(r.ok ? null : r.code);
+    setSaved(
+      r.ok
+        ? `Saved ${new Date(r.at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}`
+        : r.code === 'quota'
+          ? r.reason
+          : SAFETY_COPY['save.not_saved'],
+    );
+    return r;
+  }, []);
+  const saveDesign = useCallback(
+    (state: DesignState): Promise<SaveResult> => {
+      setSaved('Saving');
+      return queue
+        .saveProject(planId, { plan: state.plan, locks: state.locks })
+        .then((r) => report(r));
+    },
+    [queue, planId, report],
+  );
+  const present = history.present;
   const first = useRef(true);
   useEffect(() => {
-    const done = (r: SaveResult) => {
-      setSaveFailed(!r.ok);
-      if (!r.ok && r.code === 'quota') setStorageFull(true);
-      if (r.ok) setStorageFull(false);
-      return r;
-    };
     if (first.current) {
       first.current = false;
-      void savePlan(planId, doc).then((r) => {
-        if (!done(r).ok && !r.ok) setSaved(r.reason);
+      void queue.saveProject(planId, { plan: present.plan, locks: present.locks }).then((r) => {
+        if (!r.ok) report(r);
       });
       return;
     }
+    if (savedNow.current === present) return;
     setSaved('Saving');
-    const t = setTimeout(() => {
-      void savePlan(planId, doc).then((r) => {
-        done(r);
-        setSaved(
-          r.ok
-            ? `Saved ${new Date(r.at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}`
-            : r.reason,
-        );
-      });
-    }, 500);
+    const t = setTimeout(() => void saveDesign(present), 500);
     return () => clearTimeout(t);
-  }, [doc, planId]);
+  }, [present, planId, queue, report, saveDesign]);
+  /** "Retry" after a failed save: the queue writes the latest state again. */
+  const retrySave = useCallback(() => {
+    announcer.say(SIMPLE_SAVE_TEXT.saving);
+    void saveDesign(history.present).then((r) => {
+      if (r.ok) announcer.say(SAFETY_COPY['save.saved_now']);
+      else announcer.say(SAFETY_COPY['save.not_saved'], { assertive: true });
+    });
+  }, [saveDesign, history.present, announcer]);
+  // BF-073 (item 9): leaving the page while a change is not saved asks first (only then).
+  useEffect(() => {
+    if (!saveFailed) return;
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [saveFailed]);
+
+  /**
+   * BF-073 (items 5, 7, 10): one checked change from the conversation, the selected-thing card or
+   * the assistant: its plan commands and lock changes as ONE entry of the design history, saved
+   * at once (not after the 500 ms wait), with the undo toast. The promise settles when the save
+   * does, so the conversation can wait for it before reading the next turn. Null when the engine
+   * or a lock refused the step (the history is unchanged and the reason is shown).
+   */
+  const applyDesignStep = useCallback(
+    (step: DesignStep, summary: string): { plan: PlanScene; saved: Promise<SaveResult> } | null => {
+      let next;
+      try {
+        next = runDesignStep(history, step);
+      } catch (e) {
+        fail(e instanceof PlanCommandError ? e.message : 'That change could not be made.');
+        return null;
+      }
+      setHistory(next);
+      setProposalOutline(null);
+      savedNow.current = next.present;
+      if (summary) setUndoToast((t) => ({ key: (t?.key ?? 0) + 1, summary }));
+      return { plan: next.present.plan, saved: saveDesign(next.present) };
+    },
+    [history, fail, saveDesign],
+  );
+  /** DS-045: an assistant proposal applied as one undo step; the new plan, or null when refused. */
+  const applyAssistant = useCallback(
+    (commands: PlanCommand[], summary: string): PlanScene | null =>
+      applyDesignStep({ commands: onLevel(commands), lock_changes: [] }, summary)?.plan ?? null,
+    [applyDesignStep, onLevel],
+  );
 
   useEffect(() => {
     if (!toast) return;
@@ -616,7 +669,14 @@ export function Editor({
     try {
       const after = applyPlanCommand(doc, withActiveLevel(cmd, activeLevel));
       const copy = newElementIds(plan, focusLevel(after, activeLevel));
-      setHistory((h) => pushPlan(h, after));
+      setHistory((h) => {
+        try {
+          return pushDesign(h, after);
+        } catch (e) {
+          fail(e instanceof PlanCommandError ? e.message : 'That copy could not be made.');
+          return h;
+        }
+      });
       setSelection(copy);
       setToast(`Copied ${selectionSummary(after, copy)} to the right. Undo removes the copy.`);
     } catch (e) {
@@ -635,7 +695,7 @@ export function Editor({
       const amend = repeat && nudgeHeld.current;
       setHistory((h) => {
         try {
-          const next = amend ? amendPlan(h, cmd) : runPlan(h, cmd);
+          const next = amend ? amendPlanStep(h, cmd) : runPlanStep(h, cmd);
           nudgeHeld.current = true;
           return next;
         } catch (e) {
@@ -822,13 +882,18 @@ export function Editor({
     let added = 0;
     for (const c of cmds) {
       try {
-        h = runPlan(h, withActiveLevel(c, activeLevel));
+        h = runPlanStep(h, withActiveLevel(c, activeLevel));
         added++;
       } catch {
         /* too short: skipped */
       }
     }
-    setHistory(pushPlan(history, h.present));
+    try {
+      setHistory(pushDesign(history, h.present.plan));
+    } catch (e) {
+      fail(e instanceof PlanCommandError ? e.message : 'Those walls could not be added.');
+      return;
+    }
     setDetected(null);
     setToast(
       `${added} walls added as "found in your plan image". Confirm each in the inspector, or select and delete the wrong ones.`,
@@ -1020,7 +1085,14 @@ export function Editor({
     if (!cmds.length) return;
     try {
       const after = applyPlanCommands(doc, onLevel(cmds));
-      setHistory((h) => pushPlan(h, after));
+      setHistory((h) => {
+        try {
+          return pushDesign(h, after);
+        } catch (e) {
+          fail(e instanceof PlanCommandError ? e.message : 'That dimension could not be kept.');
+          return h;
+        }
+      });
       setMeasureClearKey((k) => k + 1);
       setToast(
         cmds.length === 1
@@ -1111,8 +1183,31 @@ export function Editor({
       </a>
     </>
   );
+  // BF-073 (item 9, section 14): a failed save keeps the change and offers Retry; a browser that
+  // does not allow saving at all offers the drawings instead.
+  const saveNotice = saveFailed ? (
+    <div className={styles.saveRetry} data-testid="save-retry">
+      {saveCode === 'blocked' || !storageAvailable() ? (
+        <>
+          <p>{SAFETY_COPY['save.blocked']}</p>
+          <button type="button" className={styles.btn} onClick={() => setExportOpen(true)}>
+            {SAFETY_COPY['save.get_drawings']}
+          </button>
+        </>
+      ) : (
+        <>
+          <p>{saveCode === 'quota' ? saved : SAFETY_COPY['save.not_saved_short']}</p>
+          <button type="button" className={styles.btn} onClick={retrySave}>
+            {SAFETY_COPY['save.retry']}
+          </button>
+        </>
+      )}
+    </div>
+  ) : null;
+  const toastNode = <UndoToast toast={undoToast} onUndo={undo} onDone={() => setUndoToast(null)} />;
   const notices = (
     <>
+      {saveNotice}
       <StorageNotice
         problem={storageFull ? 'quota' : privateMode ? 'private' : null}
         onDownload={() => void downloadProject(planId, doc)}
@@ -1158,7 +1253,7 @@ export function Editor({
           }}
           highlight={highlight}
           levelDrawing={drawing}
-          proposalOutline={leftTab === 'assistant' ? proposalOutline : null}
+          proposalOutline={simple || leftTab === 'assistant' ? proposalOutline : null}
           selectedPart={part?.id ?? null}
           onPickPart={(p) => {
             setPart(p);
@@ -1437,6 +1532,9 @@ export function Editor({
         undo={undo}
         redo={redo}
         history={history}
+        locks={locks}
+        onApplyStep={applyDesignStep}
+        onPreview={setProposalOutline}
         selection={selection}
         // BF-061: the selected-thing card (units unknown: feet and inches, said in its footer).
         unitsKnown={Boolean(requirements?.units) || doc.display_units !== 'both'}
@@ -1474,6 +1572,7 @@ export function Editor({
           <>
             {levelBar}
             {northLabel}
+            {toastNode}
           </>
         }
         requirements={requirements}
@@ -1483,7 +1582,7 @@ export function Editor({
         onZoom={(factor) => setZoomRequest((z) => ({ n: z.n + 1, factor }))}
         onFit={() => setFitKey((x) => x + 1)}
         // BF-051: "Show me other designs" under the plan; choosing one is one undoable step.
-        onReplacePlan={(scene) => setHistory((h) => pushPlan(h, scene))}
+        onReplacePlan={(scene, rebound) => setHistory((h) => pushDesign(h, scene, rebound))}
         onNewDesign={onExit}
         extraMenuEntries={projectEntries}
         before={skipLinks}
@@ -1704,7 +1803,7 @@ export function Editor({
               preview: setProposalOutline,
             }}
             onRestore={(scene) => {
-              setHistory((h) => pushPlan(h, scene));
+              setHistory((h) => pushDesign(h, scene, h.present.locks));
               setFitKey((x) => x + 1);
               setToast('Version restored. Undo goes back.');
             }}
@@ -1713,6 +1812,7 @@ export function Editor({
 
         <main className={styles.canvasWrap} aria-label="Plan">
           {canvasNode}
+          {toastNode}
           {levelBar}
 
           <div className={styles.hud}>{hudItems}</div>

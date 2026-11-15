@@ -126,6 +126,8 @@ export function Conversation({
   afterMessages = null,
   onAdvanced,
   advancedLabel,
+  composerHold = null,
+  readErrorText,
 }: {
   turns: readonly PlanConversationTurn[];
   onTurns: (turns: PlanConversationTurn[]) => void;
@@ -182,6 +184,13 @@ export function Conversation({
   /** BF-072: "Use Advanced editing" under a reply Tatva could not understand. */
   onAdvanced?: () => void;
   advancedLabel?: string;
+  /**
+   * BF-073 (item 7): while set, the message box waits and this line shows (for example "Saving
+   * your change" until the applied change is saved).
+   */
+  composerHold?: string | null;
+  /** BF-073 (item 11): the words after a failed read (the workspace: the design is unchanged). */
+  readErrorText?: string;
 }) {
   const [machine, setMachine] = useState<TurnState>(() => initialState ?? initialTurnState());
   const machineRef = useRef(machine);
@@ -391,7 +400,7 @@ export function Conversation({
         setFailedText(words);
         setText(words);
         dispatch({ type: 'fail', seq });
-        announcer.say(C['conv.read_error'], { assertive: true });
+        announcer.say(readErrorText ?? C['conv.read_error'], { assertive: true });
       },
     );
   };
@@ -512,7 +521,7 @@ export function Conversation({
         // Section 14: BF-020's error state; the question stays open.
         setFailedText(typed);
         dispatch({ type: 'fail', seq });
-        announcer.say(C['conv.read_error'], { assertive: true });
+        announcer.say(readErrorText ?? C['conv.read_error'], { assertive: true });
       },
     );
   };
@@ -985,7 +994,7 @@ export function Conversation({
               ? confirmGenerates
                 ? C['generate.failed']
                 : C['generate.error']
-              : C['conv.read_error']}
+              : (readErrorText ?? C['conv.read_error'])}
           </p>
           <div className={styles.row}>
             <button type="button" className={styles.btn} onClick={retry}>
@@ -997,11 +1006,16 @@ export function Conversation({
           </div>
         </div>
       ) : null}
+      {composerHold ? (
+        <p className={styles.status} role="status" data-testid="composer-hold">
+          {composerHold}
+        </p>
+      ) : null}
       <Composer
         value={text}
         onChange={setText}
         onSend={() => send(text)}
-        busy={busy}
+        busy={busy || Boolean(composerHold)}
         fieldRef={fieldRef}
       />
       {layout === 'sheet' && sheet === 'peek' ? null : belowComposer}
