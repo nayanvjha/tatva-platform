@@ -492,7 +492,7 @@ Relax suggestions reuse BF-042's builder and are kept only when the relaxed inpu
 - **Cannot fit** (D-BF-0505): a heading per cause, one sentence with the engine's numbers in the person's units, the source, relax buttons that change the requirements and run `generateHome` again, Undo, and "Change my answers".
 - **Choose**: saves the option as the plan under the draft's id with `savePlan` once, moves the conversation and options to the plan's key, and opens the editor (Simple mode).
 
-## 2.7z Vastu in generation (BF-192)
+## 2.8a Vastu in generation (BF-192)
 
 - **Modes.** `HomeRequirements.vastu_mode` maps to the brief: `follow` is `vastu: true`, `practical` adds `vastu_mode: 'practical'`, `off` is `vastu: false`; `unknown` uses `VASTU_MODE_WHEN_SKIPPED` (`off`, SD-26 fallback A, not decided). `plan/vastu/mode.ts`.
 - **Weights.** A `vastu` score component, 25 for follow and 10 for practical (D-BF-1920, kept after tuning, D-BF-1921), present only when an active rule is evaluated. The value is the priority-weighted share met, Partly at half. `PLAN_VASTU_ENGINE` picks the reader (`v1` quadrants by default until BF-180, `v2` grid). Multi-floor: ground floor only, a tenth component.
@@ -502,19 +502,19 @@ Relax suggestions reuse BF-042's builder and are kept only when the relaxed inpu
 - **Contracts 0.83.0** (additive): `PlanBrief.vastu_mode`, `PlanVariant.vastu_conflicts` and `vastu_summary`, `PlanVastuScore.mode`, the `vastu` component key, components up to 10.
 - **Benchmark.** `plan/benchmark/vastu-group.ts`: every orientation with follow, practical and off on two homes, both engines; hard target "zero hard findings on every option".
 
-## 2.7z Simple workspace (BF-060)
+## 2.8b Simple workspace (BF-060)
 
-`apps/web/src/components/plan-studio/`: `SimpleWorkspace.tsx`, `SimpleTopBar.tsx` (`SIMPLE_SAVE_TEXT`), `ProjectMenu.tsx`, `ChecksPillLite.tsx` (BF-120 replaces it). Behind `PLAN_STUDIO_SIMPLE=on` and the Simple mode; Advanced and the switch off are the PS-1 editor, unchanged.
+`apps/web/src/components/plan-studio/`: `SimpleWorkspace.tsx`, `SimpleTopBar.tsx` (`SIMPLE_SAVE_TEXT`), `ProjectMenu.tsx`; the checks pill and list are BF-120's (`ChecksPill.tsx`, `ChecksList.tsx`; `ChecksPillLite.tsx` is removed). Behind `PLAN_STUDIO_SIMPLE=on` and the Simple mode; Advanced and the switch off are the PS-1 editor, unchanged.
 
 - **How it wraps the editor** (D-BF-0600): `Editor` keeps the one plan history, the selection, the canvas and the save status; in Simple mode it returns `SimpleWorkspace` with `doc`, `plan`, `run`, `undo`, `redo`, `history`, `selection`, `units`, the save words, the canvas node and its hints. Neither component holds the mode (D-BF-0115). The editor never unmounts on a switch, so one undo history spans Simple and Advanced.
 - **Regions** (at most three): the top bar (name, save status, Undo, Redo, 2D or 3D, Get drawings, Project, Advanced editing); the plan (checks pill top-left, rooms labelled with name and width by depth in the person's units, "Read my plan as a list", zoom); the conversation (panel 400 px from 1200 px, a closed drawer with "Talk to Tatva" from 768 px, the bottom sheet at peek below). No left or right panel.
 - **Hidden in Simple** (D-BF-0601): drawing tools and the bottom toolbar, the left panel and tabs, the inspector, the status ladder badge, Isometric, Walk, mm and ft, Shortcuts, "Plan as a list" in the top bar, Render and Share. Single-key tool shortcuts do nothing (BF-011).
 - **Units** (D-BF-0603): the requirements the plan was made from now move with its conversation (`moveDraftToPlan`, `readPlanRequirements` in `draft-store.ts`); their units are used, else feet and inches unless the plan is metric. The engine stays in millimetres.
 - **Room sizes** (D-BF-0604): Simple labels show "12 ft x 14 ft" (bounding size) in place of the area; the per-plan automatic room size choice (DS-029) is not written.
-- **Checks pill** (D-BF-0602): errors, else warnings, else "All checks look good"; info not counted; opens the existing checks list in a dialog.
+- **Checks pill** (D-BF-0602, replaced by BF-120): see 2.7z "Checks in plain words".
 - **Project menu** (D-BF-0601): Rename, Download my project, Open a project file (BF-080's two, moved out of the Export dialog in Simple), Start a new design (asks first, then Home). Entries are a prop.
 
-## 2.7z Simple workspace on a phone (BF-062)
+## 2.8c Simple workspace on a phone (BF-062)
 
 `apps/web/src/components/plan-studio/`: `SimpleWorkspace.tsx`, `SimpleTopBar.tsx` (`compactMenu`), `SimpleMenu.tsx` (new), `touch.ts` (Simple helpers), `canvas/label-crowding.ts` (new), `conversation/Conversation.tsx` (additive props). Under 768 px only (the conversation's `sheet` layout); at 768 px and wider the BF-060 workspace is unchanged. SD-27 is not decided, so the phone journey "works on phones, in preview".
 
@@ -525,7 +525,18 @@ Relax suggestions reuse BF-042's builder and are kept only when the relaxed inpu
 - **Advanced on a phone** (D-BF-0621): a note asks first.
 - **Text**: 17 px body text in the workspace and the conversation input under 768 px, so iOS Safari does not zoom on focus. Keyboard and safe-area polish is BF-150.
 
-## 2.7z Regenerate with locks and preferences (BF-051)
+## 2.8d Checks in plain words (BF-120)
+
+`packages/design/src/plan/checks-view.ts` (pure, no second validation pass): `checksView(scene, findings, opts)` returns `{ empty, overall, counts, cards, not_checked }` from the findings `validatePlan` already raised. `apps/web/src/components/plan-studio/`: `ChecksPill.tsx`, `ChecksList.tsx`, `FindingCard.tsx`; `Canvas2D` takes `highlight`. Simple mode only; the Advanced Checks panel is unchanged.
+
+- **Four statuses** (D-BF-1200): error is Important issue, warning is Needs attention, info is Needs attention only for the ids in `INFO_ACT_ON` (D-BF-1201), else a note under Looks good. Overall is the worst present: Important issue, Needs attention, Not checked, Looks good. Each status is a word, an icon and a colour (`ok`, `warn`, `err`, `info` tokens).
+- **Not checked** comes from the view: no site set (copy deck `finding.setback.*`); Vastu asked for with neither facing nor north ("Where north is is not known, so Vastu was not checked."); a check family whose catalogue entry should carry a source and has none; each room not closed by walls ("This room could not be checked. Check its walls.").
+- **Cards**: plain title and next step per rule id (`PLAIN_RULE_WORDS`, every catalogue id, tested), where (element and floor names), why (catalogue, or `PLAIN_WHY` where the catalogue uses an engine word), rule and source (`PLAIN_RULE_NAME` or the catalogue title, with `plainSource`: the document, edition, clause and read date without Tatva's internal paths and row ids), "Source checked" or "Source not yet checked" (none for geometry), "Show on plan", "Why?" (the DS-046 panel, rule id hidden), the reader label "From Tatva's rule table" and the screening line. An unknown rule id gets "Tatva found something to look at here." and `NO_EXPLANATION_TEXT`.
+- **Word guard** (D-BF-1202): tests fail on approval, compliance, guarantee, certification or legal words in `checks-view.ts` and the three components; the exact screening line is allowed. No card shows a rule id or a `06` section 6 engine word; numbers trace to the finding, the catalogue or the plan.
+- **Show on plan**: closes the list (on a phone the sheet drops to peek), switches to the finding's floor, selects and outlines the elements and pans them into view; announces "Shown on the plan: {name}."
+- **Status ladder**: not shown anywhere in Simple; the Advanced badge and Status tab are unchanged.
+
+## 2.8e Regenerate with locks and preferences (BF-051)
 
 `@tatva/design` `plan/regenerate.ts`: `regenerateHome(context, request)`, where `context` is `{ requirements, plan, locks, brief?, site? }` (BF-070's `DesignContext` requirements and locks, plus the current plan scene, which `DesignContext` does not carry) and `request` the contract's `regenerate` arguments (contracts 0.84.0: `keep` lock ids, `prefer` up to three of `bigger_living`, `more_storage`, `bedroom_privacy`, `lower_cost`, `more_light`, `vastu`, optional `variation` 1 to 50, optional `quote`). It runs `generateHome` (v2) again; nothing edits the current plan.
 
@@ -546,7 +557,7 @@ Reader: `plan/conversation/read-regenerate.ts` (`readRegenerate`), used by the w
 
 Web (`PLAN_STUDIO_SIMPLE=on`): `PS/options/RegenerateBar.tsx` (four chips as toggle buttons, "Show me other designs", "Kept: ..."), `PS/options/RegeneratePanel.tsx` under the plan in the Simple editor (current design first via `OptionCards`' new `current` prop, per-card "What changed", versions saved before a run and on choose, the editor's history makes the choice one undoable step and the panel restores the old locks on Undo), and the bar under the conversation input on the option cards screen (`Conversation`'s new `belowComposer` and `onCommands`). State `{ variation, prefer, lastResult }` is kept with the conversation in `draft-store.ts` (draft and plan key, which now also carries the requirements), cleared when the requirements change. Decisions D-BF-0510 to D-BF-0519.
 
-## 2.7z Room tools (BF-071)
+## 2.8f Room tools (BF-071)
 
 `@tatva/contracts` 0.85.0 adds eight tools to the closed list (`plan-ai.ts`), each `.strict()`, rooms by `RoomRef` only (id, `{ type }`, `{ name }`, `{ selected: true }`, `{ towards, type? }`), no coordinate key: `add_room { type, size?: { width, depth }, near: RoomRef | PlanZone, level? }`, `remove_room { room, merge_into? }`, `move_room { room, to: PlanZone | { next_to } | { towards: PlanDirection } }`, `resize_room_by { room, side: PlanSide | 'both', change, by }`, `add_bathroom_to { room }`, `set_kitchen_open { open, quote }`, `add_parking { cars: 1 | 2, quote }` and `set_room_finish { room, surface, material_id }`. `PlanZone` is `ne`, `se`, `sw`, `nw`, `centre`; `PlanDirection` adds `front`, `back`, `left`, `right` to the compass. They are left out of the stored `p2` schema (no seed) until BF-110 offers them to a model; the `plan_edit` hook now also checks the quotes in `by` and `size.width`, `size.depth`.
 

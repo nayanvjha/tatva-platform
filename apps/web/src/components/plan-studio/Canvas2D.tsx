@@ -198,6 +198,55 @@ export interface CanvasProps {
   onPickPart?: (part: { kind: 'stair' | 'void'; id: string }) => void;
   /** DS-015: the Stair tool: the foot point and the way the stair goes up (quarter turns). */
   onStairAt?: (foot: Pt, rotation: 0 | 90 | 180 | 270) => void;
+  /** BF-120 "Show on plan": outline these rooms, walls or openings and pan them into view when
+   * `key` changes. */
+  highlight?: { key: number; ids: readonly string[] } | null;
+}
+
+type HighlightShapes = { rooms: Pt[][]; segs: [Pt, Pt][] };
+
+/** BF-120: the outlines of these rooms, walls and openings (null when none is on this floor). */
+export function highlightShapesOf(
+  analysis: PlanAnalysis,
+  idList: readonly string[],
+): HighlightShapes | null {
+  const ids = new Set(idList);
+  if (!ids.size) return null;
+  const rooms = analysis.rooms
+    .filter((g) => ids.has(g.room.id) && g.polygon && g.polygon.length > 2)
+    .map((g) => g.polygon!);
+  const segs: [Pt, Pt][] = [];
+  for (const [id, g] of analysis.walls) if (ids.has(id)) segs.push([g.a, g.b]);
+  for (const o of analysis.openings) {
+    if (!ids.has(o.opening.id) || !o.wall || !o.centre) continue;
+    const half = o.opening.width_mm / 2;
+    const { dir } = o.wall;
+    segs.push([
+      { x: o.centre.x - dir.x * half, y: o.centre.y - dir.y * half },
+      { x: o.centre.x + dir.x * half, y: o.centre.y + dir.y * half },
+    ]);
+  }
+  return rooms.length || segs.length ? { rooms, segs } : null;
+}
+
+/**
+ * BF-120: the view with these shapes in it: unchanged when they already show; else centred on
+ * them, zoomed out only as far as needed (with a margin).
+ */
+export function panToShapes(v: View, shapes: HighlightShapes | null): View {
+  if (!shapes) return v;
+  const pts = [...shapes.rooms.flat(), ...shapes.segs.flat()];
+  if (!pts.length) return v;
+  const x0 = Math.min(...pts.map((q) => q.x));
+  const x1 = Math.max(...pts.map((q) => q.x));
+  const y0 = Math.min(...pts.map((q) => q.y));
+  const y1 = Math.max(...pts.map((q) => q.y));
+  const pad = 1_000;
+  const k = Math.max(1, (x1 - x0 + pad * 2) / v.w, (y1 - y0 + pad * 2) / v.h);
+  if (k === 1 && x0 >= v.x && x1 <= v.x + v.w && y0 >= v.y && y1 <= v.y + v.h) return v;
+  const w = v.w * k;
+  const h = v.h * k;
+  return { x: (x0 + x1) / 2 - w / 2, y: (y0 + y1) / 2 - h / 2, w, h };
 }
 
 /** The open wall chain, for the typed Length and Angle fields (DS-013). */
@@ -1693,6 +1742,19 @@ export function Canvas2D(props: CanvasProps) {
     }
   };
 
+  // BF-120 "Show on plan": the found elements' outlines, and their box panned into view.
+  const highlightShapes = useMemo(
+    () => highlightShapesOf(analysis, props.highlight?.ids ?? []),
+    [props.highlight, analysis],
+  );
+  const lastHighlight = useRef(props.highlight?.key);
+  useEffect(() => {
+    const h = props.highlight;
+    if (!h || h.key === lastHighlight.current) return;
+    lastHighlight.current = h.key;
+    setView((v) => panToShapes(v, highlightShapesOf(analysis, h.ids)));
+  }, [props.highlight, analysis]);
+
   // The zoom buttons (single-pointer alternative to pinch, SC 2.5.1).
   const lastZoom = useRef(props.zoomRequest?.n);
   useEffect(() => {
@@ -2054,6 +2116,27 @@ export function Canvas2D(props: CanvasProps) {
                 ))}
               </g>
             ) : null}
+          </g>
+        ) : null}
+        {highlightShapes ? (
+          <g aria-hidden="true" data-testid="plan-highlight">
+            {highlightShapes.rooms.map((poly, i) => (
+              <polygon
+                key={`r${i}`}
+                className={styles.planHighlight}
+                points={poly.map((q) => `${q.x},${q.y}`).join(' ')}
+              />
+            ))}
+            {highlightShapes.segs.map(([a, b], i) => (
+              <line
+                key={`s${i}`}
+                className={styles.planHighlight}
+                x1={a.x}
+                y1={a.y}
+                x2={b.x}
+                y2={b.y}
+              />
+            ))}
           </g>
         ) : null}
         {props.proposalOutline?.length ? (

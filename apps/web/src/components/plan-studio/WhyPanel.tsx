@@ -1,7 +1,13 @@
 'use client';
 
 import type { PlanExplanation, PlanFinding } from '@tatva/contracts';
-import { basisBadge, displaySource, EXPLAIN_ADVICE_NOTE, planRuleEntry } from '@tatva/design';
+import {
+  basisBadge,
+  displaySource,
+  EXPLAIN_ADVICE_NOTE,
+  PLAIN_RULE_NAME,
+  planRuleEntry,
+} from '@tatva/design';
 import { useId, useState } from 'react';
 import styles from './studio.module.css';
 
@@ -23,11 +29,14 @@ export function WhyPanel({
   explanation,
   findings,
   label,
+  hideRuleId = false,
 }: {
   explanation: PlanExplanation;
   /** The findings behind the citations (the one explained, or a layout's). */
   findings: readonly PlanFinding[];
   label: string;
+  /** BF-120: Simple mode names the rule in plain words, without its id. */
+  hideRuleId?: boolean;
 }) {
   return (
     <div className={styles.whyPanel} role="region" aria-label={label}>
@@ -40,7 +49,11 @@ export function WhyPanel({
         return (
           <dl key={c.rule_id} className={styles.whyRule}>
             <dt>Rule</dt>
-            <dd>{`${entry.id}: ${entry.title}`}</dd>
+            <dd>
+              {hideRuleId
+                ? (PLAIN_RULE_NAME[entry.id] ?? entry.title)
+                : `${entry.id}: ${entry.title}`}
+            </dd>
             <dt>Source</dt>
             <dd>
               <span className={styles.badge}>{basisBadge(entry, finding)}</span>{' '}
@@ -60,12 +73,15 @@ export function WhyButton({
   explain,
   findings,
   ariaLabel,
+  hideRuleId = false,
 }: {
   /** Worked out only when opened. */
   explain: () => PlanExplanation;
   findings: readonly PlanFinding[];
   /** "Why is Kitchen flagged? Rule RM-02". */
   ariaLabel: string;
+  /** BF-120: no rule id in the panel (Simple mode). */
+  hideRuleId?: boolean;
 }) {
   const [open, setOpen] = useState<PlanExplanation | null>(null);
   const id = useId();
@@ -83,7 +99,12 @@ export function WhyButton({
       </button>
       {open ? (
         <div id={id}>
-          <WhyPanel explanation={open} findings={findings} label={ariaLabel} />
+          <WhyPanel
+            explanation={open}
+            findings={findings}
+            label={ariaLabel}
+            hideRuleId={hideRuleId}
+          />
         </div>
       ) : null}
     </div>

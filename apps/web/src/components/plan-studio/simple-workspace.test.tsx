@@ -6,7 +6,7 @@ import { act, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushFrames, installDom } from './canvas/test-harness';
-import { ChecksPillLite, PILL_COPY, pillLite } from './ChecksPillLite';
+import { CHECKS_COPY } from './ChecksPill';
 import { moveDraftToPlan, writeDraft } from './conversation/draft-store';
 import { Editor } from './Editor';
 import { assertNoAiWord, HONESTY_LABELS } from './honesty';
@@ -242,40 +242,77 @@ describe('the simple workspace (BF-060)', () => {
     expect(window.localStorage.getItem('tatva.plans.room-sizes.v1.w4')).toBeNull();
   });
 
-  it('the checks pill counts errors, then warnings, never info', () => {
-    expect(pillLite([])).toEqual({ tone: 'ok', text: 'All checks look good' });
-    expect(pillLite([{ severity: 'info' }])).toEqual({ tone: 'ok', text: 'All checks look good' });
-    expect(pillLite([{ severity: 'warning' }]).text).toBe('1 thing needs attention');
-    expect(
-      pillLite([{ severity: 'warning' }, { severity: 'warning' }, { severity: 'warning' }]).text,
-    ).toBe('3 things need attention');
-    expect(pillLite([{ severity: 'error' }, { severity: 'warning' }])).toEqual({
-      tone: 'err',
-      text: '1 important issue',
-    });
-    expect(pillLite([{ severity: 'error' }, { severity: 'error' }]).text).toBe(
-      '2 important issues',
-    );
-  });
-
-  it('the pill shows word, icon and colour, and opens the checks list', async () => {
-    const open = vi.fn();
-    mount(<ChecksPillLite findings={[{ severity: 'warning' }]} onOpen={open} />);
-    const pill = host.querySelector('[data-testid="checks-pill"]')!;
-    expect(pill.textContent).toBe('1 thing needs attention');
-    expect(pill.querySelector('svg')).not.toBeNull();
-    expect(pill.getAttribute('data-tone')).toBe('warn');
-    act(() => (pill as HTMLButtonElement).click());
-    expect(open).toHaveBeenCalledOnce();
-    act(() => root?.unmount());
-    root = null;
-    // In the workspace it opens the existing checks list in a dialog.
+  it('the pill opens "Checks on your design" in plain words (BF-120 replaced the interim pill)', async () => {
     mount(<Host planId="w5" />);
     await wait(20);
+    const pill = host.querySelector<HTMLButtonElement>('[data-testid="checks-pill"]')!;
+    expect(pill.querySelector('svg')).not.toBeNull();
+    act(() => pill.click());
+    const dialog = document.querySelector('dialog[open]')!;
+    expect(dialog.textContent).toContain(CHECKS_COPY['checks.title']);
+    expect(dialog.textContent).toContain(CHECKS_COPY['checks.screening']);
+    expect(dialog.querySelector('[data-testid="checks-list"]')).not.toBeNull();
+  });
+
+  it('the status ladder is hidden in Simple and shown in Advanced (BF-120)', async () => {
+    mount(<Host planId="w7" />);
+    await wait(20);
+    const ladder = /AI generated|User edited|Rule checked|Geometry validated/;
+    expect(host.textContent).not.toMatch(ladder);
+    act(() => host.querySelector<HTMLButtonElement>('[data-testid="checks-pill"]')!.click());
+    expect(document.querySelector('dialog[open]')!.textContent).not.toMatch(ladder);
+    act(() => button('Close')!.click());
+    act(() => button('Advanced editing')!.click());
+    flushFrames();
+    expect(header().textContent).toMatch(ladder);
+  });
+
+  it('"Show on plan" selects, outlines and switches to the finding\'s floor (BF-120)', async () => {
+    const two = applyPlanCommand(twoRooms(), {
+      type: 'add_level',
+      name: 'First floor',
+      height_mm: 3_000,
+      copy: 'outline',
+      copy_from: twoRooms().levels[0]!.id,
+    });
+    const id = newPlanId();
+    await savePlan(id, two);
+    mount(
+      <Editor
+        planId={id}
+        initial={two}
+        underlayUrl={null}
+        onExit={() => undefined}
+        simpleAvailable
+        mode="simple"
+        onModeChange={() => undefined}
+      />,
+    );
+    await wait(20);
+    const floorButton = (name: string) =>
+      [...host.querySelectorAll<HTMLButtonElement>('button[aria-pressed]')].find((b) =>
+        (b.textContent ?? '').includes(name),
+      )!;
+    // Start on the first floor; the kitchen's finding is on the ground floor.
+    act(() => floorButton('First').click());
+    flushFrames();
+    expect(floorButton('First').getAttribute('aria-pressed')).toBe('true');
     act(() => host.querySelector<HTMLButtonElement>('[data-testid="checks-pill"]')!.click());
     const dialog = document.querySelector('dialog[open]')!;
-    expect(dialog.textContent).toContain(PILL_COPY['checks.title']);
-    expect(dialog.textContent).toContain('Checks');
+    const card = [...dialog.querySelectorAll('[data-testid="finding-card"]')].find(
+      (c) =>
+        (c.textContent ?? '').includes('Kitchen, Ground floor') &&
+        [...c.querySelectorAll('button')].some((b) => b.textContent?.trim() === 'Show on plan'),
+    )!;
+    expect(card).toBeDefined();
+    const show = [...card.querySelectorAll('button')].find(
+      (b) => b.textContent?.trim() === 'Show on plan',
+    )!;
+    act(() => show.click());
+    flushFrames();
+    expect(document.querySelector('dialog[open]')).toBeNull();
+    expect(floorButton('Ground').getAttribute('aria-pressed')).toBe('true');
+    expect(host.querySelector('[data-testid="plan-highlight"]')).not.toBeNull();
   });
 
   it('shows the empty-plan words when the design has no rooms', async () => {
