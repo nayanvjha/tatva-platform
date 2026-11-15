@@ -56,3 +56,4 @@ export * from './refs';
 export * from './locks';
 export * from './design-history';
 export * from './tool-step';
+export * from './options-view';
