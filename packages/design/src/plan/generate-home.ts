@@ -16,6 +16,7 @@ import {
   relaxSuggestions,
   scaleSiteToArea,
 } from './cannot-fit';
+import type { Point } from '../geometry';
 import { EXTERIOR_WALL_MM } from './model';
 import { feet, PARKING_SIZE_NOTE, parkingCarsOf, parkingClearWidth, ROOM_TABLE } from './india';
 import {
@@ -44,7 +45,10 @@ import {
   minFrameWidth,
   buildProgramme,
   PORCH_NEEDS_RECTANGLE,
+  KEPT_OUTLINE_OVER_CAP,
+  KEPT_OUTLINE_UNUSABLE,
   singleFloorBrief,
+  SMALLER_HOME_TOO_SMALL,
   TOO_LONG,
 } from './generate-v2';
 import {
@@ -163,6 +167,21 @@ export interface GenerateHomeOptions {
   strict?: boolean;
   /** Production: told about a self-check failure or an engine exception (never the brief). */
   onBug?: (message: string) => void;
+  /** BF-051: another repeatable set (v2 and multi-floor; v1 has no search to vary). */
+  variation?: number;
+  /** BF-051: the outer walls to keep, world mm (v2 and multi-floor). */
+  keepOutline?: readonly Point[] | null;
+  /** BF-051: a footprint cap, outer area in mm² (v2 and multi-floor; `lower_cost`). */
+  footprintCapMm2?: number | null;
+}
+
+/** BF-051: the regenerate options as the engines take them (only those set). */
+function regenerateOptions(o: GenerateHomeOptions) {
+  return {
+    ...(o.variation ? { variation: o.variation } : {}),
+    ...(o.keepOutline ? { keepOutline: o.keepOutline } : {}),
+    ...(o.footprintCapMm2 ? { footprintCapMm2: o.footprintCapMm2 } : {}),
+  };
 }
 
 const ENGINE_ERROR_REASON = 'Tatva could not make layouts for this brief; nothing was changed.';
@@ -319,6 +338,24 @@ const has = (s: string) => (r: string) => r.includes(s);
 /** One table, tested path by path (`generate-home.test.ts`). Order matters: first match wins. */
 export const REFUSAL_TABLE: readonly RefusalRow[] = [
   { path: 'time limit', match: (r) => r === TOO_LONG, cause: 'too_long', numbers: () => ({}) },
+  {
+    path: 'BF-051: the smaller-home cap leaves too little room (no site)',
+    match: (r) => r === SMALLER_HOME_TOO_SMALL,
+    cause: 'too_small',
+    numbers: (c) => ({ ...areaNumbers(c) }),
+  },
+  {
+    path: 'BF-051: kept outside walls over the plot cap',
+    match: (r) => r === KEPT_OUTLINE_OVER_CAP,
+    cause: 'rule_cap',
+    numbers: (c) => ({ ...areaNumbers(c) }),
+  },
+  {
+    path: 'BF-051: kept outside walls do not make one usable outline',
+    match: (r) => r === KEPT_OUTLINE_UNUSABLE,
+    cause: 'shape_unsupported',
+    numbers: () => ({}),
+  },
   {
     path: 'v2: car porch on a buildable area that is not a rectangle',
     match: (r) => r === PORCH_NEEDS_RECTANGLE,
@@ -784,6 +821,7 @@ export function generateHome(
     if (engine === 'v2-mf')
       res = generatePlansMultiFloor({ brief: one, site: ctx.site }, onStage, {
         ...(options.overTime ? { overTime: options.overTime } : {}),
+        ...regenerateOptions(options),
         isHard: isHardFinding,
         onRemoved,
       });
@@ -793,6 +831,7 @@ export function generateHome(
       res = generatePlansV2({ brief: one, site: ctx.site }, onStage, {
         ...(options.overTime ? { overTime: options.overTime } : {}),
         ...(options.budget ? { budget: options.budget } : {}),
+        ...regenerateOptions(options),
         isHard: isHardFinding,
         onRemoved,
       });

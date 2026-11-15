@@ -59,6 +59,44 @@ export interface FrameCap {
 
 const CUT_STEP = 50;
 
+/** BF-051: what a regenerate run changes about the frame (both absent: unchanged output). */
+export interface FrameOverride {
+  /** The current plan's outer walls' centre line, in world (sheet) mm, to keep as the frame. */
+  outline?: readonly Point[] | null;
+  /** Apply `capMm2` without a site too (the `lower_cost` preference's footprint cap). */
+  capWithoutSite?: boolean;
+}
+
+/** BF-051: the cap a run uses: the plot's own (when it limits) and the caller's, the smaller. */
+export function combinedCap(plotCap: number | null, callerCap: number | null | undefined) {
+  if (callerCap === undefined || callerCap === null) return plotCap;
+  return plotCap === null ? callerCap : Math.min(plotCap, callerCap);
+}
+
+/** BF-051: a ring wound as the frame's own rectangle (positive shoelace area on the sheet), from
+ * its top-left corner, so a kept outline reads like a frame made from the plot. */
+export function normaliseRing(ring: readonly Point[]): Point[] {
+  if (ring.length < 3) return [...ring];
+  let twice = 0;
+  for (let i = 0; i < ring.length; i++) {
+    const a = ring[i]!;
+    const b = ring[(i + 1) % ring.length]!;
+    twice += a.x * b.y - b.x * a.y;
+  }
+  const r = twice < 0 ? [...ring].reverse() : [...ring];
+  let start = 0;
+  r.forEach((p, i) => {
+    const s = r[start]!;
+    if (p.y < s.y || (p.y === s.y && p.x < s.x)) start = i;
+  });
+  return [...r.slice(start), ...r.slice(0, start)];
+}
+
+export const KEPT_OUTLINE_UNUSABLE =
+  'The outside walls you asked to keep do not close into one outline Tatva can lay rooms in.';
+export const KEPT_OUTLINE_OVER_CAP =
+  'The outside walls you asked to keep are larger than the plot rules allow.';
+
 /** The outer face area of a frame (its outer walls' centre line moved out by half an outer wall),
  * as `planFootprint` measures a closed plan. */
 export function frameOuterArea(poly: readonly Point[]): number {
@@ -252,6 +290,7 @@ export function makeFrame(
   envelope: Extract<SiteEnvelope, { ok: true }> | null,
   capMm2?: number | null,
   minDepthMm?: number,
+  override: FrameOverride = {},
 ): Frame | { error: string } {
   let world: Point[];
   let up = QUARTER_UP[0]!;
@@ -294,6 +333,18 @@ export function makeFrame(
       up = QUARTER_UP[best]!;
     }
   }
+  // BF-051: the outer walls to keep (an `outer_walls` lock). The entrance side still comes from
+  // the site; the outline is never shrunk, so one over the cap is refused (it must still pass it).
+  const kept = override.outline && override.outline.length >= 3;
+  if (kept) {
+    world = normaliseRing(
+      tidy(override.outline!.map((p) => ({ x: Math.round(p.x), y: Math.round(p.y) }))),
+    );
+    if (world.length < 3 || !isSinglePiece(world) || polyArea(world) < 4_000_000)
+      return { error: KEPT_OUTLINE_UNUSABLE };
+    if (capMm2 !== undefined && capMm2 !== null && frameOuterArea(world) > capMm2)
+      return { error: KEPT_OUTLINE_OVER_CAP };
+  }
   const quarter = QUARTER_UP.indexOf(up) as Quarter;
   const turned = world.map((p) => turn(quarter, p));
   const b = bbox(turned);
@@ -303,8 +354,8 @@ export function makeFrame(
   let D = b.y1 - b.y0;
   let cap: FrameCap | null = null;
   if (
-    site &&
-    envelope &&
+    !kept &&
+    ((site && envelope) || override.capWithoutSite) &&
     capMm2 !== undefined &&
     capMm2 !== null &&
     frameOuterArea(poly) > capMm2
@@ -312,7 +363,8 @@ export function makeFrame(
     // Road sides in the local frame (entrance at the top).
     let roadLeft = false;
     let roadRight = false;
-    for (const r of site.road_edges) {
+    for (const r of site?.road_edges ?? []) {
+      if (!site) break;
       const a = site.plot[r.edge_index]!;
       const c = site.plot[(r.edge_index + 1) % site.plot.length]!;
       const d = unit({ x: c.x_mm - a.x_mm, y: c.y_mm - a.y_mm });
