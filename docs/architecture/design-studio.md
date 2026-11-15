@@ -502,6 +502,18 @@ Relax suggestions reuse BF-042's builder and are kept only when the relaxed inpu
 - **Contracts 0.83.0** (additive): `PlanBrief.vastu_mode`, `PlanVariant.vastu_conflicts` and `vastu_summary`, `PlanVastuScore.mode`, the `vastu` component key, components up to 10.
 - **Benchmark.** `plan/benchmark/vastu-group.ts`: every orientation with follow, practical and off on two homes, both engines; hard target "zero hard findings on every option".
 
+## 2.7z Simple workspace (BF-060)
+
+`apps/web/src/components/plan-studio/`: `SimpleWorkspace.tsx`, `SimpleTopBar.tsx` (`SIMPLE_SAVE_TEXT`), `ProjectMenu.tsx`, `ChecksPillLite.tsx` (BF-120 replaces it). Behind `PLAN_STUDIO_SIMPLE=on` and the Simple mode; Advanced and the switch off are the PS-1 editor, unchanged.
+
+- **How it wraps the editor** (D-BF-0600): `Editor` keeps the one plan history, the selection, the canvas and the save status; in Simple mode it returns `SimpleWorkspace` with `doc`, `plan`, `run`, `undo`, `redo`, `history`, `selection`, `units`, the save words, the canvas node and its hints. Neither component holds the mode (D-BF-0115). The editor never unmounts on a switch, so one undo history spans Simple and Advanced.
+- **Regions** (at most three): the top bar (name, save status, Undo, Redo, 2D or 3D, Get drawings, Project, Advanced editing); the plan (checks pill top-left, rooms labelled with name and width by depth in the person's units, "Read my plan as a list", zoom); the conversation (panel 400 px from 1200 px, a closed drawer with "Talk to Tatva" from 768 px, the bottom sheet at peek below). No left or right panel.
+- **Hidden in Simple** (D-BF-0601): drawing tools and the bottom toolbar, the left panel and tabs, the inspector, the status ladder badge, Isometric, Walk, mm and ft, Shortcuts, "Plan as a list" in the top bar, Render and Share. Single-key tool shortcuts do nothing (BF-011).
+- **Units** (D-BF-0603): the requirements the plan was made from now move with its conversation (`moveDraftToPlan`, `readPlanRequirements` in `draft-store.ts`); their units are used, else feet and inches unless the plan is metric. The engine stays in millimetres.
+- **Room sizes** (D-BF-0604): Simple labels show "12 ft x 14 ft" (bounding size) in place of the area; the per-plan automatic room size choice (DS-029) is not written.
+- **Checks pill** (D-BF-0602): errors, else warnings, else "All checks look good"; info not counted; opens the existing checks list in a dialog.
+- **Project menu** (D-BF-0601): Rename, Download my project, Open a project file (BF-080's two, moved out of the Export dialog in Simple), Start a new design (asks first, then Home). Entries are a prop.
+
 ## 2.8 Switches
 
 | Switch | Where | Default |

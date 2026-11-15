@@ -140,16 +140,19 @@ function readPlanEntry(planId: string): {
   conversation: PlanConversation | null;
   locks: Lock[];
   options: OptionsState | null;
+  requirements: HomeRequirements | null;
 } {
   const raw = readJson(conversationKey(planId));
   if (!raw || typeof raw !== 'object' || Array.isArray(raw))
-    return { conversation: null, locks: [], options: null };
-  const { locks, options, ...rest } = raw as Record<string, unknown>;
+    return { conversation: null, locks: [], options: null, requirements: null };
+  const { locks, options, requirements, ...rest } = raw as Record<string, unknown>;
   const parsed = PlanConversation.safeParse(rest);
+  const req = requirements === undefined ? null : HomeRequirements.safeParse(requirements);
   return {
     conversation: parsed.success ? parsed.data : null,
     locks: parseLocks(locks),
     options: options === undefined ? null : parseOptionsState(options),
+    requirements: req?.success ? req.data : null,
   };
 }
 
@@ -158,11 +161,13 @@ function writePlanEntry(
   conversation: PlanConversation,
   locks: Lock[],
   options: OptionsState | null = null,
+  requirements: HomeRequirements | null = null,
 ): boolean {
   return writeJson(conversationKey(planId), {
     ...conversation,
     ...(locks.length ? { locks } : {}),
     ...(options ? { options } : {}),
+    ...(requirements ? { requirements } : {}),
   });
 }
 
@@ -173,12 +178,21 @@ export function readPlanConversation(planId: string): PlanConversation | null {
 /** Writes the turns; the plan's locks are kept as they are. */
 export function writePlanConversation(planId: string, conversation: PlanConversation): boolean {
   const e = readPlanEntry(planId);
-  return writePlanEntry(planId, conversation, e.locks, e.options);
+  return writePlanEntry(planId, conversation, e.locks, e.options, e.requirements);
 }
 
 /** BF-050: the options kept with the plan after "Choose" (null when none or damaged). */
 export function readPlanOptions(planId: string): OptionsState | null {
   return readPlanEntry(planId).options;
+}
+
+/**
+ * BF-060 (D-BF-0603): the requirements the plan was made from, moved with the conversation, so the
+ * simple workspace shows sizes in the person's units. Null for plans made before BF-060, or
+ * without a conversation; a damaged value is dropped.
+ */
+export function readPlanRequirements(planId: string): HomeRequirements | null {
+  return readPlanEntry(planId).requirements;
 }
 
 /** BF-070: the plan's locks (an empty list when there are none or the entry is damaged). */
@@ -188,8 +202,14 @@ export function readPlanLocks(planId: string): Lock[] {
 
 /** BF-070: replaces the plan's locks; the turns are kept as they are. */
 export function writePlanLocks(planId: string, locks: Lock[]): boolean {
-  const { conversation, options } = readPlanEntry(planId);
-  return writePlanEntry(planId, conversation ?? { turns: [] }, parseLocks(locks), options);
+  const { conversation, options, requirements } = readPlanEntry(planId);
+  return writePlanEntry(
+    planId,
+    conversation ?? { turns: [] },
+    parseLocks(locks),
+    options,
+    requirements,
+  );
 }
 
 /**
@@ -200,7 +220,15 @@ export function writePlanLocks(planId: string, locks: Lock[]): boolean {
 export function moveDraftToPlan(planId: string): boolean {
   const draft = readDraft();
   if (!draft || !PlanId.safeParse(planId).success) return false;
-  if (!writePlanEntry(planId, draft.conversation, draft.locks ?? [], draft.options ?? null))
+  if (
+    !writePlanEntry(
+      planId,
+      draft.conversation,
+      draft.locks ?? [],
+      draft.options ?? null,
+      draft.requirements,
+    )
+  )
     return false;
   clearDraft();
   return true;

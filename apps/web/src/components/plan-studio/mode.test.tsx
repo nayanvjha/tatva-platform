@@ -188,9 +188,9 @@ describe('Simple and Advanced modes (BF-011)', () => {
     expect(host.querySelector('aside')).toBeNull();
     expect(host.querySelector('[role="toolbar"][aria-label="Drawing tools"]')).toBeNull();
     expect(host.querySelector('[role="tablist"]')).toBeNull();
-    // Kept (requirement 6), in this order, with words beside Undo and Redo.
+    // Kept (requirement 6), in this order, with words beside Undo and Redo. BF-060: the simple
+    // workspace's top bar ("Get drawings" for Export, the project menu, no "Plans").
     expect(headerControls()).toEqual([
-      'Plans',
       'Plan name',
       // BF-080: the save status explains where the design is kept.
       'What does this mean?',
@@ -198,13 +198,14 @@ describe('Simple and Advanced modes (BF-011)', () => {
       'Redo',
       '2D',
       '3D',
-      'Export',
+      'Get drawings',
+      'Project',
       'Advanced editing',
     ]);
     expect(header().querySelector('[role="group"][aria-label="Plan view"]')).not.toBeNull();
     expect(host.querySelector('svg[role="application"]')).not.toBeNull();
     expect(button('Read my plan as a list')).not.toBeNull();
-    // The saved status and the status ladder badge stay (BF-120 replaces the badge later).
+    // The saved status stays; BF-060 hides the status ladder badge (BF-120 brings its own).
     expect(header().querySelector('[role="status"]')).not.toBeNull();
     // No icon-only control in Simple mode: every button shows words.
     for (const b of header().querySelectorAll('button'))
