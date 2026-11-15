@@ -5,18 +5,27 @@ import {
   IdeasSearchResult,
   normaliseSearchText,
   PortfolioIdeasTags,
+  RecentIdeas,
   RelatedIdeas,
   StyleList,
+  TrendingIdeas,
   type Chip,
+  type InspirationBudgetBand,
+  type InspirationHomeType,
+  type InspirationRoomSize,
   type Idea,
   type IdeasSearchFilters,
   type RoomType,
 } from '@tatva/contracts';
 import { ROOM_LABEL } from '@tatva/core';
 import { PixelRatio } from 'react-native';
+import { z } from 'zod';
 import { api, NetworkError } from './api';
 import type { Cached } from './boards';
 import { readCache, writeCache } from './offline-cache';
+
+/** A 204 answer (as `lib/auth` NoContent; kept local so this file does not pull auth in). */
+const NoContent = z.undefined();
 
 /**
  * The app's Ideas data layer (MB-4 T09): the feed with its signed cursor, one idea, the active
@@ -37,6 +46,10 @@ export interface IdeaQuery {
   prefs?: boolean;
   /** TC-6a (D-TC-94): the chosen interests too (`prefs=2`, ST-05); wins over `prefs`. */
   interests?: boolean;
+  /** EC-007 tag filters: only tagged projects match, never a guess. */
+  homeType?: InspirationHomeType;
+  budget?: InspirationBudgetBand;
+  roomSize?: InspirationRoomSize;
 }
 
 export const IDEAS_FIRST_PAGE_CACHE = 'ideas:first';
@@ -49,6 +62,9 @@ export function ideasPath(query: IdeaQuery = {}, cursor?: string | null, limit =
   if (query.category) parts.push(`category=${enc(query.category)}`);
   for (const l of query.localities ?? []) parts.push(`locality=${enc(l)}`);
   if (query.pairsOnly) parts.push('pairs_only=true');
+  if (query.homeType) parts.push(`home_type=${enc(query.homeType)}`);
+  if (query.budget) parts.push(`budget=${enc(query.budget)}`);
+  if (query.roomSize) parts.push(`room_size=${enc(query.roomSize)}`);
   if (query.interests) parts.push('prefs=2');
   else if (query.prefs) parts.push('prefs=1');
   if (cursor) parts.push(`cursor=${enc(cursor)}`);
@@ -71,6 +87,13 @@ export const ideasApi = {
     }),
   related: (id: string) =>
     api.request(`/ideas/${enc(id)}/related`, { schema: RelatedIdeas, screenId: 'C-02' }),
+  /** EC-007: the member's own recently viewed Ideas, and clearing them. */
+  recentlyViewed: () =>
+    api.request('/ideas/recently-viewed', { schema: RecentIdeas, screenId: 'C-01' }),
+  clearRecentlyViewed: () =>
+    api.request('/ideas/recently-viewed', { method: 'DELETE', schema: NoContent }),
+  /** EC-007: Trending; empty until enough different people reached an idea. */
+  trending: () => api.request('/ideas/trending', { schema: TrendingIdeas, screenId: 'C-01' }),
   tags: (projectId: string) =>
     api.request(`/professionals/me/portfolio-projects/${enc(projectId)}/ideas-tags`, {
       schema: PortfolioIdeasTags,
@@ -86,7 +109,10 @@ export const unfiltered = (q: IdeaQuery) =>
   (q.localities?.length ?? 0) === 0 &&
   !q.pairsOnly &&
   !q.prefs &&
-  !q.interests;
+  !q.interests &&
+  !q.homeType &&
+  !q.budget &&
+  !q.roomSize;
 
 /** The first page; the unfiltered one is cached and read back offline. */
 export async function loadFirstPage(

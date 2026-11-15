@@ -13,6 +13,7 @@ import { Row, Stack } from '../Layout';
 import { Select } from '../Select';
 import { Text } from '../Text';
 import { IDEAS } from './copy';
+import { InspirationTagsEditor } from './InspirationTagsEditor';
 
 const ROOMS = (Object.keys(ROOM_LABEL) as RoomType[]).map((value) => ({
   value,
@@ -136,6 +137,8 @@ export function IdeasTagging({
           </Row>
         </Stack>
       ) : null}
+      {/* EC-007: home type, budget and room size tags for the Ideas filters. */}
+      <InspirationTagsEditor projectId={projectId} />
       {images.map((img, n) => (
         <Select
           key={img.id}

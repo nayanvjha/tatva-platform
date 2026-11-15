@@ -49,6 +49,7 @@ import {
   VerificationSlaHoursSetting,
   FEATURE_FLAGS_KEY,
   FeatureFlagsSetting,
+  IdeasTrendingSetting,
 } from '@tatva/contracts';
 import { z } from 'zod';
 
@@ -215,4 +216,6 @@ export const SETTING = {
    * that a flag owns are read through `SettingsService`, which answers the registry's state.
    */
   featureFlags: { key: FEATURE_FLAGS_KEY, schema: FeatureFlagsSetting },
+  /** EC-007 (seed 040): Trending window, people floor and size. PROPOSED. */
+  ideasTrending: { key: 'ideas.trending', schema: IdeasTrendingSetting },
 } as const;

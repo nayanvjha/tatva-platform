@@ -8,6 +8,7 @@ import {
   RelatedIdeas,
   StyleList,
 } from '../ideas';
+import { InspirationBands, RecentIdeas, TrendingIdeas } from '../inspiration';
 import { PortfolioIdeasTags } from '../portfolio';
 import { z } from '../zod';
 
@@ -96,6 +97,67 @@ export function registerIdeas(registry: OpenAPIRegistry, { error, requestIdHeade
       404: error('IDEA_NOT_FOUND (ineligible, unknown or Ideas off)'),
       429: error('RATE_LIMITED'),
       503: error('SERVICE_UNAVAILABLE (statement timeout)'),
+    },
+  });
+
+  // EC-007 inspiration engine.
+  const recent = registry.register('RecentIdeas', RecentIdeas);
+  const trending = registry.register('TrendingIdeas', TrendingIdeas);
+  const bands = registry.register('InspirationBands', InspirationBands);
+  const member = [{ session: [] }];
+  registry.registerPath({
+    method: 'get',
+    path: '/ideas/recently-viewed',
+    operationId: 'getRecentlyViewedIdeas',
+    summary: "The member's own recently viewed Ideas, newest first (EC-007)",
+    tags: ['Ideas'],
+    security: member,
+    responses: {
+      200: ok('Up to 20, only Ideas still visible to the member', recent),
+      401: error('Signed out'),
+      404: error('NOT_FOUND (Ideas off)'),
+      429: error('RATE_LIMITED'),
+    },
+  });
+  registry.registerPath({
+    method: 'delete',
+    path: '/ideas/recently-viewed',
+    operationId: 'clearRecentlyViewedIdeas',
+    summary: "Clears the member's own recently viewed Ideas (EC-007)",
+    tags: ['Ideas'],
+    security: member,
+    responses: {
+      204: { description: 'Cleared', headers: requestIdHeader },
+      401: error('Signed out'),
+      429: error('RATE_LIMITED'),
+    },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/ideas/trending',
+    operationId: 'getTrendingIdeas',
+    summary:
+      'Ideas the most different people saved or opened in the window; empty below the floor (EC-007)',
+    tags: ['Ideas'],
+    security: optional,
+    responses: {
+      200: ok('Trending Ideas, no counts', trending),
+      404: error('NOT_FOUND (Ideas off)'),
+      429: error('RATE_LIMITED'),
+    },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/professionals/me/portfolio-projects/{id}/inspiration-tags',
+    operationId: 'getPortfolioInspirationTags',
+    summary: "A project's home type, budget and room size tags; null where untagged (EC-007)",
+    tags: ['Portfolio'],
+    security: member,
+    request: { params: z.object({ id: z.uuid() }) },
+    responses: {
+      200: ok('The three tags', bands),
+      401: error('Signed out'),
+      404: error('NOT_FOUND'),
     },
   });
 
