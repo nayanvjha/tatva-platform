@@ -371,6 +371,8 @@ export function useWorkspaceEdits({
   const vastuAsk = useRef<'mode_off' | 'no_direction' | null>(null);
   const [compass, setCompass] = useState(false);
   const [working, setWorking] = useState(false);
+  // BF-194: the design on which a Vastu search found nothing (the chip rests until it changes).
+  const [spentOn, setSpentOn] = useState<PlanScene | null>(null);
   const [vastuFailed, setVastuFailed] = useState<{
     calls: PlanToolCall[];
     said: string;
@@ -455,6 +457,7 @@ export function useWorkspaceEdits({
     const edit = editContext();
     const pending = pendingEdit(memory.current);
     let result = ruleInterpretNow(words, { ...context, designs: true, edit });
+    const first = result;
     const reading = readEdit(words, edit);
     const fromEdit = JSON.stringify(reading.result) === JSON.stringify(result);
     let rooms = fromEdit ? reading.rooms : [];
@@ -481,6 +484,13 @@ export function useWorkspaceEdits({
         rooms = built.preview.rooms.length ? built.preview.rooms : rooms;
       } else result = built.reply;
     }
+    if (
+      hasImprove(first) &&
+      result.kind === 'answer' &&
+      (result.text.startsWith(VASTU_EDIT_COPY.no_help) ||
+        result.text.startsWith(VASTU_EDIT_COPY.already))
+    )
+      setSpentOn(live.current.doc);
     // BF-194: a Vastu question's buttons are answered by `vastuButton` on the next turn.
     vastuAsk.current =
       result.kind === 'question'
@@ -754,5 +764,7 @@ export function useWorkspaceEdits({
     preview,
     working,
     vastuFailed: vastuFailed !== null,
+    /** BF-194: a Vastu search on this very design found no change (the chip rests). */
+    vastuSpent: spentOn !== null && spentOn === doc,
   };
 }

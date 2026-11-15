@@ -4,7 +4,7 @@ import { defineConfig, devices } from '@playwright/test';
 // test server and adds the plan-perf and plan-behaviour projects. The default run is unchanged.
 const planStudio = process.env.PLAN_STUDIO_E2E === 'on';
 const PLAN_SPECS =
-  /plan-(perf|behaviour|a11y|touch|floors|generator-v2|boq|modes|home|conversation|requirements|durable-save|confirm|simple-options|simple-workspace|simple-phone|checks-simple|simple-edits|simple-actions|simple-safety|rule-provenance|vastu|furniture)\.spec\.ts$/;
+  /plan-(perf|behaviour|a11y|touch|floors|generator-v2|boq|modes|home|conversation|requirements|durable-save|confirm|simple-options|simple-workspace|simple-phone|checks-simple|simple-edits|simple-actions|simple-safety|rule-provenance|vastu|vastu-edit|furniture)\.spec\.ts$/;
 // BF-011: PLAN_STUDIO_SIMPLE_E2E=on also turns the Simple mode switch on, for plan-modes,
 // plan-home (BF-012), plan-conversation (BF-020), plan-requirements (BF-021) and plan-confirm
 // (BF-032) only, so the other plan specs keep running with it off.
@@ -249,6 +249,17 @@ export default defineConfig({
           {
             name: 'plan-vastu-phone',
             testMatch: /plan-vastu\.spec\.ts$/,
+            use: { ...devices['Desktop Chrome'], viewport: { width: 375, height: 812 } },
+          },
+          // BF-194: Vastu edits by words at 1280 and 375 px.
+          {
+            name: 'plan-vastu-edit',
+            testMatch: /plan-vastu-edit\.spec\.ts$/,
+            use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 } },
+          },
+          {
+            name: 'plan-vastu-edit-phone',
+            testMatch: /plan-vastu-edit\.spec\.ts$/,
             use: { ...devices['Desktop Chrome'], viewport: { width: 375, height: 812 } },
           },
           // BF-090: generic furniture at 1440, 768 and 375 px.

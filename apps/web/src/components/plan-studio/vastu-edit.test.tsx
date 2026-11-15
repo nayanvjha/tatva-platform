@@ -192,6 +192,38 @@ describe('BF-194 Vastu edits in the Simple workspace', () => {
     expect(lastTatva().textContent).toContain('Pooja room: Matches.');
   });
 
+  it('no change helps: the section 8 words and reasons; the chip rests until the design changes', async () => {
+    let p = createBlankPlan('Kept pooja', { width_mm: 12_000, depth_mm: 12_000, source: 'user' });
+    for (const [name, type, cx, cy] of [
+      ['Kitchen', 'kitchen', 2, 2],
+      ['Master bedroom', 'master_bedroom', 0, 2],
+      ['Pooja', 'pooja', 1, 0],
+      ['Study', 'study', 2, 0],
+      ['Living', 'living', 1, 1],
+    ] as [string, RoomType, number, number][])
+      p = applyPlanCommand(p, {
+        type: 'add_rect_room',
+        x_mm: cx * 4_000,
+        y_mm: cy * 4_000,
+        w_mm: 4_000,
+        h_mm: 4_000,
+        name,
+        room_type: type,
+      });
+    mount(<Host initial={{ ...p, facing: 'north', brief: { ...DEFAULT_BRIEF, vastu: true } }} />);
+    await say('keep the pooja room');
+    act(() => button('Apply')!.click());
+    await wait(50);
+    expect(button(VASTU_EDIT_COPY.chip)).not.toBeNull();
+    act(() => button(VASTU_EDIT_COPY.chip)!.click());
+    await settle();
+    const t = lastTatva().textContent ?? '';
+    expect(t).toContain(VASTU_EDIT_COPY.no_help);
+    expect(t).toContain('Pooja room in the north-east: you asked to keep the pooja.');
+    expect(preview()).toBeNull();
+    expect(button(VASTU_EDIT_COPY.chip)).toBeNull();
+  });
+
   it('a check explains from the rule table and shows no preview', async () => {
     mount(<Host initial={home()} />);
     await say('check the master bedroom placement');

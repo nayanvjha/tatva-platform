@@ -13,10 +13,11 @@ import { useId } from 'react';
 import styles from './studio.module.css';
 
 /**
- * BF-194 (Vastu edits in words) is not merged, so nothing reads "Show me this alternative" yet;
- * the button stays absent until BF-194 turns this on (BF-193 requirement 8).
+ * BF-194 turns "Show me this alternative" on (BF-193 requirement 8): the alternative's own words
+ * ("Move the kitchen to the south-east") go to the conversation, which reads them and previews
+ * the change with Apply and Cancel.
  */
-export const VASTU_ALTERNATIVE_BUTTON = false;
+export const VASTU_ALTERNATIVE_BUTTON = true;
 
 const STATUS_CLASS: Record<VastuStatus, string> = {
   matches: styles.statusOk!,

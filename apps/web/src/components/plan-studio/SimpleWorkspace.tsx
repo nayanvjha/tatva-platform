@@ -178,7 +178,10 @@ export function SimpleWorkspace({
   /** BF-120 "Show on plan": select, highlight, switch floor and pan (the editor does it). */
   onShowOnPlan: (elementIds: string[], levelId: string | null) => void;
   /** BF-193: the Vastu section in the checks list (gets the list's "Show on plan"). */
-  vastu?: (showOnPlan: (elementIds: string[], levelId: string | null) => void) => ReactNode;
+  vastu?: (
+    showOnPlan: (elementIds: string[], levelId: string | null) => void,
+    say?: (words: string) => void,
+  ) => ReactNode;
   /** BF-194: the Vastu settings, north and facing (for Vastu edits in words). */
   vastuSettings?: VastuRequirements | null;
   /** BF-194: the plan's Vastu label (the chip shows when Vastu is on and it is not a full match). */
@@ -227,6 +230,8 @@ export function SimpleWorkspace({
   const [sheetRequest, setSheetRequest] = useState<{ height: SheetHeight; key: number } | null>(
     null,
   );
+  // BF-194: words sent to the conversation from outside it ("Show me this alternative").
+  const [sendRequest, setSendRequest] = useState<{ text: string; key: number } | null>(null);
   // BF-072: "show me another design" typed in the conversation runs "Show me other designs".
   const [regenRequest, setRegenRequest] = useState<{
     key: number;
@@ -563,7 +568,8 @@ export function SimpleWorkspace({
           composerHold={hold}
           readErrorText={SAFETY_COPY['edit.read_error']}
           readingText={edits.working ? VASTU_EDIT_COPY.working : undefined}
-          suggestions={edits.preview ? [] : vastuChip}
+          suggestions={edits.preview || edits.vastuSpent ? [] : vastuChip}
+          sendRequest={sendRequest}
           onCommands={edits.onCommands}
           afterMessages={edits.card}
           onAdvanced={() => (phone ? setPhoneNote(true) : onModeChange('advanced'))}
@@ -611,7 +617,18 @@ export function SimpleWorkspace({
               setSheetRequest((r) => ({ height: 'peek', key: (r?.key ?? 0) + 1 }));
             onShowOnPlan(ids, levelId);
           }}
-          vastu={vastu}
+          vastu={
+            vastu
+              ? (show) =>
+                  vastu(show, (words) => {
+                    // BF-194: "Show me this alternative": the checks close and the words are read.
+                    setChecksOpen(false);
+                    // The alternative's own move ("Move the kitchen to the south-east"), not its cost.
+                    const move = words.replace(/:.*$/s, '').trim();
+                    setSendRequest((r) => ({ text: move, key: (r?.key ?? 0) + 1 }));
+                  })
+              : undefined
+          }
         />
       </Modal>
       <Modal open={confirmNew} onClose={() => setConfirmNew(false)} title={WS_COPY['menu.new']}>

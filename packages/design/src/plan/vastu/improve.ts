@@ -39,8 +39,17 @@ export const VASTU_IMPROVE_BUDGET_MS = 300;
  * the laptop budget; the low-end Android walk checks it). */
 export const VASTU_IMPROVE_PHONE_BUDGET_MS = 1_200;
 /** A swap partner's floor area is within this share of the room's (Tatva estimate, D-BF-1942:
- * "a room of similar size"; BF-071's own swap uses 10 per cent). */
-export const VASTU_SWAP_AREA_SHARE = 0.3;
+ * "a room of similar size"; BF-071's own swap uses 10 per cent, which finds almost no Vastu swap
+ * in generated homes; the trade-offs then name every room whose area changes). */
+export const VASTU_SWAP_AREA_SHARE = 0.5;
+
+/** Rooms a Vastu swap never trades places with: wet rooms (plumbing stays where it is), balconies,
+ * the foyer, passages and car porches (D-BF-1943). */
+function swapPartnerOk(room: PlanScene['rooms'][number]): boolean {
+  if (['bathroom', 'utility', 'balcony', 'foyer'].includes(room.type)) return false;
+  if (room.type === 'other' && !/store/i.test(room.name)) return false;
+  return !isCarPorchRoom(room);
+}
 /** At most this many choices: the best and up to two others (spec requirement 2). */
 export const VASTU_IMPROVE_CHOICES = 3;
 
@@ -241,6 +250,8 @@ interface Candidate {
   call: PlanToolCall;
   /** The rule this candidate is for (for the no-help reasons). */
   rule: VastuRuleResult;
+  /** The room the candidate moves. */
+  room: string;
   order: number;
 }
 
@@ -257,6 +268,7 @@ function centroidZone(an: PlanAnalysis, roomId: string, report: VastuReport): Zo
 }
 
 const PLAN_ZONES: readonly PlanZone[] = ['ne', 'se', 'sw', 'nw'];
+const NO_PARTNER = 'there is no room of a similar size there to swap with';
 
 /** Rooms a lock names (a room or its size): Vastu never moves or swaps them (D-BF-1943). */
 function lockedRooms(locks: readonly Lock[]): Set<string> {
@@ -318,7 +330,7 @@ function candidatesFor(
             o.level_id === room.level_id &&
             o.type !== room.type &&
             !locked.has(o.id) &&
-            !isCarPorchRoom(o),
+            swapPartnerOk(o),
         )
         .map((o) => ({
           o,
@@ -339,13 +351,14 @@ function candidatesFor(
         failures.push({
           rule_id: rule.rule_id,
           stage: 'no_partner',
-          detail: `there is no room of a similar size there to swap with`,
+          detail: NO_PARTNER,
         });
       for (const p of partners) {
         if (out.length >= max) return out;
         out.push({
           call: { name: 'swap_rooms', args: { a: room.id, b: p.o.id } },
           rule,
+          room: room.id,
           order: out.length,
         });
       }
@@ -356,6 +369,7 @@ function candidatesFor(
         out.push({
           call: { name: 'move_room', args: { room: { id: room.id }, to: z as PlanZone } },
           rule,
+          room: room.id,
           order: out.length,
         });
       }
@@ -617,6 +631,16 @@ export function improveVastu(
       }
       commands = r.commands;
       summary = r.summary;
+      // BF-071's move may itself be a swap: the same partners only (D-BF-1943).
+      const swap =
+        commands.length === 1 && commands[0]!.type === 'swap_rooms' ? commands[0]! : null;
+      if (swap?.type === 'swap_rooms') {
+        const other = plan.rooms.find((x) => x.id === (swap.a === c.room ? swap.b : swap.a));
+        if (other && !swapPartnerOk(other)) {
+          failures.push({ rule_id: c.rule.rule_id, stage: 'no_partner', detail: NO_PARTNER });
+          continue;
+        }
+      }
     } else continue;
     // A swap of a with b is the same change as b with a (a `move_room` may be a swap too).
     const only = commands.length === 1 ? commands[0]! : null;

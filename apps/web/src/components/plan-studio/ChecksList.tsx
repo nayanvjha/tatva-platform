@@ -31,7 +31,10 @@ export function ChecksList({
    * BF-193 (D-BF-1932): the Vastu section, after the building checks and apart from them. It gets
    * the same "Show on plan" (which closes the list).
    */
-  vastu?: (showOnPlan: (elementIds: string[], levelId: string | null) => void) => ReactNode;
+  vastu?: (
+    showOnPlan: (elementIds: string[], levelId: string | null) => void,
+    say?: (words: string) => void,
+  ) => ReactNode;
 }) {
   const [notesOpen, setNotesOpen] = useState(false);
   const issues = view.cards.filter((c) => c.status === 'important_issue');

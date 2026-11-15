@@ -149,6 +149,7 @@ export function Conversation({
   readErrorText,
   readingText,
   suggestions = [],
+  sendRequest = null,
 }: {
   turns: readonly PlanConversationTurn[];
   onTurns: (turns: PlanConversationTurn[]) => void;
@@ -217,6 +218,8 @@ export function Conversation({
   readingText?: string;
   /** BF-194: suggestion chips above the message box; a tap sends the chip's words. */
   suggestions?: readonly string[];
+  /** BF-194: words to send as the person's turn (a new `key` sends again). */
+  sendRequest?: { text: string; key: number } | null;
 }) {
   const [machine, setMachine] = useState<TurnState>(() => initialState ?? initialTurnState());
   const machineRef = useRef(machine);
@@ -729,6 +732,18 @@ export function Conversation({
     fieldRef.current?.focus();
     read(words, s.seq);
   };
+
+  // BF-194: words sent from outside the conversation ("Show me this alternative"), once per key.
+  const sentKey = useRef<number | null>(null);
+  const sendRef = useRef(send);
+  useLayoutEffect(() => {
+    sendRef.current = send;
+  });
+  useEffect(() => {
+    if (!sendRequest || sentKey.current === sendRequest.key) return;
+    sentKey.current = sendRequest.key;
+    sendRef.current(sendRequest.text);
+  }, [sendRequest]);
 
   const retry = () => {
     const from = machineRef.current.errorFrom;

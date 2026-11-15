@@ -1649,7 +1649,7 @@ export function Editor({
         view={view2d ? '2d' : '3d'}
         onView={(v) => setView(v === '2d' ? '2d' : 'orbit')}
         checks={checks}
-        vastu={(show) => (
+        vastu={(show, say) => (
           <VastuSection
             view={vastuView}
             onTurnOn={doc.brief || requirements ? () => setVastu({ vastu: true }) : undefined}
@@ -1660,6 +1660,7 @@ export function Editor({
             onSetNorth={setNorth}
             northError={northError}
             outline={vastuOutline}
+            {...(say ? { onAlternative: say } : {})}
           />
         )}
         // BF-194: Vastu edits in words read the same settings, north and facing as the checks.
