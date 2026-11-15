@@ -46,7 +46,7 @@ export function SaveExplainer({ label }: { label?: string } = {}) {
         // int-6: with a label the status words are the button (one item in the Simple top bar,
         // so it stays on one line at 1,024 px); its accessible name stays "What does this mean?".
         aria-label={label ? C['save.what'] : undefined}
-        title={label ? C['save.what'] : undefined}
+        title={label}
         onClick={() => setOpen(true)}
       >
         {label ?? C['save.what']}

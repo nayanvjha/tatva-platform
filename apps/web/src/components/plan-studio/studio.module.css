@@ -2478,3 +2478,12 @@
   outline: var(--tv-border-width-focus) solid var(--tv-focus-ring);
   outline-offset: var(--tv-border-focus-offset);
 }
+
+/* int-6: in Simple mode the save status shrinks (with an ellipsis) before the bar wraps, like the
+   plan name, so every kept control stays on one line from 1,024 px. The full words stay in the
+   button's title and in the dialog it opens. */
+.simpleTopbar .saveStatus {
+  flex: 1 1 6rem;
+  min-width: 4rem;
+  overflow: hidden;
+}
