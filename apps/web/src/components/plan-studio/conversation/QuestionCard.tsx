@@ -28,6 +28,9 @@ export function QuestionCard({
   onChoose,
   onNotSure,
   onType,
+  typeLabel,
+  skipLabel,
+  onSkip,
 }: {
   question: string;
   options: readonly QuestionCardOption[];
@@ -42,6 +45,11 @@ export function QuestionCard({
   onChoose: (optionId: string) => void;
   onNotSure: () => void;
   onType: (text: string) => void;
+  /** BF-121: the type button's label where it is not "Type my answer" ("Type the city"). */
+  typeLabel?: string;
+  /** BF-121: an optional question also offers "Skip". */
+  skipLabel?: string;
+  onSkip?: () => void;
 }) {
   const qid = useId();
   const inputId = useId();
@@ -84,6 +92,16 @@ export function QuestionCard({
             >
               {C['question.not_sure']}
             </button>
+            {onSkip && skipLabel ? (
+              <button
+                type="button"
+                className={`${styles.btn} ${styles.btnGhost}`}
+                disabled={disabled}
+                onClick={onSkip}
+              >
+                {skipLabel}
+              </button>
+            ) : null}
             {!typing ? (
               <button
                 type="button"
@@ -91,7 +109,7 @@ export function QuestionCard({
                 disabled={disabled}
                 onClick={() => setTyping(true)}
               >
-                {C['question.type']}
+                {typeLabel ?? C['question.type']}
               </button>
             ) : null}
           </div>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { loadBriefSet, loadEditSet, loadInjectionSet, rawSetTexts } from './sets';
+import { loadBriefSet, loadEditSet, loadEditV2Set, loadInjectionSet, rawSetTexts } from './sets';
 
 /**
  * DS-043 sub-task 12 (R-22): the Studio AI sets are hand-written. A set fails if it holds a phone
@@ -22,7 +22,7 @@ describe('no member data in the Studio AI sets (R-22)', () => {
   });
 
   it('every set says it is hand-written with no member data', () => {
-    for (const s of [loadBriefSet(), loadEditSet(), loadInjectionSet()]) {
+    for (const s of [loadBriefSet(), loadEditSet(), loadInjectionSet(), loadEditV2Set()]) {
       expect(s.note).toContain('R-22');
       expect(s.note.toLowerCase()).toContain('hand-written');
     }

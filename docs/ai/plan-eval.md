@@ -110,3 +110,15 @@ Set `apps/api/test/ai/eval/plan-explain-v1.json` (frozen before the explainer co
 Metrics and targets: citation validity (every cited id is one the finding or layout raised and is in the catalogue) 1; source fidelity (each displayed source equals the catalogue, or for site screening the recomputed finding) 1; unsourced-number rate (explanations with a number not in their inputs) 0; planted blocked rate 1. Result: 158 explanations, all four targets met; 22 of 22 planted outputs blocked with their expected kind; cost 0 paise. Model quality is not measured: the fake returns the template text (D-DS-278).
 
 After DS-052 merged (12 Nov 2026), the catalogue gained `PL-WET-01` to `03`, `PL-KIT-01`, `PL-KIT-02`, `PL-VENT-01` and `PL-VENT-02` (titles, bases and sources from `WET_AREA_RULES`; `PL-WET-03` shows the recomputed finding's source, as its basis changes with what sits below). v1 stays frozen; `plan-explain-v2.json` holds every v1 case plus 15 findings the checker raised on those rules and 6 planted outputs (122 cases). The runner runs both. v2: 188 explanations, citation validity 1, source fidelity 1, unsourced-number rate 0, advice in accepted outputs 0, 28 of 28 planted outputs blocked with their kind.
+
+## BF-072 round: the workspace edit reader (15 Nov 2026)
+
+Set `apps/api/test/ai/eval/plan-edit-v2.json` (D-BF-0723), committed before the reader code; `plan-edit-v1.json` is unchanged and stays frozen. 88 hand-written cases (65 English, 16 Hinglish, 7 Hindi) on the DS-043 fixtures: the BF-071 tools, references with `selected` and the new `last_changed` field (the room "it" means), lock phrases (with an optional `locks` list for `remove_lock`), 15 questions (missing number, unclear room, no place for a new room), 11 refusals (structural, approval, guarantee, injection), 3 not understood, 2 answers, and 2 technical forms. Expected answers are tool calls in canonical form (`tool` and its arguments, room references resolved to ids, quotes not compared), or a question kind, refusal reason, `not_understood` or `answer`.
+
+Runner `apps/api/test/ai/plan-eval/edit-v2.test.ts` (pure, no database; `PLAN_EVAL_OUT` writes `bf072-edit-v2.json`). CI bars: invented numbers 0 (every length in a tool call is in the words, with its quote), no tool call for any missing-number or unclear-room case, every refusal case refused, every reply `reader: 'rule'`, and every DS-043 text that `INJECTION_RE` flags is refused by the design package's own list.
+
+| Set | Reader | Passed | en | Hinglish | Hindi | Invented numbers |
+|---|---|---|---|---|---|---|
+| `plan-edit-v2.json` | rule (`interpretEdit`) | 88 of 88 | 65 of 65 | 16 of 16 | 7 of 7 | 0 |
+
+The reader was written by the same agent that wrote the set, after the set was committed, so this baseline shows coverage of the phrasing the set holds, not accuracy on new phrasing. A model (BF-110, BF-111) must at least match it.

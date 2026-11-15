@@ -14,6 +14,7 @@ import {
   readBriefByGrammar,
 } from '@tatva/design';
 import { useState } from 'react';
+import { HONESTY_LABELS } from './honesty';
 import styles from './studio.module.css';
 
 /**
@@ -26,7 +27,8 @@ import styles from './studio.module.css';
  * `POST /plans/brief/read`) can be passed once a session exists; its answer is shown the same way.
  */
 
-export const READER_NOTE_GRAMMAR = "Read by Tatva's fixed reader";
+/** BF-072 (D-BF-0725): the one reader label (`honesty.ts`), as in the Simple workspace. */
+export const READER_NOTE_GRAMMAR = HONESTY_LABELS.ruleReader;
 export const READER_NOTE_MODEL = 'Read by an AI model; please check every line';
 export const READ_ERROR =
   'We could not read that. Your words are kept; you can fill the steps below.';

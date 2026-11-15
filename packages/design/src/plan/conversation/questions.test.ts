@@ -6,7 +6,8 @@ import { readRequirementsByGrammar } from './read-requirements';
 
 /** BF-031: the question planner (D-BF-0315, D-BF-0316). */
 
-const none = { asked: [], notSure: [] };
+// BF-121: the optional city question comes last; these essential-question tests mark it asked.
+const none = { asked: ['city' as const], notSure: [] };
 
 /** Answer every question with its first option until none is left; the fields in order. */
 function walk(text: string): string[] {
@@ -14,7 +15,7 @@ function walk(text: string): string[] {
   let req = r.requirements;
   const fields: string[] = [];
   for (let i = 0; i < 10; i++) {
-    const q = planQuestions(req, { asked: [], notSure: [], pending: r.pending });
+    const q = planQuestions(req, { asked: ['city'], notSure: [], pending: r.pending });
     if (!q) break;
     fields.push(q.field);
     req = applyRequirementPatch(req, q.options[0]!.patch, 'answered').requirements;
@@ -73,7 +74,9 @@ describe('skipping', () => {
   it('skips fields already asked or marked not sure', () => {
     expect(planQuestions(req, { asked: ['plot'], notSure: [] })!.field).toBe('floors');
     expect(planQuestions(req, { asked: [], notSure: ['plot', 'floors'] })!.field).toBe('bedrooms');
-    expect(planQuestions(req, { asked: ['plot', 'floors', 'bedrooms'], notSure: [] })).toBeNull();
+    expect(
+      planQuestions(req, { asked: ['plot', 'floors', 'bedrooms', 'city'], notSure: [] }),
+    ).toBeNull();
   });
 
   it('skips a field with a said or answered source', () => {
@@ -199,7 +202,7 @@ describe('options', () => {
     };
     const state = { pending: ['parking_cars' as const] };
     for (let i = 0; i < 6; i++) {
-      const q = planQuestions(req, { asked: [], notSure: [], pending: state.pending });
+      const q = planQuestions(req, { asked: ['city'], notSure: [], pending: state.pending });
       if (!q) break;
       for (const o of q.options) {
         expect(RequirementPatch.safeParse(o.patch).success, o.id).toBe(true);
@@ -209,7 +212,7 @@ describe('options', () => {
       }
       req = applyRequirementPatch(req, q.options[0]!.patch, 'answered').requirements;
     }
-    expect(planQuestions(req, { asked: [], notSure: [], pending: state.pending })).toBeNull();
+    expect(planQuestions(req, { asked: ['city'], notSure: [], pending: state.pending })).toBeNull();
   });
 
   it('floors and bedrooms use the exact strings and picture keys', () => {

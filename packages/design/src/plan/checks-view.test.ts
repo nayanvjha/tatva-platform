@@ -309,6 +309,22 @@ describe('not checked items (requirement 3)', () => {
     ).toEqual(['site']);
   });
 
+  it('BF-121: no site gives the site checks as Not checked once per family, with the rules', () => {
+    const plan = { ...twoRooms(), site: null };
+    const v = checksView(plan, validatePlan(plan), {
+      requirements: { city: 'Pune', city_rule_set_id: null },
+    });
+    const site = v.not_checked.filter((n) => n.key === 'site' || n.key.startsWith('rule:'));
+    expect(site.map((n) => n.key)).toEqual(['site']);
+    expect(site[0]!.title).toBe(NOT_CHECKED_SITE.title);
+    expect(site[0]!.rule_set).toBe(
+      'Rules that will be used: National guidance: Model Building Bye-Laws 2016.',
+    );
+    const titles = v.not_checked.map((n) => n.title);
+    expect(new Set(titles).size).toBe(titles.length);
+    expect(v.rule_sets?.map((r) => r.kind)).toEqual(['national', 'state_code']);
+  });
+
   it('a room not closed by walls is not checked, and the rest stays', () => {
     const plan = twoRooms();
     const room = plan.rooms[0]!;

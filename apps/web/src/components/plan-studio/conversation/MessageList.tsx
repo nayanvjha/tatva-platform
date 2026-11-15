@@ -1,6 +1,6 @@
 'use client';
 
-import type { InterpretReader, PlanConversationTurn } from '@tatva/contracts';
+import type { InterpretReader, InterpretResult, PlanConversationTurn } from '@tatva/contracts';
 import { Info } from 'lucide-react';
 import { type ReactNode, type Ref, useEffect, useRef } from 'react';
 import { HONESTY_LABELS } from '../honesty';
@@ -12,6 +12,17 @@ import { UnderstandingCard } from './UnderstandingCard';
 /** The honesty label for who read the words (07 section 6, D-BF-0205). */
 export const labelFor = (reader: InterpretReader): string =>
   reader === 'rule' ? HONESTY_LABELS.ruleReader : HONESTY_LABELS.model;
+
+/**
+ * BF-072 (item 8): a "why" answer that rests on rule ids is labelled "From Tatva's rule table";
+ * every other reply by who read the words.
+ */
+export const labelForResult = (r: InterpretResult): string =>
+  r.kind === 'answer' && r.sources.length > 0
+    ? r.reader === 'rule'
+      ? HONESTY_LABELS.ruleTable
+      : HONESTY_LABELS.modelExplained
+    : labelFor(r.reader);
 
 /**
  * BF-020: the conversation's messages, as a `log`. Every message says who spoke as visible text,
@@ -28,6 +39,8 @@ export function MessageList({
   scrollKey,
   renderQuestion,
   renderCard,
+  onAdvanced,
+  advancedLabel,
 }: {
   turns: readonly PlanConversationTurn[];
   /** Words being read now (not yet a turn). */
@@ -43,6 +56,9 @@ export function MessageList({
   renderQuestion?: (turn: PlanConversationTurn, index: number) => ReactNode;
   /** BF-032: draws an understanding card live (the editable confirm card); undefined: as saved. */
   renderCard?: (turn: PlanConversationTurn, index: number) => ReactNode;
+  /** BF-072: "Use Advanced editing" under "I could not understand that yet" (the workspace). */
+  onAdvanced?: () => void;
+  advancedLabel?: string;
 }) {
   const lastQuestion = turns.findLastIndex((t) => t.result?.kind === 'question');
   const logRef = useRef<HTMLDivElement>(null);
@@ -82,12 +98,13 @@ export function MessageList({
                 onChoose={onChoose}
                 disabled={disabled}
                 optionRef={i === lastQuestion ? firstOptionRef : undefined}
+                {...(onAdvanced && advancedLabel ? { onAdvanced, advancedLabel } : {})}
               />
             )}
             {t.from === 'tatva' && t.result ? (
               <p className={styles.honest}>
                 <Info size={16} aria-hidden="true" />
-                <span>{labelFor(t.result.reader)}</span>
+                <span>{labelForResult(t.result)}</span>
               </p>
             ) : null}
           </li>
@@ -109,12 +126,16 @@ function TatvaBody({
   onChoose,
   optionRef,
   disabled,
+  onAdvanced,
+  advancedLabel,
 }: {
   turn: PlanConversationTurn;
   question?: ReactNode;
   onChoose: (text: string) => void;
   optionRef?: Ref<HTMLButtonElement>;
   disabled: boolean;
+  onAdvanced?: () => void;
+  advancedLabel?: string;
 }) {
   const r = turn.result;
   if (!r) return <p className={styles.body}>{turn.text}</p>;
@@ -183,6 +204,16 @@ function TatvaBody({
                 ))}
               </ul>
             </>
+          ) : null}
+          {onAdvanced && advancedLabel ? (
+            <button
+              type="button"
+              className={`${styles.btn} ${styles.btnGhost}`}
+              disabled={disabled}
+              onClick={onAdvanced}
+            >
+              {advancedLabel}
+            </button>
           ) : null}
         </>
       );
