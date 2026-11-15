@@ -231,7 +231,7 @@ describe('plan assistant shapes (DS-045)', () => {
   it('has a closed tool list with no coordinate key in any argument shape', () => {
     // BF-070: add_lock, remove_lock; BF-032: set_requirement; BF-051: regenerate; BF-071: eight
     // room tools.
-    expect(PlanToolName.options).toHaveLength(25);
+    expect(PlanToolName.options).toHaveLength(31);
     // BF-032 (D-BF-0324): `set_requirement` carries the person's plot size (`width_mm`,
     // `depth_mm`) and no position; it is checked on its own below and never offered to a model.
     const geometry = PlanToolCall.options.filter((o) => o.shape.name.value !== 'set_requirement');
@@ -627,5 +627,87 @@ describe('DS-046 explain section', () => {
     expect(hit('Flag for professional review.')).toBe(false);
     expect(new RegExp(PLAN_SOURCE_WORDS_PATTERN, 'i').test('IS 456 sets this')).toBe(true);
     expect(new RegExp(PLAN_SOURCE_WORDS_PATTERN, 'i').test('The kitchen is small.')).toBe(false);
+  });
+});
+
+describe('BF-091 furniture tools (0.91.0)', () => {
+  const call = (name: string, args: unknown) => PlanToolCall.safeParse({ name, args });
+  const good: [string, Record<string, unknown>][] = [
+    ['place_furniture', { item: 'bed_king', room: { type: 'bedroom' } }],
+    [
+      'place_furniture',
+      {
+        item: 'study_chair',
+        room: { name: 'Bedroom 2' },
+        against: 'north',
+        turn: 90,
+        count: { value: 2, quote: 'two chairs' },
+      },
+    ],
+    ['move_furniture', { piece: { category: 'sofa' }, to: { against: 'west' } }],
+    ['move_furniture', { piece: { id: 'f1' }, to: { next_to: { category: 'bed' } } }],
+    ['move_furniture', { piece: { selected: true }, to: { room: { type: 'study' } } }],
+    ['rotate_furniture', { piece: { item: 'bed_double', room: { type: 'bedroom' } }, by: 90 }],
+    ['remove_furniture', { piece: { item: 'study_table' } }],
+    ['replace_furniture', { piece: { category: 'bed' }, with: 'bed_single' }],
+    ['furnish_room', { room: { type: 'bedroom' }, style: 'standard' }],
+    ['furnish_room', { room: { selected: true }, style: 'minimal' }],
+  ];
+
+  it('adds six tools, each parsing', () => {
+    for (const n of [
+      'place_furniture',
+      'move_furniture',
+      'rotate_furniture',
+      'remove_furniture',
+      'replace_furniture',
+      'furnish_room',
+    ])
+      expect(PlanToolName.options).toContain(n);
+    for (const [name, args] of good) expect(call(name, args).success, name).toBe(true);
+  });
+
+  it('refuses coordinates, sizes and unknown keys in every furniture tool', () => {
+    for (const [name, args] of good)
+      for (const key of ['x_mm', 'y_mm', 'position', 'x', 'rotation', 'rotation_deg', 'width_mm'])
+        expect(call(name, { ...args, [key]: 1 }).success, `${name}.${key}`).toBe(false);
+    expect(
+      call('move_furniture', { piece: { category: 'sofa' }, to: { x_mm: 1, y_mm: 2 } }).success,
+    ).toBe(false);
+    expect(call('move_furniture', { piece: { x: 1 }, to: { against: 'west' } }).success).toBe(
+      false,
+    );
+  });
+
+  it('refuses an unquoted count, an unknown key and an odd turn', () => {
+    expect(
+      call('place_furniture', { item: 'dining_6', room: { type: 'dining' }, count: { value: 2 } })
+        .success,
+    ).toBe(false);
+    expect(
+      call('place_furniture', {
+        item: 'dining_6',
+        room: { type: 'dining' },
+        count: { value: 9, quote: '9 tables' },
+      }).success,
+    ).toBe(false);
+    expect(
+      call('place_furniture', { item: 'bed_emperor', room: { type: 'bedroom' } }).success,
+    ).toBe(false);
+    expect(
+      call('place_furniture', { item: 'bed_king', room: { type: 'bedroom' }, turn: 45 }).success,
+    ).toBe(false);
+    expect(call('rotate_furniture', { piece: { category: 'bed' }, by: 0 }).success).toBe(false);
+    expect(call('replace_furniture', { piece: { category: 'bed' }, with: 'throne' }).success).toBe(
+      false,
+    );
+    expect(call('furnish_room', { room: { type: 'bedroom' }, style: 'lavish' }).success).toBe(
+      false,
+    );
+  });
+
+  it('are not offered to a model yet', () => {
+    const schema = JSON.stringify(PLAN_EDIT_STEP_P2_JSON_SCHEMA);
+    for (const [name] of good) expect(schema).not.toContain(`"${name}"`);
   });
 });

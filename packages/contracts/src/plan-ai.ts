@@ -253,6 +253,17 @@ export const PlanToolName = z.enum([
   'add_parking',
   /** BF-071 (D-BF-0715): one room's floor or wall finish; the plan-wide `set_finish` stays. */
   'set_room_finish',
+  /**
+   * BF-091 (0.91.0, D-BF-0911): generic furniture by words. Pieces are named by a closed key
+   * (`PlanGenericFurnitureKey`) or a `FurnitureRef`; sizes come from the engine's generic list
+   * only and the engine places them (never a coordinate).
+   */
+  'place_furniture',
+  'move_furniture',
+  'rotate_furniture',
+  'remove_furniture',
+  'replace_furniture',
+  'furnish_room',
 ]);
 export type PlanToolName = z.infer<typeof PlanToolName>;
 
@@ -353,6 +364,76 @@ export const PlanMoveTarget = z.union([
   z.object({ towards: PlanDirection }).strict(),
 ]);
 export type PlanMoveTarget = z.infer<typeof PlanMoveTarget>;
+
+/**
+ * BF-091 (0.91.0, D-BF-0911): the generic furniture keys, the same list as `GENERIC_FURNITURE` in
+ * `@tatva/design` (a design test keeps them equal). A model or the reader names a piece only by
+ * one of these keys, so it can never choose a size: sizes come from the engine's list.
+ */
+export const PlanGenericFurnitureKey = z.enum([
+  'bed_single',
+  'bed_double',
+  'bed_queen',
+  'bed_king',
+  'cot_baby',
+  'wardrobe_2door',
+  'wardrobe_3door',
+  'wardrobe_sliding',
+  'dresser',
+  'chest_of_drawers',
+  'side_table',
+  'sofa_2seat',
+  'sofa_3seat',
+  'sofa_l',
+  'armchair',
+  'coffee_table',
+  'tv_unit',
+  'bookshelf',
+  'console_table',
+  'dining_4',
+  'dining_6',
+  'crockery_unit',
+  'bench',
+  'study_table',
+  'study_chair',
+  'kitchen_base_run',
+  'fridge_space',
+  'washing_machine_space',
+  'pooja_unit',
+  'shoe_rack',
+]);
+export type PlanGenericFurnitureKey = z.infer<typeof PlanGenericFurnitureKey>;
+
+/** BF-091: a furniture category word as the plan stores it (`bed`, `sofa`, `wardrobe`). */
+const FurnitureCategoryWord = z.string().regex(/^[a-z][a-z0-9_]{0,39}$/);
+
+/**
+ * BF-091 (D-BF-0912): a reference to one piece already on the plan, without coordinates: by id,
+ * the selected piece, an exact key ("the king-size bed") or a category ("the bed", "the sofa"),
+ * optionally in a room. `resolveFurnitureRef` in `@tatva/design` turns it into one piece or a
+ * question ("Which bed do you mean?"); it never guesses.
+ */
+export const FurnitureRef = z.union([
+  z.object({ id: PlanId }).strict(),
+  z.object({ selected: z.literal(true) }).strict(),
+  z.object({ item: PlanGenericFurnitureKey, room: RoomRef.optional() }).strict(),
+  z.object({ category: FurnitureCategoryWord, room: RoomRef.optional() }).strict(),
+]);
+export type FurnitureRef = z.infer<typeof FurnitureRef>;
+
+/**
+ * BF-091: where `move_furniture` takes a piece: against a wall side (a compass point or a side of
+ * the room), next to another piece, or into another room (the engine places it there).
+ */
+export const PlanFurnitureTarget = z.union([
+  z.object({ against: PlanDirection }).strict(),
+  z.object({ next_to: FurnitureRef }).strict(),
+  z.object({ room: RoomRef }).strict(),
+]);
+export type PlanFurnitureTarget = z.infer<typeof PlanFurnitureTarget>;
+
+/** BF-091: most pieces one `place_furniture` adds (a count the person said, quoted). */
+export const FURNITURE_COUNT_MAX = 4;
 
 /** BF-071: a material id as `set_finish` takes it (checked against `PLAN_MATERIALS` by the engine). */
 const PlanMaterialId = z
@@ -503,6 +584,37 @@ export const PlanToolCall = z.discriminatedUnion('name', [
     surface: z.enum(['floor', 'wall']),
     material_id: PlanMaterialId,
   }),
+  /**
+   * BF-091 (D-BF-0911): place a generic piece in a room, optionally against a wall side and
+   * turned a quarter turn (`turn`, not `rotation`: the gateway refuses any key that reads like a
+   * coordinate). `count` is how many the person said, quoted from their words ("two chairs").
+   */
+  tool('place_furniture', {
+    item: PlanGenericFurnitureKey,
+    room: RoomRef,
+    against: PlanDirection.optional(),
+    turn: z.union([z.literal(0), z.literal(90), z.literal(180), z.literal(270)]).optional(),
+    count: z
+      .object({
+        value: z.number().int().min(1).max(FURNITURE_COUNT_MAX),
+        quote: PlanToolQuote,
+      })
+      .strict()
+      .optional(),
+  }),
+  /** BF-091: move a piece against a wall side, next to another piece, or into another room. */
+  tool('move_furniture', { piece: FurnitureRef, to: PlanFurnitureTarget }),
+  /** BF-091: turn a piece clockwise by a quarter, half or three-quarter turn. */
+  tool('rotate_furniture', {
+    piece: FurnitureRef,
+    by: z.union([z.literal(90), z.literal(180), z.literal(270)]),
+  }),
+  /** BF-091: take a piece off the plan. */
+  tool('remove_furniture', { piece: FurnitureRef }),
+  /** BF-091: swap a piece for another generic piece in the same room (placed by the engine). */
+  tool('replace_furniture', { piece: FurnitureRef, with: PlanGenericFurnitureKey }),
+  /** BF-091 (D-BF-0910): a basic set of pieces for the room's type, placed one by one. */
+  tool('furnish_room', { room: RoomRef, style: z.enum(['minimal', 'standard']) }),
 ]);
 export type PlanToolCall = z.infer<typeof PlanToolCall>;
 
@@ -848,6 +960,13 @@ const PLAN_EDIT_P2_LEFT_OUT: readonly PlanToolName[] = [
   'set_kitchen_open',
   'add_parking',
   'set_room_finish',
+  // BF-091: the furniture tools are offered to a model only when BF-110 adds its prompt row.
+  'place_furniture',
+  'move_furniture',
+  'rotate_furniture',
+  'remove_furniture',
+  'replace_furniture',
+  'furnish_room',
 ];
 const PlanEditStepP2 = PlanEditStep.extend({
   tool_calls: z
