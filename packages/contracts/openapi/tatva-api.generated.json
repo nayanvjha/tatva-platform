@@ -16596,6 +16596,512 @@
         ],
         "additionalProperties": false
       },
+      "RecentIdeas": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "project_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "project_title": {
+                  "type": "string"
+                },
+                "professional": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "slug": {
+                      "type": "string"
+                    },
+                    "display_name": {
+                      "type": "string"
+                    },
+                    "verified": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "slug",
+                    "display_name",
+                    "verified"
+                  ],
+                  "additionalProperties": false
+                },
+                "image": {
+                  "type": "object",
+                  "properties": {
+                    "file_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "display": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "thumb": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "w400": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "w800": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "width": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "exclusiveMinimum": 0
+                    },
+                    "height": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "exclusiveMinimum": 0
+                    },
+                    "placeholder_hash": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "alt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "file_id",
+                    "display",
+                    "thumb",
+                    "w400",
+                    "w800",
+                    "width",
+                    "height",
+                    "placeholder_hash",
+                    "alt"
+                  ],
+                  "additionalProperties": false
+                },
+                "room_type": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "living",
+                    "bedroom",
+                    "master_bedroom",
+                    "kids_bedroom",
+                    "kitchen",
+                    "dining",
+                    "bathroom",
+                    "balcony",
+                    "study",
+                    "pooja",
+                    "foyer",
+                    "utility",
+                    "other",
+                    null
+                  ]
+                },
+                "styles": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "slug": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "slug",
+                      "name"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "maxItems": 2
+                },
+                "caption": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 300
+                },
+                "is_main": {
+                  "type": "boolean"
+                },
+                "pair": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "key": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "role": {
+                      "type": "string",
+                      "enum": [
+                        "before",
+                        "after"
+                      ]
+                    },
+                    "with_image_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "required": [
+                    "key",
+                    "role",
+                    "with_image_id"
+                  ],
+                  "additionalProperties": false
+                },
+                "published_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "is_sample": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "project_id",
+                "project_title",
+                "professional",
+                "image",
+                "room_type",
+                "styles",
+                "caption",
+                "is_main",
+                "pair",
+                "published_at",
+                "is_sample"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "TrendingIdeas": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "project_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "project_title": {
+                  "type": "string"
+                },
+                "professional": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "slug": {
+                      "type": "string"
+                    },
+                    "display_name": {
+                      "type": "string"
+                    },
+                    "verified": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "slug",
+                    "display_name",
+                    "verified"
+                  ],
+                  "additionalProperties": false
+                },
+                "image": {
+                  "type": "object",
+                  "properties": {
+                    "file_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "display": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "thumb": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "w400": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "w800": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "width": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "exclusiveMinimum": 0
+                    },
+                    "height": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "exclusiveMinimum": 0
+                    },
+                    "placeholder_hash": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "alt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "file_id",
+                    "display",
+                    "thumb",
+                    "w400",
+                    "w800",
+                    "width",
+                    "height",
+                    "placeholder_hash",
+                    "alt"
+                  ],
+                  "additionalProperties": false
+                },
+                "room_type": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "living",
+                    "bedroom",
+                    "master_bedroom",
+                    "kids_bedroom",
+                    "kitchen",
+                    "dining",
+                    "bathroom",
+                    "balcony",
+                    "study",
+                    "pooja",
+                    "foyer",
+                    "utility",
+                    "other",
+                    null
+                  ]
+                },
+                "styles": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "slug": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "slug",
+                      "name"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "maxItems": 2
+                },
+                "caption": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 300
+                },
+                "is_main": {
+                  "type": "boolean"
+                },
+                "pair": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "key": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "role": {
+                      "type": "string",
+                      "enum": [
+                        "before",
+                        "after"
+                      ]
+                    },
+                    "with_image_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "required": [
+                    "key",
+                    "role",
+                    "with_image_id"
+                  ],
+                  "additionalProperties": false
+                },
+                "published_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "is_sample": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "project_id",
+                "project_title",
+                "professional",
+                "image",
+                "room_type",
+                "styles",
+                "caption",
+                "is_main",
+                "pair",
+                "published_at",
+                "is_sample"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "window_days": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "data",
+          "window_days"
+        ],
+        "additionalProperties": false
+      },
+      "InspirationBands": {
+        "type": "object",
+        "properties": {
+          "home_type": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "1bhk",
+              "2bhk",
+              "3bhk",
+              "4bhk_plus",
+              "independent_house",
+              "villa",
+              null
+            ]
+          },
+          "budget": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "essential",
+              "comfort",
+              "premium",
+              "luxury",
+              null
+            ]
+          },
+          "room_size": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "compact",
+              "medium",
+              "spacious",
+              null
+            ]
+          }
+        },
+        "required": [
+          "home_type",
+          "budget",
+          "room_size"
+        ],
+        "additionalProperties": false
+      },
       "AdminDashboard": {
         "type": "object",
         "properties": {
@@ -30874,6 +31380,46 @@
             ],
             "maxLength": 60
           },
+          "home_type_band": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "1bhk",
+              "2bhk",
+              "3bhk",
+              "4bhk_plus",
+              "independent_house",
+              "villa",
+              null
+            ]
+          },
+          "budget_band": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "essential",
+              "comfort",
+              "premium",
+              "luxury",
+              null
+            ]
+          },
+          "room_size_band": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "compact",
+              "medium",
+              "spacious",
+              null
+            ]
+          },
           "content_kind": {
             "type": "string",
             "enum": [
@@ -30970,6 +31516,9 @@
           "category_id",
           "research_notes",
           "trend_label",
+          "home_type_band",
+          "budget_band",
+          "room_size_band",
           "content_kind",
           "product",
           "quality",
@@ -31116,6 +31665,46 @@
                   ],
                   "maxLength": 60
                 },
+                "home_type_band": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "1bhk",
+                    "2bhk",
+                    "3bhk",
+                    "4bhk_plus",
+                    "independent_house",
+                    "villa",
+                    null
+                  ]
+                },
+                "budget_band": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "essential",
+                    "comfort",
+                    "premium",
+                    "luxury",
+                    null
+                  ]
+                },
+                "room_size_band": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "compact",
+                    "medium",
+                    "spacious",
+                    null
+                  ]
+                },
                 "content_kind": {
                   "type": "string",
                   "enum": [
@@ -31212,6 +31801,9 @@
                 "category_id",
                 "research_notes",
                 "trend_label",
+                "home_type_band",
+                "budget_band",
+                "room_size_band",
                 "content_kind",
                 "product",
                 "quality",
@@ -31431,6 +32023,46 @@
                 ],
                 "maxLength": 60
               },
+              "home_type_band": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "1bhk",
+                  "2bhk",
+                  "3bhk",
+                  "4bhk_plus",
+                  "independent_house",
+                  "villa",
+                  null
+                ]
+              },
+              "budget_band": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "essential",
+                  "comfort",
+                  "premium",
+                  "luxury",
+                  null
+                ]
+              },
+              "room_size_band": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "compact",
+                  "medium",
+                  "spacious",
+                  null
+                ]
+              },
               "content_kind": {
                 "type": "string",
                 "enum": [
@@ -31527,6 +32159,9 @@
               "category_id",
               "research_notes",
               "trend_label",
+              "home_type_band",
+              "budget_band",
+              "room_size_band",
               "content_kind",
               "product",
               "quality",
@@ -37824,6 +38459,46 @@
                   },
                   "show_in_ideas": {
                     "type": "boolean"
+                  },
+                  "home_type_band": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "1bhk",
+                      "2bhk",
+                      "3bhk",
+                      "4bhk_plus",
+                      "independent_house",
+                      "villa",
+                      null
+                    ]
+                  },
+                  "budget_band": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "essential",
+                      "comfort",
+                      "premium",
+                      "luxury",
+                      null
+                    ]
+                  },
+                  "room_size_band": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "compact",
+                      "medium",
+                      "spacious",
+                      null
+                    ]
                   }
                 },
                 "additionalProperties": false
@@ -48855,6 +49530,49 @@
             "required": false,
             "name": "prefs",
             "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1bhk",
+                "2bhk",
+                "3bhk",
+                "4bhk_plus",
+                "independent_house",
+                "villa"
+              ]
+            },
+            "required": false,
+            "name": "home_type",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "essential",
+                "comfort",
+                "premium",
+                "luxury"
+              ]
+            },
+            "required": false,
+            "name": "budget",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "compact",
+                "medium",
+                "spacious"
+              ]
+            },
+            "required": false,
+            "name": "room_size",
+            "in": "query"
           }
         ],
         "responses": {
@@ -49289,6 +50007,307 @@
           },
           "503": {
             "description": "SERVICE_UNAVAILABLE (statement timeout)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ideas/recently-viewed": {
+      "get": {
+        "operationId": "getRecentlyViewedIdeas",
+        "summary": "The member's own recently viewed Ideas, newest first (EC-007)",
+        "tags": [
+          "Ideas"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Up to 20, only Ideas still visible to the member",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecentIdeas"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (Ideas off)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "clearRecentlyViewedIdeas",
+        "summary": "Clears the member's own recently viewed Ideas (EC-007)",
+        "tags": [
+          "Ideas"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Cleared",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ideas/trending": {
+      "get": {
+        "operationId": "getTrendingIdeas",
+        "summary": "Ideas the most different people saved or opened in the window; empty below the floor (EC-007)",
+        "tags": [
+          "Ideas"
+        ],
+        "security": [
+          {},
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Trending Ideas, no counts",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrendingIdeas"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (Ideas off)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/professionals/me/portfolio-projects/{id}/inspiration-tags": {
+      "get": {
+        "operationId": "getPortfolioInspirationTags",
+        "summary": "A project's home type, budget and room size tags; null where untagged (EC-007)",
+        "tags": [
+          "Portfolio"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The three tags",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InspirationBands"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
             "headers": {
               "X-Request-Id": {
                 "schema": {
@@ -54545,6 +55564,49 @@
             },
             "required": false,
             "name": "prefs",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1bhk",
+                "2bhk",
+                "3bhk",
+                "4bhk_plus",
+                "independent_house",
+                "villa"
+              ]
+            },
+            "required": false,
+            "name": "home_type",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "essential",
+                "comfort",
+                "premium",
+                "luxury"
+              ]
+            },
+            "required": false,
+            "name": "budget",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "compact",
+                "medium",
+                "spacious"
+              ]
+            },
+            "required": false,
+            "name": "room_size",
             "in": "query"
           },
           {
@@ -61464,6 +62526,46 @@
                   "licence_id": {
                     "type": "string",
                     "format": "uuid"
+                  },
+                  "home_type_band": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "1bhk",
+                      "2bhk",
+                      "3bhk",
+                      "4bhk_plus",
+                      "independent_house",
+                      "villa",
+                      null
+                    ]
+                  },
+                  "budget_band": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "essential",
+                      "comfort",
+                      "premium",
+                      "luxury",
+                      null
+                    ]
+                  },
+                  "room_size_band": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "compact",
+                      "medium",
+                      "spacious",
+                      null
+                    ]
                   }
                 },
                 "additionalProperties": false

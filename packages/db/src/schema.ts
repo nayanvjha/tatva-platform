@@ -1660,6 +1660,9 @@ export const designAssistantSessions = pgTable('design_assistant_sessions', {
   updatedAt: tstz('updated_at').notNull().defaultNow(),
 });
 
+/** EC-007 (0044): a member's recently viewed Ideas. */
+export const M23_INSPIRATION_TABLES = ['idea_views'] as const;
+
 export const ALL_TABLES = [
   ...M1_TABLES,
   ...M2_AUTH_TABLES,
@@ -1690,6 +1693,7 @@ export const ALL_TABLES = [
   ...M20_HOME_PLAN_TABLES,
   ...M21_PROJECT_RECORD_TABLES,
   ...M22_PLAN_EXPORT_TABLES,
+  ...M23_INSPIRATION_TABLES,
 ] as const;
 
 // ---------------------------------------------------------------------------------------------
