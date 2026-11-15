@@ -1092,3 +1092,13 @@ at merge. No existing response shape changes (D-FO-06).
   `PlanFurnitureSizeSource` gains `generic_standard` (a standard size, cited or labelled an
   estimate) (D-BF-0900). Additive: plan files saved before 0.89.0 parse unchanged, and an unknown
   kind is still refused.
+
+## 0.90.0 (16 November 2026, EC-008 room photos; reserved as 0.87.0, took 0.90.0 at merge because BF merged 0.88.0 and 0.89.0 first and the package was already past 0.87.0)
+
+- `room-photos.ts`: `RoomPhotoSet` (up to `ROOM_PHOTOS_MAX` = 5 photos, one main view, a
+  `low_resolution` warning), its request bodies, `RoomFindingDetails` (walls in view, openings,
+  surface materials, furniture, lighting, each with a confidence word), `RoomAnalysisV2` and
+  `ROOM_ANALYSIS_V2_JSON_SCHEMA`, `RoomProvenance` (photos, not calibrated, no measurements),
+  `PatchRoomFindings` and `RoomReadingFindings` (D-EC-0801 to D-EC-0806).
+- OpenAPI: 10 paths under `/rooms/photo-sets` and `/rooms/readings/{runId}`. Additive:
+  `RoomAnalysis` is unchanged, so installed app builds still parse stored readings.

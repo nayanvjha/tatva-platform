@@ -42,28 +42,43 @@ export class RoomAnalysisService {
     actor: UserActor,
     body: CreateRoomAnalysis,
   ): Promise<{ run: AiRun; replayed: boolean }> {
+    return this.createFor(actor, [body.file_id], body.accept_warnings === true);
+  }
+
+  /**
+   * EC-008 (D-EC-0807): one reading of up to 5 photos, main view first. Every photo must be the
+   * person's and must have passed its own intake check; the warnings of all of them need accepting.
+   */
+  async createFor(
+    actor: UserActor,
+    fileIds: readonly string[],
+    acceptWarnings: boolean,
+  ): Promise<{ run: AiRun; replayed: boolean }> {
     await this.gateway.preflight(actor, 'room_analysis');
-    const [file] = await this.db.sql<{ id: string }[]>`
+    const files = await this.db.sql<{ id: string }[]>`
       SELECT id FROM files
-       WHERE id = ${body.file_id} AND owner_user_id = ${actor.userId} AND purpose = 'ai_input'
-         AND deleted_at IS NULL`;
-    if (!file) throw new ApiError('NOT_FOUND');
-    const [check] = await this.db.sql<{ output: unknown }[]>`
-      SELECT output FROM ai_runs
-       WHERE user_id = ${actor.userId} AND capability = 'room_analysis'
-         AND params @> '{"stage":"intake"}'::jsonb AND status = 'done' AND deleted_at IS NULL
-         AND input_file_ids = ${pgArray([file.id])}::uuid[]
-       ORDER BY created_at DESC LIMIT 1`;
-    const passed = IntakeOutput.safeParse(check?.output);
-    if (!passed.success) throw new ApiError('FILE_NOT_READY');
-    const warnings = passed.data.warnings;
-    if (warnings.length > 0 && body.accept_warnings !== true) {
+       WHERE id = ANY (${pgArray(fileIds)}::uuid[]) AND owner_user_id = ${actor.userId}
+         AND purpose = 'ai_input' AND deleted_at IS NULL`;
+    if (files.length !== new Set(fileIds).size) throw new ApiError('NOT_FOUND');
+    const warnings = new Set<RoomPhotoWarning>();
+    for (const fileId of fileIds) {
+      const [check] = await this.db.sql<{ output: unknown }[]>`
+        SELECT output FROM ai_runs
+         WHERE user_id = ${actor.userId} AND capability = 'room_analysis'
+           AND params @> '{"stage":"intake"}'::jsonb AND status = 'done' AND deleted_at IS NULL
+           AND input_file_ids = ${pgArray([fileId])}::uuid[]
+         ORDER BY created_at DESC LIMIT 1`;
+      const passed = IntakeOutput.safeParse(check?.output);
+      if (!passed.success) throw new ApiError('FILE_NOT_READY');
+      for (const w of passed.data.warnings) warnings.add(w);
+    }
+    if (warnings.size > 0 && !acceptWarnings) {
       throw new ApiError('AI_PHOTO_UNCLEAR', { reason: 'warnings_not_accepted' });
     }
     const { runId, replayed } = await this.gateway.createRun(actor, {
       capability: 'room_analysis',
-      inputFileIds: [file.id],
-      params: warnings.length > 0 ? { accepted_warnings: warnings } : {},
+      inputFileIds: [...fileIds],
+      params: warnings.size > 0 ? { accepted_warnings: [...warnings] } : {},
     });
     return { run: await this.runs.get(actor, runId), replayed };
   }

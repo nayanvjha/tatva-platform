@@ -150,6 +150,8 @@ async function seedEverything(): Promise<void> {
     INSERT INTO portfolio_images (project_id, file_id) VALUES (${viewProject!.id}, ${cover})
     RETURNING id`;
   await sql`INSERT INTO idea_views (user_id, portfolio_image_id) VALUES (${erased}, ${viewImage!.id})`;
+  // EC-008: a saved room (photo set) of the erased member.
+  await sql`INSERT INTO room_photo_sets (user_id) VALUES (${erased})`;
 
   // Conversations both ways: the erased member as homeowner, and as the professional.
   const [asHomeowner] = await sql<{ id: string }[]>`

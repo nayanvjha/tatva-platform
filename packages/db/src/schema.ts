@@ -1667,6 +1667,13 @@ export const designAssistantSessions = pgTable('design_assistant_sessions', {
 /** EC-007 (0044): a member's recently viewed Ideas. */
 export const M23_INSPIRATION_TABLES = ['idea_views'] as const;
 
+/** EC-008 (0045): room photo sets and the findings of a room reading. */
+export const M24_ROOM_PHOTO_TABLES = [
+  'room_photo_sets',
+  'room_photo_set_files',
+  'room_findings',
+] as const;
+
 export const ALL_TABLES = [
   ...M1_TABLES,
   ...M2_AUTH_TABLES,
@@ -1698,6 +1705,7 @@ export const ALL_TABLES = [
   ...M21_PROJECT_RECORD_TABLES,
   ...M22_PLAN_EXPORT_TABLES,
   ...M23_INSPIRATION_TABLES,
+  ...M24_ROOM_PHOTO_TABLES,
 ] as const;
 
 // ---------------------------------------------------------------------------------------------
@@ -2324,3 +2332,45 @@ export const ideaViews = pgTable(
   },
   (t) => [primaryKey({ columns: [t.userId, t.portfolioImageId] })],
 );
+
+/** EC-008 (0045): a room is up to 5 photos, one the main view; saved without AI (D-EC-0801). */
+export const roomPhotoSets = pgTable('room_photo_sets', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  readingRunId: uuid('reading_run_id').references(() => aiRuns.id, { onDelete: 'set null' }),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+  deletedAt: tstz('deleted_at'),
+});
+
+/** EC-008 (0045): the photos of a set, in order; `checks` holds the server's no-AI checks. */
+export const roomPhotoSetFiles = pgTable(
+  'room_photo_set_files',
+  {
+    setId: uuid('set_id')
+      .notNull()
+      .references(() => roomPhotoSets.id, { onDelete: 'cascade' }),
+    fileId: uuid('file_id')
+      .notNull()
+      .references(() => files.id, { onDelete: 'cascade' }),
+    position: smallint('position').notNull(),
+    isMain: boolean('is_main').notNull().default(false),
+    checks: jsonb('checks').notNull().default({}),
+    addedAt: tstz('added_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.setId, t.fileId] })],
+);
+
+/** EC-008 (0045): what a room reading saw beyond `ai_runs.output`, and the person's corrections. */
+export const roomFindings = pgTable('room_findings', {
+  runId: uuid('run_id')
+    .primaryKey()
+    .references(() => aiRuns.id, { onDelete: 'cascade' }),
+  details: jsonb('details').notNull(),
+  userEdits: jsonb('user_edits').notNull().default({}),
+  provenance: jsonb('provenance').notNull(),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+});

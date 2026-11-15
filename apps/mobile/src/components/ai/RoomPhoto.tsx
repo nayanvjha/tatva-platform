@@ -16,7 +16,7 @@ import {
 } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, Linking, StyleSheet, View } from 'react-native';
-import { AI_TERMINAL_STATUSES, type AiRunStatus } from '@tatva/contracts';
+import { AI_TERMINAL_STATUSES, ROOM_PHOTOS_MAX, type AiRunStatus } from '@tatva/contracts';
 import { Button } from '@/components/Button';
 import { ListRow } from '@/components/Display';
 import { BottomSheet, Dialog, useToast } from '@/components/Overlays';
@@ -28,10 +28,12 @@ import { ApiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useIsOffline } from '@/lib/connection';
 import { cameraAccess, deviceCheck, photosDenied, pickRoomPhoto } from '@/lib/room-photo';
+import { roomsApi } from '@/lib/rooms';
 import { uploadFile, UploadFailed, type PickedImage } from '@/lib/upload';
 import { color, radius, size, space } from '@/theme';
 import { AIConsentSheet } from './AIConsentSheet';
-import { GONE, PHOTO, RESULT, type PhotoResult } from './room-copy';
+import { RoomExtraViews, type ExtraView } from './RoomExtraViews';
+import { GONE, PHOTO, RESULT, VIEWS, type PhotoResult } from './room-copy';
 import { useAiConsent } from './useAiConsent';
 
 /** The run is read every 2 s while the room is read (08 §2.7 cadence). */
@@ -53,7 +55,9 @@ export type PhotoPhase =
   | { k: 'upload_failed'; picked: PickedImage; progress: number }
   | { k: 'result'; picked: PickedImage; fileId: string; result: PhotoResult }
   | { k: 'reading'; picked: PickedImage; fileId: string; long: boolean }
-  | { k: 'reading_failed'; picked: PickedImage; fileId: string; accept: boolean };
+  | { k: 'reading_failed'; picked: PickedImage; fileId: string; accept: boolean }
+  /** EC-008: reading is not set up (no provider key); the photo is saved in a room. */
+  | { k: 'saved'; picked: PickedImage; fileId: string };
 
 const ICON: Record<PhotoResult, LucideIcon> = {
   good: CircleCheck,
@@ -179,6 +183,10 @@ export function RoomPhoto() {
   const [prePrompt, setPrePrompt] = useState(false);
   const [help, setHelp] = useState(false);
   const [stopAsk, setStopAsk] = useState(false);
+  // EC-008 (D-EC-0801): the saved room for this photo and its extra views. Null while room photos
+  // are off on the server (404), when the one-photo flow (TB-2) carries on unchanged.
+  const [room, setRoom] = useState<{ setId: string; lowResolution: boolean } | null>(null);
+  const [views, setViews] = useState<ExtraView[]>([]);
   const abort = useRef<AbortController | null>(null);
   const created = useRef<string | null>(null);
   const alive = useRef(true);
@@ -201,6 +209,20 @@ export function RoomPhoto() {
     asked.current = true;
     openFirstUse();
   }, [status, needsConsent, offline, me, openFirstUse]);
+
+  /** Saves the room with its main photo; any failure keeps the one-photo flow. */
+  const saveRoom = useCallback(async (fileId: string) => {
+    setViews([]);
+    try {
+      const saved = await roomsApi.createSet([fileId]);
+      const main = saved.photos[0];
+      setRoom({ setId: saved.id, lowResolution: !!main?.warnings.includes('low_resolution') });
+      return true;
+    } catch {
+      setRoom(null);
+      return false;
+    }
+  }, []);
 
   const upload = useCallback(
     async (picked: PickedImage) => {
@@ -232,6 +254,8 @@ export function RoomPhoto() {
         try {
           const check = await aiApi.checkRoomPhoto(fileId);
           if (controller.signal.aborted) return;
+          await saveRoom(fileId);
+          if (controller.signal.aborted) return;
           return set({
             k: 'result',
             picked,
@@ -243,6 +267,16 @@ export function RoomPhoto() {
           if (err instanceof ApiError && err.code === 'AI_PHOTO_REFUSED') {
             const reason = (err.details.reason as PhotoResult | undefined) ?? 'wrong_file';
             return set({ k: 'refused', reason });
+          }
+          // EC-008 (spec 12.4 item 1, D-EC-02): no provider key yet. The photo is kept in a room.
+          if (
+            err instanceof ApiError &&
+            err.code === 'AI_DISABLED' &&
+            err.details.reason === 'not_set_up' &&
+            (await saveRoom(fileId))
+          ) {
+            if (controller.signal.aborted) return;
+            return set({ k: 'saved', picked, fileId });
           }
           if (
             err instanceof ApiError &&
@@ -258,7 +292,7 @@ export function RoomPhoto() {
       }
       set({ k: 'upload_failed', picked, progress });
     },
-    [set],
+    [set, saveRoom],
   );
 
   const afterPick = useCallback(
@@ -333,7 +367,10 @@ export function RoomPhoto() {
       set({ k: 'reading', picked, fileId, long: false });
       const started = Date.now();
       try {
-        let run = await aiApi.readRoom(fileId, accept);
+        // EC-008 (D-EC-0807): with a saved room, every view is read, main view first.
+        let run = room
+          ? await roomsApi.startReading(room.setId, accept || views.some((v) => v.warned))
+          : await aiApi.readRoom(fileId, accept);
         while (!(AI_TERMINAL_STATUSES as readonly AiRunStatus[]).includes(run.status)) {
           if (!alive.current) return;
           await wait(READ_POLL_MS);
@@ -352,7 +389,7 @@ export function RoomPhoto() {
         set({ k: 'reading_failed', picked, fileId, accept });
       }
     },
-    [set],
+    [set, room, views],
   );
 
   async function stopUpload() {
@@ -449,6 +486,20 @@ export function RoomPhoto() {
               {PHOTO.portrait}
             </Text>
           ) : null}
+          {room?.lowResolution ? (
+            <Text variant="caption" tone="secondary">
+              {VIEWS.lowResolution}
+            </Text>
+          ) : null}
+          {room ? (
+            <RoomExtraViews
+              setId={room.setId}
+              max={ROOM_PHOTOS_MAX}
+              checked
+              views={views}
+              onChange={setViews}
+            />
+          ) : null}
           <Button
             label={PHOTO.differentPhoto}
             variant="tertiary"
@@ -474,6 +525,30 @@ export function RoomPhoto() {
         );
       break;
     }
+    case 'saved':
+      after = (
+        <>
+          <View accessibilityLiveRegion="polite">
+            <Banner
+              tone="neutral"
+              title={VIEWS.savedTitle}
+              message={VIEWS.savedMessage}
+              icon={CircleCheck}
+            />
+          </View>
+          {room ? (
+            <RoomExtraViews
+              setId={room.setId}
+              max={ROOM_PHOTOS_MAX}
+              checked={false}
+              views={views}
+              onChange={setViews}
+            />
+          ) : null}
+        </>
+      );
+      footer = <Button label={VIEWS.done} onPress={() => router.replace('/ai')} />;
+      break;
     case 'queued':
       banner = (
         <Banner tone="neutral" global title="You're offline" message={PHOTO.offlineBanner} />

@@ -10,6 +10,8 @@ import {
   type ImageEditRequest,
   type StructuredRequest,
   type StructuredResult,
+  ROOM_PHOTOS_MAX,
+  RoomFindingDetails,
 } from '@tatva/contracts';
 import {
   OUTPUT_COPIES,
@@ -277,6 +279,8 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
         };
       }),
     );
+    // The order asked for, so a room's main view is the first image (EC-008, D-EC-0807).
+    images.sort((a, b) => inputIds.indexOf(a.file_id) - inputIds.indexOf(b.file_id));
   }
   const test =
     deps.allowTestHooks && params.test && typeof params.test === 'object'
@@ -401,7 +405,7 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
         `${prompt?.template ?? ''}\n${typeof params.user_text === 'string' ? params.user_text : ''}`
           .trim()
           .slice(0, 8000),
-      images: images.slice(0, 4),
+      images: images.slice(0, cap === 'room_analysis' ? ROOM_PHOTOS_MAX : 4),
       schema: schema,
       max_output_tokens: 1200,
       ...(test ? { test } : {}),
@@ -462,9 +466,28 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
         cost,
       });
     }
+    // EC-008 (D-EC-0803): a room reading's `details` go to room_findings; the output keeps the
+    // RoomAnalysis shape installed app builds read.
+    const { output, findings } =
+      cap === 'room_analysis'
+        ? splitRoomFindings(verdict.output)
+        : { output: verdict.output, findings: null };
+    if (findings) {
+      const provenance = {
+        source: 'photos',
+        photo_count: Math.min(Math.max(images.length, 1), ROOM_PHOTOS_MAX),
+        calibrated: false,
+        measurements: 'none',
+      };
+      await sql`
+        INSERT INTO room_findings (run_id, details, provenance)
+        VALUES (${runId}, ${JSON.stringify(findings)}::jsonb, ${JSON.stringify(provenance)}::jsonb)
+        ON CONFLICT (run_id) DO UPDATE SET details = EXCLUDED.details,
+               provenance = EXCLUDED.provenance, updated_at = now()`;
+    }
     return finish({
       status: 'done',
-      output: verdict.output,
+      output,
       provider: provider.name,
       model: result.model_id,
       region: result.region,
@@ -476,4 +499,20 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
     const f = mapError(err);
     return finish({ status: f.status, error_code: f.code });
   }
+}
+
+/**
+ * EC-008: takes `details` off a room reading. Findings that do not match `RoomFindingDetails` are
+ * dropped (the reading itself still stands); an output without `details` (p1) has no findings.
+ */
+export function splitRoomFindings(value: unknown): {
+  output: unknown;
+  findings: RoomFindingDetails | null;
+} {
+  if (!value || typeof value !== 'object' || !('details' in value)) {
+    return { output: value, findings: null };
+  }
+  const { details, ...rest } = value as Record<string, unknown>;
+  const parsed = RoomFindingDetails.safeParse(details);
+  return { output: rest, findings: parsed.success ? parsed.data : null };
 }
