@@ -329,9 +329,14 @@ export function planEditIssues(
     if (!said) return;
     const quotes: [string, unknown][] = [
       ['quote', args.quote],
-      ...(['delta', 'size', 'height'] as const).map((k): [string, unknown] => [
+      // BF-071: `by` (resize_room_by) and `size.width`, `size.depth` (add_room) are lengths too.
+      ...(['delta', 'size', 'height', 'by'] as const).map((k): [string, unknown] => [
         `${k}.quote`,
         (args[k] as { quote?: unknown } | undefined)?.quote,
+      ]),
+      ...(['width', 'depth'] as const).map((k): [string, unknown] => [
+        `size.${k}.quote`,
+        (args.size as Record<string, { quote?: unknown } | undefined> | undefined)?.[k]?.quote,
       ]),
     ];
     for (const [k, q] of quotes)

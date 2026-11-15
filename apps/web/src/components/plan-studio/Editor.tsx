@@ -3,6 +3,8 @@
 import type { PlanScene } from '@tatva/contracts';
 import {
   addToSelection,
+  checksView,
+  planElementNames,
   ANGLE_STEPS,
   type AngleStep,
   DEFAULT_ANGLE_STEP,
@@ -35,6 +37,7 @@ import {
   runPlan,
   selectionSummary,
   type SelectionSet,
+  singleItem,
   startPlanHistory,
   statusLadder,
   undoPlan,
@@ -83,7 +86,7 @@ import { Inspector } from './Inspector';
 import { LevelBar } from './LevelBar';
 import { LevelPartInspector } from './LevelPartInspector';
 import { levelDrawing } from './canvas/LevelLayer';
-import { Checks, LeftPanel, type LeftTab } from './LeftPanel';
+import { LeftPanel, type LeftTab } from './LeftPanel';
 import { Modal } from './Modal';
 import { MODE_ANNOUNCEMENT, ModeSwitch } from './ModeSwitch';
 import { PlanOutline } from './PlanOutline';
@@ -117,6 +120,7 @@ import { findWalls } from './upload';
 import { simpleUnits } from './units-display';
 import { readPlanRequirements } from './conversation/draft-store';
 import { SimpleWorkspace } from './SimpleWorkspace';
+import { useConversationLayout } from './conversation/Conversation';
 import { SIMPLE_SAVE_TEXT } from './SimpleTopBar';
 import type { ProjectMenuEntry } from './ProjectMenu';
 import { type Mode3D, View3D } from './View3D';
@@ -192,6 +196,8 @@ export function Editor({
   // BF-011: Simple mode shows the canvas, Undo, Redo, 2D and 3D, Export and the plan as a list;
   // every other PS-1 control is hidden, not removed (D-BF-0112).
   const simple = simpleAvailable && mode === 'simple';
+  // BF-062: under 768 px the simple workspace uses the phone layout (the conversation's sheet).
+  const phone = useConversationLayout() === 'sheet';
   const [history, setHistory] = useState(() => startPlanHistory(initial));
   // DS-015: `doc` is the whole plan (saved, undone, exported as a file); `plan` is the active
   // floor as the canvas and panels see it (`focusLevel`, D-DS-137). Commands always run on `doc`.
@@ -213,6 +219,8 @@ export function Editor({
   const [columnText, setColumnText] = useState<ColumnSizeText>({ width: '', depth: '' });
   const [selectionState, setSelection] = useState<SelectionSet>(EMPTY_SELECTION);
   const [view, setView] = useState<ViewMode>('2d');
+  // BF-120 "Show on plan": what the canvas outlines and pans to (cleared by the next pick).
+  const [highlight, setHighlight] = useState<{ key: number; ids: readonly string[] } | null>(null);
   // DS-006: the plan's unit preference picks the first view; 'both' (every PS-1 plan) shows mm.
   // BF-011 (D-BF-0113): an editor opened in Simple starts Advanced in the person's units too.
   const [advancedUnits, setUnits] = useState<Units>(() =>
@@ -379,6 +387,9 @@ export function Editor({
     [findings, multi, activeLevel],
   );
   const ladder = useMemo(() => statusLadder(doc, findings, null), [doc, findings]);
+  // BF-120: the same findings in homeowner words (no second validation pass).
+  const checks = useMemo(() => checksView(doc, findings), [doc, findings]);
+  const elementNames = useMemo(() => planElementNames(doc), [doc]);
   const drawing = useMemo(
     () => (multi ? levelDrawing(doc, activeLevel, showGhost) : undefined),
     [doc, activeLevel, showGhost, multi],
@@ -1138,8 +1149,10 @@ export function Editor({
           onSelect={(s) => {
             setSelection(s);
             setPart(null);
+            setHighlight(null);
             if (s.items.length) setRightOpen(true);
           }}
+          highlight={highlight}
           levelDrawing={drawing}
           proposalOutline={leftTab === 'assistant' ? proposalOutline : null}
           selectedPart={part?.id ?? null}
@@ -1165,6 +1178,10 @@ export function Editor({
           // BF-060 (D-BF-0604): Simple labels every room with its size in the person's units,
           // without writing the per-plan room size choice (Advanced keeps the person's own).
           roomLabelSizes={simple ? personUnits : undefined}
+          // BF-062: Simple touch rules (one finger pans, a tap selects); crowded labels drop
+          // their size line on a phone (D-BF-0620, D-BF-0623).
+          simpleTouch={simple}
+          crowdedSizes={simple && phone}
           onMeasure={setMeasurePts}
           measureClearKey={measureClearKey}
           onNoteAt={startNote}
@@ -1417,6 +1434,11 @@ export function Editor({
         redo={redo}
         history={history}
         selection={selection}
+        selectedLabel={(() => {
+          // BF-062: the selected room, door or window, for the phone sheet (until BF-061's card).
+          const one = singleItem(selection);
+          return one && (one.kind === 'room' || one.kind === 'opening') ? describeItem(one) : null;
+        })()}
         units={units}
         saveText={saveText}
         mode={mode}
@@ -1424,26 +1446,19 @@ export function Editor({
         modeSwitchRef={modeSwitchRef}
         view={view2d ? '2d' : '3d'}
         onView={(v) => setView(v === '2d' ? '2d' : 'orbit')}
-        findings={findings}
-        checksList={
-          <Checks
-            findings={findings}
-            plan={plan}
-            analysis={analysis}
-            onSelect={(sel) => {
-              setSelection(sel);
-              setView('2d');
-            }}
-            doc={doc}
-            activeLevel={activeLevel}
-            onLevelFinding={(levelId, ids) => {
-              goToLevel(levelId);
-              const sel = selectionFromIds(focusLevel(doc, levelId), ids);
-              if (sel.items.length) setSelection(sel);
-              setView('2d');
-            }}
-          />
-        }
+        checks={checks}
+        elementNames={elementNames}
+        onShowOnPlan={(ids, levelId) => {
+          // BF-120: switch to the finding's floor, select and outline what it names, pan to it.
+          const level = multi && levelId ? levelId : activeLevel;
+          if (level !== activeLevel) goToLevel(level);
+          const sel = selectionFromIds(multi ? focusLevel(doc, level) : plan, ids);
+          if (sel.items.length) setSelection(sel);
+          setView('2d');
+          setHighlight((h) => ({ key: (h?.key ?? 0) + 1, ids }));
+          const name = ids.map((id) => elementNames[id]).find(Boolean);
+          if (name) announcer.say(`Shown on the plan: ${name}.`);
+        }}
         canvas={canvasNode}
         hud={hudItems}
         overlays={

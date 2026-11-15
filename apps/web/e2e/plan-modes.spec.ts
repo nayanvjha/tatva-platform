@@ -95,12 +95,63 @@ const top = (page: Page) =>
   page.locator('header').filter({ has: page.getByRole('textbox', { name: 'Plan name' }) });
 const btn = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 
+/** BF-062: under 768 px the top bar is compact and the rest sits in "Menu". */
+const compact = async (page: Page) =>
+  (await page.getByTestId('simple-top-bar').getAttribute('data-compact')) === 'true';
+
+/** Presses a workspace control: in the top bar, or in "Menu" on a phone (BF-062). */
+async function press(page: Page, name: string) {
+  if (await compact(page)) {
+    await top(page).getByRole('button', { name: 'Menu', exact: true }).click();
+    await page.getByTestId('simple-menu').getByRole('button', { name, exact: true }).click();
+  } else await btn(page, name).click();
+}
+
+/** "Advanced editing"; on a phone it asks first (BF-062, D-BF-0621) and "Open" goes on. */
+async function openAdvanced(page: Page) {
+  const phone = await compact(page);
+  await press(page, 'Advanced editing');
+  if (phone)
+    await page
+      .getByRole('dialog', { name: 'Advanced editing' })
+      .getByRole('button', { name: 'Open', exact: true })
+      .click();
+}
+
+/** Where focus lands back in Simple: "Advanced editing", or "Menu" on a phone (BF-062). */
+const simpleSwitch = async (page: Page) =>
+  (await compact(page))
+    ? top(page).getByRole('button', { name: 'Menu', exact: true })
+    : btn(page, 'Advanced editing');
+
 async function expectSimple(page: Page) {
   // BF-060: the simple workspace's top bar ("Get drawings" and "Project"; no "Plans").
-  for (const name of ['Undo', 'Redo', '2D', '3D', 'Get drawings', 'Project', 'Advanced editing'])
-    await expect(top(page).getByRole('button', { name, exact: true })).toBeVisible();
+  // BF-062: on a phone the bar keeps the name, Undo and Menu; the rest is in Menu.
+  await expect(page.getByTestId('simple-workspace')).toBeVisible();
+  if (await compact(page)) {
+    for (const name of ['Undo', 'Menu'])
+      await expect(top(page).getByRole('button', { name, exact: true })).toBeVisible();
+    await top(page).getByRole('button', { name: 'Menu', exact: true }).click();
+    const menu = page.getByTestId('simple-menu');
+    for (const name of [
+      'Redo',
+      '2D',
+      '3D',
+      'Get drawings',
+      'Read my plan as a list',
+      'Rename',
+      'Start a new design',
+      'Advanced editing',
+    ])
+      await expect(menu.getByRole('button', { name, exact: true })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(menu).toHaveCount(0);
+  } else {
+    for (const name of ['Undo', 'Redo', '2D', '3D', 'Get drawings', 'Project', 'Advanced editing'])
+      await expect(top(page).getByRole('button', { name, exact: true })).toBeVisible();
+    await expect(btn(page, 'Read my plan as a list')).toBeVisible();
+  }
   await expect(top(page).getByRole('textbox', { name: 'Plan name' })).toBeVisible();
-  await expect(btn(page, 'Read my plan as a list')).toBeVisible();
   for (const name of ['Isometric', 'Walk', 'mm', 'ft', 'Shortcuts', 'Render', 'Share'])
     await expect(btn(page, name)).toHaveCount(0);
   await expect(page.getByRole('toolbar', { name: 'Drawing tools' })).toHaveCount(0);
@@ -128,13 +179,13 @@ test.describe('Simple and Advanced modes (BF-011)', () => {
     await page.screenshot({ path: `${SHOTS}/simple-${tag}.png` });
 
     // The plan as a list opens in a dialog.
-    await btn(page, 'Read my plan as a list').click();
+    await press(page, 'Read my plan as a list');
     await expect(page.getByRole('dialog').getByTestId('plan-outline')).toBeVisible();
     await serious(page, 'simple plan as a list');
     await page.keyboard.press('Escape');
 
     // Advanced.
-    await btn(page, 'Advanced editing').click();
+    await openAdvanced(page);
     await expect(btn(page, 'Back to simple view')).toBeFocused();
     for (const name of ['Isometric', 'mm', 'Shortcuts'])
       await expect(btn(page, name)).toBeVisible();
@@ -151,7 +202,7 @@ test.describe('Simple and Advanced modes (BF-011)', () => {
 
     // Back to Simple.
     await btn(page, 'Back to simple view').click();
-    await expect(btn(page, 'Advanced editing')).toBeFocused();
+    await expect(await simpleSwitch(page)).toBeFocused();
     await expectSimple(page);
 
     if (phone) {
@@ -161,7 +212,7 @@ test.describe('Simple and Advanced modes (BF-011)', () => {
       await expectSimple(page);
       expect(await noSidewaysScroll(page)).toBe(true);
       await page.screenshot({ path: `${SHOTS}/simple-375.png` });
-      await btn(page, 'Advanced editing').click();
+      await openAdvanced(page);
       await page.screenshot({ path: `${SHOTS}/advanced-375.png` });
       await btn(page, 'Back to simple view').click();
     } else {
@@ -177,13 +228,15 @@ test.describe('Simple and Advanced modes (BF-011)', () => {
 
   test('remembers the mode: a reload keeps Advanced', async ({ page }) => {
     await openGeneratedPlan(page);
-    await btn(page, 'Advanced editing').click();
+    await expect(page.getByTestId('simple-workspace')).toBeVisible();
+    await openAdvanced(page);
     await page.reload({ waitUntil: 'load' });
     await openFromHome(page);
     await expect(btn(page, 'Back to simple view')).toBeVisible();
     await btn(page, 'Back to simple view').click();
     await page.reload({ waitUntil: 'load' });
     await openFromHome(page);
-    await expect(btn(page, 'Advanced editing')).toBeVisible();
+    await expect(page.getByTestId('simple-workspace')).toBeVisible();
+    await expect(await simpleSwitch(page)).toBeVisible();
   });
 });

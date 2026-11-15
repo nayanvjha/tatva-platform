@@ -2645,3 +2645,299 @@
     display: none;
   }
 }
+
+/* ---------- BF-062: the simple workspace on a phone (under 768 px, D-BF-0620) ---------- */
+/* The plan fills the space between the compact top bar and the sheet's peek; the conversation
+   and the selected thing share the one bottom sheet; Redo, 2D or 3D and the rest are in "Menu". */
+.wsPhone {
+  /* One column no wider than the screen: the fixed workspace never grows past the viewport
+     (a fixed box would clip it rather than scroll, so the page's scroll width cannot show it). */
+  grid-template-columns: minmax(0, 1fr);
+  /* At least 16 px, so iOS Safari does not zoom the page when a field gets focus. */
+  font-size: var(--tv-type-body-lg-size);
+  line-height: var(--tv-type-body-lg-line);
+}
+
+/* The sheet is fixed over the bottom of the screen; the plan stops where its peek begins
+   (measured by the workspace; 15dvh is the peek's own least height). */
+.wsPhone .wsBody {
+  padding-bottom: var(--ws-peek, 15dvh);
+}
+
+.simpleTopbarCompact {
+  flex-wrap: nowrap;
+  gap: var(--tv-space-8);
+  padding: var(--tv-space-4) var(--tv-space-8);
+}
+
+/* The name shrinks first and ends with an ellipsis; the full name is the field's value. */
+.simpleTopbarCompact .nameInput {
+  flex: 1 1 0;
+  width: 0;
+  min-width: 0;
+  max-width: none;
+  text-overflow: ellipsis;
+}
+
+.simpleTopbarCompact > .btn,
+.simpleMenu {
+  flex: 0 0 auto;
+}
+
+.simpleMenu {
+  position: relative;
+}
+
+.simpleMenu > .btn {
+  min-height: var(--tv-target-min);
+  min-width: var(--tv-target-min);
+  white-space: nowrap;
+}
+
+.simpleMenuSheet {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: var(--tv-z-toast);
+  max-height: 85dvh;
+  overflow-y: auto;
+  padding: var(--tv-space-8) var(--tv-space-8) var(--tv-space-24);
+  border-top: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  border-radius: var(--tv-radius-card) var(--tv-radius-card) 0 0;
+  background: var(--tv-surface-raised);
+  box-shadow: var(--tv-shadow-lift);
+}
+
+.simpleMenuHeader {
+  display: flex;
+  min-width: 0;
+  padding: 0 var(--tv-space-8) var(--tv-space-8);
+  border-bottom: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+}
+
+.simpleMenuList {
+  display: grid;
+  gap: var(--tv-space-4);
+  margin: var(--tv-space-8) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.simpleMenuRow {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--tv-space-4);
+}
+
+.simpleMenuItem {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: var(--tv-target-min);
+  padding: 0 var(--tv-space-12);
+  border: 0;
+  border-radius: var(--tv-radius-field);
+  background: transparent;
+  color: var(--tv-text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.simpleMenuItem:hover,
+.simpleMenuItem:focus-visible {
+  background: var(--tv-action-tertiary-bg-hover);
+}
+
+.simpleMenuItem:focus-visible {
+  outline: var(--tv-border-width-focus) solid var(--tv-focus-ring);
+  outline-offset: calc(var(--tv-border-width-focus) * -1);
+}
+
+.simpleMenuItem.active {
+  background: var(--tv-surface-selected);
+  font-weight: var(--tv-font-weight-medium);
+}
+
+.simpleMenuItem:disabled {
+  color: var(--tv-text-disabled);
+  cursor: default;
+}
+
+/* Zoom in, Zoom out and Fit, each at least 44 by 44 px, at the plan's bottom-right. */
+.wsZoomStack {
+  position: absolute;
+  right: var(--tv-space-12);
+  bottom: calc(var(--ws-sheet-over, 0px) + var(--tv-space-12));
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--tv-space-8);
+}
+
+.wsZoomStack .btn {
+  justify-content: flex-start;
+  min-height: var(--tv-target-min);
+  min-width: var(--tv-target-min);
+  box-shadow: var(--tv-shadow-soft);
+}
+
+/* The selected room, door or window, at the top of the sheet (BF-061's card takes this place). */
+.wsSelected {
+  padding: var(--tv-space-8) var(--tv-space-16);
+  border-bottom: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  background: var(--tv-surface-selected);
+  overflow-wrap: anywhere;
+}
+
+.wsSelected p {
+  margin: 0;
+  font-weight: var(--tv-font-weight-medium);
+}
+
+/* A multi-floor plan's floor bar sits under the pill, not over it. */
+.wsPhone .levelBar {
+  top: calc(var(--tv-target-min) + var(--tv-space-24));
+  right: var(--tv-space-12);
+  left: var(--tv-space-12);
+  justify-content: flex-start;
+  transform: none;
+}
+
+.wsPhone .levelBar :where(button, select) {
+  min-height: var(--tv-target-min);
+  min-width: var(--tv-target-min);
+}
+
+/* BF-120: checks in plain words. Status as a word, an icon and a colour; cards without heavy
+   borders (06 section 9), separated by space and a hairline. */
+.pillInfo {
+  background: var(--tv-status-info-bg);
+  color: var(--tv-status-info-text);
+}
+
+.checksList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-16);
+  max-width: 100%;
+}
+
+.checksScreening {
+  margin: 0;
+  padding: var(--tv-space-8) var(--tv-space-12);
+  border-radius: var(--tv-radius-field);
+  background: var(--tv-status-info-bg);
+  color: var(--tv-text-primary);
+  font-size: var(--tv-type-small-size);
+}
+
+.checksSection {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-12);
+}
+
+.findingCard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-8);
+  padding-top: var(--tv-space-12);
+  border-top: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+}
+
+.findingTitle {
+  margin: 0;
+  font-size: var(--tv-type-body-size);
+  font-weight: var(--tv-font-weight-medium);
+}
+
+.findingFields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--tv-space-4);
+  margin: 0;
+  font-size: var(--tv-type-small-size);
+}
+
+.findingFields dt {
+  color: var(--tv-text-tertiary);
+  font-size: var(--tv-type-caption-size);
+}
+
+.findingFields dd {
+  display: flex;
+  overflow-wrap: anywhere;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tv-space-8);
+  margin: 0 0 var(--tv-space-4);
+}
+
+.findingVerified {
+  color: var(--tv-text-tertiary);
+  font-size: var(--tv-type-caption-size);
+}
+
+.statusWord {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: var(--tv-space-4);
+  padding: var(--tv-space-4) var(--tv-space-8);
+  border-radius: var(--tv-radius-field);
+  font-size: var(--tv-type-caption-size);
+  font-weight: var(--tv-font-weight-medium);
+}
+
+.statusOk {
+  background: var(--tv-status-success-bg);
+  color: var(--tv-status-success-text);
+}
+
+.statusWarn {
+  background: var(--tv-status-warning-bg);
+  color: var(--tv-status-warning-text);
+}
+
+.statusErr {
+  background: var(--tv-status-danger-bg);
+  color: var(--tv-status-danger-text);
+}
+
+.statusInfo {
+  background: var(--tv-status-info-bg);
+  color: var(--tv-status-info-text);
+}
+
+.showOnPlan {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tv-space-4);
+  min-width: var(--tv-target-min);
+  min-height: var(--tv-target-min);
+  padding: 0 var(--tv-space-12);
+  border: var(--tv-border-width-hairline) solid var(--tv-action-secondary-border);
+  border-radius: var(--tv-target-min);
+  background: transparent;
+  color: var(--tv-action-secondary-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.showOnPlan:focus-visible {
+  outline: var(--tv-border-width-focus) solid var(--tv-focus-ring);
+  outline-offset: var(--tv-border-focus-offset);
+}
+
+/* "Show on plan": the found elements outlined on the plan. */
+.planHighlight {
+  fill: none;
+  stroke: var(--tv-color-brand);
+  stroke-width: 3;
+  stroke-dasharray: 8 6;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}

@@ -3,6 +3,7 @@ import type {
   PlanDimension,
   PlanOpening,
   PlanRoom,
+  PlanRoomFinishes,
   PlanScene,
   PlanSource,
   PlanUnderlay,
@@ -114,7 +115,15 @@ export type PlanCommand =
       source?: PlanSource;
       level_id?: string;
     }
-  | { type: 'update_room'; id: string; name?: string; room_type?: RoomType }
+  | {
+      type: 'update_room';
+      id: string;
+      name?: string;
+      room_type?: RoomType;
+      /** BF-071 (D-BF-0715): this room's own finishes (each overrides the plan `style`); a key
+       * left out keeps its value. */
+      finishes?: Partial<PlanRoomFinishes>;
+    }
   | { type: 'move_room_anchor'; id: string; x_mm: number; y_mm: number }
   | { type: 'remove_room'; id: string }
   | { type: 'swap_rooms'; a: string; b: string }
@@ -720,6 +729,17 @@ function applyRaw(plan: PlanScene, c: PlanCommand): PlanScene {
                 ...x,
                 ...(c.name !== undefined ? { name: c.name.trim().slice(0, 40) || x.name } : {}),
                 ...(c.room_type ? { type: c.room_type } : {}),
+                ...(c.finishes
+                  ? {
+                      finishes: {
+                        floor: null,
+                        wall: null,
+                        ceiling: null,
+                        ...x.finishes,
+                        ...c.finishes,
+                      },
+                    }
+                  : {}),
               }
             : x,
         ),

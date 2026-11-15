@@ -127,13 +127,23 @@ export function mountEditor(
   planId: string,
   initial: PlanScene,
   onRender?: ProfilerOnRenderCallback,
+  /** BF-062: open the editor in the simple workspace (Simple mode, as `PlanStudioApp` would). */
+  opts: { simple?: boolean } = {},
 ): EditorDriver {
   const host = document.createElement('div');
   document.body.appendChild(host);
   const root = createRoot(host);
   act(() => {
     const editor = (
-      <Editor planId={planId} initial={initial} underlayUrl={null} onExit={() => {}} />
+      <Editor
+        planId={planId}
+        initial={initial}
+        underlayUrl={null}
+        onExit={() => {}}
+        {...(opts.simple
+          ? { simpleAvailable: true, mode: 'simple' as const, onModeChange: () => {} }
+          : {})}
+      />
     );
     root.render(
       onRender ? (
