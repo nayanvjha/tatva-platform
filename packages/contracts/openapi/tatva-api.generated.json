@@ -353,6 +353,1417 @@
         ],
         "additionalProperties": false
       },
+      "AppFeatures": {
+        "type": "object",
+        "properties": {
+          "flags": {
+            "type": "object",
+            "properties": {
+              "room_upload": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
+              "photo_analysis": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
+              "ai_redesign": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
+              "redesign_variations": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
+              "catalogue": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
+              "product_search": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
+              "product_matching": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
+              "inspiration_feed": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
+              "collections": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
+              "design_canvas": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
+              "editor_2d": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
+              "editor_3d": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
+              "furniture_placement": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
+              "material_editing": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
+              "vastu": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
+              "cost_estimation": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
+              "plan_generation": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
+              "design_exports": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
+              "sharing": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
+              "supplier_onboarding": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
+              "professional_workflows": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
+              "project_management": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
+              "web_sign_in": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
+              "ai": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
+              "design_brief": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
+              "moodboard": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
+              "design_assistant": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
+              "plan_ai": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
+              "plan_generator_v2": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
+              "canvas_prefs": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
+              "licensed_content": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
+              "studio": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
+              "studio_foryou": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
+              "studio_web": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
+              "studio_facets": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
+              "community": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
+              "portfolio_pairing": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              }
+            }
+          }
+        },
+        "required": [
+          "flags"
+        ]
+      },
+      "AdminFeatureStatus": {
+        "type": "object",
+        "properties": {
+          "environment": {
+            "type": "string",
+            "enum": [
+              "local",
+              "test",
+              "staging",
+              "production"
+            ]
+          },
+          "flags": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "enum": [
+                    "room_upload",
+                    "photo_analysis",
+                    "ai_redesign",
+                    "redesign_variations",
+                    "catalogue",
+                    "product_search",
+                    "product_matching",
+                    "inspiration_feed",
+                    "collections",
+                    "design_canvas",
+                    "editor_2d",
+                    "editor_3d",
+                    "furniture_placement",
+                    "material_editing",
+                    "vastu",
+                    "cost_estimation",
+                    "plan_generation",
+                    "design_exports",
+                    "sharing",
+                    "supplier_onboarding",
+                    "professional_workflows",
+                    "project_management",
+                    "web_sign_in",
+                    "ai",
+                    "design_brief",
+                    "moodboard",
+                    "design_assistant",
+                    "plan_ai",
+                    "plan_generator_v2",
+                    "canvas_prefs",
+                    "licensed_content",
+                    "studio",
+                    "studio_foryou",
+                    "studio_web",
+                    "studio_facets",
+                    "community",
+                    "portfolio_pairing"
+                  ]
+                },
+                "title": {
+                  "type": "string"
+                },
+                "area": {
+                  "type": "string"
+                },
+                "brief": {
+                  "type": "boolean"
+                },
+                "built": {
+                  "type": "boolean"
+                },
+                "note": {
+                  "type": "string"
+                },
+                "backing": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "follows": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "room_upload",
+                    "photo_analysis",
+                    "ai_redesign",
+                    "redesign_variations",
+                    "catalogue",
+                    "product_search",
+                    "product_matching",
+                    "inspiration_feed",
+                    "collections",
+                    "design_canvas",
+                    "editor_2d",
+                    "editor_3d",
+                    "furniture_placement",
+                    "material_editing",
+                    "vastu",
+                    "cost_estimation",
+                    "plan_generation",
+                    "design_exports",
+                    "sharing",
+                    "supplier_onboarding",
+                    "professional_workflows",
+                    "project_management",
+                    "web_sign_in",
+                    "ai",
+                    "design_brief",
+                    "moodboard",
+                    "design_assistant",
+                    "plan_ai",
+                    "plan_generator_v2",
+                    "canvas_prefs",
+                    "licensed_content",
+                    "studio",
+                    "studio_foryou",
+                    "studio_web",
+                    "studio_facets",
+                    "community",
+                    "portfolio_pairing",
+                    null
+                  ]
+                },
+                "requires": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "room_upload",
+                      "photo_analysis",
+                      "ai_redesign",
+                      "redesign_variations",
+                      "catalogue",
+                      "product_search",
+                      "product_matching",
+                      "inspiration_feed",
+                      "collections",
+                      "design_canvas",
+                      "editor_2d",
+                      "editor_3d",
+                      "furniture_placement",
+                      "material_editing",
+                      "vastu",
+                      "cost_estimation",
+                      "plan_generation",
+                      "design_exports",
+                      "sharing",
+                      "supplier_onboarding",
+                      "professional_workflows",
+                      "project_management",
+                      "web_sign_in",
+                      "ai",
+                      "design_brief",
+                      "moodboard",
+                      "design_assistant",
+                      "plan_ai",
+                      "plan_generator_v2",
+                      "canvas_prefs",
+                      "licensed_content",
+                      "studio",
+                      "studio_foryou",
+                      "studio_web",
+                      "studio_facets",
+                      "community",
+                      "portfolio_pairing"
+                    ]
+                  }
+                },
+                "defaults": {
+                  "type": "object",
+                  "properties": {
+                    "local": {
+                      "type": "boolean"
+                    },
+                    "staging": {
+                      "type": "boolean"
+                    },
+                    "production": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "local",
+                    "staging",
+                    "production"
+                  ],
+                  "additionalProperties": false
+                },
+                "override": {
+                  "type": [
+                    "boolean",
+                    "null"
+                  ]
+                },
+                "here": {
+                  "type": "object",
+                  "properties": {
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "on",
+                        "off",
+                        "not_set_up"
+                      ]
+                    },
+                    "source": {
+                      "type": "string",
+                      "enum": [
+                        "not_built",
+                        "follows",
+                        "override",
+                        "environment",
+                        "switch",
+                        "sub_switch",
+                        "requires"
+                      ]
+                    },
+                    "missing": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "ai_key",
+                          "rate_source",
+                          "vastu_source"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "state",
+                    "source",
+                    "missing"
+                  ],
+                  "additionalProperties": false
+                },
+                "last_change": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "at": {
+                      "type": "string"
+                    },
+                    "action": {
+                      "type": "string"
+                    },
+                    "key": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "actor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "reason": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "at",
+                    "action",
+                    "key",
+                    "actor",
+                    "reason"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "id",
+                "title",
+                "area",
+                "brief",
+                "built",
+                "note",
+                "backing",
+                "follows",
+                "requires",
+                "defaults",
+                "override",
+                "here",
+                "last_change"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "needs": {
+            "type": "object",
+            "properties": {
+              "ai_key": {
+                "type": "boolean"
+              },
+              "rate_source": {
+                "type": "boolean"
+              },
+              "vastu_source": {
+                "type": "boolean"
+              }
+            }
+          },
+          "providers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "key_configured": {
+                  "type": [
+                    "boolean",
+                    "null"
+                  ]
+                },
+                "adapter_built": {
+                  "type": "boolean"
+                },
+                "allowed_here": {
+                  "type": "boolean"
+                },
+                "enabled_in_settings": {
+                  "type": "boolean"
+                },
+                "used_by": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "name",
+                "key_configured",
+                "adapter_built",
+                "allowed_here",
+                "enabled_in_settings",
+                "used_by"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "environment",
+          "flags",
+          "needs",
+          "providers"
+        ],
+        "additionalProperties": false
+      },
       "TagList": {
         "type": "object",
         "properties": {
@@ -35512,6 +36923,124 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/AppFlags"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited (L-30)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app/features": {
+      "get": {
+        "operationId": "getAppFeatures",
+        "summary": "Every feature flag of the central registry (EC-003): on, off or not_set_up, and what is missing",
+        "tags": [
+          "App"
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppFeatures"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited (L-30)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/features": {
+      "get": {
+        "operationId": "getAdminFeatures",
+        "summary": "Feature status (EC-A-01) and AI providers (EC-A-10): per flag defaults, state here, why, last change; keys as yes or no only",
+        "tags": [
+          "Admin"
+        ],
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminFeatureStatus"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
                 }
               }
             }

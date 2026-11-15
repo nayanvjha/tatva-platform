@@ -450,27 +450,10 @@ export function RoomReading({ id, fileId, uri }: { id: string; fileId?: string; 
     </View>
   );
 
-  const redesignOn = !!status?.capabilities.room_redesign?.enabled;
-  const reason = offline
-    ? READING.needsConnection
-    : photoGone
-      ? READING.needsPhoto
-      : unclear
-        ? READING.chooseRoomFirst
-        : !redesignOn
-          ? READING.redesignLater
-          : undefined;
-  const redesign = (
-    <Button
-      label={READING.redesign}
-      disabled={!!reason || !finished}
-      reason={reason}
-      onPress={() => undefined}
-    />
-  );
-
+  // EC-003 (spec 7.7, 001 section 4): no "Redesign" button. Nothing starts a redesign yet
+  // (`ai_redesign` is not built, Prompt 009), so a button here would do nothing.
   let body: React.ReactNode;
-  let footer: React.ReactNode = redesign;
+  let footer: React.ReactNode = undefined;
   if (manual) {
     body = (
       <>
@@ -497,7 +480,6 @@ export function RoomReading({ id, fileId, uri }: { id: string; fileId?: string; 
         </Text>
       </>
     );
-    footer = <Button label={READING.redesign} disabled onPress={() => undefined} />;
   } else if (blocked) {
     body = (
       <Banner

@@ -2,6 +2,7 @@ import { OpenAPIRegistry, OpenApiGeneratorV31 } from '@asteasolutions/zod-to-ope
 import { ErrorEnvelope } from '../envelope';
 import { AppFlags, AppStatus, HealthLive, HealthReady } from '../platform';
 import { TagList } from '../taxonomy';
+import { AdminFeatureStatus, AppFeatures } from '../feature-flags';
 import { registerAdminOps } from './admin-ops';
 import { registerBoards } from './boards';
 import { registerConversations } from './conversations';
@@ -70,6 +71,49 @@ export function buildOpenApiDocument(version = '0.1.0') {
         headers: requestIdHeader,
         content: { 'application/json': { schema: registry.register('AppFlags', AppFlags) } },
       },
+      429: error('Rate limited (L-30)'),
+    },
+  });
+
+  registry.registerPath({
+    method: 'get',
+    path: '/app/features',
+    operationId: 'getAppFeatures',
+    summary:
+      'Every feature flag of the central registry (EC-003): on, off or not_set_up, and what is missing',
+    tags: ['App'],
+    security: [],
+    responses: {
+      200: {
+        description: 'OK',
+        headers: requestIdHeader,
+        content: {
+          'application/json': { schema: registry.register('AppFeatures', AppFeatures) },
+        },
+      },
+      429: error('Rate limited (L-30)'),
+    },
+  });
+
+  registry.registerPath({
+    method: 'get',
+    path: '/admin/features',
+    operationId: 'getAdminFeatures',
+    summary:
+      'Feature status (EC-A-01) and AI providers (EC-A-10): per flag defaults, state here, why, last change; keys as yes or no only',
+    tags: ['Admin'],
+    security: [{ staffSession: [] }],
+    responses: {
+      200: {
+        description: 'OK',
+        headers: requestIdHeader,
+        content: {
+          'application/json': {
+            schema: registry.register('AdminFeatureStatus', AdminFeatureStatus),
+          },
+        },
+      },
+      401: error('Signed out'),
       429: error('Rate limited (L-30)'),
     },
   });

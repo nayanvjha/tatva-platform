@@ -193,6 +193,9 @@ export class DesignOrchestratorService {
     if (await this.gateway.envelopeReached(envelope))
       throw new ApiError('AI_DISABLED', { reason: 'paused' });
 
+    // D-EC-02 (EC-003): an adapter that may not run here is "not set up", never a made-up answer.
+    if (routes['design_assistant'] && !this.gateway.setUp(routes['design_assistant']))
+      throw new ApiError('AI_DISABLED', { reason: 'not_set_up' });
     let resolved;
     try {
       resolved = this.registry.resolve('design_assistant', routes, providers);

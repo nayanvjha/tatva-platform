@@ -10,6 +10,7 @@ import {
   Palette,
   ShieldCheck,
   Sofa,
+  ToggleRight,
   Users,
   WandSparkles,
   type LucideIcon,
@@ -162,6 +163,20 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         icon: Library,
         screen: 'ADM-30',
         phase: 'TC-3',
+        roles: ['ops', 'support'],
+      },
+    ],
+  },
+  {
+    // EC-003 (spec 3.4): the Ecosystem group; catalogue, suppliers and the rest join it later.
+    label: 'Ecosystem',
+    items: [
+      {
+        href: '/features',
+        label: 'Feature status',
+        icon: ToggleRight,
+        screen: 'EC-A-01',
+        phase: 'EC-003',
         roles: ['ops', 'support'],
       },
     ],

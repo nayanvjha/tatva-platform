@@ -1,15 +1,18 @@
 import type { Metadata } from 'next';
-import { notFound } from 'next/navigation';
+import Link from 'next/link';
 import { PlanId } from '@tatva/contracts';
-import { planGeneratorDefault } from '@/components/plan-studio/engine-default';
 import { planFixtureFromQuery } from '@/components/plan-studio/fixture';
 import { PlanStudio } from '@/components/plan-studio/PlanStudioClient';
 import { planVastuEngine } from '@/components/plan-studio/vastu-engine';
+import { NotAvailable } from '@/components/states/NotAvailable';
+import { NOT_AVAILABLE_COPY, webFlagOn } from '@/lib/web-features';
 
 /**
- * Plan Studio (PS-1, TATVA-DOCS/32-AI-DESIGN-STUDIO/03). Behind the server switch
- * PLAN_STUDIO=on (off unless set, so production is untouched) and never indexed. Everything runs
- * in the browser on the deterministic `@tatva/design` engine; nothing is sent to a server.
+ * Plan Studio (PS-1, TATVA-DOCS/32-AI-DESIGN-STUDIO/03). Behind the `plan_generation` flag (EC-003):
+ * `PLAN_STUDIO=on|off` decides, unset takes the registry default (ON in local and staging, OFF in
+ * production, D-EC-01). Never indexed. Everything runs in the browser on the deterministic
+ * `@tatva/design` engine; nothing is sent to a server. Switched off, the link shows "Not available"
+ * (spec 7.6) instead of a 404.
  */
 export const metadata: Metadata = {
   title: 'Plan Studio (preview) | Tatva',
@@ -23,16 +26,26 @@ export default async function PlanStudioPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  if (process.env.PLAN_STUDIO !== 'on') notFound();
+  if (!webFlagOn('plan_generation', process.env)) {
+    return (
+      <NotAvailable
+        title={NOT_AVAILABLE_COPY.title}
+        code={NOT_AVAILABLE_COPY.code}
+        action={<Link href="/">{NOT_AVAILABLE_COPY.action}</Link>}
+      >
+        {NOT_AVAILABLE_COPY.body}
+      </NotAvailable>
+    );
+  }
   const query = await searchParams;
   // `?fixture=grid-400` opens a test plan in local and test builds only (DS-027, D-DS-033).
   const fixture = planFixtureFromQuery(query.fixture, {
     APP_ENV: process.env.APP_ENV,
-    PLAN_STUDIO: process.env.PLAN_STUDIO,
+    PLAN_STUDIO: 'on',
   });
   // DS-019: the web has no member sign-in to read the API setting `features.plan_generator_v2`,
-  // so the server switch PLAN_GENERATOR_V2 mirrors it here. BF-046 (D-BF-0460): on, off, or
-  // unset (v2 on local, development and test builds; v1 elsewhere, so staging is unchanged).
+  // so the server switch mirrors it here, with the registry default when unset (EC-003): v2 in
+  // local and staging, v1 in production (D-EC-01). This supersedes BF-046's own default (int-6).
   // BF-011: PLAN_STUDIO_SIMPLE=on offers the Simple editing mode (off unless set). It is read
   // here on the server, so the browser cannot turn Simple mode on by itself.
   const simple = process.env.PLAN_STUDIO_SIMPLE === 'on';
@@ -42,12 +55,7 @@ export default async function PlanStudioPage({
   return (
     <PlanStudio
       fixture={fixture}
-      generatorV2={
-        planGeneratorDefault({
-          PLAN_GENERATOR_V2: process.env.PLAN_GENERATOR_V2,
-          APP_ENV: process.env.APP_ENV,
-        }) === 'v2'
-      }
+      generatorV2={webFlagOn('plan_generator_v2', process.env)}
       vastuEngine={planVastuEngine({ PLAN_VASTU_ENGINE: process.env.PLAN_VASTU_ENGINE })}
       simple={simple}
       openPlanId={simple && open.success ? open.data : null}

@@ -1,0 +1,46 @@
+import {
+  FEATURE_FLAG_BY_ID,
+  flagDefault,
+  type FeatureFlagId,
+  type FlagEnv,
+} from '@tatva/contracts';
+
+/**
+ * EC-003: the web has no member sign-in yet (003a), so the public site reads its switches from
+ * server environment variables. Each variable is a per-environment override of the central
+ * registry: `on` or `off` decides, and unset takes the registry default for `APP_ENV` (ON in
+ * local and staging, OFF in production, D-EC-01). Unknown environments count as production.
+ */
+export const WEB_FLAG_VARS = {
+  plan_generation: 'PLAN_STUDIO',
+  plan_generator_v2: 'PLAN_GENERATOR_V2',
+} as const satisfies Partial<Record<FeatureFlagId, string>>;
+
+export type WebFlag = keyof typeof WEB_FLAG_VARS;
+
+export function webEnv(raw: string | undefined): FlagEnv {
+  if (raw === 'local' || raw === 'development') return 'local';
+  if (raw === 'test' || raw === 'staging') return raw;
+  return 'production';
+}
+
+export function webFlagOn(id: WebFlag, env: Record<string, string | undefined>): boolean {
+  const own = env[WEB_FLAG_VARS[id]];
+  const on =
+    own === 'on'
+      ? true
+      : own === 'off'
+        ? false
+        : flagDefault(FEATURE_FLAG_BY_ID.get(id)!, webEnv(env.APP_ENV));
+  // Generator v2 needs Plan Studio itself (the registry's `requires`).
+  if (id === 'plan_generator_v2') return on && webFlagOn('plan_generation', env);
+  return on;
+}
+
+/** Spec 7.6: a link to a switched-off area. No feature names that are not public. */
+export const NOT_AVAILABLE_COPY = {
+  title: "This part of Tatva isn't available yet.",
+  body: 'Everything else on Tatva works as usual.',
+  action: 'Go home',
+  code: 'NOT_AVAILABLE',
+} as const;

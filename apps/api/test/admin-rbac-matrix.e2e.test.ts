@@ -63,8 +63,9 @@ describe('admin RBAC matrix (P14.7-1)', () => {
     // 55 staff routes at the end of P14, plus the 11 Studio curation routes of TC2.4, plus the
     // library status route of community Phase 1, plus the 14 library routes of TC3.2, plus the
     // import route of TC3.4, plus bulk, clear-duplicate and duplicates of TC3.5
-    // (route-coverage.test.ts holds the full surface), plus the two read-only project routes of PR1.4.
-    expect(staffRoutes().length).toBe(87);
+    // (route-coverage.test.ts holds the full surface), plus the two read-only project routes of PR1.4,
+    // plus the read-only Feature status of EC-003.
+    expect(staffRoutes().length).toBe(88);
   });
 
   it('answers 401 with no session, and 401 for a member app session, on every staff route', async () => {

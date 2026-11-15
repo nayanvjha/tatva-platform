@@ -115,6 +115,12 @@ const EXPECTED: Record<
     actions: [],
     tone: 'neutral',
   },
+  not_set_up: {
+    title: 'Not set up yet',
+    body: "AI designs aren't switched on for this test version yet. Your photo and choices are saved, and you can continue as soon as it's ready.",
+    actions: ['Continue without AI'],
+    tone: 'neutral',
+  },
   service_paused: {
     title: 'AI is paused for now',
     body: "We've paused AI while we fix a problem. Your work is safe. Try again later.",
@@ -148,9 +154,10 @@ const EXPECTED: Record<
 };
 
 describe('AI-11 AIStatePanel (prompt 68.2)', () => {
-  it('names all 23 states in the table order', () => {
-    expect(AI_STATE_NAMES).toHaveLength(23);
-    expect(new Set(AI_STATE_NAMES).size).toBe(23);
+  it('names all 23 states in the table order, then not_set_up (EC-003)', () => {
+    expect(AI_STATE_NAMES).toHaveLength(24);
+    expect(new Set(AI_STATE_NAMES).size).toBe(24);
+    expect(AI_STATE_NAMES.at(-1)).toBe('not_set_up');
     expect(Object.keys(EXPECTED).sort()).toEqual([...AI_STATE_NAMES].sort());
   });
 

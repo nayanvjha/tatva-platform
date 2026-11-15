@@ -2,10 +2,14 @@
  * BF-012: the examples page's switch and words. Kept apart from `ExampleHomes.tsx` so the server
  * page and the loading line do not pull the layout engine in. Words by their `copy.md` key.
  */
+import { webFlagOn } from '@/lib/web-features';
 
-/** D-BF-0123: the page shows only when both server switches are on. */
+/**
+ * D-BF-0123: the page shows only when Plan Studio and Simple mode are both on. EC-003: Plan Studio
+ * is the `plan_generation` flag (`PLAN_STUDIO=on|off`, unset takes the registry default).
+ */
 export function examplesEnabled(env: Record<string, string | undefined>): boolean {
-  return env.PLAN_STUDIO === 'on' && env.PLAN_STUDIO_SIMPLE === 'on';
+  return webFlagOn('plan_generation', env) && env.PLAN_STUDIO_SIMPLE === 'on';
 }
 
 export const EXAMPLES_COPY = {

@@ -167,6 +167,17 @@ beforeEach(() => {
   mockRequest.mockImplementation((path, opts) => {
     const key = `${opts?.method ?? 'GET'} ${path}`;
     if (path === '/app/flags') return Promise.resolve(flags);
+    // EC-003: the design switch arrives with the other features on GET /app/features.
+    if (path === '/app/features') {
+      const design = routes['GET /design/status']?.(opts) as { enabled?: boolean } | undefined;
+      return Promise.resolve({
+        flags: {
+          design_canvas: { state: design?.enabled ? 'on' : 'off', missing: [] },
+          inspiration_feed: { state: flags.canvas ? 'on' : 'off', missing: [] },
+          collections: { state: flags.boards ? 'on' : 'off', missing: [] },
+        },
+      });
+    }
     if (path === '/studio/status') return Promise.resolve({ enabled: true });
     if (path === '/community/status') {
       return Promise.resolve({ enabled: false, foryou: false, web });

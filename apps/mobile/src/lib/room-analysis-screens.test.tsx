@@ -711,11 +711,10 @@ describe('AI-03 Your room', () => {
     expect(screen.queryByText('Test answer')).toBeNull();
   });
 
-  it('Redesign stays off with its reason while room designs are switched off', async () => {
+  it('EC-003: no Redesign button while nothing can start a redesign (no dead button)', async () => {
     await open();
-    const cta = screen.getByRole('button', { name: 'Redesign this room' });
-    expect(cta).toBeDisabled();
-    expect(screen.getByText('Room designs are not switched on yet.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Redesign this room' })).toBeNull();
+    expect(screen.queryByText('Room designs are not switched on yet.')).toBeNull();
   });
 
   it('loading: skeleton rows while the reading runs, no AITag', async () => {
@@ -725,7 +724,7 @@ describe('AI-03 Your room', () => {
     expect(screen.queryByLabelText('Made with AI')).toBeNull();
   });
 
-  it('unclear photo: the room question, and Redesign waits for it', async () => {
+  it('unclear photo: the room question', async () => {
     await open(
       aiRun(
         { status: 'unclear_photo' },
@@ -733,7 +732,6 @@ describe('AI-03 Your room', () => {
       ),
     );
     expect(screen.getByText("We're not sure which room this is.")).toBeTruthy();
-    expect(screen.getByText('Choose the room first.')).toBeTruthy();
     await act(async () => {
       fireEvent.press(screen.getByRole('radio', { name: 'Study' }));
       await Promise.resolve();
@@ -828,7 +826,6 @@ describe('AI-03 Your room', () => {
     act(() => emitConnection(false, false));
     await flush(30);
     expect(screen.getByText("You can still edit; changes save when you're back.")).toBeTruthy();
-    expect(screen.getByText('Needs a connection')).toBeTruthy();
     fireEvent.press(screen.getByRole('radio', { name: 'Living room' }));
     await act(async () => {
       fireEvent.press(screen.getByRole('radio', { name: 'Kitchen' }));
@@ -862,7 +859,7 @@ describe('AI-03 Your room', () => {
     expect(screen.getByText('Wardrobe')).toBeTruthy();
   });
 
-  it('photo deleted: the reading stays, Redesign says it needs the photo', async () => {
+  it('photo deleted: the reading stays', async () => {
     serve({
       'GET /ai/runs/': () => Promise.resolve(aiRun()),
       'GET /files/': () => Promise.reject(new ApiError('NOT_FOUND', 404, 'r')),
@@ -870,7 +867,6 @@ describe('AI-03 Your room', () => {
     show(<RoomReading id={RUN} fileId={FILE} />);
     await flush(20);
     expect(screen.getByTestId('ai-room-photo-deleted')).toBeTruthy();
-    expect(screen.getByText('Redesign needs the photo')).toBeTruthy();
     expect(screen.getByText('Living room')).toBeTruthy();
   });
 

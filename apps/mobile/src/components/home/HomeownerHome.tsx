@@ -29,6 +29,8 @@ import { aiApi } from '@/lib/ai';
 import { useScreenViewed } from '@/lib/analytics';
 import { useAuth } from '@/lib/auth';
 import { useAppFlags } from '@/lib/boards';
+import { featureOn, featureState, useFeatures } from '@/lib/features';
+import { startChoices } from '@/lib/start-choices';
 import { P10_COPY } from '@/lib/dashboard';
 import { formatDay, formatTime } from '@/lib/dates';
 import { discoveryApi, usePublicRead } from '@/lib/discovery';
@@ -39,6 +41,7 @@ import { color, radius, size, space } from '@/theme';
 import { HomeProjectsSection } from '@/components/project-record/ProjectsList';
 import { ContinueList } from './ContinueList';
 import { FeatureTile } from './FeatureTile';
+import { START_COPY, StartChooser } from './StartChooser';
 import aiAfterPhoto from '../../../assets/home/ai-after.jpg';
 import aiBeforePhoto from '../../../assets/home/ai-before.jpg';
 import canvasPhoto from '../../../assets/home/canvas.jpg';
@@ -61,13 +64,15 @@ export interface HomeSlot {
  * `features.ai` is on. Unknown (loading or the check failed) keeps the band's own line: the band
  * never claims AI is down without the server saying so, and AI-01 explains either way.
  */
-export function aiBandLine(status: AiStatus | null, offline: boolean): string {
+export function aiBandLine(status: AiStatus | null, offline: boolean, notSetUp = false): string {
   if (offline) return HOME.aiOffline;
+  // EC-003 (D-EC-02): on for testing, but no real AI provider yet; the hub explains.
+  if (notSetUp) return HOME.aiNotSetUp;
   if (!status) return HOME.tiles.ai.body;
-  const redesign = status.capabilities.room_redesign;
-  if (!status.enabled || status.paused || !redesign?.enabled) return HOME.aiUnavailable;
-  if (redesign.remaining === 0 && redesign.reset_at)
-    return HOME.aiLimit(formatDay(redesign.reset_at));
+  // EC-003: the band opens the photo reading; redesign is not built yet (Prompt 009).
+  const reading = status.capabilities.room_analysis;
+  if (!status.enabled || status.paused || !reading?.enabled) return HOME.aiUnavailable;
+  if (reading.remaining === 0 && reading.reset_at) return HOME.aiLimit(formatDay(reading.reset_at));
   return HOME.tiles.ai.body;
 }
 
@@ -115,9 +120,15 @@ export function HomeownerHome() {
   // H-11 sources (A1, D-A1-01): their own read, so build 12's strict HomeFeed is untouched.
   const cont = usePublicRead('home:continue', discoveryApi.homeContinue, HomeContinue);
   const flags = useAppFlags();
+  // EC-003: the doors honour the central registry (spec 3.1); `/app/features` is the one route.
+  const features = useFeatures();
+  const aiDoor = featureOn(features, 'room_upload');
+  const aiNotSetUp = featureState(features, 'photo_analysis') === 'not_set_up';
+  const [chooser, setChooser] = useState(false);
+  const choices = startChoices(features);
   const bell = useBellAction();
   const [focusCount, setFocusCount] = useState(0);
-  const aiStatus = useAiBandStatus(flags.ai, focusCount);
+  const aiStatus = useAiBandStatus(aiDoor && !aiNotSetUp, focusCount);
   const retryHome = read.retry;
   const retryContinue = cont.retry;
   const retry = useCallback(() => {
@@ -320,7 +331,7 @@ export function HomeownerHome() {
     node: (
       <HomeTiles
         canvas={flags.canvas || flags.boards}
-        ai={flags.ai ? aiBandLine(aiStatus, offline) : null}
+        ai={aiDoor ? aiBandLine(aiStatus, offline, aiNotSetUp) : null}
         small={active}
         onProfessionals={() => openDiscover()}
         onCanvas={() => router.navigate('/canvas')}
@@ -403,6 +414,19 @@ export function HomeownerHome() {
       <Text variant="bodyLg" tone="secondary" style={styles.line}>
         {welcome ? HOME.welcomeLine : flags.canvas || flags.boards ? HOME.lineIdeas : HOME.line}
       </Text>
+      {/* EC-S-06: the start choices as a sheet, offered once there is more than one to pick. */}
+      {choices.length > 1 ? (
+        <View style={styles.start}>
+          <Button
+            label={START_COPY.button}
+            variant="secondary"
+            size="sm"
+            fullWidth={false}
+            onPress={() => setChooser(true)}
+          />
+        </View>
+      ) : null}
+      <StartChooser visible={chooser} onClose={() => setChooser(false)} />
       {slots.map((s) => (
         <View key={s.key}>{s.node}</View>
       ))}

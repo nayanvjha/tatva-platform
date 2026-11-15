@@ -9,12 +9,13 @@ import {
   type AiRoute,
   type AiStatus,
 } from '@tatva/contracts';
-import { dataLeavesIndia, stripPii, stripPiiDeep, type AiUse } from '@tatva/ai';
+import { aiAdapterNames, dataLeavesIndia, stripPii, stripPiiDeep, type AiUse } from '@tatva/ai';
 import { type DbHandle } from '@tatva/db';
 import { AI_RUN_JOB, type AiRunData } from '@tatva/storage';
 import type { Queue } from 'bullmq';
 import type { UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
+import { ENV, type Env } from '../../config/env';
 import { AI_JOBS, DB } from '../../infra/infra.module';
 import { LegalNoticesService } from '../me/legal-notices.service';
 import { SETTING } from '../settings/keys';
@@ -67,7 +68,17 @@ export class AiGatewayService {
     @Inject(AI_JOBS) private readonly queue: Queue,
     private readonly settings: SettingsService,
     private readonly notices: LegalNoticesService,
+    @Inject(ENV) private readonly env: Env,
   ) {}
+
+  /**
+   * D-EC-02 (EC-003): a route is set up only when its adapter may run here. The fake adapter runs in
+   * local and test only, so on staging and production a capability that is ON but has no real
+   * provider answers `AI_DISABLED` with reason `not_set_up`, and the app shows "Not set up yet".
+   */
+  setUp(route: AiRoute | undefined): boolean {
+    return !!route && aiAdapterNames(this.env.APP_ENV).includes(route.primary);
+  }
 
   /** 503 `AI_DISABLED` unless `features.ai` is on; used by every member AI route. */
   async assertEnabled(): Promise<void> {
@@ -102,6 +113,7 @@ export class AiGatewayService {
     const route = routes[capability];
     if (!route || !providers[route.primary]?.enabled)
       throw new ApiError('AI_DISABLED', { reason: 'no_adapter' });
+    if (!this.setUp(route)) throw new ApiError('AI_DISABLED', { reason: 'not_set_up' });
     const consent = await this.consent(actor.userId);
     if (!consent.current || !consent.noticeVersion) throw new ApiError('AI_CONSENT_REQUIRED');
     return { route, consentVersion: consent.noticeVersion };
@@ -144,7 +156,11 @@ export class AiGatewayService {
     const on = (caps as Record<string, boolean | undefined> | undefined)?.[capability] === true;
     const entry: AiCapabilityStatus = {
       enabled:
-        flag.enabled && on && !kill && !paused.includes(capability) && Boolean(routes[capability]),
+        flag.enabled &&
+        on &&
+        !kill &&
+        !paused.includes(capability) &&
+        this.setUp(routes[capability]),
     };
     const limit = limits?.[capability];
     if (limit) {
@@ -174,7 +190,7 @@ export class AiGatewayService {
     const capabilities: AiStatus['capabilities'] = {};
     for (const c of AiCapabilityLive.options) {
       const entry: AiStatus['capabilities'][typeof c] = {
-        enabled: flag.enabled && Boolean(caps?.[c]) && !paused.includes(c) && Boolean(routes[c]),
+        enabled: flag.enabled && Boolean(caps?.[c]) && !paused.includes(c) && this.setUp(routes[c]),
       };
       const limit = limits?.[c];
       if (limit) {

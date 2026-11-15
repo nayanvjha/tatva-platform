@@ -1,5 +1,5 @@
 import { Controller, Get, Header, HttpStatus, Inject, Res } from '@nestjs/common';
-import type { AppFlags, AppStatus, HealthLive, HealthReady } from '@tatva/contracts';
+import type { AppFeatures, AppFlags, AppStatus, HealthLive, HealthReady } from '@tatva/contracts';
 import type { DbHandle } from '@tatva/db';
 import type { Response } from 'express';
 import type { Redis } from 'ioredis';
@@ -7,6 +7,7 @@ import { MaintenanceExempt, Public } from '../../common/access/access.decorator'
 import { SkipRateLimit } from '../../common/rate-limit/rate-limit.decorator';
 import { DB, VALKEY } from '../../infra/infra.module';
 import { SETTING } from '../settings/keys';
+import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { SettingsService } from '../settings/settings.service';
 
 const PROBE_TIMEOUT_MS = 1_500;
@@ -25,6 +26,7 @@ function withTimeout<T>(promise: Promise<T>): Promise<T> {
 export class PlatformController {
   constructor(
     private readonly settings: SettingsService,
+    private readonly features: FeatureFlagsService,
     @Inject(DB) private readonly db: DbHandle,
     @Inject(VALKEY) private readonly valkey: Redis,
   ) {}
@@ -96,5 +98,17 @@ export class PlatformController {
       canvas_prefs: prefs.enabled,
       ai: ai.enabled,
     };
+  }
+
+  /**
+   * EC-003: every feature of the central registry, the one route new app builds read flags from.
+   * `on`, `off` or `not_set_up` (on, but an AI key or a data source is missing, D-EC-02), plus what
+   * is missing. `/app/flags` stays for installed builds, which parse it strictly. Cacheable 30 s.
+   */
+  @Get('app/features')
+  @Public()
+  @Header('Cache-Control', 'public, max-age=30')
+  appFeatures(): Promise<AppFeatures> {
+    return this.features.forApp();
   }
 }

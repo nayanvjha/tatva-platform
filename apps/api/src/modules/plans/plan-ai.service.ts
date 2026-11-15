@@ -200,6 +200,9 @@ export class PlanAiService {
       this.settings.get(SETTING.aiRoutes.key, SETTING.aiRoutes.schema),
       this.settings.get(SETTING.aiProviders.key, SETTING.aiProviders.schema),
     ]);
+    // D-EC-02 (EC-003): an adapter that may not run here is "not set up", never a made-up answer.
+    if (routes[capability] && !this.gateway.setUp(routes[capability]))
+      throw new ApiError('AI_DISABLED', { reason: 'not_set_up' });
     let resolved;
     try {
       resolved = this.registry.resolve(capability, routes, providers);
