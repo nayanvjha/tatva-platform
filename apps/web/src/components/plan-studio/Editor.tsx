@@ -49,6 +49,14 @@ import {
   STAIR_RULES,
   type VastuEngineVersion,
   withActiveLevel,
+  resolveNorth,
+  VASTU_VIEW_COPY,
+  vastuArea,
+  vastuRoomZoneLines,
+  vastuSectionView,
+  vastuSettingsOf,
+  zoneGrid,
+  type VastuGridZone,
 } from '@tatva/design';
 import {
   ArrowLeft,
@@ -120,6 +128,8 @@ import { findWalls } from './upload';
 import { simpleUnits } from './units-display';
 import { readPlanRequirements } from './conversation/draft-store';
 import { SimpleWorkspace } from './SimpleWorkspace';
+import { VastuSection } from './VastuSection';
+import { VastuSettings } from './VastuSettings';
 import { useConversationLayout } from './conversation/Conversation';
 import { SIMPLE_SAVE_TEXT } from './SimpleTopBar';
 import type { ProjectMenuEntry } from './ProjectMenu';
@@ -387,8 +397,24 @@ export function Editor({
     [findings, multi, activeLevel],
   );
   const ladder = useMemo(() => statusLadder(doc, findings, null), [doc, findings]);
-  // BF-120: the same findings in homeowner words (no second validation pass).
-  const checks = useMemo(() => checksView(doc, findings), [doc, findings]);
+  // BF-120: the same findings in homeowner words (no second validation pass). BF-193: Vastu
+  // findings sit in their own section, so they never change the pill's count (D-BF-1932).
+  const checks = useMemo(() => checksView(doc, findings, { separateVastu: true }), [doc, findings]);
+  // BF-193: the Vastu section (engine v2 grid, D-BF-1933) and the zone grid for the overlay.
+  const vastuView = useMemo(() => vastuSectionView(doc, { requirements }), [doc, requirements]);
+  const vastuGrid = useMemo(() => {
+    const n = resolveNorth(doc, {
+      north: requirements?.north ?? null,
+      facing: requirements?.facing ?? null,
+    });
+    const area = vastuArea(doc);
+    return n && area ? zoneGrid(area, n.bearing_deg) : null;
+  }, [doc, requirements]);
+  const vastuZoneLines = useMemo(() => vastuRoomZoneLines(vastuView.report), [vastuView]);
+  const vastuOutline = useMemo(() => vastuArea(doc)?.polygon ?? null, [doc]);
+  const [showZones, setShowZones] = useState(false);
+  const [zoneFocus, setZoneFocus] = useState<VastuGridZone | null>(null);
+  const [northError, setNorthError] = useState<string | null>(null);
   const elementNames = useMemo(() => planElementNames(doc), [doc]);
   const drawing = useMemo(
     () => (multi ? levelDrawing(doc, activeLevel, showGhost) : undefined),
@@ -424,6 +450,52 @@ export function Editor({
       });
     },
     [fail, onLevel],
+  );
+
+  /**
+   * BF-193: north from the compass, as one undo step (`set_north`, source `user`). A failure
+   * leaves the plan unchanged and says "North could not be set. Try again."
+   */
+  const setNorth = useCallback(
+    (bearing_deg: number) => {
+      try {
+        const next = runPlan(history, [
+          { type: 'set_north', north: { bearing_deg, source: 'user', note: null } },
+        ]);
+        setHistory(next);
+        setNorthError(null);
+      } catch {
+        setNorthError(VASTU_VIEW_COPY.north_failed);
+      }
+    },
+    [history],
+  );
+
+  /** BF-193: "Turn on Vastu" and the Advanced switches write the brief (and the requirements). */
+  const setVastu = useCallback(
+    (patch: { vastu?: boolean; vastu_preferences?: string[] }) => {
+      if (doc.brief)
+        run({
+          type: 'set_vastu',
+          ...patch,
+          ...(patch.vastu ? { vastu_mode: doc.brief.vastu_mode ?? 'follow' } : {}),
+        });
+      if (requirements)
+        setRequirements({
+          ...requirements,
+          ...(patch.vastu
+            ? {
+                vastu_mode: 'follow' as const,
+                sources: {
+                  ...requirements.sources,
+                  vastu_mode: { kind: 'answered' as const, quote: VASTU_VIEW_COPY.turn_on },
+                },
+              }
+            : {}),
+          ...(patch.vastu_preferences ? { vastu_preferences: patch.vastu_preferences } : {}),
+        });
+    },
+    [doc.brief, requirements, run],
   );
 
   /**
@@ -1150,9 +1222,15 @@ export function Editor({
             setSelection(s);
             setPart(null);
             setHighlight(null);
+            setZoneFocus(null);
             if (s.items.length) setRightOpen(true);
           }}
           highlight={highlight}
+          vastuZones={
+            vastuGrid && (showZones || zoneFocus)
+              ? { grid: vastuGrid, show: showZones, focus: zoneFocus }
+              : null
+          }
           levelDrawing={drawing}
           proposalOutline={leftTab === 'assistant' ? proposalOutline : null}
           selectedPart={part?.id ?? null}
@@ -1378,6 +1456,7 @@ export function Editor({
             findings={findings}
             status={status}
             headingId={outlineHeadingId}
+            vastuZones={vastuZoneLines}
             onSelect={(s) => {
               setSelection(s);
               setView('2d');
@@ -1447,6 +1526,19 @@ export function Editor({
         view={view2d ? '2d' : '3d'}
         onView={(v) => setView(v === '2d' ? '2d' : 'orbit')}
         checks={checks}
+        vastu={(show) => (
+          <VastuSection
+            view={vastuView}
+            onTurnOn={doc.brief || requirements ? () => setVastu({ vastu: true }) : undefined}
+            onShowOnPlan={(card) => {
+              setZoneFocus(card.zone);
+              show(card.element_ids, card.level_id);
+            }}
+            onSetNorth={setNorth}
+            northError={northError}
+            outline={vastuOutline}
+          />
+        )}
         elementNames={elementNames}
         onShowOnPlan={(ids, levelId) => {
           // BF-120: switch to the finding's floor, select and outline what it names, pan to it.
@@ -1688,6 +1780,36 @@ export function Editor({
               if (pick) setPart({ kind: 'stair', id: pick });
               setView('2d');
             }}
+            vastuZones={vastuZoneLines}
+            vastu={
+              <>
+                <VastuSection
+                  view={vastuView}
+                  onTurnOn={doc.brief || requirements ? () => setVastu({ vastu: true }) : undefined}
+                  onShowOnPlan={(card) => {
+                    setZoneFocus(card.zone);
+                    const s = selectionFromIds(plan, card.element_ids);
+                    if (s.items.length) setSelection(s);
+                    setView('2d');
+                    setHighlight((h) => ({ key: (h?.key ?? 0) + 1, ids: card.element_ids }));
+                  }}
+                  onSetNorth={setNorth}
+                  northError={northError}
+                  outline={vastuOutline}
+                />
+                <VastuSettings
+                  settings={vastuSettingsOf(doc, requirements)}
+                  onPreferences={
+                    doc.brief || requirements
+                      ? (ids) => setVastu({ vastu_preferences: ids })
+                      : undefined
+                  }
+                  showZones={showZones}
+                  onShowZones={setShowZones}
+                  zonesAvailable={vastuGrid !== null}
+                />
+              </>
+            }
             assistant={{
               present: doc,
               apply: applyAssistant,

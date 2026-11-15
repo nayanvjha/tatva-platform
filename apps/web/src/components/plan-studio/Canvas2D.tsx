@@ -45,6 +45,8 @@ import {
   tracedSource,
   validatePlan,
   type WallGeom,
+  type VastuGridZone,
+  type ZoneGrid,
 } from '@tatva/design';
 import {
   type PointerEvent as RPointerEvent,
@@ -96,6 +98,7 @@ import {
 import { PAN_HINT_KEY, readFlag, writeFlag } from './prefs';
 import { OpenSpaceShape } from './canvas/OpenSpace';
 import { SiteShapes } from './canvas/SiteLayer';
+import { VastuZoneLayer } from './canvas/VastuZoneLayer';
 import styles from './studio.module.css';
 import type { SimpleUnits } from './units-display';
 import { WORK_POINT_LABEL, type WetDrawing } from './wet-overlay';
@@ -201,6 +204,8 @@ export interface CanvasProps {
   /** BF-120 "Show on plan": outline these rooms, walls or openings and pan them into view when
    * `key` changes. */
   highlight?: { key: number; ids: readonly string[] } | null;
+  /** BF-193: the Vastu zone grid (all cells when `show`, else only the `focus` cell). */
+  vastuZones?: { grid: ZoneGrid; show: boolean; focus: VastuGridZone | null } | null;
 }
 
 type HighlightShapes = { rooms: Pt[][]; segs: [Pt, Pt][] };
@@ -2067,6 +2072,14 @@ export function Canvas2D(props: CanvasProps) {
           roomLabelSizes={props.roomLabelSizes}
           crowdedSizes={props.crowdedSizes}
         />
+        {props.vastuZones ? (
+          <VastuZoneLayer
+            grid={props.vastuZones.grid}
+            show={props.vastuZones.show}
+            focus={props.vastuZones.focus}
+            fontMm={fontMm}
+          />
+        ) : null}
         {props.wetDrawing ? (
           <g aria-hidden="true" data-testid="wet-overlay">
             {props.wetDrawing.rooms.map((r) => (

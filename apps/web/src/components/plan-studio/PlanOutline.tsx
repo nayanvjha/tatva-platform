@@ -20,6 +20,7 @@ export function PlanOutline({
   status,
   headingId,
   onSelect,
+  vastuZones = [],
 }: {
   plan: PlanScene;
   analysis: PlanAnalysis;
@@ -28,6 +29,8 @@ export function PlanOutline({
   /** The heading's id: the top bar button and the skip link move focus to it. */
   headingId: string;
   onSelect: (s: SelectionSet) => void;
+  /** BF-193: the Vastu zone of each room ("Kitchen, south-east"), the overlay's text equivalent. */
+  vastuZones?: readonly { id: string; text: string }[];
 }) {
   const data = useMemo(
     () => planOutline(plan, analysis, findings, status),
@@ -112,6 +115,19 @@ export function PlanOutline({
           ))}
         </ul>
       )}
+      {vastuZones.length ? (
+        <>
+          <h3 className={styles.h3}>{VASTU_ZONES_HEADING}</h3>
+          <ul className={styles.list} data-testid="outline-vastu-zones">
+            {vastuZones.map((z) => (
+              <li key={z.id}>{z.text}</li>
+            ))}
+          </ul>
+        </>
+      ) : null}
     </section>
   );
 }
+
+/** BF-193: the heading over the rooms' Vastu zones in the list. */
+export const VASTU_ZONES_HEADING = 'Vastu zones';

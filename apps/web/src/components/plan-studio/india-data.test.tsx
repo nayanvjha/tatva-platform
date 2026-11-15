@@ -133,9 +133,14 @@ describe('DS-051 brief wizard: home types and Vastu choices', () => {
     for (let i = 0; i < 4; i++) click('Next');
     expect(host!.textContent).toContain('Show Vastu preferences');
     expect(host!.textContent).toContain('Vastu is a preference, not a building rule.');
-    expect(host!.textContent).toContain('Set the entrance facing first.');
+    // BF-193 requirement 13: "Not evaluated until you set a direction"; the switch stays usable.
+    expect(host!.textContent).toContain('Not evaluated until you set a direction.');
     const boxes = [...host!.querySelectorAll('fieldset[disabled] input[type=checkbox]')];
     expect(boxes.length).toBe(3);
+    const main = [...host!.querySelectorAll('label')].find((l) =>
+      (l.textContent ?? '').includes('Show Vastu preferences'),
+    )!.querySelector('input')!;
+    expect(main.disabled).toBe(false);
     expect(host!.textContent).toContain('Kitchen in the south-east part of the home');
   });
 });

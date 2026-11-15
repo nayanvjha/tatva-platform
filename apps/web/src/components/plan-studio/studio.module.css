@@ -2941,3 +2941,121 @@
   vector-effect: non-scaling-stroke;
   pointer-events: none;
 }
+
+/* BF-193: Vastu in the conversation and the checks (tokens only). */
+.vastuSection {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-12);
+  padding-top: var(--tv-space-16);
+  border-top: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+}
+
+.vastuHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tv-space-8);
+}
+
+.vastuChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tv-space-8);
+}
+
+.vastuChip {
+  min-height: var(--tv-target-min);
+  min-width: var(--tv-target-min);
+}
+
+.vastuLine {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-8);
+  padding: var(--tv-space-12);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  border-radius: var(--tv-radius-card);
+  background: var(--tv-surface-card);
+  font-size: var(--tv-type-small-size);
+}
+
+.vastuLine p {
+  margin: 0;
+}
+
+.compass {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-8);
+  max-width: 100%;
+}
+
+.compassDial {
+  width: 100%;
+  min-width: calc(var(--tv-space-40) * 6);
+  max-width: calc(var(--tv-space-40) * 8);
+  aspect-ratio: 1;
+  touch-action: none;
+}
+
+.compassDial:focus-visible {
+  outline: var(--tv-border-width-focus) solid var(--tv-focus-ring);
+  outline-offset: var(--tv-border-focus-offset);
+}
+
+.compassRing {
+  fill: var(--tv-surface-card);
+  stroke: var(--tv-border-control);
+  stroke-width: 2;
+}
+
+.compassOutline {
+  fill: var(--tv-bg-subtle);
+  stroke: var(--tv-text-secondary);
+  stroke-width: 2;
+}
+
+.compassNeedle {
+  fill: var(--tv-color-brand);
+  stroke: var(--tv-color-brand);
+}
+
+.compassLetter {
+  fill: var(--tv-color-brand);
+  font-weight: var(--tv-font-weight-medium);
+}
+
+.compassField {
+  width: 6em;
+}
+
+.vastuZoneCell {
+  fill: none;
+  stroke: var(--tv-color-olive);
+  stroke-width: 1.5;
+  stroke-dasharray: 6 4;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
+.vastuZoneFocus {
+  fill: var(--tv-color-brand-subtle);
+  fill-opacity: 0.5;
+  stroke: var(--tv-color-brand);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
+.vastuZoneLabel {
+  fill: var(--tv-color-olive);
+  pointer-events: none;
+}
+
+.vastuNorthArrow {
+  stroke: var(--tv-color-brand);
+  fill: var(--tv-color-brand);
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
