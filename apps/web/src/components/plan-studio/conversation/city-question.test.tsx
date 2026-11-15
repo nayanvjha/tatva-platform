@@ -62,7 +62,8 @@ const typeInto = (el: HTMLInputElement, text: string) =>
     el.dispatchEvent(new Event('input', { bubbles: true }));
   });
 
-const SENTENCE = 'A 3BHK house on a 30 by 40 feet plot, one floor';
+// BF-193: "no vastu" so the Vastu question does not come before the city question.
+const SENTENCE = 'A 3BHK house on a 30 by 40 feet plot, one floor, no vastu';
 
 describe('the city question (BF-121)', () => {
   it('comes after the essentials, optional: Make my designs is offered while it is open', async () => {

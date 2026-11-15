@@ -76,7 +76,12 @@ async function describe(page: Page, sentence: string) {
   const log = page.getByRole('log', { name: 'Conversation with Tatva' });
   await expect(log).toContainText(sentence);
   const make = page.getByRole('button', { name: 'Make my designs', exact: true });
-  const answers = ['One floor', 'East', 'No parking after all'];
+  const answers = [
+    'One floor',
+    'East',
+    'No parking after all',
+    'No, design based on my other preferences',
+  ];
   for (let i = 0; i < 8; i++) {
     if (await make.isVisible()) break;
     let clicked = false;

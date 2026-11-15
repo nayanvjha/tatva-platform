@@ -50,7 +50,11 @@ function answer(s: FlowState, label: string): FlowState {
   if (step.kind !== 'question') throw new Error(`No question, got ${step.kind}`);
   const option = step.question.options.find((o) => o.label === label);
   if (!option) throw new Error(`No option ${label}`);
-  const { requirements, dropped } = applyRequirementPatch(s.requirements, option.patch, 'answered');
+  const { requirements, dropped } = applyRequirementPatch(
+    s.requirements,
+    option.patch!,
+    'answered',
+  );
   expect(dropped).toEqual([]);
   return {
     ...s,
@@ -89,6 +93,10 @@ describe('order (04 section 1)', () => {
     expect(field(s)).toBe('facing');
     s = answer(s, 'East');
     expect(s.requirements.facing).toBe('east');
+    // BF-193: north comes after the facing, then the optional city question (BF-121).
+    expect(field(s)).toBe('north');
+    s = answer(s, 'Use my front direction');
+    expect(s.requirements.north).toEqual({ bearing_deg: 270, source: 'same_as_facing_assumed' });
     expect(afterEssentials(s)).toBe('city');
   });
 
@@ -119,6 +127,9 @@ describe('order (04 section 1)', () => {
     let s = start('A 2BHK flat with an open kitchen');
     expect(field(s)).toBe('plot');
     s = answer(s, '20 x 30 ft');
+    // BF-193: the Vastu question is the one left.
+    expect(field(s)).toBe('vastu_mode');
+    s = answer(s, 'No, design based on my other preferences');
     expect(nextStep(s).kind).toBe('ready');
     expect(s.asked).not.toContain('floors');
     expect(s.requirements.floors).toEqual({ count: 1, layout: 'single' });
@@ -127,13 +138,14 @@ describe('order (04 section 1)', () => {
 
   it('asks facing only with Vastu or a light wish', () => {
     const plain = start('A 3BHK house on a 30 by 40 feet plot, one floor');
-    expect(afterEssentials(plain)).toBe('city');
+    expect(field(plain)).toBe('vastu_mode');
     const off = start('A 3BHK house on a 30 by 40 feet plot, one floor, no vastu');
     expect(afterEssentials(off)).toBe('city');
     const light = start(
       'A 3BHK house on a 30 by 40 feet plot, one floor. I want lots of morning sunlight',
     );
-    expect(field(light)).toBe('facing');
+    expect(field(light)).toBe('vastu_mode');
+    expect(field(answer(light, 'No, design based on my other preferences'))).toBe('facing');
     const practical = start(
       'A 3BHK house on a 30 by 40 feet plot, one floor, vastu where possible',
     );
@@ -174,10 +186,10 @@ describe('cap, blocked and ready', () => {
   });
 
   it('is ready when nothing essential is missing', () => {
-    const s = start('A 3BHK house on a 30 by 40 feet plot, G+1');
+    const s = start('A 3BHK house on a 30 by 40 feet plot, G+1, no vastu');
     expect(afterEssentials(s)).toBe('city');
     // BF-121: a city in the words means the city question is not asked.
-    const said = start('A 3BHK house in Pune on a 30 by 40 feet plot, G+1');
+    const said = start('A 3BHK house in Pune on a 30 by 40 feet plot, G+1, no vastu');
     expect(said.requirements.city).toBe('Pune');
     expect(nextStep(said)).toEqual({ kind: 'ready' });
   });
@@ -186,11 +198,33 @@ describe('cap, blocked and ready', () => {
     let s = start('A 3BHK house');
     expect(field(s)).toBe('plot');
     s = { ...s, asked: ['plot'], questionsAsked: 1 };
-    const next = readRequirementsByGrammar('30 by 40 feet, two floors', s.requirements);
+    const next = readRequirementsByGrammar('30 by 40 feet, two floors, no vastu', s.requirements);
     s = { ...s, requirements: withDefaults(next.requirements) };
     expect(s.requirements.sources.plot?.kind).toBe('said');
     expect(afterEssentials(s)).toBe('city');
     expect(s.asked.filter((f) => f === 'plot')).toHaveLength(1);
+  });
+});
+
+describe('BF-193 Vastu and north in the budget (D-BF-1930)', () => {
+  it('counts the Vastu, facing and north questions against the four-question cap', () => {
+    let s = start('A house');
+    for (const label of ['30 x 40 ft', 'One floor', '2 bedrooms']) s = answer(s, label);
+    expect(field(s)).toBe('vastu_mode');
+    s = answer(s, 'Yes, follow my Vastu preferences');
+    expect(s.questionsAsked).toBe(QUESTION_CAP);
+    // Facing and north are not asked as cards: the chip line takes them.
+    expect(nextStep(s)).toEqual({ kind: 'cap_reached' });
+  });
+
+  it('with the essentials given: Vastu, then facing, then north (three questions)', () => {
+    let s = start('A 3BHK house on a 30 by 40 feet plot, G+1');
+    expect(field(s)).toBe('vastu_mode');
+    s = answer(s, 'Consider Vastu where practical');
+    expect(field(s)).toBe('facing');
+    s = answer(s, 'South');
+    expect(field(s)).toBe('north');
+    expect(s.questionsAsked).toBe(2);
   });
 });
 

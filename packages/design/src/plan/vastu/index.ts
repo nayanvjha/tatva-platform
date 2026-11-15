@@ -27,3 +27,4 @@ export * from './rules';
 export * from './evaluate';
 export * from './mode';
 export * from './conflicts';
+export * from './view';

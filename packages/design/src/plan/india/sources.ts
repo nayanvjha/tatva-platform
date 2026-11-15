@@ -112,7 +112,7 @@ export const INDIA_SOURCES: readonly SourceRef[] = [
     url: 'https://kb.nkba.org/uploads/2022/05/Kitchen-Planning-Guidelines.pdf',
     accessed: '2026-11-12',
     verified: true,
-    note: 'DS-052: Guidelines 3 (work triangle), 6 (work aisle), 7 (walkway), 12 (preparation area) and 25 (counter depth and frontage) read in the PDF text on 12 Nov 2026. Good-practice guidance from a United States professional body, not Indian law.',
+    note: 'DS-052: Guidelines 3 (work triangle), 6 (work aisle), 7 (walkway), 12 (preparation area) and 25 (counter depth and frontage) read in the PDF text on 12 Nov 2026. BF-090 read Guideline 9 (seating clearance: 9a, 610 mm wide knee space for each seated diner at a 762 mm high table) and Guideline 25 (countertop 610 mm deep) again in the same PDF on 16 Nov 2026. Good-practice guidance from a United States professional body, not Indian law.',
   },
   {
     id: 'vastu-popular-practice',

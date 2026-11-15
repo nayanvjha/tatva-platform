@@ -3154,3 +3154,416 @@
   flex-direction: column;
   gap: var(--tv-space-4);
 }
+
+/* BF-073: the change preview's measured-length confirmation (a 44 px target). */
+.previewConfirm {
+  display: flex;
+  align-items: center;
+  gap: var(--tv-space-8);
+  min-height: var(--tv-target-min);
+  font-size: var(--tv-type-body-size);
+  cursor: pointer;
+}
+
+.previewConfirm input {
+  width: var(--tv-icon-size-md);
+  height: var(--tv-icon-size-md);
+  accent-color: var(--tv-color-brand);
+}
+
+/* BF-073: preview outlines fade in (no motion when the person asks for less; rule above). */
+.proposalGhost {
+  animation: proposalFade var(--tv-motion-duration-hover) var(--tv-motion-easing-enter);
+}
+
+@keyframes proposalFade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* BF-073: "Not saved yet. Retry" (or the browser that does not allow saving) under the top bar. */
+.saveRetry {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tv-space-8);
+  margin: var(--tv-space-8) var(--tv-space-12);
+  padding: var(--tv-space-8) var(--tv-space-12);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  border-radius: var(--tv-radius-card);
+  background: var(--tv-surface-card);
+  font-size: var(--tv-type-body-size);
+}
+
+.saveRetry p {
+  margin: 0;
+}
+
+/* BF-073: the undo toast at the plan's bottom, above the plan's own buttons (Read my plan as a
+   list, zoom); on a phone it rides above the sheet. */
+.undoToast {
+  position: absolute;
+  left: 50%;
+  bottom: calc(
+    var(--ws-sheet-over, 0px) + var(--tv-target-min) + var(--tv-space-24) + var(--tv-space-8)
+  );
+  z-index: 2;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: var(--tv-space-12);
+  max-width: calc(100% - 2 * var(--tv-space-16));
+  padding: var(--tv-space-8) var(--tv-space-8) var(--tv-space-8) var(--tv-space-16);
+  border-radius: var(--tv-radius-field);
+  background: var(--tv-surface-inverse);
+  color: var(--tv-text-on-inverse);
+  font-size: var(--tv-type-body-size);
+  box-shadow: var(--tv-shadow-soft);
+}
+
+.undoToastBtn {
+  flex: none;
+  min-height: var(--tv-target-min);
+  min-width: var(--tv-target-min);
+  padding: 0 var(--tv-space-12);
+  border: var(--tv-border-width-hairline) solid var(--tv-text-on-inverse);
+  border-radius: var(--tv-radius-ctl);
+  background: transparent;
+  color: var(--tv-text-on-inverse);
+  font: inherit;
+  cursor: pointer;
+}
+
+.undoToastBtn:focus-visible {
+  outline: var(--tv-border-width-focus) solid var(--tv-text-on-inverse);
+  outline-offset: var(--tv-space-2);
+}
+
+/* BF-193: Vastu in the conversation and the checks (tokens only). */
+.vastuSection {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-12);
+  padding-top: var(--tv-space-16);
+  border-top: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+}
+
+.vastuHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tv-space-8);
+}
+
+.vastuChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tv-space-8);
+}
+
+.vastuChip {
+  min-height: var(--tv-target-min);
+  min-width: var(--tv-target-min);
+}
+
+.vastuLine {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-8);
+  padding: var(--tv-space-12);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  border-radius: var(--tv-radius-card);
+  background: var(--tv-surface-card);
+  font-size: var(--tv-type-small-size);
+}
+
+.vastuLine p {
+  margin: 0;
+}
+
+.compass {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-8);
+  max-width: 100%;
+}
+
+.compassDial {
+  width: 100%;
+  min-width: calc(var(--tv-space-40) * 6);
+  max-width: calc(var(--tv-space-40) * 8);
+  aspect-ratio: 1;
+  touch-action: none;
+}
+
+.compassDial:focus-visible {
+  outline: var(--tv-border-width-focus) solid var(--tv-focus-ring);
+  outline-offset: var(--tv-border-focus-offset);
+}
+
+.compassRing {
+  fill: var(--tv-surface-card);
+  stroke: var(--tv-border-control);
+  stroke-width: 2;
+}
+
+.compassOutline {
+  fill: var(--tv-bg-subtle);
+  stroke: var(--tv-text-secondary);
+  stroke-width: 2;
+}
+
+.compassNeedle {
+  fill: var(--tv-color-brand);
+  stroke: var(--tv-color-brand);
+}
+
+.compassLetter {
+  fill: var(--tv-color-brand);
+  font-weight: var(--tv-font-weight-medium);
+}
+
+.compassField {
+  width: 6em;
+}
+
+.vastuZoneCell {
+  fill: none;
+  stroke: var(--tv-color-olive);
+  stroke-width: 1.5;
+  stroke-dasharray: 6 4;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
+.vastuZoneFocus {
+  fill: var(--tv-color-brand-subtle);
+  fill-opacity: 0.5;
+  stroke: var(--tv-color-brand);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
+.vastuZoneLabel {
+  fill: var(--tv-color-olive);
+  pointer-events: none;
+}
+
+.vastuNorthArrow {
+  stroke: var(--tv-color-brand);
+  fill: var(--tv-color-brand);
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
+/* ---------- BF-090: generic furniture (behind PLAN_STUDIO_FURNITURE) ---------- */
+.furnPicker {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-8);
+  margin-top: var(--tv-space-8);
+  padding: var(--tv-space-12);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-default);
+  border-radius: var(--tv-radius-card);
+  background: var(--tv-surface-card);
+  max-height: 70vh;
+}
+
+/* Phone: inside the bottom sheet at half height. */
+.furnPickerSheet {
+  max-height: 50vh;
+}
+
+@media (max-width: 767px) {
+  .furnPicker {
+    max-height: 50vh;
+  }
+}
+
+.furnHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--tv-space-8);
+}
+
+.furnTitle {
+  margin: 0;
+  font-size: var(--tv-type-body-size);
+  color: var(--tv-text-primary);
+}
+
+.furnNote,
+.furnStatus {
+  margin: 0;
+  font-size: var(--tv-type-small-size);
+  color: var(--tv-text-secondary);
+}
+
+.furnStatus:empty {
+  display: none;
+}
+
+.furnError {
+  margin: 0;
+  padding: var(--tv-space-8);
+  border-radius: var(--tv-radius-xs);
+  background: var(--tv-status-warning-bg);
+  color: var(--tv-status-warning-text);
+  font-size: var(--tv-type-small-size);
+}
+
+.furnScroll {
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.furnGroup {
+  margin-bottom: var(--tv-space-12);
+}
+
+.furnGroupTitle {
+  margin: 0 0 var(--tv-space-4);
+  font-size: var(--tv-type-small-size);
+  color: var(--tv-text-secondary);
+}
+
+.furnList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.furnItem {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--tv-space-2);
+  width: 100%;
+  min-height: var(--tv-target-min);
+  padding: var(--tv-space-8);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-default);
+  border-radius: var(--tv-radius-ctl);
+  background: var(--tv-surface-card);
+  color: var(--tv-text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.furnItem:hover {
+  background: var(--tv-action-secondary-bg-hover);
+}
+
+.furnItem:focus-visible {
+  outline: var(--tv-border-width-focus) solid var(--tv-focus-ring);
+  outline-offset: var(--tv-border-focus-offset);
+}
+
+.furnLabel,
+.furnPanelLabel {
+  font-weight: 600;
+}
+
+.furnPanelLabel {
+  margin: 0 0 var(--tv-space-4);
+}
+
+.furnSize,
+.furnBasis {
+  font-size: var(--tv-type-small-size);
+  color: var(--tv-text-secondary);
+}
+
+.furnBadge {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 var(--tv-space-8);
+  min-height: var(--tv-tag-height);
+  border-radius: var(--tv-radius-xs);
+  background: var(--tv-status-info-bg);
+  color: var(--tv-status-info-text);
+  font-size: var(--tv-type-caption-size);
+}
+
+.furnActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tv-space-8);
+  margin: var(--tv-space-8) 0;
+}
+
+.furnActions button {
+  min-height: var(--tv-target-min);
+}
+
+/* 2D: outline and label of each piece; the selected piece's clearance zone as a light hatch. */
+.furnShape {
+  fill: var(--tv-surface-card);
+  stroke: var(--tv-color-ink-2);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+  cursor: pointer;
+}
+
+.furnShapeSelected {
+  stroke: var(--tv-color-brand);
+  stroke-width: 3;
+}
+
+.furnText {
+  fill: var(--tv-text-secondary);
+  pointer-events: none;
+}
+
+.furnZone {
+  stroke: var(--tv-color-ink-3);
+  stroke-width: 1;
+  stroke-dasharray: 4 3;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
+.furnHatchLine {
+  stroke: var(--tv-color-ink-3);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+/* 3D: the label of the piece under the pointer or in focus. */
+.furn3dLabel {
+  position: absolute;
+  bottom: calc(var(--tv-target-min) + var(--tv-space-16));
+  left: var(--tv-space-8);
+  margin: 0;
+  padding: var(--tv-space-4) var(--tv-space-8);
+  border-radius: var(--tv-radius-xs);
+  background: var(--tv-surface-card);
+  color: var(--tv-text-primary);
+  font-size: var(--tv-type-small-size);
+  pointer-events: none;
+}
+
+.furn3dList {
+  position: absolute;
+  bottom: var(--tv-space-8);
+  left: var(--tv-space-8);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tv-space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.furn3dList button {
+  min-height: var(--tv-target-min);
+}

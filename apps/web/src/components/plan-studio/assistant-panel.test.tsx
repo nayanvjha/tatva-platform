@@ -7,6 +7,8 @@ import {
   EDIT_EXAMPLES,
   EMPTY_SELECTION,
   parsePlanEdit,
+  PLAIN_RULE_WORDS,
+  UNKNOWN_FINDING_TITLE,
   type PlanCommand,
   type PlanHistory,
   runPlan,
@@ -120,7 +122,10 @@ describe('Assistant panel (DS-045)', () => {
     await send('make the kitchen 300 mm wider');
     expect(host!.textContent).toContain(READER_NOTE.grammar);
     const card = host!.querySelector('[aria-label="Proposed change"]')!;
-    expect(card.textContent).toContain('Kitchen: 12 to 12.9 m²');
+    // BF-073: the shared ChangePreview (D-BF-0730): summary, size, What else moves, Checks.
+    expect(card.querySelector('[data-testid="assistant-preview"]')).not.toBeNull();
+    expect(card.textContent).toContain('Kitchen: 12.0 sq m to 12.9 sq m');
+    expect(card.textContent).toContain('What else moves');
     expect(outlines).toHaveLength(2);
     // Nothing changed before Apply.
     expect(probe.history!.present).toBe(before);
@@ -172,11 +177,13 @@ describe('Assistant panel (DS-045)', () => {
     const apply = button('Apply')!;
     expect(apply.disabled).toBe(true);
     const reason = host!.querySelector(`#${apply.getAttribute('aria-describedby')}`)!;
-    expect(reason.textContent).toMatch(/^This change would add a problem/);
-    expect(host!.textContent).toContain('New: PL-GEO-03');
+    expect(reason.textContent).toContain('This change would add a problem');
+    expect(host!.textContent).toContain(
+      `New: ${PLAIN_RULE_WORDS['PL-GEO-03']?.plain_title ?? UNKNOWN_FINDING_TITLE}`,
+    );
     act(() => apply.click());
     expect(probe.history!.present).toBe(before);
-    act(() => button('Discard')!.click());
+    act(() => button('Cancel')!.click());
     expect(host!.textContent).toContain('Discarded. Nothing changed.');
   });
 

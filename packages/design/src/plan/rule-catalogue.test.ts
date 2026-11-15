@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import type { PlanBrief } from '@tatva/contracts';
 import { describe, expect, it } from 'vitest';
-import { ROOM_MINIMUMS } from '../rules';
+import { DEFAULT_RULES, ROOM_MINIMUMS } from '../rules';
 import { generatePlans } from './generate';
 import { generatePlansV2 } from './generate-v2';
 import {
@@ -205,5 +205,26 @@ describe('plan rule catalogue (DS-046)', () => {
   it('prints a table with one row per entry', () => {
     const t = planRuleCatalogueTable().split('\n');
     expect(t).toHaveLength(PLAN_RULE_IDS.length + 2);
+  });
+});
+
+describe('BF-090 furniture rules in the catalogue', () => {
+  it('has the four PL-FURN ids with plain words; PL-FURN-04 cites the rule table', () => {
+    for (const id of ['PL-FURN-01', 'PL-FURN-02', 'PL-FURN-03', 'PL-FURN-04']) {
+      const e = planRuleEntry(id)!;
+      expect(e, id).not.toBeNull();
+      expect(e.kind).toBe('check');
+      expect(e.verified).toBe(false);
+      expect(e.basis).toBe(id === 'PL-FURN-04' ? 'assumption' : 'geometric');
+    }
+    const e = planRuleEntry('PL-FURN-04')!;
+    expect(e.source_from).toBe('finding');
+    for (const r of [
+      DEFAULT_RULES.bed_side,
+      DEFAULT_RULES.wardrobe_hinged,
+      DEFAULT_RULES.path_width,
+    ])
+      expect(e.source).toContain(r.source);
+    expect(e.what_it_checks).toContain(String(DEFAULT_RULES.bed_side.value_mm));
   });
 });

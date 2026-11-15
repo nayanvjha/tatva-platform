@@ -67,6 +67,10 @@ type Start = null | 'choose' | 'generate' | 'upload' | 'blank' | 'import';
  * make my designs" opens the wizard with the person's words until BF-021 (D-BF-0203); the plan
  * it makes takes the draft's id and the conversation moves to that plan (D-BF-0201).
  */
+/** BF-073 (copy `options.not_saved`): a chosen design that cannot be stored in this browser. */
+export const CHOOSE_NOT_SAVED =
+  'This design could not be saved, so it was not opened. Try again, or choose another design.';
+
 export default function PlanStudioApp({
   generatorV2 = false,
   simpleAvailable = false,
@@ -84,6 +88,8 @@ export default function PlanStudioApp({
   // over a second).
   const [boot, setBoot] = useState<'opening' | 'moving' | 'ready'>('opening');
   const [screen, setScreen] = useState<Screen>({ kind: 'home' });
+  // BF-073: a chosen design that could not be saved (it is not opened; the person is told).
+  const [chooseError, setChooseError] = useState<string | null>(null);
   // BF-012 (D-BF-0120): the words from the home ask box, read once by the wizard's Describe step.
   const [askText, setAskText] = useState<string | null>(null);
   // BF-011 (D-BF-0115): the one place the mode lives. It is read before the first render, so the
@@ -294,6 +300,11 @@ export default function PlanStudioApp({
   if (screen.kind === 'conversation') {
     return (
       <div className={`${styles.app} ${styles.homeApp}`}>
+        {chooseError ? (
+          <p className={styles.storageNotice} role="alert" data-testid="choose-not-saved">
+            {chooseError}
+          </p>
+        ) : null}
         <ConversationScreen
           draft={screen.draft}
           initialText={screen.initialText}
@@ -311,10 +322,19 @@ export default function PlanStudioApp({
             engine: generatorV2 ? 'v2' : 'v1',
             onChoose: (draft, option) => {
               const id = draft.id;
-              void savePlan(id, option.scene);
-              moveDraftToPlan(id);
-              setDraftExists(false);
-              setScreen({ kind: 'editor', id, scene: option.scene, underlayUrl: null });
+              setChooseError(null);
+              // int-7 follow-up, fixed in BF-073: the save is awaited. A design that cannot be
+              // stored at all (INVALID) is not opened and the person is told; any other failure
+              // opens it, and the editor shows "Not saved yet. Retry" (the change stays on screen).
+              void savePlan(id, option.scene).then((r) => {
+                if (!r.ok && r.code === 'invalid') {
+                  setChooseError(CHOOSE_NOT_SAVED);
+                  return;
+                }
+                moveDraftToPlan(id);
+                setDraftExists(false);
+                setScreen({ kind: 'editor', id, scene: option.scene, underlayUrl: null });
+              });
             },
           }}
           onConfirm={(draft) =>

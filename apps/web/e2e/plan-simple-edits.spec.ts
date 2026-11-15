@@ -41,7 +41,7 @@ async function noAiWord(region: Locator) {
 async function chooseDesign(page: Page) {
   await page
     .getByRole('textbox', { name: 'Describe your home in your own words' })
-    .fill('A 3 bedroom house on a 40 by 50 feet plot, east facing');
+    .fill('A 3 bedroom house on a 40 by 50 feet plot, east facing, no vastu');
   await page.getByRole('button', { name: 'Start my design' }).click();
   const make = page.getByRole('button', { name: 'Make my designs', exact: true });
   const answers = ['One floor', 'East', 'No parking after all'];
@@ -98,7 +98,7 @@ async function changeApplyUndo(page: Page, tag: string, sentences: string[], chi
     if (!(await preview.isVisible())) continue;
     const apply = preview.getByRole('button', { name: 'Apply', exact: true });
     if (!(await apply.isEnabled())) {
-      await preview.getByRole('button', { name: 'Discard', exact: true }).click();
+      await preview.getByRole('button', { name: 'Cancel', exact: true }).click();
       continue;
     }
     await expect(preview).toContainText(LABEL);

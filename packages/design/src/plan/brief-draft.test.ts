@@ -10,6 +10,8 @@ import {
   readBriefByGrammar,
 } from './brief-draft';
 import { DEFAULT_BRIEF } from './language';
+import { planQuestions } from './conversation/questions';
+import { readRequirementsByGrammar } from './conversation/read-requirements';
 
 /** DS-044 (D-DS-231): the engine merge that decides what a reader's draft may fill. */
 
@@ -401,5 +403,28 @@ describe('BF-044 reader: parking and family words (rule based)', () => {
 
   it('keeps garage out of scope', () => {
     expect(readBriefByGrammar('2BHK with a garage').ignored).toContain('garage');
+  });
+});
+
+/** BF-193 requirement 3 (D-BF-1931): the first sentence names Vastu, so the question is not asked. */
+describe('BF-193 Vastu phrases in the first sentence', () => {
+  const cases: [string, 'follow' | 'practical' | 'off', string][] = [
+    ['as per Vastu', 'follow', 'as per vastu'],
+    ['follow Vastu', 'follow', 'follow vastu'],
+    ['vastu ke hisaab se', 'follow', 'vastu ke hisaab se'],
+    ['वास्तु के अनुसार', 'follow', 'वास्तु के अनुसार'],
+    ['Vastu if possible', 'practical', 'vastu if possible'],
+    ['some Vastu', 'practical', 'some vastu'],
+    ['no Vastu', 'off', 'no vastu'],
+    ['without Vastu', 'off', 'without vastu'],
+    ['Vastu', 'follow', 'vastu'],
+  ];
+  it.each(cases)('"%s" reads as %s with its quote', (phrase, mode, quote) => {
+    const r = readRequirementsByGrammar(`3BHK house, 30 x 40 ft, two floors, ${phrase}`);
+    expect(r.requirements.vastu_mode).toBe(mode);
+    expect(r.requirements.sources.vastu_mode?.kind).toBe('said');
+    expect(r.requirements.sources.vastu_mode?.quote?.toLowerCase()).toBe(quote);
+    const q = planQuestions(r.requirements, { asked: [], notSure: [], pending: r.pending });
+    expect(q?.field ?? null).not.toBe('vastu_mode');
   });
 });

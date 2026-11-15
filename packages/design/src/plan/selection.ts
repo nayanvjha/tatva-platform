@@ -16,7 +16,9 @@ export type SelectionKind =
   | 'annotation'
   | 'dimension'
   /** DS-014. */
-  | 'column';
+  | 'column'
+  /** BF-090: a furniture piece (shown and picked only while furniture is switched on). */
+  | 'furniture';
 
 export interface SelectionItem {
   readonly kind: SelectionKind;
@@ -116,6 +118,7 @@ export function pruneSelection(plan: PlanScene, set: SelectionSet): SelectionSet
     annotation: new Set(plan.annotations.map((x) => x.id)),
     dimension: new Set(plan.dimensions.map((x) => x.id)),
     column: new Set(plan.columns.map((x) => x.id)),
+    furniture: new Set(plan.furniture.map((x) => x.id)),
   };
   const items = set.items.filter((x) => have[x.kind].has(x.id));
   if (items.length === set.items.length) return set;
@@ -134,6 +137,7 @@ export function selectionFromIds(plan: PlanScene, ids: readonly string[]): Selec
   for (const x of plan.annotations) kindOf.set(x.id, 'annotation');
   for (const x of plan.dimensions) kindOf.set(x.id, 'dimension');
   for (const x of plan.columns) kindOf.set(x.id, 'column');
+  for (const x of plan.furniture) kindOf.set(x.id, 'furniture');
   const items = ids.flatMap((id) => {
     const kind = kindOf.get(id);
     return kind ? [{ kind, id }] : [];
@@ -174,6 +178,7 @@ export function selectionSummary(plan: PlanScene, set: SelectionSet): string {
     [count('annotation'), 'note', 'notes'],
     [count('dimension'), 'dimension', 'dimensions'],
     [count('column'), 'column', 'columns'],
+    [count('furniture'), 'piece of furniture', 'pieces of furniture'],
   ] as const;
   const text = parts
     .filter(([n]) => n > 0)
@@ -197,7 +202,12 @@ export function deleteCommands(plan: PlanScene, set: SelectionSet): PlanCommand[
   const notes = ids('annotation');
   const dims = ids('dimension');
   const cols = ids('column');
+  const pieces = ids('furniture');
   return [
+    // BF-090: locked pieces stay (the engine would refuse them).
+    ...plan.furniture
+      .filter((x) => pieces.has(x.id) && !x.locked)
+      .map((x): PlanCommand => ({ type: 'remove_furniture', id: x.id })),
     ...plan.columns
       .filter((x) => cols.has(x.id))
       .map((x): PlanCommand => ({ type: 'remove_column', id: x.id })),
@@ -230,6 +240,9 @@ export function moveSelectionCommand(
   dy: number,
 ): PlanCommand | null {
   const one = singleItem(set);
+  // BF-090: one selected piece moves by the step (arrow keys).
+  if (one?.kind === 'furniture')
+    return { type: 'move_furniture', id: one.id, by: { dx_mm: dx, dy_mm: dy } };
   if (one?.kind === 'room') return { type: 'move_room', id: one.id, dx_mm: dx, dy_mm: dy };
   const node_ids = nodesOf(plan, analysis, set);
   return node_ids.length ? { type: 'move_elements', node_ids, dx_mm: dx, dy_mm: dy } : null;
@@ -242,6 +255,14 @@ export function rotateSelectionCommand(
   set: SelectionSet,
   quarterTurns: number,
 ): PlanCommand | null {
+  // BF-090: one selected piece turns a quarter about its centre.
+  const one = singleItem(set);
+  if (one?.kind === 'furniture') {
+    const f = plan.furniture.find((x) => x.id === one.id);
+    if (!f) return null;
+    const r = (((Math.round(f.rotation_deg / 90) + quarterTurns) % 4) + 4) % 4;
+    return { type: 'rotate_furniture', id: f.id, rotation_deg: (r * 90) as 0 | 90 | 180 | 270 };
+  }
   const node_ids = nodesOf(plan, analysis, set);
   if (!node_ids.length) return null;
   return {

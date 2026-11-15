@@ -10,9 +10,11 @@ import {
   type EditContext,
   emptyRequirements,
   interpretEdit,
+  isVastuOutcomeQuestion,
   PREFERENCE_LABELS,
   readRegenerate,
   readRequirementsByGrammar,
+  VASTU_VIEW_COPY,
 } from '@tatva/design';
 import { OPTIONS_COPY, fill } from '../options/copy';
 import { CONV_COPY, CONV_SUGGESTIONS } from './copy';
@@ -116,6 +118,14 @@ export function regenerateInterpret(text: string): InterpretResult | null {
  * approval, guarantee) is never overridden by a later reader.
  */
 export function ruleInterpretNow(text: string, context: ConversationContext): InterpretResult {
+  // BF-193 requirement 12: what Vastu will bring (wealth, health, luck, a promise) is refused.
+  if (isVastuOutcomeQuestion(text))
+    return {
+      kind: 'refusal',
+      reader: 'rule',
+      reason: 'guarantee',
+      message: VASTU_VIEW_COPY.guarantee,
+    };
   const edit = context.edit ? interpretEdit(text, context.edit) : null;
   if (edit?.kind === 'refusal') return edit;
   const regen = context.designs ? regenerateInterpret(text) : null;

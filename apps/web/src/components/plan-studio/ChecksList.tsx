@@ -7,7 +7,7 @@ import {
   type FindingCardData,
   type NotCheckedItem,
 } from '@tatva/design';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { CHECKS_COPY } from './ChecksPill';
 import { FindingCard } from './FindingCard';
 import { RuleSetCard } from './RuleSetCard';
@@ -22,10 +22,16 @@ export function ChecksList({
   view,
   names,
   onShowOnPlan,
+  vastu,
 }: {
   view: ChecksView;
   names: Readonly<Record<string, string>>;
   onShowOnPlan: (elementIds: string[], levelId: string | null) => void;
+  /**
+   * BF-193 (D-BF-1932): the Vastu section, after the building checks and apart from them. It gets
+   * the same "Show on plan" (which closes the list).
+   */
+  vastu?: (showOnPlan: (elementIds: string[], levelId: string | null) => void) => ReactNode;
 }) {
   const [notesOpen, setNotesOpen] = useState(false);
   const issues = view.cards.filter((c) => c.status === 'important_issue');
@@ -84,6 +90,7 @@ export function ChecksList({
           </section>
         </>
       )}
+      {vastu ? vastu(onShowOnPlan) : null}
     </div>
   );
 }
