@@ -129,8 +129,9 @@ export interface EvaluateVastuOptions {
   method?: VastuZoningMethod;
 }
 
-/** Engine element names to room types (`guest_bedroom` and `store` are not room types yet). */
-const ELEMENT_ROOM_TYPES: Partial<Record<string, RoomType[]>> = {
+/** Engine element names to room types (`guest_bedroom` and `store` are not room types yet; exported
+ * for BF-192). */
+export const ELEMENT_ROOM_TYPES: Partial<Record<string, RoomType[]>> = {
   living: ['living'],
   master_bedroom: ['master_bedroom'],
   kids_bedroom: ['kids_bedroom'],

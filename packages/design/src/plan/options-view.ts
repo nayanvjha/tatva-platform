@@ -27,7 +27,8 @@ import { openSpaceOf } from './site-limits';
  */
 
 /** What these functions read of an option (a stored option has no engine `variant`). */
-export type OptionView = Pick<HomeOption, 'key' | 'title' | 'scene' | 'soft_findings' | 'vastu'>;
+export type OptionView = Pick<HomeOption, 'key' | 'title' | 'scene' | 'soft_findings' | 'vastu'> &
+  Partial<Pick<HomeOption, 'vastu_summary' | 'vastu_conflicts'>>;
 
 /** D-BF-0500 (REVIEW): a measure separates options only above these (tuning values, estimates). */
 export const OPTION_THRESHOLDS = Object.freeze({
@@ -567,12 +568,15 @@ export const VASTU_NOT_CHECKED_OPTION = 'Vastu not checked for this design';
  * compliant": a count of the person's own preferences and the note that it is a preference.
  */
 export function vastuSummary(
-  option: Pick<OptionView, 'vastu'>,
+  option: Pick<OptionView, 'vastu' | 'vastu_summary'>,
   requirements: Pick<HomeRequirements, 'vastu_mode' | 'facing' | 'north'> | null,
 ): string | null {
   if (!requirements) return null;
   if (requirements.vastu_mode !== 'follow' && requirements.vastu_mode !== 'practical') return null;
   if (!requirements.facing && !requirements.north) return VASTU_NOT_CHECKED_FACING;
+  // BF-192: the option's own sentence, then the plan label.
+  if (option.vastu_summary && option.vastu?.label)
+    return `${option.vastu_summary} ${option.vastu.label}.`;
   const v = vastuCounts(option as OptionView);
   if (!v) return VASTU_NOT_CHECKED_OPTION;
   return `Vastu: ${v.met} of ${v.of} of your preferences met. ${VASTU_NOTE}`;
