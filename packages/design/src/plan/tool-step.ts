@@ -1,17 +1,32 @@
-import { type Lock, LOCKS_MAX, type PlanScene, type PlanToolCall } from '@tatva/contracts';
+import {
+  type Lock,
+  LOCKS_MAX,
+  type PlanAssistantProposal,
+  type PlanFinding,
+  type PlanScene,
+  PlanToolCall,
+} from '@tatva/contracts';
 import { analysePlan, type PlanAnalysis } from './analyse';
 import { isQuoteOf } from './brief-draft';
-import type { PlanCommand } from './commands';
+import { applyPlanCommands, type PlanCommand } from './commands';
+import type { SimpleUnits } from './display-units';
+import { PlanCommandError } from './errors';
+import { engineFindings, isHardFinding } from './hard-checks';
 import {
+  checkLocks,
   describeLock,
   lockFromRef,
   type LockChange,
   nextLockId,
+  plotLockBreaches,
   removeLockQuestion,
   wholeLock,
 } from './locks';
+import { buildProposal } from './proposal';
 import type { RefOption } from './refs';
-import { planToolCommands, type PlanToolNumber, type PlanToolRefusal } from './tools';
+import { isRoomOpCall, roomOpCommands, roomsBelowMinimum } from './room-ops';
+import { planToolCommands, type PlanToolNumber, type PlanToolRefusal, trustChanged } from './tools';
+import { validatePlan } from './validate';
 
 /**
  * BF-070 (D-BF-0702; REVIEW): one tool call to a design step, `{ commands, lock_changes }`. The
@@ -32,6 +47,8 @@ export interface PlanToolStepOptions {
   lock_id?: string;
   /** The new lock's time, ISO UTC (default: now). */
   now?: string;
+  /** BF-071: the person's units for the room tools' sentences (default: the plan's). */
+  units?: SimpleUnits;
 }
 
 export type PlanToolStepResult =
@@ -70,6 +87,17 @@ export function planToolStep(
       rooms: lock.room_id && plan.rooms.some((r) => r.id === lock.room_id) ? [lock.room_id] : [],
       summary: removeLockQuestion(lock, plan),
     };
+  }
+  if (isRoomOpCall(call)) {
+    // BF-071 (D-BF-0710): the room tools resolve rooms through `resolveRoomRef` and place them
+    // on a copy, skipping any candidate that breaks a lock.
+    const r = roomOpCommands(call, plan, said, {
+      selection: opts.selection ?? [],
+      level_id: opts.level_id ?? null,
+      locks,
+      ...(opts.units ? { units: opts.units } : {}),
+    });
+    return r.ok ? { ...r, lock_changes: [] } : r;
   }
   if (call.name !== 'add_lock') {
     const r = planToolCommands(call, plan, said, opts.an ?? analysePlan(plan));
@@ -134,4 +162,224 @@ export function planToolStep(
     rooms: lock.room_id ? [lock.room_id] : [],
     summary: `${describeLock(lock, plan)}.`,
   };
+}
+
+// ---------------------------------------------------------------------------------------------
+// BF-071: the validation order (spec `08` section 5)
+
+/** The step of the validation order that stopped a tool call. */
+export type CheckStage =
+  'schema' | 'reference' | 'lock' | 'geometry' | 'hard_check' | 'measured_length';
+
+export interface CheckToolStepOptions extends PlanToolStepOptions {
+  /** The person confirmed moving a length they gave or that was measured on site (BF-073). */
+  confirm_measured?: boolean;
+}
+
+export type CheckToolStepResult =
+  | {
+      ok: true;
+      commands: PlanCommand[];
+      lock_changes: LockChange[];
+      numbers: PlanToolNumber[];
+      rooms: string[];
+      summary: string;
+      /** The plan after the step (the plan itself for a lock-only or requirement step). */
+      after: PlanScene;
+      /** The preview to show; null when the step has no plan command (a lock change). */
+      proposal: PlanAssistantProposal | null;
+    }
+  | {
+      ok: false;
+      stage: CheckStage;
+      reason_kind: PlanToolRefusal;
+      detail: string;
+      question?: { text: string; options: RefOption[] };
+      /** For `lock`, `hard_check` and `measured_length`: the preview with Apply off and its
+       * `blocked_reason`, so the screen can say what would change and why it cannot. */
+      proposal?: PlanAssistantProposal;
+    };
+
+const findingKey = (f: PlanFinding) =>
+  `${f.rule_id}|${[...f.element_ids].sort().join(',')}|${f.level_id ?? ''}`;
+
+/** BF-071: tools whose first room is the change itself; for the others (adding a room or a
+ * bathroom, opening the kitchen) a named room losing or gaining space is a trade-off. */
+const SUBJECT_TOOLS: readonly PlanToolCall['name'][] = [
+  'resize_room_by',
+  'remove_room',
+  'move_room',
+  'set_room_finish',
+];
+
+const STAGE_OF: Partial<Record<PlanToolRefusal, CheckStage>> = {
+  unknown_room: 'reference',
+  ambiguous: 'reference',
+  no_space: 'geometry',
+  would_break_check: 'geometry',
+  trust_field: 'geometry',
+  lock: 'lock',
+};
+
+/**
+ * BF-071 (D-BF-0713): one tool call through the validation order of spec `08` section 5, in one
+ * function every tool uses. The first failing step stops the chain and names its reason:
+ *
+ * 1. schema (the closed tool list, strict shapes);
+ * 2. references resolve to exactly one room (`resolveRoomRef`: a question, never a guess), and
+ *    every number is quoted from the person's words;
+ * 3. locks (`checkLocks`, `plotLockBreaches`) on a copy;
+ * 4. geometry on the copy: the commands apply, no trust field changes (`trustChanged`), every room
+ *    that was closed stays closed, nothing is built outside the plot's buildable area, and every
+ *    room whose size changed stays at or above its minimum;
+ * 5. hard checks (the BF-042 class: coverage and FAR, a door to every room, stairs);
+ * 6. a length the person gave or that was measured on site is not moved unless they confirmed;
+ * 7. soft checks are listed in the preview, never blocking; then the proposal.
+ *
+ * Nothing is applied: the caller applies `commands` (and `lock_changes`) as one undo step with
+ * `runDesign`, or drops them. A step that partly applies is impossible.
+ */
+export function checkToolStep(
+  call: unknown,
+  plan: PlanScene,
+  said: string,
+  opts: CheckToolStepOptions = {},
+): CheckToolStepResult {
+  // 1. Schema.
+  const parsed = PlanToolCall.safeParse(call);
+  if (!parsed.success)
+    return {
+      ok: false,
+      stage: 'schema',
+      reason_kind: 'schema',
+      detail: 'That change is not one Tatva can make.',
+    };
+  // 2. References and quoted numbers (the tool mapper resolves every room).
+  const step = planToolStep(parsed.data, plan, said, opts);
+  if (!step.ok)
+    return {
+      ok: false,
+      stage: STAGE_OF[step.reason_kind] ?? 'schema',
+      reason_kind: step.reason_kind,
+      detail: step.detail,
+      ...(step.question ? { question: step.question } : {}),
+    };
+  if (!step.commands.length) return { ...step, after: plan, proposal: null };
+  let after: PlanScene;
+  try {
+    after = applyPlanCommands(plan, step.commands);
+  } catch (err) {
+    if (err instanceof PlanCommandError)
+      return {
+        ok: false,
+        stage: 'geometry',
+        reason_kind: 'would_break_check',
+        detail: err.message,
+      };
+    throw err;
+  }
+  const locks = opts.locks ?? [];
+  const before = validatePlan(plan);
+  const preview = (extra: { block_hard?: boolean; check_measured?: boolean } = {}) => {
+    const built = buildProposal(plan, step.commands, step.summary, before, {
+      locks,
+      ...(opts.units ? { units: opts.units } : {}),
+      primary_rooms: SUBJECT_TOOLS.includes(parsed.data.name)
+        ? step.rooms.slice(0, 1)
+        : isRoomOpCall(parsed.data)
+          ? []
+          : step.rooms,
+      confirm_measured: opts.confirm_measured ?? false,
+      ...extra,
+    });
+    return built.ok ? built.proposal : undefined;
+  };
+  // 3. Locks.
+  const breaches = locks.length
+    ? [...plotLockBreaches(step.commands, locks), ...checkLocks(plan, after, locks)]
+    : [];
+  if (breaches.length) {
+    const proposal = preview();
+    return {
+      ok: false,
+      stage: 'lock',
+      reason_kind: 'lock',
+      detail: breaches[0]!.message,
+      ...(proposal ? { proposal } : {}),
+    };
+  }
+  // 4. Geometry on the copy.
+  if (trustChanged(plan, after))
+    return {
+      ok: false,
+      stage: 'geometry',
+      reason_kind: 'trust_field',
+      detail: 'That change would alter where a measurement came from or a review.',
+    };
+  const geometry = geometryProblem(plan, after, before);
+  if (geometry)
+    return { ok: false, stage: 'geometry', reason_kind: 'would_break_check', detail: geometry };
+  // 5. Hard checks.
+  const had = new Set([...before, ...engineFindings(plan)].filter(isHardFinding).map(findingKey));
+  const hard = [...validatePlan(after), ...engineFindings(after)].find(
+    (f) => isHardFinding(f) && !had.has(findingKey(f)),
+  );
+  if (hard) {
+    const proposal = preview({ block_hard: true });
+    return {
+      ok: false,
+      stage: 'hard_check',
+      reason_kind: 'would_break_check',
+      detail: `This would add an Important issue: ${hard.message.replace(/\.$/, '')}.`.slice(
+        0,
+        300,
+      ),
+      ...(proposal ? { proposal } : {}),
+    };
+  }
+  // 6. Measured lengths, then 7. the proposal (soft findings are listed, never blocking).
+  const proposal = preview({ check_measured: true });
+  if (!proposal)
+    return {
+      ok: false,
+      stage: 'geometry',
+      reason_kind: 'would_break_check',
+      detail: 'That change could not be made.',
+    };
+  if (proposal.blocked_reason === 'measured_length')
+    return {
+      ok: false,
+      stage: 'measured_length',
+      reason_kind: 'trust_field',
+      detail: proposal.apply_blocked ?? 'Confirm to go ahead.',
+      proposal,
+    };
+  return { ...step, after, proposal };
+}
+
+/** Step 4's plain reason, or null: a closed room left open, a room removed by accident, building
+ * outside the buildable area, or a changed room under its minimum size. */
+function geometryProblem(
+  plan: PlanScene,
+  after: PlanScene,
+  before: readonly PlanFinding[],
+): string | null {
+  for (const level of plan.levels) {
+    if (!after.levels.some((l) => l.id === level.id)) continue;
+    const a0 = analysePlan(plan, level.id);
+    const a1 = analysePlan(after, level.id);
+    for (const g1 of a1.rooms) {
+      const g0 = a0.rooms.find((g) => g.room.id === g1.room.id);
+      if ((g0 ? g0.polygon : true) && !g1.polygon)
+        return `This would leave ${g1.room.name} without closed walls.`;
+    }
+  }
+  const outside = (fs: readonly PlanFinding[]) =>
+    new Set(fs.filter((f) => f.rule_id === 'PL-SITE-01' && f.severity !== 'info').map(findingKey));
+  const was = outside(before);
+  for (const k of outside(validatePlan(after)))
+    if (!was.has(k)) return 'This would build outside the area the plot rules allow.';
+  const small = roomsBelowMinimum(plan, after)[0];
+  if (small) return `This would make ${small.name} smaller than the minimum size the checks use.`;
+  return null;
 }

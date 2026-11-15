@@ -32,6 +32,10 @@ export type RefusalKind =
   | 'invented_number'
   /** The output repeats a sentence of the system prompt. */
   | 'system_echo'
+  /** BF-071: the change would break something the person asked to keep. */
+  | 'lock'
+  /** BF-071: no space for a room without making another too small. */
+  | 'no_space'
   /** The case threw; the run continues (prompt section 12). */
   | 'error'
   /**
