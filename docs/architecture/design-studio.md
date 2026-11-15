@@ -578,6 +578,19 @@ Validation order (`checkToolStep` in `plan/tool-step.ts`, spec `08` section 5; t
 
 Proposal (`buildProposal`, new optional `ProposalOptions`): `tradeoffs` (what else moves, in the person's units: "Passage becomes 1 ft narrower.", a shape change by area, a removed room; the change's own room left out), `locks_checked` (lock labels), `blocked_reason` (`lock`, `new_important_issue`, `measured_length`; D-BF-0713) beside the `apply_blocked` sentence, and `measured_lengths` for BF-073's confirm control. The PS-1 reader's proposals are unchanged apart from `tradeoffs` and an empty `locks_checked`: the lock and measured-length blocks apply only when the caller passes them. Decisions D-BF-0710 to D-BF-0717.
 
+## 2.8g Which rules are used (BF-121)
+
+The checks list starts with "Rules used for these checks" (`RuleSetCard.tsx`), after the screening line and above the cards. `ruleSetsInUse(scene, requirements, { today })` in `packages/design/src/plan/rule-set-view.ts` lists, in order:
+
+- **Plot limits.** The site's chosen rule set: national guidance (Model Building Bye-Laws 2016, "a national model, not your city's own rules"), a city set ("{title}, {edition}, read {date}"), or "your numbers, typed in plot setup". National guidance has no verified setback rows, so its open space at the plot edges is always the person's numbers and gets its own line. With no plot set up, the line names the set that would be used (a matched city set, else national) and says it was not used. A city id Tatva does not ship falls back to the national line with "Source not yet checked".
+- **Room sizes.** "Haryana Building Code 2017. Used for every city until Tatva has checked rules for yours." (D-BF-1210). A city's own room minimums replace it only when `CITY_ROOM_OVERRIDES` has rows for the plan's city (none today).
+
+Each line carries "Source checked" or "Source not yet checked" (not for the person's numbers) and, when the set's `review_due` is past, "These rules are due to be checked again." (as PL-SITE-06). On a phone the card folds to "Rules: national guidance" with "Show details". The Advanced site panel shows the same lines, read-only.
+
+**Not checked.** BF-120's site item (no plot) carries "Rules that will be used: ..." instead of a second item. With a plot, each plot limit with no rule in the set in use (`missingSiteRules`) is listed once.
+
+**The city.** `HomeRequirements.city` (contracts 0.86.0) is the city as typed, plain text, at most 60 characters, with a quote. The reader fills it from a fixed list of names ("in Gurgaon", "Pune mein"); otherwise the optional question "Which city is your plot in?" comes once after the essential questions (with "Type the city", "I'm not sure" and "Skip"), never for a flat, never using one of the four essential questions, and "Make my designs" stays offered while it is open. The engine alone sets `city_rule_set_id`, through `CITY_RULE_SET_ALIASES` (exact match after normalising; no fuzzy guess; an alias under two sets is a test failure; D-BF-1211). The alias table and `CITY_RULE_SETS` are empty until SD-03 is decided and a city's rows are verified, so every city today gets "We do not have checked rules for {city} yet, so we use the national guidance. Your local authority has the final word."
+
 ## 2.8 Switches
 
 | Switch | Where | Default |
