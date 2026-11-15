@@ -40,6 +40,8 @@ export const PRIVACY = {
   accepted: (version: string, at: string) => `Version ${version}, accepted ${formatDay(at)}`,
   viewCaption: (version: string, at: string) =>
     `Version ${version}. You accepted this on ${formatDay(at)}.`,
+  // EC-008 (spec EC-X-01, D-EC-03): said where AI processing is listed.
+  aiWhere: 'Photos you use with Design with AI may be processed outside India.',
   aiOn: (at: string) => `Used for Design with AI. Agreed ${formatDay(at)}`,
   aiOff: (at: string) => `Withdrawn ${formatDay(at)}`,
   withdraw: 'Withdraw consent',
@@ -265,6 +267,9 @@ export default function PrivacyScreen() {
                   trailing={<ValueChevron value={aiValue} />}
                   onPress={() => setAiReview(true)}
                 />
+                <Text variant="caption" tone="tertiary">
+                  {PRIVACY.aiWhere}
+                </Text>
               </RowGroup>
             ) : null}
           </>

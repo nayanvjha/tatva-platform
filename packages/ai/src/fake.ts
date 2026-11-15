@@ -132,10 +132,41 @@ export function resetFakeFailures(): void {
   failures.clear();
 }
 
+/**
+ * EC-008 `RoomFindingDetails` for the fixed reading: slugs from the seed 007 vocabulary, a confidence
+ * word per item, no measurement. Local and test only (D-EC-02).
+ */
+export const FAKE_ROOM_DETAILS = {
+  walls_visible: 'two',
+  openings: [
+    { kind: 'window', confidence: 'high' },
+    { kind: 'door', confidence: 'medium' },
+  ],
+  materials: [
+    { surface: 'floor', material: 'marble', confidence: 'medium' },
+    { surface: 'furniture', material: 'teak', confidence: 'low' },
+  ],
+  furniture: [
+    { slug: 'sofa', confidence: 'high' },
+    { slug: 'coffee-table', confidence: 'high' },
+    { slug: 'tv-unit', confidence: 'medium' },
+  ],
+  lighting: [{ slug: 'natural-light', confidence: 'high' }],
+};
+
 /** Room analysis for an intake fixture photo: its refusal or warning, otherwise the fixed output. */
 function roomAnalysis(req: StructuredRequest): Record<string, unknown> {
-  const base = FAKE_OUTPUTS.room_analysis!;
   const fixture = req.images[0] ? intakeFixture(req.images[0].sha256) : undefined;
+  // EC-008: the p2 schema (or no active prompt, as in tests) takes `details`; a p1 schema does not.
+  const props = (req.schema as { properties?: Record<string, unknown> }).properties;
+  const wantsDetails = !props || 'details' in props;
+  const details = fixture?.refusal
+    ? { walls_visible: 'unclear', openings: [], materials: [], furniture: [], lighting: [] }
+    : FAKE_ROOM_DETAILS;
+  const base = {
+    ...FAKE_OUTPUTS.room_analysis!,
+    ...(wantsDetails ? { details } : {}),
+  };
   if (!fixture) return base;
   return {
     ...base,

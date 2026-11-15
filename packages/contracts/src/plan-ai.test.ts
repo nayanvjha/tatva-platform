@@ -656,7 +656,7 @@ describe('DS-046 explain section', () => {
   });
 });
 
-describe('BF-091 furniture tools (0.91.0)', () => {
+describe('BF-091 furniture tools (0.92.0)', () => {
   const call = (name: string, args: unknown) => PlanToolCall.safeParse({ name, args });
   const good: [string, Record<string, unknown>][] = [
     ['place_furniture', { item: 'bed_king', room: { type: 'bedroom' } }],

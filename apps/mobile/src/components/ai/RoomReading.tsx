@@ -30,6 +30,7 @@ import { AI_UNDO_MS, aiApi, isTestAnswer, roomRunCacheKey, useAiStatus } from '@
 import { useIsOffline } from '@/lib/connection';
 import { readCache, writeCache } from '@/lib/offline-cache';
 import { color, radius, size, space } from '@/theme';
+import { RoomFindings } from './RoomFindings';
 import { AITag } from './AITag';
 import { READING, ROOMS, roomName, slugName, TEST_ANSWER } from './room-copy';
 import { RelatedIdeasRail } from './RelatedIdeasRail';
@@ -516,6 +517,7 @@ export function RoomReading({ id, fileId, uri }: { id: string; fileId?: string; 
       <>
         {heading(true)}
         {ledger(true)}
+        <RoomFindings runId={id} />
         {saveError ? <Banner tone="danger" title={READING.saveFailed} /> : null}
         {whatNext}
       </>

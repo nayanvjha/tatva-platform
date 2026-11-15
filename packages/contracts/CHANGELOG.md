@@ -1093,7 +1093,17 @@ at merge. No existing response shape changes (D-FO-06).
   estimate) (D-BF-0900). Additive: plan files saved before 0.89.0 parse unchanged, and an unknown
   kind is still refused.
 
-## 0.90.0 (16 November 2026, BF-194 Vastu edits by words)
+## 0.90.0 (16 November 2026, EC-008 room photos; reserved as 0.87.0, took 0.90.0 at merge because BF merged 0.88.0 and 0.89.0 first and the package was already past 0.87.0)
+
+- `room-photos.ts`: `RoomPhotoSet` (up to `ROOM_PHOTOS_MAX` = 5 photos, one main view, a
+  `low_resolution` warning), its request bodies, `RoomFindingDetails` (walls in view, openings,
+  surface materials, furniture, lighting, each with a confidence word), `RoomAnalysisV2` and
+  `ROOM_ANALYSIS_V2_JSON_SCHEMA`, `RoomProvenance` (photos, not calibrated, no measurements),
+  `PatchRoomFindings` and `RoomReadingFindings` (D-EC-0801 to D-EC-0806).
+- OpenAPI: 10 paths under `/rooms/photo-sets` and `/rooms/readings/{runId}`. Additive:
+  `RoomAnalysis` is unchanged, so installed app builds still parse stored readings.
+
+## 0.91.0 (16 November 2026, BF-194 Vastu edits by words; reserved as 0.90.0, took 0.91.0 at merge because EC-008 used 0.90.0)
 
 - `plan-ai.ts`: `PlanToolName` gains `improve_vastu`; `PlanToolCall` gains its strict shape
   (`scope`: `plan` or a `RoomRef`; optional `keep` lock ids, at most 20; `quote`; optional
@@ -1102,7 +1112,7 @@ at merge. No existing response shape changes (D-FO-06).
   Reserved in `RESERVATIONS.md`; if another Part merges first with 0.90.0, the next free minor is
   used at merge.
 
-## 0.91.0 (16 November 2026, BF-091 furniture by words)
+## 0.92.0 (16 November 2026, BF-091 furniture by words; reserved as 0.91.0, took 0.92.0 at merge because BF-194 took 0.91.0)
 
 - `plan-ai.ts`: `PlanToolName` gains six furniture tools, `place_furniture`, `move_furniture`,
   `rotate_furniture`, `remove_furniture`, `replace_furniture` and `furnish_room`, each with a
@@ -1111,4 +1121,4 @@ at merge. No existing response shape changes (D-FO-06).
   `FurnitureRef` (id, the selected piece, an exact key or a category, optionally in a room),
   `PlanFurnitureTarget` and `FURNITURE_COUNT_MAX` (4). The six tools are left out of the stored
   `plan_edit` `p2` schema until BF-110 adds their prompt row. Additive. Merged together with
-  BF-194 (0.90.0) at int-11, so the closed tool list has 32 names.
+  BF-194 (0.91.0) at int-11, so the closed tool list has 32 names.

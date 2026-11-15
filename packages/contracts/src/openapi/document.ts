@@ -8,6 +8,7 @@ import { registerBoards } from './boards';
 import { registerConversations } from './conversations';
 import { registerDesign } from './design';
 import { registerDiscovery } from './discovery';
+import { registerRooms } from './rooms';
 import { registerIdeas } from './ideas';
 import { registerStudio } from './studio';
 import { registerCanvasFeed } from './canvas-feed';
@@ -168,6 +169,7 @@ export function buildOpenApiDocument(version = '0.1.0') {
   registerNotifications(registry, { error, requestIdHeader });
   registerBoards(registry, { error, requestIdHeader });
   registerIdeas(registry, { error, requestIdHeader });
+  registerRooms(registry, { error, requestIdHeader });
   registerAdminOps(registry, { error, requestIdHeader });
   registerStudio(registry, { error, requestIdHeader });
   registerCanvasFeed(registry, { error, requestIdHeader });

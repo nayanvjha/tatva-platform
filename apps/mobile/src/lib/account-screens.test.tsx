@@ -166,6 +166,10 @@ describe('Privacy and consent: the ruled page', () => {
         'You can withdraw consent here at any time. It takes one step, the same as giving it.',
       ),
     ).toBeTruthy();
+    // EC-008 (EC-X-01): where AI photos may be processed.
+    expect(
+      screen.getByText('Photos you use with Design with AI may be processed outside India.'),
+    ).toBeTruthy();
     // The AI notice is a choice, not a row under "What you agreed to".
     expect(screen.getAllByRole('button', { name: /accepted/ })).toHaveLength(1);
     fireEvent.press(

@@ -1,7 +1,12 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { ROOM_ANALYSIS_JSON_SCHEMA, RoomAnalysis, type StructuredRequest } from '@tatva/contracts';
+import {
+  ROOM_ANALYSIS_JSON_SCHEMA,
+  RoomAnalysis,
+  RoomFindingDetails,
+  type StructuredRequest,
+} from '@tatva/contracts';
 import { describe, expect, it } from 'vitest';
 import { FAKE_OUTPUTS, FakeAdapter } from './fake';
 import { INTAKE_FIXTURES, intakeFixture } from './intake-fixtures';
@@ -30,12 +35,20 @@ const req = (sha256: string): StructuredRequest => ({
   max_output_tokens: 500,
 });
 
+/** EC-008: the fake adds `details` beside the RoomAnalysis fields; the worker strips them before storing. */
+function withoutDetails(output: unknown): { analysis: RoomAnalysis; details: unknown } {
+  const { details, ...rest } = output as Record<string, unknown>;
+  return { analysis: RoomAnalysis.parse(rest), details };
+}
+
 describe('fake room analysis (TB-2, D-TB-13)', () => {
   it('returns the RoomAnalysis shape, valid against the contract and its stored JSON schema', async () => {
     expect(RoomAnalysis.safeParse(FAKE_OUTPUTS.room_analysis).success).toBe(true);
     expect(checkSchema(FAKE_OUTPUTS.room_analysis, SCHEMA)).toEqual([]);
     const out = await new FakeAdapter().analyseImage(req('a'.repeat(64)));
-    expect(RoomAnalysis.parse(out.output)).toEqual(FAKE_OUTPUTS.room_analysis);
+    const { analysis, details } = withoutDetails(out.output);
+    expect(analysis).toEqual(FAKE_OUTPUTS.room_analysis);
+    expect(RoomFindingDetails.safeParse(details).success).toBe(true);
   });
 
   it('has seven image fixtures, one per result the service decides', () => {
@@ -54,7 +67,7 @@ describe('fake room analysis (TB-2, D-TB-13)', () => {
   it('selects each result by the image sha256', async () => {
     const fake = new FakeAdapter();
     for (const f of INTAKE_FIXTURES) {
-      const out = RoomAnalysis.parse((await fake.analyseImage(req(f.sha256))).output);
+      const out = withoutDetails((await fake.analyseImage(req(f.sha256))).output).analysis;
       expect({ name: f.name, refusal: out.refusal, warnings: out.warnings }).toEqual({
         name: f.name,
         refusal: f.refusal,

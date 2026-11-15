@@ -254,13 +254,13 @@ export const PlanToolName = z.enum([
   /** BF-071 (D-BF-0715): one room's floor or wall finish; the plan-wide `set_finish` stays. */
   'set_room_finish',
   /**
-   * BF-194 (0.90.0, D-BF-1940): look for one change (a swap or a move) that matches more of the
+   * BF-194 (0.91.0, D-BF-1940): look for one change (a swap or a move) that matches more of the
    * active Vastu preferences without breaking a check, a lock or a measured length. The engine
    * (`improveVastu`), never the reader, decides the move.
    */
   'improve_vastu',
   /**
-   * BF-091 (0.91.0, D-BF-0911): generic furniture by words. Pieces are named by a closed key
+   * BF-091 (0.92.0, D-BF-0911): generic furniture by words. Pieces are named by a closed key
    * (`PlanGenericFurnitureKey`) or a `FurnitureRef`; sizes come from the engine's generic list
    * only and the engine places them (never a coordinate).
    */
@@ -375,7 +375,7 @@ export type PlanMoveTarget = z.infer<typeof PlanMoveTarget>;
 export const IMPROVE_VASTU_CHOICES_MAX = 3;
 
 /**
- * BF-091 (0.91.0, D-BF-0911): the generic furniture keys, the same list as `GENERIC_FURNITURE` in
+ * BF-091 (0.92.0, D-BF-0911): the generic furniture keys, the same list as `GENERIC_FURNITURE` in
  * `@tatva/design` (a design test keeps them equal). A model or the reader names a piece only by
  * one of these keys, so it can never choose a size: sizes come from the engine's list.
  */
