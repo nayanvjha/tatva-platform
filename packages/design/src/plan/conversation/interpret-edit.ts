@@ -18,8 +18,11 @@ import { parsePlanEdit } from '../language';
 import { removeLockQuestion, theRoom } from '../locks';
 import { resolveRoomRef } from '../refs';
 import { validatePlan } from '../validate';
+// BF-194: Vastu edits by words (grouped in `vastu/read-vastu-edit.ts`).
+import type { VastuRequirements } from '../vastu/evaluate';
+import { expandVastuWords, readVastuCertainty, readVastuEdit } from '../vastu/read-vastu-edit';
 import { type EditMemory, lastChangedRoom, type PendingEdit, pendingEdit } from './memory';
-import { refusalFor } from './refusals';
+import { isInjectionAttempt, refusalFor } from './refusals';
 import { suggestEdits } from './suggest';
 
 /**
@@ -50,6 +53,9 @@ export interface EditContext {
   last_changed?: string | null;
   /** The plan's checks for "why" questions (default: `validatePlan`). */
   findings?: readonly PlanFinding[];
+  /** BF-194: the Vastu settings, north and facing (for Vastu questions and checks); absent, the
+   * engine asks when it searches. */
+  vastu?: VastuRequirements | null;
 }
 
 /** The words being read, kept beside the context so a question can remember them. */
@@ -114,7 +120,8 @@ const HINDI: readonly [RegExp, string][] = [
 
 /** Lower case, Hindi words read as their Hinglish forms, digits as ASCII, spaces collapsed. */
 export function editWords(text: string): string {
-  let t = text.normalize('NFC').toLowerCase().replace(/[’‘]/g, "'");
+  // BF-194: the glossary's direction names and "NE" read as "north east" (before lower case).
+  let t = expandVastuWords(text.normalize('NFC')).toLowerCase().replace(/[’‘]/g, "'");
   for (const [re, w] of HINDI) t = t.replace(re, w);
   t = t.replace(/[०-९]/g, (d) => String(DEVANAGARI_DIGITS.indexOf(d)));
   return t
@@ -975,6 +982,12 @@ export function readEdit(input: string, ctx: EditContext): EditReading {
   const units = ctx.units ?? simpleUnits(ctx.plan.display_units);
   if (!text) return notUnderstood('', units);
 
+  // BF-194: "is my home 100% Vastu?" gets the honest answer, not the guarantee refusal (a
+  // request for a promise or an outcome is still refused; injection is refused first).
+  if (!isInjectionAttempt(text)) {
+    const sure = readVastuCertainty(text, editWords(text), ctx, { answer });
+    if (sure) return sure;
+  }
   const refused = refusalFor(text);
   if (refused) return { result: { kind: 'refusal', reader: 'rule', ...refused }, rooms: [] };
 
@@ -995,6 +1008,8 @@ export function readEdit(input: string, ctx: EditContext): EditReading {
   };
   const steps: (() => EditReading | null)[] = [
     () => readPending(text, t, ms, ctx),
+    // BF-194: Vastu improve and check sentences ("move ... to the north-east" stays move_room).
+    () => readVastuEdit(text, t, ctx, vastuHelpers(ms, ctx)),
     () => readRemoveLock(t, ms, ctx),
     kitchen,
     () => readAddLock(text, t, ms, ctx),
@@ -1015,6 +1030,23 @@ export function readEdit(input: string, ctx: EditContext): EditReading {
     if (r) return r;
   }
   return notUnderstood(text, units);
+}
+
+/** BF-194: what the Vastu reader may use: the first named room (not "it" or "this"), resolved
+ * through BF-070's resolver, and the answer and question builders. */
+function vastuHelpers(ms: Mention[], ctx: EditContext) {
+  return {
+    namedRoom: (allowSelected = false) => {
+      const m =
+        ms.find((x) => x.ref !== 'it' && !('selected' in x.ref)) ??
+        (allowSelected ? ms.find((x) => x.ref !== 'it') : undefined);
+      if (!m) return null;
+      return resolveMention(m, ctx, null);
+    },
+    answer,
+    question: (text: string, options: { id: string; label: string }[]) =>
+      question(text, options, undefined),
+  };
 }
 
 function safeFindings(plan: PlanScene): PlanFinding[] {
