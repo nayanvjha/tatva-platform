@@ -882,3 +882,134 @@ describe('AI-03 Your room', () => {
     mockWidth = 390;
   });
 });
+
+// ---------------------------------------------------------------------------------------------
+// EC-008 (home design ecosystem Prompt 008): saved rooms, more views and findings.
+describe('EC-008 room photos and findings', () => {
+  const SET = '00000000-0000-4000-8000-0000000000c8';
+  const photoSet = (warnings: string[] = []) => ({
+    id: SET,
+    photos: [{ file_id: FILE, position: 0, is_main: true, width: 1600, height: 1200, warnings }],
+    reading_run_id: null,
+    created_at: '2026-11-15T06:00:00.000Z',
+  });
+  async function openPhoto() {
+    show(<RoomPhoto />);
+    await flush();
+    await act(async () => {
+      fireEvent.press(screen.getByRole('button', { name: 'Choose from photos' }));
+      await Promise.resolve();
+    });
+    await flush(20);
+  }
+
+  it('not set up: the photo is saved in a room, said plainly, and nothing is made up', async () => {
+    serve({
+      'POST /ai/room-photos': () =>
+        Promise.reject(new ApiError('AI_DISABLED', 503, 'x', { reason: 'not_set_up' })),
+      'POST /rooms/photo-sets': () => Promise.resolve(photoSet()),
+    });
+    await openPhoto();
+    expect(screen.getByText('Your photos are saved')).toBeTruthy();
+    expect(screen.getByText('More views of this room')).toBeTruthy();
+    expect(calls('POST', '/rooms/photo-sets')[0]![1]!.body).toEqual({ file_ids: [FILE] });
+    expect(screen.queryByRole('button', { name: 'Use this photo' })).toBeNull();
+    await act(async () => {
+      fireEvent.press(screen.getByRole('button', { name: 'Done' }));
+      await Promise.resolve();
+    });
+    expect(mockReplace).toHaveBeenCalledWith('/ai');
+  });
+
+  it('a saved room reads every view through the room route; low resolution is said', async () => {
+    serve({
+      'POST /rooms/photo-sets/': () => Promise.resolve(aiRun({ status: 'queued', output: null })),
+      'POST /rooms/photo-sets': () => Promise.resolve(photoSet(['low_resolution'])),
+    });
+    await openPhoto();
+    expect(screen.getByText('Low resolution. A sharper photo reads better.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Add another view' })).toBeTruthy();
+    await act(async () => {
+      fireEvent.press(screen.getByRole('button', { name: 'Use this photo' }));
+      await Promise.resolve();
+    });
+    await flush();
+    expect(calls('POST', `/rooms/photo-sets/${SET}/reading`)).toHaveLength(1);
+    expect(calls('POST', '/ai/room-analysis')).toHaveLength(0);
+  });
+
+  it('room photos off on the server: the one-photo flow carries on unchanged', async () => {
+    serve();
+    await openPhoto();
+    expect(screen.getByText('This photo works.')).toBeTruthy();
+    expect(screen.queryByText('More views of this room')).toBeNull();
+  });
+
+  const findings = (edits: Record<string, unknown> = {}) => ({
+    run_id: RUN,
+    status: 'done',
+    set_id: SET,
+    photo_file_ids: [FILE, FILE.replace('f1', 'f2')],
+    details: {
+      walls_visible: 'two',
+      openings: [
+        { kind: 'window', confidence: 'high' },
+        { kind: 'door', confidence: 'medium' },
+      ],
+      materials: [{ surface: 'floor', material: 'marble', confidence: 'low' }],
+      furniture: [{ slug: 'sofa', confidence: 'high' }],
+      lighting: [{ slug: 'natural-light', confidence: 'high' }],
+    },
+    edits,
+    provenance: { source: 'photos', photo_count: 2, calibrated: false, measurements: 'none' },
+  });
+  async function openReading(over: Routes) {
+    serve({ 'GET /ai/runs/': () => Promise.resolve(aiRun()), ...over });
+    show(<RoomReading id={RUN} uri="file:///room.jpg" />);
+    await flush(20);
+  }
+
+  it('findings: confidence as words, where it came from, and no measurement anywhere', async () => {
+    await openReading({ 'GET /rooms/readings/': () => Promise.resolve(findings()) });
+    expect(screen.getByRole('header', { name: 'What Tatva noticed' })).toBeTruthy();
+    expect(screen.getByText('Two')).toBeTruthy();
+    expect(screen.getByText('Window · Sure')).toBeTruthy();
+    expect(screen.getByText('Door · Fairly sure')).toBeTruthy();
+    expect(screen.getByText('Floor: marble · Not sure')).toBeTruthy();
+    expect(screen.getByText(/Read from 2 photos\. No size yet/)).toBeTruthy();
+    expect(allText().filter((t) => UNIT.test(t))).toEqual([]);
+    expect(allText().some((t) => t.includes('%'))).toBe(false);
+  });
+
+  it('"Not right?" on walls saves the person’s own answer, shown as edited by you', async () => {
+    await openReading({
+      'GET /rooms/readings/': () => Promise.resolve(findings()),
+      'PATCH /rooms/readings/': () => Promise.resolve(findings({ walls_visible: 'three' })),
+    });
+    await act(async () => {
+      fireEvent.press(screen.getByRole('button', { name: 'Not right? Walls in view' }));
+      await Promise.resolve();
+    });
+    await act(async () => {
+      fireEvent.press(screen.getByRole('button', { name: 'Three' }));
+      await Promise.resolve();
+    });
+    await act(async () => {
+      fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+      await Promise.resolve();
+    });
+    await flush();
+    expect(calls('PATCH', `/rooms/readings/${RUN}`)[0]![1]!.body).toEqual({
+      walls_visible: 'three',
+    });
+    expect(screen.getByText('Three · Edited by you')).toBeTruthy();
+  });
+
+  it('a reading from before EC-008 shows no findings block', async () => {
+    await openReading({
+      'GET /rooms/readings/': () =>
+        Promise.resolve({ ...findings(), details: null, provenance: null }),
+    });
+    expect(screen.queryByText('What Tatva noticed')).toBeNull();
+  });
+});

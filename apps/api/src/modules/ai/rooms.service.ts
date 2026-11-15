@@ -140,6 +140,10 @@ export class RoomPhotosService {
     if (set.photos.length >= sets.max_photos)
       throw new ApiError('INVALID_STATE', { reason: 'full' });
     const [file] = await this.checkedFiles(actor.userId, [fileId], intake);
+    // A photo deleted elsewhere (refused by its check, or by the person) frees its place.
+    await this.db.sql`
+      DELETE FROM room_photo_set_files sf USING files f
+       WHERE sf.set_id = ${id} AND f.id = sf.file_id AND f.deleted_at IS NOT NULL`;
     const used = new Set(set.photos.map((p) => p.position));
     const position = [0, 1, 2, 3, 4].find((p) => !used.has(p))!;
     await this.db.sql`

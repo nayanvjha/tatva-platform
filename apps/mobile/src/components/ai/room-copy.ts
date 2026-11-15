@@ -240,3 +240,66 @@ export function slugName(slug: string): string {
   const words = slug.split('-').join(' ');
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
+
+// ---------------------------------------------------------------------------------------------
+// EC-008 (home design ecosystem Prompt 008): more views, saved while not set up, and findings.
+// Written in this Part (no sheet frame yet); PROPOSED wording.
+
+/** Extra views of the same room on AI-02, and the "saved, not set up" state. */
+export const VIEWS = {
+  title: 'More views of this room',
+  sub: (left: number) =>
+    left === 1
+      ? 'Optional. You can add 1 more photo.'
+      : `Optional. You can add ${left} more photos.`,
+  add: 'Add another view',
+  adding: 'Adding photo',
+  remove: 'Remove this photo',
+  mainView: 'Main view',
+  view: (n: number) => `View ${n}`,
+  lowResolution: 'Low resolution. A sharper photo reads better.',
+  warned: 'Kept with a warning',
+  refused: 'This photo was not added.',
+  failed: "That photo didn't upload. Try again.",
+  savedTitle: 'Your photos are saved',
+  savedMessage:
+    'Reading rooms is not set up yet. Your photos stay in your account, and you can come back to read the room when it is ready.',
+  done: 'Done',
+} as const;
+
+/** The findings block on AI-03. Confidence is a word, never a percentage (D-EC-0804). */
+export const FINDINGS = {
+  title: 'What Tatva noticed',
+  walls: 'Walls in view',
+  openings: 'Doors and windows',
+  materials: 'Surfaces',
+  none: 'None seen',
+  notRight: 'Not right?',
+  editedByYou: 'Edited by you',
+  save: 'Save',
+  cancel: 'Cancel',
+  removeItem: (label: string) => `Remove ${label}`,
+  addOne: (label: string) => `Add a ${label.toLowerCase()}`,
+  lessOne: (label: string) => `One fewer ${label.toLowerCase()}`,
+  confidence: { high: 'Sure', medium: 'Fairly sure', low: 'Not sure' },
+  provenance: (n: number) =>
+    n === 1
+      ? 'Read from 1 photo. No size yet: a photo cannot measure a room.'
+      : `Read from ${n} photos. No size yet: a photo cannot measure a room.`,
+  wallsValue: { one: 'One', two: 'Two', three: 'Three', four: 'Four', unclear: 'Hard to tell' },
+  opening: {
+    door: 'Door',
+    window: 'Window',
+    archway: 'Archway',
+    balcony_door: 'Balcony door',
+    ventilator: 'Ventilator',
+  },
+  surface: {
+    floor: 'Floor',
+    wall: 'Walls',
+    ceiling: 'Ceiling',
+    countertop: 'Countertop',
+    furniture: 'Furniture',
+  },
+  saveFailed: "Couldn't save that. Try again.",
+} as const;
