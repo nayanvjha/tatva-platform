@@ -304,6 +304,19 @@ export default function PlanStudioApp({
           }}
           onUpload={() => setStart('upload')}
           confirmGenerates
+          // BF-050: the option cards replace the wizard hand-off on this screen. Choosing one saves
+          // it as the plan under the draft's id (the conversation and the options move with it)
+          // and opens it, as the wizard did.
+          optionCards={{
+            engine: generatorV2 ? 'v2' : 'v1',
+            onChoose: (draft, option) => {
+              const id = draft.id;
+              void savePlan(id, option.scene);
+              moveDraftToPlan(id);
+              setDraftExists(false);
+              setScreen({ kind: 'editor', id, scene: option.scene, underlayUrl: null });
+            },
+          }}
           onConfirm={(draft) =>
             new Promise<ConfirmOutcome>((settle) => {
               // BF-032 (D-BF-0320): the requirements become a brief and the layouts are made

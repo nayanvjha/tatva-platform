@@ -7,6 +7,7 @@ import {
   type PlanConversationTurn,
   PlanId,
 } from '@tatva/contracts';
+import { type OptionsState, parseOptionsState } from '../options/options-state';
 import { deviceRead, deviceRemove, deviceWrite } from '../store';
 import { RequirementFlowDraft } from './requirement-flow';
 
@@ -38,10 +39,16 @@ export interface ConversationDraft {
    * so a reload resumes at the same question. Optional: a BF-020 draft has none.
    */
   flow?: RequirementFlowDraft;
+  /**
+   * BF-050 (D-BF-0503): the options made from these requirements (or the cannot-fit answer), kept
+   * with the draft; cleared when the requirements change. Damaged options are dropped on read
+   * (the rest of the draft is kept).
+   */
+  options?: OptionsState;
 }
 
 const REQUIRED_KEYS = ['conversation', 'id', 'requirements'];
-const OPTIONAL_KEYS = ['flow', 'locks'];
+const OPTIONAL_KEYS = ['flow', 'locks', 'options'];
 
 // BF-080: the storage under these keys is `store.ts`'s device view: IndexedDB once the store has
 // opened there (the draft in `drafts`, each plan's entry in `design`), localStorage otherwise. The
@@ -87,6 +94,8 @@ export function parseDraft(raw: unknown): ConversationDraft | null {
     requirements: requirements.data,
     ...('locks' in o ? { locks: parseLocks(o.locks) } : {}),
   };
+  const options = 'options' in o ? parseOptionsState(o.options) : null;
+  if (options) draft.options = options;
   if ('flow' in o) {
     const flow = RequirementFlowDraft.safeParse(o.flow);
     if (!flow.success) return null;
@@ -126,21 +135,35 @@ export function appendTurns(
   return { turns: [...conversation.turns, ...turns].slice(-PLAN_CONVERSATION_MAX_TURNS) };
 }
 
-/** The stored value under the plan's key, split into its turns and its locks. */
-function readPlanEntry(planId: string): { conversation: PlanConversation | null; locks: Lock[] } {
+/** The stored value under the plan's key, split into its turns, its locks and (BF-050) its options. */
+function readPlanEntry(planId: string): {
+  conversation: PlanConversation | null;
+  locks: Lock[];
+  options: OptionsState | null;
+} {
   const raw = readJson(conversationKey(planId));
   if (!raw || typeof raw !== 'object' || Array.isArray(raw))
-    return { conversation: null, locks: [] };
-  const { locks, ...rest } = raw as Record<string, unknown>;
+    return { conversation: null, locks: [], options: null };
+  const { locks, options, ...rest } = raw as Record<string, unknown>;
   const parsed = PlanConversation.safeParse(rest);
-  return { conversation: parsed.success ? parsed.data : null, locks: parseLocks(locks) };
+  return {
+    conversation: parsed.success ? parsed.data : null,
+    locks: parseLocks(locks),
+    options: options === undefined ? null : parseOptionsState(options),
+  };
 }
 
-function writePlanEntry(planId: string, conversation: PlanConversation, locks: Lock[]): boolean {
-  return writeJson(
-    conversationKey(planId),
-    locks.length ? { ...conversation, locks } : conversation,
-  );
+function writePlanEntry(
+  planId: string,
+  conversation: PlanConversation,
+  locks: Lock[],
+  options: OptionsState | null = null,
+): boolean {
+  return writeJson(conversationKey(planId), {
+    ...conversation,
+    ...(locks.length ? { locks } : {}),
+    ...(options ? { options } : {}),
+  });
 }
 
 export function readPlanConversation(planId: string): PlanConversation | null {
@@ -149,7 +172,13 @@ export function readPlanConversation(planId: string): PlanConversation | null {
 
 /** Writes the turns; the plan's locks are kept as they are. */
 export function writePlanConversation(planId: string, conversation: PlanConversation): boolean {
-  return writePlanEntry(planId, conversation, readPlanEntry(planId).locks);
+  const e = readPlanEntry(planId);
+  return writePlanEntry(planId, conversation, e.locks, e.options);
+}
+
+/** BF-050: the options kept with the plan after "Choose" (null when none or damaged). */
+export function readPlanOptions(planId: string): OptionsState | null {
+  return readPlanEntry(planId).options;
 }
 
 /** BF-070: the plan's locks (an empty list when there are none or the entry is damaged). */
@@ -159,8 +188,8 @@ export function readPlanLocks(planId: string): Lock[] {
 
 /** BF-070: replaces the plan's locks; the turns are kept as they are. */
 export function writePlanLocks(planId: string, locks: Lock[]): boolean {
-  const { conversation } = readPlanEntry(planId);
-  return writePlanEntry(planId, conversation ?? { turns: [] }, parseLocks(locks));
+  const { conversation, options } = readPlanEntry(planId);
+  return writePlanEntry(planId, conversation ?? { turns: [] }, parseLocks(locks), options);
 }
 
 /**
@@ -171,7 +200,8 @@ export function writePlanLocks(planId: string, locks: Lock[]): boolean {
 export function moveDraftToPlan(planId: string): boolean {
   const draft = readDraft();
   if (!draft || !PlanId.safeParse(planId).success) return false;
-  if (!writePlanEntry(planId, draft.conversation, draft.locks ?? [])) return false;
+  if (!writePlanEntry(planId, draft.conversation, draft.locks ?? [], draft.options ?? null))
+    return false;
   clearDraft();
   return true;
 }

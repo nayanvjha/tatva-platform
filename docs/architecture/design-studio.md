@@ -482,6 +482,16 @@ Relax suggestions reuse BF-042's builder and are kept only when the relaxed inpu
 - **API.** `planEngineDefault(settingOn, APP_ENV)` (`apps/api/src/modules/plans/plan-engine-default.ts`): the setting on gives v2; off gives v2 on local and test servers and v1 on staging and production. Seed 033 is unchanged.
 - **Staging** stays on v1 until the founder asks (SD-15): set `PLAN_GENERATOR_V2=on` on staging web, then, when the API is on, `features.plan_generator_v2` to `{"enabled":true}`.
 
+## 2.7y Option cards and compare (BF-050)
+
+`packages/design/src/plan/options-view.ts` (pure): `optionFacts`, `optionStrengths`, `compareOptions`, `checksStatus`, `vastuSummary`, `optionAlt`, `cannotFitView`, `measureOption`, `OPTION_THRESHOLDS`, `STRENGTH_CANDIDATES`, `CANNOT_FIT_HEADINGS`; `areaAbout` in `display-units.ts` ("about 1,150 sq ft (107 m²)"). `apps/web/src/components/plan-studio/`: `PlanThumb.tsx` (moved from `BriefWizard.tsx`, still re-exported), `options/` (`OptionCards.tsx`, `OptionCard.tsx`, `CompareView.tsx`, `CannotFitCard.tsx`, `options-state.ts`, `copy.ts`, `options.module.css`). Behind `PLAN_STUDIO_SIMPLE=on`; the PS-1 wizard is unchanged.
+
+- **Flow**: "Looks right, make my designs" runs `startDesigns` (BF-032) once in the browser; `ConversationScreen` keeps the answer with the draft (D-BF-0503) and shows the cards in the plan area, or the cannot-fit card. Tatva says "Here are 3 designs for your 3BHK on a 30 by 40 ft plot." in the conversation.
+- **Cards** (D-BF-0501, D-BF-0504): thumbnail, one measured strength, bedrooms, built-up area, checks status, the Vastu line when asked, See it larger, Choose. No score, rule id or engine name. Up to three, in `generateHome`'s order, named Design A, B, C by place.
+- **Compare**: the drawings side by side (stacked on a phone), then `compareOptions` differences over the thresholds (D-BF-0500), or "These designs differ mainly in where the rooms sit; the sizes are similar."
+- **Cannot fit** (D-BF-0505): a heading per cause, one sentence with the engine's numbers in the person's units, the source, relax buttons that change the requirements and run `generateHome` again, Undo, and "Change my answers".
+- **Choose**: saves the option as the plan under the draft's id with `savePlan` once, moves the conversation and options to the plan's key, and opens the editor (Simple mode).
+
 ## 2.8 Switches
 
 | Switch | Where | Default |
