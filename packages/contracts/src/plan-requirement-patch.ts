@@ -130,7 +130,7 @@ export type VastuMode = z.infer<typeof VastuMode>;
 export const RequirementWish = z.string().trim().min(1).max(200);
 
 /**
- * BF-121 (0.86.0, D-BF-1211; REVIEW): the city the plot is in, as the person typed it (free text,
+ * BF-121 (0.88.0, D-BF-1211; REVIEW): the city the plot is in, as the person typed it (free text,
  * at most 60 characters, always with a quote). Shown as plain text, never as markup, and never
  * sent in events. It picks a rule set only through the engine's fixed alias table.
  */
@@ -174,7 +174,7 @@ export const requirementValues = {
   /** The existing five bands; default `unknown` (D-BF-0303). */
   budget: BudgetBand,
   wishes: z.array(RequirementWish).max(10),
-  /** BF-121 (0.86.0): optional, so requirements saved before it still parse. */
+  /** BF-121 (0.88.0): optional, so requirements saved before it still parse. */
   city: RequirementCity.nullable().optional(),
 };
 
