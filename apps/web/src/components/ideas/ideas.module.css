@@ -10,17 +10,17 @@
   list-style: none;
   margin: 0;
   padding: 0;
-  columns: 2 160px;
+  column-count: 2;
   column-gap: var(--tv-space-12);
 }
 @media (min-width: 768px) {
   .grid {
-    columns: 3 220px;
+    column-count: 3;
   }
 }
 @media (min-width: 1280px) {
   .grid {
-    columns: 4 240px;
+    column-count: 4;
   }
 }
 .card {

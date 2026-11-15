@@ -34,7 +34,9 @@ export function bandsFrom(sp: Record<string, string | string[] | undefined>): We
 
 export function feedPath(bands: WebBands, cursor: string | undefined): string {
   const p = new URLSearchParams({ limit: '24' });
-  for (const [k, v] of Object.entries(bands)) if (v) p.set(k, v);
+  if (bands.home_type) p.set('home_type', bands.home_type);
+  if (bands.budget) p.set('budget', bands.budget);
+  if (bands.room_size) p.set('room_size', bands.room_size);
   if (cursor && cursor.length <= 2048) p.set('cursor', cursor);
   return `/ideas?${p.toString()}`;
 }
