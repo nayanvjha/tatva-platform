@@ -47,8 +47,7 @@ function planOf(c: EditFurnitureCase): PlanScene {
   let p = FURNISHED.get(key);
   if (!p) {
     p = planFixture(c.plan);
-    for (const id of c.furnished)
-      p = applyPlanCommands(p, furnishRoom(p, id, 'standard').commands);
+    for (const id of c.furnished) p = applyPlanCommands(p, furnishRoom(p, id, 'standard').commands);
     FURNISHED.set(key, p);
   }
   return p;
