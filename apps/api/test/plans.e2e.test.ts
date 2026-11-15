@@ -1221,6 +1221,52 @@ describe('plan-2 (DS-006)', () => {
       .expect(400);
   });
 
+  it('37. a brief with Vastu followed returns the Vastu component, summary and plan label (BF-192)', async () => {
+    const brief = {
+      ...DEFAULT_BRIEF,
+      bedrooms: 3,
+      bathrooms: 2,
+      plot_width_mm: 12_000,
+      plot_depth_mm: 15_000,
+      extras: ['pooja', 'utility'],
+      facing: 'east',
+      vastu: true,
+    };
+    const res = GeneratePlanResult.parse(
+      (
+        await request(server())
+          .post(`${BASE}/generate`)
+          .set(bearer(ho.token))
+          .send({ brief, engine: 'v2' })
+          .expect(200)
+      ).body,
+    );
+    expect(res.refused).toBeNull();
+    expect(res.variants.length).toBeGreaterThanOrEqual(1);
+    for (const v of res.variants) {
+      expect(v.components!.find((c) => c.key === 'vastu')!.weight).toBe(25);
+      expect(v.vastu?.mode).toBe('follow');
+      expect(v.vastu?.label).toBeTruthy();
+      expect(v.vastu_summary).toBeTruthy();
+      expect(v.vastu_summary).not.toMatch(/100%|compliant|violation|must/i);
+      expect((v.vastu_conflicts ?? []).length).toBeLessThanOrEqual(3);
+    }
+    // Off: no Vastu component, and the summary says Vastu was not used.
+    const off = GeneratePlanResult.parse(
+      (
+        await request(server())
+          .post(`${BASE}/generate`)
+          .set(bearer(ho.token))
+          .send({ brief: { ...brief, vastu: false }, engine: 'v2' })
+          .expect(200)
+      ).body,
+    );
+    for (const v of off.variants) {
+      expect(v.components!.some((c) => c.key === 'vastu')).toBe(false);
+      expect(v.vastu_summary).toBe('Not evaluated: you chose not to use Vastu.');
+    }
+  });
+
   it('14. a stored row that parses as neither version is a 500 that leaks no scene content', async () => {
     const plan = PlanDetail.parse((await create(room()).expect(201)).body);
     await h.db.sql`
