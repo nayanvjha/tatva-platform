@@ -1,9 +1,10 @@
-import { HomeRequirements } from '@tatva/contracts';
+import { HomeRequirements, PlanToolCall } from '@tatva/contracts';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { numbersIn } from '../brief-draft';
 import { emptyRequirements } from '../requirements';
 import { HOME_ASSUMED_LINE, readRequirementsByGrammar } from './read-requirements';
+import { EDIT_SUGGESTION_BIGGER_LIVING, readRegenerate } from './read-regenerate';
 
 /** BF-031: the beginner reader (D-BF-0310 to D-BF-0314). */
 
@@ -421,5 +422,71 @@ describe('invented numbers (property)', () => {
       }),
       { seed: 3031, numRuns: 300 },
     );
+  });
+});
+
+// BF-051 (item 8): sentences for new designs, once designs exist (`read-regenerate.ts`).
+describe('readRegenerate (BF-051)', () => {
+  const regen = (text: string) => {
+    const r = readRegenerate(text);
+    if (r?.kind !== 'regenerate') throw new Error(`"${text}" was not read as new designs`);
+    const call = r.calls[r.calls.length - 1]!;
+    if (call.name !== 'regenerate') throw new Error('the last call is not regenerate');
+    return { r, args: call.args };
+  };
+  it.each([
+    ['show me another design', []],
+    ['another option', []],
+    ['dusra design dikhao', []],
+    ['aur options', []],
+    ['दूसरा डिज़ाइन दिखाओ', []],
+    ['a more affordable option', ['lower_cost']],
+    ['something cheaper', ['lower_cost']],
+    ['kam kharche wala', ['lower_cost']],
+    ['कम खर्चे वाला', ['lower_cost']],
+    ['a design with a bigger living room', ['bigger_living']],
+    ['more light', ['more_light']],
+    ['more storage', ['more_storage']],
+    ['more privacy for bedrooms', ['bedroom_privacy']],
+    ['follow Vastu', ['vastu']],
+  ])('"%s" is a regenerate with %j, quoted, with no variation', (text, prefer) => {
+    const { r, args } = regen(text);
+    expect(args.prefer).toEqual(prefer);
+    expect(args.keep).toEqual([]);
+    expect(args.variation).toBeUndefined();
+    expect(args.quote).toBe(text);
+    expect(r.calls).toHaveLength(1);
+    expect(PlanToolCall.safeParse(r.calls[0]).success).toBe(true);
+  });
+
+  it('"keep the pooja room and show me others" is an add_lock, then a regenerate', () => {
+    const { r } = regen('keep the pooja room and show me others');
+    expect(r.calls.map((c) => c.name)).toEqual(['add_lock', 'regenerate']);
+    expect(r.calls[0]).toEqual({
+      name: 'add_lock',
+      args: { what: { type: 'pooja' }, quote: 'keep the pooja room' },
+    });
+    for (const c of r.calls) expect(PlanToolCall.safeParse(c).success).toBe(true);
+    const hi = regen('pooja room rakho aur dusra design dikhao');
+    expect(hi.r.calls[0]).toEqual({
+      name: 'add_lock',
+      args: { what: { type: 'pooja' }, quote: 'pooja room rakho' },
+    });
+  });
+
+  it('"make the living room bigger" is an edit, not a regenerate, with the suggestion', () => {
+    expect(readRegenerate('Make the living room bigger')).toEqual({
+      kind: 'edit',
+      suggestion: EDIT_SUGGESTION_BIGGER_LIVING,
+    });
+    expect(EDIT_SUGGESTION_BIGGER_LIVING).toBe('Show designs with a bigger living room');
+    // The suggestion, sent back as words, is read as new designs.
+    expect(regen(EDIT_SUGGESTION_BIGGER_LIVING).args.prefer).toEqual(['bigger_living']);
+  });
+
+  it('requirements and a keep alone are not new designs', () => {
+    expect(readRegenerate('3 bedrooms on a 30 by 40 plot')).toBeNull();
+    expect(readRegenerate('keep the pooja room')).toBeNull();
+    expect(readRegenerate('')).toBeNull();
   });
 });

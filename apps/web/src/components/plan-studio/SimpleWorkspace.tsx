@@ -18,6 +18,7 @@ import { ruleInterpret, startRequirements } from './conversation/interpret';
 import { emptyFlow, type RequirementFlowDraft } from './conversation/requirement-flow';
 import type { Units } from './format';
 import { Modal } from './Modal';
+import { RegeneratePanel } from './options/RegeneratePanel';
 import type { PlanMode } from './prefs';
 import type { ProjectMenuEntry } from './ProjectMenu';
 import { SimpleTopBar, type SimpleView } from './SimpleTopBar';
@@ -76,6 +77,7 @@ export function SimpleWorkspace({
   onReadList,
   onZoom,
   onFit,
+  onReplacePlan,
   onNewDesign,
   extraMenuEntries = [],
   before,
@@ -116,6 +118,8 @@ export function SimpleWorkspace({
   onReadList: () => void;
   onZoom: (factor: number) => void;
   onFit: () => void;
+  /** BF-051: a design chosen from "Show me other designs" replaces the plan (one undo step). */
+  onReplacePlan: (scene: PlanScene) => void;
   /** "Start a new design" confirmed: back to Home (this design stays saved). */
   onNewDesign: () => void;
   /** BF-080's entries, between "Rename" and "Start a new design". */
@@ -214,6 +218,8 @@ export function SimpleWorkspace({
               </span>
             ) : null}
           </div>
+          {/* BF-051: "Show me other designs" under the plan bar. */}
+          <RegeneratePanel planId={planId} plan={doc} onReplace={onReplacePlan} />
         </main>
         <Conversation
           turns={turns}

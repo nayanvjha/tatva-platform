@@ -83,7 +83,14 @@ import type { VastuConflict } from '../vastu/conflicts';
 import type { VastuEngineVersion } from '../vastu/types';
 import { simpleUnits } from '../display-units';
 import type { VastuComponentInput } from './score';
-import { type Frame, makeFrame, toWorld, V2_STRATEGIES, type StrategyKey } from './zoning';
+import {
+  combinedCap,
+  type Frame,
+  makeFrame,
+  toWorld,
+  V2_STRATEGIES,
+  type StrategyKey,
+} from './zoning';
 import {
   DISTINCT_MIN,
   type GenerateV2Input,
@@ -220,7 +227,7 @@ const fmtM2 = (mm2: number) =>
   `${(mm2 / 1_000_000).toLocaleString('en-IN', { maximumFractionDigits: 1 })} m²`;
 
 /** The seed: as v2's (`seedFor`), from the whole brief, floors included. */
-function seedOf(input: GenerateV2Input): number {
+function seedOf(input: GenerateV2Input, variation?: number): number {
   // BF-192 (D-BF-1924): as `seedFor`, the Vastu switch and mode are left out.
   const { vastu_mode: _mode, ...b } = input.brief;
   const brief = {
@@ -236,7 +243,14 @@ function seedOf(input: GenerateV2Input): number {
         road_edges: [...input.site.road_edges].sort((a, c) => a.edge_index - c.edge_index),
       }
     : null;
-  return hash32(canonicalJson({ brief, site, engine: 'v2-mf' }));
+  // BF-051 (D-BF-0512): a variation is folded in only when present and above 0.
+  return hash32(
+    canonicalJson(
+      variation && variation > 0
+        ? { brief, site, engine: 'v2-mf', variation }
+        : { brief, site, engine: 'v2-mf' },
+    ),
+  );
 }
 
 /** The smallest floor area a floor's rooms need (as v1's `briefAreaNeed`: room minimums plus a
@@ -1049,6 +1063,12 @@ export interface GenerateMFOptions {
   vastuEngine?: VastuEngineVersion;
   /** BF-192 tuning only: other mode weights (D-BF-1921). */
   vastuWeights?: Partial<Record<'follow' | 'practical', number>>;
+  /** BF-051: as `GenerateV2Options.variation`. */
+  variation?: number;
+  /** BF-051: as `GenerateV2Options.keepOutline` (every floor uses the one frame). */
+  keepOutline?: readonly Point[] | null;
+  /** BF-051: as `GenerateV2Options.footprintCapMm2`. */
+  footprintCapMm2?: number | null;
 }
 
 /**
@@ -1092,7 +1112,15 @@ export function generatePlansMultiFloor(
     brief,
     site,
     env,
-    allow && allow.limiting !== 'envelope' ? allow.allowed_mm2 : null,
+    combinedCap(
+      allow && allow.limiting !== 'envelope' ? allow.allowed_mm2 : null,
+      options.footprintCapMm2,
+    ),
+    undefined,
+    {
+      ...(options.keepOutline ? { outline: options.keepOutline } : {}),
+      ...(options.footprintCapMm2 ? { capWithoutSite: true } : {}),
+    },
   );
   if ('error' in frame) return refuse(frame.error, 'Lower the setbacks, or choose a larger plot.');
   if (!isAxisRect(frame.poly))
@@ -1141,7 +1169,7 @@ export function generatePlansMultiFloor(
         'Choose fewer floors or fewer rooms.',
       );
   }
-  const seed = seedOf({ brief, site });
+  const seed = seedOf({ brief, site }, options.variation);
   const name = multiFloorName(brief);
   const kinds: CoreKind[] =
     brief.stair === 'external'

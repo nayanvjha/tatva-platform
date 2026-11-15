@@ -5,7 +5,13 @@ import {
   PLAN_CONVERSATION_MAX_TURNS,
   type PlanConversationTurn,
 } from '@tatva/contracts';
-import { cannotFitView, type RelaxSuggestion } from '@tatva/design';
+import {
+  cannotFitView,
+  type RegenerateResult,
+  type RelaxSuggestion,
+  regenerateHome,
+} from '@tatva/design';
+import type { InterpretResult, RegeneratePreference } from '@tatva/contracts';
 import { ArrowLeft } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { HONESTY_LABELS } from '../honesty';
@@ -25,6 +31,8 @@ import {
   tatvaTurn,
 } from '../options/options-state';
 import optionStyles from '../options/options.module.css';
+import { RegenerateBar } from '../options/RegenerateBar';
+import { emptyRegenerate, nextVariation } from '../options/regenerate-state';
 import type { PlanMode } from '../prefs';
 import studio from '../studio.module.css';
 import {
@@ -36,7 +44,7 @@ import {
 import { CONV_COPY as C } from './copy';
 import styles from './conversation.module.css';
 import { type ConversationDraft, appendTurns, writeDraft } from './draft-store';
-import { noLayoutsText, startDesigns } from './generate-from-requirements';
+import { designBrief, noLayoutsText, startDesigns } from './generate-from-requirements';
 import { type Interpret, ruleInterpret, startRequirements } from './interpret';
 import { emptyFlow } from './requirement-flow';
 
@@ -110,7 +118,7 @@ export function ConversationScreen({
       !('options' in change) &&
       next.options.requirementsHash !== requirementsHash(next.requirements)
     ) {
-      const { options: _gone, ...rest } = next;
+      const { options: _gone, regenerate: _regen, ...rest } = next;
       next = rest;
       setStale(true);
     }
@@ -207,6 +215,73 @@ export function ConversationScreen({
     void run([personTurn(fill(OC['options.undone'], { change: last.change }))]);
   };
 
+  /**
+   * BF-051: new designs on this screen (no design chosen yet, so no current card and no locks):
+   * the next variation with the chosen preferences, through `regenerateHome`. The new set
+   * replaces the cards; an answer with no new design is said in the conversation and the cards
+   * stay as they were.
+   */
+  const regenerate = (prefer: RegeneratePreference[], extraTurns: PlanConversationTurn[] = []) => {
+    const d = latest.current;
+    const req = d.requirements;
+    if (!req || !optionCards) return;
+    const b = designBrief(req);
+    if (!b.ok) return;
+    const last = d.regenerate ?? emptyRegenerate();
+    const variation = nextVariation(last.variation);
+    setWorking(true);
+    setFailed(false);
+    window.setTimeout(() => {
+      let r: RegenerateResult | null = null;
+      try {
+        r = regenerateHome(
+          { requirements: req, plan: null, locks: [], brief: b.brief },
+          { keep: [], prefer, variation },
+        );
+      } catch {
+        r = null;
+      }
+      setWorking(false);
+      const regen = { variation, prefer, lastResult: null };
+      if (r && r.ok) {
+        const state = optionsFromHome(r, requirementsHash(req));
+        if (state) {
+          save({
+            options: state,
+            regenerate: regen,
+            conversation: appendTurns(latest.current.conversation, [
+              ...extraTurns,
+              tatvaTurn(optionsTurnText(state.list?.length ?? 0, req)),
+            ]),
+          });
+          askSheet('peek');
+          return;
+        }
+      }
+      let say: string = OC['regen.error'];
+      if (r && !r.ok && r.kind === 'no_layouts' && 'cannot_fit' in r.home) {
+        const v = cannotFitView(r.home.cannot_fit, req.units);
+        say = `${r.cause_preference === 'lower_cost' ? `${OC['regen.lower_cost_cause']} ` : ''}${v.heading}. ${v.sentence}`;
+      } else if (r && !r.ok && (r.kind === 'blocked' || r.kind === 'refused')) say = r.message;
+      else if (r && !r.ok && r.kind === 'question') say = r.question;
+      save({
+        regenerate: regen,
+        conversation: appendTurns(latest.current.conversation, [...extraTurns, tatvaTurn(say)]),
+      });
+    }, 0);
+  };
+
+  /** BF-051: a typed request for new designs (`regenerate`, with any `add_lock` first). */
+  const onCommands = (result: Extract<InterpretResult, { kind: 'commands' }>) => {
+    const call = result.commands.find((c) => c.name === 'regenerate');
+    if (!call || call.name !== 'regenerate') return;
+    // No design is chosen on this screen yet, so there is no room to keep.
+    const keep = result.commands.some((c) => c.name === 'add_lock')
+      ? [tatvaTurn(OC['regen.keep_needs_plan'])]
+      : [];
+    regenerate(call.args.prefer, keep);
+  };
+
   /** "Change my answers": the conversation's card, with focus on its first "Change" button. */
   const changeAnswers = () => {
     askSheet('full');
@@ -269,7 +344,7 @@ export function ConversationScreen({
       return (
         <>
           <OptionCards
-            key={`${opts.requirementsHash}-${opts.list.map((o) => o.key).join('')}`}
+            key={`${opts.requirementsHash}-${draft.regenerate?.variation ?? 0}-${opts.list.map((o) => o.key).join('')}`}
             options={opts.list}
             units={units}
             requirements={draft.requirements}
@@ -330,7 +405,7 @@ export function ConversationScreen({
             save({ conversation: { turns: turns.slice(-PLAN_CONVERSATION_MAX_TURNS) } })
           }
           interpret={interpret}
-          context={{ requirements }}
+          context={{ requirements, designs: !!opts?.list?.length }}
           layout={layout}
           mode={mode}
           hasPlan={!!opts?.list?.length}
@@ -342,6 +417,21 @@ export function ConversationScreen({
           onConfirm={optionCards ? confirmHere : () => onConfirm(latest.current)}
           confirmGenerates={confirmGenerates}
           sheetRequest={sheetRequest}
+          onCommands={optionCards ? onCommands : undefined}
+          belowComposer={
+            // BF-051: under the input on a laptop, in the bottom sheet on a phone.
+            optionCards && opts?.list?.length ? (
+              <RegenerateBar
+                prefer={draft.regenerate?.prefer ?? []}
+                onPrefer={(prefer) =>
+                  save({ regenerate: { ...(draft.regenerate ?? emptyRegenerate()), prefer } })
+                }
+                onRun={() => regenerate(draft.regenerate?.prefer ?? [])}
+                kept={[]}
+                busy={working}
+              />
+            ) : null
+          }
         />
       </div>
     </>

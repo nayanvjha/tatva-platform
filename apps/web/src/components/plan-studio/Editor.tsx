@@ -1458,6 +1458,8 @@ export function Editor({
         onReadList={openOutline}
         onZoom={(factor) => setZoomRequest((z) => ({ n: z.n + 1, factor }))}
         onFit={() => setFitKey((x) => x + 1)}
+        // BF-051: "Show me other designs" under the plan; choosing one is one undoable step.
+        onReplacePlan={(scene) => setHistory((h) => pushPlan(h, scene))}
         onNewDesign={onExit}
         extraMenuEntries={projectEntries}
         before={skipLinks}

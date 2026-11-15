@@ -1,4 +1,5 @@
 import type { PlanBrief, PlanFinding, PlanScene, PlanSite } from '@tatva/contracts';
+import type { Point } from '../../geometry';
 import { analysePlan } from '../analyse';
 import type { GenerationStage } from '../generate';
 import { planNameForBrief } from '../generate';
@@ -49,7 +50,14 @@ import {
 import type { VastuConflict } from '../vastu/conflicts';
 import type { VastuEngineVersion } from '../vastu/types';
 import { simpleUnits } from '../display-units';
-import { type Frame, makeFrame, V2_STRATEGIES, type StrategyKey, toWorld } from './zoning';
+import {
+  combinedCap,
+  type Frame,
+  makeFrame,
+  V2_STRATEGIES,
+  type StrategyKey,
+  toWorld,
+} from './zoning';
 import { isAxisRect } from './geom';
 import { parkingCarsOf, PARKING_ROOM_ID } from '../india';
 import { carveRects, porchRect, type PorchSide } from './porch';
@@ -70,6 +78,10 @@ export {
   minFrameWidth,
   shrinkFrame,
   type FrameCap,
+  combinedCap,
+  type FrameOverride,
+  KEPT_OUTLINE_OVER_CAP,
+  KEPT_OUTLINE_UNUSABLE,
   V2_STRATEGIES,
   topFacingFor,
   zoneRooms,
@@ -125,6 +137,13 @@ export interface GenerateV2Options {
   vastuEngine?: VastuEngineVersion;
   /** BF-192 tuning only: other mode weights (D-BF-1921). */
   vastuWeights?: Partial<Record<'follow' | 'practical', number>>;
+  /** BF-051: another repeatable set of layouts (1 to 50). Absent or 0: the seed, and so the
+   * output, is byte-identical to before (D-BF-0512). */
+  variation?: number;
+  /** BF-051: the outer walls to keep (an `outer_walls` lock), world mm (`FrameOverride`). */
+  keepOutline?: readonly Point[] | null;
+  /** BF-051: a footprint cap (outer area, mm²) on top of the plot's own (`lower_cost`). */
+  footprintCapMm2?: number | null;
 }
 
 /** BF-043: the hook as the finish step reads it. */
@@ -177,6 +196,10 @@ export function ruleCapRefusal(cf: CannotFit): { reason: string; suggestion: str
   };
 }
 
+/** BF-051: the refusal when the `lower_cost` footprint cap leaves too little room. */
+export const SMALLER_HOME_TOO_SMALL =
+  'A smaller home than this does not fit these rooms at their minimum sizes.';
+
 export const TOO_LONG = 'This took too long; try fewer rooms or a simpler plot.';
 /** Least share of room pairs whose touching differs for two variants to count as distinct
  * (proposal, measured on the benchmark: D-DS-160). */
@@ -201,7 +224,7 @@ export function touchingPairs(shared: ReadonlyMap<string, number>): Set<string> 
  * BF-192 (D-BF-1924): the Vastu switch and mode are left out, so follow, practical and off sample
  * the same layouts and differ only in how they rank them; a brief with Vastu off hashes exactly as
  * before. */
-export function seedFor(input: GenerateV2Input): number {
+export function seedFor(input: GenerateV2Input, variation?: number): number {
   const { vastu_mode: _mode, ...rest } = input.brief;
   const brief = {
     ...rest,
@@ -215,7 +238,10 @@ export function seedFor(input: GenerateV2Input): number {
         road_edges: [...input.site.road_edges].sort((a, b) => a.edge_index - b.edge_index),
       }
     : null;
-  return hash32(canonicalJson({ brief, site }));
+  // BF-051 (D-BF-0512): a variation is folded in only when present and above 0.
+  return hash32(
+    canonicalJson(variation && variation > 0 ? { brief, site, variation } : { brief, site }),
+  );
 }
 
 function entranceSegments(frame: Frame) {
@@ -378,13 +404,26 @@ export function generatePlansV2(
     brief,
     site,
     env,
-    fp && fp.limiting !== 'envelope' ? fp.allowed_mm2 : null,
+    combinedCap(fp && fp.limiting !== 'envelope' ? fp.allowed_mm2 : null, options.footprintCapMm2),
+    undefined,
+    {
+      ...(options.keepOutline ? { outline: options.keepOutline } : {}),
+      ...(options.footprintCapMm2 ? { capWithoutSite: true } : {}),
+    },
   );
   if ('error' in frame)
     return {
       ok: false,
       reason: frame.error,
       suggestion: 'Lower the setbacks, or choose a larger plot.',
+      problems: [],
+    };
+  // BF-051: a caller's cap with no site, still over once shrunk: the rooms do not fit it.
+  if (!site && frame.cap?.over)
+    return {
+      ok: false,
+      reason: SMALLER_HOME_TOO_SMALL,
+      suggestion: 'Ask for designs without "a more affordable option", or choose fewer rooms.',
       problems: [],
     };
   if (site && env && frame.cap) {
@@ -402,7 +441,7 @@ export function generatePlansV2(
     ? netAwareProgramme(buildProgramme(brief), options.netAllowanceMm ?? NET_ALLOWANCE_MM)
     : buildProgramme(brief);
   const adj = buildAdjacency(p);
-  const seed = seedFor({ brief, site });
+  const seed = seedFor({ brief, site }, options.variation);
   const accessRooms: AccessRoom[] = [
     ...p.rooms.map((r) => ({
       id: r.id,

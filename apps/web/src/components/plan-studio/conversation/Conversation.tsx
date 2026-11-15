@@ -15,7 +15,7 @@ import {
   type PlannedQuestion,
 } from '@tatva/design';
 import { CircleAlert, MessageCircle, X } from 'lucide-react';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createAnnouncer } from '../a11y/announce';
 import { LiveRegions } from '../a11y/LiveRegions';
 import type { PlanMode } from '../prefs';
@@ -115,6 +115,8 @@ export function Conversation({
   confirmGenerates = false,
   sheetRequest = null,
   initialDrawerOpen = true,
+  onCommands,
+  belowComposer = null,
 }: {
   turns: readonly PlanConversationTurn[];
   onTurns: (turns: PlanConversationTurn[]) => void;
@@ -148,6 +150,13 @@ export function Conversation({
   sheetRequest?: { height: SheetHeight; key: number } | null;
   /** BF-060: the simple workspace opens with the tablet drawer closed ("Talk to Tatva" opens it). */
   initialDrawerOpen?: boolean;
+  /**
+   * BF-051: a `commands` result (for example `regenerate` from "show me another design") goes to
+   * the caller after Tatva's reply is shown; the conversation then waits for the next sentence.
+   */
+  onCommands?: (result: Extract<InterpretResult, { kind: 'commands' }>, words: string) => void;
+  /** BF-051: shown under the input (the regenerate chips on the option cards screen). */
+  belowComposer?: ReactNode;
 }) {
   const [machine, setMachine] = useState<TurnState>(() => initialState ?? initialTurnState());
   const machineRef = useRef(machine);
@@ -322,6 +331,14 @@ export function Conversation({
           dispatch({ type: 'result', kind: result.kind, seq });
           announcer.say(cardAnnouncement(lines));
           advance(req, f, [...turnsRef.current, person, tatvaTurn(linesToText(lines), result)]);
+          return;
+        }
+        if (result.kind === 'commands' && onCommands) {
+          commit({ turns: [...turnsRef.current, person, tatvaTurn(result.summary, result)] });
+          dispatch({ type: 'result', kind: result.kind, seq });
+          dispatch({ type: 'applied' });
+          announcer.say(result.summary);
+          onCommands(result, words);
           return;
         }
         const reply = replyText(result, words, before);
@@ -904,6 +921,7 @@ export function Conversation({
         busy={busy}
         fieldRef={fieldRef}
       />
+      {layout === 'sheet' && sheet === 'peek' ? null : belowComposer}
       <LiveRegions announcer={announcer} />
     </section>
   );
