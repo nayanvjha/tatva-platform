@@ -476,8 +476,9 @@ export function SimpleWorkspace({
           {/* The pill comes first, so the Tab order is top bar, pill, plan, conversation. */}
           <div className={styles.hud}>
             <ChecksPill view={checks} onOpen={() => setChecksOpen(true)} />
-            {/* BF-100 (section 7 item 12): above the plan on a laptop (above the sheet on a phone). */}
-            {view2d && !phone ? see3d : null}
+            {/* BF-100 (section 7 item 12): under the pill, above the plan (a phone too: a floating
+                button at the bottom could sit over the pill when the plan is short). */}
+            {view2d ? see3d : null}
             {hasRooms ? null : (
               <p className={styles.wsEmpty} role="status">
                 {WS_COPY['ws.empty']}
@@ -489,9 +490,6 @@ export function SimpleWorkspace({
           {/* BF-061: after the plan in the Tab order; on a phone it is in the sheet instead. */}
           {phone ? null : card('float')}
           {overlays}
-          {phone && view2d && sheetNow !== 'full' ? (
-            <div className={styles.wsSee3d}>{see3d}</div>
-          ) : null}
           {phone ? (
             // BF-062: zoom for people who cannot pinch, at the plan's bottom-right above the peek.
             view2d && sheetNow !== 'full' ? (

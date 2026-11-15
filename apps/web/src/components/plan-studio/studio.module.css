@@ -3584,7 +3584,6 @@
 }
 
 .v3Group .btn,
-.wsSee3d .btn,
 .hud [data-testid='see-3d'],
 .v3Message .btn {
   min-height: var(--tv-target-min);
@@ -3628,14 +3627,6 @@
 
 .wsPhone .v3Controls {
   bottom: calc(var(--ws-sheet-over, 0px) + var(--tv-space-12));
-}
-
-/* "See my home in 3D" above the phone sheet, at the plan's bottom-left. */
-.wsSee3d {
-  position: absolute;
-  left: var(--tv-space-12);
-  bottom: calc(var(--ws-sheet-over, 0px) + var(--tv-space-12));
-  z-index: 1;
 }
 
 .v3Message {
