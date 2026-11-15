@@ -1,0 +1,295 @@
+import type { PlanFurniture, PlanScene } from '@tatva/contracts';
+import { bounds, overlaps, type Point, pointInPolygon, rotatePoint } from '../../geometry';
+import { analysePlan, type PlanAnalysis, signedArea } from '../analyse';
+import { PlanCommandError } from '../errors';
+import { nextPlanId } from '../model';
+import {
+  furnitureBlocksFloor,
+  doorSweeps,
+  furnitureFootprint,
+  insideRoom,
+  roomAt,
+} from './clearance';
+import { genericFurniture, type GenericFurnitureItem } from './generic';
+
+/**
+ * BF-090 furniture commands (D-BF-0904; REVIEW). Each runs through `applyPlanCommand`, so it is
+ * one undo step and the furniture layer's lock applies. Locks: only a furniture lock refuses, that
+ * is the piece's own `locked` flag (BF-070 has no furniture lock kind; a room lock never blocks
+ * furniture inside that room). A refused command throws `FurnitureCommandError` with a reason and
+ * leaves the plan unchanged.
+ */
+export type FurnitureCommand =
+  | {
+      type: 'add_furniture';
+      /** A `GENERIC_FURNITURE` key. */
+      key: string;
+      room_id: string;
+      id?: string;
+      /** A position the engine worked out before (a preview); otherwise the engine places it. */
+      at?: { x_mm: number; y_mm: number; rotation_deg: number };
+    }
+  | {
+      type: 'move_furniture';
+      id: string;
+      /** An absolute centre, or a relative step (`by`). */
+      to?: { x_mm: number; y_mm: number };
+      by?: { dx_mm: number; dy_mm: number };
+    }
+  | { type: 'rotate_furniture'; id: string; rotation_deg: 0 | 90 | 180 | 270 }
+  | { type: 'remove_furniture'; id: string };
+
+export const FURNITURE_COMMAND_TYPES = [
+  'add_furniture',
+  'move_furniture',
+  'rotate_furniture',
+  'remove_furniture',
+] as const;
+
+export type FurnitureFailReason = 'no_space' | 'no_room' | 'locked' | 'unknown';
+
+/** The words shown when a piece is locked. */
+export const FURNITURE_LOCKED_MESSAGE = 'This piece is locked. Unlock it first.';
+
+export interface FurnitureFailDetails {
+  room_name?: string;
+  label?: string;
+  width_mm?: number;
+  depth_mm?: number;
+}
+
+export class FurnitureCommandError extends PlanCommandError {
+  readonly reason: FurnitureFailReason;
+  readonly details: FurnitureFailDetails;
+  constructor(reason: FurnitureFailReason, message: string, details: FurnitureFailDetails = {}) {
+    super(message);
+    this.name = 'FurnitureCommandError';
+    this.reason = reason;
+    this.details = details;
+  }
+}
+
+/** The step a keyboard arrow moves a piece (the plan's snap step, 50 mm; a Tatva choice). */
+export const FURNITURE_SNAP_MM = 50;
+
+const RIGHT_ANGLES = [0, 90, 180, 270] as const;
+
+function needPiece(plan: PlanScene, id: string): PlanFurniture {
+  const f = plan.furniture.find((x) => x.id === id);
+  if (!f) throw new FurnitureCommandError('unknown', `No piece ${id}.`);
+  if (f.locked) throw new FurnitureCommandError('locked', FURNITURE_LOCKED_MESSAGE);
+  return f;
+}
+
+/** The plain message for a room with no free floor for a piece (mm; the screen uses the
+ * person's units from the details). */
+export function noSpaceMessage(
+  roomName: string,
+  item: Pick<GenericFurnitureItem, 'label' | 'width_mm' | 'depth_mm'>,
+) {
+  return `There is not enough free floor in ${roomName} for a ${item.label}. It needs ${item.width_mm} x ${item.depth_mm} mm plus walking space.`;
+}
+
+/** A new placement record for a generic piece. */
+export function genericPiece(
+  item: GenericFurnitureItem,
+  id: string,
+  levelId: string,
+  at: { x_mm: number; y_mm: number; rotation_deg: number },
+): PlanFurniture {
+  return {
+    id,
+    level_id: levelId,
+    item: { kind: 'generic', ref: item.key, variant_ref: null, label: item.label },
+    category: item.category,
+    x_mm: Math.round(at.x_mm),
+    y_mm: Math.round(at.y_mm),
+    rotation_deg: at.rotation_deg,
+    size: {
+      width_mm: item.width_mm,
+      depth_mm: item.depth_mm,
+      height_mm: item.height_mm,
+      source: 'generic_standard',
+      note: null,
+    },
+    elevation_mm: 0,
+    front_access: item.front_access,
+    floor_layer: false,
+    layer_id: null,
+    locked: false,
+  };
+}
+
+export type FurniturePlacement =
+  | { ok: true; x_mm: number; y_mm: number; rotation_deg: number }
+  | { ok: false; reason: 'no_space' | 'no_room'; message: string; details: FurnitureFailDetails };
+
+/**
+ * Where a piece goes in a room (sub-task 9): against the longest free wall first (the room's floor
+ * edges that run along the plan axes, longest first), its back to the wall and its front facing
+ * into the room, at the first position along the wall (in 50 mm steps) where the footprint is
+ * inside the room and clear of other floor-standing pieces and of door sweeps.
+ */
+export function placeFurniture(
+  plan: PlanScene,
+  item: GenericFurnitureItem,
+  roomId: string,
+  analysis?: PlanAnalysis,
+): FurniturePlacement {
+  const room = plan.rooms.find((r) => r.id === roomId);
+  if (!room)
+    return {
+      ok: false,
+      reason: 'no_room',
+      message: 'Choose a room first.',
+      details: { label: item.label },
+    };
+  const an = analysis ?? analysePlan(plan, room.level_id);
+  const g = an.rooms.find((x) => x.room.id === roomId);
+  const floor = g && (g.inner_polygon.length >= 3 ? g.inner_polygon : g.polygon);
+  const details = {
+    room_name: room.name,
+    label: item.label,
+    width_mm: item.width_mm,
+    depth_mm: item.depth_mm,
+  };
+  if (!g || !floor || floor.length < 3)
+    return {
+      ok: false,
+      reason: 'no_room',
+      message: `${room.name} is not closed by walls, so Tatva cannot place furniture in it yet.`,
+      details,
+    };
+  const others = plan.furniture
+    .filter((f) => f.level_id === room.level_id && furnitureBlocksFloor(f))
+    .map(furnitureFootprint);
+  const sweeps = doorSweeps(an).map((s) => s.poly);
+  const ccw = signedArea(floor) > 0;
+  const edges = floor
+    .map((p, i) => {
+      const q = floor[(i + 1) % floor.length]!;
+      return { p, q, len: Math.hypot(q.x - p.x, q.y - p.y), i };
+    })
+    .filter((e) => e.len >= item.width_mm)
+    .sort((a, b) => b.len - a.len || a.i - b.i);
+  for (const e of edges) {
+    const u = { x: (e.q.x - e.p.x) / e.len, y: (e.q.y - e.p.y) / e.len };
+    // Inward normal: left of the edge on a counter-clockwise ring (y down flips the sense).
+    let n: Point = ccw ? { x: -u.y, y: u.x } : { x: u.y, y: -u.x };
+    const mid = { x: (e.p.x + e.q.x) / 2 + n.x * 5, y: (e.p.y + e.q.y) / 2 + n.y * 5 };
+    if (!pointInPolygon(mid, floor)) n = { x: -n.x, y: -n.y };
+    const rot = RIGHT_ANGLES.find((a) => {
+      const front = rotatePoint({ x: 0, y: 1 }, a);
+      return Math.abs(front.x - n.x) < 1e-6 && Math.abs(front.y - n.y) < 1e-6;
+    });
+    if (rot === undefined) continue;
+    for (let t = item.width_mm / 2; t <= e.len - item.width_mm / 2 + 0.5; t += FURNITURE_SNAP_MM) {
+      const c = {
+        x_mm: e.p.x + u.x * t + n.x * (item.depth_mm / 2),
+        y_mm: e.p.y + u.y * t + n.y * (item.depth_mm / 2),
+        rotation_deg: rot,
+      };
+      const poly = furnitureFootprint({
+        ...c,
+        size: { width_mm: item.width_mm, depth_mm: item.depth_mm },
+      });
+      if (!insideRoom(poly, g)) continue;
+      if (others.some((o) => overlaps(poly, o))) continue;
+      if (sweeps.some((s) => overlaps(poly, s))) continue;
+      return { ok: true, x_mm: Math.round(c.x_mm), y_mm: Math.round(c.y_mm), rotation_deg: rot };
+    }
+  }
+  return { ok: false, reason: 'no_space', message: noSpaceMessage(room.name, item), details };
+}
+
+/** True when the piece stands fully inside one room's floor. */
+function insideSomeRoom(plan: PlanScene, f: PlanFurniture, an?: PlanAnalysis): boolean {
+  const a = an ?? analysePlan(plan, f.level_id);
+  const room = roomAt(a, { x: f.x_mm, y: f.y_mm });
+  return room !== null && insideRoom(furnitureFootprint(f), room);
+}
+
+/**
+ * Moving or turning a piece that stands inside a room may not take it through a wall or out of
+ * the room (it stops at the wall, D-BF-0905). A piece that was already outside every room (an old
+ * file) may still move, so it can be brought back in.
+ */
+function keepInside(plan: PlanScene, before: PlanFurniture, after: PlanFurniture): void {
+  const an = analysePlan(plan, before.level_id);
+  if (insideSomeRoom(plan, before, an) && !insideSomeRoom(plan, after, an))
+    throw new FurnitureCommandError(
+      'no_space',
+      `The ${before.item.label} does not fit there. It would go through a wall.`,
+      { label: before.item.label, width_mm: before.size.width_mm, depth_mm: before.size.depth_mm },
+    );
+}
+
+/**
+ * A turned piece that now pokes through a wall is slid back into its room by the overflow
+ * (along x and y, against the room's outer box), so a bed turned beside a wall stays in the room.
+ * Returns the piece unchanged when there is no room or the slide does not help.
+ */
+function nudgeInside(plan: PlanScene, before: PlanFurniture, after: PlanFurniture): PlanFurniture {
+  const an = analysePlan(plan, before.level_id);
+  const room = roomAt(an, { x: before.x_mm, y: before.y_mm });
+  if (!room || insideRoom(furnitureFootprint(after), room)) return after;
+  const floor = room.inner_polygon.length >= 3 ? room.inner_polygon : (room.polygon ?? []);
+  if (floor.length < 3) return after;
+  const fb = bounds(floor);
+  const pb = bounds(furnitureFootprint(after));
+  const dx = pb.minX < fb.minX ? fb.minX - pb.minX : pb.maxX > fb.maxX ? fb.maxX - pb.maxX : 0;
+  const dy = pb.minY < fb.minY ? fb.minY - pb.minY : pb.maxY > fb.maxY ? fb.maxY - pb.maxY : 0;
+  const slid = { ...after, x_mm: Math.round(after.x_mm + dx), y_mm: Math.round(after.y_mm + dy) };
+  return insideRoom(furnitureFootprint(slid), room) ? slid : after;
+}
+
+export function applyFurnitureCommand(plan: PlanScene, c: FurnitureCommand): PlanScene {
+  switch (c.type) {
+    case 'add_furniture': {
+      const item = genericFurniture(c.key);
+      if (!item) throw new FurnitureCommandError('unknown', 'Tatva does not know that piece.');
+      const room = plan.rooms.find((r) => r.id === c.room_id);
+      if (!room) throw new FurnitureCommandError('no_room', 'Choose a room first.');
+      const at = c.at ?? placeFurniture(plan, item, c.room_id);
+      if ('ok' in at && !at.ok) throw new FurnitureCommandError(at.reason, at.message, at.details);
+      const pos = at as { x_mm: number; y_mm: number; rotation_deg: number };
+      const id = c.id ?? nextPlanId(plan, 'f');
+      if (plan.furniture.some((f) => f.id === id))
+        throw new FurnitureCommandError('unknown', `Duplicate id ${id}.`);
+      return {
+        ...plan,
+        furniture: [...plan.furniture, genericPiece(item, id, room.level_id, pos)],
+      };
+    }
+    case 'move_furniture': {
+      const f = needPiece(plan, c.id);
+      const x = c.to ? c.to.x_mm : f.x_mm + (c.by?.dx_mm ?? 0);
+      const y = c.to ? c.to.y_mm : f.y_mm + (c.by?.dy_mm ?? 0);
+      if (!Number.isFinite(x) || !Number.isFinite(y))
+        throw new FurnitureCommandError('unknown', 'That is not a position on the plan.');
+      if (Math.round(x) === f.x_mm && Math.round(y) === f.y_mm) return plan;
+      const moved = { ...f, x_mm: Math.round(x), y_mm: Math.round(y) };
+      keepInside(plan, f, moved);
+      return { ...plan, furniture: plan.furniture.map((p) => (p.id === c.id ? moved : p)) };
+    }
+    case 'rotate_furniture': {
+      const f = needPiece(plan, c.id);
+      if (!RIGHT_ANGLES.includes(c.rotation_deg))
+        throw new FurnitureCommandError('unknown', 'A piece turns in quarter turns only.');
+      if (f.rotation_deg === c.rotation_deg) return plan;
+      const turned = nudgeInside(plan, f, { ...f, rotation_deg: c.rotation_deg });
+      keepInside(plan, f, turned);
+      return { ...plan, furniture: plan.furniture.map((p) => (p.id === c.id ? turned : p)) };
+    }
+    case 'remove_furniture': {
+      needPiece(plan, c.id);
+      return { ...plan, furniture: plan.furniture.filter((p) => p.id !== c.id) };
+    }
+  }
+}
+
+/** The next quarter turn clockwise from a piece's rotation. */
+export function nextQuarterTurn(rotation: number): 0 | 90 | 180 | 270 {
+  const r = (((Math.round(rotation / 90) * 90 + 90) % 360) + 360) % 360;
+  return r as 0 | 90 | 180 | 270;
+}

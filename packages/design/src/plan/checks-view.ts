@@ -285,6 +285,23 @@ export const PLAIN_RULE_WORDS: Readonly<Record<string, PlainRuleWords>> = Object
     plain_title: 'The kitchen has no window to the outside',
     next_step: 'Move the kitchen to an outside wall and give it a window.',
   },
+  // BF-090 finding titles (prompt section 8).
+  'PL-FURN-01': {
+    plain_title: 'Two pieces overlap',
+    next_step: 'Move or turn one of the pieces so they do not overlap.',
+  },
+  'PL-FURN-02': {
+    plain_title: 'A piece goes through a wall',
+    next_step: 'Move the piece fully inside its room.',
+  },
+  'PL-FURN-03': {
+    plain_title: 'A piece blocks a door',
+    next_step: 'Move the piece out of the way of the door.',
+  },
+  'PL-FURN-04': {
+    plain_title: 'Not enough walking space',
+    next_step: 'Move the piece, or choose a smaller one, to leave more space around it.',
+  },
   'PL-GEN-ROOMS': {
     plain_title: "Room sizes started from Tatva's room table",
     next_step: 'Nothing to do. Change any room size you like.',

@@ -52,8 +52,14 @@ Regenerate after a rule change: `node -e "console.log(require('./packages/design
 | PL-KIT-02 | Kitchen counter run | check | assumption | Tatva assumption: a working least usable counter for a sink, a hob and a preparation area (NKBA Guideline 25 asks 4,013 mm in all, sized for United States kitchens); D-DS-283 | No |
 | PL-VENT-01 | Bathroom outside air and opening size | check | regulation | Haryana Building Code 2017, 2017, consolidation to 25.05.2023, 7.4(4)(i)(a) and (ii), with 7.11(6); size: Haryana Building Code 2017, 2017, consolidation to 25.05.2023, 7.4(1), combined bath and WC, opening on an outside wall (the one that applies is named on the finding) | Yes |
 | PL-VENT-02 | Kitchen outside air | check | regulation | Haryana Building Code 2017, 2017, consolidation to 25.05.2023, 7.4(3)(iv) with 7.4(2)(iii) | Yes |
+| PL-FURN-01 | Two pieces overlap | check | geometric | None | No |
+| PL-FURN-02 | A piece goes through a wall | check | geometric | None | No |
+| PL-FURN-03 | A piece blocks a door | check | geometric | None | No |
+| PL-FURN-04 | Not enough walking space | check | assumption | TATVA-DOCS/24-AI-DESIGN-INTELLIGENCE/research/06 BED-01: 600 proposed, 750 preferred; Neufert and Panero not yet read (unverified); TATVA-DOCS/24-AI-DESIGN-INTELLIGENCE/research/06 BED-02: 600 proposed (unverified); TATVA-DOCS/24-AI-DESIGN-INTELLIGENCE/research/06 WRD-01: about 900 from the carcass face, leaf swing included (unverified); TATVA-DOCS/24-AI-DESIGN-INTELLIGENCE/research/06 WRD-02: drawer extension plus 450 standing zone (unverified); extension taken as the carcass depth; TATVA-DOCS/24-AI-DESIGN-INTELLIGENCE/research/06 WRD-03: 600 proposed (unverified); TATVA-DOCS/24-AI-DESIGN-INTELLIGENCE/research/06 LIV-01: 400 to 450 proposed (unverified); TATVA-DOCS/24-AI-DESIGN-INTELLIGENCE/04 §6.3 and §6.5: H5 path width, example parameter 750 (the one that applies is named on the finding) | No |
 | PL-GEN-ROOMS | Generated room sizes | generator | assumption | Tatva assumption (spec 03 §10), not a code value | No |
 | PL-GEN-SCORE | Layout score | generator | assumption | Tatva assumption (D-DS-157): generator v2 score weights and bands, not a code value | No |
+| PL-GEN-STAIR | Floors joined by a stair | generator | geometric | None | No |
+| PL-GEN-ADJ | Rooms that must touch | generator | assumption | None | No |
 
 ## Plain words in Simple mode (BF-120)
 
@@ -107,6 +113,10 @@ Regenerate: `node -e "console.log(require('./packages/design/dist/index.js').pla
 | PL-KIT-02 | The kitchen counter may be too short | Make the kitchen longer along one wall. |  |
 | PL-VENT-01 | The bathroom has no window or exhaust fan | Add an exhaust fan, or move the bathroom to an outside wall. |  |
 | PL-VENT-02 | The kitchen has no window to the outside | Move the kitchen to an outside wall and give it a window. |  |
+| PL-FURN-01 | Two pieces overlap | Move or turn one of the pieces so they do not overlap. |  |
+| PL-FURN-02 | A piece goes through a wall | Move the piece fully inside its room. |  |
+| PL-FURN-03 | A piece blocks a door | Move the piece out of the way of the door. |  |
+| PL-FURN-04 | Not enough walking space | Move the piece, or choose a smaller one, to leave more space around it. |  |
 | PL-GEN-ROOMS | Room sizes started from Tatva's room table | Nothing to do. Change any room size you like. |  |
 | PL-GEN-SCORE | How Tatva ranked this design | Nothing to do. |  |
 | PL-GEN-STAIR | The floors are not joined by a stair | Add a stair between the floors. |  |

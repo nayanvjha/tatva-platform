@@ -1,0 +1,260 @@
+import type { PlanFinding, PlanScene } from '@tatva/contracts';
+import fc from 'fast-check';
+import { describe, expect, it } from 'vitest';
+import { APART_DOORS, APART_HOUSE, buildRoomHouse } from '../__fixtures__/room-plans';
+import { bedroomPlan, piece } from '../__fixtures__/furniture-plans';
+import {
+  applyPlanCommand,
+  PlanCommandError,
+  runPlan,
+  startPlanHistory,
+  undoPlan,
+  type PlanCommand,
+} from '../commands';
+import { engineFindings, isHardFinding } from '../hard-checks';
+import { applyLayerCommand } from '../layers';
+import { checkLocks, lockFromRef } from '../locks';
+import { createBlankPlan } from '../model';
+import { fcOptions } from '../robustness/arbitraries';
+import { validatePlan } from '../validate';
+import { furnitureProblems } from './clearance';
+import {
+  FURNITURE_LOCKED_MESSAGE,
+  FurnitureCommandError,
+  nextQuarterTurn,
+  placeFurniture,
+} from './commands';
+import { GENERIC_FURNITURE, genericFurniture } from './generic';
+
+const AT = '2026-11-16T10:00:00.000Z';
+const roomId = (p: PlanScene) => p.rooms[0]!.id;
+
+function refused(plan: PlanScene, c: PlanCommand): FurnitureCommandError {
+  try {
+    applyPlanCommand(plan, c);
+  } catch (e) {
+    expect(e).toBeInstanceOf(FurnitureCommandError);
+    return e as FurnitureCommandError;
+  }
+  throw new Error('not refused');
+}
+
+describe('BF-090 furniture commands', () => {
+  it('adds a king-size bed against the longest free wall, inside the room and clear of the door', () => {
+    const p = bedroomPlan();
+    const next = applyPlanCommand(p, {
+      type: 'add_furniture',
+      key: 'bed_king',
+      room_id: roomId(p),
+    });
+    expect(next.furniture).toHaveLength(1);
+    const f = next.furniture[0]!;
+    expect(f.item).toEqual({
+      kind: 'generic',
+      ref: 'bed_king',
+      variant_ref: null,
+      label: 'King-size bed',
+    });
+    expect(f.size.source).toBe('generic_standard');
+    expect(f.rotation_deg).toBe(0);
+    expect(f.y_mm).toBe(Math.round(57.5 + 1_025));
+    const rules = furnitureProblems(next).map((x) => x.rule_id);
+    expect(rules).not.toContain('PL-FURN-02');
+    expect(rules).not.toContain('PL-FURN-03');
+    expect(p.furniture).toHaveLength(0);
+  });
+
+  it('moves, turns and removes, each as one undo step', () => {
+    const p = bedroomPlan();
+    let h = startPlanHistory(p);
+    h = runPlan(h, { type: 'add_furniture', key: 'bed_queen', room_id: roomId(p), id: 'f1' });
+    const added = h.present;
+    h = runPlan(h, { type: 'move_furniture', id: 'f1', by: { dx_mm: -50, dy_mm: 0 } });
+    expect(h.present.furniture[0]!.x_mm).toBe(added.furniture[0]!.x_mm - 50);
+    h = runPlan(h, { type: 'move_furniture', id: 'f1', to: { x_mm: 2_000, y_mm: 1_500 } });
+    expect(h.present.furniture[0]).toMatchObject({ x_mm: 2_000, y_mm: 1_500 });
+    h = runPlan(h, { type: 'rotate_furniture', id: 'f1', rotation_deg: 90 });
+    expect(h.present.furniture[0]!.rotation_deg).toBe(90);
+    h = runPlan(h, { type: 'remove_furniture', id: 'f1' });
+    expect(h.present.furniture).toHaveLength(0);
+    expect(h.past).toHaveLength(5);
+    h = undoPlan(h);
+    expect(h.present.furniture[0]!.rotation_deg).toBe(90);
+    h = undoPlan(undoPlan(undoPlan(h)));
+    expect(h.present).toBe(added);
+    h = undoPlan(h);
+    expect(h.present).toBe(p);
+  });
+
+  it('a turn beside a wall slides the piece back into the room', () => {
+    const p = bedroomPlan(false);
+    const next = applyPlanCommand(p, {
+      type: 'add_furniture',
+      key: 'bed_king',
+      room_id: roomId(p),
+      id: 'f1',
+    });
+    const turned = applyPlanCommand(next, {
+      type: 'rotate_furniture',
+      id: 'f1',
+      rotation_deg: nextQuarterTurn(next.furniture[0]!.rotation_deg),
+    });
+    expect(furnitureProblems(turned).map((x) => x.rule_id)).not.toContain('PL-FURN-02');
+  });
+
+  it('refuses a move through a wall, leaving the plan unchanged', () => {
+    const p = applyPlanCommand(bedroomPlan(), {
+      type: 'add_furniture',
+      key: 'bed_queen',
+      room_id: roomId(bedroomPlan()),
+      id: 'f1',
+    });
+    const e = refused(p, { type: 'move_furniture', id: 'f1', by: { dx_mm: 0, dy_mm: -500 } });
+    expect(e.reason).toBe('no_space');
+  });
+
+  it('a locked piece refuses every change with the reason', () => {
+    const p = {
+      ...bedroomPlan(),
+      furniture: [{ ...piece('bed_queen', 'f1', 2_000, 1_083), locked: true }],
+    };
+    for (const c of [
+      { type: 'move_furniture', id: 'f1', by: { dx_mm: 50, dy_mm: 0 } },
+      { type: 'rotate_furniture', id: 'f1', rotation_deg: 90 },
+      { type: 'remove_furniture', id: 'f1' },
+    ] as PlanCommand[]) {
+      const e = refused(p, c);
+      expect(e.reason).toBe('locked');
+      expect(e.message).toBe(FURNITURE_LOCKED_MESSAGE);
+    }
+  });
+
+  it('a room lock never blocks furniture in that room', () => {
+    const p = bedroomPlan();
+    const made = lockFromRef(p, { id: roomId(p) }, null, { id: 'lock-1', created_at: AT });
+    expect(made.ok).toBe(true);
+    const lock = made.ok ? made.lock : null!;
+    const added = applyPlanCommand(p, {
+      type: 'add_furniture',
+      key: 'bed_queen',
+      room_id: roomId(p),
+      id: 'f1',
+    });
+    expect(checkLocks(p, added, [lock])).toEqual([]);
+    const moved = applyPlanCommand(added, {
+      type: 'move_furniture',
+      id: 'f1',
+      by: { dx_mm: -100, dy_mm: 0 },
+    });
+    expect(checkLocks(added, moved, [lock])).toEqual([]);
+    const removed = applyPlanCommand(moved, { type: 'remove_furniture', id: 'f1' });
+    expect(checkLocks(moved, removed, [lock])).toEqual([]);
+  });
+
+  it('respects the furniture layer lock', () => {
+    const p = bedroomPlan();
+    const layer = p.layers.find((l) => l.system_key === 'furniture')!;
+    const locked = applyLayerCommand(p, { type: 'set_layer', layer: layer.id, locked: true });
+    expect(() =>
+      applyPlanCommand(locked, { type: 'add_furniture', key: 'bed_queen', room_id: roomId(p) }),
+    ).toThrow(PlanCommandError);
+  });
+
+  it('fails with no_space or no_room and leaves the plan unchanged', () => {
+    const small = applyPlanCommand(createBlankPlan('Tiny'), {
+      type: 'add_rect_room',
+      x_mm: 0,
+      y_mm: 0,
+      w_mm: 1_200,
+      h_mm: 1_200,
+      name: 'Store',
+      room_type: 'other',
+    });
+    const json = JSON.stringify(small);
+    const e = refused(small, {
+      type: 'add_furniture',
+      key: 'wardrobe_3door',
+      room_id: roomId(small),
+    });
+    expect(e.reason).toBe('no_space');
+    expect(e.message).toBe(
+      'There is not enough free floor in Store for a Three-door wardrobe. It needs 1500 x 600 mm plus walking space.',
+    );
+    expect(e.details).toMatchObject({
+      room_name: 'Store',
+      label: 'Three-door wardrobe',
+      width_mm: 1_500,
+    });
+    expect(
+      refused(small, { type: 'add_furniture', key: 'bed_king', room_id: 'r-none' }).reason,
+    ).toBe('no_room');
+    expect(JSON.stringify(small)).toBe(json);
+    const place = placeFurniture(small, genericFurniture('wardrobe_3door')!, roomId(small));
+    expect(place.ok).toBe(false);
+  });
+
+  it('a random furniture command on a random plan fails cleanly or keeps the piece inside and the hard checks', () => {
+    const plans: PlanScene[] = [
+      bedroomPlan(),
+      buildRoomHouse(),
+      buildRoomHouse(APART_HOUSE, APART_DOORS),
+    ];
+    const key = (f: PlanFinding) => `${f.rule_id}|${[...f.element_ids].sort().join(',')}`;
+    const hard = (p: PlanScene) =>
+      new Set([...validatePlan(p), ...engineFindings(p)].filter(isHardFinding).map(key));
+    let ok = 0;
+    fc.assert(
+      fc.property(
+        fc.record({
+          plan: fc.nat(),
+          room: fc.nat(),
+          item: fc.nat(),
+          op: fc.nat(),
+          dx: fc.integer({ min: -3_000, max: 3_000 }),
+          dy: fc.integer({ min: -3_000, max: 3_000 }),
+          rot: fc.constantFrom(0 as const, 90 as const, 180 as const, 270 as const),
+        }),
+        (r) => {
+          const base = plans[r.plan % plans.length]!;
+          const room = base.rooms[r.room % base.rooms.length]!;
+          const item = GENERIC_FURNITURE[r.item % GENERIC_FURNITURE.length]!;
+          let plan = base;
+          try {
+            plan = applyPlanCommand(base, {
+              type: 'add_furniture',
+              key: item.key,
+              room_id: room.id,
+              id: 'fz',
+            });
+          } catch (e) {
+            expect(e).toBeInstanceOf(PlanCommandError);
+            return;
+          }
+          const ops: PlanCommand[] = [
+            { type: 'move_furniture', id: 'fz', by: { dx_mm: r.dx, dy_mm: r.dy } },
+            { type: 'rotate_furniture', id: 'fz', rotation_deg: r.rot },
+            { type: 'remove_furniture', id: 'fz' },
+            { type: 'move_furniture', id: 'fz', by: { dx_mm: 0, dy_mm: 0 } },
+          ];
+          const before = JSON.stringify(plan);
+          let next = plan;
+          try {
+            next = applyPlanCommand(plan, ops[r.op % ops.length]!);
+          } catch (e) {
+            expect(e).toBeInstanceOf(PlanCommandError);
+            expect(JSON.stringify(plan)).toBe(before);
+            next = plan;
+          }
+          ok++;
+          const wall = furnitureProblems(next).filter(
+            (x) => x.rule_id === 'PL-FURN-02' && x.element_ids.includes('fz'),
+          );
+          expect(wall).toEqual([]);
+          expect([...hard(next)].sort()).toEqual([...hard(base)].sort());
+        },
+      ),
+      fcOptions(9090, 120),
+    );
+    expect(ok).toBeGreaterThan(10);
+  });
+});

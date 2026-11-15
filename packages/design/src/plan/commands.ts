@@ -16,6 +16,7 @@ import { analysePlan, interiorPoint, projectOnWall, SNAP_TOLERANCE_MM, wallGeoms
 import { applyColumnCommand, type ColumnCommand } from './columns';
 import { type AnnotateCommand, applyAnnotateCommand, carryAttachedNotes } from './dimensions';
 import { PlanCommandError } from './errors';
+import { applyFurnitureCommand, type FurnitureCommand } from './furniture/commands';
 import { WALL_TYPES } from './india';
 import { applyLayerCommand, assertUnlocked, type LayerCommand } from './layers';
 import { applyLevelCommand, type LevelCommand } from './levels';
@@ -162,7 +163,9 @@ export type PlanCommand =
   /** DS-015: floor openings for double-height spaces and shafts (`voids.ts`). */
   | VoidCommand
   /** DS-018: the plot site, its roads, entrance, north and rule set (`site.ts`). */
-  | SiteCommand;
+  | SiteCommand
+  /** BF-090: add, move, turn and remove generic furniture (`furniture/commands.ts`). */
+  | FurnitureCommand;
 
 export { PlanCommandError };
 
@@ -847,6 +850,11 @@ function applyRaw(plan: PlanScene, c: PlanCommand): PlanScene {
     case 'set_rule_set':
     case 'clear_site':
       return applySiteCommand(plan, c);
+    case 'add_furniture':
+    case 'move_furniture':
+    case 'rotate_furniture':
+    case 'remove_furniture':
+      return applyFurnitureCommand(plan, c);
     case 'set_underlay': {
       const id = levelIdOf(plan, c.level_id);
       return {

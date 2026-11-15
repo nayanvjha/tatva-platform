@@ -375,10 +375,11 @@ function furnitureLines(
       makeLine(
         `${prefix}:${key}`,
         'furniture',
-        g.label,
+        // BF-090: a generic piece is listed by its label with the word "Generic".
+        g.kind === 'generic' ? `${g.label} (Generic)` : g.label,
         'count',
         g.n,
-        `Count of placed items (${g.kind === 'catalogue' ? 'catalogue' : 'demo template'} ${g.ref})`,
+        `Count of placed items (${g.kind === 'catalogue' ? 'catalogue' : g.kind === 'generic' ? 'generic, not a real product' : 'demo template'} ${g.ref})`,
         [],
         units,
         true,
