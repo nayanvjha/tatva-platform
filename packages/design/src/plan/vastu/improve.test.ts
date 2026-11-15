@@ -1,5 +1,5 @@
 import type { Lock, PlanScene } from '@tatva/contracts';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { applyPlanCommands } from '../commands';
 import { runDesign, startDesignHistory, undoDesign } from '../design-history';
 import { engineFindings, isHardFinding } from '../hard-checks';
@@ -22,6 +22,15 @@ import {
   vastuRoomLine,
 } from './improve';
 import { VASTU_NO_DIRECTION_TEXT } from './words';
+
+// A still clock, so the time budget never runs out under a busy test run; the budget has its own
+// tests below, with a clock that jumps.
+beforeEach(() => {
+  vi.spyOn(Date, 'now').mockReturnValue(1_700_000_000_000);
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 const idOf = (plan: PlanScene, name: string) => plan.rooms.find((r) => r.name === name)!.id;
 const status = (plan: PlanScene, ruleId: string) =>
@@ -267,6 +276,13 @@ describe('BF-194 improveVastu', () => {
     let t = 0;
     const slow = improveVastu(plan, FOLLOW_NORTH, { scope: 'plan' }, { now: () => (t += 200) });
     expect(slow).toEqual({ kind: 'error', reason: 'budget', text: VASTU_EDIT_COPY.error });
+    // The measurement (real clock, generous budget): the nine-room home's search time. The
+    // record notes it; the bar here is loose so a busy machine does not fail the run.
+    vi.restoreAllMocks();
+    const timed = proposal(
+      improveVastu(plan, FOLLOW_NORTH, { scope: 'plan' }, { budget_ms: 60_000 }),
+    );
+    expect(timed.elapsed_ms).toBeLessThan(5_000);
     // A cap of one candidate still returns a valid answer.
     const one = improveVastu(plan, FOLLOW_NORTH, { scope: 'plan' }, { max_candidates: 1 });
     expect(['proposal', 'no_help']).toContain(one.kind);
@@ -322,15 +338,8 @@ describe('BF-194 improve_vastu through the tool step', () => {
   it('the time budget throws a VastuSearchError, so the plan stays unchanged', () => {
     const plan = vastuHome();
     let t = 0;
-    const real = Date.now;
-    Date.now = () => (t += 1_000);
-    try {
-      expect(() => planToolStep(call, plan, said, { vastu: FOLLOW_NORTH })).toThrow(
-        VastuSearchError,
-      );
-    } finally {
-      Date.now = real;
-    }
+    vi.spyOn(Date, 'now').mockImplementation(() => (t += 1_000));
+    expect(() => planToolStep(call, plan, said, { vastu: FOLLOW_NORTH })).toThrow(VastuSearchError);
   });
 });
 

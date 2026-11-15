@@ -35,6 +35,9 @@ import { areaCentroid, GRID_3X3 } from './zones';
 export const VASTU_IMPROVE_MAX_CANDIDATES = 50;
 /** The search's time budget on a laptop (Tatva estimate, D-BF-1941; measured in the tests). */
 export const VASTU_IMPROVE_BUDGET_MS = 300;
+/** The budget on a phone-width screen, for slower phones (Tatva estimate, D-BF-1941: four times
+ * the laptop budget; the low-end Android walk checks it). */
+export const VASTU_IMPROVE_PHONE_BUDGET_MS = 1_200;
 /** A swap partner's floor area is within this share of the room's (Tatva estimate, D-BF-1942:
  * "a room of similar size"; BF-071's own swap uses 10 per cent). */
 export const VASTU_SWAP_AREA_SHARE = 0.3;

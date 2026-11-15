@@ -57,6 +57,8 @@ export interface PlanToolStepOptions {
    * brief, with no north beyond the plan's own).
    */
   vastu?: VastuRequirements | null;
+  /** BF-194: the Vastu search's time budget in milliseconds (default `VASTU_IMPROVE_BUDGET_MS`). */
+  vastu_budget_ms?: number;
 }
 
 /** BF-194: what an `improve_vastu` step found, for the preview (the chosen change and how many
@@ -124,6 +126,7 @@ function improveStep(
       selection: opts.selection ?? [],
       level_id: opts.level_id ?? null,
       ...(opts.units ? { units: opts.units } : {}),
+      ...(opts.vastu_budget_ms ? { budget_ms: opts.vastu_budget_ms } : {}),
     },
   );
   switch (r.kind) {

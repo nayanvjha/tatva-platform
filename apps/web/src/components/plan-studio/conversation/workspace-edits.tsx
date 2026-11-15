@@ -26,10 +26,16 @@ import {
   rememberTurn,
   removeLockQuestion,
   type SimpleUnits,
+  VASTU_EDIT_COPY,
+  VASTU_NO_DIRECTION_TEXT,
+  type VastuRequirements,
+  VastuSearchError,
+  type VastuStepInfo,
 } from '@tatva/design';
 import { Info } from 'lucide-react';
 import { useLayoutEffect, useRef, useState } from 'react';
-import { ChangePreview, keptThing } from '../ChangePreview';
+import { ChangePreview, keptThing, type VastuPreview } from '../ChangePreview';
+import { CompassPicker } from '../CompassPicker';
 import { HONESTY_LABELS } from '../honesty';
 import styles from './conversation.module.css';
 import { type ConversationContext, type Interpret, ruleInterpretNow } from './interpret';
@@ -62,7 +68,20 @@ export const EDIT_UI_COPY = {
   'edit.discarded': 'Discarded. Your design is unchanged.',
   'edit.advanced': 'Use Advanced editing',
   'preview.confirm_length': 'Yes, change the length I gave',
+  // BF-194: the answers to the Vastu questions' buttons.
+  'vastu.turned_on': 'Vastu is on now. Say "Make it more Vastu friendly" to look for a change.',
+  'vastu.stays_off': 'Vastu stays off for this design.',
+  'vastu.front_question': 'Which way does the front of the house face?',
+  'vastu.compass_help': 'Turn the compass to where north is, then set it.',
+  'vastu.north_set': 'North is set. Ask again to look for a Vastu-friendly change.',
+  'vastu.retry': 'Try again',
 } as const;
+
+/** BF-194: the front direction answers (each is a sentence the reader turns into `set_facing`). */
+const FRONT_OPTIONS = (['north', 'east', 'south', 'west'] as const).map((f) => ({
+  id: `front-${f}`,
+  label: `The front faces ${f}`,
+}));
 
 export interface Preview {
   summary: string;
@@ -82,6 +101,8 @@ export interface Preview {
   lock: Lock | null;
   /** BF-073: why Apply is off, as a code (a lock may hold a change before a proposal is made). */
   why: PlanAssistantProposal['blocked_reason'] | null;
+  /** BF-194: an `improve_vastu` change (the choice shown and how many there are). */
+  vastu: VastuStepInfo | null;
 }
 
 type Built = { ok: true; preview: Preview } | { ok: false; reply: InterpretResult };
@@ -94,6 +115,10 @@ export interface PreviewOptions {
   locks: readonly Lock[];
   /** BF-073: the person confirmed moving a length they gave. */
   confirm_measured?: boolean;
+  /** BF-194: the Vastu settings, north and facing `improve_vastu` reads. */
+  vastu?: VastuRequirements | null;
+  /** BF-194: the Vastu search's time budget (longer on a phone). */
+  vastu_budget_ms?: number;
 }
 
 /**
@@ -119,6 +144,7 @@ export function buildPreview(
   let proposal: PlanAssistantProposal | null = null;
   let blocked: string | null = null;
   let why: Preview['why'] = null;
+  let vastu: VastuStepInfo | null = null;
   for (const call of calls) {
     const step = checkToolStep(call, current, said, {
       selection: opts.selection,
@@ -126,6 +152,8 @@ export function buildPreview(
       locks,
       units: opts.units,
       confirm_measured: opts.confirm_measured ?? false,
+      ...(opts.vastu ? { vastu: opts.vastu } : {}),
+      ...(opts.vastu_budget_ms ? { vastu_budget_ms: opts.vastu_budget_ms } : {}),
     });
     if (!step.ok) {
       if (step.question)
@@ -160,6 +188,7 @@ export function buildPreview(
       }
       return say(step.detail);
     }
+    if (step.vastu) vastu = step.vastu;
     commands.push(...step.commands);
     lockChanges.push(...step.lock_changes);
     rooms.push(...step.rooms);
@@ -184,9 +213,44 @@ export function buildPreview(
       confirmed: opts.confirm_measured ?? false,
       lock,
       why,
+      vastu,
     },
   };
 }
+
+/** BF-194: the same `improve_vastu` request for the next choice (back to the first after the
+ * last). */
+export function nextVastuChoice(
+  calls: readonly PlanToolCall[],
+  info: VastuStepInfo,
+): PlanToolCall[] {
+  const next = info.index >= info.count ? 1 : info.index + 1;
+  return calls.map((c) =>
+    c.name === 'improve_vastu' ? { ...c, args: { ...c.args, choice: next } } : c,
+  );
+}
+
+/** BF-194: the preview's Vastu part, in the person's units. */
+export function vastuPreviewOf(info: VastuStepInfo): Omit<VastuPreview, 'other'> {
+  return {
+    moves: info.choice.moves,
+    line: info.choice.vastu_line,
+    rules: info.choice.rule_changes.map((r) => r.text),
+    areas: info.choice.area_changes.map((a) => ({
+      name: a.name,
+      before_mm2: a.before_mm2,
+      after_mm2: a.after_mm2,
+    })),
+    choice: info.index,
+    count: info.count,
+  };
+}
+
+/** BF-194: how long the working line shows before the search starts (about one frame). */
+const VASTU_PAINT_MS = 20;
+
+const hasImprove = (r: InterpretResult) =>
+  r.kind === 'commands' && r.commands.some((c) => c.name === 'improve_vastu');
 
 /** The lock that holds a change: the one whose removal lets the change past the lock step. */
 export function blockingLock(
@@ -258,6 +322,11 @@ export function useWorkspaceEdits({
   onSay,
   onPreview,
   onAskDifferent,
+  vastu = null,
+  onTurnOnVastu,
+  onSetNorth,
+  compassOutline = null,
+  vastuBudgetMs,
 }: {
   /** The whole plan (every floor). */
   doc: PlanScene;
@@ -280,13 +349,33 @@ export function useWorkspaceEdits({
   onPreview?: (outlines: { x: number; y: number }[][] | null) => void;
   /** "Ask for a different change": the preview closes and the message box takes focus. */
   onAskDifferent?: () => void;
+  /** BF-194: the Vastu settings, north and facing (for Vastu edits and questions). */
+  vastu?: VastuRequirements | null;
+  /** BF-194: "Turn on Vastu" (the editor writes the brief and the requirements). */
+  onTurnOnVastu?: () => void;
+  /** BF-194: north from the compass ("Show me on a compass"), as one undo step. */
+  onSetNorth?: (bearing_deg: number) => void;
+  /** BF-194: the plan outline for the compass. */
+  compassOutline?: readonly { x: number; y: number }[] | null;
+  /** BF-194: the Vastu search's time budget (the workspace gives phones longer). */
+  vastuBudgetMs?: number;
 }) {
   const [preview, setPreviewState] = useState<Preview | null>(null);
   const memory = useRef<EditMemory>(emptyEditMemory());
-  const live = useRef({ doc, levelId, selection, units, locks });
+  const live = useRef({ doc, levelId, selection, units, locks, vastu });
   useLayoutEffect(() => {
-    live.current = { doc, levelId, selection, units, locks };
+    live.current = { doc, levelId, selection, units, locks, vastu };
   });
+  // BF-194: the open Vastu question (its buttons are answered here), the compass, the working
+  // line while a Vastu change is looked for, and a search that failed (with Try again).
+  const vastuAsk = useRef<'mode_off' | 'no_direction' | null>(null);
+  const [compass, setCompass] = useState(false);
+  const [working, setWorking] = useState(false);
+  const [vastuFailed, setVastuFailed] = useState<{
+    calls: PlanToolCall[];
+    said: string;
+    summary: string;
+  } | null>(null);
   const setPreview = (next: Preview | null) => {
     setPreviewState(next);
     onPreview?.(previewOutlines(next));
@@ -296,6 +385,8 @@ export function useWorkspaceEdits({
     level_id: live.current.levelId,
     units: live.current.units,
     locks: live.current.locks,
+    vastu: live.current.vastu,
+    ...(vastuBudgetMs ? { vastu_budget_ms: vastuBudgetMs } : {}),
     ...extra,
   });
 
@@ -306,10 +397,61 @@ export function useWorkspaceEdits({
     locks: [...live.current.locks],
     units: live.current.units,
     memory: memory.current,
+    vastu: live.current.vastu,
   });
+
+  /** BF-194: the Vastu questions' buttons ("Turn on Vastu", "Show me on a compass"), or null. */
+  const vastuButton = (words: string): InterpretResult | null => {
+    const asked = vastuAsk.current;
+    if (!asked) return null;
+    const w = words.trim().toLowerCase();
+    const say = (t: string): InterpretResult => ({
+      kind: 'answer',
+      reader: 'rule',
+      text: t,
+      sources: [],
+    });
+    vastuAsk.current = null;
+    if (asked === 'mode_off' && w === VASTU_EDIT_COPY.turn_on.toLowerCase() && onTurnOnVastu) {
+      onTurnOnVastu();
+      return say(EDIT_UI_COPY['vastu.turned_on']);
+    }
+    if (asked === 'mode_off' && w === VASTU_EDIT_COPY.not_now.toLowerCase())
+      return say(EDIT_UI_COPY['vastu.stays_off']);
+    if (asked === 'no_direction' && w === VASTU_EDIT_COPY.set_front.toLowerCase())
+      return {
+        kind: 'question',
+        reader: 'rule',
+        question: EDIT_UI_COPY['vastu.front_question'],
+        options: FRONT_OPTIONS,
+      };
+    if (
+      asked === 'no_direction' &&
+      w === VASTU_EDIT_COPY.show_compass.toLowerCase() &&
+      onSetNorth
+    ) {
+      setCompass(true);
+      return say(EDIT_UI_COPY['vastu.compass_help']);
+    }
+    vastuAsk.current = asked;
+    return null;
+  };
 
   const read = (text: string, context: ConversationContext): InterpretResult => {
     const words = text.slice(0, 600);
+    setVastuFailed(null);
+    setCompass(false);
+    const button = vastuButton(words);
+    if (button) {
+      setPreview(null);
+      memory.current = rememberTurn(memory.current, {
+        text: words,
+        kind: button.kind,
+        room_ids: [],
+        applied: false,
+      });
+      return button;
+    }
     const edit = editContext();
     const pending = pendingEdit(memory.current);
     let result = ruleInterpretNow(words, { ...context, designs: true, edit });
@@ -322,12 +464,32 @@ export function useWorkspaceEdits({
     if (result.kind === 'commands' && !isRegen) {
       // Quotes may come from the words of the question this answers ("2 ft" for "By how much?").
       const said = pending && fromEdit ? `${pending.said} ${words}`.trim() : words;
-      const built = buildPreview(result.commands, live.current.doc, said, opts(), result.summary);
+      let built: Built;
+      try {
+        built = buildPreview(result.commands, live.current.doc, said, opts(), result.summary);
+      } catch (err) {
+        // BF-194 (spec section 14): the search ran out of time; the plan is unchanged, Try again.
+        if (!(err instanceof VastuSearchError)) throw err;
+        setVastuFailed({ calls: result.commands, said, summary: result.summary });
+        built = {
+          ok: false,
+          reply: { kind: 'answer', reader: 'rule', text: VASTU_EDIT_COPY.error, sources: [] },
+        };
+      }
       if (built.ok) {
         next = built.preview;
         rooms = built.preview.rooms.length ? built.preview.rooms : rooms;
       } else result = built.reply;
     }
+    // BF-194: a Vastu question's buttons are answered by `vastuButton` on the next turn.
+    vastuAsk.current =
+      result.kind === 'question'
+        ? result.question === VASTU_EDIT_COPY.mode_off
+          ? 'mode_off'
+          : result.question === VASTU_NO_DIRECTION_TEXT
+            ? 'no_direction'
+            : null
+        : null;
     setPreview(next);
     memory.current = rememberTurn(memory.current, {
       text: words,
@@ -343,12 +505,22 @@ export function useWorkspaceEdits({
 
   // BF-073 (item 11): a reader or engine error leaves the plan as it was; the conversation shows
   // "Something went wrong reading that. Your design is unchanged. Try again." with Try again.
-  const interpret: Interpret = (text, context) => {
+  const interpret: Interpret = async (text, context) => {
     try {
-      return Promise.resolve(read(text, context));
+      // BF-194: a Vastu search shows "Looking for a Vastu-friendly change" while it runs.
+      const peek = readEdit(text.slice(0, 600), editContext()).result;
+      if (hasImprove(peek)) {
+        setWorking(true);
+        // Let the working line paint before the search runs (a timer, not a frame: a frame
+        // never comes in a hidden tab).
+        await new Promise<void>((r) => setTimeout(r, VASTU_PAINT_MS));
+      }
+      return read(text, context);
     } catch (err) {
       setPreview(null);
-      return Promise.reject(err instanceof Error ? err : new Error(String(err)));
+      throw err instanceof Error ? err : new Error(String(err));
+    } finally {
+      setWorking(false);
     }
   };
 
@@ -438,6 +610,37 @@ export function useWorkspaceEdits({
     }
   };
 
+  /** BF-194: "Show the other choice": the next Vastu choice, previewed the same way. */
+  const otherChoice = () => {
+    const p = preview;
+    if (!p?.vastu || p.vastu.count < 2) return;
+    try {
+      const calls = nextVastuChoice(p.calls, p.vastu);
+      const built = buildPreview(calls, live.current.doc, p.said, opts(), p.summary);
+      if (built.ok) setPreview(built.preview);
+      else failed();
+    } catch {
+      failed();
+    }
+  };
+
+  /** BF-194: Try again after a Vastu search that failed. */
+  const retryVastu = () => {
+    const f = vastuFailed;
+    if (!f) return;
+    setVastuFailed(null);
+    try {
+      const built = buildPreview(f.calls, live.current.doc, f.said, opts(), f.summary);
+      if (built.ok) setPreview(built.preview);
+      else
+        onSay(
+          sayTurn(built.reply.kind === 'answer' ? built.reply.text : EDIT_UI_COPY['edit.failed']),
+        );
+    } catch {
+      setVastuFailed(f);
+    }
+  };
+
   /** "Stop keeping the Pooja room": the `remove_lock` proposal, as its own preview. */
   const stopKeeping = (lock: Lock) => {
     const call = { name: 'remove_lock', args: { lock_id: lock.id } } as PlanToolCall;
@@ -491,6 +694,14 @@ export function useWorkspaceEdits({
             : null
         }
         title={false}
+        vastu={
+          preview.vastu
+            ? {
+                ...vastuPreviewOf(preview.vastu),
+                other: preview.vastu.count > 1 ? otherChoice : null,
+              }
+            : null
+        }
         footer={
           <p className={styles.honest}>
             <Info size={16} aria-hidden="true" />
@@ -500,5 +711,48 @@ export function useWorkspaceEdits({
       />
     </section>
   ) : null;
-  return { interpret, onCommands, card, preview };
+  // BF-194: the working line, the failed search with Try again, and the compass.
+  const extra =
+    working || vastuFailed || (compass && onSetNorth) ? (
+      <section className={styles.editCard} aria-label={VASTU_EDIT_COPY.preview_heading}>
+        {working ? (
+          <p role="status" data-testid="vastu-working">
+            {VASTU_EDIT_COPY.working}
+          </p>
+        ) : null}
+        {vastuFailed ? (
+          <div role="alert" data-testid="vastu-error">
+            <p>{VASTU_EDIT_COPY.error}</p>
+            <button type="button" onClick={retryVastu}>
+              {EDIT_UI_COPY['vastu.retry']}
+            </button>
+          </div>
+        ) : null}
+        {compass && onSetNorth ? (
+          <CompassPicker
+            outline={compassOutline}
+            onSet={(b) => {
+              setCompass(false);
+              onSetNorth(b);
+              onSay(sayTurn(EDIT_UI_COPY['vastu.north_set']));
+            }}
+            onCancel={() => setCompass(false)}
+          />
+        ) : null}
+      </section>
+    ) : null;
+  return {
+    interpret,
+    onCommands,
+    card:
+      card || extra ? (
+        <>
+          {extra}
+          {card}
+        </>
+      ) : null,
+    preview,
+    working,
+    vastuFailed: vastuFailed !== null,
+  };
 }

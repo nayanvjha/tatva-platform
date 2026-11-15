@@ -2,7 +2,8 @@ import { InterpretResult, type PlanScene, PlanToolCall, type RoomRef } from '@ta
 import type { EditContext, EditReading } from '../conversation/interpret-edit';
 import { roomWords } from '../room-ops';
 import type { VastuRequirements } from './evaluate';
-import { vastuEditQuestion, vastuExplanation } from './improve';
+import { VASTU_EDIT_COPY, vastuEditQuestion, vastuExplanation } from './improve';
+import { VASTU_NO_DIRECTION_TEXT } from './words';
 
 /**
  * BF-194 (D-BF-1944, REVIEW): the rule-based reader's Vastu sentences, in English, Hindi and
@@ -182,4 +183,32 @@ export function readVastuEdit(
 function roomOf(plan: PlanScene, id: string): string {
   const r = plan.rooms.find((x) => x.id === id);
   return r ? roomWords(r) : 'the room';
+}
+
+/** Words asking for new designs rather than a change to this one ("show me Vastu designs"). */
+const NEW_DESIGNS =
+  /\b(?:designs?|options?|layouts?|naksh[ae]|alternatives?)\b|डिज़ाइन|डिजाइन|विकल्प|नक्शा/i;
+
+/**
+ * BF-194 (D-BF-1946): true when the edit reader's result is a Vastu edit of the current design
+ * (an `improve_vastu` call, or a Vastu question, check or certainty answer) and the words do not
+ * ask for new designs. BF-051's "follow Vastu" for new designs then gives way to it.
+ */
+export function isVastuEditOfThisDesign(text: string, result: InterpretResult): boolean {
+  if (NEW_DESIGNS.test(text)) return false;
+  switch (result.kind) {
+    case 'commands':
+      return result.commands.some((c) => c.name === 'improve_vastu');
+    case 'question':
+      return (
+        result.question === VASTU_EDIT_COPY.mode_off || result.question === VASTU_NO_DIRECTION_TEXT
+      );
+    case 'answer':
+      return (
+        result.text.startsWith(VASTU_EDIT_COPY.rule_table) ||
+        result.text.startsWith(VASTU_EDIT_COPY.certainty)
+      );
+    default:
+      return false;
+  }
 }
