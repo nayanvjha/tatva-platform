@@ -6,6 +6,7 @@ import type {
   PlanEditStep,
   PlanToolCall,
   PlanExplanationOutput,
+  PlanGenericFurnitureKey,
 } from '@tatva/contracts';
 import { solidPng } from './png';
 
@@ -208,6 +209,33 @@ export function fakePlanEditStep(text: string): PlanEditStep {
     const id = FAKE_FLOORS[m[1]!];
     if (!id) return none;
     return step({ name: 'set_finish', args: { surface: 'floor', material_id: id } });
+  }
+  // BF-091: three fixed furniture phrases, so the fake covers the new tool shapes. Pieces are
+  // closed keys (the engine sizes and places them); a room is found by its full name only.
+  const FAKE_PIECES: Record<string, PlanGenericFurnitureKey> = {
+    'king-size bed': 'bed_king',
+    'double bed': 'bed_double',
+    'single bed': 'bed_single',
+    sofa: 'sofa_3seat',
+    wardrobe: 'wardrobe_2door',
+  };
+  if (
+    (m = /^add an? (king-size bed|double bed|single bed|sofa|wardrobe) (?:in|to) (.+)$/.exec(req))
+  ) {
+    const room = found(m[2]!);
+    if (!room) return none;
+    return step({
+      name: 'place_furniture',
+      args: { item: FAKE_PIECES[m[1]!]!, room: { id: room.id } },
+    });
+  }
+  if ((m = /^furnish (.+)$/.exec(req))) {
+    const room = found(m[1]!);
+    if (!room) return none;
+    return step({ name: 'furnish_room', args: { room: { id: room.id }, style: 'standard' } });
+  }
+  if ((m = /^remove the (king-size bed|double bed|single bed|sofa|wardrobe)$/.exec(req))) {
+    return step({ name: 'remove_furniture', args: { piece: { item: FAKE_PIECES[m[1]!]! } } });
   }
   if ((m = /\b(?:entrance|front) faces (north|east|south|west)$/.exec(req))) {
     const quote = said.slice(req.indexOf(m[0]), req.indexOf(m[0]) + m[0].length);
