@@ -17,7 +17,7 @@ import {
   type SelectionSet,
   singleItem,
 } from '@tatva/design';
-import { List, Maximize, ZoomIn, ZoomOut } from 'lucide-react';
+import { Box, List, Maximize, ZoomIn, ZoomOut } from 'lucide-react';
 import { type ReactNode, type Ref, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ChecksList } from './ChecksList';
 import { CHECKS_COPY, ChecksPill } from './ChecksPill';
@@ -39,6 +39,7 @@ import type { ProjectMenuEntry } from './ProjectMenu';
 import type { SimpleMenuItem } from './SimpleMenu';
 import { SimpleTopBar, type SimpleView, TOP_COPY } from './SimpleTopBar';
 import styles from './studio.module.css';
+import { VIEW3D_COPY } from './View3DPresets';
 
 /** BF-060: the workspace's own words, by their BF-010 copy deck key. */
 export const WS_COPY = {
@@ -377,6 +378,19 @@ export function SimpleWorkspace({
     return () => ro.disconnect();
   }, [phone, sheetNow]);
 
+  // BF-100: "See my home in 3D" opens the 3D view "From above" (the top bar's 3D does the same).
+  const see3d = (
+    <button
+      type="button"
+      className={styles.btn}
+      onClick={() => onView('3d')}
+      disabled={plan.walls.length === 0}
+      data-testid="see-3d"
+    >
+      <Box size={16} aria-hidden="true" /> {VIEW3D_COPY['plan.see_3d']}
+    </button>
+  );
+
   const menuEntries: ProjectMenuEntry[] = [
     {
       id: 'rename',
@@ -462,6 +476,9 @@ export function SimpleWorkspace({
           {/* The pill comes first, so the Tab order is top bar, pill, plan, conversation. */}
           <div className={styles.hud}>
             <ChecksPill view={checks} onOpen={() => setChecksOpen(true)} />
+            {/* BF-100 (section 7 item 12): under the pill, above the plan (a phone too: a floating
+                button at the bottom could sit over the pill when the plan is short). */}
+            {view2d ? see3d : null}
             {hasRooms ? null : (
               <p className={styles.wsEmpty} role="status">
                 {WS_COPY['ws.empty']}

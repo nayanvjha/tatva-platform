@@ -4,6 +4,8 @@ import type { PlanScene } from '@tatva/contracts';
 import {
   addToSelection,
   checksView,
+  type ViewPresetId,
+  viewPresets,
   planElementNames,
   ANGLE_STEPS,
   type AngleStep,
@@ -135,7 +137,8 @@ import { VastuSettings } from './VastuSettings';
 import { useConversationLayout } from './conversation/Conversation';
 import { SIMPLE_SAVE_TEXT } from './SimpleTopBar';
 import type { ProjectMenuEntry } from './ProjectMenu';
-import { type Mode3D, View3D } from './View3D';
+import { type Mode3D, View3D, type View3DPreset } from './View3D';
+import { type PresetChoice, VIEW3D_COPY, View3DPresets } from './View3DPresets';
 
 type ViewMode = '2d' | Mode3D;
 
@@ -234,6 +237,13 @@ export function Editor({
   const [columnText, setColumnText] = useState<ColumnSizeText>({ width: '', depth: '' });
   const [selectionState, setSelection] = useState<SelectionSet>(EMPTY_SELECTION);
   const [view, setView] = useState<ViewMode>('2d');
+  // BF-100: the 3D preset chosen (null: the mode's own view, as Advanced's buttons give).
+  const [preset3d, setPreset3d] = useState<PresetChoice | null>(null);
+  const pickPreset = useCallback(
+    (id: ViewPresetId, roomId?: string) =>
+      setPreset3d((p) => ({ id, ...(roomId ? { roomId } : {}), key: (p?.key ?? 0) + 1 })),
+    [],
+  );
   // BF-120 "Show on plan": what the canvas outlines and pans to (cleared by the next pick).
   const [highlight, setHighlight] = useState<{ key: number; ids: readonly string[] } | null>(null);
   // DS-006: the plan's unit preference picks the first view; 'both' (every PS-1 plan) shows mm.
@@ -377,6 +387,23 @@ export function Editor({
   }, []);
 
   const analysis = useMemo(() => analysePlan(plan), [plan]);
+  // BF-100 (D-BF-1000): the 3D presets from the same plan and analysis as 2D. The front is the way
+  // the person said the house faces, else the plan's own facing, else the main door's side.
+  const facing3d = requirements?.facing ?? doc.facing;
+  const presets3d = useMemo(
+    () => (view === '2d' ? null : viewPresets(plan, analysis, facing3d, units)),
+    [view, plan, analysis, facing3d, units],
+  );
+  const presetCamera = useMemo((): View3DPreset | null => {
+    if (!presets3d || !preset3d) return null;
+    const r =
+      preset3d.id === 'bedroom' && preset3d.roomId
+        ? (presets3d.bedrooms.find((b) => b.roomId === preset3d.roomId) ?? presets3d.bedroom)
+        : presets3d[preset3d.id];
+    return 'camera' in r
+      ? { camera: r.camera, key: preset3d.key, walkNote: preset3d.id === 'walk' }
+      : null;
+  }, [presets3d, preset3d]);
   // After undo or a delete, the selection keeps only what still exists (DS-028).
   const selection = useMemo(() => {
     const s = pruneSelection(plan, selectionState);
@@ -384,6 +411,20 @@ export function Editor({
     const items = hittable(plan, s.items);
     return items.length === s.items.length ? s : addToSelection(EMPTY_SELECTION, items);
   }, [plan, selectionState]);
+  // BF-100: the selected rooms, highlighted in 3D; a tap on a floor in 3D selects that room.
+  const selectedRoomIds = useMemo(
+    () => selection.items.filter((i) => i.kind === 'room').map((i) => i.id),
+    [selection],
+  );
+  const selectRoom3d = useCallback(
+    (id: string | null) => setSelection(id ? selectionFromIds(plan, [id]) : EMPTY_SELECTION),
+    [plan],
+  );
+  // BF-100 (section 7 item 12): "See my home in 3D" and the top bar's 3D open "From above".
+  const open3d = useCallback(() => {
+    setView('orbit');
+    pickPreset('above');
+  }, [pickPreset]);
   // DS-015: checks and the ladder are for the whole home; the canvas gets the active floor's.
   const findings = useMemo(
     () =>
@@ -1373,7 +1414,17 @@ export function Editor({
           onContextMenu={(m) => setMenu({ x: m.clientX, y: m.clientY, at: m.at })}
         />
       ) : (
-        <View3D plan={plan} mode={view} doc={doc} levelId={activeLevel} />
+        <View3D
+          plan={plan}
+          mode={view}
+          doc={doc}
+          levelId={activeLevel}
+          preset={presetCamera}
+          labels={presets3d?.labels}
+          selection={selectedRoomIds}
+          onSelectRoom={selectRoom3d}
+          onBack={() => setView('2d')}
+        />
       )}
     </>
   );
@@ -1429,18 +1480,31 @@ export function Editor({
           <span>{warn}</span>
         </p>
       ) : null}
+      {/* BF-100 (D-BF-1002): the presets in Simple 3D and in Advanced's 3D (not Isometric or Walk). */}
+      {presets3d && (simple || view === 'orbit') ? (
+        <View3DPresets
+          presets={presets3d}
+          active={preset3d}
+          onPreset={pickPreset}
+          levels={doc.levels.map((l) => ({ id: l.id, name: l.name }))}
+          activeLevel={activeLevel}
+          onLevel={goToLevel}
+          onBack={simple ? () => setView('2d') : undefined}
+        />
+      ) : null}
       {view === 'walk' ? (
         <p className={styles.hint}>
           Click the view, then use the arrow keys or W, A, S, D to walk; drag to look around.
         </p>
       ) : null}
-      {view === 'orbit' || view === 'iso' ? (
+      {/* BF-100: on a phone the move buttons say how; the hint would cover the view. */}
+      {(view === 'orbit' || view === 'iso') && !(simple && phone) ? (
         <p className={styles.hint}>
           {view === 'iso'
             ? 'Drag to turn a quarter at a time; scroll to zoom.'
             : 'Drag to turn, scroll to zoom.'}
-          {/* BF-060: in Simple the word "AI" appears only in the exact honesty labels. */}
-          {simple ? null : ' This is the model, not an AI render.'}
+          {/* BF-060, BF-100: the word "AI" appears only in the exact honesty labels (BF-001). */}
+          {` ${VIEW3D_COPY['view3d.hint']}`}
         </p>
       ) : null}
       {detected ? (
@@ -1637,7 +1701,7 @@ export function Editor({
         onModeChange={switchMode}
         modeSwitchRef={modeSwitchRef}
         view={view2d ? '2d' : '3d'}
-        onView={(v) => setView(v === '2d' ? '2d' : 'orbit')}
+        onView={(v) => (v === '2d' ? setView('2d') : open3d())}
         checks={checks}
         vastu={(show) => (
           <VastuSection
@@ -1770,7 +1834,11 @@ export function Editor({
               type="button"
               className={`${styles.btn} ${view === v ? styles.active : ''}`}
               aria-pressed={view === v}
-              onClick={() => setView(v)}
+              onClick={() => {
+                setView(v);
+                // BF-100: Advanced's own buttons give each view's own camera, as before.
+                setPreset3d(null);
+              }}
               disabled={!plan.walls.length && v !== '2d'}
             >
               {label}
