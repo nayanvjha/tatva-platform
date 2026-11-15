@@ -1,7 +1,7 @@
 'use client';
 
 import type { PlanAssistantProposal } from '@tatva/contracts';
-import { areaText, PLAIN_RULE_WORDS, UNKNOWN_FINDING_TITLE } from '@tatva/design';
+import { areaText, GENERIC_BADGE, PLAIN_RULE_WORDS, UNKNOWN_FINDING_TITLE } from '@tatva/design';
 import { type ReactNode, useId } from 'react';
 import type { Units } from './format';
 import styles from './studio.module.css';
@@ -65,6 +65,34 @@ export function previewSections(proposal: PlanAssistantProposal | null, units: U
 }
 
 /**
+ * BF-091 (D-BF-0918): a furniture preview's pieces, one line each ("King-size bed, 6 ft 1 in x
+ * 6 ft 9 in, against the north wall", "Could not fit: ..."), then the generic badge. Text only.
+ */
+export function FurnishPreviewList({ pieces }: { pieces: readonly string[] }) {
+  const lines = pieces.filter((l) => l !== GENERIC_BADGE);
+  const generic = pieces.includes(GENERIC_BADGE);
+  if (!lines.length && !generic) return null;
+  return (
+    <>
+      {lines.length ? (
+        <ul className={styles.list} data-testid="preview-pieces">
+          {lines.map((l) => (
+            <li key={l} className={/^Could not fit:/.test(l) ? styles.error : styles.muted}>
+              {l}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {generic ? (
+        <p className={styles.muted} data-testid="preview-generic">
+          {GENERIC_BADGE}
+        </p>
+      ) : null}
+    </>
+  );
+}
+
+/**
  * BF-073 (item 1; D-BF-0730, REVIEW): the one change preview, used by the Simple conversation, the
  * selected-thing card and the Advanced assistant panel, so every change reads the same. In order:
  * the one-line summary (and the room's size before and after), "What else moves" (the proposal's
@@ -87,6 +115,7 @@ export function ChangePreview({
   title = true,
   footer,
   testId = 'change-preview',
+  pieces = null,
 }: {
   /** The checked proposal (null for a change to locks only). */
   proposal: PlanAssistantProposal | null;
@@ -112,6 +141,8 @@ export function ChangePreview({
   title?: boolean;
   footer?: ReactNode;
   testId?: string;
+  /** BF-091: a furniture change's piece lines (shown under the summary). */
+  pieces?: readonly string[] | null;
 }) {
   const id = useId();
   const s = previewSections(proposal, units);
@@ -125,6 +156,7 @@ export function ChangePreview({
       <p className={styles.selExplain} data-testid="preview-summary">
         {summary}
       </p>
+      {pieces?.length ? <FurnishPreviewList pieces={pieces} /> : null}
       {s.sizes.map((line) => (
         <p key={line} className={styles.muted}>
           {line}

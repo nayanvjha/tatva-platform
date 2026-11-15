@@ -18,6 +18,9 @@ import {
   type EditContext,
   type EditMemory,
   emptyEditMemory,
+  FURNITURE_COPY,
+  genericFurniture,
+  isFurnitureCall,
   type LockChange,
   markApplied,
   type PlanCommand,
@@ -30,6 +33,7 @@ import {
 import { Info } from 'lucide-react';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { ChangePreview, keptThing } from '../ChangePreview';
+import { useFurnitureOn } from '../furniture-flag';
 import { HONESTY_LABELS } from '../honesty';
 import styles from './conversation.module.css';
 import { type ConversationContext, type Interpret, ruleInterpretNow } from './interpret';
@@ -82,6 +86,8 @@ export interface Preview {
   lock: Lock | null;
   /** BF-073: why Apply is off, as a code (a lock may hold a change before a proposal is made). */
   why: PlanAssistantProposal['blocked_reason'] | null;
+  /** BF-091: a furniture change's piece lines, and "Could not fit" lines. */
+  pieces: string[];
 }
 
 type Built = { ok: true; preview: Preview } | { ok: false; reply: InterpretResult };
@@ -119,6 +125,7 @@ export function buildPreview(
   let proposal: PlanAssistantProposal | null = null;
   let blocked: string | null = null;
   let why: Preview['why'] = null;
+  const pieces: string[] = [];
   for (const call of calls) {
     const step = checkToolStep(call, current, said, {
       selection: opts.selection,
@@ -158,10 +165,18 @@ export function buildPreview(
         why = 'lock';
         break;
       }
+      if (step.reason_kind === 'no_space' && isFurnitureCall(call)) {
+        // BF-091: a piece that does not fit is a held preview with the engine's reason; a
+        // furnish lists every piece it could not fit (the reason of one piece is the reason).
+        blocked = step.detail;
+        if (call.name === 'furnish_room') pieces.push(...(step.pieces ?? []));
+        break;
+      }
       return say(step.detail);
     }
     commands.push(...step.commands);
     lockChanges.push(...step.lock_changes);
+    if (step.pieces) pieces.push(...step.pieces);
     rooms.push(...step.rooms);
     if (step.proposal) proposal = step.proposal;
     current = step.after;
@@ -184,6 +199,7 @@ export function buildPreview(
       confirmed: opts.confirm_measured ?? false,
       lock,
       why,
+      pieces,
     },
   };
 }
@@ -218,6 +234,21 @@ export function previewOutlines(preview: Preview | null): { x: number; y: number
   } catch {
     return null;
   }
+}
+
+/**
+ * BF-091: the piece "it" means after a change is applied: the last piece added, moved or turned;
+ * none after a piece is removed or a room change.
+ */
+export function pieceAfter(commands: readonly PlanCommand[], before: string | null): string | null {
+  let piece = before;
+  for (const c of commands) {
+    if (c.type === 'add_furniture') piece = c.id ?? piece;
+    else if (c.type === 'rotate_furniture' || c.type === 'move_furniture') piece = c.id;
+    else if (c.type === 'remove_furniture') piece = piece === c.id ? null : piece;
+    else piece = null;
+  }
+  return piece;
 }
 
 const newTurnId = () => {
@@ -283,9 +314,12 @@ export function useWorkspaceEdits({
 }) {
   const [preview, setPreviewState] = useState<Preview | null>(null);
   const memory = useRef<EditMemory>(emptyEditMemory());
-  const live = useRef({ doc, levelId, selection, units, locks });
+  // BF-091: furniture sentences only while `PLAN_STUDIO_FURNITURE` is on; "it" for a piece.
+  const furniture = useFurnitureOn();
+  const lastPiece = useRef<string | null>(null);
+  const live = useRef({ doc, levelId, selection, units, locks, furniture });
   useLayoutEffect(() => {
-    live.current = { doc, levelId, selection, units, locks };
+    live.current = { doc, levelId, selection, units, locks, furniture };
   });
   const setPreview = (next: Preview | null) => {
     setPreviewState(next);
@@ -306,6 +340,8 @@ export function useWorkspaceEdits({
     locks: [...live.current.locks],
     units: live.current.units,
     memory: memory.current,
+    furniture: live.current.furniture,
+    last_piece: lastPiece.current,
   });
 
   const read = (text: string, context: ConversationContext): InterpretResult => {
@@ -398,8 +434,15 @@ export function useWorkspaceEdits({
     }
     // D-BF-0732: a confirmed measured length is recorded in the conversation as the person's turn.
     if (p.confirmed) onSay(personTurn(EDIT_UI_COPY['preview.confirm_length']));
-    if (!onApplyStep({ commands, lock_changes: lockChanges }, p.proposal?.summary ?? p.summary))
-      return failed();
+    // BF-091: "Added King-size bed." for a placement (the undo toast and the conversation).
+    const placed = p.calls.find((c) => c.name === 'place_furniture');
+    const label =
+      placed?.name === 'place_furniture' ? genericFurniture(placed.args.item)?.label : null;
+    const summary = label
+      ? FURNITURE_COPY.applied.replace('{label}', label)
+      : (p.proposal?.summary ?? p.summary);
+    if (!onApplyStep({ commands, lock_changes: lockChanges }, summary)) return failed();
+    lastPiece.current = pieceAfter(commands, lastPiece.current);
     memory.current = markApplied(memory.current, p.rooms.length ? p.rooms : undefined);
     setPreview(null);
     onSay(
@@ -473,6 +516,7 @@ export function useWorkspaceEdits({
         onCancel={discard}
         blocked={preview.blocked}
         blockedReason={preview.why}
+        pieces={preview.pieces}
         stopKeeping={
           preview.lock
             ? {
