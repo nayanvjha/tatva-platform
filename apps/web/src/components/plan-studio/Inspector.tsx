@@ -52,6 +52,7 @@ import {
   SOURCE_LABEL,
   type Units,
 } from './format';
+import { AddFurnitureEntry, FurniturePanel } from './FurniturePanels';
 import { SitePanel } from './SitePanel';
 import { KitchenLayoutCards, WET_NOTE, WetAreasToggle } from './WetAreasPanel';
 import type { KitchenPick } from './wet-overlay';
@@ -205,6 +206,20 @@ export function Inspector({
     );
   }
 
+  // BF-090: a selected furniture piece (only drawn and picked while furniture is switched on).
+  if (selection?.kind === 'furniture') {
+    return (
+      <FurniturePanel
+        plan={plan}
+        id={selection.id}
+        units={units}
+        findings={findings}
+        run={run}
+        onDone={() => onSelect(null)}
+      />
+    );
+  }
+
   if (selection?.kind === 'room') {
     const g = analysis.rooms.find((r) => r.room.id === selection.id);
     if (!g) return <p className={styles.muted}>That room is gone.</p>;
@@ -309,6 +324,7 @@ export function Inspector({
           </label>
         ) : null}
         <SelectionActions onRotate={onRotate} onDuplicate={onDuplicate} />
+        <AddFurnitureEntry plan={plan} roomId={room.id} units={units} run={run} />
         <h3 className={styles.h3}>Checks</h3>
         {findingList(room.id)}
         <button

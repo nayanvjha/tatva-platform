@@ -4,6 +4,7 @@ import type { PlanScene } from '@tatva/contracts';
 import {
   analysePlan,
   columnPolygon,
+  furnitureBoxes,
   levelView,
   planMaterial,
   SCENE_COLOURS,
@@ -14,6 +15,7 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { prefersReducedMotion, WALK_STEP_M, WALK_TURN_RAD } from './a11y/motion';
+import { useFurnitureOn } from './furniture-flag';
 import styles from './studio.module.css';
 
 export type Mode3D = 'orbit' | 'iso' | 'walk';
@@ -38,6 +40,10 @@ export function View3D({
   levelId?: string;
 }) {
   const mount = useRef<HTMLDivElement>(null);
+  // BF-090: generic furniture as plain boxes, only while PLAN_STUDIO_FURNITURE is on.
+  const furnitureOn = useFurnitureOn();
+  const boxes = furnitureOn ? furnitureBoxes(plan) : [];
+  const [hoverLabel, setHoverLabel] = useState<string | null>(null);
   const [error] = useState<string | null>(() => {
     try {
       const c = document.createElement('canvas');
@@ -140,6 +146,22 @@ export function View3D({
       for (const st of doc.stairs.filter((x) => x.from_level_id === levelId))
         for (const b of stairSolids(st, doc.levels))
           addSolid(new THREE.Mesh(extrude(b.polygon, b.z0, b.z1), extMat), b.z1, true);
+    // BF-090: each piece as a box of its true width, depth and height, in a neutral colour, from
+    // the same plan as the 2D view. Its label shows on hover (and on focus in the list below).
+    const furnMeshes: THREE.Mesh[] = [];
+    if (furnitureOn) {
+      const furnMat = new THREE.MeshStandardMaterial({
+        color: SCENE_COLOURS.furniture,
+        roughness: 0.85,
+      });
+      disposables.push(furnMat);
+      for (const b of furnitureBoxes(plan)) {
+        const mesh = new THREE.Mesh(extrude([...b.polygon], b.z0, b.z1), furnMat);
+        mesh.userData.label = b.label;
+        addSolid(mesh, b.z1, true);
+        furnMeshes.push(mesh);
+      }
+    }
     for (const r of an.rooms) {
       if (!r.polygon) continue;
       const shape = new THREE.Shape(r.polygon.map((p) => new THREE.Vector2(p.x * k, p.y * k)));
@@ -254,8 +276,20 @@ export function View3D({
       canvas.setPointerCapture(e.pointerId);
       canvas.focus();
     };
+    const ray = new THREE.Raycaster();
     const move = (e: PointerEvent) => {
-      if (!dragging) return;
+      if (!dragging) {
+        if (!furnMeshes.length) return;
+        const r = canvas.getBoundingClientRect();
+        const ndc = new THREE.Vector2(
+          ((e.clientX - r.left) / Math.max(1, r.width)) * 2 - 1,
+          -((e.clientY - r.top) / Math.max(1, r.height)) * 2 + 1,
+        );
+        ray.setFromCamera(ndc, camera);
+        const hit = ray.intersectObjects(furnMeshes, false)[0];
+        setHoverLabel(hit ? (hit.object.userData.label as string) : null);
+        return;
+      }
       const dx = (e.clientX - dragging.x) / 200;
       const dy = (e.clientY - dragging.y) / 200;
       if (mode === 'iso') {
@@ -339,11 +373,34 @@ export function View3D({
       renderer.dispose();
       canvas.remove();
     };
-  }, [plan, mode, error, doc, levelId]);
+  }, [plan, mode, error, doc, levelId, furnitureOn]);
 
   return (
     <div ref={mount} className={styles.fill} data-testid="view3d">
       {error ? <p className={styles.hint}>{error}</p> : null}
+      {hoverLabel ? (
+        <p className={styles.furn3dLabel} role="status" data-testid="furniture-3d-label">
+          {hoverLabel}
+        </p>
+      ) : null}
+      {boxes.length ? (
+        <ul className={styles.furn3dList} aria-label="Furniture in 3D">
+          {boxes.map((b) => (
+            <li key={b.id}>
+              <button
+                type="button"
+                className={styles.btn}
+                onFocus={() => setHoverLabel(b.label)}
+                onBlur={() => setHoverLabel(null)}
+                onMouseEnter={() => setHoverLabel(b.label)}
+                onMouseLeave={() => setHoverLabel(null)}
+              >
+                {b.label}
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
       {doc && doc.levels.length > 1 ? (
         <p className={styles.honestNote} role="note">
           {`Showing the ${doc.levels.find((l) => l.id === levelId)?.name ?? 'floor'} only. Whole-house 3D with all floors comes later.`}

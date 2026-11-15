@@ -3,6 +3,7 @@
 import type { VastuEngineVersion } from '@tatva/design';
 import dynamic from 'next/dynamic';
 import type { PlanFixtureId } from './fixture';
+import { FurnitureFlag } from './furniture-flag';
 import styles from './studio.module.css';
 
 /** The studio reads browser storage and WebGL, so it renders in the browser only. */
@@ -24,6 +25,7 @@ export function PlanStudio({
   simple = false,
   openPlanId = null,
   vastuEngine = 'v1',
+  furniture = false,
 }: {
   fixture?: PlanFixtureId | null;
   /** DS-019: generator v2 as the wizard's default engine. */
@@ -34,14 +36,18 @@ export function PlanStudio({
   openPlanId?: string | null;
   /** BF-191: `PLAN_VASTU_ENGINE` (v1 unless set to v2), read on the server. */
   vastuEngine?: VastuEngineVersion;
+  /** BF-090: `PLAN_STUDIO_FURNITURE=on`, read on the server (off unless set). */
+  furniture?: boolean;
 }) {
   if (fixture) return <FixtureStudio fixture={fixture} />;
   return (
-    <PlanStudioApp
-      generatorV2={generatorV2}
-      simpleAvailable={simple}
-      openPlanId={openPlanId}
-      vastuEngine={vastuEngine}
-    />
+    <FurnitureFlag.Provider value={furniture}>
+      <PlanStudioApp
+        generatorV2={generatorV2}
+        simpleAvailable={simple}
+        openPlanId={openPlanId}
+        vastuEngine={vastuEngine}
+      />
+    </FurnitureFlag.Provider>
   );
 }

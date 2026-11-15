@@ -2941,3 +2941,209 @@
   vector-effect: non-scaling-stroke;
   pointer-events: none;
 }
+
+/* ---------- BF-090: generic furniture (behind PLAN_STUDIO_FURNITURE) ---------- */
+.furnPicker {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-8);
+  margin-top: var(--tv-space-8);
+  padding: var(--tv-space-12);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-default);
+  border-radius: var(--tv-radius-card);
+  background: var(--tv-surface-card);
+  max-height: 70vh;
+}
+
+/* Phone: inside the bottom sheet at half height. */
+.furnPickerSheet {
+  max-height: 50vh;
+}
+
+@media (max-width: 767px) {
+  .furnPicker {
+    max-height: 50vh;
+  }
+}
+
+.furnHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--tv-space-8);
+}
+
+.furnTitle {
+  margin: 0;
+  font-size: var(--tv-type-body-size);
+  color: var(--tv-text-primary);
+}
+
+.furnNote,
+.furnStatus {
+  margin: 0;
+  font-size: var(--tv-type-small-size);
+  color: var(--tv-text-secondary);
+}
+
+.furnStatus:empty {
+  display: none;
+}
+
+.furnError {
+  margin: 0;
+  padding: var(--tv-space-8);
+  border-radius: var(--tv-radius-xs);
+  background: var(--tv-status-warning-bg);
+  color: var(--tv-status-warning-text);
+  font-size: var(--tv-type-small-size);
+}
+
+.furnScroll {
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.furnGroup {
+  margin-bottom: var(--tv-space-12);
+}
+
+.furnGroupTitle {
+  margin: 0 0 var(--tv-space-4);
+  font-size: var(--tv-type-small-size);
+  color: var(--tv-text-secondary);
+}
+
+.furnList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.furnItem {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--tv-space-2);
+  width: 100%;
+  min-height: var(--tv-target-min);
+  padding: var(--tv-space-8);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-default);
+  border-radius: var(--tv-radius-ctl);
+  background: var(--tv-surface-card);
+  color: var(--tv-text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.furnItem:hover {
+  background: var(--tv-action-secondary-bg-hover);
+}
+
+.furnItem:focus-visible {
+  outline: var(--tv-border-width-focus) solid var(--tv-focus-ring);
+  outline-offset: var(--tv-border-focus-offset);
+}
+
+.furnLabel,
+.furnPanelLabel {
+  font-weight: 600;
+}
+
+.furnPanelLabel {
+  margin: 0 0 var(--tv-space-4);
+}
+
+.furnSize,
+.furnBasis {
+  font-size: var(--tv-type-small-size);
+  color: var(--tv-text-secondary);
+}
+
+.furnBadge {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 var(--tv-space-8);
+  min-height: var(--tv-tag-height);
+  border-radius: var(--tv-radius-xs);
+  background: var(--tv-status-info-bg);
+  color: var(--tv-status-info-text);
+  font-size: var(--tv-type-caption-size);
+}
+
+.furnActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tv-space-8);
+  margin: var(--tv-space-8) 0;
+}
+
+.furnActions button {
+  min-height: var(--tv-target-min);
+}
+
+/* 2D: outline and label of each piece; the selected piece's clearance zone as a light hatch. */
+.furnShape {
+  fill: var(--tv-surface-card);
+  stroke: var(--tv-color-ink-2);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+  cursor: pointer;
+}
+
+.furnShapeSelected {
+  stroke: var(--tv-color-brand);
+  stroke-width: 3;
+}
+
+.furnText {
+  fill: var(--tv-text-secondary);
+  pointer-events: none;
+}
+
+.furnZone {
+  stroke: var(--tv-color-ink-3);
+  stroke-width: 1;
+  stroke-dasharray: 4 3;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
+.furnHatchLine {
+  stroke: var(--tv-color-ink-3);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+/* 3D: the label of the piece under the pointer or in focus. */
+.furn3dLabel {
+  position: absolute;
+  top: var(--tv-space-8);
+  left: var(--tv-space-8);
+  padding: var(--tv-space-4) var(--tv-space-8);
+  border-radius: var(--tv-radius-xs);
+  background: var(--tv-surface-card);
+  color: var(--tv-text-primary);
+  font-size: var(--tv-type-small-size);
+  pointer-events: none;
+}
+
+.furn3dList {
+  position: absolute;
+  bottom: var(--tv-space-8);
+  left: var(--tv-space-8);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tv-space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.furn3dList button {
+  min-height: var(--tv-target-min);
+}

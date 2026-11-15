@@ -37,6 +37,7 @@ import {
   projectOnWall,
   roomDragNodes,
   segmentTouchesRect,
+  roomAt,
   type SelectionItem,
   type SelectionSet,
   selectOne,
@@ -68,6 +69,9 @@ import {
 } from './canvas/hit';
 import { Backdrop, StaticLayer, type View } from './canvas/StaticLayer';
 import { GhostLayer, type LevelDrawing, StairLayer } from './canvas/LevelLayer';
+import { FurnitureLayer } from './canvas/FurnitureLayer';
+import { useFurnitureOn } from './furniture-flag';
+import { furnitureName } from './furniture-copy';
 import { elementDomId } from './a11y/names';
 import {
   type Direction,
@@ -533,6 +537,8 @@ export function Canvas2D(props: CanvasProps) {
     };
   }, [selection]);
   const single = singleItem(selection);
+  // BF-090: furniture is drawn and picked only while PLAN_STUDIO_FURNITURE is on.
+  const furnitureOn = useFurnitureOn();
 
   // Nodes, walls and rooms by place, rebuilt only when the plan changes.
   const index = useMemo(() => buildPlanSpatialIndex(plan.nodes, analysis), [plan.nodes, analysis]);
@@ -1213,6 +1219,11 @@ export function Canvas2D(props: CanvasProps) {
       props.onPickPart?.({ kind, id });
       return;
     }
+    if (kind === 'furniture' && id) {
+      // BF-090: a piece is picked here and moved, turned or removed in the inspector or by keys.
+      props.onSelect(selectOne({ kind, id }));
+      return;
+    }
     if (kind === 'column' && id) {
       // DS-014: a column is picked here and moved or sized in the inspector.
       const item: SelectionItem = { kind, id };
@@ -1848,7 +1859,10 @@ export function Canvas2D(props: CanvasProps) {
   }, [props.menuKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- Keyboard model (DS-030, D-DS-090). ----
-  const order = useMemo(() => readingOrder(plan, analysis), [plan, analysis]);
+  const order = useMemo(
+    () => readingOrder(plan, analysis, furnitureOn),
+    [plan, analysis, furnitureOn],
+  );
   // Keyboard focus on something that has gone (deleted, hidden, locked) is dropped.
   const focusItem = kbFocus && order.some((x) => sameItem(x, kbFocus)) ? kbFocus : null;
 
@@ -1873,6 +1887,20 @@ export function Canvas2D(props: CanvasProps) {
     }
   };
 
+  /** The words for an element; a furniture piece by its accessible name (BF-090). */
+  const describeFocus = (it: SelectionItem): string => {
+    if (it.kind === 'furniture') {
+      const f = plan.furniture.find((x) => x.id === it.id);
+      if (f)
+        return furnitureName(
+          f,
+          roomAt(analysis, { x: f.x_mm, y: f.y_mm })?.room.name ?? null,
+          units,
+        );
+    }
+    return props.describe?.(it) ?? it.kind;
+  };
+
   /** Selects the focused element; with Shift it joins or leaves the selection. */
   const selectFocused = (additive: boolean) => {
     if (!focusItem) {
@@ -1881,7 +1909,7 @@ export function Canvas2D(props: CanvasProps) {
     }
     const next = additive ? toggleSelection(selection, focusItem) : selectOne(focusItem);
     props.onSelect(next);
-    const name = props.describe?.(focusItem) ?? focusItem.kind;
+    const name = describeFocus(focusItem);
     props.announce?.(
       !additive
         ? `Selected: ${name}.`
@@ -2155,6 +2183,17 @@ export function Canvas2D(props: CanvasProps) {
             drawing={props.levelDrawing}
             selected={props.selectedPart ?? null}
             hit={hitLayers(plan).stairs && tool === 'select'}
+          />
+        ) : null}
+        {furnitureOn ? (
+          <FurnitureLayer
+            plan={plan}
+            analysis={analysis}
+            units={units}
+            fontMm={fontMm}
+            idPrefix={idPrefix}
+            selectedId={single?.kind === 'furniture' ? single.id : null}
+            hit={hitLayers(plan).furniture && tool === 'select'}
           />
         ) : null}
         <AnnotationLayer
