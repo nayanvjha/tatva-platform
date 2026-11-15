@@ -30,6 +30,13 @@ export type PendingEdit =
       call: PlanToolCall;
       hole: 'room' | 'near' | 'what' | 'next_to';
       said: string;
+    }
+  /** BF-091: "Which bed do you mean?": the furniture call waits for one piece (a chip). */
+  | {
+      ask: 'piece';
+      call: PlanToolCall;
+      hole: 'piece' | 'next_to';
+      said: string;
     };
 
 export interface MemoryTurn {

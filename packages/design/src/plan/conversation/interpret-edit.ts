@@ -19,6 +19,7 @@ import { removeLockQuestion, theRoom } from '../locks';
 import { resolveRoomRef } from '../refs';
 import { validatePlan } from '../validate';
 import { type EditMemory, lastChangedRoom, type PendingEdit, pendingEdit } from './memory';
+import { readFurniture } from './read-furniture';
 import { refusalFor } from './refusals';
 import { suggestEdits } from './suggest';
 
@@ -50,6 +51,10 @@ export interface EditContext {
   last_changed?: string | null;
   /** The plan's checks for "why" questions (default: `validatePlan`). */
   findings?: readonly PlanFinding[];
+  /** BF-091: `PLAN_STUDIO_FURNITURE` (default off: furniture sentences get the switch-off line). */
+  furniture?: boolean;
+  /** BF-091: the piece changed most recently ("turn it"). */
+  last_piece?: string | null;
 }
 
 /** The words being read, kept beside the context so a question can remember them. */
@@ -914,7 +919,7 @@ function readTechnical(
 
 function readPending(text: string, t: string, ms: Mention[], ctx: EditContext): EditReading | null {
   const pending = ctx.memory ? pendingEdit(ctx.memory) : null;
-  if (!pending) return null;
+  if (!pending || pending.ask === 'piece') return null;
   const { plan } = ctx;
   if (pending.ask === 'size') {
     if (!plan.rooms.some((r) => r.id === pending.room_id)) return null;
@@ -995,6 +1000,8 @@ export function readEdit(input: string, ctx: EditContext): EditReading {
   };
   const steps: (() => EditReading | null)[] = [
     () => readPending(text, t, ms, ctx),
+    // BF-091: furniture sentences, before the room patterns ("remove the study table").
+    () => furnitureStep(text, t, ctx),
     () => readRemoveLock(t, ms, ctx),
     kitchen,
     () => readAddLock(text, t, ms, ctx),
@@ -1015,6 +1022,15 @@ export function readEdit(input: string, ctx: EditContext): EditReading {
     if (r) return r;
   }
   return notUnderstood(text, units);
+}
+
+/** BF-091: the furniture reader with this reader's room mentions and questions. */
+function furnitureStep(text: string, t: string, ctx: EditContext): EditReading | null {
+  return readFurniture(text, t, ctx, {
+    mentions,
+    resolve: (m: Mention, asking) => resolveMention(m, ctx, asking),
+    roomOptions: () => roomOptions(ctx),
+  });
 }
 
 function safeFindings(plan: PlanScene): PlanFinding[] {
