@@ -20,6 +20,7 @@ import {
   UpdatePortfolioImage,
   UpdatePortfolioProject,
   type PortfolioIdeasTags,
+  type InspirationBands,
   type PortfolioImage,
   type PortfolioProjectDetail,
   type PortfolioProjectList,
@@ -95,6 +96,16 @@ export class PortfolioController {
     @Param('id', uuid) id: string,
   ): Promise<PortfolioIdeasTags> {
     return this.portfolio.ideasTags(actor, id);
+  }
+
+  /** EC-007: the project's inspiration tags (home type, budget, room size); a separate read. */
+  @Get(':id/inspiration-tags')
+  @Access(READ)
+  inspirationTags(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+  ): Promise<InspirationBands> {
+    return this.portfolio.inspirationTags(actor, id);
   }
 
   @Patch(':id')

@@ -5,6 +5,7 @@ import {
   type CreatePortfolioProject,
   type PortfolioProjectDetail,
   type PortfolioIdeasTags,
+  type InspirationBands,
   type PortfolioProjectList,
   type PortfolioStatus,
   type UpdatePortfolioProject,
@@ -269,6 +270,10 @@ export class PortfolioService {
       }
       // 7b. Ideas tagging (MB-4): at most two active styles, and the "Show in Ideas" switch.
       if (body.show_in_ideas !== undefined) set.showInIdeas = body.show_in_ideas;
+      // 7c. EC-007 inspiration tags: words only; null clears a tag (never guessed elsewhere).
+      if (body.home_type_band !== undefined) set.homeTypeBand = body.home_type_band;
+      if (body.budget_band !== undefined) set.budgetBand = body.budget_band;
+      if (body.room_size_band !== undefined) set.roomSizeBand = body.room_size_band;
       if (body.style_ids !== undefined) await this.replaceStyles(p.id, body.style_ids, tx);
       if (Object.keys(set).length > 0) {
         await tx
@@ -439,6 +444,17 @@ export class PortfolioService {
       style_ids: styles.map((s) => s.id).sort(),
       show_in_ideas: lp.project.showInIdeas,
       images: images.map((i) => ({ id: i.id, room_type: i.room })),
+    };
+  }
+
+  /** GET .../{id}/inspiration-tags (EC-007): the project's three tags, null where untagged. */
+  async inspirationTags(caller: PortfolioCaller, id: string): Promise<InspirationBands> {
+    const pro = await this.views.professional(caller.userId, this.db.db);
+    const lp = await this.views.load(pro, id, this.db.db);
+    return {
+      home_type: lp.project.homeTypeBand,
+      budget: lp.project.budgetBand,
+      room_size: lp.project.roomSizeBand,
     };
   }
 

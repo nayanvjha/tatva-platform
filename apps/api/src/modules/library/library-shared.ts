@@ -143,6 +143,9 @@ export interface AssetRow {
   category_id: string | null;
   research_notes: string | null;
   trend_label: string | null;
+  home_type_band: LibraryAsset['home_type_band'];
+  budget_band: LibraryAsset['budget_band'];
+  room_size_band: LibraryAsset['room_size_band'];
   content_kind: LibraryContentKind;
   product: Record<string, unknown> | null;
   quality: Record<string, unknown> | null;
@@ -159,7 +162,9 @@ export interface AssetRow {
 
 export const ASSET_COLUMNS = sql`a.id, a.status::text AS status, a.source_id, a.licence_id, a.file_id,
   a.reference_url, a.original_creator, a.provider_asset_id, a.title, a.summary,
-  a.room_type::text AS room_type, a.category_id, a.research_notes, a.trend_label, a.content_kind,
+  a.room_type::text AS room_type, a.category_id, a.research_notes, a.trend_label,
+  a.home_type_band::text AS home_type_band, a.budget_band::text AS budget_band,
+  a.room_size_band::text AS room_size_band, a.content_kind,
   a.product, a.quality, a.checklist, a.studio_design_id, a.approved_by_staff, a.published_at,
   a.expires_at, a.removed_at, a.created_by_staff, a.created_at, a.updated_at`;
 

@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   Inject,
@@ -16,10 +17,13 @@ import {
   type IdeaDetail,
   type IdeaList,
   type IdeasSearchResult,
+  type RecentIdeas,
   type RelatedIdeas,
+  type TrendingIdeas,
 } from '@tatva/contracts';
 import type { ActorRequest } from '../../common/access/access.guard';
 import { Access } from '../../common/access/access.decorator';
+import { CurrentUser, type UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
 import { clientIp } from '../../common/http/client-ip';
 import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
@@ -33,6 +37,14 @@ import { IdeasService } from './ideas.service';
 
 /** Guests and every signed-in role read Ideas (Canvas rule 1; prompt 05 section 8.4). */
 const OPTIONAL = { realm: 'app', auth: 'optional' } as const;
+/** EC-007: a member's own history; restricted accounts still read and clear it. */
+const READ_SESSION = {
+  realm: 'app',
+  auth: 'session',
+  states: ['active', 'suspended'],
+  role: 'any',
+} as const;
+const WRITE_SESSION = READ_SESSION;
 
 /**
  * L-IDEAS (prompt 05 section 8.2): 300 per minute per member. A guest also passes the stricter
@@ -122,6 +134,32 @@ export class IdeasController {
       await this.guestBucket(req, 'L-IDEAS-SG', 'ideas_search_guest_per_min');
     }
     return this.search.search(req.actor, body);
+  }
+
+  /** EC-007 "Recently viewed": the signed-in member's own Ideas, newest first. */
+  @Get('recently-viewed')
+  @Access(READ_SESSION)
+  @RateLimit(L_IDEAS)
+  recentlyViewed(@CurrentUser() actor: UserActor): Promise<RecentIdeas> {
+    return this.ideas.recentlyViewed(actor.userId);
+  }
+
+  /** EC-007: the member clears their own "Recently viewed". */
+  @Delete('recently-viewed')
+  @HttpCode(204)
+  @Access(WRITE_SESSION)
+  @RateLimit(L_IDEAS)
+  async clearRecentlyViewed(@CurrentUser() actor: UserActor): Promise<void> {
+    await this.ideas.clearRecentlyViewed(actor.userId);
+  }
+
+  /** EC-007 "Trending": what the most different people saved or opened lately; may be empty. */
+  @Get('trending')
+  @Access(OPTIONAL)
+  @RateLimit(L_IDEAS)
+  async trending(@Req() req: ActorRequest): Promise<TrendingIdeas> {
+    if (req.actor?.kind !== 'user') await this.guestBucket(req);
+    return this.ideas.trending(req.actor);
   }
 
   /** C-02 related rail: four tiers, at most 8 (21/08 B.2). */
