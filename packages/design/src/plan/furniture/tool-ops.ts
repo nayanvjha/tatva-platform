@@ -642,7 +642,10 @@ function run(call: FurnitureToolCall, ctx: Ctx): FurnitureOpResult {
             undefined,
             already,
           );
-        throw new Refused('no_space', misses.join(' '), undefined, [...misses, ...already]);
+        throw new Refused('no_space', `None of the basic pieces fit in ${r.name}.`, undefined, [
+          ...misses,
+          ...already,
+        ]);
       }
       return done(
         ctx,
