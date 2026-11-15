@@ -27,10 +27,13 @@ const essentials = (patch: Partial<HomeRequirements> = {}): HomeRequirements => 
   plot: { width_mm: 9_144, depth_mm: 12_192 },
   floors: { count: 1, layout: 'single' },
   bedrooms: 3,
+  // BF-193: the Vastu question comes before the city; "no Vastu" leaves the city question next.
+  vastu_mode: 'off',
   sources: {
     plot: { kind: 'said', quote: '30 x 40 ft' },
     floors: { kind: 'said', quote: 'one floor' },
     bedrooms: { kind: 'said', quote: '3BHK' },
+    vastu_mode: { kind: 'said', quote: 'no Vastu' },
   },
   ...patch,
 });
@@ -62,7 +65,9 @@ describe('reader: a city in the first sentence', () => {
     expect(r.requirements.sources.city).toEqual({ kind: 'said', quote: 'in Gurgaon' });
     // No verified city set exists, so nothing is matched.
     expect(r.requirements.city_rule_set_id).toBeNull();
-    expect(planQuestions(r.requirements, { asked: [], notSure: [] })).toBeNull();
+    // BF-193: only the Vastu question is left; the city question is not asked after it.
+    expect(planQuestions(r.requirements, { asked: [], notSure: [] })!.field).toBe('vastu_mode');
+    expect(planQuestions(r.requirements, { asked: ['vastu_mode'], notSure: [] })).toBeNull();
   });
 
   it('the city words are not kept as a wish', () => {

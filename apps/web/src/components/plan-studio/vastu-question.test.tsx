@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { PLANNED_QUESTION_TEXT, vastuWordingOk } from '@tatva/design';
+import { CITY_QUESTION_COPY, PLANNED_QUESTION_TEXT, vastuWordingOk } from '@tatva/design';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -99,7 +99,9 @@ describe('the Vastu question', () => {
       bearing_deg: 270,
       source: 'same_as_facing_assumed',
     });
-    expect(draft().flow!.asked).toEqual(['vastu_mode', 'facing', 'north']);
+    // BF-121: the optional city question follows (it does not count against the cap).
+    expect(openQuestion()).toBe(CITY_QUESTION_COPY.text);
+    expect(draft().flow!.asked).toEqual(['vastu_mode', 'facing', 'north', 'city']);
     expect(button(C['flow.make'])).not.toBeNull();
     // Asked once: a later sentence does not bring it back.
     await say('with a pooja room');
@@ -127,7 +129,8 @@ describe('the Vastu question', () => {
     await click(C['question.not_sure']);
     expect(host.textContent).toContain('Vastu is off for now. You can turn it on at any time.');
     expect(draft().requirements!.vastu_mode).toBe('unknown');
-    expect(openQuestion()).toBeNull();
+    // No facing or north is asked; only BF-121's optional city question follows.
+    expect(openQuestion()).toBe(CITY_QUESTION_COPY.text);
   });
 
   it('"Show me on a compass" opens the compass; its bearing is a user north', async () => {
