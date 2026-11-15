@@ -126,7 +126,7 @@ export type RegenerateResult =
         /** The active locks in words ("pooja room", "outside walls"). */
         kept: string[];
         dropped: RegenerateDropped;
-        /** Plain notes for the screen (Vastu only breaks ties for now). */
+        /** Plain notes for the screen (int-7: Vastu is weighed in the ranking since BF-192). */
         notes: string[];
       })
   | (RegenerateBase & {
@@ -153,7 +153,8 @@ export type RegenerateResult =
     });
 
 /** D-BF-0516: the Vastu note while generation reads Vastu only as a tie-break (BF-192 next). */
-export const VASTU_TIE_BREAK_NOTE = 'Vastu only breaks ties between layouts for now.';
+export const VASTU_TIE_BREAK_NOTE =
+  'Vastu now counts when Tatva ranks the designs. Building rules always come first.';
 
 // ---------------------------------------------------------------------------------------------
 // Measures
