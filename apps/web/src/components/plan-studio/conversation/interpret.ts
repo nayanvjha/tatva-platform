@@ -7,7 +7,9 @@ import {
   type RequirementValueKey,
 } from '@tatva/contracts';
 import {
+  type EditContext,
   emptyRequirements,
+  interpretEdit,
   PREFERENCE_LABELS,
   readRegenerate,
   readRequirementsByGrammar,
@@ -35,6 +37,12 @@ export interface ConversationContext {
    * requirements reader reads them.
    */
   designs?: boolean;
+  /**
+   * BF-072: the design being edited (the Simple workspace). With it, edits in words ("make the
+   * kitchen 2 ft bigger", "keep the pooja room") are read by `interpretEdit` after the regenerate
+   * phrases and before the requirements reader.
+   */
+  edit?: EditContext;
 }
 
 export type Interpret = (text: string, context: ConversationContext) => Promise<InterpretResult>;
@@ -100,12 +108,25 @@ export function regenerateInterpret(text: string): InterpretResult | null {
   return parsed.success ? parsed.data : null;
 }
 
-/** The same read, without the promise (tests and the reply text). */
+/**
+ * The same read, without the promise (tests and the reply text). BF-072 (D-BF-0726, REVIEW): one
+ * interpreter with a fixed order: BF-051's regenerate phrases (once designs exist), then BF-072's
+ * edit reader (when a design is being edited), then BF-021's requirement patterns; the first
+ * result that is not `not_understood` wins. A refusal from the edit reader (injection, structural,
+ * approval, guarantee) is never overridden by a later reader.
+ */
 export function ruleInterpretNow(text: string, context: ConversationContext): InterpretResult {
-  if (context.designs) {
-    const regen = regenerateInterpret(text);
-    if (regen) return regen;
-  }
+  const edit = context.edit ? interpretEdit(text, context.edit) : null;
+  if (edit?.kind === 'refusal') return edit;
+  const regen = context.designs ? regenerateInterpret(text) : null;
+  if (regen && regen.kind !== 'not_understood') return regen;
+  if (edit && edit.kind !== 'not_understood') return edit;
+  const req = requirementsInterpret(text, context);
+  if (req.kind !== 'not_understood') return req;
+  return edit ?? regen ?? req;
+}
+
+function requirementsInterpret(text: string, context: ConversationContext): InterpretResult {
   const before = context.requirements;
   const after = readRequirementsByGrammar(text, before).requirements;
   const changed: { field: RequirementField; quote: string }[] = [];

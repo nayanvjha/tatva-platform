@@ -123,6 +123,9 @@ export function Conversation({
   topSlot = null,
   onSheetChange,
   phoneSheet = false,
+  afterMessages = null,
+  onAdvanced,
+  advancedLabel,
 }: {
   turns: readonly PlanConversationTurn[];
   onTurns: (turns: PlanConversationTurn[]) => void;
@@ -174,6 +177,11 @@ export function Conversation({
    * handle is itself the "Show more" or "Show less" button (a drag target too, SC 2.5.7).
    */
   phoneSheet?: boolean;
+  /** BF-072: shown under the messages, above the input (the workspace's change preview). */
+  afterMessages?: ReactNode;
+  /** BF-072: "Use Advanced editing" under a reply Tatva could not understand. */
+  onAdvanced?: () => void;
+  advancedLabel?: string;
 }) {
   const [machine, setMachine] = useState<TurnState>(() => initialState ?? initialTurnState());
   const machineRef = useRef(machine);
@@ -883,6 +891,7 @@ export function Conversation({
         firstOptionRef={firstOptionRef}
         disabled={busy}
         scrollKey={`${layout}-${sheet}-${status}`}
+        {...(onAdvanced && advancedLabel ? { onAdvanced, advancedLabel } : {})}
         renderCard={(t, i) =>
           i === liveCardAt ? (
             <UnderstandingCard
@@ -923,6 +932,7 @@ export function Conversation({
           );
         }}
       />
+      {layout === 'sheet' && sheet === 'peek' ? null : afterMessages}
       {status === 'reading' || status === 'generating' ? (
         <div className={styles.status} role="status">
           <span>
