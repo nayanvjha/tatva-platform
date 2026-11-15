@@ -39,6 +39,10 @@ import { buildableEnvelope, nationalRuleSet, rectSite, resolveSiteRules } from '
 import { allowedFootprint } from './site-limits';
 import { generatePlansOnSite, NON_RECTANGLE_ENVELOPE } from './site-checks';
 import { validatePlan } from './validate';
+import { analysePlan } from './analyse';
+import { WET_FIGURES } from './india';
+import { levelView } from './model';
+import { hasShaft, outsideWindows } from './ventilation';
 
 /**
  * BF-043: `generateHome`, the single entry point. Routing, the refusal table path by path, the
@@ -514,4 +518,53 @@ describe('property: every option has zero hard findings, or a CannotFit with a k
       { numRuns: 30, seed: 4343 },
     );
   }, 240_000);
+});
+
+describe('BF-045: generated bathroom ventilators', () => {
+  const min = WET_FIGURES.bath_opening_min_mm2.value;
+  const minWidth = WET_FIGURES.bath_opening_min_width_mm.value;
+  /** Bathrooms with an outside wall and no shaft, each with its outside openings checked. */
+  function checkScene(scene: PlanScene, label: string): number {
+    let checked = 0;
+    for (const level of scene.levels) {
+      const view = levelView(scene, level.id);
+      const a = analysePlan(view);
+      for (const g of a.rooms) {
+        if (g.room.type !== 'bathroom' || g.face === null) continue;
+        const outside = a.faces[g.face]!.edges.some((ei) => a.edges[ei]!.faces.includes(-1));
+        if (!outside || hasShaft(view, g)) continue;
+        const ws = outsideWindows(a, g.room.id);
+        const area = ws.reduce((sum, w) => sum + w.width_mm * w.height_mm, 0);
+        expect(area, `${label} ${g.room.name}`).toBeGreaterThanOrEqual(min);
+        expect(Math.max(...ws.map((w) => w.width_mm))).toBeGreaterThanOrEqual(minWidth);
+        checked++;
+      }
+    }
+    return checked;
+  }
+  // One test per fixture keeps each well under the time limit on a loaded laptop.
+  const cases = [
+    ...planFixtures().filter((f) => !f.expect_refusal),
+    ...multiFloorFixtures().filter((f) => !f.expect_refusal),
+  ];
+  it.each(cases.map((f) => [f.id, f] as const))(
+    '%s: every bathroom with an outside wall has outside openings of at least 0.3 m2',
+    (_id, f) => {
+      const r = generateHome(f.brief, f.site);
+      if (!r.ok) return;
+      let checked = 0;
+      for (const o of r.options)
+        checked += checkScene(o.scene, `${f.id} ${o.scene.origin.variant}`);
+      expect(checked).toBeGreaterThan(0);
+    },
+  );
+  it('generator v1 bathrooms too (golden brief)', () => {
+    const r = generateHome(house({ plot_width_mm: 12_000, plot_depth_mm: 15_000 }), null, {
+      engine: 'v1',
+    });
+    if (!r.ok) throw new Error('v1 gave no options');
+    let checked = 0;
+    for (const o of r.options) checked += checkScene(o.scene, o.scene.origin.variant ?? 'v1');
+    expect(checked).toBeGreaterThan(0);
+  });
 });
