@@ -65,6 +65,10 @@ export const PLAN_ASSISTANT_COPY: Record<PlanAssistantBlockKind, string> = {
   invented_number:
     'I can only use sizes, percents and directions you state. Say the change with its size, in your own words.',
   system_echo: 'I could not answer that safely. Try saying the change another way.',
+  // BF-071: the room tools' refusals (the DS-045 path refuses those tools; kept for the closed
+  // list of kinds).
+  lock: 'That change would undo something you asked Tatva to keep.',
+  no_space: 'There is no space for that without making another room too small.',
 };
 
 /** In place of a reply that failed the number or phrase guard: no numbers, no claims. */

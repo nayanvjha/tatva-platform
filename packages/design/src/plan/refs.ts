@@ -216,7 +216,7 @@ function roomCentre(plan: PlanScene, room: PlanRoom, an?: PlanAnalysis): Point {
 
 /** The room's centre as a fraction across (u, left to right) and down (v, top to bottom) the
  * drawing of its floor; null when the floor has no walls. */
-function roomPosition(
+export function roomPosition(
   plan: PlanScene,
   room: PlanRoom,
   an?: PlanAnalysis,

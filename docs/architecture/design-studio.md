@@ -492,7 +492,7 @@ Relax suggestions reuse BF-042's builder and are kept only when the relaxed inpu
 - **Cannot fit** (D-BF-0505): a heading per cause, one sentence with the engine's numbers in the person's units, the source, relax buttons that change the requirements and run `generateHome` again, Undo, and "Change my answers".
 - **Choose**: saves the option as the plan under the draft's id with `savePlan` once, moves the conversation and options to the plan's key, and opens the editor (Simple mode).
 
-## 2.7z Vastu in generation (BF-192)
+## 2.8a Vastu in generation (BF-192)
 
 - **Modes.** `HomeRequirements.vastu_mode` maps to the brief: `follow` is `vastu: true`, `practical` adds `vastu_mode: 'practical'`, `off` is `vastu: false`; `unknown` uses `VASTU_MODE_WHEN_SKIPPED` (`off`, SD-26 fallback A, not decided). `plan/vastu/mode.ts`.
 - **Weights.** A `vastu` score component, 25 for follow and 10 for practical (D-BF-1920, kept after tuning, D-BF-1921), present only when an active rule is evaluated. The value is the priority-weighted share met, Partly at half. `PLAN_VASTU_ENGINE` picks the reader (`v1` quadrants by default until BF-180, `v2` grid). Multi-floor: ground floor only, a tenth component.
@@ -502,19 +502,41 @@ Relax suggestions reuse BF-042's builder and are kept only when the relaxed inpu
 - **Contracts 0.83.0** (additive): `PlanBrief.vastu_mode`, `PlanVariant.vastu_conflicts` and `vastu_summary`, `PlanVastuScore.mode`, the `vastu` component key, components up to 10.
 - **Benchmark.** `plan/benchmark/vastu-group.ts`: every orientation with follow, practical and off on two homes, both engines; hard target "zero hard findings on every option".
 
-## 2.7z Simple workspace (BF-060)
+## 2.8b Simple workspace (BF-060)
 
-`apps/web/src/components/plan-studio/`: `SimpleWorkspace.tsx`, `SimpleTopBar.tsx` (`SIMPLE_SAVE_TEXT`), `ProjectMenu.tsx`, `ChecksPillLite.tsx` (BF-120 replaces it). Behind `PLAN_STUDIO_SIMPLE=on` and the Simple mode; Advanced and the switch off are the PS-1 editor, unchanged.
+`apps/web/src/components/plan-studio/`: `SimpleWorkspace.tsx`, `SimpleTopBar.tsx` (`SIMPLE_SAVE_TEXT`), `ProjectMenu.tsx`; the checks pill and list are BF-120's (`ChecksPill.tsx`, `ChecksList.tsx`; `ChecksPillLite.tsx` is removed). Behind `PLAN_STUDIO_SIMPLE=on` and the Simple mode; Advanced and the switch off are the PS-1 editor, unchanged.
 
 - **How it wraps the editor** (D-BF-0600): `Editor` keeps the one plan history, the selection, the canvas and the save status; in Simple mode it returns `SimpleWorkspace` with `doc`, `plan`, `run`, `undo`, `redo`, `history`, `selection`, `units`, the save words, the canvas node and its hints. Neither component holds the mode (D-BF-0115). The editor never unmounts on a switch, so one undo history spans Simple and Advanced.
 - **Regions** (at most three): the top bar (name, save status, Undo, Redo, 2D or 3D, Get drawings, Project, Advanced editing); the plan (checks pill top-left, rooms labelled with name and width by depth in the person's units, "Read my plan as a list", zoom); the conversation (panel 400 px from 1200 px, a closed drawer with "Talk to Tatva" from 768 px, the bottom sheet at peek below). No left or right panel.
 - **Hidden in Simple** (D-BF-0601): drawing tools and the bottom toolbar, the left panel and tabs, the inspector, the status ladder badge, Isometric, Walk, mm and ft, Shortcuts, "Plan as a list" in the top bar, Render and Share. Single-key tool shortcuts do nothing (BF-011).
 - **Units** (D-BF-0603): the requirements the plan was made from now move with its conversation (`moveDraftToPlan`, `readPlanRequirements` in `draft-store.ts`); their units are used, else feet and inches unless the plan is metric. The engine stays in millimetres.
 - **Room sizes** (D-BF-0604): Simple labels show "12 ft x 14 ft" (bounding size) in place of the area; the per-plan automatic room size choice (DS-029) is not written.
-- **Checks pill** (D-BF-0602): errors, else warnings, else "All checks look good"; info not counted; opens the existing checks list in a dialog.
+- **Checks pill** (D-BF-0602, replaced by BF-120): see 2.7z "Checks in plain words".
 - **Project menu** (D-BF-0601): Rename, Download my project, Open a project file (BF-080's two, moved out of the Export dialog in Simple), Start a new design (asks first, then Home). Entries are a prop.
 
-## 2.7z Regenerate with locks and preferences (BF-051)
+## 2.8c Simple workspace on a phone (BF-062)
+
+`apps/web/src/components/plan-studio/`: `SimpleWorkspace.tsx`, `SimpleTopBar.tsx` (`compactMenu`), `SimpleMenu.tsx` (new), `touch.ts` (Simple helpers), `canvas/label-crowding.ts` (new), `conversation/Conversation.tsx` (additive props). Under 768 px only (the conversation's `sheet` layout); at 768 px and wider the BF-060 workspace is unchanged. SD-27 is not decided, so the phone journey "works on phones, in preview".
+
+- **One sheet, compact bar** (D-BF-0620): the top bar keeps the name (ellipsis; the full name is the field's value), Undo and "Menu". `SimpleMenu` is a full-width sheet with a plain list of buttons (not an ARIA menu): Redo, 2D and 3D, Get drawings, Read my plan as a list, Rename, Download my project, Open a project file, Start a new design, Advanced editing; Escape, a press outside or a choice closes it and focus returns to "Menu". The conversation sheet is the region "Conversation with Tatva"; at peek it shows Tatva's last line and the input; its handle is the "Show more" (or, at full, "Show less") button as well as a drag target. The plan ends at the measured peek (`--ws-peek`); zoom buttons sit at its bottom-right and move up with the sheet (`--ws-sheet-over`).
+- **Selected thing**: the canvas's own description of the one selected room, door or window shows at the top of the sheet, which rises from peek to half and goes back on clear. BF-061's `SelectedThingCard` takes this slot when it lands.
+- **Touch in Simple** (D-BF-0620, D-BF-0622; `Canvas2D` `simpleTouch`): one finger pans (`panView`), never draws a wall or drags a room; two fingers pinch about their midpoint (`pinchView`); a tap selects a room, door or window (`simpleTapTarget`) or clears on anything else; a long press does nothing extra (the browser's own context menu after a finger is ignored); a double tap zooms in one step about the tap (`zoomAboutPoint`). Mouse and pen keep the BF-060 behaviour; Advanced keeps DS-030.
+- **Labels** (D-BF-0623; `crowdedSizes`): on a phone, sizes hide where labels would not fit or would overlap, and return when zoomed in.
+- **Advanced on a phone** (D-BF-0621): a note asks first.
+- **Text**: 17 px body text in the workspace and the conversation input under 768 px, so iOS Safari does not zoom on focus. Keyboard and safe-area polish is BF-150.
+
+## 2.8d Checks in plain words (BF-120)
+
+`packages/design/src/plan/checks-view.ts` (pure, no second validation pass): `checksView(scene, findings, opts)` returns `{ empty, overall, counts, cards, not_checked }` from the findings `validatePlan` already raised. `apps/web/src/components/plan-studio/`: `ChecksPill.tsx`, `ChecksList.tsx`, `FindingCard.tsx`; `Canvas2D` takes `highlight`. Simple mode only; the Advanced Checks panel is unchanged.
+
+- **Four statuses** (D-BF-1200): error is Important issue, warning is Needs attention, info is Needs attention only for the ids in `INFO_ACT_ON` (D-BF-1201), else a note under Looks good. Overall is the worst present: Important issue, Needs attention, Not checked, Looks good. Each status is a word, an icon and a colour (`ok`, `warn`, `err`, `info` tokens).
+- **Not checked** comes from the view: no site set (copy deck `finding.setback.*`); Vastu asked for with neither facing nor north ("Where north is is not known, so Vastu was not checked."); a check family whose catalogue entry should carry a source and has none; each room not closed by walls ("This room could not be checked. Check its walls.").
+- **Cards**: plain title and next step per rule id (`PLAIN_RULE_WORDS`, every catalogue id, tested), where (element and floor names), why (catalogue, or `PLAIN_WHY` where the catalogue uses an engine word), rule and source (`PLAIN_RULE_NAME` or the catalogue title, with `plainSource`: the document, edition, clause and read date without Tatva's internal paths and row ids), "Source checked" or "Source not yet checked" (none for geometry), "Show on plan", "Why?" (the DS-046 panel, rule id hidden), the reader label "From Tatva's rule table" and the screening line. An unknown rule id gets "Tatva found something to look at here." and `NO_EXPLANATION_TEXT`.
+- **Word guard** (D-BF-1202): tests fail on approval, compliance, guarantee, certification or legal words in `checks-view.ts` and the three components; the exact screening line is allowed. No card shows a rule id or a `06` section 6 engine word; numbers trace to the finding, the catalogue or the plan.
+- **Show on plan**: closes the list (on a phone the sheet drops to peek), switches to the finding's floor, selects and outlines the elements and pans them into view; announces "Shown on the plan: {name}."
+- **Status ladder**: not shown anywhere in Simple; the Advanced badge and Status tab are unchanged.
+
+## 2.8e Regenerate with locks and preferences (BF-051)
 
 `@tatva/design` `plan/regenerate.ts`: `regenerateHome(context, request)`, where `context` is `{ requirements, plan, locks, brief?, site? }` (BF-070's `DesignContext` requirements and locks, plus the current plan scene, which `DesignContext` does not carry) and `request` the contract's `regenerate` arguments (contracts 0.84.0: `keep` lock ids, `prefer` up to three of `bigger_living`, `more_storage`, `bedroom_privacy`, `lower_cost`, `more_light`, `vastu`, optional `variation` 1 to 50, optional `quote`). It runs `generateHome` (v2) again; nothing edits the current plan.
 
@@ -534,6 +556,27 @@ Locks: every option is checked with `checkLocksAcrossRegenerate` (room locks by 
 Reader: `plan/conversation/read-regenerate.ts` (`readRegenerate`), used by the web `interpret.ts` only when designs are on screen (`ConversationContext.designs`), so before designs "a bigger living room" stays a requirement. "Make the living room bigger" is an edit (BF-072): not understood, with the suggestion "Show designs with a bigger living room".
 
 Web (`PLAN_STUDIO_SIMPLE=on`): `PS/options/RegenerateBar.tsx` (four chips as toggle buttons, "Show me other designs", "Kept: ..."), `PS/options/RegeneratePanel.tsx` under the plan in the Simple editor (current design first via `OptionCards`' new `current` prop, per-card "What changed", versions saved before a run and on choose, the editor's history makes the choice one undoable step and the panel restores the old locks on Undo), and the bar under the conversation input on the option cards screen (`Conversation`'s new `belowComposer` and `onCommands`). State `{ variation, prefer, lastResult }` is kept with the conversation in `draft-store.ts` (draft and plan key, which now also carries the requirements), cleared when the requirements change. Decisions D-BF-0510 to D-BF-0519.
+
+## 2.8f Room tools (BF-071)
+
+`@tatva/contracts` 0.85.0 adds eight tools to the closed list (`plan-ai.ts`), each `.strict()`, rooms by `RoomRef` only (id, `{ type }`, `{ name }`, `{ selected: true }`, `{ towards, type? }`), no coordinate key: `add_room { type, size?: { width, depth }, near: RoomRef | PlanZone, level? }`, `remove_room { room, merge_into? }`, `move_room { room, to: PlanZone | { next_to } | { towards: PlanDirection } }`, `resize_room_by { room, side: PlanSide | 'both', change, by }`, `add_bathroom_to { room }`, `set_kitchen_open { open, quote }`, `add_parking { cars: 1 | 2, quote }` and `set_room_finish { room, surface, material_id }`. `PlanZone` is `ne`, `se`, `sw`, `nw`, `centre`; `PlanDirection` adds `front`, `back`, `left`, `right` to the compass. They are left out of the stored `p2` schema (no seed) until BF-110 offers them to a model; the `plan_edit` hook now also checks the quotes in `by` and `size.width`, `size.depth`.
+
+`@tatva/design` `plan/room-ops.ts` (`roomOpCommands`) turns each into existing engine commands, so one call is one undo step:
+
+| Tool | Engine commands | How (D-BF-0714) |
+|---|---|---|
+| `add_room` | `add_rect_room`, `move_room_anchor`, `add_opening` (or `add_room` for an open area) | stated size, else the room table's target (`targetSize`: the clear size meets the target area and minimum width, plus one inner wall, on a 50 mm grid; marked `ai_estimate`). Tries an open area first, then the target room's neighbours largest first, then the target room; for a zone or a direction, the rooms there largest first. Corners before full-side strips; the first candidate that applies, adds no hard finding, keeps every room that shrinks at or above its minimum and breaks no lock wins. A door to the named room. |
+| `remove_room` | `split_wall`, `remove_wall`, `remove_room` | joins `merge_into`, else the neighbour sharing the longest wall; equal lengths give a question; no neighbour leaves an open area. Only the shared wall pieces are removed (a longer wall is split first). |
+| `move_room` | `swap_rooms`, or a re-slice (`add_rect_room` and the rest, then `remove_room`'s commands) | swaps with a room there whose area is within 10 per cent, else places the room there at its own width and depth and joins the old space to a neighbour; the area must stay within 10 per cent. A kept room never moves. |
+| `resize_room_by` | `move_room_side` | one side by the stated length, or `both`: east and west, half each (D-BF-0712). |
+| `add_bathroom_to` | `add_rect_room`, `move_room_anchor`, `add_opening` | the room table's attached bathroom size, in a corner of the room (outside walls first), else of a neighbour, with a door to the room. |
+| `set_kitchen_open` | `remove_opening`, `add_opening` | a wide opening across the shared wall (less 100 mm at each end, up to 6,000 mm), not a removed wall (D-BF-0717); closing removes it and adds a door when none is left. |
+| `add_parking` | `add_rect_room`, `add_opening` | BF-044's `parkingFit`; when it fits, a porch of `porchCellSize` against the house, inside the setbacks, lined up with a house corner close by, with a wide road-side opening; when not, `parkingFit`'s reason and numbers (D-BF-0716). |
+| `set_room_finish` | `update_room` (new optional `finishes`) | one room's floor or wall from `PLAN_MATERIALS` for that surface; the plan `style` and other rooms stay (D-BF-0715). |
+
+Validation order (`checkToolStep` in `plan/tool-step.ts`, spec `08` section 5; the first failing step stops the chain with its `stage`): schema; references (BF-070's `resolveRoomRef`, the only resolver) and quoted numbers; locks; geometry on a copy (the commands apply, `trustChanged`, closed rooms stay closed, no new `PL-SITE-01`, rooms that shrink stay at or above their minimum: the regulation rule when there is one, else the room table); hard checks (the BF-042 class); measured lengths (a wall the person gave, `user`, or measured on site moved without `confirm_measured`); then the proposal. `planToolCommands` (the DS-045 path) refuses the room tools, so they always run through the order.
+
+Proposal (`buildProposal`, new optional `ProposalOptions`): `tradeoffs` (what else moves, in the person's units: "Passage becomes 1 ft narrower.", a shape change by area, a removed room; the change's own room left out), `locks_checked` (lock labels), `blocked_reason` (`lock`, `new_important_issue`, `measured_length`; D-BF-0713) beside the `apply_blocked` sentence, and `measured_lengths` for BF-073's confirm control. The PS-1 reader's proposals are unchanged apart from `tradeoffs` and an empty `locks_checked`: the lock and measured-length blocks apply only when the caller passes them. Decisions D-BF-0710 to D-BF-0717.
 
 ## 2.8 Switches
 

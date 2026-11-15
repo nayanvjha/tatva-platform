@@ -33,13 +33,22 @@ export type PlanToolRefusal =
   | 'would_break_check'
   | 'trust_field'
   | 'invented_number'
-  | 'ungrounded';
+  | 'ungrounded'
+  /** BF-071: the step would break a lock. */
+  | 'lock'
+  /** BF-071: no space for the room without making another room too small. */
+  | 'no_space'
+  /** BF-071: the call does not match the closed tool list. */
+  | 'schema';
 
 /** A number a tool produced, for the number guard: a length in mm or a percent. */
 export interface PlanToolNumber {
   value: number;
   unit: 'mm' | 'pct' | 'nos';
   source: string;
+  /** BF-071 (spec `08` rule 8): `user` for a number the person typed, `ai_estimate` for one the
+   * engine derived (shown as "Tatva's guess, please check"). */
+  provenance?: 'user' | 'ai_estimate';
 }
 
 export type PlanToolResult =
@@ -76,6 +85,25 @@ export const PLAN_TOOL_COMMANDS: Record<PlanToolName, readonly PlanCommand['type
   set_requirement: [],
   // BF-051 (D-BF-0512): new designs beside the current one, never an edit (`regenerateHome`).
   regenerate: [],
+  // BF-071 (D-BF-0710): the room tools, composed from existing commands in `room-ops.ts` and
+  // run through `checkToolStep` (`tool-step.ts`).
+  add_room: ['add_rect_room', 'add_room', 'move_room_anchor', 'add_opening'],
+  remove_room: ['split_wall', 'remove_wall', 'remove_room'],
+  move_room: [
+    'swap_rooms',
+    'split_wall',
+    'remove_wall',
+    'remove_room',
+    'add_rect_room',
+    'add_room',
+    'move_room_anchor',
+    'add_opening',
+  ],
+  resize_room_by: ['move_room_side'],
+  add_bathroom_to: ['add_rect_room', 'move_room_anchor', 'add_opening'],
+  set_kitchen_open: ['remove_opening', 'add_opening'],
+  add_parking: ['add_rect_room', 'add_opening'],
+  set_room_finish: ['update_room'],
 };
 
 /** Commands no assistant tool may produce: they change trust, the site or the plan's basis. */
@@ -471,6 +499,17 @@ export function planToolCommands(
       case 'regenerate':
         // BF-051: new designs are made by `regenerateHome`; the current plan is never edited.
         throw new Refusal('unsupported', 'regenerate makes new designs; use regenerateHome');
+      case 'add_room':
+      case 'remove_room':
+      case 'move_room':
+      case 'resize_room_by':
+      case 'add_bathroom_to':
+      case 'set_kitchen_open':
+      case 'add_parking':
+      case 'set_room_finish':
+        // BF-071 (D-BF-0710): rooms by reference, locks and the validation order; `planToolStep`
+        // and `checkToolStep` run these through `roomOpCommands`.
+        throw new Refusal('unsupported', 'room tools run through planToolStep or checkToolStep');
       case 'set_north': {
         const { bearing_deg, source, quote } = call.args;
         if (!(bearing_deg >= 0 && bearing_deg < 360))
