@@ -27,6 +27,9 @@ import type { RefOption } from './refs';
 import { isRoomOpCall, roomOpCommands, roomsBelowMinimum } from './room-ops';
 import { planToolCommands, type PlanToolNumber, type PlanToolRefusal, trustChanged } from './tools';
 import { validatePlan } from './validate';
+import type { VastuRequirements } from './vastu/evaluate';
+import { improveVastu, type VastuChoice } from './vastu/improve';
+import { vastuSettingsFromBrief } from './vastu/rules';
 
 /**
  * BF-070 (D-BF-0702; REVIEW): one tool call to a design step, `{ commands, lock_changes }`. The
@@ -49,6 +52,30 @@ export interface PlanToolStepOptions {
   now?: string;
   /** BF-071: the person's units for the room tools' sentences (default: the plan's). */
   units?: SimpleUnits;
+  /**
+   * BF-194: the Vastu settings, north and facing `improve_vastu` reads (default: the plan's
+   * brief, with no north beyond the plan's own).
+   */
+  vastu?: VastuRequirements | null;
+}
+
+/** BF-194: what an `improve_vastu` step found, for the preview (the chosen change and how many
+ * others there are). */
+export interface VastuStepInfo {
+  choice: VastuChoice;
+  /** 1-based number of the choice shown, and how many there are (at most three). */
+  index: number;
+  count: number;
+  tried: number;
+  elapsed_ms: number;
+}
+
+/** BF-194: the search ran out of time or failed; the plan is unchanged (spec section 14). */
+export class VastuSearchError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'VastuSearchError';
+  }
 }
 
 export type PlanToolStepResult =
@@ -59,6 +86,8 @@ export type PlanToolStepResult =
       numbers: PlanToolNumber[];
       rooms: string[];
       summary: string;
+      /** BF-194: set for `improve_vastu`. */
+      vastu?: VastuStepInfo;
     }
   | {
       ok: false;
@@ -67,6 +96,77 @@ export type PlanToolStepResult =
       /** For `ambiguous`: the question and the rooms to pick from. */
       question?: { text: string; options: RefOption[] };
     };
+
+/** BF-194: the settings `improve_vastu` reads when the caller gives none (the plan's brief). */
+function vastuOf(plan: PlanScene, given: VastuRequirements | null | undefined): VastuRequirements {
+  if (given) return given;
+  return { ...vastuSettingsFromBrief(plan.brief), facing: plan.facing ?? null };
+}
+
+function improveStep(
+  call: Extract<PlanToolCall, { name: 'improve_vastu' }>,
+  plan: PlanScene,
+  said: string,
+  opts: PlanToolStepOptions,
+): PlanToolStepResult {
+  if (!isQuoteOf(said, call.args.quote))
+    return { ok: false, reason_kind: 'ungrounded', detail: 'those words are not in the request' };
+  const r = improveVastu(
+    plan,
+    vastuOf(plan, opts.vastu),
+    {
+      scope: call.args.scope,
+      ...(call.args.keep ? { keep: call.args.keep } : {}),
+      ...(call.args.choice ? { choice: call.args.choice } : {}),
+    },
+    {
+      locks: opts.locks ?? [],
+      selection: opts.selection ?? [],
+      level_id: opts.level_id ?? null,
+      ...(opts.units ? { units: opts.units } : {}),
+    },
+  );
+  switch (r.kind) {
+    case 'proposal': {
+      const choice = r.choices[r.index]!;
+      return {
+        ok: true,
+        commands: choice.commands,
+        lock_changes: [],
+        numbers: [],
+        rooms: choice.rooms,
+        summary: choice.moves,
+        vastu: {
+          choice,
+          index: r.index + 1,
+          count: r.choices.length,
+          tried: r.tried,
+          elapsed_ms: r.elapsed_ms,
+        },
+      };
+    }
+    case 'question':
+      return {
+        ok: false,
+        reason_kind: 'ambiguous',
+        detail: r.text,
+        question: { text: r.text, options: r.options },
+      };
+    case 'no_help':
+      return {
+        ok: false,
+        reason_kind: 'no_space',
+        detail: [r.text, ...r.reasons].join('\n').slice(0, 2_000),
+      };
+    case 'error':
+      if (r.reason === 'budget') throw new VastuSearchError(r.text);
+      return {
+        ok: false,
+        reason_kind: r.reason === 'unknown_room' ? 'unknown_room' : 'unsupported',
+        detail: r.text,
+      };
+  }
+}
 
 export function planToolStep(
   call: PlanToolCall,
@@ -88,6 +188,7 @@ export function planToolStep(
       summary: removeLockQuestion(lock, plan),
     };
   }
+  if (call.name === 'improve_vastu') return improveStep(call, plan, said, opts);
   if (isRoomOpCall(call)) {
     // BF-071 (D-BF-0710): the room tools resolve rooms through `resolveRoomRef` and place them
     // on a copy, skipping any candidate that breaks a lock.
@@ -188,6 +289,8 @@ export type CheckToolStepResult =
       after: PlanScene;
       /** The preview to show; null when the step has no plan command (a lock change). */
       proposal: PlanAssistantProposal | null;
+      /** BF-194: set for `improve_vastu`. */
+      vastu?: VastuStepInfo;
     }
   | {
       ok: false;
@@ -210,6 +313,7 @@ const SUBJECT_TOOLS: readonly PlanToolCall['name'][] = [
   'remove_room',
   'move_room',
   'set_room_finish',
+  'improve_vastu',
 ];
 
 const STAGE_OF: Partial<Record<PlanToolRefusal, CheckStage>> = {
@@ -292,7 +396,8 @@ export function checkToolStep(
       confirm_measured: opts.confirm_measured ?? false,
       ...extra,
     });
-    return built.ok ? built.proposal : undefined;
+    if (!built.ok) return undefined;
+    return step.vastu ? withVastu(built.proposal, step.vastu) : built.proposal;
   };
   // 3. Locks.
   const breaches = locks.length
@@ -355,6 +460,28 @@ export function checkToolStep(
       proposal,
     };
   return { ...step, after, proposal };
+}
+
+/**
+ * BF-194: the Vastu lines in a proposal (spec requirement 8): the Vastu label before and after
+ * and each changed rule first, then the engine's lines; the trade-offs are the room areas that
+ * change, followed by name so a swap reads right.
+ */
+function withVastu(p: PlanAssistantProposal, v: VastuStepInfo): PlanAssistantProposal {
+  const lines = [
+    v.choice.vastu_line,
+    ...v.choice.rule_changes.map((r) => r.text),
+    ...p.lines,
+  ].slice(0, 40);
+  return {
+    ...p,
+    summary: v.choice.moves.slice(0, 300),
+    lines: lines.map((l) => l.slice(0, 200)),
+    tradeoffs: [...v.choice.tradeoffs, ...(p.tradeoffs ?? [])]
+      .filter((t, i, a) => a.indexOf(t) === i)
+      .slice(0, 20)
+      .map((t) => t.slice(0, 200)),
+  };
 }
 
 /** Step 4's plain reason, or null: a closed room left open, a room removed by accident, building

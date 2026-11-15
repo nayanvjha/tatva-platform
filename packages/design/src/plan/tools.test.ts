@@ -173,12 +173,13 @@ describe('plan assistant tools (DS-045)', () => {
     const LOCK_TOOLS = ['add_lock', 'remove_lock', 'set_requirement', 'regenerate'];
     // BF-071: the room tools run through `checkToolStep` (`room-ops.test.ts`); here they are
     // refused, so the DS-045 path never applies one without the validation order.
-    const ROOM_TOOLS: readonly string[] = ROOM_OP_TOOLS;
+    // BF-194: `improve_vastu` runs through `checkToolStep` too (`vastu/improve.test.ts`).
+    const ROOM_TOOLS: readonly string[] = [...ROOM_OP_TOOLS, 'improve_vastu'];
     expect(SAMPLES.map((s) => s.call.name).sort()).toEqual(
       PlanToolName.options.filter((n) => !LOCK_TOOLS.includes(n) && !ROOM_TOOLS.includes(n)).sort(),
     );
     for (const name of LOCK_TOOLS) expect(PLAN_TOOL_COMMANDS[name as PlanToolName]).toEqual([]);
-    for (const name of ROOM_OP_TOOLS) {
+    for (const name of [...ROOM_OP_TOOLS, 'improve_vastu' as const]) {
       expect(PLAN_TOOL_COMMANDS[name].length, name).toBeGreaterThan(0);
       for (const t of PLAN_TOOL_COMMANDS[name]) expect(PLAN_TRUST_COMMANDS).not.toContain(t);
     }
@@ -192,6 +193,13 @@ describe('plan assistant tools (DS-045)', () => {
     );
     expect(refused.ok).toBe(false);
     if (!refused.ok) expect(refused.reason_kind).toBe('unsupported');
+    const vastu = planToolCommands(
+      { name: 'improve_vastu', args: { scope: 'plan', quote: 'improve Vastu' } },
+      apt2,
+      'improve Vastu',
+    );
+    expect(vastu.ok).toBe(false);
+    if (!vastu.ok) expect(vastu.reason_kind).toBe('unsupported');
     for (const { call, said } of SAMPLES) {
       const r = planToolCommands(call, apt2, said);
       expect(r.ok, call.name).toBe(true);
