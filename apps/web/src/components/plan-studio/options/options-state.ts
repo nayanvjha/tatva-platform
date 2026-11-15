@@ -117,7 +117,9 @@ export function parseOptionsState(raw: unknown): OptionsState | null {
 export function optionsFromHome(home: GenerateHomeResult, hash: string): OptionsState | null {
   if (home.ok)
     return {
-      list: home.options.slice(0, 3).map(toStored),
+      // Named by place on screen (Design A, B, C), so the first card is always "Design A"; the
+      // engine's own layout key stays in `scene.origin.variant`.
+      list: home.options.slice(0, 3).map((o, i) => ({ ...toStored(o), key: 'ABC'[i]! })),
       cannotFit: null,
       chosenKey: null,
       requirementsHash: hash,

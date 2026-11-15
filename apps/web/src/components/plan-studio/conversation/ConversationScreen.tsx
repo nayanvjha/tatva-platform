@@ -165,7 +165,7 @@ export function ConversationScreen({
                   ]),
                 });
                 outcome = 'shown';
-                if (state.list) askSheet('peek');
+                askSheet('peek');
               } else if (!made.home.ok) {
                 outcome = { needs: noLayoutsText(made.home) };
               }
@@ -303,7 +303,7 @@ export function ConversationScreen({
         <span className={studio.brand}>{C['brand.name']}</span>
       </header>
       <div className={`${styles.screen} ${layout === 'panel' ? styles.screenPanel : ''}`}>
-        <main className={planArea ? optionStyles.area : styles.planArea}>
+        <main className={planArea ? optionStyles.area : styles.planArea} data-plan-area="">
           {planArea ? (
             <>
               {notSaved ? (
