@@ -35,6 +35,7 @@ import {
   runPlan,
   selectionSummary,
   type SelectionSet,
+  singleItem,
   startPlanHistory,
   statusLadder,
   undoPlan,
@@ -117,6 +118,7 @@ import { findWalls } from './upload';
 import { simpleUnits } from './units-display';
 import { readPlanRequirements } from './conversation/draft-store';
 import { SimpleWorkspace } from './SimpleWorkspace';
+import { useConversationLayout } from './conversation/Conversation';
 import { SIMPLE_SAVE_TEXT } from './SimpleTopBar';
 import type { ProjectMenuEntry } from './ProjectMenu';
 import { type Mode3D, View3D } from './View3D';
@@ -192,6 +194,8 @@ export function Editor({
   // BF-011: Simple mode shows the canvas, Undo, Redo, 2D and 3D, Export and the plan as a list;
   // every other PS-1 control is hidden, not removed (D-BF-0112).
   const simple = simpleAvailable && mode === 'simple';
+  // BF-062: under 768 px the simple workspace uses the phone layout (the conversation's sheet).
+  const phone = useConversationLayout() === 'sheet';
   const [history, setHistory] = useState(() => startPlanHistory(initial));
   // DS-015: `doc` is the whole plan (saved, undone, exported as a file); `plan` is the active
   // floor as the canvas and panels see it (`focusLevel`, D-DS-137). Commands always run on `doc`.
@@ -1165,6 +1169,10 @@ export function Editor({
           // BF-060 (D-BF-0604): Simple labels every room with its size in the person's units,
           // without writing the per-plan room size choice (Advanced keeps the person's own).
           roomLabelSizes={simple ? personUnits : undefined}
+          // BF-062: Simple touch rules (one finger pans, a tap selects); crowded labels drop
+          // their size line on a phone (D-BF-0620, D-BF-0623).
+          simpleTouch={simple}
+          crowdedSizes={simple && phone}
           onMeasure={setMeasurePts}
           measureClearKey={measureClearKey}
           onNoteAt={startNote}
@@ -1417,6 +1425,11 @@ export function Editor({
         redo={redo}
         history={history}
         selection={selection}
+        selectedLabel={(() => {
+          // BF-062: the selected room, door or window, for the phone sheet (until BF-061's card).
+          const one = singleItem(selection);
+          return one && (one.kind === 'room' || one.kind === 'opening') ? describeItem(one) : null;
+        })()}
         units={units}
         saveText={saveText}
         mode={mode}

@@ -202,7 +202,20 @@ test.describe('Simple workspace (BF-060)', () => {
     expect(await noSidewaysScroll(page)).toBe(true);
     await serious(page, 'workspace 390');
     await shot(page, '390.png');
-    await projectMenu(page, '390');
+    // BF-062: under 768 px the project entries are in "Menu" (a list of buttons).
+    await top(page).getByRole('button', { name: 'Menu', exact: true }).click();
+    const menu = page.getByTestId('simple-menu');
+    for (const entry of [
+      'Rename',
+      'Download my project',
+      'Open a project file',
+      'Start a new design',
+    ])
+      await expect(menu.getByRole('button', { name: entry, exact: true })).toBeVisible();
+    await shot(page, 'project-menu-390.png');
+    await page.keyboard.press('Escape');
+    await expect(menu).toHaveCount(0);
+    await expect(top(page).getByRole('button', { name: 'Menu', exact: true })).toBeFocused();
     expect(await noSidewaysScroll(page)).toBe(true);
   });
 });

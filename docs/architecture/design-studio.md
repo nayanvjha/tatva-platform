@@ -514,6 +514,17 @@ Relax suggestions reuse BF-042's builder and are kept only when the relaxed inpu
 - **Checks pill** (D-BF-0602): errors, else warnings, else "All checks look good"; info not counted; opens the existing checks list in a dialog.
 - **Project menu** (D-BF-0601): Rename, Download my project, Open a project file (BF-080's two, moved out of the Export dialog in Simple), Start a new design (asks first, then Home). Entries are a prop.
 
+## 2.7z Simple workspace on a phone (BF-062)
+
+`apps/web/src/components/plan-studio/`: `SimpleWorkspace.tsx`, `SimpleTopBar.tsx` (`compactMenu`), `SimpleMenu.tsx` (new), `touch.ts` (Simple helpers), `canvas/label-crowding.ts` (new), `conversation/Conversation.tsx` (additive props). Under 768 px only (the conversation's `sheet` layout); at 768 px and wider the BF-060 workspace is unchanged. SD-27 is not decided, so the phone journey "works on phones, in preview".
+
+- **One sheet, compact bar** (D-BF-0620): the top bar keeps the name (ellipsis; the full name is the field's value), Undo and "Menu". `SimpleMenu` is a full-width sheet with a plain list of buttons (not an ARIA menu): Redo, 2D and 3D, Get drawings, Read my plan as a list, Rename, Download my project, Open a project file, Start a new design, Advanced editing; Escape, a press outside or a choice closes it and focus returns to "Menu". The conversation sheet is the region "Conversation with Tatva"; at peek it shows Tatva's last line and the input; its handle is the "Show more" (or, at full, "Show less") button as well as a drag target. The plan ends at the measured peek (`--ws-peek`); zoom buttons sit at its bottom-right and move up with the sheet (`--ws-sheet-over`).
+- **Selected thing**: the canvas's own description of the one selected room, door or window shows at the top of the sheet, which rises from peek to half and goes back on clear. BF-061's `SelectedThingCard` takes this slot when it lands.
+- **Touch in Simple** (D-BF-0620, D-BF-0622; `Canvas2D` `simpleTouch`): one finger pans (`panView`), never draws a wall or drags a room; two fingers pinch about their midpoint (`pinchView`); a tap selects a room, door or window (`simpleTapTarget`) or clears on anything else; a long press does nothing extra (the browser's own context menu after a finger is ignored); a double tap zooms in one step about the tap (`zoomAboutPoint`). Mouse and pen keep the BF-060 behaviour; Advanced keeps DS-030.
+- **Labels** (D-BF-0623; `crowdedSizes`): on a phone, sizes hide where labels would not fit or would overlap, and return when zoomed in.
+- **Advanced on a phone** (D-BF-0621): a note asks first.
+- **Text**: 17 px body text in the workspace and the conversation input under 768 px, so iOS Safari does not zoom on focus. Keyboard and safe-area polish is BF-150.
+
 ## 2.7z Regenerate with locks and preferences (BF-051)
 
 `@tatva/design` `plan/regenerate.ts`: `regenerateHome(context, request)`, where `context` is `{ requirements, plan, locks, brief?, site? }` (BF-070's `DesignContext` requirements and locks, plus the current plan scene, which `DesignContext` does not carry) and `request` the contract's `regenerate` arguments (contracts 0.84.0: `keep` lock ids, `prefer` up to three of `bigger_living`, `more_storage`, `bedroom_privacy`, `lower_cost`, `more_light`, `vastu`, optional `variation` 1 to 50, optional `quote`). It runs `generateHome` (v2) again; nothing edits the current plan.

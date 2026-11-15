@@ -117,6 +117,10 @@ export function Conversation({
   initialDrawerOpen = true,
   onCommands,
   belowComposer = null,
+  regionLabel,
+  topSlot = null,
+  onSheetChange,
+  phoneSheet = false,
 }: {
   turns: readonly PlanConversationTurn[];
   onTurns: (turns: PlanConversationTurn[]) => void;
@@ -157,6 +161,17 @@ export function Conversation({
   onCommands?: (result: Extract<InterpretResult, { kind: 'commands' }>, words: string) => void;
   /** BF-051: shown under the input (the regenerate chips on the option cards screen). */
   belowComposer?: ReactNode;
+  /** BF-062: the region's accessible name ("Conversation with Tatva" in the workspace). */
+  regionLabel?: string;
+  /** BF-062: shown at the top of the conversation, under its heading (the selected thing). */
+  topSlot?: ReactNode;
+  /** BF-062: told whenever the phone sheet's height changes. */
+  onSheetChange?: (height: SheetHeight) => void;
+  /**
+   * BF-062: the workspace's phone sheet. Peek shows the last Tatva line above the input, and the
+   * handle is itself the "Show more" or "Show less" button (a drag target too, SC 2.5.7).
+   */
+  phoneSheet?: boolean;
 }) {
   const [machine, setMachine] = useState<TurnState>(() => initialState ?? initialTurnState());
   const machineRef = useRef(machine);
@@ -197,6 +212,14 @@ export function Conversation({
     setSeenSheetKey(sheetRequest.key);
     setSheet(sheetRequest.height);
   }
+  // BF-062: the caller follows the sheet's height (to raise it for a selection and put it back).
+  const onSheetChangeRef = useRef(onSheetChange);
+  useLayoutEffect(() => {
+    onSheetChangeRef.current = onSheetChange;
+  });
+  useEffect(() => {
+    if (layout === 'sheet') onSheetChangeRef.current?.(sheet);
+  }, [layout, sheet]);
 
   const dispatch = (e: TurnEvent): TurnState => {
     const next = turnReducer(machineRef.current, e, { hasPlan });
@@ -702,6 +725,8 @@ export function Conversation({
       : -1;
   const mapped = liveCardAt >= 0 ? briefFromRequirements(context.requirements) : null;
 
+  // BF-062: the last thing Tatva said, shown above the input while the phone sheet peeks.
+  const lastTatva = turns.findLast((t) => t.from === 'tatva' && t.text.trim())?.text ?? null;
   const more = () => setSheet((h) => (h === 'peek' ? 'half' : 'full'));
   const less = () => setSheet((h) => (h === 'full' ? 'half' : 'peek'));
 
@@ -735,7 +760,7 @@ export function Conversation({
     <section
       ref={regionRef}
       className={`${styles.conv} ${sheetClass}`}
-      aria-label={C['conv.region_aria']}
+      aria-label={regionLabel ?? C['conv.region_aria']}
       data-layout={layout}
       data-sheet={layout === 'sheet' ? sheet : undefined}
       data-status={status}
@@ -755,7 +780,13 @@ export function Conversation({
         <button
           type="button"
           className={styles.handle}
-          aria-label={C['sheet.handle_aria']}
+          aria-label={
+            phoneSheet
+              ? sheet === 'full'
+                ? C['sheet.show_less']
+                : C['sheet.show_more']
+              : C['sheet.handle_aria']
+          }
           onPointerDown={(e) => {
             drag.current = { y: e.clientY };
           }}
@@ -774,7 +805,7 @@ export function Conversation({
               dragged.current = false;
               return;
             }
-            if (sheet === 'full') setSheet('peek');
+            if (sheet === 'full') setSheet(phoneSheet ? 'half' : 'peek');
             else more();
           }}
         />
@@ -783,12 +814,14 @@ export function Conversation({
         <h2 className={styles.title}>{C['conv.title']}</h2>
         {layout === 'sheet' ? (
           <>
-            {sheet !== 'peek' ? (
+            {/* BF-062: on the workspace's phone sheet the handle already says "Show more" (or
+                "Show less" at full height), so only the other direction is a second button. */}
+            {sheet !== 'peek' && !(phoneSheet && sheet === 'full') ? (
               <button type="button" className={`${styles.btn} ${styles.btnGhost}`} onClick={less}>
                 {C['sheet.show_less']}
               </button>
             ) : null}
-            {sheet !== 'full' ? (
+            {sheet !== 'full' && !phoneSheet ? (
               <button type="button" className={`${styles.btn} ${styles.btnGhost}`} onClick={more}>
                 {C['sheet.show_more']}
               </button>
@@ -806,6 +839,12 @@ export function Conversation({
           </button>
         ) : null}
       </div>
+      {topSlot}
+      {phoneSheet && layout === 'sheet' && sheet === 'peek' && lastTatva ? (
+        <p className={styles.peekLine} data-testid="sheet-peek-line">
+          {lastTatva}
+        </p>
+      ) : null}
       <MessageList
         turns={turns}
         pending={pending}
