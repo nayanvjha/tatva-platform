@@ -1,0 +1,172 @@
+// @vitest-environment jsdom
+import { VASTU_NO_DIRECTION_TEXT, vastuSectionView, vastuWordingOk } from '@tatva/design';
+import { act, type ReactNode } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { assertNoAiWord } from './honesty';
+import { VASTU_ALTERNATIVE_BUTTON, VastuCard } from './VastuCard';
+import { VastuSection } from './VastuSection';
+import { vastuTestPlan } from './vastu-test-utils';
+
+/** BF-193: Vastu cards and the Vastu section (requirements 7, 8, 9; D-BF-1932, D-BF-1933). */
+
+let root: Root | null = null;
+let host: HTMLElement;
+function mount(node: ReactNode) {
+  host = document.createElement('div');
+  document.body.appendChild(host);
+  root = createRoot(host);
+  act(() => root!.render(node));
+}
+afterEach(() => {
+  act(() => root?.unmount());
+  root = null;
+  host?.remove();
+});
+const text = () => (host.textContent ?? '').replace(/\s+/g, ' ');
+const button = (name: string) =>
+  [...host.querySelectorAll('button')].find((b) => (b.textContent ?? '').trim() === name) ?? null;
+
+describe('VastuCard', () => {
+  it('each status shows its word with an icon; tradition, source and edition are shown', () => {
+    const view = vastuSectionView(
+      vastuTestPlan([
+        ['Kitchen', 'kitchen', 'nw'],
+        ['Master bedroom', 'master_bedroom', 'sw'],
+        ['Pooja', 'pooja', 'ne'],
+      ]),
+    );
+    mount(
+      <>
+        {view.cards.map((c) => (
+          <VastuCard key={c.key} card={c} />
+        ))}
+      </>,
+    );
+    const cards = host.querySelectorAll('[data-testid="vastu-card"]');
+    expect(cards).toHaveLength(3);
+    expect(text()).toContain('Does not match');
+    expect(text()).toContain('Matches');
+    for (const c of cards) {
+      expect(c.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+      expect(c.textContent).toContain('Tradition used: Popular practice (three preferences)');
+      expect(c.textContent).toMatch(/Source: .+, .+/);
+    }
+    expect(text()).toContain('Your kitchen is mostly in the north-west.');
+  });
+
+  it('"Show on plan" hands back the card (room and zone)', () => {
+    const view = vastuSectionView(vastuTestPlan());
+    const onShow = vi.fn();
+    mount(<VastuCard card={view.cards[0]!} onShowOnPlan={onShow} />);
+    act(() => button('Show on plan')!.click());
+    expect(onShow).toHaveBeenCalledWith(
+      expect.objectContaining({ zone: 'se', rule_id: 'VR-ROOM-05' }),
+    );
+    expect(onShow.mock.calls[0]![0].element_ids).toHaveLength(1);
+  });
+
+  it('before BF-194 no card shows "Show me this alternative", even with an alternative', () => {
+    expect(VASTU_ALTERNATIVE_BUTTON).toBe(false);
+    const view = vastuSectionView(vastuTestPlan([['Kitchen', 'kitchen', 'nw']]), {
+      conflicts: [
+        {
+          rule_id: 'VR-ROOM-05',
+          wanted: 'kitchen in the south-east',
+          kept: 'kitchen in the north-west',
+          reason_code: 'size_loss',
+          reason_text: 'x',
+          text: 'x',
+          alternatives: [
+            { label: 'Move the kitchen to the south-east', cost: 'the hall gets smaller' },
+          ],
+        },
+      ],
+    });
+    mount(<VastuCard card={view.cards[0]!} onAlternative={() => {}} />);
+    expect(text()).toContain('Move the kitchen to the south-east: the hall gets smaller.');
+    expect(button('Show me this alternative')).toBeNull();
+  });
+});
+
+describe('VastuSection', () => {
+  it('heading, plan label pill and the tradition line', () => {
+    mount(<VastuSection view={vastuSectionView(vastuTestPlan())} />);
+    expect(text()).toContain('Vastu preferences');
+    expect(host.querySelector('[data-testid="vastu-label"]')!.textContent).toBe(
+      'Matches selected preferences',
+    );
+    expect(text()).toContain(
+      'Vastu is a tradition, not a building rule. This is not a certificate.',
+    );
+    // North taken from the facing: the assumed line and the compass offer.
+    expect(text()).toContain('We have taken north from your front direction.');
+  });
+
+  it('with no direction every card is Not evaluated with the reason', () => {
+    mount(<VastuSection view={vastuSectionView(vastuTestPlan(undefined, { facing: null }))} />);
+    const cards = host.querySelectorAll('[data-testid="vastu-card"]');
+    expect(cards).toHaveLength(3);
+    for (const c of cards) {
+      expect(c.textContent).toContain('Not evaluated');
+      expect(c.textContent).toContain(VASTU_NO_DIRECTION_TEXT);
+    }
+    expect(host.querySelector('[aria-label="Not evaluated"]')).not.toBeNull();
+  });
+
+  it('empty, off, loading and error states', () => {
+    const onTurnOn = vi.fn();
+    mount(
+      <VastuSection
+        view={vastuSectionView(vastuTestPlan(undefined, { brief: null }))}
+        onTurnOn={onTurnOn}
+      />,
+    );
+    expect(text()).toContain('Vastu is off for now. You can turn it on at any time.');
+    act(() => button('Turn on Vastu')!.click());
+    expect(onTurnOn).toHaveBeenCalledTimes(1);
+    act(() =>
+      root!.render(
+        <VastuSection
+          view={vastuSectionView(vastuTestPlan(undefined, { brief: { vastu: false } }))}
+        />,
+      ),
+    );
+    expect(text()).toContain('Not evaluated: you chose not to use Vastu.');
+    act(() => root!.render(<VastuSection view={vastuSectionView(vastuTestPlan())} loading />));
+    expect(host.querySelector('[role="status"]')!.textContent).toBe('Checking Vastu preferences');
+    const broken = vastuSectionView(vastuTestPlan(), {
+      evaluate: () => {
+        throw new Error('x');
+      },
+    });
+    act(() => root!.render(<VastuSection view={broken} />));
+    expect(host.querySelector('[role="alert"]')!.textContent).toContain(
+      'Vastu check could not run. Your design is unchanged. Try again.',
+    );
+  });
+
+  it('"Set north on the compass" opens the compass and sets north', () => {
+    const onSetNorth = vi.fn();
+    mount(<VastuSection view={vastuSectionView(vastuTestPlan())} onSetNorth={onSetNorth} />);
+    act(() => button('Set north on the compass')!.click());
+    expect(host.querySelector('[data-testid="compass-picker"]')).not.toBeNull();
+    act(() => button('Use this direction')!.click());
+    expect(onSetNorth).toHaveBeenCalledWith(0);
+  });
+
+  it('no banned word and no "AI" in any state', () => {
+    for (const v of [
+      vastuSectionView(vastuTestPlan()),
+      vastuSectionView(vastuTestPlan(undefined, { facing: null })),
+      vastuSectionView(vastuTestPlan([['Kitchen', 'kitchen', 'nw']])),
+    ]) {
+      mount(<VastuSection view={v} onSetNorth={() => {}} onTurnOn={() => {}} />);
+      expect(vastuWordingOk(host.textContent ?? '')).toBe(true);
+      assertNoAiWord(host.textContent ?? '');
+      act(() => root?.unmount());
+      root = null;
+      host.remove();
+    }
+  });
+});
