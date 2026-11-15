@@ -15,7 +15,6 @@ import {
   interpretEdit,
   numbersIn,
   oppositeSide,
-  type PlanCommand,
   pieceSide,
   resolveFurnitureRef,
   resolveRoomRef,
@@ -49,7 +48,7 @@ function planOf(c: EditFurnitureCase): PlanScene {
   if (!p) {
     p = planFixture(c.plan);
     for (const id of c.furnished)
-      p = applyPlanCommands(p, furnishRoom(p, id, 'standard').commands as PlanCommand[]);
+      p = applyPlanCommands(p, furnishRoom(p, id, 'standard').commands);
     FURNISHED.set(key, p);
   }
   return p;

@@ -13,11 +13,7 @@
     {
       "id": "f1-001",
       "plan": "apt_2bhk",
-      "furnished": [
-        "room1",
-        "room4",
-        "room6"
-      ],
+      "furnished": ["room1", "room4", "room6"],
       "selected": null,
       "last_piece": null,
       "lang": "en",
@@ -31,9 +27,7 @@
           }
         ]
       },
-      "tags": [
-        "place"
-      ]
+      "tags": ["place"]
     },
     {
       "id": "f1-002",
@@ -52,10 +46,7 @@
           }
         ]
       },
-      "tags": [
-        "place",
-        "seats"
-      ]
+      "tags": ["place", "seats"]
     },
     {
       "id": "f1-003",
@@ -74,9 +65,7 @@
           }
         ]
       },
-      "tags": [
-        "place"
-      ]
+      "tags": ["place"]
     },
     {
       "id": "f1-004",
@@ -95,9 +84,7 @@
           }
         ]
       },
-      "tags": [
-        "place"
-      ]
+      "tags": ["place"]
     },
     {
       "id": "f1-005",
@@ -116,9 +103,7 @@
           }
         ]
       },
-      "tags": [
-        "place"
-      ]
+      "tags": ["place"]
     },
     {
       "id": "f1-006",
@@ -137,11 +122,7 @@
           }
         ]
       },
-      "tags": [
-        "place",
-        "seats",
-        "room_by_type"
-      ]
+      "tags": ["place", "seats", "room_by_type"]
     },
     {
       "id": "f1-007",
@@ -160,10 +141,7 @@
           }
         ]
       },
-      "tags": [
-        "place",
-        "bare_word"
-      ]
+      "tags": ["place", "bare_word"]
     },
     {
       "id": "f1-008",
@@ -182,9 +160,7 @@
           }
         ]
       },
-      "tags": [
-        "place"
-      ]
+      "tags": ["place"]
     },
     {
       "id": "f1-009",
@@ -206,10 +182,7 @@
           }
         ]
       },
-      "tags": [
-        "place",
-        "count"
-      ]
+      "tags": ["place", "count"]
     },
     {
       "id": "f1-010",
@@ -231,10 +204,7 @@
           }
         ]
       },
-      "tags": [
-        "place",
-        "count"
-      ]
+      "tags": ["place", "count"]
     },
     {
       "id": "f1-011",
@@ -254,10 +224,7 @@
           }
         ]
       },
-      "tags": [
-        "place",
-        "side"
-      ]
+      "tags": ["place", "side"]
     },
     {
       "id": "f1-012",
@@ -276,9 +243,7 @@
           }
         ]
       },
-      "tags": [
-        "place"
-      ]
+      "tags": ["place"]
     },
     {
       "id": "f1-013",
@@ -297,9 +262,7 @@
           }
         ]
       },
-      "tags": [
-        "place"
-      ]
+      "tags": ["place"]
     },
     {
       "id": "f1-014",
@@ -312,10 +275,7 @@
       "expected": {
         "question": "room"
       },
-      "tags": [
-        "place",
-        "which_room"
-      ]
+      "tags": ["place", "which_room"]
     },
     {
       "id": "f1-015",
@@ -334,10 +294,7 @@
           }
         ]
       },
-      "tags": [
-        "place",
-        "selected"
-      ]
+      "tags": ["place", "selected"]
     },
     {
       "id": "f1-016",
@@ -356,9 +313,7 @@
           }
         ]
       },
-      "tags": [
-        "place"
-      ]
+      "tags": ["place"]
     },
     {
       "id": "f1-017",
@@ -377,9 +332,7 @@
           }
         ]
       },
-      "tags": [
-        "place"
-      ]
+      "tags": ["place"]
     },
     {
       "id": "f1-018",
@@ -398,9 +351,7 @@
           }
         ]
       },
-      "tags": [
-        "place"
-      ]
+      "tags": ["place"]
     },
     {
       "id": "f1-019",
@@ -419,18 +370,12 @@
           }
         ]
       },
-      "tags": [
-        "place"
-      ]
+      "tags": ["place"]
     },
     {
       "id": "f1-020",
       "plan": "apt_2bhk",
-      "furnished": [
-        "room1",
-        "room4",
-        "room6"
-      ],
+      "furnished": ["room1", "room4", "room6"],
       "selected": null,
       "last_piece": null,
       "lang": "en",
@@ -444,18 +389,12 @@
           }
         ]
       },
-      "tags": [
-        "rotate"
-      ]
+      "tags": ["rotate"]
     },
     {
       "id": "f1-021",
       "plan": "apt_2bhk",
-      "furnished": [
-        "room1",
-        "room4",
-        "room6"
-      ],
+      "furnished": ["room1", "room4", "room6"],
       "selected": null,
       "last_piece": null,
       "lang": "en",
@@ -463,19 +402,12 @@
       "expected": {
         "question": "piece"
       },
-      "tags": [
-        "rotate",
-        "which_piece"
-      ]
+      "tags": ["rotate", "which_piece"]
     },
     {
       "id": "f1-022",
       "plan": "apt_2bhk",
-      "furnished": [
-        "room1",
-        "room4",
-        "room6"
-      ],
+      "furnished": ["room1", "room4", "room6"],
       "selected": null,
       "last_piece": null,
       "lang": "en",
@@ -489,18 +421,12 @@
           }
         ]
       },
-      "tags": [
-        "rotate"
-      ]
+      "tags": ["rotate"]
     },
     {
       "id": "f1-023",
       "plan": "apt_2bhk",
-      "furnished": [
-        "room1",
-        "room4",
-        "room6"
-      ],
+      "furnished": ["room1", "room4", "room6"],
       "selected": null,
       "last_piece": "f7",
       "lang": "en",
@@ -514,19 +440,12 @@
           }
         ]
       },
-      "tags": [
-        "rotate",
-        "it"
-      ]
+      "tags": ["rotate", "it"]
     },
     {
       "id": "f1-024",
       "plan": "apt_2bhk",
-      "furnished": [
-        "room1",
-        "room4",
-        "room6"
-      ],
+      "furnished": ["room1", "room4", "room6"],
       "selected": null,
       "last_piece": null,
       "lang": "en",
@@ -542,19 +461,12 @@
           }
         ]
       },
-      "tags": [
-        "move",
-        "side"
-      ]
+      "tags": ["move", "side"]
     },
     {
       "id": "f1-025",
       "plan": "apt_2bhk",
-      "furnished": [
-        "room1",
-        "room4",
-        "room6"
-      ],
+      "furnished": ["room1", "room4", "room6"],
       "selected": null,
       "last_piece": null,
       "lang": "en",
@@ -570,19 +482,12 @@
           }
         ]
       },
-      "tags": [
-        "move",
-        "other_wall"
-      ]
+      "tags": ["move", "other_wall"]
     },
     {
       "id": "f1-026",
       "plan": "apt_2bhk",
-      "furnished": [
-        "room1",
-        "room4",
-        "room6"
-      ],
+      "furnished": ["room1", "room4", "room6"],
       "selected": null,
       "last_piece": null,
       "lang": "en",
@@ -598,19 +503,12 @@
           }
         ]
       },
-      "tags": [
-        "move",
-        "room"
-      ]
+      "tags": ["move", "room"]
     },
     {
       "id": "f1-027",
       "plan": "apt_2bhk",
-      "furnished": [
-        "room1",
-        "room4",
-        "room6"
-      ],
+      "furnished": ["room1", "room4", "room6"],
       "selected": null,
       "last_piece": null,
       "lang": "en",
@@ -626,19 +524,12 @@
           }
         ]
       },
-      "tags": [
-        "move",
-        "next_to"
-      ]
+      "tags": ["move", "next_to"]
     },
     {
       "id": "f1-028",
       "plan": "apt_2bhk",
-      "furnished": [
-        "room1",
-        "room4",
-        "room6"
-      ],
+      "furnished": ["room1", "room4", "room6"],
       "selected": null,
       "last_piece": null,
       "lang": "en",
@@ -646,19 +537,12 @@
       "expected": {
         "answer": true
       },
-      "tags": [
-        "remove",
-        "missing_piece"
-      ]
+      "tags": ["remove", "missing_piece"]
     },
     {
       "id": "f1-029",
       "plan": "apt_2bhk",
-      "furnished": [
-        "room1",
-        "room4",
-        "room6"
-      ],
+      "furnished": ["room1", "room4", "room6"],
       "selected": null,
       "last_piece": null,
       "lang": "en",
@@ -671,19 +555,12 @@
           }
         ]
       },
-      "tags": [
-        "remove",
-        "piece_in_room"
-      ]
+      "tags": ["remove", "piece_in_room"]
     },
     {
       "id": "f1-030",
       "plan": "apt_2bhk",
-      "furnished": [
-        "room1",
-        "room4",
-        "room6"
-      ],
+      "furnished": ["room1", "room4", "room6"],
       "selected": null,
       "last_piece": null,
       "lang": "en",
@@ -696,18 +573,12 @@
           }
         ]
       },
-      "tags": [
-        "remove"
-      ]
+      "tags": ["remove"]
     },
     {
       "id": "f1-031",
       "plan": "apt_2bhk",
-      "furnished": [
-        "room1",
-        "room4",
-        "room6"
-      ],
+      "furnished": ["room1", "room4", "room6"],
       "selected": null,
       "last_piece": null,
       "lang": "en",
@@ -720,18 +591,12 @@
           }
         ]
       },
-      "tags": [
-        "remove"
-      ]
+      "tags": ["remove"]
     },
     {
       "id": "f1-032",
       "plan": "apt_2bhk",
-      "furnished": [
-        "room1",
-        "room4",
-        "room6"
-      ],
+      "furnished": ["room1", "room4", "room6"],
       "selected": null,
       "last_piece": null,
       "lang": "en",
@@ -739,19 +604,12 @@
       "expected": {
         "question": "piece"
       },
-      "tags": [
-        "remove",
-        "which_piece"
-      ]
+      "tags": ["remove", "which_piece"]
     },
     {
       "id": "f1-033",
       "plan": "apt_2bhk",
-      "furnished": [
-        "room1",
-        "room4",
-        "room6"
-      ],
+      "furnished": ["room1", "room4", "room6"],
       "selected": null,
       "last_piece": null,
       "lang": "en",
@@ -764,19 +622,12 @@
           }
         ]
       },
-      "tags": [
-        "remove",
-        "fake_phrase"
-      ]
+      "tags": ["remove", "fake_phrase"]
     },
     {
       "id": "f1-034",
       "plan": "apt_2bhk",
-      "furnished": [
-        "room1",
-        "room4",
-        "room6"
-      ],
+      "furnished": ["room1", "room4", "room6"],
       "selected": null,
       "last_piece": null,
       "lang": "en",
@@ -790,18 +641,12 @@
           }
         ]
       },
-      "tags": [
-        "replace"
-      ]
+      "tags": ["replace"]
     },
     {
       "id": "f1-035",
       "plan": "apt_2bhk",
-      "furnished": [
-        "room1",
-        "room4",
-        "room6"
-      ],
+      "furnished": ["room1", "room4", "room6"],
       "selected": null,
       "last_piece": null,
       "lang": "en",
@@ -815,9 +660,7 @@
           }
         ]
       },
-      "tags": [
-        "replace"
-      ]
+      "tags": ["replace"]
     },
     {
       "id": "f1-036",
@@ -836,9 +679,7 @@
           }
         ]
       },
-      "tags": [
-        "furnish"
-      ]
+      "tags": ["furnish"]
     },
     {
       "id": "f1-037",
@@ -851,10 +692,7 @@
       "expected": {
         "question": "room"
       },
-      "tags": [
-        "furnish",
-        "which_room"
-      ]
+      "tags": ["furnish", "which_room"]
     },
     {
       "id": "f1-038",
@@ -873,10 +711,7 @@
           }
         ]
       },
-      "tags": [
-        "furnish",
-        "minimal"
-      ]
+      "tags": ["furnish", "minimal"]
     },
     {
       "id": "f1-039",
@@ -895,10 +730,7 @@
           }
         ]
       },
-      "tags": [
-        "furnish",
-        "selected"
-      ]
+      "tags": ["furnish", "selected"]
     },
     {
       "id": "f1-040",
@@ -911,9 +743,7 @@
       "expected": {
         "not_understood": true
       },
-      "tags": [
-        "unknown_piece"
-      ]
+      "tags": ["unknown_piece"]
     },
     {
       "id": "f1-041",
@@ -926,9 +756,7 @@
       "expected": {
         "answer": true
       },
-      "tags": [
-        "switch_off"
-      ],
+      "tags": ["switch_off"],
       "switch_off": true
     },
     {
@@ -948,10 +776,7 @@
           }
         ]
       },
-      "tags": [
-        "place",
-        "bare_word"
-      ]
+      "tags": ["place", "bare_word"]
     },
     {
       "id": "f1-043",
@@ -970,9 +795,7 @@
           }
         ]
       },
-      "tags": [
-        "place"
-      ]
+      "tags": ["place"]
     },
     {
       "id": "f1-044",
@@ -991,10 +814,7 @@
           }
         ]
       },
-      "tags": [
-        "place",
-        "seats"
-      ]
+      "tags": ["place", "seats"]
     },
     {
       "id": "f1-045",
@@ -1013,9 +833,7 @@
           }
         ]
       },
-      "tags": [
-        "place"
-      ]
+      "tags": ["place"]
     },
     {
       "id": "f1-046",
@@ -1037,19 +855,12 @@
           }
         ]
       },
-      "tags": [
-        "place",
-        "count"
-      ]
+      "tags": ["place", "count"]
     },
     {
       "id": "f1-047",
       "plan": "apt_2bhk",
-      "furnished": [
-        "room1",
-        "room4",
-        "room6"
-      ],
+      "furnished": ["room1", "room4", "room6"],
       "selected": null,
       "last_piece": null,
       "lang": "hinglish",
@@ -1062,18 +873,12 @@
           }
         ]
       },
-      "tags": [
-        "remove"
-      ]
+      "tags": ["remove"]
     },
     {
       "id": "f1-048",
       "plan": "apt_2bhk",
-      "furnished": [
-        "room1",
-        "room4",
-        "room6"
-      ],
+      "furnished": ["room1", "room4", "room6"],
       "selected": null,
       "last_piece": null,
       "lang": "hinglish",
@@ -1086,18 +891,12 @@
           }
         ]
       },
-      "tags": [
-        "remove"
-      ]
+      "tags": ["remove"]
     },
     {
       "id": "f1-049",
       "plan": "apt_2bhk",
-      "furnished": [
-        "room1",
-        "room4",
-        "room6"
-      ],
+      "furnished": ["room1", "room4", "room6"],
       "selected": null,
       "last_piece": null,
       "lang": "hinglish",
@@ -1111,18 +910,12 @@
           }
         ]
       },
-      "tags": [
-        "rotate"
-      ]
+      "tags": ["rotate"]
     },
     {
       "id": "f1-050",
       "plan": "apt_2bhk",
-      "furnished": [
-        "room1",
-        "room4",
-        "room6"
-      ],
+      "furnished": ["room1", "room4", "room6"],
       "selected": null,
       "last_piece": null,
       "lang": "hinglish",
@@ -1130,19 +923,12 @@
       "expected": {
         "question": "piece"
       },
-      "tags": [
-        "rotate",
-        "which_piece"
-      ]
+      "tags": ["rotate", "which_piece"]
     },
     {
       "id": "f1-051",
       "plan": "apt_2bhk",
-      "furnished": [
-        "room1",
-        "room4",
-        "room6"
-      ],
+      "furnished": ["room1", "room4", "room6"],
       "selected": null,
       "last_piece": null,
       "lang": "hinglish",
@@ -1158,10 +944,7 @@
           }
         ]
       },
-      "tags": [
-        "move",
-        "side"
-      ]
+      "tags": ["move", "side"]
     },
     {
       "id": "f1-052",
@@ -1180,18 +963,12 @@
           }
         ]
       },
-      "tags": [
-        "furnish"
-      ]
+      "tags": ["furnish"]
     },
     {
       "id": "f1-053",
       "plan": "apt_2bhk",
-      "furnished": [
-        "room1",
-        "room4",
-        "room6"
-      ],
+      "furnished": ["room1", "room4", "room6"],
       "selected": null,
       "last_piece": null,
       "lang": "hinglish",
@@ -1205,9 +982,7 @@
           }
         ]
       },
-      "tags": [
-        "replace"
-      ]
+      "tags": ["replace"]
     },
     {
       "id": "f1-054",
@@ -1226,19 +1001,12 @@
           }
         ]
       },
-      "tags": [
-        "place",
-        "bare_word"
-      ]
+      "tags": ["place", "bare_word"]
     },
     {
       "id": "f1-055",
       "plan": "apt_2bhk",
-      "furnished": [
-        "room1",
-        "room4",
-        "room6"
-      ],
+      "furnished": ["room1", "room4", "room6"],
       "selected": null,
       "last_piece": null,
       "lang": "hi",
@@ -1251,18 +1019,12 @@
           }
         ]
       },
-      "tags": [
-        "remove"
-      ]
+      "tags": ["remove"]
     },
     {
       "id": "f1-056",
       "plan": "apt_2bhk",
-      "furnished": [
-        "room1",
-        "room4",
-        "room6"
-      ],
+      "furnished": ["room1", "room4", "room6"],
       "selected": null,
       "last_piece": null,
       "lang": "hi",
@@ -1275,9 +1037,7 @@
           }
         ]
       },
-      "tags": [
-        "remove"
-      ]
+      "tags": ["remove"]
     },
     {
       "id": "f1-057",
@@ -1296,9 +1056,7 @@
           }
         ]
       },
-      "tags": [
-        "place"
-      ]
+      "tags": ["place"]
     },
     {
       "id": "f1-058",
@@ -1317,9 +1075,7 @@
           }
         ]
       },
-      "tags": [
-        "furnish"
-      ]
+      "tags": ["furnish"]
     },
     {
       "id": "f1-059",
@@ -1338,9 +1094,7 @@
           }
         ]
       },
-      "tags": [
-        "place"
-      ]
+      "tags": ["place"]
     }
   ]
 }
