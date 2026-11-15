@@ -2,6 +2,7 @@
 
 import {
   type HomeRequirements,
+  type Lock,
   PLAN_CONVERSATION_MAX_TURNS,
   PLAN_CONVERSATION_TEXT_MAX,
   type PlanConversationTurn,
@@ -10,8 +11,9 @@ import {
 } from '@tatva/contracts';
 import {
   type ChecksView,
+  type DesignHistory,
+  type DesignStep,
   type PlanCommand,
-  type PlanHistory,
   type SelectionSet,
   singleItem,
 } from '@tatva/design';
@@ -21,14 +23,12 @@ import { ChecksList } from './ChecksList';
 import { CHECKS_COPY, ChecksPill } from './ChecksPill';
 import { Conversation, type SheetHeight, useConversationLayout } from './conversation/Conversation';
 import conv from './conversation/conversation.module.css';
-import {
-  readPlanConversation,
-  readPlanLocks,
-  writePlanConversation,
-} from './conversation/draft-store';
+import { readPlanConversation, writePlanConversation } from './conversation/draft-store';
 import { startRequirements } from './conversation/interpret';
 import { emptyFlow, type RequirementFlowDraft } from './conversation/requirement-flow';
-import { EDIT_UI_COPY, useWorkspaceEdits } from './conversation/workspace-edits';
+import { EDIT_UI_COPY, sayTurn, useWorkspaceEdits } from './conversation/workspace-edits';
+import { SAFETY_COPY } from './save-queue';
+import type { SaveResult } from './store';
 import type { Units } from './format';
 import { Modal } from './Modal';
 import { SelectedThingCard } from './SelectedThingCard';
@@ -80,6 +80,9 @@ export function SimpleWorkspace({
   undo,
   redo,
   history,
+  locks,
+  onApplyStep,
+  onPreview,
   selection,
   unitsKnown = true,
   levelId = null,
@@ -121,7 +124,19 @@ export function SimpleWorkspace({
   run: (c: PlanCommand | PlanCommand[]) => void;
   undo: () => void;
   redo: () => void;
-  history: PlanHistory;
+  history: DesignHistory;
+  /** BF-073: the locks in force (the design history's present entry). */
+  locks: readonly Lock[];
+  /**
+   * BF-073: one checked change (plan commands and lock changes) as one step of the design
+   * history, saved at once, with the undo toast; null when the editor refused it.
+   */
+  onApplyStep: (
+    step: DesignStep,
+    summary: string,
+  ) => { plan: PlanScene; saved: Promise<SaveResult> } | null;
+  /** BF-073: the after-state outlines of an open preview on the plan (null clears them). */
+  onPreview?: (outlines: { x: number; y: number }[][] | null) => void;
   /** The selection the editor holds: one room, door or window shows the selected-thing card. */
   selection: SelectionSet;
   /** BF-061: false when the person never said their units (the card says it uses feet). */
@@ -163,8 +178,9 @@ export function SimpleWorkspace({
   onReadList: () => void;
   onZoom: (factor: number) => void;
   onFit: () => void;
-  /** BF-051: a design chosen from "Show me other designs" replaces the plan (one undo step). */
-  onReplacePlan: (scene: PlanScene) => void;
+  /** BF-051: a design chosen from "Show me other designs" replaces the plan (one undo step),
+   * with the locks rebound to it (BF-073: they are part of the same history entry). */
+  onReplacePlan: (scene: PlanScene, locks?: readonly Lock[]) => void;
   /** "Start a new design" confirmed: back to Home (this design stays saved). */
   onNewDesign: () => void;
   /** BF-080's entries, between "Rename" and "Start a new design". */
@@ -197,21 +213,52 @@ export function SimpleWorkspace({
     () => selection.items.filter((i) => i.kind === 'room').map((i) => i.id),
     [selection],
   );
+  const say = (t: PlanConversationTurn) =>
+    setTurns((prev) => {
+      const kept = [...prev, t].slice(-PLAN_CONVERSATION_MAX_TURNS);
+      writePlanConversation(planId, { turns: kept });
+      return kept;
+    });
+  // BF-073 (items 7 and 9): after Apply the change is saved before the next turn is read. The
+  // message box says "Saving your change" and waits; a failed save keeps the change on screen.
+  const [hold, setHold] = useState<string | null>(null);
+  const holdSeq = useRef(0);
+  const applyStep = (step: DesignStep, summary: string): boolean => {
+    const done = onApplyStep(step, summary);
+    if (!done) return false;
+    const mine = ++holdSeq.current;
+    setHold(SAFETY_COPY['save.saving_change']);
+    announce?.(SAFETY_COPY['save.saving_change']);
+    void done.saved.then(
+      (r) => {
+        if (holdSeq.current !== mine) return;
+        setHold(null);
+        if (r.ok) return;
+        say(sayTurn(SAFETY_COPY['save.kept_not_saved']));
+        announce?.(SAFETY_COPY['save.kept_not_saved']);
+      },
+      () => {
+        if (holdSeq.current !== mine) return;
+        setHold(null);
+        say(sayTurn(SAFETY_COPY['save.kept_not_saved']));
+        announce?.(SAFETY_COPY['save.kept_not_saved']);
+      },
+    );
+    return true;
+  };
   // BF-072: edits in words, read by the one interpreter with the design context.
   const edits = useWorkspaceEdits({
-    planId,
     doc,
     levelId: plan.levels[0]?.id ?? null,
     selection: selectedRooms,
     units,
-    onApplyPlan: onReplacePlan,
+    locks,
+    onApplyStep: applyStep,
     onRegenerate: (prefer) => setRegenRequest((r) => ({ key: (r?.key ?? 0) + 1, prefer })),
-    onSay: (t) =>
-      setTurns((prev) => {
-        const kept = [...prev, t].slice(-PLAN_CONVERSATION_MAX_TURNS);
-        writePlanConversation(planId, { turns: kept });
-        return kept;
-      }),
+    onSay: say,
+    ...(onPreview ? { onPreview } : {}),
+    onAskDifferent: () =>
+      bodyRef.current?.querySelector<HTMLTextAreaElement>('section textarea')?.focus(),
   });
   // A preview on a phone raises the sheet so its Apply button shows.
   const hasPreview = edits.preview !== null;
@@ -229,6 +276,8 @@ export function SimpleWorkspace({
     <RegeneratePanel
       planId={planId}
       plan={doc}
+      locks={locks}
+      onLocks={(changes) => applyStep({ commands: [], lock_changes: changes }, '')}
       onReplace={onReplacePlan}
       request={regenRequest}
       onDesigns={() =>
@@ -273,9 +322,9 @@ export function SimpleWorkspace({
         units={units}
         unitsKnown={unitsKnown}
         levelId={levelId}
-        locks={() => readPlanLocks(planId)}
+        locks={() => locks}
         placement={placement}
-        onApply={(commands) => run(commands)}
+        onApply={applyStep}
         onTurn={addTurn}
         onClose={() => onClearSelection?.()}
         {...(announce ? { announce } : {})}
@@ -472,6 +521,8 @@ export function SimpleWorkspace({
           turns={turns}
           onTurns={saveTurns}
           interpret={edits.interpret}
+          composerHold={hold}
+          readErrorText={SAFETY_COPY['edit.read_error']}
           onCommands={edits.onCommands}
           afterMessages={edits.card}
           onAdvanced={() => (phone ? setPhoneNote(true) : onModeChange('advanced'))}

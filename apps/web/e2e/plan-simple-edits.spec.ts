@@ -98,7 +98,7 @@ async function changeApplyUndo(page: Page, tag: string, sentences: string[], chi
     if (!(await preview.isVisible())) continue;
     const apply = preview.getByRole('button', { name: 'Apply', exact: true });
     if (!(await apply.isEnabled())) {
-      await preview.getByRole('button', { name: 'Discard', exact: true }).click();
+      await preview.getByRole('button', { name: 'Cancel', exact: true }).click();
       continue;
     }
     await expect(preview).toContainText(LABEL);

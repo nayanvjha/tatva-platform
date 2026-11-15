@@ -9,6 +9,7 @@ import type {
 } from '@tatva/contracts';
 import {
   applyLockChanges,
+  type LockChange,
   cannotFitView,
   emptyRequirements,
   keptWords,
@@ -107,13 +108,23 @@ export function statusOf(
 export function RegeneratePanel({
   planId,
   plan,
+  locks: locksIn,
+  onLocks,
   onReplace,
   onDesigns,
   request = null,
 }: {
   planId: string;
   plan: PlanScene;
-  onReplace: (scene: PlanScene) => void;
+  /**
+   * BF-073: the locks in force, from the editor's design history. Without it (tests, older
+   * callers) the panel reads and writes them through `draft-store.ts` as before.
+   */
+  locks?: readonly Lock[];
+  /** BF-073: a lock change ("Stop keeping") as one step of the editor's design history. */
+  onLocks?: (changes: LockChange[]) => void;
+  /** A chosen design and the locks rebound to it, as one step of the editor's history. */
+  onReplace: (scene: PlanScene, locks?: readonly Lock[]) => void;
   /** New designs are ready to look at (the phone sheet rises to show them). */
   onDesigns?: () => void;
   /**
@@ -128,7 +139,8 @@ export function RegeneratePanel({
   };
   const brief: PlanBrief | null = plan.brief ?? null;
   const hash = requirementsHash(requirements);
-  const [locks, setLocks] = useState<Lock[]>(() => readPlanLocks(planId));
+  const [ownLocks, setLocks] = useState<Lock[]>(() => readPlanLocks(planId));
+  const locks: Lock[] = locksIn ? [...locksIn] : ownLocks;
   const [state, setState] = useState<RegenerateDraft>(() => {
     const s = readPlanRegenerate(planId) ?? emptyRegenerate();
     // Designs made from other requirements are cleared.
@@ -143,6 +155,7 @@ export function RegeneratePanel({
   >([]);
 
   useEffect(() => {
+    if (locksIn) return; // BF-073: the editor's history brings the locks back with the plan.
     for (const c of choices.current) {
       const next = plan === c.before ? c.beforeLocks : plan === c.after ? c.afterLocks : null;
       if (next) {
@@ -151,7 +164,7 @@ export function RegeneratePanel({
         return;
       }
     }
-  }, [plan, planId]);
+  }, [plan, planId, locksIn]);
 
   const save = (next: RegenerateDraft) => {
     setState(next);
@@ -167,8 +180,8 @@ export function RegeneratePanel({
     const variation = nextVariation(state.variation);
     const base = { ...state, prefer: preferNow };
     // BF-072: locks may have been added in the conversation since this panel read them.
-    const locks = readPlanLocks(planId);
-    setLocks(locks);
+    const locks = locksIn ? [...locksIn] : readPlanLocks(planId);
+    if (!locksIn) setLocks(locks);
     setStatus({ kind: 'working' });
     setSaid(null);
     void saveVersionOnce(planId, C['regen.version_before'], plan).then(() => {
@@ -198,18 +211,27 @@ export function RegeneratePanel({
     const before = plan;
     const beforeLocks = locks;
     void saveVersionOnce(planId, C['regen.version_replaced'], before);
+    save({ ...state, lastResult: null });
+    setSaid(C['regen.chosen']);
+    if (locksIn) {
+      // BF-073: the plan and its rebound locks are one entry of the editor's design history.
+      onReplace(o.scene, o.rebound);
+      return;
+    }
     choices.current.push({ before, beforeLocks, after: o.scene, afterLocks: o.rebound });
     writePlanLocks(planId, o.rebound);
     setLocks(o.rebound);
-    save({ ...state, lastResult: null });
-    setSaid(C['regen.chosen']);
     onReplace(o.scene);
   };
 
   const stopKeeping = (lock: Lock) => {
-    const next = applyLockChanges(locks, [{ op: 'remove', lock_id: lock.id }]);
-    writePlanLocks(planId, next);
-    setLocks(next);
+    const change: LockChange = { op: 'remove', lock_id: lock.id };
+    if (locksIn && onLocks) onLocks([change]);
+    else {
+      const next = applyLockChanges(locks, [change]);
+      writePlanLocks(planId, next);
+      setLocks(next);
+    }
     setConfirm(null);
     setStatus({ kind: 'idle' });
   };

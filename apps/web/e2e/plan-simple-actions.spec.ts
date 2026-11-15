@@ -196,7 +196,7 @@ test.describe('Selected-thing card (BF-061)', () => {
         await expect(page.getByText(`You chose: make ${name} bigger by 1 ft`).last()).toBeVisible();
         if (!ok && (await c.getAttribute('data-state')) === 'preview') {
           await expect(c.getByText('Here is the change')).toBeVisible();
-          await expect(c.getByTestId('selected-blocked')).toContainText('Cannot apply this change');
+          await expect(c.getByTestId('preview-blocked')).toContainText('Cannot apply this change');
           if (!blockedShot) {
             await serious(page, 'blocked preview');
             await shot(page, 'blocked.png');

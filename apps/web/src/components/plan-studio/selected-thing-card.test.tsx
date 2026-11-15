@@ -1,12 +1,6 @@
 // @vitest-environment jsdom
 import type { PlanScene } from '@tatva/contracts';
-import {
-  analysePlan,
-  type PlanCommand,
-  type PlanHistory,
-  runPlan,
-  startPlanHistory,
-} from '@tatva/design';
+import { analysePlan, type PlanHistory, runPlan, startPlanHistory } from '@tatva/design';
 import { act, useEffect, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -59,7 +53,10 @@ function Host({ start, item }: { start: PlanScene; item: (p: PlanScene) => Selec
       levelId={null}
       locks={() => []}
       placement="float"
-      onApply={(cs: PlanCommand[]) => setH((x) => runPlan(x, cs))}
+      onApply={(step) => {
+        setH((x) => runPlan(x, step.commands));
+        return true;
+      }}
       onTurn={(from, text) => turns.push({ from, text })}
       onClose={() => (closed += 1)}
     />
@@ -168,7 +165,7 @@ describe('SelectedThingCard (BF-061)', () => {
     press('Make bigger');
     press('2 ft');
     await tick();
-    const blocked = card()!.querySelector('[data-testid="selected-blocked"]')!;
+    const blocked = card()!.querySelector('[data-testid="preview-blocked"]')!;
     expect(blocked.textContent).toContain('Cannot apply this change');
     expect(blocked.textContent).toMatch(/wall length you gave/);
     const apply = button('Apply')!;
@@ -176,6 +173,24 @@ describe('SelectedThingCard (BF-061)', () => {
     expect(apply.getAttribute('aria-describedby')).toBe(blocked.id);
     act(() => apply.click());
     expect(state.history!.past.length).toBe(before);
+  });
+
+  it('BF-073: "Yes, change the length I gave" checks again, enables Apply and is recorded', async () => {
+    mount(cardPlan('user'));
+    const before = state.history!.past.length;
+    press('Make bigger');
+    press('2 ft');
+    await tick();
+    expect(button('Apply')!.disabled).toBe(true);
+    const box = card()!.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+    expect(box.closest('label')!.textContent).toBe('Yes, change the length I gave');
+    act(() => box.click());
+    expect(card()!.querySelector('[data-testid="preview-blocked"]')).toBeNull();
+    const apply = button('Apply')!;
+    expect(apply.disabled).toBe(false);
+    act(() => apply.click());
+    expect(state.history!.past.length).toBe(before + 1);
+    expect(turns).toContainEqual({ from: 'person', text: 'Yes, change the length I gave' });
   });
 
   it('"Type a size" takes a size with a unit and explains the error otherwise', async () => {

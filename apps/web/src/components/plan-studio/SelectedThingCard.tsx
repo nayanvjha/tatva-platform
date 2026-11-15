@@ -2,13 +2,14 @@
 
 import type { Lock, PlanAssistantProposal, PlanScene } from '@tatva/contracts';
 import {
-  areaText,
   buildProposal,
   checkToolStep,
+  describeLock,
+  type DesignStep,
   explainRoom,
-  PLAIN_RULE_WORDS,
+  type LockChange,
   type PlanCommand,
-  UNKNOWN_FINDING_TITLE,
+  removeLockQuestion,
 } from '@tatva/design';
 import {
   type KeyboardEvent,
@@ -19,6 +20,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { ChangePreview, keptThing } from './ChangePreview';
 import type { Units } from './format';
 import { HONESTY_LABELS } from './honesty';
 import {
@@ -58,15 +60,10 @@ export const CARD_COPY = {
   'preview.cleared': 'Clears: {issue}',
   'preview.blocked': 'Cannot apply this change',
   'preview.apply': 'Apply',
+  'preview.confirm_length': 'Yes, change the length I gave',
 } as const;
 
 const K = CARD_COPY;
-/** Most lines under "What changes" and most checks of each kind in the card's preview. */
-const PREVIEW_LINES_MAX = 6;
-const PREVIEW_CHECKS_MAX = 4;
-/** A check in homeowner words (BF-120's plain title), never the engine's own message. */
-const plainTitle = (ruleId: string) =>
-  PLAIN_RULE_WORDS[ruleId]?.plain_title ?? UNKNOWN_FINDING_TITLE;
 const fill = (s: string, v: Record<string, string | number>) =>
   s.replace(/\{(\w+)\}/g, (_, k: string) => String(v[k] ?? `{${k}}`));
 
@@ -74,7 +71,19 @@ type View =
   | { s: 'idle' }
   | { s: 'choose'; path: ActionStep[]; typing: boolean; text: string; error: string | null }
   | { s: 'checking' }
-  | { s: 'preview'; proposal: PlanAssistantProposal; commands: PlanCommand[] }
+  | {
+      s: 'preview';
+      /** Null for a change to locks only ("Stop keeping the Pooja room?"). */
+      proposal: PlanAssistantProposal | null;
+      summary: string;
+      commands: PlanCommand[];
+      lockChanges: LockChange[];
+      /** BF-073: what was checked, so "Yes, change the length I gave" can check it again. */
+      build: ActionBuild | null;
+      confirmed: boolean;
+      /** BF-073: the lock that holds the change, for "Stop keeping ...". */
+      lock: Lock | null;
+    }
   | { s: 'error'; detail: string | null }
   | { s: 'explain'; lines: string[] };
 
@@ -89,7 +98,14 @@ export type CardPlacement = 'float' | 'sheet';
 export function checkAction(
   build: ActionBuild,
   doc: PlanScene,
-  opts: { roomIds: string[]; levelId: string | null; locks: readonly Lock[]; units: Units },
+  opts: {
+    roomIds: string[];
+    levelId: string | null;
+    locks: readonly Lock[];
+    units: Units;
+    /** BF-073: the person confirmed moving a length they gave. */
+    confirm_measured?: boolean;
+  },
 ):
   | { ok: true; proposal: PlanAssistantProposal; commands: PlanCommand[] }
   | { ok: false; detail: string } {
@@ -103,6 +119,7 @@ export function checkAction(
         level_id: opts.levelId,
         locks: opts.locks,
         units: opts.units,
+        confirm_measured: opts.confirm_measured ?? false,
       });
       if (r.ok && r.proposal) return { ok: true, proposal: r.proposal, commands: r.commands };
       if (!r.ok && r.proposal && !blocked)
@@ -117,9 +134,10 @@ export function checkAction(
     units: opts.units,
     block_hard: true,
     check_measured: true,
+    confirm_measured: opts.confirm_measured ?? false,
   });
   if (!built.ok) return { ok: false, detail: built.error };
-  if (build.measured && !built.proposal.apply_blocked)
+  if (build.measured && !opts.confirm_measured && !built.proposal.apply_blocked)
     return {
       ok: true,
       commands: [],
@@ -171,8 +189,11 @@ export function SelectedThingCard({
   /** The locks in force now (read when an action runs). */
   locks: () => readonly Lock[];
   placement: CardPlacement;
-  /** Apply: the commands as one undo step. */
-  onApply: (commands: PlanCommand[]) => void;
+  /**
+   * Apply: the commands and lock changes as one step of the design history, with the summary for
+   * the undo toast (BF-073). False when the editor refused it.
+   */
+  onApply: (step: DesignStep, summary: string) => boolean;
   /** Adds a turn to the conversation. */
   onTurn: (from: 'person' | 'tatva', text: string) => void;
   /** Escape or Close: the card closes and the selection clears. */
@@ -221,6 +242,52 @@ export function SelectedThingCard({
     setView(next);
   };
 
+  const check = (build: ActionBuild, confirm: boolean) => {
+    const roomIds = item.kind === 'room' ? [item.id] : [];
+    const all = locks();
+    const out = checkAction(build, doc, {
+      roomIds,
+      levelId,
+      locks: all,
+      units,
+      confirm_measured: confirm,
+    });
+    if (!out.ok || out.proposal.blocked_reason !== 'lock') return { out, lock: null };
+    // The lock that holds it: the one whose removal lets the change past the lock step.
+    const lock =
+      all.find((l) => {
+        try {
+          const r = checkAction(build, doc, {
+            roomIds,
+            levelId,
+            locks: all.filter((x) => x.id !== l.id),
+            units,
+            confirm_measured: confirm,
+          });
+          return !r.ok || r.proposal.blocked_reason !== 'lock';
+        } catch {
+          return false;
+        }
+      }) ?? null;
+    return { out, lock };
+  };
+
+  const previewOf = (
+    out: { ok: true; proposal: PlanAssistantProposal; commands: PlanCommand[] },
+    build: ActionBuild,
+    confirmed: boolean,
+    lock: Lock | null,
+  ): View => ({
+    s: 'preview',
+    proposal: out.proposal,
+    summary: out.proposal.summary,
+    commands: out.commands,
+    lockChanges: [],
+    build,
+    confirmed,
+    lock,
+  });
+
   const run = (build: ActionBuild) => {
     onTurn('person', fill(K['selected.you_chose'], { change: build.words }));
     go({ s: 'checking' });
@@ -229,13 +296,9 @@ export function SelectedThingCard({
     setTimeout(() => {
       if (seq.current !== mine) return;
       let out: ReturnType<typeof checkAction>;
+      let lock: Lock | null = null;
       try {
-        out = checkAction(build, doc, {
-          roomIds: item.kind === 'room' ? [item.id] : [],
-          levelId,
-          locks: locks(),
-          units,
-        });
+        ({ out, lock } = check(build, false));
       } catch {
         out = { ok: false, detail: K['selected.error'] };
       }
@@ -250,9 +313,37 @@ export function SelectedThingCard({
         : out.proposal.summary;
       onTurn('tatva', reply);
       announce?.(reply);
-      go({ s: 'preview', proposal: out.proposal, commands: out.commands });
+      go(previewOf(out, build, false, lock));
     }, 0);
   };
+
+  /** BF-073 item 4: "Yes, change the length I gave" checks the same change with it allowed. */
+  const confirmMeasured = (yes: boolean) => {
+    if (view.s !== 'preview' || !view.build) return;
+    try {
+      const { out, lock } = check(view.build, yes);
+      if (!out.ok) {
+        go({ s: 'error', detail: out.detail });
+        return;
+      }
+      setView(previewOf(out, view.build, yes, lock));
+    } catch {
+      go({ s: 'error', detail: null });
+    }
+  };
+
+  /** BF-073 item 3: "Stop keeping the Pooja room" opens the `remove_lock` change. */
+  const stopKeeping = (lock: Lock) =>
+    go({
+      s: 'preview',
+      proposal: null,
+      summary: removeLockQuestion(lock, doc),
+      commands: [],
+      lockChanges: [{ op: 'remove', lock_id: lock.id }],
+      build: null,
+      confirmed: false,
+      lock: null,
+    });
 
   const pick = (step: ActionStep) => {
     if (step.explain && item.kind === 'room') {
@@ -287,8 +378,14 @@ export function SelectedThingCard({
   };
 
   const apply = () => {
-    if (view.s !== 'preview' || view.proposal.apply_blocked || !view.commands.length) return;
-    onApply(view.commands);
+    if (view.s !== 'preview' || view.proposal?.apply_blocked) return;
+    if (!view.commands.length && !view.lockChanges.length) return;
+    // D-BF-0732: a confirmed measured length is recorded in the conversation.
+    if (view.confirmed) onTurn('person', CARD_COPY['preview.confirm_length']);
+    if (!onApply({ commands: view.commands, lock_changes: view.lockChanges }, view.summary)) {
+      go({ s: 'error', detail: null });
+      return;
+    }
     onTurn('tatva', K['selected.applied']);
     go({ s: 'idle' });
   };
@@ -401,13 +498,32 @@ export function SelectedThingCard({
         return (
           <ChangePreview
             proposal={view.proposal}
+            summary={view.summary}
             units={units}
-            canApply={!view.proposal.apply_blocked && view.commands.length > 0}
+            canApply={
+              !view.proposal?.apply_blocked &&
+              (view.commands.length > 0 || view.lockChanges.length > 0)
+            }
             onApply={apply}
             onCancel={() => {
               onTurn('tatva', K['selected.cancelled']);
               cancel();
             }}
+            stopKeeping={
+              view.lock
+                ? {
+                    thing: keptThing(describeLock(view.lock, doc)),
+                    onSelect: () => stopKeeping(view.lock!),
+                  }
+                : null
+            }
+            onAskDifferent={cancel}
+            measured={
+              view.proposal?.blocked_reason === 'measured_length' || view.confirmed
+                ? { confirmed: view.confirmed, onChange: confirmMeasured }
+                : null
+            }
+            testId="selected-preview"
           />
         );
       case 'error':
@@ -464,100 +580,6 @@ export function SelectedThingCard({
       </div>
       {unitsKnown ? null : <p className={styles.caption}>{K['selected.units_note']}</p>}
     </section>
-  );
-}
-
-/** The change preview inside the card: what changes, the checks, Apply and Cancel. */
-function ChangePreview({
-  proposal,
-  units,
-  canApply,
-  onApply,
-  onCancel,
-}: {
-  proposal: PlanAssistantProposal;
-  units: Units;
-  canApply: boolean;
-  onApply: () => void;
-  onCancel: () => void;
-}) {
-  const id = useId();
-  const area = (m2: number) => areaText(m2 * 1_000_000, units);
-  // The room the change is about (its area before and after), then what else moves in words.
-  const own = proposal.area_changes.filter((a) => proposal.summary.includes(a.name));
-  const changes = [
-    ...(own.length ? own : proposal.area_changes.slice(0, 1)).map((a) =>
-      fill(K['preview.summary'], {
-        room: a.name,
-        before: area(a.before_m2),
-        after: area(a.after_m2),
-      }),
-    ),
-    ...(proposal.tradeoffs ?? []),
-  ].slice(0, PREVIEW_LINES_MAX);
-  // Checks by their plain title, once each; a title both added and cleared is left out.
-  const titles = (fs: typeof proposal.findings_added) => [
-    ...new Set(fs.map((f) => plainTitle(f.rule_id))),
-  ];
-  const cleared = titles(proposal.findings_removed);
-  const added = titles(proposal.findings_added);
-  const newOnes = added.filter((t) => !cleared.includes(t)).slice(0, PREVIEW_CHECKS_MAX);
-  const goneOnes = cleared.filter((t) => !added.includes(t)).slice(0, PREVIEW_CHECKS_MAX);
-  return (
-    <div className={styles.selPreview} data-testid="selected-preview">
-      <p className={styles.selTitle}>{K['preview.title']}</p>
-      <p className={styles.selExplain}>{proposal.summary}</p>
-      {/* A held change says why first, so the reason is never below the fold. */}
-      {proposal.apply_blocked ? (
-        <div id={`${id}-blocked`} data-testid="selected-blocked" className={styles.selBlocked}>
-          <p className={styles.error}>{K['preview.blocked']}</p>
-          <p className={styles.error}>{proposal.apply_blocked}</p>
-        </div>
-      ) : null}
-      {changes.length ? (
-        <>
-          <p className={styles.selGroupLabel}>{K['preview.what_changes']}</p>
-          <ul className={styles.list}>
-            {changes.map((c, i) => (
-              <li key={i} className={styles.muted}>
-                {c}
-              </li>
-            ))}
-          </ul>
-        </>
-      ) : null}
-      <p className={styles.selGroupLabel}>{K['preview.checks']}</p>
-      {newOnes.length || goneOnes.length ? (
-        <ul className={styles.list}>
-          {newOnes.map((t) => (
-            <li key={`a${t}`} className={styles.muted}>
-              {fill(K['preview.new_issue'], { issue: t })}
-            </li>
-          ))}
-          {goneOnes.map((t) => (
-            <li key={`r${t}`} className={styles.muted}>
-              {fill(K['preview.cleared'], { issue: t })}
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className={styles.muted}>{K['preview.no_new']}</p>
-      )}
-      <div className={styles.row}>
-        <button
-          type="button"
-          className={`${styles.selAction} ${styles.btnPrimary}`}
-          onClick={onApply}
-          disabled={!canApply}
-          aria-describedby={proposal.apply_blocked ? `${id}-blocked` : undefined}
-        >
-          {K['preview.apply']}
-        </button>
-        <button type="button" className={styles.selAction} onClick={onCancel}>
-          {K['common.cancel']}
-        </button>
-      </div>
-    </div>
   );
 }
 

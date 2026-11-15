@@ -149,6 +149,7 @@ export function LeftPanel({
               onApply={assistant.apply}
               onUndo={assistant.undo}
               onPreview={assistant.preview}
+              units={units}
             />
           ) : null}
         </div>
