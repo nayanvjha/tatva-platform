@@ -11,7 +11,14 @@ import {
   undoPlan,
   type PlanCommand,
 } from '../commands';
+import { analysePlan } from '../analyse';
 import { engineFindings, isHardFinding } from '../hard-checks';
+import {
+  deleteCommands,
+  moveSelectionCommand,
+  rotateSelectionCommand,
+  selectOne,
+} from '../selection';
 import { applyLayerCommand } from '../layers';
 import { checkLocks, lockFromRef } from '../locks';
 import { createBlankPlan } from '../model';
@@ -256,5 +263,29 @@ describe('BF-090 furniture commands', () => {
       fcOptions(9090, 120),
     );
     expect(ok).toBeGreaterThan(10);
+  });
+});
+
+describe('BF-090 selection helpers and the piece lock', () => {
+  it('locks and unlocks a piece; arrows, quarter turns and Delete act on one selected piece', () => {
+    const p = { ...bedroomPlan(), furniture: [piece('bed_queen', 'f1', 2_000, 1_083)] };
+    const an = analysePlan(p);
+    const sel = selectOne({ kind: 'furniture', id: 'f1' });
+    expect(moveSelectionCommand(p, an, sel, -50, 0)).toEqual({
+      type: 'move_furniture',
+      id: 'f1',
+      by: { dx_mm: -50, dy_mm: 0 },
+    });
+    expect(rotateSelectionCommand(p, an, sel, -1)).toEqual({
+      type: 'rotate_furniture',
+      id: 'f1',
+      rotation_deg: 270,
+    });
+    expect(deleteCommands(p, sel)).toEqual([{ type: 'remove_furniture', id: 'f1' }]);
+    const locked = applyPlanCommand(p, { type: 'set_furniture_lock', id: 'f1', locked: true });
+    expect(locked.furniture[0]!.locked).toBe(true);
+    expect(deleteCommands(locked, sel)).toEqual([]);
+    const open = applyPlanCommand(locked, { type: 'set_furniture_lock', id: 'f1', locked: false });
+    expect(open.furniture[0]!.locked).toBe(false);
   });
 });

@@ -37,13 +37,16 @@ export type FurnitureCommand =
       by?: { dx_mm: number; dy_mm: number };
     }
   | { type: 'rotate_furniture'; id: string; rotation_deg: 0 | 90 | 180 | 270 }
-  | { type: 'remove_furniture'; id: string };
+  | { type: 'remove_furniture'; id: string }
+  /** Lock or unlock one piece (never refused by its own lock: this is how it is unlocked). */
+  | { type: 'set_furniture_lock'; id: string; locked: boolean };
 
 export const FURNITURE_COMMAND_TYPES = [
   'add_furniture',
   'move_furniture',
   'rotate_furniture',
   'remove_furniture',
+  'set_furniture_lock',
 ] as const;
 
 export type FurnitureFailReason = 'no_space' | 'no_room' | 'locked' | 'unknown';
@@ -280,6 +283,15 @@ export function applyFurnitureCommand(plan: PlanScene, c: FurnitureCommand): Pla
       const turned = nudgeInside(plan, f, { ...f, rotation_deg: c.rotation_deg });
       keepInside(plan, f, turned);
       return { ...plan, furniture: plan.furniture.map((p) => (p.id === c.id ? turned : p)) };
+    }
+    case 'set_furniture_lock': {
+      const f = plan.furniture.find((x) => x.id === c.id);
+      if (!f) throw new FurnitureCommandError('unknown', `No piece ${c.id}.`);
+      if (f.locked === c.locked) return plan;
+      return {
+        ...plan,
+        furniture: plan.furniture.map((p) => (p.id === c.id ? { ...p, locked: c.locked } : p)),
+      };
     }
     case 'remove_furniture': {
       needPiece(plan, c.id);

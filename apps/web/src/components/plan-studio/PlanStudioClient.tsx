@@ -39,7 +39,12 @@ export function PlanStudio({
   /** BF-090: `PLAN_STUDIO_FURNITURE=on`, read on the server (off unless set). */
   furniture?: boolean;
 }) {
-  if (fixture) return <FixtureStudio fixture={fixture} />;
+  if (fixture)
+    return (
+      <FurnitureFlag.Provider value={furniture}>
+        <FixtureStudio fixture={fixture} />
+      </FurnitureFlag.Provider>
+    );
   return (
     <FurnitureFlag.Provider value={furniture}>
       <PlanStudioApp

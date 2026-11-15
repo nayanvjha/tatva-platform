@@ -854,6 +854,7 @@ function applyRaw(plan: PlanScene, c: PlanCommand): PlanScene {
     case 'move_furniture':
     case 'rotate_furniture':
     case 'remove_furniture':
+    case 'set_furniture_lock':
       return applyFurnitureCommand(plan, c);
     case 'set_underlay': {
       const id = levelIdOf(plan, c.level_id);

@@ -3122,8 +3122,9 @@
 /* 3D: the label of the piece under the pointer or in focus. */
 .furn3dLabel {
   position: absolute;
-  top: var(--tv-space-8);
+  bottom: calc(var(--tv-target-min) + var(--tv-space-16));
   left: var(--tv-space-8);
+  margin: 0;
   padding: var(--tv-space-4) var(--tv-space-8);
   border-radius: var(--tv-radius-xs);
   background: var(--tv-surface-card);
