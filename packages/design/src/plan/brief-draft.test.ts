@@ -6,6 +6,7 @@ import {
   isQuoteOf,
   mergeBriefDraft,
   numbersIn,
+  PARKING_CARS_QUESTION,
   readBriefByGrammar,
 } from './brief-draft';
 import { DEFAULT_BRIEF } from './language';
@@ -282,5 +283,123 @@ describe('the fixed reader through the same merge', () => {
       unit: 'm',
       quote: '9 x 12 m',
     });
+  });
+});
+
+describe('BF-031: extended facing, Hinglish counts and new words', () => {
+  it.each([
+    ['East face plot, 2BHK', 'east', 'east face'],
+    ['north side facing house', 'north', 'north side facing'],
+    ['purab mukhi ghar chahiye', 'east', 'purab mukhi'],
+    ['poorab facing plot', 'east', 'poorab facing'],
+    ['uttar mukhi makaan', 'north', 'uttar mukhi'],
+    ['dakshin facing kothi', 'south', 'dakshin facing'],
+    ['paschim mukhi plot hai', 'west', 'paschim mukhi'],
+    ['the house is facing west', 'west', 'facing west'],
+  ])('reads the facing in "%s"', (text, facing, quote) => {
+    const r = readBriefByGrammar(text);
+    expect(r.brief.facing).toBe(facing);
+    expect(r.fromWords.facing).toBe(quote);
+  });
+
+  it.each([
+    ['ek bedroom ka flat', 1],
+    ['do kamre ka ghar', 2],
+    ['teen bhk flat chahiye', 3],
+    ['char kamra wala ghar', 4],
+    ['3 kamre chahiye', 3],
+  ])('reads the Hinglish count in "%s"', (text, n) => {
+    expect(readBriefByGrammar(text).brief.bedrooms).toBe(n);
+    expect(readBriefByGrammar(text).fromWords.bedrooms).toBeDefined();
+  });
+
+  it('never reads the English "do" as a number', () => {
+    const r = readBriefByGrammar('What do you need for a flat with a study?');
+    expect(r.fromWords.bedrooms).toBeUndefined();
+    expect(r.needs).toContain('bedrooms');
+  });
+
+  it('drops 5BHK and more as out of range and asks', () => {
+    for (const t of ['We need a 5BHK house', 'six bedrooms please', 'paanch bedroom ka ghar']) {
+      const r = readBriefByGrammar(t);
+      expect(r.brief.bedrooms, t).toBe(DEFAULT_BRIEF.bedrooms);
+      expect(r.dropped, t).toContainEqual({ field: 'bedrooms', reason: 'out_of_range' });
+      expect(r.needs, t).toContain('bedrooms');
+    }
+  });
+
+  it('two different bedroom counts are asked about, not picked', () => {
+    const r = readBriefByGrammar('2BHK aur 3BHK dono ek hi flat mein');
+    expect(r.fromWords.bedrooms).toBeUndefined();
+    expect(r.needs).toContain('bedrooms');
+  });
+
+  it('reads the new study, storage, balcony, open kitchen and elders words', () => {
+    const r = readBriefByGrammar(
+      'padhai ka kamra, lots of cupboards, two balconies, khuli rasoi, dadi saath rehti hain',
+    );
+    expect(r.brief.extras).toEqual(expect.arrayContaining(['study', 'balcony']));
+    expect(r.brief.priorities).toEqual(expect.arrayContaining(['storage', 'elders']));
+    expect(r.brief.kitchen).toBe('open');
+    expect(readBriefByGrammar('open rasoi, wardrobes').brief.priorities).toContain('storage');
+  });
+
+  it('a Vastu said not to be wanted is not read as wanted', () => {
+    for (const t of ['vastu nahi chahiye', "don't need vastu", 'vastu not needed'])
+      expect(readBriefByGrammar(t).brief.vastu, t).toBe(false);
+  });
+});
+
+describe('BF-044 reader: parking and family words (rule based)', () => {
+  it.each([
+    ['3BHK with parking for 1 car', 1, 'parking for 1 car'],
+    ['2 car parking please', 2, '2 car parking'],
+    ['need two-car porch', 2, 'two-car porch'],
+    ['do gaadi ke liye jagah chahiye', 2, 'do gaadi ke liye jagah'],
+    ['ek car parking', 1, 'ek car parking'],
+  ])('%s', (text, cars, quote) => {
+    const r = readBriefByGrammar(text);
+    expect(r.brief.parking_cars).toBe(cars);
+    expect(r.family?.parking_cars).toEqual({ value: cars, quote });
+    expect(r.ignored).not.toContain('parking');
+  });
+
+  it.each(['3BHK with parking', 'a car porch', 'gaadi ke liye jagah'])(
+    'never assumes a car count: %s',
+    (text) => {
+      const r = readBriefByGrammar(text);
+      expect(r.brief.parking_cars).toBeUndefined();
+      expect(r.family?.parking_cars).toBeUndefined();
+      expect(r.family?.parking_cars_unknown?.quote.length).toBeGreaterThan(3);
+      expect(PARKING_CARS_QUESTION).toBe('For how many cars?');
+    },
+  );
+
+  it('reads an attached bathroom in every bedroom when the bedrooms are said', () => {
+    const r = readBriefByGrammar('3BHK with attached bathroom in every bedroom');
+    expect(r.brief.attached_baths).toBe(3);
+    expect(r.brief.bathrooms).toBe(3);
+    expect(r.family?.attached_baths).toEqual({
+      value: 3,
+      quote: 'attached bathroom in every bedroom',
+    });
+    // Without the bedrooms said, no number is set.
+    expect(readBriefByGrammar('attached bathroom in every bedroom').brief.attached_baths).toBe(
+      undefined,
+    );
+    // Said bathrooms are kept; the attached count stays within them.
+    const two = readBriefByGrammar('3BHK, 2 bathrooms, attached bathroom in every bedroom');
+    expect(two.brief.bathrooms).toBe(2);
+    expect(two.brief.attached_baths).toBe(2);
+  });
+
+  it("reads parents' room downstairs as elders at home, with its words", () => {
+    const r = readBriefByGrammar("2BHK, parents' room downstairs");
+    expect(r.brief.priorities).toContain('elders');
+    expect(r.family?.elders_ground).toEqual({ quote: "parents' room downstairs" });
+  });
+
+  it('keeps garage out of scope', () => {
+    expect(readBriefByGrammar('2BHK with a garage').ignored).toContain('garage');
   });
 });

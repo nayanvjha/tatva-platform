@@ -13,6 +13,10 @@ import {
   DOOR_HEIGHT,
   DOOR_WIDTH,
   isHabitable,
+  PARKING_BAY,
+  PARKING_ROOM_ID,
+  PARKING_ROOM_NAME,
+  parkingClearWidth,
   PASSAGE_MM,
   type PlanRoomKey,
   ROOM_TABLE,
@@ -72,11 +76,55 @@ export interface RoomReq {
   id: string;
   name: string;
   attachedTo?: string;
+  /** BF-044: the elders' bedroom. */
+  elders?: true;
+}
+
+/** BF-044: the elders' bedroom name (UX words). */
+export const ELDERS_BEDROOM_NAME = "Elders' bedroom";
+
+/**
+ * BF-044: the bedroom ids that get an attached bathroom, in order. Absent `attached`: the fixed
+ * rule (bedrooms in order while more than one bathroom remains; the last is common), unchanged.
+ * With `attached`: exactly that many, master bedroom first, then the elders' bedroom, then the
+ * rest in order (D-BF-0444).
+ */
+export function attachOrder(
+  bedIds: readonly string[],
+  bathrooms: number,
+  attached: number | undefined,
+  eldersId: string | null,
+): string[] {
+  if (attached === undefined) {
+    const n = bathrooms >= 2 ? Math.min(bedIds.length, bathrooms - 1) : 0;
+    return bedIds.slice(0, n);
+  }
+  const order = [
+    ...bedIds.slice(0, 1),
+    ...(eldersId && bedIds.indexOf(eldersId) > 0 ? [eldersId] : []),
+    ...bedIds.slice(1).filter((id) => id !== eldersId),
+  ];
+  return order.slice(0, Math.max(0, Math.min(attached, bathrooms, bedIds.length)));
+}
+
+/** BF-044: which bedroom is the elders' (the first after the master; the master only when it is
+ * the only bedroom), or null without the `elders` priority or bedrooms. */
+export function eldersBedroomIndex(bedrooms: number, elders: boolean): number | null {
+  if (!elders || bedrooms < 1) return null;
+  return bedrooms === 1 ? 1 : 2;
 }
 
 /** The rooms a brief asks for, in a fixed order. */
 export function roomsForBrief(brief: PlanBrief): RoomReq[] {
   const out: RoomReq[] = [];
+  // BF-044: the car porch first (it sits on the road side); absent or 0 cars, no porch.
+  const cars = brief.parking_cars ?? 0;
+  if (cars > 0)
+    out.push({
+      key: 'parking',
+      id: PARKING_ROOM_ID,
+      name: cars === 2 ? `${PARKING_ROOM_NAME} (2 cars)` : PARKING_ROOM_NAME,
+    });
   if (brief.extras.includes('foyer')) out.push({ key: 'foyer', id: 'foyer', name: 'Foyer' });
   out.push({ key: 'living', id: 'living', name: 'Living room' });
   out.push({ key: 'dining', id: 'dining', name: 'Dining' });
@@ -91,31 +139,47 @@ export function roomsForBrief(brief: PlanBrief): RoomReq[] {
   if (brief.extras.includes('store')) out.push({ key: 'store', id: 'store', name: 'Store' });
   if (brief.extras.includes('balcony'))
     out.push({ key: 'balcony', id: 'balcony', name: 'Balcony' });
+  const elders = eldersBedroomIndex(brief.bedrooms, brief.priorities.includes('elders'));
+  const bedIds: string[] = [];
   for (let i = 1; i <= brief.bedrooms; i++) {
     const key: PlanRoomKey =
       i === 1
         ? 'master_bedroom'
-        : brief.priorities.includes('children') && i === 2
+        : brief.priorities.includes('children') && i === (elders === 2 ? 3 : 2)
           ? 'kids_bedroom'
           : 'bedroom';
     out.push({
       key,
       id: `bed${i}`,
+      ...(i === elders ? { elders: true as const } : {}),
       name:
-        i === 1 ? 'Master bedroom' : key === 'kids_bedroom' ? "Children's bedroom" : `Bedroom ${i}`,
+        i === elders
+          ? ELDERS_BEDROOM_NAME
+          : i === 1
+            ? 'Master bedroom'
+            : key === 'kids_bedroom'
+              ? "Children's bedroom"
+              : `Bedroom ${i}`,
     });
+    bedIds.push(`bed${i}`);
   }
   if (brief.extras.includes('study')) out.push({ key: 'study', id: 'study', name: 'Study' });
-  // Bathrooms: attached to bedrooms in order while more than one remains, the last is common.
+  // Bathrooms: attached to bedrooms in order while more than one remains, the last is common
+  // (BF-044: or exactly `attached_baths`, master first, then the elders' bedroom).
   let baths = brief.bathrooms;
   let n = 1;
-  const attachTo = brief.bathrooms >= 2 ? Math.min(brief.bedrooms, brief.bathrooms - 1) : 0;
-  for (let i = 1; i <= attachTo; i++) {
+  const attachTo = attachOrder(
+    bedIds,
+    brief.bathrooms,
+    brief.attached_baths,
+    elders ? `bed${elders}` : null,
+  );
+  for (const bed of attachTo) {
     out.push({
       key: 'bath_attached',
       id: `bath${n}`,
-      name: i === 1 ? 'Master bathroom' : `Bathroom ${n}`,
-      attachedTo: `bed${i}`,
+      name: bed === 'bed1' ? 'Master bathroom' : `Bathroom ${n}`,
+      attachedTo: bed,
     });
     baths--;
     n++;
@@ -739,8 +803,17 @@ function transpose(plan: PlanScene): PlanScene {
 }
 
 function minimumDemand(brief: PlanBrief): number {
-  return roomsForBrief(brief).reduce((s, r) => s + ROOM_TABLE[r.key].min_area_mm2, 0);
+  // BF-044: the car porch counts at its clear size for its cars (it is in the footprint).
+  const porch = parkingClearWidth(Math.max(1, brief.parking_cars ?? 0)) * PARKING_BAY.depth_mm;
+  return roomsForBrief(brief).reduce(
+    (s, r) => s + (r.key === 'parking' ? porch : ROOM_TABLE[r.key].min_area_mm2),
+    0,
+  );
 }
+
+/** BF-044: v1 draws no car porch; the new engine does (`generateHome` routes there). */
+export const V1_NO_PARKING =
+  "Tatva's first layout engine does not draw a car porch; the new layout engine does.";
 
 /** DS-018: the floor area a brief needs at its rooms' minimum sizes plus passages, for an area
  * whose longer side is `longSideMm` (the same sum `checkBrief` uses). */
@@ -795,6 +868,8 @@ export function generatePlans(
   onStage: (stage: GenerationStage, variant: string | null) => void = () => {},
 ): GenerateResult {
   onStage('reading_brief', null);
+  if ((brief.parking_cars ?? 0) > 0)
+    return { ok: false, reason: V1_NO_PARKING, suggestion: 'Use the new layout engine.' };
   const check = checkBrief(brief);
   if (!check.ok) return check;
   const W = snap(brief.plot_width_mm);

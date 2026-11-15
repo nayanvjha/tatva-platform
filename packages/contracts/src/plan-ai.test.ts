@@ -225,10 +225,20 @@ describe('plan assistant shapes (DS-045)', () => {
   };
 
   it('has a closed tool list with no coordinate key in any argument shape', () => {
-    expect(PlanToolName.options).toHaveLength(12);
-    const keys = keysOf(z.toJSONSchema(PlanToolCall));
+    // BF-070: add_lock, remove_lock; BF-032: set_requirement.
+    expect(PlanToolName.options).toHaveLength(16);
+    // BF-032 (D-BF-0324): `set_requirement` carries the person's plot size (`width_mm`,
+    // `depth_mm`) and no position; it is checked on its own below and never offered to a model.
+    const geometry = PlanToolCall.options.filter((o) => o.shape.name.value !== 'set_requirement');
+    const keys = keysOf(geometry.map((o) => z.toJSONSchema(o)));
     expect(keys.length).toBeGreaterThan(10);
     expect(keys.filter((k) => COORD.test(k))).toEqual([]);
+    const setReq = PlanToolCall.options.find((o) => o.shape.name.value === 'set_requirement')!;
+    expect(keysOf(z.toJSONSchema(setReq)).filter((k) => COORD.test(k))).toEqual([
+      'width_mm',
+      'depth_mm',
+    ]);
+    expect(JSON.stringify(PLAN_EDIT_STEP_P2_JSON_SCHEMA)).not.toContain('set_requirement');
   });
 
   it('accepts a quoted resize and refuses an unknown tool, a missing quote and extra keys', () => {
@@ -282,6 +292,99 @@ describe('plan assistant shapes (DS-045)', () => {
     const result = { reader: 'grammar', reply: 'ok', proposal: null, fallback_reason: 'ai_off' };
     expect(PlanAssistantTurnResult.safeParse(result).success).toBe(true);
     expect(PlanAssistantTurnResult.safeParse({ ...result, scene: {} }).success).toBe(false);
+  });
+});
+
+describe('set_north tool (BF-191, 0.75.0)', () => {
+  const ok = {
+    name: 'set_north',
+    args: { bearing_deg: 30, source: 'user', quote: 'north is 30 degrees' },
+  };
+
+  it('is in the closed list and takes a bearing, user or drawing, and a quote', () => {
+    expect(PlanToolName.options).toContain('set_north');
+    expect(PlanToolCall.safeParse(ok).success).toBe(true);
+    expect(PlanToolCall.safeParse({ ...ok, args: { ...ok.args, source: 'drawing' } }).success).toBe(
+      true,
+    );
+    expect(PlanToolCall.safeParse({ ...ok, args: { ...ok.args, bearing_deg: 0 } }).success).toBe(
+      true,
+    );
+  });
+
+  it('refuses site_verified, a bearing out of range, a missing quote and extra keys', () => {
+    for (const args of [
+      { ...ok.args, source: 'site_verified' },
+      { ...ok.args, source: 'from_facing' },
+      { ...ok.args, bearing_deg: 360 },
+      { ...ok.args, bearing_deg: -0.5 },
+      { bearing_deg: 30, source: 'user' },
+      { ...ok.args, facing: 'north' },
+    ])
+      expect(
+        PlanToolCall.safeParse({ name: 'set_north', args }).success,
+        JSON.stringify(args),
+      ).toBe(false);
+  });
+
+  it('keeps the stored p2 prompt schema to the DS-045 twelve tools (no seed in BF-191)', () => {
+    const text = JSON.stringify(PLAN_EDIT_STEP_P2_JSON_SCHEMA);
+    expect(text).toContain('"set_facing"');
+    expect(text).not.toContain('set_north');
+    const step = { reply: 'ok', tool_calls: [ok], flags: { injection_suspected: false } };
+    expect(PlanEditStep.safeParse(step).success).toBe(true);
+  });
+});
+
+describe('add_lock and remove_lock tools (BF-070, 0.76.0)', () => {
+  const call = (args: unknown) => PlanToolCall.safeParse({ name: 'add_lock', args }).success;
+
+  it('are in the closed list', () => {
+    expect(PlanToolName.options).toContain('add_lock');
+    expect(PlanToolName.options).toContain('remove_lock');
+  });
+
+  it('add_lock takes a room reference, outer_walls or plot, with the quote', () => {
+    for (const what of [
+      { id: 'room3' },
+      { type: 'pooja' },
+      { name: 'Bedroom 2' },
+      { selected: true },
+      { towards: 'front', type: 'bedroom' },
+      'outer_walls',
+      'plot',
+    ])
+      expect(call({ what, quote: 'keep it' }), JSON.stringify(what)).toBe(true);
+    expect(call({ what: { name: 'Bedroom 2' }, size_only: true, quote: 'keep its size' })).toBe(
+      true,
+    );
+  });
+
+  it('add_lock refuses coordinates, a missing quote, unknown kinds and unknown keys', () => {
+    for (const args of [
+      { what: { x: 1, y: 2 }, quote: 'keep' },
+      { what: { position: 'front' }, quote: 'keep' },
+      { what: { type: 'pooja' } },
+      { what: 'garden', quote: 'keep' },
+      { what: { selected: false }, quote: 'keep' },
+      { what: 'plot', quote: 'keep', x_mm: 1 },
+      { what: { type: 'pooja', name: 'Pooja' }, quote: 'keep' },
+    ])
+      expect(call(args), JSON.stringify(args)).toBe(false);
+  });
+
+  it('remove_lock takes a lock id only', () => {
+    const rm = (args: unknown) => PlanToolCall.safeParse({ name: 'remove_lock', args }).success;
+    expect(rm({ lock_id: 'lock-1' })).toBe(true);
+    expect(rm({ lock_id: 'lock-1', quote: 'x' })).toBe(false);
+    expect(rm({ lock_id: 'Lock 1' })).toBe(false);
+    expect(rm({})).toBe(false);
+  });
+
+  it('leaves the stored p2 prompt schema without the lock tools (no seed in BF-070)', () => {
+    const text = JSON.stringify(PLAN_EDIT_STEP_P2_JSON_SCHEMA);
+    expect(text).not.toContain('add_lock');
+    expect(text).not.toContain('remove_lock');
   });
 });
 

@@ -1,4 +1,16 @@
-import { type PlanOpening, PlanScene, type RoomType } from '@tatva/contracts';
+import {
+  BudgetBand,
+  Facing,
+  HomeKind,
+  PlanBrief,
+  PlanExtra,
+  type PlanFloorBrief,
+  type PlanOpening,
+  PlanPriority,
+  PlanScene,
+  PlanStairChoice,
+  type RoomType,
+} from '@tatva/contracts';
 import fc from 'fast-check';
 import type { PlanCommand } from '../commands';
 import { planFrom, type RoomPin, type Seg } from '../fixtures/angled-plans';
@@ -686,3 +698,95 @@ export function resolveCommand(plan: PlanScene, rc: CommandRecipe): PlanCommand 
       };
   }
 }
+
+// ---------------------------------------------------------------------------------------------
+// BF-030: valid structured briefs (one floor, one floor listed, G+1 or G+2, duplex), for the
+// HomeRequirements round trip. Every brief passes `PlanBrief.safeParse` (filtered).
+
+const floorArb = (kitchen: fc.Arbitrary<PlanFloorBrief['kitchen']>): fc.Arbitrary<PlanFloorBrief> =>
+  fc
+    .record({
+      bedrooms: fc.integer({ min: 0, max: 4 }),
+      bathrooms: fc.integer({ min: 0, max: 4 }),
+      kitchen,
+      extras: fc.uniqueArray(fc.constantFrom(...PlanExtra.options), { maxLength: 6 }),
+      living: fc.option(fc.boolean(), { nil: undefined }),
+      label: fc.option(fc.constantFrom('Parents', 'Rental', 'Family'), { nil: undefined }),
+    })
+    .map((f) => {
+      const out: PlanFloorBrief = {
+        bedrooms: f.bedrooms,
+        bathrooms: f.bathrooms,
+        kitchen: f.kitchen,
+        extras: f.extras,
+      };
+      if (f.living !== undefined && !(f.kitchen !== 'none' && f.living === false))
+        out.living = f.living;
+      if (f.label !== undefined) out.label = f.label;
+      return out;
+    });
+
+const withKitchen = fc.constantFrom<PlanFloorBrief['kitchen']>('closed', 'open');
+const anyKitchen = fc.constantFrom<PlanFloorBrief['kitchen']>('closed', 'open', 'none');
+
+type FloorsPart = Pick<PlanBrief, 'floors' | 'stair' | 'kind'>;
+
+const floorsPartArb: fc.Arbitrary<FloorsPart> = fc.oneof(
+  fc.option(fc.constant<FloorsPart>({ kind: 'single' }), { nil: {} }),
+  fc
+    .tuple(floorArb(withKitchen), fc.boolean())
+    .map(([f, k]): FloorsPart => (k ? { floors: [f], kind: 'single' } : { floors: [f] })),
+  fc
+    .tuple(
+      floorArb(withKitchen),
+      fc.array(floorArb(anyKitchen), { minLength: 1, maxLength: 2 }),
+      fc.option(fc.constant('g_plus' as const), { nil: undefined }),
+      fc.option(fc.constantFrom(...PlanStairChoice.options), { nil: undefined }),
+    )
+    .map(([g, rest, kind, stair]) => {
+      const out: FloorsPart = { floors: [g, ...rest] };
+      if (kind) out.kind = kind;
+      if (stair) out.stair = stair;
+      return out;
+    }),
+  fc
+    .tuple(
+      floorArb(withKitchen),
+      floorArb(fc.constant('none' as const)),
+      fc.option(fc.constantFrom('internal' as const, 'either' as const), { nil: undefined }),
+    )
+    .map(([g, up, stair]) => {
+      const out: FloorsPart = { floors: [g, up], kind: 'duplex' };
+      if (stair) out.stair = stair;
+      return out;
+    }),
+);
+
+export const planBriefArb: fc.Arbitrary<PlanBrief> = fc
+  .record({
+    home: fc.constantFrom(...HomeKind.options),
+    plot_width_mm: fc.integer({ min: 3_000, max: 60_000 }),
+    plot_depth_mm: fc.integer({ min: 3_000, max: 60_000 }),
+    facing: fc.option(fc.constantFrom(...Facing.options), { nil: null }),
+    bedrooms: fc.integer({ min: 1, max: 4 }),
+    bathrooms: fc.integer({ min: 1, max: 4 }),
+    kitchen: fc.constantFrom('closed' as const, 'open' as const),
+    extras: fc.uniqueArray(fc.constantFrom(...PlanExtra.options), { maxLength: 6 }),
+    priorities: fc.uniqueArray(fc.constantFrom(...PlanPriority.options), { maxLength: 6 }),
+    vastu: fc.boolean(),
+    vastu_preferences: fc.option(
+      fc.uniqueArray(
+        fc.integer({ min: 1, max: 20 }).map((n) => `PL-VASTU-${String(n).padStart(2, '0')}`),
+        { maxLength: 5 },
+      ),
+      { nil: undefined },
+    ),
+    budget: fc.constantFrom(...BudgetBand.options),
+    part: floorsPartArb,
+  })
+  .map(({ vastu_preferences, part, ...rest }) => {
+    const brief: PlanBrief = { ...rest, ...part };
+    if (vastu_preferences !== undefined) brief.vastu_preferences = vastu_preferences;
+    return brief;
+  })
+  .filter((b) => PlanBrief.safeParse(b).success);

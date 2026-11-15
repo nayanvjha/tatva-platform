@@ -3,7 +3,12 @@ import { defineConfig, devices } from '@playwright/test';
 // Plan Studio scripts (DS-027) run only when asked: PLAN_STUDIO_E2E=on turns the studio on in the
 // test server and adds the plan-perf and plan-behaviour projects. The default run is unchanged.
 const planStudio = process.env.PLAN_STUDIO_E2E === 'on';
-const PLAN_SPECS = /plan-(perf|behaviour|a11y|touch|floors|generator-v2|boq)\.spec\.ts$/;
+const PLAN_SPECS =
+  /plan-(perf|behaviour|a11y|touch|floors|generator-v2|boq|modes|home|conversation|requirements|durable-save|confirm)\.spec\.ts$/;
+// BF-011: PLAN_STUDIO_SIMPLE_E2E=on also turns the Simple mode switch on, for plan-modes,
+// plan-home (BF-012), plan-conversation (BF-020), plan-requirements (BF-021) and plan-confirm
+// (BF-032) only, so the other plan specs keep running with it off.
+const planSimple = planStudio && process.env.PLAN_STUDIO_SIMPLE_E2E === 'on';
 
 /**
  * Web smoke (spec §21: Playwright for admin and the public web). Runs against a production
@@ -35,6 +40,7 @@ export default defineConfig({
         // The stub serves the stand-in signed image links (e2e/stub-api.ts).
         IMAGE_ORIGINS: 'http://127.0.0.1:4100',
         ...(planStudio ? { PLAN_STUDIO: 'on' } : {}),
+        ...(planSimple ? { PLAN_STUDIO_SIMPLE: 'on' } : {}),
       },
     },
   ],
@@ -96,6 +102,72 @@ export default defineConfig({
             name: 'plan-a11y',
             testMatch: /plan-a11y\.spec\.ts$/,
             use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
+          },
+          // BF-011: Simple and Advanced modes, on a laptop and a phone.
+          {
+            name: 'plan-modes',
+            testMatch: /plan-modes\.spec\.ts$/,
+            use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
+          },
+          {
+            name: 'plan-modes-phone',
+            testMatch: /plan-modes\.spec\.ts$/,
+            use: { ...devices['Pixel 7'] },
+          },
+          // BF-012: the Simple home screen and the examples page, on a laptop and a phone.
+          {
+            name: 'plan-home',
+            testMatch: /plan-home\.spec\.ts$/,
+            use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
+          },
+          {
+            name: 'plan-home-phone',
+            testMatch: /plan-home\.spec\.ts$/,
+            use: { ...devices['Pixel 7'] },
+          },
+          // BF-020: the conversation shell, as a laptop panel and a phone bottom sheet.
+          {
+            name: 'plan-conversation',
+            testMatch: /plan-conversation\.spec\.ts$/,
+            use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
+          },
+          {
+            name: 'plan-conversation-phone',
+            testMatch: /plan-conversation\.spec\.ts$/,
+            use: { ...devices['Pixel 7'] },
+          },
+          // BF-021: the requirement conversation (scripts 1, 5 and 6), laptop and phone.
+          {
+            name: 'plan-requirements',
+            testMatch: /plan-requirements\.spec\.ts$/,
+            use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
+          },
+          {
+            name: 'plan-requirements-phone',
+            testMatch: /plan-requirements\.spec\.ts$/,
+            use: { ...devices['Pixel 7'] },
+          },
+          // BF-080: durable browser save, on a laptop and at a 390 px phone width.
+          {
+            name: 'plan-durable-save',
+            testMatch: /plan-durable-save\.spec\.ts$/,
+            use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
+          },
+          {
+            name: 'plan-durable-save-phone',
+            testMatch: /plan-durable-save\.spec\.ts$/,
+            use: { ...devices['Pixel 7'], viewport: { width: 390, height: 844 } },
+          },
+          // BF-032: confirm and correct (script 3), laptop and phone.
+          {
+            name: 'plan-confirm',
+            testMatch: /plan-confirm\.spec\.ts$/,
+            use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
+          },
+          {
+            name: 'plan-confirm-phone',
+            testMatch: /plan-confirm\.spec\.ts$/,
+            use: { ...devices['Pixel 7'] },
           },
           {
             name: 'plan-touch',

@@ -68,6 +68,12 @@ export const PLAN_TOOL_COMMANDS: Record<PlanToolName, readonly PlanCommand['type
   set_wall_height: ['set_wall_height'],
   set_finish: ['set_style'],
   set_facing: ['set_facing'],
+  set_north: ['set_north'],
+  // BF-070 (D-BF-0702): the lock tools change locks, never the plan (`planToolStep`).
+  add_lock: [],
+  remove_lock: [],
+  // BF-032 (D-BF-0324): a requirement change, never a plan command (`applySetRequirement`).
+  set_requirement: [],
 };
 
 /** Commands no assistant tool may produce: they change trust, the site or the plan's basis. */
@@ -148,6 +154,33 @@ const FACING_WORDS: Record<Facing, RegExp> = {
 /** The quote is the person's words and names this facing. */
 export function quoteStatesFacing(said: string, facing: Facing, quote: string): boolean {
   return isQuoteOf(said, quote) && FACING_WORDS[facing].test(quote);
+}
+
+/** Words for north in the languages the reader knows. */
+const NORTH_WORD = /north|uttar|उत्तर/i;
+const DEGREE_WORD = /°|\bdeg\b|degree|degrees|डिग्री/i;
+
+/** The sides of the drawing and the bearing each gives (clockwise from the top to north). */
+export const DRAWING_SIDE_BEARING: readonly [RegExp, number][] = [
+  [/\b(?:top|up|upwards|upward|above)\b|ऊपर/i, 0],
+  [/\bright\b|दाएं|दाईं|दायें/i, 90],
+  [/\b(?:bottom|down|downwards|downward|below)\b|नीचे/i, 180],
+  [/\bleft\b|बाएं|बाईं|बायें/i, 270],
+];
+
+/**
+ * BF-191 (D-BF-1918): the quote is the person's own words, names north, and states either this
+ * bearing in degrees ("north is 30 degrees") or the side of the drawing that gives it ("north is
+ * to the left of the drawing" is 270). North is never read from an image, the screen or the
+ * drawing's top edge without the person saying so.
+ */
+export function quoteStatesNorth(said: string, bearing_deg: number, quote: string): boolean {
+  if (!isQuoteOf(said, quote) || !NORTH_WORD.test(quote)) return false;
+  const nums = numbersIn(quote);
+  if (nums.length)
+    return DEGREE_WORD.test(quote) && nums.some((x) => Math.abs(x - bearing_deg) < 1e-9);
+  const sides = DRAWING_SIDE_BEARING.filter(([re]) => re.test(quote));
+  return sides.length === 1 && sides[0]![1] === bearing_deg;
 }
 
 /** The quote is the person's words and holds this percent. */
@@ -423,6 +456,27 @@ export function planToolCommands(
           `The entrance side faces ${call.args.facing}.`,
         );
       }
+      case 'add_lock':
+      case 'remove_lock':
+        // BF-070 (D-BF-0702): a lock change is not a plan edit; `planToolStep` handles it.
+        throw new Refusal('unsupported', 'keeping things is a lock change, not a plan edit');
+      case 'set_requirement':
+        // BF-032 (D-BF-0324): it changes the requirements only, through `applySetRequirement`.
+        throw new Refusal(
+          'unsupported',
+          'set_requirement changes the requirements, not the plan; use applySetRequirement',
+        );
+      case 'set_north': {
+        const { bearing_deg, source, quote } = call.args;
+        if (!(bearing_deg >= 0 && bearing_deg < 360))
+          throw new Refusal('unsupported', 'North must be 0 to 359 degrees.');
+        if (!quoteStatesNorth(said, bearing_deg, quote))
+          throw new Refusal('invented_number', 'north is not stated in the request');
+        return ok(
+          [{ type: 'set_north', north: { bearing_deg, source, note: null } }],
+          `North is ${bearing_deg} degrees clockwise from the top of the drawing.`,
+        );
+      }
     }
   } catch (err) {
     if (err instanceof Refusal) return { ok: false, reason_kind: err.kind, detail: err.message };
@@ -438,15 +492,21 @@ export function planToolCommands(
 export const TRUSTED_SOURCES: readonly PlanSource[] = ['calibrated', 'sensor', 'site_verified'];
 
 /**
- * Whether a change touches trust (sub-task 4): a review added or removed, the north or the plot
- * changed, or any length (wall, opening, wall height) that becomes calibrated, sensor or site
+ * Whether a change touches trust (sub-task 4): a review added or removed, a site-verified north
+ * set or replaced (BF-191; a north the person states may change), the plot changed, or any length (wall, opening, wall height) that becomes calibrated, sensor or site
  * verified when it was not. An edit may lower a source (an AI estimate the person edits becomes
  * `user`); it may never raise one. DS-043's harness check is stricter (any source change) and is
  * kept for its user-built fixtures; a generated plan's `ai_estimate` walls become `user` when moved.
  */
 export function trustChanged(before: PlanScene, after: PlanScene): boolean {
   if (JSON.stringify(after.reviews) !== JSON.stringify(before.reviews)) return true;
-  if (JSON.stringify(after.north) !== JSON.stringify(before.north)) return true;
+  // BF-191 (D-BF-1918): a north the person states (`user` or `drawing`) may change; a site-verified
+  // north may never be set or replaced by an edit.
+  if (
+    JSON.stringify(after.north) !== JSON.stringify(before.north) &&
+    (after.north?.source === 'site_verified' || before.north?.source === 'site_verified')
+  )
+    return true;
   if (JSON.stringify(after.plot) !== JSON.stringify(before.plot)) return true;
   const raised = (prev: PlanSource | undefined, next: PlanSource) =>
     TRUSTED_SOURCES.includes(next) && prev !== next;

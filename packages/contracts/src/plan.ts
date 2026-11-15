@@ -159,6 +159,16 @@ export const PlanRoom = z
 export type PlanRoom = z.infer<typeof PlanRoom>;
 
 export const Facing = z.enum(['north', 'east', 'south', 'west']);
+
+/**
+ * BF-191 (0.75.0): a Vastu rule id. The DS-051 preference ids `PL-VASTU-nn` (still read; the
+ * engine maps PL-VASTU-01 to 03 onto VR-ROOM-05, 02 and 07) and the BF-190 ids `VR-<code>-<nn>`
+ * (D-BF-1900).
+ */
+export const VastuRuleId = z
+  .string()
+  .regex(/^(?:PL-VASTU-\d{2}|VR-(?:SITE|ENT|ROOM|INT|WATER|STAIR|OPEN)-\d{2})$/);
+export type VastuRuleId = z.infer<typeof VastuRuleId>;
 export type Facing = z.infer<typeof Facing>;
 
 /** DS-051 (contracts version set at merge): `row_house` and `villa` added (D-DS-240). Older
@@ -194,6 +204,15 @@ export const PLAN_FLOOR_LIMIT_MESSAGE = 'Tatva lays out up to three floors.';
 /** DS-021: a duplex's kitchen rule, word for word. */
 export const PLAN_DUPLEX_KITCHEN_MESSAGE = 'A duplex needs one kitchen.';
 
+/** BF-044 (0.80.0): the most cars a car porch holds (side by side). */
+export const PLAN_MAX_PARKING_CARS = 2;
+/** BF-044: the refusals for attached bathrooms and parking, word for word. */
+export const PLAN_ATTACHED_OVER_BATHS_MESSAGE =
+  'Attached bathrooms cannot be more than the bathrooms you asked for';
+export const PLAN_ATTACHED_OVER_BEDROOMS_MESSAGE =
+  'Attached bathrooms cannot be more than the bedrooms';
+export const PLAN_PARKING_GROUND_ONLY_MESSAGE = 'Parking can only be on the ground floor';
+
 /** DS-021: a floor's kitchen; `none` for a floor without one (an upper floor of a duplex). */
 export const PlanFloorKitchen = z.enum(['closed', 'open', 'none']);
 export type PlanFloorKitchen = z.infer<typeof PlanFloorKitchen>;
@@ -212,6 +231,12 @@ export const PlanFloorBrief = z
     extras: z.array(PlanExtra).max(6),
     living: z.boolean().optional(),
     label: z.string().trim().min(1).max(40).optional(),
+    /** BF-044 (0.80.0, additive): cars to park in a car porch; only the ground floor may hold it
+     * (refined on `PlanBrief`). Absent: no porch. */
+    parking_cars: z.number().int().min(0).max(PLAN_MAX_PARKING_CARS).optional(),
+    /** BF-044 (0.80.0, additive): how many of this floor's bathrooms are attached to bedrooms.
+     * Absent: the generator's fixed rule. At most the floor's bathrooms and bedrooms. */
+    attached_baths: z.number().int().min(0).max(4).optional(),
   })
   .strict();
 export type PlanFloorBrief = z.infer<typeof PlanFloorBrief>;
@@ -251,12 +276,10 @@ export const PlanBrief = z
     /**
      * DS-051 (additive, D-DS-241): which Vastu preferences are switched on, by id
      * (`PL-VASTU-nn`). Absent: every preference in the default set. Read only when `vastu` is
-     * true and the facing is set. An id the engine does not know is ignored.
+     * true and the facing is set. An id the engine does not know is ignored. BF-191 (0.75.0,
+     * additive): also the Vastu engine v2 ids `VR-<code>-<nn>` (`VastuRuleId`).
      */
-    vastu_preferences: z
-      .array(z.string().regex(/^PL-VASTU-\d{2}$/))
-      .max(20)
-      .optional(),
+    vastu_preferences: z.array(VastuRuleId).max(20).optional(),
     budget: BudgetBand,
     floors: z
       .array(PlanFloorBrief)
@@ -265,12 +288,36 @@ export const PlanBrief = z
       .optional(),
     stair: PlanStairChoice.optional(),
     kind: PlanHomeLayout.optional(),
+    /** BF-044 (0.80.0, additive): cars to park in a car porch on the road side (0 to 2). Absent
+     * or 0: no porch, today's behaviour exactly. With floors, the porch is on the ground floor. */
+    parking_cars: z.number().int().min(0).max(PLAN_MAX_PARKING_CARS).optional(),
+    /** BF-044 (0.80.0, additive): how many bathrooms are attached to bedrooms (master first,
+     * then the elders' bedroom, then in order); the rest are common. Absent: the generator's
+     * fixed rule. At most `bathrooms` and at most `bedrooms`. */
+    attached_baths: z.number().int().min(0).max(4).optional(),
   })
   .strict()
   .superRefine((b, ctx) => {
     const issue = (message: string, path: (string | number)[]) =>
       ctx.addIssue({ code: 'custom', message, path });
     const floors = b.floors;
+    // BF-044: attached bathrooms within the bathrooms and bedrooms; parking on the ground only.
+    if (b.attached_baths !== undefined) {
+      if (b.attached_baths > b.bathrooms)
+        issue(PLAN_ATTACHED_OVER_BATHS_MESSAGE, ['attached_baths']);
+      if (b.attached_baths > b.bedrooms)
+        issue(PLAN_ATTACHED_OVER_BEDROOMS_MESSAGE, ['attached_baths']);
+    }
+    floors?.forEach((f, i) => {
+      if (f.attached_baths !== undefined) {
+        if (f.attached_baths > f.bathrooms)
+          issue(PLAN_ATTACHED_OVER_BATHS_MESSAGE, ['floors', i, 'attached_baths']);
+        if (f.attached_baths > f.bedrooms)
+          issue(PLAN_ATTACHED_OVER_BEDROOMS_MESSAGE, ['floors', i, 'attached_baths']);
+      }
+      if (i > 0 && (f.parking_cars ?? 0) > 0)
+        issue(PLAN_PARKING_GROUND_ONLY_MESSAGE, ['floors', i, 'parking_cars']);
+    });
     if (!floors) {
       if (b.kind && b.kind !== 'single') issue('A G+1 or a duplex needs its floors', ['floors']);
       if (b.stair) issue('A stair needs two or more floors', ['stair']);
@@ -374,6 +421,20 @@ export const PlanLimits = {
   layers: 32,
 } as const;
 
+/** BF-043 (0.77.0): which layout generator made a plan and its version (`v2-mf` is generator
+ * v2's path for two or three floors). Rule based, never a model name. The server stamps it on
+ * generation and never takes one from a client. */
+export const PlanGeneratorStamp = z
+  .object({
+    engine: z.enum(['v1', 'v2', 'v2-mf']),
+    version: z
+      .string()
+      .regex(/^\d+\.\d+\.\d+$/)
+      .max(20),
+  })
+  .strict();
+export type PlanGeneratorStamp = z.infer<typeof PlanGeneratorStamp>;
+
 const planOrigin = z
   .object({
     kind: z.enum(['generated', 'uploaded', 'blank']),
@@ -381,6 +442,8 @@ const planOrigin = z
     seed: z.number().int().nullable(),
     /** True once a person changed a generated plan (status ladder, spec §7.2). */
     edited: z.boolean(),
+    /** BF-043 (0.77.0, additive): the generator stamp; absent on older plans. */
+    generator: PlanGeneratorStamp.optional(),
   })
   .strict();
 
@@ -1260,11 +1323,31 @@ export const PlanScoreReason = z
 export type PlanScoreReason = z.infer<typeof PlanScoreReason>;
 
 /** DS-019: the Vastu preference score, separate from the score: only the three existing
- * preferences, only when Vastu is on and the facing is known. A preference, not a building rule. */
+ * preferences, only when Vastu is on and the facing is known. A preference, not a building rule.
+ * BF-191 (0.75.0, additive): up to 50 items and counts (the Vastu engine v2 may read more rules
+ * once SD-13 is decided); optional plan `label`, `north_source`, `assumed`, and a `status` per
+ * item. Old documents parse unchanged. */
+export const PlanVastuStatus = z.enum([
+  'matches',
+  'partly_matches',
+  'does_not_match',
+  'not_applicable',
+  'not_evaluated',
+]);
+export type PlanVastuStatus = z.infer<typeof PlanVastuStatus>;
+export const PlanVastuLabel = z.enum([
+  'Matches selected preferences',
+  'Mostly aligned',
+  'Needs attention',
+  'Alternative suggested',
+  'Not evaluated',
+]);
+export type PlanVastuLabel = z.infer<typeof PlanVastuLabel>;
+export const PLAN_VASTU_MAX_ITEMS = 50;
 export const PlanVastuScore = z
   .object({
-    met: z.number().int().min(0).max(3),
-    of: z.number().int().min(0).max(3),
+    met: z.number().int().min(0).max(PLAN_VASTU_MAX_ITEMS),
+    of: z.number().int().min(0).max(PLAN_VASTU_MAX_ITEMS),
     items: z
       .array(
         z
@@ -1273,11 +1356,17 @@ export const PlanVastuScore = z
             text: z.string().max(120),
             met: z.boolean(),
             room: z.string().max(80).nullable(),
+            status: PlanVastuStatus.optional(),
           })
           .strict(),
       )
-      .max(3),
+      .max(PLAN_VASTU_MAX_ITEMS),
     note: z.string().max(200),
+    label: PlanVastuLabel.optional(),
+    /** Where north came from; `from_facing` is derived from the facing, never stored. */
+    north_source: z.enum(['user', 'drawing', 'site_verified', 'from_facing']).optional(),
+    /** True when north was taken from the facing. */
+    assumed: z.boolean().optional(),
   })
   .strict();
 export type PlanVastuScore = z.infer<typeof PlanVastuScore>;
@@ -1301,12 +1390,87 @@ export const PlanVariant = z
   .strict();
 export type PlanVariant = z.infer<typeof PlanVariant>;
 
-/** DS-019 (0.63.0): `problems` (optional) says in plain words why a layout is missing. */
+/** BF-043 (0.77.0): why no layout can be offered (`09` section 4.5). `too_long` is the time
+ * limit and `engine_error` an unexpected failure, so every refusal has a cause. */
+export const PlanCannotFitCause = z.enum([
+  'too_small',
+  'too_narrow',
+  'rule_cap',
+  'shape_unsupported',
+  'stair_no_space',
+  'too_long',
+  'engine_error',
+]);
+export type PlanCannotFitCause = z.infer<typeof PlanCannotFitCause>;
+
+/** BF-043 (0.77.0): one change that passes the fit precheck, in plain words with its patch. */
+export const PlanRelaxSuggestion = z
+  .object({
+    kind: z.enum([
+      'fewer_bedrooms',
+      'remove_extra',
+      'more_floors',
+      'larger_plot',
+      'lower_setbacks',
+      // BF-044 (0.80.0, additive): one car instead of two or no parking; a wider road side.
+      'fewer_cars',
+      'wider_plot',
+    ]),
+    label: z.string().max(300),
+    brief_patch: z
+      .object({
+        bedrooms: z.number().int().min(1).max(4).optional(),
+        bathrooms: z.number().int().min(1).max(4).optional(),
+        extras: z.array(PlanExtra).max(6).optional(),
+        /** BF-044 (0.80.0, additive). */
+        parking_cars: z.number().int().min(0).max(PLAN_MAX_PARKING_CARS).optional(),
+        attached_baths: z.number().int().min(0).max(4).optional(),
+      })
+      .strict(),
+    floors_above_ground: z.number().int().min(1).max(3).optional(),
+    min_plot_m2: z.number().int().positive().optional(),
+    /** BF-044 (0.80.0, additive): the road-side width a wider plot needs (calculated). */
+    min_frontage_mm: z.number().int().positive().optional(),
+    setbacks_mm: z
+      .object({
+        front: z.number().int().min(0),
+        rear: z.number().int().min(0),
+        side: z.number().int().min(0),
+      })
+      .strict()
+      .optional(),
+  })
+  .strict();
+export type PlanRelaxSuggestion = z.infer<typeof PlanRelaxSuggestion>;
+
+/** BF-043 (0.77.0): the structured "cannot fit" answer. Every number is worked out by the engine
+ * from plan arithmetic (areas, widths, counts); none is personal data. */
+export const PlanCannotFit = z
+  .object({
+    cause: PlanCannotFitCause,
+    numbers: z.record(z.string().max(40), z.number()),
+    limit: z
+      .object({
+        kind: z.enum(['coverage', 'far', 'envelope', 'height', 'floors']),
+        value: z.number(),
+        basis: z.enum(['regulation', 'guideline', 'assumption']),
+        source: z.string().max(300),
+      })
+      .strict()
+      .optional(),
+    relax_suggestions: z.array(PlanRelaxSuggestion).max(10),
+  })
+  .strict();
+export type PlanCannotFit = z.infer<typeof PlanCannotFit>;
+
+/** DS-019 (0.63.0): `problems` (optional) says in plain words why a layout is missing.
+ * BF-043 (0.77.0): `cannot_fit` (optional) carries the cause and numbers of a refusal. */
 export const GeneratePlanResult = z
   .object({
     variants: z.array(PlanVariant),
     refused: z.string().nullable(),
     problems: z.array(z.string().max(300)).max(3).optional(),
+    cannot_fit: PlanCannotFit.optional(),
   })
   .strict();
 export type GeneratePlanResult = z.infer<typeof GeneratePlanResult>;

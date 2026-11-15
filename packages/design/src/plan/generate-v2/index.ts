@@ -1,13 +1,32 @@
-import type { PlanBrief, PlanScene, PlanSite } from '@tatva/contracts';
+import type { PlanBrief, PlanFinding, PlanScene, PlanSite } from '@tatva/contracts';
 import { analysePlan } from '../analyse';
 import type { GenerationStage } from '../generate';
 import { planNameForBrief } from '../generate';
 import { createBlankPlan, planLength } from '../model';
+import {
+  briefNeedOnSite,
+  type CannotFit,
+  cannotFitWords,
+  FIT_SHARE,
+  ruleCapCannotFit,
+} from '../cannot-fit';
+import { adjacencyFinding, engineFindings, isBaseHardFinding } from '../hard-checks';
+import { SCREENING_NOTE } from '../site';
 import { checkBriefOnSite } from '../site-checks';
+import { allowedFootprint } from '../site-limits';
 import { validatePlan } from '../validate';
 import { type AdjacencyEdge, buildAdjacency } from './adjacency';
 import { wallsFromCells } from './build';
-import { type Candidate, KEEP, type LayoutCtx, SEARCH_BUDGET, searchStrategy } from './layout';
+import {
+  type Candidate,
+  KEEP,
+  KEEP_HARD,
+  type LayoutCtx,
+  better,
+  SEARCH_BUDGET,
+  searchStrategy,
+} from './layout';
+import { NET_ALLOWANCE_MM, netAwareProgramme, netMinimums } from './net-minimums';
 import { type AccessRoom, PASSAGE_ID, placeOpenings } from './openings';
 import { buildProgramme, type Programme } from './programme';
 import { canonicalJson, hash32 } from './rng';
@@ -21,16 +40,25 @@ import {
 } from './score';
 import { vastuScore, type VastuScore } from './vastu-score';
 import { type Frame, makeFrame, V2_STRATEGIES, type StrategyKey, toWorld } from './zoning';
+import { isAxisRect } from './geom';
+import { parkingCarsOf, PARKING_ROOM_ID } from '../india';
+import { carveRects, porchRect, type PorchSide } from './porch';
+import { rectPoly } from './stair-core';
 
 export * from './adjacency';
 export * from './corridors';
-export { SEARCH_BUDGET, KEEP, slice as sliceV2 } from './layout';
+export { SEARCH_BUDGET, KEEP, KEEP_HARD, slice as sliceV2 } from './layout';
 export * from './programme';
 export * from './rng';
 export * from './score';
 export * from './vastu-score';
 export {
+  frameOuterArea,
   makeFrame,
+  minFrameDepth,
+  minFrameWidth,
+  shrinkFrame,
+  type FrameCap,
   V2_STRATEGIES,
   topFacingFor,
   zoneRooms,
@@ -42,6 +70,12 @@ export * from './floors';
 export * from './stair-core';
 export * from './stacking';
 export * from './multifloor';
+export * from './net-minimums';
+export * from './porch';
+
+/** BF-044: the refusal for a car porch on a buildable area that is not a rectangle. */
+export const PORCH_NEEDS_RECTANGLE =
+  'Tatva draws a car porch only on a rectangular buildable area for now.';
 
 /**
  * Generator v2 (DS-019): a rule-based layout engine with no language model and no learned model.
@@ -66,7 +100,28 @@ export interface GenerateV2Options {
   budget?: number;
   /** The caller's clock check (the API's time limit); the engine never reads a clock itself. */
   overTime?: () => boolean;
+  /** BF-043: the hard check hook. A candidate with a finding this says is hard (plan checks plus
+   * `engineFindings`) is dropped and the next ranked candidate tried, up to `KEEP_HARD` per
+   * strategy. Absent, the filter before BF-043 runs (errors, `PL-GEO-04`, hard site limits) with
+   * `KEEP` tries, so output is byte-identical. */
+  isHard?: (f: PlanFinding) => boolean;
+  /** BF-043: told the hard rule ids of each candidate the hook removed (for the counts). */
+  onRemoved?: (ruleIds: string[]) => void;
+  /** BF-043: the width added to regulated rooms in the search with the hook (default
+   * `NET_ALLOWANCE_MM`; 0 keeps only the early minimum check). */
+  netAllowanceMm?: number;
 }
+
+/** BF-043: the hook as the finish step reads it. */
+export interface HardHook {
+  isHard: (f: PlanFinding) => boolean;
+  onRemoved: (ruleIds: string[]) => void;
+}
+
+/** The distinct rule ids of a list of findings, in order. */
+export const ruleIdsOf = (fs: readonly PlanFinding[]): string[] => [
+  ...new Set(fs.map((f) => f.rule_id)),
+];
 
 export interface GeneratedVariantV2 {
   key: StrategyKey;
@@ -83,7 +138,25 @@ export interface GeneratedVariantV2 {
 
 export type GenerateV2Result =
   | { ok: true; variants: GeneratedVariantV2[]; problems: string[]; seed: number }
-  | { ok: false; reason: string; suggestion: string; problems: string[] };
+  | {
+      ok: false;
+      reason: string;
+      suggestion: string;
+      problems: string[];
+      /** BF-042: the structured cause and numbers, when the refusal is about area or a rule cap. */
+      cannot_fit?: CannotFit;
+    };
+
+/**
+ * BF-042: the refusal for a frame that cannot be shrunk to the allowed footprint, or that is too
+ * small for the rooms once shrunk (cause `rule_cap`), with the limit named in plain words.
+ */
+export function ruleCapRefusal(cf: CannotFit): { reason: string; suggestion: string } {
+  return {
+    reason: `${cannotFitWords(cf).join(' ')} ${SCREENING_NOTE}`,
+    suggestion: cf.relax_suggestions[0]?.label ?? 'Choose fewer rooms, or a larger plot.',
+  };
+}
 
 export const TOO_LONG = 'This took too long; try fewer rooms or a simpler plot.';
 /** Least share of room pairs whose touching differs for two variants to count as distinct
@@ -192,6 +265,7 @@ function finish(
   name: string,
   seed: number,
   c: Candidate,
+  hook: HardHook | null = null,
 ): Finished | null {
   const built = wallsFromCells(p, c.cells);
   if (!built.ok) return null;
@@ -207,7 +281,15 @@ function finish(
   const scene = sceneFor(input, frame, name, c.strategy, seed, opened.scene);
   const analysis = analysePlan(scene);
   const findings = validatePlan(scene, analysis);
-  if (findings.some((f) => f.severity === 'error' || f.rule_id === 'PL-GEO-04')) return null;
+  // BF-042: a hard site limit (PL-SITE-01 to 04 as a warning) removes the candidate too.
+  // BF-043: with the hook, the whole hard class does (room minimums, no stair).
+  if (hook) {
+    const bad = [...findings, ...engineFindings(scene)].filter(hook.isHard);
+    if (bad.length) {
+      hook.onRemoved(ruleIdsOf(bad));
+      return null;
+    }
+  } else if (findings.some(isBaseHardFinding)) return null;
   const stats = statsFromPlan(
     scene,
     frame.entranceWorld,
@@ -215,7 +297,11 @@ function finish(
     analysis,
   );
   const s = scoreLayout(p, adj, stats);
-  if (s.mustMissing.length) return null;
+  if (s.mustMissing.length) {
+    // BF-043: a missed `must` adjacency was always a drop; the hook counts it.
+    hook?.onRemoved(ruleIdsOf([adjacencyFinding(s.mustMissing)]));
+    return null;
+  }
   const spec = V2_STRATEGIES.find((x) => x.key === c.strategy)!;
   return {
     variant: {
@@ -244,7 +330,15 @@ export function generatePlansV2(
   onStage('reading_brief', null);
   const check = checkBriefOnSite(brief, site);
   if (!check.ok) return { ...check, problems: [] };
-  const frame = makeFrame(brief, site, site && check.envelope?.ok ? check.envelope : null);
+  const env = site && check.envelope?.ok ? check.envelope : null;
+  // BF-042: the allowed footprint caps the frame when coverage or FAR is below the envelope.
+  const fp = site && env ? allowedFootprint(site, null, 1) : null;
+  const frame = makeFrame(
+    brief,
+    site,
+    env,
+    fp && fp.limiting !== 'envelope' ? fp.allowed_mm2 : null,
+  );
   if ('error' in frame)
     return {
       ok: false,
@@ -252,7 +346,20 @@ export function generatePlansV2(
       suggestion: 'Lower the setbacks, or choose a larger plot.',
       problems: [],
     };
-  const p = buildProgramme(brief);
+  if (site && env && frame.cap) {
+    const need = briefNeedOnSite(brief, env);
+    if (frame.cap.over || need > frame.cap.outer_mm2 * FIT_SHARE) {
+      const cannot_fit = ruleCapCannotFit(brief, site, null, 1, need);
+      return { ok: false, ...ruleCapRefusal(cannot_fit), problems: [], cannot_fit };
+    }
+  }
+  const hook: HardHook | null = options.isHard
+    ? { isHard: options.isHard, onRemoved: options.onRemoved ?? (() => {}) }
+    : null;
+  // BF-043: with the hook, regulated rooms are sized for their minimum inside the walls.
+  const p = hook
+    ? netAwareProgramme(buildProgramme(brief), options.netAllowanceMm ?? NET_ALLOWANCE_MM)
+    : buildProgramme(brief);
   const adj = buildAdjacency(p);
   const seed = seedFor({ brief, site });
   const accessRooms: AccessRoom[] = [
@@ -273,16 +380,49 @@ export function generatePlansV2(
     accessRooms,
     elders: brief.priorities.includes('elders'),
     seed,
+    ...(hook ? { netMin: netMinimums(p) } : {}),
   };
+  // BF-044: with a car porch, the search runs twice, the porch carved at the front left and at
+  // the front right corner, and the two ranked lists are merged.
+  const cars = p.rooms.some((r) => r.key === 'parking') ? Math.max(1, parkingCarsOf(brief)) : 0;
+  let ctxs: LayoutCtx[] = [ctx];
+  if (cars) {
+    if (!isAxisRect(frame.poly))
+      return {
+        ok: false,
+        reason: PORCH_NEEDS_RECTANGLE,
+        suggestion: 'Leave out the parking, or draw the plot as a rectangle.',
+        problems: [],
+      };
+    ctxs = (['left', 'right'] as PorchSide[]).flatMap((side, i) => {
+      const rect = porchRect(frame.W, cars, side);
+      const poly = carveRects(frame.W, frame.D, [rect]);
+      if (!poly || rect.y1 >= frame.D || rect.x1 - rect.x0 >= frame.W) return [];
+      return [
+        {
+          ...ctx,
+          frame: { ...frame, poly },
+          outerPoly: frame.poly,
+          seed: (seed + i * 0x9e3779b1) >>> 0,
+          fixed: [{ room: PARKING_ROOM_ID, rect, poly: rectPoly(rect) }],
+        },
+      ];
+    });
+  }
   const name = planNameForBrief(brief);
   const overTime = options.overTime ?? (() => false);
   const budget = options.budget ?? SEARCH_BUDGET;
+  const keep = hook ? KEEP_HARD : KEEP;
   const chosen: Finished[] = [];
   const problems: string[] = [];
   for (const spec of V2_STRATEGIES) {
     onStage('zoning', spec.key);
     onStage('sizing_rooms', spec.key);
-    const res = searchStrategy(ctx, spec.key, budget, overTime);
+    const runs = ctxs.map((c) => searchStrategy(c, spec.key, budget, overTime));
+    const res = {
+      timedOut: runs.some((r) => r.timedOut),
+      ranked: runs.length === 1 ? runs[0]!.ranked : runs.flatMap((r) => r.ranked).sort(better),
+    };
     if (res.timedOut || overTime())
       return {
         ok: false,
@@ -296,7 +436,7 @@ export function generatePlansV2(
     let tooClose: string | null = null;
     let tries = 0;
     for (const c of res.ranked) {
-      if (tries >= KEEP) break;
+      if (tries >= keep) break;
       const pairs = touchingPairs(c.stats.shared);
       const near = chosen.find((x) => variantDistance(pairs, x.pairs) < DISTINCT_MIN);
       if (near) {
@@ -313,6 +453,7 @@ export function generatePlansV2(
         `${name} (${spec.key})`,
         seed,
         c,
+        hook,
       );
       if (!f) continue;
       if (chosen.some((x) => variantDistance(f.pairs, x.pairs) < DISTINCT_MIN)) continue;

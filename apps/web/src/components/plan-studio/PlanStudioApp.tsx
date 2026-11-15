@@ -1,70 +1,490 @@
 'use client';
 
-import type { PlanScene } from '@tatva/contracts';
+import type { PlanBrief, PlanScene } from '@tatva/contracts';
 import {
   applyPlanCommand,
   applyPlanCommands,
   createBlankPlan,
-  normalisePlanProvenance,
   parseLength,
+  type VastuEngineVersion,
 } from '@tatva/design';
 import { FileUp, PenLine, Sparkles, Trash2 } from 'lucide-react';
-import { useState } from 'react';
-import { BriefWizard, PlanThumb } from './BriefWizard';
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import { BriefWizard, PlanThumb, stageText, type WizardLayouts } from './BriefWizard';
+import type { ConfirmOutcome } from './conversation/Conversation';
+import { ConversationScreen } from './conversation/ConversationScreen';
+import {
+  type ConversationDraft,
+  hasDraft,
+  moveDraftToPlan,
+  newDraft,
+  readDraft,
+} from './conversation/draft-store';
+import { noLayoutsText, startDesigns } from './conversation/generate-from-requirements';
 import { Editor } from './Editor';
+import { HOME_COPY, HomeAsk } from './HomeAsk';
 import { download, safeFileName } from './format';
 import { Modal } from './Modal';
+import { type PlanMode, readMode, writeMode } from './prefs';
+import { type OpenedProject, OpenProjectFile } from './ProjectFileActions';
+import { downloadProject } from './project-file';
+import { SAVE_COPY, StorageNotice } from './SaveNotice';
 import {
   deletePlan,
   listPlans,
   loadPlan,
   loadRawPlan,
   newPlanId,
-  readPlanFile,
+  onStorageProblem,
+  openProjectStore,
   savePlan,
+  saveUnderlayImage,
+  type StorageProblem,
   type StoredPlanMeta,
   storageAvailable,
+  underlayUrlFor,
 } from './store';
 import { siteSetupCommands } from './SitePanel';
 import { SiteSetup } from './SiteSetup';
 import styles from './studio.module.css';
-import { ACCEPT, loadPlanFile, UNCALIBRATED_MM_PER_PX } from './upload';
+import { ACCEPT, type LoadedPlanImage, loadPlanFile, UNCALIBRATED_MM_PER_PX } from './upload';
 
 type Screen =
-  { kind: 'home' } | { kind: 'editor'; id: string; scene: PlanScene; underlayUrl: string | null };
+  | { kind: 'home' }
+  | { kind: 'editor'; id: string; scene: PlanScene; underlayUrl: string | null }
+  | { kind: 'conversation'; draft: ConversationDraft; initialText: string | null };
 type Start = null | 'choose' | 'generate' | 'upload' | 'blank' | 'import';
 
-/** DS-019: `generatorV2` makes generator v2 the wizard's default (`PLAN_GENERATOR_V2=on`). */
-export default function PlanStudioApp({ generatorV2 = false }: { generatorV2?: boolean }) {
+/**
+ * DS-019: `generatorV2` makes generator v2 the wizard's default (`PLAN_GENERATOR_V2=on`).
+ * BF-011: `simpleAvailable` (`PLAN_STUDIO_SIMPLE=on`) offers Simple and Advanced editing.
+ * BF-012: with `simpleAvailable`, home is "What would you like to build?" (`HomeAsk`); the words go
+ * to the brief wizard's Describe step (D-BF-0120). `openPlanId` opens a saved plan straight away
+ * (the examples page's "Start from this example").
+ * BF-020: with `simpleAvailable`, the home ask box starts or continues the draft conversation
+ * (`ConversationScreen`); the wizard hand-off stays behind "Other ways to start". "Looks right,
+ * make my designs" opens the wizard with the person's words until BF-021 (D-BF-0203); the plan
+ * it makes takes the draft's id and the conversation moves to that plan (D-BF-0201).
+ */
+export default function PlanStudioApp({
+  generatorV2 = false,
+  simpleAvailable = false,
+  openPlanId = null,
+  vastuEngine = 'v1',
+}: {
+  generatorV2?: boolean;
+  simpleAvailable?: boolean;
+  openPlanId?: string | null;
+  /** BF-191: which Vastu engine the editor's checks read (`PLAN_VASTU_ENGINE`, default v1). */
+  vastuEngine?: VastuEngineVersion;
+}) {
+  // BF-080: designs are read from the browser database, so the first screen waits for it to open
+  // ("Opening your design"; "Moving your designs to safer storage" when the one-time move takes
+  // over a second).
+  const [boot, setBoot] = useState<'opening' | 'moving' | 'ready'>('opening');
   const [screen, setScreen] = useState<Screen>({ kind: 'home' });
-  const [plans, setPlans] = useState<StoredPlanMeta[]>(() => listPlans());
-  const [start, setStart] = useState<Start>(null);
-  const [canSave] = useState(() => storageAvailable());
-  const [confirmDelete, setConfirmDelete] = useState<StoredPlanMeta | null>(null);
-
-  const open = (scene: PlanScene, underlayUrl: string | null = null) => {
-    const id = newPlanId();
-    savePlan(id, scene);
-    setStart(null);
-    setScreen({ kind: 'editor', id, scene, underlayUrl });
+  // BF-012 (D-BF-0120): the words from the home ask box, read once by the wizard's Describe step.
+  const [askText, setAskText] = useState<string | null>(null);
+  // BF-011 (D-BF-0115): the one place the mode lives. It is read before the first render, so the
+  // editor never flashes the other mode, and it is passed down as a prop. With the switch off it
+  // is always Advanced (the PS-1 editor) and no mode control renders. It is never stored in a
+  // project (BF-080).
+  const [savedMode, setSavedMode] = useState<PlanMode>(() =>
+    simpleAvailable ? readMode() : 'advanced',
+  );
+  const mode: PlanMode = simpleAvailable ? savedMode : 'advanced';
+  const changeMode = (next: PlanMode) => {
+    if (!simpleAvailable) return;
+    writeMode(next);
+    setSavedMode(next);
   };
+  const [plans, setPlans] = useState<StoredPlanMeta[]>([]);
+  const [scenes, setScenes] = useState<Record<string, PlanScene | null>>({});
+  const [start, setStart] = useState<Start>(null);
+  const [canSave, setCanSave] = useState(true);
+  const [problem, setProblem] = useState<StorageProblem | null>(null);
+  const [moveFailed, setMoveFailed] = useState<{ id: string; name: string }[]>([]);
+  const [fileNotes, setFileNotes] = useState<string[]>([]);
+  const [confirmDelete, setConfirmDelete] = useState<StoredPlanMeta | null>(null);
+  const [draftExists, setDraftExists] = useState(false);
+  // BF-020: the open "make my designs" request from the conversation, settled by the wizard.
+  const confirmRef = useRef<{
+    draft: ConversationDraft;
+    settle: (o: ConfirmOutcome) => void;
+  } | null>(null);
+  // BF-032 (D-BF-0320): the brief and layouts made from the conversation's requirements, shown in
+  // the wizard's Layouts step until BF-050 brings option cards.
+  const [fromRequirements, setFromRequirements] = useState<{
+    brief: PlanBrief;
+    layouts: WizardLayouts;
+  } | null>(null);
+
+  /** BF-080: the saved plans and their scenes (null: could not be read). */
+  const refresh = useCallback(async () => {
+    const list = await listPlans();
+    const entries = await Promise.all(list.map(async (p) => [p.id, await loadPlan(p.id)] as const));
+    setPlans(list);
+    setScenes(Object.fromEntries(entries));
+    setDraftExists(simpleAvailable && hasDraft());
+  }, [simpleAvailable]);
+
+  useEffect(() => {
+    let live = true;
+    const off = onStorageProblem((p) => {
+      if (live) setProblem(p);
+    });
+    void (async () => {
+      const r = await openProjectStore({
+        onMoving: () => {
+          if (live) setBoot('moving');
+        },
+      });
+      if (!live) return;
+      setCanSave(storageAvailable());
+      if (r.privateMode) setProblem('private');
+      setMoveFailed(r.moveFailed);
+      const scene = simpleAvailable && openPlanId ? await loadPlan(openPlanId) : null;
+      if (scene && openPlanId) {
+        // The plan id leaves the address once opened, so a reload or "Plans" returns home.
+        try {
+          window.history.replaceState(null, '', window.location.pathname);
+        } catch {
+          // Opening still works without a history API.
+        }
+        const underlayUrl = await underlayUrlFor(openPlanId, scene);
+        if (live) setScreen({ kind: 'editor', id: openPlanId, scene, underlayUrl });
+      }
+      await refresh();
+      if (live) setBoot('ready');
+    })();
+    return () => {
+      live = false;
+      off();
+    };
+  }, [refresh, simpleAvailable, openPlanId]);
+
+  /** A new plan, saved at once; an uploaded image is kept with it (BF-080 item 5). */
+  const open = (scene: PlanScene, image: LoadedPlanImage | null = null) => {
+    const id = newPlanId();
+    void (async () => {
+      await savePlan(id, scene);
+      const level = scene.levels.find((l) => l.underlay);
+      if (image && level) await saveUnderlayImage(id, level.id, image.blob, image.name);
+    })();
+    setStart(null);
+    setAskText(null);
+    setFileNotes([]);
+    setScreen({ kind: 'editor', id, scene, underlayUrl: image?.url ?? null });
+  };
+
+  /** A saved plan; its kept image comes back as a new object URL (BF-080 item 5). */
+  const openSaved = (id: string, scene: PlanScene) => {
+    setFileNotes([]);
+    if (!scene.levels.some((l) => l.underlay)) {
+      setScreen({ kind: 'editor', id, scene, underlayUrl: null });
+      return;
+    }
+    void underlayUrlFor(id, scene).then((underlayUrl) =>
+      setScreen({ kind: 'editor', id, scene, underlayUrl }),
+    );
+  };
+
+  /** BF-080 item 10: a project or plan file, kept as a new design. */
+  const openFile = (p: OpenedProject) => {
+    if (screen.kind === 'editor' && screen.underlayUrl) URL.revokeObjectURL(screen.underlayUrl);
+    setStart(null);
+    setFileNotes(p.notes);
+    setScreen({ kind: 'editor', id: p.id, scene: p.scene, underlayUrl: p.underlayUrl });
+  };
+
+  if (screen.kind === 'home' && boot !== 'ready') {
+    return (
+      <div className={`${styles.app} ${styles.homeApp}`}>
+        <main className={styles.home}>
+          <p className={styles.muted} role="status">
+            {boot === 'moving' ? SAVE_COPY['save.moving'] : SAVE_COPY['save.opening']}
+          </p>
+        </main>
+      </div>
+    );
+  }
 
   if (screen.kind === 'editor') {
     return (
       <Editor
+        key={screen.id}
         planId={screen.id}
         initial={screen.scene}
         underlayUrl={screen.underlayUrl}
+        simpleAvailable={simpleAvailable}
+        vastuEngine={vastuEngine}
+        mode={mode}
+        onModeChange={changeMode}
+        privateMode={problem === 'private'}
+        notes={fileNotes}
+        onOpenProject={openFile}
         onExit={() => {
-          setPlans(listPlans());
+          if (screen.underlayUrl) URL.revokeObjectURL(screen.underlayUrl);
+          setFileNotes([]);
           setScreen({ kind: 'home' });
+          void refresh();
         }}
       />
     );
   }
 
+  const closeStart = () => {
+    setStart(null);
+    setAskText(null);
+    setFromRequirements(null);
+    const pending = confirmRef.current;
+    confirmRef.current = null;
+    pending?.settle('cancelled');
+  };
+
+  const startConversation = (initialText: string | null) => {
+    const draft = readDraft() ?? newDraft(newPlanId());
+    setScreen({ kind: 'conversation', draft, initialText });
+  };
+
+  const generateModal = (
+    <Modal open={start === 'generate'} onClose={closeStart} title="New plan" wide>
+      <BriefWizard
+        onCancel={closeStart}
+        onDone={(scene) => {
+          const pending = confirmRef.current;
+          confirmRef.current = null;
+          if (!pending) {
+            open(scene);
+            return;
+          }
+          // The plan made from the draft takes the draft's id; its conversation moves with it.
+          const id = pending.draft.id;
+          void savePlan(id, scene);
+          moveDraftToPlan(id);
+          setDraftExists(false);
+          setStart(null);
+          setAskText(null);
+          setFromRequirements(null);
+          pending.settle('generated');
+          setScreen({ kind: 'editor', id, scene, underlayUrl: null });
+        }}
+        defaultEngine={generatorV2 ? 'v2' : 'v1'}
+        initialText={askText ?? undefined}
+        {...(fromRequirements
+          ? {
+              initialBrief: fromRequirements.brief,
+              startAt: 'Layouts' as const,
+              initialLayouts: fromRequirements.layouts,
+            }
+          : {})}
+      />
+    </Modal>
+  );
+
+  // BF-021: the conversation offers "Upload a plan I have" while the plot is not known.
+  const uploadModal = (
+    <Modal open={start === 'upload'} onClose={() => setStart(null)} title="Upload a floor plan">
+      <UploadStart onDone={(scene, image) => open(scene, image)} />
+    </Modal>
+  );
+
+  if (screen.kind === 'conversation') {
+    return (
+      <div className={`${styles.app} ${styles.homeApp}`}>
+        <ConversationScreen
+          draft={screen.draft}
+          initialText={screen.initialText}
+          mode={mode}
+          onBack={() => {
+            setScreen({ kind: 'home' });
+            void refresh();
+          }}
+          onUpload={() => setStart('upload')}
+          confirmGenerates
+          onConfirm={(draft) =>
+            new Promise<ConfirmOutcome>((settle) => {
+              // BF-032 (D-BF-0320): the requirements become a brief and the layouts are made
+              // once through `generateHome`; the wizard opens at its Layouts step with them. A
+              // tick first, so "Making designs for your home" shows before the engine runs.
+              window.setTimeout(() => {
+                const req = draft.requirements;
+                if (!req) {
+                  settle('failed');
+                  return;
+                }
+                const stages: string[] = [];
+                let made: ReturnType<typeof startDesigns>;
+                try {
+                  made = startDesigns(req, generatorV2 ? 'v2' : 'v1', (s, v, l) =>
+                    stages.push(stageText(s, v, l)),
+                  );
+                } catch {
+                  settle('failed');
+                  return;
+                }
+                if (!made.ok) {
+                  settle('failed');
+                  return;
+                }
+                if (!made.home.ok) {
+                  settle({ no_layouts: noLayoutsText(made.home) });
+                  return;
+                }
+                confirmRef.current = { draft, settle };
+                setFromRequirements({ brief: made.brief, layouts: { home: made.home, stages } });
+                setStart('generate');
+              }, 0);
+            })
+          }
+        />
+        {generateModal}
+        {uploadModal}
+      </div>
+    );
+  }
+
+  const notice = (
+    <>
+      <StorageNotice problem={problem} />
+      {moveFailed.length ? (
+        <p className={styles.muted} role="status">
+          {moveFailed.length === 1
+            ? SAVE_COPY['save.move_failed_one']
+            : SAVE_COPY['save.move_failed_many'].replace('{count}', String(moveFailed.length))}
+        </p>
+      ) : null}
+    </>
+  );
+
   return (
     <div className={`${styles.app} ${styles.homeApp}`}>
+      {simpleAvailable ? (
+        <HomeAsk
+          plans={plans}
+          scenes={scenes}
+          notice={notice}
+          canSave={canSave}
+          hasDraft={draftExists}
+          onContinueDraft={() => startConversation(null)}
+          onAsk={(text) => startConversation(text)}
+          onOpen={openSaved}
+          onDelete={setConfirmDelete}
+          onUpload={() => setStart('upload')}
+          onOtherWays={() => setStart('choose')}
+        />
+      ) : (
+        <PlanStudioHome
+          plans={plans}
+          scenes={scenes}
+          notice={notice}
+          canSave={canSave}
+          setStart={setStart}
+          setConfirmDelete={setConfirmDelete}
+          onOpen={openSaved}
+        />
+      )}
+
+      <Modal open={start === 'choose'} onClose={() => setStart(null)} title="Start a plan">
+        <div className={styles.grid3}>
+          <button type="button" className={styles.card} onClick={() => setStart('generate')}>
+            <Sparkles size={20} aria-hidden="true" />
+            <span className={styles.cardTitle}>Generate</span>
+            <span className={styles.caption}>From a brief</span>
+          </button>
+          <button type="button" className={styles.card} onClick={() => setStart('upload')}>
+            <FileUp size={20} aria-hidden="true" />
+            <span className={styles.cardTitle}>Upload</span>
+            <span className={styles.caption}>PNG, JPG, PDF</span>
+          </button>
+          <button type="button" className={styles.card} onClick={() => setStart('blank')}>
+            <PenLine size={20} aria-hidden="true" />
+            <span className={styles.cardTitle}>Blank</span>
+            <span className={styles.caption}>Draw it yourself</span>
+          </button>
+        </div>
+        {simpleAvailable ? (
+          // BF-012: the Simple home has no file link of its own, so it stays one click away here.
+          <p className={styles.caption}>
+            <button type="button" className={styles.btnGhost} onClick={() => setStart('import')}>
+              {HOME_COPY['home.other.file']}
+            </button>{' '}
+            {/* BF-080 item 11: the same opener, which also takes project files. */}
+            <button type="button" className={styles.btnGhost} onClick={() => setStart('import')}>
+              {SAVE_COPY['menu.open_file']}
+            </button>
+          </p>
+        ) : null}
+      </Modal>
+      {generateModal}
+      {uploadModal}
+      <Modal open={start === 'blank'} onClose={() => setStart(null)} title="Draw from scratch">
+        <BlankStart onDone={(scene) => open(scene)} />
+      </Modal>
+      <Modal
+        open={start === 'import'}
+        onClose={() => setStart(null)}
+        title={SAVE_COPY['menu.open_file']}
+      >
+        <ImportStart onOpened={openFile} />
+      </Modal>
+      <Modal
+        open={confirmDelete !== null}
+        onClose={() => setConfirmDelete(null)}
+        title="Delete this plan?"
+      >
+        <p className={styles.cardTitle}>{confirmDelete?.name}</p>
+        <p className={styles.muted}>{SAVE_COPY['save.delete_confirm']}</p>
+        <div className={styles.row}>
+          {confirmDelete && scenes[confirmDelete.id] ? (
+            <button
+              type="button"
+              className={styles.btn}
+              onClick={() => void downloadProject(confirmDelete.id)}
+            >
+              {SAVE_COPY['menu.download']}
+            </button>
+          ) : null}
+          <button type="button" className={styles.btn} onClick={() => setConfirmDelete(null)}>
+            Cancel
+          </button>
+          <button
+            type="button"
+            className={styles.btnPrimary}
+            onClick={() => {
+              const gone = confirmDelete;
+              setConfirmDelete(null);
+              if (gone) void deletePlan(gone.id).then(refresh);
+            }}
+          >
+            Delete
+          </button>
+        </div>
+      </Modal>
+    </div>
+  );
+}
+
+/** PS-1's home screen, unchanged; shown when `PLAN_STUDIO_SIMPLE` is off (BF-012). */
+function PlanStudioHome({
+  plans,
+  scenes,
+  notice,
+  canSave,
+  setStart,
+  setConfirmDelete,
+  onOpen,
+}: {
+  plans: StoredPlanMeta[];
+  scenes: Readonly<Record<string, PlanScene | null>>;
+  notice: ReactNode;
+  canSave: boolean;
+  setStart: (s: Start) => void;
+  setConfirmDelete: (p: StoredPlanMeta) => void;
+  onOpen: (id: string, scene: PlanScene) => void;
+}) {
+  return (
+    <>
       <header className={styles.topbar}>
         <span className={styles.brand}>Tatva Plan Studio</span>
         <span className={styles.badge}>Preview</span>
@@ -75,6 +495,7 @@ export default function PlanStudioApp({ generatorV2 = false }: { generatorV2?: b
       </header>
       <main className={styles.home}>
         <div className={styles.homeInner}>
+          {notice}
           <h1 className={styles.display}>Plan your home, then make it real.</h1>
           <p className={styles.lede}>
             Generate layouts from a short brief, trace a plan you already have, or draw from
@@ -116,15 +537,13 @@ export default function PlanStudioApp({ generatorV2 = false }: { generatorV2?: b
           {plans.length === 0 ? <p className={styles.muted}>No plans yet.</p> : null}
           <div className={styles.cards}>
             {plans.map((p) => {
-              const scene = loadPlan(p.id);
+              const scene = scenes[p.id] ?? null;
               return (
                 <div key={p.id} className={styles.card}>
                   <button
                     type="button"
                     className={styles.btnGhost}
-                    onClick={() =>
-                      scene && setScreen({ kind: 'editor', id: p.id, scene, underlayUrl: null })
-                    }
+                    onClick={() => scene && onOpen(p.id, scene)}
                     disabled={!scene}
                   >
                     {scene ? <PlanThumb scene={scene} label={p.name} /> : null}
@@ -139,15 +558,16 @@ export default function PlanStudioApp({ generatorV2 = false }: { generatorV2?: b
                       <button
                         type="button"
                         className={styles.btn}
-                        onClick={() => {
-                          const raw = loadRawPlan(p.id);
-                          if (raw)
-                            download(
-                              `${safeFileName(p.name)}.unreadable.json`,
-                              'application/json',
-                              raw,
-                            );
-                        }}
+                        onClick={() =>
+                          void loadRawPlan(p.id).then((raw) => {
+                            if (raw)
+                              download(
+                                `${safeFileName(p.name)}.unreadable.json`,
+                                'application/json',
+                                raw,
+                              );
+                          })
+                        }
                       >
                         Download the saved file
                       </button>
@@ -158,9 +578,7 @@ export default function PlanStudioApp({ generatorV2 = false }: { generatorV2?: b
                       type="button"
                       className={styles.btn}
                       disabled={!scene}
-                      onClick={() =>
-                        scene && setScreen({ kind: 'editor', id: p.id, scene, underlayUrl: null })
-                      }
+                      onClick={() => scene && onOpen(p.id, scene)}
                     >
                       Open
                     </button>
@@ -184,76 +602,11 @@ export default function PlanStudioApp({ generatorV2 = false }: { generatorV2?: b
           </p>
         </div>
       </main>
-
-      <Modal open={start === 'choose'} onClose={() => setStart(null)} title="Start a plan">
-        <div className={styles.grid3}>
-          <button type="button" className={styles.card} onClick={() => setStart('generate')}>
-            <Sparkles size={20} aria-hidden="true" />
-            <span className={styles.cardTitle}>Generate</span>
-            <span className={styles.caption}>From a brief</span>
-          </button>
-          <button type="button" className={styles.card} onClick={() => setStart('upload')}>
-            <FileUp size={20} aria-hidden="true" />
-            <span className={styles.cardTitle}>Upload</span>
-            <span className={styles.caption}>PNG, JPG, PDF</span>
-          </button>
-          <button type="button" className={styles.card} onClick={() => setStart('blank')}>
-            <PenLine size={20} aria-hidden="true" />
-            <span className={styles.cardTitle}>Blank</span>
-            <span className={styles.caption}>Draw it yourself</span>
-          </button>
-        </div>
-      </Modal>
-      <Modal open={start === 'generate'} onClose={() => setStart(null)} title="New plan" wide>
-        <BriefWizard
-          onCancel={() => setStart(null)}
-          onDone={(scene) => open(scene)}
-          defaultEngine={generatorV2 ? 'v2' : 'v1'}
-        />
-      </Modal>
-      <Modal open={start === 'upload'} onClose={() => setStart(null)} title="Upload a floor plan">
-        <UploadStart onDone={(scene, url) => open(scene, url)} />
-      </Modal>
-      <Modal open={start === 'blank'} onClose={() => setStart(null)} title="Draw from scratch">
-        <BlankStart onDone={(scene) => open(scene)} />
-      </Modal>
-      <Modal
-        open={start === 'import'}
-        onClose={() => setStart(null)}
-        title="Open a Tatva plan file"
-      >
-        <ImportStart onDone={(scene) => open(scene)} />
-      </Modal>
-      <Modal
-        open={confirmDelete !== null}
-        onClose={() => setConfirmDelete(null)}
-        title="Delete this plan?"
-      >
-        <p
-          className={styles.muted}
-        >{`"${confirmDelete?.name}" and its versions will be removed from this device. This cannot be undone.`}</p>
-        <div className={styles.row}>
-          <button type="button" className={styles.btn} onClick={() => setConfirmDelete(null)}>
-            Cancel
-          </button>
-          <button
-            type="button"
-            className={styles.btnPrimary}
-            onClick={() => {
-              if (confirmDelete) deletePlan(confirmDelete.id);
-              setConfirmDelete(null);
-              setPlans(listPlans());
-            }}
-          >
-            Delete
-          </button>
-        </div>
-      </Modal>
-    </div>
+    </>
   );
 }
 
-function UploadStart({ onDone }: { onDone: (scene: PlanScene, url: string) => void }) {
+function UploadStart({ onDone }: { onDone: (scene: PlanScene, image: LoadedPlanImage) => void }) {
   const [stage, setStage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   return (
@@ -296,7 +649,7 @@ function UploadStart({ onDone }: { onDone: (scene: PlanScene, url: string) => vo
                 },
               },
             );
-            onDone(scene, r.image.url);
+            onDone(scene, r.image);
           })()
         }
       />
@@ -383,39 +736,14 @@ function BlankStart({ onDone }: { onDone: (scene: PlanScene) => void }) {
   );
 }
 
-function ImportStart({ onDone }: { onDone: (scene: PlanScene) => void }) {
-  const [error, setError] = useState<string | null>(null);
+function ImportStart({ onOpened }: { onOpened: (p: OpenedProject) => void }) {
   return (
     <>
-      <p className={styles.muted}>Choose a .tatva-plan.json file exported from Plan Studio.</p>
-      <input
-        type="file"
-        accept="application/json,.json"
-        aria-label="Plan file"
-        onChange={(e) =>
-          void (async () => {
-            const f = e.target.files?.[0];
-            if (!f) return;
-            if (f.size > 2 * 1024 * 1024) {
-              setError('That file is too large to be a plan file.');
-              return;
-            }
-            try {
-              // DS-006: plan-1 files upgrade to plan-2; a newer schema is refused.
-              const read = readPlanFile(JSON.parse(await f.text()));
-              if (!read.ok) {
-                setError(read.reason);
-                return;
-              }
-              // A file cannot claim site verification: there is no review on this device (D-PS-05).
-              onDone(normalisePlanProvenance(read.scene, -1));
-            } catch {
-              setError('That file could not be read.');
-            }
-          })()
-        }
-      />
-      {error ? <p className={styles.error}>{error}</p> : null}
+      <p className={styles.muted}>
+        Choose a .tatva-plan.json file exported from Plan Studio, or a .tatva-project.json file
+        saved with Download my project. It opens as a new design.
+      </p>
+      <OpenProjectFile onOpened={onOpened} />
     </>
   );
 }

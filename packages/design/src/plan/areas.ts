@@ -5,6 +5,7 @@ import { wallFaces } from './faces';
 import {
   BUILT_UP_DEFINITION,
   CARPET_EXCLUDED_ROOM_TYPES,
+  isCarPorchRoom,
   RERA_CARPET_CITATION,
   WALL_TYPES,
 } from './india';
@@ -78,7 +79,8 @@ export function reraCarpetArea(
   let exact = true;
   for (const r of an.rooms) {
     if (r.face === null) continue;
-    if (CARPET_EXCLUDED_ROOM_TYPES.includes(r.room.type)) {
+    // BF-044: the car porch is not inside the home, so it is not carpet area (D-BF-0441).
+    if (CARPET_EXCLUDED_ROOM_TYPES.includes(r.room.type) || isCarPorchRoom(r.room)) {
       excluded.push(r.room.name);
       continue;
     }

@@ -5,9 +5,11 @@ import {
   PlanBrief,
   PlanExtra,
   PlanFinding,
+  PlanId,
   PlanPriority,
   PlanRuleBasis,
 } from './plan';
+import { PlanBriefField, PlanBriefQuote, RequirementPatch } from './plan-requirement-patch';
 import { RoomType } from './portfolio';
 import { z } from './zod';
 
@@ -66,23 +68,9 @@ export type PlanBriefDraftOutput = z.infer<typeof PlanBriefDraftOutput>;
 // ---------------------------------------------------------------------------------------------
 // DS-044 brief section (D-DS-230 to D-DS-233; proposals). DS-045 owns the edit section below.
 
-/** The brief fields a reader can fill, in the order the wizard shows them. */
-export const PlanBriefField = z.enum([
-  'home',
-  'plot',
-  'facing',
-  'bedrooms',
-  'bathrooms',
-  'kitchen',
-  'extras',
-  'priorities',
-  'vastu',
-  'budget',
-]);
-export type PlanBriefField = z.infer<typeof PlanBriefField>;
-
-/** A quote of the person's own words: a substring of what they typed, at most 120 characters. */
-export const PlanBriefQuote = z.string().trim().min(1).max(120);
+// BF-032: `PlanBriefField` and `PlanBriefQuote` live in the leaf `plan-requirement-patch.ts`
+// (no import cycle with `plan-requirements.ts`); they are imported above and exported here.
+export { PlanBriefField, PlanBriefQuote };
 
 const quoted = <T extends z.ZodType>(value: T) =>
   z.object({ value: value.nullable(), quote: PlanBriefQuote.nullable() }).strict();
@@ -234,6 +222,17 @@ export const PlanToolName = z.enum([
   'set_wall_height',
   'set_finish',
   'set_facing',
+  /** BF-191 (0.75.0): true north from a number or a side the person stated (D-BF-1918). */
+  'set_north',
+  /** BF-070 (0.76.0): keep a room, a room's size, the outside walls or the plot (D-BF-0702). */
+  'add_lock',
+  /** BF-070: stop keeping something; always a proposal that needs Apply (D-BF-0702). */
+  'remove_lock',
+  /**
+   * BF-032 (0.79.0): change the home's requirements, never the plan (D-BF-0324). The engine
+   * applies it with `applySetRequirement`; the plan tool mapper refuses it.
+   */
+  'set_requirement',
 ]);
 export type PlanToolName = z.infer<typeof PlanToolName>;
 
@@ -263,6 +262,29 @@ export const PlanStatedLength = z
   })
   .strict();
 export type PlanStatedLength = z.infer<typeof PlanStatedLength>;
+
+/**
+ * BF-070 (0.76.0, D-BF-0707): a reference to a room without coordinates (spec `08` section 1): by
+ * id, by type, by name, the selected room, or a side of the home (`towards`: `front`, `back`,
+ * `left`, `right`, optionally with a type: "the front bedroom"; the key is not `position`, which
+ * the gateway treats as a coordinate). The one resolver, `resolveRoomRef` in
+ * `@tatva/design`, turns it into one room or a question; it never guesses. Front, back, left and
+ * right need the facing. Defined here (not in `plan-requirements.ts`) so the tool list can use it
+ * without an import cycle.
+ */
+export const RoomRef = z.union([
+  z.object({ id: PlanId }).strict(),
+  z.object({ type: RoomType }).strict(),
+  z.object({ name: z.string().trim().min(1).max(40) }).strict(),
+  z.object({ selected: z.literal(true) }).strict(),
+  z
+    .object({
+      towards: z.enum(['front', 'back', 'left', 'right']),
+      type: RoomType.optional(),
+    })
+    .strict(),
+]);
+export type RoomRef = z.infer<typeof RoomRef>;
 
 const Change = z.enum(['grow', 'shrink']);
 const tool = <N extends PlanToolName, A extends z.ZodRawShape>(name: N, args: A) =>
@@ -319,6 +341,36 @@ export const PlanToolCall = z.discriminatedUnion('name', [
       .regex(/^[a-z][a-z0-9-]*$/),
   }),
   tool('set_facing', { facing: Facing, quote: PlanToolQuote }),
+  /**
+   * BF-191: true north, clockwise from the top of the sheet, 0 to under 360 degrees, with the
+   * person's words that state the number or the side ("north is to the left of the drawing").
+   * `site_verified` is never set by a tool call; only `user` or `drawing`.
+   */
+  tool('set_north', {
+    bearing_deg: z.number().min(0).lt(360),
+    source: z.enum(['user', 'drawing']),
+    quote: PlanToolQuote,
+  }),
+  /**
+   * BF-070: keep something (D-BF-0701, D-BF-0702). `what` is a room reference, `outer_walls` or
+   * `plot`; `size_only` keeps a room's size but lets it move. Produces a lock change, never a plan
+   * command. A reference that fits more than one room returns a question, never a guess.
+   */
+  tool('add_lock', {
+    what: z.union([RoomRef, z.literal('outer_walls'), z.literal('plot')]),
+    size_only: z.boolean().optional(),
+    quote: PlanToolQuote,
+  }),
+  /** BF-070: stop keeping something. Always shown as a proposal ("Stop keeping ...?"). */
+  tool('remove_lock', { lock_id: PlanId }),
+  /**
+   * BF-032 (D-BF-0324): a change to `HomeRequirements` (a `RequirementPatch`, BF-030), as the
+   * person's edit on the understanding card makes it. No geometry: it changes the requirements
+   * only, through `applySetRequirement`. The plot in a patch is the person's own size; a model is
+   * not offered this tool (it is left out of the stored `p2` schema, and the gateway refuses any
+   * `_mm` key in model output), so AI never sets a size through it.
+   */
+  tool('set_requirement', { patch: RequirementPatch }),
 ]);
 export type PlanToolCall = z.infer<typeof PlanToolCall>;
 
@@ -602,6 +654,33 @@ export const PLAN_BRIEF_DRAFT_JSON_SCHEMA = z.toJSONSchema(PlanBriefDraftOutput)
 /** DS-044: the `p2` row's schema (seed 035; a test keeps them equal). */
 export const PLAN_BRIEF_DRAFT_P2_JSON_SCHEMA = z.toJSONSchema(PlanBriefDraft);
 export const PLAN_EDIT_STEP_JSON_SCHEMA = z.toJSONSchema(PlanEditStepOutput);
-/** DS-045: the `plan_edit` `p2` row's schema (seed 037; a test keeps them equal). */
-export const PLAN_EDIT_STEP_P2_JSON_SCHEMA = z.toJSONSchema(PlanEditStep);
+/**
+ * DS-045: the `plan_edit` `p2` row's schema (seed 037; a test keeps them equal). BF-191: the stored
+ * row lists the DS-045 twelve tools; `set_north` (BF-191) and `add_lock`, `remove_lock` (BF-070) are
+ * accepted by `PlanToolCall` but are offered to a model only by a later prompt row (neither prompt
+ * adds a seed), so this schema leaves them out.
+ */
+const PLAN_EDIT_P2_LEFT_OUT: readonly PlanToolName[] = [
+  'set_north',
+  'add_lock',
+  'remove_lock',
+  // BF-032: requirement edits come from the person's own card edits, not from a model.
+  'set_requirement',
+];
+const PlanEditStepP2 = PlanEditStep.extend({
+  tool_calls: z
+    .array(
+      z.discriminatedUnion(
+        'name',
+        PlanToolCall.options.filter(
+          (o) => !PLAN_EDIT_P2_LEFT_OUT.includes(o.shape.name.value),
+        ) as unknown as [
+          (typeof PlanToolCall.options)[number],
+          ...(typeof PlanToolCall.options)[number][],
+        ],
+      ),
+    )
+    .max(PLAN_EDIT_MAX_TOOL_CALLS),
+});
+export const PLAN_EDIT_STEP_P2_JSON_SCHEMA = z.toJSONSchema(PlanEditStepP2);
 export const PLAN_EXPLANATION_JSON_SCHEMA = z.toJSONSchema(PlanExplanationOutput);

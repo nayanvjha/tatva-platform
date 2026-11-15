@@ -5,6 +5,8 @@ import {
   DOOR_HEIGHT,
   DOOR_WIDTH,
   isHabitable,
+  parkingCarsOf,
+  parkingClearWidth,
   type PlanRoomKey,
   VENTILATOR,
   WINDOW_DEFAULT,
@@ -74,8 +76,12 @@ function strictExpands(parent: AccessRoom, child: AccessRoom): boolean {
 
 function relaxedExpands(parent: AccessRoom, child: AccessRoom): boolean {
   if (child.attachedTo) return child.attachedTo === parent.id;
-  return !isBath(parent);
+  // BF-044: the car porch never leads into the home's rooms.
+  return !isBath(parent) && parent.key !== 'parking';
 }
+
+/** BF-044: the halls a car porch may have a door into, best first (Tatva assumption). */
+const PORCH_PARENTS: PlanRoomKey[] = ['foyer', 'living', 'dining', 'passage'];
 
 /** Least shared wall for a door between two rooms: the door width and 200 mm of wall. */
 export function doorNeed(a: AccessRoom, b: AccessRoom | null, elders: boolean): number {
@@ -110,6 +116,9 @@ export function planAccess(
   if (!entry)
     return { entry: null, links: [], relaxed: false, unreachable: rooms.map((r) => r.id) };
   const seen = new Set([entry.id]);
+  // BF-044: the car porch is reached from the road through its own opening.
+  const porches = rooms.filter((r) => r.key === 'parking');
+  for (const r of porches) seen.add(r.id);
   const links: [string, string][] = [];
   let relaxed = false;
   const pass = (
@@ -154,6 +163,21 @@ export function planAccess(
   pass(strictExpands);
   if (seen.size < rooms.length) {
     if (pass(relaxedExpands)) relaxed = true;
+  }
+  // BF-044: a door from the porch into the foyer, living room, dining or passage when it shares
+  // a wall long enough for one (`doorNeed`); otherwise the porch opens only to the road.
+  for (const porch of porches) {
+    let best: { id: string; r: number; len: number } | null = null;
+    for (const pid of seen) {
+      const parent = byId.get(pid)!;
+      const r = PORCH_PARENTS.indexOf(parent.key);
+      if (r < 0) continue;
+      const len = touch(porch.id, pid);
+      if (len < doorNeed(porch, parent, elders)) continue;
+      if (!best || r < best.r || (r === best.r && (len > best.len + 1 || pid < best.id)))
+        best = { id: pid, r, len };
+    }
+    if (best) links.push([porch.id, best.id]);
   }
   return {
     entry: entry.id,
@@ -290,25 +314,36 @@ export function placeOpenings(
     return false;
   };
 
+  const facesEntrance = (s: Shared, c: Point) => {
+    const dx = s.q.x - s.p.x;
+    const dy = s.q.y - s.p.y;
+    const l = Math.hypot(dx, dy) || 1;
+    const nrm = { x: dy / l, y: -dx / l };
+    const mid = { x: (s.p.x + s.q.x) / 2, y: (s.p.y + s.q.y) / 2 };
+    const out = (mid.x - c.x) * nrm.x + (mid.y - c.y) * nrm.y >= 0 ? nrm : { x: -nrm.x, y: -nrm.y };
+    return out.x * entranceDir.x + out.y * entranceDir.y >= 0.7;
+  };
   // Main door on the entrance side of the entry room.
   if (access.entry && options.mainDoor !== false) {
-    const outside = sharedEdges(an, access.entry, null).filter((s) => {
-      const dx = s.q.x - s.p.x;
-      const dy = s.q.y - s.p.y;
-      const l = Math.hypot(dx, dy) || 1;
-      const nrm = { x: dy / l, y: -dx / l };
-      const c = anchor(access.entry!);
-      const mid = { x: (s.p.x + s.q.x) / 2, y: (s.p.y + s.q.y) / 2 };
-      const out =
-        (mid.x - c.x) * nrm.x + (mid.y - c.y) * nrm.y >= 0 ? nrm : { x: -nrm.x, y: -nrm.y };
-      return out.x * entranceDir.x + out.y * entranceDir.y >= 0.7;
-    });
+    const outside = sharedEdges(an, access.entry, null).filter((s) =>
+      facesEntrance(s, anchor(access.entry!)),
+    );
     if (
       !outside.some((s) =>
         add(access.entry!, s, 'door', DOOR_WIDTH.main, DOOR_HEIGHT.habitable, 0, 'left', 900),
       )
     )
       failed.push(`main door into ${access.entry}`);
+  }
+
+  // BF-044: the car porch's road side is a wide opening (no door leaf, no swing), at least the
+  // bay width for its cars, on its outside wall facing the entrance side.
+  const cars = Math.max(1, parkingCarsOf(brief));
+  for (const r of rooms.filter((x) => x.key === 'parking')) {
+    const need = parkingClearWidth(cars);
+    const road = sharedEdges(an, r.id, null).filter((s) => facesEntrance(s, anchor(r.id)));
+    if (!road.some((s) => add(r.id, s, 'opening', need, DOOR_HEIGHT.habitable, 0, 'none', need)))
+      failed.push(`road opening of ${r.id}`);
   }
 
   // A door or opening for every access link.

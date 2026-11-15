@@ -10,6 +10,7 @@ import {
   PLAN_TRUST_COMMANDS,
   planToolCommands,
   quoteStatesLength,
+  quoteStatesNorth,
   roomGrounding,
   statedLengthMm,
   trustChanged,
@@ -152,13 +153,26 @@ const SAMPLES: { call: PlanToolCall; said: string }[] = [
     said: 'entrance faces east',
     call: { name: 'set_facing', args: { facing: 'east', quote: 'faces east' } },
   },
+  {
+    said: 'north is 30 degrees from the top',
+    call: {
+      name: 'set_north',
+      args: { bearing_deg: 30, source: 'user', quote: 'north is 30 degrees' },
+    },
+  },
 ];
 
 const COORD = /^(?:x|y|z|[a-z_]*_mm|rotation(?:_deg)?|position|coordinates?)$/;
 
 describe('plan assistant tools (DS-045)', () => {
   it('covers every tool once, and each maps only to its listed existing command types', () => {
-    expect(SAMPLES.map((s) => s.call.name).sort()).toEqual([...PlanToolName.options].sort());
+    // BF-070: the lock tools make lock changes, not plan commands (`tool-step.test.ts`).
+    // BF-032: `set_requirement` changes the requirements only (`set-requirement.test.ts`).
+    const LOCK_TOOLS = ['add_lock', 'remove_lock', 'set_requirement'];
+    expect(SAMPLES.map((s) => s.call.name).sort()).toEqual(
+      PlanToolName.options.filter((n) => !LOCK_TOOLS.includes(n)).sort(),
+    );
+    for (const name of LOCK_TOOLS) expect(PLAN_TOOL_COMMANDS[name as PlanToolName]).toEqual([]);
     for (const { call, said } of SAMPLES) {
       const r = planToolCommands(call, apt2, said);
       expect(r.ok, call.name).toBe(true);
@@ -391,5 +405,102 @@ describe('proposal and the fixed reader in the turn shape (DS-045)', () => {
     expect(no.examples?.length).toBeGreaterThan(5);
     const sel = grammarTurn('make it 300 mm wider', apt2, [id('Dining')]);
     expect(sel.proposal?.commands[0]).toMatchObject({ id: id('Dining') });
+  });
+});
+
+describe('set_north tool (BF-191, D-BF-1918)', () => {
+  const north = (bearing_deg: number, quote: string, source: 'user' | 'drawing' = 'user') =>
+    ({ name: 'set_north', args: { bearing_deg, source, quote } }) as const;
+
+  it('maps a quoted number or side to the set_north command, with the stated source', () => {
+    const r = planToolCommands(north(30, 'north is 30 degrees'), apt2, 'north is 30 degrees');
+    expect(r).toMatchObject({
+      ok: true,
+      commands: [{ type: 'set_north', north: { bearing_deg: 30, source: 'user', note: null } }],
+    });
+    const side = planToolCommands(
+      north(270, 'north is to the left of the drawing', 'drawing'),
+      apt2,
+      'the plan says north is to the left of the drawing',
+    );
+    expect(side).toMatchObject({
+      ok: true,
+      commands: [{ type: 'set_north', north: { bearing_deg: 270, source: 'drawing' } }],
+    });
+    if (!r.ok) throw new Error('set_north');
+    const p = buildProposal(apt2, r.commands, r.summary);
+    expect(p.ok).toBe(true);
+  });
+
+  it('refuses an unquoted number, a number without degrees, the wrong side, and words not said', () => {
+    for (const [b, quote, said] of [
+      [30, 'north', 'set north please'],
+      [30, 'north is 30', 'north is 30'],
+      [45, 'north is 30 degrees', 'north is 30 degrees'],
+      [90, 'north is to the left', 'north is to the left'],
+      [0, 'north is up', 'make the kitchen bigger'],
+      [0, 'north is at the top or the right', 'north is at the top or the right'],
+    ] as const) {
+      expect(quoteStatesNorth(said, b, quote), quote).toBe(false);
+      expect(planToolCommands(north(b, quote), apt2, said), quote).toMatchObject({
+        ok: false,
+        reason_kind: 'invented_number',
+      });
+    }
+    expect(quoteStatesNorth('north is at the top of the drawing', 0, 'north is at the top')).toBe(
+      true,
+    );
+  });
+
+  it('never takes site_verified or a bearing out of range (zod)', async () => {
+    const { PlanToolCall } = await import('@tatva/contracts');
+    expect(
+      PlanToolCall.safeParse({
+        name: 'set_north',
+        args: { bearing_deg: 10, source: 'site_verified', quote: 'north is 10 degrees' },
+      }).success,
+    ).toBe(false);
+    for (const b of [-1, 360, 400])
+      expect(
+        PlanToolCall.safeParse({
+          name: 'set_north',
+          args: { bearing_deg: b, source: 'user', quote: 'north' },
+        }).success,
+      ).toBe(false);
+  });
+
+  it('a site-verified north stays a trust field', () => {
+    const verified: PlanScene = {
+      ...apt2,
+      north: { bearing_deg: 0, source: 'site_verified', note: null },
+    };
+    const r = planToolCommands(north(30, 'north is 30 degrees'), verified, 'north is 30 degrees');
+    if (!r.ok) throw new Error('set_north');
+    expect(trustChanged(verified, applyPlanCommands(verified, r.commands))).toBe(true);
+    expect(buildProposal(verified, r.commands, r.summary)).toMatchObject({
+      ok: false,
+      kind: 'trust_field',
+    });
+  });
+
+  it('the rule-based reader reads north in degrees and as a side of the drawing', () => {
+    for (const [said, b] of [
+      ['north is 30 degrees', 30],
+      ['set north to 45°', 45],
+      ['North is to the left of the drawing', 270],
+      ['north is at the top', 0],
+      ['the north arrow points right', 90],
+      ['north is on the bottom side of the sheet', 180],
+    ] as const) {
+      const r = parsePlanEdit(said, apt2);
+      expect(r, said).toMatchObject({
+        ok: true,
+        commands: [{ type: 'set_north', north: { bearing_deg: b, source: 'user' } }],
+      });
+    }
+    expect(parsePlanEdit('north is 400 degrees', apt2)).toMatchObject({
+      ok: false,
+      reason: 'North must be 0 to 359 degrees.',
+    });
   });
 });

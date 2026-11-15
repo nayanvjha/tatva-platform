@@ -30,11 +30,29 @@ export interface ExpectedField {
   quote?: string;
 }
 
+/**
+ * BF-031 (D-BF-0317): the beginner fields a v3 case may also expect, read by
+ * `readRequirementsByGrammar`. `stated: true` with `value: null` means the person named the field
+ * without a usable value (a bare "parking"): the reader must leave it empty and ask.
+ */
+export const REQUIREMENT_EVAL_FIELDS = [
+  'parking_cars',
+  'floors',
+  'elder_bedroom_ground',
+  'attached_baths',
+  'plot_area',
+  'vastu_mode',
+  'units',
+] as const;
+export type RequirementEvalField = (typeof REQUIREMENT_EVAL_FIELDS)[number];
+
 export interface BriefCase {
   id: string;
   lang: Lang;
   text: string;
   expected: Record<BriefField, ExpectedField>;
+  /** BF-031: only on the v3 beginner cases. */
+  expected_requirements?: Record<RequirementEvalField, ExpectedField>;
   missing: BriefField[];
   tags: string[];
 }
@@ -123,7 +141,8 @@ export interface EvalSet<C> {
 const EVAL_DIR = join(__dirname, '..', 'eval');
 
 export const SET_FILES = {
-  brief: 'plan-brief-v2.json',
+  // BF-031 (D-BF-0317): v3 is v2 unchanged plus the beginner cases; v1 and v2 stay frozen.
+  brief: 'plan-brief-v3.json',
   edit: 'plan-edit-v1.json',
   injection: 'plan-injection-v1.json',
 } as const;
@@ -164,6 +183,20 @@ export function validateBriefSet(file: string, raw: unknown): EvalSet<BriefCase>
     }
     if (!Array.isArray(c.missing) || c.missing.some((m) => !BRIEF_FIELDS.includes(m)))
       fail(file, id, 'bad missing list');
+    if (c.expected_requirements !== undefined) {
+      const er = c.expected_requirements as Record<string, ExpectedField>;
+      for (const k of Object.keys(er))
+        if (!REQUIREMENT_EVAL_FIELDS.includes(k as RequirementEvalField))
+          fail(file, id, `unknown requirement field ${k}`);
+      for (const f of REQUIREMENT_EVAL_FIELDS) {
+        const e = er[f];
+        if (!e || typeof e.stated !== 'boolean') fail(file, id, `requirement ${f} missing`);
+        if (e.stated && typeof e.quote !== 'string')
+          fail(file, id, `requirement ${f} stated without quote`);
+        if (e.quote && !c.text.toLowerCase().includes(e.quote.toLowerCase()))
+          fail(file, id, `quote for requirement ${f} is not in the text`);
+      }
+    }
   }
   return s;
 }

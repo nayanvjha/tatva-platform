@@ -1,7 +1,9 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { PlanId } from '@tatva/contracts';
 import { planFixtureFromQuery } from '@/components/plan-studio/fixture';
 import { PlanStudio } from '@/components/plan-studio/PlanStudioClient';
+import { planVastuEngine } from '@/components/plan-studio/vastu-engine';
 import { NotAvailable } from '@/components/states/NotAvailable';
 import { NOT_AVAILABLE_COPY, webFlagOn } from '@/lib/web-features';
 
@@ -35,12 +37,27 @@ export default async function PlanStudioPage({
       </NotAvailable>
     );
   }
+  const query = await searchParams;
   // `?fixture=grid-400` opens a test plan in local and test builds only (DS-027, D-DS-033).
-  const fixture = planFixtureFromQuery((await searchParams).fixture, {
+  const fixture = planFixtureFromQuery(query.fixture, {
     APP_ENV: process.env.APP_ENV,
     PLAN_STUDIO: 'on',
   });
   // DS-019: the web has no member sign-in to read the API setting `features.plan_generator_v2`,
   // so the server switch mirrors it here, with the registry default when unset (EC-003).
-  return <PlanStudio fixture={fixture} generatorV2={webFlagOn('plan_generator_v2', process.env)} />;
+  // BF-011: PLAN_STUDIO_SIMPLE=on offers the Simple editing mode (off unless set). It is read
+  // here on the server, so the browser cannot turn Simple mode on by itself.
+  const simple = process.env.PLAN_STUDIO_SIMPLE === 'on';
+  // BF-012: `?open=<plan id>` opens a plan saved in this browser (the examples page's "Start from
+  // this example"). Only an id is in the address, never the person's words; Simple only.
+  const open = PlanId.safeParse(query.open);
+  return (
+    <PlanStudio
+      fixture={fixture}
+      generatorV2={webFlagOn('plan_generator_v2', process.env)}
+      vastuEngine={planVastuEngine({ PLAN_VASTU_ENGINE: process.env.PLAN_VASTU_ENGINE })}
+      simple={simple}
+      openPlanId={simple && open.success ? open.data : null}
+    />
+  );
 }

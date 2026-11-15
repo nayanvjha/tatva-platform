@@ -1,0 +1,151 @@
+import {
+  type HomeRequirements,
+  InterpretResult,
+  type RequirementField,
+  type RequirementPatch,
+  type RequirementQuote,
+  type RequirementValueKey,
+} from '@tatva/contracts';
+import { emptyRequirements, readRequirementsByGrammar } from '@tatva/design';
+import { CONV_COPY, CONV_SUGGESTIONS } from './copy';
+
+/**
+ * BF-021 (D-BF-0213, REVIEW): the rule-based interpreter of the beginner conversation, for first
+ * sentences, later sentences and typed answers alike. It runs in the browser only and makes no
+ * network call (BF-110 later puts a model behind the same `Interpret` interface). It calls BF-031's
+ * `readRequirementsByGrammar(text, context.requirements)`, which builds requirements with
+ * `unquoted: 'unknown'`: a plot the person did not give stays unknown, so the plot question fires;
+ * nothing is ever assumed here. It returns a `requirements` result with a `RequirementPatch` (only
+ * fields read from these words, each with its quote, so `mergeBriefDraft`'s quote gate and
+ * `applyRequirementPatch` both hold) and `reader: 'rule'`, or `not_understood` with the three
+ * home examples from `copy.md` as suggestions when nothing was read.
+ */
+export interface ConversationContext {
+  /** What is known so far (empty requirements before the first sentence). */
+  requirements: HomeRequirements;
+}
+
+export type Interpret = (text: string, context: ConversationContext) => Promise<InterpretResult>;
+
+/** The requirement field each patch value belongs to (as `applyRequirementPatch` reads it). */
+const FIELD_OF: Record<RequirementValueKey, RequirementField> = {
+  home: 'home',
+  plot: 'plot',
+  plot_area: 'plot_area',
+  facing: 'facing',
+  north: 'north',
+  floors: 'floors',
+  floor_programme: 'floors',
+  stair: 'floors',
+  bedrooms: 'bedrooms',
+  bathrooms: 'bathrooms',
+  attached_baths: 'attached_baths',
+  kitchen: 'kitchen',
+  extras: 'extras',
+  priorities: 'priorities',
+  parking_cars: 'parking_cars',
+  elder_bedroom_ground: 'elder_bedroom_ground',
+  vastu_mode: 'vastu_mode',
+  vastu_preferences: 'vastu_mode',
+  units: 'units',
+  budget: 'budget',
+  wishes: 'wishes',
+};
+
+const notUnderstood = (): InterpretResult => ({
+  kind: 'not_understood',
+  reader: 'rule',
+  suggestions: [...CONV_SUGGESTIONS],
+});
+
+export function ruleInterpret(
+  text: string,
+  context: ConversationContext,
+): Promise<InterpretResult> {
+  return Promise.resolve(ruleInterpretNow(text, context));
+}
+
+/** The same read, without the promise (tests and the reply text). */
+export function ruleInterpretNow(text: string, context: ConversationContext): InterpretResult {
+  const before = context.requirements;
+  const after = readRequirementsByGrammar(text, before).requirements;
+  const changed: { field: RequirementField; quote: string }[] = [];
+  for (const [f, src] of Object.entries(after.sources)) {
+    const field = f as RequirementField;
+    if (src?.kind !== 'said') continue;
+    const was = before.sources[field];
+    if (was && JSON.stringify(was) === JSON.stringify(src)) continue;
+    changed.push({ field, quote: src.quote });
+  }
+  // Words kept only as a wish are not a reading: nothing was understood.
+  if (!changed.some((c) => c.field !== 'wishes')) return notUnderstood();
+
+  const fields = new Set(changed.map((c) => c.field));
+  const patch: Record<string, unknown> = {};
+  for (const key of Object.keys(FIELD_OF) as RequirementValueKey[]) {
+    if (!fields.has(FIELD_OF[key])) continue;
+    const v = after[key];
+    if (v !== undefined) patch[key] = v;
+  }
+  const quotes: RequirementQuote[] = changed.slice(0, 20);
+  const parsed = InterpretResult.safeParse({
+    kind: 'requirements',
+    reader: 'rule',
+    patch: { ...patch, quotes },
+    quotes: quotes.map((q) => q.quote),
+  });
+  return parsed.success ? parsed.data : notUnderstood();
+}
+
+/**
+ * The words of Tatva's reply for a result (the turn's `text`; the label is added on screen).
+ * For `requirements` from another caller this is the plain list read from the words; the
+ * conversation itself writes the understanding card's lines instead (BF-021).
+ */
+export function replyText(
+  result: InterpretResult,
+  personText: string,
+  before: HomeRequirements,
+): string {
+  switch (result.kind) {
+    case 'requirements': {
+      const lines =
+        result.reader === 'rule'
+          ? readRequirementsByGrammar(personText, before).understood
+          : result.quotes;
+      return lines.join('\n').slice(0, 2_000);
+    }
+    case 'question':
+      return result.question;
+    case 'refusal':
+      return result.message;
+    case 'not_understood':
+      return CONV_COPY['not_understood.title'];
+    case 'commands':
+      return result.summary;
+    case 'answer':
+      return result.text;
+  }
+}
+
+export const startRequirements = (): HomeRequirements => emptyRequirements();
+
+/**
+ * The fields the words named without a value (a bare "parking", BF-031 D-BF-0312), so the flow can
+ * ask about them. Rule path only; a model reader (BF-110) reports none.
+ */
+export function readPending(text: string, before: HomeRequirements): RequirementField[] {
+  try {
+    return readRequirementsByGrammar(text, before).pending;
+  } catch {
+    return [];
+  }
+}
+
+/** True when a patch carries a value for the asked field (a typed answer must fill it). */
+export function patchFills(patch: RequirementPatch, field: RequirementField): boolean {
+  const keys = (Object.keys(FIELD_OF) as RequirementValueKey[]).filter(
+    (k) => FIELD_OF[k] === field,
+  );
+  return keys.some((k) => patch[k] !== undefined && patch[k] !== null);
+}

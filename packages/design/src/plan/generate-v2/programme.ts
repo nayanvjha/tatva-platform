@@ -1,6 +1,14 @@
 import type { PlanBrief, RoomType } from '@tatva/contracts';
 import { type RoomReq, roomsForBrief, roomTargetArea } from '../generate';
-import { isHabitable, isWet, type PlanRoomKey, ROOM_TABLE } from '../india';
+import {
+  isHabitable,
+  isWet,
+  PARKING_BAY,
+  parkingCarsOf,
+  parkingClearWidth,
+  type PlanRoomKey,
+  ROOM_TABLE,
+} from '../india';
 
 /**
  * The programme (DS-019 sub-task 3): the rooms a brief asks for, with their targets and minimums,
@@ -23,6 +31,8 @@ export interface ProgrammeRoom {
   attachedTo: string | null;
   habitable: boolean;
   wet: boolean;
+  /** BF-044: the elders' bedroom (only present, and true, for that room). */
+  elders?: true;
 }
 
 export interface Programme {
@@ -49,6 +59,8 @@ const ZONE: Record<PlanRoomKey, Zone> = {
   kids_bedroom: 'private',
   study: 'private',
   passage: 'service',
+  // BF-044: public, but laid out as a fixed cell on the road side, never in a band.
+  parking: 'public',
 };
 
 export function buildProgramme(brief: PlanBrief): Programme {
@@ -65,8 +77,26 @@ export function programmeFromRooms(
   brief: PlanBrief,
   zoneOf?: (r: RoomReq) => Zone | null,
 ): Programme {
+  const cars = Math.max(1, parkingCarsOf(brief));
   const rooms: ProgrammeRoom[] = reqs.map((r) => {
     const spec = ROOM_TABLE[r.key];
+    if (r.key === 'parking') {
+      // BF-044: the porch's clear size for its cars (HBC garage minimum, D-BF-0440).
+      const area = parkingClearWidth(cars) * PARKING_BAY.depth_mm;
+      return {
+        id: r.id,
+        key: r.key,
+        name: r.name,
+        type: spec.type,
+        zone: ZONE.parking,
+        target_mm2: area,
+        min_area_mm2: area,
+        min_width_mm: parkingClearWidth(cars),
+        attachedTo: null,
+        habitable: false,
+        wet: false,
+      };
+    }
     return {
       id: r.id,
       key: r.key,
@@ -79,6 +109,7 @@ export function programmeFromRooms(
       attachedTo: r.attachedTo ?? null,
       habitable: isHabitable(spec.type),
       wet: isWet(spec.type),
+      ...(r.elders ? { elders: true as const } : {}),
     };
   });
   const bathOf = new Map<string, ProgrammeRoom>();

@@ -41,8 +41,21 @@ export interface BriefQuotes {
   kitchen?: string;
   vastu?: string;
   budget?: string;
+  /**
+   * BF-031: a bedroom count above the brief's range of 1 to 4 ("5BHK", "six bedrooms"). The brief
+   * keeps its bedrooms; the merge drops this value as out of range, so the person is asked.
+   */
+  bedroomsOutOfRange?: { value: number; quote: string };
   extras: Partial<Record<PlanBrief['extras'][number], string>>;
   priorities: Partial<Record<PlanBrief['priorities'][number], string>>;
+  /** BF-044: parking asked for. `cars` only when the person said the number ("2 car parking");
+   * a bare "parking", "car porch" or "gaadi ke liye jagah" keeps it unknown (never assumed). */
+  parking?: { quote: string; cars: 1 | 2 | null };
+  /** BF-044: attached bathrooms said ("attached bathroom in every bedroom", "2 attached
+   * bathrooms"); `every` when said for every bedroom. */
+  attached?: { quote: string; count: number | null; every: boolean };
+  /** BF-044: the elders' (parents') bedroom said to be downstairs or on the ground floor. */
+  eldersGround?: string;
 }
 
 export interface BriefParse {
@@ -54,8 +67,60 @@ export interface BriefParse {
   quotes: BriefQuotes;
 }
 
-const NUM: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, single: 1, double: 2 };
+const NUM: Record<string, number> = {
+  one: 1,
+  two: 2,
+  three: 3,
+  four: 4,
+  five: 5,
+  six: 6,
+  seven: 7,
+  eight: 8,
+  single: 1,
+  double: 2,
+  // BF-031: Hinglish counts, read only directly before a bedroom word.
+  ek: 1,
+  do: 2,
+  teen: 3,
+  char: 4,
+  chaar: 4,
+  paanch: 5,
+  panch: 5,
+  chhe: 6,
+};
 const n = (s: string) => NUM[s] ?? Number(s);
+
+const BED_COUNT = String.raw`(\d{1,2}|one|two|three|four|five|six|seven|eight|ek|do|teen|char|chaar|paanch|panch|chhe)`;
+const BHK_RE = new RegExp(String.raw`\b${BED_COUNT}\s*-?\s*bhk\b`);
+const BEDROOM_RE = new RegExp(String.raw`\b${BED_COUNT}\s*(?:bed ?rooms?|beds|br|kamra|kamre)\b`);
+const BHK_ALL = new RegExp(BHK_RE.source, 'g');
+const BEDROOM_ALL = new RegExp(BEDROOM_RE.source, 'g');
+
+/**
+ * BF-031: compass words per side in Latin script (English and Hinglish). Devanagari forms ("पूर्व
+ * मुखी") are read by the beginner reader (`readRequirementsByGrammar`) only, so this brief reader's
+ * DS-044 behaviour on Hindi text stays as it was.
+ */
+const SIDE_WORDS: Record<NonNullable<PlanBrief['facing']>, string> = {
+  north: 'north|uttar',
+  east: 'east|purab|poorab|purv|purva',
+  south: 'south|dakshin',
+  west: 'west|paschim|pashchim',
+};
+const SIDE = Object.values(SIDE_WORDS).join('|');
+/** "east facing", "east-facing", "east face", "east side facing", "purab mukhi", "facing east",
+ * "face east". Linear: no nested quantifiers. */
+const FACING_RE = new RegExp(
+  String.raw`\b(${SIDE})(?:[- ]side)?[- ]?(?:facing|face|mukhi)\b|\b(?:facing|face) (${SIDE})\b`,
+);
+const sideOf = (w: string) =>
+  (Object.keys(SIDE_WORDS) as NonNullable<PlanBrief['facing']>[]).find((k) =>
+    new RegExp(String.raw`^(?:${SIDE_WORDS[k]})$`).test(w),
+  )!;
+
+/** BF-031: Vastu said not to be wanted (English and Hinglish), so it is not read as wanted. */
+export const VASTU_OFF_RE =
+  /\b(?:no|without|not) vastu\b|\bvastu (?:is )?(?:not (?:needed|required|wanted|necessary|important)|nahi|nahin|na)\b|\b(?:don'?t|do not|dont) (?:need|want|care about|follow) vastu\b|\bvastu ki (?:koi )?(?:zarurat|zaroorat|jarurat) nahi\b/;
 
 export function parseBrief(text: string, base: PlanBrief = DEFAULT_BRIEF): BriefParse {
   const t = ` ${text.toLowerCase().replace(/[,;]+/g, ' ').replace(/\s+/g, ' ')} `;
@@ -65,14 +130,22 @@ export function parseBrief(text: string, base: PlanBrief = DEFAULT_BRIEF): Brief
   const q = (x: RegExpExecArray) => x[0].trim();
   let m: RegExpExecArray | null;
 
-  if ((m = /\b([1-4])\s*-?\s*bhk\b/.exec(t))) {
-    b.bedrooms = Number(m[1]);
-    quotes.bedrooms = q(m);
-    understood.push(`${b.bedrooms} bedrooms (from ${m[1]}BHK)`);
-  } else if ((m = /\b([1-4]|one|two|three|four)\s*(?:bed ?rooms?|beds|br)\b/.exec(t))) {
-    b.bedrooms = n(m[1]!);
-    quotes.bedrooms = q(m);
-    understood.push(`${b.bedrooms} bedrooms`);
+  // BF-031: Hinglish counts only directly before a bedroom word ("do kamre", "teen bhk"), so the
+  // English "do" is never a number; "kamra" and "kamre" are bedrooms. 5 and more are kept aside.
+  // Two different counts ("2BHK aur 3BHK", "do bedroom, nahi, paanch bedroom") are not read:
+  // the person is asked instead of Tatva picking one.
+  const counts = new Set(
+    [...t.matchAll(BHK_ALL), ...t.matchAll(BEDROOM_ALL)].map((x) => n(x[1]!)).filter((v) => v > 0),
+  );
+  if (counts.size === 1 && ((m = BHK_RE.exec(t)) || (m = BEDROOM_RE.exec(t)))) {
+    const v = n(m[1]!);
+    if (v >= 1 && v <= 4) {
+      b.bedrooms = v;
+      quotes.bedrooms = q(m);
+      understood.push(/bhk/.test(m[0]) ? `${v} bedrooms (from ${m[1]}BHK)` : `${v} bedrooms`);
+    } else if (v >= 5 && v <= 20) {
+      quotes.bedroomsOutOfRange = { value: v, quote: q(m) };
+    }
   }
   if ((m = /\b([1-4]|one|two|three|four)\s*(?:bath ?rooms?|baths|toilets?|washrooms?)\b/.exec(t))) {
     b.bathrooms = n(m[1]!);
@@ -100,8 +173,8 @@ export function parseBrief(text: string, base: PlanBrief = DEFAULT_BRIEF): Brief
       `outer size ${a} by ${c} ${unit === 'm' ? 'm' : 'ft'}${unitRaw ? '' : ' (no unit given: read as ' + (unit === 'm' ? 'metres' : 'feet') + ')'}`,
     );
   }
-  if ((m = /\b(north|east|south|west)[- ]?facing\b|\bfacing (north|east|south|west)\b/.exec(t))) {
-    b.facing = (m[1] ?? m[2]) as PlanBrief['facing'];
+  if ((m = FACING_RE.exec(t))) {
+    b.facing = sideOf(m[1] ?? m[2]!);
     quotes.facing = q(m);
     understood.push(`entrance faces ${b.facing}`);
   }
@@ -124,17 +197,17 @@ export function parseBrief(text: string, base: PlanBrief = DEFAULT_BRIEF): Brief
     quotes.home = q(m);
     understood.push('independent house');
   }
-  if ((m = /\bopen kitchen\b|\bopen[- ]plan kitchen\b/.exec(t))) {
+  if ((m = /\bopen kitchen\b|\bopen[- ]plan kitchen\b|\b(?:khuli|open) rasoi\b/.exec(t))) {
     b.kitchen = 'open';
     quotes.kitchen = q(m);
     understood.push('open kitchen');
   }
   const extras: [RegExp, PlanBrief['extras'][number], string][] = [
     [/\b(pooja|puja|mandir|prayer)\b/, 'pooja', 'pooja room'],
-    [/\b(study|office|work room)\b/, 'study', 'study'],
+    [/\b(study|office|work room|padhai ka kamra)\b/, 'study', 'study'],
     [/\b(utility|wash area|washing area|laundry)\b/, 'utility', 'utility'],
     [/\b(store ?room|store|storage room)\b/, 'store', 'store'],
-    [/\b(balcony|sit-out|sitout)\b/, 'balcony', 'balcony'],
+    [/\b(balcony|balconies|sit-out|sitout)\b/, 'balcony', 'balcony'],
     [/\b(foyer|entrance lobby)\b/, 'foyer', 'foyer'],
   ];
   for (const [re, key, label] of extras) {
@@ -146,10 +219,18 @@ export function parseBrief(text: string, base: PlanBrief = DEFAULT_BRIEF): Brief
     }
   }
   const prios: [RegExp, PlanBrief['priorities'][number], string][] = [
-    [/\b(elders?|parents|grand ?parents|senior)\b/, 'elders', 'elders at home'],
+    [
+      /\b(elders?|parents|grand ?parents|senior|seniors|dadi|nani|dada|nana|maa papa|mummy papa)\b|मम्मी पापा|माता पिता|बुज़ुर्ग|बुजुर्ग/,
+      'elders',
+      'elders at home',
+    ],
     [/\b(kids?|children|child)\b/, 'children', 'children at home'],
     [/\b(work from home|wfh|home office)\b/, 'work_from_home', 'work from home'],
-    [/\b(more storage|lots of storage|storage)\b/, 'storage', 'more storage'],
+    [
+      /\b(more storage|lots of storage|storage|lots of cupboards|wardrobes)\b/,
+      'storage',
+      'more storage',
+    ],
     [/\b(big|large|spacious) (living|hall)\b/, 'large_living', 'large living room'],
     [/\b(big|large|spacious) bedrooms?\b/, 'large_bedrooms', 'large bedrooms'],
   ];
@@ -161,7 +242,70 @@ export function parseBrief(text: string, base: PlanBrief = DEFAULT_BRIEF): Brief
       understood.push(label);
     }
   }
-  if ((m = /\bvastu\b/.exec(t)) && !/\b(no|without|not) vastu\b/.test(t)) {
+  // BF-044 (rule based, never a model): parking, attached bathrooms, parents downstairs.
+  const CAR_N = String.raw`(1|2|one|two|ek|do)`;
+  const carCount = (w: string): 1 | 2 => (/^(1|one|ek)$/.test(w) ? 1 : 2);
+  if (
+    (m = new RegExp(String.raw`\b${CAR_N}[- ]?cars? (?:parking|porch)\b`).exec(t)) ||
+    (m = new RegExp(String.raw`\b(?:parking|car porch|porch|space) for ${CAR_N} cars?\b`).exec(
+      t,
+    )) ||
+    (m = new RegExp(String.raw`\b${CAR_N} (?:gaadi|gaadiyon|gadi|gaadiyan) ke liye jagah\b`).exec(
+      t,
+    ))
+  ) {
+    const cars = carCount(m[1]!);
+    b.parking_cars = cars;
+    quotes.parking = { quote: q(m), cars };
+    understood.push(`parking for ${cars} car${cars === 1 ? '' : 's'}`);
+  } else if ((m = /\b(?:car porch|car parking|parking|gaa?di ke liye jagah)\b/.exec(t))) {
+    quotes.parking = { quote: q(m), cars: null };
+    understood.push('parking (how many cars is not said)');
+  }
+  if (
+    (m =
+      /\battached (?:bath ?rooms?|baths|toilets?|washrooms?) (?:in|with|for) (?:every|each|all(?: the)?) (?:bed ?rooms?|rooms?)\b|\b(?:every|each|all(?: the)?) (?:bed ?rooms?|rooms?) (?:with|has|have|having) (?:an? )?attached (?:bath ?rooms?|baths|toilets?|washrooms?)\b/.exec(
+        t,
+      ))
+  ) {
+    quotes.attached = { quote: q(m), count: null, every: true };
+    understood.push('an attached bathroom in every bedroom');
+  } else if (
+    (m = /\b([1-4]|one|two|three|four) attached (?:bath ?rooms?|baths|toilets?|washrooms?)\b/.exec(
+      t,
+    ))
+  ) {
+    quotes.attached = { quote: q(m), count: n(m[1]!), every: false };
+    understood.push(`${n(m[1]!)} attached bathroom${n(m[1]!) === 1 ? '' : 's'}`);
+  }
+  if (
+    (m =
+      /\b(?:parents'?|elders'?|grand ?parents'?|maa papa ka|mummy papa ka) (?:bed ?room|room|kamra) (?:downstairs|on the ground floor|on ground floor|neeche)\b|\b(?:downstairs|ground floor) (?:bed ?room|room) for (?:the )?(?:parents|elders|grand ?parents)\b/.exec(
+        t,
+      ))
+  ) {
+    quotes.eldersGround = q(m);
+    if (!b.priorities.includes('elders')) {
+      b.priorities.push('elders');
+      quotes.priorities.elders = q(m);
+      understood.push('elders at home');
+    }
+    understood.push("the elders' bedroom on the ground floor");
+  }
+  if (quotes.attached) {
+    // "Every bedroom" counts the bedrooms only when the person said them; a count beyond the
+    // bathrooms raises the bathrooms when they were not said, else stays within them.
+    const want = quotes.attached.every
+      ? quotes.bedrooms
+        ? b.bedrooms
+        : null
+      : quotes.attached.count;
+    if (want !== null) {
+      if (want > b.bathrooms && !quotes.bathrooms) b.bathrooms = Math.min(4, want);
+      b.attached_baths = Math.min(want, b.bedrooms, b.bathrooms);
+    }
+  }
+  if ((m = /\bvastu\b/.exec(t)) && !VASTU_OFF_RE.test(t)) {
     b.vastu = true;
     quotes.vastu = q(m);
     understood.push(
@@ -183,9 +327,7 @@ export function parseBrief(text: string, base: PlanBrief = DEFAULT_BRIEF): Brief
     }
   b.bathrooms = Math.min(4, Math.max(1, b.bathrooms));
   const ignored = (
-    t.match(
-      /\b(garage|parking|lift|staircase|stairs|floors?|storey|basement|terrace|garden|pool)\b/g,
-    ) ?? []
+    t.match(/\b(garage|lift|staircase|stairs|floors?|storey|basement|terrace|garden|pool)\b/g) ?? []
   ).filter((x, i, a) => a.indexOf(x) === i);
   return { brief: b, understood, ignored, quotes };
 }
@@ -559,6 +701,38 @@ export function parsePlanEdit(
         summary: `${surface === 'floor' ? 'Floors' : 'Walls'}: ${mat.label}. Sizes do not change.`,
       };
     }
+  }
+  // BF-191 (D-BF-1918): true north from a number or a side of the drawing the person states.
+  // "north is 30 degrees", "set north to 30°", "north is to the left of the drawing". Never from
+  // the screen or the drawing's top edge unless the person says so; the source is `user`.
+  if (
+    (m =
+      /^(?:set )?(?:the )?north(?: arrow)? (?:is |to |at |points )?(?:at )?(\d+(?:\.\d+)?) ?(?:°|deg|degrees?)(?: clockwise)?(?: from the top)?(?: of the (?:drawing|sheet|plan|page))?$/.exec(
+        t,
+      ))
+  ) {
+    const b = Number(m[1]);
+    if (!(b >= 0 && b < 360)) return { ok: false, reason: 'North must be 0 to 359 degrees.' };
+    return {
+      ok: true,
+      commands: [{ type: 'set_north', north: { bearing_deg: b, source: 'user', note: null } }],
+      summary: `North is ${b} degrees clockwise from the top of the drawing.`,
+    };
+  }
+  if (
+    (m =
+      /^(?:set )?(?:the )?north(?: arrow)? (?:is |points |faces )?(?:to |towards |at |on )?(?:the )?(top|up|right|bottom|down|left)(?: side)?(?: of the (?:drawing|sheet|plan|page))?$/.exec(
+        t,
+      ))
+  ) {
+    const side = m[1]!;
+    const b =
+      side === 'top' || side === 'up' ? 0 : side === 'right' ? 90 : side === 'left' ? 270 : 180;
+    return {
+      ok: true,
+      commands: [{ type: 'set_north', north: { bearing_deg: b, source: 'user', note: null } }],
+      summary: `North is to the ${side === 'up' ? 'top' : side === 'down' ? 'bottom' : side} of the drawing (${b} degrees clockwise from the top).`,
+    };
   }
   if (
     (m =

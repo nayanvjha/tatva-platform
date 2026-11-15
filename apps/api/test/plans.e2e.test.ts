@@ -11,8 +11,11 @@ import {
   applyPlanCommand,
   createBlankPlan,
   downgradePlan,
-  generatePlans,
+  generateHome,
   makeSite,
+  PLAN_GENERATOR_VERSION,
+  regressionCases,
+  nationalRuleSet,
   planLength,
   rectSite,
   provenance,
@@ -205,7 +208,9 @@ describe('plan studio API', () => {
         await request(server())
           .post(`${BASE}/generate`)
           .set(bearer(ho.token))
-          .send({ brief: { ...DEFAULT_BRIEF, bedrooms: 3, bathrooms: 2 } })
+          // BF-043: v1 (the setting's default here) shows no layout with a room under its
+          // minimum, so this asks for v2, the engine `generateHome` defaults to.
+          .send({ brief: { ...DEFAULT_BRIEF, bedrooms: 3, bathrooms: 2 }, engine: 'v2' })
           .expect(200)
       ).body,
     );
@@ -230,6 +235,7 @@ describe('plan studio API', () => {
     );
     expect(refused.variants).toEqual([]);
     expect(refused.refused).toMatch(/need|small/);
+    expect(refused.cannot_fit?.cause).toBe('too_small');
   });
   it('7. saves a plan at the PS-1 limits; the 2.2 MB limit is for plan writes only (DS-002-A)', async () => {
     const scene = atLimits();
@@ -849,7 +855,7 @@ describe('plan-2 (DS-006)', () => {
     expect(list.items.every((p) => !p.title.includes('(A)'))).toBe(true);
   });
 
-  it('27. with the setting off and no engine, v1 answers exactly as before (DS-019)', async () => {
+  it('27. with the setting off and no engine, v1 answers through generateHome (DS-019, BF-043)', async () => {
     await setFlag('features.plan_generator_v2', false);
     h.settings.invalidate();
     const brief = { ...DEFAULT_BRIEF, bedrooms: 2, bathrooms: 2 };
@@ -862,9 +868,18 @@ describe('plan-2 (DS-006)', () => {
           .expect(200)
       ).body,
     );
-    const v1 = generatePlans(brief);
-    if (!v1.ok) throw new Error('fixture');
-    expect(res.variants.map((v) => v.scene)).toEqual(v1.variants.map((v) => v.scene));
+    // BF-043: v1 goes through the same hard check filter; the server answers what the engine's
+    // single entry answers (here every v1 layout has a room under its minimum, so a CannotFit).
+    const v1 = generateHome(brief, null, { engine: 'v1' });
+    if (v1.ok) {
+      expect(res.variants.map((v) => v.scene)).toEqual(v1.options.map((o) => o.scene));
+      expect(res.variants.every((v) => v.scene.origin.generator?.engine === 'v1')).toBe(true);
+    } else {
+      if (!('cannot_fit' in v1)) throw new Error('fixture');
+      expect(res.variants).toEqual([]);
+      expect(res.cannot_fit).toEqual(v1.cannot_fit);
+      expect(res.refused).toBe(`${v1.reason} ${v1.suggestion}`.trim());
+    }
     expect(res.variants.every((v) => v.score === undefined && v.engine === undefined)).toBe(true);
   });
 
@@ -1033,6 +1048,162 @@ describe('plan-2 (DS-006)', () => {
     expect(res.refused).toMatch(
       /^The stair needs about [\d.]+ m² on each floor; .+ Remove a bedroom from the ground floor, or choose a larger plot\.$/,
     );
+  });
+
+  it('33. a national-rule plot over 250 m² returns v2 layouts with no coverage finding (BF-042)', async () => {
+    // 18 m by 24 m (432 m²): national guidance caps coverage below the buildable area, which
+    // BF-040 measured breaking PL-SITE-02 on every layout; the server recomputes the cap itself.
+    const site = {
+      ...rectSite(18_000, 24_000, 'user'),
+      road_edges: [{ edge_index: 0, road_width_mm: planLength(12_000, 'user') }],
+      entrance_edge: 0,
+      rule_set: nationalRuleSet({ front: 3_000, rear: 1_500, side: 1_000 }),
+    };
+    const res = GeneratePlanResult.parse(
+      (
+        await request(server())
+          .post(`${BASE}/generate`)
+          .set(bearer(ho.token))
+          .send({
+            brief: { ...DEFAULT_BRIEF, home: 'independent_house', bedrooms: 4, bathrooms: 4 },
+            site,
+            engine: 'v2',
+          })
+          .expect(200)
+      ).body,
+    );
+    expect(res.refused).toBeNull();
+    expect(res.variants.length).toBeGreaterThanOrEqual(1);
+    for (const v of res.variants)
+      expect(v.findings.filter((f) => f.rule_id === 'PL-SITE-02')).toEqual([]);
+  });
+
+  it('34. every refusal the API can reach carries a cannot_fit with its cause and numbers (BF-043)', async () => {
+    const ask = async (body: Record<string, unknown>) =>
+      GeneratePlanResult.parse(
+        (
+          await request(server())
+            .post(`${BASE}/generate`)
+            .set(bearer(ho.token))
+            .send(body)
+            .expect(200)
+        ).body,
+      );
+    const cases = regressionCases();
+    const pick = (id: string) => cases.find((c) => c.id === id)!;
+    const expectCause = async (body: Record<string, unknown>, cause: string) => {
+      const res = await ask(body);
+      expect(res.variants).toEqual([]);
+      expect(res.cannot_fit?.cause, JSON.stringify(res)).toBe(cause);
+      expect(Object.values(res.cannot_fit!.numbers).every(Number.isFinite)).toBe(true);
+      // Plain words: no rule ids, no severity words.
+      expect(res.refused).not.toMatch(/\b(RM|PL)-[A-Z0-9-]+|\berror\b|\bwarning\b/);
+      return res;
+    };
+    // too_small: the rooms need more than the outer size gives.
+    const small = await expectCause(
+      {
+        brief: {
+          ...DEFAULT_BRIEF,
+          bedrooms: 4,
+          bathrooms: 4,
+          plot_width_mm: 6_000,
+          plot_depth_mm: 7_000,
+        },
+        engine: 'v2',
+      },
+      'too_small',
+    );
+    expect(small.cannot_fit!.numbers.available_mm2).toBe(6_000 * 7_000);
+    // rule_cap: national coverage on a 20 x 30 ft plot.
+    const cap = pick('impossible-4bhk-20x30');
+    await expectCause({ brief: cap.brief, site: cap.site, engine: 'v2' }, 'rule_cap');
+    // too_narrow: under 2 m between the side setbacks.
+    const narrow = pick('impossible-too-narrow-12ft');
+    await expectCause({ brief: narrow.brief, site: narrow.site, engine: 'v2' }, 'too_narrow');
+    // shape_unsupported: two floors on an L-shaped plot.
+    const l = pick('irregular-l-g1');
+    await expectCause({ brief: l.brief, site: l.site }, 'shape_unsupported');
+    // stair_no_space: three floors where the stair hall does not fit beside the rooms.
+    const stair = pick('floors-30x50-g2-east');
+    await expectCause({ brief: stair.brief, site: stair.site }, 'stair_no_space');
+    // too_small after the search: every candidate had a room under its minimum.
+    const minimum = pick('rooms-2bhk-study');
+    const m = await expectCause(
+      { brief: minimum.brief, site: minimum.site, engine: 'v2' },
+      'too_small',
+    );
+    expect(m.cannot_fit!.numbers.candidates_removed).toBeGreaterThan(0);
+  });
+
+  it('35. every generated scene carries the generator stamp; the server sets it (BF-043)', async () => {
+    const res = GeneratePlanResult.parse(
+      (
+        await request(server())
+          .post(`${BASE}/generate`)
+          .set(bearer(ho.token))
+          .send({
+            brief: { ...DEFAULT_BRIEF, plot_width_mm: 11_000, plot_depth_mm: 14_000 },
+            engine: 'v2',
+          })
+          .expect(200)
+      ).body,
+    );
+    expect(res.variants.length).toBeGreaterThan(0);
+    for (const v of res.variants) {
+      expect(v.scene.origin.generator).toEqual({ engine: 'v2', version: PLAN_GENERATOR_VERSION });
+      expect(
+        v.findings.some((f) => /^RM-0[124]$/.test(f.rule_id) && f.basis === 'regulation'),
+      ).toBe(false);
+    }
+    // An unknown stamp key from a client is refused by the strict contract.
+    const scene = res.variants[0]!.scene;
+    const bad = await create({
+      ...scene,
+      origin: { ...scene.origin, generator: { engine: 'v2', version: '2.1.0', model: 'x' } },
+    });
+    expect(bad.status).toBe(400);
+  });
+
+  it('36. a brief with parking_cars: 1 returns options with a car porch, or a too-narrow refusal (BF-044)', async () => {
+    const ask = async (body: Record<string, unknown>) =>
+      GeneratePlanResult.parse(
+        (
+          await request(server())
+            .post(`${BASE}/generate`)
+            .set(bearer(ho.token))
+            .send(body)
+            .expect(200)
+        ).body,
+      );
+    const cases = regressionCases();
+    const wide = cases.find((c) => c.id === 'parking-1car-40x60-north')!;
+    expect(wide.brief.parking_cars).toBe(1);
+    const res = await ask({ brief: wide.brief, site: wide.site });
+    expect(res.refused).toBeNull();
+    expect(res.variants.length).toBeGreaterThanOrEqual(1);
+    for (const v of res.variants) {
+      const porch = v.scene.rooms.find((r) => r.id === 'parking');
+      expect(porch?.name).toBe('Car porch');
+      expect(
+        v.scene.openings.some(
+          (o) => o.kind === 'opening' && o.swing === 'none' && o.width_mm >= 2_750,
+        ),
+      ).toBe(true);
+    }
+    // The 15 ft frontage: too narrow, with the numbers worked out on the server.
+    const narrow = cases.find((c) => c.id === 'impossible-parking-15ft')!;
+    const no = await ask({ brief: narrow.brief, site: narrow.site });
+    expect(no.variants).toEqual([]);
+    expect(no.cannot_fit?.cause).toBe('too_narrow');
+    expect(no.cannot_fit!.numbers.bay_width_mm).toBe(2_750);
+    expect(no.refused).toMatch(/A car needs about 9 ft of width at the road side/);
+    // Attached bathrooms over the bathrooms are refused by the contract.
+    await request(server())
+      .post(`${BASE}/generate`)
+      .set(bearer(ho.token))
+      .send({ brief: { ...DEFAULT_BRIEF, bathrooms: 1, attached_baths: 2 } })
+      .expect(400);
   });
 
   it('14. a stored row that parses as neither version is a 500 that leaks no scene content', async () => {

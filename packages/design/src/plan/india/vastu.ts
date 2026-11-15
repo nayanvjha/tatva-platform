@@ -1,4 +1,5 @@
 import type { PlanBrief, PlanScene, RoomType } from '@tatva/contracts';
+import { VASTU_ID_TO_LEGACY } from '../vastu/rules/default';
 
 /**
  * DS-051 sub-task 6 and 7: the Vastu preference set (spec §7.1 PL-VASTU), moved here from
@@ -87,7 +88,8 @@ export const VASTU_FACING_NOTE = 'Set which way the entrance faces to see Vastu 
 export const VASTU_PREFERENCE_NOTE =
   'Vastu is a preference, not a building rule. Tatva never guesses which way your home faces.';
 
-/** Words a Vastu message must never use (DS-051 sub-task 8). */
+/** Words a Vastu message must never use (DS-051 sub-task 8; BF-191 adds "100%", "compliant",
+ * "guaranteed", "dosh", "bad luck" from spec `10` section 3, D-BF-1919). */
 export const VASTU_BANNED_WORDS: readonly string[] = [
   'violation',
   'violates',
@@ -97,17 +99,46 @@ export const VASTU_BANNED_WORDS: readonly string[] = [
   'required',
   'requires',
   'mandatory',
+  '100%',
+  'compliant',
+  'guaranteed',
+  'dosh',
+  'bad luck',
 ];
 
-/** True when the text uses none of the banned words (whole words, any case). */
+/**
+ * One matcher per banned entry. A word boundary is used only next to a letter or digit (a `\b`
+ * after "%" never matches, so "100%" would slip through), and the words of a multi-word entry may
+ * be split by any run of spaces or hyphens ("bad luck", "bad-luck").
+ */
+function bannedMatcher(entry: string): RegExp {
+  const words = entry
+    .toLowerCase()
+    .split(/\s+/)
+    .map((w) => w.replace(/[.*+?^${}()|[\]\\-]/g, '\\$&'));
+  const body = words.join('[\\s-]+');
+  const start = /^\w/.test(entry) ? '(?<![\\w])' : '';
+  const end = /\w$/.test(entry) ? '(?![\\w])' : '';
+  return new RegExp(`${start}${body}${end}`, 'i');
+}
+
+const BANNED_MATCHERS: readonly RegExp[] = VASTU_BANNED_WORDS.map(bannedMatcher);
+
+/** True when the text uses none of the banned words (whole words, any case, multi-word entries
+ * and "100%" included). */
 export function vastuWordingOk(text: string): boolean {
-  const t = text.toLowerCase();
-  return VASTU_BANNED_WORDS.every((w) => !new RegExp(`\\b${w.replace('-', '\\-')}\\b`).test(t));
+  return BANNED_MATCHERS.every((re) => !re.test(text));
+}
+
+/** The banned entries a text uses (for test messages); empty when the text passes. */
+export function vastuBannedIn(text: string): string[] {
+  return VASTU_BANNED_WORDS.filter((_, i) => BANNED_MATCHERS[i]!.test(text));
 }
 
 /**
  * The preferences switched on for a brief: none when Vastu is off; otherwise the default set,
- * narrowed to `vastu_preferences` when the person chose. Unknown ids are ignored.
+ * narrowed to `vastu_preferences` when the person chose. Unknown ids are ignored. BF-191: the
+ * engine v2 ids of the three defaults (VR-ROOM-05, 02, 07) read as their old ids.
  */
 export function activeVastuPreferences(
   brief: Pick<PlanBrief, 'vastu' | 'vastu_preferences'> | null | undefined,
@@ -116,7 +147,7 @@ export function activeVastuPreferences(
   if (!brief?.vastu) return [];
   const chosen = brief.vastu_preferences;
   if (!chosen) return set.preferences;
-  const on = new Set(chosen);
+  const on = new Set(chosen.map((id) => VASTU_ID_TO_LEGACY[id] ?? id));
   return set.preferences.filter((p) => on.has(p.id));
 }
 

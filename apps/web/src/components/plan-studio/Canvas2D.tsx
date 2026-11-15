@@ -88,6 +88,7 @@ import {
   zoomAboutCentre,
 } from './touch';
 import { PAN_HINT_KEY, readFlag, writeFlag } from './prefs';
+import { OpenSpaceShape } from './canvas/OpenSpace';
 import { SiteShapes } from './canvas/SiteLayer';
 import styles from './studio.module.css';
 import { WORK_POINT_LABEL, type WetDrawing } from './wet-overlay';
@@ -1848,7 +1849,11 @@ export function Canvas2D(props: CanvasProps) {
       >
         <Backdrop view={view} gridMm={gridMm} sw={sw} id={patternId} />
         {plan.site && props.showSite !== false ? (
-          <SiteShapes site={plan.site} units={units} fontMm={fontMm} />
+          <>
+            <SiteShapes site={plan.site} units={units} fontMm={fontMm} />
+            {/* BF-042: the open space the house leaves, on the Site layer only. */}
+            <OpenSpaceShape plan={plan} units={units} fontMm={fontMm} />
+          </>
         ) : null}
         <StaticLayer
           plan={plan}

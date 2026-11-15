@@ -1,0 +1,5006 @@
+{
+  "set": "plan-regression-v1",
+  "label": "synthetic plots and families: test inputs, not market statistics and not local rules",
+  "run_date": "2026-11-14",
+  "runtime_note": "Runtimes are machine-specific: measured in Node on the laptop that ran the script.",
+  "vastu_note": "Vastu modes: until BF-192 adds them, \"follow\" and \"where practical\" both run as Vastu on, so their results are the same.",
+  "cases": 139,
+  "results": [
+    {
+      "id": "small-20x30-north",
+      "group": "small",
+      "tags": ["orientation"],
+      "description": "1BHK, 1 bath on a 20 x 30 ft (6.1 x 9.15 m) plot, road and entrance north, facing north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "20 x 30 ft (6.1 x 9.15 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "1BHK, 1 bath",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "rule_cap"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "These rooms need at least about 46.3 m² at their minimum sizes, and this plot allows about 36.3 m² on one floor (the 65 per cent coverage limit). Screening only: confirm with your local authority. Choose a plot of at least about 75 m².",
+      "cause": "rule_cap",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 0.4,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
+    },
+    {
+      "id": "small-20x30-east",
+      "group": "small",
+      "tags": ["orientation"],
+      "description": "1BHK, 1 bath on a 20 x 30 ft (6.1 x 9.15 m) plot, road and entrance east, facing east (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "20 x 30 ft (6.1 x 9.15 m)",
+        "shape": "rectangle",
+        "road": "east",
+        "rooms": "1BHK, 1 bath",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "too_small"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "These rooms need at least about 50.2 m² at their minimum sizes, and this plot allows about 32.9 m² on one floor (the buildable area after setbacks). Screening only: confirm with your local authority. Choose a plot of at least about 90 m².",
+      "cause": "too_small",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 0.3,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
+    },
+    {
+      "id": "small-20x30-south",
+      "group": "small",
+      "tags": ["orientation"],
+      "description": "1BHK, 1 bath on a 20 x 30 ft (6.1 x 9.15 m) plot, road and entrance south, facing south (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "20 x 30 ft (6.1 x 9.15 m)",
+        "shape": "rectangle",
+        "road": "south",
+        "rooms": "1BHK, 1 bath",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "rule_cap"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "These rooms need at least about 46.3 m² at their minimum sizes, and this plot allows about 36.3 m² on one floor (the 65 per cent coverage limit). Screening only: confirm with your local authority. Choose a plot of at least about 75 m².",
+      "cause": "rule_cap",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 0.3,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
+    },
+    {
+      "id": "small-20x30-west",
+      "group": "small",
+      "tags": ["orientation"],
+      "description": "1BHK, 1 bath on a 20 x 30 ft (6.1 x 9.15 m) plot, road and entrance west, facing west (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "20 x 30 ft (6.1 x 9.15 m)",
+        "shape": "rectangle",
+        "road": "west",
+        "rooms": "1BHK, 1 bath",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "too_small"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "These rooms need at least about 50.2 m² at their minimum sizes, and this plot allows about 32.9 m² on one floor (the buildable area after setbacks). Screening only: confirm with your local authority. Choose a plot of at least about 90 m².",
+      "cause": "too_small",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 0.3,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
+    },
+    {
+      "id": "small-20x40-north",
+      "group": "small",
+      "tags": ["orientation"],
+      "description": "1BHK, 1 bath on a 20 x 40 ft (6.1 x 12.2 m) plot, road and entrance north, facing north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "20 x 40 ft (6.1 x 12.2 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "1BHK, 1 bath",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "rule_cap"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "These rooms need at least about 51.1 m² at their minimum sizes, and this plot allows about 48.4 m² on one floor (the 65 per cent coverage limit). Screening only: confirm with your local authority. Choose a plot of at least about 83 m².",
+      "cause": "rule_cap",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 0.9,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
+    },
+    {
+      "id": "small-20x40-east",
+      "group": "small",
+      "tags": ["orientation"],
+      "description": "1BHK, 1 bath on a 20 x 40 ft (6.1 x 12.2 m) plot, road and entrance east, facing east (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "20 x 40 ft (6.1 x 12.2 m)",
+        "shape": "rectangle",
+        "road": "east",
+        "rooms": "1BHK, 1 bath",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "rule_cap"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "These rooms need at least about 53.4 m² at their minimum sizes, and this plot allows about 48.4 m² on one floor (the 65 per cent coverage limit). Screening only: confirm with your local authority. Choose a plot of at least about 87 m².",
+      "cause": "rule_cap",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 0.3,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
+    },
+    {
+      "id": "small-20x40-south",
+      "group": "small",
+      "tags": ["orientation"],
+      "description": "1BHK, 1 bath on a 20 x 40 ft (6.1 x 12.2 m) plot, road and entrance south, facing south (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "20 x 40 ft (6.1 x 12.2 m)",
+        "shape": "rectangle",
+        "road": "south",
+        "rooms": "1BHK, 1 bath",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "rule_cap"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "These rooms need at least about 51.1 m² at their minimum sizes, and this plot allows about 48.4 m² on one floor (the 65 per cent coverage limit). Screening only: confirm with your local authority. Choose a plot of at least about 83 m².",
+      "cause": "rule_cap",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 0.3,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
+    },
+    {
+      "id": "small-20x40-west",
+      "group": "small",
+      "tags": ["orientation"],
+      "description": "1BHK, 1 bath on a 20 x 40 ft (6.1 x 12.2 m) plot, road and entrance west, facing west (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "20 x 40 ft (6.1 x 12.2 m)",
+        "shape": "rectangle",
+        "road": "west",
+        "rooms": "1BHK, 1 bath",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "rule_cap"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "These rooms need at least about 53.4 m² at their minimum sizes, and this plot allows about 48.4 m² on one floor (the 65 per cent coverage limit). Screening only: confirm with your local authority. Choose a plot of at least about 87 m².",
+      "cause": "rule_cap",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 0.4,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
+    },
+    {
+      "id": "small-25x30-north",
+      "group": "small",
+      "tags": ["orientation"],
+      "description": "1BHK, 1 bath on a 25 x 30 ft (7.6 x 9.15 m) plot, road and entrance north, facing north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "25 x 30 ft (7.6 x 9.15 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "1BHK, 1 bath",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "rule_cap"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "These rooms need at least about 47.8 m² at their minimum sizes, and this plot allows about 45.2 m² on one floor (the 65 per cent coverage limit). Screening only: confirm with your local authority. Choose a plot of at least about 78 m².",
+      "cause": "rule_cap",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 0.4,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
+    },
+    {
+      "id": "small-25x30-east",
+      "group": "small",
+      "tags": ["orientation"],
+      "description": "1BHK, 1 bath on a 25 x 30 ft (7.6 x 9.15 m) plot, road and entrance east, facing east (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "25 x 30 ft (7.6 x 9.15 m)",
+        "shape": "rectangle",
+        "road": "east",
+        "rooms": "1BHK, 1 bath",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "rule_cap"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "These rooms need at least about 50.2 m² at their minimum sizes, and this plot allows about 45.2 m² on one floor (the 65 per cent coverage limit). Screening only: confirm with your local authority. Choose a plot of at least about 82 m².",
+      "cause": "rule_cap",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 0.3,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
+    },
+    {
+      "id": "small-25x30-south",
+      "group": "small",
+      "tags": ["orientation"],
+      "description": "1BHK, 1 bath on a 25 x 30 ft (7.6 x 9.15 m) plot, road and entrance south, facing south (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "25 x 30 ft (7.6 x 9.15 m)",
+        "shape": "rectangle",
+        "road": "south",
+        "rooms": "1BHK, 1 bath",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "rule_cap"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "These rooms need at least about 47.8 m² at their minimum sizes, and this plot allows about 45.2 m² on one floor (the 65 per cent coverage limit). Screening only: confirm with your local authority. Choose a plot of at least about 78 m².",
+      "cause": "rule_cap",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 0.2,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
+    },
+    {
+      "id": "small-25x30-west",
+      "group": "small",
+      "tags": ["orientation"],
+      "description": "1BHK, 1 bath on a 25 x 30 ft (7.6 x 9.15 m) plot, road and entrance west, facing west (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "25 x 30 ft (7.6 x 9.15 m)",
+        "shape": "rectangle",
+        "road": "west",
+        "rooms": "1BHK, 1 bath",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "rule_cap"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "These rooms need at least about 50.2 m² at their minimum sizes, and this plot allows about 45.2 m² on one floor (the 65 per cent coverage limit). Screening only: confirm with your local authority. Choose a plot of at least about 82 m².",
+      "cause": "rule_cap",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 0.3,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
+    },
+    {
+      "id": "medium-30x40-north",
+      "group": "medium",
+      "tags": ["orientation"],
+      "description": "2BHK, 2 baths on a 30 x 40 ft (9.15 x 12.2 m) plot, road and entrance north, facing north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 40 ft (9.15 x 12.2 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "2BHK, 2 baths",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": null,
+      "outcome": "options",
+      "options": 1,
+      "hard_per_option": [0],
+      "hard_rules": [],
+      "scores": [87],
+      "refusal": null,
+      "cause": null,
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 105.2,
+      "before": {
+        "options": 3,
+        "with_hard": 3
+      }
+    },
+    {
+      "id": "medium-30x40-east",
+      "group": "medium",
+      "tags": ["orientation"],
+      "description": "2BHK, 2 baths on a 30 x 40 ft (9.15 x 12.2 m) plot, road and entrance east, facing east (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 40 ft (9.15 x 12.2 m)",
+        "shape": "rectangle",
+        "road": "east",
+        "rooms": "2BHK, 2 baths",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "too_narrow"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "From the entrance side the house can be about 6.42 m deep, and Tatva's layouts need about 8.85 m for the front rooms, the kitchen and services, a passage and the bedrooms one behind the other. Ask for 1 bedroom instead of 2.",
+      "cause": "too_narrow",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 18.9,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
+    },
+    {
+      "id": "medium-30x40-south",
+      "group": "medium",
+      "tags": ["orientation"],
+      "description": "2BHK, 2 baths on a 30 x 40 ft (9.15 x 12.2 m) plot, road and entrance south, facing south (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 40 ft (9.15 x 12.2 m)",
+        "shape": "rectangle",
+        "road": "south",
+        "rooms": "2BHK, 2 baths",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": null,
+      "outcome": "options",
+      "options": 1,
+      "hard_per_option": [0],
+      "hard_rules": [],
+      "scores": [87],
+      "refusal": null,
+      "cause": null,
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 101.1,
+      "before": {
+        "options": 3,
+        "with_hard": 3
+      }
+    },
+    {
+      "id": "medium-30x40-west",
+      "group": "medium",
+      "tags": ["orientation"],
+      "description": "2BHK, 2 baths on a 30 x 40 ft (9.15 x 12.2 m) plot, road and entrance west, facing west (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 40 ft (9.15 x 12.2 m)",
+        "shape": "rectangle",
+        "road": "west",
+        "rooms": "2BHK, 2 baths",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "too_narrow"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "From the entrance side the house can be about 6.42 m deep, and Tatva's layouts need about 8.85 m for the front rooms, the kitchen and services, a passage and the bedrooms one behind the other. Ask for 1 bedroom instead of 2.",
+      "cause": "too_narrow",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 17.4,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
+    },
+    {
+      "id": "medium-30x50-north",
+      "group": "medium",
+      "tags": ["orientation"],
+      "description": "2BHK, 2 baths on a 30 x 50 ft (9.15 x 15.25 m) plot, road and entrance north, facing north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 50 ft (9.15 x 15.25 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "2BHK, 2 baths",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": null,
+      "outcome": "options",
+      "options": 2,
+      "hard_per_option": [0, 0],
+      "hard_rules": [],
+      "scores": [87, 88],
+      "refusal": null,
+      "cause": null,
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 66.8,
+      "before": {
+        "options": 3,
+        "with_hard": 3
+      }
+    },
+    {
+      "id": "medium-30x50-east",
+      "group": "medium",
+      "tags": ["orientation"],
+      "description": "2BHK, 2 baths on a 30 x 50 ft (9.15 x 15.25 m) plot, road and entrance east, facing east (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 50 ft (9.15 x 15.25 m)",
+        "shape": "rectangle",
+        "road": "east",
+        "rooms": "2BHK, 2 baths",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "too_narrow"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "From the entrance side the house can be about 6.42 m deep, and Tatva's layouts need about 8.85 m for the front rooms, the kitchen and services, a passage and the bedrooms one behind the other. Ask for 1 bedroom instead of 2.",
+      "cause": "too_narrow",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 20.3,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
+    },
+    {
+      "id": "medium-30x50-south",
+      "group": "medium",
+      "tags": ["orientation"],
+      "description": "2BHK, 2 baths on a 30 x 50 ft (9.15 x 15.25 m) plot, road and entrance south, facing south (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 50 ft (9.15 x 15.25 m)",
+        "shape": "rectangle",
+        "road": "south",
+        "rooms": "2BHK, 2 baths",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": null,
+      "outcome": "options",
+      "options": 2,
+      "hard_per_option": [0, 0],
+      "hard_rules": [],
+      "scores": [87, 87],
+      "refusal": null,
+      "cause": null,
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 90,
+      "before": {
+        "options": 3,
+        "with_hard": 3
+      }
+    },
+    {
+      "id": "medium-30x50-west",
+      "group": "medium",
+      "tags": ["orientation"],
+      "description": "2BHK, 2 baths on a 30 x 50 ft (9.15 x 15.25 m) plot, road and entrance west, facing west (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 50 ft (9.15 x 15.25 m)",
+        "shape": "rectangle",
+        "road": "west",
+        "rooms": "2BHK, 2 baths",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "too_narrow"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "From the entrance side the house can be about 6.42 m deep, and Tatva's layouts need about 8.85 m for the front rooms, the kitchen and services, a passage and the bedrooms one behind the other. Ask for 1 bedroom instead of 2.",
+      "cause": "too_narrow",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 24.1,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
+    },
+    {
+      "id": "medium-35x50-north",
+      "group": "medium",
+      "tags": ["orientation"],
+      "description": "2BHK, 2 baths on a 35 x 50 ft (10.65 x 15.25 m) plot, road and entrance north, facing north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "35 x 50 ft (10.65 x 15.25 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "2BHK, 2 baths",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": null,
+      "outcome": "options",
+      "options": 2,
+      "hard_per_option": [0, 0],
+      "hard_rules": [],
+      "scores": [84, 88],
+      "refusal": null,
+      "cause": null,
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 131.9,
+      "before": {
+        "options": 3,
+        "with_hard": 3
+      }
+    },
+    {
+      "id": "medium-35x50-east",
+      "group": "medium",
+      "tags": ["orientation"],
+      "description": "2BHK, 2 baths on a 35 x 50 ft (10.65 x 15.25 m) plot, road and entrance east, facing east (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "35 x 50 ft (10.65 x 15.25 m)",
+        "shape": "rectangle",
+        "road": "east",
+        "rooms": "2BHK, 2 baths",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "too_narrow"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "From the entrance side the house can be about 5.92 m deep, and Tatva's layouts need about 8.85 m for the front rooms, the kitchen and services, a passage and the bedrooms one behind the other. Ask for 1 bedroom instead of 2.",
+      "cause": "too_narrow",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 13.8,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
+    },
+    {
+      "id": "medium-35x50-south",
+      "group": "medium",
+      "tags": ["orientation"],
+      "description": "2BHK, 2 baths on a 35 x 50 ft (10.65 x 15.25 m) plot, road and entrance south, facing south (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "35 x 50 ft (10.65 x 15.25 m)",
+        "shape": "rectangle",
+        "road": "south",
+        "rooms": "2BHK, 2 baths",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": null,
+      "outcome": "options",
+      "options": 2,
+      "hard_per_option": [0, 0],
+      "hard_rules": [],
+      "scores": [84, 88],
+      "refusal": null,
+      "cause": null,
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 130.1,
+      "before": {
+        "options": 3,
+        "with_hard": 3
+      }
+    },
+    {
+      "id": "medium-35x50-west",
+      "group": "medium",
+      "tags": ["orientation"],
+      "description": "2BHK, 2 baths on a 35 x 50 ft (10.65 x 15.25 m) plot, road and entrance west, facing west (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "35 x 50 ft (10.65 x 15.25 m)",
+        "shape": "rectangle",
+        "road": "west",
+        "rooms": "2BHK, 2 baths",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "too_narrow"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "From the entrance side the house can be about 5.92 m deep, and Tatva's layouts need about 8.85 m for the front rooms, the kitchen and services, a passage and the bedrooms one behind the other. Ask for 1 bedroom instead of 2.",
+      "cause": "too_narrow",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 16.2,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
+    },
+    {
+      "id": "large-40x60-north",
+      "group": "large",
+      "tags": ["orientation"],
+      "description": "3BHK, 2 baths on a 40 x 60 ft (12.2 x 18.3 m) plot, road and entrance north, facing north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "40 x 60 ft (12.2 x 18.3 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "3BHK, 2 baths",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": null,
+      "outcome": "options",
+      "options": 3,
+      "hard_per_option": [0, 0, 0],
+      "hard_rules": [],
+      "scores": [89, 82, 88],
+      "refusal": null,
+      "cause": null,
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 91,
+      "before": {
+        "options": 3,
+        "with_hard": 2
+      }
+    },
+    {
+      "id": "large-40x60-east",
+      "group": "large",
+      "tags": ["orientation"],
+      "description": "3BHK, 2 baths on a 40 x 60 ft (12.2 x 18.3 m) plot, road and entrance east, facing east (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "40 x 60 ft (12.2 x 18.3 m)",
+        "shape": "rectangle",
+        "road": "east",
+        "rooms": "3BHK, 2 baths",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": null,
+      "outcome": "options",
+      "options": 1,
+      "hard_per_option": [0],
+      "hard_rules": [],
+      "scores": [89],
+      "refusal": null,
+      "cause": null,
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 47.6,
+      "before": {
+        "options": 1,
+        "with_hard": 1
+      }
+    },
+    {
+      "id": "large-40x60-south",
+      "group": "large",
+      "tags": ["orientation"],
+      "description": "3BHK, 2 baths on a 40 x 60 ft (12.2 x 18.3 m) plot, road and entrance south, facing south (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "40 x 60 ft (12.2 x 18.3 m)",
+        "shape": "rectangle",
+        "road": "south",
+        "rooms": "3BHK, 2 baths",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": null,
+      "outcome": "options",
+      "options": 3,
+      "hard_per_option": [0, 0, 0],
+      "hard_rules": [],
+      "scores": [88, 82, 88],
+      "refusal": null,
+      "cause": null,
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 77.9,
+      "before": {
+        "options": 3,
+        "with_hard": 1
+      }
+    },
+    {
+      "id": "large-40x60-west",
+      "group": "large",
+      "tags": ["orientation"],
+      "description": "3BHK, 2 baths on a 40 x 60 ft (12.2 x 18.3 m) plot, road and entrance west, facing west (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "40 x 60 ft (12.2 x 18.3 m)",
+        "shape": "rectangle",
+        "road": "west",
+        "rooms": "3BHK, 2 baths",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": null,
+      "outcome": "options",
+      "options": 1,
+      "hard_per_option": [0],
+      "hard_rules": [],
+      "scores": [89],
+      "refusal": null,
+      "cause": null,
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 42.2,
+      "before": {
+        "options": 1,
+        "with_hard": 1
+      }
+    },
+    {
+      "id": "large-50x80-north",
+      "group": "large",
+      "tags": ["orientation"],
+      "description": "3BHK, 2 baths on a 50 x 80 ft (15.25 x 24.4 m) plot, road and entrance north, facing north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "50 x 80 ft (15.25 x 24.4 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "3BHK, 2 baths",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": null,
+      "outcome": "options",
+      "options": 3,
+      "hard_per_option": [0, 0, 0],
+      "hard_rules": [],
+      "scores": [87, 83, 87],
+      "refusal": null,
+      "cause": null,
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 82.5,
+      "before": {
+        "options": 3,
+        "with_hard": 2
+      }
+    },
+    {
+      "id": "large-50x80-east",
+      "group": "large",
+      "tags": ["orientation"],
+      "description": "3BHK, 2 baths on a 50 x 80 ft (15.25 x 24.4 m) plot, road and entrance east, facing east (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "50 x 80 ft (15.25 x 24.4 m)",
+        "shape": "rectangle",
+        "road": "east",
+        "rooms": "3BHK, 2 baths",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": null,
+      "outcome": "options",
+      "options": 2,
+      "hard_per_option": [0, 0],
+      "hard_rules": [],
+      "scores": [87, 76],
+      "refusal": null,
+      "cause": null,
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 52.5,
+      "before": {
+        "options": 2,
+        "with_hard": 1
+      }
+    },
+    {
+      "id": "large-50x80-south",
+      "group": "large",
+      "tags": ["orientation"],
+      "description": "3BHK, 2 baths on a 50 x 80 ft (15.25 x 24.4 m) plot, road and entrance south, facing south (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "50 x 80 ft (15.25 x 24.4 m)",
+        "shape": "rectangle",
+        "road": "south",
+        "rooms": "3BHK, 2 baths",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": null,
+      "outcome": "options",
+      "options": 3,
+      "hard_per_option": [0, 0, 0],
+      "hard_rules": [],
+      "scores": [86, 84, 88],
+      "refusal": null,
+      "cause": null,
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 95,
+      "before": {
+        "options": 3,
+        "with_hard": 1
+      }
+    },
+    {
+      "id": "large-50x80-west",
+      "group": "large",
+      "tags": ["orientation"],
+      "description": "3BHK, 2 baths on a 50 x 80 ft (15.25 x 24.4 m) plot, road and entrance west, facing west (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "50 x 80 ft (15.25 x 24.4 m)",
+        "shape": "rectangle",
+        "road": "west",
+        "rooms": "3BHK, 2 baths",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": null,
+      "outcome": "options",
+      "options": 2,
+      "hard_per_option": [0, 0],
+      "hard_rules": [],
+      "scores": [87, 76],
+      "refusal": null,
+      "cause": null,
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 44.4,
+      "before": {
+        "options": 2,
+        "with_hard": 1
+      }
+    },
+    {
+      "id": "large-60x90-north",
+      "group": "large",
+      "tags": ["orientation"],
+      "description": "3BHK, 2 baths on a 60 x 90 ft (18.3 x 27.45 m) plot, road and entrance north, facing north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "60 x 90 ft (18.3 x 27.45 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "3BHK, 2 baths",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": null,
+      "outcome": "options",
+      "options": 3,
+      "hard_per_option": [0, 0, 0],
+      "hard_rules": [],
+      "scores": [87, 87, 86],
+      "refusal": null,
+      "cause": null,
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 76.3,
+      "before": {
+        "options": 3,
+        "with_hard": 1
+      }
+    },
+    {
+      "id": "large-60x90-east",
+      "group": "large",
+      "tags": ["orientation"],
+      "description": "3BHK, 2 baths on a 60 x 90 ft (18.3 x 27.45 m) plot, road and entrance east, facing east (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "60 x 90 ft (18.3 x 27.45 m)",
+        "shape": "rectangle",
+        "road": "east",
+        "rooms": "3BHK, 2 baths",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": null,
+      "outcome": "options",
+      "options": 2,
+      "hard_per_option": [0, 0],
+      "hard_rules": [],
+      "scores": [86, 78],
+      "refusal": null,
+      "cause": null,
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 47,
+      "before": {
+        "options": 3,
+        "with_hard": 2
+      }
+    },
+    {
+      "id": "large-60x90-south",
+      "group": "large",
+      "tags": ["orientation"],
+      "description": "3BHK, 2 baths on a 60 x 90 ft (18.3 x 27.45 m) plot, road and entrance south, facing south (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "60 x 90 ft (18.3 x 27.45 m)",
+        "shape": "rectangle",
+        "road": "south",
+        "rooms": "3BHK, 2 baths",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": null,
+      "outcome": "options",
+      "options": 3,
+      "hard_per_option": [0, 0, 0],
+      "hard_rules": [],
+      "scores": [87, 87, 87],
+      "refusal": null,
+      "cause": null,
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 78,
+      "before": {
+        "options": 3,
+        "with_hard": 2
+      }
+    },
+    {
+      "id": "large-60x90-west",
+      "group": "large",
+      "tags": ["orientation"],
+      "description": "3BHK, 2 baths on a 60 x 90 ft (18.3 x 27.45 m) plot, road and entrance west, facing west (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "60 x 90 ft (18.3 x 27.45 m)",
+        "shape": "rectangle",
+        "road": "west",
+        "rooms": "3BHK, 2 baths",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": null,
+      "outcome": "options",
+      "options": 2,
+      "hard_per_option": [0, 0],
+      "hard_rules": [],
+      "scores": [86, 78],
+      "refusal": null,
+      "cause": null,
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 45.2,
+      "before": {
+        "options": 3,
+        "with_hard": 2
+      }
+    },
+    {
+      "id": "narrow-15x50-north",
+      "group": "narrow",
+      "tags": ["orientation"],
+      "description": "1BHK, 1 bath on a 15 x 50 ft (4.55 x 15.25 m) plot, road and entrance north, facing north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "15 x 50 ft (4.55 x 15.25 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "1BHK, 1 bath",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "rule_cap"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "These rooms need at least about 55.9 m² at their minimum sizes, and this plot allows about 45.1 m² on one floor (the 65 per cent coverage limit). Screening only: confirm with your local authority. Choose a plot of at least about 91 m².",
+      "cause": "rule_cap",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 0.4,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
+    },
+    {
+      "id": "narrow-15x50-east",
+      "group": "narrow",
+      "tags": ["orientation"],
+      "description": "1BHK, 1 bath on a 15 x 50 ft (4.55 x 15.25 m) plot, road and entrance east, facing east (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "15 x 50 ft (4.55 x 15.25 m)",
+        "shape": "rectangle",
+        "road": "east",
+        "rooms": "1BHK, 1 bath",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "too_small"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "These rooms need at least about 58.2 m² at their minimum sizes, and this plot allows about 43.5 m² on one floor (the buildable area after setbacks). Screening only: confirm with your local authority. Choose a plot of at least about 98 m².",
+      "cause": "too_small",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 0.5,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
+    },
+    {
+      "id": "narrow-15x50-south",
+      "group": "narrow",
+      "tags": ["orientation"],
+      "description": "1BHK, 1 bath on a 15 x 50 ft (4.55 x 15.25 m) plot, road and entrance south, facing south (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "15 x 50 ft (4.55 x 15.25 m)",
+        "shape": "rectangle",
+        "road": "south",
+        "rooms": "1BHK, 1 bath",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "rule_cap"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "These rooms need at least about 55.9 m² at their minimum sizes, and this plot allows about 45.1 m² on one floor (the 65 per cent coverage limit). Screening only: confirm with your local authority. Choose a plot of at least about 91 m².",
+      "cause": "rule_cap",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 0.5,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
+    },
+    {
+      "id": "narrow-15x50-west",
+      "group": "narrow",
+      "tags": ["orientation"],
+      "description": "1BHK, 1 bath on a 15 x 50 ft (4.55 x 15.25 m) plot, road and entrance west, facing west (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "15 x 50 ft (4.55 x 15.25 m)",
+        "shape": "rectangle",
+        "road": "west",
+        "rooms": "1BHK, 1 bath",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "too_small"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "These rooms need at least about 58.2 m² at their minimum sizes, and this plot allows about 43.5 m² on one floor (the buildable area after setbacks). Screening only: confirm with your local authority. Choose a plot of at least about 98 m².",
+      "cause": "too_small",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 0.5,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
+    },
+    {
+      "id": "narrow-18x60-north",
+      "group": "narrow",
+      "tags": ["orientation"],
+      "description": "1BHK, 1 bath on a 18 x 60 ft (5.5 x 18.3 m) plot, road and entrance north, facing north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "18 x 60 ft (5.5 x 18.3 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "1BHK, 1 bath",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "too_narrow"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "The rooms do not fit this plot with every room reachable and the rules met. Build on 2 floors: each floor may cover about 65.4 m².",
+      "cause": "too_narrow",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 12.8,
+      "before": {
+        "options": 2,
+        "with_hard": 2
+      }
+    },
+    {
+      "id": "narrow-18x60-east",
+      "group": "narrow",
+      "tags": ["orientation"],
+      "description": "1BHK, 1 bath on a 18 x 60 ft (5.5 x 18.3 m) plot, road and entrance east, facing east (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "18 x 60 ft (5.5 x 18.3 m)",
+        "shape": "rectangle",
+        "road": "east",
+        "rooms": "1BHK, 1 bath",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "rule_cap"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "These rooms need at least about 63 m² at their minimum sizes, and this plot allows about 65.4 m² on one floor (the 65 per cent coverage limit). Screening only: confirm with your local authority. Choose a plot of at least about 103 m².",
+      "cause": "rule_cap",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 0.4,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
+    },
+    {
+      "id": "narrow-18x60-south",
+      "group": "narrow",
+      "tags": ["orientation"],
+      "description": "1BHK, 1 bath on a 18 x 60 ft (5.5 x 18.3 m) plot, road and entrance south, facing south (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "18 x 60 ft (5.5 x 18.3 m)",
+        "shape": "rectangle",
+        "road": "south",
+        "rooms": "1BHK, 1 bath",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "too_narrow"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "The rooms do not fit this plot with every room reachable and the rules met. Build on 2 floors: each floor may cover about 65.4 m².",
+      "cause": "too_narrow",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 12.4,
+      "before": {
+        "options": 2,
+        "with_hard": 2
+      }
+    },
+    {
+      "id": "narrow-18x60-west",
+      "group": "narrow",
+      "tags": ["orientation"],
+      "description": "1BHK, 1 bath on a 18 x 60 ft (5.5 x 18.3 m) plot, road and entrance west, facing west (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "18 x 60 ft (5.5 x 18.3 m)",
+        "shape": "rectangle",
+        "road": "west",
+        "rooms": "1BHK, 1 bath",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "rule_cap"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "These rooms need at least about 63 m² at their minimum sizes, and this plot allows about 65.4 m² on one floor (the 65 per cent coverage limit). Screening only: confirm with your local authority. Choose a plot of at least about 103 m².",
+      "cause": "rule_cap",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 0.4,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
+    },
+    {
+      "id": "narrow-20x70-north",
+      "group": "narrow",
+      "tags": ["orientation"],
+      "description": "1BHK, 1 bath on a 20 x 70 ft (6.1 x 21.35 m) plot, road and entrance north, facing north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "20 x 70 ft (6.1 x 21.35 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "1BHK, 1 bath",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": null,
+      "outcome": "options",
+      "options": 2,
+      "hard_per_option": [0, 0],
+      "hard_rules": [],
+      "scores": [93, 89],
+      "refusal": null,
+      "cause": null,
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 43.2,
+      "before": {
+        "options": 2,
+        "with_hard": 2
+      }
+    },
+    {
+      "id": "narrow-20x70-east",
+      "group": "narrow",
+      "tags": ["orientation"],
+      "description": "1BHK, 1 bath on a 20 x 70 ft (6.1 x 21.35 m) plot, road and entrance east, facing east (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "20 x 70 ft (6.1 x 21.35 m)",
+        "shape": "rectangle",
+        "road": "east",
+        "rooms": "1BHK, 1 bath",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "too_narrow"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "From the entrance side the house can be about 4.37 m deep, and Tatva's layouts need about 8.85 m for the front rooms, the kitchen and services, a passage and the bedrooms one behind the other. Build on 2 floors: each floor may cover about 84.7 m².",
+      "cause": "too_narrow",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 11.3,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
+    },
+    {
+      "id": "narrow-20x70-south",
+      "group": "narrow",
+      "tags": ["orientation"],
+      "description": "1BHK, 1 bath on a 20 x 70 ft (6.1 x 21.35 m) plot, road and entrance south, facing south (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "20 x 70 ft (6.1 x 21.35 m)",
+        "shape": "rectangle",
+        "road": "south",
+        "rooms": "1BHK, 1 bath",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": null,
+      "outcome": "options",
+      "options": 2,
+      "hard_per_option": [0, 0],
+      "hard_rules": [],
+      "scores": [93, 89],
+      "refusal": null,
+      "cause": null,
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 41.3,
+      "before": {
+        "options": 2,
+        "with_hard": 2
+      }
+    },
+    {
+      "id": "narrow-20x70-west",
+      "group": "narrow",
+      "tags": ["orientation"],
+      "description": "1BHK, 1 bath on a 20 x 70 ft (6.1 x 21.35 m) plot, road and entrance west, facing west (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "20 x 70 ft (6.1 x 21.35 m)",
+        "shape": "rectangle",
+        "road": "west",
+        "rooms": "1BHK, 1 bath",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "too_narrow"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "From the entrance side the house can be about 4.37 m deep, and Tatva's layouts need about 8.85 m for the front rooms, the kitchen and services, a passage and the bedrooms one behind the other. Build on 2 floors: each floor may cover about 84.7 m².",
+      "cause": "too_narrow",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 10.6,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
+    },
+    {
+      "id": "wide-50x30-north",
+      "group": "wide",
+      "tags": ["orientation"],
+      "description": "2BHK, 2 baths on a 50 x 30 ft (15.25 x 9.15 m) plot, road and entrance north, facing north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "50 x 30 ft (15.25 x 9.15 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "2BHK, 2 baths",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "too_narrow"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "From the entrance side the house can be about 6.42 m deep, and Tatva's layouts need about 8.85 m for the front rooms, the kitchen and services, a passage and the bedrooms one behind the other. Ask for 1 bedroom instead of 2.",
+      "cause": "too_narrow",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 13.1,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
+    },
+    {
+      "id": "wide-50x30-east",
+      "group": "wide",
+      "tags": ["orientation"],
+      "description": "2BHK, 2 baths on a 50 x 30 ft (15.25 x 9.15 m) plot, road and entrance east, facing east (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "50 x 30 ft (15.25 x 9.15 m)",
+        "shape": "rectangle",
+        "road": "east",
+        "rooms": "2BHK, 2 baths",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": null,
+      "outcome": "options",
+      "options": 2,
+      "hard_per_option": [0, 0],
+      "hard_rules": [],
+      "scores": [87, 88],
+      "refusal": null,
+      "cause": null,
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 48.4,
+      "before": {
+        "options": 3,
+        "with_hard": 3
+      }
+    },
+    {
+      "id": "wide-50x30-south",
+      "group": "wide",
+      "tags": ["orientation"],
+      "description": "2BHK, 2 baths on a 50 x 30 ft (15.25 x 9.15 m) plot, road and entrance south, facing south (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "50 x 30 ft (15.25 x 9.15 m)",
+        "shape": "rectangle",
+        "road": "south",
+        "rooms": "2BHK, 2 baths",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "too_narrow"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "From the entrance side the house can be about 6.42 m deep, and Tatva's layouts need about 8.85 m for the front rooms, the kitchen and services, a passage and the bedrooms one behind the other. Ask for 1 bedroom instead of 2.",
+      "cause": "too_narrow",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 14.1,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
+    },
+    {
+      "id": "wide-50x30-west",
+      "group": "wide",
+      "tags": ["orientation"],
+      "description": "2BHK, 2 baths on a 50 x 30 ft (15.25 x 9.15 m) plot, road and entrance west, facing west (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "50 x 30 ft (15.25 x 9.15 m)",
+        "shape": "rectangle",
+        "road": "west",
+        "rooms": "2BHK, 2 baths",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": null,
+      "outcome": "options",
+      "options": 2,
+      "hard_per_option": [0, 0],
+      "hard_rules": [],
+      "scores": [87, 89],
+      "refusal": null,
+      "cause": null,
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 48.1,
+      "before": {
+        "options": 3,
+        "with_hard": 3
+      }
+    },
+    {
+      "id": "wide-60x35-north",
+      "group": "wide",
+      "tags": ["orientation"],
+      "description": "2BHK, 2 baths on a 60 x 35 ft (18.3 x 10.65 m) plot, road and entrance north, facing north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "60 x 35 ft (18.3 x 10.65 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "2BHK, 2 baths",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "too_narrow"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "From the entrance side the house can be about 5.92 m deep, and Tatva's layouts need about 8.85 m for the front rooms, the kitchen and services, a passage and the bedrooms one behind the other. Ask for 1 bedroom instead of 2.",
+      "cause": "too_narrow",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 11,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
+    },
+    {
+      "id": "wide-60x35-east",
+      "group": "wide",
+      "tags": ["orientation"],
+      "description": "2BHK, 2 baths on a 60 x 35 ft (18.3 x 10.65 m) plot, road and entrance east, facing east (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "60 x 35 ft (18.3 x 10.65 m)",
+        "shape": "rectangle",
+        "road": "east",
+        "rooms": "2BHK, 2 baths",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": null,
+      "outcome": "options",
+      "options": 3,
+      "hard_per_option": [0, 0, 0],
+      "hard_rules": [],
+      "scores": [90, 82, 86],
+      "refusal": null,
+      "cause": null,
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 66,
+      "before": {
+        "options": 3,
+        "with_hard": 2
+      }
+    },
+    {
+      "id": "wide-60x35-south",
+      "group": "wide",
+      "tags": ["orientation"],
+      "description": "2BHK, 2 baths on a 60 x 35 ft (18.3 x 10.65 m) plot, road and entrance south, facing south (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "60 x 35 ft (18.3 x 10.65 m)",
+        "shape": "rectangle",
+        "road": "south",
+        "rooms": "2BHK, 2 baths",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "too_narrow"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "From the entrance side the house can be about 5.92 m deep, and Tatva's layouts need about 8.85 m for the front rooms, the kitchen and services, a passage and the bedrooms one behind the other. Ask for 1 bedroom instead of 2.",
+      "cause": "too_narrow",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 11.2,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
+    },
+    {
+      "id": "wide-60x35-west",
+      "group": "wide",
+      "tags": ["orientation"],
+      "description": "2BHK, 2 baths on a 60 x 35 ft (18.3 x 10.65 m) plot, road and entrance west, facing west (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "60 x 35 ft (18.3 x 10.65 m)",
+        "shape": "rectangle",
+        "road": "west",
+        "rooms": "2BHK, 2 baths",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": null,
+      "outcome": "options",
+      "options": 3,
+      "hard_per_option": [0, 0, 0],
+      "hard_rules": [],
+      "scores": [89, 82, 85],
+      "refusal": null,
+      "cause": null,
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 64.3,
+      "before": {
+        "options": 3,
+        "with_hard": 2
+      }
+    },
+    {
+      "id": "irregular-l-north",
+      "group": "irregular",
+      "tags": ["orientation", "l_shape"],
+      "description": "2BHK, 2 baths on an L-shaped plot (40 x 55 ft less 15 x 20 ft at the back right), road north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "40 x 55 ft (12.2 x 16.75 m) less 15 x 20 ft",
+        "shape": "l_shape",
+        "road": "north",
+        "rooms": "2BHK, 2 baths",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": null,
+      "outcome": "options",
+      "options": 1,
+      "hard_per_option": [0],
+      "hard_rules": [],
+      "scores": [84],
+      "refusal": null,
+      "cause": null,
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 68,
+      "before": {
+        "options": 3,
+        "with_hard": 3
+      }
+    },
+    {
+      "id": "irregular-trap-north",
+      "group": "irregular",
+      "tags": ["orientation", "trapezoid"],
+      "description": "2BHK, 2 baths on a trapezoid plot (35 x 50 ft, right side splayed out 8 ft at the back), road north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "35 x 50 ft (10.65 x 15.25 m), splayed 8 ft",
+        "shape": "trapezoid",
+        "road": "north",
+        "rooms": "2BHK, 2 baths",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": null,
+      "outcome": "options",
+      "options": 3,
+      "hard_per_option": [0, 0, 0],
+      "hard_rules": [],
+      "scores": [79, 86, 84],
+      "refusal": null,
+      "cause": null,
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 108.5,
+      "before": {
+        "options": 3,
+        "with_hard": 3
+      }
+    },
+    {
+      "id": "irregular-l-east",
+      "group": "irregular",
+      "tags": ["orientation", "l_shape"],
+      "description": "2BHK, 2 baths on an L-shaped plot (40 x 55 ft less 15 x 20 ft at the back right), road east (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "40 x 55 ft (12.2 x 16.75 m) less 15 x 20 ft",
+        "shape": "l_shape",
+        "road": "east",
+        "rooms": "2BHK, 2 baths",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": null,
+      "outcome": "options",
+      "options": 2,
+      "hard_per_option": [0, 0],
+      "hard_rules": [],
+      "scores": [76, 75],
+      "refusal": null,
+      "cause": null,
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 44.5,
+      "before": {
+        "options": 2,
+        "with_hard": 1
+      }
+    },
+    {
+      "id": "irregular-trap-east",
+      "group": "irregular",
+      "tags": ["orientation", "trapezoid"],
+      "description": "2BHK, 2 baths on a trapezoid plot (35 x 50 ft, right side splayed out 8 ft at the back), road east (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "35 x 50 ft (10.65 x 15.25 m), splayed 8 ft",
+        "shape": "trapezoid",
+        "road": "east",
+        "rooms": "2BHK, 2 baths",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": null,
+      "outcome": "options",
+      "options": 2,
+      "hard_per_option": [0, 0],
+      "hard_rules": [],
+      "scores": [78, 78],
+      "refusal": null,
+      "cause": null,
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 51,
+      "before": {
+        "options": 2,
+        "with_hard": 2
+      }
+    },
+    {
+      "id": "irregular-l-south",
+      "group": "irregular",
+      "tags": ["orientation", "l_shape"],
+      "description": "2BHK, 2 baths on an L-shaped plot (40 x 55 ft less 15 x 20 ft at the back right), road south (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "40 x 55 ft (12.2 x 16.75 m) less 15 x 20 ft",
+        "shape": "l_shape",
+        "road": "south",
+        "rooms": "2BHK, 2 baths",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": null,
+      "outcome": "options",
+      "options": 2,
+      "hard_per_option": [0, 0],
+      "hard_rules": [],
+      "scores": [76, 76],
+      "refusal": null,
+      "cause": null,
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 107.9,
+      "before": {
+        "options": 3,
+        "with_hard": 3
+      }
+    },
+    {
+      "id": "irregular-trap-south",
+      "group": "irregular",
+      "tags": ["orientation", "trapezoid"],
+      "description": "2BHK, 2 baths on a trapezoid plot (35 x 50 ft, right side splayed out 8 ft at the back), road south (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "35 x 50 ft (10.65 x 15.25 m), splayed 8 ft",
+        "shape": "trapezoid",
+        "road": "south",
+        "rooms": "2BHK, 2 baths",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": null,
+      "outcome": "options",
+      "options": 3,
+      "hard_per_option": [0, 0, 0],
+      "hard_rules": [],
+      "scores": [86, 89, 86],
+      "refusal": null,
+      "cause": null,
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 77.4,
+      "before": {
+        "options": 3,
+        "with_hard": 3
+      }
+    },
+    {
+      "id": "irregular-l-west",
+      "group": "irregular",
+      "tags": ["orientation", "l_shape"],
+      "description": "2BHK, 2 baths on an L-shaped plot (40 x 55 ft less 15 x 20 ft at the back right), road west (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "40 x 55 ft (12.2 x 16.75 m) less 15 x 20 ft",
+        "shape": "l_shape",
+        "road": "west",
+        "rooms": "2BHK, 2 baths",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": null,
+      "outcome": "options",
+      "options": 1,
+      "hard_per_option": [0],
+      "hard_rules": [],
+      "scores": [73],
+      "refusal": null,
+      "cause": null,
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 43,
+      "before": {
+        "options": 2,
+        "with_hard": 2
+      }
+    },
+    {
+      "id": "irregular-trap-west",
+      "group": "irregular",
+      "tags": ["orientation", "trapezoid"],
+      "description": "2BHK, 2 baths on a trapezoid plot (35 x 50 ft, right side splayed out 8 ft at the back), road west (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "35 x 50 ft (10.65 x 15.25 m), splayed 8 ft",
+        "shape": "trapezoid",
+        "road": "west",
+        "rooms": "2BHK, 2 baths",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": null,
+      "outcome": "options",
+      "options": 1,
+      "hard_per_option": [0],
+      "hard_rules": [],
+      "scores": [74],
+      "refusal": null,
+      "cause": null,
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 44.4,
+      "before": {
+        "options": 2,
+        "with_hard": 2
+      }
+    },
+    {
+      "id": "irregular-cut-corner-north",
+      "group": "irregular",
+      "tags": ["cut_corner"],
+      "description": "2BHK, 2 baths on a 35 x 50 ft plot with the back right corner cut 10 ft each way, road north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "35 x 50 ft (10.65 x 15.25 m), corner cut 10 ft",
+        "shape": "cut_corner",
+        "road": "north",
+        "rooms": "2BHK, 2 baths",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": null,
+      "outcome": "options",
+      "options": 2,
+      "hard_per_option": [0, 0],
+      "hard_rules": [],
+      "scores": [87, 86],
+      "refusal": null,
+      "cause": null,
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 126.2,
+      "before": {
+        "options": 3,
+        "with_hard": 3
+      }
+    },
+    {
+      "id": "irregular-l-g1",
+      "group": "irregular",
+      "tags": ["l_shape", "floors"],
+      "description": "G+1 (2BHK below, 2 bedrooms above) on the L-shaped plot: multi-floor needs a rectangle (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "40 x 55 ft (12.2 x 16.75 m) less 15 x 20 ft",
+        "shape": "l_shape",
+        "road": "north",
+        "rooms": "G+1: 2BHK below, 2 bedrooms above",
+        "floors": 2,
+        "vastu_mode": "off"
+      },
+      "engine_path": "multifloor",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "shape_unsupported"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "Homes on two or three floors need a rectangular buildable area for now. Enter a rectangle inside the buildable area, or choose one floor.",
+      "cause": "shape_unsupported",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 1.8,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
+    },
+    {
+      "id": "irregular-trap-g1",
+      "group": "irregular",
+      "tags": ["trapezoid", "floors"],
+      "description": "G+1 (2BHK below, 2 bedrooms above) on the trapezoid plot: multi-floor needs a rectangle (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "35 x 50 ft (10.65 x 15.25 m), splayed 8 ft",
+        "shape": "trapezoid",
+        "road": "north",
+        "rooms": "G+1: 2BHK below, 2 bedrooms above",
+        "floors": 2,
+        "vastu_mode": "off"
+      },
+      "engine_path": "multifloor",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "shape_unsupported"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "Homes on two or three floors need a rectangular buildable area for now. Enter a rectangle inside the buildable area, or choose one floor.",
+      "cause": "shape_unsupported",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 0.2,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
+    },
+    {
+      "id": "rooms-1bhk-plain",
+      "group": "room_sets",
+      "tags": [],
+      "description": "1BHK, 1 bath on a 30 x 50 ft (9.15 x 15.25 m) plot, road north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 50 ft (9.15 x 15.25 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "1BHK, 1 bath",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": null,
+      "outcome": "options",
+      "options": 3,
+      "hard_per_option": [0, 0, 0],
+      "hard_rules": [],
+      "scores": [86, 80, 90],
+      "refusal": null,
+      "cause": null,
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 54.1,
+      "before": {
+        "options": 3,
+        "with_hard": 2
+      }
+    },
+    {
+      "id": "rooms-1bhk-pooja",
+      "group": "room_sets",
+      "tags": ["pooja"],
+      "description": "1BHK, 1 bath, pooja on a 30 x 50 ft (9.15 x 15.25 m) plot, road north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 50 ft (9.15 x 15.25 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "1BHK, 1 bath, pooja",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": null,
+      "outcome": "options",
+      "options": 3,
+      "hard_per_option": [0, 0, 0],
+      "hard_rules": [],
+      "scores": [86, 78, 97],
+      "refusal": null,
+      "cause": null,
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 53,
+      "before": {
+        "options": 3,
+        "with_hard": 2
+      }
+    },
+    {
+      "id": "rooms-1bhk-study",
+      "group": "room_sets",
+      "tags": ["study"],
+      "description": "1BHK, 1 bath, study on a 30 x 50 ft (9.15 x 15.25 m) plot, road north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 50 ft (9.15 x 15.25 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "1BHK, 1 bath, study",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": null,
+      "outcome": "options",
+      "options": 3,
+      "hard_per_option": [0, 0, 0],
+      "hard_rules": [],
+      "scores": [90, 79, 87],
+      "refusal": null,
+      "cause": null,
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 46.8,
+      "before": {
+        "options": 3,
+        "with_hard": 3
+      }
+    },
+    {
+      "id": "rooms-1bhk-elders",
+      "group": "room_sets",
+      "tags": ["elders"],
+      "description": "1BHK, 1 bath, elders at home on a 30 x 50 ft (9.15 x 15.25 m) plot, road north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 50 ft (9.15 x 15.25 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "1BHK, 1 bath, elders at home",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": null,
+      "outcome": "options",
+      "options": 1,
+      "hard_per_option": [0],
+      "hard_rules": [],
+      "scores": [79],
+      "refusal": null,
+      "cause": null,
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 58.3,
+      "before": {
+        "options": 2,
+        "with_hard": 2
+      }
+    },
+    {
+      "id": "rooms-2bhk-plain",
+      "group": "room_sets",
+      "tags": [],
+      "description": "2BHK, 2 baths on a 30 x 50 ft (9.15 x 15.25 m) plot, road north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 50 ft (9.15 x 15.25 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "2BHK, 2 baths",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": null,
+      "outcome": "options",
+      "options": 2,
+      "hard_per_option": [0, 0],
+      "hard_rules": [],
+      "scores": [87, 88],
+      "refusal": null,
+      "cause": null,
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 58.4,
+      "before": {
+        "options": 3,
+        "with_hard": 3
+      }
+    },
+    {
+      "id": "rooms-2bhk-pooja",
+      "group": "room_sets",
+      "tags": ["pooja"],
+      "description": "2BHK, 2 baths, pooja on a 30 x 50 ft (9.15 x 15.25 m) plot, road north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 50 ft (9.15 x 15.25 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "2BHK, 2 baths, pooja",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": null,
+      "outcome": "options",
+      "options": 3,
+      "hard_per_option": [0, 0, 0],
+      "hard_rules": [],
+      "scores": [85, 81, 86],
+      "refusal": null,
+      "cause": null,
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 63.3,
+      "before": {
+        "options": 3,
+        "with_hard": 3
+      }
+    },
+    {
+      "id": "rooms-2bhk-study",
+      "group": "room_sets",
+      "tags": ["study"],
+      "description": "2BHK, 2 baths, study on a 30 x 50 ft (9.15 x 15.25 m) plot, road north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 50 ft (9.15 x 15.25 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "2BHK, 2 baths, study",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "too_small"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "Every layout Tatva tried left a room below its minimum size. These rooms need at least about 76.7 m² at their minimum sizes, and this plot allows about 90.7 m²; walls and passages need the rest. Ask for 1 bedroom instead of 2.",
+      "cause": "too_small",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 50.2,
+      "before": {
+        "options": 2,
+        "with_hard": 2
+      }
+    },
+    {
+      "id": "rooms-2bhk-elders",
+      "group": "room_sets",
+      "tags": ["elders"],
+      "description": "2BHK, 2 baths, elders at home on a 30 x 50 ft (9.15 x 15.25 m) plot, road north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 50 ft (9.15 x 15.25 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "2BHK, 2 baths, elders at home",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": null,
+      "outcome": "options",
+      "options": 2,
+      "hard_per_option": [0, 0],
+      "hard_rules": [],
+      "scores": [77, 89],
+      "refusal": null,
+      "cause": null,
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 58.1,
+      "before": {
+        "options": 3,
+        "with_hard": 3
+      }
+    },
+    {
+      "id": "rooms-3bhk-plain",
+      "group": "room_sets",
+      "tags": [],
+      "description": "3BHK, 2 baths on a 30 x 50 ft (9.15 x 15.25 m) plot, road north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 50 ft (9.15 x 15.25 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "3BHK, 2 baths",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": null,
+      "outcome": "options",
+      "options": 2,
+      "hard_per_option": [0, 0],
+      "hard_rules": [],
+      "scores": [83, 83],
+      "refusal": null,
+      "cause": null,
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 46,
+      "before": {
+        "options": 3,
+        "with_hard": 3
+      }
+    },
+    {
+      "id": "rooms-3bhk-pooja",
+      "group": "room_sets",
+      "tags": ["pooja"],
+      "description": "3BHK, 2 baths, pooja on a 30 x 50 ft (9.15 x 15.25 m) plot, road north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 50 ft (9.15 x 15.25 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "3BHK, 2 baths, pooja",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "too_small"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "Every layout Tatva tried left a room below its minimum size. These rooms need at least about 77.9 m² at their minimum sizes, and this plot allows about 90.7 m²; walls and passages need the rest. Ask for 2 bedrooms instead of 3.",
+      "cause": "too_small",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 50.3,
+      "before": {
+        "options": 3,
+        "with_hard": 3
+      }
+    },
+    {
+      "id": "rooms-3bhk-study",
+      "group": "room_sets",
+      "tags": ["study"],
+      "description": "3BHK, 2 baths, study on a 30 x 50 ft (9.15 x 15.25 m) plot, road north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 50 ft (9.15 x 15.25 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "3BHK, 2 baths, study",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "rule_cap"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "These rooms need at least about 86.2 m² at their minimum sizes, and this plot allows about 90.7 m² on one floor (the 65 per cent coverage limit). Screening only: confirm with your local authority. Remove a bedroom, or choose a plot of at least about 140 m².",
+      "cause": "rule_cap",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 0.3,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
+    },
+    {
+      "id": "rooms-3bhk-elders",
+      "group": "room_sets",
+      "tags": ["elders"],
+      "description": "3BHK, 2 baths, elders at home on a 30 x 50 ft (9.15 x 15.25 m) plot, road north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 50 ft (9.15 x 15.25 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "3BHK, 2 baths, elders at home",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "too_small"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "Every layout Tatva tried left a room below its minimum size. These rooms need at least about 76.7 m² at their minimum sizes, and this plot allows about 90.7 m²; walls and passages need the rest. Ask for 2 bedrooms instead of 3.",
+      "cause": "too_small",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 90.4,
+      "before": {
+        "options": 2,
+        "with_hard": 2
+      }
+    },
+    {
+      "id": "rooms-4bhk-plain",
+      "group": "room_sets",
+      "tags": [],
+      "description": "4BHK, 3 baths on a 30 x 50 ft (9.15 x 15.25 m) plot, road north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 50 ft (9.15 x 15.25 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "4BHK, 3 baths",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "rule_cap"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "These rooms need at least about 88 m² at their minimum sizes, and this plot allows about 90.7 m² on one floor (the 65 per cent coverage limit). Screening only: confirm with your local authority. Remove a bedroom, or choose a plot of at least about 143 m².",
+      "cause": "rule_cap",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 0.3,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
+    },
+    {
+      "id": "rooms-4bhk-pooja",
+      "group": "room_sets",
+      "tags": ["pooja"],
+      "description": "4BHK, 3 baths, pooja on a 30 x 50 ft (9.15 x 15.25 m) plot, road north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 50 ft (9.15 x 15.25 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "4BHK, 3 baths, pooja",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "rule_cap"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "These rooms need at least about 89.2 m² at their minimum sizes, and this plot allows about 90.7 m² on one floor (the 65 per cent coverage limit). Screening only: confirm with your local authority. Remove a bedroom, or choose a plot of at least about 145 m².",
+      "cause": "rule_cap",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 0.3,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
+    },
+    {
+      "id": "rooms-4bhk-study",
+      "group": "room_sets",
+      "tags": ["study"],
+      "description": "4BHK, 3 baths, study on a 30 x 50 ft (9.15 x 15.25 m) plot, road north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 50 ft (9.15 x 15.25 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "4BHK, 3 baths, study",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "rule_cap"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "These rooms need at least about 97.5 m² at their minimum sizes, and this plot allows about 90.7 m² on one floor (the 65 per cent coverage limit). Screening only: confirm with your local authority. Remove a bedroom, or choose a plot of at least about 158 m².",
+      "cause": "rule_cap",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 0.3,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
+    },
+    {
+      "id": "rooms-4bhk-elders",
+      "group": "room_sets",
+      "tags": ["elders"],
+      "description": "4BHK, 3 baths, elders at home on a 30 x 50 ft (9.15 x 15.25 m) plot, road north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 50 ft (9.15 x 15.25 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "4BHK, 3 baths, elders at home",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "rule_cap"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "These rooms need at least about 88 m² at their minimum sizes, and this plot allows about 90.7 m² on one floor (the 65 per cent coverage limit). Screening only: confirm with your local authority. Remove a bedroom, or choose a plot of at least about 143 m².",
+      "cause": "rule_cap",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 0.3,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
+    },
+    {
+      "id": "rooms-2bhk-parking",
+      "group": "room_sets",
+      "tags": ["parking"],
+      "description": "2BHK, 2 baths with parking for one car on a 30 x 50 ft (9.15 x 15.25 m) plot, road north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 50 ft (9.15 x 15.25 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "2BHK, 2 baths, parking for one car",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "too_small"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "Every layout Tatva tried left a room below its minimum size. These rooms need at least about 82 m² at their minimum sizes, and this plot allows about 90.7 m²; walls and passages need the rest. Ask for 1 bedroom instead of 2.",
+      "cause": "too_small",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 93.1,
+      "before": {
+        "options": 2,
+        "with_hard": 2
+      }
+    },
+    {
+      "id": "rooms-3bhk-parking",
+      "group": "room_sets",
+      "tags": ["parking"],
+      "description": "3BHK, 2 baths with parking for one car on a 30 x 50 ft (9.15 x 15.25 m) plot, road north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 50 ft (9.15 x 15.25 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "3BHK, 2 baths, parking for one car",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "rule_cap"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "These rooms need at least about 91.5 m² at their minimum sizes, and this plot allows about 90.7 m² on one floor (the 65 per cent coverage limit). Screening only: confirm with your local authority. Remove a bedroom, or choose a plot of at least about 149 m².",
+      "cause": "rule_cap",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 0.8,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
+    },
+    {
+      "id": "parking-1car-30x40-north",
+      "group": "parking",
+      "tags": ["parking"],
+      "description": "2BHK, 2 baths with parking for 1 car on a 30 x 40 ft (9.15 x 12.2 m) plot, road north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 40 ft (9.15 x 12.2 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "2BHK, 2 baths, parking for 1 car",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "rule_cap"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "These rooms need at least about 77.2 m² at their minimum sizes, and this plot allows about 72.6 m² on one floor (the 65 per cent coverage limit). Screening only: confirm with your local authority. Remove a bedroom, or choose a plot of at least about 126 m².",
+      "cause": "rule_cap",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 0.5,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
+    },
+    {
+      "id": "parking-2car-30x40-north",
+      "group": "parking",
+      "tags": ["parking"],
+      "description": "2BHK, 2 baths with parking for 2 cars on a 30 x 40 ft (9.15 x 12.2 m) plot, road north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 40 ft (9.15 x 12.2 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "2BHK, 2 baths, parking for 2 cars",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "rule_cap"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "These rooms need at least about 92.1 m² at their minimum sizes, and this plot allows about 72.6 m² on one floor (the 65 per cent coverage limit). Screening only: confirm with your local authority. Remove a bedroom, or choose a plot of at least about 150 m².",
+      "cause": "rule_cap",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 0.6,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
+    },
+    {
+      "id": "parking-1car-30x50-north",
+      "group": "parking",
+      "tags": ["parking", "orientation"],
+      "description": "2BHK, 2 baths with parking for 1 car on a 30 x 50 ft (9.15 x 15.25 m) plot, road north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 50 ft (9.15 x 15.25 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "2BHK, 2 baths, parking for 1 car",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "too_small"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "Every layout Tatva tried left a room below its minimum size. These rooms need at least about 82 m² at their minimum sizes, and this plot allows about 90.7 m²; walls and passages need the rest. Ask for 1 bedroom instead of 2.",
+      "cause": "too_small",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 87.3,
+      "before": {
+        "options": 2,
+        "with_hard": 2
+      }
+    },
+    {
+      "id": "parking-2car-30x50-north",
+      "group": "parking",
+      "tags": ["parking", "orientation"],
+      "description": "2BHK, 2 baths with parking for 2 cars on a 30 x 50 ft (9.15 x 15.25 m) plot, road north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 50 ft (9.15 x 15.25 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "2BHK, 2 baths, parking for 2 cars",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "rule_cap"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "These rooms need at least about 96.9 m² at their minimum sizes, and this plot allows about 90.7 m² on one floor (the 65 per cent coverage limit). Screening only: confirm with your local authority. Remove a bedroom, or choose a plot of at least about 157 m².",
+      "cause": "rule_cap",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 0.4,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
+    },
+    {
+      "id": "parking-1car-30x50-east",
+      "group": "parking",
+      "tags": ["parking", "orientation"],
+      "description": "2BHK, 2 baths with parking for 1 car on a 30 x 50 ft (9.15 x 15.25 m) plot, road east (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 50 ft (9.15 x 15.25 m)",
+        "shape": "rectangle",
+        "road": "east",
+        "rooms": "2BHK, 2 baths, parking for 1 car",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "rule_cap"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "National guidance allows a house to cover about 65% of a plot this size. These rooms need at least about 86 m²; the house may cover about 90.7 m² of this plot. Screening only: confirm with your local authority. Ask for 1 bedroom instead of 2.",
+      "cause": "rule_cap",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 0.8,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
+    },
+    {
+      "id": "parking-2car-30x50-east",
+      "group": "parking",
+      "tags": ["parking", "orientation"],
+      "description": "2BHK, 2 baths with parking for 2 cars on a 30 x 50 ft (9.15 x 15.25 m) plot, road east (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 50 ft (9.15 x 15.25 m)",
+        "shape": "rectangle",
+        "road": "east",
+        "rooms": "2BHK, 2 baths, parking for 2 cars",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "rule_cap"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "These rooms need at least about 100.8 m² at their minimum sizes, and this plot allows about 90.7 m² on one floor (the 65 per cent coverage limit). Screening only: confirm with your local authority. Remove a bedroom, or choose a plot of at least about 164 m².",
+      "cause": "rule_cap",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 0.4,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
+    },
+    {
+      "id": "parking-1car-30x50-south",
+      "group": "parking",
+      "tags": ["parking", "orientation"],
+      "description": "2BHK, 2 baths with parking for 1 car on a 30 x 50 ft (9.15 x 15.25 m) plot, road south (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 50 ft (9.15 x 15.25 m)",
+        "shape": "rectangle",
+        "road": "south",
+        "rooms": "2BHK, 2 baths, parking for 1 car",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "too_small"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "Every layout Tatva tried left a room below its minimum size. These rooms need at least about 82 m² at their minimum sizes, and this plot allows about 90.7 m²; walls and passages need the rest. Ask for 1 bedroom instead of 2.",
+      "cause": "too_small",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 63.7,
+      "before": {
+        "options": 2,
+        "with_hard": 2
+      }
+    },
+    {
+      "id": "parking-2car-30x50-south",
+      "group": "parking",
+      "tags": ["parking", "orientation"],
+      "description": "2BHK, 2 baths with parking for 2 cars on a 30 x 50 ft (9.15 x 15.25 m) plot, road south (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 50 ft (9.15 x 15.25 m)",
+        "shape": "rectangle",
+        "road": "south",
+        "rooms": "2BHK, 2 baths, parking for 2 cars",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "rule_cap"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "These rooms need at least about 96.9 m² at their minimum sizes, and this plot allows about 90.7 m² on one floor (the 65 per cent coverage limit). Screening only: confirm with your local authority. Remove a bedroom, or choose a plot of at least about 157 m².",
+      "cause": "rule_cap",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 0.4,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
+    },
+    {
+      "id": "parking-1car-30x50-west",
+      "group": "parking",
+      "tags": ["parking", "orientation"],
+      "description": "2BHK, 2 baths with parking for 1 car on a 30 x 50 ft (9.15 x 15.25 m) plot, road west (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 50 ft (9.15 x 15.25 m)",
+        "shape": "rectangle",
+        "road": "west",
+        "rooms": "2BHK, 2 baths, parking for 1 car",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "rule_cap"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "National guidance allows a house to cover about 65% of a plot this size. These rooms need at least about 86 m²; the house may cover about 90.7 m² of this plot. Screening only: confirm with your local authority. Ask for 1 bedroom instead of 2.",
+      "cause": "rule_cap",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 1.4,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
+    },
+    {
+      "id": "parking-2car-30x50-west",
+      "group": "parking",
+      "tags": ["parking", "orientation"],
+      "description": "2BHK, 2 baths with parking for 2 cars on a 30 x 50 ft (9.15 x 15.25 m) plot, road west (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 50 ft (9.15 x 15.25 m)",
+        "shape": "rectangle",
+        "road": "west",
+        "rooms": "2BHK, 2 baths, parking for 2 cars",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "rule_cap"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "These rooms need at least about 100.8 m² at their minimum sizes, and this plot allows about 90.7 m² on one floor (the 65 per cent coverage limit). Screening only: confirm with your local authority. Remove a bedroom, or choose a plot of at least about 164 m².",
+      "cause": "rule_cap",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 0.3,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
+    },
+    {
+      "id": "parking-1car-40x60-north",
+      "group": "parking",
+      "tags": ["parking"],
+      "description": "3BHK, 2 baths with parking for 1 car on a 40 x 60 ft (12.2 x 18.3 m) plot, road north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "40 x 60 ft (12.2 x 18.3 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "3BHK, 2 baths, parking for 1 car",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": null,
+      "outcome": "options",
+      "options": 2,
+      "hard_per_option": [0, 0],
+      "hard_rules": [],
+      "scores": [83, 90],
+      "refusal": null,
+      "cause": null,
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 116.1,
+      "before": {
+        "options": 3,
+        "with_hard": 3
+      }
+    },
+    {
+      "id": "parking-2car-40x60-north",
+      "group": "parking",
+      "tags": ["parking"],
+      "description": "3BHK, 2 baths with parking for 2 cars on a 40 x 60 ft (12.2 x 18.3 m) plot, road north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "40 x 60 ft (12.2 x 18.3 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "3BHK, 2 baths, parking for 2 cars",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": null,
+      "outcome": "options",
+      "options": 1,
+      "hard_per_option": [0],
+      "hard_rules": [],
+      "scores": [67],
+      "refusal": null,
+      "cause": null,
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 85.9,
+      "before": {
+        "options": 2,
+        "with_hard": 2
+      }
+    },
+    {
+      "id": "elders-g1-30x50",
+      "group": "elders",
+      "tags": ["elders", "floors"],
+      "description": "G+1 with elders at home (2BHK below, 2 bedrooms above) on a 30 x 50 ft (9.15 x 15.25 m) plot, road north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 50 ft (9.15 x 15.25 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "G+1: 2BHK below, 2 bedrooms above, elders at home",
+        "floors": 2,
+        "vastu_mode": "off"
+      },
+      "engine_path": "multifloor",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": null,
+      "outcome": "options",
+      "options": 2,
+      "hard_per_option": [0, 0],
+      "hard_rules": [],
+      "scores": [67, 69],
+      "refusal": null,
+      "cause": null,
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 204.8,
+      "before": {
+        "options": 3,
+        "with_hard": 3
+      }
+    },
+    {
+      "id": "elders-g1-40x60",
+      "group": "elders",
+      "tags": ["elders", "floors"],
+      "description": "G+1 with elders at home (2BHK below, 2 bedrooms above) on a 40 x 60 ft (12.2 x 18.3 m) plot, road north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "40 x 60 ft (12.2 x 18.3 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "G+1: 2BHK below, 2 bedrooms above, elders at home",
+        "floors": 2,
+        "vastu_mode": "off"
+      },
+      "engine_path": "multifloor",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": null,
+      "outcome": "options",
+      "options": 3,
+      "hard_per_option": [0, 0, 0],
+      "hard_rules": [],
+      "scores": [58, 72, 69],
+      "refusal": null,
+      "cause": null,
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 186.8,
+      "before": {
+        "options": 3,
+        "with_hard": 3
+      }
+    },
+    {
+      "id": "elders-single-40x60",
+      "group": "elders",
+      "tags": ["elders"],
+      "description": "3BHK with elders at home on one floor on a 40 x 60 ft (12.2 x 18.3 m) plot, road north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "40 x 60 ft (12.2 x 18.3 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "3BHK, 2 baths, elders at home",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": null,
+      "outcome": "options",
+      "options": 2,
+      "hard_per_option": [0, 0],
+      "hard_rules": [],
+      "scores": [81, 88],
+      "refusal": null,
+      "cause": null,
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 67.2,
+      "before": {
+        "options": 3,
+        "with_hard": 2
+      }
+    },
+    {
+      "id": "attached-3bhk-0",
+      "group": "attached_baths",
+      "tags": ["attached_baths"],
+      "description": "3BHK, 3 baths, 0 attached to bedrooms, on a 40 x 60 ft (12.2 x 18.3 m) plot, road north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "40 x 60 ft (12.2 x 18.3 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "3BHK, 3 baths, 0 attached",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": null,
+      "outcome": "options",
+      "options": 2,
+      "hard_per_option": [0, 0],
+      "hard_rules": [],
+      "scores": [97, 93],
+      "refusal": null,
+      "cause": null,
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 67.2,
+      "before": {
+        "options": 3,
+        "with_hard": 2
+      }
+    },
+    {
+      "id": "attached-3bhk-1",
+      "group": "attached_baths",
+      "tags": ["attached_baths"],
+      "description": "3BHK, 3 baths, 1 attached to bedrooms, on a 40 x 60 ft (12.2 x 18.3 m) plot, road north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "40 x 60 ft (12.2 x 18.3 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "3BHK, 3 baths, 1 attached",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": null,
+      "outcome": "options",
+      "options": 3,
+      "hard_per_option": [0, 0, 0],
+      "hard_rules": [],
+      "scores": [91, 82, 93],
+      "refusal": null,
+      "cause": null,
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 94.1,
+      "before": {
+        "options": 3,
+        "with_hard": 1
+      }
+    },
+    {
+      "id": "attached-3bhk-2",
+      "group": "attached_baths",
+      "tags": ["attached_baths"],
+      "description": "3BHK, 3 baths, 2 attached to bedrooms, on a 40 x 60 ft (12.2 x 18.3 m) plot, road north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "40 x 60 ft (12.2 x 18.3 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "3BHK, 3 baths, 2 attached",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": null,
+      "outcome": "options",
+      "options": 3,
+      "hard_per_option": [0, 0, 0],
+      "hard_rules": [],
+      "scores": [82, 79, 83],
+      "refusal": null,
+      "cause": null,
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 71.5,
+      "before": {
+        "options": 3,
+        "with_hard": 3
+      }
+    },
+    {
+      "id": "attached-3bhk-3",
+      "group": "attached_baths",
+      "tags": ["attached_baths"],
+      "description": "3BHK, 3 baths, 3 attached to bedrooms, on a 40 x 60 ft (12.2 x 18.3 m) plot, road north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "40 x 60 ft (12.2 x 18.3 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "3BHK, 3 baths, 3 attached",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": null,
+      "outcome": "options",
+      "options": 1,
+      "hard_per_option": [0],
+      "hard_rules": [],
+      "scores": [81],
+      "refusal": null,
+      "cause": null,
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 36.5,
+      "before": {
+        "options": 3,
+        "with_hard": 2
+      }
+    },
+    {
+      "id": "typology-row-house",
+      "group": "typology",
+      "tags": [],
+      "description": "Row house: 2BHK, 2 baths on a 25 x 60 ft (7.6 x 18.3 m) plot shared on both sides (side setbacks 0), road north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "25 x 60 ft (7.6 x 18.3 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "2BHK, 2 baths",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": null,
+      "outcome": "options",
+      "options": 3,
+      "hard_per_option": [0, 0, 0],
+      "hard_rules": [],
+      "scores": [91, 77, 83],
+      "refusal": null,
+      "cause": null,
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 50.5,
+      "before": {
+        "options": 3,
+        "with_hard": 2
+      }
+    },
+    {
+      "id": "typology-villa",
+      "group": "typology",
+      "tags": ["pooja", "study"],
+      "description": "Villa: 4BHK, 4 baths, foyer, pooja, study, balcony on a 60 x 90 ft (18.3 x 27.45 m) plot with generous setbacks, road north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "60 x 90 ft (18.3 x 27.45 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "4BHK, 4 baths, foyer, pooja, study, balcony",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": null,
+      "outcome": "options",
+      "options": 2,
+      "hard_per_option": [0, 0],
+      "hard_rules": [],
+      "scores": [77, 75],
+      "refusal": null,
+      "cause": null,
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 107.3,
+      "before": {
+        "options": 3,
+        "with_hard": 3
+      }
+    },
+    {
+      "id": "floors-30x50-g-north",
+      "group": "floors",
+      "tags": [],
+      "description": "Ground only: 2BHK on a 30 x 50 ft (9.15 x 15.25 m) plot, road north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 50 ft (9.15 x 15.25 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "Ground only: 2BHK",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": null,
+      "outcome": "options",
+      "options": 2,
+      "hard_per_option": [0, 0],
+      "hard_rules": [],
+      "scores": [87, 89],
+      "refusal": null,
+      "cause": null,
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 54.1,
+      "before": {
+        "options": 3,
+        "with_hard": 3
+      }
+    },
+    {
+      "id": "floors-30x50-g1-north",
+      "group": "floors",
+      "tags": [],
+      "description": "G+1: 2BHK below, 2 bedrooms above on a 30 x 50 ft (9.15 x 15.25 m) plot, road north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 50 ft (9.15 x 15.25 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "G+1: 2BHK below, 2 bedrooms above",
+        "floors": 2,
+        "vastu_mode": "off"
+      },
+      "engine_path": "multifloor",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": null,
+      "outcome": "options",
+      "options": 2,
+      "hard_per_option": [0, 0],
+      "hard_rules": [],
+      "scores": [71, 61],
+      "refusal": null,
+      "cause": null,
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 125.8,
+      "before": {
+        "options": 3,
+        "with_hard": 3
+      }
+    },
+    {
+      "id": "floors-30x50-g2-north",
+      "group": "floors",
+      "tags": [],
+      "description": "G+2: 2BHK below, 2 bedrooms on each floor above on a 30 x 50 ft (9.15 x 15.25 m) plot, road north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 50 ft (9.15 x 15.25 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "G+2: 2BHK below, 2 bedrooms on each floor above",
+        "floors": 3,
+        "vastu_mode": "off"
+      },
+      "engine_path": "multifloor",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": null,
+      "outcome": "options",
+      "options": 1,
+      "hard_per_option": [0],
+      "hard_rules": [],
+      "scores": [64],
+      "refusal": null,
+      "cause": null,
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 170,
+      "before": {
+        "options": 3,
+        "with_hard": 3
+      }
+    },
+    {
+      "id": "floors-30x50-duplex-north",
+      "group": "floors",
+      "tags": [],
+      "description": "Duplex: 1 bedroom below, 3 above on a 30 x 50 ft (9.15 x 15.25 m) plot, road north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 50 ft (9.15 x 15.25 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "Duplex: 1 bedroom below, 3 above",
+        "floors": 2,
+        "vastu_mode": "off"
+      },
+      "engine_path": "multifloor",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": null,
+      "outcome": "options",
+      "options": 3,
+      "hard_per_option": [0, 0, 0],
+      "hard_rules": [],
+      "scores": [80, 78, 68],
+      "refusal": null,
+      "cause": null,
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 147,
+      "before": {
+        "options": 3,
+        "with_hard": 3
+      }
+    },
+    {
+      "id": "floors-30x50-g-east",
+      "group": "floors",
+      "tags": ["orientation"],
+      "description": "Ground only: 2BHK on a 30 x 50 ft (9.15 x 15.25 m) plot, road east (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 50 ft (9.15 x 15.25 m)",
+        "shape": "rectangle",
+        "road": "east",
+        "rooms": "Ground only: 2BHK",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "too_narrow"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "From the entrance side the house can be about 6.42 m deep, and Tatva's layouts need about 8.85 m for the front rooms, the kitchen and services, a passage and the bedrooms one behind the other. Ask for 1 bedroom instead of 2.",
+      "cause": "too_narrow",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 13.9,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
+    },
+    {
+      "id": "floors-30x50-g1-east",
+      "group": "floors",
+      "tags": ["orientation"],
+      "description": "G+1: 2BHK below, 2 bedrooms above on a 30 x 50 ft (9.15 x 15.25 m) plot, road east (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 50 ft (9.15 x 15.25 m)",
+        "shape": "rectangle",
+        "road": "east",
+        "rooms": "G+1: 2BHK below, 2 bedrooms above",
+        "floors": 2,
+        "vastu_mode": "off"
+      },
+      "engine_path": "multifloor",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "stair_no_space"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "The rooms do not fit round a stair on this plot with every room reachable and the checks met. Remove a bedroom from an upper floor, or choose a larger plot.",
+      "cause": "stair_no_space",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 53.6,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
+    },
+    {
+      "id": "floors-30x50-g2-east",
+      "group": "floors",
+      "tags": ["orientation"],
+      "description": "G+2: 2BHK below, 2 bedrooms on each floor above on a 30 x 50 ft (9.15 x 15.25 m) plot, road east (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 50 ft (9.15 x 15.25 m)",
+        "shape": "rectangle",
+        "road": "east",
+        "rooms": "G+2: 2BHK below, 2 bedrooms on each floor above",
+        "floors": 3,
+        "vastu_mode": "off"
+      },
+      "engine_path": "multifloor",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "stair_no_space"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "The stair needs about 9.4 m² on each floor; the ground floor has room for its rooms only without it. Remove a bedroom from the ground floor, or choose a larger plot.",
+      "cause": "stair_no_space",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 1.2,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
+    },
+    {
+      "id": "floors-40x60-g-north",
+      "group": "floors",
+      "tags": [],
+      "description": "Ground only: 2BHK on a 40 x 60 ft (12.2 x 18.3 m) plot, road north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "40 x 60 ft (12.2 x 18.3 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "Ground only: 2BHK",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": null,
+      "outcome": "options",
+      "options": 3,
+      "hard_per_option": [0, 0, 0],
+      "hard_rules": [],
+      "scores": [88, 85, 86],
+      "refusal": null,
+      "cause": null,
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 68.8,
+      "before": {
+        "options": 3,
+        "with_hard": 1
+      }
+    },
+    {
+      "id": "floors-40x60-g1-north",
+      "group": "floors",
+      "tags": [],
+      "description": "G+1: 2BHK below, 2 bedrooms above on a 40 x 60 ft (12.2 x 18.3 m) plot, road north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "40 x 60 ft (12.2 x 18.3 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "G+1: 2BHK below, 2 bedrooms above",
+        "floors": 2,
+        "vastu_mode": "off"
+      },
+      "engine_path": "multifloor",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": null,
+      "outcome": "options",
+      "options": 3,
+      "hard_per_option": [0, 0, 0],
+      "hard_rules": [],
+      "scores": [71, 65, 57],
+      "refusal": null,
+      "cause": null,
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 107.5,
+      "before": {
+        "options": 3,
+        "with_hard": 3
+      }
+    },
+    {
+      "id": "floors-40x60-g2-north",
+      "group": "floors",
+      "tags": [],
+      "description": "G+2: 2BHK below, 2 bedrooms on each floor above on a 40 x 60 ft (12.2 x 18.3 m) plot, road north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "40 x 60 ft (12.2 x 18.3 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "G+2: 2BHK below, 2 bedrooms on each floor above",
+        "floors": 3,
+        "vastu_mode": "off"
+      },
+      "engine_path": "multifloor",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": null,
+      "outcome": "options",
+      "options": 3,
+      "hard_per_option": [0, 0, 0],
+      "hard_rules": [],
+      "scores": [68, 75, 73],
+      "refusal": null,
+      "cause": null,
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 181.5,
+      "before": {
+        "options": 3,
+        "with_hard": 3
+      }
+    },
+    {
+      "id": "floors-40x60-duplex-north",
+      "group": "floors",
+      "tags": [],
+      "description": "Duplex: 1 bedroom below, 3 above on a 40 x 60 ft (12.2 x 18.3 m) plot, road north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "40 x 60 ft (12.2 x 18.3 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "Duplex: 1 bedroom below, 3 above",
+        "floors": 2,
+        "vastu_mode": "off"
+      },
+      "engine_path": "multifloor",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": null,
+      "outcome": "options",
+      "options": 3,
+      "hard_per_option": [0, 0, 0],
+      "hard_rules": [],
+      "scores": [70, 87, 68],
+      "refusal": null,
+      "cause": null,
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 101,
+      "before": {
+        "options": 3,
+        "with_hard": 2
+      }
+    },
+    {
+      "id": "floors-40x60-g-east",
+      "group": "floors",
+      "tags": ["orientation"],
+      "description": "Ground only: 2BHK on a 40 x 60 ft (12.2 x 18.3 m) plot, road east (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "40 x 60 ft (12.2 x 18.3 m)",
+        "shape": "rectangle",
+        "road": "east",
+        "rooms": "Ground only: 2BHK",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": null,
+      "outcome": "options",
+      "options": 2,
+      "hard_per_option": [0, 0],
+      "hard_rules": [],
+      "scores": [85, 79],
+      "refusal": null,
+      "cause": null,
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 40,
+      "before": {
+        "options": 2,
+        "with_hard": 1
+      }
+    },
+    {
+      "id": "floors-40x60-g1-east",
+      "group": "floors",
+      "tags": ["orientation"],
+      "description": "G+1: 2BHK below, 2 bedrooms above on a 40 x 60 ft (12.2 x 18.3 m) plot, road east (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "40 x 60 ft (12.2 x 18.3 m)",
+        "shape": "rectangle",
+        "road": "east",
+        "rooms": "G+1: 2BHK below, 2 bedrooms above",
+        "floors": 2,
+        "vastu_mode": "off"
+      },
+      "engine_path": "multifloor",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": null,
+      "outcome": "options",
+      "options": 3,
+      "hard_per_option": [0, 0, 0],
+      "hard_rules": [],
+      "scores": [71, 66, 71],
+      "refusal": null,
+      "cause": null,
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 134,
+      "before": {
+        "options": 3,
+        "with_hard": 1
+      }
+    },
+    {
+      "id": "floors-40x60-g2-east",
+      "group": "floors",
+      "tags": ["orientation"],
+      "description": "G+2: 2BHK below, 2 bedrooms on each floor above on a 40 x 60 ft (12.2 x 18.3 m) plot, road east (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "40 x 60 ft (12.2 x 18.3 m)",
+        "shape": "rectangle",
+        "road": "east",
+        "rooms": "G+2: 2BHK below, 2 bedrooms on each floor above",
+        "floors": 3,
+        "vastu_mode": "off"
+      },
+      "engine_path": "multifloor",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": null,
+      "outcome": "options",
+      "options": 3,
+      "hard_per_option": [0, 0, 0],
+      "hard_rules": [],
+      "scores": [76, 69, 73],
+      "refusal": null,
+      "cause": null,
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 170,
+      "before": {
+        "options": 3,
+        "with_hard": 1
+      }
+    },
+    {
+      "id": "five-bed-single",
+      "group": "five_bedrooms",
+      "tags": [],
+      "description": "5 bedrooms on one floor on a 40 x 60 ft (12.2 x 18.3 m) plot: the brief allows at most 4",
+      "inputs": {
+        "plot": "40 x 60 ft (12.2 x 18.3 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "5BHK, 4 baths",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "not_supported",
+        "reason": "A one-floor brief holds at most 4 bedrooms (PlanBrief cap); 5 bedrooms need two floors.",
+        "refusal": "bedrooms: Too big: expected number to be <=4"
+      },
+      "known_gap": null,
+      "outcome": "not_supported",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "bedrooms: Too big: expected number to be <=4",
+      "cause": null,
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 0.4,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
+    },
+    {
+      "id": "five-bed-g1",
+      "group": "five_bedrooms",
+      "tags": ["floors"],
+      "description": "G+1 with 5 bedrooms (3 below with the kitchen, 2 above) on a 40 x 60 ft (12.2 x 18.3 m) plot, road north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "40 x 60 ft (12.2 x 18.3 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "G+1: 3BHK below, 2 bedrooms above",
+        "floors": 2,
+        "vastu_mode": "off"
+      },
+      "engine_path": "multifloor",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": null,
+      "outcome": "options",
+      "options": 3,
+      "hard_per_option": [0, 0, 0],
+      "hard_rules": [],
+      "scores": [74, 63, 64],
+      "refusal": null,
+      "cause": null,
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 129.6,
+      "before": {
+        "options": 3,
+        "with_hard": 2
+      }
+    },
+    {
+      "id": "vastu-30x40-north-follow",
+      "group": "vastu",
+      "tags": ["orientation", "pooja"],
+      "description": "2BHK, 2 baths, pooja on a 30 x 40 ft (9.15 x 12.2 m) plot, facing north, Vastu follow (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 40 ft (9.15 x 12.2 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "2BHK, 2 baths, pooja",
+        "floors": 1,
+        "vastu_mode": "follow"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "too_small"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "Every layout Tatva tried left a room below its minimum size. These rooms need at least about 63.6 m² at their minimum sizes, and this plot allows about 72.6 m²; walls and passages need the rest. Ask for 1 bedroom instead of 2.",
+      "cause": "too_small",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 51.2,
+      "before": {
+        "options": 3,
+        "with_hard": 3
+      }
+    },
+    {
+      "id": "vastu-30x40-north-practical",
+      "group": "vastu",
+      "tags": ["orientation", "pooja"],
+      "description": "2BHK, 2 baths, pooja on a 30 x 40 ft (9.15 x 12.2 m) plot, facing north, Vastu where practical (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 40 ft (9.15 x 12.2 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "2BHK, 2 baths, pooja",
+        "floors": 1,
+        "vastu_mode": "practical"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "too_small"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "Every layout Tatva tried left a room below its minimum size. These rooms need at least about 63.6 m² at their minimum sizes, and this plot allows about 72.6 m²; walls and passages need the rest. Ask for 1 bedroom instead of 2.",
+      "cause": "too_small",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 49.1,
+      "before": {
+        "options": 3,
+        "with_hard": 3
+      }
+    },
+    {
+      "id": "vastu-30x40-north-off",
+      "group": "vastu",
+      "tags": ["orientation", "pooja"],
+      "description": "2BHK, 2 baths, pooja on a 30 x 40 ft (9.15 x 12.2 m) plot, facing north, Vastu off (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 40 ft (9.15 x 12.2 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "2BHK, 2 baths, pooja",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": null,
+      "outcome": "options",
+      "options": 1,
+      "hard_per_option": [0],
+      "hard_rules": [],
+      "scores": [65],
+      "refusal": null,
+      "cause": null,
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 40.6,
+      "before": {
+        "options": 3,
+        "with_hard": 3
+      }
+    },
+    {
+      "id": "vastu-30x40-east-follow",
+      "group": "vastu",
+      "tags": ["orientation", "pooja"],
+      "description": "2BHK, 2 baths, pooja on a 30 x 40 ft (9.15 x 12.2 m) plot, facing east, Vastu follow (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 40 ft (9.15 x 12.2 m)",
+        "shape": "rectangle",
+        "road": "east",
+        "rooms": "2BHK, 2 baths, pooja",
+        "floors": 1,
+        "vastu_mode": "follow"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "too_narrow"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "From the entrance side the house can be about 6.42 m deep, and Tatva's layouts need about 8.85 m for the front rooms, the kitchen and services, a passage and the bedrooms one behind the other. Ask for 1 bedroom instead of 2.",
+      "cause": "too_narrow",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 14.4,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
+    },
+    {
+      "id": "vastu-30x40-east-practical",
+      "group": "vastu",
+      "tags": ["orientation", "pooja"],
+      "description": "2BHK, 2 baths, pooja on a 30 x 40 ft (9.15 x 12.2 m) plot, facing east, Vastu where practical (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 40 ft (9.15 x 12.2 m)",
+        "shape": "rectangle",
+        "road": "east",
+        "rooms": "2BHK, 2 baths, pooja",
+        "floors": 1,
+        "vastu_mode": "practical"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "too_narrow"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "From the entrance side the house can be about 6.42 m deep, and Tatva's layouts need about 8.85 m for the front rooms, the kitchen and services, a passage and the bedrooms one behind the other. Ask for 1 bedroom instead of 2.",
+      "cause": "too_narrow",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 14.3,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
+    },
+    {
+      "id": "vastu-30x40-east-off",
+      "group": "vastu",
+      "tags": ["orientation", "pooja"],
+      "description": "2BHK, 2 baths, pooja on a 30 x 40 ft (9.15 x 12.2 m) plot, facing east, Vastu off (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 40 ft (9.15 x 12.2 m)",
+        "shape": "rectangle",
+        "road": "east",
+        "rooms": "2BHK, 2 baths, pooja",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "too_narrow"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "From the entrance side the house can be about 6.42 m deep, and Tatva's layouts need about 8.85 m for the front rooms, the kitchen and services, a passage and the bedrooms one behind the other. Ask for 1 bedroom instead of 2.",
+      "cause": "too_narrow",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 14,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
+    },
+    {
+      "id": "vastu-30x40-south-follow",
+      "group": "vastu",
+      "tags": ["orientation", "pooja"],
+      "description": "2BHK, 2 baths, pooja on a 30 x 40 ft (9.15 x 12.2 m) plot, facing south, Vastu follow (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 40 ft (9.15 x 12.2 m)",
+        "shape": "rectangle",
+        "road": "south",
+        "rooms": "2BHK, 2 baths, pooja",
+        "floors": 1,
+        "vastu_mode": "follow"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": null,
+      "outcome": "options",
+      "options": 1,
+      "hard_per_option": [0],
+      "hard_rules": [],
+      "scores": [63],
+      "refusal": null,
+      "cause": null,
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 43.2,
+      "before": {
+        "options": 3,
+        "with_hard": 3
+      }
+    },
+    {
+      "id": "vastu-30x40-south-practical",
+      "group": "vastu",
+      "tags": ["orientation", "pooja"],
+      "description": "2BHK, 2 baths, pooja on a 30 x 40 ft (9.15 x 12.2 m) plot, facing south, Vastu where practical (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 40 ft (9.15 x 12.2 m)",
+        "shape": "rectangle",
+        "road": "south",
+        "rooms": "2BHK, 2 baths, pooja",
+        "floors": 1,
+        "vastu_mode": "practical"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": null,
+      "outcome": "options",
+      "options": 1,
+      "hard_per_option": [0],
+      "hard_rules": [],
+      "scores": [63],
+      "refusal": null,
+      "cause": null,
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 42.3,
+      "before": {
+        "options": 3,
+        "with_hard": 3
+      }
+    },
+    {
+      "id": "vastu-30x40-south-off",
+      "group": "vastu",
+      "tags": ["orientation", "pooja"],
+      "description": "2BHK, 2 baths, pooja on a 30 x 40 ft (9.15 x 12.2 m) plot, facing south, Vastu off (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 40 ft (9.15 x 12.2 m)",
+        "shape": "rectangle",
+        "road": "south",
+        "rooms": "2BHK, 2 baths, pooja",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "too_small"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "Every layout Tatva tried left a room below its minimum size. These rooms need at least about 63.6 m² at their minimum sizes, and this plot allows about 72.6 m²; walls and passages need the rest. Ask for 1 bedroom instead of 2.",
+      "cause": "too_small",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 38.5,
+      "before": {
+        "options": 3,
+        "with_hard": 3
+      }
+    },
+    {
+      "id": "vastu-30x40-west-follow",
+      "group": "vastu",
+      "tags": ["orientation", "pooja"],
+      "description": "2BHK, 2 baths, pooja on a 30 x 40 ft (9.15 x 12.2 m) plot, facing west, Vastu follow (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 40 ft (9.15 x 12.2 m)",
+        "shape": "rectangle",
+        "road": "west",
+        "rooms": "2BHK, 2 baths, pooja",
+        "floors": 1,
+        "vastu_mode": "follow"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "too_narrow"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "From the entrance side the house can be about 6.42 m deep, and Tatva's layouts need about 8.85 m for the front rooms, the kitchen and services, a passage and the bedrooms one behind the other. Ask for 1 bedroom instead of 2.",
+      "cause": "too_narrow",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 14.2,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
+    },
+    {
+      "id": "vastu-30x40-west-practical",
+      "group": "vastu",
+      "tags": ["orientation", "pooja"],
+      "description": "2BHK, 2 baths, pooja on a 30 x 40 ft (9.15 x 12.2 m) plot, facing west, Vastu where practical (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 40 ft (9.15 x 12.2 m)",
+        "shape": "rectangle",
+        "road": "west",
+        "rooms": "2BHK, 2 baths, pooja",
+        "floors": 1,
+        "vastu_mode": "practical"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "too_narrow"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "From the entrance side the house can be about 6.42 m deep, and Tatva's layouts need about 8.85 m for the front rooms, the kitchen and services, a passage and the bedrooms one behind the other. Ask for 1 bedroom instead of 2.",
+      "cause": "too_narrow",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 14,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
+    },
+    {
+      "id": "vastu-30x40-west-off",
+      "group": "vastu",
+      "tags": ["orientation", "pooja"],
+      "description": "2BHK, 2 baths, pooja on a 30 x 40 ft (9.15 x 12.2 m) plot, facing west, Vastu off (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 40 ft (9.15 x 12.2 m)",
+        "shape": "rectangle",
+        "road": "west",
+        "rooms": "2BHK, 2 baths, pooja",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "too_narrow"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "From the entrance side the house can be about 6.42 m deep, and Tatva's layouts need about 8.85 m for the front rooms, the kitchen and services, a passage and the bedrooms one behind the other. Ask for 1 bedroom instead of 2.",
+      "cause": "too_narrow",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 13.8,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
+    },
+    {
+      "id": "impossible-4bhk-20x30",
+      "group": "impossible",
+      "tags": [],
+      "description": "4BHK on a 20 x 30 ft (6.1 x 9.15 m) plot on one floor (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "20 x 30 ft (6.1 x 9.15 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "4BHK, 3 baths",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "rule_cap"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "These rooms need at least about 78.4 m² at their minimum sizes, and this plot allows about 36.3 m² on one floor (the 65 per cent coverage limit). Screening only: confirm with your local authority. Remove a bedroom, or choose a plot of at least about 127 m².",
+      "cause": "rule_cap",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 0.6,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
+    },
+    {
+      "id": "impossible-parking-15ft",
+      "group": "impossible",
+      "tags": ["parking", "narrow"],
+      "description": "1BHK with parking for one car on a 15 x 50 ft (4.55 x 15.25 m) plot (a 15 ft frontage): a car and a room beside it need more width at the road",
+      "inputs": {
+        "plot": "15 x 50 ft (4.55 x 15.25 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "1BHK, 1 bath, parking for one car",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "too_narrow"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "A car needs about 9 ft of width at the road side, and a room beside the car porch needs more. Your plot has about 14 ft there after the open space at the sides. Sized from the Haryana Building Code garage minimum; check with your architect. A plot about 19 ft wide at the road would take the car porch.",
+      "cause": "too_narrow",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 0.3,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
+    },
+    {
+      "id": "impossible-too-narrow-12ft",
+      "group": "impossible",
+      "tags": ["narrow"],
+      "description": "1BHK on a 12 x 60 ft (3.65 x 18.3 m) plot with 1 m side setbacks: under 2 m left between them",
+      "inputs": {
+        "plot": "12 x 60 ft (3.65 x 18.3 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "1BHK, 1 bath",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "too_narrow"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "The buildable area is about 1.65 m across at its narrowest, and the widest of these rooms needs at least about 2.4 m across. Choose a wider plot, or lower the side setbacks.",
+      "cause": "too_narrow",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 0.4,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
+    },
+    {
+      "id": "impossible-g1-stair-20x40",
+      "group": "impossible",
+      "tags": ["floors"],
+      "description": "G+1 (1BHK below, 1 bedroom above) on a 20 x 40 ft (6.1 x 12.2 m) plot: under the coverage limit the ground floor rooms do not fit, let alone the stair (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "20 x 40 ft (6.1 x 12.2 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "G+1: 1BHK below, 1 bedroom above",
+        "floors": 2,
+        "vastu_mode": "off"
+      },
+      "engine_path": "multifloor",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "rule_cap"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "National guidance allows a house to cover about 65% of a plot this size. These rooms need at least about 49.8 m²; the house may cover about 48.4 m² of this plot. Screening only: confirm with your local authority. Choose fewer rooms on each floor, or a larger plot.",
+      "cause": "rule_cap",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 0.4,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
+    },
+    {
+      "id": "impossible-4bhk-coverage-30x40",
+      "group": "impossible",
+      "tags": [],
+      "description": "4BHK with 4 baths and every extra on a 30 x 40 ft (9.15 x 12.2 m) plot with small setbacks: the coverage limit decides",
+      "inputs": {
+        "plot": "30 x 40 ft (9.15 x 12.2 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "4BHK, 4 baths, every extra",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "rule_cap"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "These rooms need at least about 106.3 m² at their minimum sizes, and this plot allows about 72.6 m² on one floor (the 65 per cent coverage limit). Screening only: confirm with your local authority. Remove a bedroom, or choose a plot of at least about 173 m².",
+      "cause": "rule_cap",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 0.6,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
+    }
+  ],
+  "groups": [
+    {
+      "group": "small",
+      "cases": 12,
+      "options_shown": 0,
+      "options_with_hard": 0,
+      "held": 12,
+      "known_gaps": 0
+    },
+    {
+      "group": "medium",
+      "cases": 12,
+      "options_shown": 10,
+      "options_with_hard": 0,
+      "held": 12,
+      "known_gaps": 0
+    },
+    {
+      "group": "large",
+      "cases": 12,
+      "options_shown": 28,
+      "options_with_hard": 0,
+      "held": 12,
+      "known_gaps": 0
+    },
+    {
+      "group": "narrow",
+      "cases": 12,
+      "options_shown": 4,
+      "options_with_hard": 0,
+      "held": 12,
+      "known_gaps": 0
+    },
+    {
+      "group": "wide",
+      "cases": 8,
+      "options_shown": 10,
+      "options_with_hard": 0,
+      "held": 8,
+      "known_gaps": 0
+    },
+    {
+      "group": "irregular",
+      "cases": 11,
+      "options_shown": 17,
+      "options_with_hard": 0,
+      "held": 11,
+      "known_gaps": 0
+    },
+    {
+      "group": "room_sets",
+      "cases": 18,
+      "options_shown": 19,
+      "options_with_hard": 0,
+      "held": 18,
+      "known_gaps": 0
+    },
+    {
+      "group": "typology",
+      "cases": 2,
+      "options_shown": 5,
+      "options_with_hard": 0,
+      "held": 2,
+      "known_gaps": 0
+    },
+    {
+      "group": "floors",
+      "cases": 14,
+      "options_shown": 28,
+      "options_with_hard": 0,
+      "held": 14,
+      "known_gaps": 0
+    },
+    {
+      "group": "five_bedrooms",
+      "cases": 2,
+      "options_shown": 3,
+      "options_with_hard": 0,
+      "held": 2,
+      "known_gaps": 0
+    },
+    {
+      "group": "vastu",
+      "cases": 12,
+      "options_shown": 3,
+      "options_with_hard": 0,
+      "held": 12,
+      "known_gaps": 0
+    },
+    {
+      "group": "impossible",
+      "cases": 5,
+      "options_shown": 0,
+      "options_with_hard": 0,
+      "held": 5,
+      "known_gaps": 0
+    },
+    {
+      "group": "parking",
+      "cases": 12,
+      "options_shown": 3,
+      "options_with_hard": 0,
+      "held": 12,
+      "known_gaps": 0
+    },
+    {
+      "group": "elders",
+      "cases": 3,
+      "options_shown": 7,
+      "options_with_hard": 0,
+      "held": 3,
+      "known_gaps": 0
+    },
+    {
+      "group": "attached_baths",
+      "cases": 4,
+      "options_shown": 9,
+      "options_with_hard": 0,
+      "held": 4,
+      "known_gaps": 0
+    },
+    {
+      "group": "orientation (tag)",
+      "cases": 90,
+      "options_shown": 78,
+      "options_with_hard": 0,
+      "held": 90,
+      "known_gaps": 0
+    }
+  ]
+}

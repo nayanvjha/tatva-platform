@@ -1,5 +1,6 @@
 import type { HomeKind, PlanScene, RoomType } from '@tatva/contracts';
 import { ROOM_MINIMUMS, type RoomMinimumRule } from '../../rules';
+import { PARKING_BAY, PARKING_BAY_BASIS, PARKING_ROOM_NAME } from './parking';
 import { basisLabel, type FigureBasis, sourceLine, TATVA_ASSUMPTION } from './sources';
 
 /**
@@ -27,7 +28,9 @@ export type PlanRoomKey =
   | 'store'
   | 'balcony'
   | 'foyer'
-  | 'passage';
+  | 'passage'
+  /** BF-044: the car porch on the road side (not inside the home). */
+  | 'parking';
 
 export interface RoomSpec {
   key: PlanRoomKey;
@@ -95,6 +98,20 @@ export const ROOM_TABLE: Record<PlanRoomKey, RoomSpec> = {
   balcony: spec('balcony', 'balcony', 'Balcony', 4.5, [2.5, 1200], false),
   foyer: spec('foyer', 'foyer', 'Foyer', 4, [2.5, 1500], false),
   passage: spec('passage', 'other', 'Passage', 0, [0, 1000], false),
+  // BF-044: one car bay (HBC 2017 garage minimum, borrowed for an open porch: a labelled
+  // assumption); the target equals the minimum. Two cars widen it in the generator.
+  parking: {
+    key: 'parking',
+    type: 'other',
+    name: PARKING_ROOM_NAME,
+    target_area_mm2: PARKING_BAY.width_mm * PARKING_BAY.depth_mm,
+    min_area_mm2: PARKING_BAY.width_mm * PARKING_BAY.depth_mm,
+    min_width_mm: PARKING_BAY.width_mm,
+    min_basis: 'regulation',
+    habitable: false,
+    min_source: PARKING_BAY_BASIS[0]!,
+    target_source: PARKING_BAY_BASIS[1]!,
+  },
 };
 
 export const ROOM_TABLE_SOURCE = SRC;

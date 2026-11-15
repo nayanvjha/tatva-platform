@@ -53,7 +53,7 @@ packages/design (exists)   packages/contracts (exists)   packages/ai (exists, fa
 
 ## 2.4 Data flow of a save (as built)
 
-1. The editor keeps the plan in browser storage (D-PS-16). **It does not call the API yet**; DS-010 wires it.
+1. The editor keeps the plan in this browser (D-PS-16): since BF-080 in IndexedDB (database `tatva-plans`), with the old localStorage store as the fallback (section 2.7u). **It does not call the API yet**; DS-010 wires it.
 2. `PUT /api/v1/plans/:id` with `{ base_version, scene }` (body up to 2.2 MB, D-DS-002, `apps/api/src/common/http/body.ts`).
 3. `ZodPipe(SavePlan)` in `plans.controller.ts`; access `realm: 'app'`, session; rate limit `L-PLAN`.
 4. `PlansService.save`: the switch (`features.plan_studio`), `owned(..., lock = true)` takes `FOR UPDATE` on the plan, compares `current_version` with `base_version` (409 `DESIGN_VERSION_CONFLICT`), checks `limits.plans.versions_per_plan`.
@@ -197,8 +197,11 @@ Every area line in the Quantities tab carries its definition; a line that cannot
 - **Distinct variants.** Two variants count as distinct when at least 0.2 of the room pairs that touch in either do not touch in the other (D-DS-160). With fewer distinct valid layouts, fewer are returned with a plain reason in `problems`; never near-copies.
 - **Determinism.** No `Math.random`, no `Date`, no module state (a test reads the sources). The seed is an FNV-1a hash of the canonical JSON of the input with extras, priorities and road order sorted; mulberry32 is written in `rng.ts`. Iteration counts are fixed. The caller may pass a clock check (`overTime`); the API stops at 5 s with "This took too long; try fewer rooms or a simpler plot."
 - **Benchmark.** `packages/design/src/plan/benchmark/`: 42 synthetic briefs (a regression set, not a measure of homeowner satisfaction) across 1 to 4 bedrooms, rectangle, L-shaped, splayed and corner plots, every facing, Vastu on and off, every extra and priority, and four refusals. `pnpm --filter @tatva/design bench:plan` writes `benchmark/reports/plan-v2.json` and `.md`. `benchmark.test.ts` asserts the hard targets per fixture (validity, reachability, `must`, refusals, determinism); `should` adjacency, area error and runtime are reported (D-DS-159). Timings: `pnpm --filter @tatva/design test:perf` (on demand).
+- **Plot limit counts (BF-040).** Each fixture result in both benchmarks carries `site_findings` (`site01` to `site04`: returned layouts with at least one PL-SITE-01 to PL-SITE-04 warning), `variants_with_site_limit` (layouts with any of the four) and `site_ambiguous` (layouts where a check was skipped because two rules could apply, an `info` finding, counted apart). They come from the same `validatePlan` call as validity, so the generators run no extra time and every output hash is unchanged. Fixture results also carry `site_limits` (plot area, coverage and FAR limit used, worked out with `siteArea` and `resolveSiteRules`; null means "Not checked"). The reports have a "Plot limits (site findings)" section. `benchmark/site-baseline.ts` holds `SITE_LIMIT_BASELINE`, a per-fixture ceiling that `site-findings.test.ts` asserts; BF-042 lowered it to 0 for v2 and multi-floor (D-BF-0400 to D-BF-0402, D-BF-0422).
+- **Regression set (BF-041).** `benchmark/regression.ts` holds `plan-regression-v1`: 120 synthetic cases over the `15` section 2 groups (small, medium, large, narrow and wide plots, each with the road on all four sides; L, trapezoid and cut-corner plots; room sets; row house and villa; one to three floors; five bedrooms; Vastu follow, where practical and off; impossible cases). Sizes are typed in feet and converted in code; they are test inputs, not statistics. Each case states its expectation as data: options with zero hard findings, `cannot_fit` with a cause, or `not_supported` with the contract's words. Hard findings are defined once in `regression-expect.ts` (`hardFindingsOf`, D-BF-0410). A case that fails today carries a `known_gap` naming BF-042, BF-043 or BF-044 and how it fails; `regression.test.ts` fails if a gap closes silently or fails differently. Run the test with `pnpm --filter @tatva/design exec vitest run src/plan/benchmark/regression` and the report with `pnpm --filter @tatva/design bench:plan:regression` (writes `benchmark/reports/plan-regression.{json,md}`). On 14 Nov 2026: 29 cases hold, 91 are known gaps (BF-042 40, BF-043 48, BF-044 3), and no case yet returns options with zero hard findings (D-BF-0410 to D-BF-0414).
+- **Allowed footprint, frame shrink and hard site limits (BF-042).** `plan/site-limits.ts` `allowedFootprint(site, rules, floors)` works out, in one place, the footprint a plot allows per floor: min(buildable area after setbacks, coverage % x plot, FAR x plot / floors above ground), skipping a limit that is absent or that two rules could set (listed in `not_checked`, shown as "Not checked"). `checkBriefOnSite` uses it with one floor (refusal words unchanged). Generator v2 and the multi-floor path pass it to `makeFrame`, which shrinks the frame when coverage or FAR is the limit: rear first in 50 mm steps to `minFrameDepth`, then the side without a road, keeping the entrance edge and one piece (D-BF-0420). `plan/cannot-fit.ts` holds `CannotFit` (`cause`, calculated `numbers`, the `limit` with its basis and source, `relax_suggestions` that each pass the same fit precheck); area and rule cap refusals carry it (`rule_cap` when coverage or FAR is the limit, `too_small` when the buildable area is). BF-043 reuses the type; it is not in contracts. `plan/hard-checks.ts` makes `PL-SITE-01` to `PL-SITE-04` (as warnings) hard: the generators drop a candidate with one and try the next (D-BF-0422). `openSpaceOf(plan)` measures the plot less the largest footprint; the Site layer and thumbnails draw it as "Open space (garden or parking)" (D-BF-0423). On 14 Nov 2026: v2 0 of 52 layouts with a plot limit finding (BF-040: 21), multi-floor 0 of 6 (3); v1 unchanged at 9 of 30 (BF-043).
 - **Where it runs.** In the browser (the wizard) and the API. No Web Worker yet: measured in Node, a 4BHK on a rectangle runs at a p95 of 217 ms (10 runs), under the 300 ms threshold; the browser time is a Playwright step not yet run (D-DS-164).
-- **Not yet.** A solver (DS-020), furniture (DS-036), kitchen and wet-area detail (DS-052). v2 fills the whole buildable envelope, so on a plot whose coverage or FAR limit is below the envelope area the layout gets PL-SITE-02 or 03 warnings (21 of 52 benchmark site variants).
+- **Not yet.** A solver (DS-020), furniture (DS-036), kitchen and wet-area detail (DS-052). v2 fills the whole buildable envelope, so on a plot whose coverage or FAR limit is below the envelope area the layout gets PL-SITE-02 warnings: 21 of 52 benchmark site variants, measured by BF-040 on 14 Nov 2026 (s05, s06, l02, l04, t02, t04 and c04, 3 each; one t04 variant also has PL-SITE-01).
 
 ## 2.7i Multi-floor generation (DS-021, part of generator v2)
 
@@ -250,6 +253,217 @@ Drawing sheets are made on the server from a saved plan version, as ADR 0007 ask
 
 Sheets are A4 or A3 landscape: a title block, a notes strip with the fixed disclaimers, one plan per level at one standard scale with a scale bar, a north arrow only from `planNorth`, then door, window, furniture and material schedules continued over sheets. The web card in the Export dialog needs the plan saved to the member's account; until web sign-in exists it shows why it cannot be used.
 
+## 2.7m Home requirements (BF-030)
+
+The beginner conversation keeps what the person wants in `HomeRequirements` (`packages/contracts/src/plan-requirements.ts`, `schema: 'home-req-1'`), apart from the plan (`PlanScene` is `.strict()`; BF-080 decides the project file). Each value has an entry in `sources` when the person said it (`said`, with the quote), answered a question (`answered`, with the answer label) or Tatva assumed it (`assumed`). No entry means "Not known yet". Decisions D-BF-0300 to D-BF-0309.
+
+| Field | Values | In `PlanBrief` |
+|---|---|---|
+| `home` | `HomeKind` or null | `home` (base value when null, marked assumed) |
+| `plot` | `{ width_mm, depth_mm }`, 3,000 to 60,000, or null | `plot_width_mm`, `plot_depth_mm`; required, never taken from the base |
+| `plot_area` | `{ value, unit: sq_ft, sq_yd, sq_m or gaj }` or null | Not carried (an area is not yet a size) |
+| `facing` | `Facing` or null | `facing` (stays null when unknown) |
+| `north` | `{ bearing_deg, source: user, drawing or same_as_facing_assumed }` or null | Not carried (BF-191) |
+| `floors` | `{ count: 1 to 3, layout: PlanHomeLayout or null }` or null | `floors`, `kind`; two or three floors without a programme use `defaultFloorProgramme`, marked assumed |
+| `floor_programme`, `stair` | optional, as `PlanBrief` | `floors`, `stair` (lossless round trip) |
+| `bedrooms`, `bathrooms` | 1 to 4 or null | same (base value when null) |
+| `attached_baths` | 0 to 4, at most `bathrooms` and `bedrooms`, or null | Not carried (BF-044) |
+| `kitchen` | `open`, `closed` or null | `kitchen` (base value when null) |
+| `extras`, `priorities` | arrays, at most 6 | same |
+| `parking_cars` | 0, 1, 2 or null | Not carried (BF-044) |
+| `elder_bedroom_ground` | boolean or null | Not carried (BF-044) |
+| `vastu_mode` | `follow`, `practical`, `off`, `unknown` (default) | `vastu` is true for `follow` and `practical` |
+| `vastu_preferences` | optional ids | same |
+| `units` | `PlanDisplayUnits`, default `imperial` (SD-29) | Not carried |
+| `budget` | `BudgetBand`, default `unknown` | `budget` |
+| `wishes` | up to 10 texts of 1 to 200 characters, shown as plain text only | Not carried |
+
+Engine (`packages/design/src/plan/requirements.ts`, pure, never throws):
+- `emptyRequirements()`: every field "Not known yet".
+- `requirementsFromBrief(brief, fromWords, { unquoted })`: quoted fields are `said`; unquoted fields are copied and `assumed` (`assume`, the wizard and round trip) or left unknown (`unknown`, the conversation).
+- `briefFromRequirements(req, base)`: `{ ok: true, brief, assumed }` or `{ ok: false, needs }`; the round trip `briefFromRequirements(requirementsFromBrief(b)).brief` equals `b` (200 fast-check runs).
+- `applyRequirementPatch(req, patch, 'said' | 'answered')`: each field needs its quote; a field that would break the schema is left unchanged and returned in `dropped`.
+
+`InterpretResult` (`requirements`, `commands`, `question`, `answer`, `refusal`, `not_understood`) carries `reader: 'rule' | 'model'` on every branch for the honesty label. No route uses these shapes yet (BF-110).
+
+## 2.7n Simple and Advanced modes (BF-011)
+
+The server switch `PLAN_STUDIO_SIMPLE=on` (read in `apps/web/src/app/site/studio/plan/page.tsx`, off unless set) offers two editing modes. With it off the editor is the PS-1 editor, unchanged, and no mode control renders.
+
+- **The mode** is a device setting, `'simple'` or `'advanced'`, under `tatva.plans.mode.v1` in browser storage. It is read and written only through `readMode` and `writeMode` in `PS/prefs.ts` (default and any unknown value: Simple; blocked storage: the visit only). `PlanStudioApp` holds it and passes `mode` and `onModeChange` to `Editor` as props; `Editor` keeps no mode state, and the mode is never stored in a plan, a draft or a plan file (D-BF-0115).
+- **Simple** shows Plans, the plan name, the status badge, the saved status, Undo and Redo (with words), a 2D and 3D switch, Export, "Advanced editing", the floor bar for multi-floor plans, and the canvas (select, pan, zoom) with "Read my plan as a list" (the `PlanOutline` in a dialog) and Zoom in, Zoom out and Fit to screen. It hides, without removing, the left panel and its tabs (Assistant included), the inspector, the drawing toolbar, Isometric, Walk, the units switch, Shortcuts, Render, Share and the two drawer toggles. Single-key tool shortcuts are off. Sizes start from `simpleUnits` (`PS/units-display.ts`: feet and inches unless the plan is metric, SD-29's recommendation); canvas labels move to the helper in BF-060.
+- **Advanced** is the PS-1 editor with one control added: "Back to simple view", first in the top bar's right group.
+- Switching says "Advanced editing is on" or "Simple view is on" politely and keeps focus on the switch. Decisions D-BF-0110 to D-BF-0116. Tests: `PS/mode.test.tsx`, `PS/units-display.test.ts`, `apps/web/e2e/plan-modes.spec.ts` (projects `plan-modes` and `plan-modes-phone`, with `PLAN_STUDIO_E2E=on PLAN_STUDIO_SIMPLE_E2E=on`).
+
+## 2.7o Beginner reader and question planner (BF-031)
+
+The beginner conversation reads a sentence with `readRequirementsByGrammar(text, base?)` and asks what is still missing with `planQuestions(requirements, { asked, notSure, pending })`, both in `packages/design/src/plan/conversation/` and exported from `@tatva/design`. Both are rule-based (no model); the screen labels the reader "Understood by Tatva's rule-based reader (not AI)". Decisions D-BF-0310 to D-BF-0319.
+
+**Reader.** It runs `readBriefByGrammar` (unchanged; the API brief route still uses it), maps the result with `requirementsFromBrief(..., { unquoted: 'unknown' })` so no `DEFAULT_BRIEF` value is passed off as an answer, then reads the beginner fields. Every value is kept only when its quote is in the person's words (`isQuoteOf`), and everything goes through `applyRequirementPatch`.
+
+| Field | Read from (examples) | Not read |
+|---|---|---|
+| `parking_cars` | "parking for 2 cars", "two car parking", "2 gaadi", "दो गाड़ी की पार्किंग"; "no parking", "parking nahi chahiye" (0) | a bare "parking" or "garage": no count, listed in `pending`; 3 or more cars: dropped and asked |
+| `floors` | "single storey", "ek floor" (1); "two floors", "G+1", "do manzil", "दो मंज़िला" (2); "duplex" (2, duplex); "G+2", "three floors" (3) | "ground floor" in a room or elder phrase; G+3 and more; two different counts |
+| `elder_bedroom_ground` | an elder word ("parents", "dadi", "मम्मी पापा") and "ground floor", "neeche", "downstairs", "cannot climb stairs" in the same sentence | elders alone (they set only the `elders` priority) |
+| `attached_baths` | "2 attached bathrooms", "दो अटैच्ड बाथरूम" | no count written: listed in `pending` |
+| `plot_area` | "1200 sq ft", "1,200 square feet", "150 sq yards", "100 sq m", "200 gaj", "२०० गज" | never turned into `plot`; gaj never converted |
+| `vastu_mode` | follow: "as per vastu", "strictly", "100% vastu", "vastu ke hisaab se", a bare "vastu"; practical: "if possible", "thoda vastu"; off: "no vastu", "vastu nahi chahiye" | |
+| `units` | feet words: imperial; metre words: metric; both: both | yards and gaj set no unit |
+| `facing` | Latin forms through `parseBrief` ("east face", "purab mukhi"); Devanagari with "मुखी" here | |
+| `wishes` | any sentence nothing above read, in the person's words, plain text, at most 10 | |
+
+When the home kind is not said, it is `independent_house`, marked assumed, with the line "Tatva assumed a house on its own plot, you can change this". An apartment is never assumed.
+
+**Questions.** One at a time, in this order, skipping a field already asked, marked "I'm not sure", or said or answered:
+
+1. Plot, when null (blocking). Plain, from a stated area (width and depth pairs whose product is exactly the area, at most four), or gaj (no options, asks for feet or metres).
+2. Floors, when not stated and the home is not an apartment.
+3. Bedrooms, when not stated or dropped as out of range.
+4. Parking, only when the person said "parking" with no count.
+5. Facing, only when Vastu is follow or practical, or a wish mentions sun, light or direction.
+
+Never asked here: budget, kitchen, bathrooms, home kind, Vastu mode (BF-193 owns the Vastu question). Strings are in the BF-010 copy deck under `question.*`; picture keys are `plot-<w>x<d>` (`-m` for metres), `floors-1` to `floors-3`, `bedrooms-1` to `bedrooms-4`, `parking-0` to `parking-2`, `compass-n`, `-e`, `-s`, `-w`.
+
+**Eval.** `apps/api/test/ai/eval/plan-brief-v3.json` is v2 plus 63 beginner cases with `expected_requirements`; `apps/api/test/ai/plan-eval/beginner-reader.test.ts` requires zero invented numbers and records accuracy per language.
+
+## 2.7p Simple home screen and example homes (BF-012)
+
+With `PLAN_STUDIO_SIMPLE=on`, `/studio/plan` opens on `PS/HomeAsk.tsx`, "What would you like to build?"; with it off, `PlanStudioApp` renders the PS-1 home (`PlanStudioHome`, unchanged). `HomeAsk` holds only the words being typed; `PlanStudioApp` keeps the mode, the saved plans and every start, and passes them in (D-BF-0115). Words come from the BF-010 copy deck (`HOME_COPY`, keys `home.*`).
+
+- **Ask box.** A labelled `textarea` (1 to 2,000 characters, as `PlanBriefReadRequest`), the hint as its description, and "Start my design" (the one bronze button). An empty or blank submit shows `home.error_empty` (`role="alert"`, linked by `aria-describedby`). Five example chips fill the box and move focus to it; they never submit.
+- **Hand-off (D-BF-0120, replaced by BF-020).** A valid submit now opens the conversation (section 2.7q). The wizard with `initialText` remains for "Looks right, make my designs" until BF-021. The words never go into the address.
+- **Other starts.** "Continue my design" (only when something is saved) shows every saved design, newest first, with a thumbnail, "Last changed" date (`en-IN`), "Open {project}" and "Delete {project}"; a plan that no longer parses keeps the PS-1 "could not be read" download. "Upload a plan I have" opens `UploadStart`. "Other ways to start" opens the PS-1 choose dialog (Generate, Upload, Blank), plus "Open a Tatva plan file" in Simple only. "See examples" links to `/studio/plan/examples`.
+- **Saving line.** "Your designs are kept in this browser on this device only.", or, when `storageAvailable()` is false, "This browser does not allow saving, so your design will be lost when you close the tab."
+- **Focus.** On first load the ask box when nothing is saved, otherwise the `h1`.
+
+**Example homes (D-BF-0122, D-BF-0123).** `/studio/plan/examples` (`apps/web/src/app/site/studio/plan/examples/page.tsx`) is `notFound()` unless both `PLAN_STUDIO=on` and `PLAN_STUDIO_SIMPLE=on` (`examplesEnabled` in `PS/examples-page.ts`), titled "Example homes | Tatva", never indexed. `PS/ExampleHomes.tsx` (browser only) lays out the three fixed briefs in `PS/examples.ts` one at a time with the words "Making three example homes": a 2BHK flat (30 by 40 ft, open kitchen), a 3BHK independent house on a 30 by 40 ft plot facing east with a pooja room, and a 4BHK duplex on a 40 by 60 ft plot facing north (two floors of 2 bedrooms and 2 bathrooms; pooja room below, balcony above; internal stair). One floor uses `generatePlansV2`, two floors `generatePlansMultiFloor` with the wizard's floor summary, so the engine's seed is the hash of the fixed brief. The first layout is used only when `validatePlan` finds no error and no `PL-SITE-*` finding; an example that fails is skipped with "One example could not be made on this device." Each card shows the brief in words, a thumbnail, the room count, the built-up area in sq ft over every floor, and "Example home, made by Tatva's layout engine from the brief shown. Not a real project." "Start from this example" saves the plan with `savePlan` (origin `generated`, as the engine made it) and goes to `/studio/plan?open=<plan id>`; the page reads the id (contract `PlanId`, Simple only) and `PlanStudioApp` opens it, then removes it from the address.
+
+Tests: `PS/home-ask.test.tsx`, `PS/examples.test.ts`, `apps/web/src/app/site/studio/plan/examples/page.test.tsx`, `apps/web/e2e/plan-home.spec.ts` (projects `plan-home` and `plan-home-phone`, with `PLAN_STUDIO_E2E=on PLAN_STUDIO_SIMPLE_E2E=on`). Decisions D-BF-0120 to D-BF-0125.
+
+## 2.7q Conversation shell (BF-020)
+
+With `PLAN_STUDIO_SIMPLE=on`, "Start my design" on the Simple home opens the conversation (`PS/conversation/`) instead of the wizard; the wizard stays behind "Other ways to start". Words come from the BF-010 copy deck (`CONV_COPY` in `PS/conversation/copy.ts`).
+
+- **Pieces.** `ConversationScreen` (top bar with Back, the empty plan area "Your plan will appear here", the draft) holds `Conversation`, which renders `MessageList` (a `role="log"` named "Conversation with Tatva", each message with "You" or "Tatva" as visible text), `Composer` ("Tell Tatva what you would like", Send as the one bronze button; Enter sends, Shift and Enter makes a new line) and the two live regions (DS-030 `LiveRegions`: polite for each new Tatva reply without its label, assertive for errors only). `Conversation` takes `{ turns, onTurns, interpret, context, layout, mode }`; `mode` comes from `PlanStudioApp` (D-BF-0115). Message text is rendered as text, never markup.
+- **States (D-BF-0206).** `PS/conversation/turn-machine.ts` is a pure reducer: `idle`, `reading`, `asking`, `confirming`, `generating`, `ready`, `editing`, `error`, and events `send`, `result`, `fail`, `retry`, `cancel`, `confirm`, `generated`, `applied`, `ask`, `reset`. "Rest" is `ready` with a plan, `idle` without. `error` remembers `reading` or `generating` for `retry`. A `seq` number makes a late result after `cancel` (or after a newer sentence) be ignored. Nothing sends `applied` (BF-072, BF-073) yet; BF-021 sends `ask` for each question.
+- **Interim reader (D-BF-0203).** `ruleInterpret(text, context)` in `PS/conversation/interpret.ts` runs BF-031's `readRequirementsByGrammar` in the browser and returns a `requirements` `InterpretResult` (`reader: 'rule'`) whose patch holds only the fields newly said, or `not_understood` with the first three home examples when nothing but a wish was read. The reply lists everything understood so far under "Here is what I understood"; BF-021 replaces it with the understanding card. "Looks right, make my designs" opens the brief wizard with the person's words until BF-021; the plan it makes takes the draft's id.
+- **Storage (D-BF-0201).** `PS/conversation/draft-store.ts` is the only reader and writer of `tatva.plans.draft.v1` (`{ id, conversation, requirements }`, before a plan exists) and `tatva.plans.conversation.v1.<planId>` (after). Both are parsed with the contracts on read (`PlanConversation`, `PlanConversationTurn`, `HomeRequirements`; contracts 0.74.0, D-BF-0200); a damaged or newer entry is dropped. Neither holds the mode. When storage is blocked or full the conversation works for the visit and says "Not saved on this device. Your conversation will be lost when you close the tab." once. "Continue my design" shows "Continue where I left off" first when a draft exists. BF-080 moves both keys to IndexedDB.
+- **Layout (D-BF-0202).** At 1200 px and wider a right panel 25 rem (400 px) wide; 768 to 1199 px a right drawer with Close and "Talk to Tatva"; under 768 px a bottom sheet with peek (at least 15 percent of the viewport height, and tall enough for the composer), half (50 percent) and full (92 percent), a drag handle, and "Show more" and "Show less" as the non-drag way. Escape lowers the sheet to peek (or closes the drawer). `visualViewport` lifts the sheet above the phone keyboard. Reduced motion removes the sheet animation.
+- **Honesty labels (D-BF-0204, D-BF-0205).** `PS/honesty.ts` is the one home of `HONESTY_LABELS` (the five labels of `07` section 6) and `assertNoAiWord`, which removes exactly those strings and then fails on any remaining "AI". Every Tatva reply shows the label for its `result.reader`; the model label is never rendered (no model path exists). `PS/conversation/no-ai-word.test.tsx` checks every message type and every machine state, and `e2e/plan-conversation.spec.ts` checks the live page.
+
+Tests: `PS/honesty.test.ts`, `PS/conversation/turn-machine.test.ts`, `PS/conversation/conversation.test.tsx`, `PS/conversation/no-ai-word.test.tsx`, `packages/contracts/src/plan-conversation.test.ts`, `apps/web/e2e/plan-conversation.spec.ts` (projects `plan-conversation` and `plan-conversation-phone`, with `PLAN_STUDIO_E2E=on PLAN_STUDIO_SIMPLE_E2E=on`). Decisions D-BF-0200 to D-BF-0206.
+
+## 2.7q2 Requirement conversation (BF-021)
+
+With `PLAN_STUDIO_SIMPLE=on`, the conversation now reads the first sentence, shows "Here is what I understood", and asks only the essential questions, one at a time.
+
+- **Flow (D-BF-0210).** `PS/conversation/requirement-flow.ts` `nextStep` returns the next `planQuestions` question (plot, floors, bedrooms, parking after a bare "parking", facing only with Vastu or a light wish), `ready`, `cap_reached` (four questions) or `blocked` (`plot`). The plot is never assumed, so "Make my designs" waits for it. Asked fields are not asked again; a later sentence that fills the open question's field closes it.
+- **Cards.** `UnderstandingCard` lists one line per field with a text badge: "You said" (said or answered, with "From your words" in smaller text), "Tatva assumed", "Not known yet"; sizes in the person's units ("Plot: 30 ft x 40 ft"). `QuestionCard` shows the question (focused when it arrives), the picture options as a group named by the question (`pictures.tsx`, D-BF-0214), "I'm not sure" and "Type my answer"; answered cards are read-only with the answer. On a phone the sheet rises to half height for a question; four options fit in two rows.
+- **Answers.** An option applies its patch with `applyRequirementPatch(..., 'answered')`, the label as the quote. A typed answer goes through `ruleInterpret` and must fill the field (D-BF-0213). "I'm not sure" to the plot shows BF-031's `notSureText` with "Upload a plan I have" (the existing upload) and "Type the size later"; to floors or bedrooms it applies the default as "Tatva assumed" (D-BF-0212).
+- **Defaults (D-BF-0212).** `withDefaults`: house on its own plot, closed kitchen, bathrooms equal to bedrooms up to four (estimate), one floor for a flat, units from the words. Budget and Vastu stay "Not known yet"; facing is never assumed.
+- **Cap and confirm (D-BF-0211).** After four questions, or when nothing essential is missing, Tatva says "I have what I need to start. You can change anything before I make your designs." with "Make my designs", which shows the full card; since BF-032 the card is editable and makes designs (2.7q3).
+- **Storage (D-BF-0215).** The flow is the draft's optional `flow` key; cards and questions are ordinary turns, so a reload resumes at the same question. No contracts change.
+
+Tests: `PS/conversation/requirement-flow.test.ts`, `PS/conversation/requirement-conversation.test.tsx` (ten scripted conversations), `apps/web/e2e/plan-requirements.spec.ts` (projects `plan-requirements` and `plan-requirements-phone`). Decisions D-BF-0210 to D-BF-0215.
+
+## 2.7q3 Confirm and correct (BF-032)
+
+With `PLAN_STUDIO_SIMPLE=on`, "Make my designs" now shows the editable "Here is what I understood" card, and "Looks right, make my designs" starts generation from the requirements.
+
+- **Editable card (D-BF-0321).** The confirm card shows every line a person can change, each with one text badge and "Change" (or "Add" on a "Not known yet" line), named for the line ("Change plot size"). `PS/conversation/LineEditor.tsx` opens inline, one at a time: plot width and depth (numeric keyboard, `parseTypedLength`, limits from the contract, D-BF-0323), floors, bedrooms, bathrooms with attached baths, kitchen, extra rooms, parking, the elders' bedroom, front faces, Vastu (the three answers from `03` section 6), budget band, units and wishes. Focus moves into the editor and back to the line's button on Save or Cancel; errors are inline and announced. On a phone the sheet rises to full while editing.
+- **set_requirement (D-BF-0324).** Save builds one `set_requirement` tool call (contracts 0.79.0) and `applyEdit` applies it through the engine's `applySetRequirement` ("You said", the edited label as the quote); the field joins `asked`. The tool never changes a plan (`PLAN_TOOL_COMMANDS.set_requirement = []`, the plan mapper refuses it) and is not offered to a model. Its patch shapes live in the leaf `packages/contracts/src/plan-requirement-patch.ts`.
+- **Questions after an edit (D-BF-0322).** None, except the facing question once after Vastu is set to follow or where practical with the front direction unknown, within the four-question cap.
+- **Generation (D-BF-0320).** The button works only when `briefFromRequirements` returns a brief; otherwise it says "Tatva needs your plot size to draw your home." and moves focus to the plot line's "Add". `PS/conversation/generate-from-requirements.ts` `startDesigns` maps the requirements and makes the layouts once through `generateHome` with the wizard's default engine; the status says "Making designs for your home". `PlanStudioApp` opens `BriefWizard` at its Layouts step (`initialBrief`, `startAt: 'Layouts'`, `initialLayouts`); choosing a layout opens the plan in the editor and the conversation moves to the plan. No layouts: the wizard's explanation is a Tatva message and the card stays editable. Option cards and the cannot-fit screen arrive in BF-050.
+
+Tests: `PS/conversation/understanding-card.test.tsx`, `PS/conversation/generate-from-requirements.test.ts` (the ten BF-021 scripts), `packages/design/src/plan/set-requirement.test.ts`, `apps/web/e2e/plan-confirm.spec.ts` (projects `plan-confirm` and `plan-confirm-phone`). Decisions D-BF-0320 to D-BF-0324.
+
+## 2.7r Vastu engine v2 (BF-191)
+
+`packages/design/src/plan/vastu/` (types, words, north, zones, rules, evaluate). Pure: no clock, no randomness.
+
+- **Rules are data** in the `VastuRule` shape of spec `10` section 3. `rules/default.ts` holds the three active preferences under their BF-190 ids (VR-ROOM-05 kitchen south-east, VR-ROOM-02 master bedroom south-west, VR-ROOM-07 pooja north-east) with `LEGACY_VASTU_IDS` from PL-VASTU-01 to 03; they keep the zone each preference always used. `rules/candidate.ts` holds the 45 BF-190 candidates (42 verified) unchanged, all inactive.
+- **Activation** (`activeVastuRules`): nothing for mode `off` or `unknown`; only the three defaults while `VASTU_RULE_SETS.default.decided_source` is null (SD-13 open); never a rule with `verified: false`; narrowed by `vastu_preferences` (old and new ids). `proposedVastuRules()` lists the other 42 for Advanced as "Proposed, not yet in use".
+- **North** (`resolveNorth`): a stored north wins over the facing; then a `user` or `drawing` north from the requirements; then north from the facing (`from_facing`, `assumed: true`, never stored); else null and every directional rule is Not evaluated. Spec names map onto the contract: `site_plan` is `drawing`, `same_as_facing_assumed` is `from_facing`. `set_north` no longer clears a facing the person stated (D-BF-1913).
+- **Zones** (`zoneGrid`, method `grid3x3`): the area (buildable polygon, else site plot, else plot rectangle or outline, else the box of the nodes) is turned into a north-up frame by the bearing, its box split in thirds each way: `nw n ne / w centre e / sw s se`. A room's zone is the zone of its area centroid; `zoneShares` gives the share in each zone (outer cells run on, so shares sum to 1).
+- **Statuses** per rule: Matches (centroid in an accepted zone), Partly matches (centroid outside, at least one third of the area inside; Tatva assumption), Does not match, Not applicable (a condition is false), Not evaluated (no direction, element missing, room not closed, no area, a condition the plan cannot answer, or a check type not modelled yet: fixtures, furniture, the open centre, windows). The main door is read from the site's entrance edge.
+- **Plan label**: Matches selected preferences, Mostly aligned (at least 0.6 of the priority weight), Needs attention, Not evaluated; Alternative suggested is set by BF-192 and BF-194 through `alternative_suggested`.
+- **Switch**: `validatePlan(plan, analysis, { vastuEngine })` reads v2 only when asked; v1 (four quadrants from `facing`, PL-VASTU ids) is the default everywhere until BF-180, then the flag is removed one release later. Generator v2's `vastuScore` stays on v1 until BF-192.
+- **Words**: every Vastu string passes `vastuWordingOk`, which now also bans "100%", "compliant", "guaranteed", "dosh" and "bad luck" (multi-word entries and "%" handled). `VASTU_NO_DIRECTION_TEXT` is the one no-direction string for BF-191 to BF-194.
+- **Tool**: `set_north` (bearing, `user` or `drawing`, quote) is in the closed tool list; the quote must name north and state the degrees or the side of the drawing. A site-verified north stays a trust field. The rule-based reader reads "north is 30 degrees" and "north is to the left of the drawing".
+
+## 2.7s generateHome: one entry point with a self-check (BF-043)
+
+Every layout Tatva offers comes through `packages/design/src/plan/generate-home.ts` `generateHome(input, site?, options)` (D-BF-0430). It takes a `PlanBrief` or `HomeRequirements` (BF-030; a missing plot returns `needs`), routes two or three floors to the multi-floor path and one floor to generator v2 (v1 only when Advanced asks for it), passes the hard check hook into the search, checks every returned option again (`validatePlan` plus `engineFindings`; a hard finding there throws in tests and is dropped and logged without the brief in production), stamps `scene.origin.generator = { engine, version }` (`PLAN_GENERATOR_VERSION` 2.1.0) and returns up to three `HomeOption`s with `soft_findings` and `removed { count, by_rule }`, or a `CannotFit`. Callers: the BriefWizard, the API's `plans.service.ts` `generate()` (with `GENERATE_TIME_LIMIT_MS` as `overTime`; the response fills `cannot_fit`), the example homes, and BF-032's `startDesigns`.
+
+**The hard class (`plan/hard-checks.ts`, `HARD_RULE_IDS`, `isHardFinding`).** A candidate with any of these is removed inside the search (`isHard` hook on v2 `finish`, multi-floor `finishFloor` and the whole-home check; `KEEP_HARD` = 24 tries per strategy) and never shown:
+
+| Hard finding | Rule ids | Cause when every candidate is removed |
+|---|---|---|
+| Any error (walls not closed, overlaps, openings, `PL-STAIR-06`) | severity `error` | `too_narrow` (`stair_no_space` for a stair rule) |
+| A room no door path reaches, an upper floor no stair reaches | `PL-GEO-04` | `too_narrow` |
+| A plot limit broken | `PL-SITE-01` to `PL-SITE-04` as warnings | `rule_cap` |
+| A room under its regulation minimum (HBC 2017) | `RM-01`, `RM-02`, `RM-04`, basis `regulation` | `too_small` |
+| Walls on two or more levels and no stair (engine only) | `PL-GEN-STAIR` | `stair_no_space` |
+| A missed `must` adjacency (engine only, counted) | `PL-GEN-ADJ` | `too_narrow` |
+
+With the hook the search sizes each regulated room's least width plus `NET_ALLOWANCE_MM` (230 mm, one outer wall) and drops a layout early when a room cannot reach its minimum inside the walls (`generate-v2/net-minimums.ts`, D-BF-0431). Without the hook output is byte-identical.
+
+**The cause table (`REFUSAL_TABLE`, D-BF-0433, D-BF-0434).** Every refusal has a cause and calculated numbers:
+
+| Refusal | Cause | Numbers |
+|---|---|---|
+| Buildable area narrower than the widest room, or than a room and a passage | `too_narrow` | `width_mm`, `depth_mm`, `min_width_mm` |
+| Outer size under 6 m; rooms over the outer size; setbacks leave no area | `too_small` | `width_mm`, `depth_mm`, `min_side_mm`; `need_mm2`, `available_mm2`; `plot_mm2` |
+| Rooms over the allowed footprint (BF-042) | `too_small` or `rule_cap` | `need_mm2`, `allowed_mm2`, `plot_mm2`, `envelope_mm2`, limits |
+| Floors or height over the plot's rule; FAR over the floors | `rule_cap` | `floors`, `max_floors`; `height_mm`, `max_height_mm`; `need_total_mm2`, `allowed_total_mm2` |
+| `makeFrame`: too small or too narrow for outer walls | `too_narrow` | buildable sides, `min_width_mm` |
+| Two or three floors off a rectangle; v1 off a rectangle | `shape_unsupported` | `corners` |
+| No stair meets the checks; no room for the stair hall | `stair_no_space` | `floor_to_floor_mm`; `hall_mm2`, `need_mm2`, `floor_area_mm2` |
+| A floor too small for its rooms | `too_small` | `need_mm2`, `floor_area_mm2` |
+| Every candidate removed by hard checks | most common removal | `candidates_removed`, `removed_<cause>`, `need_mm2`, `available_mm2`, sides, `frame_depth_mm`, `min_depth_mm` |
+| Time limit | `too_long` | none |
+| Unexpected exception or unmapped refusal | `engine_error` | none |
+
+Relax suggestions reuse BF-042's builder and are kept only when the relaxed input passes the area and width prechecks (D-BF-0435). The regression report (`plan-regression.md`) lists options before and after room minimums became hard: 182 options (153 with a hard finding) before, 131 (0) after; cases with a valid option 23 before, 59 after (D-BF-0437).
+
+## 2.7t Design context and locks (BF-070)
+
+`packages/design/src/plan/`: `refs.ts`, `locks.ts`, `design-history.ts`, `tool-step.ts`, `conversation/context.ts`, `display-units.ts`, and `summarisePlan` in `summary.ts`. Pure. Contracts 0.76.0 (`Lock`, `LockZone`, `RoomRef`, `DesignContext` in `plan-requirements.ts` and `plan-ai.ts`). Specs `07` section 3, `08` sections 1, 3 and 5, `11` section 2.
+
+- **One resolver** (`resolveRoomRef`, D-BF-0707): a `RoomRef` (`{ id }`, `{ type }`, `{ name }`, `{ selected: true }`, `{ towards: front|back|left|right, type? }`) becomes one room, a question listing the matches ("Which bedroom: Bedroom 1, Bedroom 2 or Bedroom 3?"), or a plain "I could not find a room called Study.". "Bedroom" includes the master and children's bedrooms. Front is the top of the drawing (the side `facing` names); without a facing the answer is "Which way does the front of the house face?". Locks, BF-071's commands and BF-072's reader use only this resolver.
+- **Locks** (D-BF-0701, D-BF-0708): `room` (same floor and type, outline corners within 1 mm, nothing new built inside it), `room_size` (width and depth within 10 mm; may move), `outer_walls` (every floor's outside outline unchanged within 1 mm; doors and windows may change), `plot` (plot and site unchanged; `set_plot`, `clear_plot` and site commands refused, `set_north` allowed). Tolerances are estimates. A room lock stores the room id, type, compass zone and floor, never a coordinate. `checkLocks(before, after, locks)` returns breaches in plain words; `lockNotices` reports a kept room that is no longer in the plan without blocking. `checkLocksAcrossRegenerate` matches a room lock on a new option by type, floor and zone (or the only room of the type when the zone is unknown) and returns the locks rebound to the new ids.
+- **Design history** (D-BF-0700, D-BF-0703): entries hold `{ plan, locks }`, limit `PLAN_HISTORY_LIMIT` (100). `runDesign(h, { commands, lock_changes })` applies the commands to a copy, checks the locks active before the step, and refuses the whole step on any breach (history unchanged). Lock changes apply after that check. Engine errors come back as `{ ok: false, error }` in words.
+- **Lock tools** (D-BF-0702): `add_lock` and `remove_lock` are in the closed tool list but are not offered to a model yet (the stored `p2` schema leaves them out). `planToolStep` returns `{ commands, lock_changes }`; lock tools give lock changes only, and `planToolCommands` refuses them (the API path never turns one into a plan edit). `remove_lock` is always a proposal: "Stop keeping the Pooja room?".
+- **Design context** (D-BF-0704, D-BF-0706): `buildDesignContext` fills project id, requirements, locks, active floor, selection (ids and kinds), the plan in short, the last six turns (text up to 500 characters and result kind), units and Vastu mode and preferences, and checks it with the contract. The plan in short gives each room its id, floor, type, name (60 characters), size as width by depth and area in the person's units, compass zone and neighbours: no coordinate, node or wall position. Zones come from `facing` only until BF-191's true north is adopted (D-BF-0705). Phone numbers and emails in turns, wishes, lock quotes and room names become "[removed]". Over 20,000 characters (8,000 summary plus a 12,000 allowance, estimates) the oldest turns go first, then rooms. `designContextText` keeps everything inside the `PLAN_DATA_OPEN` and `PLAN_DATA_CLOSE` fences. A bad plan gives a null summary with `summary_error`, never a throw.
+- **Storage** (D-BF-0709): in the browser, locks live only in BF-020's `draft-store.ts` keys: a `locks` field in `tatva.plans.draft.v1` and beside `turns` in `tatva.plans.conversation.v1.<planId>`, parsed lock by lock; they move with the conversation. The editor does not use the design history or the context yet (BF-072, BF-073).
+- **Sizes**: BF-011's `feetInches`, `metres`, `roomSize`, `simpleUnits` moved to the engine (`display-units.ts`, plus `areaText`); `apps/web/.../units-display.ts` re-exports them.
+
+## 2.7u Parking, the elders' bedroom and attached bathrooms (BF-044)
+
+`packages/design/src/plan/`: `india/parking.ts`, `parking-fit.ts`, `generate-v2/porch.ts`; changes in `generate.ts` (`roomsForBrief`, `attachOrder`), `generate-v2/` (programme, adjacency, layout, openings, score, zoning, floors, multifloor), `generate-home.ts`, `cannot-fit.ts`, `areas.ts`, `language.ts`, `brief-draft.ts`, `requirements.ts`. Contracts 0.80.0 (`parking_cars`, `attached_baths`). Decisions D-BF-0440 to D-BF-0449.
+
+- **Car porch** (D-BF-0440, D-BF-0441): room key `parking`, sized from HBC 2017 Table 7.4(1) garage (2,750 by 5,400 mm clear; borrowing it for an open porch is a labelled assumption). Generator v2 carves it out of a front corner before the search (both corners tried; on two or three floors, on the ground floor beside the stair hall), so the rooms are laid out round it. Must edge ADJ-11: its road side is a wide `opening` at least the bay width. Out of area fit, compactness and carpet area; in the footprint and coverage.
+- **Cannot fit** (D-BF-0446): `generateHome` checks the frontage first (`frontageCheck`: bay plus the narrowest front room plus one outer wall) and answers `too_narrow` with `frontage_mm`, `bay_width_mm`, `needed_mm` and relax suggestions (fewer cars, no parking, a wider plot); a porch over the coverage or FAR cap is BF-042's `rule_cap`. Parking always runs on v2.
+- **Elders** (D-BF-0442): the second bedroom (or the only one) is the "Elders' bedroom" on the ground floor; must edge ADJ-13 needs its own bathroom or a common one beside it with doors at most 3,000 mm apart.
+- **Attached bathrooms** (D-BF-0444): `attached_baths` attaches exactly that many, master first, then the elders'; absent, the fixed rule is unchanged (asserted).
+- **Reader** (D-BF-0447): parking, attached bathrooms and parents downstairs with quotes (`BriefRead.family`); no car count is ever assumed.
+- **`parkingFit(plan, cars)`** (D-BF-0448): read-only check of the open space at the road edge; BF-071's `add_parking` will call it.
+
+## 2.7v Durable browser save (BF-080)
+
+`apps/web/src/components/plan-studio/`: `project-db.ts` (a promise wrapper over IndexedDB, no runtime library, D-BF-0800), `store.ts` (same names, now asynchronous), `project-file.ts`, `ProjectFileActions.tsx`, `SaveNotice.tsx`. Contracts 0.78.0 (`PlanProjectFile` in `plan-project-file.ts`). Specs `03` section 9, `05` section 5, `11` sections 3 and 4.
+
+- **Stores** (database `tatva-plans`, version 1, out-of-line keys): `projects` (id to `{ id, name, updated_at, rooms, persisted? }`), `plans` (id to the plan-2 scene), `design` (id to the plan's conversation entry `{ turns, locks? }`, BF-020 and BF-070), `drafts` (`current` to BF-020's draft), `versions` (`[plan id, version id]` to a named version; at most 20), `blobs` (`<plan id>:<level id>` to an uploaded image `{ type, name, bytes }`). No store holds the mode (D-BF-0115). Every call times out after 5 seconds (an estimate) and every read is parsed with the contracts.
+- **Which store** (decided once per page load, `openProjectStore`): IndexedDB when it opens; otherwise the pre-BF-080 localStorage store, unchanged, and the private-window note. Writes run in one queue, so a read sees the last write.
+- **One-time move** (D-BF-0802): on the first open, every localStorage plan, version list, BF-020 conversation key and BF-020 draft is copied, read back and compared, then `tatva.plans.migrated-idb.v1` is set (`{ at, failed }`). The localStorage copies are kept for one release. A plan that fails stays readable and listed from localStorage and is reported once ("One design could not be moved to the new storage. It is still here, and you can download it."). `tatva.plans.mode.v1` and the other `prefs.ts` keys are not moved. Deleting a design removes its IndexedDB records and its old localStorage copy.
+- **Draft store** (D-BF-0806): `conversation/draft-store.ts` keeps its keys and synchronous functions; under IndexedDB they read a copy held in memory (loaded when the store opens) and write through to `drafts` and `design`.
+- **Plan images** (D-BF-0807): an uploaded PNG or JPEG is kept as it was chosen; a PDF is kept as the PNG of the page drawn for tracing. Reopening makes a new object URL, revoked when the editor closes. Saving a plan whose level has no underlay drops that level's image; deleting the plan drops all of them. Under the localStorage fallback images are not kept (as before).
+- **Persistent storage** (D-BF-0803): `navigator.storage.persist()` is asked once, after the first save, never awaited by a save; the answer is kept as `persisted` on that project's record.
+- **Project file** (D-BF-0804): "Download my project" writes `<name>.tatva-project.json`, `{ schema: 'tatva-project-1', plan, requirements, conversation, locks, versions, underlays }`, each image as base64 with its type and name; no mode. "Open a project file" takes it or an older `.tatva-plan.json`, refuses over 40 MB before reading, parses with the contract, checks each image by its first bytes, and always makes a new design with a new id. `requirements` is null for now: BF-021 does not keep requirements per plan after the draft moves.
+- **Where the entries are** (D-BF-0808): BF-060's project menu is not built, so both entries are in the editor's Export dialog ("Your project", every width); "Open a project file" is also in "Other ways to start" on the Simple home, and the Advanced home's "Open a Tatva plan file" now takes project files. BF-060 moves them into `ProjectMenu.tsx`.
+- **Words** (D-BF-0805): Simple shows "Saving" or "Saved on this device only" at every width, with "What does this mean?" opening "Your design is kept in this browser on this device. Clearing the browser's data deletes it. Download your project to keep a copy."; Advanced keeps "Saved 14:32" with that explanation as its title. Storage full and private windows show the copy-deck notices with "Download my project" (and "See my designs" when full); the change stays on screen.
+
 ## 2.8 Switches
 
 | Switch | Where | Default |
@@ -259,6 +473,10 @@ Sheets are A4 or A3 landscape: a title block, a notes strip with the fixed discl
 | `features.plan_generator_v2` setting | `PlansService.generate` (engine when none is asked for); seed 033 | off (v1) |
 | `features.plan_sheets` setting | `PlanExportsService` (sheets routes) and the J-39 sweep age; seed 036 | off |
 | `PLAN_GENERATOR_V2=on` environment variable | `apps/web/src/app/site/studio/plan/page.tsx` (the wizard's default engine; mirrors the setting, the web has no member sign-in) | off (v1) |
+| `PLAN_STUDIO_SIMPLE=on` environment variable | `apps/web/src/app/site/studio/plan/page.tsx` (offers Simple and Advanced editing, BF-011; the mode itself is a device setting); with it on, the home is "What would you like to build?" (BF-012) and its words open the conversation (BF-020), and with `PLAN_STUDIO=on` too, `apps/web/src/app/site/studio/plan/examples/page.tsx` shows the example homes | off (PS-1 editor and home) |
+
+| `PLAN_VASTU_ENGINE=v2` environment variable | `apps/web/src/app/site/studio/plan/page.tsx` (`planVastuEngine`; the editor's checks read the Vastu engine v2, BF-191) | v1 (today's four-quadrant findings) |
+| `PLAN_STUDIO_SIMPLE=on` environment variable | `apps/web/src/app/site/studio/plan/page.tsx` (offers Simple and Advanced editing, BF-011; the mode itself is a device setting); with it on, the home is "What would you like to build?" (BF-012), and with `PLAN_STUDIO=on` too, `apps/web/src/app/site/studio/plan/examples/page.tsx` shows the example homes | off (PS-1 editor and home) |
 
 ## 2.9 Route map
 
@@ -266,7 +484,8 @@ Sheets are A4 or A3 landscape: a title block, a notes strip with the fixed discl
 
 | Route | State |
 |---|---|
-| `/studio/plan` | exists (PS-1: home and editor in one page) |
+| `/studio/plan` | exists (PS-1: home and editor in one page; BF-012 Simple home with `PLAN_STUDIO_SIMPLE=on`; `?open=<plan id>` opens a plan saved in this browser) |
+| `/studio/plan/examples` | exists (BF-012: example homes; behind `PLAN_STUDIO` and `PLAN_STUDIO_SIMPLE`) |
 | `/studio` | proposed by DS-009 (dashboard) |
 | `/studio/sign-in` | proposed by DS-008 |
 | `/studio/projects/[id]` | proposed by DS-009 |

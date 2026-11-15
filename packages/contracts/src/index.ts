@@ -33,6 +33,8 @@ export * from './design';
 export * from './plan';
 export * from './plan-boq';
 export * from './plan-ai';
+export * from './plan-requirements';
+export * from './plan-project-file';
 export * from './plan-export';
 export * from './assistant';
 export * from './community';

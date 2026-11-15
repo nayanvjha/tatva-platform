@@ -1,5 +1,6 @@
 'use client';
 
+import type { VastuEngineVersion } from '@tatva/design';
 import dynamic from 'next/dynamic';
 import type { PlanFixtureId } from './fixture';
 import styles from './studio.module.css';
@@ -20,11 +21,27 @@ const FixtureStudio = dynamic(() => import('./FixtureStudio'), { ssr: false });
 export function PlanStudio({
   fixture = null,
   generatorV2 = false,
+  simple = false,
+  openPlanId = null,
+  vastuEngine = 'v1',
 }: {
   fixture?: PlanFixtureId | null;
   /** DS-019: generator v2 as the wizard's default engine. */
   generatorV2?: boolean;
+  /** BF-011: `PLAN_STUDIO_SIMPLE=on`, read on the server. */
+  simple?: boolean;
+  /** BF-012: a saved plan to open at once (`?open=`, from the examples page). */
+  openPlanId?: string | null;
+  /** BF-191: `PLAN_VASTU_ENGINE` (v1 unless set to v2), read on the server. */
+  vastuEngine?: VastuEngineVersion;
 }) {
   if (fixture) return <FixtureStudio fixture={fixture} />;
-  return <PlanStudioApp generatorV2={generatorV2} />;
+  return (
+    <PlanStudioApp
+      generatorV2={generatorV2}
+      simpleAvailable={simple}
+      openPlanId={openPlanId}
+      vastuEngine={vastuEngine}
+    />
+  );
 }

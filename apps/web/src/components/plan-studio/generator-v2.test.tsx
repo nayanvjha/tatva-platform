@@ -1,17 +1,34 @@
 // @vitest-environment jsdom
-import { DEFAULT_BRIEF, generatePlansV2 } from '@tatva/design';
+import type { PlanSite } from '@tatva/contracts';
+import {
+  allowedFootprint,
+  DEFAULT_BRIEF,
+  generateHome,
+  generatePlansV2,
+  nationalRuleSet,
+  openSpaceOf,
+  provenance,
+  rectSite,
+  siteScreening,
+} from '@tatva/design';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it } from 'vitest';
+import { coverageLine, OPEN_SPACE_LABEL, OpenSpaceShape, openSpaceWords } from './canvas/OpenSpace';
+import { area } from './format';
 import {
   BriefWizard,
+  CannotFitBlock,
+  CHECKED_MORE,
   ENGINE_LABEL,
+  RELAX_SHOWN,
   SCORE_NOTE,
   VASTU_NEEDS_FACING,
   VASTU_NOTE,
   VariantScore,
 } from './BriefWizard';
+import { HONESTY_LABELS } from './honesty';
 
 /** DS-019: the wizard's generator v2 cards (score, reasons, Vastu line, engine label). */
 
@@ -60,7 +77,9 @@ describe('generator v2 layout card', () => {
   });
 
   it('labels the engine as rule based, never AI generated', () => {
-    expect(ENGINE_LABEL).toBe('Tatva layout engine (rule based, no AI)');
+    // BF-043: the layout honesty label (BF-020), imported from `honesty.ts`.
+    expect(ENGINE_LABEL).toBe(HONESTY_LABELS.layout);
+    expect(ENGINE_LABEL).toBe("Made by Tatva's layout rules (not AI)");
   });
 });
 
@@ -111,5 +130,151 @@ describe('brief wizard engine choice', () => {
       l.textContent?.includes('Use the new layout engine'),
     )!;
     expect(box.querySelector('input')!.checked).toBe(true);
+  });
+});
+
+describe('plot limits on the layout card (BF-042)', () => {
+  const road = {
+    edge_index: 0,
+    road_width_mm: { value_mm: 9_000, provenance: provenance('user', 9_000) },
+  };
+  /** 18 m by 24 m (432 m²) on national rules: the BF-040 s06 plot, where coverage is the cap. */
+  const site: PlanSite = {
+    ...rectSite(18_000, 24_000, 'user'),
+    road_edges: [road],
+    entrance_edge: 0,
+    rule_set: nationalRuleSet({ front: 3_000, rear: 1_500, side: 1_000 }),
+  };
+  const b = { ...DEFAULT_BRIEF, home: 'independent_house' as const, bedrooms: 3, bathrooms: 2 };
+
+  it('says how much of the plot the layout covers and the limit used, from the engine', () => {
+    const res = generatePlansV2({ brief: b, site });
+    if (!res.ok) throw new Error(res.reason);
+    const scene = res.variants[0]!.scene;
+    const s = siteScreening(scene)!;
+    const x = ((s.footprint_mm2! / s.plot_area_mm2) * 100).toLocaleString('en-IN', {
+      maximumFractionDigits: 0,
+    });
+    const y = allowedFootprint(site).coverage!.value;
+    expect(coverageLine(scene)).toBe(
+      `Covers about ${x}% of the plot. The limit used is ${y}% (national guidance). Screening only: confirm with your local authority.`,
+    );
+    expect(Number(x)).toBeLessThanOrEqual(y);
+    expect(coverageLine({ ...scene, site: null })).toBeNull();
+  });
+
+  it('draws the open space with its measured area, labelled garden or parking', () => {
+    const res = generatePlansV2({ brief: b, site });
+    if (!res.ok) throw new Error(res.reason);
+    const scene = res.variants[0]!.scene;
+    const o = openSpaceOf(scene)!;
+    const html = renderToStaticMarkup(
+      <svg>
+        <OpenSpaceShape plan={scene} units="metric" fontMm={300} />
+      </svg>,
+    );
+    const w = openSpaceWords(o, 'metric');
+    expect(w.area).toBe(area(o.area_mm2, 'metric'));
+    expect(w.sr).toBe(`Open space, about ${area(o.area_mm2, 'metric')}`);
+    expect(html).toContain(OPEN_SPACE_LABEL);
+    expect(html).toContain(`aria-label="${w.sr}"`);
+    expect(OPEN_SPACE_LABEL).toBe('Open space (garden or parking)');
+    // In feet as well, from the same measured area.
+    expect(openSpaceWords(o, 'imperial').area).toBe(area(o.area_mm2, 'imperial'));
+    // No figure in the words is typed: change the area and every figure changes.
+    expect(openSpaceWords({ area_mm2: 12_345_678 }, 'metric').sr).toContain('12.3 m²');
+  });
+
+  it('a refusal shows the limit, its source and the changes that would fit', () => {
+    const small: PlanSite = {
+      ...rectSite(6_100, 12_200, 'user'),
+      road_edges: [road],
+      entrance_edge: 0,
+      rule_set: nationalRuleSet({ front: 1_500, rear: 1_000, side: 0 }),
+    };
+    const res = generatePlansV2({
+      brief: { ...b, bedrooms: 3, bathrooms: 3, extras: ['pooja', 'study'] },
+      site: small,
+    });
+    expect(res.ok).toBe(false);
+    if (res.ok || !res.cannot_fit) throw new Error('fixture');
+    const html = renderToStaticMarkup(<CannotFitBlock cf={res.cannot_fit} />);
+    const pct = res.cannot_fit.limit!.value;
+    expect(html).toContain(
+      `National guidance allows a house to cover about ${pct}% of a plot this size.`,
+    );
+    for (const r of res.cannot_fit.relax_suggestions)
+      expect(html).toContain(r.label.replace(/&/g, '&amp;'));
+    expect(html).not.toMatch(/\b(illegal|approved|compliant)\b/i);
+  });
+});
+
+describe('the wizard generates through generateHome (BF-043)', () => {
+  let root: Root | null = null;
+  let host: HTMLDivElement | null = null;
+  afterEach(() => {
+    act(() => root?.unmount());
+    host?.remove();
+    root = null;
+  });
+  const mountWizard = (engine: 'v1' | 'v2') => {
+    (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
+    host = document.createElement('div');
+    document.body.append(host);
+    root = createRoot(host);
+    act(() =>
+      root!.render(<BriefWizard onCancel={() => {}} onDone={() => {}} defaultEngine={engine} />),
+    );
+    const click = (text: string) => {
+      const b = [...host!.querySelectorAll('button')].find((x) => x.textContent === text);
+      if (!b) throw new Error(`No button ${text}`);
+      act(() => b.click());
+    };
+    for (let i = 0; i < 5; i++) click('Next');
+    click(engine === 'v2' ? 'Generate layouts' : 'Generate 3 layouts');
+    return host;
+  };
+
+  it('shows the options generateHome returns, with the layout label and the checked note', () => {
+    const h = mountWizard('v2');
+    const res = generateHome({ ...DEFAULT_BRIEF }, null, { engine: 'v2' });
+    if (!res.ok) throw new Error('fixture');
+    for (const o of res.options) expect(h.textContent).toContain(`${o.key}. ${o.title}`);
+    expect(h.textContent).toContain(HONESTY_LABELS.layout);
+    expect(h.textContent).not.toContain('Tatva layout engine (rule based, no AI)');
+    // The note says layouts were checked, never how many failed.
+    if (res.removed.count > 0) expect(h.textContent).toContain(CHECKED_MORE);
+    expect(CHECKED_MORE).not.toMatch(/\d/);
+  });
+
+  it('a refusal shows the engine reason and up to three changes, with no rule ids', () => {
+    // The wizard's own default brief (30 by 40 ft, 2BHK) on v1: every v1 layout has a room under
+    // its minimum, so generateHome refuses with the reason and the changes that pass the precheck.
+    const h = mountWizard('v1');
+    expect(h.textContent).toContain('Every layout Tatva tried left a room below its minimum size.');
+    expect(h.textContent).toContain('Use the new layout engine');
+    const items = h.querySelectorAll('[aria-label="Changes that would fit"] li');
+    expect(items.length).toBeGreaterThan(0);
+    expect(items.length).toBeLessThanOrEqual(RELAX_SHOWN);
+    expect(h.textContent).not.toMatch(/\b(RM|PL)-[A-Z0-9]/);
+    expect(h.textContent).not.toMatch(/\b(error|warning)s?\b/i);
+  });
+
+  it('CannotFitBlock shows at most three relax suggestions', () => {
+    const html = renderToStaticMarkup(
+      <CannotFitBlock
+        cf={{
+          cause: 'too_small',
+          numbers: { need_mm2: 80_000_000, allowed_mm2: 40_000_000 },
+          relax_suggestions: ['a', 'b', 'c', 'd'].map((x) => ({
+            kind: 'remove_extra' as const,
+            label: `Leave out ${x}.`,
+            brief_patch: {},
+          })),
+        }}
+      />,
+    );
+    expect(html).toContain('Leave out c.');
+    expect(html).not.toContain('Leave out d.');
   });
 });

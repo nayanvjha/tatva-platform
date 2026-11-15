@@ -46,3 +46,48 @@ describe('multi-floor hard targets (DS-021 sub-task 16)', () => {
     expect(r.scores.every((s) => s >= 0 && s <= 100)).toBe(true);
   });
 });
+
+/** BF-042 (D-BF-0421): multi-floor hashes before BF-042 (main c798a27) for fixtures with no plot.
+ * Only mf15 (the national-rule plot) changed: its frame is now capped. */
+const MF_NO_SITE_HASH_BEFORE_BF042: Readonly<Record<string, string>> = Object.freeze({
+  'mf01-g1-two-kitchens': 'cd7cd4a7',
+  'mf02-g1-two-kitchens-large': '54e58e0e',
+  'mf03-g1-one-kitchen': '5098aa03',
+  'mf04-g1-one-kitchen-study': '36420851',
+  'mf05-duplex': '1c64b119',
+  'mf06-duplex-open-kitchen': 'd4d60889',
+  'mf07-duplex-elders': 'e55b574b',
+  'mf08-g1-elders': 'cac67586',
+  'mf09-g2': '57ca73eb',
+  'mf10-g2-three-kitchens': 'a9960a35',
+  'mf11-external-two-kitchens': '9e28bfe2',
+  'mf12-external-rooms-above': '51a59fa2',
+  'mf13-either-stair': '9c2d6f7d',
+  'mf17-refuse-tight': 'de703c6a',
+  'mf18-refuse-tight-g2': 'de703c6a',
+  'mf20-worst-g2': '34fa7e61',
+});
+
+/** BF-044 (D-BF-0445): the elders fixtures changed on purpose (the elders' bedroom is named,
+ * a second bathroom moves down with it when the floor above keeps one, and it must have a
+ * bathroom attached or beside it); every other hash holds. */
+const MF_BF044_ELDERS_HASHES: Readonly<Record<string, string>> = Object.freeze({
+  'mf07-duplex-elders': '3fc20ba2',
+  'mf08-g1-elders': 'e42185f8',
+  'mf20-worst-g2': '9e5f4f20',
+});
+
+describe('multi-floor no-site output is byte-identical after BF-042', () => {
+  it.each(mf.filter((f) => !f.site).map((f) => [f.id]))('%s', (id) => {
+    const r = runMultiFloorBenchmark({ only: [id], repeat: false }).results[0]!;
+    expect(r.output_hash).toBe(MF_BF044_ELDERS_HASHES[id] ?? MF_NO_SITE_HASH_BEFORE_BF042[id]);
+  });
+  it('BF-044 changed only the fixtures with elders at home', () => {
+    expect(Object.keys(MF_BF044_ELDERS_HASHES).sort()).toEqual(
+      mf
+        .filter((f) => !f.site && f.brief.priorities.includes('elders'))
+        .map((f) => f.id)
+        .sort(),
+    );
+  });
+});

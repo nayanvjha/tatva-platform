@@ -1,7 +1,8 @@
 import type { PlanScene } from '@tatva/contracts';
 import type { Point } from '../../geometry';
 import { analysePlan, type PlanAnalysis } from '../analyse';
-import { type AdjacencyEdge, ENTRANCE, OUTSIDE } from './adjacency';
+import { ELDERS_BATH_PATH_MM } from '../india';
+import { type AdjacencyEdge, ENTRANCE, ENTRANCE_ROAD, OUTSIDE } from './adjacency';
 import { bbox, centroid, polyArea } from './geom';
 import type { Programme } from './programme';
 
@@ -84,6 +85,9 @@ export interface LayoutStats {
   deadEndsMm: number[];
   /** True when some room is reached only through a room that is not a hall, passage or living. */
   relaxed: boolean;
+  /** BF-044: where each door sits, by room pair (finished plans only; the search has no doors
+   * yet, so a walk between doors is checked once they are placed). */
+  doorAt?: Map<string, Point>;
 }
 
 export interface ScoreComponent {
@@ -128,11 +132,17 @@ const metres = (mm: number) => (mm / 1000).toLocaleString('en-IN', { maximumFrac
 
 /** Each room's share-of-area target: its target times the layout's room area over all targets. */
 export function shareTargets(p: Programme, stats: LayoutStats): Map<string, number> {
-  const total = p.rooms.reduce((s, r) => s + (stats.rooms.get(r.id)?.area ?? 0), 0);
+  // BF-044: the car porch is a fixed size outside the home, so it takes no share.
+  const rooms = p.rooms.filter((r) => r.key !== 'parking');
+  const total = rooms.reduce((s, r) => s + (stats.rooms.get(r.id)?.area ?? 0), 0);
+  const all = rooms.length === p.rooms.length ? p.target_mm2 : sumTargets(rooms);
   const out = new Map<string, number>();
-  for (const r of p.rooms) out.set(r.id, (r.target_mm2 / p.target_mm2) * total);
+  for (const r of rooms) out.set(r.id, (r.target_mm2 / all) * total);
   return out;
 }
+
+const sumTargets = (rooms: readonly { target_mm2: number }[]) =>
+  rooms.reduce((s, r) => s + r.target_mm2, 0);
 
 export function scoreLayout(
   p: Programme,
@@ -145,12 +155,27 @@ export function scoreLayout(
   const door = (a: string, b: string) =>
     stats.doors.some(([x, y]) => (x === a && y === b) || (x === b && y === a));
   const name = (id: string) => p.rooms.find((r) => r.id === id)?.name ?? id;
+  // BF-044: a common bathroom beside the elders' bedroom (a shared wall a door wide) whose door
+  // is at most `ELDERS_BATH_PATH_MM` from the bedroom's door once doors are placed (D-BF-0442).
+  const doorsOf = (id: string) =>
+    [...(stats.doorAt ?? [])].filter(([k]) => k.split('|').includes(id)).map(([, pt]) => pt);
+  const eldersBathNear = (bed: string, baths: readonly string[] = []) =>
+    baths.some((c) => {
+      if ((stats.shared.get(pairKey(bed, c)) ?? 0) < B.touch_mm) return false;
+      if (!stats.doorAt) return true;
+      const a = doorsOf(bed);
+      const b = doorsOf(c);
+      return a.some((p1) =>
+        b.some((p2) => Math.hypot(p1.x - p2.x, p1.y - p2.y) <= ELDERS_BATH_PATH_MM),
+      );
+    });
 
   // Area fit against share-of-area targets.
   const targets = shareTargets(p, stats);
   const errors: { id: string; pct: number; area: number; target: number }[] = [];
   let minimumMisses = 0;
   for (const r of p.rooms) {
+    if (r.key === 'parking') continue;
     const s = stats.rooms.get(r.id);
     const t = targets.get(r.id)!;
     const area = s?.area ?? 0;
@@ -173,7 +198,16 @@ export function scoreLayout(
   const met = new Map<string, boolean>();
   for (const e of adj) {
     let ok: boolean;
-    if (e.b === ENTRANCE)
+    if (e.b === ENTRANCE_ROAD)
+      // BF-044: the porch's outside wall on the road side is at least its clear width, with its
+      // road opening.
+      ok =
+        door(e.a, OUTSIDE) &&
+        (stats.entrance.get(e.a) ?? 0) >=
+          (p.rooms.find((r) => r.id === e.a)?.min_width_mm ?? Infinity);
+    else if (e.b === 'hall') ok = (e.alternatives ?? []).some((x) => touch(e.a, x));
+    else if (e.b === 'elders_bath') ok = p.bathOf.has(e.a) || eldersBathNear(e.a, e.alternatives);
+    else if (e.b === ENTRANCE)
       ok = [e.a, ...(e.alternatives ?? [])].some(
         (x) => door(x, OUTSIDE) && (stats.entrance.get(x) ?? 0) >= 1_200,
       );
@@ -227,15 +261,17 @@ export function scoreLayout(
   );
 
   // Compactness: aspect and fill of each room's box.
-  const shapes = p.rooms.map((r) => {
-    const s = stats.rooms.get(r.id);
-    if (!s || s.w <= 0 || s.h <= 0) return 0;
-    const aspect = Math.max(s.w, s.h) / Math.min(s.w, s.h);
-    return Math.min(
-      lerpDown(aspect, B.aspect_full, B.aspect_zero),
-      clamp(((s.fill - B.fill_zero) / (B.fill_full - B.fill_zero)) * 100),
-    );
-  });
+  const shapes = p.rooms
+    .filter((r) => r.key !== 'parking')
+    .map((r) => {
+      const s = stats.rooms.get(r.id);
+      if (!s || s.w <= 0 || s.h <= 0) return 0;
+      const aspect = Math.max(s.w, s.h) / Math.min(s.w, s.h);
+      return Math.min(
+        lerpDown(aspect, B.aspect_full, B.aspect_zero),
+        clamp(((s.fill - B.fill_zero) / (B.fill_full - B.fill_zero)) * 100),
+      );
+    });
   const compactness = shapes.reduce((a, b) => a + b, 0) / Math.max(1, shapes.length);
 
   // Wet clustering.
@@ -409,11 +445,13 @@ export function statsFromPlan(
     }
   }
   const doors: [string, string][] = [];
+  const doorAt = new Map<string, Point>();
   for (const o of an.openings) {
     if (o.opening.kind === 'window' || !o.wall) continue;
     const [l, r] = o.sides;
     if (l && r) doors.push([l, r]);
     else if (l || r) doors.push([(l ?? r)!, OUTSIDE]);
+    if (o.centre && (l || r)) doorAt.set(pairKey(l ?? OUTSIDE, r ?? OUTSIDE), o.centre);
   }
   return {
     rooms,
@@ -423,5 +461,6 @@ export function statsFromPlan(
     passageArea,
     deadEndsMm: extra.deadEndsMm ?? [],
     relaxed: extra.relaxed ?? false,
+    doorAt,
   };
 }

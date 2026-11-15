@@ -1,4 +1,5 @@
 import type { PlanBrief } from '@tatva/contracts';
+import { type NetMinimum, netMinimumMiss } from './net-minimums';
 import type { Point } from '../../geometry';
 import { interiorPoint } from '../analyse';
 import { activeVastuPreferences, PASSAGE_MM, WALL_TYPES } from '../india';
@@ -39,6 +40,9 @@ import { type Frame, type StrategyKey, toWorld, zoneRooms } from './zoning';
 export const SEARCH_BUDGET = 360;
 /** How many ranked layouts per strategy are kept for building and checking. */
 export const KEEP = 12;
+/** BF-043 (D-BF-0431): ranked layouts tried per strategy when the hard check hook is on (room
+ * minimums now remove candidates, so more are tried before a strategy gives up). A tuning value. */
+export const KEEP_HARD = 24;
 const STEP = 50;
 const snap = (v: number) => Math.round(v / STEP) * STEP;
 const P = PASSAGE_MM;
@@ -67,6 +71,12 @@ export interface LayoutCtx {
   doorSegs?: ReadonlyMap<string, readonly [Point, Point][]>;
   /** DS-021: added to a layout's score when ranking (wet rooms over the floor below). */
   bias?: (cells: Cell[]) => number;
+  /** BF-043: regulation minimums inside the walls, by room id; a layout whose room cannot meet
+   * one is dropped before ranking (only with the hard check hook). */
+  netMin?: ReadonlyMap<string, NetMinimum>;
+  /** BF-044: the floor before a fixed cell was carved out of `frame` (the car porch): outside
+   * walls are measured against it, so a wall shared with the porch is not counted as outside. */
+  outerPoly?: Point[];
 }
 
 export interface Candidate {
@@ -145,6 +155,38 @@ export function slice(length: number, weights: number[], minPart: number[]): num
   parts[parts.length - 1] = parts[parts.length - 1]! - over;
   if (parts[parts.length - 1]! < minPart[parts.length - 1]!) return null;
   return parts;
+}
+
+/** BF-044: a band's x extent with a car porch carved at a front corner: a band wholly beside
+ * the porch runs from the porch's inner side (the clipped outline can carry a zero-width spike at
+ * the porch's back corner, which `spanX` would read as the full width). */
+function bandSpan(ctx: LayoutCtx, y0: number, y1: number): [number, number] | null {
+  const porch = ctx.fixed?.find((c) => c.room === 'parking');
+  if (!porch || y1 > porch.rect.y1) return spanX(ctx.frame, y0, y1);
+  return porch.rect.x0 <= 0 ? [porch.rect.x1, ctx.frame.W] : [0, porch.rect.x0];
+}
+
+function frontSpan(ctx: LayoutCtx, dF: number): [number, number] | null {
+  return bandSpan(ctx, 0, dF);
+}
+
+/** BF-044: with a car porch, the dining area (then the balcony) leaves a front band whose rooms
+ * do not fit beside the porch; returns what left (empty without a porch). */
+function porchCrowded(ctx: LayoutCtx, front: ProgrammeRoom[]): ProgrammeRoom[] {
+  if (!ctx.fixed?.some((c) => c.room === 'parking')) return [];
+  const out: ProgrammeRoom[] = [];
+  for (const k of ['dining', 'balcony'] as const) {
+    if (front.reduce((s, r) => s + minW(ctx, r), 0) <= frontWidth(ctx)) break;
+    const i = front.findIndex((r) => r.key === k);
+    if (i >= 0) out.push(...front.splice(i, 1));
+  }
+  return out;
+}
+
+/** The width the front band's rooms share (BF-044: less the car porch). */
+function frontWidth(ctx: LayoutCtx): number {
+  const porch = ctx.fixed?.find((c) => c.room === 'parking');
+  return porch ? ctx.frame.W - (porch.rect.x1 - porch.rect.x0) : ctx.frame.W;
 }
 
 function need(ctx: LayoutCtx, r: ProgrammeRoom): number {
@@ -307,14 +349,19 @@ function spill(
   const kept = [...list];
   const moved: ProgrammeRoom[] = [];
   const total = () => kept.reduce((s, r) => s + minW(ctx, r), 0);
+  // BF-044: the elders' bedroom and the common bathroom kept beside it stay together.
+  const pair = eldersPair(ctx, list);
   while (total() > width && kept.length > 1) {
     const rev = [...kept].reverse();
     const pick =
       rev.find((r) => r.key === 'study') ??
       rev.find(
-        (r) => !ctx.p.bathOf.has(r.id) && r.key !== 'master_bedroom' && r.zone !== 'public',
+        (r) =>
+          !ctx.p.bathOf.has(r.id) && r.key !== 'master_bedroom' && r.zone !== 'public' && !r.elders,
       ) ??
-      rev.find((r) => r.zone !== 'public' && r.key !== 'master_bedroom');
+      rev.find(
+        (r) => r.zone !== 'public' && r.key !== 'master_bedroom' && !(pair && pair.has(r.id)),
+      );
     if (!pick) break;
     kept.splice(kept.indexOf(pick), 1);
     moved.push(pick);
@@ -363,6 +410,27 @@ function sampleParams(i: number, rand: () => number): Params {
     split: pick([0.5, 0.35, 0.65]),
     align: rand() < 0.6,
   };
+}
+
+/** BF-044: the ids of the elders' bedroom (without its own bathroom) and the first common
+ * bathroom when both are in `list`, else null. */
+function eldersPair(ctx: LayoutCtx, list: readonly ProgrammeRoom[]): Set<string> | null {
+  const e = list.find((r) => r.elders && !ctx.p.bathOf.has(r.id));
+  const b = list.find((r) => r.key === 'bath_common');
+  return e && b ? new Set([e.id, b.id]) : null;
+}
+
+/** BF-044 (D-BF-0442): in a band holding the elders' bedroom (without its own bathroom) and a
+ * common bathroom, the bathroom moves next to the bedroom, so every order keeps them side by
+ * side. Any other band is returned as it is. */
+function eldersBeside(ctx: LayoutCtx, list: ProgrammeRoom[]): ProgrammeRoom[] {
+  const e = list.findIndex((r) => r.elders && !ctx.p.bathOf.has(r.id));
+  const b = list.findIndex((r) => r.key === 'bath_common');
+  if (e < 0 || b < 0 || Math.abs(e - b) === 1) return list;
+  const out = [...list];
+  const [bath] = out.splice(b, 1);
+  out.splice(out.indexOf(list[e]!) + 1, 0, bath!);
+  return out;
 }
 
 /** A room order: the base order for seed 0, otherwise a seeded shuffle. */
@@ -424,9 +492,12 @@ function buildAWith(ctx: LayoutCtx, q: Params, backWidth: number): Built | null 
   const f = ctx.frame;
   const z = zoneRooms(ctx.p, 'A');
   const sp = spill(ctx, z.back, backWidth);
-  const middle = order(baseMiddle([...z.middle, ...sp.moved]), q.orderSeed, 2);
-  const front = order(baseFront(z.front), q.orderSeed, 1);
-  const back = order(baseBack(sp.kept), q.orderSeed, 3);
+  // BF-044: beside a car porch, a front band too wide sends its dining area behind the living.
+  const frontA = [...z.front];
+  const moveA = porchCrowded(ctx, frontA);
+  const middle = order(baseMiddle([...z.middle, ...sp.moved, ...moveA]), q.orderSeed, 2);
+  const front = order(baseFront(frontA), q.orderSeed, 1);
+  const back = eldersBeside(ctx, order(baseBack(sp.kept), q.orderSeed, 3));
   const dem = (l: ProgrammeRoom[]) => l.reduce((s, r) => s + need(ctx, r), 0);
   const minM = sp.moved.some((r) => r.habitable) ? 3_000 : 1_800;
   const depths = slice(
@@ -441,11 +512,11 @@ function buildAWith(ctx: LayoutCtx, q: Params, backWidth: number): Built | null 
   const m0 = dF;
   const cells: Cell[] = [];
   const along = q.bathAlong ? 'right' : 'left';
-  const fs = spanX(f, 0, dF);
+  const fs = frontSpan(ctx, dF);
   if (!fs) return null;
   const frontPlaced: RowRoom[] = [];
   if (!row(ctx, front, fs[0], fs[1], 0, dF, 'bottom', along, cells, frontPlaced)) return null;
-  const ms = spanX(f, m0, m1);
+  const ms = bandSpan(ctx, m0, m1);
   if (!ms) return null;
   const ci = Math.round(q.connector * middle.length);
   const left = middle.slice(0, ci);
@@ -461,8 +532,8 @@ function buildAWith(ctx: LayoutCtx, q: Params, backWidth: number): Built | null 
   if (!row(ctx, left, ms[0], cx, m0, m1, 'bottom', along, cells, placedM)) return null;
   if (!row(ctx, right, cx + P, ms[1], m0, m1, 'bottom', along, cells, placedM)) return null;
   const connector: Rect = { x0: cx, x1: cx + P, y0: m0, y1: m1 };
-  const ps = spanX(f, m1, p1);
-  const bs = spanX(f, p1, f.D);
+  const ps = bandSpan(ctx, m1, p1);
+  const bs = bandSpan(ctx, p1, f.D);
   if (!ps || !bs) return null;
   const placedB: RowRoom[] = [];
   const backCells: Cell[] = [];
@@ -526,14 +597,15 @@ function buildBWith(ctx: LayoutCtx, q: Params, backWidth: number): Built | null 
   const backList = [...spB.kept];
   // A front band too wide gives up its utility, store and pooja to the back band.
   const width = (l: ProgrammeRoom[]) => l.reduce((s, r) => s + minW(ctx, r), 0);
+  const fw = frontWidth(ctx);
   for (const k of ['utility', 'store', 'pooja'] as const) {
-    if (width(frontList) <= f.W) break;
+    if (width(frontList) <= fw) break;
     const i = frontList.findIndex((r) => r.key === k);
     if (i >= 0) backList.push(...frontList.splice(i, 1));
   }
-  if (width(frontList) > f.W) return null;
+  if (width(frontList) > fw) return null;
   const front = order(baseFront(frontList), q.orderSeed, 1);
-  const back = order(baseBack(backList), q.orderSeed, 3);
+  const back = eldersBeside(ctx, order(baseBack(backList), q.orderSeed, 3));
   const dem = (l: ProgrammeRoom[]) => l.reduce((s, r) => s + need(ctx, r), 0);
   const minF = 3_000;
   const depths = slice(f.D - P, [dem(front) * q.depthF, dem(back)], [minF, 3_000]);
@@ -543,12 +615,12 @@ function buildBWith(ctx: LayoutCtx, q: Params, backWidth: number): Built | null 
   const [dF, p1] = cutsB as [number, number];
   const cells: Cell[] = [];
   const along = q.bathAlong ? 'right' : 'left';
-  const fs = spanX(f, 0, dF);
+  const fs = frontSpan(ctx, dF);
   if (!fs) return null;
   const placedF: RowRoom[] = [];
   if (!row(ctx, front, fs[0], fs[1], 0, dF, 'bottom', along, cells, placedF)) return null;
-  const ps = spanX(f, dF, p1);
-  const bs = spanX(f, p1, f.D);
+  const ps = bandSpan(ctx, dF, p1);
+  const bs = bandSpan(ctx, p1, f.D);
   if (!ps || !bs) return null;
   const placedB: RowRoom[] = [];
   const backCells: Cell[] = [];
@@ -577,12 +649,14 @@ function buildC(ctx: LayoutCtx, q: Params): Built | null {
   const frontList = [...z.front];
   const restList = [...z.back];
   // A front band too wide sends its kitchen to the corridor.
-  if (frontList.reduce((s, r) => s + minW(ctx, r), 0) > f.W) {
+  if (frontList.reduce((s, r) => s + minW(ctx, r), 0) > frontWidth(ctx)) {
     const i = frontList.findIndex((r) => r.key === 'kitchen');
     if (i >= 0) restList.unshift(...frontList.splice(i, 1));
   }
+  // BF-044: beside a car porch, then its dining area too.
+  restList.unshift(...porchCrowded(ctx, frontList));
   const front = order(baseFront(frontList), q.orderSeed, 1);
-  const rest = order(baseBack(restList), q.orderSeed, 3);
+  const rest = eldersBeside(ctx, order(baseBack(restList), q.orderSeed, 3));
   const dem = (l: ProgrammeRoom[]) => l.reduce((s, r) => s + need(ctx, r), 0);
   const depths = slice(f.D, [dem(front) * q.depthF, dem(rest)], [3_000, 3_000]);
   if (!depths) return null;
@@ -591,11 +665,11 @@ function buildC(ctx: LayoutCtx, q: Params): Built | null {
   const [dF] = cutsC as [number];
   const cells: Cell[] = [];
   const along = q.bathAlong ? 'right' : 'left';
-  const fs = spanX(f, 0, dF);
+  const fs = frontSpan(ctx, dF);
   if (!fs) return null;
   const placedF: RowRoom[] = [];
   if (!row(ctx, front, fs[0], fs[1], 0, dF, 'bottom', along, cells, placedF)) return null;
-  const cs = spanX(f, dF, f.D);
+  const cs = bandSpan(ctx, dF, f.D);
   if (!cs) return null;
   const width = cs[1] - cs[0];
   let cx: number;
@@ -608,7 +682,11 @@ function buildC(ctx: LayoutCtx, q: Params): Built | null {
     cx = cs[1] - P;
     leftRooms = rest;
   } else {
-    const k = Math.max(1, Math.min(rest.length - 1, Math.round(q.split * rest.length)));
+    let k = Math.max(1, Math.min(rest.length - 1, Math.round(q.split * rest.length)));
+    // BF-044: never split the elders' bedroom from the common bathroom beside it.
+    const ep = eldersPair(ctx, rest);
+    if (ep && ep.has(rest[k - 1]!.id) && ep.has(rest[k]!.id))
+      k = k + 1 <= rest.length - 1 ? k + 1 : k - 1;
     leftRooms = rest.slice(0, k);
     rightRooms = rest.slice(k);
     cx = cs[0] + snap((dem(leftRooms) / Math.max(1, dem(rest))) * (width - P));
@@ -773,7 +851,7 @@ function evaluate(
       area += a;
       cx += ce.x * a;
       cy += ce.y * a;
-      ext += sharedLength(c.poly, ctx.frame.poly);
+      ext += sharedLength(c.poly, ctx.outerPoly ?? ctx.frame.poly);
       pts.push(...c.poly);
     }
     const b = bbox(pts);
@@ -786,6 +864,8 @@ function evaluate(
     const r = ctx.p.rooms.find((x) => x.id === id)!;
     if (area < r.min_area_mm2 * 0.6) return null;
     if (Math.min(w, h) < Math.min(r.min_width_mm, 1_000) - 1) return null;
+    const nm = ctx.netMin?.get(id);
+    if (nm && netMinimumMiss(nm, area, w, h)) return null;
     rooms.set(id, {
       area,
       w,
@@ -836,6 +916,10 @@ function evaluate(
   if (!access.entry || access.unreachable.length) return null;
   const doors: [string, string][] = [
     [access.entry, 'outside'],
+    // BF-044: the car porch opens to the road (its wide opening is placed with the doors).
+    ...ctx.p.rooms
+      .filter((r) => r.key === 'parking')
+      .map((r) => [r.id, 'outside'] as [string, string]),
     ...access.links.map(([c, p]) => [c, p] as [string, string]),
   ];
   // Dead ends: connections of each corridor rectangle with the rooms it serves.

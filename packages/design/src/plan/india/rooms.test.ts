@@ -7,6 +7,14 @@ describe('DS-051 reviewed room table', () => {
   it('keeps every regulation minimum equal to ROOM_MINIMUMS (HBC 2017 7.4)', () => {
     for (const r of Object.values(ROOM_TABLE)) {
       const rule = ROOM_MINIMUMS[r.type];
+      // BF-044: the car porch cites the HBC garage row, which is not a room minimum rule.
+      if (r.key === 'parking') {
+        expect(r.min_source).toEqual({
+          source_id: 'hbc-2017',
+          clause: 'Table 7.4(1), garage (RM-08 in TATVA-DOCS/24 research/06)',
+        });
+        continue;
+      }
       if (r.min_basis === 'regulation') {
         expect(rule, r.key).toBeDefined();
         expect(r.min_area_mm2).toBe(rule!.min_area_mm2);
@@ -128,6 +136,12 @@ describe('DS-051 reviewed room table', () => {
           0,
           0,
           1000,
+        ],
+        [
+          "parking",
+          14850000,
+          14850000,
+          2750,
         ],
       ]
     `);

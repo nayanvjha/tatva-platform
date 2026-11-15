@@ -25,6 +25,12 @@ import {
   SavePlan,
   GeneratePlanRequest,
   GeneratePlanResult,
+  PlanCannotFit,
+  PlanGeneratorStamp,
+  PlanRelaxSuggestion,
+  PLAN_ATTACHED_OVER_BATHS_MESSAGE,
+  PLAN_ATTACHED_OVER_BEDROOMS_MESSAGE,
+  PLAN_PARKING_GROUND_ONLY_MESSAGE,
   PlanSite,
   PlanVariant,
   isSimpleRing,
@@ -828,12 +834,44 @@ describe('DS-019 generator v2 fields (0.63.0)', () => {
     };
     expect(PlanVariant.safeParse(v).success).toBe(true);
     expect(PlanVariant.safeParse({ ...v, vastu: null }).success).toBe(true);
+    // BF-191 (0.75.0): more than three items, a label, a status per item, north source, assumed.
+    const item = {
+      id: 'VR-ROOM-05',
+      text: 'Kitchen in the south-east',
+      met: false,
+      room: 'Kitchen',
+    };
+    const wide = {
+      ...v.vastu,
+      met: 4,
+      of: 5,
+      items: Array.from({ length: 5 }, () => ({ ...item, status: 'partly_matches' })),
+      label: 'Mostly aligned',
+      north_source: 'from_facing',
+      assumed: true,
+    };
+    expect(PlanVariant.safeParse({ ...v, vastu: wide }).success).toBe(true);
+    expect(PlanVariant.safeParse({ ...v, vastu: { ...wide, label: '100% Vastu' } }).success).toBe(
+      false,
+    );
+    expect(
+      PlanVariant.safeParse({ ...v, vastu: { ...wide, items: [{ ...item, status: 'compliant' }] } })
+        .success,
+    ).toBe(false);
+    expect(PlanVariant.safeParse({ ...v, vastu: { ...wide, north_source: 'model' } }).success).toBe(
+      false,
+    );
+    expect(
+      PlanVariant.safeParse({ ...v, vastu: { ...wide, items: Array(51).fill(item) } }).success,
+    ).toBe(false);
     expect(PlanVariant.safeParse({ ...v, score: 101 }).success).toBe(false);
     expect(PlanVariant.safeParse({ ...v, score: 80.5 }).success).toBe(false);
     expect(
       PlanVariant.safeParse({ ...v, components: [{ ...v.components[0], key: 'beauty' }] }).success,
     ).toBe(false);
-    expect(PlanVariant.safeParse({ ...v, vastu: { ...v.vastu, met: 4 } }).success).toBe(false);
+    // BF-191 (0.75.0) widened the cap of three to 50 (the Vastu engine v2 may read more rules).
+    expect(PlanVariant.safeParse({ ...v, vastu: { ...v.vastu, met: 4 } }).success).toBe(true);
+    expect(PlanVariant.safeParse({ ...v, vastu: { ...v.vastu, met: 51 } }).success).toBe(false);
   });
 
   it('GeneratePlanResult takes optional problems', () => {
@@ -1015,8 +1053,165 @@ describe('DS-051 home kinds and Vastu preference choices (additive)', () => {
       PlanBrief.safeParse({ ...brief, vastu_preferences: ['PL-VASTU-01', 'PL-VASTU-03'] }).success,
     ).toBe(true);
     expect(PlanBrief.safeParse({ ...brief, vastu_preferences: ['kitchen'] }).success).toBe(false);
+    // BF-191 (0.75.0): the Vastu engine v2 ids too; other shapes are still refused.
+    expect(
+      PlanBrief.safeParse({ ...brief, vastu_preferences: ['VR-ROOM-05', 'PL-VASTU-02'] }).success,
+    ).toBe(true);
+    for (const bad of ['VR-ROOM-5', 'VR-ROOMS-05', 'vr-room-05', 'VR-KITCHEN-01', 'PL-VASTU-1'])
+      expect(PlanBrief.safeParse({ ...brief, vastu_preferences: [bad] }).success, bad).toBe(false);
     expect(
       PlanBrief.safeParse({ ...brief, vastu_preferences: Array(21).fill('PL-VASTU-01') }).success,
     ).toBe(false);
+  });
+});
+
+describe('BF-043 generator stamp and cannot fit (0.77.0)', () => {
+  it('planOrigin takes an optional generator stamp, strict', () => {
+    const plan = v2();
+    expect(PlanScene.safeParse(plan).success).toBe(true);
+    const stamped = {
+      ...plan,
+      origin: {
+        kind: 'generated',
+        variant: 'v2:A',
+        seed: 1,
+        edited: false,
+        generator: { engine: 'v2-mf', version: '2.1.0' },
+      },
+    };
+    expect(PlanScene.safeParse(stamped).success).toBe(true);
+    const bad = (generator: unknown) =>
+      PlanScene.safeParse({ ...stamped, origin: { ...stamped.origin, generator } }).success;
+    expect(bad({ engine: 'gpt', version: '2.1.0' })).toBe(false);
+    expect(bad({ engine: 'v2', version: 'latest' })).toBe(false);
+    expect(bad({ engine: 'v2', version: '2.1.0', model: 'x' })).toBe(false);
+    expect(PlanGeneratorStamp.safeParse({ engine: 'v1', version: '2.1.0' }).success).toBe(true);
+  });
+
+  const cf = {
+    cause: 'too_small',
+    numbers: { need_mm2: 60_685_000, available_mm2: 26_070_000 },
+    limit: { kind: 'coverage', value: 65, basis: 'guideline', source: 'National guidance' },
+    relax_suggestions: [
+      {
+        kind: 'fewer_bedrooms',
+        label: 'Ask for 2 bedrooms instead of 3.',
+        brief_patch: { bedrooms: 2, bathrooms: 2 },
+      },
+      {
+        kind: 'larger_plot',
+        label: 'Choose a plot of at least about 164 m².',
+        brief_patch: {},
+        min_plot_m2: 164,
+      },
+    ],
+  };
+
+  it('PlanCannotFit takes every cause, numbers and relax suggestions; unknown keys refused', () => {
+    expect(PlanCannotFit.safeParse(cf).success).toBe(true);
+    for (const cause of [
+      'too_small',
+      'too_narrow',
+      'rule_cap',
+      'shape_unsupported',
+      'stair_no_space',
+      'too_long',
+      'engine_error',
+    ])
+      expect(PlanCannotFit.safeParse({ ...cf, cause }).success).toBe(true);
+    expect(PlanCannotFit.safeParse({ ...cf, cause: 'no_reason' }).success).toBe(false);
+    expect(PlanCannotFit.safeParse({ ...cf, extra: 1 }).success).toBe(false);
+    expect(PlanCannotFit.safeParse({ ...cf, numbers: { need_mm2: 'big' } }).success).toBe(false);
+    expect(
+      PlanCannotFit.safeParse({
+        ...cf,
+        relax_suggestions: [{ kind: 'fewer_bedrooms', label: 'x', brief_patch: { home: 'flat' } }],
+      }).success,
+    ).toBe(false);
+  });
+
+  it('GeneratePlanResult takes an optional cannot_fit', () => {
+    expect(
+      GeneratePlanResult.safeParse({ variants: [], refused: 'Does not fit.', cannot_fit: cf })
+        .success,
+    ).toBe(true);
+    expect(
+      GeneratePlanResult.safeParse({ variants: [], refused: null, cannot_fit: { cause: 'x' } })
+        .success,
+    ).toBe(false);
+  });
+});
+
+describe('BF-044 parking and attached baths (0.80.0)', () => {
+  const brief = {
+    home: 'independent_house',
+    plot_width_mm: 9_000,
+    plot_depth_mm: 15_000,
+    facing: 'north',
+    bedrooms: 3,
+    bathrooms: 2,
+    kitchen: 'closed',
+    extras: [],
+    priorities: [],
+    vastu: false,
+    budget: 'unknown',
+  } as const;
+
+  it('takes parking_cars 0 to 2 and attached_baths within bathrooms and bedrooms', () => {
+    expect(PlanBrief.safeParse(brief).success).toBe(true);
+    for (const n of [0, 1, 2])
+      expect(PlanBrief.safeParse({ ...brief, parking_cars: n }).success).toBe(true);
+    expect(PlanBrief.safeParse({ ...brief, parking_cars: 3 }).success).toBe(false);
+    expect(PlanBrief.safeParse({ ...brief, parking_cars: 1.5 }).success).toBe(false);
+    expect(PlanBrief.safeParse({ ...brief, attached_baths: 2 }).success).toBe(true);
+    expect(PlanBrief.safeParse({ ...brief, attached_baths: 0 }).success).toBe(true);
+  });
+
+  it('refuses more attached bathrooms than bathrooms or bedrooms, in plain words', () => {
+    const over = PlanBrief.safeParse({ ...brief, attached_baths: 3 });
+    expect(over.success).toBe(false);
+    expect(over.error!.issues[0]!.message).toBe(PLAN_ATTACHED_OVER_BATHS_MESSAGE);
+    const beds = PlanBrief.safeParse({ ...brief, bedrooms: 1, bathrooms: 2, attached_baths: 2 });
+    expect(beds.success).toBe(false);
+    expect(beds.error!.issues[0]!.message).toBe(PLAN_ATTACHED_OVER_BEDROOMS_MESSAGE);
+  });
+
+  it('allows parking on the ground floor only', () => {
+    const floors = [
+      { bedrooms: 2, bathrooms: 2, kitchen: 'closed', extras: [], parking_cars: 1 },
+      { bedrooms: 2, bathrooms: 2, kitchen: 'none', extras: [], attached_baths: 1 },
+    ];
+    expect(PlanBrief.safeParse({ ...brief, floors }).success).toBe(true);
+    const up = PlanBrief.safeParse({
+      ...brief,
+      floors: [floors[0], { ...floors[1], parking_cars: 1 }],
+    });
+    expect(up.success).toBe(false);
+    expect(up.error!.issues[0]!.message).toBe(PLAN_PARKING_GROUND_ONLY_MESSAGE);
+    const over = PlanBrief.safeParse({
+      ...brief,
+      floors: [floors[0], { ...floors[1], attached_baths: 3 }],
+    });
+    expect(over.success).toBe(false);
+  });
+
+  it('relax suggestions may change the cars and name a frontage', () => {
+    const s = {
+      kind: 'fewer_cars',
+      label: 'Park one car instead of two.',
+      brief_patch: { parking_cars: 1 },
+    };
+    expect(PlanRelaxSuggestion.safeParse(s).success).toBe(true);
+    expect(
+      PlanRelaxSuggestion.safeParse({
+        kind: 'wider_plot',
+        label: 'A plot about 9 m wide at the road.',
+        brief_patch: {},
+        min_frontage_mm: 9_000,
+      }).success,
+    ).toBe(true);
+    expect(PlanRelaxSuggestion.safeParse({ ...s, brief_patch: { parking_cars: 3 } }).success).toBe(
+      false,
+    );
   });
 });
