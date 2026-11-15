@@ -426,10 +426,29 @@ function whereOf(
   return parts.length ? parts.join(', ') : null;
 }
 
+/**
+ * A source line as a homeowner reads it: the document, edition, clause, link and read date stay;
+ * Tatva's internal references (research file paths, rule row ids, decision ids) are taken out.
+ * Only removes text, so every number left is still the source's own.
+ */
+export function plainSource(source: string): string {
+  return source
+    .replace(/\s*\bvia\s+TATVA-DOCS\/\S+/g, '')
+    .replace(/TATVA-DOCS\/\S+\s*/g, '')
+    .replace(/\s*\((?:DS-|D-DS-|29-KB|spec\s)[^)]*\)/g, '')
+    .replace(/[;,]?\s*\bD-DS-\d+\b/g, '')
+    .replace(/\b(?:PL|RM|VR)-[A-Z0-9]+(?:-\d+)?:?\s*/g, '')
+    .replace(/\s{2,}/g, ' ')
+    .replace(/\s+([,;.)])/g, '$1')
+    .replace(/^[\s,;:]+|[\s,;:]+$/g, '')
+    .trim();
+}
+
 /** "{rule}. Source: {source}." (copy deck `finding.rule_source`; edition is inside the source). */
 export function ruleLine(entry: PlanRuleEntry, finding: PlanFinding | null): string {
   const name = PLAIN_RULE_NAME[entry.id] ?? entry.title;
-  const source = displaySource(entry, finding);
+  const raw = displaySource(entry, finding);
+  const source = raw ? plainSource(raw) : null;
   if (source) return `${name}. Source: ${source.replace(/\.$/, '')}.`;
   return entry.basis === 'geometric'
     ? `${name}. Measured from your plan.`

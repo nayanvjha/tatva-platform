@@ -4,13 +4,13 @@ import {
   type HomeRequirements,
   PLAN_CONVERSATION_MAX_TURNS,
   type PlanConversationTurn,
-  type PlanFinding,
   type PlanScene,
 } from '@tatva/contracts';
-import type { PlanCommand, PlanHistory, SelectionSet } from '@tatva/design';
+import type { ChecksView, PlanCommand, PlanHistory, SelectionSet } from '@tatva/design';
 import { List, Maximize, ZoomIn, ZoomOut } from 'lucide-react';
 import { type ReactNode, type Ref, useRef, useState } from 'react';
-import { ChecksPillLite, PILL_COPY } from './ChecksPillLite';
+import { ChecksList } from './ChecksList';
+import { CHECKS_COPY, ChecksPill } from './ChecksPill';
 import { Conversation, type SheetHeight, useConversationLayout } from './conversation/Conversation';
 import conv from './conversation/conversation.module.css';
 import { readPlanConversation, writePlanConversation } from './conversation/draft-store';
@@ -66,8 +66,9 @@ export function SimpleWorkspace({
   modeSwitchRef,
   view,
   onView,
-  findings,
-  checksList,
+  checks,
+  elementNames,
+  onShowOnPlan,
   canvas,
   hud,
   overlays,
@@ -103,9 +104,12 @@ export function SimpleWorkspace({
   modeSwitchRef?: Ref<HTMLButtonElement>;
   view: SimpleView;
   onView: (view: SimpleView) => void;
-  findings: readonly PlanFinding[];
-  /** The existing checks list, shown in the checks drawer. */
-  checksList: ReactNode;
+  /** BF-120: the checks in homeowner words (worked out by the editor from its findings). */
+  checks: ChecksView;
+  /** Element names for "Why?". */
+  elementNames: Readonly<Record<string, string>>;
+  /** BF-120 "Show on plan": select, highlight, switch floor and pan (the editor does it). */
+  onShowOnPlan: (elementIds: string[], levelId: string | null) => void;
   /** The 2D canvas or the 3D view, from the editor. */
   canvas: ReactNode;
   /** Hints, toasts and warnings over the plan (the editor's), under the pill. */
@@ -202,7 +206,7 @@ export function SimpleWorkspace({
         <main className={`${styles.canvasWrap} ${styles.wsPlan}`} aria-label={WS_COPY['plan.aria']}>
           {/* The pill comes first, so the Tab order is top bar, pill, plan, conversation. */}
           <div className={styles.hud}>
-            <ChecksPillLite findings={findings} onOpen={() => setChecksOpen(true)} />
+            <ChecksPill view={checks} onOpen={() => setChecksOpen(true)} />
             {hasRooms ? null : (
               <p className={styles.wsEmpty} role="status">
                 {WS_COPY['ws.empty']}
@@ -264,9 +268,19 @@ export function SimpleWorkspace({
       <Modal
         open={checksOpen}
         onClose={() => setChecksOpen(false)}
-        title={PILL_COPY['checks.title']}
+        title={CHECKS_COPY['checks.title']}
       >
-        {checksList}
+        <ChecksList
+          view={checks}
+          names={elementNames}
+          onShowOnPlan={(ids, levelId) => {
+            setChecksOpen(false);
+            // On a phone the sheet drops to peek height first, so the plan shows.
+            if (layout === 'sheet')
+              setSheetRequest((r) => ({ height: 'peek', key: (r?.key ?? 0) + 1 }));
+            onShowOnPlan(ids, levelId);
+          }}
+        />
       </Modal>
       <Modal open={confirmNew} onClose={() => setConfirmNew(false)} title={WS_COPY['menu.new']}>
         <p className={styles.muted}>{WS_COPY['menu.new_confirm']}</p>

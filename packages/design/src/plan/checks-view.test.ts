@@ -13,6 +13,7 @@ import {
   NOT_CHECKED_VASTU,
   overallStatus,
   PLAIN_RULE_WORDS,
+  plainSource,
   SITE_NEXT,
   UNKNOWN_FINDING_TITLE,
 } from './checks-view';
@@ -137,7 +138,8 @@ const BANNED = [
 function textWithoutSource(c: ReturnType<typeof checksView>['cards'][number]): string {
   const entry = planRuleEntry(c.finding.rule_id);
   let t = cardText(c);
-  const src = entry ? (entry.source_from === 'finding' ? c.finding.source : entry.source) : null;
+  const raw = entry ? (entry.source_from === 'finding' ? c.finding.source : entry.source) : null;
+  const src = raw ? plainSource(raw) : null;
   if (src) t = t.split(src.replace(/\.$/, '')).join(' ');
   return t;
 }
@@ -414,6 +416,21 @@ describe('cards (requirements 4, 6, 7, 8, 14)', () => {
       }
     }
     expect(cards).toBeGreaterThan(10);
+  });
+
+  it('source lines keep the document and edition, without internal references or rule ids', () => {
+    for (const id of PLAN_RULE_IDS) {
+      const src = planRuleEntry(id)!.source;
+      if (!src) continue;
+      const plain = plainSource(src);
+      expect(plain, id).not.toMatch(RULE_ID);
+      expect(plain, id).not.toMatch(/TATVA-DOCS|D-DS-|DS-0\d\d/);
+      expect(plain.length, id).toBeGreaterThan(10);
+      expect(untracedNumbers(plain, src), id).toEqual([]);
+    }
+    expect(plainSource(planRuleEntry('RM-02')!.source!)).toBe(
+      'Haryana Building Code 2017 7.4(1), verified',
+    );
   });
 
   it('the word guard: no approval or compliance word in the checks view source', () => {
