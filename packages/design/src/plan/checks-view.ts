@@ -440,6 +440,7 @@ export function plainSource(source: string): string {
     .replace(/\b(?:PL|RM|VR)-[A-Z0-9]+(?:-\d+)?:?\s*/g, '')
     .replace(/\s{2,}/g, ' ')
     .replace(/\s+([,;.)])/g, '$1')
+    .replace(/,\s*\(/g, ' (')
     .replace(/^[\s,;:]+|[\s,;:]+$/g, '')
     .trim();
 }
@@ -587,4 +588,19 @@ export function cardText(c: FindingCardData | NotCheckedItem): string {
       ? [c.rule_line, c.verified === null ? '' : VERIFIED_WORDS[c.verified ? 'yes' : 'no']]
       : [];
   return [c.title, c.where ?? '', c.why, ...extra, c.next_step].filter(Boolean).join('\n');
+}
+
+/** The plain words as a Markdown table (for `docs/plan-rules.md`), in catalogue order. */
+export function plainRuleWordsTable(): string {
+  const cell = (s: string) => s.replace(/\|/g, '\\|');
+  const rows = Object.keys(PLAN_RULE_CATALOGUE).map((id) => {
+    const w = PLAIN_RULE_WORDS[id];
+    const status = INFO_ACT_ON.has(id) ? 'Needs attention' : INFO_NOTES.has(id) ? 'Note' : '';
+    return `| ${id} | ${cell(w?.plain_title ?? '')} | ${cell(w?.next_step ?? '')} | ${status} |`;
+  });
+  return [
+    '| Id | Plain title | Next step | When raised as info |',
+    '|---|---|---|---|',
+    ...rows,
+  ].join('\n');
 }

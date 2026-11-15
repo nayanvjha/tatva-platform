@@ -13,6 +13,7 @@ import {
   NOT_CHECKED_VASTU,
   overallStatus,
   PLAIN_RULE_WORDS,
+  plainRuleWordsTable,
   plainSource,
   SITE_NEXT,
   UNKNOWN_FINDING_TITLE,
@@ -165,6 +166,15 @@ describe('plain words for every rule (BF-120 requirement 5)', () => {
       expect(adviceIn(w.plain_title), id).toEqual([]);
       if (id.startsWith('PL-SITE-')) expect(w.next_step, id).toContain(SITE_NEXT);
     }
+  });
+});
+
+describe('plain words table (docs/plan-rules.md)', () => {
+  it('has one row per catalogue id and matches the doc', () => {
+    const table = plainRuleWordsTable();
+    expect(table.split('\n')).toHaveLength(PLAN_RULE_IDS.length + 2);
+    const doc = readFileSync(join(__dirname, '../../../../docs/plan-rules.md'), 'utf8');
+    expect(doc).toContain(table);
   });
 });
 
@@ -428,6 +438,9 @@ describe('cards (requirements 4, 6, 7, 8, 14)', () => {
       expect(plain.length, id).toBeGreaterThan(10);
       expect(untracedNumbers(plain, src), id).toEqual([]);
     }
+    expect(plainSource(planRuleEntry('PL-WIN-01')!.source!)).toBe(
+      'Haryana Building Code 2017, 1/8 of floor area (verified)',
+    );
     expect(plainSource(planRuleEntry('RM-02')!.source!)).toBe(
       'Haryana Building Code 2017 7.4(1), verified',
     );
