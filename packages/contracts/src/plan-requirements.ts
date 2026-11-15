@@ -32,6 +32,7 @@ export {
   Quote,
   REQUIREMENT_VALUE_KEYS,
   RequirementAreaUnit,
+  RequirementCity,
   RequirementField,
   RequirementFloors,
   RequirementNorth,
@@ -55,6 +56,16 @@ export const HomeRequirements = z
     schema: z.literal(HOME_REQUIREMENTS_SCHEMA),
     ...requirementValues,
     sources: z.partialRecord(RequirementField, RequirementSource),
+    /**
+     * BF-121 (0.86.0, D-BF-1211; REVIEW): the city rule set the typed `city` matched through the
+     * engine's fixed alias table, or null when it matched none. Set only by the engine
+     * (`applyRequirementPatch`); a patch cannot carry it.
+     */
+    city_rule_set_id: z
+      .string()
+      .regex(/^[a-z0-9_.-]{1,60}$/)
+      .nullable()
+      .optional(),
   })
   .strict()
   .superRefine((r, ctx) => {

@@ -117,6 +117,8 @@ export function valueWords(req: HomeRequirements, field: RequirementField): stri
       return UNIT_WORDS[req.units];
     case 'wishes':
       return req.wishes.length ? req.wishes.join('; ') : null;
+    case 'city':
+      return req.city ?? null;
     default:
       return null;
   }
@@ -138,6 +140,7 @@ const LABEL: Partial<Record<RequirementField, string>> = {
   budget: C['understanding.line.budget'],
   units: C['understanding.line.units'],
   wishes: C['understanding.line.wishes'],
+  city: C['understanding.line.city'],
 };
 
 /**
@@ -155,6 +158,8 @@ export function understandingLines(
   const all = opts.all === true;
   const fields: RequirementField[] = ['home', 'plot'];
   if (req.plot_area) fields.push('plot_area');
+  // BF-121: the city only when the person gave one (no editor; it is plain text).
+  if (req.city) fields.push('city');
   fields.push('floors', 'bedrooms', 'bathrooms', 'kitchen');
   if (all || req.parking_cars !== null || pending.includes('parking_cars'))
     fields.push('parking_cars');

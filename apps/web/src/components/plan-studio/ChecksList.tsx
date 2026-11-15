@@ -10,6 +10,7 @@ import {
 import { useState } from 'react';
 import { CHECKS_COPY } from './ChecksPill';
 import { FindingCard } from './FindingCard';
+import { RuleSetCard } from './RuleSetCard';
 import styles from './studio.module.css';
 
 /**
@@ -49,6 +50,8 @@ export function ChecksList({
         <p className={styles.muted}>{CHECKS_COPY['checks.empty']}</p>
       ) : (
         <>
+          {/* BF-121: which rules these checks used, above the cards. */}
+          <RuleSetCard sets={view.rule_sets} />
           {section('important_issue', issues)}
           {section('needs_attention', attention)}
           {section('not_checked', view.not_checked)}

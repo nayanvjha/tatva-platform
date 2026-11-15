@@ -388,7 +388,11 @@ export function Editor({
   );
   const ladder = useMemo(() => statusLadder(doc, findings, null), [doc, findings]);
   // BF-120: the same findings in homeowner words (no second validation pass).
-  const checks = useMemo(() => checksView(doc, findings), [doc, findings]);
+  // BF-121: the rule books behind the checks, with the typed city (alias match only) and today.
+  const checks = useMemo(
+    () => checksView(doc, findings, { requirements, today: new Date().toISOString().slice(0, 10) }),
+    [doc, findings, requirements],
+  );
   const elementNames = useMemo(() => planElementNames(doc), [doc]);
   const drawing = useMemo(
     () => (multi ? levelDrawing(doc, activeLevel, showGhost) : undefined),
@@ -1434,8 +1438,13 @@ export function Editor({
         redo={redo}
         history={history}
         selection={selection}
+        // BF-061: the selected-thing card (units unknown: feet and inches, said in its footer).
+        unitsKnown={Boolean(requirements?.units) || doc.display_units !== 'both'}
+        levelId={activeLevel}
+        onClearSelection={() => setSelection(EMPTY_SELECTION)}
+        announce={(text) => announcer.say(text)}
         selectedLabel={(() => {
-          // BF-062: the selected room, door or window, for the phone sheet (until BF-061's card).
+          // BF-062: the selected room, door or window for the phone sheet (BF-061's card fills it).
           const one = singleItem(selection);
           return one && (one.kind === 'room' || one.kind === 'opening') ? describeItem(one) : null;
         })()}

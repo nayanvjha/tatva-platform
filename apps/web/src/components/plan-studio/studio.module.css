@@ -2941,3 +2941,216 @@
   vector-effect: non-scaling-stroke;
   pointer-events: none;
 }
+
+/* BF-121: "Rules used for these checks" at the top of the checks list. On a phone it folds to one
+   line with "Show details". Tokens only. */
+.ruleSetCard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-8);
+  padding: var(--tv-space-12);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  border-radius: var(--tv-radius-field);
+}
+
+.ruleSetPhone {
+  display: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tv-space-8);
+  font-size: var(--tv-type-small-size);
+}
+
+.ruleSetList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-8);
+  font-size: var(--tv-type-small-size);
+}
+
+.ruleSetList li {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-4);
+  overflow-wrap: anywhere;
+}
+
+.ruleSetDue {
+  align-self: flex-start;
+  padding: var(--tv-space-4) var(--tv-space-8);
+  border-radius: var(--tv-radius-field);
+  background: var(--tv-status-warning-bg);
+  color: var(--tv-status-warning-text);
+  font-size: var(--tv-type-caption-size);
+}
+
+@media (max-width: 47.99rem) {
+  .ruleSetPhone {
+    display: flex;
+  }
+
+  .ruleSetList[data-open='false'] {
+    display: none;
+  }
+}
+
+/* ---------- BF-061: the selected-thing card ---------- */
+.selCard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-12);
+  color: var(--tv-text-primary);
+}
+
+/* Laptop and tablet: a floating card beside the selected thing (or the plan's top-right). */
+.selCardFloat {
+  position: absolute;
+  z-index: var(--tv-z-sticky);
+  top: var(--tv-space-12);
+  right: var(--tv-space-12);
+  width: min(20rem, calc(100% - var(--tv-space-24)));
+  max-height: calc(100% - var(--tv-space-24));
+  overflow-y: auto;
+  padding: var(--tv-space-16);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-default);
+  border-radius: var(--tv-radius-card);
+  background: var(--tv-surface-card);
+  box-shadow: var(--tv-shadow-soft);
+}
+
+.selCardFloat[data-side='left'],
+.selCardFloat[data-side='right'] {
+  top: var(--sel-y);
+  right: auto;
+  left: var(--sel-x);
+  max-height: calc(100% - var(--sel-y) - var(--tv-space-12));
+}
+
+/* Phone: content only; BF-062's sheet places it. */
+.selCardSheet {
+  padding: 0;
+}
+
+.selHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--tv-space-8);
+}
+
+.selTitle {
+  margin: 0;
+  font-size: var(--tv-type-body-lg-size);
+  font-weight: var(--tv-font-weight-medium);
+}
+
+.selBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-8);
+}
+
+.selActions {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-8);
+}
+
+.selAction,
+.selChip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--tv-space-8);
+  min-height: var(--tv-target-min);
+  min-width: var(--tv-target-min);
+  padding: 0 var(--tv-space-12);
+  border: var(--tv-border-width-hairline) solid var(--tv-action-secondary-border);
+  border-radius: var(--tv-radius-ctl);
+  background: var(--tv-surface-card);
+  color: var(--tv-action-secondary-text);
+  font: inherit;
+  font-size: var(--tv-type-body-size);
+  text-align: left;
+  cursor: pointer;
+}
+
+.selActions .selAction {
+  width: 100%;
+}
+
+.selAction:hover,
+.selChip:hover {
+  background: var(--tv-action-secondary-bg-hover);
+}
+
+.selAction:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.selChip[aria-pressed='true'] {
+  border-color: var(--tv-border-selected);
+  background: var(--tv-surface-selected);
+}
+
+.selChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tv-space-8);
+}
+
+.selGroupLabel {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: var(--tv-type-small-size);
+  font-weight: var(--tv-font-weight-medium);
+  color: var(--tv-text-secondary);
+}
+
+.selSwatch {
+  width: var(--tv-icon-size-md);
+  height: var(--tv-icon-size-md);
+  flex: none;
+}
+
+.selTyped {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tv-space-8);
+}
+
+.selTyped .input {
+  min-height: var(--tv-target-min);
+  flex: 1 1 8rem;
+}
+
+.selExplain {
+  margin: 0;
+  font-size: var(--tv-type-body-size);
+}
+
+.selPreview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-8);
+}
+
+.selPreview .btnPrimary:disabled {
+  background: var(--tv-surface-card);
+  color: var(--tv-text-disabled);
+  border-color: var(--tv-border-default);
+}
+
+.selBlocked {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-4);
+}

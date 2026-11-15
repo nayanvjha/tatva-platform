@@ -17,6 +17,7 @@ import {
   readBriefByGrammar,
 } from '../brief-draft';
 import { applyRequirementPatch, emptyRequirements, requirementsFromBrief } from '../requirements';
+import { readCity } from './city';
 
 /**
  * BF-031 (D-BF-0310 to D-BF-0317, REVIEW): the beginner reader. Words in, `HomeRequirements` out,
@@ -444,6 +445,10 @@ function readBeginnerFields(t: string, text: string): Read {
     );
     if (side) set('facing', 'facing', side, m[0]);
   }
+
+  // BF-121: the city the plot is in ("in Gurgaon", "Pune mein"), from the fixed list only.
+  const city = readCity(text);
+  if (city) set('city', 'city', city.city, city.quote);
   return out;
 }
 

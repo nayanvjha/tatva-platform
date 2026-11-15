@@ -30,6 +30,20 @@ function start(sentence: string): FlowState {
   };
 }
 
+/**
+ * BF-121: after the essential questions the optional city question comes (asked once); `city`
+ * here means that question is next, and the flow is otherwise ready.
+ */
+function afterEssentials(s: FlowState): string {
+  const st = nextStep(s);
+  if (st.kind === 'question' && st.question.field === 'city') {
+    expect(st.question.optional).toBe(true);
+    expect(nextStep({ ...s, asked: [...s.asked, 'city'] }).kind).toBe('ready');
+    return 'city';
+  }
+  return st.kind;
+}
+
 /** Answers the question `nextStep` asks with the option whose label is `label`. */
 function answer(s: FlowState, label: string): FlowState {
   const step = nextStep(s);
@@ -75,7 +89,7 @@ describe('order (04 section 1)', () => {
     expect(field(s)).toBe('facing');
     s = answer(s, 'East');
     expect(s.requirements.facing).toBe('east');
-    expect(nextStep(s).kind).toBe('ready');
+    expect(afterEssentials(s)).toBe('city');
   });
 
   it('a bare "parking" asks how many cars, never one car assumed', () => {
@@ -113,9 +127,9 @@ describe('order (04 section 1)', () => {
 
   it('asks facing only with Vastu or a light wish', () => {
     const plain = start('A 3BHK house on a 30 by 40 feet plot, one floor');
-    expect(nextStep(plain).kind).toBe('ready');
+    expect(afterEssentials(plain)).toBe('city');
     const off = start('A 3BHK house on a 30 by 40 feet plot, one floor, no vastu');
-    expect(nextStep(off).kind).toBe('ready');
+    expect(afterEssentials(off)).toBe('city');
     const light = start(
       'A 3BHK house on a 30 by 40 feet plot, one floor. I want lots of morning sunlight',
     );
@@ -161,7 +175,11 @@ describe('cap, blocked and ready', () => {
 
   it('is ready when nothing essential is missing', () => {
     const s = start('A 3BHK house on a 30 by 40 feet plot, G+1');
-    expect(nextStep(s)).toEqual({ kind: 'ready' });
+    expect(afterEssentials(s)).toBe('city');
+    // BF-121: a city in the words means the city question is not asked.
+    const said = start('A 3BHK house in Pune on a 30 by 40 feet plot, G+1');
+    expect(said.requirements.city).toBe('Pune');
+    expect(nextStep(said)).toEqual({ kind: 'ready' });
   });
 
   it('a new sentence filling an asked field does not ask it again', () => {
@@ -171,7 +189,7 @@ describe('cap, blocked and ready', () => {
     const next = readRequirementsByGrammar('30 by 40 feet, two floors', s.requirements);
     s = { ...s, requirements: withDefaults(next.requirements) };
     expect(s.requirements.sources.plot?.kind).toBe('said');
-    expect(nextStep(s).kind).toBe('ready');
+    expect(afterEssentials(s)).toBe('city');
     expect(s.asked.filter((f) => f === 'plot')).toHaveLength(1);
   });
 });

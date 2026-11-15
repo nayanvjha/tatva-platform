@@ -25,7 +25,14 @@ and never read or chosen by a model.
    `SITE_RULES_VERSION` (format `site-rules-YYYY.MM-vN`). Plans that chose the older version get
    PL-SITE-06.
 4. List the `SECONDARY` and `UNVERIFIED` rows you skipped in the prompt's record.
-5. `site-rules.test.ts` checks every row has a URL, a read date, a clause and a re-read date, and
+5. Add the city's aliases to `CITY_RULE_SET_ALIASES` in `index.ts` (BF-121, D-BF-1211), for
+   example "Gurugram" and "Gurgaon" for one set. A typed city picks a set only when, after
+   `normaliseCityName` (lower case, letters and digits, single spaces), it equals one alias
+   exactly: no fuzzy or partial guess. An alias may name one set only; the alias test in
+   `conversation/city.test.ts` fails if two sets share an alias or an alias names a set that is
+   not shipped. Room minimums for the city go in `CITY_ROOM_OVERRIDES` (`../india/rooms.ts`),
+   also from `VERIFIED` rows only; until then the checks name the Haryana Building Code 2017.
+6. `site-rules.test.ts` checks every row has a URL, a read date, a clause and a re-read date, and
    that only `VERIFIED` rows are present.
 
 ## Review cadence

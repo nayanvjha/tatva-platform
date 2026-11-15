@@ -5,6 +5,7 @@ import type {
   RequirementPatch,
 } from '@tatva/contracts';
 import { PLOT_MAX_MM, PLOT_MIN_MM } from '../brief-draft';
+import { cityQuestion } from './city';
 import { LIGHT_WISH_RE } from './read-requirements';
 
 /**
@@ -35,6 +36,12 @@ export interface PlannedQuestion {
   notSureText?: string;
   /** True when no design can be made without the answer (the plot). */
   blocking: boolean;
+  /** BF-121: an optional question ("Make my designs" stays offered while it is open). */
+  optional?: true;
+  /** BF-121: the card also offers "Skip" (same as "I'm not sure": nothing is assumed). */
+  allowSkip?: true;
+  /** BF-121: the label of the type button, where it is not "Type my answer". */
+  typeLabel?: string;
 }
 
 export interface QuestionState {
@@ -261,5 +268,6 @@ export function planQuestions(req: HomeRequirements, state: QuestionState): Plan
       })),
     );
 
-  return null;
+  // BF-121: the optional city question, last, at most once.
+  return cityQuestion(req, skip);
 }
