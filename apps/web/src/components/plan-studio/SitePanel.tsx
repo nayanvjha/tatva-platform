@@ -6,6 +6,7 @@ import {
   FACING_NORTH_BEARING,
   type PlanCommand,
   resolveSiteRules,
+  ruleSetsInUse,
   SCREENING_NOTE,
   siteFacing,
   siteFromPlot,
@@ -59,6 +60,12 @@ export function SitePanel({
   return (
     <section className={styles.field} aria-label="Plot and site">
       <h3 className={styles.h3}>Plot and site</h3>
+      {/* BF-121: the same rule set lines as the checks list, read-only. */}
+      {ruleSetsInUse(plan, null, { today: new Date().toISOString().slice(0, 10) }).map((r) => (
+        <p key={r.key} className={styles.caption} data-testid="site-rule-set-line">
+          {r.line}
+        </p>
+      ))}
       {site && env ? (
         <>
           <p className={styles.caption}>

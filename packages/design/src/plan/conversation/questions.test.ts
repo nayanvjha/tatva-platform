@@ -1,12 +1,20 @@
 import { type HomeRequirements, RequirementPatch } from '@tatva/contracts';
 import { describe, expect, it } from 'vitest';
 import { applyRequirementPatch, emptyRequirements } from '../requirements';
-import { PLANNED_QUESTION_TEXT, planQuestions, plotOptionsFromArea } from './questions';
+import {
+  northCompassPatch,
+  northQuestion,
+  PLANNED_QUESTION_TEXT,
+  planQuestions,
+  plotOptionsFromArea,
+  VASTU_SKIPPED_TEXT,
+} from './questions';
 import { readRequirementsByGrammar } from './read-requirements';
 
 /** BF-031: the question planner (D-BF-0315, D-BF-0316). */
 
-const none = { asked: [], notSure: [] };
+// BF-121: the optional city question comes last; these essential-question tests mark it asked.
+const none = { asked: ['city' as const], notSure: [] };
 
 /** Answer every question with its first option until none is left; the fields in order. */
 function walk(text: string): string[] {
@@ -14,22 +22,38 @@ function walk(text: string): string[] {
   let req = r.requirements;
   const fields: string[] = [];
   for (let i = 0; i < 10; i++) {
-    const q = planQuestions(req, { asked: [], notSure: [], pending: r.pending });
+    const q = planQuestions(req, { asked: ['city'], notSure: [], pending: r.pending });
     if (!q) break;
     fields.push(q.field);
-    req = applyRequirementPatch(req, q.options[0]!.patch, 'answered').requirements;
+    req = applyRequirementPatch(
+      req,
+      q.options.find((o) => o.patch)!.patch!,
+      'answered',
+    ).requirements;
   }
   return fields;
 }
 
 describe('order', () => {
-  it('plot, floors, bedrooms, parking (pending), facing (Vastu)', () => {
+  it('plot, floors, bedrooms, parking (pending), facing (Vastu), north (BF-193)', () => {
     expect(walk('A house with parking, as per vastu')).toEqual([
       'plot',
       'floors',
       'bedrooms',
       'parking_cars',
       'facing',
+      'north',
+    ]);
+  });
+
+  it('BF-193: the Vastu question comes after the essentials when Vastu was not named', () => {
+    expect(walk('A house')).toEqual([
+      'plot',
+      'floors',
+      'bedrooms',
+      'vastu_mode',
+      'facing',
+      'north',
     ]);
   });
 
@@ -57,7 +81,7 @@ describe('order', () => {
 
   it('a flat gets the flat wording and skips floors', () => {
     const fields = walk('A flat');
-    expect(fields).toEqual(['plot', 'bedrooms']);
+    expect(fields).toEqual(['plot', 'bedrooms', 'vastu_mode', 'facing', 'north']);
     const q = planQuestions(readRequirementsByGrammar('A flat').requirements, none)!;
     expect(q.text).toBe(PLANNED_QUESTION_TEXT.plotFlat);
   });
@@ -73,7 +97,15 @@ describe('skipping', () => {
   it('skips fields already asked or marked not sure', () => {
     expect(planQuestions(req, { asked: ['plot'], notSure: [] })!.field).toBe('floors');
     expect(planQuestions(req, { asked: [], notSure: ['plot', 'floors'] })!.field).toBe('bedrooms');
-    expect(planQuestions(req, { asked: ['plot', 'floors', 'bedrooms'], notSure: [] })).toBeNull();
+    expect(
+      planQuestions(req, { asked: ['plot', 'floors', 'bedrooms', 'city'], notSure: [] })!.field,
+    ).toBe('vastu_mode');
+    expect(
+      planQuestions(req, {
+        asked: ['plot', 'floors', 'bedrooms', 'city'],
+        notSure: ['vastu_mode'],
+      }),
+    ).toBeNull();
   });
 
   it('skips a field with a said or answered source', () => {
@@ -91,12 +123,14 @@ describe('skipping', () => {
 
 describe('parking and facing', () => {
   it('asks parking only when pending and still null', () => {
-    const bare = readRequirementsByGrammar('3BHK G+1 house, 30 x 40 ft, with parking');
+    const bare = readRequirementsByGrammar('3BHK G+1 house, 30 x 40 ft, with parking, no vastu');
     expect(planQuestions(bare.requirements, { ...none, pending: bare.pending })!.field).toBe(
       'parking_cars',
     );
     expect(planQuestions(bare.requirements, none)).toBeNull();
-    const counted = readRequirementsByGrammar('3BHK G+1 house, 30 x 40 ft, two car parking');
+    const counted = readRequirementsByGrammar(
+      '3BHK G+1 house, 30 x 40 ft, two car parking, no vastu',
+    );
     expect(planQuestions(counted.requirements, { ...none, pending: counted.pending })).toBeNull();
     const q = planQuestions(bare.requirements, { ...none, pending: ['parking_cars'] })!;
     expect(q.text).toBe(PLANNED_QUESTION_TEXT.parking);
@@ -109,13 +143,24 @@ describe('parking and facing', () => {
 
   it('asks the facing only with Vastu or a light wish', () => {
     const base = '3BHK G+1 house, 30 x 40 ft';
-    expect(planQuestions(readRequirementsByGrammar(base).requirements, none)).toBeNull();
+    expect(planQuestions(readRequirementsByGrammar(base).requirements, none)!.field).toBe(
+      'vastu_mode',
+    );
+    expect(
+      planQuestions(readRequirementsByGrammar(base).requirements, {
+        ...none,
+        notSure: ['vastu_mode'],
+      }),
+    ).toBeNull();
     for (const t of [
       `${base}, vastu if possible`,
       `${base}, as per vastu`,
       `${base}. We want morning sunlight in the kitchen.`,
     ]) {
-      const q = planQuestions(readRequirementsByGrammar(t).requirements, none);
+      const q = planQuestions(readRequirementsByGrammar(t).requirements, {
+        ...none,
+        notSure: ['vastu_mode'],
+      });
       expect(q?.field, t).toBe('facing');
       expect(q!.options.map((o) => o.picture)).toEqual([
         'compass-n',
@@ -129,10 +174,76 @@ describe('parking and facing', () => {
     ).toBeNull();
   });
 
-  it('never asks budget, kitchen, bathrooms, home kind or Vastu mode', () => {
-    const seen = new Set(walk('hello there friends'));
-    for (const f of ['budget', 'kitchen', 'bathrooms', 'home', 'vastu_mode', 'vastu'])
-      expect(seen.has(f), f).toBe(false);
+  it('never asks budget, kitchen, bathrooms or home kind; Vastu once (BF-193)', () => {
+    const seen = walk('hello there friends');
+    for (const f of ['budget', 'kitchen', 'bathrooms', 'home', 'vastu'])
+      expect(seen.includes(f), f).toBe(false);
+    expect(seen.filter((f) => f === 'vastu_mode')).toHaveLength(1);
+  });
+});
+
+describe('BF-193 Vastu and north questions', () => {
+  it('the Vastu question has the three answers and says what "not sure" means (SD-26 open)', () => {
+    const q = planQuestions(
+      readRequirementsByGrammar('3BHK G+1 house, 30 x 40 ft').requirements,
+      none,
+    )!;
+    expect(q.field).toBe('vastu_mode');
+    expect(q.text).toBe(
+      'Would you like us to consider traditional Indian Vastu principles while designing your home?',
+    );
+    expect(q.options.map((o) => o.label)).toEqual([
+      'Yes, follow my Vastu preferences',
+      'Consider Vastu where practical',
+      'No, design based on my other preferences',
+    ]);
+    expect(q.notSureText).toBe(VASTU_SKIPPED_TEXT);
+    expect(q.allowNotSure).toBe(true);
+  });
+
+  it('is not asked when the first sentence names Vastu, in any mode', () => {
+    for (const t of [
+      '3BHK G+1 house, 30 x 40 ft, as per Vastu',
+      '3BHK G+1 house, 30 x 40 ft, some vastu',
+      '3BHK G+1 house, 30 x 40 ft, without vastu',
+      '3BHK G+1 house, 30 x 40 ft, vastu ke hisaab se',
+    ]) {
+      const q = planQuestions(readRequirementsByGrammar(t).requirements, none);
+      expect(q?.field ?? null, t).not.toBe('vastu_mode');
+    }
+  });
+
+  it('north comes after the facing, only for Vastu, with "Use my front direction" only with a facing', () => {
+    const r = readRequirementsByGrammar('3BHK G+1 house, 30 x 40 ft, east facing, as per vastu');
+    const q = planQuestions(r.requirements, none)!;
+    expect(q.field).toBe('north');
+    expect(q.text).toBe('Do you know where north is?');
+    expect(q.options.map((o) => [o.label, o.action ?? null])).toEqual([
+      ['Show me on a compass', 'compass'],
+      ['Use my front direction', null],
+    ]);
+    expect(q.options[1]!.patch!.north).toEqual({
+      bearing_deg: 270,
+      source: 'same_as_facing_assumed',
+    });
+    expect(northQuestion(null).options.map((o) => o.id)).toEqual(['north-compass']);
+    const off = readRequirementsByGrammar('3BHK G+1 house, 30 x 40 ft, east facing, no vastu');
+    expect(planQuestions(off.requirements, none)).toBeNull();
+    // Facing skipped: north is still offered (compass only).
+    const noFacing = readRequirementsByGrammar('3BHK G+1 house, 30 x 40 ft, as per vastu');
+    expect(
+      planQuestions(noFacing.requirements, { asked: ['facing'], notSure: ['facing'] })!.field,
+    ).toBe('north');
+  });
+
+  it('the compass answer is a user north with a quote; bad bearings give null', () => {
+    expect(northCompassPatch(30)).toEqual({
+      north: { bearing_deg: 30, source: 'user' },
+      quotes: [{ field: 'north', quote: 'North at 30 degrees' }],
+    });
+    expect(northCompassPatch(360)).toBeNull();
+    expect(northCompassPatch(-1)).toBeNull();
+    expect(northCompassPatch(Number.NaN)).toBeNull();
   });
 });
 
@@ -199,17 +310,25 @@ describe('options', () => {
     };
     const state = { pending: ['parking_cars' as const] };
     for (let i = 0; i < 6; i++) {
-      const q = planQuestions(req, { asked: [], notSure: [], pending: state.pending });
+      const q = planQuestions(req, { asked: ['city'], notSure: [], pending: state.pending });
       if (!q) break;
       for (const o of q.options) {
+        if (!o.patch) {
+          expect(o.action, o.id).toBe('compass');
+          continue;
+        }
         expect(RequirementPatch.safeParse(o.patch).success, o.id).toBe(true);
         const applied = applyRequirementPatch(req, o.patch, 'answered');
         expect(applied.dropped, o.id).toEqual([]);
         expect(applied.requirements.sources[q.field]).toEqual({ kind: 'answered', quote: o.label });
       }
-      req = applyRequirementPatch(req, q.options[0]!.patch, 'answered').requirements;
+      req = applyRequirementPatch(
+        req,
+        q.options.find((o) => o.patch)!.patch!,
+        'answered',
+      ).requirements;
     }
-    expect(planQuestions(req, { asked: [], notSure: [], pending: state.pending })).toBeNull();
+    expect(planQuestions(req, { asked: ['city'], notSure: [], pending: state.pending })).toBeNull();
   });
 
   it('floors and bedrooms use the exact strings and picture keys', () => {

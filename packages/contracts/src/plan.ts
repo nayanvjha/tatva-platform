@@ -860,6 +860,8 @@ export const PlanFurnitureSizeSource = z.enum([
   'catalogue_listed',
   'user',
   'site_verified',
+  /** BF-090 (D-BF-0900): a generic piece at a standard size, cited or labelled an estimate. */
+  'generic_standard',
 ]);
 export type PlanFurnitureSizeSource = z.infer<typeof PlanFurnitureSizeSource>;
 
@@ -892,7 +894,8 @@ export const PlanFurniture = z
     level_id: PlanId,
     item: z
       .object({
-        kind: z.enum(['demo_template', 'catalogue']),
+        /** `generic` (BF-090, D-BF-0900): a generic piece, not a real product. */
+        kind: z.enum(['demo_template', 'catalogue', 'generic']),
         /** Not checked against any table yet (DS-032). */
         ref: z.string().min(1).max(60),
         variant_ref: z.string().min(1).max(60).nullable(),

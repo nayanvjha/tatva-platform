@@ -61,6 +61,7 @@ export const RequirementField = z.enum([
   'units',
   'wishes',
   'plot_area',
+  'city',
 ]);
 export type RequirementField = z.infer<typeof RequirementField>;
 
@@ -128,6 +129,22 @@ export type VastuMode = z.infer<typeof VastuMode>;
 /** One wish in the person's own words, kept and shown as plain text (never as markup). */
 export const RequirementWish = z.string().trim().min(1).max(200);
 
+/**
+ * BF-121 (0.88.0, D-BF-1211; REVIEW): the city the plot is in, as the person typed it (free text,
+ * at most 60 characters, always with a quote). Shown as plain text, never as markup, and never
+ * sent in events. It picks a rule set only through the engine's fixed alias table.
+ */
+export const RequirementCity = z
+  .string()
+  .trim()
+  .min(1)
+  .max(60)
+  .refine(
+    (s) =>
+      [...s].every((ch) => ch !== '<' && ch !== '>' && ch.charCodeAt(0) >= 32 && ch !== '\u007f'),
+    'Plain text only',
+  );
+
 /** The value fields of `HomeRequirements` (shared with `RequirementPatch`). */
 export const requirementValues = {
   home: HomeKind.nullable(),
@@ -157,6 +174,8 @@ export const requirementValues = {
   /** The existing five bands; default `unknown` (D-BF-0303). */
   budget: BudgetBand,
   wishes: z.array(RequirementWish).max(10),
+  /** BF-121 (0.88.0): optional, so requirements saved before it still parse. */
+  city: RequirementCity.nullable().optional(),
 };
 
 /** The `HomeRequirements` value fields a patch may set (everything except `schema` and `sources`). */

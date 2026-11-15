@@ -72,6 +72,10 @@ async function shot(page: Page, name: string) {
 const PLOT_Q = 'How big is your plot? Tell me the width and the depth, for example 30 by 40 feet.';
 const FLOORS_Q = 'How many floors would you like?';
 const FACING_Q = 'Which way does the front of your house face?';
+// BF-193: the Vastu and north questions.
+const VASTU_Q =
+  'Would you like us to consider traditional Indian Vastu principles while designing your home?';
+const NORTH_Q = 'Do you know where north is?';
 
 const SCRIPTS = [
   {
@@ -80,6 +84,7 @@ const SCRIPTS = [
     steps: [
       [PLOT_Q, '30 x 40 ft'],
       [FLOORS_Q, 'Two floors (ground and first)'],
+      [VASTU_Q, 'No, design based on my other preferences'],
     ],
   },
   {
@@ -88,6 +93,7 @@ const SCRIPTS = [
     steps: [
       [PLOT_Q, '30 x 50 ft'],
       [FLOORS_Q, 'One floor'],
+      [VASTU_Q, 'No, design based on my other preferences'],
     ],
   },
   {
@@ -100,6 +106,7 @@ const SCRIPTS = [
       ],
       [FLOORS_Q, 'Two floors (ground and first)'],
       [FACING_Q, 'East'],
+      [NORTH_Q, 'Use my front direction'],
     ],
   },
 ] as const;

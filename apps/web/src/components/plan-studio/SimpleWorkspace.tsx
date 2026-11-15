@@ -2,22 +2,36 @@
 
 import {
   type HomeRequirements,
+  type Lock,
   PLAN_CONVERSATION_MAX_TURNS,
+  PLAN_CONVERSATION_TEXT_MAX,
   type PlanConversationTurn,
   type PlanScene,
+  type RegeneratePreference,
 } from '@tatva/contracts';
-import type { ChecksView, PlanCommand, PlanHistory, SelectionSet } from '@tatva/design';
+import {
+  type ChecksView,
+  type DesignHistory,
+  type DesignStep,
+  type PlanCommand,
+  type SelectionSet,
+  singleItem,
+} from '@tatva/design';
 import { List, Maximize, ZoomIn, ZoomOut } from 'lucide-react';
-import { type ReactNode, type Ref, useLayoutEffect, useRef, useState } from 'react';
+import { type ReactNode, type Ref, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ChecksList } from './ChecksList';
 import { CHECKS_COPY, ChecksPill } from './ChecksPill';
 import { Conversation, type SheetHeight, useConversationLayout } from './conversation/Conversation';
 import conv from './conversation/conversation.module.css';
 import { readPlanConversation, writePlanConversation } from './conversation/draft-store';
-import { ruleInterpret, startRequirements } from './conversation/interpret';
+import { startRequirements } from './conversation/interpret';
 import { emptyFlow, type RequirementFlowDraft } from './conversation/requirement-flow';
+import { EDIT_UI_COPY, sayTurn, useWorkspaceEdits } from './conversation/workspace-edits';
+import { SAFETY_COPY } from './save-queue';
+import type { SaveResult } from './store';
 import type { Units } from './format';
 import { Modal } from './Modal';
+import { SelectedThingCard } from './SelectedThingCard';
 import { MODE_LABEL } from './ModeSwitch';
 import { RegeneratePanel } from './options/RegeneratePanel';
 import type { PlanMode } from './prefs';
@@ -66,6 +80,15 @@ export function SimpleWorkspace({
   undo,
   redo,
   history,
+  locks,
+  onApplyStep,
+  onPreview,
+  selection,
+  unitsKnown = true,
+  levelId = null,
+  onClearSelection,
+  announce,
+  units,
   saveText,
   mode,
   onModeChange,
@@ -75,6 +98,7 @@ export function SimpleWorkspace({
   checks,
   elementNames,
   onShowOnPlan,
+  vastu,
   canvas,
   hud,
   overlays,
@@ -97,12 +121,33 @@ export function SimpleWorkspace({
   doc: PlanScene;
   /** The active floor, as the canvas sees it. */
   plan: PlanScene;
-  run: (c: PlanCommand) => void;
+  /** Runs commands as one undo step (an array is one step). */
+  run: (c: PlanCommand | PlanCommand[]) => void;
   undo: () => void;
   redo: () => void;
-  history: PlanHistory;
-  /** The selection the editor holds (BF-061 adds the selected-thing card here). */
+  history: DesignHistory;
+  /** BF-073: the locks in force (the design history's present entry). */
+  locks: readonly Lock[];
+  /**
+   * BF-073: one checked change (plan commands and lock changes) as one step of the design
+   * history, saved at once, with the undo toast; null when the editor refused it.
+   */
+  onApplyStep: (
+    step: DesignStep,
+    summary: string,
+  ) => { plan: PlanScene; saved: Promise<SaveResult> } | null;
+  /** BF-073: the after-state outlines of an open preview on the plan (null clears them). */
+  onPreview?: (outlines: { x: number; y: number }[][] | null) => void;
+  /** The selection the editor holds: one room, door or window shows the selected-thing card. */
   selection: SelectionSet;
+  /** BF-061: false when the person never said their units (the card says it uses feet). */
+  unitsKnown?: boolean;
+  /** BF-061: the active floor, for changes that add rooms. */
+  levelId?: string | null;
+  /** BF-061: Escape or Close on the card clears the selection. */
+  onClearSelection?: () => void;
+  /** BF-061: the editor's polite live region. */
+  announce?: (text: string) => void;
   /**
    * BF-062: the one selected room, door or window in words (the canvas's own description), shown
    * at the top of the phone sheet until BF-061's selected-thing card takes this slot.
@@ -122,6 +167,8 @@ export function SimpleWorkspace({
   elementNames: Readonly<Record<string, string>>;
   /** BF-120 "Show on plan": select, highlight, switch floor and pan (the editor does it). */
   onShowOnPlan: (elementIds: string[], levelId: string | null) => void;
+  /** BF-193: the Vastu section in the checks list (gets the list's "Show on plan"). */
+  vastu?: (showOnPlan: (elementIds: string[], levelId: string | null) => void) => ReactNode;
   /** The 2D canvas or the 3D view, from the editor. */
   canvas: ReactNode;
   /** Hints, toasts and warnings over the plan (the editor's), under the pill. */
@@ -134,8 +181,9 @@ export function SimpleWorkspace({
   onReadList: () => void;
   onZoom: (factor: number) => void;
   onFit: () => void;
-  /** BF-051: a design chosen from "Show me other designs" replaces the plan (one undo step). */
-  onReplacePlan: (scene: PlanScene) => void;
+  /** BF-051: a design chosen from "Show me other designs" replaces the plan (one undo step),
+   * with the locks rebound to it (BF-073: they are part of the same history entry). */
+  onReplacePlan: (scene: PlanScene, locks?: readonly Lock[]) => void;
   /** "Start a new design" confirmed: back to Home (this design stays saved). */
   onNewDesign: () => void;
   /** BF-080's entries, between "Rename" and "Start a new design". */
@@ -159,6 +207,70 @@ export function SimpleWorkspace({
   const [sheetRequest, setSheetRequest] = useState<{ height: SheetHeight; key: number } | null>(
     null,
   );
+  // BF-072: "show me another design" typed in the conversation runs "Show me other designs".
+  const [regenRequest, setRegenRequest] = useState<{
+    key: number;
+    prefer: RegeneratePreference[];
+  } | null>(null);
+  const selectedRooms = useMemo(
+    () => selection.items.filter((i) => i.kind === 'room').map((i) => i.id),
+    [selection],
+  );
+  const say = (t: PlanConversationTurn) =>
+    setTurns((prev) => {
+      const kept = [...prev, t].slice(-PLAN_CONVERSATION_MAX_TURNS);
+      writePlanConversation(planId, { turns: kept });
+      return kept;
+    });
+  // BF-073 (items 7 and 9): after Apply the change is saved before the next turn is read. The
+  // message box says "Saving your change" and waits; a failed save keeps the change on screen.
+  const [hold, setHold] = useState<string | null>(null);
+  const holdSeq = useRef(0);
+  const applyStep = (step: DesignStep, summary: string): boolean => {
+    const done = onApplyStep(step, summary);
+    if (!done) return false;
+    const mine = ++holdSeq.current;
+    setHold(SAFETY_COPY['save.saving_change']);
+    announce?.(SAFETY_COPY['save.saving_change']);
+    void done.saved.then(
+      (r) => {
+        if (holdSeq.current !== mine) return;
+        setHold(null);
+        if (r.ok) return;
+        say(sayTurn(SAFETY_COPY['save.kept_not_saved']));
+        announce?.(SAFETY_COPY['save.kept_not_saved']);
+      },
+      () => {
+        if (holdSeq.current !== mine) return;
+        setHold(null);
+        say(sayTurn(SAFETY_COPY['save.kept_not_saved']));
+        announce?.(SAFETY_COPY['save.kept_not_saved']);
+      },
+    );
+    return true;
+  };
+  // BF-072: edits in words, read by the one interpreter with the design context.
+  const edits = useWorkspaceEdits({
+    doc,
+    levelId: plan.levels[0]?.id ?? null,
+    selection: selectedRooms,
+    units,
+    locks,
+    onApplyStep: applyStep,
+    onRegenerate: (prefer) => setRegenRequest((r) => ({ key: (r?.key ?? 0) + 1, prefer })),
+    onSay: say,
+    ...(onPreview ? { onPreview } : {}),
+    onAskDifferent: () =>
+      bodyRef.current?.querySelector<HTMLTextAreaElement>('section textarea')?.focus(),
+  });
+  // A preview on a phone raises the sheet so its Apply button shows.
+  const hasPreview = edits.preview !== null;
+  const [seenPreview, setSeenPreview] = useState(false);
+  if (hasPreview !== seenPreview) {
+    setSeenPreview(hasPreview);
+    if (hasPreview && layout === 'sheet')
+      setSheetRequest((r) => ({ height: 'half', key: (r?.key ?? 0) + 1 }));
+  }
   // int-7 (BF-051 with BF-060): "Show me other designs" sits under the plan on a laptop and in the
   // conversation's bottom sheet on a phone, as on the option cards screen; the plan's lower edge
   // is under the sheet there, so the panel could not be reached. New designs raise the sheet.
@@ -167,7 +279,10 @@ export function SimpleWorkspace({
     <RegeneratePanel
       planId={planId}
       plan={doc}
+      locks={locks}
+      onLocks={(changes) => applyStep({ commands: [], lock_changes: changes }, '')}
       onReplace={onReplacePlan}
+      request={regenRequest}
       onDesigns={() =>
         regenInSheet && setSheetRequest((r) => ({ height: 'full', key: (r?.key ?? 0) + 1 }))
       }
@@ -175,6 +290,49 @@ export function SimpleWorkspace({
   );
   const view2d = view === '2d';
   const hasRooms = doc.rooms.length > 0;
+  const saveTurns = (next: PlanConversationTurn[]) => {
+    const kept = next.slice(-PLAN_CONVERSATION_MAX_TURNS);
+    setTurns(kept);
+    writePlanConversation(planId, { turns: kept });
+  };
+  // BF-061 (D-BF-0610): a tapped action is a turn of the conversation too. The person's turn says
+  // "You chose"; Tatva's reply is plain text with no reader result, so no honesty label is shown
+  // (no words were read). The functional update keeps several turns in one tick.
+  const addTurn = (from: 'person' | 'tatva', text: string) =>
+    setTurns((prev) => {
+      const kept = [
+        ...prev,
+        {
+          id: `sel-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
+          at: new Date().toISOString(),
+          from,
+          text: text.slice(0, PLAN_CONVERSATION_TEXT_MAX),
+        },
+      ].slice(-PLAN_CONVERSATION_MAX_TURNS);
+      writePlanConversation(planId, { turns: kept });
+      return kept;
+    });
+  // BF-061: one selected room, door or window shows the card (several, or none, shows nothing).
+  const one = singleItem(selection);
+  const thing = one && (one.kind === 'room' || one.kind === 'opening') ? one : null;
+  const card = (placement: 'float' | 'sheet') =>
+    thing ? (
+      <SelectedThingCard
+        key={`${thing.kind}:${thing.id}`}
+        doc={doc}
+        plan={plan}
+        item={thing}
+        units={units}
+        unitsKnown={unitsKnown}
+        levelId={levelId}
+        locks={() => locks}
+        placement={placement}
+        onApply={applyStep}
+        onTurn={addTurn}
+        onClose={() => onClearSelection?.()}
+        {...(announce ? { announce } : {})}
+      />
+    ) : null;
   // BF-062 (D-BF-0620): under 768 px the phone layout: compact top bar with "Menu", the plan
   // between the bar and the sheet's peek, zoom buttons at the plan's bottom-right, and the
   // selected thing at the top of the conversation sheet.
@@ -312,6 +470,8 @@ export function SimpleWorkspace({
             {hud}
           </div>
           {canvas}
+          {/* BF-061: after the plan in the Tab order; on a phone it is in the sheet instead. */}
+          {phone ? null : card('float')}
           {overlays}
           {phone ? (
             // BF-062: zoom for people who cannot pinch, at the plan's bottom-right above the peek.
@@ -362,12 +522,14 @@ export function SimpleWorkspace({
         </main>
         <Conversation
           turns={turns}
-          onTurns={(next) => {
-            const kept = next.slice(-PLAN_CONVERSATION_MAX_TURNS);
-            setTurns(kept);
-            writePlanConversation(planId, { turns: kept });
-          }}
-          interpret={ruleInterpret}
+          onTurns={saveTurns}
+          interpret={edits.interpret}
+          composerHold={hold}
+          readErrorText={SAFETY_COPY['edit.read_error']}
+          onCommands={edits.onCommands}
+          afterMessages={edits.card}
+          onAdvanced={() => (phone ? setPhoneNote(true) : onModeChange('advanced'))}
+          advancedLabel={EDIT_UI_COPY['edit.advanced']}
           context={{ requirements: requirements ?? startRequirements() }}
           layout={layout}
           mode={mode}
@@ -384,7 +546,7 @@ export function SimpleWorkspace({
           topSlot={
             phone && selectedLabel ? (
               <div className={styles.wsSelected} data-testid="selected-thing-slot">
-                <p>{selectedLabel}</p>
+                {thing ? card('sheet') : <p>{selectedLabel}</p>}
               </div>
             ) : null
           }
@@ -411,6 +573,7 @@ export function SimpleWorkspace({
               setSheetRequest((r) => ({ height: 'peek', key: (r?.key ?? 0) + 1 }));
             onShowOnPlan(ids, levelId);
           }}
+          vastu={vastu}
         />
       </Modal>
       <Modal open={confirmNew} onClose={() => setConfirmNew(false)} title={WS_COPY['menu.new']}>

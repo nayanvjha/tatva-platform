@@ -7,16 +7,25 @@ import {
   PLAN_CONVERSATION_TEXT_MAX,
   type PlanConversationTurn,
   type RequirementField,
+  type RequirementPatch,
 } from '@tatva/contracts';
 import {
   applyRequirementPatch,
   briefFromRequirements,
+  CITY_QUESTION_COPY,
+  northCompassPatch,
   PLANNED_QUESTION_TEXT,
   type PlannedQuestion,
+  VASTU_NO_DIRECTION_TEXT,
+  VASTU_SKIPPED_TEXT,
+  VASTU_VIEW_COPY,
 } from '@tatva/design';
+import { typedCityAnswer } from './city-answer';
 import { CircleAlert, MessageCircle, X } from 'lucide-react';
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createAnnouncer } from '../a11y/announce';
+import { CompassPicker } from '../CompassPicker';
+import { VASTU_CHIP_COPY, VastuChipLine } from '../VastuQuestion';
 import { LiveRegions } from '../a11y/LiveRegions';
 import type { PlanMode } from '../prefs';
 import { Composer } from './Composer';
@@ -46,6 +55,18 @@ import {
 import { initialTurnState, type TurnEvent, turnReducer, type TurnState } from './turn-machine';
 import { cardAnnouncement, linesToText, understandingLines, valueWords } from './understanding';
 import { UnderstandingCard } from './UnderstandingCard';
+
+/** BF-193: the plot as an outline for the compass (plan millimetres), or null. */
+export function plotOutline(req: HomeRequirements): { x: number; y: number }[] | null {
+  if (!req.plot) return null;
+  const { width_mm: w, depth_mm: d } = req.plot;
+  return [
+    { x: 0, y: 0 },
+    { x: w, y: 0 },
+    { x: w, y: d },
+    { x: 0, y: d },
+  ];
+}
 
 export type ConversationLayout = 'panel' | 'drawer' | 'sheet';
 export type SheetHeight = 'peek' | 'half' | 'full';
@@ -121,6 +142,11 @@ export function Conversation({
   topSlot = null,
   onSheetChange,
   phoneSheet = false,
+  afterMessages = null,
+  onAdvanced,
+  advancedLabel,
+  composerHold = null,
+  readErrorText,
 }: {
   turns: readonly PlanConversationTurn[];
   onTurns: (turns: PlanConversationTurn[]) => void;
@@ -172,6 +198,18 @@ export function Conversation({
    * handle is itself the "Show more" or "Show less" button (a drag target too, SC 2.5.7).
    */
   phoneSheet?: boolean;
+  /** BF-072: shown under the messages, above the input (the workspace's change preview). */
+  afterMessages?: ReactNode;
+  /** BF-072: "Use Advanced editing" under a reply Tatva could not understand. */
+  onAdvanced?: () => void;
+  advancedLabel?: string;
+  /**
+   * BF-073 (item 7): while set, the message box waits and this line shows (for example "Saving
+   * your change" until the applied change is saved).
+   */
+  composerHold?: string | null;
+  /** BF-073 (item 11): the words after a failed read (the workspace: the design is unchanged). */
+  readErrorText?: string;
 }) {
   const [machine, setMachine] = useState<TurnState>(() => initialState ?? initialTurnState());
   const machineRef = useRef(machine);
@@ -192,6 +230,8 @@ export function Conversation({
     null,
   );
   const [typeLater, setTypeLater] = useState(false);
+  // BF-193: the north question's compass, opened by "Show me on a compass".
+  const [compassOpen, setCompassOpen] = useState(false);
   const turnsRef = useRef(turns);
   const contextRef = useRef(context);
   const flowRef = useRef(flow);
@@ -290,12 +330,16 @@ export function Conversation({
       const step = nextStep(flowState(req, f));
       if (step.kind === 'question') {
         const q = step.question;
+        // BF-121: an optional question (the city) comes after "I have what I need".
+        const readyFirst = q.optional === true && !f.readySaid;
+        if (readyFirst) t.push(sayTurn(C['flow.ready']));
         f = {
           ...f,
           asked: [...f.asked.filter((x) => x !== q.field), q.field],
-          questionsAsked: f.questionsAsked + 1,
+          // The optional city question does not use one of the four essential questions.
+          questionsAsked: f.questionsAsked + (q.optional === true ? 0 : 1),
           open: q.field,
-          readySaid: false,
+          readySaid: q.optional === true ? f.readySaid || readyFirst : false,
         };
         t.push(questionTurn(q));
         dispatch({ type: 'ask' });
@@ -377,7 +421,7 @@ export function Conversation({
         setFailedText(words);
         setText(words);
         dispatch({ type: 'fail', seq });
-        announcer.say(C['conv.read_error'], { assertive: true });
+        announcer.say(readErrorText ?? C['conv.read_error'], { assertive: true });
       },
     );
   };
@@ -401,11 +445,31 @@ export function Conversation({
   /** An option was chosen: its patch is applied as "answered", the label being the quote. */
   const choose = (optionId: string) => {
     const q = openQuestion();
+    // BF-193: "Show me on a compass" opens the compass under the question; it answers nothing.
+    if (q?.field === 'north' && optionId === 'north-compass') {
+      setCompassOpen(true);
+      return;
+    }
     const option = q?.result.options?.find((o) => o.id === optionId);
     if (!q || !option?.patch) return;
+    answerWith(option.patch);
+  };
+
+  /** BF-193: the compass's bearing answers the north question ("North at 30 degrees"). */
+  const answerNorth = (bearing: number) => {
+    const patch = northCompassPatch(bearing);
+    if (!patch) return;
+    setCompassOpen(false);
+    answerWith(patch);
+  };
+
+  /** Applies an answer's patch to the open question as "answered". */
+  const answerWith = (patch: RequirementPatch) => {
+    const q = openQuestion();
+    if (!q) return;
     const seq = startAnswer();
     const before = contextRef.current.requirements;
-    const applied = applyRequirementPatch(before, option.patch, 'answered');
+    const applied = applyRequirementPatch(before, patch, 'answered');
     if (applied.dropped.length > 0 || !isGiven(applied.requirements, q.field)) {
       // Section 14: requirements stay unchanged and the card stays open.
       setCardError({ field: q.field, text: C['question.option_error'] });
@@ -429,6 +493,7 @@ export function Conversation({
   const notSure = () => {
     const q = openQuestion();
     if (!q) return;
+    setCompassOpen(false);
     const seq = startAnswer();
     setCardError(null);
     const f: RequirementFlowDraft = {
@@ -498,9 +563,30 @@ export function Conversation({
         // Section 14: BF-020's error state; the question stays open.
         setFailedText(typed);
         dispatch({ type: 'fail', seq });
-        announcer.say(C['conv.read_error'], { assertive: true });
+        announcer.say(readErrorText ?? C['conv.read_error'], { assertive: true });
       },
     );
+  };
+
+  /**
+   * BF-121: a typed answer to the optional city question. Any city is kept as typed (plain text, at
+   * most 60 characters); Tatva then says whether it has checked rules for it.
+   */
+  const typeCity = (words: string) => {
+    const q = openQuestion();
+    if (!q || q.field !== 'city') return;
+    const seq = startAnswer();
+    const out = typedCityAnswer(contextRef.current.requirements, words);
+    if (!out) {
+      setCardError({ field: q.field, text: C['question.type_error'] });
+      dispatch({ type: 'result', kind: 'question', seq });
+      announcer.say(C['question.type_error'], { assertive: true });
+      return;
+    }
+    setCardError(null);
+    const f = { ...flowRef.current, open: null, confirmed: false };
+    dispatch({ type: 'result', kind: 'requirements', seq });
+    advance(withDefaults(out.requirements), f, [...turnsRef.current, sayTurn(out.reply)]);
   };
 
   /** "Make my designs": the confirm step with the full understanding card (D-BF-0211). */
@@ -517,7 +603,9 @@ export function Conversation({
       }),
     ];
     if (!confirmGenerates) t.push(sayTurn(C['flow.confirm_interim']));
-    commit({ turns: t, flow: { ...flowRef.current, confirmed: true } });
+    // BF-121: an open optional question (the city) closes unanswered; it never blocks.
+    const open = flowRef.current.open === 'city' ? null : flowRef.current.open;
+    commit({ turns: t, flow: { ...flowRef.current, open, confirmed: true } });
     // The machine is at `confirming` after the last answer. After a reload it starts at rest, so
     // the confirm step is reached the same way an answer reaches it (send, then the result).
     if (machineRef.current.status !== 'confirming') {
@@ -566,14 +654,45 @@ export function Conversation({
     return null;
   };
 
+  /**
+   * BF-193 (D-BF-1930): a chip on the Vastu line (a question the budget left unasked) is the
+   * person's answer, "You said"; the field joins `asked` so it is never asked again.
+   */
+  const chipAnswer = (patch: RequirementPatch) => {
+    const field = patch.quotes[0]?.field;
+    if (!field) return;
+    const applied = applyRequirementPatch(contextRef.current.requirements, patch, 'answered');
+    if (applied.dropped.length > 0) return;
+    const req = withDefaults(applied.requirements);
+    const was = flowRef.current;
+    const f: RequirementFlowDraft = {
+      ...was,
+      asked: [...was.asked.filter((x) => x !== field), field].slice(-40),
+      readySaid: true,
+      confirmed: false,
+    };
+    const label = patch.quotes[0]!.quote;
+    commit({ requirements: req, flow: f });
+    announcer.say(fill(C['question.your_answer'], { answer: label }));
+  };
+
   /** The read-only line of an answered question card. */
   const answerLine = (field: RequirementField): string | null => {
     const req = contextRef.current.requirements;
     const src = req.sources[field];
-    if (src && (src.kind === 'said' || src.kind === 'answered'))
-      return fill(C['question.your_answer'], { answer: src.quote });
+    if (src && (src.kind === 'said' || src.kind === 'answered')) {
+      const line = fill(C['question.your_answer'], { answer: src.quote });
+      // BF-193: "Use my front direction" sets no north; the engine assumes it, and says so.
+      return field === 'north' && req.north?.source === 'same_as_facing_assumed'
+        ? `${line} ${VASTU_VIEW_COPY.assumed_north}`
+        : line;
+    }
     if (flow.notSure.includes(field)) {
       if (field === 'facing') return C['question.facing.not_sure_reply'];
+      // BF-193 (SD-26 open, fallback A): a skipped Vastu question means off, said plainly.
+      if (field === 'vastu_mode') return VASTU_SKIPPED_TEXT;
+      if (field === 'north')
+        return req.facing ? VASTU_VIEW_COPY.assumed_north : VASTU_NO_DIRECTION_TEXT;
       const value =
         src?.kind !== 'assumed'
           ? null
@@ -706,7 +825,9 @@ export function Conversation({
   const status = machine.status;
   const busy = status === 'reading' || status === 'generating';
   // BF-021: what the flow offers below the messages when no question is open.
-  const step = flow.open ? null : nextStep(flowState(context.requirements, flow));
+  // BF-121: the optional city question does not hide "Make my designs".
+  const step =
+    flow.open && flow.open !== 'city' ? null : nextStep(flowState(context.requirements, flow));
   const hasCard = turns.some((t) => t.result?.kind === 'requirements');
   const offerMake =
     hasCard &&
@@ -852,6 +973,7 @@ export function Conversation({
         firstOptionRef={firstOptionRef}
         disabled={busy}
         scrollKey={`${layout}-${sheet}-${status}`}
+        {...(onAdvanced && advancedLabel ? { onAdvanced, advancedLabel } : {})}
         renderCard={(t, i) =>
           i === liveCardAt ? (
             <UnderstandingCard
@@ -873,22 +995,45 @@ export function Conversation({
           const r = t.result;
           if (r?.kind !== 'question' || !r.slot) return null;
           const open = i === lastQuestionAt && flow.open === r.slot;
+          const north = open && r.slot === 'north';
           return (
-            <QuestionCard
-              question={r.question}
-              options={r.options ?? []}
-              open={open}
-              answer={open ? null : answerLine(r.slot)}
-              error={open && cardError?.field === r.slot ? cardError.text : null}
-              disabled={busy}
-              questionRef={open ? questionRef : undefined}
-              onChoose={choose}
-              onNotSure={notSure}
-              onType={typeAnswer}
-            />
+            <>
+              <QuestionCard
+                question={r.question}
+                options={r.options ?? []}
+                open={open}
+                answer={open ? null : answerLine(r.slot)}
+                error={open && cardError?.field === r.slot ? cardError.text : null}
+                disabled={busy}
+                questionRef={open ? questionRef : undefined}
+                onChoose={choose}
+                onNotSure={notSure}
+                onType={r.slot === 'city' ? typeCity : typeAnswer}
+                typeLabel={r.slot === 'city' ? CITY_QUESTION_COPY.type : undefined}
+                skipLabel={r.slot === 'city' ? CITY_QUESTION_COPY.skip : undefined}
+                onSkip={r.slot === 'city' ? notSure : undefined}
+              />
+              {north && compassOpen ? (
+                <CompassPicker
+                  outline={plotOutline(context.requirements)}
+                  onSet={answerNorth}
+                  onCancel={() => setCompassOpen(false)}
+                />
+              ) : null}
+              {north && onUpload ? (
+                <button
+                  type="button"
+                  className={`${styles.btn} ${styles.btnGhost}`}
+                  onClick={onUpload}
+                >
+                  {VASTU_CHIP_COPY.site_plan}
+                </button>
+              ) : null}
+            </>
           );
         }}
       />
+      {layout === 'sheet' && sheet === 'peek' ? null : afterMessages}
       {status === 'reading' || status === 'generating' ? (
         <div className={styles.status} role="status">
           <span>
@@ -902,6 +1047,14 @@ export function Conversation({
             {C['common.cancel']}
           </button>
         </div>
+      ) : null}
+      {offerMake ? (
+        <VastuChipLine
+          requirements={context.requirements}
+          asked={flow.asked}
+          disabled={busy}
+          onPatch={chipAnswer}
+        />
       ) : null}
       {offerMake ? (
         <div className={styles.status}>
@@ -941,7 +1094,7 @@ export function Conversation({
               ? confirmGenerates
                 ? C['generate.failed']
                 : C['generate.error']
-              : C['conv.read_error']}
+              : (readErrorText ?? C['conv.read_error'])}
           </p>
           <div className={styles.row}>
             <button type="button" className={styles.btn} onClick={retry}>
@@ -953,11 +1106,16 @@ export function Conversation({
           </div>
         </div>
       ) : null}
+      {composerHold ? (
+        <p className={styles.status} role="status" data-testid="composer-hold">
+          {composerHold}
+        </p>
+      ) : null}
       <Composer
         value={text}
         onChange={setText}
         onSend={() => send(text)}
-        busy={busy}
+        busy={busy || Boolean(composerHold)}
         fieldRef={fieldRef}
       />
       {layout === 'sheet' && sheet === 'peek' ? null : belowComposer}

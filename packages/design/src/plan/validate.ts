@@ -10,6 +10,7 @@ import { stairFindings, stairLinks } from './stairs';
 import { ventilationFindings } from './ventilation';
 import { voidFindings } from './voids';
 import { kitchenFindings } from './kitchen';
+import { furnitureFindings } from './furniture/clearance';
 import { wetClusterFindings, wetStackFindings } from './wet';
 import {
   DOOR_SOURCE,
@@ -69,6 +70,9 @@ export function validatePlan(
       reach ? { ...reach, isEntrance: level.id === reach.entranceLevel } : undefined,
       vastuEngine === 'v1',
     );
+    // BF-090: furniture on this level (PL-FURN-01 to 04, warnings only; none without furniture).
+    if (plan.furniture.length)
+      found.push(...furnitureFindings(plan, level.id, analyses.get(level.id)));
     out.push(...(multi ? found.map((f) => ({ ...f, level_id: level.id })) : found));
   }
   // DS-015: stairs, floor openings and the level stack (none of them on a PS-1 plan).

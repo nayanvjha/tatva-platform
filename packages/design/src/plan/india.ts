@@ -70,6 +70,8 @@ export const SCENE_COLOURS = {
   sun: '#FFF4E0',
   wall: '#F2ECDF',
   floor: '#E9E1D2',
+  /** BF-090: generic furniture boxes in 3D, a neutral that is not a product colour. */
+  furniture: '#CBBFA9',
 } as const;
 
 /**

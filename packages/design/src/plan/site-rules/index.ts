@@ -43,6 +43,59 @@ export const CITY_RULE_SETS: readonly SiteRuleSetData[] = [];
 export const NO_CITY_RULES_NOTE =
   'No verified rules for any city yet. The first city waits on a founder decision (SD-03).';
 
+/**
+ * BF-121 (D-BF-1211, REVIEW): the fixed alias table that turns the city a person typed into a city
+ * rule set. A typed city picks a set only when, after `normaliseCityName`, it equals one of that
+ * set's aliases exactly; there is no fuzzy or partial guess. Empty, like `CITY_RULE_SETS`: a city
+ * and its aliases are added together, only once the city has `VERIFIED` rows (README.md). An alias
+ * listed under two sets is a test failure, never a runtime choice.
+ */
+export interface CityRuleSetAliases {
+  rule_set_id: string;
+  /** For example "Gurugram" and "Gurgaon" for one set. */
+  aliases: readonly string[];
+}
+
+export const CITY_RULE_SET_ALIASES: readonly CityRuleSetAliases[] = [];
+
+/** Lower case, letters and digits only, single spaces ("  New-Delhi " becomes "new delhi"). */
+export function normaliseCityName(text: string): string {
+  return text
+    .normalize('NFC')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim();
+}
+
+/**
+ * The city rule set a typed city names through the alias table, or null. `sets` and `aliases`
+ * default to the shipped data (tests pass a fixture). An alias that names a set not in `sets` is
+ * ignored; a name matching aliases of two different sets returns null (the test over the shipped
+ * table makes that impossible).
+ */
+export function matchCityRuleSet(
+  city: string | null | undefined,
+  sets: readonly SiteRuleSetData[] = CITY_RULE_SETS,
+  aliases: readonly CityRuleSetAliases[] = CITY_RULE_SET_ALIASES,
+): SiteRuleSetData | null {
+  if (typeof city !== 'string') return null;
+  const name = normaliseCityName(city);
+  if (!name) return null;
+  const ids = new Set(
+    aliases
+      .filter((a) => a.aliases.some((x) => normaliseCityName(x) === name))
+      .map((a) => a.rule_set_id),
+  );
+  if (ids.size !== 1) return null;
+  const [id] = [...ids];
+  return sets.find((s) => s.id === id && s.kind === 'city') ?? null;
+}
+
+/** The editions a rule set's rows cite, joined ("2016 (TCPO; revision of MBBL 2004)"). */
+export function ruleSetEdition(data: SiteRuleSetData): string {
+  return [...new Set(data.rows.map((r) => r.source_edition_or_year))].join('; ');
+}
+
 export function siteRuleSet(id: string): SiteRuleSetData | null {
   if (id === NATIONAL_RULE_SET.id) return NATIONAL_RULE_SET;
   return CITY_RULE_SETS.find((s) => s.id === id) ?? null;

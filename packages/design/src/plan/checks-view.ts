@@ -1,7 +1,13 @@
-import type { PlanFinding, PlanRuleEntry, PlanScene } from '@tatva/contracts';
+import type { HomeRequirements, PlanFinding, PlanRuleEntry, PlanScene } from '@tatva/contracts';
 import { NO_EXPLANATION_TEXT, planElementNames } from './explain';
 import { planNorth } from './model';
 import { displaySource, PLAN_RULE_CATALOGUE, planRuleEntry } from './rule-catalogue';
+import {
+  missingSiteRules,
+  type RuleSetInUse,
+  ruleSetsInUse,
+  type RuleSetsInUseOptions,
+} from './rule-set-view';
 import { generationVastuMode } from './vastu/mode';
 
 /**
@@ -285,6 +291,23 @@ export const PLAIN_RULE_WORDS: Readonly<Record<string, PlainRuleWords>> = Object
     plain_title: 'The kitchen has no window to the outside',
     next_step: 'Move the kitchen to an outside wall and give it a window.',
   },
+  // BF-090 finding titles (prompt section 8).
+  'PL-FURN-01': {
+    plain_title: 'Two pieces overlap',
+    next_step: 'Move or turn one of the pieces so they do not overlap.',
+  },
+  'PL-FURN-02': {
+    plain_title: 'A piece goes through a wall',
+    next_step: 'Move the piece fully inside its room.',
+  },
+  'PL-FURN-03': {
+    plain_title: 'A piece blocks a door',
+    next_step: 'Move the piece out of the way of the door.',
+  },
+  'PL-FURN-04': {
+    plain_title: 'Not enough walking space',
+    next_step: 'Move the piece, or choose a smaller one, to leave more space around it.',
+  },
   'PL-GEN-ROOMS': {
     plain_title: "Room sizes started from Tatva's room table",
     next_step: 'Nothing to do. Change any room size you like.',
@@ -353,6 +376,11 @@ export interface NotCheckedItem {
   next_step: string;
   element_ids: string[];
   level_id: string | null;
+  /**
+   * BF-121: which rules this check would use, attached to BF-120's own item (no second item), for
+   * example "Rules that will be used: National guidance: Model Building Bye-Laws 2016."
+   */
+  rule_set?: string;
 }
 
 export interface ChecksView {
@@ -362,12 +390,27 @@ export interface ChecksView {
   counts: Record<CheckStatus, number>;
   cards: FindingCardData[];
   not_checked: NotCheckedItem[];
+  /** BF-121: the rule books behind these checks (plot limits, then room sizes). */
+  rule_sets?: RuleSetInUse[];
 }
 
-export interface ChecksViewOptions {
+export interface ChecksViewOptions extends RuleSetsInUseOptions {
   /** Called once for each finding whose rule id the catalogue does not hold. */
   onUnknownRule?: (ruleId: string) => void;
+  /** BF-121: the person's requirements, for the typed city (only its alias match is used). */
+  requirements?: Pick<HomeRequirements, 'city' | 'city_rule_set_id'> | null;
+  /**
+   * BF-193 (D-BF-1932, REVIEW): Vastu findings and the "Vastu was not checked" item leave the
+   * building checks for the separate Vastu section, so they never change the pill's count.
+   */
+  separateVastu?: boolean;
 }
+
+/** BF-121: the reason attached to the site Not checked item. */
+export const RULE_SET_REASON = 'Rules that will be used: {title}.';
+
+/** BF-193: a Vastu finding (the old preference ids and the engine v2 ids). */
+export const isVastuRuleId = (id: string): boolean => /^(?:PL-VASTU-|VR-)/.test(id);
 
 /** Copy deck `finding.setback.*` (the Not checked example). */
 export const NOT_CHECKED_SITE: Omit<NotCheckedItem, 'key' | 'element_ids' | 'level_id'> = {
@@ -504,9 +547,33 @@ function cardOf(
  * family whose catalogue entry should carry a source and has none; and each room not closed by
  * walls, which the other checks skip.
  */
-function notCheckedItems(scene: PlanScene, findings: readonly PlanFinding[]): NotCheckedItem[] {
+function notCheckedItems(
+  scene: PlanScene,
+  findings: readonly PlanFinding[],
+  ruleSets: readonly RuleSetInUse[],
+): NotCheckedItem[] {
   const out: NotCheckedItem[] = [];
-  if (!scene.site) out.push({ key: 'site', ...NOT_CHECKED_SITE, element_ids: [], level_id: null });
+  if (!scene.site) {
+    const plot = ruleSets.find((r) => r.scope === 'plot');
+    out.push({
+      key: 'site',
+      ...NOT_CHECKED_SITE,
+      element_ids: [],
+      level_id: null,
+      ...(plot ? { rule_set: RULE_SET_REASON.replace('{title}', plot.title) } : {}),
+    });
+  }
+  // BF-121 requirement 4: a plot limit with no rule in the set in use (only with a site).
+  for (const m of missingSiteRules(scene))
+    out.push({
+      key: m.key,
+      title: m.title,
+      where: null,
+      why: m.why,
+      next_step: SITE_NEXT,
+      element_ids: [],
+      level_id: null,
+    });
   if (generationVastuMode(scene.brief) !== 'off' && !planNorth(scene))
     out.push({ key: 'vastu', ...NOT_CHECKED_VASTU, element_ids: [], level_id: null });
   for (const entry of Object.values(PLAN_RULE_CATALOGUE)) {
@@ -566,19 +633,25 @@ export function checksView(
 ): ChecksView {
   const empty = scene.walls.length === 0 && scene.rooms.length === 0;
   const names = planElementNames(scene);
-  const cards = findings
+  const kept = opts.separateVastu ? findings.filter((f) => !isVastuRuleId(f.rule_id)) : findings;
+  const cards = kept
     .map((f, i) => cardOf(f, i, scene, names, opts))
     .map((c, i) => ({ c, i }))
     .sort((a, b) => RANK[a.c.status] - RANK[b.c.status] || a.i - b.i)
     .map(({ c }) => c);
-  const not_checked = empty ? [] : notCheckedItems(scene, findings);
+  const rule_sets = ruleSetsInUse(scene, opts.requirements ?? null, opts);
+  const not_checked = empty
+    ? []
+    : notCheckedItems(scene, findings, rule_sets).filter(
+        (n) => !(opts.separateVastu && n.key === 'vastu'),
+      );
   const counts: Record<CheckStatus, number> = {
     important_issue: cards.filter((c) => c.status === 'important_issue').length,
     needs_attention: cards.filter((c) => c.status === 'needs_attention').length,
     not_checked: not_checked.length,
     looks_good: cards.filter((c) => c.status === 'looks_good').length,
   };
-  return { empty, overall: overallStatus(counts), counts, cards, not_checked };
+  return { empty, overall: overallStatus(counts), counts, cards, not_checked, rule_sets };
 }
 
 /** Every text a card shows, joined (for the word and number guards). */

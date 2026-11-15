@@ -64,9 +64,9 @@ interface EvalSet {
 }
 const load = (name: string) =>
   JSON.parse(readFileSync(join(__dirname, 'eval', `${name}.json`), 'utf8')) as EvalSet;
-/** v1 is frozen; v2 (after DS-052) adds the water and air rules. The latest set must cover every
+/** v1 is frozen; v2 (after DS-052) adds the water and air rules; v4 (BF-090) the furniture checks. The latest set must cover every
  * check id in the catalogue. */
-const SETS = ['plan-explain-v1', 'plan-explain-v2', 'plan-explain-v3'] as const;
+const SETS = ['plan-explain-v1', 'plan-explain-v2', 'plan-explain-v3', 'plan-explain-v4'] as const;
 const LATEST = SETS[SETS.length - 1];
 
 const fake = new FakeAdapter();

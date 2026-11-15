@@ -93,6 +93,8 @@ test.describe('Confirm and correct (BF-032)', () => {
     await expect(log).toContainText(SENTENCE);
     await page.getByRole('button', { name: 'Two floors (ground and first)', exact: true }).click();
     await page.getByRole('button', { name: '3 bedrooms', exact: true }).click();
+    // BF-193: the Vastu question, skipped, so the card keeps "Add vastu".
+    await page.getByRole('button', { name: "I'm not sure", exact: true }).click();
     await page.getByRole('button', { name: 'Make my designs' }).click();
 
     const go = page.getByRole('button', { name: 'Looks right, make my designs' });

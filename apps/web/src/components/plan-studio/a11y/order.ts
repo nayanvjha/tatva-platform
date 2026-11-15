@@ -31,7 +31,10 @@ export function itemCentre(plan: PlanScene, an: PlanAnalysis, item: SelectionIte
     const o = an.openings.find((x) => x.opening.id === item.id);
     return o?.centre ?? null;
   }
-  void plan;
+  if (item.kind === 'furniture') {
+    const f = plan.furniture.find((x) => x.id === item.id);
+    return f ? { x: f.x_mm, y: f.y_mm } : null;
+  }
   return null;
 }
 
@@ -42,7 +45,12 @@ function byPosition(a: Pt, b: Pt): number {
 }
 
 /** Every element a keyboard user can move to, in reading order. */
-export function readingOrder(plan: PlanScene, an: PlanAnalysis): SelectionItem[] {
+export function readingOrder(
+  plan: PlanScene,
+  an: PlanAnalysis,
+  /** BF-090: furniture pieces come last, only while furniture is switched on. */
+  furniture = false,
+): SelectionItem[] {
   const group = (items: SelectionItem[]) =>
     items
       .map((it) => ({ it, c: itemCentre(plan, an, it) }))
@@ -58,7 +66,10 @@ export function readingOrder(plan: PlanScene, an: PlanAnalysis): SelectionItem[]
       .filter((o) => o.wall)
       .map((o): SelectionItem => ({ kind: 'opening', id: o.opening.id })),
   );
-  return hittable(plan, [...rooms, ...walls, ...openings]);
+  const pieces = furniture
+    ? group(plan.furniture.map((f): SelectionItem => ({ kind: 'furniture', id: f.id })))
+    : [];
+  return hittable(plan, [...rooms, ...walls, ...openings, ...pieces]);
 }
 
 export type Direction = 'left' | 'right' | 'up' | 'down';

@@ -17,6 +17,7 @@ import {
   readBriefByGrammar,
 } from '../brief-draft';
 import { applyRequirementPatch, emptyRequirements, requirementsFromBrief } from '../requirements';
+import { readCity } from './city';
 
 /**
  * BF-031 (D-BF-0310 to D-BF-0317, REVIEW): the beginner reader. Words in, `HomeRequirements` out,
@@ -182,7 +183,7 @@ const VASTU_PRACTICAL = re(
   String.raw`${B0}(?:${VASTU_WORD} (?:if|where|wherever|as far as) (?:possible|practical)|${VASTU_WORD} (?:jahan|jitna) (?:tak )?(?:ho sake|possible)|(?:some|thoda|thodi|basic|partial|light) ${VASTU_WORD}|${VASTU_WORD} if we can|जहाँ तक हो सके ${VASTU_WORD}|${VASTU_WORD} जहाँ तक हो सके|थोड़ा ${VASTU_WORD})${B1}`,
 );
 const VASTU_FOLLOW = re(
-  String.raw`${B0}(?:as per ${VASTU_WORD}|${VASTU_WORD}[- ]compliant|strictly ${VASTU_WORD}|strict ${VASTU_WORD}|full ${VASTU_WORD}|100 ?% ${VASTU_WORD}|${VASTU_WORD} ke (?:hisaab|hisab|anusar) se|${VASTU_WORD} के अनुसार|${VASTU_WORD} के हिसाब से|${VASTU_WORD} ke according)${B1}`,
+  String.raw`${B0}(?:as per ${VASTU_WORD}|(?:follow|according to) ${VASTU_WORD}|${VASTU_WORD}[- ]compliant|strictly ${VASTU_WORD}|strict ${VASTU_WORD}|full ${VASTU_WORD}|100 ?% ${VASTU_WORD}|${VASTU_WORD} ke (?:hisaab|hisab|anusar) se|${VASTU_WORD} के अनुसार|${VASTU_WORD} के हिसाब से|${VASTU_WORD} ke according)${B1}`,
 );
 const VASTU_BARE = re(String.raw`${B0}${VASTU_WORD}${B1}`);
 
@@ -444,6 +445,10 @@ function readBeginnerFields(t: string, text: string): Read {
     );
     if (side) set('facing', 'facing', side, m[0]);
   }
+
+  // BF-121: the city the plot is in ("in Gurgaon", "Pune mein"), from the fixed list only.
+  const city = readCity(text);
+  if (city) set('city', 'city', city.city, city.quote);
   return out;
 }
 

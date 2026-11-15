@@ -11,11 +11,13 @@ import type {
   RoomType,
   WallKind,
 } from '@tatva/contracts';
+import { VastuRuleId } from '@tatva/contracts';
 import type { Point } from '../geometry';
 import { analysePlan, interiorPoint, projectOnWall, SNAP_TOLERANCE_MM, wallGeoms } from './analyse';
 import { applyColumnCommand, type ColumnCommand } from './columns';
 import { type AnnotateCommand, applyAnnotateCommand, carryAttachedNotes } from './dimensions';
 import { PlanCommandError } from './errors';
+import { applyFurnitureCommand, type FurnitureCommand } from './furniture/commands';
 import { WALL_TYPES } from './india';
 import { applyLayerCommand, assertUnlocked, type LayerCommand } from './layers';
 import { applyLevelCommand, type LevelCommand } from './levels';
@@ -136,6 +138,16 @@ export type PlanCommand =
   | { type: 'set_plot'; width_mm: number; depth_mm: number; source: PlanSource }
   | { type: 'clear_plot' }
   | { type: 'set_facing'; facing: Facing | null }
+  /**
+   * BF-193 (D-BF-1935, REVIEW): Vastu on the plan's brief: switched on or off (on keeps or sets
+   * the mode, default follow) and the preferences switched on. Needs a brief; one undo step.
+   */
+  | {
+      type: 'set_vastu';
+      vastu?: boolean;
+      vastu_mode?: 'follow' | 'practical';
+      vastu_preferences?: string[];
+    }
   | { type: 'set_wall_height'; value_mm: number; source: PlanSource }
   | { type: 'set_style'; floor?: string; wall?: string }
   | { type: 'set_name'; name: string }
@@ -162,7 +174,9 @@ export type PlanCommand =
   /** DS-015: floor openings for double-height spaces and shafts (`voids.ts`). */
   | VoidCommand
   /** DS-018: the plot site, its roads, entrance, north and rule set (`site.ts`). */
-  | SiteCommand;
+  | SiteCommand
+  /** BF-090: add, move, turn and remove generic furniture (`furniture/commands.ts`). */
+  | FurnitureCommand;
 
 export { PlanCommandError };
 
@@ -796,6 +810,21 @@ function applyRaw(plan: PlanScene, c: PlanCommand): PlanScene {
       return { ...plan, plot: null };
     case 'set_facing':
       return { ...plan, facing: c.facing };
+    case 'set_vastu': {
+      if (!plan.brief) throw new PlanCommandError('This plan has no brief to hold Vastu choices.');
+      const brief = { ...plan.brief };
+      if (c.vastu !== undefined) brief.vastu = c.vastu;
+      if (c.vastu_mode) brief.vastu_mode = c.vastu_mode;
+      if (c.vastu_preferences) {
+        if (
+          c.vastu_preferences.length > 20 ||
+          c.vastu_preferences.some((id) => !VastuRuleId.safeParse(id).success)
+        )
+          throw new PlanCommandError('Those Vastu preferences are not known.');
+        brief.vastu_preferences = [...c.vastu_preferences];
+      }
+      return { ...plan, brief };
+    }
     case 'set_wall_height':
       if (c.value_mm < 2_000 || c.value_mm > 6_000)
         throw new PlanCommandError('Wall height must be 2,000 to 6,000 mm.');
@@ -847,6 +876,12 @@ function applyRaw(plan: PlanScene, c: PlanCommand): PlanScene {
     case 'set_rule_set':
     case 'clear_site':
       return applySiteCommand(plan, c);
+    case 'add_furniture':
+    case 'move_furniture':
+    case 'rotate_furniture':
+    case 'remove_furniture':
+    case 'set_furniture_lock':
+      return applyFurnitureCommand(plan, c);
     case 'set_underlay': {
       const id = levelIdOf(plan, c.level_id);
       return {

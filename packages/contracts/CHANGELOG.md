@@ -1075,3 +1075,30 @@ at merge. No existing response shape changes (D-FO-06).
   changes (D-DS-270 to D-DS-274).
 - `package.json` is 0.71.0, reserved in `RESERVATIONS.md`; if the order of merges changes the next
   free minor is used at merge.
+
+## 0.88.0 (16 November 2026, BF-121 rule provenance and jurisdiction; took 0.88.0 at merge because EC-007 used 0.86.0 and EC-008 holds 0.87.0)
+
+- `plan-requirement-patch.ts`: `RequirementCity` (free text, trimmed, 1 to 60 characters, no
+  markup or control characters); optional nullable `city` in the requirement values (so in
+  `HomeRequirements` and `RequirementPatch`); `RequirementField` gains `city`.
+- `plan-requirements.ts`: optional nullable `HomeRequirements.city_rule_set_id`, set only by the
+  engine through its fixed alias table (not in `RequirementPatch`). Additive: requirements saved
+  before 0.88.0 still parse. Reserved in `RESERVATIONS.md`; if the order of merges changes, the
+  next free minor is used at merge.
+
+## 0.89.0 (16 November 2026, BF-090 generic furniture; reserved as 0.88.0, took 0.89.0 at merge because BF-121 used 0.88.0)
+
+- `plan.ts`: `PlanFurniture.item.kind` gains `generic` (a generic piece, not a real product) and
+  `PlanFurnitureSizeSource` gains `generic_standard` (a standard size, cited or labelled an
+  estimate) (D-BF-0900). Additive: plan files saved before 0.89.0 parse unchanged, and an unknown
+  kind is still refused.
+
+## 0.90.0 (16 November 2026, EC-008 room photos; reserved as 0.87.0, took 0.90.0 at merge because BF merged 0.88.0 and 0.89.0 first and the package was already past 0.87.0)
+
+- `room-photos.ts`: `RoomPhotoSet` (up to `ROOM_PHOTOS_MAX` = 5 photos, one main view, a
+  `low_resolution` warning), its request bodies, `RoomFindingDetails` (walls in view, openings,
+  surface materials, furniture, lighting, each with a confidence word), `RoomAnalysisV2` and
+  `ROOM_ANALYSIS_V2_JSON_SCHEMA`, `RoomProvenance` (photos, not calibrated, no measurements),
+  `PatchRoomFindings` and `RoomReadingFindings` (D-EC-0801 to D-EC-0806).
+- OpenAPI: 10 paths under `/rooms/photo-sets` and `/rooms/readings/{runId}`. Additive:
+  `RoomAnalysis` is unchanged, so installed app builds still parse stored readings.

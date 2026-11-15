@@ -1285,3 +1285,38 @@ describe('BF-044 parking and attached baths (0.80.0)', () => {
     );
   });
 });
+
+describe('BF-090 generic furniture (0.89.0)', () => {
+  const generic = (): PlanFurniture => ({
+    ...furniture('fg1', 'l1'),
+    item: { kind: 'generic', ref: 'bed_king', variant_ref: null, label: 'King-size bed' },
+    category: 'bed',
+    size: {
+      width_mm: 1_800,
+      depth_mm: 2_000,
+      height_mm: 450,
+      source: 'generic_standard',
+      note: null,
+    },
+  });
+
+  it('accepts a generic piece with a generic standard size', () => {
+    const p = v2();
+    const res = PlanScene.safeParse({ ...p, furniture: [...p.furniture, generic()] });
+    expect(res.success ? 'ok' : res.error.issues.map((i) => i.message).join(' | ')).toBe('ok');
+  });
+
+  it('still accepts the older kinds and sources unchanged', () => {
+    expect(PlanScene.safeParse(v2()).success).toBe(true);
+  });
+
+  it('refuses an unknown item kind and sizes outside 10 mm to 20,000 mm', () => {
+    const p = v2();
+    const bad = { ...generic(), item: { ...generic().item, kind: 'retail' } };
+    expect(PlanScene.safeParse({ ...p, furniture: [bad] }).success).toBe(false);
+    const tiny = { ...generic(), size: { ...generic().size, width_mm: 9 } };
+    expect(PlanScene.safeParse({ ...p, furniture: [tiny] }).success).toBe(false);
+    const huge = { ...generic(), size: { ...generic().size, depth_mm: 20_001 } };
+    expect(PlanScene.safeParse({ ...p, furniture: [huge] }).success).toBe(false);
+  });
+});

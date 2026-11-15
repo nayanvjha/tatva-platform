@@ -100,6 +100,11 @@ export function FindingCard({
               )}
             </dd>
           </>
+        ) : card.rule_set ? (
+          <>
+            <dt>{CARD_COPY['finding.label_rule']}</dt>
+            <dd>{card.rule_set}</dd>
+          </>
         ) : null}
         <dt>{CARD_COPY['finding.label_next']}</dt>
         <dd>{card.next_step}</dd>

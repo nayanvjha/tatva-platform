@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import type { RequirementField } from '@tatva/contracts';
-import { PLANNED_QUESTION_TEXT } from '@tatva/design';
+import { CITY_QUESTION_COPY, PLANNED_QUESTION_TEXT } from '@tatva/design';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -112,9 +112,14 @@ interface Script {
 const SCRIPTS: Script[] = [
   {
     sentence: 'I want a beautiful 3BHK house for my family',
-    answers: [{ pick: '30 x 40 ft' }, { pick: 'Two floors (ground and first)' }],
-    asked: ['plot', 'floors'],
+    answers: [
+      { pick: '30 x 40 ft' },
+      { pick: 'Two floors (ground and first)' },
+      { pick: 'No, design based on my other preferences' },
+    ],
+    asked: ['plot', 'floors', 'vastu_mode'],
     check: (r) => {
+      expect(r.vastu_mode).toBe('off');
       expect(r.plot).toEqual({ width_mm: 9_144, depth_mm: 12_192 });
       expect(r.floors).toEqual({ count: 2, layout: 'g_plus' });
       expect(r.bedrooms).toBe(3);
@@ -129,9 +134,11 @@ const SCRIPTS: Script[] = [
   },
   {
     sentence: 'A 2BHK flat with an open kitchen',
-    answers: [{ pick: '20 x 30 ft' }],
-    asked: ['plot'],
+    answers: [{ pick: '20 x 30 ft' }, { notSure: true }],
+    asked: ['plot', 'vastu_mode'],
     check: (r) => {
+      // BF-193: "I'm not sure" leaves Vastu unknown (SD-26 fallback A: off for now).
+      expect(r.vastu_mode).toBe('unknown');
       expect(r.home).toBe('apartment');
       expect(r.kitchen).toBe('open');
       expect(r.plot).toEqual({ width_mm: 6_096, depth_mm: 9_144 });
@@ -146,9 +153,15 @@ const SCRIPTS: Script[] = [
   },
   {
     sentence: 'A two-floor house on a 30 by 40 feet plot, east facing',
-    answers: [{ pick: 'Two floors (ground and first)' }, { pick: '3 bedrooms' }],
-    asked: ['floors', 'bedrooms'],
+    answers: [
+      { pick: 'Two floors (ground and first)' },
+      { pick: '3 bedrooms' },
+      { pick: 'Yes, follow my Vastu preferences' },
+      { pick: 'Use my front direction' },
+    ],
+    asked: ['floors', 'bedrooms', 'vastu_mode', 'north'],
     check: (r) => {
+      expect(r.north).toEqual({ bearing_deg: 270, source: 'same_as_facing_assumed' });
       expect(r.facing).toBe('east');
       expect(r.floors?.count).toBe(2);
       expect(r.bedrooms).toBe(3);
@@ -157,14 +170,18 @@ const SCRIPTS: Script[] = [
     badges: [
       ['Front faces: east', C['badge.said']],
       ['Bedrooms: 3', C['badge.said']],
-      ['Vastu', C['badge.unknown']],
+      ['Vastu: follow Vastu', C['badge.said']],
     ],
   },
   {
     sentence:
       'A 4BHK house with a bedroom for my parents on the ground floor and parking for one car',
-    answers: [{ pick: '40 x 60 ft' }, { pick: 'Two floors (ground and first)' }],
-    asked: ['plot', 'floors'],
+    answers: [
+      { pick: '40 x 60 ft' },
+      { pick: 'Two floors (ground and first)' },
+      { pick: 'No, design based on my other preferences' },
+    ],
+    asked: ['plot', 'floors', 'vastu_mode'],
     check: (r) => {
       expect(r.bedrooms).toBe(4);
       expect(r.parking_cars).toBe(1);
@@ -179,8 +196,8 @@ const SCRIPTS: Script[] = [
   },
   {
     sentence: 'Teen kamre ka ghar chahiye, ek pooja room bhi',
-    answers: [{ pick: '30 x 50 ft' }, { pick: 'One floor' }],
-    asked: ['plot', 'floors'],
+    answers: [{ pick: '30 x 50 ft' }, { pick: 'One floor' }, { notSure: true }],
+    asked: ['plot', 'floors', 'vastu_mode'],
     check: (r) => {
       expect(r.bedrooms).toBe(3);
       expect(r.extras).toEqual(['pooja']);
@@ -194,8 +211,13 @@ const SCRIPTS: Script[] = [
   },
   {
     sentence: '3BHK on 1200 sq ft plot as per vastu',
-    answers: [{ pick: '30 x 40 ft' }, { pick: 'Two floors (ground and first)' }, { pick: 'East' }],
-    asked: ['plot', 'floors', 'facing'],
+    answers: [
+      { pick: '30 x 40 ft' },
+      { pick: 'Two floors (ground and first)' },
+      { pick: 'East' },
+      { pick: 'Use my front direction' },
+    ],
+    asked: ['plot', 'floors', 'facing', 'north'],
     check: (r) => {
       expect(r.plot_area).toEqual({ value: 1_200, unit: 'sq_ft' });
       expect(r.plot).toEqual({ width_mm: 9_144, depth_mm: 12_192 });
@@ -211,8 +233,8 @@ const SCRIPTS: Script[] = [
   },
   {
     sentence: 'Duplex villa 40 x 60 ft with home office',
-    answers: [{ pick: '4 bedrooms' }],
-    asked: ['bedrooms'],
+    answers: [{ pick: '4 bedrooms' }, { pick: 'No, design based on my other preferences' }],
+    asked: ['bedrooms', 'vastu_mode'],
     check: (r) => {
       expect(r.home).toBe('villa');
       expect(r.floors).toEqual({ count: 2, layout: 'duplex' });
@@ -227,8 +249,8 @@ const SCRIPTS: Script[] = [
   },
   {
     sentence: '200 gaj plot, G+1, 4 bedrooms',
-    answers: [{ type: '30 by 60 feet' }],
-    asked: ['plot'],
+    answers: [{ type: '30 by 60 feet' }, { pick: 'No, design based on my other preferences' }],
+    asked: ['plot', 'vastu_mode'],
     check: (r) => {
       expect(r.plot_area).toEqual({ value: 200, unit: 'gaj' });
       expect(r.plot).toEqual({ width_mm: 9_144, depth_mm: 18_288 });
@@ -258,8 +280,13 @@ const SCRIPTS: Script[] = [
   },
   {
     sentence: 'मुझे 2 बेडरूम का घर चाहिए, पूर्व मुखी',
-    answers: [{ pick: '30 x 40 ft' }, { pick: 'One floor' }, { pick: '2 bedrooms' }],
-    asked: ['plot', 'floors', 'bedrooms'],
+    answers: [
+      { pick: '30 x 40 ft' },
+      { pick: 'One floor' },
+      { pick: '2 bedrooms' },
+      { pick: 'No, design based on my other preferences' },
+    ],
+    asked: ['plot', 'floors', 'bedrooms', 'vastu_mode'],
     check: (r) => {
       expect(r.facing).toBe('east');
       expect(r.sources.facing).toEqual({ kind: 'said', quote: 'पूर्व मुखी' });
@@ -290,8 +317,12 @@ describe('ten scripted conversations (BF-021 section 15)', () => {
         else if ('notSure' in a) await click(C['question.not_sure']);
         else await typeAnswer(a.type);
       }
-      expect(openCard()).toBeNull();
-      expect(draft().flow!.asked).toEqual(s.asked);
+      // BF-121: the optional city question may follow; "Make my designs" is offered anyway.
+      const cityOpen = openQuestion() === CITY_QUESTION_COPY.text;
+      if (!cityOpen) expect(openCard()).toBeNull();
+      else expect(asked.length).toBeLessThan(QUESTION_CAP);
+      expect(draft().flow!.asked.filter((f) => f !== 'city')).toEqual(s.asked);
+      expect(draft().flow!.asked.filter((f) => f === 'city')).toHaveLength(cityOpen ? 1 : 0);
       expect(new Set(asked).size).toBe(asked.length);
       expect(asked.length).toBeLessThanOrEqual(QUESTION_CAP);
       expect(log().textContent).toContain(C['flow.ready']);
@@ -319,7 +350,8 @@ describe('ten scripted conversations (BF-021 section 15)', () => {
     expect(openCard()!.textContent).toContain(C['question.type_error']);
     expect(draft().requirements!.plot).toBeNull();
     await typeAnswer('30 by 60 feet');
-    expect(openCard()).toBeNull();
+    // BF-193: the plot card closed; the Vastu question is the next card.
+    expect(openQuestion()).toBe(PLANNED_QUESTION_TEXT.vastu);
     expect(draft().requirements!.plot).toEqual({ width_mm: 9_144, depth_mm: 18_288 });
   });
 });
@@ -336,6 +368,10 @@ describe('the flow in the conversation', () => {
     expect(draft().requirements!.facing).toBeNull();
     // Facing is never assumed: it stays "Not known yet" on the card.
     expect(badgeOf('Front faces')).toBe(C['badge.unknown']);
+    // BF-193: the Vastu question did not fit the budget, so it is a chip line instead.
+    expect(host.querySelector('[data-testid="vastu-chip-line"]')!.textContent).toContain(
+      'Vastu: not chosen yet',
+    );
   });
 
   it('"I\'m not sure" to the plot blocks, offers upload, and the size typed later unblocks it', async () => {
@@ -354,6 +390,8 @@ describe('the flow in the conversation', () => {
     expect(draft().requirements!.plot).toEqual({ width_mm: 9_144, depth_mm: 12_192 });
     expect(openQuestion()).toBe(PLANNED_QUESTION_TEXT.floors);
     await click('One floor');
+    expect(openQuestion()).toBe(PLANNED_QUESTION_TEXT.vastu);
+    await click('No, design based on my other preferences');
     expect(button(C['flow.make'])).not.toBeNull();
   });
 
@@ -361,9 +399,10 @@ describe('the flow in the conversation', () => {
     mount(newDraft('sentence'), 'A 3BHK house');
     await flush();
     expect(openQuestion()).toBe(PLANNED_QUESTION_TEXT.plot);
-    await say('The plot is 30 by 40 feet and I want two floors');
-    expect(openCard()).toBeNull();
-    expect(draft().flow!.asked).toEqual(['plot']);
+    await say('The plot is 30 by 40 feet and I want two floors, no vastu');
+    // BF-121: the optional city question follows the essentials.
+    expect(openQuestion()).toBe(CITY_QUESTION_COPY.text);
+    expect(draft().flow!.asked).toEqual(['plot', 'city']);
     expect(draft().requirements!.sources.plot?.kind).toBe('said');
     expect(button(C['flow.make'])).not.toBeNull();
     // The earlier card is read-only and shows what was said.
@@ -404,7 +443,8 @@ describe('the flow in the conversation', () => {
     expect(openQuestion()).toBe(PLANNED_QUESTION_TEXT.floors);
     expect(tatvaMessages()).toHaveLength(3);
     await click('Two floors (ground and first)');
-    expect(draft().flow!.asked).toEqual(['plot', 'floors']);
+    await click('No, design based on my other preferences');
+    expect(draft().flow!.asked).toEqual(['plot', 'floors', 'vastu_mode', 'city']);
     expect(button(C['flow.make'])).not.toBeNull();
     await click(C['flow.make']);
     expect(log().textContent).toContain(C['flow.confirm_interim']);
