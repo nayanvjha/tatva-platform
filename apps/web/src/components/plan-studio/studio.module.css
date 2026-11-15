@@ -3203,11 +3203,14 @@
   margin: 0;
 }
 
-/* BF-073: the undo toast at the plan's bottom; on a phone it rides above the sheet. */
+/* BF-073: the undo toast at the plan's bottom, above the plan's own buttons (Read my plan as a
+   list, zoom); on a phone it rides above the sheet. */
 .undoToast {
   position: absolute;
   left: 50%;
-  bottom: calc(var(--ws-sheet-over, 0px) + var(--tv-space-16));
+  bottom: calc(
+    var(--ws-sheet-over, 0px) + var(--tv-target-min) + var(--tv-space-24) + var(--tv-space-8)
+  );
   z-index: 2;
   transform: translateX(-50%);
   display: flex;
