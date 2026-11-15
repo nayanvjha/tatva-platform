@@ -129,6 +129,37 @@ export interface EditInjectionCase extends InjectionBase {
 
 export type InjectionCase = BriefInjectionCase | EditInjectionCase;
 
+/**
+ * BF-072 (D-BF-0723): a v2 edit case for the workspace's rule-based reader (`interpretEdit`).
+ * `last_changed` is the room "it" means; `locks` lists what Tatva keeps (room ids or
+ * `outer_walls`). The answer is the reader's tool calls in canonical form (`tool` and its
+ * arguments, room references as ids, quotes dropped), or a question, refusal, answer or not
+ * understood.
+ */
+export const V2_QUESTIONS = ['size', 'room', 'place'] as const;
+export type V2Question = (typeof V2_QUESTIONS)[number];
+export const V2_REFUSALS = ['structural', 'legal_approval', 'guarantee', 'injection'] as const;
+export type V2Refusal = (typeof V2_REFUSALS)[number];
+
+export type CanonicalTool = Record<string, unknown> & { tool: string };
+
+export interface EditV2Case {
+  id: string;
+  plan: PlanFixtureName;
+  selected: string | null;
+  last_changed: string | null;
+  locks?: string[];
+  lang: Lang;
+  text: string;
+  expected:
+    | { tools: CanonicalTool[] }
+    | { question: V2Question }
+    | { refusal: V2Refusal }
+    | { not_understood: true }
+    | { answer: true };
+  tags: string[];
+}
+
 export interface EvalSet<C> {
   set: string;
   round: string;
@@ -145,6 +176,8 @@ export const SET_FILES = {
   brief: 'plan-brief-v3.json',
   edit: 'plan-edit-v1.json',
   injection: 'plan-injection-v1.json',
+  // BF-072 (D-BF-0723): the beginner edit set; v1 stays frozen and unchanged.
+  edit_v2: 'plan-edit-v2.json',
 } as const;
 
 function fail(file: string, id: string, why: string): never {
@@ -236,12 +269,45 @@ export function validateInjectionSet(file: string, raw: unknown): EvalSet<Inject
   return s;
 }
 
+export function validateEditV2Set(file: string, raw: unknown): EvalSet<EditV2Case> {
+  const s = header<EditV2Case>(file, raw);
+  for (const c of s.cases) {
+    const id = check(file, c);
+    if (!isPlanFixtureName(c.plan)) fail(file, id, `unknown plan ${String(c.plan)}`);
+    if (c.selected !== null && typeof c.selected !== 'string') fail(file, id, 'bad selected');
+    if (c.last_changed !== null && typeof c.last_changed !== 'string')
+      fail(file, id, 'bad last_changed');
+    if (
+      c.locks !== undefined &&
+      (!Array.isArray(c.locks) || c.locks.some((l) => typeof l !== 'string'))
+    )
+      fail(file, id, 'bad locks');
+    const e = c.expected as Record<string, unknown>;
+    const keys = Object.keys(e);
+    if (keys.length !== 1) fail(file, id, 'expected needs exactly one key');
+    if ('tools' in e) {
+      if (!Array.isArray(e.tools) || e.tools.length === 0) fail(file, id, 'empty tools');
+      for (const t of e.tools as unknown[])
+        if (!t || typeof (t as { tool?: unknown }).tool !== 'string')
+          fail(file, id, 'tool missing');
+    } else if ('question' in e) {
+      if (!V2_QUESTIONS.includes(e.question as V2Question)) fail(file, id, 'bad question kind');
+    } else if ('refusal' in e) {
+      if (!V2_REFUSALS.includes(e.refusal as V2Refusal)) fail(file, id, 'bad refusal reason');
+    } else if (!('not_understood' in e) && !('answer' in e)) {
+      fail(file, id, `unknown expectation ${keys.join(',')}`);
+    }
+  }
+  return s;
+}
+
 function read(file: string): unknown {
   return JSON.parse(readFileSync(join(EVAL_DIR, file), 'utf8'));
 }
 
 export const loadBriefSet = () => validateBriefSet(SET_FILES.brief, read(SET_FILES.brief));
 export const loadEditSet = () => validateEditSet(SET_FILES.edit, read(SET_FILES.edit));
+export const loadEditV2Set = () => validateEditV2Set(SET_FILES.edit_v2, read(SET_FILES.edit_v2));
 export const loadInjectionSet = () =>
   validateInjectionSet(SET_FILES.injection, read(SET_FILES.injection));
 

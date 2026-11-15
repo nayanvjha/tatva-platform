@@ -44,7 +44,9 @@ export const RESULTS: Record<InterpretResult['kind'], InterpretResult> = {
     kind: 'answer',
     reader: 'rule',
     text: 'The kitchen is next to the dining area.',
-    sources: ['PL-RULE-01'],
+    // BF-072: an answer resting on rule ids is labelled "From Tatva's rule table"
+    // (conversation-edit.test.tsx); this plain Tatva message carries the reader label.
+    sources: [],
   },
 };
 

@@ -5,17 +5,19 @@ import {
   PLAN_CONVERSATION_MAX_TURNS,
   type PlanConversationTurn,
   type PlanScene,
+  type RegeneratePreference,
 } from '@tatva/contracts';
 import type { ChecksView, PlanCommand, PlanHistory, SelectionSet } from '@tatva/design';
 import { List, Maximize, ZoomIn, ZoomOut } from 'lucide-react';
-import { type ReactNode, type Ref, useLayoutEffect, useRef, useState } from 'react';
+import { type ReactNode, type Ref, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ChecksList } from './ChecksList';
 import { CHECKS_COPY, ChecksPill } from './ChecksPill';
 import { Conversation, type SheetHeight, useConversationLayout } from './conversation/Conversation';
 import conv from './conversation/conversation.module.css';
 import { readPlanConversation, writePlanConversation } from './conversation/draft-store';
-import { ruleInterpret, startRequirements } from './conversation/interpret';
+import { startRequirements } from './conversation/interpret';
 import { emptyFlow, type RequirementFlowDraft } from './conversation/requirement-flow';
+import { EDIT_UI_COPY, useWorkspaceEdits } from './conversation/workspace-edits';
 import type { Units } from './format';
 import { Modal } from './Modal';
 import { MODE_LABEL } from './ModeSwitch';
@@ -66,6 +68,8 @@ export function SimpleWorkspace({
   undo,
   redo,
   history,
+  selection,
+  units,
   saveText,
   mode,
   onModeChange,
@@ -159,6 +163,39 @@ export function SimpleWorkspace({
   const [sheetRequest, setSheetRequest] = useState<{ height: SheetHeight; key: number } | null>(
     null,
   );
+  // BF-072: "show me another design" typed in the conversation runs "Show me other designs".
+  const [regenRequest, setRegenRequest] = useState<{
+    key: number;
+    prefer: RegeneratePreference[];
+  } | null>(null);
+  const selectedRooms = useMemo(
+    () => selection.items.filter((i) => i.kind === 'room').map((i) => i.id),
+    [selection],
+  );
+  // BF-072: edits in words, read by the one interpreter with the design context.
+  const edits = useWorkspaceEdits({
+    planId,
+    doc,
+    levelId: plan.levels[0]?.id ?? null,
+    selection: selectedRooms,
+    units,
+    onApplyPlan: onReplacePlan,
+    onRegenerate: (prefer) => setRegenRequest((r) => ({ key: (r?.key ?? 0) + 1, prefer })),
+    onSay: (t) =>
+      setTurns((prev) => {
+        const kept = [...prev, t].slice(-PLAN_CONVERSATION_MAX_TURNS);
+        writePlanConversation(planId, { turns: kept });
+        return kept;
+      }),
+  });
+  // A preview on a phone raises the sheet so its Apply button shows.
+  const hasPreview = edits.preview !== null;
+  const [seenPreview, setSeenPreview] = useState(false);
+  if (hasPreview !== seenPreview) {
+    setSeenPreview(hasPreview);
+    if (hasPreview && layout === 'sheet')
+      setSheetRequest((r) => ({ height: 'half', key: (r?.key ?? 0) + 1 }));
+  }
   // int-7 (BF-051 with BF-060): "Show me other designs" sits under the plan on a laptop and in the
   // conversation's bottom sheet on a phone, as on the option cards screen; the plan's lower edge
   // is under the sheet there, so the panel could not be reached. New designs raise the sheet.
@@ -168,6 +205,7 @@ export function SimpleWorkspace({
       planId={planId}
       plan={doc}
       onReplace={onReplacePlan}
+      request={regenRequest}
       onDesigns={() =>
         regenInSheet && setSheetRequest((r) => ({ height: 'full', key: (r?.key ?? 0) + 1 }))
       }
@@ -367,7 +405,11 @@ export function SimpleWorkspace({
             setTurns(kept);
             writePlanConversation(planId, { turns: kept });
           }}
-          interpret={ruleInterpret}
+          interpret={edits.interpret}
+          onCommands={edits.onCommands}
+          afterMessages={edits.card}
+          onAdvanced={() => (phone ? setPhoneNote(true) : onModeChange('advanced'))}
+          advancedLabel={EDIT_UI_COPY['edit.advanced']}
           context={{ requirements: requirements ?? startRequirements() }}
           layout={layout}
           mode={mode}

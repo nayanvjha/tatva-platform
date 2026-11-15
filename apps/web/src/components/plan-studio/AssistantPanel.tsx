@@ -19,6 +19,7 @@ import {
   WHY_NOT_FOUND_REPLY,
 } from '@tatva/design';
 import { useId, useRef, useState } from 'react';
+import { HONESTY_LABELS } from './honesty';
 import styles from './studio.module.css';
 import { WhyPanel } from './WhyPanel';
 
@@ -47,7 +48,8 @@ export const localAsk: AssistantAsk = (text, plan, selection) =>
   Promise.resolve({ ...grammarTurn(text, plan, selection), fallback_reason: 'ai_off' });
 
 export const READER_NOTE = {
-  grammar: "Read by Tatva's fixed reader",
+  // BF-072 (D-BF-0725): the one reader label, the same words as the Simple workspace.
+  grammar: HONESTY_LABELS.ruleReader,
   model: 'Suggested by an AI model; check the preview before you apply',
 } as const;
 

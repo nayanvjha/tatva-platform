@@ -17,7 +17,7 @@ import {
   removeLockQuestion,
   currentOption,
 } from '@tatva/design';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   readPlanLocks,
   readPlanRegenerate,
@@ -109,12 +109,18 @@ export function RegeneratePanel({
   plan,
   onReplace,
   onDesigns,
+  request = null,
 }: {
   planId: string;
   plan: PlanScene;
   onReplace: (scene: PlanScene) => void;
   /** New designs are ready to look at (the phone sheet rises to show them). */
   onDesigns?: () => void;
+  /**
+   * BF-072: new designs asked for in words ("show me another design"); a new `key` runs once with
+   * these preferences and the locks as stored now (the sentence may have just added one).
+   */
+  request?: { key: number; prefer: RegeneratePreference[] } | null;
 }) {
   const requirements: HomeRequirements = readPlanRequirements(planId) ?? {
     ...emptyRequirements(),
@@ -153,16 +159,21 @@ export function RegeneratePanel({
   };
 
   const current = useMemo(() => toStored(currentOption(plan)), [plan]);
-  if (!brief) return null;
   const units = requirements.units;
   const kept = locks.map((l) => keptWords(l, plan));
 
-  const run = () => {
+  const run = (preferNow: RegeneratePreference[] = state.prefer) => {
+    if (!brief) return;
     const variation = nextVariation(state.variation);
+    const base = { ...state, prefer: preferNow };
+    // BF-072: locks may have been added in the conversation since this panel read them.
+    const locks = readPlanLocks(planId);
+    setLocks(locks);
     setStatus({ kind: 'working' });
     setSaid(null);
     void saveVersionOnce(planId, C['regen.version_before'], plan).then(() => {
       window.setTimeout(() => {
+        const state = base;
         try {
           const r = regenerateHome(
             { requirements, plan, locks, brief },
@@ -203,6 +214,19 @@ export function RegeneratePanel({
     setStatus({ kind: 'idle' });
   };
 
+  // BF-072: a request in words runs once per key (the latest `run`, through a ref).
+  const runRef = useRef(run);
+  useLayoutEffect(() => {
+    runRef.current = run;
+  });
+  const seenRequest = useRef<number | null>(null);
+  useEffect(() => {
+    if (!request || request.key === seenRequest.current) return;
+    seenRequest.current = request.key;
+    runRef.current(request.prefer);
+  }, [request]);
+
+  if (!brief) return null;
   const last = state.lastResult;
   const working = status.kind === 'working';
   return (
@@ -210,7 +234,7 @@ export function RegeneratePanel({
       <RegenerateBar
         prefer={state.prefer}
         onPrefer={(prefer: RegeneratePreference[]) => save({ ...state, prefer })}
-        onRun={run}
+        onRun={() => run()}
         kept={kept}
         busy={working}
       />
@@ -232,7 +256,7 @@ export function RegeneratePanel({
       {status.kind === 'error' ? (
         <div className={styles.state} role="alert">
           <p>{C['regen.error']}</p>
-          <button type="button" className={styles.btn} onClick={run}>
+          <button type="button" className={styles.btn} onClick={() => run()}>
             {C['common.retry']}
           </button>
         </div>
