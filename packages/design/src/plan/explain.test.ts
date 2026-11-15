@@ -6,12 +6,17 @@ import {
   checkModelExplanation,
   explainFinding,
   explainVariant,
+  explainRoom,
   explanationInputs,
   findingForWhyQuestion,
+  inventedSourceWords,
+  ROOM_EXPLAIN_LABEL,
   NO_EXPLANATION_TEXT,
   untracedNumbers,
 } from './explain';
+import { applyPlanCommands } from './commands';
 import { generatePlans } from './generate';
+import { createBlankPlan } from './model';
 import { generatePlansV2 } from './generate-v2';
 import { CORPUS } from './robustness/corpus';
 import { PLAN_RULE_IDS, planRuleEntry } from './rule-catalogue';
@@ -266,5 +271,91 @@ describe('findingForWhyQuestion (DS-046)', () => {
       finding: null,
     });
     expect(findingForWhyQuestion('make the kitchen wider', plan, [kitchen])).toBeNull();
+  });
+});
+
+describe('explainRoom (BF-061)', () => {
+  /** A kitchen 4,000 by 3,600 mm beside a bedroom 3,600 by 3,600 mm, both Tatva's estimate. */
+  const home = () =>
+    applyPlanCommands(createBlankPlan('Explain test'), [
+      {
+        type: 'add_rect_room',
+        x_mm: 0,
+        y_mm: 0,
+        w_mm: 4_000,
+        h_mm: 3_600,
+        name: 'Kitchen',
+        room_type: 'kitchen',
+        source: 'ai_estimate',
+      },
+      {
+        type: 'add_rect_room',
+        x_mm: 4_000,
+        y_mm: 0,
+        w_mm: 3_600,
+        h_mm: 3_600,
+        name: 'Bedroom 2',
+        room_type: 'bedroom',
+        source: 'ai_estimate',
+      },
+    ]);
+  const bedroom = (p: ReturnType<typeof home>) => p.rooms.find((r) => r.name === 'Bedroom 2')!.id;
+
+  it('names the room, its size in feet and inches, its neighbours, and says when direction is unknown', () => {
+    const p = home();
+    const e = explainRoom(p, bedroom(p), 'imperial', [])!;
+    expect(e.label).toBe(ROOM_EXPLAIN_LABEL);
+    expect(e.label).toBe("From Tatva's rule table");
+    expect(e.lines[0]).toBe('Bedroom 2 measures 11 ft 10 in x 11 ft 10 in.');
+    expect(e.text).toContain('Direction not known');
+    expect(e.text).toContain('It shares a wall with Kitchen.');
+    expect(e.text).toContain('The checks flag nothing on this room.');
+    expect(e.text).not.toMatch(/\bAI\b/);
+  });
+
+  it('gives the compass zone when the facing is known, and metres for a metric person', () => {
+    const p = applyPlanCommands(home(), [{ type: 'set_facing', facing: 'north' }]);
+    const e = explainRoom(p, bedroom(p), 'metric', [])!;
+    expect(e.lines[0]).toBe('Bedroom 2 measures 3.6 m x 3.6 m.');
+    expect(e.text).toMatch(/It is in the (north|south)-(east|west) part of the home\./);
+    expect(e.text).not.toContain('Direction not known');
+  });
+
+  it('adds one line per finding on the room, from explainFinding, citing its rule', () => {
+    const p = home();
+    const id = bedroom(p);
+    const findings = validatePlan(p).filter((f) => f.element_ids.includes(id));
+    expect(findings.length).toBeGreaterThan(0);
+    const e = explainRoom(p, id, 'imperial')!;
+    for (const f of findings.slice(0, 5)) {
+      expect(e.text).toContain(explainFinding(f, p).text);
+      expect(e.citations).toContainEqual({ rule_id: f.rule_id });
+    }
+    expect(e.text).not.toContain('The checks flag nothing');
+  });
+
+  it('explainRoom has no untraced numbers', () => {
+    for (const facing of [null, 'east'] as const) {
+      const p = applyPlanCommands(home(), [{ type: 'set_facing', facing }]);
+      for (const room of p.rooms)
+        for (const units of ['imperial', 'metric'] as const) {
+          const e = explainRoom(p, room.id, units)!;
+          expect(untracedNumbers(e.text, e.inputs)).toEqual([]);
+          expect(inventedSourceWords(e.text, e.inputs)).toEqual([]);
+        }
+    }
+  });
+
+  it('the guard fails on a number or a source word that is not in the inputs', () => {
+    const p = home();
+    const e = explainRoom(p, bedroom(p), 'imperial', [])!;
+    expect(untracedNumbers(`${e.text} It should be 14 ft wide.`, e.inputs)).toEqual(['14']);
+    expect(
+      inventedSourceWords(`${e.text} The National Building Code says so.`, e.inputs).length,
+    ).toBeGreaterThan(0);
+  });
+
+  it('is null for a room that is not on the plan', () => {
+    expect(explainRoom(home(), 'nope', 'imperial')).toBeNull();
   });
 });
