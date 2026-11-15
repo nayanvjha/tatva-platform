@@ -401,7 +401,7 @@ function callRooms(call: PlanToolCall): string[] {
   const a = call.args as Record<string, unknown>;
   const out: string[] = [];
   const take = (v: unknown) => {
-    if (v && typeof v === 'object' && 'id' in v && typeof (v).id === 'string')
+    if (v && typeof v === 'object' && 'id' in v && typeof v.id === 'string')
       out.push((v as { id: string }).id);
   };
   take(a.room);
