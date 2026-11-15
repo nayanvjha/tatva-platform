@@ -368,3 +368,87 @@
     scroll-behavior: auto;
   }
 }
+
+/* BF-051: "Show me other designs", the preference chips and the current design's card. */
+.regenBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tv-space-8);
+  max-width: var(--tv-layout-content-max);
+  margin: var(--tv-space-16) auto 0;
+}
+
+.regenChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tv-space-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.regenChip {
+  min-height: var(--tv-target-min);
+  padding: var(--tv-space-8) var(--tv-space-12);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-control);
+  border-radius: var(--tv-radius-ctl);
+  background: var(--tv-surface-card);
+  color: var(--tv-text-primary);
+  font: inherit;
+  font-size: var(--tv-type-small-size);
+  cursor: pointer;
+}
+
+.regenChip:focus-visible {
+  outline: var(--tv-border-width-focus) solid var(--tv-focus-ring);
+  outline-offset: var(--tv-border-width-focus);
+}
+
+.regenChip:disabled {
+  color: var(--tv-text-disabled);
+  cursor: not-allowed;
+}
+
+.regenChipOn {
+  border-color: var(--tv-action-primary-bg);
+  background: var(--tv-action-primary-bg);
+  color: var(--tv-action-primary-text);
+}
+
+.cardCurrent {
+  border-color: var(--tv-border-strong);
+  border-style: dashed;
+}
+
+.changes {
+  display: grid;
+  gap: var(--tv-space-4);
+}
+
+.changesTitle {
+  margin: 0;
+  color: var(--tv-text-secondary);
+  font-size: var(--tv-type-small-size);
+}
+
+.srOnly {
+  position: absolute;
+  width: var(--tv-border-width-hairline);
+  height: var(--tv-border-width-hairline);
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.regenActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tv-space-8);
+}
+
+.regenPanel {
+  display: grid;
+  gap: var(--tv-space-16);
+  padding: var(--tv-space-16);
+}

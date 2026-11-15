@@ -72,7 +72,7 @@ function isObj(v: unknown): v is Record<string, unknown> {
   return !!v && typeof v === 'object' && !Array.isArray(v);
 }
 
-function parseOption(raw: unknown): StoredOption | null {
+export function parseOption(raw: unknown): StoredOption | null {
   if (!isObj(raw)) return null;
   if (typeof raw.key !== 'string' || typeof raw.title !== 'string') return null;
   if (!Array.isArray(raw.soft_findings) || !isObj(raw.stamp)) return null;

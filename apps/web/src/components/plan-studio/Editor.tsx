@@ -101,6 +101,7 @@ import {
 } from './prefs';
 import { formatKeys, isMac, matchShortcut, shortcut } from './shortcuts';
 import { ShortcutSheet } from './ShortcutSheet';
+import { RegeneratePanel } from './options/RegeneratePanel';
 import { type NoteDraft, NoteField } from './NoteField';
 import { ContextMenu, type MenuItem } from './ContextMenu';
 import { createAnnouncer } from './a11y/announce';
@@ -1543,6 +1544,14 @@ export function Editor({
                 </span>
               ) : null}
             </div>
+          ) : null}
+          {simple ? (
+            // BF-051: "Show me other designs" under the plan; choosing one is one undoable step.
+            <RegeneratePanel
+              planId={planId}
+              plan={doc}
+              onReplace={(scene) => setHistory((h) => pushPlan(h, scene))}
+            />
           ) : null}
           <div className={styles.north}>
             {plan.facing ? `Entrance (top) faces ${plan.facing}` : 'Orientation not given'}
