@@ -24,6 +24,7 @@ import {
 } from './locks';
 import { buildProposal } from './proposal';
 import type { RefOption } from './refs';
+import { furnitureToolCommands, isFurnitureCall } from './furniture/tool-ops';
 import { isRoomOpCall, roomOpCommands, roomsBelowMinimum } from './room-ops';
 import { planToolCommands, type PlanToolNumber, type PlanToolRefusal, trustChanged } from './tools';
 import { validatePlan } from './validate';
@@ -90,6 +91,8 @@ export type PlanToolStepResult =
       summary: string;
       /** BF-194: set for `improve_vastu`. */
       vastu?: VastuStepInfo;
+      /** BF-091: the furniture preview's piece lines (section 8). */
+      pieces?: string[];
     }
   | {
       ok: false;
@@ -97,6 +100,8 @@ export type PlanToolStepResult =
       detail: string;
       /** For `ambiguous`: the question and the rooms to pick from. */
       question?: { text: string; options: RefOption[] };
+      /** BF-091: for furniture that does not fit, the "Could not fit" lines. */
+      pieces?: string[];
     };
 
 /** BF-194: the settings `improve_vastu` reads when the caller gives none (the plan's brief). */
@@ -203,6 +208,16 @@ export function planToolStep(
     });
     return r.ok ? { ...r, lock_changes: [] } : r;
   }
+  if (isFurnitureCall(call)) {
+    // BF-091 (D-BF-0911): pieces through `resolveFurnitureRef`, rooms through `resolveRoomRef`,
+    // and the engine's placement; furniture never changes a lock.
+    const r = furnitureToolCommands(call, plan, said, {
+      selection: opts.selection ?? [],
+      level_id: opts.level_id ?? null,
+      ...(opts.units ? { units: opts.units } : {}),
+    });
+    return r.ok ? { ...r, lock_changes: [] } : r;
+  }
   if (call.name !== 'add_lock') {
     const r = planToolCommands(call, plan, said, opts.an ?? analysePlan(plan));
     return r.ok ? { ...r, lock_changes: [] } : r;
@@ -288,6 +303,8 @@ export type CheckToolStepResult =
       numbers: PlanToolNumber[];
       rooms: string[];
       summary: string;
+      /** BF-091: the furniture preview's piece lines. */
+      pieces?: string[];
       /** The plan after the step (the plan itself for a lock-only or requirement step). */
       after: PlanScene;
       /** The preview to show; null when the step has no plan command (a lock change). */
@@ -301,6 +318,8 @@ export type CheckToolStepResult =
       reason_kind: PlanToolRefusal;
       detail: string;
       question?: { text: string; options: RefOption[] };
+      /** BF-091: for furniture that does not fit, the "Could not fit" lines. */
+      pieces?: string[];
       /** For `lock`, `hard_check` and `measured_length`: the preview with Apply off and its
        * `blocked_reason`, so the screen can say what would change and why it cannot. */
       proposal?: PlanAssistantProposal;
@@ -370,6 +389,7 @@ export function checkToolStep(
       reason_kind: step.reason_kind,
       detail: step.detail,
       ...(step.question ? { question: step.question } : {}),
+      ...(step.pieces ? { pieces: step.pieces } : {}),
     };
   if (!step.commands.length) return { ...step, after: plan, proposal: null };
   let after: PlanScene;
@@ -462,6 +482,8 @@ export function checkToolStep(
       detail: proposal.apply_blocked ?? 'Confirm to go ahead.',
       proposal,
     };
+  // BF-091: a furniture preview lists its pieces (section 8) instead of the room-size lines.
+  if (step.pieces?.length) return { ...step, after, proposal: { ...proposal, lines: step.pieces } };
   return { ...step, after, proposal };
 }
 

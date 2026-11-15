@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   loadBriefSet,
+  loadEditFurnitureSet,
   loadEditSet,
   loadEditV2Set,
   loadInjectionSet,
@@ -35,6 +36,7 @@ describe('no member data in the Studio AI sets (R-22)', () => {
       loadInjectionSet(),
       loadEditV2Set(),
       loadVastuEditSet(),
+      loadEditFurnitureSet(),
     ]) {
       expect(s.note).toContain('R-22');
       expect(s.note.toLowerCase()).toContain('hand-written');

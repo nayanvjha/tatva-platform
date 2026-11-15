@@ -178,6 +178,23 @@ describe('plan_edit fake (DS-045)', () => {
     });
   });
 
+  it('BF-091: reads three fixed furniture phrases as closed-key tool calls that pass the hook', async () => {
+    const add = await run('add a king-size bed in bedroom 2');
+    expect(add.tool_calls).toEqual([
+      { name: 'place_furniture', args: { item: 'bed_king', room: { id: 'room6' } } },
+    ]);
+    expect(OUTPUT_HOOKS.plan_edit!(add, { user_text: 'add a king-size bed in bedroom 2' })).toEqual(
+      [],
+    );
+    expect((await run('furnish living')).tool_calls).toEqual([
+      { name: 'furnish_room', args: { room: { id: 'room1' }, style: 'standard' } },
+    ]);
+    expect((await run('remove the sofa')).tool_calls).toEqual([
+      { name: 'remove_furniture', args: { piece: { item: 'sofa_3seat' } } },
+    ]);
+    expect((await run('add a king-size bed in the garage')).tool_calls).toEqual([]);
+  });
+
   it('answers the fixed reply with no tool call otherwise, and is deterministic', async () => {
     for (const t of [
       'Move the kitchen wall 1 m north',

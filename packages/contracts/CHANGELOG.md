@@ -1101,3 +1101,14 @@ at merge. No existing response shape changes (D-FO-06).
   left out of the stored `plan_edit` `p2` schema until BF-110 adds its prompt row. Additive.
   Reserved in `RESERVATIONS.md`; if another Part merges first with 0.90.0, the next free minor is
   used at merge.
+
+## 0.91.0 (16 November 2026, BF-091 furniture by words)
+
+- `plan-ai.ts`: `PlanToolName` gains six furniture tools, `place_furniture`, `move_furniture`,
+  `rotate_furniture`, `remove_furniture`, `replace_furniture` and `furnish_room`, each with a
+  strict `PlanToolCall` shape and no coordinate key (D-BF-0911). New `PlanGenericFurnitureKey`
+  (the 30 generic keys, kept equal to `GENERIC_FURNITURE` in `@tatva/design` by a test),
+  `FurnitureRef` (id, the selected piece, an exact key or a category, optionally in a room),
+  `PlanFurnitureTarget` and `FURNITURE_COUNT_MAX` (4). The six tools are left out of the stored
+  `plan_edit` `p2` schema until BF-110 adds their prompt row. Additive. Merged together with
+  BF-194 (0.90.0) at int-11, so the closed tool list has 32 names.

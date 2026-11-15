@@ -6,6 +6,7 @@ import { parsePlanEdit } from './language';
 import { createBlankPlan } from './model';
 import { buildProposal, grammarTurn } from './proposal';
 import { ROOM_OP_TOOLS } from './room-ops';
+import { FURNITURE_TOOLS } from './furniture/tool-ops';
 import {
   PLAN_TOOL_COMMANDS,
   PLAN_TRUST_COMMANDS,
@@ -174,10 +175,21 @@ describe('plan assistant tools (DS-045)', () => {
     // BF-071: the room tools run through `checkToolStep` (`room-ops.test.ts`); here they are
     // refused, so the DS-045 path never applies one without the validation order.
     // BF-194: `improve_vastu` runs through `checkToolStep` too (`vastu/improve.test.ts`).
-    const ROOM_TOOLS: readonly string[] = [...ROOM_OP_TOOLS, 'improve_vastu'];
+    // BF-091: the furniture tools run through `checkToolStep` too (`furniture/tool-ops.test.ts`).
+    const ROOM_TOOLS: readonly string[] = [...ROOM_OP_TOOLS, 'improve_vastu', ...FURNITURE_TOOLS];
     expect(SAMPLES.map((s) => s.call.name).sort()).toEqual(
       PlanToolName.options.filter((n) => !LOCK_TOOLS.includes(n) && !ROOM_TOOLS.includes(n)).sort(),
     );
+    for (const name of FURNITURE_TOOLS) {
+      expect(PLAN_TOOL_COMMANDS[name].length, name).toBeGreaterThan(0);
+      for (const t of PLAN_TOOL_COMMANDS[name]) expect(PLAN_TRUST_COMMANDS).not.toContain(t);
+      const r = planToolCommands(
+        { name: 'remove_furniture', args: { piece: { id: 'f1' } } },
+        apt2,
+        '',
+      );
+      expect(r).toMatchObject({ ok: false, reason_kind: 'unsupported' });
+    }
     for (const name of LOCK_TOOLS) expect(PLAN_TOOL_COMMANDS[name as PlanToolName]).toEqual([]);
     for (const name of [...ROOM_OP_TOOLS, 'improve_vastu' as const]) {
       expect(PLAN_TOOL_COMMANDS[name].length, name).toBeGreaterThan(0);

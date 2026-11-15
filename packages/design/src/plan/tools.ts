@@ -116,6 +116,15 @@ export const PLAN_TOOL_COMMANDS: Record<PlanToolName, readonly PlanCommand['type
     'move_room_anchor',
     'add_opening',
   ],
+  // BF-091 (D-BF-0911): the furniture tools, mapped to BF-090's commands in
+  // `furniture/tool-ops.ts` and run through `checkToolStep`. A move or a replace takes the piece
+  // off and puts it back where the engine placed it (same id), so it is one undo step.
+  place_furniture: ['add_furniture', 'rotate_furniture'],
+  move_furniture: ['remove_furniture', 'add_furniture'],
+  rotate_furniture: ['rotate_furniture'],
+  remove_furniture: ['remove_furniture'],
+  replace_furniture: ['remove_furniture', 'add_furniture'],
+  furnish_room: ['add_furniture'],
 };
 
 /** Commands no assistant tool may produce: they change trust, the site or the plan's basis. */
@@ -528,6 +537,18 @@ export function planToolCommands(
         throw new Refusal(
           'unsupported',
           'improve_vastu runs through planToolStep or checkToolStep',
+        );
+      case 'place_furniture':
+      case 'move_furniture':
+      case 'rotate_furniture':
+      case 'remove_furniture':
+      case 'replace_furniture':
+      case 'furnish_room':
+        // BF-091: pieces by reference and engine placement; `planToolStep` runs
+        // `furnitureToolCommands`.
+        throw new Refusal(
+          'unsupported',
+          'furniture tools run through planToolStep or checkToolStep',
         );
       case 'set_north': {
         const { bearing_deg, source, quote } = call.args;
