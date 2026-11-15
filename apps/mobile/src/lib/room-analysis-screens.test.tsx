@@ -1005,6 +1005,28 @@ describe('EC-008 room photos and findings', () => {
     expect(screen.getByText('Three · Edited by you')).toBeTruthy();
   });
 
+  it('not set up: the start card still opens AI-02 while room photos are on', async () => {
+    serve(
+      {
+        'GET /app/features': () =>
+          Promise.resolve({
+            flags: {
+              photo_analysis: { state: 'not_set_up', missing: ['ai_key'] },
+              room_upload: { state: 'on', missing: [] },
+            },
+          }),
+      },
+      () =>
+        status({
+          capabilities: { room_analysis: { enabled: false }, room_redesign: { enabled: false } },
+        }),
+    );
+    show(<AiHub />);
+    await flush(20);
+    fireEvent.press(screen.getByTestId('ai-start-room-photo'));
+    expect(mockPush).toHaveBeenCalledWith('/ai/room-photo');
+  });
+
   it('a reading from before EC-008 shows no findings block', async () => {
     await openReading({
       'GET /rooms/readings/': () =>

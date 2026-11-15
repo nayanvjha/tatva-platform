@@ -85,8 +85,13 @@ export function AiHub() {
 
   const live = status?.capabilities.room_redesign;
   const reading = status?.capabilities.room_analysis;
+  // EC-008 (spec 12.4 item 1): while reading is not set up, the card still opens AI-02, where the
+  // photos are saved in a room (`room_upload`) and the screen says reading is not ready.
+  const uploadOnly = notSetUp && featureState(features, 'room_upload') === 'on';
   const showStart =
-    role === 'homeowner' && !suspended && (!!reading?.enabled || (!!status?.paused && !!reading));
+    role === 'homeowner' &&
+    !suspended &&
+    (!!reading?.enabled || (!!status?.paused && !!reading) || uploadOnly);
   const startReason = offline ? START.offline : status?.paused ? START.paused : null;
   function onStart() {
     if (needsConsent) consent.openFirstUse();
