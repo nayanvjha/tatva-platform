@@ -5,6 +5,7 @@ import type { Ref } from 'react';
 import { ModeSwitch } from './ModeSwitch';
 import type { PlanMode } from './prefs';
 import { ProjectMenu, type ProjectMenuEntry } from './ProjectMenu';
+import { SimpleMenu, type SimpleMenuItem } from './SimpleMenu';
 import { SAVE_COPY, SaveExplainer } from './SaveNotice';
 import styles from './studio.module.css';
 
@@ -28,6 +29,7 @@ export const TOP_COPY = {
   'top.drawings': 'Get drawings',
   'top.project': 'Project',
   'top.name_aria': 'Plan name',
+  'top.menu': 'Menu',
 } as const;
 
 export type SimpleView = '2d' | '3d';
@@ -54,6 +56,7 @@ export function SimpleTopBar({
   menuEntries,
   onModeChange,
   modeSwitchRef,
+  compactMenu,
 }: {
   name: string;
   /** `set_name`; the engine keeps its 80 character limit. */
@@ -72,7 +75,67 @@ export function SimpleTopBar({
   menuEntries: readonly ProjectMenuEntry[];
   onModeChange: (mode: PlanMode) => void;
   modeSwitchRef?: Ref<HTMLButtonElement>;
+  /**
+   * BF-062 (D-BF-0620): under 768 px the bar keeps the name, Undo and "Menu" only; these are the
+   * menu's buttons (Redo, 2D or 3D, Get drawings, Read my plan as a list, project entries and
+   * Advanced editing). Absent: the full BF-060 bar.
+   */
+  compactMenu?: readonly SimpleMenuItem[];
 }) {
+  const nameField = (
+    <input
+      ref={nameRef}
+      className={styles.nameInput}
+      defaultValue={name}
+      key={name}
+      aria-label={TOP_COPY['top.name_aria']}
+      title={compactMenu ? name : undefined}
+      maxLength={80}
+      onBlur={(e) => {
+        const v = e.target.value;
+        if (v.trim() && v !== name) onRename(v);
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') e.currentTarget.blur();
+      }}
+    />
+  );
+  const undoButton = (
+    <button
+      type="button"
+      className={styles.btn}
+      title="Undo (Ctrl or Cmd + Z)"
+      disabled={!canUndo}
+      onClick={onUndo}
+    >
+      <Undo2 size={16} aria-hidden="true" /> {TOP_COPY['top.undo']}
+    </button>
+  );
+  if (compactMenu)
+    return (
+      <header
+        className={`${styles.topbar} ${styles.simpleTopbar} ${styles.simpleTopbarCompact}`}
+        data-testid="simple-top-bar"
+        data-compact="true"
+      >
+        {nameField}
+        {/* The save words stay announced while they sit in the menu. */}
+        <span className={styles.srOnly} role="status">
+          {saveText}
+        </span>
+        {undoButton}
+        <SimpleMenu
+          ref={modeSwitchRef}
+          label={TOP_COPY['top.menu']}
+          items={compactMenu}
+          header={
+            <span className={`${styles.saveStatus} ${styles.saved}`}>
+              <SaveExplainer label={saveText} />
+            </span>
+          }
+        />
+      </header>
+    );
   return (
     <header className={`${styles.topbar} ${styles.simpleTopbar}`} data-testid="simple-top-bar">
       <input

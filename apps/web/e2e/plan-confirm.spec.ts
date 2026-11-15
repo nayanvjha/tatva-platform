@@ -173,17 +173,32 @@ test.describe('Confirm and correct (BF-032)', () => {
 
     // The editor, in Simple mode.
     await expect(page.getByRole('textbox', { name: 'Plan name' })).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByRole('button', { name: 'Advanced editing', exact: true })).toBeVisible();
+    // BF-062: on a phone "Advanced editing" is in "Menu".
+    const phoneBar =
+      (await page.getByTestId('simple-top-bar').getAttribute('data-compact')) === 'true';
+    await expect(
+      page
+        .getByTestId('simple-top-bar')
+        .getByRole('button', { name: phoneBar ? 'Menu' : 'Advanced editing', exact: true }),
+    ).toBeVisible();
     await expect(page.getByRole('toolbar', { name: 'Drawing tools' })).toHaveCount(0);
     await noAiWord(page);
 
     // BF-060: Home is reached through Project, "Start a new design"; the plan is under
     // "Continue my design" there.
-    await page.getByTestId('simple-top-bar').getByRole('button', { name: 'Project' }).click();
-    await page
-      .getByRole('menu', { name: 'Project' })
-      .getByRole('menuitem', { name: 'Start a new design' })
-      .click();
+    if (phoneBar) {
+      await page.getByTestId('simple-top-bar').getByRole('button', { name: 'Menu' }).click();
+      await page
+        .getByTestId('simple-menu')
+        .getByRole('button', { name: 'Start a new design' })
+        .click();
+    } else {
+      await page.getByTestId('simple-top-bar').getByRole('button', { name: 'Project' }).click();
+      await page
+        .getByRole('menu', { name: 'Project' })
+        .getByRole('menuitem', { name: 'Start a new design' })
+        .click();
+    }
     await page
       .getByRole('dialog', { name: 'Start a new design' })
       .getByRole('button', { name: 'Start a new design' })

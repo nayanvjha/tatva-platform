@@ -80,12 +80,18 @@ import { len, type Units } from './format';
 import {
   type Finger,
   isDoubleTap,
+  isSimpleTap,
   LONG_PRESS_MS,
   midpoint,
   movedPast,
+  panView,
   pinchView,
+  SIMPLE_ZOOM_STEP,
+  simpleGestureFor,
+  simpleTapTarget,
   spread,
   zoomAboutCentre,
+  zoomAboutPoint,
 } from './touch';
 import { PAN_HINT_KEY, readFlag, writeFlag } from './prefs';
 import { OpenSpaceShape } from './canvas/OpenSpace';
@@ -142,6 +148,14 @@ export interface CanvasProps {
   roomSizes?: RoomSizes;
   /** BF-060: room labels show width by depth in these units (the simple workspace). */
   roomLabelSizes?: SimpleUnits;
+  /** BF-062 (D-BF-0623): room labels drop their size line where labels would overlap. */
+  crowdedSizes?: boolean;
+  /**
+   * BF-062 (D-BF-0620): Simple touch rules. One finger pans and never draws or drags; two
+   * fingers pinch; a tap selects a room, door or window (empty space clears); a long press does
+   * nothing extra; a double tap zooms in one step. Mouse and pen are unchanged.
+   */
+  simpleTouch?: boolean;
   /** The measure tool's points, for the editor's measure panel (DS-029). */
   onMeasure?: (points: Pt[]) => void;
   /** Bumped to clear the measurement (after "Keep as dimension"). */
@@ -184,6 +198,55 @@ export interface CanvasProps {
   onPickPart?: (part: { kind: 'stair' | 'void'; id: string }) => void;
   /** DS-015: the Stair tool: the foot point and the way the stair goes up (quarter turns). */
   onStairAt?: (foot: Pt, rotation: 0 | 90 | 180 | 270) => void;
+  /** BF-120 "Show on plan": outline these rooms, walls or openings and pan them into view when
+   * `key` changes. */
+  highlight?: { key: number; ids: readonly string[] } | null;
+}
+
+type HighlightShapes = { rooms: Pt[][]; segs: [Pt, Pt][] };
+
+/** BF-120: the outlines of these rooms, walls and openings (null when none is on this floor). */
+export function highlightShapesOf(
+  analysis: PlanAnalysis,
+  idList: readonly string[],
+): HighlightShapes | null {
+  const ids = new Set(idList);
+  if (!ids.size) return null;
+  const rooms = analysis.rooms
+    .filter((g) => ids.has(g.room.id) && g.polygon && g.polygon.length > 2)
+    .map((g) => g.polygon!);
+  const segs: [Pt, Pt][] = [];
+  for (const [id, g] of analysis.walls) if (ids.has(id)) segs.push([g.a, g.b]);
+  for (const o of analysis.openings) {
+    if (!ids.has(o.opening.id) || !o.wall || !o.centre) continue;
+    const half = o.opening.width_mm / 2;
+    const { dir } = o.wall;
+    segs.push([
+      { x: o.centre.x - dir.x * half, y: o.centre.y - dir.y * half },
+      { x: o.centre.x + dir.x * half, y: o.centre.y + dir.y * half },
+    ]);
+  }
+  return rooms.length || segs.length ? { rooms, segs } : null;
+}
+
+/**
+ * BF-120: the view with these shapes in it: unchanged when they already show; else centred on
+ * them, zoomed out only as far as needed (with a margin).
+ */
+export function panToShapes(v: View, shapes: HighlightShapes | null): View {
+  if (!shapes) return v;
+  const pts = [...shapes.rooms.flat(), ...shapes.segs.flat()];
+  if (!pts.length) return v;
+  const x0 = Math.min(...pts.map((q) => q.x));
+  const x1 = Math.max(...pts.map((q) => q.x));
+  const y0 = Math.min(...pts.map((q) => q.y));
+  const y1 = Math.max(...pts.map((q) => q.y));
+  const pad = 1_000;
+  const k = Math.max(1, (x1 - x0 + pad * 2) / v.w, (y1 - y0 + pad * 2) / v.h);
+  if (k === 1 && x0 >= v.x && x1 <= v.x + v.w && y0 >= v.y && y1 <= v.y + v.h) return v;
+  const w = v.w * k;
+  const h = v.h * k;
+  return { x: (x0 + x1) / 2 - w / 2, y: (y0 + y1) / 2 - h / 2, w, h };
 }
 
 /** The open wall chain, for the typed Length and Angle fields (DS-013). */
@@ -1440,9 +1503,107 @@ export function Canvas2D(props: CanvasProps) {
     pinch.current = { view, inv, anchor: planAt(inv, midpoint(a, b)), spread: spread(a, b) };
   };
 
+  // ---- BF-062: touch in the simple workspace (D-BF-0620, D-BF-0622). ----
+  /** One finger in Simple mode: the view and the element under it when it went down. */
+  const simpleFinger = useRef<{ view: View; k: number; target: Element | null } | null>(null);
+  /** When a finger last touched the canvas: a long press's own context menu is ignored in Simple. */
+  const lastTouchAt = useRef(-Infinity);
+
+  const simpleDown = (e: RPointerEvent<SVGSVGElement>) => {
+    lastTouchAt.current = e.timeStamp;
+    fingers.current.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY });
+    try {
+      (e.target as Element).setPointerCapture?.(e.pointerId);
+    } catch {
+      // Not an active pointer (a synthetic event): the gesture still works without capture.
+    }
+    if (simpleGestureFor(fingers.current.size, undefined) === 'pinch') {
+      // A second finger: pinch to zoom and pan; the first finger's tap or pan is dropped.
+      simpleFinger.current = null;
+      gestured.current = true;
+      startPinch();
+      return;
+    }
+    if (gestured.current) return;
+    svg.current?.focus();
+    simpleFinger.current = {
+      view,
+      k: view.w / Math.max(1, svg.current?.clientWidth ?? 1),
+      target: e.target as Element,
+    };
+  };
+
+  const simpleMove = (e: RPointerEvent<SVGSVGElement>) => {
+    lastTouchAt.current = e.timeStamp;
+    const f = fingers.current.get(e.pointerId);
+    if (f) {
+      f.x = e.clientX;
+      f.y = e.clientY;
+    }
+    if (gestured.current) {
+      const p = pinch.current;
+      const [a, b] = [...fingers.current.values()];
+      if (p && a && b) {
+        setView(
+          pinchView(p.view, p.anchor, planAt(p.inv, midpoint(a, b)), p.spread / spread(a, b)),
+        );
+      }
+      return;
+    }
+    const one = simpleFinger.current;
+    if (!one || !f) return;
+    // One finger pans the plan; it never draws a wall or drags a room.
+    if (simpleGestureFor(fingers.current.size, f) === 'pan')
+      setView(panView(one.view, f.x - f.sx, f.y - f.sy, one.k));
+  };
+
+  const simpleUp = (e: RPointerEvent<SVGSVGElement>) => {
+    lastTouchAt.current = e.timeStamp;
+    const f = fingers.current.get(e.pointerId);
+    fingers.current.delete(e.pointerId);
+    if (gestured.current) {
+      pinch.current = null;
+      if (fingers.current.size === 0) gestured.current = false;
+      return;
+    }
+    const one = simpleFinger.current;
+    simpleFinger.current = null;
+    if (!one || !f || !isSimpleTap(f, false)) return;
+    const now = e.timeStamp;
+    const at = { x: e.clientX, y: e.clientY };
+    if (isDoubleTap(lastTap.current, now, at)) {
+      // A double tap zooms in one step about the tap point (the first tap already selected).
+      lastTap.current = null;
+      const p = toPlan({ clientX: at.x, clientY: at.y });
+      setView((v) => zoomAboutPoint(v, SIMPLE_ZOOM_STEP, p));
+      return;
+    }
+    lastTap.current = { t: now, ...at };
+    const t = one.target;
+    const hit = simpleTapTarget(
+      t?.getAttribute('data-kind') ?? null,
+      t?.getAttribute('data-id') ?? null,
+    );
+    props.onSelect(hit ? selectOne(hit) : EMPTY_SELECTION);
+  };
+
+  const simpleCancel = (e: RPointerEvent<SVGSVGElement>) => {
+    lastTouchAt.current = e.timeStamp;
+    fingers.current.delete(e.pointerId);
+    simpleFinger.current = null;
+    if (fingers.current.size === 0) {
+      gestured.current = false;
+      pinch.current = null;
+    }
+  };
+
   const onPointerDown = (e: RPointerEvent<SVGSVGElement>) => {
     if (e.pointerType !== 'touch') {
       pointerDownCore(e);
+      return;
+    }
+    if (props.simpleTouch) {
+      simpleDown(e);
       return;
     }
     fingers.current.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY });
@@ -1492,6 +1653,10 @@ export function Canvas2D(props: CanvasProps) {
       queueMove(e);
       return;
     }
+    if (props.simpleTouch) {
+      simpleMove(e);
+      return;
+    }
     const f = fingers.current.get(e.pointerId);
     if (f) {
       f.x = e.clientX;
@@ -1519,6 +1684,10 @@ export function Canvas2D(props: CanvasProps) {
   const onPointerUp = (e: RPointerEvent<SVGSVGElement>) => {
     if (e.pointerType !== 'touch') {
       pointerUpCore(e);
+      return;
+    }
+    if (props.simpleTouch) {
+      simpleUp(e);
       return;
     }
     fingers.current.delete(e.pointerId);
@@ -1558,6 +1727,10 @@ export function Canvas2D(props: CanvasProps) {
   /** The browser took the touch away (a system gesture): drop everything, change nothing. */
   const onPointerCancel = (e: RPointerEvent<SVGSVGElement>) => {
     if (e.pointerType !== 'touch') return;
+    if (props.simpleTouch) {
+      simpleCancel(e);
+      return;
+    }
     fingers.current.delete(e.pointerId);
     cancelPress();
     press.current = null;
@@ -1568,6 +1741,19 @@ export function Canvas2D(props: CanvasProps) {
       pinch.current = null;
     }
   };
+
+  // BF-120 "Show on plan": the found elements' outlines, and their box panned into view.
+  const highlightShapes = useMemo(
+    () => highlightShapesOf(analysis, props.highlight?.ids ?? []),
+    [props.highlight, analysis],
+  );
+  const lastHighlight = useRef(props.highlight?.key);
+  useEffect(() => {
+    const h = props.highlight;
+    if (!h || h.key === lastHighlight.current) return;
+    lastHighlight.current = h.key;
+    setView((v) => panToShapes(v, highlightShapesOf(analysis, h.ids)));
+  }, [props.highlight, analysis]);
 
   // The zoom buttons (single-pointer alternative to pinch, SC 2.5.1).
   const lastZoom = useRef(props.zoomRequest?.n);
@@ -1598,6 +1784,13 @@ export function Canvas2D(props: CanvasProps) {
   /** Right-click: the item under the pointer joins (or becomes) the selection, then the menu. */
   const onContextMenu = (e: React.MouseEvent<SVGSVGElement>) => {
     e.preventDefault();
+    // BF-062: in Simple a long press does nothing extra (the browser's own menu after a finger
+    // press is ignored); the context menu stays an Advanced tool for fingers.
+    if (
+      props.simpleTouch &&
+      (fingers.current.size > 0 || e.timeStamp - lastTouchAt.current < 1_000)
+    )
+      return;
     flushMoves();
     if (press.current) {
       // A long press: the menu opens once, whether the browser or the timer says so first.
@@ -1872,6 +2065,7 @@ export function Canvas2D(props: CanvasProps) {
           idPrefix={idPrefix}
           ghost={ghostEl}
           roomLabelSizes={props.roomLabelSizes}
+          crowdedSizes={props.crowdedSizes}
         />
         {props.wetDrawing ? (
           <g aria-hidden="true" data-testid="wet-overlay">
@@ -1922,6 +2116,27 @@ export function Canvas2D(props: CanvasProps) {
                 ))}
               </g>
             ) : null}
+          </g>
+        ) : null}
+        {highlightShapes ? (
+          <g aria-hidden="true" data-testid="plan-highlight">
+            {highlightShapes.rooms.map((poly, i) => (
+              <polygon
+                key={`r${i}`}
+                className={styles.planHighlight}
+                points={poly.map((q) => `${q.x},${q.y}`).join(' ')}
+              />
+            ))}
+            {highlightShapes.segs.map(([a, b], i) => (
+              <line
+                key={`s${i}`}
+                className={styles.planHighlight}
+                x1={a.x}
+                y1={a.y}
+                x2={b.x}
+                y2={b.y}
+              />
+            ))}
           </g>
         ) : null}
         {props.proposalOutline?.length ? (

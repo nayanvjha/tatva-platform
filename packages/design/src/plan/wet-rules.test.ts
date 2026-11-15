@@ -37,8 +37,15 @@ const NEW_IDS = [
 function otherRuleIds(): Set<string> {
   const ids = new Set<string>();
   const dir = __dirname;
-  // DS-046: the rule catalogue cites every rule id (DS-052's among them) and defines none.
-  const own = new Set(['wet.ts', 'kitchen.ts', 'ventilation.ts', 'rule-catalogue.ts']);
+  // DS-046: the rule catalogue cites every rule id (DS-052's among them) and defines none; so do
+  // BF-120's plain words (checks-view.ts).
+  const own = new Set([
+    'wet.ts',
+    'kitchen.ts',
+    'ventilation.ts',
+    'rule-catalogue.ts',
+    'checks-view.ts',
+  ]);
   const walk = (d: string) => {
     for (const e of readdirSync(d, { withFileTypes: true })) {
       const p = join(d, e.name);

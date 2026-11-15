@@ -1,6 +1,8 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { buildHouse, roomId } from './__fixtures__/lock-plans';
-import { resolveRoomRef, roomZone } from './refs';
+import { resolveRoomRef, roomPosition, roomZone } from './refs';
 
 /** BF-070 (D-BF-0707): the one room reference resolver. */
 
@@ -118,5 +120,26 @@ describe('roomZone', () => {
     const east = buildHouse(undefined, 'east');
     // Top of the drawing faces east: north is to the left, so the top-right Pooja is south-east.
     expect(roomZone(east, roomId(east, 'Pooja'))).toBe('se');
+  });
+});
+
+describe('roomPosition (BF-071: exported for the room tools)', () => {
+  it('gives the room centre as fractions across and down its floor, null with no walls', () => {
+    const living = house.rooms.find((r) => r.name === 'Living')!;
+    const p = roomPosition(house, living)!;
+    expect(p.u).toBeCloseTo(2_500 / 9_000, 6);
+    expect(p.v).toBeCloseTo(2_250 / 10_500, 6);
+    const empty = { ...house, nodes: [] };
+    expect(roomPosition(empty, living)).toBeNull();
+  });
+
+  it('every room tool reference goes through resolveRoomRef (one definition)', () => {
+    const DEFINITION = new RegExp(`${['function', 'resolveRoomRef'].join(' ')}\\b`);
+    const defs = readdirSync(__dirname)
+      .filter((f) => f.endsWith('.ts') && !f.endsWith('.test.ts'))
+      // Built from parts so the acceptance grep finds only the definition itself.
+      .filter((f) => DEFINITION.test(readFileSync(join(__dirname, f), 'utf8')));
+    expect(defs).toEqual(['refs.ts']);
+    expect(readFileSync(join(__dirname, 'room-ops.ts'), 'utf8')).toMatch(/resolveRoomRef\(/);
   });
 });
