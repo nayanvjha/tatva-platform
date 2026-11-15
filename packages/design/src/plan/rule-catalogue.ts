@@ -1,5 +1,6 @@
 import type { PlanFinding, PlanRuleEntry } from '@tatva/contracts';
-import { ROOM_MINIMUMS } from '../rules';
+import { DEFAULT_RULES, ROOM_MINIMUMS } from '../rules';
+import { FURNITURE_FINDING_TITLES } from './furniture/clearance';
 import {
   DOOR_SOURCE,
   KITCHEN_FIGURES,
@@ -427,6 +428,48 @@ const DRAFTS: Draft[] = [
     'Tatva holds this from the building code table it uses, so a kitchen without a window to open air is flagged for a professional to look at.',
     WET_RULE_BASES.kitchen_outside_air.source_id,
   ),
+  // BF-090 (D-BF-0901): generic furniture. Three geometric checks and one walking-space check
+  // whose values come from the room designer's rule table (`DEFAULT_RULES`).
+  geometric(
+    'PL-FURN-01',
+    FURNITURE_FINDING_TITLES['PL-FURN-01'],
+    'Two pieces of furniture standing on the floor that overlap each other on the plan.',
+    'Two pieces cannot stand in the same place; one of them needs to move.',
+  ),
+  geometric(
+    'PL-FURN-02',
+    FURNITURE_FINDING_TITLES['PL-FURN-02'],
+    'A piece of furniture that crosses a wall, stands in a column or a box of walls, or is not inside any room.',
+    'A piece drawn through a wall will not fit as shown.',
+  ),
+  geometric(
+    'PL-FURN-03',
+    FURNITURE_FINDING_TITLES['PL-FURN-03'],
+    'A piece of furniture standing where a hinged door swings open.',
+    'A door that hits furniture cannot open fully.',
+  ),
+  {
+    id: 'PL-FURN-04',
+    title: FURNITURE_FINDING_TITLES['PL-FURN-04'],
+    kind: 'check',
+    basis: 'assumption',
+    what_it_checks: `The space beside each piece: ${mm(DEFAULT_RULES.bed_side.value_mm)} mm beside a bed and ${mm(DEFAULT_RULES.bed_foot.value_mm)} mm at its foot, ${mm(DEFAULT_RULES.wardrobe_hinged.value_mm)} mm in front of hinged doors, ${mm(DEFAULT_RULES.wardrobe_sliding.value_mm)} mm in front of sliding doors, drawers plus ${mm(DEFAULT_RULES.drawer_standing.value_mm)} mm, ${mm(DEFAULT_RULES.path_width.value_mm)} mm of walking space in front of seats, and ${mm(DEFAULT_RULES.sofa_table_min.value_mm)} mm from a sofa to its coffee table.`,
+    why_it_matters:
+      "These are the room designer's working values, Tatva assumptions not yet checked in a published source, so a short space is something for you to look at, not a rule.",
+    source: [
+      DEFAULT_RULES.bed_side,
+      DEFAULT_RULES.bed_foot,
+      DEFAULT_RULES.wardrobe_hinged,
+      DEFAULT_RULES.drawer_standing,
+      DEFAULT_RULES.wardrobe_sliding,
+      DEFAULT_RULES.sofa_table_min,
+      DEFAULT_RULES.path_width,
+    ]
+      .map((r) => r.source)
+      .join('; '),
+    source_from: 'finding',
+    verified: false,
+  },
   {
     id: 'PL-GEN-ROOMS',
     title: 'Generated room sizes',

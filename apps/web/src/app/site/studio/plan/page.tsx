@@ -52,6 +52,9 @@ export default async function PlanStudioPage({
   // BF-012: `?open=<plan id>` opens a plan saved in this browser (the examples page's "Start from
   // this example"). Only an id is in the address, never the person's words; Simple only.
   const open = PlanId.safeParse(query.open);
+  // BF-090 (D-BF-0902): generic furniture only with PLAN_STUDIO_FURNITURE=on (off on staging while
+  // SD-28 is open). Read here on the server; the browser cannot switch it on by itself.
+  const furniture = process.env.PLAN_STUDIO_FURNITURE === 'on';
   return (
     <PlanStudio
       fixture={fixture}
@@ -59,6 +62,7 @@ export default async function PlanStudioPage({
       vastuEngine={planVastuEngine({ PLAN_VASTU_ENGINE: process.env.PLAN_VASTU_ENGINE })}
       simple={simple}
       openPlanId={simple && open.success ? open.data : null}
+      furniture={furniture}
     />
   );
 }

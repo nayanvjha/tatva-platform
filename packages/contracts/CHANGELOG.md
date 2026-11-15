@@ -1085,3 +1085,10 @@ at merge. No existing response shape changes (D-FO-06).
   engine through its fixed alias table (not in `RequirementPatch`). Additive: requirements saved
   before 0.88.0 still parse. Reserved in `RESERVATIONS.md`; if the order of merges changes, the
   next free minor is used at merge.
+
+## 0.89.0 (16 November 2026, BF-090 generic furniture; reserved as 0.88.0, took 0.89.0 at merge because BF-121 used 0.88.0)
+
+- `plan.ts`: `PlanFurniture.item.kind` gains `generic` (a generic piece, not a real product) and
+  `PlanFurnitureSizeSource` gains `generic_standard` (a standard size, cited or labelled an
+  estimate) (D-BF-0900). Additive: plan files saved before 0.89.0 parse unchanged, and an unknown
+  kind is still refused.

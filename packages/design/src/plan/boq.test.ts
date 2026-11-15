@@ -482,3 +482,29 @@ describe('DS-056 bill of quantities: CSV', () => {
     expect(PlanBoq.safeParse(boq).success).toBe(true);
   });
 });
+
+describe('BF-090 generic pieces in the bill of quantities', () => {
+  it('lists a generic piece by its label with the word Generic', () => {
+    const f = furniture('g1', 1_000, 1_000);
+    const p = {
+      ...oneRoom(),
+      furniture: [
+        {
+          ...f,
+          item: {
+            kind: 'generic' as const,
+            ref: 'bed_king',
+            variant_ref: null,
+            label: 'King-size bed',
+          },
+          size: { ...f.size, source: 'generic_standard' as const },
+        },
+      ],
+    };
+    const line = planBoq(p, { generated_at: AT }).rooms[0]!.lines.find(
+      (l) => l.category === 'furniture',
+    )!;
+    expect(line.item).toBe('King-size bed (Generic)');
+    expect(line.formula).toMatch(/generic, not a real product/);
+  });
+});
