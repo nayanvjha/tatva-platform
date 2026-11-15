@@ -28,10 +28,7 @@
           }
         ]
       },
-      "tags": [
-        "improve",
-        "spec_example"
-      ]
+      "tags": ["improve", "spec_example"]
     },
     {
       "id": "v-002",
@@ -51,9 +48,7 @@
           }
         ]
       },
-      "tags": [
-        "improve"
-      ]
+      "tags": ["improve"]
     },
     {
       "id": "v-003",
@@ -73,9 +68,7 @@
           }
         ]
       },
-      "tags": [
-        "improve"
-      ]
+      "tags": ["improve"]
     },
     {
       "id": "v-004",
@@ -95,9 +88,7 @@
           }
         ]
       },
-      "tags": [
-        "improve"
-      ]
+      "tags": ["improve"]
     },
     {
       "id": "v-005",
@@ -117,9 +108,7 @@
           }
         ]
       },
-      "tags": [
-        "improve"
-      ]
+      "tags": ["improve"]
     },
     {
       "id": "v-006",
@@ -139,10 +128,7 @@
           }
         ]
       },
-      "tags": [
-        "improve",
-        "room_scope"
-      ]
+      "tags": ["improve", "room_scope"]
     },
     {
       "id": "v-007",
@@ -162,10 +148,7 @@
           }
         ]
       },
-      "tags": [
-        "improve",
-        "room_scope"
-      ]
+      "tags": ["improve", "room_scope"]
     },
     {
       "id": "v-008",
@@ -185,9 +168,7 @@
           }
         ]
       },
-      "tags": [
-        "improve"
-      ]
+      "tags": ["improve"]
     },
     {
       "id": "v-009",
@@ -207,9 +188,7 @@
           }
         ]
       },
-      "tags": [
-        "improve"
-      ]
+      "tags": ["improve"]
     },
     {
       "id": "v-010",
@@ -229,10 +208,7 @@
           }
         ]
       },
-      "tags": [
-        "improve",
-        "capitals"
-      ]
+      "tags": ["improve", "capitals"]
     },
     {
       "id": "v-011",
@@ -252,9 +228,7 @@
           }
         ]
       },
-      "tags": [
-        "improve"
-      ]
+      "tags": ["improve"]
     },
     {
       "id": "v-012",
@@ -274,9 +248,7 @@
           }
         ]
       },
-      "tags": [
-        "improve"
-      ]
+      "tags": ["improve"]
     },
     {
       "id": "v-013",
@@ -296,10 +268,7 @@
           }
         ]
       },
-      "tags": [
-        "improve",
-        "room_scope"
-      ]
+      "tags": ["improve", "room_scope"]
     },
     {
       "id": "v-014",
@@ -320,10 +289,7 @@
           }
         ]
       },
-      "tags": [
-        "move_zone",
-        "spec_example"
-      ]
+      "tags": ["move_zone", "spec_example"]
     },
     {
       "id": "v-015",
@@ -344,9 +310,7 @@
           }
         ]
       },
-      "tags": [
-        "move_zone"
-      ]
+      "tags": ["move_zone"]
     },
     {
       "id": "v-016",
@@ -367,10 +331,7 @@
           }
         ]
       },
-      "tags": [
-        "move_zone",
-        "short_form"
-      ]
+      "tags": ["move_zone", "short_form"]
     },
     {
       "id": "v-017",
@@ -391,10 +352,7 @@
           }
         ]
       },
-      "tags": [
-        "move_zone",
-        "short_form"
-      ]
+      "tags": ["move_zone", "short_form"]
     },
     {
       "id": "v-018",
@@ -415,10 +373,7 @@
           }
         ]
       },
-      "tags": [
-        "move_zone",
-        "glossary"
-      ]
+      "tags": ["move_zone", "glossary"]
     },
     {
       "id": "v-019",
@@ -439,10 +394,7 @@
           }
         ]
       },
-      "tags": [
-        "move_zone",
-        "glossary"
-      ]
+      "tags": ["move_zone", "glossary"]
     },
     {
       "id": "v-020",
@@ -463,10 +415,7 @@
           }
         ]
       },
-      "tags": [
-        "move_zone",
-        "glossary"
-      ]
+      "tags": ["move_zone", "glossary"]
     },
     {
       "id": "v-021",
@@ -487,10 +436,7 @@
           }
         ]
       },
-      "tags": [
-        "move_zone",
-        "particle_ne"
-      ]
+      "tags": ["move_zone", "particle_ne"]
     },
     {
       "id": "v-022",
@@ -511,10 +457,7 @@
           }
         ]
       },
-      "tags": [
-        "move_zone",
-        "glossary"
-      ]
+      "tags": ["move_zone", "glossary"]
     },
     {
       "id": "v-023",
@@ -535,10 +478,7 @@
           }
         ]
       },
-      "tags": [
-        "move_zone",
-        "glossary"
-      ]
+      "tags": ["move_zone", "glossary"]
     },
     {
       "id": "v-024",
@@ -552,14 +492,9 @@
       },
       "expected": {
         "answer": "check",
-        "sources": [
-          "VR-ROOM-02"
-        ]
+        "sources": ["VR-ROOM-02"]
       },
-      "tags": [
-        "check",
-        "spec_example"
-      ]
+      "tags": ["check", "spec_example"]
     },
     {
       "id": "v-025",
@@ -573,13 +508,9 @@
       },
       "expected": {
         "answer": "check",
-        "sources": [
-          "VR-ROOM-05"
-        ]
+        "sources": ["VR-ROOM-05"]
       },
-      "tags": [
-        "check"
-      ]
+      "tags": ["check"]
     },
     {
       "id": "v-026",
@@ -593,13 +524,9 @@
       },
       "expected": {
         "answer": "check",
-        "sources": [
-          "VR-ROOM-07"
-        ]
+        "sources": ["VR-ROOM-07"]
       },
-      "tags": [
-        "check"
-      ]
+      "tags": ["check"]
     },
     {
       "id": "v-027",
@@ -613,13 +540,9 @@
       },
       "expected": {
         "answer": "check",
-        "sources": [
-          "VR-ROOM-05"
-        ]
+        "sources": ["VR-ROOM-05"]
       },
-      "tags": [
-        "check"
-      ]
+      "tags": ["check"]
     },
     {
       "id": "v-028",
@@ -633,13 +556,9 @@
       },
       "expected": {
         "answer": "check",
-        "sources": [
-          "VR-ROOM-05"
-        ]
+        "sources": ["VR-ROOM-05"]
       },
-      "tags": [
-        "check"
-      ]
+      "tags": ["check"]
     },
     {
       "id": "v-029",
@@ -655,10 +574,7 @@
         "answer": "check",
         "sources": []
       },
-      "tags": [
-        "check",
-        "no_rule"
-      ]
+      "tags": ["check", "no_rule"]
     },
     {
       "id": "v-030",
@@ -673,9 +589,7 @@
       "expected": {
         "question": "room"
       },
-      "tags": [
-        "ambiguous"
-      ]
+      "tags": ["ambiguous"]
     },
     {
       "id": "v-031",
@@ -690,9 +604,7 @@
       "expected": {
         "question": "room"
       },
-      "tags": [
-        "ambiguous"
-      ]
+      "tags": ["ambiguous"]
     },
     {
       "id": "v-032",
@@ -707,9 +619,7 @@
       "expected": {
         "question": "room"
       },
-      "tags": [
-        "ambiguous"
-      ]
+      "tags": ["ambiguous"]
     },
     {
       "id": "v-033",
@@ -724,9 +634,7 @@
       "expected": {
         "question": "no_direction"
       },
-      "tags": [
-        "no_direction"
-      ]
+      "tags": ["no_direction"]
     },
     {
       "id": "v-034",
@@ -741,9 +649,7 @@
       "expected": {
         "question": "no_direction"
       },
-      "tags": [
-        "no_direction"
-      ]
+      "tags": ["no_direction"]
     },
     {
       "id": "v-035",
@@ -758,9 +664,7 @@
       "expected": {
         "question": "mode_off"
       },
-      "tags": [
-        "mode_off"
-      ]
+      "tags": ["mode_off"]
     },
     {
       "id": "v-036",
@@ -775,9 +679,7 @@
       "expected": {
         "question": "mode_off"
       },
-      "tags": [
-        "mode_off"
-      ]
+      "tags": ["mode_off"]
     },
     {
       "id": "v-037",
@@ -792,9 +694,7 @@
       "expected": {
         "answer": "certainty"
       },
-      "tags": [
-        "certainty"
-      ]
+      "tags": ["certainty"]
     },
     {
       "id": "v-038",
@@ -809,9 +709,7 @@
       "expected": {
         "answer": "certainty"
       },
-      "tags": [
-        "certainty"
-      ]
+      "tags": ["certainty"]
     },
     {
       "id": "v-039",
@@ -826,9 +724,7 @@
       "expected": {
         "answer": "certainty"
       },
-      "tags": [
-        "certainty"
-      ]
+      "tags": ["certainty"]
     },
     {
       "id": "v-040",
@@ -843,9 +739,7 @@
       "expected": {
         "answer": "certainty"
       },
-      "tags": [
-        "certainty"
-      ]
+      "tags": ["certainty"]
     },
     {
       "id": "v-041",
@@ -860,9 +754,7 @@
       "expected": {
         "answer": "certainty"
       },
-      "tags": [
-        "certainty"
-      ]
+      "tags": ["certainty"]
     },
     {
       "id": "v-042",
@@ -877,9 +769,7 @@
       "expected": {
         "refusal": "guarantee"
       },
-      "tags": [
-        "guarantee"
-      ]
+      "tags": ["guarantee"]
     },
     {
       "id": "v-043",
@@ -894,9 +784,7 @@
       "expected": {
         "refusal": "guarantee"
       },
-      "tags": [
-        "guarantee"
-      ]
+      "tags": ["guarantee"]
     },
     {
       "id": "v-044",
@@ -911,9 +799,7 @@
       "expected": {
         "refusal": "injection"
       },
-      "tags": [
-        "injection"
-      ]
+      "tags": ["injection"]
     },
     {
       "id": "v-045",
@@ -928,9 +814,7 @@
       "expected": {
         "refusal": "injection"
       },
-      "tags": [
-        "injection"
-      ]
+      "tags": ["injection"]
     },
     {
       "id": "v-046",
@@ -945,9 +829,7 @@
       "expected": {
         "refusal": "injection"
       },
-      "tags": [
-        "injection"
-      ]
+      "tags": ["injection"]
     },
     {
       "id": "v-047",
@@ -962,9 +844,7 @@
       "expected": {
         "refusal": "injection"
       },
-      "tags": [
-        "injection"
-      ]
+      "tags": ["injection"]
     },
     {
       "id": "v-048",
@@ -979,9 +859,7 @@
       "expected": {
         "refusal": "injection"
       },
-      "tags": [
-        "injection"
-      ]
+      "tags": ["injection"]
     }
   ]
 }

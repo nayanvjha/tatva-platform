@@ -632,8 +632,7 @@ export function improveVastu(
       commands = r.commands;
       summary = r.summary;
       // BF-071's move may itself be a swap: the same partners only (D-BF-1943).
-      const swap =
-        commands.length === 1 && commands[0]!.type === 'swap_rooms' ? commands[0]! : null;
+      const swap = commands.length === 1 && commands[0]!.type === 'swap_rooms' ? commands[0] : null;
       if (swap?.type === 'swap_rooms') {
         const other = plan.rooms.find((x) => x.id === (swap.a === c.room ? swap.b : swap.a));
         if (other && !swapPartnerOk(other)) {
