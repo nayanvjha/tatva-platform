@@ -35,17 +35,21 @@ export const SAVE_COPY = {
 const C = SAVE_COPY;
 
 /** "What does this mean?": a button that opens the explanation in a dialog (focus returns). */
-export function SaveExplainer() {
+export function SaveExplainer({ label }: { label?: string } = {}) {
   const [open, setOpen] = useState(false);
   return (
     <>
       <button
         type="button"
-        className={styles.btnGhost}
+        className={label ? styles.saveLink : styles.btnGhost}
         aria-haspopup="dialog"
+        // int-6: with a label the status words are the button (one item in the Simple top bar,
+        // so it stays on one line at 1,024 px); its accessible name stays "What does this mean?".
+        aria-label={label ? C['save.what'] : undefined}
+        title={label ? C['save.what'] : undefined}
         onClick={() => setOpen(true)}
       >
-        {C['save.what']}
+        {label ?? C['save.what']}
       </button>
       <Modal open={open} onClose={() => setOpen(false)} title={C['save.explain_title']}>
         <p className={styles.muted}>{C['save.explain']}</p>
