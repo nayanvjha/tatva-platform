@@ -1,3 +1,4 @@
+import { generationVastuMode } from './vastu/mode';
 import {
   PLAN_ADVICE_PHRASES,
   PLAN_EXPLANATION_MAX_CITATIONS,
@@ -130,6 +131,23 @@ function variantRuleIds(findings: readonly PlanFinding[]): string[] {
 }
 
 /**
+ * BF-192: which Vastu mode generation used and whether it shaped the layout, with the honesty
+ * label "From Tatva's rule table". Empty with no brief (as before).
+ */
+export function vastuModeLine(
+  brief: Pick<PlanBrief, 'vastu' | 'vastu_mode'> | null,
+  hasFacing: boolean,
+): string {
+  if (!brief) return '';
+  const mode = generationVastuMode(brief);
+  if (mode === 'off') return '';
+  if (!hasFacing) return 'Vastu is on, but without a facing it did not shape the layout';
+  return mode === 'follow'
+    ? "Vastu was followed: your preferences helped decide where rooms went (from Tatva's rule table)"
+    : "Vastu was considered where practical: it nudged the layout a little (from Tatva's rule table)";
+}
+
+/**
  * Why a generated layout looks the way it does, from the generator's own stated reasons: its title
  * and description (v1) or its score reasons (v2), the facing only when the brief sets one, and the
  * checks the layout raised. Cites `PL-GEN-ROOMS`, `PL-GEN-SCORE` when it has score reasons, and its
@@ -137,7 +155,7 @@ function variantRuleIds(findings: readonly PlanFinding[]): string[] {
  */
 export function explainVariant(
   variant: ExplainableVariant,
-  brief: Pick<PlanBrief, 'facing' | 'vastu'> | null,
+  brief: Pick<PlanBrief, 'facing' | 'vastu' | 'vastu_mode'> | null,
 ): PlanExplanation {
   const good = (variant.reasons ?? []).filter((r) => r.tone === 'good').slice(0, 3);
   const bad = (variant.reasons ?? []).filter((r) => r.tone === 'bad').slice(0, 2);
@@ -151,11 +169,7 @@ export function explainVariant(
     facing
       ? `The entrance side faces ${facing}, as set in your brief`
       : 'No facing was set, so the layout assumes no direction',
-    brief?.vastu
-      ? facing
-        ? 'Vastu preferences show as notes in the checks, not as rules'
-        : 'Vastu is on, but without a facing no Vastu note is shown'
-      : '',
+    vastuModeLine(brief, facing !== null),
     n === 0
       ? 'The checks flag nothing on this layout'
       : `The checks flag ${n} item${n === 1 ? '' : 's'} on this layout (${ids.slice(0, 4).join(', ')})`,

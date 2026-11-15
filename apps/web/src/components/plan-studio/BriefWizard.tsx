@@ -21,6 +21,8 @@ import {
   sourceLine,
   DEFAULT_VASTU_RULES,
   VASTU_ID_TO_LEGACY,
+  VASTU_GENERATING_TEXT,
+  vastuAlternativeText,
   VASTU_NOTE,
   VASTU_PREFERENCE_NOTE,
   VASTU_PREFERENCES,
@@ -34,15 +36,11 @@ import {
   LEVEL_NAMES,
   levelView,
   TOO_LONG,
-  interiorPoint,
-  planBounds,
   explainVariant,
   cannotFitWords,
   type CannotFit,
   attachOrder,
-  isCarPorchRoom,
   PARKING_SIZE_NOTE,
-  pointAt,
   parkingSizeWords,
   type GenerateHomeResult,
 } from '@tatva/design';
@@ -50,11 +48,15 @@ import { useEffect, useRef, useState } from 'react';
 import { FloorRooms, floorsProblem, FloorsStep, withFloorSummary } from './FloorsStep';
 import { HONESTY_LABELS } from './honesty';
 import { DescribeStep } from './DescribeStep';
-import { coverageLine, OpenSpaceShape } from './canvas/OpenSpace';
+import { coverageLine } from './canvas/OpenSpace';
 import { area, len, lenBoth } from './format';
 import { SiteSetup, type SiteSetupResult } from './SiteSetup';
 import styles from './studio.module.css';
 import { WhyButton } from './WhyPanel';
+import { PlanThumb } from './PlanThumb';
+
+// BF-050: PlanThumb lives in its own file; re-exported here so existing imports keep working.
+export { PlanThumb };
 
 /** DS-021: an independent house gets a Floors step after Home; a flat stays on one floor.
  * DS-051: every plotted home (independent house, row house, villa) gets the Floors step. */
@@ -86,6 +88,8 @@ const STAGE_LABEL: Record<GenerationStageV2 | GenerationStageMF, string> = {
 /** DS-019: the label on every layout card (nothing else says "AI generated"). BF-043: the layout
  * honesty label from `honesty.ts` (BF-020), imported, never retyped. */
 export const ENGINE_LABEL = HONESTY_LABELS.layout;
+/** BF-046 (section 14): generateHome threw; nothing was changed and the brief is kept. */
+export const GENERATE_FAILED = 'Tatva could not make layouts just now. Nothing was changed.';
 /** BF-043: shown when the engine removed layouts with an important problem (never a count). */
 export const CHECKED_MORE =
   'Tatva checked more layouts and is showing only the ones that pass every important check.';
@@ -96,6 +100,8 @@ export const SCORE_NOTE =
 // BF-191: the note comes from the engine (`generate-v2/vastu-score.ts`), not a copy here.
 export { VASTU_NOTE };
 export const VASTU_NEEDS_FACING = 'Set which way the plot faces to see Vastu preferences.';
+/** BF-192: the heading over an option's Vastu conflicts (choices, not failures). */
+export const VASTU_CONFLICTS_HEADING = 'Why some Vastu preferences are not met';
 
 /** BF-191: the wizard's preference list, read from the engine's default rules through the legacy
  * map, so a brief keeps storing the `PL-VASTU-nn` ids generator v1 and v2 read. */
@@ -118,10 +124,11 @@ export function VariantScore({
   variant,
   vastuAsked,
 }: {
-  variant: Pick<GeneratedVariantV2, 'key' | 'score' | 'vastu'> & {
-    components: { key: string; label: string; value: number; weight: number }[];
-    reasons: { tone: 'good' | 'bad' | 'info'; text: string }[];
-  };
+  variant: Pick<GeneratedVariantV2, 'key' | 'score' | 'vastu'> &
+    Partial<Pick<GeneratedVariantV2, 'vastu_summary' | 'vastu_conflicts'>> & {
+      components: { key: string; label: string; value: number; weight: number }[];
+      reasons: { tone: 'good' | 'bad' | 'info'; text: string }[];
+    };
   vastuAsked: boolean;
 }) {
   const good = variant.reasons.filter((r) => r.tone === 'good');
@@ -159,11 +166,35 @@ export function VariantScore({
         ))}
       </ul>
       {vastuAsked ? (
-        variant.vastu ? (
+        variant.vastu_summary && !variant.vastu ? (
+          <p className={styles.muted}>{variant.vastu_summary}</p>
+        ) : variant.vastu ? (
           <div>
             <p className={styles.caption}>
-              {`Vastu preferences: ${variant.vastu.met} of ${variant.vastu.of} met. ${VASTU_NOTE}${home ? ' Checked on the ground floor only.' : ''}`}
+              {variant.vastu_summary
+                ? `${variant.vastu_summary}${variant.vastu.label ? ` ${variant.vastu.label}.` : ''} ${VASTU_NOTE}${home ? ' Checked on the ground floor only.' : ''}`
+                : `Vastu preferences: ${variant.vastu.met} of ${variant.vastu.of} met. ${VASTU_NOTE}${home ? ' Checked on the ground floor only.' : ''}`}
             </p>
+            {variant.vastu_conflicts?.length ? (
+              <div>
+                <p className={styles.caption}>{VASTU_CONFLICTS_HEADING}</p>
+                <ul
+                  className={styles.list}
+                  aria-label={`Vastu preferences not met for layout ${variant.key}`}
+                >
+                  {variant.vastu_conflicts.map((c) => (
+                    <li key={c.rule_id} className={styles.muted}>
+                      {c.text}
+                      {c.alternatives.map((a) => (
+                        <span key={a.cost} className={styles.caption}>
+                          {` ${vastuAlternativeText(a)}`}
+                        </span>
+                      ))}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
             <ul className={styles.list} aria-label={`Vastu preferences for layout ${variant.key}`}>
               {variant.vastu.items.map((i) => (
                 <li key={i.id} className={styles.muted}>
@@ -177,71 +208,6 @@ export function VariantScore({
         )
       ) : null}
     </div>
-  );
-}
-
-export function PlanThumb({ scene, label }: { scene: PlanScene; label: string }) {
-  const an = analysePlan(scene);
-  const b = planBounds(scene, 600);
-  return (
-    <svg
-      className={styles.thumb}
-      viewBox={`${b.minX} ${b.minY} ${b.maxX - b.minX} ${b.maxY - b.minY}`}
-      role="img"
-      aria-label={label}
-    >
-      {/* BF-042: the open space the house leaves on its plot (hatch only at this size). */}
-      {scene.site ? (
-        <OpenSpaceShape
-          plan={scene}
-          units="metric"
-          fontMm={Math.max(220, (b.maxX - b.minX) / 40)}
-          showLabel={false}
-        />
-      ) : null}
-      {an.rooms.map((r) =>
-        r.polygon ? (
-          <polygon
-            key={r.room.id}
-            className={styles.thumbRoom}
-            points={r.polygon.map((p) => `${p.x},${p.y}`).join(' ')}
-          />
-        ) : null,
-      )}
-      {/* BF-044: the car porch's open road side as a dashed line. */}
-      {an.openings.map((o) => {
-        if (!o.wall || o.opening.kind !== 'opening') return null;
-        const porch = o.sides.find((id) => {
-          const room = scene.rooms.find((x) => x.id === id);
-          return room ? isCarPorchRoom(room) : false;
-        });
-        if (!porch || !o.sides.includes(null)) return null;
-        const a = pointAt(o.wall, o.opening.offset_mm - o.opening.width_mm / 2);
-        const c = pointAt(o.wall, o.opening.offset_mm + o.opening.width_mm / 2);
-        return (
-          <g key={`o${o.opening.id}`} data-porch-open-side="">
-            <line className={styles.thumbOpenGap} x1={a.x} y1={a.y} x2={c.x} y2={c.y} />
-            <line className={styles.thumbOpenSide} x1={a.x} y1={a.y} x2={c.x} y2={c.y} />
-          </g>
-        );
-      })}
-      {an.rooms.map((r) => {
-        if (!r.polygon) return null;
-        const p = interiorPoint(r.polygon);
-        return (
-          <text
-            key={`t${r.room.id}`}
-            className={styles.thumbText}
-            x={p.x}
-            y={p.y}
-            fontSize={Math.max(220, (b.maxX - b.minX) / 40)}
-            textAnchor="middle"
-          >
-            {r.room.name.replace(' bedroom', ' bed').replace('Bathroom', 'Bath')}
-          </text>
-        );
-      })}
-    </svg>
   );
 }
 
@@ -344,7 +310,8 @@ export interface WizardLayouts {
 export function BriefWizard({
   onDone,
   onCancel,
-  defaultEngine = 'v1',
+  defaultEngine = 'v2',
+  mode = 'advanced',
   initialText,
   initialBrief,
   startAt,
@@ -352,8 +319,13 @@ export function BriefWizard({
 }: {
   onDone: (scene: PlanScene) => void;
   onCancel: () => void;
-  /** DS-019: the default layout engine (`PLAN_GENERATOR_V2=on` mirrors the API setting). */
+  /** DS-019: the default layout engine. BF-046 (D-BF-0460): v2 unless the page says v1. */
   defaultEngine?: 'v1' | 'v2';
+  /**
+   * BF-046 (D-BF-0462): BF-011's editing mode. Simple shows no engine choice, no engine words and
+   * no scores; Advanced keeps them and offers "Use the simpler layout engine" on the Layouts step.
+   */
+  mode?: 'simple' | 'advanced';
   /** BF-012 (D-BF-0120): the home screen's words, the Describe step's starting text. */
   initialText?: string;
   /**
@@ -399,6 +371,11 @@ export function BriefWizard({
   const [problems, setProblems] = useState<string[]>(seeded?.home.problems ?? []);
   // BF-043: whether the engine removed layouts with a hard finding (said in words, never a count).
   const [checkedMore, setCheckedMore] = useState(() => (seeded?.home.removed.count ?? 0) > 0);
+  // BF-046: generateHome threw; the brief is kept and the step offers Try again.
+  const [failed, setFailed] = useState(false);
+  const simple = mode === 'simple';
+  // BF-046: focus returns to the Layouts heading after the engine fallback reruns.
+  const layoutsHeading = useRef<HTMLHeadingElement>(null);
 
   const set = (p: Partial<PlanBrief>) => setBrief((b) => ({ ...b, ...p }));
   // DS-021: steps by name (a flat has no Floors step).
@@ -447,6 +424,7 @@ export function BriefWizard({
     setRefused(null);
     setProblems([]);
     setCheckedMore(false);
+    setFailed(false);
     // Generation runs here in the browser; each stage is reported by the engine as it happens.
     const stage = (
       s: GenerationStageV2 | GenerationStageMF,
@@ -458,10 +436,20 @@ export function BriefWizard({
     // BF-043: every layout comes through `generateHome`, which routes two or three floors to the
     // multi-floor path and one floor to the engine chosen here, removes any layout with a hard
     // finding and refuses with the engine's reason and calculated numbers.
-    const res = generateHome(multi ? withFloorSummary(brief) : brief, site?.site ?? null, {
-      engine: use,
-      onStage: stage,
-    });
+    // BF-192: the person's Vastu answer shapes the layouts, and the progress words say so.
+    if (brief.vastu) seen.push(VASTU_GENERATING_TEXT);
+    let res: GenerateHomeResult;
+    try {
+      res = generateHome(multi ? withFloorSummary(brief) : brief, site?.site ?? null, {
+        engine: use,
+        onStage: stage,
+      });
+    } catch {
+      // BF-046 (section 14): nothing was changed and the brief stays as it is.
+      setStages([]);
+      setFailed(true);
+      return;
+    }
     setStages(seen);
     setCheckedMore(res.ok && res.removed.count > 0);
     if (!res.ok) {
@@ -715,8 +703,8 @@ export function BriefWizard({
                 : onSite.outer
                   ? `Sizes pre-filled from the buildable area: at most ${len(onSite.outer.width_mm, unit === 'm' ? 'metric' : 'imperial')} by ${len(onSite.outer.depth_mm, unit === 'm' ? 'metric' : 'imperial')}. Screening only: confirm with your local authority.`
                   : engine === 'v2'
-                    ? 'The new layout engine lays out rooms inside this plot shape. Screening only: confirm with your local authority.'
-                    : `${NON_RECTANGLE_ENVELOPE} Or choose "Try the new layout engine" on the review step.`}
+                    ? 'Tatva lays out rooms inside this plot shape. Screening only: confirm with your local authority.'
+                    : `${NON_RECTANGLE_ENVELOPE} Or go back to the standard layout engine on the Layouts step.`}
             </p>
           ) : null}
           {sizeError ? (
@@ -1060,35 +1048,33 @@ export function BriefWizard({
               </tr>
             </tbody>
           </table>
-          {multi ? (
-            <p className={styles.caption}>
-              Homes on two or three floors always use the new layout engine: it places one stair
-              that lines up on every floor and stacks bathrooms and kitchens where it can. Rule
-              based, no AI.
-            </p>
-          ) : null}
-          <label className={multi ? styles.hidden : styles.row}>
-            <input
-              type="checkbox"
-              checked={engine === 'v2'}
-              onChange={(e) => setEngine(e.target.checked ? 'v2' : 'v1')}
-            />
-            <span>
-              {defaultEngine === 'v2' ? 'Use the new layout engine' : 'Try the new layout engine'}
-            </span>
-          </label>
-          <p className={styles.caption}>
-            {engine === 'v2'
-              ? 'The new engine searches many layouts by fixed rules, scores each one and says why. It also fills angled and stepped plots. Rule based, no AI.'
-              : 'The simpler engine slices the home into bands. Rule based, no AI.'}
-          </p>
+          {simple ? null : (
+            <details>
+              <summary className={styles.muted}>About the layout engines</summary>
+              {multi ? (
+                <p className={styles.caption}>
+                  Homes on two or three floors always use the new layout engine: it places one stair
+                  that lines up on every floor and stacks bathrooms and kitchens where it can. Rule
+                  based, no AI.
+                </p>
+              ) : null}
+              <p className={styles.caption}>
+                {engine === 'v2'
+                  ? 'The standard engine searches many layouts by fixed rules, scores each one and says why. It also fills angled and stepped plots. Rule based, no AI.'
+                  : 'The simpler engine slices the home into bands. Rule based, no AI.'}
+              </p>
+              <p className={styles.caption}>
+                Both engines check every layout the same way before showing it. You can use the
+                simpler engine from the Layouts step.
+              </p>
+            </details>
+          )}
           {!precheck.ok ? (
             <p className={styles.error}>{`${precheck.reason} ${precheck.suggestion}`}</p>
           ) : (
             <p className={styles.caption}>
-              Up to three layouts are made by the Tatva engine on this device, from fixed rules. The
-              same brief always gives the same layouts. Interior sizes are estimates until you check
-              them.
+              Tatva makes up to three layouts on this device, from fixed rules. The same brief
+              always gives the same layouts. Interior sizes are estimates until you check them.
             </p>
           )}
         </>
@@ -1096,16 +1082,34 @@ export function BriefWizard({
 
       {name === 'Layouts' ? (
         <>
-          <details>
-            <summary
-              className={styles.muted}
-            >{`The engine ran ${stages.length} steps on this device`}</summary>
-            <ol className={styles.progress} aria-label="What the engine did">
-              {stages.map((s, i) => (
-                <li key={i}>{`✓ ${s}`}</li>
-              ))}
-            </ol>
-          </details>
+          <h3 className={styles.h3} ref={layoutsHeading} tabIndex={-1}>
+            Your layouts
+          </h3>
+          {!result && !refused && !failed ? (
+            <p className={styles.muted} role="status">
+              Tatva is checking layouts for your plot
+            </p>
+          ) : null}
+          {simple ? null : (
+            <details>
+              <summary
+                className={styles.muted}
+              >{`The engine ran ${stages.length} steps on this device`}</summary>
+              <ol className={styles.progress} aria-label="What the engine did">
+                {stages.map((s, i) => (
+                  <li key={i}>{`✓ ${s}`}</li>
+                ))}
+              </ol>
+            </details>
+          )}
+          {failed ? (
+            <div className={styles.row} role="alert">
+              <p className={styles.error}>{GENERATE_FAILED}</p>
+              <button type="button" className={styles.btn} onClick={() => generate()}>
+                Try again
+              </button>
+            </div>
+          ) : null}
           {refused ? (
             <div className={styles.row}>
               <p className={styles.error}>
@@ -1118,24 +1122,30 @@ export function BriefWizard({
                     : `${refused.reason} ${refused.suggestion}`.trim()}
               </p>
               {refused.cannot_fit ? <CannotFitBlock cf={refused.cannot_fit} /> : null}
-              {engine === 'v2' && !multi ? (
-                <button
-                  type="button"
-                  className={styles.btn}
-                  onClick={() => {
-                    setEngine('v1');
-                    generate('v1');
-                  }}
-                >
-                  Use the simpler layout engine
-                </button>
-              ) : null}
               {multi && refused.reason === TOO_LONG ? (
                 <button type="button" className={styles.btn} onClick={() => setStep(at('Floors'))}>
                   Try fewer floors
                 </button>
               ) : null}
             </div>
+          ) : null}
+          {!simple && !multi && (result || refused) ? (
+            <p className={styles.row}>
+              <button
+                type="button"
+                className={styles.linkBtn}
+                onClick={() => {
+                  const next = engine === 'v2' ? 'v1' : 'v2';
+                  setEngine(next);
+                  generate(next);
+                  layoutsHeading.current?.focus();
+                }}
+              >
+                {engine === 'v2'
+                  ? 'Use the simpler layout engine'
+                  : 'Use the standard layout engine'}
+              </button>
+            </p>
           ) : null}
           {result && checkedMore ? (
             <p className={styles.notice} role="note">
@@ -1201,7 +1211,7 @@ export function BriefWizard({
                     {isV2(variant) && variant.scene.site ? (
                       <p className={styles.openSpaceNote}>{coverageLine(variant.scene)}</p>
                     ) : null}
-                    {isV2(variant) ? (
+                    {isV2(variant) && !simple ? (
                       <VariantScore variant={variant} vastuAsked={brief.vastu} />
                     ) : null}
                     <WhyButton

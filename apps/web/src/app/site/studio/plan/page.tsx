@@ -44,7 +44,8 @@ export default async function PlanStudioPage({
     PLAN_STUDIO: 'on',
   });
   // DS-019: the web has no member sign-in to read the API setting `features.plan_generator_v2`,
-  // so the server switch mirrors it here, with the registry default when unset (EC-003).
+  // so the server switch mirrors it here, with the registry default when unset (EC-003): v2 in
+  // local and staging, v1 in production (D-EC-01). This supersedes BF-046's own default (int-6).
   // BF-011: PLAN_STUDIO_SIMPLE=on offers the Simple editing mode (off unless set). It is read
   // here on the server, so the browser cannot turn Simple mode on by itself.
   const simple = process.env.PLAN_STUDIO_SIMPLE === 'on';

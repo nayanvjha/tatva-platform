@@ -280,6 +280,12 @@ export const PlanBrief = z
      * additive): also the Vastu engine v2 ids `VR-<code>-<nn>` (`VastuRuleId`).
      */
     vastu_preferences: z.array(VastuRuleId).max(20).optional(),
+    /**
+     * BF-192 (0.83.0, additive): how strongly Vastu shapes generation when `vastu` is true.
+     * `follow` (absent means follow) makes it a weighted goal with Vastu-led seeds; `practical`
+     * gives it a smaller weight. Read only when `vastu` is true. Hard rules always come first.
+     */
+    vastu_mode: z.enum(['follow', 'practical']).optional(),
     budget: BudgetBand,
     floors: z
       .array(PlanFloorBrief)
@@ -1293,7 +1299,8 @@ export type GeneratePlanRequest = z.infer<typeof GeneratePlanRequest>;
 
 /** DS-019: one part of a layout's score, 0 to 100, with its weight (weights are Tatva
  * assumptions, D-DS-157). DS-021 (0.64.0) adds three whole-home keys for homes on two or three
- * floors: `wet_stacking`, `stair_position` and `floor_circulation` (weights D-DS-180). */
+ * floors: `wet_stacking`, `stair_position` and `floor_circulation` (weights D-DS-180). BF-192
+ * (0.83.0): `vastu`, present only when Vastu is followed or considered (D-BF-1920). */
 export const PlanScoreComponent = z
   .object({
     key: z.enum([
@@ -1306,6 +1313,7 @@ export const PlanScoreComponent = z
       'wet_stacking',
       'stair_position',
       'floor_circulation',
+      'vastu',
     ]),
     label: z.string().max(80),
     value: z.number().int().min(0).max(100),
@@ -1367,14 +1375,43 @@ export const PlanVastuScore = z
     north_source: z.enum(['user', 'drawing', 'site_verified', 'from_facing']).optional(),
     /** True when north was taken from the facing. */
     assumed: z.boolean().optional(),
+    /** BF-192 (0.83.0): the Vastu mode generation used (`follow` or `practical`). */
+    mode: z.enum(['follow', 'practical']).optional(),
   })
   .strict();
 export type PlanVastuScore = z.infer<typeof PlanVastuScore>;
 
+/** BF-192 (0.83.0): why a Vastu preference was not met in an option. `hard_check:<rule_id>`,
+ * `lock:<lock_id>`, `size_loss` or `no_space`. */
+export const PlanVastuConflictReason = z
+  .string()
+  .max(60)
+  .regex(/^(hard_check:[A-Za-z0-9-]{1,40}|lock:[A-Za-z0-9_-]{1,40}|size_loss|no_space)$/);
+export type PlanVastuConflictReason = z.infer<typeof PlanVastuConflictReason>;
+
+/** BF-192 (0.83.0): a Vastu preference an option could not meet, as a choice: what was wanted,
+ * why it was not done, and up to two alternatives with their cost in words (numbers worked out by
+ * the engine from the layouts it saw, in the person's units). */
+export const PlanVastuConflict = z
+  .object({
+    rule_id: z.string().max(20),
+    wanted: z.string().max(160),
+    kept: z.string().max(160),
+    reason_code: PlanVastuConflictReason,
+    reason_text: z.string().max(240),
+    text: z.string().max(400),
+    alternatives: z
+      .array(z.object({ label: z.string().max(160), cost: z.string().max(200) }).strict())
+      .max(2),
+  })
+  .strict();
+export type PlanVastuConflict = z.infer<typeof PlanVastuConflict>;
+
 /** DS-019 (0.63.0): `engine`, `score`, `components`, `reasons` and `vastu` are optional; v1
  * variants carry none of them. Scores are worked out by the server for its answer; a client never
  * sends one. DS-021 (0.64.0): up to nine components and ten reasons (a home on two or three
- * floors adds the whole-home components and notes). */
+ * floors adds the whole-home components and notes). BF-192 (0.83.0): up to ten components (a
+ * home on two or three floors with Vastu followed adds `vastu` to the nine). */
 export const PlanVariant = z
   .object({
     key: z.string(),
@@ -1383,9 +1420,13 @@ export const PlanVariant = z
     findings: z.array(PlanFinding),
     engine: PlanGeneratorEngine.optional(),
     score: z.number().int().min(0).max(100).optional(),
-    components: z.array(PlanScoreComponent).max(9).optional(),
+    components: z.array(PlanScoreComponent).max(10).optional(),
     reasons: z.array(PlanScoreReason).max(10).optional(),
     vastu: PlanVastuScore.nullable().optional(),
+    /** BF-192 (0.83.0): at most three, highest priority first (D-BF-1923). */
+    vastu_conflicts: z.array(PlanVastuConflict).max(3).optional(),
+    /** BF-192 (0.83.0): one plain sentence about where the Vastu rooms are. */
+    vastu_summary: z.string().max(300).optional(),
   })
   .strict();
 export type PlanVariant = z.infer<typeof PlanVariant>;

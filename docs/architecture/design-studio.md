@@ -464,15 +464,86 @@ Relax suggestions reuse BF-042's builder and are kept only when the relaxed inpu
 - **Where the entries are** (D-BF-0808): BF-060's project menu is not built, so both entries are in the editor's Export dialog ("Your project", every width); "Open a project file" is also in "Other ways to start" on the Simple home, and the Advanced home's "Open a Tatva plan file" now takes project files. BF-060 moves them into `ProjectMenu.tsx`.
 - **Words** (D-BF-0805): Simple shows "Saving" or "Saved on this device only" at every width, with "What does this mean?" opening "Your design is kept in this browser on this device. Clearing the browser's data deletes it. Download your project to keep a copy."; Advanced keeps "Saved 14:32" with that explanation as its title. Storage full and private windows show the copy-deck notices with "Download my project" (and "See my designs" when full); the change stays on screen.
 
+## 2.7x Bathroom ventilator size (BF-045)
+
+`VENTILATOR` is 600 by 500 mm (0.30 m², HBC 2017 7.4(1) via research/06 RM-06) and `PL-VENT-01` (`plan/ventilation.ts`) also sums a bathroom's outside openings against 0.3 m² with one at least 0.3 m wide (D-BF-0450, D-BF-0451).
+
+## 2.7w Generator v2 as the default (BF-046)
+
+- **Web.** `planGeneratorDefault(env)` (`apps/web/src/components/plan-studio/engine-default.ts`) reads only `PLAN_GENERATOR_V2` and `APP_ENV` on the server; the page passes a boolean to the browser.
+
+| `PLAN_GENERATOR_V2` | `APP_ENV` local, development, test | `APP_ENV` staging, production or unset |
+|---|---|---|
+| `on` | v2 | v2 |
+| `off` | v1 | v1 |
+| unset (or unknown, with a warning) | v2 | v1 |
+
+- **Wizard.** `BriefWizard` defaults to v2 and takes BF-011's `mode`. Simple: no engine choice, no engine words, no scores; the cards carry `HONESTY_LABELS.layout`. Advanced: the checkbox is gone; the Layouts step has one quiet link, "Use the simpler layout engine" (v1 through `generateHome`, the same self-check) and "Use the standard layout engine" back; focus returns to the "Your layouts" heading. The engine texts sit in an "About the layout engines" `details` block on the Review step. A throw from `generateHome` shows "Tatva could not make layouts just now. Nothing was changed." with Try again; the brief is kept. A non-rectangle plot is a v1-only limit (`shape_unsupported`) and is not a problem on v2.
+- **API.** `planEngineDefault(settingOn, APP_ENV)` (`apps/api/src/modules/plans/plan-engine-default.ts`): the setting on gives v2; off gives v2 on local and test servers and v1 on staging and production. Seed 033 is unchanged.
+- **Staging** stays on v1 until the founder asks (SD-15): set `PLAN_GENERATOR_V2=on` on staging web, then, when the API is on, `features.plan_generator_v2` to `{"enabled":true}`.
+
+## 2.7y Option cards and compare (BF-050)
+
+`packages/design/src/plan/options-view.ts` (pure): `optionFacts`, `optionStrengths`, `compareOptions`, `checksStatus`, `vastuSummary`, `optionAlt`, `cannotFitView`, `measureOption`, `OPTION_THRESHOLDS`, `STRENGTH_CANDIDATES`, `CANNOT_FIT_HEADINGS`; `areaAbout` in `display-units.ts` ("about 1,150 sq ft (107 m²)"). `apps/web/src/components/plan-studio/`: `PlanThumb.tsx` (moved from `BriefWizard.tsx`, still re-exported), `options/` (`OptionCards.tsx`, `OptionCard.tsx`, `CompareView.tsx`, `CannotFitCard.tsx`, `options-state.ts`, `copy.ts`, `options.module.css`). Behind `PLAN_STUDIO_SIMPLE=on`; the PS-1 wizard is unchanged.
+
+- **Flow**: "Looks right, make my designs" runs `startDesigns` (BF-032) once in the browser; `ConversationScreen` keeps the answer with the draft (D-BF-0503) and shows the cards in the plan area, or the cannot-fit card. Tatva says "Here are 3 designs for your 3BHK on a 30 by 40 ft plot." in the conversation.
+- **Cards** (D-BF-0501, D-BF-0504): thumbnail, one measured strength, bedrooms, built-up area, checks status, the Vastu line when asked, See it larger, Choose. No score, rule id or engine name. Up to three, in `generateHome`'s order, named Design A, B, C by place.
+- **Compare**: the drawings side by side (stacked on a phone), then `compareOptions` differences over the thresholds (D-BF-0500), or "These designs differ mainly in where the rooms sit; the sizes are similar."
+- **Cannot fit** (D-BF-0505): a heading per cause, one sentence with the engine's numbers in the person's units, the source, relax buttons that change the requirements and run `generateHome` again, Undo, and "Change my answers".
+- **Choose**: saves the option as the plan under the draft's id with `savePlan` once, moves the conversation and options to the plan's key, and opens the editor (Simple mode).
+
+## 2.7z Vastu in generation (BF-192)
+
+- **Modes.** `HomeRequirements.vastu_mode` maps to the brief: `follow` is `vastu: true`, `practical` adds `vastu_mode: 'practical'`, `off` is `vastu: false`; `unknown` uses `VASTU_MODE_WHEN_SKIPPED` (`off`, SD-26 fallback A, not decided). `plan/vastu/mode.ts`.
+- **Weights.** A `vastu` score component, 25 for follow and 10 for practical (D-BF-1920, kept after tuning, D-BF-1921), present only when an active rule is evaluated. The value is the priority-weighted share met, Partly at half. `PLAN_VASTU_ENGINE` picks the reader (`v1` quadrants by default until BF-180, `v2` grid). Multi-floor: ground floor only, a tenth component.
+- **Seeds.** Follow mode: the first quarter of each strategy's samples move Vastu rooms to the band and band end nearest their zone before slicing (D-BF-1922). The seed leaves the Vastu switch out, so the modes sample the same layouts (D-BF-1924).
+- **Priority order** (comment in `score.ts`): hard checks remove a layout before scoring and Vastu never re-admits one; locks; the brief's goals; Vastu. A strategy whose Vastu-ranked layouts are all removed is searched again as off (D-BF-1925).
+- **Conflicts.** `plan/vastu/conflicts.ts`: up to three per option, reason `hard_check:<rule>`, `lock:<id>`, `size_loss` or `no_space`, up to two alternatives with a computed cost in the person's units (D-BF-1923). Any alternative sets the plan label to "Alternative suggested". Each option carries `vastu_summary` (off: "Not evaluated: you chose not to use Vastu."; no direction: BF-191's `VASTU_NO_DIRECTION_TEXT`).
+- **Contracts 0.83.0** (additive): `PlanBrief.vastu_mode`, `PlanVariant.vastu_conflicts` and `vastu_summary`, `PlanVastuScore.mode`, the `vastu` component key, components up to 10.
+- **Benchmark.** `plan/benchmark/vastu-group.ts`: every orientation with follow, practical and off on two homes, both engines; hard target "zero hard findings on every option".
+
+## 2.7z Simple workspace (BF-060)
+
+`apps/web/src/components/plan-studio/`: `SimpleWorkspace.tsx`, `SimpleTopBar.tsx` (`SIMPLE_SAVE_TEXT`), `ProjectMenu.tsx`, `ChecksPillLite.tsx` (BF-120 replaces it). Behind `PLAN_STUDIO_SIMPLE=on` and the Simple mode; Advanced and the switch off are the PS-1 editor, unchanged.
+
+- **How it wraps the editor** (D-BF-0600): `Editor` keeps the one plan history, the selection, the canvas and the save status; in Simple mode it returns `SimpleWorkspace` with `doc`, `plan`, `run`, `undo`, `redo`, `history`, `selection`, `units`, the save words, the canvas node and its hints. Neither component holds the mode (D-BF-0115). The editor never unmounts on a switch, so one undo history spans Simple and Advanced.
+- **Regions** (at most three): the top bar (name, save status, Undo, Redo, 2D or 3D, Get drawings, Project, Advanced editing); the plan (checks pill top-left, rooms labelled with name and width by depth in the person's units, "Read my plan as a list", zoom); the conversation (panel 400 px from 1200 px, a closed drawer with "Talk to Tatva" from 768 px, the bottom sheet at peek below). No left or right panel.
+- **Hidden in Simple** (D-BF-0601): drawing tools and the bottom toolbar, the left panel and tabs, the inspector, the status ladder badge, Isometric, Walk, mm and ft, Shortcuts, "Plan as a list" in the top bar, Render and Share. Single-key tool shortcuts do nothing (BF-011).
+- **Units** (D-BF-0603): the requirements the plan was made from now move with its conversation (`moveDraftToPlan`, `readPlanRequirements` in `draft-store.ts`); their units are used, else feet and inches unless the plan is metric. The engine stays in millimetres.
+- **Room sizes** (D-BF-0604): Simple labels show "12 ft x 14 ft" (bounding size) in place of the area; the per-plan automatic room size choice (DS-029) is not written.
+- **Checks pill** (D-BF-0602): errors, else warnings, else "All checks look good"; info not counted; opens the existing checks list in a dialog.
+- **Project menu** (D-BF-0601): Rename, Download my project, Open a project file (BF-080's two, moved out of the Export dialog in Simple), Start a new design (asks first, then Home). Entries are a prop.
+
+## 2.7z Regenerate with locks and preferences (BF-051)
+
+`@tatva/design` `plan/regenerate.ts`: `regenerateHome(context, request)`, where `context` is `{ requirements, plan, locks, brief?, site? }` (BF-070's `DesignContext` requirements and locks, plus the current plan scene, which `DesignContext` does not carry) and `request` the contract's `regenerate` arguments (contracts 0.84.0: `keep` lock ids, `prefer` up to three of `bigger_living`, `more_storage`, `bedroom_privacy`, `lower_cost`, `more_light`, `vastu`, optional `variation` 1 to 50, optional `quote`). It runs `generateHome` (v2) again; nothing edits the current plan.
+
+| Preference | Engine mapping (no new rule) |
+|---|---|
+| `bigger_living` | adds the `large_living` priority to the brief |
+| `more_storage` | adds the `storage` priority |
+| `bedroom_privacy` | ranks by bedrooms whose doors open off a passage or foyer and none off the living room (`privateBedrooms`, from the plan's openings), then the score |
+| `more_light` | ranks by the daylight score component, then the score |
+| `lower_cost` | caps the footprint at the smaller of the plot's allowed footprint and the programme's room targets times 1.25 (+0.1 per further try), ranks by the compactness component, drops options not smaller than the current design, and says the saving in built-up area |
+| `vastu` | `vastu: true` on the brief (BF-192 not merged; the note says Vastu only breaks ties for now) |
+
+Generator changes are additive and inert without the new options: `GenerateV2Options` and `GenerateMFOptions` take `variation` (folded into `seedFor` and `seedOf` only when above 0, so output without it is byte-identical; the committed benchmark passes unchanged), `keepOutline` (an `outer_walls` lock: `makeFrame`'s new `FrameOverride.outline` uses the current plan's outer outline as the frame, never shrunk; over the plot cap it is refused) and `footprintCapMm2` (`lower_cost`). One press tries up to three seeds (`variation * 3 + k`) until three new designs keep every lock; options are de-duplicated by layout, the current design's own layout is dropped, and the new set is re-keyed A, B, C.
+
+Locks: every option is checked with `checkLocksAcrossRegenerate` (room locks by type, floor and zone); a breaking option is dropped and counted per lock. With nothing left, the answer is `blocked` with the lock that blocked the most and a sentence naming it with the preferences ("No new layout keeps the outside walls where they are and adds a bigger living room. You could let the outside walls change."). An unknown lock id is refused; a room lock whose room is not in the plan returns a question. Choosing an option stores its `rebound` locks (new room ids).
+
+Reader: `plan/conversation/read-regenerate.ts` (`readRegenerate`), used by the web `interpret.ts` only when designs are on screen (`ConversationContext.designs`), so before designs "a bigger living room" stays a requirement. "Make the living room bigger" is an edit (BF-072): not understood, with the suggestion "Show designs with a bigger living room".
+
+Web (`PLAN_STUDIO_SIMPLE=on`): `PS/options/RegenerateBar.tsx` (four chips as toggle buttons, "Show me other designs", "Kept: ..."), `PS/options/RegeneratePanel.tsx` under the plan in the Simple editor (current design first via `OptionCards`' new `current` prop, per-card "What changed", versions saved before a run and on choose, the editor's history makes the choice one undoable step and the panel restores the old locks on Undo), and the bar under the conversation input on the option cards screen (`Conversation`'s new `belowComposer` and `onCommands`). State `{ variation, prefer, lastResult }` is kept with the conversation in `draft-store.ts` (draft and plan key, which now also carries the requirements), cleared when the requirements change. Decisions D-BF-0510 to D-BF-0519.
+
 ## 2.8 Switches
 
 | Switch | Where | Default |
 |---|---|---|
 | `PLAN_STUDIO=on` environment variable | `apps/web/src/app/site/studio/plan/page.tsx` (`notFound()` otherwise; `robots` noindex) | off |
 | `features.plan_studio` setting | `PlansService.assertOn`; seed 031 | off |
-| `features.plan_generator_v2` setting | `PlansService.generate` (engine when none is asked for); seed 033 | off (v1) |
+| `features.plan_generator_v2` setting | `PlansService.generate` (engine when none is asked for, `planEngineDefault`); seed 033 | off: v1 on staging and production, v2 on local and test servers (BF-046, D-BF-0463) |
 | `features.plan_sheets` setting | `PlanExportsService` (sheets routes) and the J-39 sweep age; seed 036 | off |
-| `PLAN_GENERATOR_V2=on` environment variable | `apps/web/src/app/site/studio/plan/page.tsx` (the wizard's default engine; mirrors the setting, the web has no member sign-in) | off (v1) |
+| `PLAN_GENERATOR_V2` environment variable (`on`, `off`, unset) | `apps/web/src/app/site/studio/plan/page.tsx` through `planGeneratorDefault` (`engine-default.ts`; the wizard's default engine; mirrors the setting, the web has no member sign-in) | unset: v2 when `APP_ENV` is `local`, `development` or `test`, v1 otherwise (staging unchanged); `off` is a kill switch to v1; any other value is unset with one server warning (BF-046, D-BF-0460) |
 | `PLAN_STUDIO_SIMPLE=on` environment variable | `apps/web/src/app/site/studio/plan/page.tsx` (offers Simple and Advanced editing, BF-011; the mode itself is a device setting); with it on, the home is "What would you like to build?" (BF-012) and its words open the conversation (BF-020), and with `PLAN_STUDIO=on` too, `apps/web/src/app/site/studio/plan/examples/page.tsx` shows the example homes | off (PS-1 editor and home) |
 
 | `PLAN_VASTU_ENGINE=v2` environment variable | `apps/web/src/app/site/studio/plan/page.tsx` (`planVastuEngine`; the editor's checks read the Vastu engine v2, BF-191) | v1 (today's four-quadrant findings) |

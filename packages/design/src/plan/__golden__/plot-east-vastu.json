@@ -279,7 +279,7 @@
    "formula": "(external + internal length) × 3000 mm − openings",
    "id": "masonry",
    "item": "Wall face area for masonry, net of openings (one face)",
-   "quantity": 233.75,
+   "quantity": 233.72,
    "unavailable": null,
    "unit": "m²"
   },
@@ -339,7 +339,7 @@
    "formula": "Both face lengths of external and internal walls, as drawn with their corners, × 3000 mm − openings on each face",
    "id": "masonry_both",
    "item": "Wall face area for masonry, net of openings (both faces)",
-   "quantity": 458.87,
+   "quantity": 458.81,
    "unavailable": null,
    "unit": "m²"
   },
@@ -802,7 +802,7 @@
     "width_mm": 2200
    },
    {
-    "height_mm": 450,
+    "height_mm": 500,
     "id": "win14",
     "kind": "window",
     "offset_mm": 4550,
@@ -1386,8 +1386,8 @@
    "angle": 0,
    "cx": 4550,
    "cy": 12000,
-   "cz": 2625,
-   "height": 750,
+   "cz": 2650,
+   "height": 700,
    "kind": "lintel",
    "length": 600,
    "thickness": 230,
@@ -1397,8 +1397,8 @@
    "angle": 0,
    "cx": 4550,
    "cy": 12000,
-   "cz": 2025,
-   "height": 450,
+   "cz": 2050,
+   "height": 500,
    "kind": "glass",
    "length": 600,
    "thickness": 20,

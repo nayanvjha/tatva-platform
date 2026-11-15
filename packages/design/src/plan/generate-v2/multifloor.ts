@@ -71,8 +71,26 @@ import {
   STAIR_WIDTH_MM,
   stripEdges,
 } from './stair-core';
-import { vastuScore, type VastuScore } from './vastu-score';
-import { type Frame, makeFrame, toWorld, V2_STRATEGIES, type StrategyKey } from './zoning';
+import { vastuReading, vastuScore, type VastuScore } from './vastu-score';
+import {
+  conflictCandidate,
+  makeVastuGoal,
+  type VastuGoal,
+  vastuComponent,
+  vastuOptionFields,
+} from './vastu-goal';
+import type { VastuConflict } from '../vastu/conflicts';
+import type { VastuEngineVersion } from '../vastu/types';
+import { simpleUnits } from '../display-units';
+import type { VastuComponentInput } from './score';
+import {
+  combinedCap,
+  type Frame,
+  makeFrame,
+  toWorld,
+  V2_STRATEGIES,
+  type StrategyKey,
+} from './zoning';
 import {
   DISTINCT_MIN,
   type GenerateV2Input,
@@ -165,6 +183,9 @@ export interface FloorResult {
   access: AccessPlan;
   result: ScoreResult;
   wet: WetPiece[];
+  /** BF-192 (ground floor with Vastu as a goal): the chosen candidate and the others seen. */
+  cand?: Candidate;
+  seen?: Candidate[];
 }
 
 export interface GeneratedVariantMF {
@@ -177,6 +198,10 @@ export interface GeneratedVariantMF {
   components: { key: string; label: string; value: number; weight: number }[];
   reasons: HomeReason[];
   vastu: VastuScore | null;
+  /** BF-192 (follow or practical, ground floor only): preferences not met, as choices. */
+  vastu_conflicts?: VastuConflict[];
+  /** BF-192 (follow or practical, ground floor only): one plain sentence. */
+  vastu_summary?: string;
   core: { key: string; kind: CoreKind; family: CoreFamily; stair: StairSpec['kind'] };
   floors: { level_id: string; name: string; strategy: StrategyKey; score: number }[];
   metrics: {
@@ -202,10 +227,12 @@ const fmtM2 = (mm2: number) =>
   `${(mm2 / 1_000_000).toLocaleString('en-IN', { maximumFractionDigits: 1 })} m²`;
 
 /** The seed: as v2's (`seedFor`), from the whole brief, floors included. */
-function seedOf(input: GenerateV2Input): number {
-  const b = input.brief;
+function seedOf(input: GenerateV2Input, variation?: number): number {
+  // BF-192 (D-BF-1924): as `seedFor`, the Vastu switch and mode are left out.
+  const { vastu_mode: _mode, ...b } = input.brief;
   const brief = {
     ...b,
+    vastu: false,
     extras: [...b.extras].sort(),
     priorities: [...b.priorities].sort(),
     ...(b.floors ? { floors: b.floors.map((f) => ({ ...f, extras: [...f.extras].sort() })) } : {}),
@@ -216,7 +243,14 @@ function seedOf(input: GenerateV2Input): number {
         road_edges: [...input.site.road_edges].sort((a, c) => a.edge_index - c.edge_index),
       }
     : null;
-  return hash32(canonicalJson({ brief, site, engine: 'v2-mf' }));
+  // BF-051 (D-BF-0512): a variation is folded in only when present and above 0.
+  return hash32(
+    canonicalJson(
+      variation && variation > 0
+        ? { brief, site, engine: 'v2-mf', variation }
+        : { brief, site, engine: 'v2-mf' },
+    ),
+  );
 }
 
 /** The smallest floor area a floor's rooms need (as v1's `briefAreaNeed`: room minimums plus a
@@ -301,6 +335,8 @@ interface FloorCtxIn {
   hook: HardHook | null;
   /** BF-044: the ground floor's car porch cell and the floor less the hall and the porch. */
   porch?: { rect: Rect; poly: Point[] };
+  /** BF-192: Vastu as a goal, read on the ground floor only (`VASTU_GROUND_NOTE`). */
+  vastuGoal?: VastuGoal | null;
 }
 
 function floorDoorSegs(core: StairCore, k: number, n: number, W: number, D: number) {
@@ -377,29 +413,39 @@ function layoutFloor(
     ...(below && below.length && inp.stack
       ? { bias: (cells: Cell[]) => biasW * (wetStacking(wetPieces(cells, p), below).ratio ?? 0) }
       : {}),
+    ...(inp.vastuGoal && k === 0 ? { vastuGoal: inp.vastuGoal } : {}),
   };
   const res = searchStrategy(ctx, strategy, MF_BUDGET, overTime);
   if (res.timedOut) return 'timeout';
-  let tries = 0;
   const keep = inp.hook ? KEEP_HARD : KEEP;
-  for (const c of res.ranked) {
-    if (tries >= keep) break;
-    tries++;
-    const f = finishFloor(
-      ctx,
-      c,
-      floor,
-      core,
-      adj,
-      accessRooms,
-      doorSegs,
-      segs.outer,
-      strategy,
-      inp.hook,
-    );
-    if (f) return f;
-  }
-  return null;
+  const tryRanked = (c0: LayoutCtx, ranked: readonly Candidate[]): FloorResult | null => {
+    let tries = 0;
+    for (const c of ranked) {
+      if (tries >= keep) break;
+      tries++;
+      const f = finishFloor(
+        c0,
+        c,
+        floor,
+        core,
+        adj,
+        accessRooms,
+        doorSegs,
+        segs.outer,
+        strategy,
+        inp.hook,
+      );
+      if (f) return ctx.vastuGoal ? { ...f, cand: c, seen: res.ranked.filter((x) => x !== c) } : f;
+    }
+    return null;
+  };
+  const got = tryRanked(ctx, res.ranked);
+  if (got || !ctx.vastuGoal) return got;
+  // BF-192 (D-BF-1925): Vastu never costs a floor; search again as with Vastu off.
+  const plain: LayoutCtx = { ...ctx, vastuGoal: null };
+  const again = searchStrategy(plain, strategy, MF_BUDGET, overTime);
+  if (again.timedOut) return 'timeout';
+  return tryRanked(plain, again.ranked);
 }
 
 function finishFloor(
@@ -761,6 +807,7 @@ function scoreHome(
   fps: FloorProgramme[],
   core: StairCore,
   stack: StackResult,
+  vastu: VastuComponentInput | null = null,
 ): {
   score: number;
   components: GeneratedVariantMF['components'];
@@ -803,13 +850,23 @@ function scoreHome(
       weight: MF_WEIGHTS.floor_circulation,
     },
   ];
+  // BF-192: Vastu (ground floor only) joins the whole-home score as a weighted goal, after hard
+  // checks, locks and the brief's own goals (`10` section 8); absent when off.
+  if (vastu)
+    components.push({
+      key: 'vastu',
+      label: vastu.label,
+      value: Math.round(vastu.value),
+      weight: vastu.weight,
+    });
   const W = MF_WEIGHTS;
   const score = Math.round(
     (floorScore * W.floors +
       stackValue * W.wet_stacking +
       stair.value * W.stair_position +
-      circ * W.floor_circulation) /
-      (W.floors + W.wet_stacking + W.stair_position + W.floor_circulation),
+      circ * W.floor_circulation +
+      (vastu ? vastu.value * vastu.weight : 0)) /
+      (W.floors + W.wet_stacking + W.stair_position + W.floor_circulation + (vastu?.weight ?? 0)),
   );
   const good: string[] = [];
   const bad: string[] = [];
@@ -847,6 +904,7 @@ function layoutHome(
   overTime: () => boolean,
   biasStack = true,
   hook: HardHook | null = null,
+  goal: VastuGoal | null = null,
 ): HomeTry {
   const poly = carveHall(frame.W, frame.D, core.hall);
   onStage('placing_stair', slot, null);
@@ -879,6 +937,7 @@ function layoutHome(
             elders,
             stack: biasStack,
             hook,
+            vastuGoal: goal,
             ...(porch ? { porch } : {}),
           },
           s,
@@ -922,9 +981,32 @@ function layoutHome(
     hook?.onRemoved(ruleIdsOf(bad));
     return { problem: `the finished home failed a check (${bad[0]!.rule_id}: ${bad[0]!.message})` };
   }
-  const home = scoreHome(results, fps, core, stack);
   const ground = levelView(scene, LEVEL_IDS[0]);
-  const v = vastuScore(ground);
+  // BF-192: with Vastu as a goal, the ground floor's reading gives the component, the conflicts
+  // and the summary; off, the score below is exactly as before.
+  const reading = goal ? vastuReading(ground, { engine: goal.engine }) : null;
+  const home = scoreHome(
+    results,
+    fps,
+    core,
+    stack,
+    goal && reading && reading.value !== null
+      ? vastuComponent(goal, { value: reading.value, statuses: {} })
+      : null,
+  );
+  const g0 = results[0]!;
+  const fields =
+    goal && reading
+      ? vastuOptionFields(
+          goal,
+          reading,
+          g0.cand ?? { stats: { rooms: new Map() }, quick: { score: g0.score } },
+          (g0.seen ?? []).map((x) => conflictCandidate(x)),
+          fps[0]!.programme.rooms,
+          simpleUnits(scene.display_units),
+        )
+      : null;
+  const v = fields ? fields.vastu : vastuScore(ground);
   const vastu = v ? { ...v, note: `${v.note} ${VASTU_GROUND_NOTE}`.slice(0, 200) } : null;
   const pairs = new Set<string>([`core:${core.family}:${core.side}`]);
   results.forEach((f) => {
@@ -944,6 +1026,9 @@ function layoutHome(
       components: home.components,
       reasons: home.reasons,
       vastu,
+      ...(fields
+        ? { vastu_conflicts: fields.vastu_conflicts, vastu_summary: fields.vastu_summary }
+        : {}),
       core: { key: core.key, kind: core.kind, family: core.family, stair: core.spec.kind },
       floors: results.map((f) => ({
         level_id: f.level_id,
@@ -974,6 +1059,16 @@ export interface GenerateMFOptions {
   /** BF-043: the width added to regulated rooms in the search with the hook (default
    * `NET_ALLOWANCE_MM`; 0 keeps only the early minimum check). */
   netAllowanceMm?: number;
+  /** BF-192: the Vastu engine (`PLAN_VASTU_ENGINE`; default `v1`). */
+  vastuEngine?: VastuEngineVersion;
+  /** BF-192 tuning only: other mode weights (D-BF-1921). */
+  vastuWeights?: Partial<Record<'follow' | 'practical', number>>;
+  /** BF-051: as `GenerateV2Options.variation`. */
+  variation?: number;
+  /** BF-051: as `GenerateV2Options.keepOutline` (every floor uses the one frame). */
+  keepOutline?: readonly Point[] | null;
+  /** BF-051: as `GenerateV2Options.footprintCapMm2`. */
+  footprintCapMm2?: number | null;
 }
 
 /**
@@ -1017,7 +1112,15 @@ export function generatePlansMultiFloor(
     brief,
     site,
     env,
-    allow && allow.limiting !== 'envelope' ? allow.allowed_mm2 : null,
+    combinedCap(
+      allow && allow.limiting !== 'envelope' ? allow.allowed_mm2 : null,
+      options.footprintCapMm2,
+    ),
+    undefined,
+    {
+      ...(options.keepOutline ? { outline: options.keepOutline } : {}),
+      ...(options.footprintCapMm2 ? { capWithoutSite: true } : {}),
+    },
   );
   if ('error' in frame) return refuse(frame.error, 'Lower the setbacks, or choose a larger plot.');
   if (!isAxisRect(frame.poly))
@@ -1066,7 +1169,7 @@ export function generatePlansMultiFloor(
         'Choose fewer floors or fewer rooms.',
       );
   }
-  const seed = seedOf({ brief, site });
+  const seed = seedOf({ brief, site }, options.variation);
   const name = multiFloorName(brief);
   const kinds: CoreKind[] =
     brief.stair === 'external'
@@ -1082,6 +1185,20 @@ export function generatePlansMultiFloor(
   const run = hook
     ? fps.map((f) => ({ ...f, programme: netAwareProgramme(f.programme, allowance) }))
     : fps;
+  // BF-192: Vastu as a goal on the ground floor (null when off: the search is unchanged).
+  const goal = (() => {
+    const plotW = site ? Math.max(...site.plot.map((q) => q.x_mm)) : frame.W;
+    const plotD = site ? Math.max(...site.plot.map((q) => q.y_mm)) : frame.D;
+    const blank = createBlankPlan(name, { width_mm: plotW, depth_mm: plotD, source: 'user' });
+    return makeVastuGoal(
+      brief,
+      frame,
+      { ...blank, facing: frame.topFacing, ...(site ? { site } : {}) },
+      run[0]!.programme,
+      options.vastuEngine ?? 'v1',
+      options.vastuWeights,
+    );
+  })();
   for (const slot of SLOTS) {
     const cores = kinds.flatMap((kind) =>
       coreCandidates(frame.W, frame.D, spec, kind, slot.family),
@@ -1107,6 +1224,7 @@ export function generatePlansMultiFloor(
           overTime,
           options.stacking !== false,
           hook,
+          goal,
         );
         if (t.timeout || overTime())
           return refuse(TOO_LONG, 'Try fewer floors, or fewer rooms on each floor.', problems);

@@ -24,6 +24,7 @@ import {
   PlanAssistantTurnResult,
   PlanToolCall,
   PlanToolName,
+  RegeneratePreference,
 } from './index';
 import { z } from './zod';
 
@@ -225,8 +226,8 @@ describe('plan assistant shapes (DS-045)', () => {
   };
 
   it('has a closed tool list with no coordinate key in any argument shape', () => {
-    // BF-070: add_lock, remove_lock; BF-032: set_requirement.
-    expect(PlanToolName.options).toHaveLength(16);
+    // BF-070: add_lock, remove_lock; BF-032: set_requirement; BF-051: regenerate.
+    expect(PlanToolName.options).toHaveLength(17);
     // BF-032 (D-BF-0324): `set_requirement` carries the person's plot size (`width_mm`,
     // `depth_mm`) and no position; it is checked on its own below and never offered to a model.
     const geometry = PlanToolCall.options.filter((o) => o.shape.name.value !== 'set_requirement');
@@ -239,6 +240,45 @@ describe('plan assistant shapes (DS-045)', () => {
       'depth_mm',
     ]);
     expect(JSON.stringify(PLAN_EDIT_STEP_P2_JSON_SCHEMA)).not.toContain('set_requirement');
+  });
+
+  it('BF-051: regenerate takes lock ids, a closed preference list and a bounded variation', () => {
+    const call = (args: unknown) => PlanToolCall.safeParse({ name: 'regenerate', args });
+    expect(call({ keep: [], prefer: [] }).success).toBe(true);
+    expect(
+      call({
+        keep: ['lock-1'],
+        prefer: ['bigger_living', 'lower_cost', 'vastu'],
+        variation: 3,
+        quote: 'keep the pooja room and show me others',
+      }).success,
+    ).toBe(true);
+    // Closed list, at most three, each once.
+    expect(call({ keep: [], prefer: ['cheapest'] }).success).toBe(false);
+    expect(
+      call({ keep: [], prefer: ['bigger_living', 'more_light', 'vastu', 'more_storage'] }).success,
+    ).toBe(false);
+    expect(call({ keep: [], prefer: ['vastu', 'vastu'] }).success).toBe(false);
+    // Variation: an integer 1 to 50.
+    for (const v of [0, 51, 2.5, -1, '3'])
+      expect(call({ keep: [], prefer: [], variation: v }).success).toBe(false);
+    expect(call({ keep: [], prefer: [], variation: 50 }).success).toBe(true);
+    // At most 20 lock ids, each a plan id; no extra keys.
+    expect(
+      call({ keep: Array.from({ length: 21 }, (_, i) => `lock-${i}`), prefer: [] }).success,
+    ).toBe(false);
+    expect(call({ keep: ['bad id!'], prefer: [] }).success).toBe(false);
+    expect(call({ keep: [], prefer: [], seed: 7 }).success).toBe(false);
+    expect(call({ keep: [], prefer: [], quote: '' }).success).toBe(false);
+    expect(RegeneratePreference.options).toEqual([
+      'bigger_living',
+      'more_storage',
+      'bedroom_privacy',
+      'lower_cost',
+      'more_light',
+      'vastu',
+    ]);
+    expect(JSON.stringify(PLAN_EDIT_STEP_P2_JSON_SCHEMA)).not.toContain('regenerate');
   });
 
   it('accepts a quoted resize and refuses an unknown tool, a missing quote and extra keys', () => {

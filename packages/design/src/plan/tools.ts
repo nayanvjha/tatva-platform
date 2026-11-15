@@ -74,6 +74,8 @@ export const PLAN_TOOL_COMMANDS: Record<PlanToolName, readonly PlanCommand['type
   remove_lock: [],
   // BF-032 (D-BF-0324): a requirement change, never a plan command (`applySetRequirement`).
   set_requirement: [],
+  // BF-051 (D-BF-0512): new designs beside the current one, never an edit (`regenerateHome`).
+  regenerate: [],
 };
 
 /** Commands no assistant tool may produce: they change trust, the site or the plan's basis. */
@@ -466,6 +468,9 @@ export function planToolCommands(
           'unsupported',
           'set_requirement changes the requirements, not the plan; use applySetRequirement',
         );
+      case 'regenerate':
+        // BF-051: new designs are made by `regenerateHome`; the current plan is never edited.
+        throw new Refusal('unsupported', 'regenerate makes new designs; use regenerateHome');
       case 'set_north': {
         const { bearing_deg, source, quote } = call.args;
         if (!(bearing_deg >= 0 && bearing_deg < 360))

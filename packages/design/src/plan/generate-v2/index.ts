@@ -1,4 +1,5 @@
 import type { PlanBrief, PlanFinding, PlanScene, PlanSite } from '@tatva/contracts';
+import type { Point } from '../../geometry';
 import { analysePlan } from '../analyse';
 import type { GenerationStage } from '../generate';
 import { planNameForBrief } from '../generate';
@@ -38,8 +39,25 @@ import {
   scoreLayout,
   statsFromPlan,
 } from './score';
-import { vastuScore, type VastuScore } from './vastu-score';
-import { type Frame, makeFrame, V2_STRATEGIES, type StrategyKey, toWorld } from './zoning';
+import { vastuReading, vastuScore, type VastuReading, type VastuScore } from './vastu-score';
+import {
+  conflictCandidate,
+  makeVastuGoal,
+  type VastuGoal,
+  vastuComponent,
+  vastuOptionFields,
+} from './vastu-goal';
+import type { VastuConflict } from '../vastu/conflicts';
+import type { VastuEngineVersion } from '../vastu/types';
+import { simpleUnits } from '../display-units';
+import {
+  combinedCap,
+  type Frame,
+  makeFrame,
+  V2_STRATEGIES,
+  type StrategyKey,
+  toWorld,
+} from './zoning';
 import { isAxisRect } from './geom';
 import { parkingCarsOf, PARKING_ROOM_ID } from '../india';
 import { carveRects, porchRect, type PorchSide } from './porch';
@@ -52,6 +70,7 @@ export * from './programme';
 export * from './rng';
 export * from './score';
 export * from './vastu-score';
+export * from './vastu-goal';
 export {
   frameOuterArea,
   makeFrame,
@@ -59,6 +78,10 @@ export {
   minFrameWidth,
   shrinkFrame,
   type FrameCap,
+  combinedCap,
+  type FrameOverride,
+  KEPT_OUTLINE_OVER_CAP,
+  KEPT_OUTLINE_UNUSABLE,
   V2_STRATEGIES,
   topFacingFor,
   zoneRooms,
@@ -110,6 +133,17 @@ export interface GenerateV2Options {
   /** BF-043: the width added to regulated rooms in the search with the hook (default
    * `NET_ALLOWANCE_MM`; 0 keeps only the early minimum check). */
   netAllowanceMm?: number;
+  /** BF-192: the Vastu engine that reads Vastu (`PLAN_VASTU_ENGINE`; default `v1`, D-BF-1917). */
+  vastuEngine?: VastuEngineVersion;
+  /** BF-192 tuning only: other mode weights (D-BF-1921). */
+  vastuWeights?: Partial<Record<'follow' | 'practical', number>>;
+  /** BF-051: another repeatable set of layouts (1 to 50). Absent or 0: the seed, and so the
+   * output, is byte-identical to before (D-BF-0512). */
+  variation?: number;
+  /** BF-051: the outer walls to keep (an `outer_walls` lock), world mm (`FrameOverride`). */
+  keepOutline?: readonly Point[] | null;
+  /** BF-051: a footprint cap (outer area, mm²) on top of the plot's own (`lower_cost`). */
+  footprintCapMm2?: number | null;
 }
 
 /** BF-043: the hook as the finish step reads it. */
@@ -134,6 +168,10 @@ export interface GeneratedVariantV2 {
   reasons: ScoreReason[];
   vastu: VastuScore | null;
   metrics: ScoreMetrics;
+  /** BF-192 (follow or practical only): Vastu preferences not met, as choices. */
+  vastu_conflicts?: VastuConflict[];
+  /** BF-192 (follow or practical only): one plain sentence about where the Vastu rooms are. */
+  vastu_summary?: string;
 }
 
 export type GenerateV2Result =
@@ -158,6 +196,10 @@ export function ruleCapRefusal(cf: CannotFit): { reason: string; suggestion: str
   };
 }
 
+/** BF-051: the refusal when the `lower_cost` footprint cap leaves too little room. */
+export const SMALLER_HOME_TOO_SMALL =
+  'A smaller home than this does not fit these rooms at their minimum sizes.';
+
 export const TOO_LONG = 'This took too long; try fewer rooms or a simpler plot.';
 /** Least share of room pairs whose touching differs for two variants to count as distinct
  * (proposal, measured on the benchmark: D-DS-160). */
@@ -178,10 +220,15 @@ export function touchingPairs(shared: ReadonlyMap<string, number>): Set<string> 
   return out;
 }
 
-/** The seed: a hash of the input with meaningless orders removed (extras, priorities, roads). */
-export function seedFor(input: GenerateV2Input): number {
+/** The seed: a hash of the input with meaningless orders removed (extras, priorities, roads).
+ * BF-192 (D-BF-1924): the Vastu switch and mode are left out, so follow, practical and off sample
+ * the same layouts and differ only in how they rank them; a brief with Vastu off hashes exactly as
+ * before. */
+export function seedFor(input: GenerateV2Input, variation?: number): number {
+  const { vastu_mode: _mode, ...rest } = input.brief;
   const brief = {
-    ...input.brief,
+    ...rest,
+    vastu: false,
     extras: [...input.brief.extras].sort(),
     priorities: [...input.brief.priorities].sort(),
   };
@@ -191,7 +238,10 @@ export function seedFor(input: GenerateV2Input): number {
         road_edges: [...input.site.road_edges].sort((a, b) => a.edge_index - b.edge_index),
       }
     : null;
-  return hash32(canonicalJson({ brief, site }));
+  // BF-051 (D-BF-0512): a variation is folded in only when present and above 0.
+  return hash32(
+    canonicalJson(variation && variation > 0 ? { brief, site, variation } : { brief, site }),
+  );
 }
 
 function entranceSegments(frame: Frame) {
@@ -254,6 +304,8 @@ function sceneFor(
 interface Finished {
   variant: GeneratedVariantV2;
   pairs: Set<string>;
+  /** BF-192: the finished plan's Vastu reading when Vastu is a goal. */
+  reading?: VastuReading;
 }
 
 function finish(
@@ -266,6 +318,7 @@ function finish(
   seed: number,
   c: Candidate,
   hook: HardHook | null = null,
+  goal: VastuGoal | null = null,
 ): Finished | null {
   const built = wallsFromCells(p, c.cells);
   if (!built.ok) return null;
@@ -296,7 +349,20 @@ function finish(
     { deadEndsMm: c.stats.deadEndsMm, relaxed: c.access.relaxed },
     analysis,
   );
-  const s = scoreLayout(p, adj, stats);
+  // BF-192: the finished plan's own Vastu reading gives the reported component.
+  let reading: VastuReading | null = null;
+  if (goal) {
+    try {
+      reading = vastuReading(scene, { engine: goal.engine });
+    } catch {
+      reading = null;
+    }
+  }
+  const comp =
+    goal && reading && reading.value !== null
+      ? vastuComponent(goal, { value: reading.value, statuses: {} })
+      : null;
+  const s = scoreLayout(p, adj, stats, true, comp);
   if (s.mustMissing.length) {
     // BF-043: a missed `must` adjacency was always a drop; the hook counts it.
     hook?.onRemoved(ruleIdsOf([adjacencyFinding(s.mustMissing)]));
@@ -313,10 +379,11 @@ function finish(
       score: s.score,
       components: s.components,
       reasons: s.reasons,
-      vastu: vastuScore(scene),
+      vastu: goal ? (reading?.score ?? null) : vastuScore(scene),
       metrics: s.metrics,
     },
     pairs: touchingPairs(stats.shared),
+    ...(goal && reading ? { reading } : {}),
   };
 }
 
@@ -337,13 +404,26 @@ export function generatePlansV2(
     brief,
     site,
     env,
-    fp && fp.limiting !== 'envelope' ? fp.allowed_mm2 : null,
+    combinedCap(fp && fp.limiting !== 'envelope' ? fp.allowed_mm2 : null, options.footprintCapMm2),
+    undefined,
+    {
+      ...(options.keepOutline ? { outline: options.keepOutline } : {}),
+      ...(options.footprintCapMm2 ? { capWithoutSite: true } : {}),
+    },
   );
   if ('error' in frame)
     return {
       ok: false,
       reason: frame.error,
       suggestion: 'Lower the setbacks, or choose a larger plot.',
+      problems: [],
+    };
+  // BF-051: a caller's cap with no site, still over once shrunk: the rooms do not fit it.
+  if (!site && frame.cap?.over)
+    return {
+      ok: false,
+      reason: SMALLER_HOME_TOO_SMALL,
+      suggestion: 'Ask for designs without "a more affordable option", or choose fewer rooms.',
       problems: [],
     };
   if (site && env && frame.cap) {
@@ -361,7 +441,7 @@ export function generatePlansV2(
     ? netAwareProgramme(buildProgramme(brief), options.netAllowanceMm ?? NET_ALLOWANCE_MM)
     : buildProgramme(brief);
   const adj = buildAdjacency(p);
-  const seed = seedFor({ brief, site });
+  const seed = seedFor({ brief, site }, options.variation);
   const accessRooms: AccessRoom[] = [
     ...p.rooms.map((r) => ({
       id: r.id,
@@ -371,6 +451,23 @@ export function generatePlansV2(
     })),
     { id: PASSAGE_ID, key: 'passage' as const, attachedTo: null, habitable: false },
   ];
+  // BF-192: Vastu as a goal in follow or practical mode (null when off: the search is unchanged).
+  const name0 = planNameForBrief(brief);
+  const goal = makeVastuGoal(
+    brief,
+    frame,
+    sceneFor(
+      { brief, site },
+      frame,
+      name0,
+      'A',
+      seed,
+      createBlankPlan(name0, { width_mm: frame.W, depth_mm: frame.D, source: 'user' }),
+    ),
+    p,
+    options.vastuEngine ?? 'v1',
+    options.vastuWeights,
+  );
   const ctx: LayoutCtx = {
     p,
     adj,
@@ -381,6 +478,7 @@ export function generatePlansV2(
     elders: brief.priorities.includes('elders'),
     seed,
     ...(hook ? { netMin: netMinimums(p) } : {}),
+    ...(goal ? { vastuGoal: goal } : {}),
   };
   // BF-044: with a car porch, the search runs twice, the porch carved at the front left and at
   // the front right corner, and the two ranked lists are merged.
@@ -433,36 +531,92 @@ export function generatePlansV2(
     onStage('building_walls', spec.key);
     onStage('placing_doors_windows', spec.key);
     let done: Finished | null = null;
-    let tooClose: string | null = null;
-    let tries = 0;
-    for (const c of res.ranked) {
-      if (tries >= keep) break;
-      const pairs = touchingPairs(c.stats.shared);
-      const near = chosen.find((x) => variantDistance(pairs, x.pairs) < DISTINCT_MIN);
-      if (near) {
-        tooClose = near.variant.key;
-        continue;
+    let doneCand: Candidate | null = null;
+    let tooClose = null as string | null;
+    // BF-192: which tried candidates a hard check removed, and why (for the Vastu conflicts).
+    const removedBy = new Map<Candidate, string[]>();
+    let lastRemoved: string[] | null = null;
+    const tryHook: HardHook | null =
+      hook && goal
+        ? {
+            isHard: hook.isHard,
+            onRemoved: (ids) => {
+              lastRemoved = ids;
+              hook.onRemoved(ids);
+            },
+          }
+        : hook;
+    const tryRanked = (ranked: readonly Candidate[]) => {
+      let tries = 0;
+      for (const c of ranked) {
+        if (tries >= keep) break;
+        const pairs = touchingPairs(c.stats.shared);
+        const near = chosen.find((x) => variantDistance(pairs, x.pairs) < DISTINCT_MIN);
+        if (near) {
+          tooClose = near.variant.key;
+          continue;
+        }
+        tries++;
+        lastRemoved = null;
+        const f = finish(
+          { brief, site },
+          frame,
+          p,
+          adj,
+          accessRooms,
+          `${name} (${spec.key})`,
+          seed,
+          c,
+          tryHook,
+          goal,
+        );
+        if (!f) {
+          if (lastRemoved) removedBy.set(c, lastRemoved);
+          continue;
+        }
+        if (chosen.some((x) => variantDistance(f.pairs, x.pairs) < DISTINCT_MIN)) continue;
+        done = f;
+        doneCand = c;
+        return;
       }
-      tries++;
-      const f = finish(
-        { brief, site },
-        frame,
-        p,
-        adj,
-        accessRooms,
-        `${name} (${spec.key})`,
-        seed,
-        c,
-        hook,
+    };
+    tryRanked(res.ranked);
+    // BF-192 (D-BF-1925): Vastu never costs an option. When every Vastu-ranked layout of a
+    // strategy is removed, the strategy is searched again as with Vastu off (the same seed, so
+    // the same layouts as off) and the option is still read for Vastu.
+    if (!done && goal) {
+      const again = ctxs.map((c) =>
+        searchStrategy({ ...c, vastuGoal: null }, spec.key, budget, overTime),
       );
-      if (!f) continue;
-      if (chosen.some((x) => variantDistance(f.pairs, x.pairs) < DISTINCT_MIN)) continue;
-      done = f;
-      break;
+      if (again.some((r) => r.timedOut) || overTime())
+        return {
+          ok: false,
+          reason: TOO_LONG,
+          suggestion: 'Use the simpler layout engine.',
+          problems,
+        };
+      tryRanked(
+        again.length === 1 ? again[0]!.ranked : again.flatMap((r) => r.ranked).sort(better),
+      );
+    }
+    const fin = done as Finished | null;
+    if (fin && doneCand && goal && fin.reading) {
+      const cand: Candidate = doneCand;
+      const fields = vastuOptionFields(
+        goal,
+        fin.reading,
+        cand,
+        res.ranked.filter((x) => x !== cand).map((x) => conflictCandidate(x, removedBy.get(x))),
+        p.rooms,
+        simpleUnits(fin.variant.scene.display_units),
+      );
+      fin.variant.vastu = fields.vastu;
+      fin.variant.vastu_conflicts = fields.vastu_conflicts;
+      fin.variant.vastu_summary = fields.vastu_summary;
     }
     onStage('scoring', spec.key);
     onStage('checking', spec.key);
-    if (done) chosen.push(done);
+    if (fin) chosen.push(fin);
     else
       problems.push(
         tooClose && res.ranked.length

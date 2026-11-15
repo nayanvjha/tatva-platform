@@ -13,6 +13,7 @@ import {
 } from '../generate-v2';
 import { validatePlan } from '../validate';
 import { PLAN_FIXTURE_LABEL, PLAN_FIXTURE_SET, type PlanFixture, planFixtures } from './fixtures';
+import { runVastuGroup, type VastuGroupReport, vastuGroupMarkdown } from './vastu-group';
 import {
   emptySiteTally,
   limitCell,
@@ -30,6 +31,7 @@ export * from './site-baseline';
 export * from './site-limits';
 export * from './regression';
 export * from './regression-expect';
+export * from './vastu-group';
 
 /**
  * The plan generator benchmark (DS-019 sub-task 15): runs v1 (where it can run: no site, or a
@@ -115,6 +117,9 @@ export interface PlanBenchmarkReport {
     v2_comparable: EngineSummary;
   };
   targets: { name: string; target: string; value: string; met: boolean; hard: boolean }[];
+  /** BF-192: the Vastu group (every orientation with follow, practical and off); absent when the
+   * run is limited to some fixtures. */
+  vastu?: VastuGroupReport;
 }
 
 const RM = new Set(['RM-01', 'RM-02', 'RM-04']);
@@ -347,6 +352,8 @@ export interface PlanBenchmarkOptions {
   only?: readonly string[];
   /** Run each engine twice to check determinism (default true). */
   repeat?: boolean;
+  /** BF-192: run the Vastu group (default: only when `only` is not given). */
+  vastu?: boolean;
 }
 
 export function runPlanBenchmark(opts: PlanBenchmarkOptions = {}): PlanBenchmarkReport {
@@ -380,6 +387,7 @@ export function runPlanBenchmark(opts: PlanBenchmarkOptions = {}): PlanBenchmark
   const v1c = summarisePlanEngine(both.map((r) => r.v1));
   const v2c = summarisePlanEngine(both.map((r) => r.v2));
   const pct = (v: number | null) => (v === null ? 'n/a' : `${Math.round(v * 1000) / 10} per cent`);
+  const vastu = (opts.vastu ?? !opts.only) ? runVastuGroup() : null;
   const targets = [
     {
       name: 'Validity (no errors)',
@@ -430,6 +438,17 @@ export function runPlanBenchmark(opts: PlanBenchmarkOptions = {}): PlanBenchmark
       met: (v2c.area_error_mean_pct ?? Infinity) <= (v1c.area_error_mean_pct ?? -Infinity),
       hard: false,
     },
+    ...(vastu
+      ? [
+          {
+            name: 'Vastu group: hard findings (BF-192)',
+            target: 'zero on every option',
+            value: String(vastu.rows.reduce((s, x) => s + x.hard_findings, 0)),
+            met: vastu.pass,
+            hard: true,
+          },
+        ]
+      : []),
     {
       name: 'Runtime p95 per brief (Node, machine-specific)',
       target: 'under 2,000 ms',
@@ -447,6 +466,7 @@ export function runPlanBenchmark(opts: PlanBenchmarkOptions = {}): PlanBenchmark
     results,
     summary: { v1, v2, v1_comparable: v1c, v2_comparable: v2c },
     targets,
+    ...(vastu ? { vastu } : {}),
   };
 }
 
@@ -515,6 +535,7 @@ export function planBenchmarkMarkdown(r: PlanBenchmarkReport): string {
       return `| ${x.fixture_id} | ${x.shape} | ${v1} | ${sh(x.v1)} | ${x.v1.area_error_mean_pct ?? '-'} | ${v2} | ${sh(x.v2)} | ${x.v2.area_error_mean_pct ?? '-'} | ${x.v2.scores.join(', ') || '-'} | ${x.v2.runtime_ms ?? '-'} |`;
     }),
     '',
+    ...(r.vastu ? [vastuGroupMarkdown(r.vastu)] : []),
   ];
   return lines.join('\n');
 }

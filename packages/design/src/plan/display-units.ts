@@ -36,6 +36,17 @@ export function roomSize(wmm: number, dmm: number, units: SimpleUnits): string {
 /** Square millimetres in one square foot. */
 const MM2_PER_SQ_FT = 92_903.04;
 
+/**
+ * BF-050: an area as the option cards say it, square feet first when the person uses feet:
+ * "about 1,150 sq ft (107 m²)", or "about 107 m²" for a metric plan. Whole numbers, rounded.
+ */
+export function areaAbout(mm2: number, units: SimpleUnits): string {
+  const a = Math.max(0, mm2);
+  const sqm = Math.round(a / 1_000_000).toLocaleString('en-IN');
+  if (units === 'metric') return `about ${sqm} m²`;
+  return `about ${Math.round(a / MM2_PER_SQ_FT).toLocaleString('en-IN')} sq ft (${sqm} m²)`;
+}
+
 /** "174 sq ft" (whole square feet) or "16.2 sq m" (one decimal). */
 export function areaText(mm2: number, units: SimpleUnits): string {
   const a = Math.max(0, mm2);

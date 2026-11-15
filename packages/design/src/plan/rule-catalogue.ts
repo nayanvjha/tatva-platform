@@ -3,7 +3,9 @@ import { ROOM_MINIMUMS } from '../rules';
 import {
   DOOR_SOURCE,
   KITCHEN_FIGURES,
+  sourceLine,
   sourceRef,
+  WET_FIGURES,
   WET_RULE_BASES,
   DOOR_WIDTH,
   ROOM_TABLE_SOURCE,
@@ -407,12 +409,18 @@ const DRAFTS: Draft[] = [
     `Whether a kitchen layout fits with a usable counter of at least ${mm(KITCHEN_FIGURES.counter_run_min_mm.value)} mm.`,
     `The counter length is a Tatva guide for a sink, a hob and a preparation area. ${PLUMBER_POINTER}`,
   ),
-  wetEntry(
-    'PL-VENT-01',
-    'Whether a bathroom has a window or ventilator on an outside wall, or a shaft beside it.',
-    'Tatva holds this from the building code table it uses, so a bathroom without outside air is flagged for a professional to look at.',
-    WET_RULE_BASES.bath_outside_air.source_id,
-  ),
+  // BF-045: PL-VENT-01 names the presence clause when a bathroom has no outside opening, and
+  // HBC 7.4(1) when its outside openings are too small, so its source line is the finding's.
+  {
+    ...wetEntry(
+      'PL-VENT-01',
+      'Whether a bathroom has a window or ventilator on an outside wall, or a shaft beside it, and whether its outside openings add up to the code figure in size.',
+      'Tatva holds this from the building code table it uses, so a bathroom without outside air, or with outside openings smaller than the figure for a combined bath and WC, is flagged for a professional to look at.',
+      WET_RULE_BASES.bath_outside_air.source_id,
+    ),
+    source: `${sourceLine(WET_RULE_BASES.bath_outside_air)}; size: ${sourceLine(WET_FIGURES.bath_opening_min_mm2.basis)}`,
+    source_from: 'finding',
+  },
   wetEntry(
     'PL-VENT-02',
     'Whether a kitchen has a window on an outside wall.',
@@ -523,7 +531,11 @@ export function planRuleCatalogueTable(): string {
   const rows = PLAN_RULE_IDS.map((id) => {
     const e = PLAN_RULE_CATALOGUE[id]!;
     const src =
-      e.source_from === 'finding' ? 'The site rule row named on the finding' : cell(e.source);
+      e.source_from === 'finding'
+        ? e.source === null
+          ? 'The site rule row named on the finding'
+          : `${cell(e.source)} (the one that applies is named on the finding)`
+        : cell(e.source);
     return `| ${e.id} | ${cell(e.title)} | ${e.kind} | ${e.basis} | ${src} | ${e.verified ? 'Yes' : 'No'} |`;
   });
   return [

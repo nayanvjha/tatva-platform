@@ -2,7 +2,7 @@
 
 import type { PlanScene } from '@tatva/contracts';
 import { Download, FolderOpen } from 'lucide-react';
-import { useId, useRef, useState } from 'react';
+import { type RefObject, useId, useRef, useState } from 'react';
 import { importProject, downloadProject, readProjectFile } from './project-file';
 import { SAVE_COPY } from './SaveNotice';
 import styles from './studio.module.css';
@@ -21,18 +21,22 @@ const C = SAVE_COPY;
  * BF-080 item 10: "Open a project file". Takes `.tatva-project.json` and the older
  * `.tatva-plan.json`; checks size, then the contract, then each image's bytes, and keeps the
  * file as a new design. `asButton` shows a button that opens the file picker; otherwise the
- * labelled file field shows.
+ * labelled file field shows. BF-060: with `inputRef` the field is hidden and the caller (the
+ * project menu's "Open a project file") opens the picker through it.
  */
 export function OpenProjectFile({
   onOpened,
   asButton = false,
   label = C['menu.open_file'],
+  inputRef,
 }: {
   onOpened: (p: OpenedProject) => void;
   asButton?: boolean;
   label?: string;
+  inputRef?: RefObject<HTMLInputElement | null>;
 }) {
-  const input = useRef<HTMLInputElement>(null);
+  const own = useRef<HTMLInputElement>(null);
+  const input = inputRef ?? own;
   const errorId = useId();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -54,7 +58,7 @@ export function OpenProjectFile({
         accept=".json,application/json"
         aria-label={label}
         aria-describedby={error ? errorId : undefined}
-        hidden={asButton}
+        hidden={asButton || !!inputRef}
         onChange={(e) =>
           void (async () => {
             const f = e.target.files?.[0];
@@ -93,8 +97,8 @@ export function OpenProjectFile({
 }
 
 /**
- * BF-080 item 11: the two project entries. BF-060's project menu does not exist yet, so they sit
- * in the editor's Export dialog for now; BF-060 moves them into `ProjectMenu.tsx`.
+ * BF-080 item 11: the two project entries, in the Export dialog of the Advanced (PS-1) editor. In
+ * the simple workspace they are entries of the project menu instead (BF-060, `ProjectMenu.tsx`).
  */
 export function ProjectFileActions({
   planId,

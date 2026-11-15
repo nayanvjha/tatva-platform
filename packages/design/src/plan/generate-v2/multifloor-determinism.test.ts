@@ -47,6 +47,43 @@ describe('multi-floor determinism (DS-021 sub-task 6)', () => {
     expect(r1.ok && r2.ok && r1.seed === r2.seed).toBe(true);
   });
 
+  it.each(['follow', 'practical', 'off'] as const)(
+    'BF-192: Vastu %s on the ground floor is deterministic, with ten components at most',
+    (mode) => {
+      const brief: PlanBrief = {
+        ...base,
+        vastu: mode !== 'off',
+        ...(mode === 'practical' ? { vastu_mode: 'practical' as const } : {}),
+        floors: [fl(2, 2, 'closed', ['pooja']), fl(2, 2, 'none', ['balcony'])],
+      };
+      const a = JSON.stringify(
+        generatePlansMultiFloor({ brief, site: null }, undefined, { vastuEngine: 'v2' }),
+      );
+      const b = JSON.stringify(
+        generatePlansMultiFloor({ brief, site: null }, undefined, { vastuEngine: 'v2' }),
+      );
+      expect(a).toBe(b);
+      const r = JSON.parse(a) as {
+        ok: boolean;
+        variants?: {
+          components: { key: string }[];
+          vastu_summary?: string;
+          vastu: { note: string } | null;
+        }[];
+      };
+      if (!r.ok) return;
+      for (const v of r.variants!) {
+        expect(v.components.length).toBeLessThanOrEqual(10);
+        expect(v.components.some((c) => c.key === 'vastu')).toBe(mode !== 'off');
+        if (mode !== 'off') {
+          expect(v.vastu_summary).toBeTruthy();
+          expect(v.vastu?.note).toContain('Checked on the ground floor only.');
+        }
+      }
+    },
+    120_000,
+  );
+
   it('reports real stages per variant and floor, in order', () => {
     const seen: string[] = [];
     generatePlansMultiFloor(

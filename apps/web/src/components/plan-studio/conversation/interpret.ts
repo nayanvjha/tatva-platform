@@ -6,7 +6,13 @@ import {
   type RequirementQuote,
   type RequirementValueKey,
 } from '@tatva/contracts';
-import { emptyRequirements, readRequirementsByGrammar } from '@tatva/design';
+import {
+  emptyRequirements,
+  PREFERENCE_LABELS,
+  readRegenerate,
+  readRequirementsByGrammar,
+} from '@tatva/design';
+import { OPTIONS_COPY, fill } from '../options/copy';
 import { CONV_COPY, CONV_SUGGESTIONS } from './copy';
 
 /**
@@ -23,6 +29,12 @@ import { CONV_COPY, CONV_SUGGESTIONS } from './copy';
 export interface ConversationContext {
   /** What is known so far (empty requirements before the first sentence). */
   requirements: HomeRequirements;
+  /**
+   * BF-051: designs are on screen, so "show me another design", "a more affordable option" or
+   * "a design with a bigger living room" ask for new designs (`regenerate`) before the
+   * requirements reader reads them.
+   */
+  designs?: boolean;
 }
 
 export type Interpret = (text: string, context: ConversationContext) => Promise<InterpretResult>;
@@ -65,8 +77,34 @@ export function ruleInterpret(
   return Promise.resolve(ruleInterpretNow(text, context));
 }
 
+/**
+ * BF-051 (item 8): new designs in words, once designs exist. A `regenerate` (with an `add_lock`
+ * first for "keep the pooja room and show me others") is a `commands` result; "make the living
+ * room bigger" is an edit (BF-072), answered as not understood with one suggestion button.
+ */
+export function regenerateInterpret(text: string): InterpretResult | null {
+  const r = readRegenerate(text);
+  if (!r) return null;
+  if (r.kind === 'edit')
+    return { kind: 'not_understood', reader: 'rule', suggestions: [r.suggestion] };
+  const what = r.prefer.map((p) => PREFERENCE_LABELS[p].toLowerCase()).join(', ');
+  const parsed = InterpretResult.safeParse({
+    kind: 'commands',
+    reader: 'rule',
+    commands: r.calls,
+    summary: what
+      ? fill(OPTIONS_COPY['regen.summary'], { what })
+      : OPTIONS_COPY['regen.summary_plain'],
+  });
+  return parsed.success ? parsed.data : null;
+}
+
 /** The same read, without the promise (tests and the reply text). */
 export function ruleInterpretNow(text: string, context: ConversationContext): InterpretResult {
+  if (context.designs) {
+    const regen = regenerateInterpret(text);
+    if (regen) return regen;
+  }
   const before = context.requirements;
   const after = readRequirementsByGrammar(text, before).requirements;
   const changed: { field: RequirementField; quote: string }[] = [];

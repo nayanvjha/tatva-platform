@@ -10,11 +10,29 @@ import {
   provenance,
   rectSite,
   siteScreening,
+  VASTU_NO_DIRECTION_TEXT,
 } from '@tatva/design';
+import type * as Design from '@tatva/design';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+// BF-046: one test makes generateHome throw once; every other call is the real engine.
+const fail = vi.hoisted(() => ({ next: false }));
+vi.mock('@tatva/design', async (importOriginal) => {
+  const real = await importOriginal<typeof Design>();
+  return {
+    ...real,
+    generateHome: (...args: Parameters<typeof real.generateHome>) => {
+      if (fail.next) {
+        fail.next = false;
+        throw new Error('boom');
+      }
+      return real.generateHome(...args);
+    },
+  };
+});
 import { coverageLine, OPEN_SPACE_LABEL, OpenSpaceShape, openSpaceWords } from './canvas/OpenSpace';
 import { area } from './format';
 import {
@@ -22,11 +40,13 @@ import {
   CannotFitBlock,
   CHECKED_MORE,
   ENGINE_LABEL,
+  GENERATE_FAILED,
   RELAX_SHOWN,
   SCORE_NOTE,
   VASTU_NEEDS_FACING,
   VASTU_NOTE,
   VariantScore,
+  VASTU_CONFLICTS_HEADING,
 } from './BriefWizard';
 import { HONESTY_LABELS } from './honesty';
 
@@ -65,15 +85,53 @@ describe('generator v2 layout card', () => {
   it('with Vastu on and facing known, a separate line with the list and the preference note', () => {
     const v = firstVariant({ ...brief, vastu: true, facing: 'east' });
     const html = renderToStaticMarkup(<VariantScore variant={v} vastuAsked />);
-    expect(html).toContain(`Vastu preferences: ${v.vastu!.met} of ${v.vastu!.of} met.`);
+    // BF-192: the option's own sentence and plan label replace "N of M met".
+    expect(v.vastu_summary).toBeTruthy();
+    expect(html).toContain(`${v.vastu_summary} ${v.vastu!.label}.`);
+    expect(html).not.toContain('of 3 met');
     expect(html).toContain(VASTU_NOTE);
     expect(html).toContain('Kitchen in the south-east part of the home');
+    expect(html).not.toMatch(/100%|compliant|violation|\bmust\b/i);
   });
 
-  it('with Vastu on and facing unknown, it asks for the facing', () => {
+  it('BF-192: conflicts are listed under their heading with the alternatives and their cost', () => {
+    const v = firstVariant({ ...brief, vastu: true, facing: 'east' });
+    const conflicted = {
+      ...v,
+      vastu_conflicts: [
+        {
+          rule_id: 'VR-ROOM-07',
+          wanted: 'Pooja room in the north-east',
+          kept: 'it in the east',
+          reason_code: 'size_loss' as const,
+          reason_text: 'the layouts with it in the north-east gave up more elsewhere',
+          text: 'Pooja room in the north-east. We kept it in the east because the layouts with it in the north-east gave up more elsewhere.',
+          alternatives: [
+            {
+              label: 'Move the pooja room to the north-east',
+              cost: 'the living room gets 8 sq ft smaller',
+            },
+          ],
+        },
+      ],
+    };
+    const html = renderToStaticMarkup(<VariantScore variant={conflicted} vastuAsked />);
+    expect(html).toContain(VASTU_CONFLICTS_HEADING);
+    expect(html).toContain('We kept it in the east because');
+    expect(html).toContain(
+      'Move the pooja room to the north-east: the living room gets 8 sq ft smaller.',
+    );
+  });
+
+  it('with Vastu on and facing unknown, it says Tatva does not know the direction (BF-191 text)', () => {
     const v = firstVariant({ ...brief, vastu: true, facing: null });
     const html = renderToStaticMarkup(<VariantScore variant={v} vastuAsked />);
-    expect(html).toContain(VASTU_NEEDS_FACING);
+    expect(html).toContain(VASTU_NO_DIRECTION_TEXT);
+    // Without any summary (an older variant) the wizard still asks for the facing.
+    const old = { ...v, vastu_summary: undefined };
+    expect(renderToStaticMarkup(<VariantScore variant={old} vastuAsked />)).toContain(
+      VASTU_NEEDS_FACING,
+    );
   });
 
   it('labels the engine as rule based, never AI generated', () => {
@@ -97,39 +155,57 @@ describe('brief wizard engine choice', () => {
     act(() => b.click());
   };
 
-  it('offers "Try the new layout engine" and shows scored cards with real stages', () => {
+  const mount = (props: Partial<Parameters<typeof BriefWizard>[0]> = {}) => {
     (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
     host = document.createElement('div');
     document.body.append(host);
     root = createRoot(host);
-    act(() => root!.render(<BriefWizard onCancel={() => {}} onDone={() => {}} />));
+    act(() => root!.render(<BriefWizard onCancel={() => {}} onDone={() => {}} {...props} />));
     for (let i = 0; i < 5; i++) click('Next'); // DS-044: Describe comes first
-    const box = [...host.querySelectorAll('label')].find((l) =>
-      l.textContent?.includes('Try the new layout engine'),
-    )!;
-    const input = box.querySelector('input')!;
-    expect(input.checked).toBe(false);
-    act(() => input.click());
+    return host;
+  };
+
+  it('uses v2 by default with no engine checkbox, and shows scored cards with real stages (BF-046)', () => {
+    const h = mount();
+    expect(h.querySelector('input[type="checkbox"]')).toBeNull();
+    expect(h.textContent).not.toContain('Try the new layout engine');
     click('Generate layouts');
-    expect(host.textContent).toContain('Scoring the layout (layout A)');
-    expect(host.textContent).toContain(ENGINE_LABEL);
-    expect(host.textContent).toMatch(/Score \d+ out of 100/);
-    expect(host.textContent).not.toMatch(/\d+%/);
+    expect(h.textContent).toContain('Scoring the layout (layout A)');
+    expect(h.textContent).toContain(ENGINE_LABEL);
+    expect(h.textContent).toMatch(/Score \d+ out of 100/);
+    expect(h.textContent).not.toMatch(/\d+%/);
   });
 
-  it('uses v2 by default when the switch is on', () => {
-    (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
-    host = document.createElement('div');
-    document.body.append(host);
-    root = createRoot(host);
-    act(() =>
-      root!.render(<BriefWizard onCancel={() => {}} onDone={() => {}} defaultEngine="v2" />),
-    );
-    for (let i = 0; i < 5; i++) click('Next'); // DS-044: Describe comes first
-    const box = [...host.querySelectorAll('label')].find((l) =>
-      l.textContent?.includes('Use the new layout engine'),
-    )!;
-    expect(box.querySelector('input')!.checked).toBe(true);
+  it('Advanced mode offers "Use the simpler layout engine", which reruns v1, and a link back', () => {
+    const h = mount({ mode: 'advanced' });
+    click('Generate layouts');
+    click('Use the simpler layout engine');
+    // v1 through generateHome: the same self-check, no scores.
+    expect(h.textContent).not.toMatch(/Score \d+ out of 100/);
+    expect(document.activeElement?.textContent).toBe('Your layouts');
+    click('Use the standard layout engine');
+    expect(h.textContent).toMatch(/Score \d+ out of 100/);
+  });
+
+  it('Simple mode shows no engine choice, no engine words and no scores (BF-046)', () => {
+    const h = mount({ mode: 'simple' });
+    expect(h.querySelector('input[type="checkbox"]')).toBeNull();
+    expect(h.textContent).not.toMatch(/engine/i);
+    click('Generate layouts');
+    expect(h.textContent).not.toMatch(/engine/i);
+    expect(h.textContent).not.toMatch(/Score \d+ out of 100/);
+    expect(h.textContent).toContain(HONESTY_LABELS.layout);
+    expect(h.textContent).not.toContain('Tatva layout engine (rule based, no AI)');
+  });
+
+  it('when generateHome throws, the step says so, keeps the brief and offers Try again', () => {
+    const h = mount();
+    fail.next = true;
+    click('Generate layouts');
+    expect(h.textContent).toContain(GENERATE_FAILED);
+    click('Try again');
+    expect(h.textContent).not.toContain(GENERATE_FAILED);
+    expect(h.textContent).toContain(ENGINE_LABEL);
   });
 });
 
@@ -252,7 +328,7 @@ describe('the wizard generates through generateHome (BF-043)', () => {
     // its minimum, so generateHome refuses with the reason and the changes that pass the precheck.
     const h = mountWizard('v1');
     expect(h.textContent).toContain('Every layout Tatva tried left a room below its minimum size.');
-    expect(h.textContent).toContain('Use the new layout engine');
+    expect(h.textContent).toContain('Use the standard layout engine');
     const items = h.querySelectorAll('[aria-label="Changes that would fit"] li');
     expect(items.length).toBeGreaterThan(0);
     expect(items.length).toBeLessThanOrEqual(RELAX_SHOWN);

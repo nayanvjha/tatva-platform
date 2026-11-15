@@ -71,11 +71,72 @@ const BF044_ELDERS_HASHES: Readonly<Record<string, string>> = Object.freeze({
   'r16-4bhk-large': '7b01cf88',
 });
 
+/**
+ * BF-045 (D-BF-0451): the ventilator is 600 by 500 mm (was 600 by 450), so every no-site fixture
+ * with a layout changed its hash on purpose; the refusals hold. No score or metric reads the size.
+ */
+const BF045_VENTILATOR_HASHES: Readonly<Record<string, string>> = Object.freeze({
+  'r01-1bhk-small': 'a99d521',
+  'r02-1bhk-open': '5fe265eb',
+  'r03-2bhk-default': 'a4890183',
+  'r04-2bhk-vastu-n': '154dd522',
+  'r05-2bhk-elders': '5d42e555',
+  'r06-2bhk-wide': '49ec3ff',
+  'r07-2bhk-narrow': 'a2cde415',
+  'r08-3bhk-default': '93370d63',
+  'r09-3bhk-vastu-e': '72b56f15',
+  'r10-3bhk-wfh': '6984e5',
+  'r11-3bhk-large': 'b1c96f44',
+  'r12-3bhk-open-vastu-w': 'c876892b',
+  'r13-4bhk': '2f176940',
+  'r14-4bhk-family': 'cb4fe122',
+  'r15-4bhk-vastu-s': 'b470d576',
+  'r16-4bhk-large': 'f47c4222',
+  'r17-1bhk-vastu-s': '99894b1e',
+  'r18-2bhk-foyer-w': 'c8a18028',
+  'r19-3bhk-children-n': '63ebbe35',
+  'r20-2bhk-house': '57f9e604',
+});
+
+/**
+ * BF-192 (D-BF-1920, D-BF-1924): Vastu followed is now a weighted goal with Vastu-led seeds, and
+ * the seed leaves the Vastu switch out, so every no-site fixture with Vastu on changed on purpose.
+ * Fixtures with Vastu off hold (byte-identical).
+ */
+const BF192_VASTU_HASHES: Readonly<Record<string, string>> = Object.freeze({
+  'r04-2bhk-vastu-n': '7d7050a9',
+  'r09-3bhk-vastu-e': '2ca74b24',
+  'r12-3bhk-open-vastu-w': '420b595d',
+  'r15-4bhk-vastu-s': '2b9d0d5b',
+  'r17-1bhk-vastu-s': 'c4879991',
+});
+
 describe('no-site output is byte-identical after BF-042', () => {
   it.each(fixtures.filter((f) => !f.site).map((f) => [f.id]))('%s', (id) => {
     expect(NO_SITE_HASH_BEFORE_BF042[id]).toBeDefined();
     const r = runPlanBenchmark({ only: [id], repeat: false }).results[0]!;
-    expect(r.v2.output_hash).toBe(BF044_ELDERS_HASHES[id] ?? NO_SITE_HASH_BEFORE_BF042[id]);
+    expect(r.v2.output_hash).toBe(
+      BF192_VASTU_HASHES[id] ??
+        BF045_VENTILATOR_HASHES[id] ??
+        BF044_ELDERS_HASHES[id] ??
+        NO_SITE_HASH_BEFORE_BF042[id],
+    );
+  });
+  it('BF-045 changed every no-site fixture with a layout, and no refusal', () => {
+    expect(Object.keys(BF045_VENTILATOR_HASHES).sort()).toEqual(
+      fixtures
+        .filter((f) => !f.site && !f.expect_refusal)
+        .map((f) => f.id)
+        .sort(),
+    );
+  });
+  it('BF-192 changed only the no-site fixtures with Vastu on', () => {
+    expect(Object.keys(BF192_VASTU_HASHES).sort()).toEqual(
+      fixtures
+        .filter((f) => !f.site && f.brief.vastu)
+        .map((f) => f.id)
+        .sort(),
+    );
   });
   it('BF-044 changed only the fixtures with elders at home', () => {
     expect(Object.keys(BF044_ELDERS_HASHES).sort()).toEqual(

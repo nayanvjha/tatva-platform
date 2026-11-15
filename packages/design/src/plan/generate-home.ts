@@ -16,6 +16,7 @@ import {
   relaxSuggestions,
   scaleSiteToArea,
 } from './cannot-fit';
+import type { Point } from '../geometry';
 import { EXTERIOR_WALL_MM } from './model';
 import { feet, PARKING_SIZE_NOTE, parkingCarsOf, parkingClearWidth, ROOM_TABLE } from './india';
 import {
@@ -44,7 +45,10 @@ import {
   minFrameWidth,
   buildProgramme,
   PORCH_NEEDS_RECTANGLE,
+  KEPT_OUTLINE_OVER_CAP,
+  KEPT_OUTLINE_UNUSABLE,
   singleFloorBrief,
+  SMALLER_HOME_TOO_SMALL,
   TOO_LONG,
 } from './generate-v2';
 import {
@@ -65,6 +69,10 @@ import {
 import { checkBriefOnSite, generatePlansOnSite, NON_RECTANGLE_ENVELOPE } from './site-checks';
 import { allowedFootprint } from './site-limits';
 import { validatePlan } from './validate';
+import type { VastuConflict } from './vastu/conflicts';
+import { generationVastuMode } from './vastu/mode';
+import type { VastuEngineVersion } from './vastu/types';
+import { VASTU_MODE_OFF_TEXT } from './vastu/words';
 
 /**
  * `generateHome` (BF-043, `09` section 4): the one entry point for every layout Tatva offers.
@@ -77,8 +85,9 @@ import { validatePlan } from './validate';
  */
 
 /** The generator version written on every option (D-BF-0432). Bump it when output changes
- * (BF-044: 2.2.0, the car porch and the elders' bedroom). */
-export const PLAN_GENERATOR_VERSION = '2.2.0';
+ * (BF-044: 2.2.0, the car porch and the elders' bedroom; BF-045: 2.2.1, the 600 by 500 mm
+ * ventilator). */
+export const PLAN_GENERATOR_VERSION = '2.2.1';
 
 export type GeneratorEngine = 'v1' | 'v2' | 'v2-mf';
 
@@ -101,6 +110,11 @@ export interface HomeOption {
   components: { key: string; label: string; value: number; weight: number }[];
   reasons: Reason[];
   vastu: GeneratedVariantV2['vastu'];
+  /** BF-192: Vastu preferences not met, as choices (follow or practical; at most three). */
+  vastu_conflicts?: VastuConflict[];
+  /** BF-192: one plain sentence about the Vastu rooms; with Vastu off, BF-191's
+   * `VASTU_MODE_OFF_TEXT`. v1 options carry none. */
+  vastu_summary?: string;
   metrics: GeneratedVariantV2['metrics'] | GeneratedVariantMF['metrics'] | null;
   /** Multi-floor only: the stair core and the floors. */
   core?: GeneratedVariantMF['core'];
@@ -162,6 +176,25 @@ export interface GenerateHomeOptions {
   strict?: boolean;
   /** Production: told about a self-check failure or an engine exception (never the brief). */
   onBug?: (message: string) => void;
+  /** BF-192: `PLAN_VASTU_ENGINE` (default `v1` until BF-180, D-BF-1917). */
+  vastuEngine?: VastuEngineVersion;
+  /** BF-192 tuning only (the benchmark's weight runs, D-BF-1921): other mode weights. */
+  vastuWeights?: Partial<Record<'follow' | 'practical', number>>;
+  /** BF-051: another repeatable set (v2 and multi-floor; v1 has no search to vary). */
+  variation?: number;
+  /** BF-051: the outer walls to keep, world mm (v2 and multi-floor). */
+  keepOutline?: readonly Point[] | null;
+  /** BF-051: a footprint cap, outer area in mm² (v2 and multi-floor; `lower_cost`). */
+  footprintCapMm2?: number | null;
+}
+
+/** BF-051: the regenerate options as the engines take them (only those set). */
+function regenerateOptions(o: GenerateHomeOptions) {
+  return {
+    ...(o.variation ? { variation: o.variation } : {}),
+    ...(o.keepOutline ? { keepOutline: o.keepOutline } : {}),
+    ...(o.footprintCapMm2 ? { footprintCapMm2: o.footprintCapMm2 } : {}),
+  };
 }
 
 const ENGINE_ERROR_REASON = 'Tatva could not make layouts for this brief; nothing was changed.';
@@ -318,6 +351,24 @@ const has = (s: string) => (r: string) => r.includes(s);
 /** One table, tested path by path (`generate-home.test.ts`). Order matters: first match wins. */
 export const REFUSAL_TABLE: readonly RefusalRow[] = [
   { path: 'time limit', match: (r) => r === TOO_LONG, cause: 'too_long', numbers: () => ({}) },
+  {
+    path: 'BF-051: the smaller-home cap leaves too little room (no site)',
+    match: (r) => r === SMALLER_HOME_TOO_SMALL,
+    cause: 'too_small',
+    numbers: (c) => ({ ...areaNumbers(c) }),
+  },
+  {
+    path: 'BF-051: kept outside walls over the plot cap',
+    match: (r) => r === KEPT_OUTLINE_OVER_CAP,
+    cause: 'rule_cap',
+    numbers: (c) => ({ ...areaNumbers(c) }),
+  },
+  {
+    path: 'BF-051: kept outside walls do not make one usable outline',
+    match: (r) => r === KEPT_OUTLINE_UNUSABLE,
+    cause: 'shape_unsupported',
+    numbers: () => ({}),
+  },
   {
     path: 'v2: car porch on a buildable area that is not a rectangle',
     match: (r) => r === PORCH_NEEDS_RECTANGLE,
@@ -610,6 +661,7 @@ function toOption(
   v: GeneratedVariant | GeneratedVariantV2 | GeneratedVariantMF,
   stamp: GeneratorStamp,
   soft: PlanFinding[],
+  brief: PlanBrief,
 ): HomeOption {
   const scene = stampScene(v.scene, stamp);
   const variant = { ...v, scene };
@@ -637,6 +689,13 @@ function toOption(
     components: v.components,
     reasons: v.reasons,
     vastu: v.vastu,
+    // BF-192: off (and a skipped question, SD-26 fallback A) says so; on, the engine's fields.
+    ...(generationVastuMode(brief) === 'off'
+      ? { vastu_summary: VASTU_MODE_OFF_TEXT }
+      : {
+          ...(v.vastu_conflicts ? { vastu_conflicts: v.vastu_conflicts } : {}),
+          ...(v.vastu_summary ? { vastu_summary: v.vastu_summary } : {}),
+        }),
     metrics: v.metrics,
     ...('core' in v ? { core: v.core, floors: v.floors } : {}),
     stamp,
@@ -783,6 +842,9 @@ export function generateHome(
     if (engine === 'v2-mf')
       res = generatePlansMultiFloor({ brief: one, site: ctx.site }, onStage, {
         ...(options.overTime ? { overTime: options.overTime } : {}),
+        ...(options.vastuEngine ? { vastuEngine: options.vastuEngine } : {}),
+        ...(options.vastuWeights ? { vastuWeights: options.vastuWeights } : {}),
+        ...regenerateOptions(options),
         isHard: isHardFinding,
         onRemoved,
       });
@@ -792,6 +854,9 @@ export function generateHome(
       res = generatePlansV2({ brief: one, site: ctx.site }, onStage, {
         ...(options.overTime ? { overTime: options.overTime } : {}),
         ...(options.budget ? { budget: options.budget } : {}),
+        ...(options.vastuEngine ? { vastuEngine: options.vastuEngine } : {}),
+        ...(options.vastuWeights ? { vastuWeights: options.vastuWeights } : {}),
+        ...regenerateOptions(options),
         isHard: isHardFinding,
         onRemoved,
       });
@@ -828,7 +893,7 @@ export function generateHome(
       onRemoved(ids);
       continue;
     }
-    options_.push(toOption(v, stamp, findings));
+    options_.push(toOption(v, stamp, findings, one));
   }
   if (!options_.length) {
     const area = areaNumbers(ctx);

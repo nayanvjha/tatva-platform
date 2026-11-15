@@ -804,6 +804,76 @@ describe('DS-019 generator v2 fields (0.63.0)', () => {
     expect(GeneratePlanRequest.safeParse({ brief }).success).toBe(true);
   });
 
+  it('BF-192 (0.83.0): Vastu mode on the brief, the vastu component, conflicts and summary', () => {
+    expect(PlanBrief.safeParse({ ...brief, vastu: true, vastu_mode: 'practical' }).success).toBe(
+      true,
+    );
+    expect(PlanBrief.safeParse({ ...brief, vastu: true, vastu_mode: 'unknown' }).success).toBe(
+      false,
+    );
+    const conflict = {
+      rule_id: 'VR-ROOM-07',
+      wanted: 'Pooja room in the north-east',
+      kept: 'it in the east',
+      reason_code: 'hard_check:RM-02',
+      reason_text:
+        'a layout with it in the north-east would leave a room below the smallest allowed size',
+      text: 'Pooja room in the north-east. We kept it in the east because a layout with it in the north-east would leave a room below the smallest allowed size.',
+      alternatives: [
+        {
+          label: 'Move the pooja room to the north-east',
+          cost: 'the living room gets 8 sq ft smaller',
+        },
+      ],
+    };
+    const v = {
+      key: 'A',
+      title: 'x',
+      scene,
+      findings: [],
+      engine: 'v2',
+      score: 80,
+      components: Array.from({ length: 10 }, (_, i) => ({
+        key: i === 9 ? 'vastu' : 'daylight',
+        label: 'x',
+        value: 50,
+        weight: 10,
+      })),
+      vastu: {
+        met: 2,
+        of: 3,
+        items: [],
+        note: 'A preference, not a building rule.',
+        label: 'Alternative suggested',
+        mode: 'follow',
+      },
+      vastu_conflicts: [conflict],
+      vastu_summary: 'Kitchen in the south-east. Pooja room is in the east, not the north-east.',
+    };
+    expect(PlanVariant.safeParse(v).success).toBe(true);
+    for (const reason_code of ['lock:lk1', 'size_loss', 'no_space'])
+      expect(
+        PlanVariant.safeParse({ ...v, vastu_conflicts: [{ ...conflict, reason_code }] }).success,
+      ).toBe(true);
+    expect(
+      PlanVariant.safeParse({ ...v, vastu_conflicts: [{ ...conflict, reason_code: 'because' }] })
+        .success,
+    ).toBe(false);
+    expect(PlanVariant.safeParse({ ...v, vastu_conflicts: Array(4).fill(conflict) }).success).toBe(
+      false,
+    );
+    expect(
+      PlanVariant.safeParse({
+        ...v,
+        vastu_conflicts: [{ ...conflict, alternatives: Array(3).fill(conflict.alternatives[0]) }],
+      }).success,
+    ).toBe(false);
+    expect(
+      PlanVariant.safeParse({ ...v, components: [...v.components, v.components[0]] }).success,
+    ).toBe(false);
+    expect(PlanVariant.safeParse({ ...v, vastu: { ...v.vastu, mode: 'off' } }).success).toBe(false);
+  });
+
   it('a v1 variant (no score fields) still parses', () => {
     expect(PlanVariant.safeParse({ key: 'A', title: 'x', scene, findings: [] }).success).toBe(true);
   });

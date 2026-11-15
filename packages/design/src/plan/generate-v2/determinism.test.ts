@@ -75,4 +75,27 @@ describe('generator v2 determinism and purity (DS-019 sub-task 2)', () => {
       expect(src, f).not.toMatch(/^(export )?var /m);
     }
   });
+
+  it.each(['follow', 'practical'] as const)(
+    'BF-192: Vastu %s gives byte-identical output, and the same seed as off',
+    (mode) => {
+      const b = {
+        ...brief,
+        facing: 'south' as const,
+        vastu: true,
+        ...(mode === 'practical' ? { vastu_mode: 'practical' as const } : {}),
+      };
+      const a1 = JSON.stringify(
+        generatePlansV2({ brief: b, site: null }, undefined, { vastuEngine: 'v2' }),
+      );
+      const a2 = JSON.stringify(
+        generatePlansV2({ brief: b, site: null }, undefined, { vastuEngine: 'v2' }),
+      );
+      expect(a1).toBe(a2);
+      expect(seedFor({ brief: b, site: null })).toBe(
+        seedFor({ brief: { ...brief, facing: 'south', vastu: false }, site: null }),
+      );
+    },
+    120_000,
+  );
 });

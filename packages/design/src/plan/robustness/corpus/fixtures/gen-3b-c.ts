@@ -27,6 +27,11 @@ export default fixture({
       bed3: 10_395_000,
     },
     findings: [
+      // BF-045: the frozen 600 by 450 mm ventilators (0.27 m²) are under the HBC 7.4(1) figure.
+      'PL-VENT-01',
+      'PL-VENT-01',
+      'PL-VENT-01',
+
       'PL-DOOR-01',
       'PL-DOOR-01',
       'PL-MEAS-01',

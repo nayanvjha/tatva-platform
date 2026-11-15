@@ -23,6 +23,14 @@ import type { Programme, ProgrammeRoom } from './programme';
 import { mulberry32, shuffled } from './rng';
 import { type LayoutStats, pairKey, type RoomStat, type ScoreResult, scoreLayout } from './score';
 import { vastuFromPoints, type VastuScore } from './vastu-score';
+import {
+  measureFromLegacy,
+  measureOnGrid,
+  vastuComponent,
+  type VastuGoal,
+  type VastuMeasure,
+} from './vastu-goal';
+import { VASTU_SEED_SHARE } from '../vastu/mode';
 import { type Frame, type StrategyKey, toWorld, zoneRooms } from './zoning';
 
 /**
@@ -35,6 +43,8 @@ import { type Frame, type StrategyKey, toWorld, zoneRooms } from './zoning';
  * become polygons. The search is bounded: a fixed number of layouts per strategy
  * (`SEARCH_BUDGET`, a tuning value, D-DS-161), sampled from a seeded generator, scored, and
  * ranked by score, then the Vastu tie-break when asked for, then the lowest candidate index.
+ * BF-192: in follow or practical mode the score includes the Vastu component (weight 25 or 10),
+ * and follow mode starts each strategy with Vastu-led samples.
  */
 
 export const SEARCH_BUDGET = 360;
@@ -77,6 +87,8 @@ export interface LayoutCtx {
   /** BF-044: the floor before a fixed cell was carved out of `frame` (the car porch): outside
    * walls are measured against it, so a wall shared with the porch is not counted as outside. */
   outerPoly?: Point[];
+  /** BF-192: Vastu as a goal (follow or practical); absent when off, so the search is unchanged. */
+  vastuGoal?: VastuGoal | null;
 }
 
 export interface Candidate {
@@ -93,6 +105,8 @@ export interface Candidate {
   rank?: number;
   /** DS-052: 1 when every kitchen fits a parallel, L, U or island layout (by size), else 0. */
   kitchenFit: number;
+  /** BF-192: the Vastu measure when Vastu is a goal and a rule could be evaluated. */
+  vastuMeasure?: VastuMeasure | null;
 }
 
 /**
@@ -380,6 +394,9 @@ export interface Params {
   split: number;
   /** Move a band cut onto a corner of the envelope (a stepped or angled plot), when one is near. */
   align: boolean;
+  /** BF-192 (follow mode, the first quarter of the budget): Vastu rooms are moved to the end of
+   * their band nearest their accepted zone before slicing. Absent otherwise. */
+  lead?: true;
 }
 
 const DEPTH_F = [1, 0.85, 1.15, 0.75, 1.3];
@@ -430,6 +447,60 @@ function eldersBeside(ctx: LayoutCtx, list: ProgrammeRoom[]): ProgrammeRoom[] {
   const out = [...list];
   const [bath] = out.splice(b, 1);
   out.splice(out.indexOf(list[e]!) + 1, 0, bath!);
+  return out;
+}
+
+/**
+ * BF-192 Vastu-led seeds (D-BF-1922): with `q.lead`, each room named by an active rule moves to
+ * the end of its band (or column) nearest the zone it would like, before slicing. Other rooms keep
+ * their order. Without `q.lead` the list is returned as it is.
+ */
+function lead(
+  ctx: LayoutCtx,
+  q: Params,
+  list: ProgrammeRoom[],
+  axis: 'x' | 'y' = 'x',
+): ProgrammeRoom[] {
+  const targets = ctx.vastuGoal?.lead;
+  if (!q.lead || !targets?.size || list.length < 2) return list;
+  const mid = axis === 'x' ? ctx.frame.W / 2 : ctx.frame.D / 2;
+  const side = (r: ProgrammeRoom) => {
+    const t = targets.get(r.id);
+    if (!t) return 1;
+    return (axis === 'x' ? t.x : t.y) < mid ? 0 : 2;
+  };
+  return [...list]
+    .map((r, i) => ({ r, i }))
+    .sort((a, b) => side(a.r) - side(b.r) || a.i - b.i)
+    .map((x) => x.r);
+}
+
+/**
+ * BF-192 Vastu-led seeds, before slicing: with `q.lead`, a room named by an active rule moves to
+ * the band (front to back) holding the depth of the zone it would like; `cuts` are the depths
+ * between bands as shares of the frame's depth. Rooms attached to another room move with it (they
+ * are never in a band). Without `q.lead` the bands are returned as they are.
+ */
+function leadBands(
+  ctx: LayoutCtx,
+  q: Params,
+  bands: ProgrammeRoom[][],
+  cuts: readonly number[],
+): ProgrammeRoom[][] {
+  const targets = ctx.vastuGoal?.lead;
+  if (!q.lead || !targets?.size) return bands;
+  const out = bands.map((b) => [...b]);
+  for (const [id, t] of targets) {
+    const from = out.findIndex((b) => b.some((r) => r.id === id));
+    if (from < 0) continue;
+    const share = t.y / Math.max(1, ctx.frame.D);
+    let to = cuts.findIndex((c) => share < c);
+    if (to < 0) to = cuts.length;
+    if (to === from) continue;
+    const i = out[from]!.findIndex((r) => r.id === id);
+    const [room] = out[from]!.splice(i, 1);
+    out[to]!.push(room!);
+  }
   return out;
 }
 
@@ -490,14 +561,20 @@ function withNarrowBack(ctx: LayoutCtx, fn: (w: number) => Built | null): Built 
 
 function buildAWith(ctx: LayoutCtx, q: Params, backWidth: number): Built | null {
   const f = ctx.frame;
-  const z = zoneRooms(ctx.p, 'A');
+  const z0 = zoneRooms(ctx.p, 'A');
+  const [lf, lm, lb] = leadBands(ctx, q, [z0.front, z0.middle, z0.back], [1 / 3, 2 / 3]);
+  const z = { front: lf!, middle: lm!, back: lb! };
   const sp = spill(ctx, z.back, backWidth);
   // BF-044: beside a car porch, a front band too wide sends its dining area behind the living.
   const frontA = [...z.front];
   const moveA = porchCrowded(ctx, frontA);
-  const middle = order(baseMiddle([...z.middle, ...sp.moved, ...moveA]), q.orderSeed, 2);
-  const front = order(baseFront(frontA), q.orderSeed, 1);
-  const back = eldersBeside(ctx, order(baseBack(sp.kept), q.orderSeed, 3));
+  const middle = lead(
+    ctx,
+    q,
+    order(baseMiddle([...z.middle, ...sp.moved, ...moveA]), q.orderSeed, 2),
+  );
+  const front = lead(ctx, q, order(baseFront(frontA), q.orderSeed, 1));
+  const back = eldersBeside(ctx, lead(ctx, q, order(baseBack(sp.kept), q.orderSeed, 3)));
   const dem = (l: ProgrammeRoom[]) => l.reduce((s, r) => s + need(ctx, r), 0);
   const minM = sp.moved.some((r) => r.habitable) ? 3_000 : 1_800;
   const depths = slice(
@@ -591,7 +668,9 @@ function buildB(ctx: LayoutCtx, q: Params): Built | null {
 
 function buildBWith(ctx: LayoutCtx, q: Params, backWidth: number): Built | null {
   const f = ctx.frame;
-  const z = zoneRooms(ctx.p, 'B');
+  const z0 = zoneRooms(ctx.p, 'B');
+  const [bf, bb] = leadBands(ctx, q, [z0.front, z0.back], [1 / 2]);
+  const z = { front: bf!, back: bb! };
   const spB = spill(ctx, z.back, backWidth);
   const frontList = [...z.front, ...spB.moved];
   const backList = [...spB.kept];
@@ -604,8 +683,8 @@ function buildBWith(ctx: LayoutCtx, q: Params, backWidth: number): Built | null 
     if (i >= 0) backList.push(...frontList.splice(i, 1));
   }
   if (width(frontList) > fw) return null;
-  const front = order(baseFront(frontList), q.orderSeed, 1);
-  const back = eldersBeside(ctx, order(baseBack(backList), q.orderSeed, 3));
+  const front = lead(ctx, q, order(baseFront(frontList), q.orderSeed, 1));
+  const back = eldersBeside(ctx, lead(ctx, q, order(baseBack(backList), q.orderSeed, 3)));
   const dem = (l: ProgrammeRoom[]) => l.reduce((s, r) => s + need(ctx, r), 0);
   const minF = 3_000;
   const depths = slice(f.D - P, [dem(front) * q.depthF, dem(back)], [minF, 3_000]);
@@ -645,9 +724,10 @@ function buildBWith(ctx: LayoutCtx, q: Params, backWidth: number): Built | null 
 /** Strategy C: front (public with kitchen) and a corridor from front to back with rooms off it. */
 function buildC(ctx: LayoutCtx, q: Params): Built | null {
   const f = ctx.frame;
-  const z = zoneRooms(ctx.p, 'C');
-  const frontList = [...z.front];
-  const restList = [...z.back];
+  const z0 = zoneRooms(ctx.p, 'C');
+  const [cf, cb] = leadBands(ctx, q, [z0.front, z0.back], [1 / 3]);
+  const frontList = [...cf!];
+  const restList = [...cb!];
   // A front band too wide sends its kitchen to the corridor.
   if (frontList.reduce((s, r) => s + minW(ctx, r), 0) > frontWidth(ctx)) {
     const i = frontList.findIndex((r) => r.key === 'kitchen');
@@ -655,8 +735,8 @@ function buildC(ctx: LayoutCtx, q: Params): Built | null {
   }
   // BF-044: beside a car porch, then its dining area too.
   restList.unshift(...porchCrowded(ctx, frontList));
-  const front = order(baseFront(frontList), q.orderSeed, 1);
-  const rest = eldersBeside(ctx, order(baseBack(restList), q.orderSeed, 3));
+  const front = lead(ctx, q, order(baseFront(frontList), q.orderSeed, 1));
+  const rest = eldersBeside(ctx, lead(ctx, q, order(baseBack(restList), q.orderSeed, 3), 'y'));
   const dem = (l: ProgrammeRoom[]) => l.reduce((s, r) => s + need(ctx, r), 0);
   const depths = slice(f.D, [dem(front) * q.depthF, dem(rest)], [3_000, 3_000]);
   if (!depths) return null;
@@ -970,6 +1050,30 @@ function evaluate(
       vastuPrefs,
     );
   }
+  // BF-192: Vastu as a weighted goal in the ranking score (follow or practical). An error in the
+  // measure drops only the Vastu component for this candidate (spec section 14).
+  let vastuMeasure: VastuMeasure | null = null;
+  let ranked = quick;
+  const goal = ctx.vastuGoal;
+  if (goal) {
+    try {
+      vastuMeasure =
+        goal.engine === 'v1'
+          ? measureFromLegacy(vastu)
+          : measureOnGrid(
+              goal,
+              ctx.p.rooms.map((r) => ({
+                id: r.id,
+                type: r.type,
+                polys: byRoom.get(r.id)!.map((c) => c.poly.map((pt) => toWorld(ctx.frame, pt))),
+              })),
+            );
+    } catch {
+      vastuMeasure = null;
+    }
+    if (vastuMeasure)
+      ranked = scoreLayout(ctx.p, ctx.adj, stats, false, vastuComponent(goal, vastuMeasure));
+  }
   const cand: Candidate = {
     strategy,
     index,
@@ -978,11 +1082,12 @@ function evaluate(
     passageRects,
     access,
     stats,
-    quick,
+    quick: ranked,
     vastu,
     kitchenFit: kitchenFitOf(ctx.p, cells),
+    ...(goal ? { vastuMeasure } : {}),
   };
-  if (ctx.bias) cand.rank = quick.score + ctx.bias(cells);
+  if (ctx.bias) cand.rank = ranked.score + ctx.bias(cells);
   return cand;
 }
 
@@ -1019,10 +1124,17 @@ export function searchStrategy(
   let evaluated = 0;
   let attempts = 0;
   const maxAttempts = budget * 3;
+  // BF-192 (D-BF-1922): in follow mode the first quarter of the evaluated samples are Vastu-led.
+  // The sample count and the seeded randomness are unchanged.
+  const leadCount =
+    ctx.vastuGoal?.mode === 'follow' && ctx.vastuGoal.lead.size
+      ? Math.floor(budget * VASTU_SEED_SHARE)
+      : 0;
   while (evaluated < budget && attempts < maxAttempts) {
     attempts++;
     if (attempts % 16 === 0 && overTime()) return { ranked, evaluated, timedOut: true };
     const q = sampleParams(attempts - 1, rand);
+    if (evaluated < leadCount) q.lead = true;
     const key = JSON.stringify(q);
     if (seen.has(key)) continue;
     seen.add(key);

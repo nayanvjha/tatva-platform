@@ -6,8 +6,8 @@ import { expect, type Page, test } from '@playwright/test';
 // BF-032 walk in a real browser: confirm and correct, for script 3 of BF-021, as a right panel on
 // a laptop (1440 by 900, project plan-confirm) and a bottom sheet on a phone (Pixel 7, project
 // plan-confirm-phone). After the questions, the confirm card is changed line by line (the plot to
-// 30 x 50 ft, then Vastu), "Looks right, make my designs" shows the layouts, one is chosen, and the
-// plan opens in the editor in Simple mode; after a reload it is under "Continue my design". It
+// 30 x 50 ft, then Vastu), "Looks right, make my designs" shows the option cards (BF-050), one is chosen, and the
+// plan opens in the editor in Simple mode; Project, "Start a new design" (BF-060) and a reload both find it under "Continue my design". It
 // runs axe-core (MPL-2.0, D-DS-094) for serious or critical violations and checks that the word
 // "AI" appears only inside the exact honesty labels. Not part of the default run:
 //   PLAN_STUDIO_E2E=on PLAN_STUDIO_SIMPLE_E2E=on pnpm --filter @tatva/web exec playwright test \
@@ -163,7 +163,8 @@ test.describe('Confirm and correct (BF-032)', () => {
     ).toContainText('Plot: 30 ft x 50 ft');
 
     await page.getByRole('button', { name: 'Looks right, make my designs' }).click();
-    const openLayout = page.getByRole('button', { name: 'Open this layout' });
+    // BF-050: the layouts now show as option cards beside the conversation.
+    const openLayout = page.getByRole('button', { name: 'Choose design A' });
     await expect(openLayout).toBeVisible({ timeout: 120_000 });
     await expect(openLayout).toBeEnabled();
     await noAiWord(page);
@@ -176,7 +177,21 @@ test.describe('Confirm and correct (BF-032)', () => {
     await expect(page.getByRole('toolbar', { name: 'Drawing tools' })).toHaveCount(0);
     await noAiWord(page);
 
-    // After a reload the plan is under "Continue my design".
+    // BF-060: Home is reached through Project, "Start a new design"; the plan is under
+    // "Continue my design" there.
+    await page.getByTestId('simple-top-bar').getByRole('button', { name: 'Project' }).click();
+    await page
+      .getByRole('menu', { name: 'Project' })
+      .getByRole('menuitem', { name: 'Start a new design' })
+      .click();
+    await page
+      .getByRole('dialog', { name: 'Start a new design' })
+      .getByRole('button', { name: 'Start a new design' })
+      .click();
+    await page.getByRole('button', { name: 'Continue my design' }).click();
+    await expect(page.getByRole('button', { name: /^Open / }).first()).toBeVisible();
+
+    // After a reload the plan is still under "Continue my design".
     await page.goto(`${BASE}/studio/plan`, { waitUntil: 'load' });
     await page.getByRole('button', { name: 'Continue my design' }).click();
     await expect(page.getByRole('button', { name: /^Open / }).first()).toBeVisible();

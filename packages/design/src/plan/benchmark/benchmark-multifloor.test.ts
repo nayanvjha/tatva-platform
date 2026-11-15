@@ -77,10 +77,64 @@ const MF_BF044_ELDERS_HASHES: Readonly<Record<string, string>> = Object.freeze({
   'mf20-worst-g2': '9e5f4f20',
 });
 
+/** BF-045 (D-BF-0451): the 600 by 500 mm ventilator changed every no-site fixture with a layout on
+ * purpose; the refusals hold. */
+const MF_BF045_VENTILATOR_HASHES: Readonly<Record<string, string>> = Object.freeze({
+  'mf01-g1-two-kitchens': '620ad9b3',
+  'mf02-g1-two-kitchens-large': '1d130836',
+  'mf03-g1-one-kitchen': '53ef2eb1',
+  'mf04-g1-one-kitchen-study': 'ebfc6141',
+  'mf05-duplex': '312f27a9',
+  'mf06-duplex-open-kitchen': 'e0cb70a1',
+  'mf07-duplex-elders': 'fd46926c',
+  'mf08-g1-elders': '44879f36',
+  'mf09-g2': '690f045',
+  'mf10-g2-three-kitchens': 'efe5dcb7',
+  'mf11-external-two-kitchens': '8fe1fd6a',
+  'mf12-external-rooms-above': 'e9d0cc72',
+  'mf13-either-stair': '3346e939',
+  'mf20-worst-g2': 'c686ed9c',
+});
+
+/** BF-192 (D-BF-1920, D-BF-1924): the no-site homes with Vastu on changed on purpose (Vastu is a
+ * goal on the ground floor and the seed leaves the Vastu switch out); Vastu off holds. */
+const MF_BF192_VASTU_HASHES: Readonly<Record<string, string>> = Object.freeze({
+  'mf13-either-stair': '742195e8',
+  'mf20-worst-g2': 'c7bcec4c',
+});
+
+// int-7: windows are capped at the contract's 6000 mm (`PlanOpening.width_mm`); mf09-g2 had an
+// upper-floor window wider than that, so its scene failed the contract. Only it changed.
+const MF_INT7_OPENING_CAP_HASHES: Readonly<Record<string, string>> = Object.freeze({
+  'mf09-g2': '568694d7',
+});
+
 describe('multi-floor no-site output is byte-identical after BF-042', () => {
   it.each(mf.filter((f) => !f.site).map((f) => [f.id]))('%s', (id) => {
     const r = runMultiFloorBenchmark({ only: [id], repeat: false }).results[0]!;
-    expect(r.output_hash).toBe(MF_BF044_ELDERS_HASHES[id] ?? MF_NO_SITE_HASH_BEFORE_BF042[id]);
+    expect(r.output_hash).toBe(
+      MF_INT7_OPENING_CAP_HASHES[id] ??
+        MF_BF192_VASTU_HASHES[id] ??
+        MF_BF045_VENTILATOR_HASHES[id] ??
+        MF_BF044_ELDERS_HASHES[id] ??
+        MF_NO_SITE_HASH_BEFORE_BF042[id],
+    );
+  });
+  it('BF-045 changed every no-site fixture with a layout, and no refusal', () => {
+    expect(Object.keys(MF_BF045_VENTILATOR_HASHES).sort()).toEqual(
+      mf
+        .filter((f) => !f.site && !f.expect_refusal)
+        .map((f) => f.id)
+        .sort(),
+    );
+  });
+  it('BF-192 changed only the no-site homes with Vastu on', () => {
+    expect(Object.keys(MF_BF192_VASTU_HASHES).sort()).toEqual(
+      mf
+        .filter((f) => !f.site && !f.expect_refusal && f.brief.vastu)
+        .map((f) => f.id)
+        .sort(),
+    );
   });
   it('BF-044 changed only the fixtures with elders at home', () => {
     expect(Object.keys(MF_BF044_ELDERS_HASHES).sort()).toEqual(
