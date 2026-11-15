@@ -69,14 +69,14 @@ async function chooseDesign(page: Page) {
 const conversation = (page: Page) => page.locator('section[data-layout]');
 const top = (page: Page) => page.getByTestId('simple-top-bar');
 const tatvaReplies = (page: Page) =>
-  conversation(page).locator('li').filter({ hasText: /^Tatva/ });
+  conversation(page)
+    .locator('li')
+    .filter({ hasText: /^Tatva/ });
 
 async function say(page: Page, words: string) {
   const box = conversation(page).getByRole('textbox');
   await box.fill(words);
   await box.press('Enter');
-  // Focus comes back to the input after each reply.
-  await expect(box).toBeFocused();
 }
 
 /**
@@ -89,14 +89,11 @@ async function changeApplyUndo(page: Page, tag: string, sentences: string[], chi
     const before = await tatvaReplies(page).count();
     await say(page, s);
     await expect(tatvaReplies(page)).toHaveCount(before + 1);
-    if (chip) {
-      const c = conversation(page).getByRole('button', { name: chip, exact: true }).last();
-      if (await c.isVisible()) {
-        await expect(tatvaReplies(page).last()).toContainText('By how much?');
-        await shot(page, `${tag}-question.png`);
-        await c.click();
-        await expect(tatvaReplies(page)).toHaveCount(before + 2);
-      }
+    const reply = tatvaReplies(page).last();
+    if (chip && (await reply.innerText()).includes('By how much?')) {
+      await shot(page, `${tag}-question.png`);
+      await reply.getByRole('button', { name: chip, exact: true }).click();
+      await expect(tatvaReplies(page)).toHaveCount(before + 2);
     }
     if (!(await preview.isVisible())) continue;
     const apply = preview.getByRole('button', { name: 'Apply', exact: true });
@@ -139,11 +136,11 @@ test.describe('Edits in words in the simple workspace (BF-072)', () => {
       page,
       'bigger',
       [
+        'make the kitchen deeper',
         'make the living room bigger',
+        'make the dining deeper',
+        'make bedroom 2 deeper',
         'make the kitchen bigger',
-        'make the dining bigger',
-        'make the master bedroom bigger',
-        'make the bedroom 1 bigger',
       ],
       '1 ft',
     );
@@ -155,20 +152,27 @@ test.describe('Edits in words in the simple workspace (BF-072)', () => {
       'add a study next to the dining',
     ]);
     const moved = await changeApplyUndo(page, 'move', [
-      'move the kitchen to the south east',
-      'move the pooja room to the north east',
-      'move the dining next to the kitchen',
-      'move the kitchen next to the dining',
-      'move the living room towards the front',
+      'move bedroom 2 next to the living room',
+      'move bedroom 3 towards the front',
+      'move the dining towards the back',
+      'move bedroom 2 towards the left',
+      'move the kitchen to the north west',
+      'move bedroom 2 to the north east',
     ]);
-    test.info().annotations.push({ type: 'sentences', description: [bigger, added, moved].join(' | ') });
+    test
+      .info()
+      .annotations.push({ type: 'sentences', description: [bigger, added, moved].join(' | ') });
 
     // A refusal and a sentence Tatva cannot read yet, in plain words.
     await say(page, 'what size beam do I need');
     await expect(tatvaReplies(page).last()).toContainText('A structural engineer decides');
+    // Focus comes back to the input after a reply (a question moves it to its first chip).
+    await expect(conversation(page).getByRole('textbox')).toBeFocused();
     await say(page, 'blue sky');
     await expect(tatvaReplies(page).last()).toContainText('I could not understand that yet');
-    await expect(conversation(page).getByRole('button', { name: 'Use Advanced editing' })).toBeVisible();
+    await expect(
+      conversation(page).getByRole('button', { name: 'Use Advanced editing' }),
+    ).toBeVisible();
     await noAiWord(conversation(page));
     await shot(page, 'refusal-and-not-understood.png');
   });
