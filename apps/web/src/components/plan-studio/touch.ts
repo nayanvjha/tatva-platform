@@ -82,3 +82,55 @@ export function isDoubleTap(last: { t: number; x: number; y: number } | null, no
     Math.hypot(at.x - last.x, at.y - last.y) <= DOUBLE_TAP_PX
   );
 }
+
+// ---- BF-062 (D-BF-0620, D-BF-0622, REVIEW): touch in the simple workspace. ----
+//
+// In Simple mode a finger never draws or drags the plan's parts: one finger pans, two fingers
+// pinch and pan (as in Advanced), a tap selects the room, door or window under it (or clears the
+// selection on empty space), a long press does nothing extra, and a double tap zooms in one step
+// about the tap point. Advanced keeps the DS-030 rules above unchanged.
+
+/** One zoom step for a double tap: the same as the "Zoom in" button. */
+export const SIMPLE_ZOOM_STEP = 0.8;
+
+/** What one finger or two fingers are doing in Simple mode. */
+export type SimpleGesture = 'pending' | 'pan' | 'pinch';
+
+/**
+ * The gesture for the fingers down now: two or more fingers pinch; one finger pans once it has
+ * moved past the slop; before that it may still be a tap.
+ */
+export function simpleGestureFor(count: number, finger: Finger | undefined): SimpleGesture {
+  if (count >= 2) return 'pinch';
+  if (finger && movedPast(finger)) return 'pan';
+  return 'pending';
+}
+
+/** A lifted finger is a tap when it never moved past the slop and no pinch happened. */
+export function isSimpleTap(finger: Finger, pinched: boolean): boolean {
+  return !pinched && !movedPast(finger);
+}
+
+/** The kinds a tap selects in Simple mode; anything else (or nothing) clears the selection. */
+const SIMPLE_TAP_KINDS = new Set(['room', 'opening']);
+
+/** What a tap on an element with these data attributes does in Simple mode. */
+export function simpleTapTarget(
+  kind: string | null,
+  id: string | null,
+): { kind: 'room' | 'opening'; id: string } | null {
+  if (!kind || !id || !SIMPLE_TAP_KINDS.has(kind)) return null;
+  return { kind: kind as 'room' | 'opening', id };
+}
+
+/** The view after one finger moved by (dx, dy) client pixels from where it started. */
+export function panView(start: ViewBox, dxPx: number, dyPx: number, mmPerPx: number): ViewBox {
+  return { ...start, x: start.x - dxPx * mmPerPx, y: start.y - dyPx * mmPerPx };
+}
+
+/** Zoom by a factor about a plan point (a double tap): the point stays under the finger. */
+export function zoomAboutPoint(view: ViewBox, factor: number, at: Pt): ViewBox {
+  const w = Math.min(MAX_VIEW_W_MM, Math.max(MIN_VIEW_W_MM, view.w * factor));
+  const s = w / view.w;
+  return { x: at.x - (at.x - view.x) * s, y: at.y - (at.y - view.y) * s, w, h: view.h * s };
+}

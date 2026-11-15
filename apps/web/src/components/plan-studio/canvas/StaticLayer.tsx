@@ -17,6 +17,7 @@ import { elementDomId, openingLabel, roomLabel, wallLabel, wallSidesMap } from '
 import { area, len, type Units } from '../format';
 import { roomSize, type SimpleUnits } from '../units-display';
 import styles from '../studio.module.css';
+import { crowdedSizeIds } from './label-crowding';
 
 /**
  * The static layer of the plan canvas (DS-027, D-DS-031): what only changes when the plan, the
@@ -96,6 +97,8 @@ export interface StaticLayerProps {
    * ("12 ft x 14 ft") instead of its area. Absent: the area, as before.
    */
   roomLabelSizes?: SimpleUnits;
+  /** BF-062 (D-BF-0623): with `roomLabelSizes`, the size line hides where labels crowd. */
+  crowdedSizes?: boolean;
 }
 
 const NO_IDS: ReadonlySet<string> = new Set();
@@ -313,6 +316,7 @@ const RoomLabels = memo(function RoomLabels({
   fontMm,
   show = true,
   sizes,
+  crowded = false,
 }: {
   analysis: PlanAnalysis;
   units: Units;
@@ -321,6 +325,8 @@ const RoomLabels = memo(function RoomLabels({
   show?: boolean;
   /** BF-060: room sizes (width by depth) in these units instead of the area. */
   sizes?: SimpleUnits;
+  /** BF-062: hide the size line of crowded labels (with `sizes` only). */
+  crowded?: boolean;
 }) {
   useEffect(() => {
     canvasRenderCounts.labels++;
@@ -342,14 +348,33 @@ const RoomLabels = memo(function RoomLabels({
       }),
     [analysis],
   );
+  // Labels shrink to fit narrow rooms (about 0.55 of the font size per character).
+  const fontOf = (name: string, roomW: number) =>
+    Math.max(60, Math.min(fontMm, (roomW * 0.9) / Math.max(4, name.length * 0.55)));
+  const hidden = useMemo(
+    () =>
+      crowded && sizes
+        ? crowdedSizeIds(
+            spots.map(({ r, p, roomW, roomD }) => ({
+              id: r.room.id,
+              x: p.x,
+              y: p.y,
+              roomW,
+              roomD,
+              name: r.room.name,
+              size: roomSize(roomW, roomD, sizes),
+              font: fontOf(r.room.name, roomW),
+            })),
+          )
+        : null,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [crowded, sizes, spots, fontMm],
+  );
   return (
     <>
       {(show ? spots : []).map(({ r, p, roomW, roomD }) => {
-        // Labels shrink to fit narrow rooms (about 0.55 of the font size per character).
-        const f = Math.max(
-          60,
-          Math.min(fontMm, (roomW * 0.9) / Math.max(4, r.room.name.length * 0.55)),
-        );
+        const f = fontOf(r.room.name, roomW);
+        const sizeHidden = hidden?.has(r.room.id) ?? false;
         return (
           <g key={`l-${r.room.id}`} aria-hidden="true">
             <text
@@ -361,15 +386,17 @@ const RoomLabels = memo(function RoomLabels({
             >
               {r.room.name}
             </text>
-            <text
-              className={styles.labelMuted}
-              x={p.x}
-              y={p.y + f}
-              fontSize={f * 0.8}
-              textAnchor="middle"
-            >
-              {sizes ? roomSize(roomW, roomD, sizes) : area(r.net_area_mm2, units)}
-            </text>
+            {sizeHidden ? null : (
+              <text
+                className={styles.labelMuted}
+                x={p.x}
+                y={p.y + f}
+                fontSize={f * 0.8}
+                textAnchor="middle"
+              >
+                {sizes ? roomSize(roomW, roomD, sizes) : area(r.net_area_mm2, units)}
+              </text>
+            )}
           </g>
         );
       })}
@@ -377,7 +404,7 @@ const RoomLabels = memo(function RoomLabels({
   );
 });
 
-export function StaticLayer({ fontMm, roomLabelSizes, ...shapes }: StaticLayerProps) {
+export function StaticLayer({ fontMm, roomLabelSizes, crowdedSizes, ...shapes }: StaticLayerProps) {
   return (
     <>
       <PlanShapes {...shapes} />
@@ -387,6 +414,7 @@ export function StaticLayer({ fontMm, roomLabelSizes, ...shapes }: StaticLayerPr
         fontMm={fontMm}
         show={isLayerVisible(shapes.plan, 'rooms')}
         sizes={roomLabelSizes}
+        crowded={crowdedSizes}
       />
     </>
   );
