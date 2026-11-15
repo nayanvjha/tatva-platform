@@ -38,11 +38,15 @@ describe('generator v2 Vastu preference score (DS-019 sub-task 9)', () => {
       // It agrees with the PL-VASTU check: an unmet preference is an info finding.
       const unmet = validatePlan(v.scene).filter((f) => f.rule_id.startsWith('PL-VASTU'));
       expect(unmet.length).toBe(v.vastu!.of - v.vastu!.met);
-      expect(vastuScore(v.scene)).toEqual(v.vastu);
+      // BF-192: the option adds the mode and the plan label to the same reading.
+      const { mode, label, ...reading } = v.vastu!;
+      expect(mode).toBe('follow');
+      expect(label).toBeTruthy();
+      expect(vastuScore(v.scene)).toEqual(reading);
     }
   });
 
-  it('never changes validity or the main score components, only breaks ties', () => {
+  it('never changes validity; BF-192: Vastu is a score component only when on', () => {
     const off = generatePlansV2({ brief: { ...brief, vastu: false, facing: 'east' }, site: null });
     const on = generatePlansV2({ brief: { ...brief, vastu: true, facing: 'east' }, site: null });
     expect(off.ok && on.ok).toBe(true);
@@ -51,7 +55,9 @@ describe('generator v2 Vastu preference score (DS-019 sub-task 9)', () => {
     for (const v of [...on.variants, ...off.variants])
       expect(validatePlan(v.scene).some((f) => f.severity === 'error')).toBe(false);
     for (const v of off.variants) expect(v.vastu).toBeNull();
-    // The Vastu score is not one of the score's components.
-    for (const v of on.variants) expect(v.components.map((c) => c.key)).not.toContain('vastu');
+    // BF-192: with Vastu followed it is a weighted component (25); off, it is absent.
+    for (const v of on.variants)
+      expect(v.components.find((c) => c.key === 'vastu')?.weight).toBe(25);
+    for (const v of off.variants) expect(v.components.map((c) => c.key)).not.toContain('vastu');
   });
 });

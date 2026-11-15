@@ -65,6 +65,10 @@ import {
 import { checkBriefOnSite, generatePlansOnSite, NON_RECTANGLE_ENVELOPE } from './site-checks';
 import { allowedFootprint } from './site-limits';
 import { validatePlan } from './validate';
+import type { VastuConflict } from './vastu/conflicts';
+import { generationVastuMode } from './vastu/mode';
+import type { VastuEngineVersion } from './vastu/types';
+import { VASTU_MODE_OFF_TEXT } from './vastu/words';
 
 /**
  * `generateHome` (BF-043, `09` section 4): the one entry point for every layout Tatva offers.
@@ -102,6 +106,11 @@ export interface HomeOption {
   components: { key: string; label: string; value: number; weight: number }[];
   reasons: Reason[];
   vastu: GeneratedVariantV2['vastu'];
+  /** BF-192: Vastu preferences not met, as choices (follow or practical; at most three). */
+  vastu_conflicts?: VastuConflict[];
+  /** BF-192: one plain sentence about the Vastu rooms; with Vastu off, BF-191's
+   * `VASTU_MODE_OFF_TEXT`. v1 options carry none. */
+  vastu_summary?: string;
   metrics: GeneratedVariantV2['metrics'] | GeneratedVariantMF['metrics'] | null;
   /** Multi-floor only: the stair core and the floors. */
   core?: GeneratedVariantMF['core'];
@@ -163,6 +172,10 @@ export interface GenerateHomeOptions {
   strict?: boolean;
   /** Production: told about a self-check failure or an engine exception (never the brief). */
   onBug?: (message: string) => void;
+  /** BF-192: `PLAN_VASTU_ENGINE` (default `v1` until BF-180, D-BF-1917). */
+  vastuEngine?: VastuEngineVersion;
+  /** BF-192 tuning only (the benchmark's weight runs, D-BF-1921): other mode weights. */
+  vastuWeights?: Partial<Record<'follow' | 'practical', number>>;
 }
 
 const ENGINE_ERROR_REASON = 'Tatva could not make layouts for this brief; nothing was changed.';
@@ -611,6 +624,7 @@ function toOption(
   v: GeneratedVariant | GeneratedVariantV2 | GeneratedVariantMF,
   stamp: GeneratorStamp,
   soft: PlanFinding[],
+  brief: PlanBrief,
 ): HomeOption {
   const scene = stampScene(v.scene, stamp);
   const variant = { ...v, scene };
@@ -638,6 +652,13 @@ function toOption(
     components: v.components,
     reasons: v.reasons,
     vastu: v.vastu,
+    // BF-192: off (and a skipped question, SD-26 fallback A) says so; on, the engine's fields.
+    ...(generationVastuMode(brief) === 'off'
+      ? { vastu_summary: VASTU_MODE_OFF_TEXT }
+      : {
+          ...(v.vastu_conflicts ? { vastu_conflicts: v.vastu_conflicts } : {}),
+          ...(v.vastu_summary ? { vastu_summary: v.vastu_summary } : {}),
+        }),
     metrics: v.metrics,
     ...('core' in v ? { core: v.core, floors: v.floors } : {}),
     stamp,
@@ -784,6 +805,8 @@ export function generateHome(
     if (engine === 'v2-mf')
       res = generatePlansMultiFloor({ brief: one, site: ctx.site }, onStage, {
         ...(options.overTime ? { overTime: options.overTime } : {}),
+        ...(options.vastuEngine ? { vastuEngine: options.vastuEngine } : {}),
+        ...(options.vastuWeights ? { vastuWeights: options.vastuWeights } : {}),
         isHard: isHardFinding,
         onRemoved,
       });
@@ -793,6 +816,8 @@ export function generateHome(
       res = generatePlansV2({ brief: one, site: ctx.site }, onStage, {
         ...(options.overTime ? { overTime: options.overTime } : {}),
         ...(options.budget ? { budget: options.budget } : {}),
+        ...(options.vastuEngine ? { vastuEngine: options.vastuEngine } : {}),
+        ...(options.vastuWeights ? { vastuWeights: options.vastuWeights } : {}),
         isHard: isHardFinding,
         onRemoved,
       });
@@ -829,7 +854,7 @@ export function generateHome(
       onRemoved(ids);
       continue;
     }
-    options_.push(toOption(v, stamp, findings));
+    options_.push(toOption(v, stamp, findings, one));
   }
   if (!options_.length) {
     const area = areaNumbers(ctx);

@@ -1,3 +1,4 @@
+import { resolveVastuMode } from './vastu/mode';
 import {
   HOME_REQUIREMENTS_SCHEMA,
   HomeRequirements,
@@ -135,7 +136,7 @@ export function requirementsFromBrief(
     return true;
   });
   take('vastu', () => {
-    req.vastu_mode = brief.vastu ? 'follow' : 'off';
+    req.vastu_mode = brief.vastu ? (brief.vastu_mode ?? 'follow') : 'off';
     if (brief.vastu_preferences) req.vastu_preferences = [...brief.vastu_preferences];
     return true;
   });
@@ -208,9 +209,11 @@ export function briefFromRequirements(
     kitchen: pick(req.kitchen, 'kitchen', base.kitchen),
     extras: [...req.extras],
     priorities: [...req.priorities],
-    vastu: req.vastu_mode === 'follow' || req.vastu_mode === 'practical',
+    // BF-192: a skipped question follows SD-26's fallback (`VASTU_MODE_WHEN_SKIPPED`, off).
+    vastu: resolveVastuMode(req.vastu_mode) !== 'off',
     budget: req.budget,
   };
+  if (resolveVastuMode(req.vastu_mode) === 'practical') brief.vastu_mode = 'practical';
   if (req.vastu_preferences) brief.vastu_preferences = [...req.vastu_preferences];
   // BF-044: parking and attached baths one to one; the elder bedroom downstairs is `elders`.
   if (req.parking_cars !== null) brief.parking_cars = req.parking_cars;

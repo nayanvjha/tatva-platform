@@ -492,6 +492,16 @@ Relax suggestions reuse BF-042's builder and are kept only when the relaxed inpu
 - **Cannot fit** (D-BF-0505): a heading per cause, one sentence with the engine's numbers in the person's units, the source, relax buttons that change the requirements and run `generateHome` again, Undo, and "Change my answers".
 - **Choose**: saves the option as the plan under the draft's id with `savePlan` once, moves the conversation and options to the plan's key, and opens the editor (Simple mode).
 
+## 2.7z Vastu in generation (BF-192)
+
+- **Modes.** `HomeRequirements.vastu_mode` maps to the brief: `follow` is `vastu: true`, `practical` adds `vastu_mode: 'practical'`, `off` is `vastu: false`; `unknown` uses `VASTU_MODE_WHEN_SKIPPED` (`off`, SD-26 fallback A, not decided). `plan/vastu/mode.ts`.
+- **Weights.** A `vastu` score component, 25 for follow and 10 for practical (D-BF-1920, kept after tuning, D-BF-1921), present only when an active rule is evaluated. The value is the priority-weighted share met, Partly at half. `PLAN_VASTU_ENGINE` picks the reader (`v1` quadrants by default until BF-180, `v2` grid). Multi-floor: ground floor only, a tenth component.
+- **Seeds.** Follow mode: the first quarter of each strategy's samples move Vastu rooms to the band and band end nearest their zone before slicing (D-BF-1922). The seed leaves the Vastu switch out, so the modes sample the same layouts (D-BF-1924).
+- **Priority order** (comment in `score.ts`): hard checks remove a layout before scoring and Vastu never re-admits one; locks; the brief's goals; Vastu. A strategy whose Vastu-ranked layouts are all removed is searched again as off (D-BF-1925).
+- **Conflicts.** `plan/vastu/conflicts.ts`: up to three per option, reason `hard_check:<rule>`, `lock:<id>`, `size_loss` or `no_space`, up to two alternatives with a computed cost in the person's units (D-BF-1923). Any alternative sets the plan label to "Alternative suggested". Each option carries `vastu_summary` (off: "Not evaluated: you chose not to use Vastu."; no direction: BF-191's `VASTU_NO_DIRECTION_TEXT`).
+- **Contracts 0.83.0** (additive): `PlanBrief.vastu_mode`, `PlanVariant.vastu_conflicts` and `vastu_summary`, `PlanVastuScore.mode`, the `vastu` component key, components up to 10.
+- **Benchmark.** `plan/benchmark/vastu-group.ts`: every orientation with follow, practical and off on two homes, both engines; hard target "zero hard findings on every option".
+
 ## 2.8 Switches
 
 | Switch | Where | Default |

@@ -91,7 +91,8 @@ export interface LayoutStats {
 }
 
 export interface ScoreComponent {
-  key: ScoreComponentKey;
+  /** BF-192: `vastu` is present only when Vastu is followed or considered (D-BF-1920). */
+  key: ScoreComponentKey | 'vastu';
   label: string;
   value: number;
   weight: number;
@@ -144,11 +145,19 @@ export function shareTargets(p: Programme, stats: LayoutStats): Map<string, numb
 const sumTargets = (rooms: readonly { target_mm2: number }[]) =>
   rooms.reduce((s, r) => s + r.target_mm2, 0);
 
+/** BF-192: the Vastu goal as a score component: its value (0 to 100) and its weight. */
+export interface VastuComponentInput {
+  value: number;
+  weight: number;
+  label: string;
+}
+
 export function scoreLayout(
   p: Programme,
   adj: AdjacencyEdge[],
   stats: LayoutStats,
   withReasons = true,
+  vastu: VastuComponentInput | null = null,
 ): ScoreResult {
   const B = SCORE_BANDS;
   const touch = (a: string, b: string) => (stats.shared.get(pairKey(a, b)) ?? 0) >= B.touch_mm;
@@ -299,12 +308,28 @@ export function scoreLayout(
       weight: SCORE_WEIGHTS[key],
     }),
   );
+  // BF-192: the priority order where the score is combined (`10` section 8):
+  //   1. hard checks (room minimums, coverage, FAR, setbacks, doors, stairs) remove a layout before
+  //      it is ever scored, and Vastu never re-admits one (`generateHome`);
+  //   2. locks the person set are never moved;
+  //   3. the brief's own goals (the six components above);
+  //   4. Vastu, a weighted goal only in follow (25) or practical (10) mode, absent when off or
+  //      when no active rule can be evaluated (never a zero).
+  if (vastu)
+    components.push({
+      key: 'vastu',
+      label: vastu.label,
+      value: Math.round(vastu.value),
+      weight: vastu.weight,
+    });
   const wsum = components.reduce((s, c) => s + c.weight, 0);
   const score = Math.round(
-    (Object.keys(SCORE_WEIGHTS) as ScoreComponentKey[]).reduce(
+    ((Object.keys(SCORE_WEIGHTS) as ScoreComponentKey[]).reduce(
       (s, k) => s + values[k] * SCORE_WEIGHTS[k],
       0,
-    ) / wsum,
+    ) +
+      (vastu ? vastu.value * vastu.weight : 0)) /
+      wsum,
   );
 
   const metrics: ScoreMetrics = {

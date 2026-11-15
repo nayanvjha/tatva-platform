@@ -104,9 +104,11 @@ describe('multi-floor homes (DS-021)', () => {
       expect(keys).toEqual(
         expect.arrayContaining(['wet_stacking', 'stair_position', 'floor_circulation', 'area_fit']),
       );
-      expect(v.components).toHaveLength(9);
+      // BF-192: Vastu followed on the ground floor adds a tenth component (weight 25 of 125).
+      expect(v.components).toHaveLength(10);
+      expect(v.components.find((c) => c.key === 'vastu')!.weight).toBe(25);
       const wsum = v.components.reduce((s, c) => s + c.weight, 0);
-      expect(Math.round(wsum)).toBe(100);
+      expect(Math.round(wsum)).toBe(125);
       expect(v.components.find((c) => c.key === 'wet_stacking')!.weight).toBe(
         MF_WEIGHTS.wet_stacking,
       );
@@ -116,7 +118,7 @@ describe('multi-floor homes (DS-021)', () => {
       expect(v.reasons).toContainEqual({ tone: 'info', text: STRUCTURE_NOTE });
       expect(v.reasons).toContainEqual({ tone: 'info', text: HEIGHT_NOTE });
       expect(v.reasons.some((r) => /wet room/.test(r.text))).toBe(true);
-      // Vastu stays separate and reads the ground floor only.
+      // Vastu reads the ground floor only.
       expect(v.vastu).not.toBeNull();
       expect(v.vastu!.note).toContain(VASTU_GROUND_NOTE);
       expect(v.vastu!.note.length).toBeLessThanOrEqual(200);
