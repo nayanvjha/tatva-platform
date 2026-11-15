@@ -68,8 +68,8 @@ export const REGRESSION_GROUPS: readonly RegressionGroup[] = [
   'attached_baths',
 ];
 
-/** Vastu as the person chose it. Until BF-192 adds modes, `follow` and `practical` both mean
- * `vastu: true`. */
+/** Vastu as the person chose it. BF-192: `practical` sets `vastu_mode: 'practical'` on the brief;
+ * `follow` is `vastu: true` alone. */
 export type VastuMode = 'follow' | 'practical' | 'off';
 
 export type RegressionExpect =
@@ -355,8 +355,11 @@ const REFUSED_AFTER_HARD: Record<string, CannotFitCause> = {
   'floors-30x50-g-east': 'too_narrow',
   'floors-30x50-g1-east': 'stair_no_space',
   'floors-30x50-g2-east': 'stair_no_space',
-  'vastu-30x40-north-follow': 'too_small',
-  'vastu-30x40-north-practical': 'too_small',
+  // BF-192 (D-BF-1924): follow and practical now sample the same layouts as off (the seed leaves
+  // the Vastu switch out), so each orientation's three modes agree: north now has options in every
+  // mode, south now refuses in every mode, as off already did.
+  'vastu-30x40-south-follow': 'too_small',
+  'vastu-30x40-south-practical': 'too_small',
   'vastu-30x40-east-follow': 'too_narrow',
   'vastu-30x40-east-practical': 'too_narrow',
   'vastu-30x40-east-off': 'too_narrow',
@@ -898,7 +901,13 @@ export function regressionCases(): RegressionCase[] {
           floors: 1,
           vastu_mode: mode,
         },
-        brief: singleBrief(site, r, side, mode !== 'off'),
+        brief: singleBrief(
+          site,
+          r,
+          side,
+          mode !== 'off',
+          mode === 'practical' ? { vastu_mode: 'practical' } : {},
+        ),
         site,
         engine_path: 'v2',
         expect: OPTIONS,
