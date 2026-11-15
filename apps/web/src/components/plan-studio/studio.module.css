@@ -2809,6 +2809,7 @@
 .wsPhone .levelBar :where(button, select) {
   min-height: var(--tv-target-min);
   min-width: var(--tv-target-min);
+}
 
 /* BF-120: checks in plain words. Status as a word, an icon and a colour; cards without heavy
    borders (06 section 9), separated by space and a hairline. */
