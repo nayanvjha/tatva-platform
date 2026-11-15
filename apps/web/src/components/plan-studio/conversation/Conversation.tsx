@@ -114,6 +114,7 @@ export function Conversation({
   onUpload,
   confirmGenerates = false,
   sheetRequest = null,
+  initialDrawerOpen = true,
 }: {
   turns: readonly PlanConversationTurn[];
   onTurns: (turns: PlanConversationTurn[]) => void;
@@ -145,6 +146,8 @@ export function Conversation({
    * raised for "Change my answers"); a new `key` repeats the same request.
    */
   sheetRequest?: { height: SheetHeight; key: number } | null;
+  /** BF-060: the simple workspace opens with the tablet drawer closed ("Talk to Tatva" opens it). */
+  initialDrawerOpen?: boolean;
 }) {
   const [machine, setMachine] = useState<TurnState>(() => initialState ?? initialTurnState());
   const machineRef = useRef(machine);
@@ -152,7 +155,7 @@ export function Conversation({
   const [pending, setPending] = useState<string | null>(null);
   const [failedText, setFailedText] = useState<string | null>(null);
   const [sheet, setSheet] = useState<SheetHeight>(initialSheet);
-  const [drawerOpen, setDrawerOpen] = useState(true);
+  const [drawerOpen, setDrawerOpen] = useState(initialDrawerOpen);
   const announcer = useMemo(() => createAnnouncer(), []);
   const fieldRef = useRef<HTMLTextAreaElement>(null);
   const firstOptionRef = useRef<HTMLButtonElement>(null);

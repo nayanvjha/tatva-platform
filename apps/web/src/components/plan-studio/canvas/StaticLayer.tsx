@@ -15,6 +15,7 @@ import {
 import { memo, type ReactNode, useEffect, useMemo } from 'react';
 import { elementDomId, openingLabel, roomLabel, wallLabel, wallSidesMap } from '../a11y/names';
 import { area, len, type Units } from '../format';
+import { roomSize, type SimpleUnits } from '../units-display';
 import styles from '../studio.module.css';
 
 /**
@@ -90,6 +91,11 @@ export interface StaticLayerProps {
   ghost?: ReactNode;
   /** Prefix for element ids, so the canvas can point `aria-activedescendant` at them (DS-030). */
   idPrefix?: string;
+  /**
+   * BF-060 (D-BF-0604): the simple workspace labels each room with its size in the person's units
+   * ("12 ft x 14 ft") instead of its area. Absent: the area, as before.
+   */
+  roomLabelSizes?: SimpleUnits;
 }
 
 const NO_IDS: ReadonlySet<string> = new Set();
@@ -306,12 +312,15 @@ const RoomLabels = memo(function RoomLabels({
   units,
   fontMm,
   show = true,
+  sizes,
 }: {
   analysis: PlanAnalysis;
   units: Units;
   fontMm: number;
   /** DS-029: false while the rooms layer is hidden. */
   show?: boolean;
+  /** BF-060: room sizes (width by depth) in these units instead of the area. */
+  sizes?: SimpleUnits;
 }) {
   useEffect(() => {
     canvasRenderCounts.labels++;
@@ -321,13 +330,21 @@ const RoomLabels = memo(function RoomLabels({
       analysis.rooms.flatMap((r) => {
         if (!r.polygon) return [];
         const xs = r.polygon.map((q) => q.x);
-        return [{ r, p: interiorPoint(r.polygon), roomW: Math.max(...xs) - Math.min(...xs) }];
+        const ys = r.polygon.map((q) => q.y);
+        return [
+          {
+            r,
+            p: interiorPoint(r.polygon),
+            roomW: Math.max(...xs) - Math.min(...xs),
+            roomD: Math.max(...ys) - Math.min(...ys),
+          },
+        ];
       }),
     [analysis],
   );
   return (
     <>
-      {(show ? spots : []).map(({ r, p, roomW }) => {
+      {(show ? spots : []).map(({ r, p, roomW, roomD }) => {
         // Labels shrink to fit narrow rooms (about 0.55 of the font size per character).
         const f = Math.max(
           60,
@@ -351,7 +368,7 @@ const RoomLabels = memo(function RoomLabels({
               fontSize={f * 0.8}
               textAnchor="middle"
             >
-              {area(r.net_area_mm2, units)}
+              {sizes ? roomSize(roomW, roomD, sizes) : area(r.net_area_mm2, units)}
             </text>
           </g>
         );
@@ -360,7 +377,7 @@ const RoomLabels = memo(function RoomLabels({
   );
 });
 
-export function StaticLayer({ fontMm, ...shapes }: StaticLayerProps) {
+export function StaticLayer({ fontMm, roomLabelSizes, ...shapes }: StaticLayerProps) {
   return (
     <>
       <PlanShapes {...shapes} />
@@ -369,6 +386,7 @@ export function StaticLayer({ fontMm, ...shapes }: StaticLayerProps) {
         units={shapes.units}
         fontMm={fontMm}
         show={isLayerVisible(shapes.plan, 'rooms')}
+        sizes={roomLabelSizes}
       />
     </>
   );
