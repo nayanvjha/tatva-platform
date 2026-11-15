@@ -22,6 +22,9 @@ import {
   PLAN_EDIT_STEP_P2_JSON_SCHEMA,
   PlanAssistantTurnRequest,
   PlanAssistantTurnResult,
+  PlanAssistantBlockKind,
+  PlanAssistantProposal,
+  PlanProposalBlockedReason,
   PlanToolCall,
   PlanToolName,
   RegeneratePreference,
@@ -226,8 +229,9 @@ describe('plan assistant shapes (DS-045)', () => {
   };
 
   it('has a closed tool list with no coordinate key in any argument shape', () => {
-    // BF-070: add_lock, remove_lock; BF-032: set_requirement; BF-051: regenerate.
-    expect(PlanToolName.options).toHaveLength(17);
+    // BF-070: add_lock, remove_lock; BF-032: set_requirement; BF-051: regenerate; BF-071: eight
+    // room tools.
+    expect(PlanToolName.options).toHaveLength(25);
     // BF-032 (D-BF-0324): `set_requirement` carries the person's plot size (`width_mm`,
     // `depth_mm`) and no position; it is checked on its own below and never offered to a model.
     const geometry = PlanToolCall.options.filter((o) => o.shape.name.value !== 'set_requirement');
@@ -240,6 +244,139 @@ describe('plan assistant shapes (DS-045)', () => {
       'depth_mm',
     ]);
     expect(JSON.stringify(PLAN_EDIT_STEP_P2_JSON_SCHEMA)).not.toContain('set_requirement');
+  });
+
+  describe('BF-071 room tools', () => {
+    const call = (name: string, args: unknown) => PlanToolCall.safeParse({ name, args });
+    const len = (value: number, quote: string) => ({ value, unit: 'ft', quote });
+    const good: [string, Record<string, unknown>][] = [
+      ['add_room', { type: 'study', near: { type: 'living' } }],
+      [
+        'add_room',
+        {
+          type: 'study',
+          size: { width: len(10, '10 ft'), depth: len(9, '9 ft') },
+          near: 'ne',
+          level: 'level1',
+        },
+      ],
+      ['add_room', { type: 'pooja', near: 'centre' }],
+      ['remove_room', { room: { name: 'Store' } }],
+      ['remove_room', { room: { id: 'room4' }, merge_into: { type: 'kitchen' } }],
+      ['move_room', { room: { type: 'pooja' }, to: 'ne' }],
+      ['move_room', { room: { selected: true }, to: { next_to: { type: 'kitchen' } } }],
+      ['move_room', { room: { type: 'study' }, to: { towards: 'back' } }],
+      ['move_room', { room: { type: 'study' }, to: { towards: 'north' } }],
+      [
+        'resize_room_by',
+        { room: { type: 'living' }, side: 'both', change: 'grow', by: len(2, '2 ft') },
+      ],
+      [
+        'resize_room_by',
+        { room: { name: 'Bedroom 2' }, side: 'east', change: 'shrink', by: len(1, '1 ft') },
+      ],
+      ['add_bathroom_to', { room: { name: 'Bedroom 2' } }],
+      ['set_kitchen_open', { open: true, quote: 'open the kitchen to the dining' }],
+      ['add_parking', { cars: 2, quote: 'parking for 2 cars' }],
+      ['set_room_finish', { room: { selected: true }, surface: 'floor', material_id: 'vitrified' }],
+    ];
+
+    it('each tool parses', () => {
+      for (const [name, args] of good) expect(call(name, args).success, name).toBe(true);
+    });
+
+    it('refuses coordinates and unknown keys in every new tool', () => {
+      for (const [name, args] of good) {
+        for (const key of ['x_mm', 'position', 'x', 'anchor', 'polygon'])
+          expect(call(name, { ...args, [key]: 1 }).success, `${name}.${key}`).toBe(false);
+      }
+      // A coordinate where a reference or a zone goes.
+      expect(call('add_room', { type: 'study', near: { x_mm: 100, y_mm: 200 } }).success).toBe(
+        false,
+      );
+      expect(call('move_room', { room: { type: 'pooja' }, to: { x: 1, y: 2 } }).success).toBe(
+        false,
+      );
+      expect(
+        call('move_room', { room: { type: 'pooja' }, to: { towards: 'north', by_mm: 300 } })
+          .success,
+      ).toBe(false);
+      expect(
+        call('add_room', {
+          type: 'study',
+          near: 'ne',
+          size: { width: len(10, '10 ft'), depth: len(9, '9 ft'), x_mm: 0 },
+        }).success,
+      ).toBe(false);
+    });
+
+    it('refuses unquoted lengths, a third car and closed-list misses', () => {
+      expect(
+        call('resize_room_by', {
+          room: { type: 'living' },
+          side: 'east',
+          change: 'grow',
+          by: { value: 2, unit: 'ft' },
+        }).success,
+      ).toBe(false);
+      expect(call('add_parking', { cars: 3, quote: '3 cars' }).success).toBe(false);
+      expect(call('add_parking', { cars: 1 }).success).toBe(false);
+      expect(call('set_kitchen_open', { open: true }).success).toBe(false);
+      expect(call('add_room', { type: 'study', near: 'north-east' }).success).toBe(false);
+      expect(call('move_room', { room: { type: 'pooja' }, to: { towards: 'up' } }).success).toBe(
+        false,
+      );
+      expect(
+        call('set_room_finish', { room: { type: 'living' }, surface: 'ceiling', material_id: 'x' })
+          .success,
+      ).toBe(false);
+      expect(
+        call('set_room_finish', {
+          room: { type: 'living' },
+          surface: 'floor',
+          material_id: 'Bad Id',
+        }).success,
+      ).toBe(false);
+      expect(call('remove_room', { room: { name: 'x'.repeat(41) } }).success).toBe(false);
+      expect(call('set_kitchen_open', { open: false, quote: 'q'.repeat(121) }).success).toBe(false);
+    });
+
+    it('are not offered to a model yet and add the lock and no_space kinds', () => {
+      const schema = JSON.stringify(PLAN_EDIT_STEP_P2_JSON_SCHEMA);
+      for (const [name] of good) expect(schema).not.toContain(`"${name}"`);
+      expect(PlanAssistantBlockKind.options).toContain('lock');
+      expect(PlanAssistantBlockKind.options).toContain('no_space');
+    });
+
+    it('proposals carry trade-offs, locks checked and a blocked reason code', () => {
+      const base = {
+        summary: 'Added a study next to the living room, 10 ft x 9 ft.',
+        commands: [{ type: 'add_rect_room' }],
+        lines: [],
+        area_changes: [],
+        findings_added: [],
+        findings_removed: [],
+        room_ids: [],
+      };
+      expect(PlanAssistantProposal.safeParse(base).success).toBe(true);
+      const full = {
+        ...base,
+        tradeoffs: ['Bedroom 2 becomes 1 ft narrower.'],
+        locks_checked: ['Keep the Pooja room'],
+        blocked_reason: 'measured_length',
+        apply_blocked: 'This would change the 30 ft wall length you gave. Confirm to go ahead.',
+        measured_lengths: [{ wall_id: 'w1', source: 'user', before_mm: 9144, after_mm: 9754 }],
+      };
+      expect(PlanAssistantProposal.safeParse(full).success).toBe(true);
+      expect(PlanAssistantProposal.safeParse({ ...full, blocked_reason: 'other' }).success).toBe(
+        false,
+      );
+      expect(PlanProposalBlockedReason.options).toEqual([
+        'lock',
+        'new_important_issue',
+        'measured_length',
+      ]);
+    });
   });
 
   it('BF-051: regenerate takes lock ids, a closed preference list and a bounded variation', () => {

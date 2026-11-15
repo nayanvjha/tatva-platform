@@ -264,6 +264,42 @@ describe('Studio output hooks (DS-042, D-DS-201)', () => {
         said,
       ),
     ).toEqual([{ path: '$.tool_calls[0].args.quote', rule: 'not_quoted' }]);
+    // BF-071: the room tools' lengths must be the person's words too, and refer to rooms only.
+    const byFeet = (quote: string) => ({
+      name: 'resize_room_by',
+      args: {
+        room: { type: 'kitchen' },
+        side: 'both',
+        change: 'grow',
+        by: { value: 3, unit: 'ft', quote },
+      },
+    });
+    expect(hook({ ...ok, tool_calls: [byFeet('3 ft')] }, said)).toEqual([
+      { path: '$.tool_calls[0].args.by.quote', rule: 'not_quoted' },
+    ]);
+    const study = {
+      name: 'add_room',
+      args: {
+        type: 'study',
+        near: { type: 'living' },
+        size: {
+          width: { value: 1, unit: 'ft', quote: '1 ft' },
+          depth: { value: 9, unit: 'ft', quote: '9 ft' },
+        },
+      },
+    };
+    expect(hook({ ...ok, tool_calls: [study] }, said)).toEqual([
+      { path: '$.tool_calls[0].args.size.depth.quote', rule: 'not_quoted' },
+    ]);
+    expect(
+      hook(
+        {
+          ...ok,
+          tool_calls: [{ name: 'move_room', args: { room: { type: 'pooja' }, to: { x_mm: 1 } } }],
+        },
+        said,
+      ),
+    ).toEqual([{ path: '$.tool_calls[0].args.to.x_mm', rule: 'coordinate' }]);
   });
 
   it('plan_explain: clean passes; a coordinate key, a measurement, a schema miss or an unknown rule is refused', () => {

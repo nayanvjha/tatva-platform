@@ -5,6 +5,7 @@ import { applyPlanCommand, applyPlanCommands } from './commands';
 import { parsePlanEdit } from './language';
 import { createBlankPlan } from './model';
 import { buildProposal, grammarTurn } from './proposal';
+import { ROOM_OP_TOOLS } from './room-ops';
 import {
   PLAN_TOOL_COMMANDS,
   PLAN_TRUST_COMMANDS,
@@ -170,10 +171,27 @@ describe('plan assistant tools (DS-045)', () => {
     // BF-032: `set_requirement` changes the requirements only (`set-requirement.test.ts`).
     // BF-051: `regenerate` makes new designs (`regenerate.test.ts`).
     const LOCK_TOOLS = ['add_lock', 'remove_lock', 'set_requirement', 'regenerate'];
+    // BF-071: the room tools run through `checkToolStep` (`room-ops.test.ts`); here they are
+    // refused, so the DS-045 path never applies one without the validation order.
+    const ROOM_TOOLS: readonly string[] = ROOM_OP_TOOLS;
     expect(SAMPLES.map((s) => s.call.name).sort()).toEqual(
-      PlanToolName.options.filter((n) => !LOCK_TOOLS.includes(n)).sort(),
+      PlanToolName.options.filter((n) => !LOCK_TOOLS.includes(n) && !ROOM_TOOLS.includes(n)).sort(),
     );
     for (const name of LOCK_TOOLS) expect(PLAN_TOOL_COMMANDS[name as PlanToolName]).toEqual([]);
+    for (const name of ROOM_OP_TOOLS) {
+      expect(PLAN_TOOL_COMMANDS[name].length, name).toBeGreaterThan(0);
+      for (const t of PLAN_TOOL_COMMANDS[name]) expect(PLAN_TRUST_COMMANDS).not.toContain(t);
+    }
+    const refused = planToolCommands(
+      {
+        name: 'set_room_finish',
+        args: { room: { selected: true }, surface: 'floor', material_id: 'kota-stone' },
+      },
+      apt2,
+      '',
+    );
+    expect(refused.ok).toBe(false);
+    if (!refused.ok) expect(refused.reason_kind).toBe('unsupported');
     for (const { call, said } of SAMPLES) {
       const r = planToolCommands(call, apt2, said);
       expect(r.ok, call.name).toBe(true);
