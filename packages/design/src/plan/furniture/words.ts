@@ -32,15 +32,15 @@ const TABLE = String.raw`(?:table|mez|टेबल|मेज़|मेज)`;
 export const FURNITURE_WORDS: readonly FurnitureWord[] = [
   // Beds.
   {
-    re: /\bking(?:[- ]?size[d]?)? ?(?:bed|palang)\b|किंग\s*(?:साइज़|साइज)?\s*(?:बेड|पलंग)/,
+    re: /\bking(?:[- ]?size[d]?)? ?(?:beds?|palang)\b|किंग\s*(?:साइज़|साइज)?\s*(?:बेड|पलंग)/,
     key: 'bed_king',
   },
   {
-    re: /\bqueen(?:[- ]?size[d]?)? ?(?:bed|palang)\b|क्वीन\s*(?:साइज़|साइज)?\s*(?:बेड|पलंग)/,
+    re: /\bqueen(?:[- ]?size[d]?)? ?(?:beds?|palang)\b|क्वीन\s*(?:साइज़|साइज)?\s*(?:बेड|पलंग)/,
     key: 'bed_queen',
   },
-  { re: /\b(?:double|dabal) ?(?:bed|palang)\b|डबल\s*(?:बेड|पलंग)/, key: 'bed_double' },
-  { re: /\bsingle ?(?:bed|palang|cot)\b|सिंगल\s*(?:बेड|पलंग)/, key: 'bed_single' },
+  { re: /\b(?:double|dabal) ?(?:beds?|palang)\b|डबल\s*(?:बेड|पलंग)/, key: 'bed_double' },
+  { re: /\bsingle ?(?:beds?|palang|cot)\b|सिंगल\s*(?:बेड|पलंग)/, key: 'bed_single' },
   { re: /\b(?:baby ?cot|crib|cradle|palna|jhula)\b|पालना/, key: 'cot_baby' },
   { re: /\b(?:bed|beds|palang|charpai)\b(?! ?rooms?\b)|बेड|पलंग/, key: 'bed_double', bare: true },
   // Wardrobes and storage.

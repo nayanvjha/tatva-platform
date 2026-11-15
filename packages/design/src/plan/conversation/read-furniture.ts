@@ -229,11 +229,11 @@ function readPieceAnswer(text: string, ctx: FurnitureReadContext): FurnitureRead
   const hit = ctx.plan.furniture.filter((f) => pieceChip(ctx.plan, f).toLowerCase() === said);
   if (hit.length !== 1) return null;
   const call = fillPiece(pending.call, pending.hole, hit[0]!.id);
-  return call ? commands(call, summaryOf(call, ctx.plan)) : null;
+  return call ? commands(call, furnitureSummary(call, ctx.plan)) : null;
 }
 
 /** The person's words for the call, as the conversation shows it before the preview. */
-function summaryOf(call: PlanToolCall, plan: PlanScene): string {
+export function furnitureSummary(call: PlanToolCall, plan: PlanScene): string {
   const pieceWords = (ref: FurnitureRef) => {
     if ('id' in ref) return plan.furniture.find((f) => f.id === ref.id)?.item.label ?? 'piece';
     if ('item' in ref) return genericFurniture(ref.item)?.label ?? 'piece';
@@ -243,7 +243,8 @@ function summaryOf(call: PlanToolCall, plan: PlanScene): string {
   const lower = (s: string) => s.toLowerCase();
   switch (call.name) {
     case 'place_furniture': {
-      const label = genericFurniture(call.args.item)?.label ?? 'piece';
+      const one = genericFurniture(call.args.item)?.label ?? 'piece';
+      const label = call.args.count ? `${one} x ${call.args.count.value}` : one;
       const room = 'id' in call.args.room ? roomNameOf(plan, call.args.room.id) : 'the room';
       return FURNITURE_COPY.place_title.replace('{label}', label).replace('{room}', room);
     }
@@ -323,7 +324,7 @@ export function readFurniture<M extends MentionLike>(
         said: text,
       });
     const call = parse({ name: 'furnish_room', args: { room: { id }, style } });
-    return call ? commands(call, summaryOf(call, plan), [id]) : null;
+    return call ? commands(call, furnitureSummary(call, plan), [id]) : null;
   }
 
   const first = fms[0];
@@ -354,7 +355,7 @@ export function readFurniture<M extends MentionLike>(
       name: 'replace_furniture',
       args: { piece: { id: got.id }, with: second.key },
     });
-    return call ? commands(call, summaryOf(call, plan)) : null;
+    return call ? commands(call, furnitureSummary(call, plan)) : null;
   }
 
   // "remove the study table", "sofa hata do".
@@ -487,7 +488,7 @@ export function readFurniture<M extends MentionLike>(
     }
   }
   const call = parse({ name: 'place_furniture', args: args({ id: roomId }) });
-  return call ? commands(call, summaryOf(call, plan), [roomId]) : null;
+  return call ? commands(call, furnitureSummary(call, plan), [roomId]) : null;
 }
 
 /** A piece tool with its piece found (or the question to ask). */
@@ -503,5 +504,5 @@ function finishPiece(
   const got = onePiece(ref, ctx, placeholder, 'piece', text);
   if (!got.ok) return got.reading;
   const call = parse({ name, args: { piece: { id: got.id }, ...rest } });
-  return call ? commands(call, summaryOf(call, ctx.plan)) : null;
+  return call ? commands(call, furnitureSummary(call, ctx.plan)) : null;
 }

@@ -149,6 +149,30 @@ describe('BF-091 furniture reader: questions, memory and the switch', () => {
     });
   });
 
+  it('a plural piece takes its count; a room chip finishes a placement with its own summary', () => {
+    expect(one('add 4 king-size beds to bedroom 3').args).toEqual({
+      item: 'bed_king',
+      room: { id: room('Bedroom 3') },
+      count: { value: 4, quote: '4 king-size beds' },
+    });
+    const asked = readEdit('add a king-size bed', ctx());
+    const m = rememberTurn(emptyEditMemory(), {
+      text: 'add a king-size bed',
+      kind: 'question',
+      room_ids: [],
+      applied: false,
+      ...(asked.pending ? { pending: asked.pending } : {}),
+    });
+    const r = read('Bedroom 3', { memory: m });
+    expect(r).toMatchObject({
+      kind: 'commands',
+      summary: 'Add King-size bed to Bedroom 3',
+      commands: [
+        { name: 'place_furniture', args: { item: 'bed_king', room: { id: room('Bedroom 3') } } },
+      ],
+    });
+  });
+
   it('asks which room when the piece could go in several', () => {
     const r = read('add a king-size bed');
     expect(r).toMatchObject({

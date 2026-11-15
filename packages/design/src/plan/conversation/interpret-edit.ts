@@ -19,7 +19,7 @@ import { removeLockQuestion, theRoom } from '../locks';
 import { resolveRoomRef } from '../refs';
 import { validatePlan } from '../validate';
 import { type EditMemory, lastChangedRoom, type PendingEdit, pendingEdit } from './memory';
-import { readFurniture } from './read-furniture';
+import { furnitureSummary, readFurniture } from './read-furniture';
 import { refusalFor } from './refusals';
 import { suggestEdits } from './suggest';
 
@@ -499,6 +499,14 @@ function summaryOf(call: PlanToolCall, plan: PlanScene): string {
         ? `Keep the size of ${kept} from now on?`
         : `Keep ${kept} from now on?`;
     }
+    case 'place_furniture':
+    case 'move_furniture':
+    case 'rotate_furniture':
+    case 'remove_furniture':
+    case 'replace_furniture':
+    case 'furnish_room':
+      // BF-091: a furniture call finished by a tapped room chip.
+      return furnitureSummary(call, plan);
     default:
       return cap(`${call.name.replace(/_/g, ' ')}.`);
   }

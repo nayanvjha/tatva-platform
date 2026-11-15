@@ -92,12 +92,20 @@ const tatvaReplies = (page: Page) =>
     .locator('li')
     .filter({ hasText: /^Tatva/ });
 
+/** On a phone the sheet peeks; "Show more" raises it so the messages and chips show. */
+async function showMore(page: Page) {
+  const more = conversation(page).getByRole('button', { name: 'Show more', exact: true });
+  if ((await conversation(page).getAttribute('data-sheet')) === 'peek' && (await more.isVisible()))
+    await more.click();
+}
+
 async function say(page: Page, words: string) {
   const before = await tatvaReplies(page).count();
   const box = conversation(page).getByRole('textbox');
   await box.fill(words);
   await box.press('Enter');
   await expect(tatvaReplies(page)).toHaveCount(before + 1);
+  await showMore(page);
 }
 
 test.describe('Furniture by words (BF-091)', () => {
