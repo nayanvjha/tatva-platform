@@ -8,9 +8,11 @@ import {
 } from '@tatva/contracts';
 import {
   emptyRequirements,
+  isVastuOutcomeQuestion,
   PREFERENCE_LABELS,
   readRegenerate,
   readRequirementsByGrammar,
+  VASTU_VIEW_COPY,
 } from '@tatva/design';
 import { OPTIONS_COPY, fill } from '../options/copy';
 import { CONV_COPY, CONV_SUGGESTIONS } from './copy';
@@ -101,6 +103,14 @@ export function regenerateInterpret(text: string): InterpretResult | null {
 
 /** The same read, without the promise (tests and the reply text). */
 export function ruleInterpretNow(text: string, context: ConversationContext): InterpretResult {
+  // BF-193 requirement 12: what Vastu will bring (wealth, health, luck, a promise) is refused.
+  if (isVastuOutcomeQuestion(text))
+    return {
+      kind: 'refusal',
+      reader: 'rule',
+      reason: 'guarantee',
+      message: VASTU_VIEW_COPY.guarantee,
+    };
   if (context.designs) {
     const regen = regenerateInterpret(text);
     if (regen) return regen;
