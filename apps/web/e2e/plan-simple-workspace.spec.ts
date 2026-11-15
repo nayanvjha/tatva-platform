@@ -70,7 +70,12 @@ async function chooseDesign(page: Page) {
     .fill('A 3 bedroom house on a 40 by 50 feet plot, east facing');
   await page.getByRole('button', { name: 'Start my design' }).click();
   const make = page.getByRole('button', { name: 'Make my designs', exact: true });
-  const answers = ['One floor', 'East', 'No parking after all'];
+  const answers = [
+    'One floor',
+    'East',
+    'No parking after all',
+    'No, design based on my other preferences',
+  ];
   for (let i = 0; i < 8; i++) {
     if (await make.isVisible()) break;
     let clicked = false;

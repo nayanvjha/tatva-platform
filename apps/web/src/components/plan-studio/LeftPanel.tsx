@@ -20,7 +20,7 @@ import {
   isWaterAndAirRule,
 } from '@tatva/design';
 import { Check, Lock } from 'lucide-react';
-import { type KeyboardEvent, useEffect, useId, useMemo, useState } from 'react';
+import { type KeyboardEvent, type ReactNode, useEffect, useId, useMemo, useState } from 'react';
 import { AssistantPanel } from './AssistantPanel';
 import { BoqView } from './BoqView';
 import { STATE_LABEL, STEP_LABEL, type Units } from './format';
@@ -63,6 +63,8 @@ export function LeftPanel({
   activeLevel,
   onLevelFinding,
   assistant,
+  vastu,
+  vastuZones,
 }: {
   tab: LeftTab;
   onTab: (t: LeftTab) => void;
@@ -91,6 +93,10 @@ export function LeftPanel({
     undo: () => void;
     preview: (outlines: { x: number; y: number }[][] | null) => void;
   };
+  /** BF-193: the Vastu section and Advanced Vastu settings, under the checks. */
+  vastu?: ReactNode;
+  /** BF-193: the rooms' Vastu zones for the plan list. */
+  vastuZones?: readonly { id: string; text: string }[];
 }) {
   const whole = doc ?? plan;
   const errors = findings.filter((f) => f.severity === 'error').length;
@@ -164,6 +170,7 @@ export function LeftPanel({
             onLevelFinding={onLevelFinding}
           />
         ) : null}
+        {tab === 'checks' && vastu ? <div className={styles.panel}>{vastu}</div> : null}
         {tab === 'status' ? <Status ladder={ladder} /> : null}
         {tab === 'quantities' ? (
           <Quantities
@@ -186,6 +193,7 @@ export function LeftPanel({
             status={status}
             headingId={outlineHeadingId}
             onSelect={onSelect}
+            vastuZones={vastuZones}
           />
         ) : null}
       </div>

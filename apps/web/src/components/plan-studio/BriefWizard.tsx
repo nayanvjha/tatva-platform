@@ -100,6 +100,9 @@ export const SCORE_NOTE =
 // BF-191: the note comes from the engine (`generate-v2/vastu-score.ts`), not a copy here.
 export { VASTU_NOTE };
 export const VASTU_NEEDS_FACING = 'Set which way the plot faces to see Vastu preferences.';
+/** BF-193 requirement 13: the wizard's Vastu line while no direction is set. */
+export const VASTU_WIZARD_NO_DIRECTION =
+  'Not evaluated until you set a direction. Set which way the entrance faces in step 1 if you know it; Tatva does not guess.';
 /** BF-192: the heading over an option's Vastu conflicts (choices, not failures). */
 export const VASTU_CONFLICTS_HEADING = 'Why some Vastu preferences are not met';
 
@@ -885,23 +888,27 @@ export function BriefWizard({
             <input
               type="checkbox"
               checked={brief.vastu}
-              disabled={!brief.facing}
-              onChange={(e) => set({ vastu: e.target.checked })}
+              onChange={(e) =>
+                // BF-193 requirement 13: the checkbox is "follow" or off, usable without a facing.
+                set(
+                  e.target.checked
+                    ? { vastu: true, vastu_mode: 'follow' }
+                    : { vastu: false, vastu_mode: undefined },
+                )
+              }
             />
             <span>Show Vastu preferences</span>
           </label>
           <p className={styles.caption}>
             {brief.facing
               ? 'Vastu notes are preferences, never building rules, and never stop a plan.'
-              : 'Vastu needs the direction your entrance faces. Set it in step 1 if you know it; Tatva does not guess.'}
+              : VASTU_WIZARD_NO_DIRECTION}
           </p>
           <p className={styles.caption}>{VASTU_PREFERENCE_NOTE}</p>
           {brief.vastu || !brief.facing ? (
             <fieldset className={styles.field} disabled={!brief.facing}>
               <legend className={styles.h3}>Vastu preferences to show</legend>
-              {!brief.facing ? (
-                <p className={styles.muted}>Set the entrance facing first.</p>
-              ) : null}
+              {!brief.facing ? <p className={styles.muted}>{VASTU_WIZARD_NO_DIRECTION}</p> : null}
               {WIZARD_VASTU_PREFERENCES.map((p) => {
                 const on = activeVastuPreferences({ ...brief, vastu: true }).some(
                   (a) => a.id === p.id,

@@ -108,6 +108,8 @@ async function toConfirmCard() {
   await flush();
   await click('30 x 40 ft');
   await click('Two floors (ground and first)');
+  // BF-193: the Vastu question, skipped ("I'm not sure"), so Vastu stays not known.
+  await click(C['question.not_sure']);
   await click(C['flow.make']);
   expect(button(C['understanding.go'])).not.toBeNull();
 }
@@ -359,7 +361,7 @@ describe('questions after an edit (BF-032 requirement 5)', () => {
     await save();
     const open = host.querySelector('[data-open="true"] p');
     expect(open?.textContent).toBe(PLANNED_QUESTION_TEXT.facing);
-    expect(draft().flow!.questionsAsked).toBe(3);
+    expect(draft().flow!.questionsAsked).toBe(4);
     await click('East');
     expect(draft().requirements!.facing).toBe('east');
     await click(C['flow.make']);

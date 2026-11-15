@@ -6,16 +6,23 @@ import type {
 } from '@tatva/contracts';
 import { PLOT_MAX_MM, PLOT_MIN_MM } from '../brief-draft';
 import { cityQuestion } from './city';
+import { FACING_NORTH_BEARING } from '../model';
 import { LIGHT_WISH_RE } from './read-requirements';
 
 /**
  * BF-031 (D-BF-0315, D-BF-0316, REVIEW): the next essential question for the beginner
  * conversation, or none. Order (spec `04` section 1): plot, floors, bedrooms, parking (only when
  * the person said "parking" with no count), facing (only when Vastu is wanted or a wish is about
- * sun, light or direction). It never asks about budget, kitchen, bathrooms, home kind or Vastu
- * mode (the Vastu question is BF-193's). Every option carries a `RequirementPatch` whose quote is
- * the option's label, applied as `answered`. Strings are in the BF-010 copy deck under
- * `question.*`. Pure and deterministic.
+ * sun, light or direction). It never asks about budget, kitchen, bathrooms or home kind.
+ *
+ * BF-193 (D-BF-1930, REVIEW): the Vastu question (once, only while the mode is unknown and the
+ * first sentence did not name Vastu) comes after the essentials and before the facing; north
+ * comes after the facing, only with Vastu followed or considered. Both count against the
+ * conversation's four-question cap (`requirement-flow.ts`). Every option carries a
+ * `RequirementPatch` whose quote is the option's label, applied as `answered`, except the north
+ * question's "Show me on a compass", which opens the compass (`action: 'compass'`) and has no
+ * patch. Strings are in the BF-010 copy deck under `question.*` and `vastu.*`. Pure and
+ * deterministic.
  */
 
 export interface PlannedQuestionOption {
@@ -23,7 +30,10 @@ export interface PlannedQuestionOption {
   label: string;
   /** Picture key for BF-021 (`plot-30x40`, `floors-2`, `compass-e`). */
   picture: string;
-  patch: RequirementPatch;
+  /** Absent only for an option that opens a picker (`action`). */
+  patch?: RequirementPatch;
+  /** BF-193: the option opens the compass picker instead of answering. */
+  action?: 'compass';
 }
 
 export interface PlannedQuestion {
@@ -63,7 +73,22 @@ export const PLANNED_QUESTION_TEXT = {
   bedrooms: 'How many bedrooms would you like?',
   parking: 'How many cars should the parking fit?',
   facing: 'Which way does the front of your house face?',
+  vastu:
+    'Would you like us to consider traditional Indian Vastu principles while designing your home?',
+  north: 'Do you know where north is?',
 } as const;
+
+/** BF-193: the Vastu and north answers (copy deck `vastu.answer_*`, `vastu.north_*`). */
+export const VASTU_QUESTION_OPTIONS = {
+  follow: 'Yes, follow my Vastu preferences',
+  practical: 'Consider Vastu where practical',
+  off: 'No, design based on my other preferences',
+  compass: 'Show me on a compass',
+  front: 'Use my front direction',
+} as const;
+
+/** BF-193 (SD-26 open, fallback A): what "I'm not sure" to the Vastu question means. */
+export const VASTU_SKIPPED_TEXT = 'Vastu is off for now. You can turn it on at any time.';
 
 const FT = 304.8;
 
@@ -252,10 +277,24 @@ export function planQuestions(req: HomeRequirements, state: QuestionState): Plan
       },
     ]);
 
-  const wantsDirection =
-    req.vastu_mode === 'follow' ||
-    req.vastu_mode === 'practical' ||
-    req.wishes.some((w) => LIGHT_WISH_RE.test(w));
+  // BF-193: the Vastu question, once, after the essentials (spec `03` section 6).
+  if (req.vastu_mode === 'unknown' && !skip('vastu_mode'))
+    return {
+      ...simple(
+        'vastu_mode',
+        PLANNED_QUESTION_TEXT.vastu,
+        (['follow', 'practical', 'off'] as const).map((mode) => ({
+          id: `vastu-${mode}`,
+          label: VASTU_QUESTION_OPTIONS[mode],
+          picture: `vastu-${mode}`,
+          value: { vastu_mode: mode },
+        })),
+      ),
+      notSureText: VASTU_SKIPPED_TEXT,
+    };
+
+  const wantsVastu = req.vastu_mode === 'follow' || req.vastu_mode === 'practical';
+  const wantsDirection = wantsVastu || req.wishes.some((w) => LIGHT_WISH_RE.test(w));
   if (req.facing === null && wantsDirection && !skip('facing'))
     return simple(
       'facing',
@@ -268,6 +307,55 @@ export function planQuestions(req: HomeRequirements, state: QuestionState): Plan
       })),
     );
 
+  // BF-193: north, separately and after the facing (answered or skipped), only for Vastu. Tatva
+  // never reads north from an image, the screen or the drawing's top edge.
+  if (wantsVastu && req.north === null && !skip('north') && (req.facing !== null || skip('facing')))
+    return northQuestion(req.facing);
+
   // BF-121: the optional city question, last, at most once.
   return cityQuestion(req, skip);
+}
+
+/**
+ * BF-193: "Do you know where north is?". "Show me on a compass" opens the compass picker; "Use my
+ * front direction" (only with a facing) stores north as `same_as_facing_assumed`, which the
+ * engine reads as assumed (never written to the plan); "I'm not sure" leaves north unknown.
+ */
+export function northQuestion(facing: Facing | null): PlannedQuestion {
+  const options: PlannedQuestionOption[] = [
+    {
+      id: 'north-compass',
+      label: VASTU_QUESTION_OPTIONS.compass,
+      picture: 'north-compass',
+      action: 'compass',
+    },
+  ];
+  if (facing)
+    options.push({
+      id: 'north-front',
+      label: VASTU_QUESTION_OPTIONS.front,
+      picture: 'north-front',
+      patch: {
+        north: { bearing_deg: FACING_NORTH_BEARING[facing], source: 'same_as_facing_assumed' },
+        quotes: answered('north', VASTU_QUESTION_OPTIONS.front),
+      },
+    });
+  return {
+    field: 'north',
+    text: PLANNED_QUESTION_TEXT.north,
+    options,
+    allowNotSure: true,
+    allowType: true,
+    blocking: false,
+  };
+}
+
+/** BF-193: the north answer from the compass, as a patch ("North at 30 degrees"). */
+export function northCompassPatch(bearing_deg: number): RequirementPatch | null {
+  if (!(Number.isFinite(bearing_deg) && bearing_deg >= 0 && bearing_deg < 360)) return null;
+  const deg = Math.round(bearing_deg) % 360;
+  return {
+    north: { bearing_deg: deg, source: 'user' },
+    quotes: answered('north', `North at ${deg} degrees`),
+  };
 }

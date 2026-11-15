@@ -98,6 +98,7 @@ export function SimpleWorkspace({
   checks,
   elementNames,
   onShowOnPlan,
+  vastu,
   canvas,
   hud,
   overlays,
@@ -166,6 +167,8 @@ export function SimpleWorkspace({
   elementNames: Readonly<Record<string, string>>;
   /** BF-120 "Show on plan": select, highlight, switch floor and pan (the editor does it). */
   onShowOnPlan: (elementIds: string[], levelId: string | null) => void;
+  /** BF-193: the Vastu section in the checks list (gets the list's "Show on plan"). */
+  vastu?: (showOnPlan: (elementIds: string[], levelId: string | null) => void) => ReactNode;
   /** The 2D canvas or the 3D view, from the editor. */
   canvas: ReactNode;
   /** Hints, toasts and warnings over the plan (the editor's), under the pill. */
@@ -570,6 +573,7 @@ export function SimpleWorkspace({
               setSheetRequest((r) => ({ height: 'peek', key: (r?.key ?? 0) + 1 }));
             onShowOnPlan(ids, levelId);
           }}
+          vastu={vastu}
         />
       </Modal>
       <Modal open={confirmNew} onClose={() => setConfirmNew(false)} title={WS_COPY['menu.new']}>
