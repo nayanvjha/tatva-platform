@@ -33,10 +33,12 @@ import type { DbHandle } from '@tatva/db';
 import { sql } from 'drizzle-orm';
 import type { UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
+import { ENV, type Env } from '../../config/env';
 import { DB } from '../../infra/infra.module';
 import type { Runner } from '../conversations/conversation-views';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
+import { planEngineDefault } from './plan-engine-default';
 
 interface PlanRow {
   id: string;
@@ -76,6 +78,7 @@ export class PlansService {
   constructor(
     @Inject(DB) private readonly handle: DbHandle,
     private readonly settings: SettingsService,
+    @Inject(ENV) private readonly env: Env,
   ) {}
 
   private get db() {
@@ -306,7 +309,8 @@ export class PlansService {
    * DS-018: with a site the brief is checked against the buildable area the server works out
    * (nothing the client computed is trusted) and plans are placed inside it.
    * DS-019: `engine` picks v1 or v2; absent, the setting `features.plan_generator_v2` decides (off:
-   * v1). v2's scores and reasons are worked out here, never taken from a client, and it stops at
+   * v1 on staging and production, v2 on local and test servers, BF-046 `planEngineDefault`).
+   * v2's scores and reasons are worked out here, never taken from a client, and it stops at
    * `GENERATE_TIME_LIMIT_MS` with a refusal rather than hanging.
    * DS-021: two or three floors go to the multi-floor path, whatever `engine` says.
    * BF-043: every path runs through `generateHome`, which removes any layout with a hard finding,
@@ -322,10 +326,11 @@ export class PlansService {
     const use: PlanGeneratorEngine = isMultiFloorBrief(one)
       ? 'v2'
       : (engine ??
-        ((await this.settings.get(SETTING.planGeneratorV2.key, SETTING.planGeneratorV2.schema))
-          .enabled
-          ? 'v2'
-          : 'v1'));
+        planEngineDefault(
+          (await this.settings.get(SETTING.planGeneratorV2.key, SETTING.planGeneratorV2.schema))
+            .enabled,
+          this.env.APP_ENV,
+        ));
     const t0 = performance.now();
     const res = generateHome(one, site ?? null, {
       engine: use,

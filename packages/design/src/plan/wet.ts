@@ -83,7 +83,7 @@ export const WET_AREA_RULES: readonly WetAreaRule[] = [
   },
   {
     id: 'PL-VENT-01',
-    title: 'Bathroom outside air',
+    title: 'Bathroom outside air and opening size',
     severity: 'warning',
     basis: 'regulation',
     source: sourceLine(WET_RULE_BASES.bath_outside_air),

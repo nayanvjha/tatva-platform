@@ -6,7 +6,7 @@ import { expect, type Page, test } from '@playwright/test';
 // BF-032 walk in a real browser: confirm and correct, for script 3 of BF-021, as a right panel on
 // a laptop (1440 by 900, project plan-confirm) and a bottom sheet on a phone (Pixel 7, project
 // plan-confirm-phone). After the questions, the confirm card is changed line by line (the plot to
-// 30 x 50 ft, then Vastu), "Looks right, make my designs" shows the layouts, one is chosen, and the
+// 30 x 50 ft, then Vastu), "Looks right, make my designs" shows the option cards (BF-050), one is chosen, and the
 // plan opens in the editor in Simple mode; after a reload it is under "Continue my design". It
 // runs axe-core (MPL-2.0, D-DS-094) for serious or critical violations and checks that the word
 // "AI" appears only inside the exact honesty labels. Not part of the default run:
@@ -163,7 +163,8 @@ test.describe('Confirm and correct (BF-032)', () => {
     ).toContainText('Plot: 30 ft x 50 ft');
 
     await page.getByRole('button', { name: 'Looks right, make my designs' }).click();
-    const openLayout = page.getByRole('button', { name: 'Open this layout' });
+    // BF-050: the layouts now show as option cards beside the conversation.
+    const openLayout = page.getByRole('button', { name: 'Choose design A' });
     await expect(openLayout).toBeVisible({ timeout: 120_000 });
     await expect(openLayout).toBeEnabled();
     await noAiWord(page);

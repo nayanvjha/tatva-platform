@@ -4,11 +4,14 @@ import { defineConfig, devices } from '@playwright/test';
 // test server and adds the plan-perf and plan-behaviour projects. The default run is unchanged.
 const planStudio = process.env.PLAN_STUDIO_E2E === 'on';
 const PLAN_SPECS =
-  /plan-(perf|behaviour|a11y|touch|floors|generator-v2|boq|modes|home|conversation|requirements|durable-save|confirm)\.spec\.ts$/;
+  /plan-(perf|behaviour|a11y|touch|floors|generator-v2|boq|modes|home|conversation|requirements|durable-save|confirm|simple-options)\.spec\.ts$/;
 // BF-011: PLAN_STUDIO_SIMPLE_E2E=on also turns the Simple mode switch on, for plan-modes,
 // plan-home (BF-012), plan-conversation (BF-020), plan-requirements (BF-021) and plan-confirm
 // (BF-032) only, so the other plan specs keep running with it off.
 const planSimple = planStudio && process.env.PLAN_STUDIO_SIMPLE_E2E === 'on';
+// BF-050: PLAN_GENERATOR_V2_E2E=on also turns generator v2 on in the test server (opt-in; the
+// option cards walk on one floor needs it until BF-046 makes v2 the default).
+const planV2 = planStudio && process.env.PLAN_GENERATOR_V2_E2E === 'on';
 
 /**
  * Web smoke (spec §21: Playwright for admin and the public web). Runs against a production
@@ -41,6 +44,7 @@ export default defineConfig({
         IMAGE_ORIGINS: 'http://127.0.0.1:4100',
         ...(planStudio ? { PLAN_STUDIO: 'on' } : {}),
         ...(planSimple ? { PLAN_STUDIO_SIMPLE: 'on' } : {}),
+        ...(planV2 ? { PLAN_GENERATOR_V2: 'on' } : {}),
       },
     },
   ],
@@ -168,6 +172,17 @@ export default defineConfig({
             name: 'plan-confirm-phone',
             testMatch: /plan-confirm\.spec\.ts$/,
             use: { ...devices['Pixel 7'] },
+          },
+          // BF-050: option cards, compare and cannot fit, at 1440 px and 375 px.
+          {
+            name: 'plan-simple-options',
+            testMatch: /plan-simple-options\.spec\.ts$/,
+            use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
+          },
+          {
+            name: 'plan-simple-options-phone',
+            testMatch: /plan-simple-options\.spec\.ts$/,
+            use: { ...devices['Pixel 7'], viewport: { width: 375, height: 812 } },
           },
           {
             name: 'plan-touch',

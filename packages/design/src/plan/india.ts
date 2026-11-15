@@ -23,7 +23,11 @@ export const WINDOW_FLOOR_RATIO = 1 / 8;
 export const WINDOW_SOURCE =
   'Haryana Building Code 2017, 1/8 of floor area, via TATVA-DOCS/27/01 (verified)';
 export const WINDOW_DEFAULT = { height_mm: 1_200, sill_mm: 900, kitchen_sill_mm: 1_050 } as const;
-export const VENTILATOR = { width_mm: 600, height_mm: 450, sill_mm: 1_800 } as const;
+/** BF-045: 600 x 500 mm = 0.30 m2, which meets the Haryana Building Code 2017 7.4(1) figure for a
+ * combined bath and WC (an opening of 0.3 m2 on an outside wall, at least 0.3 m wide), via
+ * TATVA-DOCS/24-AI-DESIGN-INTELLIGENCE/research/06 row RM-06 (verified). The sill of 1,800 mm is a
+ * Tatva ASSUMPTION, as before. */
+export const VENTILATOR = { width_mm: 600, height_mm: 500, sill_mm: 1_800 } as const;
 
 export function isWet(type: RoomType): boolean {
   return type === 'bathroom' || type === 'kitchen' || type === 'utility';

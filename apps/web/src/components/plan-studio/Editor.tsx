@@ -1105,15 +1105,18 @@ export function Editor({
         </span>
         {simple ? (
           // BF-080 (D-BF-0805): one status string at every width, with its explanation.
-          <span className={styles.saveStatus}>
-            <span className={styles.saved} role="status">
-              {saved === 'Saving'
-                ? SAVE_COPY['save.saving']
-                : saveFailed
-                  ? saved
-                  : SAVE_COPY['save.device']}
-            </span>
-            <SaveExplainer />
+          // int-6: the words are the explainer button, inside the status region, so the bar keeps
+          // one item here and still fits on one line at 1,024 px.
+          <span className={`${styles.saveStatus} ${styles.saved}`} role="status">
+            <SaveExplainer
+              label={
+                saved === 'Saving'
+                  ? SAVE_COPY['save.saving']
+                  : saveFailed
+                    ? saved
+                    : SAVE_COPY['save.device']
+              }
+            />
           </span>
         ) : (
           <span className={styles.saved} role="status" title={SAVE_COPY['save.explain']}>

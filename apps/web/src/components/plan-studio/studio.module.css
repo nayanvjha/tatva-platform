@@ -2456,3 +2456,34 @@
   gap: var(--tv-space-4);
   min-width: 0;
 }
+
+/* int-6: the Simple save status is itself the "What does this mean?" button, so the top bar keeps
+   one item here and fits on one line at 1,024 px. Text styling stays the status's own. */
+.saveLink {
+  min-height: var(--tv-target-min);
+  padding: 0 var(--tv-space-4);
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.saveLink:focus-visible {
+  outline: var(--tv-border-width-focus) solid var(--tv-focus-ring);
+  outline-offset: var(--tv-border-focus-offset);
+}
+
+/* int-6: in Simple mode the save status shrinks (with an ellipsis) before the bar wraps, like the
+   plan name, so every kept control stays on one line from 1,024 px. The full words stay in the
+   button's title and in the dialog it opens. */
+.simpleTopbar .saveStatus {
+  flex: 1 1 6rem;
+  min-width: 4rem;
+  overflow: hidden;
+}

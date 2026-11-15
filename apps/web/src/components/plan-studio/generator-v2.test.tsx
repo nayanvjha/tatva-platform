@@ -11,10 +11,27 @@ import {
   rectSite,
   siteScreening,
 } from '@tatva/design';
+import type * as Design from '@tatva/design';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+// BF-046: one test makes generateHome throw once; every other call is the real engine.
+const fail = vi.hoisted(() => ({ next: false }));
+vi.mock('@tatva/design', async (importOriginal) => {
+  const real = await importOriginal<typeof Design>();
+  return {
+    ...real,
+    generateHome: (...args: Parameters<typeof real.generateHome>) => {
+      if (fail.next) {
+        fail.next = false;
+        throw new Error('boom');
+      }
+      return real.generateHome(...args);
+    },
+  };
+});
 import { coverageLine, OPEN_SPACE_LABEL, OpenSpaceShape, openSpaceWords } from './canvas/OpenSpace';
 import { area } from './format';
 import {
@@ -22,6 +39,7 @@ import {
   CannotFitBlock,
   CHECKED_MORE,
   ENGINE_LABEL,
+  GENERATE_FAILED,
   RELAX_SHOWN,
   SCORE_NOTE,
   VASTU_NEEDS_FACING,
@@ -97,39 +115,57 @@ describe('brief wizard engine choice', () => {
     act(() => b.click());
   };
 
-  it('offers "Try the new layout engine" and shows scored cards with real stages', () => {
+  const mount = (props: Partial<Parameters<typeof BriefWizard>[0]> = {}) => {
     (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
     host = document.createElement('div');
     document.body.append(host);
     root = createRoot(host);
-    act(() => root!.render(<BriefWizard onCancel={() => {}} onDone={() => {}} />));
+    act(() => root!.render(<BriefWizard onCancel={() => {}} onDone={() => {}} {...props} />));
     for (let i = 0; i < 5; i++) click('Next'); // DS-044: Describe comes first
-    const box = [...host.querySelectorAll('label')].find((l) =>
-      l.textContent?.includes('Try the new layout engine'),
-    )!;
-    const input = box.querySelector('input')!;
-    expect(input.checked).toBe(false);
-    act(() => input.click());
+    return host;
+  };
+
+  it('uses v2 by default with no engine checkbox, and shows scored cards with real stages (BF-046)', () => {
+    const h = mount();
+    expect(h.querySelector('input[type="checkbox"]')).toBeNull();
+    expect(h.textContent).not.toContain('Try the new layout engine');
     click('Generate layouts');
-    expect(host.textContent).toContain('Scoring the layout (layout A)');
-    expect(host.textContent).toContain(ENGINE_LABEL);
-    expect(host.textContent).toMatch(/Score \d+ out of 100/);
-    expect(host.textContent).not.toMatch(/\d+%/);
+    expect(h.textContent).toContain('Scoring the layout (layout A)');
+    expect(h.textContent).toContain(ENGINE_LABEL);
+    expect(h.textContent).toMatch(/Score \d+ out of 100/);
+    expect(h.textContent).not.toMatch(/\d+%/);
   });
 
-  it('uses v2 by default when the switch is on', () => {
-    (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
-    host = document.createElement('div');
-    document.body.append(host);
-    root = createRoot(host);
-    act(() =>
-      root!.render(<BriefWizard onCancel={() => {}} onDone={() => {}} defaultEngine="v2" />),
-    );
-    for (let i = 0; i < 5; i++) click('Next'); // DS-044: Describe comes first
-    const box = [...host.querySelectorAll('label')].find((l) =>
-      l.textContent?.includes('Use the new layout engine'),
-    )!;
-    expect(box.querySelector('input')!.checked).toBe(true);
+  it('Advanced mode offers "Use the simpler layout engine", which reruns v1, and a link back', () => {
+    const h = mount({ mode: 'advanced' });
+    click('Generate layouts');
+    click('Use the simpler layout engine');
+    // v1 through generateHome: the same self-check, no scores.
+    expect(h.textContent).not.toMatch(/Score \d+ out of 100/);
+    expect(document.activeElement?.textContent).toBe('Your layouts');
+    click('Use the standard layout engine');
+    expect(h.textContent).toMatch(/Score \d+ out of 100/);
+  });
+
+  it('Simple mode shows no engine choice, no engine words and no scores (BF-046)', () => {
+    const h = mount({ mode: 'simple' });
+    expect(h.querySelector('input[type="checkbox"]')).toBeNull();
+    expect(h.textContent).not.toMatch(/engine/i);
+    click('Generate layouts');
+    expect(h.textContent).not.toMatch(/engine/i);
+    expect(h.textContent).not.toMatch(/Score \d+ out of 100/);
+    expect(h.textContent).toContain(HONESTY_LABELS.layout);
+    expect(h.textContent).not.toContain('Tatva layout engine (rule based, no AI)');
+  });
+
+  it('when generateHome throws, the step says so, keeps the brief and offers Try again', () => {
+    const h = mount();
+    fail.next = true;
+    click('Generate layouts');
+    expect(h.textContent).toContain(GENERATE_FAILED);
+    click('Try again');
+    expect(h.textContent).not.toContain(GENERATE_FAILED);
+    expect(h.textContent).toContain(ENGINE_LABEL);
   });
 });
 
@@ -252,7 +288,7 @@ describe('the wizard generates through generateHome (BF-043)', () => {
     // its minimum, so generateHome refuses with the reason and the changes that pass the precheck.
     const h = mountWizard('v1');
     expect(h.textContent).toContain('Every layout Tatva tried left a room below its minimum size.');
-    expect(h.textContent).toContain('Use the new layout engine');
+    expect(h.textContent).toContain('Use the standard layout engine');
     const items = h.querySelectorAll('[aria-label="Changes that would fit"] li');
     expect(items.length).toBeGreaterThan(0);
     expect(items.length).toBeLessThanOrEqual(RELAX_SHOWN);

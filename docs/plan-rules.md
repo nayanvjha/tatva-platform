@@ -50,7 +50,7 @@ Regenerate after a rule change: `node -e "console.log(require('./packages/design
 | PL-WET-03 | Wet room over a room on the floor below | check | regulation | The site rule row named on the finding | No |
 | PL-KIT-01 | Kitchen work triangle | check | guideline | Kitchen Planning Guidelines with Access Standards, Code references IRC 2015 and ICC A117.1-2009; PDF dated 28 Apr 2022, Guideline 3 | No |
 | PL-KIT-02 | Kitchen counter run | check | assumption | Tatva assumption: a working least usable counter for a sink, a hob and a preparation area (NKBA Guideline 25 asks 4,013 mm in all, sized for United States kitchens); D-DS-283 | No |
-| PL-VENT-01 | Bathroom outside air | check | regulation | Haryana Building Code 2017, 2017, consolidation to 25.05.2023, 7.4(4)(i)(a) and (ii), with 7.11(6) | Yes |
+| PL-VENT-01 | Bathroom outside air and opening size | check | regulation | Haryana Building Code 2017, 2017, consolidation to 25.05.2023, 7.4(4)(i)(a) and (ii), with 7.11(6); size: Haryana Building Code 2017, 2017, consolidation to 25.05.2023, 7.4(1), combined bath and WC, opening on an outside wall (the one that applies is named on the finding) | Yes |
 | PL-VENT-02 | Kitchen outside air | check | regulation | Haryana Building Code 2017, 2017, consolidation to 25.05.2023, 7.4(3)(iv) with 7.4(2)(iii) | Yes |
 | PL-GEN-ROOMS | Generated room sizes | generator | assumption | Tatva assumption (spec 03 §10), not a code value | No |
 | PL-GEN-SCORE | Layout score | generator | assumption | Tatva assumption (D-DS-157): generator v2 score weights and bands, not a code value | No |

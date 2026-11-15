@@ -5,16 +5,43 @@ import {
   PLAN_CONVERSATION_MAX_TURNS,
   type PlanConversationTurn,
 } from '@tatva/contracts';
+import { cannotFitView, type RelaxSuggestion } from '@tatva/design';
 import { ArrowLeft } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { HONESTY_LABELS } from '../honesty';
+import { CannotFitCard } from '../options/CannotFitCard';
+import { OPTIONS_COPY as OC, fill } from '../options/copy';
+import { OptionCards } from '../options/OptionCards';
+import {
+  applyRelax,
+  type OptionsState,
+  optionsFromHome,
+  optionsTurnText,
+  personTurn,
+  relaxChange,
+  requirementsHash,
+  roomsWords,
+  type StoredOption,
+  tatvaTurn,
+} from '../options/options-state';
+import optionStyles from '../options/options.module.css';
 import type { PlanMode } from '../prefs';
 import studio from '../studio.module.css';
-import { type ConfirmOutcome, Conversation, useConversationLayout } from './Conversation';
+import {
+  type ConfirmOutcome,
+  Conversation,
+  type SheetHeight,
+  useConversationLayout,
+} from './Conversation';
 import { CONV_COPY as C } from './copy';
 import styles from './conversation.module.css';
-import { type ConversationDraft, writeDraft } from './draft-store';
+import { type ConversationDraft, appendTurns, writeDraft } from './draft-store';
+import { noLayoutsText, startDesigns } from './generate-from-requirements';
 import { type Interpret, ruleInterpret, startRequirements } from './interpret';
 import { emptyFlow } from './requirement-flow';
+
+/** BF-050: what one run of the layout engine gave the screen. */
+type RunOutcome = 'shown' | 'failed' | { needs: string };
 
 /**
  * BF-020: the conversation screen before a plan exists: the empty plan area ("Your plan will
@@ -22,6 +49,10 @@ import { emptyFlow } from './requirement-flow';
  * The draft (turns, requirements and, from BF-021, the requirement flow) is kept on this device
  * through `draft-store.ts` after every change, so a reload resumes at the same question; when
  * storage is blocked or full, it lasts for this visit and says so once.
+ *
+ * BF-050: with `optionCards`, "Looks right, make my designs" makes the layouts here (once, through
+ * `generateHome`) and the plan area shows up to three option cards, or the cannot-fit card with
+ * relax buttons. The options are kept with the draft and cleared when the requirements change.
  */
 export function ConversationScreen({
   draft: initialDraft,
@@ -32,6 +63,7 @@ export function ConversationScreen({
   interpret = ruleInterpret,
   onUpload,
   confirmGenerates = false,
+  optionCards,
 }: {
   draft: ConversationDraft;
   initialText: string | null;
@@ -43,19 +75,223 @@ export function ConversationScreen({
   onUpload?: () => void;
   /** BF-032: the confirm card is editable and makes designs (`PlanStudioApp` passes true). */
   confirmGenerates?: boolean;
+  /**
+   * BF-050: show option cards in the plan area instead of handing over to the wizard. `engine` is
+   * the wizard's default engine (unchanged); `onChoose` saves the chosen option as the plan.
+   */
+  optionCards?: {
+    engine: 'v1' | 'v2';
+    onChoose: (draft: ConversationDraft, option: StoredOption) => void;
+  };
 }) {
   const layout = useConversationLayout();
   const [draft, setDraft] = useState<ConversationDraft>(initialDraft);
   // Turns and requirements can change in the same tick, so each change builds on the latest.
   const latest = useRef(initialDraft);
   const [notSaved, setNotSaved] = useState(false);
+  // BF-050: the plan area's own state (not kept): working, failed, options gone stale, and the
+  // requirements before each relax change (for "Undo my last change").
+  const [working, setWorking] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [stale, setStale] = useState(false);
+  const [undo, setUndo] = useState<{ requirements: HomeRequirements; change: string }[]>([]);
+  const [sheetRequest, setSheetRequest] = useState<{ height: SheetHeight; key: number } | null>(
+    null,
+  );
+  const askSheet = (height: SheetHeight) =>
+    setSheetRequest((r) => ({ height, key: (r?.key ?? 0) + 1 }));
+
   const save = (change: Partial<ConversationDraft>) => {
-    const next = { ...latest.current, ...change };
+    let next: ConversationDraft = { ...latest.current, ...change };
+    // BF-050: options made from other requirements are cleared, and the person is asked.
+    if (
+      'requirements' in change &&
+      next.options &&
+      !('options' in change) &&
+      next.options.requirementsHash !== requirementsHash(next.requirements)
+    ) {
+      const { options: _gone, ...rest } = next;
+      next = rest;
+      setStale(true);
+    }
     latest.current = next;
     setDraft(next);
     if (!writeDraft(next)) setNotSaved(true);
   };
+
+  // A draft reloaded with options from other requirements (should not happen; kept safe).
+  useEffect(() => {
+    const d = latest.current;
+    if (d.options && d.options.requirementsHash !== requirementsHash(d.requirements)) {
+      const { options: _gone, ...rest } = d;
+      latest.current = rest;
+      setDraft(rest);
+      writeDraft(rest);
+      setStale(true);
+    }
+  }, []);
+
   const requirements: HomeRequirements = draft.requirements ?? startRequirements();
+  const units = requirements.units;
+
+  /** Makes the layouts once for the current requirements and keeps the answer with the draft. */
+  const run = (extraTurns: PlanConversationTurn[] = []): Promise<RunOutcome> =>
+    new Promise((resolve) => {
+      if (!optionCards) return resolve('failed');
+      setWorking(true);
+      setFailed(false);
+      setStale(false);
+      // A tick first, so the words show before the engine runs.
+      window.setTimeout(() => {
+        const req = latest.current.requirements;
+        let outcome: RunOutcome = 'failed';
+        try {
+          if (req) {
+            const made = startDesigns(req, optionCards.engine);
+            if (made.ok) {
+              const state: OptionsState | null = optionsFromHome(made.home, requirementsHash(req));
+              if (state) {
+                const say = state.list
+                  ? optionsTurnText(state.list.length, req)
+                  : (() => {
+                      const v = cannotFitView(state.cannotFit!, req.units);
+                      return `${v.heading}. ${v.sentence}`;
+                    })();
+                save({
+                  options: state,
+                  conversation: appendTurns(latest.current.conversation, [
+                    ...extraTurns,
+                    tatvaTurn(say),
+                  ]),
+                });
+                outcome = 'shown';
+                askSheet('peek');
+              } else if (!made.home.ok) {
+                outcome = { needs: noLayoutsText(made.home) };
+              }
+            }
+          }
+        } catch {
+          outcome = 'failed';
+        }
+        setWorking(false);
+        if (outcome === 'failed') setFailed(true);
+        resolve(outcome);
+      }, 0);
+    });
+
+  const confirmHere = async (): Promise<ConfirmOutcome> => {
+    const o = await run();
+    if (o === 'shown') return 'generated';
+    if (o === 'failed') return 'failed';
+    return { no_layouts: o.needs };
+  };
+
+  /** A relax button: the change is applied, said in the conversation, and the layouts made again. */
+  const relax = (s: RelaxSuggestion) => {
+    const before = latest.current.requirements;
+    if (!before) return;
+    const next = applyRelax(before, s);
+    if (!next) return;
+    const change = relaxChange(s, before);
+    setUndo((u) => [...u, { requirements: before, change }]);
+    save({ requirements: next });
+    void run([personTurn(fill(OC['options.relax_chosen'], { change }))]);
+  };
+
+  const undoLast = () => {
+    const last = undo[undo.length - 1];
+    if (!last) return;
+    setUndo((u) => u.slice(0, -1));
+    save({ requirements: last.requirements });
+    void run([personTurn(fill(OC['options.undone'], { change: last.change }))]);
+  };
+
+  /** "Change my answers": the conversation's card, with focus on its first "Change" button. */
+  const changeAnswers = () => {
+    askSheet('full');
+    window.setTimeout(() => {
+      const region = document.querySelector('section[data-layout]');
+      const btn = region?.querySelector<HTMLButtonElement>('button[aria-label^="Change "]');
+      btn?.focus();
+    }, 0);
+  };
+
+  const choose = (o: StoredOption) => {
+    if (!optionCards || !latest.current.options) return;
+    save({ options: { ...latest.current.options, chosenKey: o.key } });
+    optionCards.onChoose(latest.current, o);
+  };
+
+  const opts = draft.options;
+  const planArea = (() => {
+    if (!optionCards) return null;
+    if (working)
+      return (
+        <div className={optionStyles.state} role="status">
+          <p>{fill(OC['generate.fitting'], { rooms: roomsWords(draft.requirements) })}</p>
+          <p className={optionStyles.honest}>{HONESTY_LABELS.layout}</p>
+        </div>
+      );
+    if (failed)
+      return (
+        <div className={optionStyles.state} role="alert">
+          <p>{OC['generate.error']}</p>
+          <button type="button" className={optionStyles.btn} onClick={() => void run()}>
+            {OC['common.retry']}
+          </button>
+        </div>
+      );
+    if (stale && !opts)
+      return (
+        <div className={optionStyles.state}>
+          <p>{OC['options.stale']}</p>
+          <button
+            type="button"
+            className={`${optionStyles.btn} ${optionStyles.btnPrimary}`}
+            onClick={() => void run()}
+          >
+            {OC['options.stale_go']}
+          </button>
+        </div>
+      );
+    if (!opts) return null;
+    const undoButton = undo.length ? (
+      <button
+        type="button"
+        className={`${optionStyles.btn} ${optionStyles.btnGhost}`}
+        onClick={undoLast}
+      >
+        {OC['options.undo']}
+      </button>
+    ) : null;
+    if (opts.list && opts.list.length)
+      return (
+        <>
+          <OptionCards
+            key={`${opts.requirementsHash}-${opts.list.map((o) => o.key).join('')}`}
+            options={opts.list}
+            units={units}
+            requirements={draft.requirements}
+            onChoose={choose}
+          />
+          {undoButton}
+        </>
+      );
+    if (opts.cannotFit)
+      return (
+        <>
+          <CannotFitCard
+            cannotFit={opts.cannotFit}
+            units={units}
+            onRelax={relax}
+            onChangeAnswers={changeAnswers}
+          />
+          {undoButton}
+        </>
+      );
+    return null;
+  })();
 
   return (
     <>
@@ -67,15 +303,26 @@ export function ConversationScreen({
         <span className={studio.brand}>{C['brand.name']}</span>
       </header>
       <div className={`${styles.screen} ${layout === 'panel' ? styles.screenPanel : ''}`}>
-        <main className={styles.planArea}>
-          <div>
-            {notSaved ? (
-              <p className={styles.notSaved} role="status">
-                {C['conv.not_saved']}
-              </p>
-            ) : null}
-            <p className={styles.planEmpty}>{C['conv.plan_empty']}</p>
-          </div>
+        <main className={planArea ? optionStyles.area : styles.planArea} data-plan-area="">
+          {planArea ? (
+            <>
+              {notSaved ? (
+                <p className={styles.notSaved} role="status">
+                  {C['conv.not_saved']}
+                </p>
+              ) : null}
+              {planArea}
+            </>
+          ) : (
+            <div>
+              {notSaved ? (
+                <p className={styles.notSaved} role="status">
+                  {C['conv.not_saved']}
+                </p>
+              ) : null}
+              <p className={styles.planEmpty}>{C['conv.plan_empty']}</p>
+            </div>
+          )}
         </main>
         <Conversation
           turns={draft.conversation.turns}
@@ -86,13 +333,15 @@ export function ConversationScreen({
           context={{ requirements }}
           layout={layout}
           mode={mode}
+          hasPlan={!!opts?.list?.length}
           initialText={initialText}
           onRequirements={(next) => save({ requirements: next })}
           flow={draft.flow ?? emptyFlow()}
           onFlow={(flow) => save({ flow })}
           onUpload={onUpload}
-          onConfirm={() => onConfirm(latest.current)}
+          onConfirm={optionCards ? confirmHere : () => onConfirm(latest.current)}
           confirmGenerates={confirmGenerates}
+          sheetRequest={sheetRequest}
         />
       </div>
     </>

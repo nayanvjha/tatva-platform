@@ -855,7 +855,7 @@ describe('plan-2 (DS-006)', () => {
     expect(list.items.every((p) => !p.title.includes('(A)'))).toBe(true);
   });
 
-  it('27. with the setting off and no engine, v1 answers through generateHome (DS-019, BF-043)', async () => {
+  it('27. with the setting off and no engine, a test server answers with v2; v1 can be asked for (DS-019, BF-043, BF-046)', async () => {
     await setFlag('features.plan_generator_v2', false);
     h.settings.invalidate();
     const brief = { ...DEFAULT_BRIEF, bedrooms: 2, bathrooms: 2 };
@@ -868,19 +868,34 @@ describe('plan-2 (DS-006)', () => {
           .expect(200)
       ).body,
     );
-    // BF-043: v1 goes through the same hard check filter; the server answers what the engine's
-    // single entry answers (here every v1 layout has a room under its minimum, so a CannotFit).
+    // BF-046 (D-BF-0463): local and test servers default to v2 with the setting off; staging and
+    // production keep v1 until the founder turns the setting on (planEngineDefault unit test).
+    const v2 = generateHome(brief, null, { engine: 'v2' });
+    if (!v2.ok) throw new Error('fixture');
+    expect(res.variants.map((v) => v.scene)).toEqual(v2.options.map((o) => o.scene));
+    expect(res.variants.every((v) => v.engine === 'v2')).toBe(true);
+    // v1, asked for by name, goes through the same hard check filter (BF-043): here every v1
+    // layout has a room under its minimum, so the server answers the engine's CannotFit.
+    const asked = GeneratePlanResult.parse(
+      (
+        await request(server())
+          .post(`${BASE}/generate`)
+          .set(bearer(ho.token))
+          .send({ brief, engine: 'v1' })
+          .expect(200)
+      ).body,
+    );
     const v1 = generateHome(brief, null, { engine: 'v1' });
     if (v1.ok) {
-      expect(res.variants.map((v) => v.scene)).toEqual(v1.options.map((o) => o.scene));
-      expect(res.variants.every((v) => v.scene.origin.generator?.engine === 'v1')).toBe(true);
+      expect(asked.variants.map((v) => v.scene)).toEqual(v1.options.map((o) => o.scene));
+      expect(asked.variants.every((v) => v.scene.origin.generator?.engine === 'v1')).toBe(true);
     } else {
       if (!('cannot_fit' in v1)) throw new Error('fixture');
-      expect(res.variants).toEqual([]);
-      expect(res.cannot_fit).toEqual(v1.cannot_fit);
-      expect(res.refused).toBe(`${v1.reason} ${v1.suggestion}`.trim());
+      expect(asked.variants).toEqual([]);
+      expect(asked.cannot_fit).toEqual(v1.cannot_fit);
+      expect(asked.refused).toBe(`${v1.reason} ${v1.suggestion}`.trim());
     }
-    expect(res.variants.every((v) => v.score === undefined && v.engine === undefined)).toBe(true);
+    expect(asked.variants.every((v) => v.score === undefined && v.engine === undefined)).toBe(true);
   });
 
   it('28. with the setting on and no engine, v2 answers; v1 can still be asked for (DS-019)', async () => {

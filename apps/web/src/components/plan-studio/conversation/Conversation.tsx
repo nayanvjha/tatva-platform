@@ -113,6 +113,7 @@ export function Conversation({
   onFlow,
   onUpload,
   confirmGenerates = false,
+  sheetRequest = null,
 }: {
   turns: readonly PlanConversationTurn[];
   onTurns: (turns: PlanConversationTurn[]) => void;
@@ -139,6 +140,11 @@ export function Conversation({
    * true makes the confirm card editable line by line, with "Looks right, make my designs".
    */
   confirmGenerates?: boolean;
+  /**
+   * BF-050: the caller asks the phone sheet for a height (lowered when the option cards arrive,
+   * raised for "Change my answers"); a new `key` repeats the same request.
+   */
+  sheetRequest?: { height: SheetHeight; key: number } | null;
 }) {
   const [machine, setMachine] = useState<TurnState>(() => initialState ?? initialTurnState());
   const machineRef = useRef(machine);
@@ -172,6 +178,13 @@ export function Conversation({
   const questionRef = useRef<HTMLParagraphElement>(null);
 
   useEffect(() => () => announcer.dispose(), [announcer]);
+
+  // BF-050: a new request from the caller sets the sheet's height (state adjusted in render).
+  const [seenSheetKey, setSeenSheetKey] = useState<number | null>(null);
+  if (sheetRequest && sheetRequest.key !== seenSheetKey) {
+    setSeenSheetKey(sheetRequest.key);
+    setSheet(sheetRequest.height);
+  }
 
   const dispatch = (e: TurnEvent): TurnState => {
     const next = turnReducer(machineRef.current, e, { hasPlan });
