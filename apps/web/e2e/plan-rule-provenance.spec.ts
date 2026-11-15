@@ -75,7 +75,7 @@ test.describe('Rule provenance (BF-121)', () => {
 
     await page
       .getByRole('textbox', { name: 'Describe your home in your own words' })
-      .fill('A 3 bedroom house on a 40 by 50 feet plot, east facing');
+      .fill('A 3 bedroom house on a 40 by 50 feet plot, east facing, no vastu');
     await page.getByRole('button', { name: 'Start my design' }).click();
     await page.getByRole('button', { name: 'One floor', exact: true }).click();
 
