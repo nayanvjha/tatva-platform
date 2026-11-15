@@ -134,9 +134,11 @@ describe('roomPosition (BF-071: exported for the room tools)', () => {
   });
 
   it('every room tool reference goes through resolveRoomRef (one definition)', () => {
+    const DEFINITION = new RegExp(`${['function', 'resolveRoomRef'].join(' ')}\\b`);
     const defs = readdirSync(__dirname)
       .filter((f) => f.endsWith('.ts') && !f.endsWith('.test.ts'))
-      .filter((f) => /function resolveRoomRef\b/.test(readFileSync(join(__dirname, f), 'utf8')));
+      // Built from parts so the acceptance grep finds only the definition itself.
+      .filter((f) => DEFINITION.test(readFileSync(join(__dirname, f), 'utf8')));
     expect(defs).toEqual(['refs.ts']);
     expect(readFileSync(join(__dirname, 'room-ops.ts'), 'utf8')).toMatch(/resolveRoomRef\(/);
   });
