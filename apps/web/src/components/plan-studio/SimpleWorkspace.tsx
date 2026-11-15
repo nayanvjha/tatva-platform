@@ -3,21 +3,33 @@
 import {
   type HomeRequirements,
   PLAN_CONVERSATION_MAX_TURNS,
+  PLAN_CONVERSATION_TEXT_MAX,
   type PlanConversationTurn,
   type PlanScene,
 } from '@tatva/contracts';
-import type { ChecksView, PlanCommand, PlanHistory, SelectionSet } from '@tatva/design';
+import {
+  type ChecksView,
+  type PlanCommand,
+  type PlanHistory,
+  type SelectionSet,
+  singleItem,
+} from '@tatva/design';
 import { List, Maximize, ZoomIn, ZoomOut } from 'lucide-react';
 import { type ReactNode, type Ref, useLayoutEffect, useRef, useState } from 'react';
 import { ChecksList } from './ChecksList';
 import { CHECKS_COPY, ChecksPill } from './ChecksPill';
 import { Conversation, type SheetHeight, useConversationLayout } from './conversation/Conversation';
 import conv from './conversation/conversation.module.css';
-import { readPlanConversation, writePlanConversation } from './conversation/draft-store';
+import {
+  readPlanConversation,
+  readPlanLocks,
+  writePlanConversation,
+} from './conversation/draft-store';
 import { ruleInterpret, startRequirements } from './conversation/interpret';
 import { emptyFlow, type RequirementFlowDraft } from './conversation/requirement-flow';
 import type { Units } from './format';
 import { Modal } from './Modal';
+import { SelectedThingCard } from './SelectedThingCard';
 import { MODE_LABEL } from './ModeSwitch';
 import { RegeneratePanel } from './options/RegeneratePanel';
 import type { PlanMode } from './prefs';
@@ -66,6 +78,12 @@ export function SimpleWorkspace({
   undo,
   redo,
   history,
+  selection,
+  unitsKnown = true,
+  levelId = null,
+  onClearSelection,
+  announce,
+  units,
   saveText,
   mode,
   onModeChange,
@@ -97,12 +115,21 @@ export function SimpleWorkspace({
   doc: PlanScene;
   /** The active floor, as the canvas sees it. */
   plan: PlanScene;
-  run: (c: PlanCommand) => void;
+  /** Runs commands as one undo step (an array is one step). */
+  run: (c: PlanCommand | PlanCommand[]) => void;
   undo: () => void;
   redo: () => void;
   history: PlanHistory;
-  /** The selection the editor holds (BF-061 adds the selected-thing card here). */
+  /** The selection the editor holds: one room, door or window shows the selected-thing card. */
   selection: SelectionSet;
+  /** BF-061: false when the person never said their units (the card says it uses feet). */
+  unitsKnown?: boolean;
+  /** BF-061: the active floor, for changes that add rooms. */
+  levelId?: string | null;
+  /** BF-061: Escape or Close on the card clears the selection. */
+  onClearSelection?: () => void;
+  /** BF-061: the editor's polite live region. */
+  announce?: (text: string) => void;
   /**
    * BF-062: the one selected room, door or window in words (the canvas's own description), shown
    * at the top of the phone sheet until BF-061's selected-thing card takes this slot.
@@ -175,6 +202,49 @@ export function SimpleWorkspace({
   );
   const view2d = view === '2d';
   const hasRooms = doc.rooms.length > 0;
+  const saveTurns = (next: PlanConversationTurn[]) => {
+    const kept = next.slice(-PLAN_CONVERSATION_MAX_TURNS);
+    setTurns(kept);
+    writePlanConversation(planId, { turns: kept });
+  };
+  // BF-061 (D-BF-0610): a tapped action is a turn of the conversation too. The person's turn says
+  // "You chose"; Tatva's reply is plain text with no reader result, so no honesty label is shown
+  // (no words were read). The functional update keeps several turns in one tick.
+  const addTurn = (from: 'person' | 'tatva', text: string) =>
+    setTurns((prev) => {
+      const kept = [
+        ...prev,
+        {
+          id: `sel-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
+          at: new Date().toISOString(),
+          from,
+          text: text.slice(0, PLAN_CONVERSATION_TEXT_MAX),
+        },
+      ].slice(-PLAN_CONVERSATION_MAX_TURNS);
+      writePlanConversation(planId, { turns: kept });
+      return kept;
+    });
+  // BF-061: one selected room, door or window shows the card (several, or none, shows nothing).
+  const one = singleItem(selection);
+  const thing = one && (one.kind === 'room' || one.kind === 'opening') ? one : null;
+  const card = (placement: 'float' | 'sheet') =>
+    thing ? (
+      <SelectedThingCard
+        key={`${thing.kind}:${thing.id}`}
+        doc={doc}
+        plan={plan}
+        item={thing}
+        units={units}
+        unitsKnown={unitsKnown}
+        levelId={levelId}
+        locks={() => readPlanLocks(planId)}
+        placement={placement}
+        onApply={(commands) => run(commands)}
+        onTurn={addTurn}
+        onClose={() => onClearSelection?.()}
+        {...(announce ? { announce } : {})}
+      />
+    ) : null;
   // BF-062 (D-BF-0620): under 768 px the phone layout: compact top bar with "Menu", the plan
   // between the bar and the sheet's peek, zoom buttons at the plan's bottom-right, and the
   // selected thing at the top of the conversation sheet.
@@ -312,6 +382,8 @@ export function SimpleWorkspace({
             {hud}
           </div>
           {canvas}
+          {/* BF-061: after the plan in the Tab order; on a phone it is in the sheet instead. */}
+          {phone ? null : card('float')}
           {overlays}
           {phone ? (
             // BF-062: zoom for people who cannot pinch, at the plan's bottom-right above the peek.
@@ -362,11 +434,7 @@ export function SimpleWorkspace({
         </main>
         <Conversation
           turns={turns}
-          onTurns={(next) => {
-            const kept = next.slice(-PLAN_CONVERSATION_MAX_TURNS);
-            setTurns(kept);
-            writePlanConversation(planId, { turns: kept });
-          }}
+          onTurns={saveTurns}
           interpret={ruleInterpret}
           context={{ requirements: requirements ?? startRequirements() }}
           layout={layout}
@@ -384,7 +452,7 @@ export function SimpleWorkspace({
           topSlot={
             phone && selectedLabel ? (
               <div className={styles.wsSelected} data-testid="selected-thing-slot">
-                <p>{selectedLabel}</p>
+                {thing ? card('sheet') : <p>{selectedLabel}</p>}
               </div>
             ) : null
           }
