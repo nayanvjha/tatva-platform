@@ -1092,3 +1092,12 @@ at merge. No existing response shape changes (D-FO-06).
   `PlanFurnitureSizeSource` gains `generic_standard` (a standard size, cited or labelled an
   estimate) (D-BF-0900). Additive: plan files saved before 0.89.0 parse unchanged, and an unknown
   kind is still refused.
+
+## 0.90.0 (16 November 2026, BF-194 Vastu edits by words)
+
+- `plan-ai.ts`: `PlanToolName` gains `improve_vastu`; `PlanToolCall` gains its strict shape
+  (`scope`: `plan` or a `RoomRef`; optional `keep` lock ids, at most 20; `quote`; optional
+  `choice` 1 to 3, set by the screen) and `IMPROVE_VASTU_CHOICES_MAX` (D-BF-1940). The tool is
+  left out of the stored `plan_edit` `p2` schema until BF-110 adds its prompt row. Additive.
+  Reserved in `RESERVATIONS.md`; if another Part merges first with 0.90.0, the next free minor is
+  used at merge.
