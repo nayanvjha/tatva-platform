@@ -47,6 +47,8 @@ import {
   SafetyLimitsSetting,
   VerificationRequirementsSetting,
   VerificationSlaHoursSetting,
+  FEATURE_FLAGS_KEY,
+  FeatureFlagsSetting,
 } from '@tatva/contracts';
 import { z } from 'zod';
 
@@ -208,4 +210,9 @@ export const SETTING = {
   },
   /** Project record PR-1 (D-PR1-21, seed 032): projects and estimates in a conversation; off. */
   projectRecordFeatures: { key: 'features.project_record', schema: FeatureSwitchSetting },
+  /**
+   * EC-003 (seed 039, D-EC-01): staff overrides of the central flag registry. The switches above
+   * that a flag owns are read through `SettingsService`, which answers the registry's state.
+   */
+  featureFlags: { key: FEATURE_FLAGS_KEY, schema: FeatureFlagsSetting },
 } as const;

@@ -157,7 +157,7 @@ export const DOC_CARD = {
   validUntil: (day: string) => `Valid until ${day}`,
   notPriced: 'Not priced in this document',
   footer:
-    'Prices are set by the professional. It is not an order and no payment is taken through it. [COUNSEL: final footer wording]',
+    'Prices are set by the professional. It is not an order and no payment is taken through it.',
   hidden: 'This content is under review.',
   budgetNotStated: 'Not stated by the client.',
 };

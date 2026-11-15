@@ -37,7 +37,7 @@ describe('AIConsentSheet (prompt 68.4)', () => {
     return props;
   }
 
-  it('four blocks in order, each with its title, counsel lines marked [COUNSEL]', () => {
+  it('four blocks in order, each with its title, no counsel placeholder shown (EC-003)', () => {
     sheet();
     expect(screen.getByRole('header', { name: 'Before we use AI' })).toBeTruthy();
     const ids = screen
@@ -61,9 +61,9 @@ describe('AIConsentSheet (prompt 68.4)', () => {
     ]);
     expect(screen.getByText('The photo you choose and the choices you make.')).toBeTruthy();
     expect(screen.getByText('Photos with people or documents are not sent.')).toBeTruthy();
-    expect(screen.getByText('[COUNSEL: provider name or category]')).toBeTruthy();
-    expect(screen.getByText(/^\[COUNSEL: processing location/)).toBeTruthy();
-    expect(screen.getByText('[COUNSEL: retention for inputs and outputs]')).toBeTruthy();
+    expect(screen.getByText(/^An outside AI service chosen by Tatva/)).toBeTruthy();
+    expect(screen.getByText('Your photo and choices may be processed outside India.')).toBeTruthy();
+    expect(screen.queryByText(/\[COUNSEL/)).toBeNull();
     expect(
       screen.getByText(
         'You can turn this off any time in Account. You can delete anything AI made in My AI designs.',
@@ -102,9 +102,7 @@ describe('AIConsentSheet (prompt 68.4)', () => {
     expect(
       screen.getByText('Only the messages, boards and notes you choose for each draft.'),
     ).toBeTruthy();
-    expect(
-      screen.getByText(/Tatva's notice to homeowners covers this\. \[COUNSEL\]$/),
-    ).toBeTruthy();
+    expect(screen.getByText(/Tatva's notice to homeowners covers this\.$/)).toBeTruthy();
   });
 
   it('review: the on line, then turn off asks once and withdraws', async () => {

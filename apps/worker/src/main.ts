@@ -72,7 +72,7 @@ import { REMOVAL_SLA_SWEEP_JOB, runRemovalSlaSweep } from './content/removal-sla
 import { PORTFOLIO_PURGE_JOB, runPortfolioPurge } from './media/purge-portfolio';
 import { FEATURES_BACKFILL_JOB, runFeaturesBackfill } from './media/backfill-features';
 import { runSizesBackfill, SIZES_BACKFILL_JOB } from './media/sizes-backfill';
-import { AiRegistry, FakeAdapter } from '@tatva/ai';
+import { createAiRegistry } from '@tatva/ai';
 import {
   AI_QUEUE,
   AI_RETENTION_JOB,
@@ -356,7 +356,8 @@ async function main(): Promise<void> {
   const aiDb = env.DATABASE_URL_AI
     ? createDb({ url: env.DATABASE_URL_AI, max: 4, applicationName: 'tatva-worker-ai' })
     : db;
-  const registry = new AiRegistry([new FakeAdapter()]);
+  // D-EC-02 (EC-003): no fake adapter on staging or production; a fake route is refused there.
+  const registry = createAiRegistry(env.APP_ENV);
   const aiQueue = new Queue(AI_QUEUE, { connection });
   for (const name of [AI_RETENTION_JOB, AI_USAGE_RESET_JOB]) {
     await aiQueue.upsertJobScheduler(

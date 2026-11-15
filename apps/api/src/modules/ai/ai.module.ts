@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
-import { AiRegistry, FakeAdapter } from '@tatva/ai';
+import { createAiRegistry } from '@tatva/ai';
+import { ENV, type Env } from '../../config/env';
 import { MeModule } from '../me/me.module';
 import { SafetyModule } from '../safety/safety.module';
 import { AdminAiController } from './admin-ai.controller';
@@ -19,7 +20,7 @@ import { AiRunsService } from './runs.service';
  * run creation), owner reads and actions on runs (A24), staff provenance and settings (C.5), and the
  * board context serialiser. Adapters live in `@tatva/ai`; the worker runs them, and the API runs only
  * the synchronous photo intake check (TB-2, D-TB-21). Capability services (`capabilities/`) create
- * runs through the gateway. Fake only (D-MB8-01).
+ * runs through the gateway. Fake only (D-MB8-01), and only in local and test (D-EC-02).
  */
 @Module({
   imports: [MeModule, SafetyModule, BoardsModule, ConversationsModule],
@@ -32,7 +33,13 @@ import { AiRunsService } from './runs.service';
     RoomAnalysisService,
     DesignBriefService,
     MoodboardService,
-    { provide: AI_REGISTRY, useFactory: () => new AiRegistry([new FakeAdapter()]) },
+    // D-EC-02 (EC-003): the fake adapter is registered in local and test only; on staging and
+    // production a route naming it answers "not set up", never a made-up result.
+    {
+      provide: AI_REGISTRY,
+      useFactory: (env: Env) => createAiRegistry(env.APP_ENV),
+      inject: [ENV],
+    },
   ],
   // AI_REGISTRY: the design assistant runs its turns inline through the same registry (TB-9, D-TB-70).
   exports: [AiGatewayService, AiContextService, AiRunsService, AI_REGISTRY],

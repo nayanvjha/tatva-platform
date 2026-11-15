@@ -5,8 +5,8 @@ import type { AiCapability } from '@tatva/contracts';
  * (68.1 AI-10, 68.2 AI-11, 68.3 AITag, 68.4 AIConsentSheet, 68.5 GenerationProgress, 68.6
  * UsageMeter, 68.10 refusals, 68.12 alt text) and `66-AI-HOMEOWNER-PROMPTS.md` (66.1 AI-01). The
  * design file marks its own strings `[PROPOSED]`; lines marked PROPOSED here are ones the files do
- * not give word for word and the app had to complete. `[COUNSEL]` lines are counsel placeholders
- * and ship as written until counsel's notice replaces them. No string lives in JSX.
+ * not give word for word and the app had to complete. Counsel lines say the legal text is being
+ * finalised until counsel's notice replaces them (EC-003: no `[COUNSEL]` placeholder is shown). No string lives in JSX.
  */
 
 export const AI_TAG = 'Made with AI';
@@ -40,7 +40,9 @@ export type AiStateName =
   | 'input_too_long'
   | 'empty_output'
   | 'account_restricted'
-  | 'consent_withdrawn';
+  | 'consent_withdrawn'
+  /** EC-003 (D-EC-02, spec 7.5): ON, but no real AI provider is configured; never a made-up answer. */
+  | 'not_set_up';
 
 export type AiStateAction =
   | 'agree'
@@ -191,6 +193,7 @@ export const AI_STATE_NAMES: readonly AiStateName[] = [
   'empty_output',
   'account_restricted',
   'consent_withdrawn',
+  'not_set_up',
 ];
 
 /** The 68.2 table, exact copy; `{...}` parts are filled by `aiStateCopy`. */
@@ -415,6 +418,15 @@ export function aiStateCopy(
         body: 'You can still read your messages.',
         actions: ['see_details'],
       };
+    case 'not_set_up':
+      return {
+        trigger: 'On, but no AI provider key (D-EC-02)',
+        icon: 'info',
+        tone: 'neutral',
+        title: 'Not set up yet',
+        body: "AI designs aren't switched on for this test version yet. Your photo and choices are saved, and you can continue as soon as it's ready.",
+        actions: ['continue_without_ai'],
+      };
     case 'consent_withdrawn':
       return {
         trigger: 'Turned off in Account',
@@ -437,13 +449,15 @@ export const CONSENT = {
   sentProfessional: 'Only the messages, boards and notes you choose for each draft.',
   sentNever: 'Photos with people or documents are not sent.',
   proClients:
-    "Your clients' messages you choose are sent too. Tatva's notice to homeowners covers this. [COUNSEL]",
+    "Your clients' messages you choose are sent too. Tatva's notice to homeowners covers this.",
   whoTitle: 'Who processes it',
-  whoProvider: '[COUNSEL: provider name or category]',
-  whoWhere:
-    '[COUNSEL: processing location; AI spec 09 records the intended service may process inputs outside India]',
+  // EC-003 (001 section 4, spec EC-X-02): no "[COUNSEL]" placeholder reaches a member. Until counsel's
+  // text exists these say plainly that the legal text is being finalised (D-EC-03 for the location).
+  whoProvider:
+    'An outside AI service chosen by Tatva. Legal text is being finalised; this is a test version.',
+  whoWhere: 'Your photo and choices may be processed outside India.',
   keptTitle: 'How long it is kept',
-  keptRetention: '[COUNSEL: retention for inputs and outputs]',
+  keptRetention: 'Legal text is being finalised; this is a test version.',
   keptUnkept: (n: number | null) =>
     n === null ? null : `Results you don't keep are removed after ${n} days.`,
   choicesTitle: 'Your choices',

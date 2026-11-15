@@ -21,6 +21,7 @@ import {
   AdminUserSearch,
   AdminUsersQuery,
   MaintenanceSetting,
+  type AdminFeatureStatus,
   PublishingAction,
   ReinstateUser,
   SuspendUser,
@@ -53,6 +54,7 @@ import { DashboardService } from './dashboard.service';
 import { MaintenanceAdminService } from './maintenance-admin.service';
 import { ModerationService } from './moderation.service';
 import { PeopleService } from './people.service';
+import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { ReportsAdminService } from './reports-admin.service';
 
 const uuid = new ParseUUIDPipe({ exceptionFactory: () => new ApiError('NOT_FOUND') });
@@ -74,6 +76,7 @@ export class AdminOpsController {
     private readonly reports: ReportsAdminService,
     private readonly moderation: ModerationService,
     private readonly maintenance: MaintenanceAdminService,
+    private readonly features: FeatureFlagsService,
   ) {}
 
   /** ADM-02 counts; not audited (counts only, 12 §3.2). */
@@ -256,6 +259,18 @@ export class AdminOpsController {
     @Body(new ZodPipe(AdminRestore)) body: AdminRestore,
   ): Promise<AdminRestoreResult> {
     return this.moderation.restore(actor, body, reason);
+  }
+
+  /**
+   * EC-A-01 Feature status and EC-A-10 AI providers (EC-003): every staff role may read it; it holds
+   * no member data and shows keys as yes or no only. Changes stay with `settings:set
+   * features.flags` (reason and audit row, spec 4.8 row 1). Not audited (a read).
+   */
+  @Get('features')
+  @staff('GET', '/admin/features')
+  @Header('Cache-Control', 'no-store')
+  featureStatus(): Promise<AdminFeatureStatus> {
+    return this.features.forConsole();
   }
 
   /** The maintenance switch (C-5, D-P14-07): Super admin only (08 row 42), not audited (a read). */

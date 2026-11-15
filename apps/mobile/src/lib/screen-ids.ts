@@ -22,6 +22,8 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   '(tabs)/portfolio': 'P-13',
   '(tabs)/account': 'A-09',
   'account/blocked': 'A-09',
+  // EC-003 EC-X-05 Help: no analytics screen id yet (the ScreenId list is a contract).
+  'account/help': null,
   'account/delete': 'A-20',
   'account/details': 'A-09',
   'account/notifications': 'A-19',

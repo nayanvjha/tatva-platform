@@ -12,10 +12,12 @@ import type { Sql, TransactionSql } from 'postgres';
  * off; that is a staff settings change.
  *
  * AI (D-TB-17, amends D-FO-05): the list may also name `features.ai` and `ai.capabilities.<cap>` for
- * the capabilities below, which sets that key of the `ai.capabilities` value to true. Either is
- * allowed only while every `ai.routes` entry runs on the `fake` adapter (primary and any fallback)
- * and `ai.providers` enables nothing but `fake`; otherwise the deploy fails, so a real model can never
- * be switched on this way. The app labels these answers "Test answer".
+ * the capabilities below, which sets that key of the `ai.capabilities` value to true.
+ *
+ * EC-003 (D-EC-01, D-EC-02): staging now takes every built feature ON from the central flag
+ * registry, so this list is no longer needed to switch features on. The old rule that AI could be
+ * switched on only while every route ran on the fake adapter is removed: the fake adapter is not
+ * registered on staging at all, and an AI feature without a real provider shows "not set up yet".
  */
 export const STAGING_AI_CAPABILITIES: readonly string[] = [
   'room_analysis',
@@ -29,13 +31,9 @@ export const STAGING_AI_CAPABILITIES: readonly string[] = [
   'client_update',
 ];
 
-const FAKE = 'fake';
-
 export class StagingFeaturesRefused extends Error {
   override name = 'StagingFeaturesRefused';
 }
-
-const isAiKey = (key: string) => key === 'features.ai' || key.startsWith('ai.capabilities.');
 
 /** Parses and checks the list; throws on a key that is not `features.*` or a listed capability. */
 export function parseStagingFeatures(raw: string | undefined): string[] {
@@ -64,26 +62,6 @@ export function parseStagingFeatures(raw: string | undefined): string[] {
   return keys;
 }
 
-/** Throws unless every AI route and every enabled provider is the fake adapter (D-TB-17). */
-function assertFakeOnly(routes: unknown, providers: unknown): void {
-  const real: string[] = [];
-  for (const [cap, route] of Object.entries((routes ?? {}) as Record<string, unknown>)) {
-    const r = (route ?? {}) as { primary?: unknown; fallback?: unknown };
-    if (r.primary !== FAKE) real.push(`ai.routes.${cap}.primary`);
-    if (r.fallback !== undefined && r.fallback !== FAKE) real.push(`ai.routes.${cap}.fallback`);
-  }
-  for (const [name, p] of Object.entries((providers ?? {}) as Record<string, unknown>)) {
-    if (name !== FAKE && (p as { enabled?: unknown } | null)?.enabled === true) {
-      real.push(`ai.providers.${name}`);
-    }
-  }
-  if (real.length > 0) {
-    throw new StagingFeaturesRefused(
-      `STAGING_FEATURES may switch on AI only while every route is fake; not fake: ${real.join(', ')}`,
-    );
-  }
-}
-
 /**
  * Switches the listed settings on. Throws unless `appEnv` is `staging` (tests pass
  * `allowTestDatabase` with `APP_ENV=test`), and when a key has no settings row. Writes one system
@@ -106,12 +84,6 @@ export async function applyStagingFeatures(
   const caps = keys.filter((k) => k.startsWith('ai.capabilities.'));
   const changed: string[] = [];
   await sql.begin(async (tx) => {
-    if (keys.some(isAiKey)) {
-      const ai = await tx<{ key: string; value: unknown }[]>`
-        SELECT key, value FROM settings WHERE key IN ('ai.routes', 'ai.providers')`;
-      const byKey = new Map(ai.map((r) => [r.key, r.value]));
-      assertFakeOnly(byKey.get('ai.routes'), byKey.get('ai.providers'));
-    }
     const rows = await tx<{ key: string; enabled: boolean }[]>`
       SELECT key, coalesce((value->>'enabled')::boolean, false) AS enabled
         FROM settings WHERE key = ANY(${flags}::text[]) FOR UPDATE`;

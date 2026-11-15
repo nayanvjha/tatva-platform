@@ -46,6 +46,7 @@ import { ApiError } from '../../common/errors/api-error';
 import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
 import { ZodPipe } from '../../common/validation/zod.pipe';
 import { DesignOrchestratorService } from './design-orchestrator.service';
+import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { DesignService } from './design.service';
 
 const uuid = new ParseUUIDPipe({ exceptionFactory: () => new ApiError('NOT_FOUND') });
@@ -77,6 +78,7 @@ export class DesignController {
   constructor(
     private readonly design: DesignService,
     private readonly assistant: DesignOrchestratorService,
+    private readonly features: FeatureFlagsService,
   ) {}
 
   @Get('status')
@@ -236,11 +238,14 @@ export class DesignController {
   @Put('projects/:id/share')
   @Access(WRITE)
   @RateLimit(L_DESIGN)
-  share(
+  async share(
     @CurrentUser() actor: UserActor,
     @Param('id', uuid) id: string,
     @Body(new ZodPipe(ShareDesignRequest)) body: ShareDesignRequest,
   ): Promise<ShareDesignResult> {
+    // EC-003 `sharing`: with the sub-switch off a link cannot be made; making a design private
+    // again always works.
+    if (body.visibility !== 'private') await this.features.assertOn('sharing');
     return this.design.share(actor, id, body.visibility);
   }
 

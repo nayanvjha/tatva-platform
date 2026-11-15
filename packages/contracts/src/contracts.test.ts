@@ -80,6 +80,7 @@ describe('openapi', () => {
     expect(doc.openapi).toBe('3.1.0');
     expect(Object.keys(doc.paths ?? {}).sort()).toEqual([
       '/admin/dashboard',
+      '/admin/features',
       '/admin/moderation/hide',
       '/admin/moderation/restore',
       '/admin/professionals/{id}/publishing',
@@ -127,6 +128,7 @@ describe('openapi', () => {
       '/admin/verifications/{id}/documents/{documentId}',
       '/admin/verifications/{id}/references/{index}',
       '/admin/verifications/{id}/reveal',
+      '/app/features',
       '/app/flags',
       '/app/status',
       '/blocks',

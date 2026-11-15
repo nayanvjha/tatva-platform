@@ -289,7 +289,7 @@ function aiStatus(over: { enabled?: boolean; paused?: boolean; redesign?: object
     consent: { required: false, given_at: AT, notice_id: id(9), notice_version: '1' },
     active_run_id: null,
     capabilities:
-      over.redesign === null ? {} : { room_redesign: { enabled: true, ...(over.redesign ?? {}) } },
+      over.redesign === null ? {} : { room_analysis: { enabled: true, ...(over.redesign ?? {}) } },
     data_processing_regions: ['in'],
   };
 }
