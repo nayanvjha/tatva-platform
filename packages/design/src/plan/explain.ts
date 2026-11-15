@@ -11,7 +11,12 @@ import {
   type PlanScene,
 } from '@tatva/contracts';
 import { phraseGuard } from '../guard';
+import { analysePlan } from './analyse';
+import { roomSize, type SimpleUnits } from './display-units';
+import { LOCK_ZONE_WORDS, roomZone } from './refs';
+import { roomNeighbours } from './room-ops';
 import { planRuleEntry } from './rule-catalogue';
+import { validatePlan } from './validate';
 
 /**
  * DS-046 template explainer (sub-tasks 3, 5, 6 and 10; D-DS-271). Pure: an explanation is built
@@ -314,4 +319,108 @@ export function findingForWhyQuestion(
     if (hit) return { finding: hit };
   }
   return { finding: null };
+}
+
+// ---------------------------------------------------------------------------------------------
+// BF-061: "Explain this room" (the selected-thing card).
+
+/** The honesty label on a room explanation (spec `07` section 6; copy deck `label.rule_table`). */
+export const ROOM_EXPLAIN_LABEL = "From Tatva's rule table";
+
+/** Most finding lines in one room explanation. */
+const ROOM_EXPLAIN_MAX_FINDINGS = 5;
+
+export interface RoomExplanation {
+  /** One line each: name and size, direction, neighbours, then one per finding on the room. */
+  lines: string[];
+  /** The lines joined. */
+  text: string;
+  /** The rule ids of the findings explained. */
+  citations: { rule_id: string }[];
+  label: typeof ROOM_EXPLAIN_LABEL;
+  /** The engine facts the text was made from (what the guards check it against). */
+  inputs: string;
+}
+
+const listWords = (names: readonly string[]) =>
+  names.length <= 1
+    ? (names[0] ?? '')
+    : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+
+/**
+ * BF-061 (D-BF-0610): a short explanation of one room made only from engine facts: its name, its
+ * size in the person's units (the outline's width by depth, as the plan's room labels show it),
+ * its compass zone when the plan's facing is known (else "Direction not known"), the rooms it
+ * shares a wall with, and one line per finding on the room from `explainFinding`. No model is
+ * asked. Every line is checked with `untracedNumbers` and `inventedSourceWords` against the facts
+ * it was made from; a line that fails is left out. Null when the room is not on the plan.
+ */
+export function explainRoom(
+  plan: PlanScene,
+  roomId: string,
+  units: SimpleUnits,
+  findings: readonly PlanFinding[] = validatePlan(plan),
+): RoomExplanation | null {
+  const room = plan.rooms.find((r) => r.id === roomId);
+  if (!room) return null;
+  const an = analysePlan(plan, room.level_id);
+  const g = an.rooms.find((r) => r.room.id === roomId);
+  const name = clean(room.name);
+  const facts: string[] = [name];
+  const lines: string[] = [];
+  if (g?.polygon) {
+    const xs = g.polygon.map((p) => p.x);
+    const ys = g.polygon.map((p) => p.y);
+    const size = roomSize(
+      Math.max(...xs) - Math.min(...xs),
+      Math.max(...ys) - Math.min(...ys),
+      units,
+    );
+    facts.push(size);
+    lines.push(`${name} measures ${size}.`);
+  } else {
+    lines.push(`${name} is not closed by walls, so its size is not known.`);
+  }
+  const zone = roomZone(plan, roomId, an);
+  if (zone === 'unknown') lines.push('Direction not known: the plan has no facing set.');
+  else {
+    facts.push(LOCK_ZONE_WORDS[zone]);
+    lines.push(`It is in the ${LOCK_ZONE_WORDS[zone]} part of the home.`);
+  }
+  const next = roomNeighbours(an, roomId)
+    .map((n) => plan.rooms.find((r) => r.id === n.id))
+    .filter((r): r is NonNullable<typeof r> => Boolean(r))
+    .map((r) => clean(r.name));
+  facts.push(...next);
+  lines.push(
+    next.length
+      ? `It shares a wall with ${listWords(next.slice(0, 6))}.`
+      : 'It shares no wall with another room.',
+  );
+  const own = findings
+    .filter((f) => f.element_ids.includes(roomId))
+    .slice(0, ROOM_EXPLAIN_MAX_FINDINGS);
+  const citations: { rule_id: string }[] = [];
+  const findingLines: { text: string; inputs: string }[] = [];
+  for (const f of own) {
+    const e = explainFinding(f, plan);
+    findingLines.push({ text: e.text, inputs: explanationInputs(e, [f.message]) });
+    for (const c of e.citations)
+      if (!citations.some((x) => x.rule_id === c.rule_id)) citations.push(c);
+  }
+  if (!own.length) lines.push('The checks flag nothing on this room.');
+  const base = facts.join('\n');
+  // The guards: a line keeps only numbers and source words its own facts hold.
+  const ok = (text: string, inputs: string) =>
+    untracedNumbers(text, inputs).length === 0 && inventedSourceWords(text, inputs).length === 0;
+  const kept = lines.filter((l) => ok(l, base));
+  for (const f of findingLines) if (ok(f.text, `${base}\n${f.inputs}`)) kept.push(f.text);
+  const inputs = [base, ...findingLines.map((f) => f.inputs)].join('\n');
+  return {
+    lines: kept,
+    text: kept.join(' '),
+    citations: citations.slice(0, PLAN_EXPLANATION_MAX_CITATIONS),
+    label: ROOM_EXPLAIN_LABEL,
+    inputs,
+  };
 }
