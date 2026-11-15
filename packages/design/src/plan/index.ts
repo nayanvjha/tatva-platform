@@ -62,3 +62,4 @@ export * from './room-ops';
 export * from './checks-view';
 export * from './rule-set-view';
 export * from './furniture';
+export * from './view-presets';

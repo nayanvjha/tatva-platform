@@ -3567,3 +3567,139 @@
 .furn3dList button {
   min-height: var(--tv-target-min);
 }
+
+/* ---------- BF-100: "See my home in 3D", the presets, the move buttons and room labels ---------- */
+/* The presets wrap (never a sideways scroll); in the plan's top-left corner under the pill. */
+.v3Presets {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-4);
+  max-width: 100%;
+}
+
+.v3Group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tv-space-4);
+}
+
+.v3Group .btn,
+.wsSee3d .btn,
+.hud [data-testid='see-3d'],
+.v3Message .btn {
+  min-height: var(--tv-target-min);
+  min-width: var(--tv-target-min);
+  box-shadow: var(--tv-shadow-soft);
+}
+
+/* An unavailable preset stays focusable; it looks switched off and says why when chosen. */
+.v3Group .btn[aria-disabled='true'] {
+  color: var(--tv-text-tertiary);
+  cursor: not-allowed;
+}
+
+.v3Reason,
+.v3Note {
+  margin: 0;
+  padding: var(--tv-space-4) var(--tv-space-8);
+  border-radius: var(--tv-radius-ctl);
+  background: var(--tv-surface-card);
+  color: var(--tv-text-primary);
+  font-size: var(--tv-type-small-size);
+  box-shadow: var(--tv-shadow-soft);
+}
+
+/* Turn, zoom and reset: at the plan's bottom-right, wrapping, above the phone sheet. */
+.v3Controls {
+  position: absolute;
+  right: var(--tv-space-12);
+  bottom: calc(var(--tv-target-min) + var(--tv-space-24));
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--tv-space-4);
+  max-width: calc(100% - 2 * var(--tv-space-12));
+}
+
+.v3Controls .v3Group {
+  justify-content: flex-end;
+}
+
+.wsPhone .v3Controls {
+  bottom: calc(var(--ws-sheet-over, 0px) + var(--tv-space-12));
+}
+
+/* "See my home in 3D" above the phone sheet, at the plan's bottom-left. */
+.wsSee3d {
+  position: absolute;
+  left: var(--tv-space-12);
+  bottom: calc(var(--ws-sheet-over, 0px) + var(--tv-space-12));
+  z-index: 1;
+}
+
+.v3Message {
+  position: absolute;
+  inset: var(--tv-space-12);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: var(--tv-space-8);
+}
+
+.v3Loading {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  margin: 0;
+  transform: translate(-50%, -50%);
+  padding: var(--tv-space-8) var(--tv-space-12);
+  border-radius: var(--tv-radius-field);
+  background: var(--tv-surface-card);
+  color: var(--tv-text-primary);
+}
+
+/* Room names and sizes over the scene: a surface chip with ink-1 text (contrast AA). */
+.v3Labels {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.v3Label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: var(--tv-space-2) var(--tv-space-8);
+  border-radius: var(--tv-radius-xs);
+  background: var(--tv-surface-card);
+  color: var(--tv-color-ink-1);
+  font-size: var(--tv-type-caption-size);
+  white-space: nowrap;
+  visibility: hidden;
+}
+
+.v3Label[data-selected='true'] {
+  outline: var(--tv-border-width-focus) solid var(--tv-border-selected);
+}
+
+.v3LabelSize {
+  color: var(--tv-color-ink-1);
+}
+
+/* One finger turns and two pinch in the 3D view, without the page scrolling or zooming. */
+.webgl {
+  touch-action: none;
+}
+
+/* The chosen preset keeps its colours under the pointer. */
+.v3Group .btn.active,
+.v3Group .btn.active:hover {
+  background: var(--tv-action-selected-bg);
+  color: var(--tv-action-selected-text);
+}

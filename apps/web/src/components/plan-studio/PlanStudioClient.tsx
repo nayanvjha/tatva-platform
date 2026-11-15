@@ -4,6 +4,7 @@ import type { VastuEngineVersion } from '@tatva/design';
 import dynamic from 'next/dynamic';
 import type { PlanFixtureId } from './fixture';
 import { FurnitureFlag } from './furniture-flag';
+import { Plan3dTestHook } from './plan3d-test-hook';
 import styles from './studio.module.css';
 
 /** The studio reads browser storage and WebGL, so it renders in the browser only. */
@@ -26,6 +27,7 @@ export function PlanStudio({
   openPlanId = null,
   vastuEngine = 'v1',
   furniture = false,
+  testHook = false,
 }: {
   fixture?: PlanFixtureId | null;
   /** DS-019: generator v2 as the wizard's default engine. */
@@ -38,21 +40,27 @@ export function PlanStudio({
   vastuEngine?: VastuEngineVersion;
   /** BF-090: `PLAN_STUDIO_FURNITURE=on`, read on the server (off unless set). */
   furniture?: boolean;
+  /** BF-100 (D-BF-1004): `APP_ENV=test`, read on the server; turns on the 3D test hook. */
+  testHook?: boolean;
 }) {
   if (fixture)
     return (
-      <FurnitureFlag.Provider value={furniture}>
-        <FixtureStudio fixture={fixture} />
-      </FurnitureFlag.Provider>
+      <Plan3dTestHook.Provider value={testHook}>
+        <FurnitureFlag.Provider value={furniture}>
+          <FixtureStudio fixture={fixture} />
+        </FurnitureFlag.Provider>
+      </Plan3dTestHook.Provider>
     );
   return (
-    <FurnitureFlag.Provider value={furniture}>
-      <PlanStudioApp
-        generatorV2={generatorV2}
-        simpleAvailable={simple}
-        openPlanId={openPlanId}
-        vastuEngine={vastuEngine}
-      />
-    </FurnitureFlag.Provider>
+    <Plan3dTestHook.Provider value={testHook}>
+      <FurnitureFlag.Provider value={furniture}>
+        <PlanStudioApp
+          generatorV2={generatorV2}
+          simpleAvailable={simple}
+          openPlanId={openPlanId}
+          vastuEngine={vastuEngine}
+        />
+      </FurnitureFlag.Provider>
+    </Plan3dTestHook.Provider>
   );
 }
