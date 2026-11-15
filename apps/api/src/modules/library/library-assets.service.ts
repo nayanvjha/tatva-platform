@@ -386,7 +386,10 @@ export class LibraryAssetsService {
           original_creator = ${keep('original_creator', before.original_creator) as string | null},
           expires_at = ${keep('expires_at', before.expires_at) as string | null}::timestamptz,
           source_id = ${sourceId},
-          licence_id = ${licenceId}
+          licence_id = ${licenceId},
+          home_type_band = ${keep('home_type_band', before.home_type_band) as string | null}::inspiration_home_type,
+          budget_band = ${keep('budget_band', before.budget_band) as string | null}::inspiration_budget_band,
+          room_size_band = ${keep('room_size_band', before.room_size_band) as string | null}::inspiration_room_size
         WHERE id = ${id}`);
       const after = await this.row(tx, id);
       if (published && after.studio_design_id) {

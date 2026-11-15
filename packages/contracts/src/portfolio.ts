@@ -259,6 +259,16 @@ export const UpdatePortfolioProject = z
     style_ids: z.array(z.uuid()).max(2).optional(),
     /** MB-4: the "Show in Ideas" switch (on by default). */
     show_in_ideas: z.boolean().optional(),
+    /**
+     * EC-007: the project's inspiration tags (home type, budget, room size); null clears one. Read
+     * back with GET .../{id}/inspiration-tags (the project response is not widened).
+     */
+    home_type_band: z
+      .enum(['1bhk', '2bhk', '3bhk', '4bhk_plus', 'independent_house', 'villa'])
+      .nullable()
+      .optional(),
+    budget_band: z.enum(['essential', 'comfort', 'premium', 'luxury']).nullable().optional(),
+    room_size_band: z.enum(['compact', 'medium', 'spacious']).nullable().optional(),
   })
   .strict()
   .refine((v) => Object.keys(v).length > 0, 'at_least_one_field');

@@ -141,6 +141,15 @@ async function seedEverything(): Promise<void> {
   await file('message');
   await sql`INSERT INTO file_tags (file_id, tag_id, source, created_by)
             VALUES (${cover}, ${tag!.id}, 'professional', ${erased})`;
+  // EC-007: a recently viewed Idea (any photo will do; the row is the person's, not the photo's).
+  const [viewProject] = await sql<{ id: string }[]>`
+    INSERT INTO portfolio_projects (professional_id, title, category_id)
+    SELECT ${myPro}, 'Viewed room', primary_category_id FROM professionals WHERE id = ${myPro}
+    RETURNING id`;
+  const [viewImage] = await sql<{ id: string }[]>`
+    INSERT INTO portfolio_images (project_id, file_id) VALUES (${viewProject!.id}, ${cover})
+    RETURNING id`;
+  await sql`INSERT INTO idea_views (user_id, portfolio_image_id) VALUES (${erased}, ${viewImage!.id})`;
 
   // Conversations both ways: the erased member as homeowner, and as the professional.
   const [asHomeowner] = await sql<{ id: string }[]>`

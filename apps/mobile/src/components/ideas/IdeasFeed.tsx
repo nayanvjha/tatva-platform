@@ -34,6 +34,8 @@ import { IdeaTile } from '@/components/canvas/IdeaTile';
 import { MEMBER } from '@/components/community/copy';
 import { TileMenu } from '@/components/community/TileMenu';
 import { useToast } from '@/components/Overlays';
+import { BandFilters, bandCount, type Bands } from './BandFilters';
+import { InspirationRails } from './InspirationRails';
 import { MasonryGrid, type MasonryItem, type MasonryStatus } from '@/components/canvas/MasonryGrid';
 import { FeedScopeLine } from '@/components/canvas/FeedScopeLine';
 import { PreferencePicker } from '@/components/canvas/PreferencePicker';
@@ -190,6 +192,8 @@ export function IdeasFeed({
   const [savingPrefs, setSavingPrefs] = useState(false);
   const [room, setRoom] = useState<RoomType | null>(null);
   const [styleSlugs, setStyleSlugs] = useState<string[]>([]);
+  // EC-007: home type, budget and room size filters (only tagged projects match).
+  const [bands, setBands] = useState<Bands>({});
   const [styles, setStyles] = useState<Style[]>([]);
   const [items, setItems] = useState<Idea[]>([]);
   /**
@@ -270,8 +274,9 @@ export function IdeasFeed({
             styles: styleSlugs,
             prefs: prefs.active && !interestsOn,
             interests: interestsOn,
+            ...bands,
           },
-    [search, room, styleSlugs, prefs.active, interestsOn],
+    [search, room, styleSlugs, prefs.active, interestsOn, bands],
   );
 
   useEffect(() => {
@@ -738,6 +743,10 @@ export function IdeasFeed({
       {hero ? <CanvasHero offline={off} /> : null}
       {/* The Design Studio entry rides under the hero on the Canvas tab only (28-DESIGN-STUDIO). */}
       {hero ? <StudioEntry /> : null}
+      {/* EC-007 (EC-I-01): Recently viewed and Trending, on the plain feed only. */}
+      {hero && !search && room === null && styleSlugs.length === 0 && bandCount(bands) === 0 ? (
+        <InspirationRails signedIn={auth.kind === 'signed_in'} offline={off} />
+      ) : null}
       <View
         testID="ideas-stick-anchor"
         onLayout={(e: LayoutChangeEvent) => {
@@ -750,6 +759,16 @@ export function IdeasFeed({
       {summary}
       {scopeLine}
       {roomChips}
+      {!search ? (
+        <BandFilters
+          value={bands}
+          disabled={off}
+          onChange={(next) => {
+            restart();
+            setBands(next);
+          }}
+        />
+      ) : null}
       {showStyles ? (
         <FilterChips
           variant="style"
@@ -800,12 +819,14 @@ export function IdeasFeed({
     search !== null ||
     room !== null ||
     styleSlugs.length > 0 ||
+    bandCount(bands) > 0 ||
     (oneFeed && studioCategory !== null);
   const emptyVariant = meta.thin_supply && !filtered ? 'thin_supply' : 'empty';
   const clearAll = () => {
     restart();
     setRoom(null);
     setStyleSlugs([]);
+    setBands({});
     setStudioCategory(null);
     ideasSearchSession.set(null);
   };

@@ -734,6 +734,27 @@ export interface PortfolioCrop {
   aspect: '4:3' | '1:1';
 }
 
+/** EC-007 (0044): inspiration tags. Words only; NULL means not tagged (never guessed). */
+export const inspirationHomeType = pgEnum('inspiration_home_type', [
+  '1bhk',
+  '2bhk',
+  '3bhk',
+  '4bhk_plus',
+  'independent_house',
+  'villa',
+]);
+export const inspirationBudgetBand = pgEnum('inspiration_budget_band', [
+  'essential',
+  'comfort',
+  'premium',
+  'luxury',
+]);
+export const inspirationRoomSize = pgEnum('inspiration_room_size', [
+  'compact',
+  'medium',
+  'spacious',
+]);
+
 export const portfolioProjects = pgTable('portfolio_projects', {
   id: uuid('id').primaryKey().defaultRandom(),
   professionalId: uuid('professional_id')
@@ -762,6 +783,10 @@ export const portfolioProjects = pgTable('portfolio_projects', {
   publishedAt: tstz('published_at'),
   /** MB-4: the professional's "Show in Ideas" switch (on by default, opt out). */
   showInIdeas: boolean('show_in_ideas').notNull().default(true),
+  /** EC-007 (0044): optional inspiration tags; NULL means not tagged. */
+  homeTypeBand: inspirationHomeType('home_type_band'),
+  budgetBand: inspirationBudgetBand('budget_band'),
+  roomSizeBand: inspirationRoomSize('room_size_band'),
   /** MB-4: maintained by the portfolio service on save (PII stripped); trigram-indexed for MB-5 search. */
   searchText: text('search_text').notNull().default(''),
   createdAt: tstz('created_at').notNull().defaultNow(),
@@ -1639,6 +1664,9 @@ export const designAssistantSessions = pgTable('design_assistant_sessions', {
   updatedAt: tstz('updated_at').notNull().defaultNow(),
 });
 
+/** EC-007 (0044): a member's recently viewed Ideas. */
+export const M23_INSPIRATION_TABLES = ['idea_views'] as const;
+
 export const ALL_TABLES = [
   ...M1_TABLES,
   ...M2_AUTH_TABLES,
@@ -1669,6 +1697,7 @@ export const ALL_TABLES = [
   ...M20_HOME_PLAN_TABLES,
   ...M21_PROJECT_RECORD_TABLES,
   ...M22_PLAN_EXPORT_TABLES,
+  ...M23_INSPIRATION_TABLES,
 ] as const;
 
 // ---------------------------------------------------------------------------------------------
@@ -1937,6 +1966,10 @@ export const libraryAssets = pgTable('library_assets', {
   categoryId: uuid('category_id').references(() => studioCategories.id, { onDelete: 'restrict' }),
   researchNotes: text('research_notes'),
   trendLabel: text('trend_label'),
+  /** EC-007 (0044): optional inspiration tags; NULL means not tagged. */
+  homeTypeBand: inspirationHomeType('home_type_band'),
+  budgetBand: inspirationBudgetBand('budget_band'),
+  roomSizeBand: inspirationRoomSize('room_size_band'),
   contentKind: text('content_kind').notNull().default('editorial'),
   product: jsonb('product'),
   /** Width, height, bytes, duplicate_of, import provenance. */
@@ -2276,3 +2309,18 @@ export const projectEvents = pgTable('project_events', {
   messageId: uuid('message_id').references(() => messages.id, { onDelete: 'set null' }),
   createdAt: tstz('created_at').notNull().defaultNow(),
 });
+
+/** EC-007 (0044): a member's recently viewed Ideas (newest 50 kept; cleared on request). */
+export const ideaViews = pgTable(
+  'idea_views',
+  {
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    portfolioImageId: uuid('portfolio_image_id')
+      .notNull()
+      .references(() => portfolioImages.id, { onDelete: 'cascade' }),
+    viewedAt: tstz('viewed_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.portfolioImageId] })],
+);

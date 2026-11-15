@@ -157,6 +157,12 @@ export const LibraryAsset = z
     category_id: id.nullable(),
     research_notes: z.string().max(2000).nullable(),
     trend_label: z.string().max(60).nullable(),
+    /** EC-007 (EC-A-07): inspiration tags; null means not tagged. */
+    home_type_band: z
+      .enum(['1bhk', '2bhk', '3bhk', '4bhk_plus', 'independent_house', 'villa'])
+      .nullable(),
+    budget_band: z.enum(['essential', 'comfort', 'premium', 'luxury']).nullable(),
+    room_size_band: z.enum(['compact', 'medium', 'spacious']).nullable(),
     content_kind: LibraryContentKind,
     product: jsonObject.nullable(),
     /** Width, height, bytes, `duplicate_of` and import provenance. */
@@ -338,6 +344,13 @@ export const UpdateLibraryAsset = z
     expires_at: isoInstant.nullable().optional(),
     source_id: id.optional(),
     licence_id: id.optional(),
+    /** EC-007 (EC-A-07): inspiration tags; null clears one. */
+    home_type_band: z
+      .enum(['1bhk', '2bhk', '3bhk', '4bhk_plus', 'independent_house', 'villa'])
+      .nullable()
+      .optional(),
+    budget_band: z.enum(['essential', 'comfort', 'premium', 'luxury']).nullable().optional(),
+    room_size_band: z.enum(['compact', 'medium', 'spacious']).nullable().optional(),
   })
   .strict()
   .refine((b) => Object.keys(b).length > 0, 'empty_patch');

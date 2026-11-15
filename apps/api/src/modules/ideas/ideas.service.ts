@@ -1,11 +1,15 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type {
-  FeedScope,
-  Idea,
-  IdeaDetail,
-  IdeaImage,
-  IdeaList,
-  IdeasQuery,
+import {
+  RECENTLY_VIEWED_KEEP,
+  RECENTLY_VIEWED_SHOW,
+  type FeedScope,
+  type Idea,
+  type IdeaDetail,
+  type IdeaImage,
+  type IdeaList,
+  type IdeasQuery,
+  type RecentIdeas,
+  type TrendingIdeas,
 } from '@tatva/contracts';
 import type { DbHandle, schema } from '@tatva/db';
 import type { Actor } from '../../common/access/access.guard';
@@ -29,7 +33,9 @@ import {
   FEED_WORK_MEM,
   feedOrderQuery,
   feedQuery,
+  recentlyViewedQuery,
   seedVisibleQuery,
+  trendingQuery,
   stylesActiveQuery,
   type FeedPosition,
   type FeedScopeWithInterests,
@@ -122,6 +128,10 @@ export class IdeasService {
       category: query.category ?? null,
       localities: [...new Set(query.locality ?? [])].sort(),
       pairsOnly: query.pairs_only ?? false,
+      // EC-007: only when asked, so the cursor hash of an untagged request is unchanged.
+      ...(query.home_type ? { homeType: query.home_type } : {}),
+      ...(query.budget ? { budget: query.budget } : {}),
+      ...(query.room_size ? { roomSize: query.room_size } : {}),
     };
     const viewer = actor?.kind === 'user' ? actor.userId : null;
     // MB-7 (prompt 08 section 5.2): preferences only when the app asks for them, only for a
@@ -297,6 +307,8 @@ export class IdeasService {
     });
     const row = rows[0];
     if (!row) throw new ApiError('IDEA_NOT_FOUND');
+    // EC-007: a signed-in member's view feeds their "Recently viewed" (newest 50 kept).
+    if (viewer) await this.recordView(viewer, id);
     const families = await colourFamilies(this.db.db);
     const colours = (row.dominant_colours ?? []).slice(0, 6).map((c) => ({
       hex: c.hex,
@@ -313,6 +325,42 @@ export class IdeasService {
           ? { id: row.locality_id_k, slug: row.locality_slug, name: row.locality_name }
           : null,
     };
+  }
+
+  /** EC-007: upsert the view and keep only the newest `RECENTLY_VIEWED_KEEP` for this member. */
+  private async recordView(viewer: string, ideaId: string): Promise<void> {
+    await this.db.sql`
+      INSERT INTO idea_views (user_id, portfolio_image_id) VALUES (${viewer}, ${ideaId})
+      ON CONFLICT (user_id, portfolio_image_id) DO UPDATE SET viewed_at = now()`;
+    await this.db.sql`
+      DELETE FROM idea_views WHERE user_id = ${viewer} AND portfolio_image_id IN (
+        SELECT portfolio_image_id FROM idea_views WHERE user_id = ${viewer}
+         ORDER BY viewed_at DESC, portfolio_image_id DESC OFFSET ${RECENTLY_VIEWED_KEEP})`;
+  }
+
+  /** GET /ideas/recently-viewed (EC-007): the member's own, still visible, newest first. */
+  async recentlyViewed(viewer: string): Promise<RecentIdeas> {
+    await this.assertOn();
+    const rows = (await this.db.db.execute(
+      recentlyViewedQuery(viewer, RECENTLY_VIEWED_SHOW),
+    )) as unknown as IdeaRow[];
+    return { data: rows.map((r) => this.toIdea(r)) };
+  }
+
+  /** DELETE /ideas/recently-viewed (EC-007): the member clears their own history. */
+  async clearRecentlyViewed(viewer: string): Promise<void> {
+    await this.db.sql`DELETE FROM idea_views WHERE user_id = ${viewer}`;
+  }
+
+  /** GET /ideas/trending (EC-007): empty until enough different people reached an idea. */
+  async trending(actor: Actor | undefined): Promise<TrendingIdeas> {
+    await this.assertOn();
+    const t = await this.settings.get(SETTING.ideasTrending.key, SETTING.ideasTrending.schema);
+    const viewer = actor?.kind === 'user' ? actor.userId : null;
+    const rows = (await this.db.db.execute(
+      trendingQuery(viewer, t.window_days, t.min_people, t.limit),
+    )) as unknown as IdeaRow[];
+    return { data: rows.map((r) => this.toIdea(r)), window_days: t.window_days };
   }
 
   toIdea(r: IdeaRow): Idea {

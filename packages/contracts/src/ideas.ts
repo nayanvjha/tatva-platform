@@ -74,6 +74,15 @@ export const IdeasQuery = z
      * `features.community` is on, and adds `meta.interests`; installed builds never send it.
      */
     prefs: z.enum(['0', '1', '2']).optional(),
+    /**
+     * EC-007 tag filters: only Ideas whose project carries the tag match; an untagged project is
+     * never guessed in (spec 12.2). Installed builds never send them.
+     */
+    home_type: z
+      .enum(['1bhk', '2bhk', '3bhk', '4bhk_plus', 'independent_house', 'villa'])
+      .optional(),
+    budget: z.enum(['essential', 'comfort', 'premium', 'luxury']).optional(),
+    room_size: z.enum(['compact', 'medium', 'spacious']).optional(),
   })
   .strict();
 export type IdeasQuery = z.infer<typeof IdeasQuery>;

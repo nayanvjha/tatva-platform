@@ -24,6 +24,13 @@ export interface IdeaFilters {
    * category. `GET /ideas` never sets it, so its SQL is unchanged.
    */
   studioCategory?: string | null;
+  /**
+   * EC-007 tag filters: only photos whose project carries the tag. An untagged project never
+   * matches (spec 12.2). Unset everywhere but `GET /ideas` and the Canvas feed.
+   */
+  homeType?: string | null;
+  budget?: string | null;
+  roomSize?: string | null;
 }
 
 export interface FeedPosition {
@@ -171,6 +178,15 @@ export function ideaConditions(
     );
   }
   if (filters.pairsOnly) parts.push(sql`i.pair_role = 'after'`);
+  // EC-007: tag filters read the project's own tag; NULL (untagged) never matches.
+  const band = (column: string, value: string | null | undefined) => {
+    if (value)
+      parts.push(sql`EXISTS (SELECT 1 FROM portfolio_projects bp
+                              WHERE bp.id = i.project_id AND bp.${sql.raw(column)}::text = ${value})`);
+  };
+  band('home_type_band', filters.homeType);
+  band('budget_band', filters.budget);
+  band('room_size_band', filters.roomSize);
   if (filters.studioCategory) {
     parts.push(sql`EXISTS (SELECT 1 FROM studio_designs sd
                              JOIN studio_categories sc ON sc.id = sd.category_id AND sc.status = 'active'
@@ -448,3 +464,50 @@ export const searchDictionaryQuery = sql`
   SELECT t.kind::text, t.slug::text, t.name,
          (SELECT array_agg(s.term::text ORDER BY s.term) FROM tag_synonyms s WHERE s.tag_id = t.id)
     FROM tags t WHERE t.status = 'active'`;
+
+/**
+ * EC-007 recently viewed: the member's own views, newest first, joined to the live `ideas` view so
+ * a photo that stopped being eligible (or whose owner blocked either way) is left out.
+ */
+export function recentlyViewedQuery(viewer: string, limit: number): SQL {
+  return sql`
+    SELECT ${IDEA_COLUMNS}, 0 AS total
+      FROM idea_views v
+      JOIN ideas i ON i.idea_id = v.portfolio_image_id
+      ${IDEA_JOINS}
+     WHERE v.user_id = ${viewer} AND ${notBlocked(viewer)}
+     ORDER BY v.viewed_at DESC, v.portfolio_image_id DESC
+     LIMIT ${limit}`;
+}
+
+/**
+ * EC-007 trending: Ideas the most different people saved to a board or opened in the window. A
+ * person counts once per idea, whatever they did. Only ideas reached by `minPeople` or more appear;
+ * ties keep the published order. Names are never read, only distinct user ids are counted.
+ */
+export function trendingQuery(
+  viewer: string | null,
+  windowDays: number,
+  minPeople: number,
+  limit: number,
+): SQL {
+  return sql`
+    WITH reach AS (
+      SELECT idea_id, count(DISTINCT user_id) AS people FROM (
+        SELECT v.portfolio_image_id AS idea_id, v.user_id FROM idea_views v
+         WHERE v.viewed_at >= now() - make_interval(days => ${windowDays})
+        UNION ALL
+        SELECT bi.portfolio_image_id AS idea_id, bi.added_by_user_id AS user_id FROM board_items bi
+         WHERE bi.portfolio_image_id IS NOT NULL
+           AND bi.created_at >= now() - make_interval(days => ${windowDays})
+      ) touches GROUP BY idea_id
+    )
+    SELECT ${IDEA_COLUMNS}, r.people AS total
+      FROM reach r
+      JOIN ideas i ON i.idea_id = r.idea_id
+      ${IDEA_JOINS}
+     WHERE r.people >= ${minPeople}
+       ${viewer ? sql`AND ${notBlocked(viewer)} AND ${notHidden(viewer)}` : sql``}
+     ORDER BY r.people DESC, i.is_main DESC, i.pro_newest DESC, i.published_at DESC, i.idea_id DESC
+     LIMIT ${limit}`;
+}
