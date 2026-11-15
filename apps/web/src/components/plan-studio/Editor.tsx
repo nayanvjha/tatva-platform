@@ -388,7 +388,11 @@ export function Editor({
   );
   const ladder = useMemo(() => statusLadder(doc, findings, null), [doc, findings]);
   // BF-120: the same findings in homeowner words (no second validation pass).
-  const checks = useMemo(() => checksView(doc, findings), [doc, findings]);
+  // BF-121: the rule books behind the checks, with the typed city (alias match only) and today.
+  const checks = useMemo(
+    () => checksView(doc, findings, { requirements, today: new Date().toISOString().slice(0, 10) }),
+    [doc, findings, requirements],
+  );
   const elementNames = useMemo(() => planElementNames(doc), [doc]);
   const drawing = useMemo(
     () => (multi ? levelDrawing(doc, activeLevel, showGhost) : undefined),

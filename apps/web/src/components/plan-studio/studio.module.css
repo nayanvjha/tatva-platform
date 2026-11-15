@@ -2941,3 +2941,58 @@
   vector-effect: non-scaling-stroke;
   pointer-events: none;
 }
+
+/* BF-121: "Rules used for these checks" at the top of the checks list. On a phone it folds to one
+   line with "Show details". Tokens only. */
+.ruleSetCard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-8);
+  padding: var(--tv-space-12);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  border-radius: var(--tv-radius-field);
+}
+
+.ruleSetPhone {
+  display: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tv-space-8);
+  font-size: var(--tv-type-small-size);
+}
+
+.ruleSetList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-8);
+  font-size: var(--tv-type-small-size);
+}
+
+.ruleSetList li {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-4);
+  overflow-wrap: anywhere;
+}
+
+.ruleSetDue {
+  align-self: flex-start;
+  padding: var(--tv-space-4) var(--tv-space-8);
+  border-radius: var(--tv-radius-field);
+  background: var(--tv-status-warning-bg);
+  color: var(--tv-status-warning-text);
+  font-size: var(--tv-type-caption-size);
+}
+
+@media (max-width: 47.99rem) {
+  .ruleSetPhone {
+    display: flex;
+  }
+
+  .ruleSetList[data-open='false'] {
+    display: none;
+  }
+}

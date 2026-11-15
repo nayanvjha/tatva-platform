@@ -124,7 +124,13 @@ describe('finding card (BF-120)', () => {
     const list = host.querySelector('[data-testid="checks-list"]')!;
     expect(list.firstElementChild!.textContent).toBe(SCREENING);
     const heads = [...list.querySelectorAll('h3')].map((h) => h.textContent);
-    expect(heads).toEqual(['Needs attention', 'Not checked', 'Looks good']);
+    // BF-121: the rule set card heads the list, after the screening line.
+    expect(heads).toEqual([
+      'Rules used for these checks',
+      'Needs attention',
+      'Not checked',
+      'Looks good',
+    ]);
     // Every card's detail ends with the screening line.
     for (const c of list.querySelectorAll('[data-testid="finding-card"]'))
       expect(c.lastElementChild!.textContent).toBe(SCREENING);
