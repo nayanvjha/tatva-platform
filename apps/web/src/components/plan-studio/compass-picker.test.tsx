@@ -96,18 +96,17 @@ describe('CompassPicker', () => {
     const onSet = vi.fn();
     mount(onSet);
     const svg = dial();
-    svg.getBoundingClientRect = () =>
-      ({
-        left: 0,
-        top: 0,
-        width: 240,
-        height: 240,
-        right: 240,
-        bottom: 240,
-        x: 0,
-        y: 0,
-        toJSON() {},
-      }) as DOMRect;
+    svg.getBoundingClientRect = () => ({
+      left: 0,
+      top: 0,
+      width: 240,
+      height: 240,
+      right: 240,
+      bottom: 240,
+      x: 0,
+      y: 0,
+      toJSON() {},
+    });
     // Right of the centre: 90 degrees.
     act(() => {
       svg.dispatchEvent(

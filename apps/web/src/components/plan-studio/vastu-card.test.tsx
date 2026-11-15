@@ -1,5 +1,10 @@
 // @vitest-environment jsdom
-import { VASTU_NO_DIRECTION_TEXT, vastuSectionView, vastuWordingOk } from '@tatva/design';
+import {
+  VASTU_NO_DIRECTION_TEXT,
+  type VastuCardData,
+  vastuSectionView,
+  vastuWordingOk,
+} from '@tatva/design';
 import { act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -57,7 +62,7 @@ describe('VastuCard', () => {
 
   it('"Show on plan" hands back the card (room and zone)', () => {
     const view = vastuSectionView(vastuTestPlan());
-    const onShow = vi.fn();
+    const onShow = vi.fn<(card: VastuCardData) => void>();
     mount(<VastuCard card={view.cards[0]!} onShowOnPlan={onShow} />);
     act(() => button('Show on plan')!.click());
     expect(onShow).toHaveBeenCalledWith(

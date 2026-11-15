@@ -137,9 +137,9 @@ describe('DS-051 brief wizard: home types and Vastu choices', () => {
     expect(host!.textContent).toContain('Not evaluated until you set a direction.');
     const boxes = [...host!.querySelectorAll('fieldset[disabled] input[type=checkbox]')];
     expect(boxes.length).toBe(3);
-    const main = [...host!.querySelectorAll('label')].find((l) =>
-      (l.textContent ?? '').includes('Show Vastu preferences'),
-    )!.querySelector('input')!;
+    const main = [...host!.querySelectorAll('label')]
+      .find((l) => (l.textContent ?? '').includes('Show Vastu preferences'))!
+      .querySelector('input')!;
     expect(main.disabled).toBe(false);
     expect(host!.textContent).toContain('Kitchen in the south-east part of the home');
   });

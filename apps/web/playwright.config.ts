@@ -212,6 +212,17 @@ export default defineConfig({
             testMatch: /plan-checks-simple\.spec\.ts$/,
             use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
           },
+          // BF-193: Vastu in the conversation and the checks at 1280 and 375 px.
+          {
+            name: 'plan-vastu',
+            testMatch: /plan-vastu\.spec\.ts$/,
+            use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 } },
+          },
+          {
+            name: 'plan-vastu-phone',
+            testMatch: /plan-vastu\.spec\.ts$/,
+            use: { ...devices['Desktop Chrome'], viewport: { width: 375, height: 812 } },
+          },
           {
             name: 'plan-touch',
             testMatch: /plan-touch\.spec\.ts$/,
