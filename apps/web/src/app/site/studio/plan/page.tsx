@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { PlanId } from '@tatva/contracts';
+import { planGeneratorDefault } from '@/components/plan-studio/engine-default';
 import { planFixtureFromQuery } from '@/components/plan-studio/fixture';
 import { PlanStudio } from '@/components/plan-studio/PlanStudioClient';
 import { planVastuEngine } from '@/components/plan-studio/vastu-engine';
@@ -30,7 +31,8 @@ export default async function PlanStudioPage({
     PLAN_STUDIO: process.env.PLAN_STUDIO,
   });
   // DS-019: the web has no member sign-in to read the API setting `features.plan_generator_v2`,
-  // so the server switch PLAN_GENERATOR_V2=on mirrors it here (off unless set, D-DS-163).
+  // so the server switch PLAN_GENERATOR_V2 mirrors it here. BF-046 (D-BF-0460): on, off, or
+  // unset (v2 on local, development and test builds; v1 elsewhere, so staging is unchanged).
   // BF-011: PLAN_STUDIO_SIMPLE=on offers the Simple editing mode (off unless set). It is read
   // here on the server, so the browser cannot turn Simple mode on by itself.
   const simple = process.env.PLAN_STUDIO_SIMPLE === 'on';
@@ -40,7 +42,12 @@ export default async function PlanStudioPage({
   return (
     <PlanStudio
       fixture={fixture}
-      generatorV2={process.env.PLAN_GENERATOR_V2 === 'on'}
+      generatorV2={
+        planGeneratorDefault({
+          PLAN_GENERATOR_V2: process.env.PLAN_GENERATOR_V2,
+          APP_ENV: process.env.APP_ENV,
+        }) === 'v2'
+      }
       vastuEngine={planVastuEngine({ PLAN_VASTU_ENGINE: process.env.PLAN_VASTU_ENGINE })}
       simple={simple}
       openPlanId={simple && open.success ? open.data : null}

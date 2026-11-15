@@ -468,15 +468,29 @@ Relax suggestions reuse BF-042's builder and are kept only when the relaxed inpu
 
 `VENTILATOR` is 600 by 500 mm (0.30 m², HBC 2017 7.4(1) via research/06 RM-06) and `PL-VENT-01` (`plan/ventilation.ts`) also sums a bathroom's outside openings against 0.3 m² with one at least 0.3 m wide (D-BF-0450, D-BF-0451).
 
+## 2.7w Generator v2 as the default (BF-046)
+
+- **Web.** `planGeneratorDefault(env)` (`apps/web/src/components/plan-studio/engine-default.ts`) reads only `PLAN_GENERATOR_V2` and `APP_ENV` on the server; the page passes a boolean to the browser.
+
+| `PLAN_GENERATOR_V2` | `APP_ENV` local, development, test | `APP_ENV` staging, production or unset |
+|---|---|---|
+| `on` | v2 | v2 |
+| `off` | v1 | v1 |
+| unset (or unknown, with a warning) | v2 | v1 |
+
+- **Wizard.** `BriefWizard` defaults to v2 and takes BF-011's `mode`. Simple: no engine choice, no engine words, no scores; the cards carry `HONESTY_LABELS.layout`. Advanced: the checkbox is gone; the Layouts step has one quiet link, "Use the simpler layout engine" (v1 through `generateHome`, the same self-check) and "Use the standard layout engine" back; focus returns to the "Your layouts" heading. The engine texts sit in an "About the layout engines" `details` block on the Review step. A throw from `generateHome` shows "Tatva could not make layouts just now. Nothing was changed." with Try again; the brief is kept. A non-rectangle plot is a v1-only limit (`shape_unsupported`) and is not a problem on v2.
+- **API.** `planEngineDefault(settingOn, APP_ENV)` (`apps/api/src/modules/plans/plan-engine-default.ts`): the setting on gives v2; off gives v2 on local and test servers and v1 on staging and production. Seed 033 is unchanged.
+- **Staging** stays on v1 until the founder asks (SD-15): set `PLAN_GENERATOR_V2=on` on staging web, then, when the API is on, `features.plan_generator_v2` to `{"enabled":true}`.
+
 ## 2.8 Switches
 
 | Switch | Where | Default |
 |---|---|---|
 | `PLAN_STUDIO=on` environment variable | `apps/web/src/app/site/studio/plan/page.tsx` (`notFound()` otherwise; `robots` noindex) | off |
 | `features.plan_studio` setting | `PlansService.assertOn`; seed 031 | off |
-| `features.plan_generator_v2` setting | `PlansService.generate` (engine when none is asked for); seed 033 | off (v1) |
+| `features.plan_generator_v2` setting | `PlansService.generate` (engine when none is asked for, `planEngineDefault`); seed 033 | off: v1 on staging and production, v2 on local and test servers (BF-046, D-BF-0463) |
 | `features.plan_sheets` setting | `PlanExportsService` (sheets routes) and the J-39 sweep age; seed 036 | off |
-| `PLAN_GENERATOR_V2=on` environment variable | `apps/web/src/app/site/studio/plan/page.tsx` (the wizard's default engine; mirrors the setting, the web has no member sign-in) | off (v1) |
+| `PLAN_GENERATOR_V2` environment variable (`on`, `off`, unset) | `apps/web/src/app/site/studio/plan/page.tsx` through `planGeneratorDefault` (`engine-default.ts`; the wizard's default engine; mirrors the setting, the web has no member sign-in) | unset: v2 when `APP_ENV` is `local`, `development` or `test`, v1 otherwise (staging unchanged); `off` is a kill switch to v1; any other value is unset with one server warning (BF-046, D-BF-0460) |
 | `PLAN_STUDIO_SIMPLE=on` environment variable | `apps/web/src/app/site/studio/plan/page.tsx` (offers Simple and Advanced editing, BF-011; the mode itself is a device setting); with it on, the home is "What would you like to build?" (BF-012) and its words open the conversation (BF-020), and with `PLAN_STUDIO=on` too, `apps/web/src/app/site/studio/plan/examples/page.tsx` shows the example homes | off (PS-1 editor and home) |
 
 | `PLAN_VASTU_ENGINE=v2` environment variable | `apps/web/src/app/site/studio/plan/page.tsx` (`planVastuEngine`; the editor's checks read the Vastu engine v2, BF-191) | v1 (today's four-quadrant findings) |
