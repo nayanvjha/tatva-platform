@@ -186,7 +186,7 @@ describe('the simple workspace (BF-060)', () => {
     expect(header().querySelector('[role="status"]')!.textContent).toBe(SIMPLE_SAVE_TEXT.saved);
   });
 
-  it('undo survives Simple to Advanced to Simple: one history, never remounted', async () => {
+  it('undo survives Simple to Advanced to Simple: one history, never remounted', () => {
     mount(<Host planId="w2" />);
     rename('First');
     rename('Second');
@@ -340,10 +340,10 @@ describe('the project menu (BF-060, D-BF-0601)', () => {
       <ProjectMenu
         label="Project"
         entries={[
-          { id: 'rename', label: 'Rename', onSelect: () => picked('rename') },
+          { id: 'rename', label: 'Rename', onSelect: () => void picked('rename') },
           // The hook BF-080 uses: an extra entry passed in as a prop.
-          { id: 'download', label: 'Download my project', onSelect: () => picked('download') },
-          { id: 'new', label: 'Start a new design', onSelect: () => picked('new') },
+          { id: 'download', label: 'Download my project', onSelect: () => void picked('download') },
+          { id: 'new', label: 'Start a new design', onSelect: () => void picked('new') },
         ]}
       />,
     );
