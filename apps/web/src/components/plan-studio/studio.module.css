@@ -2645,3 +2645,168 @@
     display: none;
   }
 }
+
+/* ---------- BF-062: the simple workspace on a phone (under 768 px, D-BF-0620) ---------- */
+/* The plan fills the space between the compact top bar and the sheet's peek; the conversation
+   and the selected thing share the one bottom sheet; Redo, 2D or 3D and the rest are in "Menu". */
+.wsPhone {
+  /* One column no wider than the screen: the fixed workspace never grows past the viewport
+     (a fixed box would clip it rather than scroll, so the page's scroll width cannot show it). */
+  grid-template-columns: minmax(0, 1fr);
+  /* At least 16 px, so iOS Safari does not zoom the page when a field gets focus. */
+  font-size: var(--tv-type-body-lg-size);
+  line-height: var(--tv-type-body-lg-line);
+}
+
+/* The sheet is fixed over the bottom of the screen; the plan stops where its peek begins
+   (measured by the workspace; 15dvh is the peek's own least height). */
+.wsPhone .wsBody {
+  padding-bottom: var(--ws-peek, 15dvh);
+}
+
+.simpleTopbarCompact {
+  flex-wrap: nowrap;
+  gap: var(--tv-space-8);
+  padding: var(--tv-space-4) var(--tv-space-8);
+}
+
+/* The name shrinks first and ends with an ellipsis; the full name is the field's value. */
+.simpleTopbarCompact .nameInput {
+  flex: 1 1 0;
+  width: 0;
+  min-width: 0;
+  max-width: none;
+  text-overflow: ellipsis;
+}
+
+.simpleTopbarCompact > .btn,
+.simpleMenu {
+  flex: 0 0 auto;
+}
+
+.simpleMenu {
+  position: relative;
+}
+
+.simpleMenu > .btn {
+  min-height: var(--tv-target-min);
+  min-width: var(--tv-target-min);
+  white-space: nowrap;
+}
+
+.simpleMenuSheet {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: var(--tv-z-toast);
+  max-height: 85dvh;
+  overflow-y: auto;
+  padding: var(--tv-space-8) var(--tv-space-8) var(--tv-space-24);
+  border-top: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  border-radius: var(--tv-radius-card) var(--tv-radius-card) 0 0;
+  background: var(--tv-surface-raised);
+  box-shadow: var(--tv-shadow-lift);
+}
+
+.simpleMenuHeader {
+  display: flex;
+  min-width: 0;
+  padding: 0 var(--tv-space-8) var(--tv-space-8);
+  border-bottom: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+}
+
+.simpleMenuList {
+  display: grid;
+  gap: var(--tv-space-4);
+  margin: var(--tv-space-8) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.simpleMenuRow {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--tv-space-4);
+}
+
+.simpleMenuItem {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: var(--tv-target-min);
+  padding: 0 var(--tv-space-12);
+  border: 0;
+  border-radius: var(--tv-radius-field);
+  background: transparent;
+  color: var(--tv-text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.simpleMenuItem:hover,
+.simpleMenuItem:focus-visible {
+  background: var(--tv-action-tertiary-bg-hover);
+}
+
+.simpleMenuItem:focus-visible {
+  outline: var(--tv-border-width-focus) solid var(--tv-focus-ring);
+  outline-offset: calc(var(--tv-border-width-focus) * -1);
+}
+
+.simpleMenuItem.active {
+  background: var(--tv-surface-selected);
+  font-weight: var(--tv-font-weight-medium);
+}
+
+.simpleMenuItem:disabled {
+  color: var(--tv-text-disabled);
+  cursor: default;
+}
+
+/* Zoom in, Zoom out and Fit, each at least 44 by 44 px, at the plan's bottom-right. */
+.wsZoomStack {
+  position: absolute;
+  right: var(--tv-space-12);
+  bottom: calc(var(--ws-sheet-over, 0px) + var(--tv-space-12));
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--tv-space-8);
+}
+
+.wsZoomStack .btn {
+  justify-content: flex-start;
+  min-height: var(--tv-target-min);
+  min-width: var(--tv-target-min);
+  box-shadow: var(--tv-shadow-soft);
+}
+
+/* The selected room, door or window, at the top of the sheet (BF-061's card takes this place). */
+.wsSelected {
+  padding: var(--tv-space-8) var(--tv-space-16);
+  border-bottom: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  background: var(--tv-surface-selected);
+  overflow-wrap: anywhere;
+}
+
+.wsSelected p {
+  margin: 0;
+  font-weight: var(--tv-font-weight-medium);
+}
+
+/* A multi-floor plan's floor bar sits under the pill, not over it. */
+.wsPhone .levelBar {
+  top: calc(var(--tv-target-min) + var(--tv-space-24));
+  right: var(--tv-space-12);
+  left: var(--tv-space-12);
+  justify-content: flex-start;
+  transform: none;
+}
+
+.wsPhone .levelBar :where(button, select) {
+  min-height: var(--tv-target-min);
+  min-width: var(--tv-target-min);
+}

@@ -9,7 +9,7 @@ import {
 } from '@tatva/contracts';
 import type { PlanCommand, PlanHistory, SelectionSet } from '@tatva/design';
 import { List, Maximize, ZoomIn, ZoomOut } from 'lucide-react';
-import { type ReactNode, type Ref, useRef, useState } from 'react';
+import { type ReactNode, type Ref, useLayoutEffect, useRef, useState } from 'react';
 import { ChecksPillLite, PILL_COPY } from './ChecksPillLite';
 import { Conversation, type SheetHeight, useConversationLayout } from './conversation/Conversation';
 import conv from './conversation/conversation.module.css';
@@ -18,10 +18,12 @@ import { ruleInterpret, startRequirements } from './conversation/interpret';
 import { emptyFlow, type RequirementFlowDraft } from './conversation/requirement-flow';
 import type { Units } from './format';
 import { Modal } from './Modal';
+import { MODE_LABEL } from './ModeSwitch';
 import { RegeneratePanel } from './options/RegeneratePanel';
 import type { PlanMode } from './prefs';
 import type { ProjectMenuEntry } from './ProjectMenu';
-import { SimpleTopBar, type SimpleView } from './SimpleTopBar';
+import type { SimpleMenuItem } from './SimpleMenu';
+import { SimpleTopBar, type SimpleView, TOP_COPY } from './SimpleTopBar';
 import styles from './studio.module.css';
 
 /** BF-060: the workspace's own words, by their BF-010 copy deck key. */
@@ -38,6 +40,10 @@ export const WS_COPY = {
   'plan.zoom_out': 'Zoom out',
   'plan.fit': 'Fit to screen',
   'plan.zoom_aria': 'Zoom',
+  'ws.sheet_aria': 'Conversation with Tatva',
+  'mode.phone_ask': 'Advanced editing works best on a laptop or tablet. Open it anyway?',
+  'mode.phone_open': 'Open',
+  'mode.note_stay': 'Stay in simple view',
 } as const;
 
 /** After "Choose" the requirements are confirmed: the workspace offers no "Make my designs". */
@@ -80,6 +86,7 @@ export function SimpleWorkspace({
   onReplacePlan,
   onNewDesign,
   extraMenuEntries = [],
+  selectedLabel = null,
   before,
   notices,
   after,
@@ -95,6 +102,11 @@ export function SimpleWorkspace({
   history: PlanHistory;
   /** The selection the editor holds (BF-061 adds the selected-thing card here). */
   selection: SelectionSet;
+  /**
+   * BF-062: the one selected room, door or window in words (the canvas's own description), shown
+   * at the top of the phone sheet until BF-061's selected-thing card takes this slot.
+   */
+  selectedLabel?: string | null;
   /** The person's units (the canvas already draws with them). */
   units: Units;
   saveText: string;
@@ -159,6 +171,49 @@ export function SimpleWorkspace({
   );
   const view2d = view === '2d';
   const hasRooms = doc.rooms.length > 0;
+  // BF-062 (D-BF-0620): under 768 px the phone layout: compact top bar with "Menu", the plan
+  // between the bar and the sheet's peek, zoom buttons at the plan's bottom-right, and the
+  // selected thing at the top of the conversation sheet.
+  const phone = layout === 'sheet';
+  const [phoneNote, setPhoneNote] = useState(false);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const peekPx = useRef<number | null>(null);
+  const [sheetNow, setSheetNow] = useState<SheetHeight>('peek');
+  // Selecting raises the sheet from peek to half; clearing puts it back if it is still at half.
+  const selected = phone && !!selectedLabel;
+  const [seenSelected, setSeenSelected] = useState(false);
+  const [raisedFrom, setRaisedFrom] = useState<SheetHeight | null>(null);
+  if (selected !== seenSelected) {
+    setSeenSelected(selected);
+    if (selected) {
+      if (sheetNow === 'peek') {
+        setRaisedFrom('peek');
+        setSheetRequest((r) => ({ height: 'half', key: (r?.key ?? 0) + 1 }));
+      }
+    } else if (raisedFrom) {
+      if (sheetNow === 'half')
+        setSheetRequest((r) => ({ height: raisedFrom, key: (r?.key ?? 0) + 1 }));
+      setRaisedFrom(null);
+    }
+  }
+  // The plan ends where the sheet's peek begins: the peek height is measured while it peeks.
+  useLayoutEffect(() => {
+    const body = bodyRef.current;
+    if (!phone || !body) return;
+    const sheet = body.querySelector<HTMLElement>('section[data-layout="sheet"]');
+    if (!sheet || typeof ResizeObserver === 'undefined') return;
+    // Above peek, the zoom buttons move up with the sheet so it never covers them.
+    const measure = () => {
+      const h = Math.round(sheet.getBoundingClientRect().height);
+      if (sheet.dataset.sheet === 'peek') peekPx.current = h;
+      body.style.setProperty('--ws-peek', `${peekPx.current ?? h}px`);
+      body.style.setProperty('--ws-sheet-over', `${Math.max(0, h - (peekPx.current ?? h))}px`);
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(sheet);
+    return () => ro.disconnect();
+  }, [phone, sheetNow]);
 
   const menuEntries: ProjectMenuEntry[] = [
     {
@@ -174,8 +229,48 @@ export function SimpleWorkspace({
     { id: 'new', label: WS_COPY['menu.new'], onSelect: () => setConfirmNew(true) },
   ];
 
+  const compactMenu: SimpleMenuItem[] | undefined = phone
+    ? [
+        {
+          id: 'redo',
+          label: TOP_COPY['top.redo'],
+          onSelect: redo,
+          disabled: history.future.length === 0,
+        },
+        {
+          id: 'view-2d',
+          label: TOP_COPY['top.view_2d'],
+          onSelect: () => onView('2d'),
+          pressed: view2d,
+          group: 'view',
+          groupLabel: TOP_COPY['top.view_aria'],
+        },
+        {
+          id: 'view-3d',
+          label: TOP_COPY['top.view_3d'],
+          onSelect: () => onView('3d'),
+          pressed: !view2d,
+          disabled: plan.walls.length === 0,
+          group: 'view',
+        },
+        {
+          id: 'drawings',
+          label: TOP_COPY['top.drawings'],
+          onSelect: onGetDrawings,
+          disabled: plan.walls.length === 0,
+        },
+        { id: 'as-list', label: WS_COPY['plan.as_list'], onSelect: onReadList },
+        ...menuEntries,
+        { id: 'advanced', label: MODE_LABEL.advanced, onSelect: () => setPhoneNote(true) },
+      ]
+    : undefined;
+
   return (
-    <div className={`${styles.app} ${styles.wsApp}`} data-testid="simple-workspace">
+    <div
+      className={`${styles.app} ${styles.wsApp} ${phone ? styles.wsPhone : ''}`}
+      data-testid="simple-workspace"
+      data-phone={phone ? 'true' : undefined}
+    >
       {before}
       <SimpleTopBar
         name={doc.name}
@@ -194,9 +289,11 @@ export function SimpleWorkspace({
         menuEntries={menuEntries}
         onModeChange={onModeChange}
         modeSwitchRef={modeSwitchRef}
+        compactMenu={compactMenu}
       />
       <div className={styles.wsNotices}>{notices}</div>
       <div
+        ref={bodyRef}
         className={`${conv.screen} ${styles.wsBody} ${layout === 'panel' ? conv.screenPanel : ''}`}
       >
         <main className={`${styles.canvasWrap} ${styles.wsPlan}`} aria-label={WS_COPY['plan.aria']}>
@@ -212,17 +309,14 @@ export function SimpleWorkspace({
           </div>
           {canvas}
           {overlays}
-          <div className={styles.simpleCanvasBar}>
-            <button
-              type="button"
-              className={styles.btn}
-              onClick={onReadList}
-              data-testid="plan-as-list"
-            >
-              <List size={16} aria-hidden="true" /> {WS_COPY['plan.as_list']}
-            </button>
-            {view2d ? (
-              <span className={styles.group} role="group" aria-label={WS_COPY['plan.zoom_aria']}>
+          {phone ? (
+            // BF-062: zoom for people who cannot pinch, at the plan's bottom-right above the peek.
+            view2d && sheetNow !== 'full' ? (
+              <div
+                className={styles.wsZoomStack}
+                role="group"
+                aria-label={WS_COPY['plan.zoom_aria']}
+              >
                 <button type="button" className={styles.btn} onClick={() => onZoom(0.8)}>
                   <ZoomIn size={16} aria-hidden="true" /> {WS_COPY['plan.zoom_in']}
                 </button>
@@ -232,9 +326,33 @@ export function SimpleWorkspace({
                 <button type="button" className={styles.btn} onClick={onFit}>
                   <Maximize size={16} aria-hidden="true" /> {WS_COPY['plan.fit']}
                 </button>
-              </span>
-            ) : null}
-          </div>
+              </div>
+            ) : null
+          ) : (
+            <div className={styles.simpleCanvasBar}>
+              <button
+                type="button"
+                className={styles.btn}
+                onClick={onReadList}
+                data-testid="plan-as-list"
+              >
+                <List size={16} aria-hidden="true" /> {WS_COPY['plan.as_list']}
+              </button>
+              {view2d ? (
+                <span className={styles.group} role="group" aria-label={WS_COPY['plan.zoom_aria']}>
+                  <button type="button" className={styles.btn} onClick={() => onZoom(0.8)}>
+                    <ZoomIn size={16} aria-hidden="true" /> {WS_COPY['plan.zoom_in']}
+                  </button>
+                  <button type="button" className={styles.btn} onClick={() => onZoom(1.25)}>
+                    <ZoomOut size={16} aria-hidden="true" /> {WS_COPY['plan.zoom_out']}
+                  </button>
+                  <button type="button" className={styles.btn} onClick={onFit}>
+                    <Maximize size={16} aria-hidden="true" /> {WS_COPY['plan.fit']}
+                  </button>
+                </span>
+              ) : null}
+            </div>
+          )}
           {/* BF-051: "Show me other designs" under the plan bar (in the sheet on a phone). */}
           {regenInSheet ? null : regenerate}
         </main>
@@ -256,8 +374,21 @@ export function SimpleWorkspace({
           initialSheet="peek"
           initialDrawerOpen={false}
           sheetRequest={sheetRequest}
+          onSheetChange={setSheetNow}
+          phoneSheet={phone}
+          regionLabel={WS_COPY['ws.sheet_aria']}
+          topSlot={
+            phone && selectedLabel ? (
+              <div className={styles.wsSelected} data-testid="selected-thing-slot">
+                <p>{selectedLabel}</p>
+              </div>
+            ) : null
+          }
           belowComposer={
-            regenInSheet ? <div className={styles.wsSheetRegen}>{regenerate}</div> : null
+            // BF-062: while a thing is selected the sheet shows it; other designs come back after.
+            regenInSheet && !selected ? (
+              <div className={styles.wsSheetRegen}>{regenerate}</div>
+            ) : null
           }
         />
       </div>
@@ -283,6 +414,25 @@ export function SimpleWorkspace({
           </button>
           <button type="button" className={styles.btn} onClick={() => setConfirmNew(false)}>
             {WS_COPY['common.cancel']}
+          </button>
+        </div>
+      </Modal>
+      {/* BF-062 (D-BF-0621): on a phone, Advanced editing asks first. */}
+      <Modal open={phoneNote} onClose={() => setPhoneNote(false)} title={MODE_LABEL.advanced}>
+        <p className={styles.muted}>{WS_COPY['mode.phone_ask']}</p>
+        <div className={styles.row}>
+          <button
+            type="button"
+            className={styles.btn}
+            onClick={() => {
+              setPhoneNote(false);
+              onModeChange('advanced');
+            }}
+          >
+            {WS_COPY['mode.phone_open']}
+          </button>
+          <button type="button" className={styles.btn} onClick={() => setPhoneNote(false)}>
+            {WS_COPY['mode.note_stay']}
           </button>
         </div>
       </Modal>

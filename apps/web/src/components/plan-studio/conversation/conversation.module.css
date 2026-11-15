@@ -100,6 +100,20 @@
   display: none;
 }
 
+/* BF-062: at peek height the workspace's phone sheet shows Tatva's last line above the input
+   (two lines at most; the full message is in the list at half and full height). */
+.peekLine {
+  display: -webkit-box;
+  margin: 0;
+  padding: var(--tv-space-8) var(--tv-space-16) 0;
+  overflow: hidden;
+  color: var(--tv-text-secondary);
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow-wrap: anywhere;
+}
+
 .sheetHalf {
   height: 50dvh;
 }
@@ -597,4 +611,17 @@
   flex: 1 1 auto;
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+/* BF-062: text of at least 16 px on a phone, so iOS Safari does not zoom the page when the input
+   gets focus. */
+@media (max-width: 47.99rem) {
+  .conv {
+    font-size: var(--tv-type-body-lg-size);
+    line-height: var(--tv-type-body-lg-line);
+  }
+
+  .field {
+    font-size: var(--tv-type-body-lg-size);
+  }
 }
