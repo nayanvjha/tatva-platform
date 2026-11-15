@@ -27,6 +27,7 @@ import {
   PlanProposalBlockedReason,
   PlanToolCall,
   PlanToolName,
+  IMPROVE_VASTU_CHOICES_MAX,
   RegeneratePreference,
 } from './index';
 import { z } from './zod';
@@ -231,7 +232,7 @@ describe('plan assistant shapes (DS-045)', () => {
   it('has a closed tool list with no coordinate key in any argument shape', () => {
     // BF-070: add_lock, remove_lock; BF-032: set_requirement; BF-051: regenerate; BF-071: eight
     // room tools.
-    expect(PlanToolName.options).toHaveLength(25);
+    expect(PlanToolName.options).toHaveLength(26);
     // BF-032 (D-BF-0324): `set_requirement` carries the person's plot size (`width_mm`,
     // `depth_mm`) and no position; it is checked on its own below and never offered to a model.
     const geometry = PlanToolCall.options.filter((o) => o.shape.name.value !== 'set_requirement');
@@ -416,6 +417,31 @@ describe('plan assistant shapes (DS-045)', () => {
       'vastu',
     ]);
     expect(JSON.stringify(PLAN_EDIT_STEP_P2_JSON_SCHEMA)).not.toContain('regenerate');
+  });
+
+  it('BF-194: improve_vastu takes a scope, optional lock ids, a quote and a bounded choice', () => {
+    const call = (args: unknown) => PlanToolCall.safeParse({ name: 'improve_vastu', args });
+    const quote = 'make this more Vastu friendly';
+    expect(call({ scope: 'plan', quote }).success).toBe(true);
+    expect(call({ scope: { type: 'pooja' }, quote, keep: ['lock-1'], choice: 2 }).success).toBe(
+      true,
+    );
+    expect(call({ scope: { id: 'room3' }, quote, choice: 3 }).success).toBe(true);
+    // No zone, rule or move is an argument; the engine decides the move.
+    expect(call({ scope: 'plan', quote, to: 'ne' }).success).toBe(false);
+    expect(call({ scope: 'plan', quote, rule_id: 'VR-ROOM-05' }).success).toBe(false);
+    expect(call({ scope: 'ne', quote }).success).toBe(false);
+    expect(call({ scope: 'plan' }).success).toBe(false);
+    expect(call({ scope: 'plan', quote, choice: 0 }).success).toBe(false);
+    expect(call({ scope: 'plan', quote, choice: IMPROVE_VASTU_CHOICES_MAX + 1 }).success).toBe(
+      false,
+    );
+    expect(call({ scope: 'plan', quote, choice: 1.5 }).success).toBe(false);
+    expect(
+      call({ scope: 'plan', quote, keep: Array.from({ length: 21 }, (_, i) => `lock-${i}`) })
+        .success,
+    ).toBe(false);
+    expect(JSON.stringify(PLAN_EDIT_STEP_P2_JSON_SCHEMA)).not.toContain('improve_vastu');
   });
 
   it('accepts a quoted resize and refuses an unknown tool, a missing quote and extra keys', () => {

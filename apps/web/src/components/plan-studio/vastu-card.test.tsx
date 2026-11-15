@@ -71,8 +71,8 @@ describe('VastuCard', () => {
     expect(onShow.mock.calls[0]![0].element_ids).toHaveLength(1);
   });
 
-  it('before BF-194 no card shows "Show me this alternative", even with an alternative', () => {
-    expect(VASTU_ALTERNATIVE_BUTTON).toBe(false);
+  it('BF-194: "Show me this alternative" sends the alternative\'s words', () => {
+    expect(VASTU_ALTERNATIVE_BUTTON).toBe(true);
     const view = vastuSectionView(vastuTestPlan([['Kitchen', 'kitchen', 'nw']]), {
       conflicts: [
         {
@@ -88,9 +88,13 @@ describe('VastuCard', () => {
         },
       ],
     });
-    mount(<VastuCard card={view.cards[0]!} onAlternative={() => {}} />);
+    const onAlternative = vi.fn<(sentence: string) => void>();
+    mount(<VastuCard card={view.cards[0]!} onAlternative={onAlternative} />);
     expect(text()).toContain('Move the kitchen to the south-east: the hall gets smaller.');
-    expect(button('Show me this alternative')).toBeNull();
+    act(() => button('Show me this alternative')!.click());
+    expect(onAlternative).toHaveBeenCalledWith(
+      'Move the kitchen to the south-east: the hall gets smaller.',
+    );
   });
 });
 

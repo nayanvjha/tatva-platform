@@ -253,6 +253,12 @@ export const PlanToolName = z.enum([
   'add_parking',
   /** BF-071 (D-BF-0715): one room's floor or wall finish; the plan-wide `set_finish` stays. */
   'set_room_finish',
+  /**
+   * BF-194 (0.90.0, D-BF-1940): look for one change (a swap or a move) that matches more of the
+   * active Vastu preferences without breaking a check, a lock or a measured length. The engine
+   * (`improveVastu`), never the reader, decides the move.
+   */
+  'improve_vastu',
 ]);
 export type PlanToolName = z.infer<typeof PlanToolName>;
 
@@ -353,6 +359,9 @@ export const PlanMoveTarget = z.union([
   z.object({ towards: PlanDirection }).strict(),
 ]);
 export type PlanMoveTarget = z.infer<typeof PlanMoveTarget>;
+
+/** BF-194: most choices `improve_vastu` offers (the best and up to two others). */
+export const IMPROVE_VASTU_CHOICES_MAX = 3;
 
 /** BF-071: a material id as `set_finish` takes it (checked against `PLAN_MATERIALS` by the engine). */
 const PlanMaterialId = z
@@ -502,6 +511,19 @@ export const PlanToolCall = z.discriminatedUnion('name', [
     room: RoomRef,
     surface: z.enum(['floor', 'wall']),
     material_id: PlanMaterialId,
+  }),
+  /**
+   * BF-194 (D-BF-1940): improve the design's Vastu. `scope` is the whole `plan` or one room (a
+   * `RoomRef`, resolved by `resolveRoomRef`: a question, never a guess); `keep` names locks the
+   * project already has (every active lock holds anyway); `quote` is the person's words; `choice`
+   * (1 to 3) picks the best change or another one and is set by the screen ("Show the other
+   * choice"), never from a number a model invents. No zone, rule or move is an argument.
+   */
+  tool('improve_vastu', {
+    scope: z.union([z.literal('plan'), RoomRef]),
+    keep: z.array(PlanId).max(REGENERATE_KEEP_MAX).optional(),
+    quote: PlanToolQuote,
+    choice: z.number().int().min(1).max(IMPROVE_VASTU_CHOICES_MAX).optional(),
   }),
 ]);
 export type PlanToolCall = z.infer<typeof PlanToolCall>;
@@ -848,6 +870,8 @@ const PLAN_EDIT_P2_LEFT_OUT: readonly PlanToolName[] = [
   'set_kitchen_open',
   'add_parking',
   'set_room_finish',
+  // BF-194: offered to a model only when BF-110 adds its prompt row (no seed).
+  'improve_vastu',
 ];
 const PlanEditStepP2 = PlanEditStep.extend({
   tool_calls: z

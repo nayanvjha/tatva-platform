@@ -461,6 +461,16 @@ export function Editor({
   );
   // BF-193: the Vastu section (engine v2 grid, D-BF-1933) and the zone grid for the overlay.
   const vastuView = useMemo(() => vastuSectionView(doc, { requirements }), [doc, requirements]);
+  // BF-194: the settings Vastu edits in words read (the checks' own settings, north and facing).
+  const vastuEditSettings = useMemo(
+    () => ({
+      ...vastuSettingsOf(doc, requirements),
+      north: requirements?.north ?? null,
+      facing: requirements?.facing ?? null,
+      floors: requirements?.floors ?? null,
+    }),
+    [doc, requirements],
+  );
   const vastuGrid = useMemo(() => {
     const n = resolveNorth(doc, {
       north: requirements?.north ?? null,
@@ -1703,7 +1713,7 @@ export function Editor({
         view={view2d ? '2d' : '3d'}
         onView={(v) => (v === '2d' ? setView('2d') : open3d())}
         checks={checks}
-        vastu={(show) => (
+        vastu={(show, say) => (
           <VastuSection
             view={vastuView}
             onTurnOn={doc.brief || requirements ? () => setVastu({ vastu: true }) : undefined}
@@ -1714,8 +1724,15 @@ export function Editor({
             onSetNorth={setNorth}
             northError={northError}
             outline={vastuOutline}
+            {...(say ? { onAlternative: say } : {})}
           />
         )}
+        // BF-194: Vastu edits in words read the same settings, north and facing as the checks.
+        vastuSettings={vastuEditSettings}
+        vastuLabel={vastuView.state === 'ready' ? vastuView.label : null}
+        {...(doc.brief || requirements ? { onTurnOnVastu: () => setVastu({ vastu: true }) } : {})}
+        onSetNorth={setNorth}
+        vastuOutline={vastuOutline}
         elementNames={elementNames}
         onShowOnPlan={(ids, levelId) => {
           // BF-120: switch to the finding's floor, select and outline what it names, pan to it.

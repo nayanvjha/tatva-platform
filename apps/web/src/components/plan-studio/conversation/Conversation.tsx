@@ -147,6 +147,9 @@ export function Conversation({
   advancedLabel,
   composerHold = null,
   readErrorText,
+  readingText,
+  suggestions = [],
+  sendRequest = null,
 }: {
   turns: readonly PlanConversationTurn[];
   onTurns: (turns: PlanConversationTurn[]) => void;
@@ -210,6 +213,13 @@ export function Conversation({
   composerHold?: string | null;
   /** BF-073 (item 11): the words after a failed read (the workspace: the design is unchanged). */
   readErrorText?: string;
+  /** BF-194: the words while reading, when the caller has its own ("Looking for a Vastu-friendly
+   * change"). */
+  readingText?: string;
+  /** BF-194: suggestion chips above the message box; a tap sends the chip's words. */
+  suggestions?: readonly string[];
+  /** BF-194: words to send as the person's turn (a new `key` sends again). */
+  sendRequest?: { text: string; key: number } | null;
 }) {
   const [machine, setMachine] = useState<TurnState>(() => initialState ?? initialTurnState());
   const machineRef = useRef(machine);
@@ -723,6 +733,18 @@ export function Conversation({
     read(words, s.seq);
   };
 
+  // BF-194: words sent from outside the conversation ("Show me this alternative"), once per key.
+  const sentKey = useRef<number | null>(null);
+  const sendRef = useRef(send);
+  useLayoutEffect(() => {
+    sendRef.current = send;
+  });
+  useEffect(() => {
+    if (!sendRequest || sentKey.current === sendRequest.key) return;
+    sentKey.current = sendRequest.key;
+    sendRef.current(sendRequest.text);
+  }, [sendRequest]);
+
   const retry = () => {
     const from = machineRef.current.errorFrom;
     const s = dispatch({ type: 'retry' });
@@ -1038,7 +1060,7 @@ export function Conversation({
         <div className={styles.status} role="status">
           <span>
             {status === 'reading'
-              ? C['conv.reading']
+              ? (readingText ?? C['conv.reading'])
               : confirmGenerates
                 ? C['understanding.generating']
                 : C['generate.title']}
@@ -1105,6 +1127,17 @@ export function Conversation({
             </button>
           </div>
         </div>
+      ) : null}
+      {suggestions.length && !busy && !composerHold ? (
+        <ul className={styles.chips} data-testid="conversation-suggestions">
+          {suggestions.map((s) => (
+            <li key={s}>
+              <button type="button" className={styles.chip} onClick={() => send(s)}>
+                {s}
+              </button>
+            </li>
+          ))}
+        </ul>
       ) : null}
       {composerHold ? (
         <p className={styles.status} role="status" data-testid="composer-hold">

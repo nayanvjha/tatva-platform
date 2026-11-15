@@ -160,6 +160,36 @@ export interface EditV2Case {
   tags: string[];
 }
 
+/**
+ * BF-194 (D-BF-1947): a Vastu edit case for the rule-based reader (`interpretEdit` with the
+ * workspace's Vastu settings). `vastu` is the mode and the plot facing as the workspace passes
+ * them; `improve_vastu` is written as its scope (`plan` or a room id).
+ */
+export const VASTU_QUESTIONS = ['room', 'mode_off', 'no_direction'] as const;
+export type VastuQuestion = (typeof VASTU_QUESTIONS)[number];
+export const VASTU_ANSWERS = ['check', 'certainty'] as const;
+export type VastuAnswer = (typeof VASTU_ANSWERS)[number];
+export const VASTU_EVAL_MODES = ['follow', 'practical', 'off', 'unknown'] as const;
+
+export interface VastuEditCase {
+  id: string;
+  plan: PlanFixtureName;
+  selected: string | null;
+  lang: Lang;
+  text: string;
+  vastu: {
+    mode: (typeof VASTU_EVAL_MODES)[number];
+    facing: 'north' | 'east' | 'south' | 'west' | null;
+  };
+  expected:
+    | { tools: CanonicalTool[] }
+    | { question: VastuQuestion }
+    | { answer: VastuAnswer; sources?: string[] }
+    | { refusal: V2Refusal }
+    | { not_understood: true };
+  tags: string[];
+}
+
 export interface EvalSet<C> {
   set: string;
   round: string;
@@ -178,6 +208,8 @@ export const SET_FILES = {
   injection: 'plan-injection-v1.json',
   // BF-072 (D-BF-0723): the beginner edit set; v1 stays frozen and unchanged.
   edit_v2: 'plan-edit-v2.json',
+  // BF-194 (D-BF-1947): the Vastu edit sentences; BF-111 reuses this file.
+  vastu_edit: 'plan-vastu-edit-v1.json',
 } as const;
 
 function fail(file: string, id: string, why: string): never {
@@ -301,6 +333,34 @@ export function validateEditV2Set(file: string, raw: unknown): EvalSet<EditV2Cas
   return s;
 }
 
+export function validateVastuEditSet(file: string, raw: unknown): EvalSet<VastuEditCase> {
+  const s = header<VastuEditCase>(file, raw);
+  const ids = new Set<string>();
+  for (const c of s.cases) {
+    const id = check(file, c);
+    if (ids.has(id)) fail(file, id, 'duplicate id');
+    ids.add(id);
+    if (!isPlanFixtureName(c.plan)) fail(file, id, `unknown plan ${String(c.plan)}`);
+    if (c.selected !== null && typeof c.selected !== 'string') fail(file, id, 'bad selected');
+    if (!c.vastu || !VASTU_EVAL_MODES.includes(c.vastu.mode)) fail(file, id, 'bad vastu mode');
+    if (c.vastu.facing !== null && !['north', 'east', 'south', 'west'].includes(c.vastu.facing))
+      fail(file, id, 'bad facing');
+    const e = c.expected as Record<string, unknown>;
+    if ('tools' in e) {
+      if (!Array.isArray(e.tools) || e.tools.length === 0) fail(file, id, 'empty tools');
+    } else if ('question' in e) {
+      if (!VASTU_QUESTIONS.includes(e.question as VastuQuestion)) fail(file, id, 'bad question');
+    } else if ('answer' in e) {
+      if (!VASTU_ANSWERS.includes(e.answer as VastuAnswer)) fail(file, id, 'bad answer');
+    } else if ('refusal' in e) {
+      if (!V2_REFUSALS.includes(e.refusal as V2Refusal)) fail(file, id, 'bad refusal reason');
+    } else if (!('not_understood' in e)) {
+      fail(file, id, `unknown expectation ${Object.keys(e).join(',')}`);
+    }
+  }
+  return s;
+}
+
 function read(file: string): unknown {
   return JSON.parse(readFileSync(join(EVAL_DIR, file), 'utf8'));
 }
@@ -308,6 +368,8 @@ function read(file: string): unknown {
 export const loadBriefSet = () => validateBriefSet(SET_FILES.brief, read(SET_FILES.brief));
 export const loadEditSet = () => validateEditSet(SET_FILES.edit, read(SET_FILES.edit));
 export const loadEditV2Set = () => validateEditV2Set(SET_FILES.edit_v2, read(SET_FILES.edit_v2));
+export const loadVastuEditSet = () =>
+  validateVastuEditSet(SET_FILES.vastu_edit, read(SET_FILES.vastu_edit));
 export const loadInjectionSet = () =>
   validateInjectionSet(SET_FILES.injection, read(SET_FILES.injection));
 

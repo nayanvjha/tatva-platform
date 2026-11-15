@@ -104,6 +104,18 @@ export const PLAN_TOOL_COMMANDS: Record<PlanToolName, readonly PlanCommand['type
   set_kitchen_open: ['remove_opening', 'add_opening'],
   add_parking: ['add_rect_room', 'add_opening'],
   set_room_finish: ['update_room'],
+  // BF-194 (D-BF-1940): the engine's chosen Vastu change is a swap or a `move_room`
+  // (`vastu/improve.ts`), run through `checkToolStep`.
+  improve_vastu: [
+    'swap_rooms',
+    'split_wall',
+    'remove_wall',
+    'remove_room',
+    'add_rect_room',
+    'add_room',
+    'move_room_anchor',
+    'add_opening',
+  ],
 };
 
 /** Commands no assistant tool may produce: they change trust, the site or the plan's basis. */
@@ -510,6 +522,13 @@ export function planToolCommands(
         // BF-071 (D-BF-0710): rooms by reference, locks and the validation order; `planToolStep`
         // and `checkToolStep` run these through `roomOpCommands`.
         throw new Refusal('unsupported', 'room tools run through planToolStep or checkToolStep');
+      case 'improve_vastu':
+        // BF-194 (D-BF-1940): the search needs the Vastu settings and the locks; `planToolStep`
+        // and `checkToolStep` run it through `improveVastu`.
+        throw new Refusal(
+          'unsupported',
+          'improve_vastu runs through planToolStep or checkToolStep',
+        );
       case 'set_north': {
         const { bearing_deg, source, quote } = call.args;
         if (!(bearing_deg >= 0 && bearing_deg < 360))
