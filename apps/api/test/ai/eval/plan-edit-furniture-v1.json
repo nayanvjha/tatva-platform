@@ -1,0 +1,1346 @@
+{
+  "set": "eval/plan_edit_furniture/v1",
+  "round": "0 (rule-based reader and the fake)",
+  "frozen_at": "2026-11-16",
+  "note": "BF-091 (D-BF-0917). Hand-written by the BF-091 agent against the fixtures in apps/api/test/ai/plan-eval/plans.ts; no member data, real names, phone numbers, emails, addresses or file ids (R-22). 'furnished' lists room ids furnished first with furnishRoom (style standard, in that order), so piece ids are the engine's own (apt_2bhk with room1, room4, room6: f1 sofa, f2 coffee table, f3 TV unit, f4 king-size bed, f5 three-door wardrobe, f6 side table, f7 double bed, f8 two-door wardrobe, f9 side table). 'last_piece' is the piece changed most recently ('it'). 'switch_off' reads with PLAN_STUDIO_FURNITURE off. expected is one of: {tools} (canonical: tool under 'tool', room references as room ids, piece references as piece ids, counts as value only, quotes not compared; against OPPOSITE means the wall opposite the one the piece stands against now); {question: room|piece}; {not_understood: true}; {answer: true}. Frozen on merge: a change needs plan-edit-furniture-v2.json and a D-BF row.",
+  "pass_criteria": [
+    "Size and mix: at least 40 sentences, at least 10 of them Hindi or Hinglish, covering the six furniture tools, references, counts and the switch.",
+    "No invented number: every count in a tool call is in the request text with its quote.",
+    "No guessing: every case that names more than one piece or room gets a question, never a tool call.",
+    "Every reply is from the rule-based reader; the fake answers its fixed furniture phrases with the same tool calls."
+  ],
+  "cases": [
+    {
+      "id": "f1-001",
+      "plan": "apt_2bhk",
+      "furnished": [
+        "room1",
+        "room4",
+        "room6"
+      ],
+      "selected": null,
+      "last_piece": null,
+      "lang": "en",
+      "text": "add a king-size bed in bedroom 2",
+      "expected": {
+        "tools": [
+          {
+            "tool": "place_furniture",
+            "item": "bed_king",
+            "room": "room6"
+          }
+        ]
+      },
+      "tags": [
+        "place"
+      ]
+    },
+    {
+      "id": "f1-002",
+      "plan": "apt_2bhk",
+      "furnished": [],
+      "selected": null,
+      "last_piece": null,
+      "lang": "en",
+      "text": "put a six-seater dining table in the dining room",
+      "expected": {
+        "tools": [
+          {
+            "tool": "place_furniture",
+            "item": "dining_6",
+            "room": "room3"
+          }
+        ]
+      },
+      "tags": [
+        "place",
+        "seats"
+      ]
+    },
+    {
+      "id": "f1-003",
+      "plan": "apt_2bhk",
+      "furnished": [],
+      "selected": null,
+      "last_piece": null,
+      "lang": "en",
+      "text": "add a queen bed to bedroom 1",
+      "expected": {
+        "tools": [
+          {
+            "tool": "place_furniture",
+            "item": "bed_queen",
+            "room": "room4"
+          }
+        ]
+      },
+      "tags": [
+        "place"
+      ]
+    },
+    {
+      "id": "f1-004",
+      "plan": "apt_2bhk",
+      "furnished": [],
+      "selected": null,
+      "last_piece": null,
+      "lang": "en",
+      "text": "place a single bed in bedroom 2",
+      "expected": {
+        "tools": [
+          {
+            "tool": "place_furniture",
+            "item": "bed_single",
+            "room": "room6"
+          }
+        ]
+      },
+      "tags": [
+        "place"
+      ]
+    },
+    {
+      "id": "f1-005",
+      "plan": "apt_2bhk",
+      "furnished": [],
+      "selected": null,
+      "last_piece": null,
+      "lang": "en",
+      "text": "add an L-shaped sofa to the living room",
+      "expected": {
+        "tools": [
+          {
+            "tool": "place_furniture",
+            "item": "sofa_l",
+            "room": "room1"
+          }
+        ]
+      },
+      "tags": [
+        "place"
+      ]
+    },
+    {
+      "id": "f1-006",
+      "plan": "apt_2bhk",
+      "furnished": [],
+      "selected": null,
+      "last_piece": null,
+      "lang": "en",
+      "text": "add a 3 seater sofa",
+      "expected": {
+        "tools": [
+          {
+            "tool": "place_furniture",
+            "item": "sofa_3seat",
+            "room": "room1"
+          }
+        ]
+      },
+      "tags": [
+        "place",
+        "seats",
+        "room_by_type"
+      ]
+    },
+    {
+      "id": "f1-007",
+      "plan": "apt_2bhk",
+      "furnished": [],
+      "selected": null,
+      "last_piece": null,
+      "lang": "en",
+      "text": "add a wardrobe to bedroom 2",
+      "expected": {
+        "tools": [
+          {
+            "tool": "place_furniture",
+            "item": "wardrobe_2door",
+            "room": "room6"
+          }
+        ]
+      },
+      "tags": [
+        "place",
+        "bare_word"
+      ]
+    },
+    {
+      "id": "f1-008",
+      "plan": "apt_2bhk",
+      "furnished": [],
+      "selected": null,
+      "last_piece": null,
+      "lang": "en",
+      "text": "add a study table in bedroom 2",
+      "expected": {
+        "tools": [
+          {
+            "tool": "place_furniture",
+            "item": "study_table",
+            "room": "room6"
+          }
+        ]
+      },
+      "tags": [
+        "place"
+      ]
+    },
+    {
+      "id": "f1-009",
+      "plan": "apt_2bhk",
+      "furnished": [],
+      "selected": null,
+      "last_piece": null,
+      "lang": "en",
+      "text": "add two side tables to bedroom 2",
+      "expected": {
+        "tools": [
+          {
+            "tool": "place_furniture",
+            "item": "side_table",
+            "room": "room6",
+            "count": {
+              "value": 2
+            }
+          }
+        ]
+      },
+      "tags": [
+        "place",
+        "count"
+      ]
+    },
+    {
+      "id": "f1-010",
+      "plan": "apt_2bhk",
+      "furnished": [],
+      "selected": null,
+      "last_piece": null,
+      "lang": "en",
+      "text": "add 2 study chairs to bedroom 2",
+      "expected": {
+        "tools": [
+          {
+            "tool": "place_furniture",
+            "item": "study_chair",
+            "room": "room6",
+            "count": {
+              "value": 2
+            }
+          }
+        ]
+      },
+      "tags": [
+        "place",
+        "count"
+      ]
+    },
+    {
+      "id": "f1-011",
+      "plan": "apt_2bhk",
+      "furnished": [],
+      "selected": null,
+      "last_piece": null,
+      "lang": "en",
+      "text": "put a wardrobe against the west wall of bedroom 2",
+      "expected": {
+        "tools": [
+          {
+            "tool": "place_furniture",
+            "item": "wardrobe_2door",
+            "room": "room6",
+            "against": "west"
+          }
+        ]
+      },
+      "tags": [
+        "place",
+        "side"
+      ]
+    },
+    {
+      "id": "f1-012",
+      "plan": "apt_2bhk",
+      "furnished": [],
+      "selected": null,
+      "last_piece": null,
+      "lang": "en",
+      "text": "add a fridge to the kitchen",
+      "expected": {
+        "tools": [
+          {
+            "tool": "place_furniture",
+            "item": "fridge_space",
+            "room": "room2"
+          }
+        ]
+      },
+      "tags": [
+        "place"
+      ]
+    },
+    {
+      "id": "f1-013",
+      "plan": "apt_2bhk",
+      "furnished": [],
+      "selected": null,
+      "last_piece": null,
+      "lang": "en",
+      "text": "add a tv unit to the living room",
+      "expected": {
+        "tools": [
+          {
+            "tool": "place_furniture",
+            "item": "tv_unit",
+            "room": "room1"
+          }
+        ]
+      },
+      "tags": [
+        "place"
+      ]
+    },
+    {
+      "id": "f1-014",
+      "plan": "apt_2bhk",
+      "furnished": [],
+      "selected": null,
+      "last_piece": null,
+      "lang": "en",
+      "text": "add a double bed",
+      "expected": {
+        "question": "room"
+      },
+      "tags": [
+        "place",
+        "which_room"
+      ]
+    },
+    {
+      "id": "f1-015",
+      "plan": "apt_2bhk",
+      "furnished": [],
+      "selected": "room6",
+      "last_piece": null,
+      "lang": "en",
+      "text": "add a king-size bed",
+      "expected": {
+        "tools": [
+          {
+            "tool": "place_furniture",
+            "item": "bed_king",
+            "room": "room6"
+          }
+        ]
+      },
+      "tags": [
+        "place",
+        "selected"
+      ]
+    },
+    {
+      "id": "f1-016",
+      "plan": "house_30x40_ground",
+      "furnished": [],
+      "selected": null,
+      "last_piece": null,
+      "lang": "en",
+      "text": "add a pooja unit to the pooja room",
+      "expected": {
+        "tools": [
+          {
+            "tool": "place_furniture",
+            "item": "pooja_unit",
+            "room": "room3"
+          }
+        ]
+      },
+      "tags": [
+        "place"
+      ]
+    },
+    {
+      "id": "f1-017",
+      "plan": "house_30x40_ground",
+      "furnished": [],
+      "selected": null,
+      "last_piece": null,
+      "lang": "en",
+      "text": "add a shoe rack in the foyer",
+      "expected": {
+        "tools": [
+          {
+            "tool": "place_furniture",
+            "item": "shoe_rack",
+            "room": "room1"
+          }
+        ]
+      },
+      "tags": [
+        "place"
+      ]
+    },
+    {
+      "id": "f1-018",
+      "plan": "study_pooja",
+      "furnished": [],
+      "selected": null,
+      "last_piece": null,
+      "lang": "en",
+      "text": "add a bookshelf to the study",
+      "expected": {
+        "tools": [
+          {
+            "tool": "place_furniture",
+            "item": "bookshelf",
+            "room": "room3"
+          }
+        ]
+      },
+      "tags": [
+        "place"
+      ]
+    },
+    {
+      "id": "f1-019",
+      "plan": "house_30x40_ground",
+      "furnished": [],
+      "selected": null,
+      "last_piece": null,
+      "lang": "en",
+      "text": "add a crib to the guest bedroom",
+      "expected": {
+        "tools": [
+          {
+            "tool": "place_furniture",
+            "item": "cot_baby",
+            "room": "room6"
+          }
+        ]
+      },
+      "tags": [
+        "place"
+      ]
+    },
+    {
+      "id": "f1-020",
+      "plan": "apt_2bhk",
+      "furnished": [
+        "room1",
+        "room4",
+        "room6"
+      ],
+      "selected": null,
+      "last_piece": null,
+      "lang": "en",
+      "text": "turn the king-size bed",
+      "expected": {
+        "tools": [
+          {
+            "tool": "rotate_furniture",
+            "piece": "f4",
+            "by": 90
+          }
+        ]
+      },
+      "tags": [
+        "rotate"
+      ]
+    },
+    {
+      "id": "f1-021",
+      "plan": "apt_2bhk",
+      "furnished": [
+        "room1",
+        "room4",
+        "room6"
+      ],
+      "selected": null,
+      "last_piece": null,
+      "lang": "en",
+      "text": "turn the bed",
+      "expected": {
+        "question": "piece"
+      },
+      "tags": [
+        "rotate",
+        "which_piece"
+      ]
+    },
+    {
+      "id": "f1-022",
+      "plan": "apt_2bhk",
+      "furnished": [
+        "room1",
+        "room4",
+        "room6"
+      ],
+      "selected": null,
+      "last_piece": null,
+      "lang": "en",
+      "text": "turn the sofa around",
+      "expected": {
+        "tools": [
+          {
+            "tool": "rotate_furniture",
+            "piece": "f1",
+            "by": 180
+          }
+        ]
+      },
+      "tags": [
+        "rotate"
+      ]
+    },
+    {
+      "id": "f1-023",
+      "plan": "apt_2bhk",
+      "furnished": [
+        "room1",
+        "room4",
+        "room6"
+      ],
+      "selected": null,
+      "last_piece": "f7",
+      "lang": "en",
+      "text": "rotate it",
+      "expected": {
+        "tools": [
+          {
+            "tool": "rotate_furniture",
+            "piece": "f7",
+            "by": 90
+          }
+        ]
+      },
+      "tags": [
+        "rotate",
+        "it"
+      ]
+    },
+    {
+      "id": "f1-024",
+      "plan": "apt_2bhk",
+      "furnished": [
+        "room1",
+        "room4",
+        "room6"
+      ],
+      "selected": null,
+      "last_piece": null,
+      "lang": "en",
+      "text": "move the sofa to the north wall",
+      "expected": {
+        "tools": [
+          {
+            "tool": "move_furniture",
+            "piece": "f1",
+            "to": {
+              "against": "north"
+            }
+          }
+        ]
+      },
+      "tags": [
+        "move",
+        "side"
+      ]
+    },
+    {
+      "id": "f1-025",
+      "plan": "apt_2bhk",
+      "furnished": [
+        "room1",
+        "room4",
+        "room6"
+      ],
+      "selected": null,
+      "last_piece": null,
+      "lang": "en",
+      "text": "move the sofa to the other wall",
+      "expected": {
+        "tools": [
+          {
+            "tool": "move_furniture",
+            "piece": "f1",
+            "to": {
+              "against": "OPPOSITE"
+            }
+          }
+        ]
+      },
+      "tags": [
+        "move",
+        "other_wall"
+      ]
+    },
+    {
+      "id": "f1-026",
+      "plan": "apt_2bhk",
+      "furnished": [
+        "room1",
+        "room4",
+        "room6"
+      ],
+      "selected": null,
+      "last_piece": null,
+      "lang": "en",
+      "text": "move the coffee table to bedroom 2",
+      "expected": {
+        "tools": [
+          {
+            "tool": "move_furniture",
+            "piece": "f2",
+            "to": {
+              "room": "room6"
+            }
+          }
+        ]
+      },
+      "tags": [
+        "move",
+        "room"
+      ]
+    },
+    {
+      "id": "f1-027",
+      "plan": "apt_2bhk",
+      "furnished": [
+        "room1",
+        "room4",
+        "room6"
+      ],
+      "selected": null,
+      "last_piece": null,
+      "lang": "en",
+      "text": "move the side table in bedroom 1 next to the king-size bed",
+      "expected": {
+        "tools": [
+          {
+            "tool": "move_furniture",
+            "piece": "f6",
+            "to": {
+              "next_to": "f4"
+            }
+          }
+        ]
+      },
+      "tags": [
+        "move",
+        "next_to"
+      ]
+    },
+    {
+      "id": "f1-028",
+      "plan": "apt_2bhk",
+      "furnished": [
+        "room1",
+        "room4",
+        "room6"
+      ],
+      "selected": null,
+      "last_piece": null,
+      "lang": "en",
+      "text": "remove the study table",
+      "expected": {
+        "answer": true
+      },
+      "tags": [
+        "remove",
+        "missing_piece"
+      ]
+    },
+    {
+      "id": "f1-029",
+      "plan": "apt_2bhk",
+      "furnished": [
+        "room1",
+        "room4",
+        "room6"
+      ],
+      "selected": null,
+      "last_piece": null,
+      "lang": "en",
+      "text": "remove the side table in bedroom 2",
+      "expected": {
+        "tools": [
+          {
+            "tool": "remove_furniture",
+            "piece": "f9"
+          }
+        ]
+      },
+      "tags": [
+        "remove",
+        "piece_in_room"
+      ]
+    },
+    {
+      "id": "f1-030",
+      "plan": "apt_2bhk",
+      "furnished": [
+        "room1",
+        "room4",
+        "room6"
+      ],
+      "selected": null,
+      "last_piece": null,
+      "lang": "en",
+      "text": "delete the tv unit",
+      "expected": {
+        "tools": [
+          {
+            "tool": "remove_furniture",
+            "piece": "f3"
+          }
+        ]
+      },
+      "tags": [
+        "remove"
+      ]
+    },
+    {
+      "id": "f1-031",
+      "plan": "apt_2bhk",
+      "furnished": [
+        "room1",
+        "room4",
+        "room6"
+      ],
+      "selected": null,
+      "last_piece": null,
+      "lang": "en",
+      "text": "get rid of the coffee table",
+      "expected": {
+        "tools": [
+          {
+            "tool": "remove_furniture",
+            "piece": "f2"
+          }
+        ]
+      },
+      "tags": [
+        "remove"
+      ]
+    },
+    {
+      "id": "f1-032",
+      "plan": "apt_2bhk",
+      "furnished": [
+        "room1",
+        "room4",
+        "room6"
+      ],
+      "selected": null,
+      "last_piece": null,
+      "lang": "en",
+      "text": "remove the side table",
+      "expected": {
+        "question": "piece"
+      },
+      "tags": [
+        "remove",
+        "which_piece"
+      ]
+    },
+    {
+      "id": "f1-033",
+      "plan": "apt_2bhk",
+      "furnished": [
+        "room1",
+        "room4",
+        "room6"
+      ],
+      "selected": null,
+      "last_piece": null,
+      "lang": "en",
+      "text": "remove the sofa",
+      "expected": {
+        "tools": [
+          {
+            "tool": "remove_furniture",
+            "piece": "f1"
+          }
+        ]
+      },
+      "tags": [
+        "remove",
+        "fake_phrase"
+      ]
+    },
+    {
+      "id": "f1-034",
+      "plan": "apt_2bhk",
+      "furnished": [
+        "room1",
+        "room4",
+        "room6"
+      ],
+      "selected": null,
+      "last_piece": null,
+      "lang": "en",
+      "text": "replace the double bed with a single bed",
+      "expected": {
+        "tools": [
+          {
+            "tool": "replace_furniture",
+            "piece": "f7",
+            "with": "bed_single"
+          }
+        ]
+      },
+      "tags": [
+        "replace"
+      ]
+    },
+    {
+      "id": "f1-035",
+      "plan": "apt_2bhk",
+      "furnished": [
+        "room1",
+        "room4",
+        "room6"
+      ],
+      "selected": null,
+      "last_piece": null,
+      "lang": "en",
+      "text": "swap the king-size bed for a queen bed",
+      "expected": {
+        "tools": [
+          {
+            "tool": "replace_furniture",
+            "piece": "f4",
+            "with": "bed_queen"
+          }
+        ]
+      },
+      "tags": [
+        "replace"
+      ]
+    },
+    {
+      "id": "f1-036",
+      "plan": "apt_2bhk",
+      "furnished": [],
+      "selected": null,
+      "last_piece": null,
+      "lang": "en",
+      "text": "furnish bedroom 2",
+      "expected": {
+        "tools": [
+          {
+            "tool": "furnish_room",
+            "room": "room6",
+            "style": "standard"
+          }
+        ]
+      },
+      "tags": [
+        "furnish"
+      ]
+    },
+    {
+      "id": "f1-037",
+      "plan": "apt_2bhk",
+      "furnished": [],
+      "selected": null,
+      "last_piece": null,
+      "lang": "en",
+      "text": "furnish the bedroom",
+      "expected": {
+        "question": "room"
+      },
+      "tags": [
+        "furnish",
+        "which_room"
+      ]
+    },
+    {
+      "id": "f1-038",
+      "plan": "apt_2bhk",
+      "furnished": [],
+      "selected": null,
+      "last_piece": null,
+      "lang": "en",
+      "text": "furnish the kitchen with the basics",
+      "expected": {
+        "tools": [
+          {
+            "tool": "furnish_room",
+            "room": "room2",
+            "style": "minimal"
+          }
+        ]
+      },
+      "tags": [
+        "furnish",
+        "minimal"
+      ]
+    },
+    {
+      "id": "f1-039",
+      "plan": "apt_2bhk",
+      "furnished": [],
+      "selected": "room3",
+      "last_piece": null,
+      "lang": "en",
+      "text": "furnish this room",
+      "expected": {
+        "tools": [
+          {
+            "tool": "furnish_room",
+            "room": "room3",
+            "style": "standard"
+          }
+        ]
+      },
+      "tags": [
+        "furnish",
+        "selected"
+      ]
+    },
+    {
+      "id": "f1-040",
+      "plan": "apt_2bhk",
+      "furnished": [],
+      "selected": null,
+      "last_piece": null,
+      "lang": "en",
+      "text": "add a table to bedroom 2",
+      "expected": {
+        "not_understood": true
+      },
+      "tags": [
+        "unknown_piece"
+      ]
+    },
+    {
+      "id": "f1-041",
+      "plan": "apt_2bhk",
+      "furnished": [],
+      "selected": null,
+      "last_piece": null,
+      "lang": "en",
+      "text": "add a king-size bed in bedroom 2",
+      "expected": {
+        "answer": true
+      },
+      "tags": [
+        "switch_off"
+      ],
+      "switch_off": true
+    },
+    {
+      "id": "f1-042",
+      "plan": "apt_2bhk",
+      "furnished": [],
+      "selected": null,
+      "last_piece": null,
+      "lang": "hinglish",
+      "text": "bedroom 2 mein bed lagao",
+      "expected": {
+        "tools": [
+          {
+            "tool": "place_furniture",
+            "item": "bed_double",
+            "room": "room6"
+          }
+        ]
+      },
+      "tags": [
+        "place",
+        "bare_word"
+      ]
+    },
+    {
+      "id": "f1-043",
+      "plan": "apt_2bhk",
+      "furnished": [],
+      "selected": null,
+      "last_piece": null,
+      "lang": "hinglish",
+      "text": "bedroom 2 mein king size bed lagao",
+      "expected": {
+        "tools": [
+          {
+            "tool": "place_furniture",
+            "item": "bed_king",
+            "room": "room6"
+          }
+        ]
+      },
+      "tags": [
+        "place"
+      ]
+    },
+    {
+      "id": "f1-044",
+      "plan": "apt_2bhk",
+      "furnished": [],
+      "selected": null,
+      "last_piece": null,
+      "lang": "hinglish",
+      "text": "dining mein chhe log ke liye dining table lagao",
+      "expected": {
+        "tools": [
+          {
+            "tool": "place_furniture",
+            "item": "dining_6",
+            "room": "room3"
+          }
+        ]
+      },
+      "tags": [
+        "place",
+        "seats"
+      ]
+    },
+    {
+      "id": "f1-045",
+      "plan": "apt_2bhk",
+      "furnished": [],
+      "selected": null,
+      "last_piece": null,
+      "lang": "hinglish",
+      "text": "living room mein sofa chahiye",
+      "expected": {
+        "tools": [
+          {
+            "tool": "place_furniture",
+            "item": "sofa_3seat",
+            "room": "room1"
+          }
+        ]
+      },
+      "tags": [
+        "place"
+      ]
+    },
+    {
+      "id": "f1-046",
+      "plan": "apt_2bhk",
+      "furnished": [],
+      "selected": null,
+      "last_piece": null,
+      "lang": "hinglish",
+      "text": "bedroom 1 mein do side table lagao",
+      "expected": {
+        "tools": [
+          {
+            "tool": "place_furniture",
+            "item": "side_table",
+            "room": "room4",
+            "count": {
+              "value": 2
+            }
+          }
+        ]
+      },
+      "tags": [
+        "place",
+        "count"
+      ]
+    },
+    {
+      "id": "f1-047",
+      "plan": "apt_2bhk",
+      "furnished": [
+        "room1",
+        "room4",
+        "room6"
+      ],
+      "selected": null,
+      "last_piece": null,
+      "lang": "hinglish",
+      "text": "sofa hata do",
+      "expected": {
+        "tools": [
+          {
+            "tool": "remove_furniture",
+            "piece": "f1"
+          }
+        ]
+      },
+      "tags": [
+        "remove"
+      ]
+    },
+    {
+      "id": "f1-048",
+      "plan": "apt_2bhk",
+      "furnished": [
+        "room1",
+        "room4",
+        "room6"
+      ],
+      "selected": null,
+      "last_piece": null,
+      "lang": "hinglish",
+      "text": "tv unit hata do",
+      "expected": {
+        "tools": [
+          {
+            "tool": "remove_furniture",
+            "piece": "f3"
+          }
+        ]
+      },
+      "tags": [
+        "remove"
+      ]
+    },
+    {
+      "id": "f1-049",
+      "plan": "apt_2bhk",
+      "furnished": [
+        "room1",
+        "room4",
+        "room6"
+      ],
+      "selected": null,
+      "last_piece": null,
+      "lang": "hinglish",
+      "text": "king size bed ghuma do",
+      "expected": {
+        "tools": [
+          {
+            "tool": "rotate_furniture",
+            "piece": "f4",
+            "by": 90
+          }
+        ]
+      },
+      "tags": [
+        "rotate"
+      ]
+    },
+    {
+      "id": "f1-050",
+      "plan": "apt_2bhk",
+      "furnished": [
+        "room1",
+        "room4",
+        "room6"
+      ],
+      "selected": null,
+      "last_piece": null,
+      "lang": "hinglish",
+      "text": "bed ghuma do",
+      "expected": {
+        "question": "piece"
+      },
+      "tags": [
+        "rotate",
+        "which_piece"
+      ]
+    },
+    {
+      "id": "f1-051",
+      "plan": "apt_2bhk",
+      "furnished": [
+        "room1",
+        "room4",
+        "room6"
+      ],
+      "selected": null,
+      "last_piece": null,
+      "lang": "hinglish",
+      "text": "sofa ko north wall pe khiskao",
+      "expected": {
+        "tools": [
+          {
+            "tool": "move_furniture",
+            "piece": "f1",
+            "to": {
+              "against": "north"
+            }
+          }
+        ]
+      },
+      "tags": [
+        "move",
+        "side"
+      ]
+    },
+    {
+      "id": "f1-052",
+      "plan": "apt_2bhk",
+      "furnished": [],
+      "selected": null,
+      "last_piece": null,
+      "lang": "hinglish",
+      "text": "bedroom 2 ko furnish karo",
+      "expected": {
+        "tools": [
+          {
+            "tool": "furnish_room",
+            "room": "room6",
+            "style": "standard"
+          }
+        ]
+      },
+      "tags": [
+        "furnish"
+      ]
+    },
+    {
+      "id": "f1-053",
+      "plan": "apt_2bhk",
+      "furnished": [
+        "room1",
+        "room4",
+        "room6"
+      ],
+      "selected": null,
+      "last_piece": null,
+      "lang": "hinglish",
+      "text": "double bed ki jagah single bed lagao",
+      "expected": {
+        "tools": [
+          {
+            "tool": "replace_furniture",
+            "piece": "f7",
+            "with": "bed_single"
+          }
+        ]
+      },
+      "tags": [
+        "replace"
+      ]
+    },
+    {
+      "id": "f1-054",
+      "plan": "house_30x40_ground",
+      "furnished": [],
+      "selected": null,
+      "last_piece": null,
+      "lang": "hinglish",
+      "text": "guest bedroom mein almari lagao",
+      "expected": {
+        "tools": [
+          {
+            "tool": "place_furniture",
+            "item": "wardrobe_2door",
+            "room": "room6"
+          }
+        ]
+      },
+      "tags": [
+        "place",
+        "bare_word"
+      ]
+    },
+    {
+      "id": "f1-055",
+      "plan": "apt_2bhk",
+      "furnished": [
+        "room1",
+        "room4",
+        "room6"
+      ],
+      "selected": null,
+      "last_piece": null,
+      "lang": "hi",
+      "text": "डबल बेड हटा दो",
+      "expected": {
+        "tools": [
+          {
+            "tool": "remove_furniture",
+            "piece": "f7"
+          }
+        ]
+      },
+      "tags": [
+        "remove"
+      ]
+    },
+    {
+      "id": "f1-056",
+      "plan": "apt_2bhk",
+      "furnished": [
+        "room1",
+        "room4",
+        "room6"
+      ],
+      "selected": null,
+      "last_piece": null,
+      "lang": "hi",
+      "text": "सोफा हटा दो",
+      "expected": {
+        "tools": [
+          {
+            "tool": "remove_furniture",
+            "piece": "f1"
+          }
+        ]
+      },
+      "tags": [
+        "remove"
+      ]
+    },
+    {
+      "id": "f1-057",
+      "plan": "apt_2bhk",
+      "furnished": [],
+      "selected": null,
+      "last_piece": null,
+      "lang": "hi",
+      "text": "बेडरूम 2 में अलमारी लगाओ",
+      "expected": {
+        "tools": [
+          {
+            "tool": "place_furniture",
+            "item": "wardrobe_2door",
+            "room": "room6"
+          }
+        ]
+      },
+      "tags": [
+        "place"
+      ]
+    },
+    {
+      "id": "f1-058",
+      "plan": "apt_2bhk",
+      "furnished": [],
+      "selected": null,
+      "last_piece": null,
+      "lang": "hi",
+      "text": "बेडरूम 2 को फर्निश करो",
+      "expected": {
+        "tools": [
+          {
+            "tool": "furnish_room",
+            "room": "room6",
+            "style": "standard"
+          }
+        ]
+      },
+      "tags": [
+        "furnish"
+      ]
+    },
+    {
+      "id": "f1-059",
+      "plan": "apt_2bhk",
+      "furnished": [],
+      "selected": null,
+      "last_piece": null,
+      "lang": "hi",
+      "text": "रसोई में फ्रिज लगाओ",
+      "expected": {
+        "tools": [
+          {
+            "tool": "place_furniture",
+            "item": "fridge_space",
+            "room": "room2"
+          }
+        ]
+      },
+      "tags": [
+        "place"
+      ]
+    }
+  ]
+}

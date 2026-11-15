@@ -229,8 +229,9 @@ export function fakePlanEditStep(text: string): PlanEditStep {
       args: { item: FAKE_PIECES[m[1]!]!, room: { id: room.id } },
     });
   }
-  if ((m = /^furnish (.+)$/.exec(req))) {
-    const room = found(m[1]!);
+  if ((m = /^furnish (?:the )?(.+)$/.exec(req))) {
+    // The whole phrase must be one room's name ("furnish the kitchen with the basics" is not).
+    const room = rooms.find((r) => r.name === m![1]!.trim()) ?? null;
     if (!room) return none;
     return step({ name: 'furnish_room', args: { room: { id: room.id }, style: 'standard' } });
   }

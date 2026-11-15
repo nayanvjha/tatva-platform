@@ -160,6 +160,33 @@ export interface EditV2Case {
   tags: string[];
 }
 
+/**
+ * BF-091 (D-BF-0917): a furniture case for the rule-based reader and the fake. `furnished` lists
+ * room ids furnished first with `furnishRoom` (style standard, in order) so piece ids are the
+ * engine's; `last_piece` is "it"; `switch_off` reads with `PLAN_STUDIO_FURNITURE` off. The answer
+ * is the tool calls in canonical form (room and piece references as ids, counts as value only),
+ * or a question (`room` or `piece`), not understood, or a plain answer.
+ */
+export const FURNITURE_QUESTIONS = ['room', 'piece'] as const;
+export type FurnitureQuestion = (typeof FURNITURE_QUESTIONS)[number];
+
+export interface EditFurnitureCase {
+  id: string;
+  plan: PlanFixtureName;
+  furnished: string[];
+  selected: string | null;
+  last_piece: string | null;
+  switch_off?: boolean;
+  lang: Lang;
+  text: string;
+  expected:
+    | { tools: CanonicalTool[] }
+    | { question: FurnitureQuestion }
+    | { not_understood: true }
+    | { answer: true };
+  tags: string[];
+}
+
 export interface EvalSet<C> {
   set: string;
   round: string;
@@ -178,6 +205,8 @@ export const SET_FILES = {
   injection: 'plan-injection-v1.json',
   // BF-072 (D-BF-0723): the beginner edit set; v1 stays frozen and unchanged.
   edit_v2: 'plan-edit-v2.json',
+  // BF-091 (D-BF-0917): furniture by words; the other edit sets stay frozen and unchanged.
+  edit_furniture: 'plan-edit-furniture-v1.json',
 } as const;
 
 function fail(file: string, id: string, why: string): never {
@@ -301,6 +330,33 @@ export function validateEditV2Set(file: string, raw: unknown): EvalSet<EditV2Cas
   return s;
 }
 
+export function validateEditFurnitureSet(file: string, raw: unknown): EvalSet<EditFurnitureCase> {
+  const s = header<EditFurnitureCase>(file, raw);
+  for (const c of s.cases) {
+    const id = check(file, c);
+    if (!isPlanFixtureName(c.plan)) fail(file, id, `unknown plan ${String(c.plan)}`);
+    if (!Array.isArray(c.furnished) || c.furnished.some((r) => typeof r !== 'string'))
+      fail(file, id, 'bad furnished');
+    if (c.selected !== null && typeof c.selected !== 'string') fail(file, id, 'bad selected');
+    if (c.last_piece !== null && typeof c.last_piece !== 'string') fail(file, id, 'bad last_piece');
+    const e = c.expected as Record<string, unknown>;
+    const keys = Object.keys(e);
+    if (keys.length !== 1) fail(file, id, 'expected needs exactly one key');
+    if ('tools' in e) {
+      if (!Array.isArray(e.tools) || e.tools.length === 0) fail(file, id, 'empty tools');
+      for (const t of e.tools as unknown[])
+        if (!t || typeof (t as { tool?: unknown }).tool !== 'string')
+          fail(file, id, 'tool missing');
+    } else if ('question' in e) {
+      if (!FURNITURE_QUESTIONS.includes(e.question as FurnitureQuestion))
+        fail(file, id, 'bad question kind');
+    } else if (!('not_understood' in e) && !('answer' in e)) {
+      fail(file, id, `unknown expectation ${keys.join(',')}`);
+    }
+  }
+  return s;
+}
+
 function read(file: string): unknown {
   return JSON.parse(readFileSync(join(EVAL_DIR, file), 'utf8'));
 }
@@ -308,6 +364,8 @@ function read(file: string): unknown {
 export const loadBriefSet = () => validateBriefSet(SET_FILES.brief, read(SET_FILES.brief));
 export const loadEditSet = () => validateEditSet(SET_FILES.edit, read(SET_FILES.edit));
 export const loadEditV2Set = () => validateEditV2Set(SET_FILES.edit_v2, read(SET_FILES.edit_v2));
+export const loadEditFurnitureSet = () =>
+  validateEditFurnitureSet(SET_FILES.edit_furniture, read(SET_FILES.edit_furniture));
 export const loadInjectionSet = () =>
   validateInjectionSet(SET_FILES.injection, read(SET_FILES.injection));
 
