@@ -238,6 +238,21 @@ export const PlanToolName = z.enum([
    * three preferences (D-BF-0512). Never edits the current plan; the engine runs `regenerateHome`.
    */
   'regenerate',
+  /**
+   * BF-071 (0.85.0): the room tools a beginner needs to change a design in words (D-BF-0710).
+   * Each refers to rooms by id or a `RoomRef` (never coordinates); the engine composes them from
+   * its existing commands (`plan/room-ops.ts`) and runs them as one undo step.
+   */
+  'add_room',
+  'remove_room',
+  'move_room',
+  'resize_room_by',
+  'add_bathroom_to',
+  'set_kitchen_open',
+  /** BF-071 (D-BF-0716): a car porch at the road edge, when BF-044's `parkingFit` says it fits. */
+  'add_parking',
+  /** BF-071 (D-BF-0715): one room's floor or wall finish; the plan-wide `set_finish` stays. */
+  'set_room_finish',
 ]);
 export type PlanToolName = z.infer<typeof PlanToolName>;
 
@@ -310,6 +325,41 @@ export const REGENERATE_KEEP_MAX = 20;
 export const REGENERATE_PREFER_MAX = 3;
 /** BF-051: the highest `variation` (a press counter, not a measurement). */
 export const REGENERATE_VARIATION_MAX = 50;
+
+/**
+ * BF-071 (0.85.0): a part of the home by compass zone (spec `08` rule 3), or its middle. The
+ * engine reads zones from the plan's facing (`roomZone`); a model never writes a coordinate.
+ */
+export const PlanZone = z.enum(['ne', 'se', 'sw', 'nw', 'centre']);
+export type PlanZone = z.infer<typeof PlanZone>;
+
+/** BF-071: a direction to move a room towards: a compass point or a side of the home. */
+export const PlanDirection = z.enum([
+  'north',
+  'east',
+  'south',
+  'west',
+  'front',
+  'back',
+  'left',
+  'right',
+]);
+export type PlanDirection = z.infer<typeof PlanDirection>;
+
+/** BF-071: where `move_room` takes a room: a zone, beside a room, or towards a direction. */
+export const PlanMoveTarget = z.union([
+  PlanZone,
+  z.object({ next_to: RoomRef }).strict(),
+  z.object({ towards: PlanDirection }).strict(),
+]);
+export type PlanMoveTarget = z.infer<typeof PlanMoveTarget>;
+
+/** BF-071: a material id as `set_finish` takes it (checked against `PLAN_MATERIALS` by the engine). */
+const PlanMaterialId = z
+  .string()
+  .min(1)
+  .max(40)
+  .regex(/^[a-z][a-z0-9-]*$/);
 
 const Change = z.enum(['grow', 'shrink']);
 const tool = <N extends PlanToolName, A extends z.ZodRawShape>(name: N, args: A) =>
@@ -412,6 +462,47 @@ export const PlanToolCall = z.discriminatedUnion('name', [
     variation: z.number().int().min(1).max(REGENERATE_VARIATION_MAX).optional(),
     quote: PlanToolQuote.optional(),
   }),
+  /**
+   * BF-071: add a room of a type beside a room or in a zone. `size` is the person's stated width
+   * and depth (each quoted); without it the engine uses the generator's target size for the type
+   * (shown as Tatva's guess). `level` is a floor id.
+   */
+  tool('add_room', {
+    type: RoomType,
+    size: z.object({ width: PlanStatedLength, depth: PlanStatedLength }).strict().optional(),
+    near: z.union([RoomRef, PlanZone]),
+    level: PlanId.optional(),
+  }),
+  /** BF-071: remove a room and join its space to `merge_into`, else the neighbour sharing the
+   * longest wall. */
+  tool('remove_room', { room: RoomRef, merge_into: RoomRef.optional() }),
+  /** BF-071: move a room to a zone, beside a room, or towards a direction (swap or re-slice). */
+  tool('move_room', { room: RoomRef, to: PlanMoveTarget }),
+  /**
+   * BF-071 (D-BF-0712): move one side, or `both` east and west sides half each, by a stated
+   * length. `resize_room` stays for the id-only form.
+   */
+  tool('resize_room_by', {
+    room: RoomRef,
+    side: z.union([PlanSide, z.literal('both')]),
+    change: Change,
+    by: PlanStatedLength,
+  }),
+  /** BF-071: carve an attached bathroom (the generator's bathroom size) and add a door to it. */
+  tool('add_bathroom_to', { room: RoomRef }),
+  /** BF-071: open the kitchen to the dining, or close it again; `quote` is the person's words. */
+  tool('set_kitchen_open', { open: z.boolean(), quote: PlanToolQuote }),
+  /** BF-071 (D-BF-0716): a car porch for one or two cars; the count is quoted from the person. */
+  tool('add_parking', {
+    cars: z.union([z.literal(1), z.literal(2)]),
+    quote: PlanToolQuote,
+  }),
+  /** BF-071 (D-BF-0715): one room's floor or wall finish from `PLAN_MATERIALS` for that surface. */
+  tool('set_room_finish', {
+    room: RoomRef,
+    surface: z.enum(['floor', 'wall']),
+    material_id: PlanMaterialId,
+  }),
 ]);
 export type PlanToolCall = z.infer<typeof PlanToolCall>;
 
@@ -464,6 +555,10 @@ export const PlanAssistantBlockKind = z.enum([
   'ungrounded',
   'invented_number',
   'system_echo',
+  /** BF-071: the change would break something the person asked to keep (a lock). */
+  'lock',
+  /** BF-071: there is no space for the room without making another room too small. */
+  'no_space',
 ]);
 export type PlanAssistantBlockKind = z.infer<typeof PlanAssistantBlockKind>;
 
@@ -491,6 +586,26 @@ export const PlanAreaChange = z
   .strict();
 export type PlanAreaChange = z.infer<typeof PlanAreaChange>;
 
+/**
+ * BF-071 (D-BF-0713): why a proposal's Apply is off: it breaks a lock, adds an Important issue
+ * that was not there before, or moves a length the person gave or that was measured on site
+ * without the person confirming it (spec `07` section 5).
+ */
+export const PlanProposalBlockedReason = z.enum(['lock', 'new_important_issue', 'measured_length']);
+export type PlanProposalBlockedReason = z.infer<typeof PlanProposalBlockedReason>;
+
+/** BF-071: a wall length the person gave (`user`) or that was measured on site, before and after
+ * (`after_mm` null when the wall is removed). */
+export const PlanMeasuredLengthChange = z
+  .object({
+    wall_id: z.string().max(40),
+    source: z.enum(['user', 'site_verified']),
+    before_mm: z.number(),
+    after_mm: z.number().nullable(),
+  })
+  .strict();
+export type PlanMeasuredLengthChange = z.infer<typeof PlanMeasuredLengthChange>;
+
 /** A previewed change the person may apply (through the editor's undo history) or discard. */
 export const PlanAssistantProposal = z
   .object({
@@ -504,6 +619,21 @@ export const PlanAssistantProposal = z
     room_ids: z.array(z.string()).max(100),
     /** Set when the change adds an error-severity finding: Apply is off and this says why. */
     apply_blocked: z.string().max(300).optional(),
+    /**
+     * BF-071 (spec `07` section 5): what else moves, as plain sentences in the person's units
+     * ("Bedroom 2 becomes 1 ft narrower."). Optional so proposals made before 0.85.0 still parse;
+     * `buildProposal` always fills it.
+     */
+    tradeoffs: z.array(z.string().max(200)).max(20).optional(),
+    /** BF-071: the labels of the locks the change was checked against ("Keep the Pooja room"). */
+    locks_checked: z.array(z.string().max(120)).max(20).optional(),
+    /** BF-071 (D-BF-0713): why Apply is off, as a code; `apply_blocked` stays the sentence. */
+    blocked_reason: PlanProposalBlockedReason.optional(),
+    /**
+     * BF-071: with `blocked_reason` `measured_length`, the lengths the person gave or that were
+     * measured on site that the change would move (BF-073 builds the confirm control).
+     */
+    measured_lengths: z.array(PlanMeasuredLengthChange).max(40).optional(),
   })
   .strict();
 export type PlanAssistantProposal = z.infer<typeof PlanAssistantProposal>;
@@ -709,6 +839,15 @@ const PLAN_EDIT_P2_LEFT_OUT: readonly PlanToolName[] = [
   'set_requirement',
   // BF-051: offered to a model only when BF-110 adds its prompt row.
   'regenerate',
+  // BF-071: the room tools are offered to a model only when BF-110 adds its prompt row (no seed).
+  'add_room',
+  'remove_room',
+  'move_room',
+  'resize_room_by',
+  'add_bathroom_to',
+  'set_kitchen_open',
+  'add_parking',
+  'set_room_finish',
 ];
 const PlanEditStepP2 = PlanEditStep.extend({
   tool_calls: z
