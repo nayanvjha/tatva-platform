@@ -7,6 +7,7 @@ import {
   describeLock,
   type DesignStep,
   explainRoom,
+  genericFurniture,
   type LockChange,
   type PlanCommand,
   removeLockQuestion,
@@ -22,6 +23,8 @@ import {
 } from 'react';
 import { ChangePreview, keptThing } from './ChangePreview';
 import type { Units } from './format';
+import { FurniturePicker } from './FurniturePicker';
+import { useFurnitureOn } from './furniture-flag';
 import { HONESTY_LABELS } from './honesty';
 import {
   type ActionBuild,
@@ -69,6 +72,7 @@ const fill = (s: string, v: Record<string, string | number>) =>
 
 type View =
   | { s: 'idle' }
+  | { s: 'furniture' }
   | { s: 'choose'; path: ActionStep[]; typing: boolean; text: string; error: string | null }
   | { s: 'checking' }
   | {
@@ -208,7 +212,9 @@ export function SelectedThingCard({
   const focusBody = useRef(false);
   const seq = useRef(0);
   const heading = thingHeading(plan, item, units);
-  const actions = actionsFor(plan, item, units);
+  // BF-090 (D-BF-0906): "Add furniture" shows only while PLAN_STUDIO_FURNITURE is on.
+  const furnitureOn = useFurnitureOn();
+  const actions = actionsFor(plan, item, units, { furniture: furnitureOn });
   const name = heading?.name ?? '';
 
   // Selection changes are said once (focus stays on the plan; Tab reaches the card next).
@@ -346,6 +352,7 @@ export function SelectedThingCard({
     });
 
   const pick = (step: ActionStep) => {
+    if (step.id === 'room.furniture' && item.kind === 'room') return go({ s: 'furniture' });
     if (step.explain && item.kind === 'room') {
       const e = explainRoom(doc, item.id, units);
       go(e ? { s: 'explain', lines: e.lines } : { s: 'error', detail: null });
@@ -488,6 +495,30 @@ export function SelectedThingCard({
           </>
         );
       }
+      case 'furniture':
+        // BF-090: the picker asks the engine for a free place first; a placed piece goes through
+        // `onApply`, the card's one-undo-step path, with the piece's name for the undo toast.
+        return item.kind === 'room' ? (
+          <FurniturePicker
+            plan={doc}
+            roomId={item.id}
+            units={units}
+            run={(c) => {
+              const commands = Array.isArray(c) ? c : [c];
+              const first = commands[0];
+              const label =
+                first?.type === 'add_furniture' ? genericFurniture(first.key)?.label : undefined;
+              onApply(
+                { commands, lock_changes: [] },
+                label
+                  ? `${SELECTED_COPY['action.room.furniture']}: ${label}`
+                  : SELECTED_COPY['action.room.furniture'],
+              );
+            }}
+            placement={placement === 'sheet' ? 'sheet' : 'beside'}
+            onClose={cancel}
+          />
+        ) : null;
       case 'checking':
         return (
           <p className={styles.muted} role="status">

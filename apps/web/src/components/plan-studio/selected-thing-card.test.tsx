@@ -6,6 +6,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { type EditorDriver, flushFrames, installDom, mountEditor } from './canvas/test-harness';
 import { assertNoAiWord } from './honesty';
+import { FurnitureFlag } from './furniture-flag';
 import { CARD_COPY, SelectedThingCard } from './SelectedThingCard';
 import type { SelectedThing } from './selected-actions';
 import { cardPlan } from './selected-test-fixtures';
@@ -37,6 +38,7 @@ let host: HTMLElement;
 const state: { history: PlanHistory | null } = { history: null };
 const turns: { from: string; text: string }[] = [];
 let closed = 0;
+const summaries: string[] = [];
 
 function Host({ start, item }: { start: PlanScene; item: (p: PlanScene) => SelectedThing }) {
   const [h, setH] = useState(() => startPlanHistory(start));
@@ -53,7 +55,8 @@ function Host({ start, item }: { start: PlanScene; item: (p: PlanScene) => Selec
       levelId={null}
       locks={() => []}
       placement="float"
-      onApply={(step) => {
+      onApply={(step, summary) => {
+        summaries.push(summary);
         setH((x) => runPlan(x, step.commands));
         return true;
       }}
@@ -72,18 +75,29 @@ const door = (p: PlanScene): SelectedThing => ({
   id: p.openings.find((o) => o.kind === 'door')!.id,
 });
 
-function mount(start: PlanScene, item: (p: PlanScene) => SelectedThing = bedroom) {
+function mount(
+  start: PlanScene,
+  item: (p: PlanScene) => SelectedThing = bedroom,
+  furniture = false,
+) {
   host = document.createElement('div');
   const main = document.createElement('main');
   host.appendChild(main);
   document.body.appendChild(host);
   root = createRoot(main);
-  act(() => root!.render(<Host start={start} item={item} />));
+  act(() =>
+    root!.render(
+      <FurnitureFlag.Provider value={furniture}>
+        <Host start={start} item={item} />
+      </FurnitureFlag.Provider>,
+    ),
+  );
 }
 
 beforeEach(() => {
   (globalThis as unknown as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
   turns.length = 0;
+  summaries.length = 0;
   closed = 0;
 });
 afterEach(() => {
@@ -274,6 +288,25 @@ describe('SelectedThingCard (BF-061)', () => {
       expect(t).not.toMatch(/\bAI\b/);
       assertNoAiWord(t);
     }
+  });
+});
+
+describe('"Add furniture" on the card (BF-090 with BF-061, D-BF-0906)', () => {
+  it('is absent while PLAN_STUDIO_FURNITURE is off', () => {
+    mount(cardPlan(), bedroom, false);
+    expect(button('Add furniture', card()!)).toBeNull();
+  });
+
+  it('opens the picker for the room and places a piece as one history step', () => {
+    mount(cardPlan(), bedroom, true);
+    const before = state.history!.past.length;
+    press('Add furniture');
+    expect(card()!.textContent).toContain('Add furniture to Bedroom 2');
+    const piece = card()!.querySelector<HTMLButtonElement>('[data-testid^="furniture-item-"]')!;
+    act(() => piece.click());
+    expect(state.history!.past.length).toBe(before + 1);
+    expect(state.history!.present.furniture.length).toBe(1);
+    expect(summaries[0]).toMatch(/^Add furniture: /);
   });
 });
 

@@ -9,6 +9,7 @@ import {
   analysePlan,
   DOOR_WIDTH,
   feetInches,
+  FURNITURE_COMMAND_TYPES,
   metres,
   PLAN_MATERIALS,
   type PlanCommand,
@@ -179,7 +180,12 @@ export function readTypedSize(text: string): PlanStatedLength | null {
 
 const lengthLabel = (l: PlanStatedLength) => l.quote;
 
-function roomSteps(plan: PlanScene, roomId: string, units: Units): ActionStep[] {
+function roomSteps(
+  plan: PlanScene,
+  roomId: string,
+  units: Units,
+  opts: { furniture?: boolean } = {},
+): ActionStep[] {
   const room = plan.rooms.find((r) => r.id === roomId);
   if (!room) return [];
   const name = room.name;
@@ -239,8 +245,13 @@ function roomSteps(plan: PlanScene, roomId: string, units: Units): ActionStep[] 
       },
     );
   }
-  // D-BF-0614: "Add furniture" only once a `place_furniture` tool exists (BF-091).
-  if (hasTool('place_furniture'))
+  // BF-090 (D-BF-0906): "Add furniture" once the engine's `add_furniture` command exists (or the
+  // later `place_furniture` tool, BF-091), and only while PLAN_STUDIO_FURNITURE is on.
+  if (
+    opts.furniture &&
+    ((FURNITURE_COMMAND_TYPES as readonly string[]).includes('add_furniture') ||
+      hasTool('place_furniture'))
+  )
     steps.push({ id: 'room.furniture', label: C['action.room.furniture'] });
   // D-BF-0615: this room's floor only, through the per-room tool (never `set_finish`).
   if (hasTool('set_room_finish'))
@@ -411,8 +422,13 @@ function openingSteps(plan: PlanScene, id: string, units: Units): ActionStep[] {
  * The actions for one selected thing, in the order of spec `03` section 4 (rooms) and BF-061
  * items 4 and 5 (doors and windows). Furniture has none until its commands exist (D-BF-0614).
  */
-export function actionsFor(plan: PlanScene, item: SelectedThing, units: Units): ActionStep[] {
-  if (item.kind === 'room') return roomSteps(plan, item.id, units);
+export function actionsFor(
+  plan: PlanScene,
+  item: SelectedThing,
+  units: Units,
+  opts: { furniture?: boolean } = {},
+): ActionStep[] {
+  if (item.kind === 'room') return roomSteps(plan, item.id, units, opts);
   if (item.kind === 'opening') return openingSteps(plan, item.id, units);
   return [];
 }
