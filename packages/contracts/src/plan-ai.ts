@@ -233,6 +233,11 @@ export const PlanToolName = z.enum([
    * applies it with `applySetRequirement`; the plan tool mapper refuses it.
    */
   'set_requirement',
+  /**
+   * BF-051 (0.84.0): make new designs with the current requirements, every active lock and up to
+   * three preferences (D-BF-0512). Never edits the current plan; the engine runs `regenerateHome`.
+   */
+  'regenerate',
 ]);
 export type PlanToolName = z.infer<typeof PlanToolName>;
 
@@ -285,6 +290,26 @@ export const RoomRef = z.union([
     .strict(),
 ]);
 export type RoomRef = z.infer<typeof RoomRef>;
+
+/**
+ * BF-051 (0.84.0, D-BF-0512): what a person can prefer when asking for new designs (spec `08`
+ * section 3, the `regenerate` row). Each maps to the engine without a new rule (`regenerate.ts`).
+ */
+export const RegeneratePreference = z.enum([
+  'bigger_living',
+  'more_storage',
+  'bedroom_privacy',
+  'lower_cost',
+  'more_light',
+  'vastu',
+]);
+export type RegeneratePreference = z.infer<typeof RegeneratePreference>;
+/** BF-051: most lock ids in one `regenerate` call (the lock list's own cap). */
+export const REGENERATE_KEEP_MAX = 20;
+/** BF-051: most preferences in one `regenerate` call. */
+export const REGENERATE_PREFER_MAX = 3;
+/** BF-051: the highest `variation` (a press counter, not a measurement). */
+export const REGENERATE_VARIATION_MAX = 50;
 
 const Change = z.enum(['grow', 'shrink']);
 const tool = <N extends PlanToolName, A extends z.ZodRawShape>(name: N, args: A) =>
@@ -371,6 +396,22 @@ export const PlanToolCall = z.discriminatedUnion('name', [
    * `_mm` key in model output), so AI never sets a size through it.
    */
   tool('set_requirement', { patch: RequirementPatch }),
+  /**
+   * BF-051 (D-BF-0512): new designs beside the current one. `keep` names locks the project
+   * already has (an unknown id is refused by the engine; every active lock holds anyway);
+   * `prefer` is the closed preference list; `variation` (1 to 50) picks another repeatable set
+   * and is set by the screen, never from a number a model invents; `quote` is the person's words
+   * when the request was typed (a button press has none).
+   */
+  tool('regenerate', {
+    keep: z.array(PlanId).max(REGENERATE_KEEP_MAX),
+    prefer: z
+      .array(RegeneratePreference)
+      .max(REGENERATE_PREFER_MAX)
+      .refine((a) => new Set(a).size === a.length, { message: 'Each preference once' }),
+    variation: z.number().int().min(1).max(REGENERATE_VARIATION_MAX).optional(),
+    quote: PlanToolQuote.optional(),
+  }),
 ]);
 export type PlanToolCall = z.infer<typeof PlanToolCall>;
 
@@ -666,6 +707,8 @@ const PLAN_EDIT_P2_LEFT_OUT: readonly PlanToolName[] = [
   'remove_lock',
   // BF-032: requirement edits come from the person's own card edits, not from a model.
   'set_requirement',
+  // BF-051: offered to a model only when BF-110 adds its prompt row.
+  'regenerate',
 ];
 const PlanEditStepP2 = PlanEditStep.extend({
   tool_calls: z
