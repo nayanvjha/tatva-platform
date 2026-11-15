@@ -14,6 +14,7 @@ import {
 } from '@tatva/contracts';
 import { defaultFloorProgramme } from './generate-v2/floors';
 import { DEFAULT_BRIEF } from './language';
+import { matchCityRuleSet } from './site-rules';
 
 /**
  * BF-030 (D-BF-0300 to D-BF-0309, REVIEW): the two-way mapping between the beginner
@@ -269,6 +270,7 @@ const FIELD_OF_VALUE: Record<RequirementValueKey, RequirementField> = {
   units: 'units',
   budget: 'budget',
   wishes: 'wishes',
+  city: 'city',
 };
 
 /** True when a field's value means "Not known yet" (it then carries no source). */
@@ -329,6 +331,12 @@ export function applyRequirementPatch(
       current.floor_programme.length !== (next.floors as HomeRequirements['floors'])?.count
     ) {
       delete next.floor_programme;
+    }
+    // BF-121 (D-BF-1211): the engine alone sets the matched city rule set, by the alias table.
+    if (field === 'city') {
+      const city = next.city as string | null | undefined;
+      if (city === null || city === undefined) delete next.city_rule_set_id;
+      else next.city_rule_set_id = matchCityRuleSet(city)?.id ?? null;
     }
     const candidate = next as HomeRequirements;
     const sources = { ...current.sources };

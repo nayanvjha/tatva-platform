@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import type { RequirementField } from '@tatva/contracts';
-import { PLANNED_QUESTION_TEXT } from '@tatva/design';
+import { CITY_QUESTION_COPY, PLANNED_QUESTION_TEXT } from '@tatva/design';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -290,8 +290,12 @@ describe('ten scripted conversations (BF-021 section 15)', () => {
         else if ('notSure' in a) await click(C['question.not_sure']);
         else await typeAnswer(a.type);
       }
-      expect(openCard()).toBeNull();
-      expect(draft().flow!.asked).toEqual(s.asked);
+      // BF-121: the optional city question may follow; "Make my designs" is offered anyway.
+      const cityOpen = openQuestion() === CITY_QUESTION_COPY.text;
+      if (!cityOpen) expect(openCard()).toBeNull();
+      else expect(asked.length).toBeLessThan(QUESTION_CAP);
+      expect(draft().flow!.asked.filter((f) => f !== 'city')).toEqual(s.asked);
+      expect(draft().flow!.asked.filter((f) => f === 'city')).toHaveLength(cityOpen ? 1 : 0);
       expect(new Set(asked).size).toBe(asked.length);
       expect(asked.length).toBeLessThanOrEqual(QUESTION_CAP);
       expect(log().textContent).toContain(C['flow.ready']);
@@ -319,7 +323,7 @@ describe('ten scripted conversations (BF-021 section 15)', () => {
     expect(openCard()!.textContent).toContain(C['question.type_error']);
     expect(draft().requirements!.plot).toBeNull();
     await typeAnswer('30 by 60 feet');
-    expect(openCard()).toBeNull();
+    expect(openQuestion()).toBe(CITY_QUESTION_COPY.text);
     expect(draft().requirements!.plot).toEqual({ width_mm: 9_144, depth_mm: 18_288 });
   });
 });
@@ -362,8 +366,9 @@ describe('the flow in the conversation', () => {
     await flush();
     expect(openQuestion()).toBe(PLANNED_QUESTION_TEXT.plot);
     await say('The plot is 30 by 40 feet and I want two floors');
-    expect(openCard()).toBeNull();
-    expect(draft().flow!.asked).toEqual(['plot']);
+    // BF-121: the optional city question follows the essentials.
+    expect(openQuestion()).toBe(CITY_QUESTION_COPY.text);
+    expect(draft().flow!.asked).toEqual(['plot', 'city']);
     expect(draft().requirements!.sources.plot?.kind).toBe('said');
     expect(button(C['flow.make'])).not.toBeNull();
     // The earlier card is read-only and shows what was said.
@@ -404,7 +409,7 @@ describe('the flow in the conversation', () => {
     expect(openQuestion()).toBe(PLANNED_QUESTION_TEXT.floors);
     expect(tatvaMessages()).toHaveLength(3);
     await click('Two floors (ground and first)');
-    expect(draft().flow!.asked).toEqual(['plot', 'floors']);
+    expect(draft().flow!.asked).toEqual(['plot', 'floors', 'city']);
     expect(button(C['flow.make'])).not.toBeNull();
     await click(C['flow.make']);
     expect(log().textContent).toContain(C['flow.confirm_interim']);

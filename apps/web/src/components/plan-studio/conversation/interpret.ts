@@ -62,6 +62,7 @@ const FIELD_OF: Record<RequirementValueKey, RequirementField> = {
   units: 'units',
   budget: 'budget',
   wishes: 'wishes',
+  city: 'city',
 };
 
 const notUnderstood = (): InterpretResult => ({

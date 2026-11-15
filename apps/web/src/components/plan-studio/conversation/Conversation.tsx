@@ -11,9 +11,11 @@ import {
 import {
   applyRequirementPatch,
   briefFromRequirements,
+  CITY_QUESTION_COPY,
   PLANNED_QUESTION_TEXT,
   type PlannedQuestion,
 } from '@tatva/design';
+import { typedCityAnswer } from './city-answer';
 import { CircleAlert, MessageCircle, X } from 'lucide-react';
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createAnnouncer } from '../a11y/announce';
@@ -290,12 +292,16 @@ export function Conversation({
       const step = nextStep(flowState(req, f));
       if (step.kind === 'question') {
         const q = step.question;
+        // BF-121: an optional question (the city) comes after "I have what I need".
+        const readyFirst = q.optional === true && !f.readySaid;
+        if (readyFirst) t.push(sayTurn(C['flow.ready']));
         f = {
           ...f,
           asked: [...f.asked.filter((x) => x !== q.field), q.field],
-          questionsAsked: f.questionsAsked + 1,
+          // The optional city question does not use one of the four essential questions.
+          questionsAsked: f.questionsAsked + (q.optional === true ? 0 : 1),
           open: q.field,
-          readySaid: false,
+          readySaid: q.optional === true ? f.readySaid || readyFirst : false,
         };
         t.push(questionTurn(q));
         dispatch({ type: 'ask' });
@@ -503,6 +509,27 @@ export function Conversation({
     );
   };
 
+  /**
+   * BF-121: a typed answer to the optional city question. Any city is kept as typed (plain text, at
+   * most 60 characters); Tatva then says whether it has checked rules for it.
+   */
+  const typeCity = (words: string) => {
+    const q = openQuestion();
+    if (!q || q.field !== 'city') return;
+    const seq = startAnswer();
+    const out = typedCityAnswer(contextRef.current.requirements, words);
+    if (!out) {
+      setCardError({ field: q.field, text: C['question.type_error'] });
+      dispatch({ type: 'result', kind: 'question', seq });
+      announcer.say(C['question.type_error'], { assertive: true });
+      return;
+    }
+    setCardError(null);
+    const f = { ...flowRef.current, open: null, confirmed: false };
+    dispatch({ type: 'result', kind: 'requirements', seq });
+    advance(withDefaults(out.requirements), f, [...turnsRef.current, sayTurn(out.reply)]);
+  };
+
   /** "Make my designs": the confirm step with the full understanding card (D-BF-0211). */
   const makeDesigns = () => {
     const req = contextRef.current.requirements;
@@ -517,7 +544,9 @@ export function Conversation({
       }),
     ];
     if (!confirmGenerates) t.push(sayTurn(C['flow.confirm_interim']));
-    commit({ turns: t, flow: { ...flowRef.current, confirmed: true } });
+    // BF-121: an open optional question (the city) closes unanswered; it never blocks.
+    const open = flowRef.current.open === 'city' ? null : flowRef.current.open;
+    commit({ turns: t, flow: { ...flowRef.current, open, confirmed: true } });
     // The machine is at `confirming` after the last answer. After a reload it starts at rest, so
     // the confirm step is reached the same way an answer reaches it (send, then the result).
     if (machineRef.current.status !== 'confirming') {
@@ -706,7 +735,9 @@ export function Conversation({
   const status = machine.status;
   const busy = status === 'reading' || status === 'generating';
   // BF-021: what the flow offers below the messages when no question is open.
-  const step = flow.open ? null : nextStep(flowState(context.requirements, flow));
+  // BF-121: the optional city question does not hide "Make my designs".
+  const step =
+    flow.open && flow.open !== 'city' ? null : nextStep(flowState(context.requirements, flow));
   const hasCard = turns.some((t) => t.result?.kind === 'requirements');
   const offerMake =
     hasCard &&
@@ -884,7 +915,10 @@ export function Conversation({
               questionRef={open ? questionRef : undefined}
               onChoose={choose}
               onNotSure={notSure}
-              onType={typeAnswer}
+              onType={r.slot === 'city' ? typeCity : typeAnswer}
+              typeLabel={r.slot === 'city' ? CITY_QUESTION_COPY.type : undefined}
+              skipLabel={r.slot === 'city' ? CITY_QUESTION_COPY.skip : undefined}
+              onSkip={r.slot === 'city' ? notSure : undefined}
             />
           );
         }}

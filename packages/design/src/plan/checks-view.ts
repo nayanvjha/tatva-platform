@@ -1,7 +1,13 @@
-import type { PlanFinding, PlanRuleEntry, PlanScene } from '@tatva/contracts';
+import type { HomeRequirements, PlanFinding, PlanRuleEntry, PlanScene } from '@tatva/contracts';
 import { NO_EXPLANATION_TEXT, planElementNames } from './explain';
 import { planNorth } from './model';
 import { displaySource, PLAN_RULE_CATALOGUE, planRuleEntry } from './rule-catalogue';
+import {
+  missingSiteRules,
+  type RuleSetInUse,
+  ruleSetsInUse,
+  type RuleSetsInUseOptions,
+} from './rule-set-view';
 import { generationVastuMode } from './vastu/mode';
 
 /**
@@ -353,6 +359,11 @@ export interface NotCheckedItem {
   next_step: string;
   element_ids: string[];
   level_id: string | null;
+  /**
+   * BF-121: which rules this check would use, attached to BF-120's own item (no second item), for
+   * example "Rules that will be used: National guidance: Model Building Bye-Laws 2016."
+   */
+  rule_set?: string;
 }
 
 export interface ChecksView {
@@ -362,12 +373,19 @@ export interface ChecksView {
   counts: Record<CheckStatus, number>;
   cards: FindingCardData[];
   not_checked: NotCheckedItem[];
+  /** BF-121: the rule books behind these checks (plot limits, then room sizes). */
+  rule_sets?: RuleSetInUse[];
 }
 
-export interface ChecksViewOptions {
+export interface ChecksViewOptions extends RuleSetsInUseOptions {
   /** Called once for each finding whose rule id the catalogue does not hold. */
   onUnknownRule?: (ruleId: string) => void;
+  /** BF-121: the person's requirements, for the typed city (only its alias match is used). */
+  requirements?: Pick<HomeRequirements, 'city' | 'city_rule_set_id'> | null;
 }
+
+/** BF-121: the reason attached to the site Not checked item. */
+export const RULE_SET_REASON = 'Rules that will be used: {title}.';
 
 /** Copy deck `finding.setback.*` (the Not checked example). */
 export const NOT_CHECKED_SITE: Omit<NotCheckedItem, 'key' | 'element_ids' | 'level_id'> = {
@@ -504,9 +522,33 @@ function cardOf(
  * family whose catalogue entry should carry a source and has none; and each room not closed by
  * walls, which the other checks skip.
  */
-function notCheckedItems(scene: PlanScene, findings: readonly PlanFinding[]): NotCheckedItem[] {
+function notCheckedItems(
+  scene: PlanScene,
+  findings: readonly PlanFinding[],
+  ruleSets: readonly RuleSetInUse[],
+): NotCheckedItem[] {
   const out: NotCheckedItem[] = [];
-  if (!scene.site) out.push({ key: 'site', ...NOT_CHECKED_SITE, element_ids: [], level_id: null });
+  if (!scene.site) {
+    const plot = ruleSets.find((r) => r.scope === 'plot');
+    out.push({
+      key: 'site',
+      ...NOT_CHECKED_SITE,
+      element_ids: [],
+      level_id: null,
+      ...(plot ? { rule_set: RULE_SET_REASON.replace('{title}', plot.title) } : {}),
+    });
+  }
+  // BF-121 requirement 4: a plot limit with no rule in the set in use (only with a site).
+  for (const m of missingSiteRules(scene))
+    out.push({
+      key: m.key,
+      title: m.title,
+      where: null,
+      why: m.why,
+      next_step: SITE_NEXT,
+      element_ids: [],
+      level_id: null,
+    });
   if (generationVastuMode(scene.brief) !== 'off' && !planNorth(scene))
     out.push({ key: 'vastu', ...NOT_CHECKED_VASTU, element_ids: [], level_id: null });
   for (const entry of Object.values(PLAN_RULE_CATALOGUE)) {
@@ -571,14 +613,15 @@ export function checksView(
     .map((c, i) => ({ c, i }))
     .sort((a, b) => RANK[a.c.status] - RANK[b.c.status] || a.i - b.i)
     .map(({ c }) => c);
-  const not_checked = empty ? [] : notCheckedItems(scene, findings);
+  const rule_sets = ruleSetsInUse(scene, opts.requirements ?? null, opts);
+  const not_checked = empty ? [] : notCheckedItems(scene, findings, rule_sets);
   const counts: Record<CheckStatus, number> = {
     important_issue: cards.filter((c) => c.status === 'important_issue').length,
     needs_attention: cards.filter((c) => c.status === 'needs_attention').length,
     not_checked: not_checked.length,
     looks_good: cards.filter((c) => c.status === 'looks_good').length,
   };
-  return { empty, overall: overallStatus(counts), counts, cards, not_checked };
+  return { empty, overall: overallStatus(counts), counts, cards, not_checked, rule_sets };
 }
 
 /** Every text a card shows, joined (for the word and number guards). */

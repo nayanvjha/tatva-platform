@@ -1075,3 +1075,13 @@ at merge. No existing response shape changes (D-FO-06).
   changes (D-DS-270 to D-DS-274).
 - `package.json` is 0.71.0, reserved in `RESERVATIONS.md`; if the order of merges changes the next
   free minor is used at merge.
+
+## 0.86.0 (15 November 2026, BF-121 rule provenance and jurisdiction)
+
+- `plan-requirement-patch.ts`: `RequirementCity` (free text, trimmed, 1 to 60 characters, no
+  markup or control characters); optional nullable `city` in the requirement values (so in
+  `HomeRequirements` and `RequirementPatch`); `RequirementField` gains `city`.
+- `plan-requirements.ts`: optional nullable `HomeRequirements.city_rule_set_id`, set only by the
+  engine through its fixed alias table (not in `RequirementPatch`). Additive: requirements saved
+  before 0.86.0 still parse. Reserved in `RESERVATIONS.md`; if the order of merges changes, the
+  next free minor is used at merge.
