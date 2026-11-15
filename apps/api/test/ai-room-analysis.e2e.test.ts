@@ -208,20 +208,19 @@ describe('POST /ai/room-analysis (MB-9 T06)', () => {
   it('a measurement in the reading ends blocked_policy and keeps no output', async () => {
     const fileId = await checked(ho.token, 'ok');
     const { body } = await post(ho.token, { file_id: fileId }).expect(202);
-    const base = RoomAnalysis.parse(
-      (
-        await new FakeAdapter().analyseImage({
-          capability: 'room_analysis',
-          model_id: 'm',
-          prompt_version: 'v',
-          system: '',
-          user_text: '',
-          images: [],
-          schema: {},
-          max_output_tokens: 1,
-        })
-      ).output,
-    );
+    // EC-008: the fake adds `details` (the worker splits them off); this run checks the old fields.
+    const out = await new FakeAdapter().analyseImage({
+      capability: 'room_analysis',
+      model_id: 'm',
+      prompt_version: 'v',
+      system: '',
+      user_text: '',
+      images: [],
+      schema: {},
+      max_output_tokens: 1,
+    });
+    const { details: _details, ...raw } = out.output as Record<string, unknown>;
+    const base = RoomAnalysis.parse(raw);
     expect(await finishAsJ30(body.id, { ...base, notes: ['The wall is 3 m wide'] })).toBe(
       'blocked_policy',
     );

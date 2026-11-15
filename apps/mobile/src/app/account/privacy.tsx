@@ -257,7 +257,7 @@ export default function PrivacyScreen() {
               )}
             </RowGroup>
             {flags.ai ? (
-              <RowGroup title={PRIVACY.choices} note={`${PRIVACY.choicesNote} ${PRIVACY.aiWhere}`}>
+              <RowGroup title={PRIVACY.choices} note={PRIVACY.choicesNote}>
                 <ListRow
                   title={ACCOUNT_ROWS.processing}
                   supporting={aiLine}
@@ -267,6 +267,9 @@ export default function PrivacyScreen() {
                   trailing={<ValueChevron value={aiValue} />}
                   onPress={() => setAiReview(true)}
                 />
+                <Text variant="caption" tone="tertiary">
+                  {PRIVACY.aiWhere}
+                </Text>
               </RowGroup>
             ) : null}
           </>

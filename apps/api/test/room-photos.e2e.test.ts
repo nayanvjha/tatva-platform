@@ -47,11 +47,10 @@ const switches = async (roomAnalysis: boolean) => {
     moodboard: false,
   });
 };
-const api = (method: 'get' | 'post' | 'patch' | 'delete', path: string, token: string) =>
-  request(server())
-    [method](`/api/v1${path}`)
-    .set(bearer(token))
-    .set('Idempotency-Key', randomUUID());
+const api = (method: 'get' | 'post' | 'patch' | 'delete', path: string, token: string) => {
+  const agent = request(server());
+  return agent[method](`/api/v1${path}`).set(bearer(token)).set('Idempotency-Key', randomUUID());
+};
 
 /** Uploaded, completed and scanned clean, as J-12 leaves an `ai_input` photo. */
 async function photo(token: string, name: string, longEdge = 2000): Promise<string> {
@@ -190,7 +189,7 @@ describe('room photo sets (EC-008)', () => {
     expect(removed.photos.map((p) => p.file_id)).toEqual([a, b]);
     expect(removed.photos.find((p) => p.is_main)!.file_id).toBe(a);
     const [gone] = await h.db.sql<{ deleted: boolean }[]>`
-      SELECT deleted_at IS NOT NULL AS deleted FROM files WHERE id = ${c}`;
+      SELECT deleted_at IS NOT NULL AS deleted FROM files WHERE id = ${c!}`;
     expect(gone!.deleted).toBe(true);
     await api('delete', `/rooms/photo-sets/${set.id}/photos/${b}`, ho.token).expect(200);
     const last = await api('delete', `/rooms/photo-sets/${set.id}/photos/${a}`, ho.token);
