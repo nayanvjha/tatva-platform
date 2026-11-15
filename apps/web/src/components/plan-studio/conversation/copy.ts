@@ -82,6 +82,7 @@ export const CONV_COPY = {
   'understanding.edit_hint':
     'Width first, then depth. You can type metres instead, for example 9 m.',
   'understanding.line.wishes': 'Your wishes',
+  'understanding.line.city': 'City',
   'understanding.flat_floors': 'Not needed for a flat',
   'understanding.attached_value': '{n} ({attached} attached)',
   'understanding.needs_plot': 'Tatva needs your plot size to draw your home.',
