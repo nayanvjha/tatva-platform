@@ -344,6 +344,7 @@ describe('regenerate property (fast-check)', () => {
       ),
       fcOptions(REGEN_PROPERTY_SEED, REGEN_PROPERTY_RUNS),
     );
+    // eslint-disable-next-line no-console -- the outcome counts go into the record
     if (process.env.PLAN_FUZZ_REPORT) console.log(JSON.stringify(tally));
   }, 600_000);
 });

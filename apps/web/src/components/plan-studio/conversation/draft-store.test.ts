@@ -12,7 +12,11 @@ import {
   writeDraft,
   writePlanConversation,
   writePlanLocks,
+  readPlanRegenerate,
+  readPlanRequirements,
+  writePlanRegenerate,
 } from './draft-store';
+import { startRequirements } from './interpret';
 
 /** BF-070 (D-BF-0709): locks are kept only in BF-020's two draft-store keys. */
 
@@ -98,5 +102,46 @@ describe('locks in the draft store (BF-070)', () => {
       turns: [turn],
     });
     expect(readPlanLocks('plan3')).toEqual([]);
+  });
+});
+
+describe('regenerate state in the draft store (BF-051)', () => {
+  const regen = { variation: 3, prefer: ['lower_cost' as const], lastResult: null };
+
+  it('keeps the regenerate state with the draft and drops a damaged one', () => {
+    writeDraft({ ...newDraft('abc123'), regenerate: regen });
+    expect(readDraft()!.regenerate).toEqual(regen);
+    for (const bad of [
+      { ...regen, variation: 51 },
+      { ...regen, variation: 1.5 },
+      { ...regen, prefer: ['cheapest'] },
+      { ...regen, prefer: ['vastu', 'vastu'] },
+      { ...regen, lastResult: { options: 'x' } },
+    ]) {
+      window.localStorage.setItem(
+        DRAFT_KEY,
+        JSON.stringify({ ...newDraft('abc123'), regenerate: bad }),
+      );
+      const d = readDraft()!;
+      expect(d.id).toBe('abc123');
+      expect(d.regenerate).toBeUndefined();
+    }
+  });
+
+  it('moves the requirements and the regenerate state to the plan; lock writes keep them', () => {
+    const req = startRequirements();
+    writeDraft({ ...newDraft('abc123'), requirements: req, locks: [pooja], regenerate: regen });
+    expect(moveDraftToPlan('plan9')).toBe(true);
+    expect(readPlanRequirements('plan9')).toEqual(req);
+    expect(readPlanRegenerate('plan9')).toEqual(regen);
+    // The stored locks carry the new room id after a choice; the rest is kept.
+    const rebound = { ...pooja, room_id: 'room7' };
+    expect(writePlanLocks('plan9', [rebound])).toBe(true);
+    expect(readPlanLocks('plan9')).toEqual([rebound]);
+    expect(readPlanRegenerate('plan9')).toEqual(regen);
+    expect(writePlanRegenerate('plan9', { ...regen, variation: 4 })).toBe(true);
+    expect(readPlanLocks('plan9')).toEqual([rebound]);
+    expect(readPlanRequirements('plan9')).toEqual(req);
+    expect(readPlanConversation('plan9')).toEqual({ turns: [] });
   });
 });

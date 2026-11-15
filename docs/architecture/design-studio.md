@@ -492,6 +492,27 @@ Relax suggestions reuse BF-042's builder and are kept only when the relaxed inpu
 - **Cannot fit** (D-BF-0505): a heading per cause, one sentence with the engine's numbers in the person's units, the source, relax buttons that change the requirements and run `generateHome` again, Undo, and "Change my answers".
 - **Choose**: saves the option as the plan under the draft's id with `savePlan` once, moves the conversation and options to the plan's key, and opens the editor (Simple mode).
 
+## 2.7z Regenerate with locks and preferences (BF-051)
+
+`@tatva/design` `plan/regenerate.ts`: `regenerateHome(context, request)`, where `context` is `{ requirements, plan, locks, brief?, site? }` (BF-070's `DesignContext` requirements and locks, plus the current plan scene, which `DesignContext` does not carry) and `request` the contract's `regenerate` arguments (contracts 0.84.0: `keep` lock ids, `prefer` up to three of `bigger_living`, `more_storage`, `bedroom_privacy`, `lower_cost`, `more_light`, `vastu`, optional `variation` 1 to 50, optional `quote`). It runs `generateHome` (v2) again; nothing edits the current plan.
+
+| Preference | Engine mapping (no new rule) |
+|---|---|
+| `bigger_living` | adds the `large_living` priority to the brief |
+| `more_storage` | adds the `storage` priority |
+| `bedroom_privacy` | ranks by bedrooms whose doors open off a passage or foyer and none off the living room (`privateBedrooms`, from the plan's openings), then the score |
+| `more_light` | ranks by the daylight score component, then the score |
+| `lower_cost` | caps the footprint at the smaller of the plot's allowed footprint and the programme's room targets times 1.25 (+0.1 per further try), ranks by the compactness component, drops options not smaller than the current design, and says the saving in built-up area |
+| `vastu` | `vastu: true` on the brief (BF-192 not merged; the note says Vastu only breaks ties for now) |
+
+Generator changes are additive and inert without the new options: `GenerateV2Options` and `GenerateMFOptions` take `variation` (folded into `seedFor` and `seedOf` only when above 0, so output without it is byte-identical; the committed benchmark passes unchanged), `keepOutline` (an `outer_walls` lock: `makeFrame`'s new `FrameOverride.outline` uses the current plan's outer outline as the frame, never shrunk; over the plot cap it is refused) and `footprintCapMm2` (`lower_cost`). One press tries up to three seeds (`variation * 3 + k`) until three new designs keep every lock; options are de-duplicated by layout, the current design's own layout is dropped, and the new set is re-keyed A, B, C.
+
+Locks: every option is checked with `checkLocksAcrossRegenerate` (room locks by type, floor and zone); a breaking option is dropped and counted per lock. With nothing left, the answer is `blocked` with the lock that blocked the most and a sentence naming it with the preferences ("No new layout keeps the outside walls where they are and adds a bigger living room. You could let the outside walls change."). An unknown lock id is refused; a room lock whose room is not in the plan returns a question. Choosing an option stores its `rebound` locks (new room ids).
+
+Reader: `plan/conversation/read-regenerate.ts` (`readRegenerate`), used by the web `interpret.ts` only when designs are on screen (`ConversationContext.designs`), so before designs "a bigger living room" stays a requirement. "Make the living room bigger" is an edit (BF-072): not understood, with the suggestion "Show designs with a bigger living room".
+
+Web (`PLAN_STUDIO_SIMPLE=on`): `PS/options/RegenerateBar.tsx` (four chips as toggle buttons, "Show me other designs", "Kept: ..."), `PS/options/RegeneratePanel.tsx` under the plan in the Simple editor (current design first via `OptionCards`' new `current` prop, per-card "What changed", versions saved before a run and on choose, the editor's history makes the choice one undoable step and the panel restores the old locks on Undo), and the bar under the conversation input on the option cards screen (`Conversation`'s new `belowComposer` and `onCommands`). State `{ variation, prefer, lastResult }` is kept with the conversation in `draft-store.ts` (draft and plan key, which now also carries the requirements), cleared when the requirements change. Decisions D-BF-0510 to D-BF-0519.
+
 ## 2.8 Switches
 
 | Switch | Where | Default |

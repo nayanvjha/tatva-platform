@@ -596,7 +596,10 @@ export function regenerateHome(
     return { ...base, ok: false, kind: 'blocked', lock_id: null, message, dropped };
   }
   // Ranking preferences, in the order given, then the score (highest first).
-  const keys = prefer.flatMap((p) => (RANK[p] ? [RANK[p]!] : []));
+  const keys = prefer.flatMap((p) => {
+    const k = RANK[p];
+    return k ? [k] : [];
+  });
   const ranked = keys.length
     ? [...kept].sort((a, b) => {
         for (const k of keys) {
