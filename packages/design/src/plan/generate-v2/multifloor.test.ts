@@ -1,4 +1,4 @@
-import type { PlanBrief, PlanFloorBrief, PlanSite } from '@tatva/contracts';
+import { type PlanBrief, type PlanFloorBrief, PlanScene, type PlanSite } from '@tatva/contracts';
 import { describe, expect, it } from 'vitest';
 import { makeSite } from '../site';
 import { validatePlan } from '../validate';
@@ -104,9 +104,11 @@ describe('multi-floor homes (DS-021)', () => {
       expect(keys).toEqual(
         expect.arrayContaining(['wet_stacking', 'stair_position', 'floor_circulation', 'area_fit']),
       );
-      expect(v.components).toHaveLength(9);
+      // BF-192: Vastu followed on the ground floor adds a tenth component (weight 25 of 125).
+      expect(v.components).toHaveLength(10);
+      expect(v.components.find((c) => c.key === 'vastu')!.weight).toBe(25);
       const wsum = v.components.reduce((s, c) => s + c.weight, 0);
-      expect(Math.round(wsum)).toBe(100);
+      expect(Math.round(wsum)).toBe(125);
       expect(v.components.find((c) => c.key === 'wet_stacking')!.weight).toBe(
         MF_WEIGHTS.wet_stacking,
       );
@@ -116,7 +118,7 @@ describe('multi-floor homes (DS-021)', () => {
       expect(v.reasons).toContainEqual({ tone: 'info', text: STRUCTURE_NOTE });
       expect(v.reasons).toContainEqual({ tone: 'info', text: HEIGHT_NOTE });
       expect(v.reasons.some((r) => /wet room/.test(r.text))).toBe(true);
-      // Vastu stays separate and reads the ground floor only.
+      // Vastu reads the ground floor only.
       expect(v.vastu).not.toBeNull();
       expect(v.vastu!.note).toContain(VASTU_GROUND_NOTE);
       expect(v.vastu!.note.length).toBeLessThanOrEqual(200);
@@ -161,6 +163,32 @@ describe('multi-floor homes (DS-021)', () => {
       ]);
       expect(v.scene.stairs).toHaveLength(2);
       expect(v.scene.voids.map((x) => x.level_id).sort()).toEqual(['l2', 'l3']);
+    }
+  });
+});
+
+describe('multi-floor openings stay inside the contract (int-7)', () => {
+  it('a G+1 on 30 by 50 ft with Vastu: no window wider than 6000 mm, every scene saves', () => {
+    // BF-032 script 3 after BF-192: a large upper-floor room asked for a 6400 mm window, so the
+    // chosen design failed the contract and was never saved.
+    const g = generatePlansMultiFloor({
+      brief: {
+        ...base,
+        plot_width_mm: 9_144,
+        plot_depth_mm: 15_240,
+        facing: 'east',
+        vastu: true,
+        vastu_mode: 'practical',
+        kind: 'g_plus',
+        stair: 'internal',
+        floors: [fl(3, 3, 'closed'), fl(2, 2, 'none')],
+      },
+      site: null,
+    });
+    if (!g.ok) throw new Error(g.reason);
+    for (const v of g.variants) {
+      expect(Math.max(...v.scene.openings.map((o) => o.width_mm))).toBeLessThanOrEqual(6_000);
+      expect(PlanScene.safeParse(v.scene).success).toBe(true);
     }
   });
 });

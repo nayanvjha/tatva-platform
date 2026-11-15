@@ -96,11 +96,26 @@ const MF_BF045_VENTILATOR_HASHES: Readonly<Record<string, string>> = Object.free
   'mf20-worst-g2': 'c686ed9c',
 });
 
+/** BF-192 (D-BF-1920, D-BF-1924): the no-site homes with Vastu on changed on purpose (Vastu is a
+ * goal on the ground floor and the seed leaves the Vastu switch out); Vastu off holds. */
+const MF_BF192_VASTU_HASHES: Readonly<Record<string, string>> = Object.freeze({
+  'mf13-either-stair': '742195e8',
+  'mf20-worst-g2': 'c7bcec4c',
+});
+
+// int-7: windows are capped at the contract's 6000 mm (`PlanOpening.width_mm`); mf09-g2 had an
+// upper-floor window wider than that, so its scene failed the contract. Only it changed.
+const MF_INT7_OPENING_CAP_HASHES: Readonly<Record<string, string>> = Object.freeze({
+  'mf09-g2': '568694d7',
+});
+
 describe('multi-floor no-site output is byte-identical after BF-042', () => {
   it.each(mf.filter((f) => !f.site).map((f) => [f.id]))('%s', (id) => {
     const r = runMultiFloorBenchmark({ only: [id], repeat: false }).results[0]!;
     expect(r.output_hash).toBe(
-      MF_BF045_VENTILATOR_HASHES[id] ??
+      MF_INT7_OPENING_CAP_HASHES[id] ??
+        MF_BF192_VASTU_HASHES[id] ??
+        MF_BF045_VENTILATOR_HASHES[id] ??
         MF_BF044_ELDERS_HASHES[id] ??
         MF_NO_SITE_HASH_BEFORE_BF042[id],
     );
@@ -109,6 +124,14 @@ describe('multi-floor no-site output is byte-identical after BF-042', () => {
     expect(Object.keys(MF_BF045_VENTILATOR_HASHES).sort()).toEqual(
       mf
         .filter((f) => !f.site && !f.expect_refusal)
+        .map((f) => f.id)
+        .sort(),
+    );
+  });
+  it('BF-192 changed only the no-site homes with Vastu on', () => {
+    expect(Object.keys(MF_BF192_VASTU_HASHES).sort()).toEqual(
+      mf
+        .filter((f) => !f.site && !f.expect_refusal && f.brief.vastu)
         .map((f) => f.id)
         .sort(),
     );

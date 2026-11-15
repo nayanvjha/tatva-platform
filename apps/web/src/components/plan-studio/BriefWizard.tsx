@@ -21,6 +21,8 @@ import {
   sourceLine,
   DEFAULT_VASTU_RULES,
   VASTU_ID_TO_LEGACY,
+  VASTU_GENERATING_TEXT,
+  vastuAlternativeText,
   VASTU_NOTE,
   VASTU_PREFERENCE_NOTE,
   VASTU_PREFERENCES,
@@ -98,6 +100,8 @@ export const SCORE_NOTE =
 // BF-191: the note comes from the engine (`generate-v2/vastu-score.ts`), not a copy here.
 export { VASTU_NOTE };
 export const VASTU_NEEDS_FACING = 'Set which way the plot faces to see Vastu preferences.';
+/** BF-192: the heading over an option's Vastu conflicts (choices, not failures). */
+export const VASTU_CONFLICTS_HEADING = 'Why some Vastu preferences are not met';
 
 /** BF-191: the wizard's preference list, read from the engine's default rules through the legacy
  * map, so a brief keeps storing the `PL-VASTU-nn` ids generator v1 and v2 read. */
@@ -120,10 +124,11 @@ export function VariantScore({
   variant,
   vastuAsked,
 }: {
-  variant: Pick<GeneratedVariantV2, 'key' | 'score' | 'vastu'> & {
-    components: { key: string; label: string; value: number; weight: number }[];
-    reasons: { tone: 'good' | 'bad' | 'info'; text: string }[];
-  };
+  variant: Pick<GeneratedVariantV2, 'key' | 'score' | 'vastu'> &
+    Partial<Pick<GeneratedVariantV2, 'vastu_summary' | 'vastu_conflicts'>> & {
+      components: { key: string; label: string; value: number; weight: number }[];
+      reasons: { tone: 'good' | 'bad' | 'info'; text: string }[];
+    };
   vastuAsked: boolean;
 }) {
   const good = variant.reasons.filter((r) => r.tone === 'good');
@@ -161,11 +166,35 @@ export function VariantScore({
         ))}
       </ul>
       {vastuAsked ? (
-        variant.vastu ? (
+        variant.vastu_summary && !variant.vastu ? (
+          <p className={styles.muted}>{variant.vastu_summary}</p>
+        ) : variant.vastu ? (
           <div>
             <p className={styles.caption}>
-              {`Vastu preferences: ${variant.vastu.met} of ${variant.vastu.of} met. ${VASTU_NOTE}${home ? ' Checked on the ground floor only.' : ''}`}
+              {variant.vastu_summary
+                ? `${variant.vastu_summary}${variant.vastu.label ? ` ${variant.vastu.label}.` : ''} ${VASTU_NOTE}${home ? ' Checked on the ground floor only.' : ''}`
+                : `Vastu preferences: ${variant.vastu.met} of ${variant.vastu.of} met. ${VASTU_NOTE}${home ? ' Checked on the ground floor only.' : ''}`}
             </p>
+            {variant.vastu_conflicts?.length ? (
+              <div>
+                <p className={styles.caption}>{VASTU_CONFLICTS_HEADING}</p>
+                <ul
+                  className={styles.list}
+                  aria-label={`Vastu preferences not met for layout ${variant.key}`}
+                >
+                  {variant.vastu_conflicts.map((c) => (
+                    <li key={c.rule_id} className={styles.muted}>
+                      {c.text}
+                      {c.alternatives.map((a) => (
+                        <span key={a.cost} className={styles.caption}>
+                          {` ${vastuAlternativeText(a)}`}
+                        </span>
+                      ))}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
             <ul className={styles.list} aria-label={`Vastu preferences for layout ${variant.key}`}>
               {variant.vastu.items.map((i) => (
                 <li key={i.id} className={styles.muted}>
@@ -407,6 +436,8 @@ export function BriefWizard({
     // BF-043: every layout comes through `generateHome`, which routes two or three floors to the
     // multi-floor path and one floor to the engine chosen here, removes any layout with a hard
     // finding and refuses with the engine's reason and calculated numbers.
+    // BF-192: the person's Vastu answer shapes the layouts, and the progress words say so.
+    if (brief.vastu) seen.push(VASTU_GENERATING_TEXT);
     let res: GenerateHomeResult;
     try {
       res = generateHome(multi ? withFloorSummary(brief) : brief, site?.site ?? null, {

@@ -283,9 +283,8 @@ describe('vastuSummary', () => {
       expect(s).not.toMatch(/100|compliant|%/i);
       if (o.vastu && o.vastu.of > 0) {
         counted++;
-        expect(s).toBe(
-          `Vastu: ${o.vastu.met} of ${o.vastu.of} of your preferences met. A preference, not a building rule.`,
-        );
+        // BF-192: the option's own sentence, then the plan label.
+        expect(s).toBe(`${o.vastu_summary} ${o.vastu.label}.`);
       }
     }
     expect(counted).toBeGreaterThan(0);

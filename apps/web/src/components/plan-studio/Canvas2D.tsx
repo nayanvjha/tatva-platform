@@ -91,6 +91,7 @@ import { PAN_HINT_KEY, readFlag, writeFlag } from './prefs';
 import { OpenSpaceShape } from './canvas/OpenSpace';
 import { SiteShapes } from './canvas/SiteLayer';
 import styles from './studio.module.css';
+import type { SimpleUnits } from './units-display';
 import { WORK_POINT_LABEL, type WetDrawing } from './wet-overlay';
 
 export type Tool =
@@ -139,6 +140,8 @@ export interface CanvasProps {
   menuKey?: number;
   /** Automatic room sizes, on this device (DS-029, D-DS-085). */
   roomSizes?: RoomSizes;
+  /** BF-060: room labels show width by depth in these units (the simple workspace). */
+  roomLabelSizes?: SimpleUnits;
   /** The measure tool's points, for the editor's measure panel (DS-029). */
   onMeasure?: (points: Pt[]) => void;
   /** Bumped to clear the measurement (after "Keep as dimension"). */
@@ -1868,6 +1871,7 @@ export function Canvas2D(props: CanvasProps) {
           fontMm={fontMm}
           idPrefix={idPrefix}
           ghost={ghostEl}
+          roomLabelSizes={props.roomLabelSizes}
         />
         {props.wetDrawing ? (
           <g aria-hidden="true" data-testid="wet-overlay">

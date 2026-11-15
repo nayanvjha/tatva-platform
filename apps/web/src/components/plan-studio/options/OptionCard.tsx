@@ -64,6 +64,8 @@ export function OptionCard({
   onLarger,
   cardRef,
   busy = false,
+  current = false,
+  changes,
 }: {
   option: StoredOption;
   strength: string;
@@ -73,20 +75,25 @@ export function OptionCard({
   onLarger: () => void;
   cardRef?: Ref<HTMLElement>;
   busy?: boolean;
+  /** BF-051: the current design's card (first, marked; its button keeps it). */
+  current?: boolean;
+  /** BF-051: what changed against the current design, one line each (calculated). */
+  changes?: readonly string[];
 }) {
   const f = optionFacts(option, units);
   const checks = checksStatus(option);
   const vastu = vastuSummary(option, requirements);
-  const name = fill(C['options.name'], { letter: option.key });
+  const name = current ? C['regen.current_name'] : fill(C['options.name'], { letter: option.key });
   const headId = `opt-${option.key}-name`;
   const strengthId = `opt-${option.key}-strength`;
   return (
     <article
       ref={cardRef}
-      className={styles.card}
+      className={current ? `${styles.card} ${styles.cardCurrent}` : styles.card}
       aria-labelledby={`${headId} ${strengthId}`}
       tabIndex={-1}
       data-option={option.key}
+      data-current={current ? '' : undefined}
     >
       <div className={styles.thumbBox}>
         <OptionThumb option={option} />
@@ -120,12 +127,26 @@ export function OptionCard({
           </li>
         ) : null}
       </ul>
+      {changes && changes.length ? (
+        <div className={styles.changes}>
+          <p className={styles.changesTitle}>{C['regen.what_changed']}</p>
+          <ul className={styles.factsPlain}>
+            {changes.map((c) => (
+              <li key={c}>{c}</li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
       {vastu ? <p className={styles.vastu}>{vastu}</p> : null}
       <div className={styles.cardActions}>
         <button
           type="button"
           className={`${styles.btn} ${styles.btnGhost}`}
-          aria-label={fill(C['options.larger_aria'], { letter: option.key })}
+          aria-label={
+            current
+              ? `${C['options.larger']}: ${C['regen.current_name']}`
+              : fill(C['options.larger_aria'], { letter: option.key })
+          }
           onClick={onLarger}
         >
           <Maximize2 size={16} aria-hidden="true" />
@@ -134,11 +155,17 @@ export function OptionCard({
         <button
           type="button"
           className={`${styles.btn} ${styles.btnBlock}`}
-          aria-label={fill(C['options.choose_aria'], { letter: option.key })}
+          aria-label={
+            current
+              ? C['regen.keep_current']
+              : fill(C[changes ? 'regen.choose_aria' : 'options.choose_aria'], {
+                  letter: option.key,
+                })
+          }
           onClick={onChoose}
           disabled={busy}
         >
-          {C['options.choose']}
+          {current ? C['regen.keep_current'] : C['options.choose']}
         </button>
       </div>
     </article>

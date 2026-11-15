@@ -98,18 +98,42 @@ const BF045_VENTILATOR_HASHES: Readonly<Record<string, string>> = Object.freeze(
   'r20-2bhk-house': '57f9e604',
 });
 
+/**
+ * BF-192 (D-BF-1920, D-BF-1924): Vastu followed is now a weighted goal with Vastu-led seeds, and
+ * the seed leaves the Vastu switch out, so every no-site fixture with Vastu on changed on purpose.
+ * Fixtures with Vastu off hold (byte-identical).
+ */
+const BF192_VASTU_HASHES: Readonly<Record<string, string>> = Object.freeze({
+  'r04-2bhk-vastu-n': '7d7050a9',
+  'r09-3bhk-vastu-e': '2ca74b24',
+  'r12-3bhk-open-vastu-w': '420b595d',
+  'r15-4bhk-vastu-s': '2b9d0d5b',
+  'r17-1bhk-vastu-s': 'c4879991',
+});
+
 describe('no-site output is byte-identical after BF-042', () => {
   it.each(fixtures.filter((f) => !f.site).map((f) => [f.id]))('%s', (id) => {
     expect(NO_SITE_HASH_BEFORE_BF042[id]).toBeDefined();
     const r = runPlanBenchmark({ only: [id], repeat: false }).results[0]!;
     expect(r.v2.output_hash).toBe(
-      BF045_VENTILATOR_HASHES[id] ?? BF044_ELDERS_HASHES[id] ?? NO_SITE_HASH_BEFORE_BF042[id],
+      BF192_VASTU_HASHES[id] ??
+        BF045_VENTILATOR_HASHES[id] ??
+        BF044_ELDERS_HASHES[id] ??
+        NO_SITE_HASH_BEFORE_BF042[id],
     );
   });
   it('BF-045 changed every no-site fixture with a layout, and no refusal', () => {
     expect(Object.keys(BF045_VENTILATOR_HASHES).sort()).toEqual(
       fixtures
         .filter((f) => !f.site && !f.expect_refusal)
+        .map((f) => f.id)
+        .sort(),
+    );
+  });
+  it('BF-192 changed only the no-site fixtures with Vastu on', () => {
+    expect(Object.keys(BF192_VASTU_HASHES).sort()).toEqual(
+      fixtures
+        .filter((f) => !f.site && f.brief.vastu)
         .map((f) => f.id)
         .sort(),
     );

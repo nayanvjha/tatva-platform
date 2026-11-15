@@ -8,6 +8,7 @@ import {
   PlanId,
 } from '@tatva/contracts';
 import { type OptionsState, parseOptionsState } from '../options/options-state';
+import { parseRegenerateDraft, type RegenerateDraft } from '../options/regenerate-state';
 import { deviceRead, deviceRemove, deviceWrite } from '../store';
 import { RequirementFlowDraft } from './requirement-flow';
 
@@ -45,10 +46,15 @@ export interface ConversationDraft {
    * (the rest of the draft is kept).
    */
   options?: OptionsState;
+  /**
+   * BF-051 (D-BF-0513): "Show me other designs": the last variation, the chosen preferences and
+   * the last new designs; cleared when the requirements change. Damaged state is dropped on read.
+   */
+  regenerate?: RegenerateDraft;
 }
 
 const REQUIRED_KEYS = ['conversation', 'id', 'requirements'];
-const OPTIONAL_KEYS = ['flow', 'locks', 'options'];
+const OPTIONAL_KEYS = ['flow', 'locks', 'options', 'regenerate'];
 
 // BF-080: the storage under these keys is `store.ts`'s device view: IndexedDB once the store has
 // opened there (the draft in `drafts`, each plan's entry in `design`), localStorage otherwise. The
@@ -96,6 +102,8 @@ export function parseDraft(raw: unknown): ConversationDraft | null {
   };
   const options = 'options' in o ? parseOptionsState(o.options) : null;
   if (options) draft.options = options;
+  const regenerate = 'regenerate' in o ? parseRegenerateDraft(o.regenerate) : null;
+  if (regenerate) draft.regenerate = regenerate;
   if ('flow' in o) {
     const flow = RequirementFlowDraft.safeParse(o.flow);
     if (!flow.success) return null;
@@ -135,21 +143,29 @@ export function appendTurns(
   return { turns: [...conversation.turns, ...turns].slice(-PLAN_CONVERSATION_MAX_TURNS) };
 }
 
-/** The stored value under the plan's key, split into its turns, its locks and (BF-050) its options. */
-function readPlanEntry(planId: string): {
+/** The stored value under the plan's key: its turns, its locks, (BF-050) its options and
+ * (BF-051) the requirements it was made from and its regenerate state. */
+interface PlanEntry {
   conversation: PlanConversation | null;
   locks: Lock[];
   options: OptionsState | null;
-} {
+  requirements: HomeRequirements | null;
+  regenerate: RegenerateDraft | null;
+}
+
+function readPlanEntry(planId: string): PlanEntry {
   const raw = readJson(conversationKey(planId));
   if (!raw || typeof raw !== 'object' || Array.isArray(raw))
-    return { conversation: null, locks: [], options: null };
-  const { locks, options, ...rest } = raw as Record<string, unknown>;
+    return { conversation: null, locks: [], options: null, requirements: null, regenerate: null };
+  const { locks, options, requirements, regenerate, ...rest } = raw as Record<string, unknown>;
   const parsed = PlanConversation.safeParse(rest);
+  const req = requirements === undefined ? null : HomeRequirements.safeParse(requirements);
   return {
     conversation: parsed.success ? parsed.data : null,
     locks: parseLocks(locks),
     options: options === undefined ? null : parseOptionsState(options),
+    requirements: req && req.success ? req.data : null,
+    regenerate: regenerate === undefined ? null : parseRegenerateDraft(regenerate),
   };
 }
 
@@ -158,13 +174,18 @@ function writePlanEntry(
   conversation: PlanConversation,
   locks: Lock[],
   options: OptionsState | null = null,
+  extra: Pick<PlanEntry, 'requirements' | 'regenerate'> = { requirements: null, regenerate: null },
 ): boolean {
   return writeJson(conversationKey(planId), {
     ...conversation,
     ...(locks.length ? { locks } : {}),
     ...(options ? { options } : {}),
+    ...(extra.requirements ? { requirements: extra.requirements } : {}),
+    ...(extra.regenerate ? { regenerate: extra.regenerate } : {}),
   });
 }
+
+const extraOf = (e: PlanEntry) => ({ requirements: e.requirements, regenerate: e.regenerate });
 
 export function readPlanConversation(planId: string): PlanConversation | null {
   return readPlanEntry(planId).conversation;
@@ -173,12 +194,21 @@ export function readPlanConversation(planId: string): PlanConversation | null {
 /** Writes the turns; the plan's locks are kept as they are. */
 export function writePlanConversation(planId: string, conversation: PlanConversation): boolean {
   const e = readPlanEntry(planId);
-  return writePlanEntry(planId, conversation, e.locks, e.options);
+  return writePlanEntry(planId, conversation, e.locks, e.options, extraOf(e));
 }
 
 /** BF-050: the options kept with the plan after "Choose" (null when none or damaged). */
 export function readPlanOptions(planId: string): OptionsState | null {
   return readPlanEntry(planId).options;
+}
+
+/**
+ * BF-060 (D-BF-0603): the requirements the plan was made from, moved with the conversation, so the
+ * simple workspace shows sizes in the person's units. Null for plans made before BF-060, or
+ * without a conversation; a damaged value is dropped.
+ */
+export function readPlanRequirements(planId: string): HomeRequirements | null {
+  return readPlanEntry(planId).requirements;
 }
 
 /** BF-070: the plan's locks (an empty list when there are none or the entry is damaged). */
@@ -188,8 +218,28 @@ export function readPlanLocks(planId: string): Lock[] {
 
 /** BF-070: replaces the plan's locks; the turns are kept as they are. */
 export function writePlanLocks(planId: string, locks: Lock[]): boolean {
-  const { conversation, options } = readPlanEntry(planId);
-  return writePlanEntry(planId, conversation ?? { turns: [] }, parseLocks(locks), options);
+  const e = readPlanEntry(planId);
+  return writePlanEntry(
+    planId,
+    e.conversation ?? { turns: [] },
+    parseLocks(locks),
+    e.options,
+    extraOf(e),
+  );
+}
+
+/** BF-051: the plan's regenerate state (null when none or damaged). */
+export function readPlanRegenerate(planId: string): RegenerateDraft | null {
+  return readPlanEntry(planId).regenerate;
+}
+
+/** BF-051: replaces the plan's regenerate state; everything else is kept. */
+export function writePlanRegenerate(planId: string, regenerate: RegenerateDraft | null): boolean {
+  const e = readPlanEntry(planId);
+  return writePlanEntry(planId, e.conversation ?? { turns: [] }, e.locks, e.options, {
+    requirements: e.requirements,
+    regenerate,
+  });
 }
 
 /**
@@ -200,7 +250,13 @@ export function writePlanLocks(planId: string, locks: Lock[]): boolean {
 export function moveDraftToPlan(planId: string): boolean {
   const draft = readDraft();
   if (!draft || !PlanId.safeParse(planId).success) return false;
-  if (!writePlanEntry(planId, draft.conversation, draft.locks ?? [], draft.options ?? null))
+  if (
+    !writePlanEntry(planId, draft.conversation, draft.locks ?? [], draft.options ?? null, {
+      // BF-051: the requirements and the regenerate state move too ("Show me other designs").
+      requirements: draft.requirements,
+      regenerate: draft.regenerate ?? null,
+    })
+  )
     return false;
   clearDraft();
   return true;

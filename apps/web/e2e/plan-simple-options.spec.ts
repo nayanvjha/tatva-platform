@@ -205,3 +205,122 @@ test.describe('Option cards and compare (BF-050)', () => {
     await shot(page, onPhone ? 'relaxed-375.png' : 'relaxed-1440.png');
   });
 });
+
+// BF-051 walk: "show me another design" on the option cards screen (typed on a laptop, the chips
+// in the bottom sheet on a phone), then "keep the pooja room and show me others" (no design is
+// chosen yet, so Tatva says so and still shows new designs), then the Simple editor's "Show me
+// other designs" with the current design first; choosing one is one undoable step. Locks have no
+// button yet (BF-073), so the lock walk is covered by the unit tests. Run only these with
+// --grep "BF-051"; screenshots go to the BF-051 record folder.
+const SHOTS_51 =
+  process.env.PLAN_REGEN_OUT ??
+  '../../../TATVA-DOCS/32-AI-DESIGN-STUDIO/BEGINNER-FIRST-TRANSFORMATION/records/BF-051';
+
+async function shot51(page: Page, name: string) {
+  mkdirSync(SHOTS_51, { recursive: true });
+  await page.screenshot({ path: join(SHOTS_51, name) });
+}
+
+test.describe('Regenerate with locks and preferences (BF-051)', () => {
+  test.beforeEach(async ({ page }, info) => {
+    if (phone(info.project.name)) await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto(`${BASE}/studio/plan`, { waitUntil: 'load' });
+    await page.evaluate(() => window.localStorage.clear());
+    await page.reload({ waitUntil: 'load' });
+  });
+
+  test('BF-051: show me another design', async ({ page }, info) => {
+    test.setTimeout(240_000);
+    const onPhone = phone(info.project.name);
+    await describe(page, 'A 3 bedroom house on a 40 by 50 feet plot, east facing');
+    const cards = await cardsIn(page);
+    const before = await cards.first().locator('img, svg').first().innerHTML();
+    if (onPhone) {
+      await page.getByRole('button', { name: 'Show more', exact: true }).click();
+      const chip = page.getByRole('button', { name: 'More affordable', exact: true });
+      await expect(chip).toHaveAttribute('aria-pressed', 'false');
+      expect((await chip.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+      await chip.click();
+      await expect(chip).toHaveAttribute('aria-pressed', 'true');
+      expect(await noSidewaysScroll(page)).toBe(true);
+      await serious(page, 'regenerate chips (phone)');
+      await shot51(page, 'chips-375.png');
+      await chip.click();
+      await page.getByRole('button', { name: 'Show me other designs' }).click();
+      // The sheet lowers by itself when the new designs arrive (no "Show less" race).
+      await expect(page.locator('section[data-layout="sheet"]')).toHaveAttribute(
+        'data-sheet',
+        'peek',
+        { timeout: 120_000 },
+      );
+    } else {
+      await expect(page.getByRole('button', { name: 'Follow Vastu', exact: true })).toBeVisible();
+      const box = page.getByRole('textbox', { name: 'Tell Tatva what you would like' });
+      await box.fill('show me another design');
+      await box.press('Enter');
+      await expect(page.getByRole('log', { name: 'Conversation with Tatva' })).toContainText(
+        'New designs',
+      );
+      await expect(page.getByRole('log', { name: 'Conversation with Tatva' })).toContainText(
+        "Understood by Tatva's rule-based reader (not AI)",
+      );
+    }
+    const again = await cardsIn(page);
+    await expect(again.first()).toBeVisible({ timeout: 120_000 });
+    await expect
+      .poll(async () => again.first().locator('img, svg').first().innerHTML(), { timeout: 120_000 })
+      .not.toBe(before);
+    await noAiWordOrScore(page);
+    await serious(page, 'new designs');
+    expect(await noSidewaysScroll(page)).toBe(true);
+    await shot51(page, onPhone ? 'another-375.png' : 'another-1440.png');
+  });
+
+  test('BF-051: keep the pooja room, then other designs under the plan', async ({ page }, info) => {
+    test.setTimeout(300_000);
+    const onPhone = phone(info.project.name);
+    await describe(
+      page,
+      'A 3 bedroom house with a pooja room on a 40 by 50 feet plot, east facing',
+    );
+    await cardsIn(page);
+    if (!onPhone) {
+      const box = page.getByRole('textbox', { name: 'Tell Tatva what you would like' });
+      await box.fill('keep the pooja room and show me others');
+      await box.press('Enter');
+      await expect(page.getByRole('log', { name: 'Conversation with Tatva' })).toContainText(
+        'Choose a design first. Then Tatva can keep its rooms.',
+      );
+      await cardsIn(page);
+    }
+    await plan(page).getByRole('button', { name: 'Choose design A' }).click();
+    // BF-060: on a phone the plan's lower edge is under the conversation sheet, so "Show me other
+    // designs" is in the sheet, as on the option cards screen: raise it first.
+    if (onPhone) {
+      await expect(page.getByTestId('simple-workspace')).toBeVisible({ timeout: 30_000 });
+      await page.getByRole('button', { name: 'Show more', exact: true }).click();
+    }
+    const other = page.getByRole('button', { name: 'Show me other designs' });
+    await expect(other).toBeVisible({ timeout: 30_000 });
+    await other.scrollIntoViewIfNeeded();
+    await other.click();
+    const current = page.locator('article[data-current]');
+    await expect(current).toBeVisible({ timeout: 120_000 });
+    await expect(current).toContainText('Your current design');
+    await expect(page.locator('ul:has(article[data-current])')).toContainText('What changed');
+    await expect(
+      page.getByRole('heading', { level: 2 }).filter({ hasText: 'new design' }),
+    ).toContainText('Your current design is first, so you can compare.');
+    await noAiWordOrScore(page);
+    await serious(page, 'regenerate under the plan');
+    expect(await noSidewaysScroll(page)).toBe(true);
+    await shot51(page, onPhone ? 'under-plan-375.png' : 'under-plan-1440.png');
+    await page.getByRole('button', { name: 'Choose new design A' }).click();
+    await expect(
+      page.getByText('You chose a new design. Your previous design is saved as a version.'),
+    ).toBeVisible();
+    await expect(current).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Undo', exact: true }).first()).toBeEnabled();
+    await shot51(page, onPhone ? 'chosen-375.png' : 'chosen-1440.png');
+  });
+});

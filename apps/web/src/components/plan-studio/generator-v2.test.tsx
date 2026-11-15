@@ -10,6 +10,7 @@ import {
   provenance,
   rectSite,
   siteScreening,
+  VASTU_NO_DIRECTION_TEXT,
 } from '@tatva/design';
 import type * as Design from '@tatva/design';
 import { act } from 'react';
@@ -45,6 +46,7 @@ import {
   VASTU_NEEDS_FACING,
   VASTU_NOTE,
   VariantScore,
+  VASTU_CONFLICTS_HEADING,
 } from './BriefWizard';
 import { HONESTY_LABELS } from './honesty';
 
@@ -83,15 +85,53 @@ describe('generator v2 layout card', () => {
   it('with Vastu on and facing known, a separate line with the list and the preference note', () => {
     const v = firstVariant({ ...brief, vastu: true, facing: 'east' });
     const html = renderToStaticMarkup(<VariantScore variant={v} vastuAsked />);
-    expect(html).toContain(`Vastu preferences: ${v.vastu!.met} of ${v.vastu!.of} met.`);
+    // BF-192: the option's own sentence and plan label replace "N of M met".
+    expect(v.vastu_summary).toBeTruthy();
+    expect(html).toContain(`${v.vastu_summary} ${v.vastu!.label}.`);
+    expect(html).not.toContain('of 3 met');
     expect(html).toContain(VASTU_NOTE);
     expect(html).toContain('Kitchen in the south-east part of the home');
+    expect(html).not.toMatch(/100%|compliant|violation|\bmust\b/i);
   });
 
-  it('with Vastu on and facing unknown, it asks for the facing', () => {
+  it('BF-192: conflicts are listed under their heading with the alternatives and their cost', () => {
+    const v = firstVariant({ ...brief, vastu: true, facing: 'east' });
+    const conflicted = {
+      ...v,
+      vastu_conflicts: [
+        {
+          rule_id: 'VR-ROOM-07',
+          wanted: 'Pooja room in the north-east',
+          kept: 'it in the east',
+          reason_code: 'size_loss' as const,
+          reason_text: 'the layouts with it in the north-east gave up more elsewhere',
+          text: 'Pooja room in the north-east. We kept it in the east because the layouts with it in the north-east gave up more elsewhere.',
+          alternatives: [
+            {
+              label: 'Move the pooja room to the north-east',
+              cost: 'the living room gets 8 sq ft smaller',
+            },
+          ],
+        },
+      ],
+    };
+    const html = renderToStaticMarkup(<VariantScore variant={conflicted} vastuAsked />);
+    expect(html).toContain(VASTU_CONFLICTS_HEADING);
+    expect(html).toContain('We kept it in the east because');
+    expect(html).toContain(
+      'Move the pooja room to the north-east: the living room gets 8 sq ft smaller.',
+    );
+  });
+
+  it('with Vastu on and facing unknown, it says Tatva does not know the direction (BF-191 text)', () => {
     const v = firstVariant({ ...brief, vastu: true, facing: null });
     const html = renderToStaticMarkup(<VariantScore variant={v} vastuAsked />);
-    expect(html).toContain(VASTU_NEEDS_FACING);
+    expect(html).toContain(VASTU_NO_DIRECTION_TEXT);
+    // Without any summary (an older variant) the wizard still asks for the facing.
+    const old = { ...v, vastu_summary: undefined };
+    expect(renderToStaticMarkup(<VariantScore variant={old} vastuAsked />)).toContain(
+      VASTU_NEEDS_FACING,
+    );
   });
 
   it('labels the engine as rule based, never AI generated', () => {

@@ -96,7 +96,8 @@ const top = (page: Page) =>
 const btn = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 
 async function expectSimple(page: Page) {
-  for (const name of ['Plans', 'Undo', 'Redo', '2D', '3D', 'Export', 'Advanced editing'])
+  // BF-060: the simple workspace's top bar ("Get drawings" and "Project"; no "Plans").
+  for (const name of ['Undo', 'Redo', '2D', '3D', 'Get drawings', 'Project', 'Advanced editing'])
     await expect(top(page).getByRole('button', { name, exact: true })).toBeVisible();
   await expect(top(page).getByRole('textbox', { name: 'Plan name' })).toBeVisible();
   await expect(btn(page, 'Read my plan as a list')).toBeVisible();

@@ -31,6 +31,8 @@ import type { ProgrammeRoom } from './programme';
  */
 
 export const PASSAGE_ID = 'passage';
+/** The widest opening a plan may hold (`PlanOpening.width_mm` in the contract). */
+const OPENING_MAX_MM = 6_000;
 
 export interface AccessRoom {
   id: string;
@@ -289,7 +291,9 @@ export function placeOpenings(
     minWidth = Math.min(width, 600),
   ): boolean => {
     const len = s.t1 - s.t0;
-    const wdt = Math.floor(Math.min(width, len - 200) / 10) * 10;
+    // Never wider than the contract allows: a large room's window area is split across walls
+    // (int-7: a 6400 mm upper-floor window made the chosen design fail to save).
+    const wdt = Math.floor(Math.min(width, len - 200, OPENING_MAX_MM) / 10) * 10;
     if (wdt < minWidth) return false;
     // Centre on the shared piece; slide along it when another opening is in the way.
     const centres = [0, -0.25, 0.25, -0.4, 0.4].map((f) => Math.round((s.t0 + s.t1) / 2 + f * len));

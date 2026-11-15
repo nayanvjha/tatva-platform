@@ -368,6 +368,9 @@ export class PlansService {
               vastu: o.vastu,
             }
           : {}),
+        // BF-192: the option's Vastu sentence and conflicts (optional, additive).
+        ...(o.vastu_summary ? { vastu_summary: o.vastu_summary } : {}),
+        ...(o.vastu_conflicts?.length ? { vastu_conflicts: o.vastu_conflicts } : {}),
       })),
       refused: null,
       ...(problems.length ? { problems } : {}),

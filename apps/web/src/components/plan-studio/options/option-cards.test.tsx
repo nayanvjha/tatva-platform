@@ -52,6 +52,45 @@ function cards(options: StoredOption[], onChoose = vi.fn()) {
 }
 
 describe('OptionCards', () => {
+  it('BF-051: the current design comes first, marked, with what changed on each new card', () => {
+    const onKeep = vi.fn();
+    const onChoose = vi.fn();
+    root = createRoot(host);
+    act(() =>
+      root!.render(
+        createElement(OptionCards, {
+          options: three.slice(1),
+          units: 'imperial',
+          requirements: req,
+          onChoose,
+          current: three[0]!,
+          changes: { B: ['Living room about 40 sq ft bigger than your current design'], C: [] },
+          onKeepCurrent: onKeep,
+        }),
+      ),
+    );
+    const items = [...host.querySelectorAll(`ul[aria-label="${C['options.list_aria']}"] > li`)];
+    expect(items).toHaveLength(3);
+    const first = items[0]!.querySelector('article')!;
+    expect(first.hasAttribute('data-current')).toBe(true);
+    expect(textOf(first.querySelector('h3')!)).toBe('Your current design');
+    expect(textOf(host.querySelector('h2')!)).toBe(
+      'Here are 2 new designs. Your current design is first, so you can compare.',
+    );
+    expect(textOf(host)).toContain('2 new designs and your current design');
+    expect(textOf(items[1]!)).toContain('What changed');
+    expect(textOf(items[1]!)).toContain(
+      'Living room about 40 sq ft bigger than your current design',
+    );
+    // Focus moves to the first new card, not the current one.
+    expect(document.activeElement).toBe(items[1]!.querySelector('article'));
+    act(() => button(first, 'Keep my current design').click());
+    expect(onKeep).toHaveBeenCalledTimes(1);
+    expect(onChoose).not.toHaveBeenCalled();
+    act(() => button(items[1]!, 'Choose new design B').click());
+    expect(onChoose).toHaveBeenCalledWith(three[1]);
+  });
+
   it('three options: a list of three cards with headings, strengths and facts', () => {
     expect(three).toHaveLength(3);
     cards(three);

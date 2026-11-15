@@ -168,7 +168,8 @@ describe('plan assistant tools (DS-045)', () => {
   it('covers every tool once, and each maps only to its listed existing command types', () => {
     // BF-070: the lock tools make lock changes, not plan commands (`tool-step.test.ts`).
     // BF-032: `set_requirement` changes the requirements only (`set-requirement.test.ts`).
-    const LOCK_TOOLS = ['add_lock', 'remove_lock', 'set_requirement'];
+    // BF-051: `regenerate` makes new designs (`regenerate.test.ts`).
+    const LOCK_TOOLS = ['add_lock', 'remove_lock', 'set_requirement', 'regenerate'];
     expect(SAMPLES.map((s) => s.call.name).sort()).toEqual(
       PlanToolName.options.filter((n) => !LOCK_TOOLS.includes(n)).sort(),
     );

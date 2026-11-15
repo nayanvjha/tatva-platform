@@ -24,15 +24,24 @@ export function OptionCards({
   requirements,
   onChoose,
   busy = false,
+  current = null,
+  changes,
+  onKeepCurrent,
 }: {
   options: StoredOption[];
   units: PlanDisplayUnits;
   requirements: HomeRequirements | null;
   onChoose: (o: StoredOption) => void;
   busy?: boolean;
+  /** BF-051: the current design, shown first and marked (D-BF-0514); its button keeps it. */
+  current?: StoredOption | null;
+  /** BF-051: per new design (by key), what changed against the current design. */
+  changes?: Readonly<Record<string, readonly string[]>>;
+  onKeepCurrent?: () => void;
 }) {
   const shown = options.slice(0, 3);
   const strengths = optionStrengths(shown, units);
+  const slides = current ? [current, ...shown] : shown;
   const [comparing, setComparing] = useState(false);
   const [larger, setLarger] = useState<StoredOption | null>(null);
   const [at, setAt] = useState(0);
@@ -53,7 +62,7 @@ export function OptionCards({
   }, [comparing]);
 
   const go = (i: number) => {
-    const n = Math.max(0, Math.min(shown.length - 1, i));
+    const n = Math.max(0, Math.min(slides.length - 1, i));
     setAt(n);
     const track = trackRef.current;
     const card = track?.children[n] as HTMLElement | undefined;
@@ -87,13 +96,26 @@ export function OptionCards({
       <div className={styles.spread}>
         <div>
           <h2 id="options-title" className={styles.title}>
-            {shown.length === 1
-              ? C['options.title_one']
-              : fill(fewer ? C['options.title_fewer'] : C['options.title'], {
-                  n: String(shown.length),
-                })}
+            {current
+              ? shown.length === 1
+                ? C['regen.title_one']
+                : fill(C['regen.title'], { n: String(shown.length) })
+              : shown.length === 1
+                ? C['options.title_one']
+                : fill(fewer ? C['options.title_fewer'] : C['options.title'], {
+                    n: String(shown.length),
+                  })}
           </h2>
-          <p className={styles.sub}>{fewer ? C['options.fewer_why'] : C['options.sub']}</p>
+          {current ? (
+            // BF-051: the list is announced when it arrives (focus moves to the first new card).
+            <p className={styles.srOnly} role="status">
+              {shown.length === 1
+                ? C['regen.announce_one']
+                : fill(C['regen.announce'], { n: String(shown.length) })}
+            </p>
+          ) : (
+            <p className={styles.sub}>{fewer ? C['options.fewer_why'] : C['options.sub']}</p>
+          )}
         </div>
         {shown.length >= 2 ? (
           <button
@@ -111,12 +133,26 @@ export function OptionCards({
         ref={trackRef}
         className={styles.track}
         aria-label={C['options.list_aria']}
-        data-count={shown.length}
+        data-count={slides.length}
         onScroll={(e) => {
           const t = e.currentTarget;
           if (t.clientWidth > 0) setAt(Math.round(t.scrollLeft / t.clientWidth));
         }}
       >
+        {current ? (
+          <li key="current" className={styles.slide}>
+            <OptionCard
+              option={current}
+              strength={C['regen.current_line']}
+              units={units}
+              requirements={requirements}
+              onChoose={() => onKeepCurrent?.()}
+              onLarger={() => setLarger(current)}
+              busy={busy}
+              current
+            />
+          </li>
+        ) : null}
         {shown.map((o, i) => (
           <li key={o.key} className={styles.slide}>
             <OptionCard
@@ -128,11 +164,12 @@ export function OptionCards({
               onLarger={() => setLarger(o)}
               cardRef={i === 0 ? firstRef : undefined}
               busy={busy}
+              {...(changes ? { changes: changes[o.key] ?? [] } : {})}
             />
           </li>
         ))}
       </ul>
-      {shown.length > 1 ? (
+      {slides.length > 1 ? (
         <div className={styles.pager}>
           <button
             type="button"
@@ -144,7 +181,7 @@ export function OptionCards({
             {C['options.prev']}
           </button>
           <span className={styles.dots} aria-live="polite">
-            {shown.map((o, i) => (
+            {slides.map((o, i) => (
               <span
                 key={o.key}
                 className={i === at ? styles.dotOn : styles.dot}
@@ -152,14 +189,14 @@ export function OptionCards({
               />
             ))}
             <span>
-              {fill(C['options.position'], { i: String(at + 1), n: String(shown.length) })}
+              {fill(C['options.position'], { i: String(at + 1), n: String(slides.length) })}
             </span>
           </span>
           <button
             type="button"
             className={styles.btn}
             onClick={() => go(at + 1)}
-            disabled={at >= shown.length - 1}
+            disabled={at >= slides.length - 1}
           >
             {C['options.next']}
             <ChevronRight size={16} aria-hidden="true" />
@@ -172,7 +209,13 @@ export function OptionCards({
       <Modal
         open={larger !== null}
         onClose={() => setLarger(null)}
-        title={larger ? fill(C['options.name'], { letter: larger.key }) : ''}
+        title={
+          larger
+            ? larger === current
+              ? C['regen.current_name']
+              : fill(C['options.name'], { letter: larger.key })
+            : ''
+        }
         wide
       >
         {larger && lf ? (
