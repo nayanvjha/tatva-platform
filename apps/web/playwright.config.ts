@@ -212,6 +212,12 @@ export default defineConfig({
             testMatch: /plan-checks-simple\.spec\.ts$/,
             use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
           },
+          // BF-121: the city question and "Rules used for these checks" at 1440 and 375 px.
+          {
+            name: 'plan-rule-provenance',
+            testMatch: /plan-rule-provenance\.spec\.ts$/,
+            use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
+          },
           {
             name: 'plan-touch',
             testMatch: /plan-touch\.spec\.ts$/,
