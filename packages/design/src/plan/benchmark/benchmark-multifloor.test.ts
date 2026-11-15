@@ -103,11 +103,18 @@ const MF_BF192_VASTU_HASHES: Readonly<Record<string, string>> = Object.freeze({
   'mf20-worst-g2': 'c7bcec4c',
 });
 
+// int-7: windows are capped at the contract's 6000 mm (`PlanOpening.width_mm`); mf09-g2 had an
+// upper-floor window wider than that, so its scene failed the contract. Only it changed.
+const MF_INT7_OPENING_CAP_HASHES: Readonly<Record<string, string>> = Object.freeze({
+  'mf09-g2': '568694d7',
+});
+
 describe('multi-floor no-site output is byte-identical after BF-042', () => {
   it.each(mf.filter((f) => !f.site).map((f) => [f.id]))('%s', (id) => {
     const r = runMultiFloorBenchmark({ only: [id], repeat: false }).results[0]!;
     expect(r.output_hash).toBe(
-      MF_BF192_VASTU_HASHES[id] ??
+      MF_INT7_OPENING_CAP_HASHES[id] ??
+        MF_BF192_VASTU_HASHES[id] ??
         MF_BF045_VENTILATOR_HASHES[id] ??
         MF_BF044_ELDERS_HASHES[id] ??
         MF_NO_SITE_HASH_BEFORE_BF042[id],

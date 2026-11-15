@@ -1,4 +1,4 @@
-import type { PlanBrief, PlanFloorBrief, PlanSite } from '@tatva/contracts';
+import { type PlanBrief, type PlanFloorBrief, PlanScene, type PlanSite } from '@tatva/contracts';
 import { describe, expect, it } from 'vitest';
 import { makeSite } from '../site';
 import { validatePlan } from '../validate';
@@ -163,6 +163,32 @@ describe('multi-floor homes (DS-021)', () => {
       ]);
       expect(v.scene.stairs).toHaveLength(2);
       expect(v.scene.voids.map((x) => x.level_id).sort()).toEqual(['l2', 'l3']);
+    }
+  });
+});
+
+describe('multi-floor openings stay inside the contract (int-7)', () => {
+  it('a G+1 on 30 by 50 ft with Vastu: no window wider than 6000 mm, every scene saves', () => {
+    // BF-032 script 3 after BF-192: a large upper-floor room asked for a 6400 mm window, so the
+    // chosen design failed the contract and was never saved.
+    const g = generatePlansMultiFloor({
+      brief: {
+        ...base,
+        plot_width_mm: 9_144,
+        plot_depth_mm: 15_240,
+        facing: 'east',
+        vastu: true,
+        vastu_mode: 'practical',
+        kind: 'g_plus',
+        stair: 'internal',
+        floors: [fl(3, 3, 'closed'), fl(2, 2, 'none')],
+      },
+      site: null,
+    });
+    if (!g.ok) throw new Error(g.reason);
+    for (const v of g.variants) {
+      expect(Math.max(...v.scene.openings.map((o) => o.width_mm))).toBeLessThanOrEqual(6_000);
+      expect(PlanScene.safeParse(v.scene).success).toBe(true);
     }
   });
 });
