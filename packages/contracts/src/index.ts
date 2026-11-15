@@ -43,3 +43,4 @@ export * from './project-record';
 export * from './feature-flags';
 export * from './ecosystem-help';
 export * from './inspiration';
+export * from './room-photos';

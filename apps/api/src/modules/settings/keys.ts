@@ -50,6 +50,7 @@ import {
   FEATURE_FLAGS_KEY,
   FeatureFlagsSetting,
   IdeasTrendingSetting,
+  RoomPhotoSetsSetting,
 } from '@tatva/contracts';
 import { z } from 'zod';
 
@@ -218,4 +219,6 @@ export const SETTING = {
   featureFlags: { key: FEATURE_FLAGS_KEY, schema: FeatureFlagsSetting },
   /** EC-007 (seed 040): Trending window, people floor and size. PROPOSED. */
   ideasTrending: { key: 'ideas.trending', schema: IdeasTrendingSetting },
+  /** EC-008 (seed 041): most photos per room and the low-resolution long edge. PROPOSED. */
+  roomPhotoSets: { key: 'rooms.photo_sets', schema: RoomPhotoSetsSetting },
 } as const;

@@ -14,6 +14,8 @@ import { AiContextService } from './context.service';
 import { AiGatewayService } from './gateway.service';
 import { AI_REGISTRY, AiIntakeService } from './intake';
 import { AiRunsService } from './runs.service';
+import { RoomsController } from './rooms.controller';
+import { RoomPhotosService } from './rooms.service';
 
 /**
  * MB-8 AI platform (prompt 09): one gateway (consent, flag, kill switch, quota, dedupe, PII strip,
@@ -24,13 +26,14 @@ import { AiRunsService } from './runs.service';
  */
 @Module({
   imports: [MeModule, SafetyModule, BoardsModule, ConversationsModule],
-  controllers: [AiController, AdminAiController],
+  controllers: [AiController, AdminAiController, RoomsController],
   providers: [
     AiGatewayService,
     AiRunsService,
     AiContextService,
     AiIntakeService,
     RoomAnalysisService,
+    RoomPhotosService,
     DesignBriefService,
     MoodboardService,
     // D-EC-02 (EC-003): the fake adapter is registered in local and test only; on staging and

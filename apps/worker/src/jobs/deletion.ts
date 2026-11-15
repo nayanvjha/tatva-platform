@@ -297,6 +297,9 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
   await tx`
     UPDATE files SET deleted_at = coalesce(deleted_at, now())
      WHERE owner_user_id = ${userId} AND purpose IN ('ai_input', 'ai_output', 'board_export', 'plan_export')`;
+  // EC-008: the person's saved rooms go (their photos were marked deleted just above); room
+  // findings cascade with the runs.
+  await tx`DELETE FROM room_photo_sets WHERE user_id = ${userId}`;
   await tx`DELETE FROM ai_runs WHERE user_id = ${userId}`;
   await tx`DELETE FROM ai_usage WHERE user_id = ${userId}`;
 
