@@ -1682,6 +1682,7 @@ export const M24_ROOM_PHOTO_TABLES = [
 /** EC-009 (0046): AI room redesigns tied to a design project and version. */
 export const M25_ROOM_REDESIGN_TABLES = ['room_redesigns'] as const;
 export const M26_REDESIGN_VERSION_TABLES = ['redesign_versions'] as const;
+export const M27_PLAN_ROOM_LINK_TABLES = ['plan_room_links'] as const;
 
 export const ALL_TABLES = [
   ...M1_TABLES,
@@ -1717,6 +1718,7 @@ export const ALL_TABLES = [
   ...M24_ROOM_PHOTO_TABLES,
   ...M25_ROOM_REDESIGN_TABLES,
   ...M26_REDESIGN_VERSION_TABLES,
+  ...M27_PLAN_ROOM_LINK_TABLES,
 ] as const;
 
 // ---------------------------------------------------------------------------------------------
@@ -2433,4 +2435,26 @@ export const redesignVersions = pgTable('redesign_versions', {
   note: text('note'),
   createdAt: tstz('created_at').notNull().defaultNow(),
   noteUpdatedAt: tstz('note_updated_at'),
+});
+
+/** EC-012 stage 1 = DS-037 (0048): a plan room opened in the room designer; nothing syncs. */
+export const planRoomLinks = pgTable('plan_room_links', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  ownerUserId: uuid('owner_user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'restrict' }),
+  planId: uuid('plan_id')
+    .notNull()
+    .references(() => homePlans.id, { onDelete: 'cascade' }),
+  planRoomId: text('plan_room_id').notNull(),
+  designProjectId: uuid('design_project_id')
+    .notNull()
+    .references(() => designProjects.id, { onDelete: 'cascade' }),
+  linkedPlanVersion: integer('linked_plan_version').notNull(),
+  linkedDesignVersion: integer('linked_design_version').notNull(),
+  reviewedPlanVersion: integer('reviewed_plan_version').notNull(),
+  reviewedDesignVersion: integer('reviewed_design_version').notNull(),
+  base: jsonb('base').notNull(),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
 });

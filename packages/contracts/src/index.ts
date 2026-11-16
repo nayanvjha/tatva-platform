@@ -46,3 +46,4 @@ export * from './inspiration';
 export * from './room-photos';
 export * from './room-redesign';
 export * from './redesign-versions';
+export * from './plan-room-links';

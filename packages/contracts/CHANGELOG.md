@@ -1146,3 +1146,13 @@ at merge. No existing response shape changes (D-FO-06).
 - Keeping a variation (`POST /rooms/redesigns/{runId}/save`) now also adds it to the timeline; the
   response shape is unchanged.
 
+## 0.95.0 (16 November 2026, EC-012 stage 1 = DS-037 plan room in the room designer; set at merge, may move if main moves)
+
+- `plan-room-links.ts`: `PlanRoomLink`, `PlanRoomLinkList`, `PlanRoomLinkNote`, `CreateRoomLinkResult`,
+  `RoomLinkDifference`, `RoomLinkDifferences`, `ReviewRoomLink`, `PlanLinkForDesign`.
+- Error codes `ROOM_NOT_PROJECTABLE` (422) and `ROOM_ALREADY_LINKED` (409).
+- Path `GET /design/projects/{id}/plan-link` (the phone's read, so the strict project responses do
+  not change). The plan routes (`POST /plans/{id}/rooms/{roomId}/design-project`, `GET
+  /plans/{id}/room-links`, differences, reviewed, unlink) are not in the OpenAPI document, as no
+  `/plans` route is. Additive.
+

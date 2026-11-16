@@ -167,6 +167,7 @@ describe('openapi', () => {
       '/design/projects/{id}/assistant/layouts',
       '/design/projects/{id}/assistant/turns',
       '/design/projects/{id}/export',
+      '/design/projects/{id}/plan-link',
       '/design/projects/{id}/scene',
       '/design/projects/{id}/share',
       '/design/projects/{id}/versions',

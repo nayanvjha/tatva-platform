@@ -280,6 +280,8 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
   // A4 (D-A4-20): canvases and export rows cascade with the boards; any export PDF still waiting
   // for the sweep is marked deleted below with the AI files.
   await tx`DELETE FROM boards WHERE owner_user_id = ${userId}`;
+  // EC-012 stage 1 = DS-037 (0048): plan room links go first (they would also cascade with either side).
+  await tx`DELETE FROM plan_room_links WHERE owner_user_id = ${userId}`;
   // AI design slice (26-AI-DESIGN-PLATFORM): the person's room projects go whole, versions cascading.
   await tx`DELETE FROM design_projects WHERE owner_user_id = ${userId}`;
   // DS-063 (D-DS-252): drawing sheet exports the person asked for go (their PDFs are marked deleted

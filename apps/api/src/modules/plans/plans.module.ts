@@ -7,6 +7,8 @@ import { PlanExplainService } from './plan-explain.service';
 import { PlanExportsService } from './plan-exports.service';
 import { PlansController } from './plans.controller';
 import { PlansService } from './plans.service';
+import { DesignPlanLinkController, RoomLinksController } from './room-links.controller';
+import { RoomLinksService } from './room-links.service';
 
 /**
  * Plan Studio (PS-1): whole-home plans as versions, checked by `@tatva/design` on the server.
@@ -18,7 +20,7 @@ import { PlansService } from './plans.service';
  */
 @Module({
   imports: [AiModule],
-  controllers: [PlansController],
+  controllers: [PlansController, RoomLinksController, DesignPlanLinkController],
   providers: [
     PlansService,
     PlanAiService,
@@ -26,6 +28,7 @@ import { PlansService } from './plans.service';
     PlanExportsService,
     PlanAssistantService,
     PlanExplainService,
+    RoomLinksService,
   ],
   exports: [PlanAiService, PlanBriefService, PlanAssistantService],
 })

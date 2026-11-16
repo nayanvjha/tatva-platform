@@ -15,6 +15,7 @@ import {
   ShareDesignResult,
   SharedDesign,
 } from '../design';
+import { PlanLinkForDesign } from '../plan-room-links';
 import {
   AssistantLayoutsRequest,
   AssistantLayoutsResult,
@@ -138,6 +139,23 @@ export function registerDesign(registry: OpenAPIRegistry, { error, requestIdHead
     security: session,
     request: { params },
     responses: { 200: ok('Versions', versions), ...common },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/design/projects/{id}/plan-link',
+    operationId: 'getDesignPlanLink',
+    summary:
+      'The home plan this room was opened from, with differences since the last review (EC-012, DS-037)',
+    tags,
+    security: session,
+    request: { params },
+    responses: {
+      200: ok(
+        'The link; 404 NOT_FOUND when the room has no plan',
+        registry.register('PlanLinkForDesign', PlanLinkForDesign),
+      ),
+      ...common,
+    },
   });
   registry.registerPath({
     method: 'post',

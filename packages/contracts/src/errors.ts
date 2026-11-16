@@ -99,6 +99,9 @@ export const ERROR_STATUS = {
   // a geometry or regulation rule (D-TB-61)
   DESIGN_SCENE_NEWER: 409,
   DESIGN_OVERRIDE_NOT_ALLOWED: 422,
+  // EC-012 stage 1 = DS-037: a plan room that cannot be drawn as a room scene, and a second link
+  ROOM_NOT_PROJECTABLE: 422,
+  ROOM_ALREADY_LINKED: 409,
   // Design assistant (TB-9, D-TB-71, D-TB-79): layouts asked while brief conflicts are open (send
   // `anyway` to go ahead), and a session written by another request since it was read
   DESIGN_BRIEF_CONFLICT: 409,

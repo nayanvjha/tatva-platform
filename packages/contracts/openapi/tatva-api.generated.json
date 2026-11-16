@@ -119,6 +119,8 @@
                   "DESIGN_VERSION_CONFLICT",
                   "DESIGN_SCENE_NEWER",
                   "DESIGN_OVERRIDE_NOT_ALLOWED",
+                  "ROOM_NOT_PROJECTABLE",
+                  "ROOM_ALREADY_LINKED",
                   "DESIGN_BRIEF_CONFLICT",
                   "DESIGN_ASSISTANT_STALE",
                   "BOARD_NOT_FOUND",
@@ -28895,6 +28897,125 @@
           "validation",
           "attribution",
           "updated_at"
+        ],
+        "additionalProperties": false
+      },
+      "PlanLinkForDesign": {
+        "type": "object",
+        "properties": {
+          "link_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "plan_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "plan_title": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "room_name": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "plan_version": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "design_version": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "differences_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "differences": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "maxLength": 120
+                },
+                "message": {
+                  "type": "string",
+                  "maxLength": 400
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "size",
+                    "opening_added",
+                    "opening_removed",
+                    "opening_moved",
+                    "opening_resized",
+                    "measurement_state",
+                    "shape"
+                  ]
+                },
+                "changed_in": {
+                  "type": "string",
+                  "enum": [
+                    "plan",
+                    "room",
+                    "both"
+                  ]
+                },
+                "plan_value": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "room_value": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "key",
+                "message",
+                "kind",
+                "changed_in",
+                "plan_value",
+                "room_value"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "needs_review": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "link_id",
+          "plan_id",
+          "plan_title",
+          "room_name",
+          "plan_version",
+          "design_version",
+          "differences_count",
+          "differences",
+          "needs_review"
         ],
         "additionalProperties": false
       },
@@ -62844,6 +62965,105 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/DesignVersionList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Design off, or not the caller's project (DESIGN_PROJECT_NOT_FOUND)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/design/projects/{id}/plan-link": {
+      "get": {
+        "operationId": "getDesignPlanLink",
+        "summary": "The home plan this room was opened from, with differences since the last review (EC-012, DS-037)",
+        "tags": [
+          "Design"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The link; 404 NOT_FOUND when the room has no plan",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanLinkForDesign"
                 }
               }
             }
