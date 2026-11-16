@@ -154,6 +154,16 @@ export function FurniturePicker({
     );
   };
 
+  // BF-196 item 2: `productLine` split into the name ("Maker Product,") and the sizes, so a long
+  // name can be clamped without hiding the sizes; the text read out is the same line as before.
+  const lengthOf = (mm: number) => len(mm, units);
+  const productSizes = (e: Parameters<typeof productLine>[0]) =>
+    productLine({ ...e, brand: '', product: '' }, lengthOf).replace(/^\s*,\s*/, '');
+  const productName = (e: Parameters<typeof productLine>[0]) => {
+    const full = productLine(e, lengthOf);
+    return full.slice(0, full.length - productSizes(e).length).trimEnd();
+  };
+
   const group = (label: string, items: GenericFurnitureItem[]) =>
     items.length ? (
       <section className={styles.furnGroup} aria-label={label}>
@@ -239,7 +249,14 @@ export function FurniturePicker({
                   data-testid={`real-product-${e.catalogue_id}`}
                   onClick={() => chooseProduct(e)}
                 >
-                  <span className={styles.furnLabel}>{productLine(e, (mm) => len(mm, units))}</span>
+                  {/* BF-196 item 2: the name keeps to two lines; the sizes follow on their own. */}
+                  <span
+                    className={`${styles.furnLabel} ${styles.furnClamp}`}
+                    title={productName(e)}
+                  >
+                    {productName(e)}
+                  </span>{' '}
+                  <span className={styles.furnSize}>{productSizes(e)}</span>
                   <span className={styles.furnBasis}>{R.confirmed}</span>
                   <span className={styles.furnBadge}>{FURNITURE_BADGES.verified}</span>
                 </button>
