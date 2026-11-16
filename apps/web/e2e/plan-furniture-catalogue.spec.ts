@@ -128,6 +128,8 @@ test.describe('Catalogue products next to generic pieces (BF-092)', () => {
 
     // Quantities: one line per piece, named by kind, no price.
     await page.getByRole('tab', { name: 'Quantities' }).click();
+    // The panel's caption sits over the switch at this width; the keyboard path is the same control.
+    await page.getByRole('button', { name: 'By room' }).press('Enter');
     const boq = page.getByTestId('boq-view');
     await expect(boq).toContainText('Side table (Generic)');
     await expect(boq).toContainText('Example Maker Low bed (Verified product)');
