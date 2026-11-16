@@ -404,6 +404,12 @@ const SITE_PARAMETERS: SiteRuleParameter[] = [
   'max_floors',
 ];
 
+const SETBACK_PARAMETERS: SiteRuleParameter[] = [
+  'setback_front_mm',
+  'setback_rear_mm',
+  'setback_side_mm',
+];
+
 const PARAM_WORDS: Record<string, string> = {
   setback_front_mm: 'front setback',
   setback_rear_mm: 'rear setback',
@@ -539,7 +545,12 @@ export function resolveSiteRules(site: PlanSite, data?: SiteRuleSetData | null):
   out.max_height_mm = pick('max_height_mm');
   out.max_floors = pick('max_floors');
   const area = Math.round(siteArea(site) / 1_000_000).toLocaleString('en-IN');
-  for (const p of ['ground_coverage_pct', 'far', 'max_height_mm'] as const) {
+  // BF-197 (D-BF-1973): a city set gives setbacks too; say which edges it leaves unchecked.
+  const noted: SiteRuleParameter[] =
+    rs.kind === 'city'
+      ? ['ground_coverage_pct', 'far', 'max_height_mm', ...SETBACK_PARAMETERS]
+      : ['ground_coverage_pct', 'far', 'max_height_mm'];
+  for (const p of noted) {
     if (!matches.has(p))
       out.notes.push(`No ${set.title} row covers the ${PARAM_WORDS[p]} of a ${area} m² plot.`);
   }
