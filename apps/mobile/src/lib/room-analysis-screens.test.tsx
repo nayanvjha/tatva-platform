@@ -10,6 +10,7 @@ import { ApiError, NetworkError } from '@/lib/api';
 import { baseMe, emitConnection, show } from '@/lib/testing/fixtures';
 import type * as UploadModule from '@/lib/upload';
 import { roomRunCacheKey } from './ai';
+import { resetFeatures } from './features';
 import { writeCache } from './offline-cache';
 
 // TB2.4: AI-01 "Start from a room photo", AI-02 Room photo and AI-03 Your room (sheet B01 to B03).
@@ -919,6 +920,32 @@ describe('EC-008 room photos and findings', () => {
       await Promise.resolve();
     });
     expect(mockReplace).toHaveBeenCalledWith('/ai');
+  });
+
+  it('EC-009: the saved room offers "Redesign this room" while redesign is not off', async () => {
+    serve({
+      'POST /ai/room-photos': () =>
+        Promise.reject(new ApiError('AI_DISABLED', 503, 'x', { reason: 'not_set_up' })),
+      'POST /rooms/photo-sets': () => Promise.resolve(photoSet()),
+      'GET /app/features': () =>
+        Promise.resolve({
+          flags: {
+            room_upload: { state: 'on', missing: [] },
+            ai_redesign: { state: 'not_set_up', missing: ['ai_key'] },
+          },
+        }),
+    });
+    await openPhoto();
+    await act(async () => {
+      fireEvent.press(screen.getByRole('button', { name: /Redesign this room/ }));
+      await Promise.resolve();
+    });
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: '/ai/redesign/[id]',
+      params: { id: 'new', set: SET },
+    });
+    // The feature answer is cached per launch; the next test starts without it.
+    resetFeatures();
   });
 
   it('a saved room reads every view through the room route; low resolution is said', async () => {

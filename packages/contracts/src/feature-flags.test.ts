@@ -147,9 +147,9 @@ describe('feature flag registry (EC-003)', () => {
   });
 
   it('an override cannot switch on a feature that is not built', () => {
-    const r = resolveFeatureFlags(input({ overrides: { catalogue: true, ai_redesign: true } }));
+    const r = resolveFeatureFlags(input({ overrides: { catalogue: true, product_search: true } }));
     expect(r.catalogue).toMatchObject({ on: false, state: 'off', source: 'not_built' });
-    expect(r.ai_redesign).toMatchObject({ on: false, state: 'off', source: 'not_built' });
+    expect(r.product_search).toMatchObject({ on: false, state: 'off', source: 'not_built' });
   });
 
   it('D-EC-02: ON without a provider key is not_set_up and names what is missing', () => {

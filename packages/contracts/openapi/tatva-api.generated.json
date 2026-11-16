@@ -17590,6 +17590,768 @@
         ],
         "additionalProperties": false
       },
+      "RoomRedesign": {
+        "type": "object",
+        "properties": {
+          "run": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "capability": {
+                "type": "string",
+                "enum": [
+                  "room_analysis",
+                  "room_redesign",
+                  "design_brief",
+                  "moodboard",
+                  "pro_brief",
+                  "boq_draft",
+                  "client_update",
+                  "design_assistant",
+                  "plan_brief",
+                  "plan_edit",
+                  "plan_explain",
+                  "plan_render"
+                ]
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "queued",
+                  "running",
+                  "partial",
+                  "done",
+                  "failed",
+                  "cancelled",
+                  "blocked_policy",
+                  "unclear_photo"
+                ]
+              },
+              "created_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "kept_count": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "cover_output_id": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uuid"
+              },
+              "progress": {
+                "type": "object",
+                "properties": {
+                  "stage": {
+                    "type": "string",
+                    "enum": [
+                      "queued",
+                      "checking_photo",
+                      "generating",
+                      "concept",
+                      "validating",
+                      "storing"
+                    ]
+                  },
+                  "concept": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "of": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                },
+                "required": [
+                  "stage"
+                ],
+                "additionalProperties": false
+              },
+              "output": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "additionalProperties": {}
+              },
+              "outputs": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "variant_index": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "file_id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uuid"
+                    },
+                    "kept": {
+                      "type": "boolean"
+                    },
+                    "feedback": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "liked",
+                        "wrong_room",
+                        "changed_structure",
+                        "wrong_style",
+                        "low_quality",
+                        "other",
+                        null
+                      ]
+                    },
+                    "feedback_text": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "maxLength": 300
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "variant_index",
+                    "file_id",
+                    "kept",
+                    "feedback",
+                    "feedback_text"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "provenance": {
+                "type": "object",
+                "properties": {
+                  "provider": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "model_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "region": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "prompt_version": {
+                    "type": "string"
+                  },
+                  "data_left_india": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "provider",
+                  "model_id",
+                  "region",
+                  "prompt_version",
+                  "data_left_india"
+                ],
+                "additionalProperties": false
+              },
+              "error_code": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "PROVIDER_UNAVAILABLE",
+                  "PROVIDER_RATE_LIMITED",
+                  "TIMED_OUT",
+                  "EMPTY_OUTPUT",
+                  "VALIDATION_REMOVED_CONTENT",
+                  "POLICY_BLOCKED",
+                  "UNCLEAR_PHOTO",
+                  "CANCELLED",
+                  "INPUT_UNAVAILABLE",
+                  "NO_ADAPTER",
+                  "INTERNAL",
+                  null
+                ]
+              },
+              "finished_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "id",
+              "capability",
+              "status",
+              "created_at",
+              "kept_count",
+              "cover_output_id",
+              "progress",
+              "output",
+              "outputs",
+              "provenance",
+              "error_code",
+              "finished_at"
+            ],
+            "additionalProperties": false
+          },
+          "project_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "project_title": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "base_version": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "set_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "source_file_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "parent_run_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "request": {
+            "type": "object",
+            "properties": {
+              "description": {
+                "type": "string",
+                "maxLength": 500
+              },
+              "style_id": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uuid"
+              },
+              "style_name": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 120
+              },
+              "budget": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "refresh",
+                  "moderate",
+                  "makeover",
+                  null
+                ]
+              },
+              "keep": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "windows",
+                    "doors",
+                    "flooring",
+                    "ceiling",
+                    "wall_colour",
+                    "existing_furniture",
+                    "lighting"
+                  ]
+                }
+              },
+              "area": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "top_left",
+                  "top",
+                  "top_right",
+                  "left",
+                  "centre",
+                  "right",
+                  "bottom_left",
+                  "bottom",
+                  "bottom_right",
+                  null
+                ]
+              },
+              "variations": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 4
+              }
+            },
+            "required": [
+              "description",
+              "style_id",
+              "style_name",
+              "budget",
+              "keep",
+              "area",
+              "variations"
+            ],
+            "additionalProperties": false
+          },
+          "saved_file_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "saved_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "run",
+          "project_id",
+          "project_title",
+          "base_version",
+          "set_id",
+          "source_file_id",
+          "parent_run_id",
+          "request",
+          "saved_file_id",
+          "saved_at",
+          "created_at"
+        ],
+        "additionalProperties": false
+      },
+      "RoomRedesignList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "run": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "capability": {
+                      "type": "string",
+                      "enum": [
+                        "room_analysis",
+                        "room_redesign",
+                        "design_brief",
+                        "moodboard",
+                        "pro_brief",
+                        "boq_draft",
+                        "client_update",
+                        "design_assistant",
+                        "plan_brief",
+                        "plan_edit",
+                        "plan_explain",
+                        "plan_render"
+                      ]
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "queued",
+                        "running",
+                        "partial",
+                        "done",
+                        "failed",
+                        "cancelled",
+                        "blocked_policy",
+                        "unclear_photo"
+                      ]
+                    },
+                    "created_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "kept_count": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "cover_output_id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uuid"
+                    },
+                    "progress": {
+                      "type": "object",
+                      "properties": {
+                        "stage": {
+                          "type": "string",
+                          "enum": [
+                            "queued",
+                            "checking_photo",
+                            "generating",
+                            "concept",
+                            "validating",
+                            "storing"
+                          ]
+                        },
+                        "concept": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "of": {
+                          "type": "integer",
+                          "minimum": 1
+                        }
+                      },
+                      "required": [
+                        "stage"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "output": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "additionalProperties": {}
+                    },
+                    "outputs": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "variant_index": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "file_id": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "uuid"
+                          },
+                          "kept": {
+                            "type": "boolean"
+                          },
+                          "feedback": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "enum": [
+                              "liked",
+                              "wrong_room",
+                              "changed_structure",
+                              "wrong_style",
+                              "low_quality",
+                              "other",
+                              null
+                            ]
+                          },
+                          "feedback_text": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "maxLength": 300
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "variant_index",
+                          "file_id",
+                          "kept",
+                          "feedback",
+                          "feedback_text"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "provenance": {
+                      "type": "object",
+                      "properties": {
+                        "provider": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "model_id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "region": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "prompt_version": {
+                          "type": "string"
+                        },
+                        "data_left_india": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "provider",
+                        "model_id",
+                        "region",
+                        "prompt_version",
+                        "data_left_india"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "error_code": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "PROVIDER_UNAVAILABLE",
+                        "PROVIDER_RATE_LIMITED",
+                        "TIMED_OUT",
+                        "EMPTY_OUTPUT",
+                        "VALIDATION_REMOVED_CONTENT",
+                        "POLICY_BLOCKED",
+                        "UNCLEAR_PHOTO",
+                        "CANCELLED",
+                        "INPUT_UNAVAILABLE",
+                        "NO_ADAPTER",
+                        "INTERNAL",
+                        null
+                      ]
+                    },
+                    "finished_at": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "capability",
+                    "status",
+                    "created_at",
+                    "kept_count",
+                    "cover_output_id",
+                    "progress",
+                    "output",
+                    "outputs",
+                    "provenance",
+                    "error_code",
+                    "finished_at"
+                  ],
+                  "additionalProperties": false
+                },
+                "project_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "project_title": {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                "base_version": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "set_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "source_file_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "parent_run_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "request": {
+                  "type": "object",
+                  "properties": {
+                    "description": {
+                      "type": "string",
+                      "maxLength": 500
+                    },
+                    "style_id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uuid"
+                    },
+                    "style_name": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "maxLength": 120
+                    },
+                    "budget": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "refresh",
+                        "moderate",
+                        "makeover",
+                        null
+                      ]
+                    },
+                    "keep": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "windows",
+                          "doors",
+                          "flooring",
+                          "ceiling",
+                          "wall_colour",
+                          "existing_furniture",
+                          "lighting"
+                        ]
+                      }
+                    },
+                    "area": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "top_left",
+                        "top",
+                        "top_right",
+                        "left",
+                        "centre",
+                        "right",
+                        "bottom_left",
+                        "bottom",
+                        "bottom_right",
+                        null
+                      ]
+                    },
+                    "variations": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 4
+                    }
+                  },
+                  "required": [
+                    "description",
+                    "style_id",
+                    "style_name",
+                    "budget",
+                    "keep",
+                    "area",
+                    "variations"
+                  ],
+                  "additionalProperties": false
+                },
+                "saved_file_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "saved_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                },
+                "created_at": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "run",
+                "project_id",
+                "project_title",
+                "base_version",
+                "set_id",
+                "source_file_id",
+                "parent_run_id",
+                "request",
+                "saved_file_id",
+                "saved_at",
+                "created_at"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
       "AdminDashboard": {
         "type": "object",
         "properties": {
@@ -52072,6 +52834,805 @@
           },
           "409": {
             "description": "INVALID_STATE (the reading has not finished)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rooms/redesigns": {
+      "post": {
+        "operationId": "createRoomRedesign",
+        "summary": "Redesign a saved room's main view in up to 4 variations (EC-009)",
+        "tags": [
+          "Rooms"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "set_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "description": {
+                    "type": "string",
+                    "maxLength": 500,
+                    "default": ""
+                  },
+                  "style_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "budget": {
+                    "type": "string",
+                    "enum": [
+                      "refresh",
+                      "moderate",
+                      "makeover"
+                    ]
+                  },
+                  "keep": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "windows",
+                        "doors",
+                        "flooring",
+                        "ceiling",
+                        "wall_colour",
+                        "existing_furniture",
+                        "lighting"
+                      ]
+                    },
+                    "maxItems": 7,
+                    "default": []
+                  },
+                  "variations": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 4,
+                    "default": 3
+                  },
+                  "project_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                },
+                "required": [
+                  "set_id"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Queued (or replayed within the dedupe window); poll it until it ends",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoomRedesign"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED (unknown style, markup, not a variation of this redesign)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a homeowner), AI_CONSENT_REQUIRED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (not yours, or redesign is off)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "AI_RUN_IN_PROGRESS",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED, AI_LIMIT_REACHED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "AI_DISABLED (switched off, paused, or not_set_up without a provider key)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "listRoomRedesigns",
+        "summary": "My redesigns, newest first, optionally of one design project (EC-009)",
+        "tags": [
+          "Rooms"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": false,
+            "name": "project_id",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Up to 50 redesigns",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoomRedesignList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (redesign is off)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rooms/redesigns/{runId}": {
+      "get": {
+        "operationId": "getRoomRedesign",
+        "summary": "One redesign with its run, variations, request and project (EC-009)",
+        "tags": [
+          "Rooms"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "runId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The redesign",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoomRedesign"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "AI_RUN_NOT_FOUND, NOT_FOUND (redesign is off)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rooms/redesigns/{runId}/revise": {
+      "post": {
+        "operationId": "reviseRoomRedesign",
+        "summary": "Continue from one variation, the whole picture or one part of it (EC-009)",
+        "tags": [
+          "Rooms"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "runId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "from_file_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "description": {
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  "area": {
+                    "type": "string",
+                    "enum": [
+                      "top_left",
+                      "top",
+                      "top_right",
+                      "left",
+                      "centre",
+                      "right",
+                      "bottom_left",
+                      "bottom",
+                      "bottom_right"
+                    ]
+                  },
+                  "style_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "budget": {
+                    "type": "string",
+                    "enum": [
+                      "refresh",
+                      "moderate",
+                      "makeover"
+                    ]
+                  },
+                  "keep": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "windows",
+                        "doors",
+                        "flooring",
+                        "ceiling",
+                        "wall_colour",
+                        "existing_furniture",
+                        "lighting"
+                      ]
+                    },
+                    "maxItems": 7,
+                    "default": []
+                  },
+                  "variations": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 4,
+                    "default": 1
+                  }
+                },
+                "required": [
+                  "from_file_id",
+                  "description"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "The new redesign, a child run of this one",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoomRedesign"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED (unknown style, markup, not a variation of this redesign)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a homeowner), AI_CONSENT_REQUIRED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (not yours, or redesign is off)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "AI_RUN_IN_PROGRESS",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED, AI_LIMIT_REACHED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "AI_DISABLED (switched off, paused, or not_set_up without a provider key)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rooms/redesigns/{runId}/save": {
+      "post": {
+        "operationId": "saveRoomRedesign",
+        "summary": "Keep one variation in the design project (EC-009)",
+        "tags": [
+          "Rooms"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "runId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                },
+                "required": [
+                  "file_id"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The redesign with the kept variation",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoomRedesign"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED (not a variation of this redesign)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "AI_RUN_NOT_FOUND, NOT_FOUND (redesign is off)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
             "headers": {
               "X-Request-Id": {
                 "schema": {

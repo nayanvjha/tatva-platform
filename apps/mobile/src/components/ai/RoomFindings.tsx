@@ -49,7 +49,14 @@ function counted(list: { kind: RoomOpeningKind }[]): [RoomOpeningKind, number][]
  * each with a confidence word, and "Not right?" to correct them. Nothing here is a size. A reading
  * made before EC-008 has no findings, and the block is not shown.
  */
-export function RoomFindings({ runId }: { runId: string }) {
+export function RoomFindings({
+  runId,
+  onLoaded,
+}: {
+  runId: string;
+  /** EC-009: the reading's findings once loaded (the saved room it came from). */
+  onLoaded?: (f: RoomReadingFindings) => void;
+}) {
   const [found, setFound] = useState<RoomReadingFindings | null>(null);
   const [editing, setEditing] = useState<Editing>(null);
   const [draft, setDraft] = useState<PatchRoomFindings | null>(null);
@@ -59,12 +66,16 @@ export function RoomFindings({ runId }: { runId: string }) {
     let active = true;
     roomsApi
       .findings(runId)
-      .then((f) => active && setFound(f))
+      .then((f) => {
+        if (!active) return;
+        setFound(f);
+        onLoaded?.(f);
+      })
       .catch(() => undefined);
     return () => {
       active = false;
     };
-  }, [runId]);
+  }, [runId, onLoaded]);
 
   if (!found?.details) return null;
   const eff = effectiveFindings(found);

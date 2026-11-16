@@ -1122,3 +1122,15 @@ at merge. No existing response shape changes (D-FO-06).
   `PlanFurnitureTarget` and `FURNITURE_COUNT_MAX` (4). The six tools are left out of the stored
   `plan_edit` `p2` schema until BF-110 adds their prompt row. Additive. Merged together with
   BF-194 (0.91.0) at int-11, so the closed tool list has 32 names.
+
+## 0.93.0 (16 November 2026, EC-009 AI room redesign; built as 0.91.0, took 0.93.0 at merge because BF-194 and BF-091 took 0.91.0 and 0.92.0)
+
+- `room-redesign.ts`: `CreateRoomRedesign` (a saved room, words, a style, how much change as
+  `refresh`, `moderate` or `makeover`, things to keep, 1 to 4 variations, an optional design
+  project), `ReviseRoomRedesign` (one variation, the whole picture or one of nine parts),
+  `SaveRoomRedesign`, `RoomRedesign` (the run, project and version, request, kept variation) and
+  its list, plus `redesignInstruction` and `REDESIGN_RULES`, the fixed words sent to the model
+  (D-EC-0901 to D-EC-0907). No price, size or brand field anywhere.
+- OpenAPI: 5 paths under `/rooms/redesigns`.
+- `feature-flags.ts`: `ai_redesign` and `redesign_variations` are built (the first needs a provider
+  key, the second follows it). Additive.

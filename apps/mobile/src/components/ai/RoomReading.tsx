@@ -28,8 +28,10 @@ import { TaskScreen } from '@/components/TaskScreen';
 import { Text } from '@/components/Text';
 import { AI_UNDO_MS, aiApi, isTestAnswer, roomRunCacheKey, useAiStatus } from '@/lib/ai';
 import { useIsOffline } from '@/lib/connection';
+import { featureState, useFeatures } from '@/lib/features';
 import { readCache, writeCache } from '@/lib/offline-cache';
 import { color, radius, size, space } from '@/theme';
+import { REDESIGN } from './redesign-copy';
 import { RoomFindings } from './RoomFindings';
 import { AITag } from './AITag';
 import { READING, ROOMS, roomName, slugName, TEST_ANSWER } from './room-copy';
@@ -125,6 +127,10 @@ export function RoomReading({ id, fileId, uri }: { id: string; fileId?: string; 
   const offline = useIsOffline();
   const toast = useToast();
   const { status } = useAiStatus();
+  const redesignOn = featureState(useFeatures(), 'ai_redesign') !== 'off';
+  // EC-009: the saved room this reading came from, once its findings say (EC-008).
+  const [roomSet, setRoomSet] = useState<string | null>(null);
+  const onFindings = useCallback((f: { set_id: string | null }) => setRoomSet(f.set_id), []);
   const { width } = useWindowDimensions();
   const stacked = width < STACK_BELOW;
 
@@ -404,6 +410,15 @@ export function RoomReading({ id, fileId, uri }: { id: string; fileId?: string; 
       <Text variant="eyebrow" tone="tertiary">
         {READING.whatNext}
       </Text>
+      {roomSet && redesignOn && finished && !unclear ? (
+        <ListRow
+          title={REDESIGN.entry}
+          supporting={REDESIGN.entrySub}
+          onPress={() =>
+            router.push({ pathname: '/ai/redesign/[id]', params: { id: 'new', set: roomSet } })
+          }
+        />
+      ) : null}
       <ListRow
         icon={Users}
         title={READING.findPros}
@@ -517,7 +532,7 @@ export function RoomReading({ id, fileId, uri }: { id: string; fileId?: string; 
       <>
         {heading(true)}
         {ledger(true)}
-        <RoomFindings runId={id} />
+        <RoomFindings runId={id} onLoaded={onFindings} />
         {saveError ? <Banner tone="danger" title={READING.saveFailed} /> : null}
         {whatNext}
       </>
