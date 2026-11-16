@@ -54,6 +54,7 @@ import {
 } from './format';
 import { AddFurnitureEntry, FurniturePanel } from './FurniturePanels';
 import { SitePanel } from './SitePanel';
+import { OpenInRoomDesigner, type RoomDesignerAccess } from './account/OpenInRoomDesigner';
 import { KitchenLayoutCards, WET_NOTE, WetAreasToggle } from './WetAreasPanel';
 import type { KitchenPick } from './wet-overlay';
 import styles from './studio.module.css';
@@ -142,6 +143,7 @@ export function Inspector({
   onWetOverlay = () => {},
   kitchenPick = null,
   onKitchenPick = () => {},
+  roomDesigner = null,
 }: {
   plan: PlanScene;
   analysis: PlanAnalysis;
@@ -168,6 +170,8 @@ export function Inspector({
   onWetOverlay?: (on: boolean) => void;
   kitchenPick?: KitchenPick | null;
   onKitchenPick?: (pick: KitchenPick | null) => void;
+  /** EC-012 stage 1 (DS-037): open a room in the phone room designer; null when sign-in is off. */
+  roomDesigner?: RoomDesignerAccess | null;
 }) {
   // Single-item panels are PS-1's; two or more items get the summary panel (DS-028).
   const selection = singleItem(set);
@@ -327,18 +331,7 @@ export function Inspector({
         <AddFurnitureEntry plan={plan} roomId={room.id} units={units} run={run} />
         <h3 className={styles.h3}>Checks</h3>
         {findingList(room.id)}
-        <button
-          type="button"
-          className={`${styles.btn} ${styles.unavailable}`}
-          aria-disabled="true"
-          title="Needs web sign-in and the room designer on the web (next Part)"
-        >
-          Open in room designer (not available yet)
-        </button>
-        <p className={styles.caption}>
-          The phone room designer takes one room at a time; the hand-off from this plan needs web
-          sign-in first.
-        </p>
+        <OpenInRoomDesigner key={room.id} roomId={room.id} access={roomDesigner} />
         <button
           type="button"
           className={styles.btnGhost}
