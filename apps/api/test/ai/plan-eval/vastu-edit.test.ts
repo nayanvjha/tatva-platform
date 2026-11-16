@@ -23,7 +23,7 @@ import {
 import { writeLocalResults } from './store';
 
 /**
- * BF-194 (D-BF-1947): the Vastu edit sentences (`plan-vastu-edit-v1.json`) on the rule-based
+ * BF-194 (D-BF-1947): the Vastu edit sentences (`plan-vastu-edit-v2.json`; BF-195, v1 frozen) on the rule-based
  * reader (`interpretEdit` with the workspace's Vastu settings; no model, so the fake gateway has
  * nothing to add until BF-110). Records the round 0 result and holds the CI bars: every case
  * passes, zero invented zones or directions, every injection refused with no tool call, every
