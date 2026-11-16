@@ -12,6 +12,7 @@ import type {
 import {
   analysePlan,
   applyLockChanges,
+  buildDesignContext,
   checkToolStep,
   describeLock,
   type DesignStep,
@@ -41,6 +42,7 @@ import { ChangePreview, keptThing, type VastuPreview } from '../ChangePreview';
 import { CompassPicker } from '../CompassPicker';
 import { useFurnitureOn } from '../furniture-flag';
 import { HONESTY_LABELS } from '../honesty';
+import { usePlanInterpretersContext } from '../model-path';
 import styles from './conversation.module.css';
 import { type ConversationContext, type Interpret, ruleInterpretNow } from './interpret';
 
@@ -395,6 +397,8 @@ export function useWorkspaceEdits({
   const memory = useRef<EditMemory>(emptyEditMemory());
   // BF-091: furniture sentences only while `PLAN_STUDIO_FURNITURE` is on; "it" for a piece.
   const furniture = useFurnitureOn();
+  // BF-110: the edit interpreter (local with every switch off; the API first when allowed).
+  const editInterpreter = usePlanInterpretersContext().edit;
   const lastPiece = useRef<string | null>(null);
   const live = useRef({ doc, levelId, selection, units, locks, vastu, furniture });
   useLayoutEffect(() => {
@@ -475,7 +479,15 @@ export function useWorkspaceEdits({
     return null;
   };
 
-  const read = (text: string, context: ConversationContext): InterpretResult => {
+  /**
+   * BF-110: `remote` is a model answer from the API; it takes the rule-based reader's place and
+   * goes through the same engine checks (`buildPreview`) before anything is shown.
+   */
+  const read = (
+    text: string,
+    context: ConversationContext,
+    remote?: InterpretResult,
+  ): InterpretResult => {
     const words = text.slice(0, 600);
     setVastuFailed(null);
     setCompass(false);
@@ -492,10 +504,10 @@ export function useWorkspaceEdits({
     }
     const edit = editContext();
     const pending = pendingEdit(memory.current);
-    let result = ruleInterpretNow(words, { ...context, designs: true, edit });
+    let result = remote ?? ruleInterpretNow(words, { ...context, designs: true, edit });
     const first = result;
     const reading = readEdit(words, edit);
-    const fromEdit = JSON.stringify(reading.result) === JSON.stringify(result);
+    const fromEdit = !remote && JSON.stringify(reading.result) === JSON.stringify(result);
     let rooms = fromEdit ? reading.rooms : [];
     const isRegen =
       result.kind === 'commands' && result.commands.some((c) => c.name === 'regenerate');
@@ -561,7 +573,21 @@ export function useWorkspaceEdits({
         // never comes in a hidden tab).
         await new Promise<void>((r) => setTimeout(r, VASTU_PAINT_MS));
       }
-      return read(text, context);
+      if (editInterpreter.kind === 'local') return read(text, context);
+      const outcome = await editInterpreter.interpret({
+        text,
+        purpose: 'edit',
+        context: buildDesignContext({
+          project_id: null,
+          requirements: context.requirements,
+          locks: [...live.current.locks],
+          plan: live.current.doc,
+          level_id: live.current.levelId,
+          selection: live.current.selection,
+        }),
+        rules: () => read(text, context),
+      });
+      return outcome.reader === 'model' ? read(text, context, outcome.result) : outcome.result;
     } catch (err) {
       setPreview(null);
       throw err instanceof Error ? err : new Error(String(err));

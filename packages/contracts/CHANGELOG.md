@@ -1146,3 +1146,35 @@ at merge. No existing response shape changes (D-FO-06).
 - Keeping a variation (`POST /rooms/redesigns/{runId}/save`) now also adds it to the timeline; the
   response shape is unchanged.
 
+## 0.95.0 (16 November 2026, BF-081 account saving: DS-008 to DS-011; reserved as 0.93.0, took 0.95.0 at merge because EC-009 and EC-011 took 0.93.0 and 0.94.0)
+
+- `auth.ts` (DS-008, SD-01 option B): `MEMBER_SESSION_COOKIE` (`__Host-tatva_member`),
+  `CSRF_COOKIE` (`__Host-tatva_csrf`), `CSRF_HEADER` (`x-tatva-csrf`); `WebVerify` (the phone
+  app's `OtpVerify` without `client`), `WebSignInResult` (no token in the body; the session is
+  only in `Set-Cookie`), `WebSignInStatus`, `MemberSession` (no IP, no token) and
+  `MemberSessionList`. The phone app's `OtpVerify` and `OtpVerifyResult` are unchanged.
+- `home-projects.ts` (DS-009, new): `HomeProjectSummary`, `HomeProjectDetail` (with `brief`, the
+  beginner's `requirements` as BF-030 `HomeRequirements`, and `design` turns and locks,
+  D-BF-0812), `HomeProjectPlan`, `HomeProjectList`, `HomeProjectListQuery`, `CreateHomeProject`,
+  `UpdateHomeProject`, `DuplicateHomeProject`, `HomeProjectDesign`, `HomeProjectLimitsSetting`.
+- `plan.ts`: `PlanSummary.project_id` (optional, nullable), `CreatePlan.project_id` (optional),
+  `PlanListQuery` (DS-009); `SavePlan.note` and `SavePlan.kind` (`save` or `autosave`),
+  `PlanVersionKind`, `PlanVersionSummary`, `PlanVersionList`, `PlanVersionDetail`,
+  `PlanVersionListQuery`, `RestorePlanVersion`, `CreateAlternative`, `PlanCompareQuery`,
+  `PlanPairCompareQuery`, `PlanComparison` (DS-011).
+- `errors.ts`: `PROJECT_ARCHIVED` (409).
+- All additive: installed phone builds and earlier web builds still parse every response. The web
+  sign-in, home project and version routes are not in the OpenAPI document, as no `/plans` route
+  is today.
+
+## 0.96.0 (16 November 2026, BF-110 model path wiring on the fake adapter; reserved as 0.94.0, took 0.96.0 at merge because EC-009 took 0.93.0, EC-011 0.94.0 and BF-081 0.95.0)
+
+- `plan-requirements.ts`: `PlanInterpretRequest` (`text` up to `PLAN_INTERPRET_TEXT_MAX` 1,000
+  characters, `purpose` `brief` | `edit` | `explain`, the `DesignContext`, optional `rule_ids` for
+  `explain`) and `PlanInterpretResponse` (`result: InterpretResult`, `reader`, which must equal
+  `result.reader`, and `fallback` only when the rule-based reader answered), with
+  `PlanInterpretPurpose` and `PlanInterpretFallback` (`switch_off`, `consent_required`,
+  `limit_reached`, `timeout`, `error`). For the stateless route `POST /api/v1/plans/interpret`
+  (D-BF-1100). Additive. The plans routes are not in the OpenAPI document, so it is unchanged.
+  Reserved as 0.94.0 (EC-009 holds 0.91.0 and BF-081 holds 0.93.0 on branches); if another Part
+  merges first with 0.94.0, the next free minor is used at merge.

@@ -19,7 +19,10 @@ import {
 import { act, useEffect, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it } from 'vitest';
-import { type AssistantAsk, AssistantPanel, READER_NOTE } from './AssistantPanel';
+import { MODEL_PATH_COPY, localInterpreter, type Interpreter } from '@/lib/plan-interpreter';
+import { type AssistantAsk, AssistantPanel, localAsk, READER_NOTE } from './AssistantPanel';
+import { HONESTY_LABELS } from './honesty';
+import { askFrom } from './model-path';
 
 /**
  * DS-045 (sub-tasks 10, 11 and 13): the assistant panel on a two-room plan with the editor's own
@@ -201,5 +204,64 @@ describe('Assistant panel (DS-045)', () => {
     render({ ask: model });
     await send('make it bigger');
     expect(host!.textContent).toContain(READER_NOTE.model);
+  });
+});
+
+describe('BF-110 model path wiring (switch off, and on in tests)', () => {
+  it('the editor passes the fixed reader itself while the switch is off', () => {
+    expect(askFrom(localInterpreter)).toBe(localAsk);
+    expect(READER_NOTE.model).toBe(HONESTY_LABELS.model);
+  });
+
+  it('a model answer from the API shows the model label; the fixed reader never does', async () => {
+    const remote: Interpreter = {
+      kind: 'remote',
+      interpret: () =>
+        Promise.resolve({
+          result: { kind: 'question', reader: 'model', question: 'Which room do you mean?' },
+          reader: 'model',
+        }),
+    };
+    render({ ask: askFrom(remote) });
+    await send('make it bigger');
+    expect(host!.textContent).toContain('Which room do you mean?');
+    expect(host!.textContent).toContain(HONESTY_LABELS.model);
+    expect(host!.textContent).not.toContain(MODEL_PATH_COPY.fallback);
+  });
+
+  it('a remote timeout answers with the fixed reader and one plain line', async () => {
+    const slow: Interpreter = {
+      kind: 'remote',
+      interpret: async (input) => ({
+        result: await input.rules(),
+        reader: 'rule',
+        fallback: 'timeout',
+      }),
+    };
+    render({ ask: askFrom(slow) });
+    await send('make the kitchen 1 ft wider');
+    expect(host!.textContent).toContain(READER_NOTE.grammar);
+    expect(host!.textContent).toContain(MODEL_PATH_COPY.fallback);
+    expect(host!.textContent).not.toContain(HONESTY_LABELS.model);
+  });
+
+  it('a remote commands answer is checked by the engine on this plan before the card shows', async () => {
+    const remote: Interpreter = {
+      kind: 'remote',
+      interpret: () =>
+        Promise.resolve({
+          result: {
+            kind: 'commands',
+            reader: 'model',
+            summary: 'Here is the change for you to check.',
+            commands: [{ name: 'swap_rooms', args: { a: 'room-missing', b: 'room-gone' } }],
+          },
+          reader: 'model',
+        }),
+    };
+    render({ ask: askFrom(remote) });
+    await send('swap the rooms');
+    expect(host!.querySelector('[aria-label="Proposed change"]')).toBeNull();
+    expect(host!.textContent).toContain('That change cannot be made on this plan.');
   });
 });

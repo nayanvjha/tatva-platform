@@ -1575,6 +1575,8 @@ export const M13_DESIGN_TABLES = ['design_projects', 'design_versions'] as const
 export const M17_DESIGN_ASSISTANT_TABLES = ['design_assistant_sessions'] as const;
 /** 0039 home plans (Plan Studio PS-1, D-PS-15). */
 export const M20_HOME_PLAN_TABLES = ['home_plans', 'home_plan_versions'] as const;
+/** 0048 home projects (BF-081 / DS-009); declared before `homePlans`. */
+export const M26_HOME_PROJECT_TABLES = ['home_projects'] as const;
 /** 0043 plan exports (DS-063, D-DS-252); declared after `homePlanVersions`. */
 export const M22_PLAN_EXPORT_TABLES = ['plan_exports'] as const;
 /** 0031 content library (Track C Part 3, D-TC-38); the tables are declared at the end of this file. */
@@ -1713,6 +1715,7 @@ export const ALL_TABLES = [
   ...M20_HOME_PLAN_TABLES,
   ...M21_PROJECT_RECORD_TABLES,
   ...M22_PLAN_EXPORT_TABLES,
+  ...M26_HOME_PROJECT_TABLES,
   ...M23_INSPIRATION_TABLES,
   ...M24_ROOM_PHOTO_TABLES,
   ...M25_ROOM_REDESIGN_TABLES,
@@ -2146,13 +2149,36 @@ export const proDocuments = pgTable('pro_documents', {
 });
 
 /** A member's whole-home plan (migration 0039, D-PS-15); versions in `home_plan_versions`. */
+/** A member's home project, the list above plans (migration 0048, BF-081 / DS-009). */
+export const homeProjects = pgTable('home_projects', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  ownerUserId: uuid('owner_user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'restrict' }),
+  name: text('name').notNull(),
+  brief: jsonb('brief'),
+  requirements: jsonb('requirements'),
+  design: jsonb('design'),
+  archivedAt: tstz('archived_at'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+  deletedAt: tstz('deleted_at'),
+});
+
 export const homePlans = pgTable('home_plans', {
   id: uuid('id').primaryKey().defaultRandom(),
   ownerUserId: uuid('owner_user_id')
     .notNull()
     .references(() => users.id, { onDelete: 'restrict' }),
+  /** BF-081 / DS-009 (0048): nullable in this release; every plan gets one through the API. */
+  projectId: uuid('project_id').references(() => homeProjects.id, { onDelete: 'restrict' }),
   title: text('title').notNull(),
   currentVersion: integer('current_version').notNull().default(0),
+  /** BF-081 / DS-011 (0049): an alternative names the plan and version it was started from. */
+  basedOnPlanId: uuid('based_on_plan_id').references((): AnyPgColumn => homePlans.id, {
+    onDelete: 'set null',
+  }),
+  basedOnVersion: integer('based_on_version'),
   createdAt: tstz('created_at').notNull().defaultNow(),
   updatedAt: tstz('updated_at').notNull().defaultNow(),
   deletedAt: tstz('deleted_at'),
@@ -2173,6 +2199,10 @@ export const homePlanVersions = pgTable('home_plan_versions', {
     .notNull()
     .references(() => users.id, { onDelete: 'restrict' }),
   createdAt: tstz('created_at').notNull().defaultNow(),
+  /** BF-081 / DS-011 (0049): a note, what made the version, and the version a restore came from. */
+  note: text('note'),
+  kind: text('kind').notNull().default('save'),
+  restoredFrom: integer('restored_from'),
 });
 
 /** Drawing sheets made on the server by J-39 (migration 0043, DS-063, D-DS-252). */

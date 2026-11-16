@@ -1260,11 +1260,17 @@ export const PlanSummary = z
     errors: z.number().int(),
     warnings: z.number().int(),
     updated_at: isoInstant,
+    /** BF-081 / DS-009 (0.95.0): the home project the plan belongs to (always sent by the server). */
+    project_id: z.uuid().nullable().optional(),
   })
   .strict();
 export type PlanSummary = z.infer<typeof PlanSummary>;
 
 export const PlanList = z.object({ items: z.array(PlanSummary) }).strict();
+
+/** BF-081 / DS-009 (0.95.0): `GET /plans?project_id=` lists one home project's plans. */
+export const PlanListQuery = z.object({ project_id: z.uuid().optional() }).strict();
+export type PlanListQuery = z.infer<typeof PlanListQuery>;
 export type PlanList = z.infer<typeof PlanList>;
 
 export const PlanDetail = z
@@ -1280,13 +1286,164 @@ export const PlanDetail = z
 export type PlanDetail = z.infer<typeof PlanDetail>;
 
 /** DS-006: a client may send `plan-1` or `plan-2`; the server upgrades it and stores `plan-2`. */
-export const CreatePlan = z.object({ scene: PlanSceneAny }).strict();
+export const CreatePlan = z
+  .object({
+    scene: PlanSceneAny,
+    /** BF-081 / DS-009 (0.95.0): the caller's project; absent, the server makes one named after the plan. */
+    project_id: z.uuid().optional(),
+  })
+  .strict();
 export type CreatePlan = z.infer<typeof CreatePlan>;
 
+/** BF-081 / DS-011 (0.95.0): what made a version. Clients may send only `save` or `autosave`. */
+export const PlanVersionKind = z.enum([
+  'save',
+  'autosave',
+  'restore',
+  'import',
+  'duplicate',
+  'alternative',
+]);
+export type PlanVersionKind = z.infer<typeof PlanVersionKind>;
+export const PlanVersionNote = z.string().trim().min(1).max(200);
+
 export const SavePlan = z
-  .object({ base_version: z.number().int().min(1), scene: PlanSceneAny })
+  .object({
+    base_version: z.number().int().min(1),
+    scene: PlanSceneAny,
+    /** DS-011 (0.95.0): a note for this version ("Save version with a note"). */
+    note: PlanVersionNote.optional(),
+    /** DS-011 (0.95.0): `autosave` from the editor's schedule, `save` from "Save now". */
+    kind: z.enum(['save', 'autosave']).optional(),
+  })
   .strict();
 export type SavePlan = z.infer<typeof SavePlan>;
+
+/** DS-011 (0.95.0): one stored version in the history list (newest first). */
+export const PlanVersionSummary = z
+  .object({
+    version: z.number().int().min(1),
+    kind: PlanVersionKind,
+    note: z.string().nullable(),
+    status: PlanStatusStep,
+    errors: z.number().int(),
+    warnings: z.number().int(),
+    /** "You" for the caller; a display name otherwise (sharing is not built). */
+    author: z.object({ id: z.uuid(), label: z.string() }).strict(),
+    created_at: isoInstant,
+    restored_from: z.number().int().nullable(),
+  })
+  .strict();
+export type PlanVersionSummary = z.infer<typeof PlanVersionSummary>;
+
+export const PlanVersionList = z
+  .object({ items: z.array(PlanVersionSummary), next_cursor: z.string().nullable() })
+  .strict();
+export type PlanVersionList = z.infer<typeof PlanVersionList>;
+
+/** DS-011 (0.95.0): one stored version with its scene and the server's findings. */
+export const PlanVersionDetail = z
+  .object({
+    ...PlanVersionSummary.shape,
+    scene: PlanScene,
+    findings: z.array(PlanFinding),
+    ladder: z.array(
+      z.object({ step: PlanStatusStep, reached: z.boolean(), reason: z.string() }).strict(),
+    ),
+  })
+  .strict();
+export type PlanVersionDetail = z.infer<typeof PlanVersionDetail>;
+
+export const PlanVersionListQuery = z
+  .object({
+    cursor: z.string().max(40).optional(),
+    limit: z.coerce.number().int().min(1).max(50).optional(),
+    kind: PlanVersionKind.optional(),
+    /** "Show autosaves" off: named saves, restores and the rest, without autosaves. */
+    autosaves: z.enum(['true', 'false']).optional(),
+  })
+  .strict();
+export type PlanVersionListQuery = z.infer<typeof PlanVersionListQuery>;
+
+/** DS-011 (0.95.0): restore writes a NEW version from an old one; `base_version` guards a race. */
+export const RestorePlanVersion = z
+  .object({ base_version: z.number().int().min(1), note: PlanVersionNote.optional() })
+  .strict();
+export type RestorePlanVersion = z.infer<typeof RestorePlanVersion>;
+
+/** DS-011 (0.95.0): a sibling plan in the same project, from a chosen version. */
+export const CreateAlternative = z
+  .object({
+    from_version: z.number().int().min(1),
+    title: z.string().trim().min(1).max(80).optional(),
+  })
+  .strict();
+export type CreateAlternative = z.infer<typeof CreateAlternative>;
+
+/** DS-011 (0.95.0): `?a=&b=` versions of one plan. */
+export const PlanCompareQuery = z
+  .object({ a: z.coerce.number().int().min(1), b: z.coerce.number().int().min(1) })
+  .strict();
+export type PlanCompareQuery = z.infer<typeof PlanCompareQuery>;
+
+/** DS-011 (0.95.0): `?left=&right=` current versions of two plans in one project. */
+export const PlanPairCompareQuery = z.object({ left: z.uuid(), right: z.uuid() }).strict();
+export type PlanPairCompareQuery = z.infer<typeof PlanPairCompareQuery>;
+
+const ComparedRoom = z
+  .object({ id: z.string(), name: z.string(), level_id: z.string(), area_mm2: z.number() })
+  .strict();
+
+/**
+ * DS-011 (0.95.0): what changed between two plans, rooms matched by id. Areas are the engine's
+ * own net areas (the Quantities panel's numbers).
+ */
+export const PlanComparison = z
+  .object({
+    rooms: z
+      .object({
+        added: z.array(ComparedRoom),
+        removed: z.array(ComparedRoom),
+        resized: z.array(
+          z
+            .object({
+              id: z.string(),
+              name: z.string(),
+              level_id: z.string(),
+              area_before_mm2: z.number(),
+              area_after_mm2: z.number(),
+              least_width_before_mm: z.number(),
+              least_width_after_mm: z.number(),
+            })
+            .strict(),
+        ),
+        renamed: z.array(
+          z.object({ id: z.string(), before: z.string(), after: z.string() }).strict(),
+        ),
+      })
+      .strict(),
+    totals: z
+      .object({
+        rooms_before: z.number().int(),
+        rooms_after: z.number().int(),
+        area_before_mm2: z.number(),
+        area_after_mm2: z.number(),
+        wall_length_before_mm: z.number(),
+        wall_length_after_mm: z.number(),
+      })
+      .strict(),
+    checks: z
+      .object({
+        only_before: z.array(z.object({ rule_id: z.string(), target: z.string() }).strict()),
+        only_after: z.array(z.object({ rule_id: z.string(), target: z.string() }).strict()),
+        unchanged: z.number().int(),
+      })
+      .strict(),
+    status_before: PlanStatusStep.nullable(),
+    status_after: PlanStatusStep.nullable(),
+  })
+  .strict();
+export type PlanComparison = z.infer<typeof PlanComparison>;
 
 /** DS-019 (0.63.0): which layout engine generates. `v1` is PS-1's band generator; `v2` the
  * rule-based layout search (no AI). Absent: the server's setting `features.plan_generator_v2`. */

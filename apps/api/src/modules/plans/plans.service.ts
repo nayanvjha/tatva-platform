@@ -10,8 +10,6 @@ import {
   type PlanBoq,
   type PlanBoqQuery,
   type PlanList,
-  PlanScene,
-  PlanSceneAny,
   type PlanStatus,
   type PlanStatusStep,
   type SavePlan,
@@ -22,11 +20,8 @@ import {
   generateHome,
   isMultiFloorBrief,
   singleFloorBrief,
-  type LadderStep,
-  normalisePlanProvenance,
   planBoq,
   statusLadder,
-  upgradePlan,
   validatePlan,
 } from '@tatva/design';
 import type { DbHandle } from '@tatva/db';
@@ -39,10 +34,14 @@ import type { Runner } from '../conversations/conversation-views';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
 import { planEngineDefault } from './plan-engine-default';
+import { insertVersionRow, preparePlan, readStoredPlan } from './plan-store';
+import { HomeProjectsService } from '../home-projects/home-projects.service';
 
 interface PlanRow {
   id: string;
   title: string;
+  project_id?: string | null;
+  project_archived?: boolean | null;
   current_version: number;
   updated_at: string | Date;
   scene: unknown;
@@ -79,6 +78,7 @@ export class PlansService {
     @Inject(DB) private readonly handle: DbHandle,
     private readonly settings: SettingsService,
     @Inject(ENV) private readonly env: Env,
+    private readonly projects: HomeProjectsService,
   ) {}
 
   private get db() {
@@ -95,25 +95,16 @@ export class PlansService {
     if (!(await this.status()).enabled) throw new ApiError('NOT_FOUND');
   }
 
-  /** The trust step: what is stored is the server's reading of the plan. */
-  static prepare(
-    scene: PlanSceneAny,
-    version: number,
-    keptReviews: PlanScene['reviews'],
-  ): { scene: PlanScene; findings: PlanFinding[]; ladder: LadderStep[]; status: PlanStatusStep } {
-    const withReviews = { ...upgradePlan(scene), reviews: keptReviews };
-    const clean = normalisePlanProvenance(withReviews, version);
-    const parsed = PlanScene.parse(clean);
-    const findings = validatePlan(parsed);
-    const ladder = statusLadder(parsed, findings, version);
-    return { scene: parsed, findings, ladder, status: currentStatus(ladder) };
-  }
+  /** The trust step: what is stored is the server's reading of the plan (`plan-store.ts`). */
+  static prepare = preparePlan;
 
   private async owned(runner: Runner, me: string, id: string, lock = false): Promise<PlanRow> {
     const rows = (await runner.execute(sql`
-      SELECT p.id, p.title, p.current_version, p.updated_at,
+      SELECT p.id, p.title, p.current_version, p.updated_at, p.project_id,
+             (hp.archived_at IS NOT NULL) AS project_archived,
              v.scene, v.findings, v.errors, v.warnings, v.status
         FROM home_plans p
+        LEFT JOIN home_projects hp ON hp.id = p.project_id
         LEFT JOIN home_plan_versions v ON v.plan_id = p.id AND v.version = p.current_version
        WHERE p.id = ${id} AND p.owner_user_id = ${me} AND p.deleted_at IS NULL
        ${lock ? sql`FOR UPDATE OF p` : sql``}`)) as unknown as PlanRow[];
@@ -122,15 +113,8 @@ export class PlansService {
     return row;
   }
 
-  /**
-   * A stored scene of either version, upgraded to `plan-2`. A row that parses as neither is a
-   * server fault (500); the error names the plan only, never the scene's content.
-   */
-  static readStored(planId: string, stored: unknown): PlanScene {
-    const parsed = PlanSceneAny.safeParse(stored);
-    if (!parsed.success) throw new Error(`Stored plan ${planId} does not parse as a plan scene`);
-    return upgradePlan(parsed.data);
-  }
+  /** A stored scene of either version, upgraded to `plan-2` (`plan-store.ts`). */
+  static readStored = readStoredPlan;
 
   private toDetail(row: PlanRow): PlanDetail {
     const scene = PlansService.readStored(row.id, row.scene);
@@ -144,19 +128,21 @@ export class PlansService {
       errors: row.errors ?? 0,
       warnings: row.warnings ?? 0,
       updated_at: iso(row.updated_at),
+      project_id: row.project_id ?? null,
       scene,
       findings,
       ladder,
     };
   }
 
-  async list(actor: UserActor): Promise<PlanList> {
+  async list(actor: UserActor, projectId?: string): Promise<PlanList> {
     await this.assertOn();
     const rows = (await this.db.execute(sql`
-      SELECT p.id, p.title, p.current_version, p.updated_at, v.errors, v.warnings, v.status
+      SELECT p.id, p.title, p.current_version, p.updated_at, p.project_id, v.errors, v.warnings, v.status
         FROM home_plans p
         JOIN home_plan_versions v ON v.plan_id = p.id AND v.version = p.current_version
        WHERE p.owner_user_id = ${actor.userId} AND p.deleted_at IS NULL
+         ${projectId ? sql`AND p.project_id = ${projectId}` : sql``}
        ORDER BY p.updated_at DESC, p.id DESC
        LIMIT 100`)) as unknown as PlanRow[];
     return {
@@ -168,6 +154,7 @@ export class PlansService {
         errors: r.errors ?? 0,
         warnings: r.warnings ?? 0,
         updated_at: iso(r.updated_at),
+        project_id: r.project_id ?? null,
       })),
     };
   }
@@ -250,28 +237,22 @@ export class PlansService {
         throw new ApiError('DESIGN_LIMIT_REACHED', { limit: limits.plans_per_user });
       }
       const ready = PlansService.prepare(body.scene, 1, []);
+      // DS-009: a plan lives in a project; without one, a project named after the plan is made in
+      // the same transaction (PS-1 clients and tests keep working).
+      let projectId = body.project_id;
+      if (projectId) await this.projects.assertCanAddPlan(tx, me, projectId);
+      else projectId = await this.projects.insertProject(tx, me, { name: ready.scene.name });
       const [row] = (await tx.execute(sql`
-        INSERT INTO home_plans (owner_user_id, title, current_version)
-        VALUES (${me}, ${ready.scene.name}, 1) RETURNING id`)) as unknown as { id: string }[];
-      await this.insertVersion(tx, row!.id, 1, ready, me);
+        INSERT INTO home_plans (owner_user_id, project_id, title, current_version)
+        VALUES (${me}, ${projectId}, ${ready.scene.name}, 1) RETURNING id`)) as unknown as {
+        id: string;
+      }[];
+      await PlansService.insertVersionRow(tx, row!.id, 1, ready, me);
       return this.toDetail(await this.owned(tx, me, row!.id));
     });
   }
 
-  private async insertVersion(
-    tx: Runner,
-    id: string,
-    version: number,
-    ready: ReturnType<typeof PlansService.prepare>,
-    me: string,
-  ): Promise<void> {
-    const errors = ready.findings.filter((f) => f.severity === 'error').length;
-    const warnings = ready.findings.filter((f) => f.severity === 'warning').length;
-    await tx.execute(sql`
-      INSERT INTO home_plan_versions (plan_id, version, scene, findings, errors, warnings, status, created_by)
-      VALUES (${id}, ${version}, ${JSON.stringify(ready.scene)}::jsonb, ${JSON.stringify(ready.findings)}::jsonb,
-              ${errors}, ${warnings}, ${ready.status}, ${me})`);
-  }
+  static insertVersionRow = insertVersionRow;
 
   /** 409 DESIGN_VERSION_CONFLICT unless `base_version` is current (two tabs editing at once). */
   async save(actor: UserActor, id: string, body: SavePlan): Promise<PlanDetail> {
@@ -280,6 +261,7 @@ export class PlansService {
     const limits = await this.settings.get(SETTING.planLimits.key, SETTING.planLimits.schema);
     return this.db.transaction(async (tx) => {
       const row = await this.owned(tx, me, id, true);
+      if (row.project_archived) throw new ApiError('PROJECT_ARCHIVED');
       if (row.current_version !== body.base_version) {
         throw new ApiError('DESIGN_VERSION_CONFLICT', { current_version: row.current_version });
       }
@@ -290,7 +272,10 @@ export class PlansService {
       // Reviews are the server's: carried from the stored plan, never from the client.
       const stored = PlansService.readStored(row.id, row.scene);
       const ready = PlansService.prepare(body.scene, version, stored.reviews);
-      await this.insertVersion(tx, id, version, ready, me);
+      await PlansService.insertVersionRow(tx, id, version, ready, me, {
+        kind: body.kind ?? 'save',
+        note: body.note ?? null,
+      });
       await tx.execute(sql`
         UPDATE home_plans SET current_version = ${version}, title = ${ready.scene.name} WHERE id = ${id}`);
       return this.toDetail(await this.owned(tx, me, id));
@@ -299,7 +284,8 @@ export class PlansService {
 
   async remove(actor: UserActor, id: string): Promise<void> {
     await this.assertOn();
-    await this.owned(this.db, actor.userId, id);
+    const row = await this.owned(this.db, actor.userId, id);
+    if (row.project_archived) throw new ApiError('PROJECT_ARCHIVED');
     await this.db.execute(sql`
       UPDATE home_plans SET deleted_at = now()
        WHERE id = ${id} AND owner_user_id = ${actor.userId} AND deleted_at IS NULL`);

@@ -22,6 +22,7 @@ export type AccessPolicy =
 
 export const ACCESS_KEY = 'tatva:access';
 export const MAINTENANCE_EXEMPT_KEY = 'tatva:maintenance-exempt';
+export const WEB_SESSION_KEY = 'tatva:web-session';
 
 export const Access = (policy: AccessPolicy) => SetMetadata(ACCESS_KEY, policy);
 
@@ -33,3 +34,11 @@ export const Public = () => Access({ realm: 'app', auth: 'none' });
  * probes so the load balancer does not replace a healthy box during a maintenance window.
  */
 export const MaintenanceExempt = () => SetMetadata(MAINTENANCE_EXEMPT_KEY, true);
+
+/**
+ * DS-008 (SD-01 option B): this member route also accepts the web session cookie
+ * (`__Host-tatva_member`) when no `Authorization` header is sent, while
+ * `features.web_member_signin` is on. Routes without it keep ignoring cookies (MVP-D-114 stands for
+ * the phone app). A cookie-authenticated write must pass the CSRF check (origin and double submit).
+ */
+export const WebSession = () => SetMetadata(WEB_SESSION_KEY, true);

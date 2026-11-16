@@ -31,6 +31,7 @@ export * from './admin-ops';
 export * from './home';
 export * from './design';
 export * from './plan';
+export * from './home-projects';
 export * from './plan-boq';
 export * from './plan-ai';
 export * from './plan-requirements';

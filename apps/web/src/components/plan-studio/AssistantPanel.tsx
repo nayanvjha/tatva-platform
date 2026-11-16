@@ -21,6 +21,7 @@ import {
 import { useId, useRef, useState } from 'react';
 import { ChangePreview } from './ChangePreview';
 import type { Units } from './format';
+import { MODEL_PATH_COPY } from '@/lib/plan-interpreter';
 import { HONESTY_LABELS } from './honesty';
 import styles from './studio.module.css';
 import { WhyPanel } from './WhyPanel';
@@ -52,7 +53,8 @@ export const localAsk: AssistantAsk = (text, plan, selection) =>
 export const READER_NOTE = {
   // BF-072 (D-BF-0725): the one reader label, the same words as the Simple workspace.
   grammar: HONESTY_LABELS.ruleReader,
-  model: 'Suggested by an AI model; check the preview before you apply',
+  // BF-110 (D-BF-1102): the one approved model label, shown only for `reader: 'model'`.
+  model: HONESTY_LABELS.model,
 } as const;
 
 type Stage = 'idle' | 'reading' | 'checking';
@@ -63,6 +65,8 @@ interface Message {
   text: string;
   reader?: PlanAssistantTurnResult['reader'];
   examples?: string[];
+  /** BF-110: the rule-based reader answered because the remote reader timed out or failed. */
+  fallback?: boolean;
   /** DS-046: a "why" question answered from the rule table. */
   why?: { explanation: PlanExplanation; finding: PlanFinding };
 }
@@ -172,14 +176,16 @@ export function AssistantPanel({
       return;
     }
     setStage('checking');
-    const extra = res.fallback_reason === 'model_timeout' ? ' The AI model took too long.' : '';
+    // BF-110 (D-BF-1102): a timeout or failure on the remote path adds one plain line.
+    const fell = res.fallback_reason === 'model_timeout' || res.fallback_reason === 'model_failed';
     if (!res.proposal) {
       setStage('idle');
       say({
         me: false,
-        text: `${res.reply}${res.ask ? ` ${res.ask.text}` : ''}${extra}`,
+        text: `${res.reply}${res.ask ? ` ${res.ask.text}` : ''}`,
         reader: res.reader,
         ...(res.examples ? { examples: res.examples } : {}),
+        ...(fell ? { fallback: true } : {}),
       });
       return;
     }
@@ -191,7 +197,7 @@ export function AssistantPanel({
       say({ me: false, text: `That cannot be done: ${built.error}`, reader: res.reader });
       return;
     }
-    say({ me: false, text: `${res.reply}${extra}`, reader: res.reader });
+    say({ me: false, text: res.reply, reader: res.reader, ...(fell ? { fallback: true } : {}) });
     showCard({ commands, proposal: built.proposal, reader: res.reader });
   };
 
@@ -239,6 +245,7 @@ export function AssistantPanel({
               />
             ) : null}
             {m.reader ? <p className={styles.readerNote}>{READER_NOTE[m.reader]}</p> : null}
+            {m.fallback ? <p className={styles.readerNote}>{MODEL_PATH_COPY.fallback}</p> : null}
             {m.examples ? (
               <div
                 className={styles.chips}
@@ -345,8 +352,8 @@ export function AssistantPanel({
         </section>
       ) : null}
       <p className={styles.caption}>
-        Answers come from Tatva&apos;s fixed reader in your browser. A hosted AI model is not
-        connected (a founder decision). Either way, the engine makes every change and checks it.
+        Answers come from Tatva&apos;s fixed reader in your browser unless a reply says otherwise.
+        Either way, the engine makes every change and checks it.
       </p>
     </div>
   );

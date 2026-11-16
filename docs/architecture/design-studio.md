@@ -687,10 +687,74 @@ Behind `PLAN_STUDIO_FURNITURE=on` for members (SD-28 is not decided); the engine
 
 **Screens.** The Simple workspace passes the switch and the last piece ("it") into the edit context. The preview (`ChangePreview`) shows the piece lines and the badge in `FurnishPreviewList`; a piece that does not fit is a held preview with the engine's reason and Apply off; a placement's undo toast reads "Added {label}." The reader label is unchanged. No new event (there is no web event client yet).
 
+## 2.8p Saving to an account (BF-081, running DS-008 to DS-011)
+
+SD-01 is DECIDED as option B (delegated by the founder, 16 Nov 2026): Studio-only phone and code sign-in on the web, reusing the OTP service, limits, accounts and `sessions`. Every switch is off: `features.web_member_signin` (seed 042) on the API and `WEB_MEMBER_SIGNIN=on` on the web. With either off the studio is the device-only studio of BF-080 and nothing about accounts appears.
+
+**Web session (DS-008).** `POST /api/v1/auth/web/verify` (404 while the switch is off; per-IP limit `L-WEB-VERIFY`, `limits.rate.web_verify_per_ip_hour` 30, PROPOSED) calls `AuthService.verify` with platform `web`, revokes any session cookie sent with it (rotation), and sets two cookies: `__Host-tatva_member` (the session token; `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`, no `Domain`) and `__Host-tatva_csrf` (readable by the page). The token is never in a body or a log. `POST /auth/web/logout`, `GET /auth/sessions` (at most 50, no IP), `DELETE /auth/sessions/:id` (another member's id is 404) and `GET /auth/web/status` (public) are in `WebAuthController`; the phone app's `POST /auth/otp/verify` is unchanged. Routes opt in with `@WebSession()`: with no `Authorization` header and the switch on, the guard resolves the cookie exactly like a bearer token; a request with both uses the bearer only. A cookie write (`POST`, `PUT`, `PATCH`, `DELETE`) passes the CSRF check: `Origin` in `PUBLIC_ORIGINS` (unset: `PUBLIC_WEB_URL`'s origin; or `Sec-Fetch-Site: same-origin` without `Origin`) and `x-tatva-csrf` equal to the CSRF cookie (constant-time). A dead cookie answers 401 `SESSION_EXPIRED` with a clearing `Set-Cookie`. Routes with the cookie: `/auth/web/logout`, `/auth/sessions*`, `/auth/logout-all`, `GET /me`, `GET` and `POST /me/consents`, every `/plans` route and every `/home-projects` route. Admin routes never read it.
+
+**Home projects (DS-009).** Migration 0047: `home_projects` (`name`, `brief` PlanBrief, `requirements` HomeRequirements, `design` turns and locks, `archived_at`, soft delete) and `home_plans.project_id` (nullable this release; the backfill gave every plan its own project). `limits.home_projects` (seed 043, PROPOSED: 20 projects per member, archived included; 10 plans per project). Eight owner-only routes under `/api/v1/home-projects` (list with a cursor and `?archived=true`, create, read, rename and save the brief and requirements, duplicate the current versions only through `preparePlan`, archive, restore, soft delete with the plans). An archived project is read-only (409 `PROJECT_ARCHIVED` on plan writes). `POST /plans` takes `project_id`, or makes a project named after the plan. Account deletion removes plans, then projects. The plan store's pure steps live in `plans/plan-store.ts`, so the two services do not import each other.
+
+**Saving from the editor (DS-010 with BF-081's beginner changes).** The browser copy is always written first (BF-080, IndexedDB). A design linked to the account (`account/link.ts`, `tatva.plans.account-links.v1`: device id to account plan id, project id, version and member id) is also written to `PUT /api/v1/plans/:id` by `account/account-sync.ts`: the newest scene goes to the outbox (`tatva.plans.outbox.v1.<id>`, latest only), and `account/autosave.ts` saves 3 s after the last change, at most one save in flight, at least 20 s between autosaves (at most 180 versions an hour, arithmetic estimate), "Save now" skipping the wait. Network and server failures keep the outbox and retry after 5 s, 15 s, 60 s, then every 60 s; a 409 pauses saving and opens the conflict dialog ("Keep my changes as a new version" writes on top of the account's current version; "Use the other version" loads it and keeps mine as a browser copy); the 500-version limit stops autosave with an honest message (SD-20 is not decided, so no compaction). Requirements, turns (phone numbers and emails removed by the server) and locks go to the project record by `PATCH /home-projects/:id` (D-BF-0812). On reopening, unsent changes newer than the account copy are offered ("Restore them", "Discard"), never applied. Over 2 MB a scene is not sent. Sign-out clears the outboxes (the changes stay as browser designs).
+
+**Beginner flow.** In Simple mode nobody is asked to sign in before a first design: after it is saved in the browser, one calm line offers "Save to my account so you can open this design on any device." with "Save to my account" and "Not now" (hidden for that design; the project menu keeps "Save to my account"). Sign-in opens in a dialog over the design (`account/SignInForm.tsx`; new numbers see the notices and agree first). On first sign-in on a browser, "Move your designs to your account" lists every browser design ticked (read from IndexedDB); each moves as one project with its plan, requirements, conversation and locks, and the copies stay until "Remove the copies on this laptop". The status then says "Saved to your account". Pages: `/studio/plan/sign-in`, `/studio/plan/account` (sessions and sign-out), `/studio/plan/projects` (home projects; "Open" goes to `/studio/plan?plan=<id>`). DS-009 proposed `/studio` for the dashboard; Track C owns that path.
+
+**Versions (DS-011).** Migration 0048: `home_plan_versions.note`, `kind` (`save`, `autosave`, `restore`, `import`, `duplicate`, `alternative`) and `restored_from`; `home_plans.based_on_plan_id` and `based_on_version`. `PlanVersionsController` (own file, registered before `PlansController` so `GET /plans/compare` is matched first): versions list (newest first, cursor, kind and autosave filters), one version, compare two versions, restore as a new version with `base_version`, alternatives as sibling plans ("<title> option B"), and compare two plans of one project. No route edits or deletes a version. `comparePlans` (`@tatva/design` `plan/compare.ts`) matches rooms by id with the engine's net areas. In Simple mode the list is "Earlier versions of this design" with "Restore this version" only; compare and alternatives stay in Advanced.
+
+**Not built here.** DS-012 (keeping uploaded plan sources) did not run in this branch; see `records/SKIPPED.md`. Retention purge waits on SD-17 and version compaction on SD-20.
+
+## 2.8q Walk collision (BF-101)
+
+No switch of its own: it works wherever the walk view and the walk presets work.
+
+**Obstacle rule.** `plan/walk.ts` (pure, plan millimetres). `walkObstacles(plan, an, { doc, levelId })` takes every `wallSolids` piece whose bottom is below the eye height (1,600 mm, the existing walk height) and whose top is above a step (150 mm, an estimate) (D-BF-1011): full wall pieces, the wall under a window's sill and the window glass block; lintels above a door or window do not; a door is cut from the floor, so its gap stays open. Every column blocks. Stairs on the floor block too, except their switch zone; a stair whose other level is missing blocks whole and never switches.
+
+**Radius and sliding.** The walker is a circle of 250 mm radius (`WALK_RADIUS_MM`, an estimate, D-BF-1010), so a door narrower than 510 mm cannot be passed. `resolveWalkStep(obstacles, from, to, radius)` moves in steps of at most half the radius (never jumping a thin wall), advances to the contact keeping a 0.5 mm gap, removes the part of the move into the blocking edge and tries again, at most three times per step. It never returns a point whose circle overlaps an obstacle when it starts free; any error returns `from`. `freeWalkStart` moves a start that lies in a wall to the nearest free point, from the main door inwards. On the 400-wall fixture building the obstacles takes about 1 ms and a step about 0.05 ms (median; BF-101 record).
+
+**Stairs.** `stairAt(doc, levelId, point)` (D-BF-1012): the first 600 mm of the first flight of a stair going up from this floor returns the floor above, standing at the stair's head (300 mm past the last riser); the last 600 mm of the last flight of a stair coming up to this floor returns the floor below, standing at its foot (300 mm before the first riser), facing away from the stair. The view switches after 400 ms on the zone (an estimate, against flicker) and says "Now on <floor name>." in a live region. The arrival point is outside the zone and the zone must be left before it switches again.
+
+**View.** `View3D.tsx` builds the obstacles once per plan and floor and sends every walk move (held keys, a reduced-motion step, the Zoom buttons, a pinch) through `resolveWalkStep`, converting scene metres to plan millimetres in one place. The floor reached by the stairs is kept in a small shared store in `View3DPresets.tsx` (the floor buttons show it pressed) until the person picks a floor or a preset or leaves 3D; room labels are left out on that floor, because the editor's labels are for its own floor. Editor and store are unchanged. BF-100's "Walls do not stop you yet in this preview." is gone; a floor with no walls says "This floor has no walls yet." Furniture is not an obstacle yet (`records/SKIPPED.md`).
+
+## 2.8r Model path wiring on the fake adapter (BF-110)
+
+Every switch is off (MVP-D-003; SD-25 decided C, rule-based reader only in the MVP). This builds the second, switchable path so a real model can be switched on later (BF-112) without changing the screens; nothing member-facing turns a model on.
+
+```
+screen (conversation, describe step, assistant panel)
+   |  interpretFrom / readBriefFrom / askFrom   (apps/web/.../plan-studio/model-path.tsx)
+   v
+Interpreter (apps/web/src/lib/plan-interpreter.ts)
+   |-- local:  the screen's own rule-based reader          (every switch off: always this one)
+   |-- remote: POST /api/v1/plans/interpret, 10 s abort
+          |-- reader 'model' from the API  -> shown with "Suggested by Tatva AI. Check before applying"
+          |-- timeout, network error, 4xx, 5xx, malformed, or a server rule answer
+          |       -> the screen's own rule-based reader ("The usual reader answered this time." on timeout or error)
+          v
+     PlanInterpretService (apps/api/.../plans/plan-interpret.service.ts)
+          |-- injection: refusal at once, no model
+          |-- capability off (every seed): server rule reader, fallback switch_off
+          |-- PlanAiService.call (gateway, quota, PII, plan_* hook) on the fake adapter
+          v
+     plan-interpret.ts (pure): PlanBriefDraft -> requirements, PlanEditStep -> commands | question | refusal,
+                               explanation -> answer; anything else -> not_understood
+```
+
+**Choosing.** `chooseInterpreter(flags, status, purpose)` is remote only when `PLAN_STUDIO_MODEL_PATH=on` (read on the server by `page.tsx`, default off, never set on staging by BF-110), the person is signed in (`GET /plans/ai/status` answers 200), and that purpose's capability reads on. With the switch off no request is made at all. `PlanInterpretersProvider` (in `PlanStudio`) holds the choice; each screen builds its function from it, and with a local interpreter that function is the screen's existing rule-based function itself (`ruleInterpret`, `localReadBrief`, `localAsk`), so the rendered output is unchanged.
+
+**Route.** `POST /api/v1/plans/interpret` (D-BF-1100): member session, `features.plan_studio` (404 off), rate L-41. Body `PlanInterpretRequest` (`text` up to 1,000 characters, `purpose`, the `DesignContext` with no raw geometry, optional `rule_ids`); answer `PlanInterpretResponse` (`result: InterpretResult`, `reader`, `fallback` only for a rule answer: `switch_off`, `consent_required`, `limit_reached`, `timeout`, `error`). It reads and stores no plan. Contracts 0.94.0.
+
+**Checks on a model answer.** The server runs the existing `plan_*` hooks inside `PlanAiService.call`; a hook refusal is `not_understood`, never a guess. The browser checks every remote `commands` answer on its current plan with the engine (`buildPreview` in the Simple workspace, `planToolCommands` then `buildProposal` in the assistant panel) before anything is shown.
+
+**Time limits.** Browser 10 s (`MODEL_PATH_TIMEOUT_MS`, spec `07` section 8); the API keeps `PLAN_AI_CALL_TIMEOUT_MS` 20 s for every route (D-BF-1101). BF-112 aligns them.
+
+**Labels.** Driven only by `reader`: `rule` shows "Understood by Tatva's rule-based reader (not AI)", `model` shows "Suggested by Tatva AI. Check before applying" (`HONESTY_LABELS.model`, now also the assistant panel's and describe step's model note). A local answer is forced to `reader: 'rule'`, so it can never show the model label. The fallback line has no "AI" word (D-BF-1102).
+
 ## 2.8 Switches
 
 | Switch | Where | Default |
 |---|---|---|
+| `features.web_member_signin` setting | `AccessGuard` (cookie path) and `WebAuthController` (verify answers 404 when off); seed 042 (BF-081 / DS-008) | off |
+| `WEB_MEMBER_SIGNIN=on` environment variable | `apps/web/src/app/site/studio/plan/page.tsx` and the sign-in, account and projects pages (404 otherwise); account saving in the editor (BF-081) | off |
 | `PLAN_STUDIO=on` environment variable | `apps/web/src/app/site/studio/plan/page.tsx` (`notFound()` otherwise; `robots` noindex) | off |
 | `features.plan_studio` setting | `PlansService.assertOn`; seed 031 | off |
 | `features.plan_generator_v2` setting | `PlansService.generate` (engine when none is asked for, `planEngineDefault`); seed 033 | off: v1 on staging and production, v2 on local and test servers (BF-046, D-BF-0463) |
@@ -698,6 +762,7 @@ Behind `PLAN_STUDIO_FURNITURE=on` for members (SD-28 is not decided); the engine
 | `PLAN_GENERATOR_V2` environment variable (`on`, `off`, unset) | `apps/web/src/app/site/studio/plan/page.tsx` through `planGeneratorDefault` (`engine-default.ts`; the wizard's default engine; mirrors the setting, the web has no member sign-in) | unset: v2 when `APP_ENV` is `local`, `development` or `test`, v1 otherwise (staging unchanged); `off` is a kill switch to v1; any other value is unset with one server warning (BF-046, D-BF-0460) |
 | `PLAN_STUDIO_SIMPLE=on` environment variable | `apps/web/src/app/site/studio/plan/page.tsx` (offers Simple and Advanced editing, BF-011; the mode itself is a device setting); with it on, the home is "What would you like to build?" (BF-012) and its words open the conversation (BF-020), and with `PLAN_STUDIO=on` too, `apps/web/src/app/site/studio/plan/examples/page.tsx` shows the example homes | off (PS-1 editor and home) |
 
+| `PLAN_STUDIO_MODEL_PATH=on` environment variable | `apps/web/src/app/site/studio/plan/page.tsx` (the screens may ask `POST /plans/interpret` when the person is signed in and the capability is on, BF-110; a React context carries the choice) | off (MVP-D-003; never set on staging) |
 | `PLAN_STUDIO_FURNITURE=on` environment variable | `apps/web/src/app/site/studio/plan/page.tsx` (generic furniture: the picker, the room action, 2D outlines, 3D boxes and the piece panel, BF-090; furniture sentences in the conversation, BF-091; a React context carries it) | off (SD-28 open; off on staging) |
 | `PLAN_VASTU_ENGINE=v2` environment variable | `apps/web/src/app/site/studio/plan/page.tsx` (`planVastuEngine`; the editor's checks read the Vastu engine v2, BF-191) | v1 (today's four-quadrant findings) |
 | `PLAN_STUDIO_SIMPLE=on` environment variable | `apps/web/src/app/site/studio/plan/page.tsx` (offers Simple and Advanced editing, BF-011; the mode itself is a device setting); with it on, the home is "What would you like to build?" (BF-012), and with `PLAN_STUDIO=on` too, `apps/web/src/app/site/studio/plan/examples/page.tsx` shows the example homes | off (PS-1 editor and home) |

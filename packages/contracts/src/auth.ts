@@ -166,3 +166,56 @@ export type RoleAddResult = z.infer<typeof RoleAddResult>;
 /** PATCH /me/active-role. */
 export const SwitchRole = z.object({ role: UserRole }).strict();
 export type SwitchRole = z.infer<typeof SwitchRole>;
+
+/**
+ * DS-008 (0.95.0, SD-01 option B, D-DS rows in the decision log): member sign-in on the web for
+ * the Plan Studio only. The browser holds the session in an httpOnly cookie, never in script.
+ * Every state-changing request made with that cookie sends the CSRF cookie's value back in the
+ * `x-tatva-csrf` header (double submit) from an allowed origin.
+ */
+export const MEMBER_SESSION_COOKIE = '__Host-tatva_member';
+export const CSRF_COOKIE = '__Host-tatva_csrf';
+export const CSRF_HEADER = 'x-tatva-csrf';
+
+/** POST /auth/web/verify: the phone app's `OtpVerify` without `client` (the platform is `web`). */
+export const WebVerify = z
+  .object({
+    phone: z.string().min(10).max(20),
+    code: z.string().regex(/^\d{6}$/),
+    anonymous_id: z.uuid().optional(),
+  })
+  .strict();
+export type WebVerify = z.infer<typeof WebVerify>;
+
+/** The web sign-in answer: as `OtpVerifyResult`, but the token is only ever in `Set-Cookie`. */
+export const WebSignInResult = z
+  .object({
+    user: Me,
+    is_new: z.boolean(),
+    next: NextStep,
+    session: z.object({ expires_at: isoInstant }).strict(),
+  })
+  .strict();
+export type WebSignInResult = z.infer<typeof WebSignInResult>;
+
+/** One live session of the member (GET /auth/sessions). Never the IP or the token. */
+export const MemberSession = z
+  .object({
+    id: z.uuid(),
+    platform: ClientPlatform,
+    /** Worked out from the user agent on the server, for example "Chrome on Mac". */
+    device_label: z.string().max(60),
+    created_at: isoInstant,
+    last_seen_at: isoInstant.nullable(),
+    /** True for the session that made this request. */
+    current: z.boolean(),
+  })
+  .strict();
+export type MemberSession = z.infer<typeof MemberSession>;
+
+export const MemberSessionList = z.object({ items: z.array(MemberSession).max(50) }).strict();
+export type MemberSessionList = z.infer<typeof MemberSessionList>;
+
+/** GET /auth/web/status: whether web sign-in is on here (the page offers account saving only then). */
+export const WebSignInStatus = z.object({ enabled: z.boolean() }).strict();
+export type WebSignInStatus = z.infer<typeof WebSignInStatus>;

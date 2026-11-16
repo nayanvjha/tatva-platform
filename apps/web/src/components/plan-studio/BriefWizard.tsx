@@ -48,6 +48,7 @@ import { useEffect, useRef, useState } from 'react';
 import { FloorRooms, floorsProblem, FloorsStep, withFloorSummary } from './FloorsStep';
 import { HONESTY_LABELS } from './honesty';
 import { DescribeStep } from './DescribeStep';
+import { readBriefFrom, usePlanInterpretersContext } from './model-path';
 import { coverageLine } from './canvas/OpenSpace';
 import { area, len, lenBoth } from './format';
 import { SiteSetup, type SiteSetupResult } from './SiteSetup';
@@ -340,6 +341,8 @@ export function BriefWizard({
   /** BF-032: the layouts already made for `initialBrief`; without them the step makes them. */
   initialLayouts?: WizardLayouts;
 }) {
+  // BF-110: the describe step's reader from the chosen interpreter (the fixed reader while off).
+  const readBrief = readBriefFrom(usePlanInterpretersContext().brief);
   const opening = startAt === 'Layouts' && initialBrief ? initialBrief : null;
   const [step, setStep] = useState(() =>
     opening ? (isPlottedHome(opening.home) ? STEPS_HOUSE : STEPS_FLAT).length : 0,
@@ -609,7 +612,12 @@ export function BriefWizard({
       {name === 'Describe' ? (
         <>
           <h3 className={styles.h3}>Describe your home</h3>
-          <DescribeStep brief={brief} onBrief={fromDescribe} initialText={initialText} />
+          <DescribeStep
+            brief={brief}
+            onBrief={fromDescribe}
+            initialText={initialText}
+            readBrief={readBrief}
+          />
         </>
       ) : null}
 
