@@ -110,6 +110,7 @@ async function projectMenu(page: Page, tag: string) {
     'Rename',
     'Download my project',
     'Open a project file',
+    'What will it take to build?',
     'Start a new design',
   ]);
   await shot(page, `project-menu-${tag}.png`);

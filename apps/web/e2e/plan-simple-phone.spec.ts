@@ -280,6 +280,7 @@ test.describe('Simple workspace on a phone (BF-062)', () => {
       'Rename',
       'Download my project',
       'Open a project file',
+      'What will it take to build?',
       'Start a new design',
       'Advanced editing',
     ]);
