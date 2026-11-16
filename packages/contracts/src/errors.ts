@@ -212,6 +212,15 @@ export const ERROR_STATUS = {
   CATALOGUE_IMPORT_INVALID: 422,
   FINISH_SLUG_TAKEN: 409,
   FINISH_MAP_LICENCE_REFUSED: 409,
+  // DS-058 run by BF-131: a rate card file with any bad row (`details.rows`); a card action its
+  // state does not allow, or a publish by the staff member who entered it (`details.reason`
+  // `state` or `same_staff`); no published card for the plan's city; a quote action its state does
+  // not allow (`details.reason`); a quotation already linked to this plan.
+  RATE_CARD_INVALID: 422,
+  RATE_CARD_STATE: 409,
+  PLAN_ESTIMATE_NO_CARD: 422,
+  PLAN_QUOTE_STATE: 409,
+  PLAN_QUOTE_LINKED: 409,
 } as const;
 
 export type ErrorCode = keyof typeof ERROR_STATUS;
