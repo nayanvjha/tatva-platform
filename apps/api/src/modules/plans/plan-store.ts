@@ -59,7 +59,7 @@ export async function insertVersionRow(
   version: number,
   ready: PreparedPlan,
   me: string,
-  /** DS-011 (0048): what made the version, an optional note, and a restore's source version. */
+  /** DS-011 (0049): what made the version, an optional note, and a restore's source version. */
   meta: { kind?: PlanVersionKind; note?: string | null; restoredFrom?: number | null } = {},
 ): Promise<void> {
   const errors = ready.findings.filter((f) => f.severity === 'error').length;

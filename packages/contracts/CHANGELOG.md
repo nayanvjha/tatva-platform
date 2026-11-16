@@ -1135,7 +1135,18 @@ at merge. No existing response shape changes (D-FO-06).
 - `feature-flags.ts`: `ai_redesign` and `redesign_variations` are built (the first needs a provider
   key, the second follows it). Additive.
 
-## 0.94.0 (16 November 2026, BF-081 account saving: DS-008 to DS-011; reserved as 0.93.0, took 0.94.0 at merge because EC-009 took 0.93.0)
+## 0.94.0 (16 November 2026, EC-011 redesign versions; built as 0.95.0, took 0.94.0 at merge because it merged before BF-110, which held 0.94.0 on its branch)
+
+- `redesign-versions.ts`: `RedesignVersionKind` (`original`, `ai_redesign`, `copy`), `RedesignVersion`,
+  `RedesignVersionList`, `RestoreRedesignVersion` (`expected_current_version_id`, 409
+  `DESIGN_VERSION_CONFLICT` when another device moved it), `UpdateRedesignVersion` (note, 500
+  characters), `DuplicateRedesignVersion`, `REDESIGN_NOTE_MAX`.
+- Paths: `GET /rooms/projects/{projectId}/versions`, `POST /rooms/versions/{versionId}/restore`,
+  `PATCH /rooms/versions/{versionId}`, `POST /rooms/versions/{versionId}/duplicate`. Additive.
+- Keeping a variation (`POST /rooms/redesigns/{runId}/save`) now also adds it to the timeline; the
+  response shape is unchanged.
+
+## 0.95.0 (16 November 2026, BF-081 account saving: DS-008 to DS-011; reserved as 0.93.0, took 0.95.0 at merge because EC-009 and EC-011 took 0.93.0 and 0.94.0)
 
 - `auth.ts` (DS-008, SD-01 option B): `MEMBER_SESSION_COOKIE` (`__Host-tatva_member`),
   `CSRF_COOKIE` (`__Host-tatva_csrf`), `CSRF_HEADER` (`x-tatva-csrf`); `WebVerify` (the phone
@@ -1156,7 +1167,7 @@ at merge. No existing response shape changes (D-FO-06).
   sign-in, home project and version routes are not in the OpenAPI document, as no `/plans` route
   is today.
 
-## 0.95.0 (16 November 2026, BF-110 model path wiring on the fake adapter; reserved as 0.94.0, took 0.95.0 at merge because EC-009 took 0.93.0 and BF-081 0.94.0)
+## 0.96.0 (16 November 2026, BF-110 model path wiring on the fake adapter; reserved as 0.94.0, took 0.96.0 at merge because EC-009 took 0.93.0, EC-011 0.94.0 and BF-081 0.95.0)
 
 - `plan-requirements.ts`: `PlanInterpretRequest` (`text` up to `PLAN_INTERPRET_TEXT_MAX` 1,000
   characters, `purpose` `brief` | `edit` | `explain`, the `DesignContext`, optional `rule_ids` for

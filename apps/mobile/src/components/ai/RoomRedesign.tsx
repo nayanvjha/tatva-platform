@@ -28,8 +28,16 @@ import { featureState, useFeatures } from '@/lib/features';
 import { ideasApi } from '@/lib/ideas';
 import { redesignApi } from '@/lib/redesign';
 import { color, radius, size, space } from '@/theme';
+import { BeforeAfter } from './BeforeAfter';
 import { PrivateImage } from './PrivateImage';
-import { AREA_LABEL, BUDGET_LABEL, BUDGET_SUB, KEEP_LABEL, REDESIGN } from './redesign-copy';
+import {
+  AREA_LABEL,
+  BUDGET_LABEL,
+  BUDGET_SUB,
+  KEEP_LABEL,
+  REDESIGN,
+  VERSIONS,
+} from './redesign-copy';
 
 const ended = (s: AiRunStatus) => (AI_TERMINAL_STATUSES as readonly AiRunStatus[]).includes(s);
 const toggle = <T,>(list: T[], v: T) =>
@@ -230,7 +238,6 @@ function RedesignRun({ runId, onNewRun }: { runId: string; onNewRun: (id: string
   const [r, setR] = useState<Redesign | null>(null);
   const [failed, setFailed] = useState(false);
   const [selected, setSelected] = useState(0);
-  const [compare, setCompare] = useState(false);
   const [sheet, setSheet] = useState<'part' | 'whole' | null>(null);
   const [area, setArea] = useState<RedesignArea>('centre');
   const [words, setWords] = useState('');
@@ -296,7 +303,6 @@ function RedesignRun({ runId, onNewRun }: { runId: string; onNewRun: (id: string
   }
 
   const current = outputs[Math.min(selected, Math.max(0, outputs.length - 1))];
-  const shownId = compare || !current ? r.source_file_id : current.file_id;
   const kept = current && r.saved_file_id === current.file_id;
 
   async function keepIt() {
@@ -388,10 +394,10 @@ function RedesignRun({ runId, onNewRun }: { runId: string; onNewRun: (id: string
 
       {current ? (
         <>
-          <PrivateImage
-            fileId={shownId}
-            style={s.hero}
-            label={compare ? REDESIGN.original : REDESIGN.design(selected + 1)}
+          <BeforeAfter
+            beforeId={r.source_file_id}
+            afterId={current.file_id}
+            afterLabel={REDESIGN.design(selected + 1)}
           />
           <View style={s.tags}>
             <Tag label={REDESIGN.madeWithAi} />
@@ -399,21 +405,20 @@ function RedesignRun({ runId, onNewRun }: { runId: string; onNewRun: (id: string
           <Text variant="caption" tone="secondary">
             {REDESIGN.notAPlan}
           </Text>
-          <Button
-            label={compare ? REDESIGN.showDesign : REDESIGN.showOriginal}
-            variant="tertiary"
-            size="sm"
-            fullWidth={false}
-            onPress={() => setCompare(!compare)}
-          />
+          {r.saved_file_id ? (
+            <Button
+              label={VERSIONS.open}
+              variant="tertiary"
+              size="sm"
+              fullWidth={false}
+              onPress={() => router.push(`/ai/versions/${r.project_id}`)}
+            />
+          ) : null}
           <View style={s.thumbs}>
             {outputs.map((o, i) => (
               <Pressable
                 key={o.id}
-                onPress={() => {
-                  setSelected(i);
-                  setCompare(false);
-                }}
+                onPress={() => setSelected(i)}
                 accessibilityRole="button"
                 accessibilityLabel={
                   i === selected ? `${REDESIGN.design(i + 1)}, selected` : REDESIGN.design(i + 1)
@@ -488,12 +493,6 @@ const s = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },
   footer: { gap: space[8] },
   tags: { flexDirection: 'row', gap: space[8] },
-  hero: {
-    width: '100%',
-    aspectRatio: 4 / 3,
-    borderRadius: radius.ctl,
-    backgroundColor: color.bgSunken,
-  },
   thumbs: { flexDirection: 'row', gap: space[8], flexWrap: 'wrap' },
   thumbWrap: { borderRadius: radius.ctl, borderWidth: 2, borderColor: 'transparent' },
   thumbOn: { borderColor: color.actionPrimary },

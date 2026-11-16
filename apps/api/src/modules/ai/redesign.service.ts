@@ -14,11 +14,13 @@ import {
 } from '@tatva/contracts';
 import { stripPii } from '@tatva/ai';
 import { type DbHandle } from '@tatva/db';
+import type { TransactionSql } from 'postgres';
 import type { UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
 import { DB } from '../../infra/infra.module';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { AiGatewayService } from './gateway.service';
+import { RedesignVersionsService } from './redesign-versions.service';
 import { AiRunsService } from './runs.service';
 
 /** Room types a design project may have (`room_type` enum); anything else is `other`. */
@@ -74,6 +76,7 @@ export class RoomRedesignService {
     private readonly features: FeatureFlagsService,
     private readonly gateway: AiGatewayService,
     private readonly runs: AiRunsService,
+    private readonly versions: RedesignVersionsService,
   ) {}
 
   async create(
@@ -144,8 +147,9 @@ export class RoomRedesignService {
   }
 
   /**
-   * Keeps one variation in the project (D-EC-0906): the person's choice, recorded on the redesign
-   * and marked kept on the run's output. Choosing another later replaces it; nothing is deleted.
+   * Keeps one variation in the project (D-EC-0906, changed by EC-011 D-EC-1101): it is marked kept on
+   * the run, recorded on the redesign as the latest kept, and added to the project's version
+   * timeline as the current version. Keeping another adds another version; nothing is replaced.
    */
   async save(actor: UserActor, runId: string, fileId: string): Promise<RoomRedesign> {
     await this.features.assertOn('ai_redesign');
@@ -162,7 +166,18 @@ export class RoomRedesignService {
         UPDATE room_redesigns SET saved_file_id = ${fileId}, saved_at = now()
          WHERE run_id = ${runId} AND user_id = ${actor.userId}`;
       await tx`UPDATE ai_run_outputs SET kept = true WHERE id = ${output.id}`;
-      await tx`UPDATE design_projects SET updated_at = now() WHERE id = ${row.project_id}`;
+      const source = await this.versions.byFile(tx, row.project_id, row.source_file_id);
+      await this.versions.add(tx, {
+        projectId: row.project_id,
+        userId: actor.userId,
+        kind: 'ai_redesign',
+        fileId,
+        originalFileId: source?.original_file_id ?? (await this.rootPhoto(tx, runId)),
+        madeWithAi: true,
+        runId,
+        sourceVersionId: source?.id ?? null,
+        makeCurrent: true,
+      });
     });
     return this.get(actor, runId);
   }
@@ -205,6 +220,23 @@ export class RoomRedesignService {
       RETURNING run_id`;
     // A replayed run already has its redesign row (and project); a project made for it goes.
     if (inserted.length === 0 && project.created) await this.dropProject(project.id);
+    // EC-011: the person's own photo is kept as the first version (D-EC-1101).
+    if (inserted.length > 0 && !input.parentRunId) {
+      const photo = input.inputFileIds[0]!;
+      await this.db.sql.begin((tx) =>
+        this.versions.add(tx, {
+          projectId: project.id,
+          userId: actor.userId,
+          kind: 'original',
+          fileId: photo,
+          originalFileId: photo,
+          madeWithAi: false,
+          runId: null,
+          sourceVersionId: null,
+          ifNoCurrent: true,
+        }),
+      );
+    }
     return {
       redesign: await this.toRedesign(actor, await this.row(actor.userId, created.runId)),
       replayed: created.replayed,
@@ -215,7 +247,22 @@ export class RoomRedesignService {
     await this.db.sql`
       DELETE FROM design_projects p WHERE p.id = ${id}
          AND NOT EXISTS (SELECT 1 FROM room_redesigns r WHERE r.project_id = p.id)
-         AND NOT EXISTS (SELECT 1 FROM design_versions v WHERE v.project_id = p.id)`;
+         AND NOT EXISTS (SELECT 1 FROM design_versions v WHERE v.project_id = p.id)
+         AND NOT EXISTS (SELECT 1 FROM redesign_versions v WHERE v.project_id = p.id)`;
+  }
+
+  /** The person's photo a redesign chain started from: the first redesign's edited photo. */
+  private async rootPhoto(tx: TransactionSql, runId: string): Promise<string> {
+    const [root] = await tx<{ source_file_id: string }[]>`
+      WITH RECURSIVE chain AS (
+        SELECT a.id, a.parent_run_id, 0 AS depth FROM ai_runs a WHERE a.id = ${runId}
+        UNION ALL
+        SELECT a.id, a.parent_run_id, c.depth + 1 FROM ai_runs a JOIN chain c ON a.id = c.parent_run_id
+         WHERE c.depth < 50
+      )
+      SELECT r.source_file_id FROM chain c JOIN room_redesigns r ON r.run_id = c.id
+       ORDER BY c.depth DESC LIMIT 1`;
+    return root!.source_file_id;
   }
 
   /** The member's saved room: main view first, then the other views (EC-008, D-EC-0807). */

@@ -442,7 +442,7 @@ describe('InterpretResult', () => {
   });
 });
 
-describe('PlanInterpretRequest and PlanInterpretResponse (BF-110, 0.95.0)', () => {
+describe('PlanInterpretRequest and PlanInterpretResponse (BF-110, 0.96.0)', () => {
   const context = {
     project_id: null,
     requirements: empty,

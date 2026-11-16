@@ -1575,7 +1575,7 @@ export const M13_DESIGN_TABLES = ['design_projects', 'design_versions'] as const
 export const M17_DESIGN_ASSISTANT_TABLES = ['design_assistant_sessions'] as const;
 /** 0039 home plans (Plan Studio PS-1, D-PS-15). */
 export const M20_HOME_PLAN_TABLES = ['home_plans', 'home_plan_versions'] as const;
-/** 0047 home projects (BF-081 / DS-009); declared before `homePlans`. */
+/** 0048 home projects (BF-081 / DS-009); declared before `homePlans`. */
 export const M26_HOME_PROJECT_TABLES = ['home_projects'] as const;
 /** 0043 plan exports (DS-063, D-DS-252); declared after `homePlanVersions`. */
 export const M22_PLAN_EXPORT_TABLES = ['plan_exports'] as const;
@@ -1625,6 +1625,11 @@ export const designProjects = pgTable('design_projects', {
   createdAt: tstz('created_at').notNull().defaultNow(),
   updatedAt: tstz('updated_at').notNull().defaultNow(),
   deletedAt: tstz('deleted_at'),
+  /** EC-011 (0047): the redesign version the person is working on. */
+  currentRedesignVersionId: uuid('current_redesign_version_id').references(
+    (): AnyPgColumn => redesignVersions.id,
+    { onDelete: 'set null' },
+  ),
 });
 
 /** One saved scene graph with the server's validation report (migration 0026). */
@@ -1678,6 +1683,7 @@ export const M24_ROOM_PHOTO_TABLES = [
 
 /** EC-009 (0046): AI room redesigns tied to a design project and version. */
 export const M25_ROOM_REDESIGN_TABLES = ['room_redesigns'] as const;
+export const M26_REDESIGN_VERSION_TABLES = ['redesign_versions'] as const;
 
 export const ALL_TABLES = [
   ...M1_TABLES,
@@ -1713,6 +1719,7 @@ export const ALL_TABLES = [
   ...M23_INSPIRATION_TABLES,
   ...M24_ROOM_PHOTO_TABLES,
   ...M25_ROOM_REDESIGN_TABLES,
+  ...M26_REDESIGN_VERSION_TABLES,
 ] as const;
 
 // ---------------------------------------------------------------------------------------------
@@ -2142,7 +2149,7 @@ export const proDocuments = pgTable('pro_documents', {
 });
 
 /** A member's whole-home plan (migration 0039, D-PS-15); versions in `home_plan_versions`. */
-/** A member's home project, the list above plans (migration 0047, BF-081 / DS-009). */
+/** A member's home project, the list above plans (migration 0048, BF-081 / DS-009). */
 export const homeProjects = pgTable('home_projects', {
   id: uuid('id').primaryKey().defaultRandom(),
   ownerUserId: uuid('owner_user_id')
@@ -2163,11 +2170,11 @@ export const homePlans = pgTable('home_plans', {
   ownerUserId: uuid('owner_user_id')
     .notNull()
     .references(() => users.id, { onDelete: 'restrict' }),
-  /** BF-081 / DS-009 (0047): nullable in this release; every plan gets one through the API. */
+  /** BF-081 / DS-009 (0048): nullable in this release; every plan gets one through the API. */
   projectId: uuid('project_id').references(() => homeProjects.id, { onDelete: 'restrict' }),
   title: text('title').notNull(),
   currentVersion: integer('current_version').notNull().default(0),
-  /** BF-081 / DS-011 (0048): an alternative names the plan and version it was started from. */
+  /** BF-081 / DS-011 (0049): an alternative names the plan and version it was started from. */
   basedOnPlanId: uuid('based_on_plan_id').references((): AnyPgColumn => homePlans.id, {
     onDelete: 'set null',
   }),
@@ -2192,7 +2199,7 @@ export const homePlanVersions = pgTable('home_plan_versions', {
     .notNull()
     .references(() => users.id, { onDelete: 'restrict' }),
   createdAt: tstz('created_at').notNull().defaultNow(),
-  /** BF-081 / DS-011 (0048): a note, what made the version, and the version a restore came from. */
+  /** BF-081 / DS-011 (0049): a note, what made the version, and the version a restore came from. */
   note: text('note'),
   kind: text('kind').notNull().default('save'),
   restoredFrom: integer('restored_from'),
@@ -2429,4 +2436,31 @@ export const roomRedesigns = pgTable('room_redesigns', {
   savedFileId: uuid('saved_file_id').references(() => files.id, { onDelete: 'set null' }),
   savedAt: tstz('saved_at'),
   createdAt: tstz('created_at').notNull().defaultNow(),
+});
+
+/** EC-011 (0047): one image in a design project's redesign timeline; never overwritten. */
+export const redesignVersions = pgTable('redesign_versions', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  projectId: uuid('project_id')
+    .notNull()
+    .references(() => designProjects.id, { onDelete: 'cascade' }),
+  userId: uuid('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  number: integer('number').notNull(),
+  kind: text('kind').notNull(),
+  fileId: uuid('file_id')
+    .notNull()
+    .references(() => files.id, { onDelete: 'cascade' }),
+  originalFileId: uuid('original_file_id')
+    .notNull()
+    .references(() => files.id, { onDelete: 'cascade' }),
+  madeWithAi: boolean('made_with_ai').notNull(),
+  runId: uuid('run_id').references(() => aiRuns.id, { onDelete: 'set null' }),
+  sourceVersionId: uuid('source_version_id').references((): AnyPgColumn => redesignVersions.id, {
+    onDelete: 'set null',
+  }),
+  note: text('note'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  noteUpdatedAt: tstz('note_updated_at'),
 });

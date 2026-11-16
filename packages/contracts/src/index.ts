@@ -46,3 +46,4 @@ export * from './ecosystem-help';
 export * from './inspiration';
 export * from './room-photos';
 export * from './room-redesign';
+export * from './redesign-versions';

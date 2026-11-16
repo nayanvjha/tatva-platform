@@ -1,4 +1,4 @@
--- 0048 plan version notes and alternatives (BF-081 running DS-011). Versions say what made them
+-- 0049 plan version notes and alternatives (BF-081 running DS-011). Versions say what made them
 -- (`kind`), may carry a note, and a restore names the version it came from. An alternative is a
 -- sibling plan in the same project that names the plan and version it was started from.
 -- Forward-only and additive: defaults keep every existing row valid (`kind = 'save'`). Versions

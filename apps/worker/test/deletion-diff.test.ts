@@ -211,7 +211,7 @@ async function seedEverything(): Promise<void> {
   await sql`INSERT INTO design_assistant_sessions (project_id, user_id, brief)
             VALUES (${project!.id}, ${erased}, '{}'::jsonb)`;
   // PS-1 (0039): the person's home plans go whole, versions by cascade.
-  // BF-081 / DS-009 (0047): the person's home projects go after their plans.
+  // BF-081 / DS-009 (0048): the person's home projects go after their plans.
   const [homeProject] = await sql<{ id: string }[]>`
     INSERT INTO home_projects (owner_user_id, name, requirements) VALUES (${erased}, 'My flat', '{}'::jsonb)
     RETURNING id`;
@@ -233,6 +233,11 @@ async function seedEverything(): Promise<void> {
   // EC-009 (0046): a redesign goes with its project (and its run) by cascade.
   await sql`INSERT INTO room_redesigns (run_id, user_id, project_id, base_version, source_file_id, request)
             VALUES (${aiRun!.id}, ${erased}, ${project!.id}, 0, ${sheets!.id}, '{}'::jsonb)`;
+  // EC-011 (0047): a version goes with its project, and the project's pointer with it.
+  const [version] = await sql<{ id: string }[]>`
+    INSERT INTO redesign_versions (project_id, user_id, number, kind, file_id, original_file_id, made_with_ai)
+    VALUES (${project!.id}, ${erased}, 1, 'original', ${sheets!.id}, ${sheets!.id}, false) RETURNING id`;
+  await sql`UPDATE design_projects SET current_redesign_version_id = ${version!.id} WHERE id = ${project!.id}`;
   await sql`INSERT INTO ai_usage (user_id, capability, period_start) VALUES (${erased}, 'design_brief', current_date)`;
 
   await sql`INSERT INTO leads (kind, name, phone, email, message, consent_notice_id, converted_user_id)

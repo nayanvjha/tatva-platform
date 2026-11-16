@@ -1,4 +1,4 @@
--- 0047 home projects (BF-081 running DS-009, 32-AI-DESIGN-STUDIO IMPLEMENTATION-PROMPTS). A home
+-- 0048 home projects (BF-081 running DS-009, 32-AI-DESIGN-STUDIO IMPLEMENTATION-PROMPTS). A home
 -- project is the member's list above plans: a name, the saved brief, and (BF-081, D-BF-0812) the
 -- beginner's requirements and the conversation and locks of the design. Plans belong to one
 -- project. "Home project" is a third meaning of "project", separate from `design_projects` (room
