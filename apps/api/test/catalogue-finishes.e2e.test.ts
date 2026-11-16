@@ -249,6 +249,22 @@ describe('maps and licences (DS-033 task 4)', () => {
     await write('delete', `/${finishId}/maps/base_colour`).expect(404);
   });
 
+  it('writes one audit row with the staff reason for each finish write', async () => {
+    const rows = await h.db.sql<{ action: string; reason: string | null }[]>`
+      SELECT action, reason FROM audit_log
+       WHERE entity_type = 'catalogue_finish' AND entity_id = ${finishId}`;
+    const actions = new Set(rows.map((r) => r.action));
+    for (const a of [
+      'catalogue.finish_create',
+      'catalogue.finish_update',
+      'catalogue.finish_map_attach',
+      'catalogue.finish_map_detach',
+    ]) {
+      expect(actions.has(a)).toBe(true);
+    }
+    expect(rows.every((r) => typeof r.reason === 'string' && r.reason.length > 0)).toBe(true);
+  });
+
   it('members never reach the staff finish routes', async () => {
     const res = await request(server()).get(BASE).set(bearer(memberToken));
     expect([401, 403]).toContain(res.status);
