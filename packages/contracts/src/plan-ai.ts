@@ -413,6 +413,18 @@ export const PlanGenericFurnitureKey = z.enum([
 ]);
 export type PlanGenericFurnitureKey = z.infer<typeof PlanGenericFurnitureKey>;
 
+/**
+ * BF-092 / DS-035 (0.97.0, D-BF-0921): what `place_furniture` adds: a generic key (the BF-091
+ * calls still parse unchanged) or a catalogue variant by id. The engine resolves a catalogue id to
+ * its maker-confirmed size and refuses an unknown or demo-only id with a reason; a model never
+ * names a size.
+ */
+export const PlanFurnitureItemRef = z.union([
+  PlanGenericFurnitureKey,
+  z.object({ catalogue_id: z.uuid() }).strict(),
+]);
+export type PlanFurnitureItemRef = z.infer<typeof PlanFurnitureItemRef>;
+
 /** BF-091: a furniture category word as the plan stores it (`bed`, `sofa`, `wardrobe`). */
 const FurnitureCategoryWord = z.string().regex(/^[a-z][a-z0-9_]{0,39}$/);
 
@@ -612,7 +624,7 @@ export const PlanToolCall = z.discriminatedUnion('name', [
    * coordinate). `count` is how many the person said, quoted from their words ("two chairs").
    */
   tool('place_furniture', {
-    item: PlanGenericFurnitureKey,
+    item: PlanFurnitureItemRef,
     room: RoomRef,
     against: PlanDirection.optional(),
     turn: z.union([z.literal(0), z.literal(90), z.literal(180), z.literal(270)]).optional(),
@@ -636,7 +648,16 @@ export const PlanToolCall = z.discriminatedUnion('name', [
   /** BF-091: swap a piece for another generic piece in the same room (placed by the engine). */
   tool('replace_furniture', { piece: FurnitureRef, with: PlanGenericFurnitureKey }),
   /** BF-091 (D-BF-0910): a basic set of pieces for the room's type, placed one by one. */
-  tool('furnish_room', { room: RoomRef, style: z.enum(['minimal', 'standard']) }),
+  tool('furnish_room', {
+    room: RoomRef,
+    style: z.enum(['minimal', 'standard']),
+    /**
+     * BF-092 / DS-036 (0.97.0, D-BF-0926): `real` when the person chose "Use real products where
+     * you can" (verified products where one fits, generic pieces otherwise); absent or `generic`
+     * gives generic pieces only. Set by the screen's choice, never by a model.
+     */
+    products: z.enum(['real', 'generic']).optional(),
+  }),
 ]);
 export type PlanToolCall = z.infer<typeof PlanToolCall>;
 
