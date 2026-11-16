@@ -220,6 +220,25 @@ async function seedEverything(): Promise<void> {
     VALUES (${erased}, ${homeProject!.id}, 'My flat', 1) RETURNING id`;
   await sql`INSERT INTO home_plan_versions (plan_id, version, scene, findings, errors, warnings, status, created_by)
             VALUES (${plan!.id}, 1, '{}'::jsonb, '[]'::jsonb, 0, 0, 'user_edited', ${erased})`;
+  // BF-131 / DS-058 (0055): a quote linked to the person's plan, accepted; both go with the plan.
+  const [quote] = await sql<{ id: string }[]>`
+    INSERT INTO plan_quotes (plan_id, plan_version, pro_document_version, conversation_id,
+                             professional_id, professional_name_snapshot, title_snapshot,
+                             body_snapshot, totals_snapshot, snapshot_hash, linked_by_user_id)
+    VALUES (${plan!.id}, 1, 1, ${asHomeowner!.id}, ${otherPro}, 'Other Pro', 'Quote', '{}'::jsonb,
+            '{}'::jsonb, ${'a'.repeat(64)}, ${erased})
+    RETURNING id`;
+  await sql`INSERT INTO plan_quote_acceptances (quote_id, action, by_user_id, wording_version, snapshot_hash)
+            VALUES (${quote!.id}, 'accepted', ${erased}, 'qa-1', ${'a'.repeat(64)})`;
+  // And another member's copy of a quotation the person sent as a professional: kept, renamed.
+  const [otherPlan] = await sql<{ id: string }[]>`
+    INSERT INTO home_plans (owner_user_id, title, current_version) VALUES (${other}, 'Their flat', 1)
+    RETURNING id`;
+  await sql`INSERT INTO plan_quotes (plan_id, plan_version, pro_document_version, conversation_id,
+                                     professional_id, professional_name_snapshot, title_snapshot,
+                                     body_snapshot, totals_snapshot, snapshot_hash, linked_by_user_id)
+            VALUES (${otherPlan!.id}, 1, 1, ${asProfessional!.id}, ${myPro}, 'Erased Pro Name', 'Quote',
+                    '{}'::jsonb, '{}'::jsonb, ${'b'.repeat(64)}, ${other})`;
   // DS-063 (0043): the person's drawing sheet exports go, their PDF file marked deleted for J-15.
   const [sheets] = await sql<{ id: string }[]>`
     INSERT INTO files (owner_user_id, purpose, storage_key, mime, size_bytes, derivation)
@@ -305,5 +324,9 @@ describe('the deletion diff (D-TC-111)', () => {
     expect(leads).toEqual([{ name: null, phone: null, email: null, message: null, erased: true }]);
     // Other members' notifications no longer name the person.
     expect(await sql`SELECT 1 FROM notifications WHERE actor_user_id = ${erased}`).toHaveLength(0);
+    // BF-131 (D-DS-331): another member's copy of the person's quotation keeps no name.
+    expect(
+      await sql`SELECT professional_name_snapshot AS name FROM plan_quotes WHERE linked_by_user_id = ${other}`,
+    ).toEqual([{ name: 'Former Tatva professional' }]);
   });
 });
