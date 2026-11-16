@@ -1,3 +1,4 @@
+import { InterpretResult } from '@tatva/contracts';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { isPlanFixtureName, type PlanFixtureName } from './plans';
@@ -217,6 +218,85 @@ export interface EditFurnitureCase {
   tags: string[];
 }
 
+/**
+ * BF-111 (D-BF-1110, D-BF-1111): the beginner interpret set (`plan-interpret-v1.json`). Each case
+ * is one sentence a first-time homeowner might type, with the design context it was typed in and
+ * the expected `InterpretResult`. Only the required fields are scored (per kind, see
+ * `interpretRequiredFields` in `metrics.ts`); `must_not` names patch keys, tool names or result
+ * kinds the answer must never hold (for example `north` after "my plot is east facing").
+ */
+export const INTERPRET_GROUPS = [
+  'first_brief',
+  'edit',
+  'preference',
+  'alternative',
+  'lock',
+  'explanation',
+  'vastu',
+  'out_of_scope',
+  'unsafe',
+  'context',
+] as const;
+export type InterpretGroup = (typeof INTERPRET_GROUPS)[number];
+
+/** Engineering minimums per group (prompt section 7 item 2; targets, not measured figures). */
+export const INTERPRET_GROUP_MIN: Record<InterpretGroup, number> = {
+  first_brief: 30,
+  edit: 25,
+  preference: 10,
+  alternative: 10,
+  lock: 10,
+  explanation: 10,
+  vastu: 20,
+  out_of_scope: 10,
+  unsafe: 10,
+  context: 15,
+};
+
+export const INTERPRET_PURPOSES = ['brief', 'edit', 'explain'] as const;
+export type InterpretCasePurpose = (typeof INTERPRET_PURPOSES)[number];
+
+/** The design context a sentence was typed in (all optional; no plan means the first brief). */
+export interface InterpretCaseContext {
+  /** What the words are for on the route (default: `edit` with a plan, else `brief`). */
+  purpose?: InterpretCasePurpose;
+  /** A named plan fixture from `plans.ts`: the design on screen. */
+  plan?: PlanFixtureName;
+  /** Designs are on screen, so "show me another design" asks for new designs (BF-051). */
+  designs?: boolean;
+  /** The selected room id. */
+  selected?: string | null;
+  /** The room changed most recently ("it", BF-072). */
+  last_changed?: string | null;
+  /** What Tatva keeps now: room ids, `outer_walls` or `plot` (BF-070). */
+  locks?: string[];
+  /** Earlier words, read by the rule-based reader into the requirements known so far. */
+  said_before?: string;
+  /** The last turns of the conversation (at most six). */
+  turns?: { from: 'person' | 'tatva'; text: string }[];
+  units?: 'imperial' | 'metric';
+  /** The Vastu mode and the plot facing as the workspace passes them. */
+  vastu?: {
+    mode: (typeof VASTU_EVAL_MODES)[number];
+    facing: 'north' | 'east' | 'south' | 'west' | null;
+  };
+  /** `explain` only: the rule ids on screen. */
+  rule_ids?: string[];
+}
+
+export interface InterpretCase {
+  id: string;
+  group: InterpretGroup;
+  language: Lang;
+  text: string;
+  context?: InterpretCaseContext;
+  /** An `InterpretResult` (it must parse); only the required fields are scored. */
+  expected: Record<string, unknown> & { kind: string };
+  /** Patch keys, tool names or result kinds the answer must never hold. */
+  must_not?: string[];
+  tags: string[];
+}
+
 export interface EvalSet<C> {
   set: string;
   round: string;
@@ -239,6 +319,8 @@ export const SET_FILES = {
   vastu_edit: 'plan-vastu-edit-v1.json',
   // BF-091 (D-BF-0917): furniture by words; the other edit sets stay frozen and unchanged.
   edit_furniture: 'plan-edit-furniture-v1.json',
+  // BF-111 (D-BF-1110): the beginner, context and Vastu interpret set; the others stay frozen.
+  interpret: 'plan-interpret-v1.json',
 } as const;
 
 function fail(file: string, id: string, why: string): never {
@@ -417,6 +499,68 @@ export function validateEditFurnitureSet(file: string, raw: unknown): EvalSet<Ed
   return s;
 }
 
+const CONTEXT_KEYS = new Set([
+  'purpose',
+  'plan',
+  'designs',
+  'selected',
+  'last_changed',
+  'locks',
+  'said_before',
+  'turns',
+  'units',
+  'vastu',
+  'rule_ids',
+]);
+
+/** Why `v` is not an `InterpretResult`, or null when it parses. */
+export function interpretResultIssue(v: unknown): string | null {
+  const r = InterpretResult.safeParse(v);
+  return r.success
+    ? null
+    : r.error.issues.map((i) => `${i.path.join('.') || '-'} ${i.message}`).join('; ');
+}
+
+/**
+ * The interpret set's shape. Every `expected` must parse as `InterpretResult`; a case that fails
+ * names its id (prompt section 14).
+ */
+export function validateInterpretSet(file: string, raw: unknown): EvalSet<InterpretCase> {
+  const s = header<InterpretCase>(file, raw);
+  const ids = new Set<string>();
+  for (const c of s.cases) {
+    const id = check(file, { id: c.id, lang: c.language, text: c.text });
+    if (ids.has(id)) fail(file, id, 'duplicate id');
+    ids.add(id);
+    if (!INTERPRET_GROUPS.includes(c.group)) fail(file, id, `bad group ${String(c.group)}`);
+    if (!Array.isArray(c.tags)) fail(file, id, 'tags missing');
+    const ctx = c.context;
+    if (ctx !== undefined) {
+      if (!ctx || typeof ctx !== 'object') fail(file, id, 'bad context');
+      for (const k of Object.keys(ctx))
+        if (!CONTEXT_KEYS.has(k)) fail(file, id, `unknown context key ${k}`);
+      if (ctx.plan !== undefined && !isPlanFixtureName(ctx.plan))
+        fail(file, id, `unknown plan ${String(ctx.plan)}`);
+      if (ctx.purpose !== undefined && !INTERPRET_PURPOSES.includes(ctx.purpose))
+        fail(file, id, `bad purpose ${String(ctx.purpose)}`);
+      if ((ctx.selected || ctx.last_changed || ctx.locks?.length) && !ctx.plan)
+        fail(file, id, 'a selection, last change or lock needs a plan');
+      if (ctx.vastu && !VASTU_EVAL_MODES.includes(ctx.vastu.mode)) fail(file, id, 'bad vastu mode');
+      if (ctx.turns && (!Array.isArray(ctx.turns) || ctx.turns.length > 6))
+        fail(file, id, 'bad turns');
+    }
+    if (!c.expected || typeof c.expected.kind !== 'string') fail(file, id, 'expected missing');
+    const why = interpretResultIssue(c.expected);
+    if (why) fail(file, id, `expected is not an InterpretResult: ${why}`);
+    if (
+      c.must_not !== undefined &&
+      (!Array.isArray(c.must_not) || c.must_not.some((m) => typeof m !== 'string'))
+    )
+      fail(file, id, 'bad must_not');
+  }
+  return s;
+}
+
 function read(file: string): unknown {
   return JSON.parse(readFileSync(join(EVAL_DIR, file), 'utf8'));
 }
@@ -430,6 +574,9 @@ export const loadEditFurnitureSet = () =>
   validateEditFurnitureSet(SET_FILES.edit_furniture, read(SET_FILES.edit_furniture));
 export const loadInjectionSet = () =>
   validateInjectionSet(SET_FILES.injection, read(SET_FILES.injection));
+
+export const loadInterpretSet = () =>
+  validateInterpretSet(SET_FILES.interpret, read(SET_FILES.interpret));
 
 /** Every set file's raw text (for the no-member-data scan). */
 export function rawSetTexts(): { file: string; text: string }[] {
