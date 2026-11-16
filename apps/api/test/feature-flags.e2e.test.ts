@@ -88,10 +88,10 @@ describe('GET /app/features (EC-003)', () => {
     expect(f.room_upload?.state).toBe('on');
     expect(f.photo_analysis).toEqual({ state: 'on', missing: [] });
     // Not built stays off whatever an override says.
-    await overrides({ catalogue: true, ai_redesign: true });
+    await overrides({ catalogue: true, product_search: true });
     const g = await features();
     expect(g.catalogue?.state).toBe('off');
-    expect(g.ai_redesign?.state).toBe('off');
+    expect(g.product_search?.state).toBe('off');
   });
 });
 

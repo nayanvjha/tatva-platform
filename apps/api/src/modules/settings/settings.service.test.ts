@@ -33,8 +33,8 @@ describe('SettingsService flag overlay (EC-003, D-EC-01)', () => {
       });
       expect(await s.getOptional('ai.capabilities', anySchema)).toMatchObject({
         room_analysis: true,
-        // Not built: off whatever the environment.
-        room_redesign: false,
+        // Built in EC-009: on, like the others.
+        room_redesign: true,
         design_brief: true,
       });
       // A legal gate keeps its stored value on staging.
