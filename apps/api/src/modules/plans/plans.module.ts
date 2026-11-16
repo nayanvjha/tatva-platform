@@ -7,6 +7,8 @@ import { PlanBriefService } from './plan-brief.service';
 import { PlanExplainService } from './plan-explain.service';
 import { PlanExportsService } from './plan-exports.service';
 import { PlansController } from './plans.controller';
+import { PlanVersionsController } from './plan-versions.controller';
+import { PlanVersionsService } from './plan-versions.service';
 import { PlansService } from './plans.service';
 
 /**
@@ -19,9 +21,11 @@ import { PlansService } from './plans.service';
  */
 @Module({
   imports: [AiModule, HomeProjectsModule],
-  controllers: [PlansController],
+  // DS-011: versions first, so `GET /plans/compare` is matched before `GET /plans/:id`.
+  controllers: [PlanVersionsController, PlansController],
   providers: [
     PlansService,
+    PlanVersionsService,
     PlanAiService,
     PlanBriefService,
     PlanExportsService,

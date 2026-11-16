@@ -11,6 +11,7 @@ export * from './proposal';
 export * from './brief-draft';
 export * from './model';
 export * from './outputs';
+export * from './compare';
 export * from './boq';
 export * from './dxf';
 export * from './room-link';

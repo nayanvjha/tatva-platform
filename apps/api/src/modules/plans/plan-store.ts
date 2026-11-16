@@ -53,11 +53,15 @@ export async function insertVersionRow(
   version: number,
   ready: PreparedPlan,
   me: string,
+  /** DS-011 (0048): what made the version, an optional note, and a restore's source version. */
+  meta: { kind?: PlanVersionKind; note?: string | null; restoredFrom?: number | null } = {},
 ): Promise<void> {
   const errors = ready.findings.filter((f) => f.severity === 'error').length;
   const warnings = ready.findings.filter((f) => f.severity === 'warning').length;
   await tx.execute(sql`
-    INSERT INTO home_plan_versions (plan_id, version, scene, findings, errors, warnings, status, created_by)
+    INSERT INTO home_plan_versions
+      (plan_id, version, scene, findings, errors, warnings, status, created_by, kind, note, restored_from)
     VALUES (${id}, ${version}, ${JSON.stringify(ready.scene)}::jsonb, ${JSON.stringify(ready.findings)}::jsonb,
-            ${errors}, ${warnings}, ${ready.status}, ${me})`);
+            ${errors}, ${warnings}, ${ready.status}, ${me}, ${meta.kind ?? 'save'}, ${meta.note ?? null},
+            ${meta.restoredFrom ?? null})`);
 }

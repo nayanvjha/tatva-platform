@@ -124,7 +124,7 @@ export class HomeProjectsService {
   private async plans(runner: Runner, me: string, projectId: string): Promise<HomeProjectPlan[]> {
     const rows = (await runner.execute(sql`
       SELECT p.id, p.title, p.current_version, p.updated_at, p.project_id,
-             to_jsonb(p) ->> 'based_on_plan_id' AS based_on_plan_id,
+             p.based_on_plan_id,
              v.errors, v.warnings, v.status
         FROM home_plans p
         JOIN home_plan_versions v ON v.plan_id = p.id AND v.version = p.current_version
@@ -307,7 +307,7 @@ export class HomeProjectsService {
           VALUES (${me}, ${newId}, ${ready.scene.name}, 1) RETURNING id`)) as unknown as {
           id: string;
         }[];
-        await insertVersionRow(tx, row!.id, 1, ready, me);
+        await insertVersionRow(tx, row!.id, 1, ready, me, { kind: 'duplicate' });
       }
       await this.audit.write(tx, {
         actor: { actorType: 'user', actorId: me },

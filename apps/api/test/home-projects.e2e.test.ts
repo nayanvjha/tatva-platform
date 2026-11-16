@@ -289,3 +289,36 @@ describe('home projects', () => {
     await setWebSignin(h, false);
   });
 });
+
+describe('plans with the web session (DS-010)', () => {
+  it('PUT /plans/:id with the cookie needs the CSRF header, and with it behaves as bearer', async () => {
+    await setWebSignin(h, true);
+    const web = await webSignIn(h, '9741299999');
+    const created = PlanDetail.parse(
+      (await webWrite(h, web, 'post', '/api/v1/plans').send({ scene: room() }).expect(201)).body,
+    );
+    await request(server())
+      .put(`/api/v1/plans/${created.id}`)
+      .set('Cookie', web.cookie)
+      .set('Origin', WEB_ORIGIN)
+      .send({ base_version: 1, scene: room('Edited') })
+      .expect(403);
+    const saved = PlanDetail.parse(
+      (
+        await webWrite(h, web, 'put', `/api/v1/plans/${created.id}`)
+          .send({ base_version: 1, scene: room('Edited') })
+          .expect(200)
+      ).body,
+    );
+    expect(saved.current_version).toBe(2);
+    await webWrite(h, web, 'put', `/api/v1/plans/${created.id}`)
+      .send({ base_version: 1, scene: room('Stale') })
+      .expect(409);
+    const got = await request(server())
+      .get(`/api/v1/plans/${created.id}`)
+      .set('Cookie', web.cookie)
+      .expect(200);
+    expect(got.body.current_version).toBe(2);
+    await setWebSignin(h, false);
+  });
+});

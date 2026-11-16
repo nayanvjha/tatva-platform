@@ -272,7 +272,10 @@ export class PlansService {
       // Reviews are the server's: carried from the stored plan, never from the client.
       const stored = PlansService.readStored(row.id, row.scene);
       const ready = PlansService.prepare(body.scene, version, stored.reviews);
-      await PlansService.insertVersionRow(tx, id, version, ready, me);
+      await PlansService.insertVersionRow(tx, id, version, ready, me, {
+        kind: body.kind ?? 'save',
+        note: body.note ?? null,
+      });
       await tx.execute(sql`
         UPDATE home_plans SET current_version = ${version}, title = ${ready.scene.name} WHERE id = ${id}`);
       return this.toDetail(await this.owned(tx, me, id));

@@ -2163,6 +2163,11 @@ export const homePlans = pgTable('home_plans', {
   projectId: uuid('project_id').references(() => homeProjects.id, { onDelete: 'restrict' }),
   title: text('title').notNull(),
   currentVersion: integer('current_version').notNull().default(0),
+  /** BF-081 / DS-011 (0048): an alternative names the plan and version it was started from. */
+  basedOnPlanId: uuid('based_on_plan_id').references((): AnyPgColumn => homePlans.id, {
+    onDelete: 'set null',
+  }),
+  basedOnVersion: integer('based_on_version'),
   createdAt: tstz('created_at').notNull().defaultNow(),
   updatedAt: tstz('updated_at').notNull().defaultNow(),
   deletedAt: tstz('deleted_at'),
@@ -2183,6 +2188,10 @@ export const homePlanVersions = pgTable('home_plan_versions', {
     .notNull()
     .references(() => users.id, { onDelete: 'restrict' }),
   createdAt: tstz('created_at').notNull().defaultNow(),
+  /** BF-081 / DS-011 (0048): a note, what made the version, and the version a restore came from. */
+  note: text('note'),
+  kind: text('kind').notNull().default('save'),
+  restoredFrom: integer('restored_from'),
 });
 
 /** Drawing sheets made on the server by J-39 (migration 0043, DS-063, D-DS-252). */
