@@ -16,6 +16,9 @@ import {
 } from '@tatva/contracts';
 import {
   boqCsv,
+  catalogueVariantRefs,
+  upgradePlan,
+  type VerifiedSize,
   currentStatus,
   generateHome,
   isMultiFloorBrief,
@@ -36,6 +39,7 @@ import { SettingsService } from '../settings/settings.service';
 import { planEngineDefault } from './plan-engine-default';
 import { insertVersionRow, preparePlan, readStoredPlan } from './plan-store';
 import { HomeProjectsService } from '../home-projects/home-projects.service';
+import { CatalogueService } from '../catalogue/catalogue.service';
 
 interface PlanRow {
   id: string;
@@ -79,6 +83,7 @@ export class PlansService {
     private readonly settings: SettingsService,
     @Inject(ENV) private readonly env: Env,
     private readonly projects: HomeProjectsService,
+    private readonly catalogue: CatalogueService,
   ) {}
 
   private get db() {
@@ -97,6 +102,17 @@ export class PlansService {
 
   /** The trust step: what is stored is the server's reading of the plan (`plan-store.ts`). */
   static prepare = preparePlan;
+
+  /**
+   * DS-035 task 6 (BF-092): the catalogue variants a client's scene names with a maker's size,
+   * as the catalogue confirms them today (read whatever the catalogue switch says, so a size is
+   * never trusted because the switch is off).
+   */
+  private async verified(scene: CreatePlan['scene']): Promise<Map<string, VerifiedSize>> {
+    const refs = catalogueVariantRefs(upgradePlan(scene));
+    const rows = await this.catalogue.verifiedVariants(refs);
+    return new Map(rows.map((r) => [r.id, r]));
+  }
 
   private async owned(runner: Runner, me: string, id: string, lock = false): Promise<PlanRow> {
     const rows = (await runner.execute(sql`
@@ -236,7 +252,7 @@ export class PlansService {
       if (Number(count?.n ?? 0) >= limits.plans_per_user) {
         throw new ApiError('DESIGN_LIMIT_REACHED', { limit: limits.plans_per_user });
       }
-      const ready = PlansService.prepare(body.scene, 1, []);
+      const ready = PlansService.prepare(body.scene, 1, [], await this.verified(body.scene));
       // DS-009: a plan lives in a project; without one, a project named after the plan is made in
       // the same transaction (PS-1 clients and tests keep working).
       let projectId = body.project_id;
@@ -271,7 +287,12 @@ export class PlansService {
       const version = row.current_version + 1;
       // Reviews are the server's: carried from the stored plan, never from the client.
       const stored = PlansService.readStored(row.id, row.scene);
-      const ready = PlansService.prepare(body.scene, version, stored.reviews);
+      const ready = PlansService.prepare(
+        body.scene,
+        version,
+        stored.reviews,
+        await this.verified(body.scene),
+      );
       await PlansService.insertVersionRow(tx, id, version, ready, me, {
         kind: body.kind ?? 'save',
         note: body.note ?? null,

@@ -81,8 +81,15 @@ describe('BF-090 furniture picker', () => {
     expect(text()).toContain('Add furniture to Bedroom 1');
     expect(text()).toContain(FURNITURE_COPY.note);
     const groups = [...host!.querySelectorAll('section')].map((s) => s.getAttribute('aria-label'));
-    expect(groups).toEqual(['For this room', 'Other pieces']);
-    const first = host!.querySelectorAll('section')[0]!;
+    // BF-092: the generic groups sit inside "Generic pieces", then "Real products" and the own item.
+    expect(groups).toEqual([
+      'Generic pieces',
+      'For this room',
+      'Other pieces',
+      'Real products',
+      'Your own item',
+    ]);
+    const first = host!.querySelectorAll('section')[1]!;
     expect(first.textContent).toContain('King-size bed');
     expect(first.textContent).not.toContain('Three-seat sofa');
     const items = host!.querySelectorAll('[data-testid^="furniture-item-"]');

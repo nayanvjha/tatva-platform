@@ -207,6 +207,11 @@ export const ERROR_STATUS = {
   // DS-063 drawing sheets (D-DS-254): the asked plan version is not stored, or a named level is not in it.
   PLAN_VERSION_NOT_FOUND: 409,
   PLAN_LEVEL_NOT_FOUND: 422,
+  // DS-032 and DS-033 run by BF-092: a real catalogue import with any bad row (`details.rows`), a
+  // finish slug already used, and a texture map refused by its licence (`details.reason`).
+  CATALOGUE_IMPORT_INVALID: 422,
+  FINISH_SLUG_TAKEN: 409,
+  FINISH_MAP_LICENCE_REFUSED: 409,
 } as const;
 
 export type ErrorCode = keyof typeof ERROR_STATUS;

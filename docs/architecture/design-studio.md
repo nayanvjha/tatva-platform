@@ -765,6 +765,61 @@ Behind the same switches as the option cards (`PLAN_STUDIO_SIMPLE=on`); nothing 
 
 **Test hook.** The BF-100 hook gains `view(name)`: each compare view registers as "A", "B" (its design letter) and `window.__plan3d.view(name).camera()` reads that view; the top-level `camera()` is the newest view's. Still only when `APP_ENV=test`, frozen, removed on close.
 
+## 2.8s Four kinds of furniture item, and the catalogue (BF-092, running DS-032 to DS-036)
+
+SD-06 is DECIDED as option C and SD-07 as option A (delegated, 16 Nov 2026). DS-040 did not run: DS-038 has no record.
+
+**Four kinds, kept apart (D-BF-0922).** Every furniture item on screen and in the plan file is exactly one of three built kinds, each with one badge (`plan/furniture/kinds.ts`, `furnitureKind`, `furnitureBadge`):
+
+| Kind | In the plan | Badge |
+|---|---|---|
+| Generic piece (BF-090), and any demo template | `item.kind` `generic` or `demo_template` | "Generic, not a real product" |
+| Verified product | `item.kind` `catalogue`, `size.source` `catalogue_listed` (a DS-032 variant with `manufacturer_confirmed`) | "Verified product" |
+| The person's own item | `item.kind` `own` (contracts 0.97.0), or any size with `size.source` `user` or `site_verified` | "Your own item" |
+
+The fourth kind, "AI concept, not a real product", is not built: it needs SD-25, OD-02, OD-03 and OD-08. The badge shows in the picker, the piece panel, the change preview, each piece's accessible name ("..., verified product, ...") and the quantities line ("Panel bed (Verified product)").
+
+**One placement path (D-BF-0921).** `add_furniture` takes exactly one of a generic `key`, a verified `catalogue` entry or an `own` item; `placeFurniture` (the longest free wall first) places all three, and the `PL-FURN-01` to `PL-FURN-04` checks run on every kind. `plan/furniture/catalogue.ts` only turns a catalogue variant into a size and a record; it holds no placement code. `place_furniture.item` takes a generic key or `{ catalogue_id }`; the engine resolves the id among the verified products the screen read and refuses an unknown or demo-only id with a reason. Old calls with a generic key parse unchanged. Moving or replacing a catalogue piece by words is refused for now ("Tatva can change only generic pieces by words"); the piece panel's buttons move and turn it.
+
+**Server trust.** On every `POST /plans` and `PUT /plans/:id` the plans service reads the variants a scene names with a maker's size (`CatalogueService.verifiedVariants`) and `trustCatalogueSizes` stores any size the catalogue does not confirm today (forged id, edited size, retired product, paused maker) as `user` with "Not confirmed by the catalogue".
+
+**Catalogue (DS-032, migration 0050, seed 044).** Lists: makers, products, variants (whole millimetres, `size_provenance` with a CHECK that a maker's size has an evidence reference), finishes, variant finishes, prices (append-only, integer paise, city, date, source, type `mrp`, `list` or `retailer_advertised`; no `quote`), availability by city, import runs. The room designer's 17 demo items and 15 demo materials are `tatva-demo` rows with their ids kept; `GET /design/library` is unchanged. Staff import a products or prices CSV in the console (`/studio/catalogue/import`): a dry run lists every bad row with row and column; a real run is all or nothing with one audit row. Member reads `GET /catalogue/products`, `GET /catalogue/products/:id`, `GET /catalogue/finishes` are sign-in optional, behind `features.plan_catalogue` (off), and never carry a price (D-BF-0920; `tatva_app` has no grant on `catalogue_prices`).
+
+**Finishes (DS-033, migration 0051).** Finish surfaces, tile size, roughness, metalness, sheen; texture maps as their own list under a licence, refused when the licence has ended, not started, is hotlink-only or forbids display or commercial use; a map whose licence ends is hidden from members at once. `finishById` resolves every room designer and plan id. Simple mode offers "Floor" and "Walls" with at most eight named swatches each (D-BF-0923); the licence stays in the staff console. 3D shows each room's own floor colour.
+
+**Screens (DS-034, DS-036).** The furniture picker shows "Generic pieces", then "Real products" (filters: kind and "Fits this room" only; no price filter before SD-12; hidden with "No real products yet. Generic pieces are shown instead." when there is none, or "Real products could not be loaded. Generic pieces still work." when the read fails), then "Your own item" (name, kind and size in centimetres), then the furnish choice "Use real products where you can" or "Use generic pieces only" (kept on this device; default generic). `furnish_room` with `products: 'real'` tries verified products first in a fixed order (by catalogue id) and lists every slot that got a generic piece instead (D-BF-0926). In 3D a verified product is a box of its true size labelled "No 3D model yet".
+
+```
+staff CSV --> POST /admin/studio/catalogue/import (dry run, then all or nothing)
+                 |
+                 v
+           catalogue lists (0050, 0051) --- prices: staff only before SD-12
+                 |
+     GET /catalogue/products?verified=true (no price)
+                 v
+   picker "Real products" / words { catalogue_id } / furnish_room products real
+                 |
+                 v
+   add_furniture (one command) --> placeFurniture --> plan file --> PUT /plans
+                                                               (server re-checks maker sizes)
+```
+
+## 2.8u Honest estimates (BF-130)
+
+"How much will my house cost?" now has an honest answer in Simple mode, with no money in it. SD-12 is decided as B (delegated, 16 Nov 2026): staff enter dated rate cards later and homeowners see no rupee figure until then. Rupee ranges belong to BF-131 (DS-058), which adds its own `plan/estimate.ts`; this view lives in `plan/estimate-view.ts` so the two never clash.
+
+**Engine** (`packages/design/src/plan/estimate-view.ts`, pure). `estimateView(scene, requirements, opts)` reads DS-056's `planBoq` once (no second count) and returns `building`, `interior` and `about` (facts), the rooms that could not be measured (DS-056's reason; the rest still shows), the budget assumption, the four figure labels, notes and units, plus the BOQ itself for the download. One table, `ESTIMATE_TRADE_OF`, places every `BoqCategory` (D-BF-1300): building work is walls and masonry, doors, windows, ventilators, flooring, skirting, wall finish and ceiling; interior work is furniture and, once plans hold them, electrical points (today a note); areas and the door and window schedule are "About your home". A test fails if a category is missing. Every line keeps its quantity, unit and the DS-056 caution, and is labelled "Rule-calculated quantity". Nothing in the view reads a price field, so a plan file cannot put money on screen.
+
+**Budget choice** (D-BF-1301). Three choices on the existing five-value `BudgetBand`, no contract change: Budget-friendly is `essential`, Balanced is `comfort`, Premium is `premium`; a stored `luxury` reads as Premium and `unknown` as "Not chosen yet". The line reads "Your budget choice: {choice}. Your choice, used later for estimates." with "Change". The choice is read from the plan's requirements, else its brief. A change writes the requirements (`draft-store.ts` `writePlanRequirements`, source `answered` with the choice's label); a plan with no requirements keeps the choice for the visit only (D-BF-1305).
+
+**Four labels** (D-BF-1303, `03` section 10): Rule-calculated quantity (available now), Indicative estimate (after rate data is approved), Vendor-confirmed price (after products and partners are set up), Professional quotation (from your architect or contractor). The word "price" shows only inside "Vendor-confirmed price".
+
+**The cost question** (D-BF-1302). `isCostQuestion` and `costAnswer` read "how much will it cost", "what is the cost", "cost estimate", "What will it take to build?", "budget kitna lagega", "kitna kharcha hoga" and Hindi forms ("कितना खर्चा होगा", "खर्च कितना"). `InterpretResult` already had an `answer` outcome, so no contract change: the answer carries `sources: ['plan_boq']` (`ESTIMATE_ANSWER_SOURCE`) and the reply "Here is what Tatva can measure today. Rupee estimates arrive once rate data is approved." Because it rests on a source, the conversation labels it "From Tatva's rule table". "A more affordable option" and "kam kharche wala" stay BF-051's regenerate. `SimpleWorkspace` reads the cost question before any other reader (the model path included) and opens the view.
+
+**Screen** (`PS/EstimateView.tsx`, D-BF-1304). Opened from the Project menu (and the phone Menu), from a "What will it take to build?" chip in the conversation, and from the cost question. Title "What it takes to build your home"; the top line "Rupee estimates arrive once rate data is approved"; sections "Building work", "Interior work" ("No furniture placed yet." when empty), "About your home", "What these words mean". An empty plan shows "Make or open a design first." Laptop: a wide dialog over the plan with tables that have headers. Phone: the dialog is a full-height sheet (`Modal` `sheet`) and the tables are lists. "Download quantities" gives the DS-056 CSV and "Quantities sheet to print" the DS-056 print sheet (no new format; a failure says "The file could not be made. Try again."). "See a smaller design" runs BF-051's regenerate with `lower_cost`. Units follow the person. Advanced `BoqView` is unchanged, including its line about prices. No `plan_estimate_opened` event: the web has no `plan_*` event helper (`records/SKIPPED.md`).
+
+**No money test.** `estimate-view.test.ts` and `estimate-view.test.tsx` scan the engine file, the component file, the view's strings and every rendered text node with `MONEY_RE` (rebuilt from `packages/ai/src/hooks.ts`, which neither package depends on) plus the rupee sign, "Rs" and a digit, "INR", "lakh", "crore" and "per sq". Decisions D-BF-1300 to D-BF-1305.
+
 ## 2.8 Switches
 
 | Switch | Where | Default |

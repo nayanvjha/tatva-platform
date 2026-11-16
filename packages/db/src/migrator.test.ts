@@ -91,6 +91,8 @@ describe('migrations', () => {
       '0047',
       '0048',
       '0049',
+      '0050',
+      '0051',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
@@ -153,7 +155,8 @@ describe('seeds', () => {
     // EC-003 adds `features.flags` (seed 039); EC-007 adds `ideas.trending` (seed 040).
     // BF-081 adds `features.web_member_signin` (seed 042, DS-008) and `limits.home_projects`
     // (seed 043, DS-009); seed 042's `limits.rate` key merges into an existing key.
-    expect(settingsCount?.n).toBe(85);
+    // BF-092 adds `features.plan_catalogue` and `limits.catalogue_import` (seed 044, DS-032).
+    expect(settingsCount?.n).toBe(87);
     expect(noticeCount?.n).toBe(3);
     const [categories] = await temp.sql<{ active: number; total: number }[]>`
       SELECT count(*) FILTER (WHERE status = 'active')::int AS active, count(*)::int AS total FROM categories`;
