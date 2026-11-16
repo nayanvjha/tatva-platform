@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { SUMMARY_COPY } from './copy';
 import { pdfText } from './pdf-text';
 import { packSummary, summaryText } from './summary';
-import { printableText, summaryPdf, wrapText } from './summary-pdf';
+import { printableText, scriptRuns, summaryPdf, wrapText } from './summary-pdf';
 import { MONEY, onePlan, someRequirements, threePlan } from './test-plans';
 
 const DATE = '16 November 2026';
@@ -136,9 +136,56 @@ describe('summaryPdf', () => {
     expect(text).toContain('?? Sharma home');
     expect(text.replace(/\s+/g, ' ')).toContain('Home plan summary');
   });
+
+  it('BF-196: prints Hindi room names in Noto Sans Devanagari, next to Plex', async () => {
+    const base = onePlan('Sharma ghar');
+    const hindi = ['बैठक कक्ष', 'रसोई'];
+    const plan = {
+      ...base,
+      rooms: base.rooms.map((r, i) => ({ ...r, name: hindi[i] ?? r.name })),
+    };
+    const s = packSummary({ plan, requirements: null, units: 'metric', date: DATE });
+    const pdf = await summaryPdf(s, {
+      regular: fontFile('pack/IBMPlexSans-400.ttf'),
+      medium: fontFile('pack/IBMPlexSans-500.ttf'),
+      devanagari: {
+        regular: fontFile('pack/NotoSansDevanagari-400.ttf'),
+        medium: fontFile('pack/NotoSansDevanagari-500.ttf'),
+      },
+    });
+    expect(pdf.replacedCharacters).toBe(false);
+    const text = await pdfText(pdf.bytes);
+    for (const name of hindi) expect(text).toContain(name);
+    expect(text).not.toContain('??');
+    expect(text.replace(/\s+/g, ' ')).toContain('Home plan summary');
+    const fonts = new TextDecoder('latin1').decode(pdf.bytes);
+    expect(fonts).toMatch(/NotoSansDevanagari/);
+    expect(fonts).toMatch(/IBMPlexSans/);
+  });
+
+  it('BF-196: without the Devanagari fonts, Hindi still prints "?" and the pack is made', async () => {
+    const plan = onePlan('रसोई Sharma');
+    const s = packSummary({ plan, requirements: null, units: 'metric', date: DATE });
+    const pdf = await summaryPdf(s, {
+      regular: fontFile('pack/IBMPlexSans-400.ttf'),
+      medium: fontFile('pack/IBMPlexSans-500.ttf'),
+      devanagari: null,
+    });
+    expect(pdf.replacedCharacters).toBe(true);
+    expect(await pdfText(pdf.bytes)).toContain('???? Sharma');
+  });
 });
 
 describe('text helpers', () => {
+  it('BF-196: splits a line into Devanagari and other runs, spaces staying with the run before', () => {
+    expect(scriptRuns('Room रसोई घर, 3 m')).toEqual([
+      { deva: false, text: 'Room ' },
+      { deva: true, text: 'रसोई घर' },
+      { deva: false, text: ', 3 m' },
+    ]);
+    expect(scriptRuns('')).toEqual([]);
+  });
+
   it('replaces unknown characters and wraps long lines', () => {
     expect(printableText('a\tbघ', new Set([97, 98, 32]))).toBe('a b?');
     const lines = wrapText('one two three four', 9, (s) => s.length);
