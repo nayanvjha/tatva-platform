@@ -1611,6 +1611,7 @@ export function Editor({
           requirements={requirements}
           units={personUnits}
           vastuEngine={vastuEngine}
+          sheets={account.sheets}
           onMore={() => {
             setDrawingsOpen(false);
             setExportOpen(true);
@@ -1624,6 +1625,8 @@ export function Editor({
         levelId={activeLevel}
         status={status}
         has3d={has3d}
+        // BF-160 (D-BF-1602): DS-063 sheets when signed in with the design saved to the account.
+        sheets={account.sheets}
         // BF-060: in the simple workspace the project entries are in the project menu instead.
         planId={simple ? undefined : planId}
         onOpenProject={simple ? undefined : onOpenProject}
