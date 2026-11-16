@@ -75,8 +75,9 @@ describe('feature flag registry (EC-003)', () => {
         expect(owners.get(backingPath(b)), backingPath(b)).toBeUndefined();
         owners.set(backingPath(b), f.id);
       }
-    // The 17 features.* switches 001 found and the 12 AI capabilities all have an owner.
-    expect([...owners.keys()].filter((k) => k.startsWith('features.')).length).toBe(17);
+    // The 17 features.* switches 001 found, EC-012 stage 3's `features.editor_2d` and the 12 AI
+    // capabilities all have an owner.
+    expect([...owners.keys()].filter((k) => k.startsWith('features.')).length).toBe(18);
     expect([...owners.keys()].filter((k) => k.startsWith('ai.capabilities')).length).toBe(12);
   });
 

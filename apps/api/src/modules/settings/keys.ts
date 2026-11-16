@@ -150,6 +150,8 @@ export const SETTING = {
   aiFeatures: { key: 'features.ai', schema: FeatureSwitchSetting },
   /** AI design slice (26-AI-DESIGN-PLATFORM, seed 019): room projects and the scene editor. */
   designFeatures: { key: 'features.design_studio', schema: FeatureSwitchSetting },
+  /** EC-012 stage 3 (seed 045): editing a room on the phone; off opens it to look at only. */
+  editor2dFeatures: { key: 'features.editor_2d', schema: FeatureSwitchSetting },
   designLimits: { key: 'limits.design', schema: DesignLimitsSetting },
   planFeatures: { key: 'features.plan_studio', schema: FeatureSwitchSetting },
   planLimits: { key: 'limits.plans', schema: PlanLimitsSetting },

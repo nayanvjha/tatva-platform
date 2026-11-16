@@ -157,7 +157,8 @@ describe('seeds', () => {
     // BF-081 adds `features.web_member_signin` (seed 042, DS-008) and `limits.home_projects`
     // (seed 043, DS-009); seed 042's `limits.rate` key merges into an existing key.
     // BF-092 adds `features.plan_catalogue` and `limits.catalogue_import` (seed 044, DS-032).
-    expect(settingsCount?.n).toBe(87);
+    // EC-012 stage 3 adds `features.editor_2d` (seed 045).
+    expect(settingsCount?.n).toBe(88);
     expect(noticeCount?.n).toBe(3);
     const [categories] = await temp.sql<{ active: number; total: number }[]>`
       SELECT count(*) FILTER (WHERE status = 'active')::int AS active, count(*)::int AS total FROM categories`;
