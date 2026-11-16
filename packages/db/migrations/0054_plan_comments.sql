@@ -1,4 +1,4 @@
--- 0053 plan comments (BF-140 running DS-060). The people on a plan (owner, editors, commenters) leave
+-- 0054 plan comments (BF-140 running DS-060). The people on a plan (owner, editors, commenters) leave
 -- comments pinned to an element (wall, opening, room, furniture), to a point on a level, or to the
 -- plan as a whole. A thread keeps the version it was made on and the element's centre, so it stays
 -- readable as an orphan when a later version removes the element (never deleted automatically).

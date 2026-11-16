@@ -20,6 +20,8 @@ import {
   type DesignSceneV2,
   type DesignVisibility,
   type SharedDesignV2,
+  PlanLinkForDesign,
+  PlanRoomLink,
 } from '@tatva/contracts';
 import { IdempotencyKeys } from '@tatva/core';
 import { upgradeScene } from '@tatva/design';
@@ -129,6 +131,20 @@ export const designApi = {
   },
   remove: (id: string) =>
     api.request(`/design/projects/${enc(id)}`, { method: 'DELETE', schema: NoContent }),
+  /** EC-012 stage 1 = DS-037: the home plan this room came from; 404 when it has none. */
+  planLink: (id: string) =>
+    api.request(`/design/projects/${enc(id)}/plan-link`, {
+      schema: PlanLinkForDesign,
+      screenId: 'DS-03',
+    }),
+  /** Marks the differences seen at these versions; changes neither the plan nor the room. */
+  reviewPlanLink: (planId: string, linkId: string, planVersion: number, designVersion: number) =>
+    api.request(`/plans/${enc(planId)}/room-links/${enc(linkId)}/reviewed`, {
+      method: 'POST',
+      body: { plan_version: planVersion, design_version: designVersion },
+      schema: PlanRoomLink,
+      screenId: 'DS-03',
+    }),
 };
 
 /** TB-10: `designApi.exportDesign` by its own name. */

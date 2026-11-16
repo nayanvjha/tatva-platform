@@ -1,13 +1,14 @@
 import { EXTRA_MESSAGE_KINDS, ErrorEnvelope, HEADER, type ErrorCode } from '@tatva/contracts';
 
+import { uuidV4 } from '@tatva/core';
+import type { ZodType } from 'zod';
+
 /**
  * The extra message kinds this app can draw. BF-140 added `plan` to the contract's list, but the
  * app has no plan card until DS-041, so it does not claim it: the server then sends the plain line
  * with a web link instead (D-TB-31).
  */
 export const APP_MESSAGE_KINDS = EXTRA_MESSAGE_KINDS.filter((k) => k !== 'plan');
-import { uuidV4 } from '@tatva/core';
-import type { ZodType } from 'zod';
 
 /** Design scene versions this build reads (TB-8, `x-tatva-scene-versions`). */
 export const SCENE_VERSIONS = '1,2';

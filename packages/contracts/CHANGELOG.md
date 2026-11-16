@@ -1191,7 +1191,24 @@ at merge. No existing response shape changes (D-FO-06).
   (`PlanFurnitureItemRef`; old calls parse unchanged); `furnish_room.products` (`real` or `generic`).
 - `plan.ts`: furniture `item.kind` adds `own` (the person's own item, a typed size).
 
-## 0.99.0 (16 November 2026, BF-140 sharing: DS-059 to DS-061; reserved, set at merge)
+## 0.98.0 (16 November 2026, EC-012 stage 1 = DS-037 plan room in the room designer; built as 0.95.0, took 0.98.0 at merge because BF-081, BF-110 and BF-092 took 0.95.0 to 0.97.0)
+
+- `plan-room-links.ts`: `PlanRoomLink`, `PlanRoomLinkList`, `PlanRoomLinkNote`, `CreateRoomLinkResult`,
+  `RoomLinkDifference`, `RoomLinkDifferences`, `ReviewRoomLink`, `PlanLinkForDesign`.
+- Error codes `ROOM_NOT_PROJECTABLE` (422) and `ROOM_ALREADY_LINKED` (409).
+- Path `GET /design/projects/{id}/plan-link` (the phone's read, so the strict project responses do
+  not change). The plan routes (`POST /plans/{id}/rooms/{roomId}/design-project`, `GET
+  /plans/{id}/room-links`, differences, reviewed, unlink) are not in the OpenAPI document, as no
+  `/plans` route is. Additive.
+
+## 0.99.0 (16 November 2026, BF-160 architect pack; reserved as 0.98.0, took 0.99.0 at merge because EC-012 took 0.98.0)
+
+- `events.ts`: client event `plan_pack_downloaded` (`level_count`, `has_sheets`, `file_count`;
+  counts and a flag only) for the "Download the pack for my architect" ZIP made in the browser
+  (D-BF-1606). Additive. No route changes, so the OpenAPI document is unchanged. Set at merge
+  (rule 3): if another Part merges first with 0.98.0, the next free minor is used.
+
+## 0.100.0 (16 November 2026, BF-140 sharing: DS-059 to DS-061; reserved as 0.99.0, took 0.100.0 at merge because EC-012 took 0.98.0 and BF-160 0.99.0)
 
 - `plan-share.ts` (new): `PlanRole`, `PlanMemberRole`, `PlanMemberStatus`, `PlanShareToken` (43
   characters), `PlanShareExpiry` (`7_days`, `30_days`, `never`) with `PLAN_SHARE_EXPIRY_DAYS`,
@@ -1217,10 +1234,3 @@ at merge. No existing response shape changes (D-FO-06).
   `report_created.target_type` and `report_decided.target_type` gain `plan_comment`
   (`report_created` schema version 3); `enquiry_created.origin` gains `studio_plan`.
 - Additive. The plans routes are not in the OpenAPI document.
-
-## 0.98.0 (16 November 2026, BF-160 architect pack; reserved by BF-130 and released to BF-160, set at merge)
-
-- `events.ts`: client event `plan_pack_downloaded` (`level_count`, `has_sheets`, `file_count`;
-  counts and a flag only) for the "Download the pack for my architect" ZIP made in the browser
-  (D-BF-1606). Additive. No route changes, so the OpenAPI document is unchanged. Set at merge
-  (rule 3): if another Part merges first with 0.98.0, the next free minor is used.

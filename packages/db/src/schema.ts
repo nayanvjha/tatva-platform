@@ -1044,7 +1044,7 @@ export const reportTarget = pgEnum('report_target', [
   'ai_output',
   // 0038 (TC-15, D-EV-01): a library design; it has no member author.
   'library_design',
-  // 0053 (BF-140 / DS-060): a comment on a plan the reporter can read.
+  // 0054 (BF-140 / DS-060): a comment on a plan the reporter can read.
   'plan_comment',
 ]);
 export const reportReason = pgEnum('report_reason', [
@@ -1069,7 +1069,7 @@ export const moderationTarget = pgEnum('moderation_target', [
   'ai_output',
   // 0038 (TC-15, D-EV-01).
   'library_design',
-  // 0053 (BF-140 / DS-060).
+  // 0054 (BF-140 / DS-060).
   'plan_comment',
 ]);
 export const moderationActionType = pgEnum('moderation_action_type', [
@@ -1583,7 +1583,7 @@ export const M20_HOME_PLAN_TABLES = ['home_plans', 'home_plan_versions'] as cons
 export const M26_HOME_PROJECT_TABLES = ['home_projects'] as const;
 /** 0043 plan exports (DS-063, D-DS-252); declared after `homePlanVersions`. */
 export const M22_PLAN_EXPORT_TABLES = ['plan_exports'] as const;
-/** 0052 plan sharing (BF-140 / DS-059) and 0053 plan comments (BF-140 / DS-060); declared after `planExports`. */
+/** 0053 plan sharing (BF-140 / DS-059) and 0054 plan comments (BF-140 / DS-060); declared after `planExports`. */
 export const M27_PLAN_SHARING_TABLES = [
   'plan_shares',
   'plan_members',
@@ -1708,6 +1708,8 @@ export const M27_CATALOGUE_TABLES = [
   'catalogue_availability',
   'catalogue_finish_maps',
 ] as const;
+/** EC-012 stage 1 = DS-037 (0052): a plan room opened in the room designer. */
+export const M28_PLAN_ROOM_LINK_TABLES = ['plan_room_links'] as const;
 
 export const ALL_TABLES = [
   ...M1_TABLES,
@@ -1745,6 +1747,7 @@ export const ALL_TABLES = [
   ...M25_ROOM_REDESIGN_TABLES,
   ...M26_REDESIGN_VERSION_TABLES,
   ...M27_CATALOGUE_TABLES,
+  ...M28_PLAN_ROOM_LINK_TABLES,
   ...M27_PLAN_SHARING_TABLES,
 ] as const;
 
@@ -2255,7 +2258,7 @@ export const planExports = pgTable('plan_exports', {
   updatedAt: tstz('updated_at').notNull().defaultNow(),
 });
 
-/** Plan shares (migration 0052, BF-140 / DS-059): a view-only link or a conversation share. */
+/** Plan shares (migration 0053, BF-140 / DS-059): a view-only link or a conversation share. */
 export const planShares = pgTable('plan_shares', {
   id: uuid('id').primaryKey().defaultRandom(),
   planId: uuid('plan_id')
@@ -2274,7 +2277,7 @@ export const planShares = pgTable('plan_shares', {
   revokedAt: tstz('revoked_at'),
 });
 
-/** Plan members (migration 0052, BF-140 / DS-059): an invitation by phone to a role. */
+/** Plan members (migration 0053, BF-140 / DS-059): an invitation by phone to a role. */
 export const planMembers = pgTable('plan_members', {
   id: uuid('id').primaryKey().defaultRandom(),
   planId: uuid('plan_id')
@@ -2293,7 +2296,7 @@ export const planMembers = pgTable('plan_members', {
   removedAt: tstz('removed_at'),
 });
 
-/** Plan comment threads (migration 0053, BF-140 / DS-060). */
+/** Plan comment threads (migration 0054, BF-140 / DS-060). */
 export const planThreads = pgTable('plan_threads', {
   id: uuid('id').primaryKey().defaultRandom(),
   planId: uuid('plan_id')
@@ -2313,7 +2316,7 @@ export const planThreads = pgTable('plan_threads', {
   lastActivityAt: tstz('last_activity_at').notNull().defaultNow(),
 });
 
-/** Plan comments (migration 0053, BF-140 / DS-060); `body` is null once removed. */
+/** Plan comments (migration 0054, BF-140 / DS-060); `body` is null once removed. */
 export const planComments = pgTable('plan_comments', {
   id: uuid('id').primaryKey().defaultRandom(),
   threadId: uuid('thread_id')
@@ -2331,7 +2334,7 @@ export const planComments = pgTable('plan_comments', {
   hiddenAt: tstz('hidden_at'),
 });
 
-/** Per person comment read state on a plan (migration 0053, BF-140 / DS-060). */
+/** Per person comment read state on a plan (migration 0054, BF-140 / DS-060). */
 export const planCommentReads = pgTable(
   'plan_comment_reads',
   {
@@ -2742,3 +2745,25 @@ export const catalogueFinishMaps = pgTable(
   },
   (t) => [primaryKey({ columns: [t.finishId, t.map] })],
 );
+
+/** EC-012 stage 1 = DS-037 (0052): a plan room opened in the room designer; nothing syncs. */
+export const planRoomLinks = pgTable('plan_room_links', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  ownerUserId: uuid('owner_user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'restrict' }),
+  planId: uuid('plan_id')
+    .notNull()
+    .references(() => homePlans.id, { onDelete: 'cascade' }),
+  planRoomId: text('plan_room_id').notNull(),
+  designProjectId: uuid('design_project_id')
+    .notNull()
+    .references(() => designProjects.id, { onDelete: 'cascade' }),
+  linkedPlanVersion: integer('linked_plan_version').notNull(),
+  linkedDesignVersion: integer('linked_design_version').notNull(),
+  reviewedPlanVersion: integer('reviewed_plan_version').notNull(),
+  reviewedDesignVersion: integer('reviewed_design_version').notNull(),
+  base: jsonb('base').notNull(),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+});

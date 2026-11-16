@@ -43,7 +43,7 @@ export const ReportTarget = z.enum([
    */
   'library_design',
   /**
-   * BF-140 / DS-060 (0053): a comment on a plan the reporter can read (owner or member). The author is
+   * BF-140 / DS-060 (0054): a comment on a plan the reporter can read (owner or member). The author is
    * the subject; reporters cannot report their own comment.
    */
   'plan_comment',

@@ -4,7 +4,7 @@ const isoInstant = z.iso.datetime({ offset: false });
 const elementId = z.string().min(1).max(80);
 
 /**
- * BF-140 running DS-060 (0.99.0): comments on a plan, for the people on it (owner, editors,
+ * BF-140 running DS-060 (0.100.0): comments on a plan, for the people on it (owner, editors,
  * commenters). Viewers and link holders neither read nor write them (D-DS row). Comment text is
  * written by people only: it is never sent to the rule-based reader, the AI gateway or any model,
  * never logged, and never put in an event or a notification.

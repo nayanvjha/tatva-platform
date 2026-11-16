@@ -1,4 +1,4 @@
--- 0052 plan sharing (BF-140 running DS-059, 32-AI-DESIGN-STUDIO IMPLEMENTATION-PROMPTS PHASE-16). A plan
+-- 0053 plan sharing (BF-140 running DS-059, 32-AI-DESIGN-STUDIO IMPLEMENTATION-PROMPTS PHASE-16). A plan
 -- owner shares a plan two ways: a view-only link (an unguessable token, only its sha256 hex kept,
 -- revocable, optional expiry) and an invitation by phone number to a role (editor, commenter, viewer).
 -- `plan_shares` follows `board_shares` (0015): a row per share, `revoked_at` keeps history, and kind

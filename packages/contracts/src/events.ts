@@ -303,7 +303,7 @@ export const CLIENT_EVENT_PROPS = {
   studio_profile_viewed: z.object({ profile_user_id: id, is_own: z.boolean() }).strict(),
   studio_foryou_opted_in: z.object({ opted_in: z.boolean() }).strict(),
   /**
-   * BF-160 (0.98.0, D-BF-1606, REVIEW): the "pack for my architect" ZIP was made and downloaded.
+   * BF-160 (0.99.0, D-BF-1606, REVIEW): the "pack for my architect" ZIP was made and downloaded.
    * A client event (the pack is made in the browser, signed in or not), named to sit with the
    * server's `plan_sheets_requested`. Counts and a flag only: no plan id, name or content.
    */

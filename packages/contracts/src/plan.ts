@@ -1285,7 +1285,7 @@ export const PlanDetail = z
     ladder: z.array(
       z.object({ step: PlanStatusStep, reached: z.boolean(), reason: z.string() }).strict(),
     ),
-    /** BF-140 / DS-059 (0.99.0): the caller's role on this plan (`plan-share.ts` `PlanRole`). */
+    /** BF-140 / DS-059 (0.100.0): the caller's role on this plan (`plan-share.ts` `PlanRole`). */
     my_role: z.enum(['owner', 'editor', 'commenter', 'viewer']).optional(),
   })
   .strict();

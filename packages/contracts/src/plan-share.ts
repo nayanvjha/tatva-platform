@@ -4,7 +4,7 @@ import { z } from './zod';
 const isoInstant = z.iso.datetime({ offset: false });
 
 /**
- * BF-140 running DS-059 (0.99.0): sharing a plan. A view-only link (an unguessable token, shown once,
+ * BF-140 running DS-059 (0.100.0): sharing a plan. A view-only link (an unguessable token, shown once,
  * only its sha256 kept, revocable, optional expiry) and invitations by phone number to a role. Plans
  * are shared, not home projects (D-DS row). Every route is behind `features.plan_studio` and accepts
  * the web session; the shared read (`GET /plans/shared/:token`) needs no sign-in.
