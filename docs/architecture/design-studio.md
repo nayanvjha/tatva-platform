@@ -687,6 +687,40 @@ Behind `PLAN_STUDIO_FURNITURE=on` for members (SD-28 is not decided); the engine
 
 **Screens.** The Simple workspace passes the switch and the last piece ("it") into the edit context. The preview (`ChangePreview`) shows the piece lines and the badge in `FurnishPreviewList`; a piece that does not fit is a held preview with the engine's reason and Apply off; a placement's undo toast reads "Added {label}." The reader label is unchanged. No new event (there is no web event client yet).
 
+## 2.8p Model path wiring on the fake adapter (BF-110)
+
+Every switch is off (MVP-D-003; SD-25 decided C, rule-based reader only in the MVP). This builds the second, switchable path so a real model can be switched on later (BF-112) without changing the screens; nothing member-facing turns a model on.
+
+```
+screen (conversation, describe step, assistant panel)
+   |  interpretFrom / readBriefFrom / askFrom   (apps/web/.../plan-studio/model-path.tsx)
+   v
+Interpreter (apps/web/src/lib/plan-interpreter.ts)
+   |-- local:  the screen's own rule-based reader          (every switch off: always this one)
+   |-- remote: POST /api/v1/plans/interpret, 10 s abort
+          |-- reader 'model' from the API  -> shown with "Suggested by Tatva AI. Check before applying"
+          |-- timeout, network error, 4xx, 5xx, malformed, or a server rule answer
+          |       -> the screen's own rule-based reader ("The usual reader answered this time." on timeout or error)
+          v
+     PlanInterpretService (apps/api/.../plans/plan-interpret.service.ts)
+          |-- injection: refusal at once, no model
+          |-- capability off (every seed): server rule reader, fallback switch_off
+          |-- PlanAiService.call (gateway, quota, PII, plan_* hook) on the fake adapter
+          v
+     plan-interpret.ts (pure): PlanBriefDraft -> requirements, PlanEditStep -> commands | question | refusal,
+                               explanation -> answer; anything else -> not_understood
+```
+
+**Choosing.** `chooseInterpreter(flags, status, purpose)` is remote only when `PLAN_STUDIO_MODEL_PATH=on` (read on the server by `page.tsx`, default off, never set on staging by BF-110), the person is signed in (`GET /plans/ai/status` answers 200), and that purpose's capability reads on. With the switch off no request is made at all. `PlanInterpretersProvider` (in `PlanStudio`) holds the choice; each screen builds its function from it, and with a local interpreter that function is the screen's existing rule-based function itself (`ruleInterpret`, `localReadBrief`, `localAsk`), so the rendered output is unchanged.
+
+**Route.** `POST /api/v1/plans/interpret` (D-BF-1100): member session, `features.plan_studio` (404 off), rate L-41. Body `PlanInterpretRequest` (`text` up to 1,000 characters, `purpose`, the `DesignContext` with no raw geometry, optional `rule_ids`); answer `PlanInterpretResponse` (`result: InterpretResult`, `reader`, `fallback` only for a rule answer: `switch_off`, `consent_required`, `limit_reached`, `timeout`, `error`). It reads and stores no plan. Contracts 0.94.0.
+
+**Checks on a model answer.** The server runs the existing `plan_*` hooks inside `PlanAiService.call`; a hook refusal is `not_understood`, never a guess. The browser checks every remote `commands` answer on its current plan with the engine (`buildPreview` in the Simple workspace, `planToolCommands` then `buildProposal` in the assistant panel) before anything is shown.
+
+**Time limits.** Browser 10 s (`MODEL_PATH_TIMEOUT_MS`, spec `07` section 8); the API keeps `PLAN_AI_CALL_TIMEOUT_MS` 20 s for every route (D-BF-1101). BF-112 aligns them.
+
+**Labels.** Driven only by `reader`: `rule` shows "Understood by Tatva's rule-based reader (not AI)", `model` shows "Suggested by Tatva AI. Check before applying" (`HONESTY_LABELS.model`, now also the assistant panel's and describe step's model note). A local answer is forced to `reader: 'rule'`, so it can never show the model label. The fallback line has no "AI" word (D-BF-1102).
+
 ## 2.8 Switches
 
 | Switch | Where | Default |
@@ -698,6 +732,7 @@ Behind `PLAN_STUDIO_FURNITURE=on` for members (SD-28 is not decided); the engine
 | `PLAN_GENERATOR_V2` environment variable (`on`, `off`, unset) | `apps/web/src/app/site/studio/plan/page.tsx` through `planGeneratorDefault` (`engine-default.ts`; the wizard's default engine; mirrors the setting, the web has no member sign-in) | unset: v2 when `APP_ENV` is `local`, `development` or `test`, v1 otherwise (staging unchanged); `off` is a kill switch to v1; any other value is unset with one server warning (BF-046, D-BF-0460) |
 | `PLAN_STUDIO_SIMPLE=on` environment variable | `apps/web/src/app/site/studio/plan/page.tsx` (offers Simple and Advanced editing, BF-011; the mode itself is a device setting); with it on, the home is "What would you like to build?" (BF-012) and its words open the conversation (BF-020), and with `PLAN_STUDIO=on` too, `apps/web/src/app/site/studio/plan/examples/page.tsx` shows the example homes | off (PS-1 editor and home) |
 
+| `PLAN_STUDIO_MODEL_PATH=on` environment variable | `apps/web/src/app/site/studio/plan/page.tsx` (the screens may ask `POST /plans/interpret` when the person is signed in and the capability is on, BF-110; a React context carries the choice) | off (MVP-D-003; never set on staging) |
 | `PLAN_STUDIO_FURNITURE=on` environment variable | `apps/web/src/app/site/studio/plan/page.tsx` (generic furniture: the picker, the room action, 2D outlines, 3D boxes and the piece panel, BF-090; furniture sentences in the conversation, BF-091; a React context carries it) | off (SD-28 open; off on staging) |
 | `PLAN_VASTU_ENGINE=v2` environment variable | `apps/web/src/app/site/studio/plan/page.tsx` (`planVastuEngine`; the editor's checks read the Vastu engine v2, BF-191) | v1 (today's four-quadrant findings) |
 | `PLAN_STUDIO_SIMPLE=on` environment variable | `apps/web/src/app/site/studio/plan/page.tsx` (offers Simple and Advanced editing, BF-011; the mode itself is a device setting); with it on, the home is "What would you like to build?" (BF-012), and with `PLAN_STUDIO=on` too, `apps/web/src/app/site/studio/plan/examples/page.tsx` shows the example homes | off (PS-1 editor and home) |
