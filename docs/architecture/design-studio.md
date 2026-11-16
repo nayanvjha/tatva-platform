@@ -917,6 +917,18 @@ SD-03 was decided as option A (Gurugram first, 16 Nov 2026). `CITY_RULE_SETS` no
 - **Rooms.** Room minimums stay Code 7.4 (the state rows); for a Gurugram plot the card says it is the state code that applies there (D-BF-1975).
 - **Version.** `SITE_RULES_VERSION` stays `site-rules-2026.11-v1` (D-BF-1974).
 
+## 2.8za Phone browsers (BF-150)
+
+**The beginner journey is supported on phone browsers.** SD-27 was decided as option A (delegated, 16 Nov 2026): laptop, tablet and phone web carry the full journey. Tested at 375 by 667, 390 by 844 and 412 by 915 with touch (Playwright projects `plan-phone-375`, `plan-phone-390`, `plan-phone-412`), and at 768 by 1024 and 1440 by 900 (`plan-beginner-768`, `plan-beginner-1440`), all on `e2e/plan-beginner-phone.spec.ts`: describe, answer, options, compare, choose, change in words with a preview, 3D, checks, saved. Every step: no sideways scroll, axe without serious or critical findings, and on a phone every field at 16 px or more. The founder's walks on the iPhone and the low-end Android phone are owed (`records/BF-150/walk-iphone.md`, `walk-android.md`).
+
+- **Viewport** (D-BF-1500). The Plan Studio page has its own `viewport` export (`viewportFit: 'cover'`, `interactiveWidget: 'resizes-content'`); the root layout is unchanged. The top bars, the Advanced bottom bar, the conversation sheet, the menu sheets, sheet dialogs and the undo toast pad themselves with `env(safe-area-inset-*)`, each with a fallback of 0, so laptops and tablets look as before.
+- **Keyboard** (D-BF-1500). `keyboard-inset.ts`: `keyboardInset(visualViewport, innerHeight)` (pure) and `useKeyboardInset` lift the conversation sheet above the on-screen keyboard where the browser shrinks only the visual viewport (Safari); Chrome on Android shrinks the page itself. The sheet never grows past the visible screen. No visual viewport: nothing is lifted.
+- **Long press** (D-BF-1502). In Simple a long press (`LONG_PRESS_MS`) on a room, door or window selects it while the finger is down, so its card opens in the sheet; on empty space it does nothing. The canvas turns off the iOS text menu (`-webkit-touch-callout`, `user-select` and `-webkit-user-select`); conversation text stays selectable.
+- **Sheet** (D-BF-1504). Peek, half and full by drag and by "Show more" and "Show less". A question with choices raises the sheet from peek to half. At peek the workspace's sheet is the handle, Tatva's last line and the input (no title or suggestions), so a 667 px tall phone keeps most of the screen for the plan. The phone zoom buttons are 44 px icons with their names for screen readers (D-BF-1509).
+- **Compare and 3D** (D-BF-1503, D-BF-1505). Under 768 px compare shows one option at a time with "Previous option" and "Next option". "See my home in 3D" fills the screen with "Back to plan"; if WebGL is missing or the renderer fails, the plan stays with "3D could not start on this phone. The plan shows everything."
+- **Advanced on a phone** (D-BF-1506). One line above Advanced's top bar: "Detailed drawing is easier on a laptop or tablet. You can still make small changes here." The View and Units switches meet the 24 px target size, and 44 px under a finger (D-BF-1507).
+- **Timing readout** (D-BF-1501). `?timing=1` shows a small panel (`TimingReadout.tsx`, `timing.ts`) with the time from "Make my designs" to the options, the time to apply a change, and the slowest frame while moving the plan. Simple switch only; in memory, nothing stored or sent. The budget is set from the founder's reading on the low-end Android phone; until then the laptop proxy figures under 4x CPU throttling are in `records/BF-150.md`, labelled "laptop proxy, not a phone result".
+
 ## 2.8 Switches
 
 | Switch | Where | Default |
