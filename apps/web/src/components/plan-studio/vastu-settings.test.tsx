@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { applyPlanCommand, proposedVastuRules } from '@tatva/design';
+import { applyPlanCommand, extraActiveVastuRules, proposedVastuRules } from '@tatva/design';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -38,12 +38,15 @@ const switchFor = (name: string) =>
     .querySelector('input')!;
 
 describe('VastuSettings', () => {
-  it('the tradition is one choice, disabled with the reason (SD-13 open)', () => {
+  it('the tradition is one choice, disabled with the reason (SD-13 option A)', () => {
     mount();
     const select = host.querySelector('select')!;
     expect(select.disabled).toBe(true);
     expect(select.options).toHaveLength(1);
-    expect(host.textContent).toContain('More traditions after Tatva chooses its sources');
+    expect(host.textContent).toContain('Popular practice from dated guides');
+    expect(host.textContent).toContain(
+      'One tradition for now: popular practice from dated guides. Older texts that differ are shown as notes.',
+    );
   });
 
   it('a switch writes vastu_preferences; set_vastu stores them on the brief', () => {
@@ -62,6 +65,15 @@ describe('VastuSettings', () => {
     expect(list.querySelectorAll('li')).toHaveLength(proposedVastuRules().length);
     expect(list.querySelector('input, button, select')).toBeNull();
     expect(list.textContent).toContain('Proposed, not yet in use.');
+  });
+
+  it('BF-195: the option A rules are listed read-only as also checked', () => {
+    mount();
+    const list = host.querySelector('[data-testid="vastu-also-checked"]')!;
+    expect(list.querySelectorAll('li')).toHaveLength(extraActiveVastuRules().length);
+    expect(extraActiveVastuRules()).toHaveLength(27);
+    expect(list.querySelector('input, button, select')).toBeNull();
+    expect(list.textContent).toContain('Main door in the north, north-east or east');
   });
 
   it('the zone switch is off by default, and unavailable without a direction', () => {

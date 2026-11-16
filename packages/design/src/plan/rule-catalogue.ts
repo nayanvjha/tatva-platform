@@ -17,8 +17,9 @@ import {
 import { STAIR_ASSUMPTION_LABEL, STAIR_RULES } from './stairs';
 import { PLUMBER_POINTER, WET_AREA_RULES } from './wet';
 import { PLAN_RULES_VERSION } from './validate';
-import { DEFAULT_VASTU_RULES, proposedVastuRules } from './vastu/rules';
-import type { VastuRule, VastuSourceRef } from './vastu/types';
+import { vastuRuleCanRaise } from './vastu/elements';
+import { availableVastuRules, proposedVastuRules } from './vastu/rules';
+import { isVastuAvoidRule, type VastuRule, type VastuSourceRef, ZONES } from './vastu/types';
 import { zoneListWords } from './vastu/words';
 
 /**
@@ -206,17 +207,20 @@ const DRAFTS: Draft[] = [
     why_it_matters: VASTU_WHY,
     source: VASTU_SOURCE,
   })),
-  // BF-191: the Vastu engine v2 ids of the three active preferences (raised only when
-  // `vastuEngine` is `v2`). Same basis and source line as the v1 entries.
-  ...DEFAULT_VASTU_RULES.map((r): Draft => ({
-    id: r.id,
-    title: `Vastu preference: ${r.description}`,
-    kind: 'check',
-    basis: 'preference',
-    what_it_checks: `Whether the centre of the room's floor area falls in ${zoneListWords(r.direction ?? [])} part of the home, on a 3 by 3 grid turned to true north.`,
-    why_it_matters: VASTU_WHY,
-    source: VASTU_SOURCE,
-  })),
+  // BF-191: the Vastu engine v2 ids of the active rules (raised only when `vastuEngine` is `v2`).
+  // BF-195: every active rule that can raise a finding (SD-13 option A), not only the three
+  // defaults. Same basis and source line as the v1 entries.
+  ...availableVastuRules()
+    .filter(vastuRuleCanRaise)
+    .map((r): Draft => ({
+      id: r.id,
+      title: `Vastu preference: ${r.description}`,
+      kind: 'check',
+      basis: 'preference',
+      what_it_checks: vastuWhatItChecks(r),
+      why_it_matters: VASTU_WHY,
+      source: VASTU_SOURCE,
+    })),
   geometric(
     'PL-NORTH-01',
     'North arrow and facing disagree',
@@ -591,6 +595,19 @@ export function planRuleCatalogueTable(): string {
 // ---------------------------------------------------------------------------------------------
 // BF-191: the Vastu rule list (sub-task 16)
 
+/** What a v2 Vastu check reads, in plain words (BF-191; BF-195 adds doors and avoid rules). */
+function vastuWhatItChecks(r: VastuRule): string {
+  const zones = r.direction ?? [];
+  const grid = 'on a 3 by 3 grid turned to true north';
+  if (r.check === 'zone_of_opening')
+    return isVastuAvoidRule(r)
+      ? `Whether the middle of the entrance side stays out of ${zoneListWords(ZONES.filter((z) => !zones.includes(z)))} part of the home, ${grid}.`
+      : `Whether the middle of the entrance side falls in ${zoneListWords(zones)} part of the home, ${grid}.`;
+  return isVastuAvoidRule(r)
+    ? `Whether the centre of each such room's floor area stays out of ${zoneListWords(ZONES.filter((z) => !zones.includes(z)))} part of the home, ${grid}.`
+    : `Whether the centre of the room's floor area falls in ${zoneListWords(zones)} part of the home, ${grid}.`;
+}
+
 /** One Vastu rule as the catalogue lists it: active, or proposed (not yet in use, SD-13). */
 export interface VastuCatalogueEntry {
   id: string;
@@ -617,13 +634,13 @@ const catalogueEntry = (r: VastuRule, status: VastuCatalogueEntry['status']) => 
 });
 
 /**
- * The Vastu rules Tatva knows: the active ones (the three default preferences while SD-13 is
- * open) and the BF-190 candidates with status `proposed`, shown in Advanced as "Proposed, not yet
- * in use".
+ * The Vastu rules Tatva knows: the active ones (BF-195: the three defaults and the SD-13 option A
+ * rules) and the BF-190 candidates left off with status `proposed`, shown in Advanced as
+ * "Proposed, not yet in use".
  */
 export function vastuRuleCatalogue(): VastuCatalogueEntry[] {
   return [
-    ...DEFAULT_VASTU_RULES.map((r) => catalogueEntry(r, 'active')),
+    ...availableVastuRules().map((r) => catalogueEntry(r, 'active')),
     ...proposedVastuRules().map((r) => catalogueEntry(r, 'proposed')),
   ];
 }

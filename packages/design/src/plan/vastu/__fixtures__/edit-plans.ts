@@ -26,11 +26,12 @@ export const room4 = (name: string, type: RoomType, cell: string): TestRoom => (
   h: 4_000,
 });
 
-/** Pooja in the south-west, master bedroom in the north-east, kitchen in the north-west: all three
- * default preferences Does not match. */
+/** Pooja in the south-west, master bedroom in the north-east, kitchen in the north: all three
+ * default preferences Does not match (BF-195: the kitchen moved from the north-west, which now
+ * matches as the usual alternative). */
 export const MISPLACED: TestRoom[] = [
-  room4('Kitchen', 'kitchen', 'nw'),
-  room4('Bedroom 3', 'bedroom', 'n'),
+  room4('Kitchen', 'kitchen', 'n'),
+  room4('Bedroom 3', 'bedroom', 'nw'),
   room4('Master bedroom', 'master_bedroom', 'ne'),
   room4('Bathroom', 'bathroom', 'w'),
   room4('Living', 'living', 'centre'),

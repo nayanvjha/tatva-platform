@@ -67,6 +67,12 @@ export const VASTU_EDIT_COPY = {
   show_compass: 'Show me on a compass',
   certainty:
     'Tatva does not certify Vastu. Here is how this design matches the preferences you chose.',
+  // BF-195 (D-BF-1955): "is my home 100% Vastu?" is the guarantee refusal, with the check.
+  certify_never:
+    'Tatva never certifies a home as fully Vastu. Vastu is a tradition, not a rule that can be certified.',
+  certify_summary: 'This design: {label}. {met} of {of} preferences checked match.',
+  certify_none: 'None of the preferences you chose could be checked on this design yet.',
+  not_checked: '{n} more preferences cannot be checked on this plan yet.',
   preview_heading: 'What changes',
   vastu_line: 'Vastu: {after}, was {before}.',
   vastu_same: 'Vastu: {after}.',
@@ -795,11 +801,16 @@ export function vastuExplanation(
       sources: [],
     };
   }
-  const lines = rows.map((r) =>
+  // BF-195 (D-BF-1956): the whole plan lists the rules that could be read and counts the rest, so
+  // the answer stays short with the option A rules on; a room lists every rule about it.
+  const shown = roomId ? rows : rows.filter((r) => r.status !== 'not_evaluated');
+  const hidden = rows.length - shown.length;
+  const lines = shown.map((r) =>
     r.status === 'not_evaluated'
       ? `${cap(elementWords(r.element))}: ${r.text}`
       : `${cap(elementWords(r.element))}: ${VASTU_STATUS_LABEL[r.status]}. ${r.text}`,
   );
+  if (hidden > 0) lines.push(VASTU_EDIT_COPY.not_checked.replace('{n}', String(hidden)));
   const label = roomId ? '' : ` Plan: ${report.label}.`;
   const assumed = report.assumed && report.assumed_text ? ` ${report.assumed_text}` : '';
   return {
@@ -807,6 +818,30 @@ export function vastuExplanation(
       .replace(/\s+/g, ' ')
       .trim()
       .slice(0, 2_000),
-    sources: rows.map((r) => r.rule_id),
+    // The answer's sources hold at most 10 ids (`InterpretResult`).
+    sources: shown.map((r) => r.rule_id).slice(0, 10),
   };
+}
+
+/**
+ * BF-195 (D-BF-1955): the guarantee refusal for "is my home 100% Vastu?", with the Vastu check
+ * run: Tatva never certifies a home, and says how the design matches the preferences chosen. At
+ * most 300 characters (`InterpretResult` refusal message).
+ */
+export function vastuCertifyRefusalText(plan: PlanScene, requirements: VastuRequirements): string {
+  let summary: string;
+  if (requirements.vastu_mode !== 'follow' && requirements.vastu_mode !== 'practical')
+    summary = VASTU_EDIT_COPY.mode_off;
+  else {
+    const report = evaluateVastu(plan, requirements);
+    const of = report.counts.matches + report.counts.partly_matches + report.counts.does_not_match;
+    if (report.north === null) summary = VASTU_NO_DIRECTION_TEXT;
+    else if (of === 0) summary = VASTU_EDIT_COPY.certify_none;
+    else
+      summary = VASTU_EDIT_COPY.certify_summary
+        .replace('{label}', report.label)
+        .replace('{met}', String(report.counts.matches))
+        .replace('{of}', String(of));
+  }
+  return `${VASTU_EDIT_COPY.certify_never} ${summary}`.replace(/\s+/g, ' ').trim().slice(0, 300);
 }

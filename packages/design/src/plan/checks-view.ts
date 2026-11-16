@@ -95,6 +95,15 @@ export const INFO_NOTES: ReadonlySet<string> = new Set([
   'VR-ROOM-02',
   'VR-ROOM-05',
   'VR-ROOM-07',
+  // BF-195: the SD-13 option A rules that can raise a finding.
+  'VR-ENT-01',
+  'VR-ENT-04',
+  'VR-ROOM-01',
+  'VR-ROOM-06',
+  'VR-ROOM-11',
+  'VR-ROOM-15',
+  'VR-STAIR-02',
+  'VR-OPEN-02',
 ]);
 
 /** A rule's homeowner words: a plain title (at most 60 characters) and what to do next. */
@@ -187,6 +196,38 @@ export const PLAIN_RULE_WORDS: Readonly<Record<string, PlainRuleWords>> = Object
   },
   'VR-ROOM-07': {
     plain_title: 'Pooja room is not in the north-east (Vastu preference)',
+    next_step: VASTU_NEXT,
+  },
+  'VR-ENT-01': {
+    plain_title: 'Main door is not north, east or north-east (Vastu)',
+    next_step: VASTU_NEXT,
+  },
+  'VR-ENT-04': {
+    plain_title: 'Main door is in the south-west (Vastu preference)',
+    next_step: VASTU_NEXT,
+  },
+  'VR-ROOM-01': {
+    plain_title: 'Living room is not where guides place it (Vastu preference)',
+    next_step: VASTU_NEXT,
+  },
+  'VR-ROOM-06': {
+    plain_title: 'Kitchen is in the north-east or south-west (Vastu)',
+    next_step: VASTU_NEXT,
+  },
+  'VR-ROOM-11': {
+    plain_title: 'Bathroom is not where guides place it (Vastu preference)',
+    next_step: VASTU_NEXT,
+  },
+  'VR-ROOM-15': {
+    plain_title: 'A bedroom is in the south-east (Vastu preference)',
+    next_step: VASTU_NEXT,
+  },
+  'VR-STAIR-02': {
+    plain_title: 'Staircase is in the north-east (Vastu preference)',
+    next_step: VASTU_NEXT,
+  },
+  'VR-OPEN-02': {
+    plain_title: 'Balcony is not on the north or east (Vastu preference)',
     next_step: VASTU_NEXT,
   },
   'PL-NORTH-01': {

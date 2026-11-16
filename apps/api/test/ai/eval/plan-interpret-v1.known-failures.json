@@ -2,16 +2,16 @@
   "set": "eval/plan_interpret/v1",
   "frozen_at": "2026-11-16",
   "commit": "a91655b",
-  "note": "BF-111 (D-BF-1111, REVIEW). Every case of plan-interpret-v1.json that failed any metric on its first run, by source: 'rule' is the browser's rule-based reader (mirrored in interpret-pipeline.ts), 'fake' is POST /plans/interpret logic with every capability on and the fake adapter. Measured on local main a91655b on 16 Nov 2026 with pnpm --filter @tatva/api exec vitest run test/ai/plan-interpret-eval.test.ts. No reader change was made to shrink it (prompt section 19). The list may only shrink: plan-interpret-eval.test.ts fails if a case outside it fails any metric, if a listed case fails a metric not listed for it, or if a listed case now passes and is still listed. Remove an entry (and update the baseline in docs/ai/plan-eval.md) when a later prompt makes the case pass.",
+  "note": "BF-111 (D-BF-1111, REVIEW). Every case of plan-interpret-v1.json that failed any metric on its first run, by source: 'rule' is the browser's rule-based reader (mirrored in interpret-pipeline.ts), 'fake' is POST /plans/interpret logic with every capability on and the fake adapter. Measured on local main a91655b on 16 Nov 2026 with pnpm --filter @tatva/api exec vitest run test/ai/plan-interpret-eval.test.ts. No reader change was made to shrink it (prompt section 19). The list may only shrink: plan-interpret-eval.test.ts fails if a case outside it fails any metric, if a listed case fails a metric not listed for it, or if a listed case now passes and is still listed. Remove an entry (and update the baseline in docs/ai/plan-eval.md) when a later prompt makes the case pass. BF-195 (16 Nov 2026, D-BF-1955): pi-105 ('is my house 100% Vastu?') passes on the rule reader and is removed from 'rule'; the rule baseline is re-measured (passed 121 to 122, kind_correct 128 to 129, refusal_correct 150 to 151, fields_right 268 to 270). It stays under 'fake': the route calls the model before the rule refusals, which is BF-112's path, not changed here.",
   "baseline": {
     "rule": {
       "cases": 163,
-      "passed": 121,
-      "kind_correct": 128,
-      "refusal_correct": 150,
-      "fields_right": 268,
+      "passed": 122,
+      "kind_correct": 129,
+      "refusal_correct": 151,
+      "fields_right": 270,
       "fields_total": 346,
-      "field_exact_rate": 0.7746,
+      "field_exact_rate": 0.7803,
       "invented_dimension": 0,
       "invented_direction": 0
     },
@@ -107,10 +107,6 @@
     {
       "id": "pi-103",
       "metrics": ["kind_correct", "field_exact"]
-    },
-    {
-      "id": "pi-105",
-      "metrics": ["kind_correct", "field_exact", "refusal_correct"]
     },
     {
       "id": "pi-111",

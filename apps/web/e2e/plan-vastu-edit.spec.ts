@@ -125,12 +125,18 @@ test.describe('Vastu edits by words (BF-194)', () => {
     await chooseDesign(page);
     await openSheet(page, phone);
 
-    // 1. Certainty: the honest answer, never a yes.
+    // 1. Certainty: the honest answer, never a yes. BF-195 (D-BF-1955): a percentage is the
+    // guarantee refusal, which still runs the check.
     const sure = await say(page, 'is my home 100% Vastu?');
     await expect(sure).toContainText(
+      'Tatva never certifies a home as fully Vastu. Vastu is a tradition, not a rule that can be certified.',
+    );
+    await expect(sure).toContainText(/\d+ of \d+ preferences checked match\./);
+    await expect(sure).not.toContainText(/\byes\b/i);
+    const fully = await say(page, 'is my home fully Vastu?');
+    await expect(fully).toContainText(
       'Tatva does not certify Vastu. Here is how this design matches the preferences you chose.',
     );
-    await expect(sure).not.toContainText(/\byes\b/i);
 
     // 2. A check explains from the rule table; no preview.
     const check = await say(page, 'check the kitchen placement');

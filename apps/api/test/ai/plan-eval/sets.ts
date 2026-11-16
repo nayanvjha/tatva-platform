@@ -316,7 +316,7 @@ export const SET_FILES = {
   // BF-072 (D-BF-0723): the beginner edit set; v1 stays frozen and unchanged.
   edit_v2: 'plan-edit-v2.json',
   // BF-194 (D-BF-1947): the Vastu edit sentences; BF-111 reuses this file.
-  vastu_edit: 'plan-vastu-edit-v1.json',
+  vastu_edit: 'plan-vastu-edit-v2.json',
   // BF-091 (D-BF-0917): furniture by words; the other edit sets stay frozen and unchanged.
   edit_furniture: 'plan-edit-furniture-v1.json',
   // BF-111 (D-BF-1110): the beginner, context and Vastu interpret set; the others stay frozen.

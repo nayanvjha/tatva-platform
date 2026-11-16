@@ -189,6 +189,8 @@ The first run's failing cases were frozen by id in `apps/api/test/ai/eval/plan-i
 
 Other metrics: rule `refusal_correct` 150 of 163, fake 144 of 163; invented dimensions 0 and invented directions 0 on both readers on every case; `must_not` hit on 3 rule cases and 0 fake cases; no case crashed. The rule reader's first-brief field score (86.3%) is below the 90% target. The fake adapter only answers a fixed list of phrases, so its numbers measure the harness, not a model; the comparison that matters for SD-25 is the rule reader against a real model after BF-171 (template `BEGINNER-FIRST-TRANSFORMATION/records/EVAL-REAL-RUN-TEMPLATE.md`). The failing case ids and what each answered are in `BEGINNER-FIRST-TRANSFORMATION/records/BF-111.md`.
 
+**Re-measured by BF-195 (16 Nov 2026, D-BF-1955).** "is my house 100% Vastu?" (pi-105) is now the guarantee refusal on the rule reader, with the Vastu check run in its words, so it left the rule list. Rule reader, all 163 cases: passed 121 to 122, kind right 128 to 129, refusal right 150 to 151, fields exact 268 to 270 of 346 (77.5% to 78.0%); Vastu group passed 13 to 14. The fake route is unchanged (27 passed, 40 kind right, 90 of 346 fields): it calls the model before the rule refusals, so pi-105 stays on its list. No metric dropped. The baseline in the known-failures file holds the new rule numbers.
+
 ### Real run (BF-112, gated)
 
 `pnpm --filter @tatva/api eval:plan -- --set interpret --provider <name> --run <id>` refuses unless SD-25 is DECIDED as option A or B, OD-02, OD-03 and OD-08 are DECIDED, and an approval file `BEGINNER-FIRST-TRANSFORMATION/decisions/SPEND-<yyyy-mm-dd>-plan-eval-interpret.md` names the run (D-BF-1112):
