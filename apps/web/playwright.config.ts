@@ -4,7 +4,7 @@ import { defineConfig, devices } from '@playwright/test';
 // test server and adds the plan-perf and plan-behaviour projects. The default run is unchanged.
 const planStudio = process.env.PLAN_STUDIO_E2E === 'on';
 const PLAN_SPECS =
-  /plan-(perf|behaviour|a11y|touch|floors|generator-v2|boq|modes|home|conversation|requirements|durable-save|confirm|simple-options|simple-workspace|simple-phone|checks-simple|simple-edits|simple-actions|simple-safety|rule-provenance|vastu|furniture)\.spec\.ts$/;
+  /plan-(perf|behaviour|a11y|touch|floors|generator-v2|boq|modes|home|conversation|requirements|durable-save|confirm|simple-options|simple-workspace|simple-phone|checks-simple|simple-edits|simple-actions|simple-safety|rule-provenance|vastu|vastu-edit|furniture|furniture-words|3d)\.spec\.ts$/;
 // BF-011: PLAN_STUDIO_SIMPLE_E2E=on also turns the Simple mode switch on, for plan-modes,
 // plan-home (BF-012), plan-conversation (BF-020), plan-requirements (BF-021) and plan-confirm
 // (BF-032) only, so the other plan specs keep running with it off.
@@ -251,6 +251,17 @@ export default defineConfig({
             testMatch: /plan-vastu\.spec\.ts$/,
             use: { ...devices['Desktop Chrome'], viewport: { width: 375, height: 812 } },
           },
+          // BF-194: Vastu edits by words at 1280 and 375 px.
+          {
+            name: 'plan-vastu-edit',
+            testMatch: /plan-vastu-edit\.spec\.ts$/,
+            use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 } },
+          },
+          {
+            name: 'plan-vastu-edit-phone',
+            testMatch: /plan-vastu-edit\.spec\.ts$/,
+            use: { ...devices['Desktop Chrome'], viewport: { width: 375, height: 812 } },
+          },
           // BF-090: generic furniture at 1440, 768 and 375 px.
           {
             name: 'plan-furniture',
@@ -265,6 +276,34 @@ export default defineConfig({
           {
             name: 'plan-furniture-phone',
             testMatch: /plan-furniture\.spec\.ts$/,
+            use: { ...devices['Pixel 7'], viewport: { width: 375, height: 812 } },
+          },
+          // BF-100: "See my home in 3D", the five presets, a room picked in 3D, at 1440 px; and at
+          // 390 px with touch (two-finger pinch). Chromium's own WebGL (the renderer is recorded).
+          {
+            name: 'plan-3d',
+            testMatch: /plan-3d\.spec\.ts$/,
+            use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
+          },
+          {
+            name: 'plan-3d-phone',
+            testMatch: /plan-3d\.spec\.ts$/,
+            use: {
+              ...devices['Pixel 7'],
+              viewport: { width: 390, height: 844 },
+              hasTouch: true,
+              isMobile: true,
+            },
+          },
+          // BF-091: furniture by words in the Simple workspace at 1440 and 375 px.
+          {
+            name: 'plan-furniture-words',
+            testMatch: /plan-furniture-words\.spec\.ts$/,
+            use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
+          },
+          {
+            name: 'plan-furniture-words-phone',
+            testMatch: /plan-furniture-words\.spec\.ts$/,
             use: { ...devices['Pixel 7'], viewport: { width: 375, height: 812 } },
           },
           {

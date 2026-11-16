@@ -122,3 +122,16 @@ Runner `apps/api/test/ai/plan-eval/edit-v2.test.ts` (pure, no database; `PLAN_EV
 | `plan-edit-v2.json` | rule (`interpretEdit`) | 88 of 88 | 65 of 65 | 16 of 16 | 7 of 7 | 0 |
 
 The reader was written by the same agent that wrote the set, after the set was committed, so this baseline shows coverage of the phrasing the set holds, not accuracy on new phrasing. A model (BF-110, BF-111) must at least match it.
+
+## BF-091 round: furniture by words (16 Nov 2026)
+
+Set `apps/api/test/ai/eval/plan-edit-furniture-v1.json` (D-BF-0917); every earlier set is unchanged and stays frozen. 59 hand-written sentences (41 English, 13 Hinglish, 5 Hindi) on the DS-043 fixtures, some furnished first with `furnishRoom` (field `furnished`, so piece ids are the engine's own), with `selected`, `last_piece` ("it") and `switch_off`. Expected answers are tool calls in canonical form (room and piece references as ids, counts as value only, quotes not compared; `against: OPPOSITE` is worked out from where the piece stands), or a question (`room`, `piece`), `not_understood` or `answer`.
+
+Runner `apps/api/test/ai/plan-eval/edit-furniture.test.ts` (pure, no database; `PLAN_EVAL_OUT` writes `bf091-edit-furniture.json` and `bf091-fake-edit-furniture.json`). CI bars: at least 40 cases and 10 in Hindi or Hinglish, every case read as written by the rule reader, no invented count, no tool call for an unclear piece or room, every reply `reader: 'rule'`, and every fake tool call equal to the expected one and accepted by the `plan_edit` hook.
+
+| Set | Reader | Result | en | Hinglish | Hindi | Invented numbers |
+|---|---|---|---|---|---|---|
+| `plan-edit-furniture-v1.json` | rule (`interpretEdit`) | 59 of 59 | 41 of 41 | 13 of 13 | 5 of 5 | 0 |
+| `plan-edit-furniture-v1.json` | fake (`fakePlanEditStep`) | 4 of 59 answered with tool calls, all as expected; the rest the fixed reply | | | | 0 |
+
+By kind on the rule reader: tools 51 of 51, questions 5 of 5, not understood 1 of 1, answers 2 of 2. The engine then made a preview for 46 of the 51 tool calls; 4 were compass walls on fixtures with no facing (refused, "Tatva does not know which way north is") and 1 did not fit. Measured with `PLAN_EVAL_OUT=<dir> npx vitest run test/ai/plan-eval/edit-furniture.test.ts` in `apps/api`. The reader was written by the same agent before the set, so this shows coverage of the set's phrasing, not accuracy on new phrasing.

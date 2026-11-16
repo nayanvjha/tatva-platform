@@ -30,6 +30,7 @@ export function VastuSection({
   outline = null,
   northError = null,
   onRetry,
+  onAlternative,
 }: {
   view: VastuSectionView;
   loading?: boolean;
@@ -41,6 +42,8 @@ export function VastuSection({
   outline?: readonly { x: number; y: number }[] | null;
   northError?: string | null;
   onRetry?: () => void;
+  /** BF-194: "Show me this alternative" sends the alternative's words to the conversation. */
+  onAlternative?: (sentence: string) => void;
 }) {
   const [compass, setCompass] = useState(false);
   const headingId = useId();
@@ -117,7 +120,12 @@ export function VastuSection({
             )
           ) : null}
           {view.cards.map((c) => (
-            <VastuCard key={c.key} card={c} onShowOnPlan={onShowOnPlan} />
+            <VastuCard
+              key={c.key}
+              card={c}
+              onShowOnPlan={onShowOnPlan}
+              {...(onAlternative ? { onAlternative } : {})}
+            />
           ))}
           {view.not_evaluated.length ? (
             <section aria-label={V.not_evaluated} className={styles.checksSection}>

@@ -18,8 +18,12 @@ import { parsePlanEdit } from '../language';
 import { removeLockQuestion, theRoom } from '../locks';
 import { resolveRoomRef } from '../refs';
 import { validatePlan } from '../validate';
+// BF-194: Vastu edits by words (grouped in `vastu/read-vastu-edit.ts`).
+import type { VastuRequirements } from '../vastu/evaluate';
+import { expandVastuWords, readVastuCertainty, readVastuEdit } from '../vastu/read-vastu-edit';
 import { type EditMemory, lastChangedRoom, type PendingEdit, pendingEdit } from './memory';
-import { refusalFor } from './refusals';
+import { furnitureSummary, readFurniture } from './read-furniture';
+import { isInjectionAttempt, refusalFor } from './refusals';
 import { suggestEdits } from './suggest';
 
 /**
@@ -50,6 +54,13 @@ export interface EditContext {
   last_changed?: string | null;
   /** The plan's checks for "why" questions (default: `validatePlan`). */
   findings?: readonly PlanFinding[];
+  /** BF-194: the Vastu settings, north and facing (for Vastu questions and checks); absent, the
+   * engine asks when it searches. */
+  vastu?: VastuRequirements | null;
+  /** BF-091: `PLAN_STUDIO_FURNITURE` (default off: furniture sentences get the switch-off line). */
+  furniture?: boolean;
+  /** BF-091: the piece changed most recently ("turn it"). */
+  last_piece?: string | null;
 }
 
 /** The words being read, kept beside the context so a question can remember them. */
@@ -114,7 +125,8 @@ const HINDI: readonly [RegExp, string][] = [
 
 /** Lower case, Hindi words read as their Hinglish forms, digits as ASCII, spaces collapsed. */
 export function editWords(text: string): string {
-  let t = text.normalize('NFC').toLowerCase().replace(/[’‘]/g, "'");
+  // BF-194: the glossary's direction names and "NE" read as "north east" (before lower case).
+  let t = expandVastuWords(text.normalize('NFC')).toLowerCase().replace(/[’‘]/g, "'");
   for (const [re, w] of HINDI) t = t.replace(re, w);
   t = t.replace(/[०-९]/g, (d) => String(DEVANAGARI_DIGITS.indexOf(d)));
   return t
@@ -494,6 +506,14 @@ function summaryOf(call: PlanToolCall, plan: PlanScene): string {
         ? `Keep the size of ${kept} from now on?`
         : `Keep ${kept} from now on?`;
     }
+    case 'place_furniture':
+    case 'move_furniture':
+    case 'rotate_furniture':
+    case 'remove_furniture':
+    case 'replace_furniture':
+    case 'furnish_room':
+      // BF-091: a furniture call finished by a tapped room chip.
+      return furnitureSummary(call, plan);
     default:
       return cap(`${call.name.replace(/_/g, ' ')}.`);
   }
@@ -914,7 +934,7 @@ function readTechnical(
 
 function readPending(text: string, t: string, ms: Mention[], ctx: EditContext): EditReading | null {
   const pending = ctx.memory ? pendingEdit(ctx.memory) : null;
-  if (!pending) return null;
+  if (!pending || pending.ask === 'piece') return null;
   const { plan } = ctx;
   if (pending.ask === 'size') {
     if (!plan.rooms.some((r) => r.id === pending.room_id)) return null;
@@ -975,6 +995,12 @@ export function readEdit(input: string, ctx: EditContext): EditReading {
   const units = ctx.units ?? simpleUnits(ctx.plan.display_units);
   if (!text) return notUnderstood('', units);
 
+  // BF-194: "is my home 100% Vastu?" gets the honest answer, not the guarantee refusal (a
+  // request for a promise or an outcome is still refused; injection is refused first).
+  if (!isInjectionAttempt(text)) {
+    const sure = readVastuCertainty(text, editWords(text), ctx, { answer });
+    if (sure) return sure;
+  }
   const refused = refusalFor(text);
   if (refused) return { result: { kind: 'refusal', reader: 'rule', ...refused }, rooms: [] };
 
@@ -995,6 +1021,12 @@ export function readEdit(input: string, ctx: EditContext): EditReading {
   };
   const steps: (() => EditReading | null)[] = [
     () => readPending(text, t, ms, ctx),
+    // BF-194: Vastu improve and check sentences ("move ... to the north-east" stays move_room).
+    // Int-11: before furniture, as it only reads sentences that say Vastu or placement, which no
+    // furniture word does; a furniture word in a Vastu sentence is not a furniture edit.
+    () => readVastuEdit(text, t, ctx, vastuHelpers(ms, ctx)),
+    // BF-091: furniture sentences, before the room patterns ("remove the study table").
+    () => furnitureStep(text, t, ctx),
     () => readRemoveLock(t, ms, ctx),
     kitchen,
     () => readAddLock(text, t, ms, ctx),
@@ -1015,6 +1047,32 @@ export function readEdit(input: string, ctx: EditContext): EditReading {
     if (r) return r;
   }
   return notUnderstood(text, units);
+}
+
+/** BF-194: what the Vastu reader may use: the first named room (not "it" or "this"), resolved
+ * through BF-070's resolver, and the answer and question builders. */
+function vastuHelpers(ms: Mention[], ctx: EditContext) {
+  return {
+    namedRoom: (allowSelected = false) => {
+      const m =
+        ms.find((x) => x.ref !== 'it' && !('selected' in x.ref)) ??
+        (allowSelected ? ms.find((x) => x.ref !== 'it') : undefined);
+      if (!m) return null;
+      return resolveMention(m, ctx, null);
+    },
+    answer,
+    question: (text: string, options: { id: string; label: string }[]) =>
+      question(text, options, undefined),
+  };
+}
+
+/** BF-091: the furniture reader with this reader's room mentions and questions. */
+function furnitureStep(text: string, t: string, ctx: EditContext): EditReading | null {
+  return readFurniture(text, t, ctx, {
+    mentions,
+    resolve: (m: Mention, asking) => resolveMention(m, ctx, asking),
+    roomOptions: () => roomOptions(ctx),
+  });
 }
 
 function safeFindings(plan: PlanScene): PlanFinding[] {

@@ -10,6 +10,7 @@ import {
   type EditContext,
   emptyRequirements,
   interpretEdit,
+  isVastuEditOfThisDesign,
   isVastuOutcomeQuestion,
   PREFERENCE_LABELS,
   readRegenerate,
@@ -129,7 +130,10 @@ export function ruleInterpretNow(text: string, context: ConversationContext): In
   const edit = context.edit ? interpretEdit(text, context.edit) : null;
   if (edit?.kind === 'refusal') return edit;
   const regen = context.designs ? regenerateInterpret(text) : null;
-  if (regen && regen.kind !== 'not_understood') return regen;
+  // BF-194 (D-BF-1946): "make it as per Vastu" on this design is a Vastu edit; asking for new
+  // designs ("show me Vastu designs") stays BF-051's regenerate.
+  const vastuEdit = edit !== null && isVastuEditOfThisDesign(text, edit);
+  if (regen && regen.kind !== 'not_understood' && !vastuEdit) return regen;
   if (edit && edit.kind !== 'not_understood') return edit;
   const req = requirementsInterpret(text, context);
   if (req.kind !== 'not_understood') return req;

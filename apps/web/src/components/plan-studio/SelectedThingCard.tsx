@@ -11,6 +11,8 @@ import {
   type LockChange,
   type PlanCommand,
   removeLockQuestion,
+  type VastuRequirements,
+  vastuRoomLine,
 } from '@tatva/design';
 import {
   type KeyboardEvent,
@@ -180,6 +182,7 @@ export function SelectedThingCard({
   onTurn,
   onClose,
   announce,
+  vastu = null,
 }: {
   /** The whole plan: changes are checked on it, as they are saved. */
   doc: PlanScene;
@@ -204,6 +207,8 @@ export function SelectedThingCard({
   onClose: () => void;
   /** The polite live region. */
   announce?: (text: string) => void;
+  /** BF-194: with Vastu on, "Explain this room" adds the room's Vastu line. */
+  vastu?: VastuRequirements | null;
 }) {
   const id = useId();
   const cardRef = useRef<HTMLElement>(null);
@@ -355,7 +360,17 @@ export function SelectedThingCard({
     if (step.id === 'room.furniture' && item.kind === 'room') return go({ s: 'furniture' });
     if (step.explain && item.kind === 'room') {
       const e = explainRoom(doc, item.id, units);
-      go(e ? { s: 'explain', lines: e.lines } : { s: 'error', detail: null });
+      let line: string | null = null;
+      try {
+        line = vastu ? vastuRoomLine(doc, item.id, vastu) : null;
+      } catch {
+        line = null; // the room's other lines still show
+      }
+      go(
+        e
+          ? { s: 'explain', lines: line ? [...e.lines, line] : e.lines }
+          : { s: 'error', detail: null },
+      );
       return;
     }
     if (step.build) return run(step.build());

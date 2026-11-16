@@ -16,8 +16,13 @@ import {
   type PlanCommand,
   type SelectionSet,
   singleItem,
+  VASTU_EDIT_COPY,
+  VASTU_IMPROVE_BUDGET_MS,
+  VASTU_IMPROVE_PHONE_BUDGET_MS,
+  type VastuPlanLabel,
+  type VastuRequirements,
 } from '@tatva/design';
-import { List, Maximize, ZoomIn, ZoomOut } from 'lucide-react';
+import { Box, List, Maximize, ZoomIn, ZoomOut } from 'lucide-react';
 import { type ReactNode, type Ref, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ChecksList } from './ChecksList';
 import { CHECKS_COPY, ChecksPill } from './ChecksPill';
@@ -39,6 +44,7 @@ import type { ProjectMenuEntry } from './ProjectMenu';
 import type { SimpleMenuItem } from './SimpleMenu';
 import { SimpleTopBar, type SimpleView, TOP_COPY } from './SimpleTopBar';
 import styles from './studio.module.css';
+import { VIEW3D_COPY } from './View3DPresets';
 
 /** BF-060: the workspace's own words, by their BF-010 copy deck key. */
 export const WS_COPY = {
@@ -99,6 +105,11 @@ export function SimpleWorkspace({
   elementNames,
   onShowOnPlan,
   vastu,
+  vastuSettings = null,
+  vastuLabel = null,
+  onTurnOnVastu,
+  onSetNorth,
+  vastuOutline = null,
   canvas,
   hud,
   overlays,
@@ -168,7 +179,20 @@ export function SimpleWorkspace({
   /** BF-120 "Show on plan": select, highlight, switch floor and pan (the editor does it). */
   onShowOnPlan: (elementIds: string[], levelId: string | null) => void;
   /** BF-193: the Vastu section in the checks list (gets the list's "Show on plan"). */
-  vastu?: (showOnPlan: (elementIds: string[], levelId: string | null) => void) => ReactNode;
+  vastu?: (
+    showOnPlan: (elementIds: string[], levelId: string | null) => void,
+    say?: (words: string) => void,
+  ) => ReactNode;
+  /** BF-194: the Vastu settings, north and facing (for Vastu edits in words). */
+  vastuSettings?: VastuRequirements | null;
+  /** BF-194: the plan's Vastu label (the chip shows when Vastu is on and it is not a full match). */
+  vastuLabel?: VastuPlanLabel | null;
+  /** BF-194: "Turn on Vastu" from the conversation. */
+  onTurnOnVastu?: () => void;
+  /** BF-194: north from the conversation's compass, as one undo step. */
+  onSetNorth?: (bearing_deg: number) => void;
+  /** BF-194: the plan outline for the compass. */
+  vastuOutline?: readonly { x: number; y: number }[] | null;
   /** The 2D canvas or the 3D view, from the editor. */
   canvas: ReactNode;
   /** Hints, toasts and warnings over the plan (the editor's), under the pill. */
@@ -207,6 +231,8 @@ export function SimpleWorkspace({
   const [sheetRequest, setSheetRequest] = useState<{ height: SheetHeight; key: number } | null>(
     null,
   );
+  // BF-194: words sent to the conversation from outside it ("Show me this alternative").
+  const [sendRequest, setSendRequest] = useState<{ text: string; key: number } | null>(null);
   // BF-072: "show me another design" typed in the conversation runs "Show me other designs".
   const [regenRequest, setRegenRequest] = useState<{
     key: number;
@@ -262,7 +288,22 @@ export function SimpleWorkspace({
     ...(onPreview ? { onPreview } : {}),
     onAskDifferent: () =>
       bodyRef.current?.querySelector<HTMLTextAreaElement>('section textarea')?.focus(),
+    vastu: vastuSettings,
+    ...(onTurnOnVastu ? { onTurnOnVastu } : {}),
+    ...(onSetNorth ? { onSetNorth } : {}),
+    compassOutline: vastuOutline,
+    vastuBudgetMs: layout === 'sheet' ? VASTU_IMPROVE_PHONE_BUDGET_MS : VASTU_IMPROVE_BUDGET_MS,
   });
+  // BF-194: "Make it more Vastu friendly" while Vastu is on and the plan is not a full match.
+  const vastuOn =
+    vastuSettings?.vastu_mode === 'follow' || vastuSettings?.vastu_mode === 'practical';
+  const vastuChip =
+    vastuOn &&
+    vastuLabel !== null &&
+    vastuLabel !== 'Matches selected preferences' &&
+    vastuLabel !== 'Not evaluated'
+      ? [VASTU_EDIT_COPY.chip]
+      : [];
   // A preview on a phone raises the sheet so its Apply button shows.
   const hasPreview = edits.preview !== null;
   const [seenPreview, setSeenPreview] = useState(false);
@@ -327,6 +368,7 @@ export function SimpleWorkspace({
         levelId={levelId}
         locks={() => locks}
         placement={placement}
+        vastu={vastuSettings}
         onApply={applyStep}
         onTurn={addTurn}
         onClose={() => onClearSelection?.()}
@@ -376,6 +418,19 @@ export function SimpleWorkspace({
     ro.observe(sheet);
     return () => ro.disconnect();
   }, [phone, sheetNow]);
+
+  // BF-100: "See my home in 3D" opens the 3D view "From above" (the top bar's 3D does the same).
+  const see3d = (
+    <button
+      type="button"
+      className={styles.btn}
+      onClick={() => onView('3d')}
+      disabled={plan.walls.length === 0}
+      data-testid="see-3d"
+    >
+      <Box size={16} aria-hidden="true" /> {VIEW3D_COPY['plan.see_3d']}
+    </button>
+  );
 
   const menuEntries: ProjectMenuEntry[] = [
     {
@@ -462,6 +517,9 @@ export function SimpleWorkspace({
           {/* The pill comes first, so the Tab order is top bar, pill, plan, conversation. */}
           <div className={styles.hud}>
             <ChecksPill view={checks} onOpen={() => setChecksOpen(true)} />
+            {/* BF-100 (section 7 item 12): under the pill, above the plan (a phone too: a floating
+                button at the bottom could sit over the pill when the plan is short). */}
+            {view2d ? see3d : null}
             {hasRooms ? null : (
               <p className={styles.wsEmpty} role="status">
                 {WS_COPY['ws.empty']}
@@ -526,6 +584,9 @@ export function SimpleWorkspace({
           interpret={edits.interpret}
           composerHold={hold}
           readErrorText={SAFETY_COPY['edit.read_error']}
+          readingText={edits.working ? VASTU_EDIT_COPY.working : undefined}
+          suggestions={edits.preview || edits.vastuSpent ? [] : vastuChip}
+          sendRequest={sendRequest}
           onCommands={edits.onCommands}
           afterMessages={edits.card}
           onAdvanced={() => (phone ? setPhoneNote(true) : onModeChange('advanced'))}
@@ -573,7 +634,18 @@ export function SimpleWorkspace({
               setSheetRequest((r) => ({ height: 'peek', key: (r?.key ?? 0) + 1 }));
             onShowOnPlan(ids, levelId);
           }}
-          vastu={vastu}
+          vastu={
+            vastu
+              ? (show) =>
+                  vastu(show, (words) => {
+                    // BF-194: "Show me this alternative": the checks close and the words are read.
+                    setChecksOpen(false);
+                    // The alternative's own move ("Move the kitchen to the south-east"), not its cost.
+                    const move = words.replace(/:.*$/s, '').trim();
+                    setSendRequest((r) => ({ text: move, key: (r?.key ?? 0) + 1 }));
+                  })
+              : undefined
+          }
         />
       </Modal>
       <Modal open={confirmNew} onClose={() => setConfirmNew(false)} title={WS_COPY['menu.new']}>

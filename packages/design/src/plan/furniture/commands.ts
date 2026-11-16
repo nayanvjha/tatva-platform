@@ -128,6 +128,18 @@ export type FurniturePlacement =
   | { ok: false; reason: 'no_space' | 'no_room'; message: string; details: FurnitureFailDetails };
 
 /**
+ * BF-091 (D-BF-0914): placement choices for words. `against` keeps only walls whose outward
+ * direction (from the room into the wall) is this unit vector; `near` takes the free spot closest
+ * to a point (beside another piece) instead of the first along the wall; `ignore` leaves one piece
+ * out of the obstacles (the piece being moved or replaced).
+ */
+export interface PlaceOptions {
+  against?: Point;
+  near?: Point;
+  ignore?: string;
+}
+
+/**
  * Where a piece goes in a room (sub-task 9): against the longest free wall first (the room's floor
  * edges that run along the plan axes, longest first), its back to the wall and its front facing
  * into the room, at the first position along the wall (in 50 mm steps) where the footprint is
@@ -135,9 +147,10 @@ export type FurniturePlacement =
  */
 export function placeFurniture(
   plan: PlanScene,
-  item: GenericFurnitureItem,
+  item: Pick<GenericFurnitureItem, 'label' | 'width_mm' | 'depth_mm'>,
   roomId: string,
   analysis?: PlanAnalysis,
+  opts: PlaceOptions = {},
 ): FurniturePlacement {
   const room = plan.rooms.find((r) => r.id === roomId);
   if (!room)
@@ -164,10 +177,11 @@ export function placeFurniture(
       details,
     };
   const others = plan.furniture
-    .filter((f) => f.level_id === room.level_id && furnitureBlocksFloor(f))
+    .filter((f) => f.level_id === room.level_id && furnitureBlocksFloor(f) && f.id !== opts.ignore)
     .map(furnitureFootprint);
   const sweeps = doorSweeps(an).map((s) => s.poly);
   const ccw = signedArea(floor) > 0;
+  let best: { x_mm: number; y_mm: number; rotation_deg: number; dist: number } | null = null;
   const edges = floor
     .map((p, i) => {
       const q = floor[(i + 1) % floor.length]!;
@@ -186,6 +200,8 @@ export function placeFurniture(
       return Math.abs(front.x - n.x) < 1e-6 && Math.abs(front.y - n.y) < 1e-6;
     });
     if (rot === undefined) continue;
+    if (opts.against && Math.abs(-n.x - opts.against.x) + Math.abs(-n.y - opts.against.y) > 1e-6)
+      continue;
     for (let t = item.width_mm / 2; t <= e.len - item.width_mm / 2 + 0.5; t += FURNITURE_SNAP_MM) {
       const c = {
         x_mm: e.p.x + u.x * t + n.x * (item.depth_mm / 2),
@@ -199,9 +215,13 @@ export function placeFurniture(
       if (!insideRoom(poly, g)) continue;
       if (others.some((o) => overlaps(poly, o))) continue;
       if (sweeps.some((s) => overlaps(poly, s))) continue;
-      return { ok: true, x_mm: Math.round(c.x_mm), y_mm: Math.round(c.y_mm), rotation_deg: rot };
+      const spot = { x_mm: Math.round(c.x_mm), y_mm: Math.round(c.y_mm), rotation_deg: rot };
+      if (!opts.near) return { ok: true, ...spot };
+      const dist = Math.hypot(spot.x_mm - opts.near.x, spot.y_mm - opts.near.y);
+      if (!best || dist < best.dist - 1e-6) best = { ...spot, dist };
     }
   }
+  if (best) return { ok: true, x_mm: best.x_mm, y_mm: best.y_mm, rotation_deg: best.rotation_deg };
   return { ok: false, reason: 'no_space', message: noSpaceMessage(room.name, item), details };
 }
 
