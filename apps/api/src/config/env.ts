@@ -124,6 +124,20 @@ export const EnvSchema = z
           .map((o) => o.trim())
           .filter(Boolean),
       ),
+    /**
+     * DS-008 (SD-01 option B): origins of the public web host whose pages may make
+     * cookie-authenticated member writes (the CSRF origin check), comma separated bare origins.
+     * Unset: the origin of PUBLIC_WEB_URL only.
+     */
+    PUBLIC_ORIGINS: z
+      .string()
+      .optional()
+      .transform((v) =>
+        (v ?? '')
+          .split(',')
+          .map((o) => o.trim())
+          .filter(Boolean),
+      ),
     /** Origins of the admin console (08 §4.1.5 CSRF check), comma separated, e.g. https://admin.tatva.in */
     ADMIN_ORIGINS: z
       .string()
@@ -219,6 +233,22 @@ export const EnvSchema = z
     }
     const deployed = env.APP_ENV === 'staging' || env.APP_ENV === 'production';
     checkVerificationKeys(env, deployed, ctx);
+    // DS-008: bare origins only (scheme, host and port, no path); https once deployed.
+    for (const o of env.PUBLIC_ORIGINS) {
+      let ok = false;
+      try {
+        const u = new URL(o);
+        ok = u.origin === o && (!deployed || u.protocol === 'https:');
+      } catch {
+        ok = false;
+      }
+      if (!ok)
+        ctx.addIssue({
+          code: 'custom',
+          path: ['PUBLIC_ORIGINS'],
+          message: deployed ? 'must be bare https origins' : 'must be bare origins',
+        });
+    }
     if (deployed) {
       for (const name of [
         'DISCOVERY_CURSOR_KEY',

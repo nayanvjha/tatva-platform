@@ -25,7 +25,7 @@ import {
   type Me,
 } from '@tatva/contracts';
 import type { Request, Response } from 'express';
-import { Access, Public } from '../../common/access/access.decorator';
+import { Access, WebSession, Public } from '../../common/access/access.decorator';
 import { ANY_STATE, CurrentUser, type UserActor } from '../../common/access/current-user.decorator';
 import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
 import { ZodPipe } from '../../common/validation/zod.pipe';
@@ -74,6 +74,7 @@ export class MeController {
 
   @Get('me')
   @Access({ realm: 'app', auth: 'session', states: ANY_STATE, role: 'any' })
+  @WebSession()
   getMe(@CurrentUser() actor: UserActor): Promise<Me> {
     return this.me.build(actor.userId);
   }
@@ -81,6 +82,7 @@ export class MeController {
   @Post('me/consents')
   @HttpCode(201)
   @Access({ realm: 'app', auth: 'session', states: ['pending_consent', 'active'], role: 'any' })
+  @WebSession()
   async recordConsent(
     @CurrentUser() actor: UserActor,
     @Body(new ZodPipe(ConsentRequest)) body: ConsentRequest,
@@ -105,6 +107,7 @@ export class MeController {
     states: ['active', 'suspended', 'deletion_pending'],
     role: 'any',
   })
+  @WebSession()
   consentHistory(
     @CurrentUser() actor: UserActor,
     @Query(new ZodPipe(ConsentHistoryQuery)) query: ConsentHistoryQuery,
