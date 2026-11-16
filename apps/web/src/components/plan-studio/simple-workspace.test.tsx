@@ -422,6 +422,7 @@ describe('the project menu (BF-060, D-BF-0601)', () => {
       'Rename',
       'Download my project',
       'Open a project file',
+      'What will it take to build?',
       'Start a new design',
     ]);
     act(() => button('Rename')!.click());

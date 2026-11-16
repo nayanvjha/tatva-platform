@@ -10,12 +10,15 @@ export function Modal({
   title,
   onClose,
   wide = false,
+  sheet = false,
   children,
 }: {
   open: boolean;
   title: string;
   onClose: () => void;
   wide?: boolean;
+  /** BF-130: under 768 px the dialog is a full-height sheet from the bottom. */
+  sheet?: boolean;
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -37,7 +40,7 @@ export function Modal({
   return (
     <dialog
       ref={ref}
-      className={`${styles.dialog} ${wide ? styles.dialogWide : ''}`}
+      className={`${styles.dialog} ${wide ? styles.dialogWide : ''} ${sheet ? styles.dialogSheet : ''}`}
       aria-labelledby={titleId}
       onCancel={(e) => {
         e.preventDefault();

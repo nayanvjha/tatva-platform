@@ -3830,3 +3830,95 @@
   gap: var(--tv-space-8);
   min-height: var(--tv-target-min);
 }
+
+/* ---------- BF-130: "What it takes to build your home" (no money anywhere) ---------- */
+.estimate {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-16);
+  max-width: 100%;
+}
+
+.estimateBudget {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tv-space-8) var(--tv-space-12);
+}
+
+.estimateBudget p {
+  margin: 0;
+}
+
+.estimateBudget .boqRadio,
+.estimate button {
+  min-height: var(--tv-target-min);
+}
+
+.estimateSection {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-12);
+}
+
+.estimateTrade {
+  display: grid;
+  gap: var(--tv-space-4);
+}
+
+.estimateQty {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.estimateList {
+  display: grid;
+  gap: var(--tv-space-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.estimateItem {
+  display: grid;
+  gap: var(--tv-space-4);
+  padding: var(--tv-space-8) 0;
+  border-bottom: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+}
+
+.estimateItemHead {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--tv-space-8);
+}
+
+.estimateWords {
+  display: grid;
+  gap: var(--tv-space-8);
+  margin: 0;
+}
+
+.estimateWords > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tv-space-4);
+}
+
+.estimateWords dt {
+  font-weight: var(--tv-font-weight-medium);
+}
+
+.estimateWords dd {
+  margin: 0;
+}
+
+@media (max-width: 47.99rem) {
+  .dialogSheet {
+    width: 100vw;
+    max-width: 100vw;
+    height: 100dvh;
+    max-height: 100dvh;
+    margin: auto 0 0;
+    border-radius: var(--tv-radius-card) var(--tv-radius-card) 0 0;
+  }
+}
