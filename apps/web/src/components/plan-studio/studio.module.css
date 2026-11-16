@@ -3922,3 +3922,21 @@
     border-radius: var(--tv-radius-card) var(--tv-radius-card) 0 0;
   }
 }
+
+/* BF-131 (DS-058): an indicative range under a trade line, with its source; the range itself
+   stays on one line and the line wraps under the item on a phone. */
+.estimateBand {
+  display: grid;
+  gap: var(--tv-space-4);
+  margin-top: var(--tv-space-4);
+  font-size: var(--tv-type-caption-size);
+  line-height: var(--tv-type-caption-line);
+  color: var(--tv-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.estimateBandRange {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  color: var(--tv-text-primary);
+}

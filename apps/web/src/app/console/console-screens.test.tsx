@@ -107,6 +107,7 @@ describe('Console shell', () => {
       'Studio',
       'Library',
       'Catalogue',
+      'Rate cards',
       'Feature status',
     ]);
     const today = navFor('ops')[0]!.items[0]!;
