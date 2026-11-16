@@ -1,4 +1,4 @@
--- 0048 (EC-012 stage 1 = DS-037, home design ecosystem Prompt 012): a room of a home plan opened in
+-- 0052 (EC-012 stage 1 = DS-037, home design ecosystem Prompt 012): a room of a home plan opened in
 -- the room designer.
 --
 -- `plan_room_links`: one link per plan room and one per design project (D-EC-1201). Made when the

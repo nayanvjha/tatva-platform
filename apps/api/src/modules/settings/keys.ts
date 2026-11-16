@@ -1,4 +1,5 @@
 import {
+  CatalogueImportLimitsSetting,
   PlanLimitsSetting,
   PlanSheetsSetting,
   BoardExportSetting,
@@ -23,6 +24,7 @@ import {
   DiscoverySearchSetting,
   DiscoveryTimeoutsSetting,
   FeatureSwitchSetting,
+  HomeProjectLimitsSetting,
   InterestsLimitsSetting,
   LibraryImportSetting,
   LibraryMinLongEdgeSetting,
@@ -151,6 +153,14 @@ export const SETTING = {
   designLimits: { key: 'limits.design', schema: DesignLimitsSetting },
   planFeatures: { key: 'features.plan_studio', schema: FeatureSwitchSetting },
   planLimits: { key: 'limits.plans', schema: PlanLimitsSetting },
+  /** DS-008 (seed 042, SD-01 option B): Plan Studio web sign-in; off until the founder asks. */
+  webMemberSignin: { key: 'features.web_member_signin', schema: FeatureSwitchSetting },
+  /** DS-009 (seed 043, PROPOSED): projects per member and plans per project. */
+  homeProjectLimits: { key: 'limits.home_projects', schema: HomeProjectLimitsSetting },
+  /** DS-032 (seed 044, BF-092): the catalogue reads; off until the founder asks. */
+  planCatalogue: { key: 'features.plan_catalogue', schema: FeatureSwitchSetting },
+  /** DS-032 (seed 044, PROPOSED): staff import rows, bytes and the accepted city slugs. */
+  catalogueImport: { key: 'limits.catalogue_import', schema: CatalogueImportLimitsSetting },
   /** DS-019 (seed 033): generator v2 by default when no engine is asked for; off (v1). */
   planGeneratorV2: { key: 'features.plan_generator_v2', schema: FeatureSwitchSetting },
   /** DS-063 drawing sheets switch, signed URL life and sweep age (seed 036, D-DS-253). */

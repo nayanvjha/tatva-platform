@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { PlanId } from '@tatva/contracts';
+import { z } from 'zod';
 import { planFixtureFromQuery } from '@/components/plan-studio/fixture';
 import { PlanStudio } from '@/components/plan-studio/PlanStudioClient';
 import { planVastuEngine } from '@/components/plan-studio/vastu-engine';
@@ -55,6 +56,14 @@ export default async function PlanStudioPage({
   // BF-090 (D-BF-0902): generic furniture only with PLAN_STUDIO_FURNITURE=on (off on staging while
   // SD-28 is open). Read here on the server; the browser cannot switch it on by itself.
   const furniture = process.env.PLAN_STUDIO_FURNITURE === 'on';
+  // BF-081 (DS-008, SD-01 option B): account saving only with WEB_MEMBER_SIGNIN=on (off unless
+  // set; the API's `features.web_member_signin` must be on too). `?plan=<id>` opens an account plan.
+  const account = process.env.WEB_MEMBER_SIGNIN === 'on';
+  const accountPlan = z.uuid().safeParse(query.plan);
+  // BF-110 (D-BF-1105): PLAN_STUDIO_MODEL_PATH=on lets the screens ask the API to read words when
+  // the person is signed in and the capability is on. Off unless set; never set on staging by
+  // BF-110 (MVP-D-003). Read here on the server; the browser cannot switch it on by itself.
+  const modelPath = process.env.PLAN_STUDIO_MODEL_PATH === 'on';
   return (
     <PlanStudio
       fixture={fixture}
@@ -63,8 +72,11 @@ export default async function PlanStudioPage({
       simple={simple}
       openPlanId={simple && open.success ? open.data : null}
       furniture={furniture}
+      modelPath={modelPath}
       // BF-100 (D-BF-1004): the read-only 3D test hook, only in the Playwright test server.
       testHook={process.env.APP_ENV === 'test'}
+      account={account}
+      openAccountPlanId={account && accountPlan.success ? accountPlan.data : null}
     />
   );
 }

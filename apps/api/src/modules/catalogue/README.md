@@ -1,0 +1,31 @@
+# Catalogue module (DS-032, DS-033; BF-092)
+
+The product catalogue for the Plan Studio. SD-06 is DECIDED as option C (partner CSV under a
+written agreement plus staff entry from a maker's published specification; demo templates for
+the rest) and SD-07 as option A (CC0 and Tatva-made textures), both delegated on 16 Nov 2026.
+
+- Data: migration `0050_catalogue.sql` (makers, products, variants, finishes, variant finishes,
+  prices, availability, import runs; the room designer's 17 demo items and 15 demo materials as
+  `tatva-demo` rows) and `0051_catalogue_finish_maps.sql` (finish properties, texture maps, the
+  plan's three own swatches). Settings in seed 044.
+- No member answer carries a price, rate or currency before SD-12 (D-BF-0920). The member queries
+  never select `catalogue_prices`, and `tatva_app` has no grant on it.
+- `GET /design/library` is unchanged: it still serves the code arrays, byte for byte.
+
+| Method and path (under `/api/v1`) | Access | Notes |
+|---|---|---|
+| `GET /catalogue/products` | app, sign-in optional, web session | 404 while `features.plan_catalogue` is off; filters `q`, `category`, `min_width_mm`, `max_width_mm`, `min_depth_mm`, `max_depth_mm`, `style`, `city`, `verified`, `sort`, `page`; no price band |
+| `GET /catalogue/products/:id` | as above | availability by city with its date and source |
+| `GET /catalogue/finishes` | as above | `surface`; `textured` and attribution, never the licence |
+| `GET /admin/studio/catalogue/products` | staff, all roles | with prices (date, city, source, type) |
+| `POST /admin/studio/catalogue/import` | staff `ops`, `super_admin`; `X-Action-Reason` | dry run or real; all or nothing; 413 `FILE_TOO_LARGE`; 422 `CATALOGUE_IMPORT_INVALID` |
+| `GET /admin/studio/catalogue/imports` | staff, all roles | last 100 runs |
+| `POST /admin/studio/catalogue/products/:id/retire`, `/restore` | staff `ops`, `super_admin`; reason | 409 when already in that state |
+| `GET /admin/studio/catalogue/finishes` | staff, all roles | maps and licence state |
+| `POST /admin/studio/catalogue/finishes`, `PATCH .../:id` | staff `ops`, `super_admin`; reason | 409 `FINISH_SLUG_TAKEN` |
+| `POST /admin/studio/catalogue/finishes/:id/maps/:map`, `DELETE` | staff `ops`, `super_admin`; reason | attach a scanned library file under an existing licence; 409 `FINISH_MAP_LICENCE_REFUSED` |
+
+Import rules: `manufacturer_confirmed` needs a size evidence reference and an active maker
+agreement (`SIZE_EVIDENCE_MISSING`); prices need city, date and source (`PRICE_SOURCE_MISSING`);
+no future dates; sizes 10 to 20,000 mm; text cells starting with `=`, `+`, `-` or `@` are refused
+(`FORMULA`); the demo maker cannot be imported. The server never fetches a URL found in a cell.

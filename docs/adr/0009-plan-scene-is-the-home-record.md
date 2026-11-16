@@ -19,4 +19,4 @@ ADR 0004 kept `PlanScene` (whole home, `packages/contracts/src/plan.ts`) and the
 - Until stage 2 a room and its plan room can drift; the person always sees how, and nothing changes behind their back.
 - A new room made on the phone is not yet a plan with one room (spec EC-D-02); that waits for stage 2.
 
-Checked against: `packages/design/src/plan/room-link.ts`, `packages/db/migrations/0048_plan_room_links.sql`, `apps/api/src/modules/plans/room-links.service.ts`, `TATVA-DOCS/36-HOME-DESIGN-ECOSYSTEM/03-DECISIONS.md` (D-EC-04).
+Checked against: `packages/design/src/plan/room-link.ts`, `packages/db/migrations/0052_plan_room_links.sql`, `apps/api/src/modules/plans/room-links.service.ts`, `TATVA-DOCS/36-HOME-DESIGN-ECOSYSTEM/03-DECISIONS.md` (D-EC-04).

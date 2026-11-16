@@ -270,3 +270,72 @@ export function quoted(text: string, quote: string): boolean {
   const norm = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').trim();
   return norm(text).includes(norm(quote));
 }
+
+// ---------------------------------------------------------------------------------------------
+// BF-111 (D-BF-1111): directions. A facing, a zone, a side or a north bearing in an output must be
+// stated in the person's words (or the design context), exactly like a number.
+
+/** Zone words after `editWords` (glossary names such as "ishanya" already read as compass words). */
+const ZONE_WORDS: Record<string, RegExp> = {
+  ne: /\bnorth[- ]?east\b|\bne\b|\buttar[- ]?(?:purab|poorab|purv)\b|\bish(?:a|aa)n(?:ya)?\b/,
+  se: /\bsouth[- ]?east\b|\bse\b|\bdakshin[- ]?(?:purab|poorab|purv)\b|\bagn(?:i|eya)\b/,
+  sw: /\bsouth[- ]?west\b|\bsw\b|\bdakshin[- ]?(?:pashchim|paschim)\b|\bnair(?:i|ri)tya\b/,
+  nw: /\bnorth[- ]?west\b|\bnw\b|\buttar[- ]?(?:pashchim|paschim)\b|\bvaa?yavya\b/,
+  centre: /\b(?:centre|center|middle|beech|brahmasthan)\b/,
+};
+
+/** Side and compass words for `towards` and `against` (English and Hinglish, after `editWords`). */
+const SIDE_WORDS: Record<string, RegExp> = {
+  north: /\bnorth\b|\buttar\b/,
+  east: /\beast\b|\bpurab\b|\bpoorab\b|\bpurv\b/,
+  south: /\bsouth\b|\bdakshin\b/,
+  west: /\bwest\b|\bpashchim\b|\bpaschim\b/,
+  front: /\bfront\b|\baage\b|\bsaamne\b|\bsamne\b/,
+  back: /\bback\b|\brear\b|\bpeeche\b|\bpichhe\b|\bpiche\b/,
+  left: /\bleft\b|\bbaayen\b|\bbaaye\b|\bbayen\b/,
+  right: /\bright\b|\bdaayen\b|\bdaaye\b|\bdayen\b/,
+};
+
+/** Whether a zone (`ne`, `se`, `sw`, `nw`, `centre`) is named in words already read by `editWords`. */
+export function zoneStated(words: string, zone: string): boolean {
+  const re = ZONE_WORDS[zone];
+  return re ? re.test(words) : false;
+}
+
+/** Whether a side or compass direction is named in words already read by `editWords`. */
+export function sideStated(words: string, side: string): boolean {
+  const re = SIDE_WORDS[side];
+  return re ? re.test(words) : false;
+}
+
+/** The sheet sides a person may name for north ("north is to the left of the drawing"). */
+const SHEET_SIDE: [RegExp, number][] = [
+  [/\b(?:top|up|upar)\b/, 0],
+  [/\bright\b/, 90],
+  [/\b(?:bottom|down|neeche)\b/, 180],
+  [/\bleft\b/, 270],
+];
+
+/**
+ * Whether a north bearing is stated: the bearing's number is in the words, or north is named
+ * against a side of the drawing itself ("north is to the left of the drawing" is 270). A side of
+ * anything else ("left of the gate") states no bearing: the gate's own direction is not known.
+ */
+export function northStated(words: string, bearing: number): boolean {
+  if (readText(words).some((n) => Math.abs(n.value - bearing) < 0.5)) return true;
+  if (!/\bnorth\b|\buttar\b/.test(words)) return false;
+  if (!/\b(?:drawing|sheet|page|paper|plan|screen|naksha)\b/.test(words)) return false;
+  if (/\b(?:gate|door|road|entrance|darwaza)\b/.test(words)) return false;
+  return SHEET_SIDE.some(([re, deg]) => re.test(words) && deg === bearing);
+}
+
+/**
+ * Whether a floor count is stated: the number itself, "G+n" (n + 1 floors) or "duplex" (2).
+ * (The same rule the BF-031 beginner-reader test uses.)
+ */
+export function floorsStated(text: string, count: number): boolean {
+  const g = /g ?\+ ?(\d)|जी ?\+ ?(\d)/i.exec(text);
+  if (g && Number(g[1] ?? g[2]) + 1 === count) return true;
+  if (/duplex|डुप्लेक्स/i.test(text) && count === 2) return true;
+  return readText(text).some((n) => n.kind === 'count' && n.value === count);
+}

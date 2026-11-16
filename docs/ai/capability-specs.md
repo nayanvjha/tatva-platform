@@ -172,6 +172,16 @@ Shared for all four: the gateway preflight order (`features.ai`, switch, kill sw
 - **Retrieval:** not used (AI library P4.1 to P4.5 not built).
 - **Eval (12 Nov 2026, pipeline only on the fake; model quality not measured):** `apps/api/test/ai/eval/plan-explain-v1.json`, 101 cases (68 findings over 34 rule ids, 11 layouts, 22 planted bad outputs). 158 explanations (template and fake): citation validity 1, source fidelity 1, unsourced-number rate 0, advice in accepted outputs 0; planted outputs blocked 22 of 22, each with its expected kind. Cost 0 paise. After DS-052: `plan-explain-v2.json` (122 cases, adding the water and air rules): 188 explanations, the same four targets met, 28 of 28 planted outputs blocked.
 
+`POST /api/v1/plans/interpret` (BF-110, D-BF-1100 to D-BF-1105; REVIEW): one stateless route for all three inline capabilities, built on the fake adapter with every switch off. It takes the person's words, the `DesignContext` (no raw geometry) and the purpose, and answers in the browser reader's `InterpretResult` shape with `reader` and, for a rule answer, `fallback`. It needs no stored plan (web plans stay in the browser until SD-01).
+
+| Purpose | Capability | Model output | Becomes | Rule answer (switch off) |
+|---|---|---|---|---|
+| `brief` | `plan_brief` | `PlanBriefDraft` | `requirements`: `mergeBriefDraft` keeps quoted values only, then a `RequirementPatch` with a quote per field; nothing quoted is `not_understood` | the requirement patterns (`readRequirementsByGrammar`) |
+| `edit` | `plan_edit` | `PlanEditStep` | tool calls: `commands` (summary is the reply); an ask: `question`; `injection_suspected`: `refusal`; no tool and no ask: `not_understood` | `not_understood` (the server has no plan; the browser answers with its own reader) |
+| `explain` | `plan_explain` | `PlanExplanationOutput` through `planExplainTurn` and `checkModelExplanation` | `answer` with the cited rule ids as `sources` | the rule table's template for the asked ids |
+
+Before any switch is read, `INJECTION_RE` and the rule reader's Hindi and Hinglish list refuse injection (`refusal`, `injection`). A hook refusal is `not_understood` from the model; a schema miss is retried twice; a limit (`limit_reached`), missing consent (`consent_required`), timeout (`timeout`) or provider failure (`error`) hands the turn to the rule-based reader. The API's call limit stays 20 s; the browser gives up at 10 s and answers with its own reader (D-BF-1101). Parity on the fake: `apps/api/test/plan-interpret-parity.test.ts` (35 fixed phrases, same `kind` on both paths).
+
 Evaluation (DS-043, D-DS-220 to D-DS-229): `plan_brief` and `plan_edit` must pass the frozen sets `apps/api/test/ai/eval/plan-brief-v1.json` (113 briefs), `plan-edit-v1.json` (164 edits) and `plan-injection-v1.json` (40 injection cases) before switch-on; metrics, the CI bar, the grammar baseline and how to request a real run are in [`plan-eval.md`](plan-eval.md). `plan_explain` has its citation set `plan-explain-v1.json` (DS-046) and `plan_render` gets its evaluation in DS-048.
 
 ## Open

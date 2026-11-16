@@ -26,16 +26,43 @@ export interface Plan3dHook {
   screenPointOfRoom: (roomId: string) => { x: number; y: number } | null;
 }
 
+/** BF-102: the views open now, newest last; `window.__plan3d` speaks for the newest one. */
+const open: { hook: Plan3dHook; name: string | undefined }[] = [];
+
+/** `window.__plan3d` plus, for BF-102's two views, `view(name)`: that view's own hook. */
+export interface Plan3dWindowHook extends Plan3dHook {
+  view: (name: string) => Plan3dHook | null;
+}
+
+function publish(w: { __plan3d?: Plan3dWindowHook }) {
+  const top = open[open.length - 1];
+  if (!top) {
+    delete w.__plan3d;
+    return;
+  }
+  w.__plan3d = Object.freeze({
+    ...top.hook,
+    view: (name: string) => open.find((o) => o.name === name)?.hook ?? null,
+  });
+}
+
 /**
  * Puts the hook on `window` only when `enabled` (the server's `APP_ENV=test`), frozen so nothing
- * can write through it. Returns the clean-up, which removes it when it is still this one.
+ * can write through it. Returns the clean-up, which removes it. BF-102: with two views open
+ * (compare in 3D), each passes its `name` ("A", "B") and `window.__plan3d.view(name)` returns its
+ * own hook; the top-level `camera()` and `screenPointOfRoom()` are the newest view's. This is the
+ * same hook, not another one.
  */
-export function installPlan3dHook(enabled: boolean, hook: Plan3dHook): () => void {
+export function installPlan3dHook(enabled: boolean, hook: Plan3dHook, name?: string): () => void {
   if (!enabled || typeof window === 'undefined') return () => undefined;
-  const frozen: Plan3dHook = Object.freeze({ ...hook });
-  const w = window as unknown as { __plan3d?: Plan3dHook };
-  w.__plan3d = frozen;
+  const w = window as unknown as { __plan3d?: Plan3dWindowHook };
+  const entry = { hook: Object.freeze({ ...hook }), name };
+  open.push(entry);
+  publish(w);
   return () => {
-    if (w.__plan3d === frozen) delete w.__plan3d;
+    const i = open.indexOf(entry);
+    if (i < 0) return;
+    open.splice(i, 1);
+    publish(w);
   };
 }

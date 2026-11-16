@@ -117,6 +117,7 @@
                   "DESIGN_LIMIT_REACHED",
                   "DESIGN_ROOM_REQUIRED",
                   "DESIGN_VERSION_CONFLICT",
+                  "PROJECT_ARCHIVED",
                   "DESIGN_SCENE_NEWER",
                   "DESIGN_OVERRIDE_NOT_ALLOWED",
                   "ROOM_NOT_PROJECTABLE",
@@ -203,7 +204,10 @@
                   "ESTIMATE_STALE",
                   "ESTIMATE_INCOMPLETE",
                   "PLAN_VERSION_NOT_FOUND",
-                  "PLAN_LEVEL_NOT_FOUND"
+                  "PLAN_LEVEL_NOT_FOUND",
+                  "CATALOGUE_IMPORT_INVALID",
+                  "FINISH_SLUG_TAKEN",
+                  "FINISH_MAP_LICENCE_REFUSED"
                 ]
               },
               "message": {
@@ -34455,6 +34459,1765 @@
         ],
         "additionalProperties": false
       },
+      "CatalogueProductList": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "maker": {
+                  "type": "string"
+                },
+                "maker_slug": {
+                  "type": "string",
+                  "minLength": 2,
+                  "maxLength": 60,
+                  "pattern": "^[a-z0-9][a-z0-9-]*$"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "slug": {
+                  "type": "string",
+                  "minLength": 2,
+                  "maxLength": 60,
+                  "pattern": "^[a-z0-9][a-z0-9-]*$"
+                },
+                "category": {
+                  "type": "string",
+                  "enum": [
+                    "bed",
+                    "wardrobe",
+                    "side_table",
+                    "desk",
+                    "chair",
+                    "dresser",
+                    "bench",
+                    "sofa",
+                    "coffee_table",
+                    "tv_unit",
+                    "rug",
+                    "other",
+                    "cot",
+                    "bookshelf",
+                    "console_table",
+                    "dining_set",
+                    "cabinet",
+                    "kitchen_base",
+                    "appliance",
+                    "pooja_unit",
+                    "shoe_rack",
+                    "dining_table",
+                    "dining_chair",
+                    "kitchen_wall",
+                    "vanity"
+                  ]
+                },
+                "styles": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "maxItems": 20
+                },
+                "demo": {
+                  "type": "boolean"
+                },
+                "variants": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "code": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 60
+                      },
+                      "label": {
+                        "type": "string"
+                      },
+                      "width_mm": {
+                        "type": "integer",
+                        "minimum": 10,
+                        "maximum": 20000
+                      },
+                      "depth_mm": {
+                        "type": "integer",
+                        "minimum": 10,
+                        "maximum": 20000
+                      },
+                      "height_mm": {
+                        "type": "integer",
+                        "minimum": 10,
+                        "maximum": 20000
+                      },
+                      "front_access": {
+                        "type": "string",
+                        "enum": [
+                          "none",
+                          "hinged_doors",
+                          "sliding_doors",
+                          "drawers",
+                          "seat"
+                        ]
+                      },
+                      "size_provenance": {
+                        "type": "string",
+                        "enum": [
+                          "demo_template",
+                          "manufacturer_confirmed"
+                        ]
+                      },
+                      "legacy_library_id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "maxLength": 60
+                      },
+                      "finishes": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "slug": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 60
+                            },
+                            "label": {
+                              "type": "string"
+                            },
+                            "swatch_hex": {
+                              "type": "string",
+                              "pattern": "^#[0-9A-F]{6}$"
+                            },
+                            "is_default": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "slug",
+                            "label",
+                            "swatch_hex",
+                            "is_default"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "maxItems": 40
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "code",
+                      "label",
+                      "width_mm",
+                      "depth_mm",
+                      "height_mm",
+                      "front_access",
+                      "size_provenance",
+                      "legacy_library_id",
+                      "finishes"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "minItems": 1,
+                  "maxItems": 40
+                }
+              },
+              "required": [
+                "id",
+                "maker",
+                "maker_slug",
+                "name",
+                "slug",
+                "category",
+                "styles",
+                "demo",
+                "variants"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 24
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "data",
+          "page",
+          "total"
+        ],
+        "additionalProperties": false
+      },
+      "CatalogueProductDetail": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "maker": {
+            "type": "string"
+          },
+          "maker_slug": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 60,
+            "pattern": "^[a-z0-9][a-z0-9-]*$"
+          },
+          "name": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 60,
+            "pattern": "^[a-z0-9][a-z0-9-]*$"
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "bed",
+              "wardrobe",
+              "side_table",
+              "desk",
+              "chair",
+              "dresser",
+              "bench",
+              "sofa",
+              "coffee_table",
+              "tv_unit",
+              "rug",
+              "other",
+              "cot",
+              "bookshelf",
+              "console_table",
+              "dining_set",
+              "cabinet",
+              "kitchen_base",
+              "appliance",
+              "pooja_unit",
+              "shoe_rack",
+              "dining_table",
+              "dining_chair",
+              "kitchen_wall",
+              "vanity"
+            ]
+          },
+          "styles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20
+          },
+          "demo": {
+            "type": "boolean"
+          },
+          "variants": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "code": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 60
+                },
+                "label": {
+                  "type": "string"
+                },
+                "width_mm": {
+                  "type": "integer",
+                  "minimum": 10,
+                  "maximum": 20000
+                },
+                "depth_mm": {
+                  "type": "integer",
+                  "minimum": 10,
+                  "maximum": 20000
+                },
+                "height_mm": {
+                  "type": "integer",
+                  "minimum": 10,
+                  "maximum": 20000
+                },
+                "front_access": {
+                  "type": "string",
+                  "enum": [
+                    "none",
+                    "hinged_doors",
+                    "sliding_doors",
+                    "drawers",
+                    "seat"
+                  ]
+                },
+                "size_provenance": {
+                  "type": "string",
+                  "enum": [
+                    "demo_template",
+                    "manufacturer_confirmed"
+                  ]
+                },
+                "legacy_library_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 60
+                },
+                "finishes": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "slug": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 60
+                      },
+                      "label": {
+                        "type": "string"
+                      },
+                      "swatch_hex": {
+                        "type": "string",
+                        "pattern": "^#[0-9A-F]{6}$"
+                      },
+                      "is_default": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "slug",
+                      "label",
+                      "swatch_hex",
+                      "is_default"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "maxItems": 40
+                }
+              },
+              "required": [
+                "id",
+                "code",
+                "label",
+                "width_mm",
+                "depth_mm",
+                "height_mm",
+                "front_access",
+                "size_provenance",
+                "legacy_library_id",
+                "finishes"
+              ],
+              "additionalProperties": false
+            },
+            "minItems": 1,
+            "maxItems": 40
+          },
+          "availability": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "variant_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "city": {
+                  "type": "string",
+                  "minLength": 2,
+                  "maxLength": 60,
+                  "pattern": "^[a-z0-9][a-z0-9-]*$"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "available",
+                    "made_to_order",
+                    "not_available"
+                  ]
+                },
+                "as_of": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "source": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                }
+              },
+              "required": [
+                "variant_id",
+                "city",
+                "status",
+                "as_of",
+                "source"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 400
+          }
+        },
+        "required": [
+          "id",
+          "maker",
+          "maker_slug",
+          "name",
+          "slug",
+          "category",
+          "styles",
+          "demo",
+          "variants",
+          "availability"
+        ],
+        "additionalProperties": false
+      },
+      "CatalogueFinishList": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "slug": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 60
+                },
+                "label": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                },
+                "family": {
+                  "type": "string",
+                  "enum": [
+                    "wood",
+                    "laminate",
+                    "veneer",
+                    "stone",
+                    "fabric",
+                    "metal",
+                    "paint",
+                    "gypsum",
+                    "tile"
+                  ]
+                },
+                "tone": {
+                  "type": "string",
+                  "enum": [
+                    "light",
+                    "medium",
+                    "dark"
+                  ]
+                },
+                "swatch_hex": {
+                  "type": "string",
+                  "pattern": "^#[0-9A-F]{6}$"
+                },
+                "surfaces": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "floor",
+                      "wall",
+                      "ceiling",
+                      "furniture"
+                    ]
+                  },
+                  "minItems": 1,
+                  "maxItems": 4
+                },
+                "tile_width_mm": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 10,
+                  "maximum": 5000
+                },
+                "tile_height_mm": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 10,
+                  "maximum": 5000
+                },
+                "roughness": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "metalness": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "sheen": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "matt",
+                    "satin",
+                    "gloss",
+                    null
+                  ]
+                },
+                "finish_note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 80
+                },
+                "verification": {
+                  "type": "string",
+                  "enum": [
+                    "demo_template",
+                    "manufacturer_confirmed"
+                  ]
+                },
+                "textured": {
+                  "type": "boolean"
+                },
+                "attribution": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 300
+                }
+              },
+              "required": [
+                "slug",
+                "label",
+                "family",
+                "tone",
+                "swatch_hex",
+                "surfaces",
+                "tile_width_mm",
+                "tile_height_mm",
+                "roughness",
+                "metalness",
+                "sheen",
+                "finish_note",
+                "verification",
+                "textured",
+                "attribution"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 200
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "AdminCatalogueProductList": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "maker": {
+                  "type": "string"
+                },
+                "maker_slug": {
+                  "type": "string",
+                  "minLength": 2,
+                  "maxLength": 60,
+                  "pattern": "^[a-z0-9][a-z0-9-]*$"
+                },
+                "maker_status": {
+                  "type": "string",
+                  "enum": [
+                    "active",
+                    "paused",
+                    "ended"
+                  ]
+                },
+                "name": {
+                  "type": "string"
+                },
+                "slug": {
+                  "type": "string",
+                  "minLength": 2,
+                  "maxLength": 60,
+                  "pattern": "^[a-z0-9][a-z0-9-]*$"
+                },
+                "category": {
+                  "type": "string",
+                  "enum": [
+                    "bed",
+                    "wardrobe",
+                    "side_table",
+                    "desk",
+                    "chair",
+                    "dresser",
+                    "bench",
+                    "sofa",
+                    "coffee_table",
+                    "tv_unit",
+                    "rug",
+                    "other",
+                    "cot",
+                    "bookshelf",
+                    "console_table",
+                    "dining_set",
+                    "cabinet",
+                    "kitchen_base",
+                    "appliance",
+                    "pooja_unit",
+                    "shoe_rack",
+                    "dining_table",
+                    "dining_chair",
+                    "kitchen_wall",
+                    "vanity"
+                  ]
+                },
+                "styles": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "maxItems": 20
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "active",
+                    "retired"
+                  ]
+                },
+                "variants": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "code": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 60
+                      },
+                      "label": {
+                        "type": "string"
+                      },
+                      "width_mm": {
+                        "type": "integer",
+                        "minimum": 10,
+                        "maximum": 20000
+                      },
+                      "depth_mm": {
+                        "type": "integer",
+                        "minimum": 10,
+                        "maximum": 20000
+                      },
+                      "height_mm": {
+                        "type": "integer",
+                        "minimum": 10,
+                        "maximum": 20000
+                      },
+                      "front_access": {
+                        "type": "string",
+                        "enum": [
+                          "none",
+                          "hinged_doors",
+                          "sliding_doors",
+                          "drawers",
+                          "seat"
+                        ]
+                      },
+                      "size_provenance": {
+                        "type": "string",
+                        "enum": [
+                          "demo_template",
+                          "manufacturer_confirmed"
+                        ]
+                      },
+                      "legacy_library_id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "maxLength": 60
+                      },
+                      "finishes": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "slug": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 60
+                            },
+                            "label": {
+                              "type": "string"
+                            },
+                            "swatch_hex": {
+                              "type": "string",
+                              "pattern": "^#[0-9A-F]{6}$"
+                            },
+                            "is_default": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "slug",
+                            "label",
+                            "swatch_hex",
+                            "is_default"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "maxItems": 40
+                      },
+                      "status": {
+                        "type": "string",
+                        "enum": [
+                          "active",
+                          "retired"
+                        ]
+                      },
+                      "size_evidence_ref": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "maxLength": 300
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "code",
+                      "label",
+                      "width_mm",
+                      "depth_mm",
+                      "height_mm",
+                      "front_access",
+                      "size_provenance",
+                      "legacy_library_id",
+                      "finishes",
+                      "status",
+                      "size_evidence_ref"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "maxItems": 40
+                },
+                "prices": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "variant_id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "amount_paise": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 10000000000
+                      },
+                      "currency": {
+                        "type": "string",
+                        "enum": [
+                          "INR"
+                        ]
+                      },
+                      "city": {
+                        "type": "string",
+                        "minLength": 2,
+                        "maxLength": 60,
+                        "pattern": "^[a-z0-9][a-z0-9-]*$"
+                      },
+                      "observed_on": {
+                        "type": "string",
+                        "format": "date"
+                      },
+                      "source": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "source_ref": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "maxLength": 300
+                      },
+                      "price_type": {
+                        "type": "string",
+                        "enum": [
+                          "mrp",
+                          "list",
+                          "retailer_advertised"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "variant_id",
+                      "amount_paise",
+                      "currency",
+                      "city",
+                      "observed_on",
+                      "source",
+                      "source_ref",
+                      "price_type"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "maxItems": 400
+                },
+                "last_price_on": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date"
+                },
+                "updated_at": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "id",
+                "maker",
+                "maker_slug",
+                "maker_status",
+                "name",
+                "slug",
+                "category",
+                "styles",
+                "status",
+                "variants",
+                "prices",
+                "last_price_on",
+                "updated_at"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 100
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "data",
+          "page",
+          "total"
+        ],
+        "additionalProperties": false
+      },
+      "AdminCatalogueProduct": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "maker": {
+            "type": "string"
+          },
+          "maker_slug": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 60,
+            "pattern": "^[a-z0-9][a-z0-9-]*$"
+          },
+          "maker_status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "paused",
+              "ended"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 60,
+            "pattern": "^[a-z0-9][a-z0-9-]*$"
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "bed",
+              "wardrobe",
+              "side_table",
+              "desk",
+              "chair",
+              "dresser",
+              "bench",
+              "sofa",
+              "coffee_table",
+              "tv_unit",
+              "rug",
+              "other",
+              "cot",
+              "bookshelf",
+              "console_table",
+              "dining_set",
+              "cabinet",
+              "kitchen_base",
+              "appliance",
+              "pooja_unit",
+              "shoe_rack",
+              "dining_table",
+              "dining_chair",
+              "kitchen_wall",
+              "vanity"
+            ]
+          },
+          "styles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "retired"
+            ]
+          },
+          "variants": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "code": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 60
+                },
+                "label": {
+                  "type": "string"
+                },
+                "width_mm": {
+                  "type": "integer",
+                  "minimum": 10,
+                  "maximum": 20000
+                },
+                "depth_mm": {
+                  "type": "integer",
+                  "minimum": 10,
+                  "maximum": 20000
+                },
+                "height_mm": {
+                  "type": "integer",
+                  "minimum": 10,
+                  "maximum": 20000
+                },
+                "front_access": {
+                  "type": "string",
+                  "enum": [
+                    "none",
+                    "hinged_doors",
+                    "sliding_doors",
+                    "drawers",
+                    "seat"
+                  ]
+                },
+                "size_provenance": {
+                  "type": "string",
+                  "enum": [
+                    "demo_template",
+                    "manufacturer_confirmed"
+                  ]
+                },
+                "legacy_library_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 60
+                },
+                "finishes": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "slug": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 60
+                      },
+                      "label": {
+                        "type": "string"
+                      },
+                      "swatch_hex": {
+                        "type": "string",
+                        "pattern": "^#[0-9A-F]{6}$"
+                      },
+                      "is_default": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "slug",
+                      "label",
+                      "swatch_hex",
+                      "is_default"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "maxItems": 40
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "active",
+                    "retired"
+                  ]
+                },
+                "size_evidence_ref": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 300
+                }
+              },
+              "required": [
+                "id",
+                "code",
+                "label",
+                "width_mm",
+                "depth_mm",
+                "height_mm",
+                "front_access",
+                "size_provenance",
+                "legacy_library_id",
+                "finishes",
+                "status",
+                "size_evidence_ref"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 40
+          },
+          "prices": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "variant_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "amount_paise": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 10000000000
+                },
+                "currency": {
+                  "type": "string",
+                  "enum": [
+                    "INR"
+                  ]
+                },
+                "city": {
+                  "type": "string",
+                  "minLength": 2,
+                  "maxLength": 60,
+                  "pattern": "^[a-z0-9][a-z0-9-]*$"
+                },
+                "observed_on": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "source": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                },
+                "source_ref": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 300
+                },
+                "price_type": {
+                  "type": "string",
+                  "enum": [
+                    "mrp",
+                    "list",
+                    "retailer_advertised"
+                  ]
+                }
+              },
+              "required": [
+                "variant_id",
+                "amount_paise",
+                "currency",
+                "city",
+                "observed_on",
+                "source",
+                "source_ref",
+                "price_type"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 400
+          },
+          "last_price_on": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "maker",
+          "maker_slug",
+          "maker_status",
+          "name",
+          "slug",
+          "category",
+          "styles",
+          "status",
+          "variants",
+          "prices",
+          "last_price_on",
+          "updated_at"
+        ],
+        "additionalProperties": false
+      },
+      "CatalogueImportResult": {
+        "type": "object",
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "products",
+              "prices"
+            ]
+          },
+          "dry_run": {
+            "type": "boolean"
+          },
+          "content_sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "rows_total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "rows_ok": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "rows_failed": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "written": {
+            "type": "boolean"
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "row": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "column": {
+                  "type": "string",
+                  "maxLength": 60
+                },
+                "code": {
+                  "type": "string",
+                  "enum": [
+                    "REQUIRED",
+                    "TYPE",
+                    "RANGE",
+                    "UNKNOWN_CATEGORY",
+                    "UNKNOWN_CITY",
+                    "UNKNOWN_PRODUCT",
+                    "UNKNOWN_FINISH",
+                    "SIZE_EVIDENCE_MISSING",
+                    "PRICE_SOURCE_MISSING",
+                    "FUTURE_DATE",
+                    "DUPLICATE_IN_FILE",
+                    "FORMULA",
+                    "HEADER"
+                  ]
+                },
+                "message": {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                "value": {
+                  "type": "string",
+                  "maxLength": 60
+                }
+              },
+              "required": [
+                "row",
+                "column",
+                "code",
+                "message",
+                "value"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 500
+          }
+        },
+        "required": [
+          "run_id",
+          "kind",
+          "dry_run",
+          "content_sha256",
+          "rows_total",
+          "rows_ok",
+          "rows_failed",
+          "written",
+          "errors"
+        ],
+        "additionalProperties": false
+      },
+      "CatalogueImportRunList": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "products",
+                    "prices"
+                  ]
+                },
+                "dry_run": {
+                  "type": "boolean"
+                },
+                "content_sha256": {
+                  "type": "string"
+                },
+                "rows_total": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "rows_ok": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "rows_failed": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "created_at": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "id",
+                "kind",
+                "dry_run",
+                "content_sha256",
+                "rows_total",
+                "rows_ok",
+                "rows_failed",
+                "created_at"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 100
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "AdminCatalogueFinish": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "slug": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "family": {
+            "type": "string",
+            "enum": [
+              "wood",
+              "laminate",
+              "veneer",
+              "stone",
+              "fabric",
+              "metal",
+              "paint",
+              "gypsum",
+              "tile"
+            ]
+          },
+          "tone": {
+            "type": "string",
+            "enum": [
+              "light",
+              "medium",
+              "dark"
+            ]
+          },
+          "swatch_hex": {
+            "type": "string",
+            "pattern": "^#[0-9A-F]{6}$"
+          },
+          "surfaces": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "floor",
+                "wall",
+                "ceiling",
+                "furniture"
+              ]
+            },
+            "minItems": 1,
+            "maxItems": 4
+          },
+          "tile_width_mm": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 10,
+            "maximum": 5000
+          },
+          "tile_height_mm": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 10,
+            "maximum": 5000
+          },
+          "roughness": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1
+          },
+          "metalness": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1
+          },
+          "sheen": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "matt",
+              "satin",
+              "gloss",
+              null
+            ]
+          },
+          "finish_note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 80
+          },
+          "verification": {
+            "type": "string",
+            "enum": [
+              "demo_template",
+              "manufacturer_confirmed"
+            ]
+          },
+          "maps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "map": {
+                  "type": "string",
+                  "enum": [
+                    "base_colour",
+                    "normal",
+                    "roughness",
+                    "ambient_occlusion",
+                    "displacement"
+                  ]
+                },
+                "file_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "licence_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "licence_type": {
+                  "type": "string"
+                },
+                "width_px": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "height_px": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "colour_space": {
+                  "type": "string",
+                  "enum": [
+                    "srgb",
+                    "linear"
+                  ]
+                },
+                "live": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "map",
+                "file_id",
+                "licence_id",
+                "licence_type",
+                "width_px",
+                "height_px",
+                "colour_space",
+                "live"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 5
+          }
+        },
+        "required": [
+          "id",
+          "slug",
+          "label",
+          "family",
+          "tone",
+          "swatch_hex",
+          "surfaces",
+          "tile_width_mm",
+          "tile_height_mm",
+          "roughness",
+          "metalness",
+          "sheen",
+          "finish_note",
+          "verification",
+          "maps"
+        ],
+        "additionalProperties": false
+      },
+      "AdminCatalogueFinishList": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "slug": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 60
+                },
+                "label": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                },
+                "family": {
+                  "type": "string",
+                  "enum": [
+                    "wood",
+                    "laminate",
+                    "veneer",
+                    "stone",
+                    "fabric",
+                    "metal",
+                    "paint",
+                    "gypsum",
+                    "tile"
+                  ]
+                },
+                "tone": {
+                  "type": "string",
+                  "enum": [
+                    "light",
+                    "medium",
+                    "dark"
+                  ]
+                },
+                "swatch_hex": {
+                  "type": "string",
+                  "pattern": "^#[0-9A-F]{6}$"
+                },
+                "surfaces": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "floor",
+                      "wall",
+                      "ceiling",
+                      "furniture"
+                    ]
+                  },
+                  "minItems": 1,
+                  "maxItems": 4
+                },
+                "tile_width_mm": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 10,
+                  "maximum": 5000
+                },
+                "tile_height_mm": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 10,
+                  "maximum": 5000
+                },
+                "roughness": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "metalness": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "sheen": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "matt",
+                    "satin",
+                    "gloss",
+                    null
+                  ]
+                },
+                "finish_note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 80
+                },
+                "verification": {
+                  "type": "string",
+                  "enum": [
+                    "demo_template",
+                    "manufacturer_confirmed"
+                  ]
+                },
+                "maps": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "map": {
+                        "type": "string",
+                        "enum": [
+                          "base_colour",
+                          "normal",
+                          "roughness",
+                          "ambient_occlusion",
+                          "displacement"
+                        ]
+                      },
+                      "file_id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "licence_id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "licence_type": {
+                        "type": "string"
+                      },
+                      "width_px": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "height_px": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "colour_space": {
+                        "type": "string",
+                        "enum": [
+                          "srgb",
+                          "linear"
+                        ]
+                      },
+                      "live": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "map",
+                      "file_id",
+                      "licence_id",
+                      "licence_type",
+                      "width_px",
+                      "height_px",
+                      "colour_space",
+                      "live"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "maxItems": 5
+                }
+              },
+              "required": [
+                "id",
+                "slug",
+                "label",
+                "family",
+                "tone",
+                "swatch_hex",
+                "surfaces",
+                "tile_width_mm",
+                "tile_height_mm",
+                "roughness",
+                "metalness",
+                "sheen",
+                "finish_note",
+                "verification",
+                "maps"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 200
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "additionalProperties": false
+      },
       "ProToolsStatus": {
         "type": "object",
         "properties": {
@@ -68300,6 +70063,2121 @@
           },
           "409": {
             "description": "LIBRARY_IMPORT_REFUSED with details.reason",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/catalogue/products": {
+      "get": {
+        "operationId": "listCatalogueProducts",
+        "summary": "Listed catalogue products with sizes and their provenance; never a price (DS-032)",
+        "tags": [
+          "Catalogue"
+        ],
+        "security": [],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 60
+            },
+            "required": false,
+            "name": "q",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "bed",
+                "wardrobe",
+                "side_table",
+                "desk",
+                "chair",
+                "dresser",
+                "bench",
+                "sofa",
+                "coffee_table",
+                "tv_unit",
+                "rug",
+                "other",
+                "cot",
+                "bookshelf",
+                "console_table",
+                "dining_set",
+                "cabinet",
+                "kitchen_base",
+                "appliance",
+                "pooja_unit",
+                "shoe_rack",
+                "dining_table",
+                "dining_chair",
+                "kitchen_wall",
+                "vanity"
+              ]
+            },
+            "required": false,
+            "name": "category",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 10,
+              "maximum": 20000
+            },
+            "required": false,
+            "name": "min_width_mm",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 10,
+              "maximum": 20000
+            },
+            "required": false,
+            "name": "max_width_mm",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 10,
+              "maximum": 20000
+            },
+            "required": false,
+            "name": "min_depth_mm",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 10,
+              "maximum": 20000
+            },
+            "required": false,
+            "name": "max_depth_mm",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 60,
+              "pattern": "^[a-z0-9][a-z0-9-]*$"
+            },
+            "required": false,
+            "name": "style",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 60,
+              "pattern": "^[a-z0-9][a-z0-9-]*$"
+            },
+            "required": false,
+            "name": "city",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "required": false,
+            "name": "verified",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "name",
+                "newest",
+                "width"
+              ]
+            },
+            "required": false,
+            "name": "sort",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000
+            },
+            "required": false,
+            "name": "page",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of products",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogueProductList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (the catalogue is off, or no such listed product)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/catalogue/products/{id}": {
+      "get": {
+        "operationId": "getCatalogueProduct",
+        "summary": "One listed product with availability by city; never a price (DS-032)",
+        "tags": [
+          "Catalogue"
+        ],
+        "security": [],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The product",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogueProductDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (the catalogue is off, or no such listed product)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/catalogue/finishes": {
+      "get": {
+        "operationId": "listCatalogueFinishes",
+        "summary": "Finishes by surface, with \"textured\" and attribution; never the licence (DS-033)",
+        "tags": [
+          "Catalogue"
+        ],
+        "security": [],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "floor",
+                "wall",
+                "ceiling",
+                "furniture"
+              ]
+            },
+            "required": false,
+            "name": "surface",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The finishes",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogueFinishList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (the catalogue is off, or no such listed product)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/studio/catalogue/products": {
+      "get": {
+        "operationId": "adminListCatalogueProducts",
+        "summary": "Every catalogue product with variants and prices (staff only)",
+        "tags": [
+          "Admin Studio"
+        ],
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "active",
+                "retired"
+              ]
+            },
+            "required": false,
+            "name": "status",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "bed",
+                "wardrobe",
+                "side_table",
+                "desk",
+                "chair",
+                "dresser",
+                "bench",
+                "sofa",
+                "coffee_table",
+                "tv_unit",
+                "rug",
+                "other",
+                "cot",
+                "bookshelf",
+                "console_table",
+                "dining_set",
+                "cabinet",
+                "kitchen_base",
+                "appliance",
+                "pooja_unit",
+                "shoe_rack",
+                "dining_table",
+                "dining_chair",
+                "kitchen_wall",
+                "vanity"
+              ]
+            },
+            "required": false,
+            "name": "category",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000
+            },
+            "required": false,
+            "name": "page",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of products",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminCatalogueProductList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No staff session, or it ended",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/studio/catalogue/import": {
+      "post": {
+        "operationId": "importCatalogueFile",
+        "summary": "Check (dry run) or import a products or prices CSV; all or nothing (DS-032)",
+        "tags": [
+          "Admin Studio"
+        ],
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "x-action-reason",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "products",
+                      "prices"
+                    ]
+                  },
+                  "csv": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "dry_run": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "csv",
+                  "dry_run"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The check or import result",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogueImportResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED (also a missing X-Action-Reason)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No staff session, or it ended",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "STAFF_ROLE_REQUIRED or CSRF_REJECTED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "FILE_TOO_LARGE (over limits.catalogue_import.max_bytes)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "CATALOGUE_IMPORT_INVALID (a real run with any bad row; details.rows)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/studio/catalogue/imports": {
+      "get": {
+        "operationId": "listCatalogueImports",
+        "summary": "The last 100 import runs (staff only)",
+        "tags": [
+          "Admin Studio"
+        ],
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The runs",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogueImportRunList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No staff session, or it ended",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/studio/catalogue/products/{id}/retire": {
+      "post": {
+        "operationId": "retireCatalogueProduct",
+        "summary": "Retire a product (staff, with a reason)",
+        "tags": [
+          "Admin Studio"
+        ],
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "x-action-reason",
+            "in": "header"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The product",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminCatalogueProduct"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED (also a missing X-Action-Reason)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No staff session, or it ended",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "STAFF_ROLE_REQUIRED or CSRF_REJECTED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "INVALID_STATE (already in that state)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/studio/catalogue/products/{id}/restore": {
+      "post": {
+        "operationId": "restoreCatalogueProduct",
+        "summary": "Restore a product (staff, with a reason)",
+        "tags": [
+          "Admin Studio"
+        ],
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "x-action-reason",
+            "in": "header"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The product",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminCatalogueProduct"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED (also a missing X-Action-Reason)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No staff session, or it ended",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "STAFF_ROLE_REQUIRED or CSRF_REJECTED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "INVALID_STATE (already in that state)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/studio/catalogue/finishes": {
+      "get": {
+        "operationId": "adminListCatalogueFinishes",
+        "summary": "Every finish with its maps and licence state (staff only)",
+        "tags": [
+          "Admin Studio"
+        ],
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The finishes",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminCatalogueFinishList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No staff session, or it ended",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createCatalogueFinish",
+        "summary": "Add a finish (DS-033)",
+        "tags": [
+          "Admin Studio"
+        ],
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "x-action-reason",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "slug": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 60,
+                    "pattern": "^[a-z0-9][a-z0-9-]*$"
+                  },
+                  "label": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  },
+                  "family": {
+                    "type": "string",
+                    "enum": [
+                      "wood",
+                      "laminate",
+                      "veneer",
+                      "stone",
+                      "fabric",
+                      "metal",
+                      "paint",
+                      "gypsum",
+                      "tile"
+                    ]
+                  },
+                  "tone": {
+                    "type": "string",
+                    "enum": [
+                      "light",
+                      "medium",
+                      "dark"
+                    ]
+                  },
+                  "swatch_hex": {
+                    "type": "string",
+                    "pattern": "^#[0-9A-F]{6}$"
+                  },
+                  "surfaces": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "floor",
+                        "wall",
+                        "ceiling",
+                        "furniture"
+                      ]
+                    },
+                    "minItems": 1,
+                    "maxItems": 4
+                  },
+                  "tile_width_mm": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 10,
+                    "maximum": 5000
+                  },
+                  "tile_height_mm": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 10,
+                    "maximum": 5000
+                  },
+                  "roughness": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "metalness": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "sheen": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "matt",
+                      "satin",
+                      "gloss",
+                      null
+                    ]
+                  },
+                  "finish_note": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 80
+                  }
+                },
+                "required": [
+                  "slug",
+                  "label",
+                  "family",
+                  "tone",
+                  "swatch_hex",
+                  "surfaces"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The finish",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminCatalogueFinish"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED (also a missing X-Action-Reason)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No staff session, or it ended",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "STAFF_ROLE_REQUIRED or CSRF_REJECTED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "FINISH_SLUG_TAKEN",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/studio/catalogue/finishes/{id}": {
+      "patch": {
+        "operationId": "updateCatalogueFinish",
+        "summary": "Change a finish's properties (DS-033)",
+        "tags": [
+          "Admin Studio"
+        ],
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "x-action-reason",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "label": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  },
+                  "swatch_hex": {
+                    "type": "string",
+                    "pattern": "^#[0-9A-F]{6}$"
+                  },
+                  "surfaces": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "floor",
+                        "wall",
+                        "ceiling",
+                        "furniture"
+                      ]
+                    },
+                    "minItems": 1,
+                    "maxItems": 4
+                  },
+                  "tile_width_mm": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 10,
+                    "maximum": 5000
+                  },
+                  "tile_height_mm": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 10,
+                    "maximum": 5000
+                  },
+                  "roughness": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "metalness": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "sheen": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "matt",
+                      "satin",
+                      "gloss",
+                      null
+                    ]
+                  },
+                  "finish_note": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 80
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The finish",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminCatalogueFinish"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED (also a missing X-Action-Reason)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No staff session, or it ended",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "STAFF_ROLE_REQUIRED or CSRF_REJECTED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/studio/catalogue/finishes/{id}/maps/{map}": {
+      "post": {
+        "operationId": "attachCatalogueFinishMap",
+        "summary": "Attach a scanned library file as a texture map under a licence (DS-033)",
+        "tags": [
+          "Admin Studio"
+        ],
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "base_colour",
+                "normal",
+                "roughness",
+                "ambient_occlusion",
+                "displacement"
+              ]
+            },
+            "required": true,
+            "name": "map",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "x-action-reason",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "licence_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                },
+                "required": [
+                  "file_id",
+                  "licence_id"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The finish",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminCatalogueFinish"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED (also a missing X-Action-Reason)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No staff session, or it ended",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "STAFF_ROLE_REQUIRED or CSRF_REJECTED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "FINISH_MAP_LICENCE_REFUSED (details.reason)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "FILE_TOO_LARGE",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "FILE_NOT_READY (the scan has not passed)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "detachCatalogueFinishMap",
+        "summary": "Detach a map; the file is kept for audit (DS-033)",
+        "tags": [
+          "Admin Studio"
+        ],
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "base_colour",
+                "normal",
+                "roughness",
+                "ambient_occlusion",
+                "displacement"
+              ]
+            },
+            "required": true,
+            "name": "map",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "x-action-reason",
+            "in": "header"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The finish",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminCatalogueFinish"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED (also a missing X-Action-Reason)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No staff session, or it ended",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "STAFF_ROLE_REQUIRED or CSRF_REJECTED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
             "headers": {
               "X-Request-Id": {
                 "schema": {

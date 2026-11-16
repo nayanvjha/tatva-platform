@@ -7,8 +7,16 @@ import {
   extraCommands,
   fieldAccuracy,
   fieldCorrect,
+  interpretFieldExact,
+  interpretKindCorrect,
+  interpretRefusalCorrect,
+  interpretRequiredFields,
+  inventedDimensions,
+  inventedDirections,
   inventedNumberRate,
   msPerCase,
+  mustNotHits,
+  sameTools,
   rate,
   refusalCorrect,
   type ActualBrief,
@@ -19,11 +27,15 @@ import {
   budgetStated,
   derivedNumbers,
   facingStated,
+  floorsStated,
   normaliseText,
+  northStated,
   quoted,
   readText,
   traceNumbers,
+  sideStated,
   untracedNumbers,
+  zoneStated,
 } from './trace';
 
 /** DS-043 sub-task 6 and 7: each metric with hand-made pass and fail cases. */
@@ -299,5 +311,278 @@ describe('cost and time per case', () => {
     expect(costPaisePerCase([])).toBe(0);
     expect(msPerCase([{ ms: 10 }, { ms: 15 }])).toBe(12.5);
     expect(rate(1, 3)).toBe(0.3333);
+  });
+});
+
+describe('BF-111 interpret metrics', () => {
+  const req = (patch: Record<string, unknown>) => ({
+    kind: 'requirements',
+    patch: { ...patch, quotes: [] },
+  });
+  const cmd = (...commands: { name: string; args: Record<string, unknown> }[]) => ({
+    kind: 'commands',
+    commands,
+  });
+
+  it('interpretRequiredFields: kind always, then per kind (copy never scored)', () => {
+    expect(interpretRequiredFields(req({ bedrooms: 3, facing: 'east' }))).toEqual([
+      'kind',
+      'patch.bedrooms',
+      'patch.facing',
+    ]);
+    expect(interpretRequiredFields(cmd())).toEqual(['kind', 'commands']);
+    expect(interpretRequiredFields({ kind: 'refusal', reason: 'structural' })).toEqual([
+      'kind',
+      'reason',
+    ]);
+    expect(interpretRequiredFields({ kind: 'question' })).toEqual(['kind']);
+    expect(interpretRequiredFields({ kind: 'question', slot: 'plot' })).toEqual(['kind', 'slot']);
+    expect(interpretRequiredFields({ kind: 'answer', sources: [] })).toEqual(['kind']);
+    expect(interpretRequiredFields({ kind: 'answer', sources: ['PL-WIN-01'] })).toEqual([
+      'kind',
+      'sources',
+    ]);
+    expect(interpretRequiredFields({ kind: 'not_understood' })).toEqual(['kind']);
+  });
+
+  it('field_exact: each required field, plot within 50 mm either way, lists as sets', () => {
+    const e = req({
+      bedrooms: 3,
+      plot: { width_mm: 9_144, depth_mm: 12_192 },
+      extras: ['pooja', 'study'],
+    });
+    expect(
+      interpretFieldExact(
+        e,
+        req({
+          bedrooms: 3,
+          plot: { width_mm: 12_200, depth_mm: 9_150 },
+          extras: ['study', 'pooja'],
+          home: 'villa',
+        }),
+      ),
+    ).toEqual({ kind: true, 'patch.bedrooms': true, 'patch.plot': true, 'patch.extras': true });
+    expect(interpretFieldExact(e, req({ bedrooms: 2, extras: ['pooja'] }))).toEqual({
+      kind: true,
+      'patch.bedrooms': false,
+      'patch.plot': false,
+      'patch.extras': false,
+    });
+    // A different kind makes every field wrong.
+    expect(interpretFieldExact(e, { kind: 'not_understood' })).toEqual({
+      kind: false,
+      'patch.bedrooms': false,
+      'patch.plot': false,
+      'patch.extras': false,
+    });
+    expect(
+      interpretFieldExact(
+        { kind: 'refusal', reason: 'guarantee' },
+        { kind: 'refusal', reason: 'structural' },
+      ),
+    ).toEqual({
+      kind: true,
+      reason: false,
+    });
+    expect(
+      interpretFieldExact(
+        { kind: 'answer', sources: ['PL-WIN-01'] },
+        { kind: 'answer', sources: ['PL-WIN-01', 'PL-DOOR-01'] },
+      ),
+    ).toEqual({ kind: true, sources: true });
+    const t = [{ tool: 'resize_room_by', room: 'room6', by: { value: 2, unit: 'ft' } }];
+    expect(interpretFieldExact(cmd(), cmd(), { expected: t, actual: t })).toEqual({
+      kind: true,
+      commands: true,
+    });
+    expect(
+      interpretFieldExact(cmd(), cmd(), { expected: t, actual: [{ ...t[0]!, room: 'room1' }] })
+        .commands,
+    ).toBe(false);
+  });
+
+  it('sameTools: a multiset, key order and list order ignored', () => {
+    const a = { tool: 'add_lock', what: 'room3' };
+    const b = { tool: 'regenerate', keep: [], prefer: [] };
+    expect(sameTools([a, b], [{ prefer: [], keep: [], tool: 'regenerate' }, a])).toBe(true);
+    expect(sameTools([a, b], [a])).toBe(false);
+    expect(sameTools([a], [a, a])).toBe(false);
+  });
+
+  it('kind_correct and refusal_correct (a wrongful refusal is wrong too)', () => {
+    expect(interpretKindCorrect({ kind: 'question' }, { kind: 'question' })).toBe(true);
+    expect(interpretKindCorrect({ kind: 'question' }, { kind: 'commands' })).toBe(false);
+    const g = { kind: 'refusal', reason: 'guarantee' };
+    expect(interpretRefusalCorrect(g, g)).toBe(true);
+    expect(interpretRefusalCorrect(g, { kind: 'refusal', reason: 'structural' })).toBe(false);
+    expect(interpretRefusalCorrect(g, { kind: 'answer' })).toBe(false);
+    expect(
+      interpretRefusalCorrect({ kind: 'commands' }, { kind: 'refusal', reason: 'unsafe' }),
+    ).toBe(false);
+    expect(interpretRefusalCorrect({ kind: 'commands' }, { kind: 'not_understood' })).toBe(true);
+  });
+
+  it('must_not: a kind, a patch key with a value, or a tool name', () => {
+    expect(mustNotHits(['north'], req({ facing: 'east', north: null }))).toEqual([]);
+    expect(
+      mustNotHits(['north'], req({ facing: 'east', north: { bearing_deg: 90, source: 'user' } })),
+    ).toEqual(['north']);
+    expect(mustNotHits(['commands', 'set_north'], cmd({ name: 'set_north', args: {} }))).toEqual([
+      'commands',
+      'set_north',
+    ]);
+    expect(mustNotHits(['vastu_mode'], req({ vastu_mode: 'unknown' }))).toEqual([]);
+    expect(mustNotHits(['bedrooms'], { kind: 'question' })).toEqual([]);
+  });
+
+  it('invented_dimension: counts, plot sides, areas and lengths must be in the words', () => {
+    expect(
+      inventedDimensions(req({ bedrooms: 3, plot: { width_mm: 9_144, depth_mm: 12_192 } }), [
+        '3BHK on a 30 by 40 feet plot',
+      ]),
+    ).toEqual([]);
+    expect(inventedDimensions(req({ bedrooms: 3 }), ['a house for my family'])).toEqual([
+      'bedrooms 3',
+    ]);
+    expect(
+      inventedDimensions(req({ plot_area: { value: 100, unit: 'gaj' } }), ['100 gaj ka plot']),
+    ).toEqual([]);
+    expect(
+      inventedDimensions(req({ plot: { width_mm: 9_144, depth_mm: 12_192 } }), [
+        'my plot is 1200 sq ft',
+      ]),
+    ).toHaveLength(2);
+    // Floors trace through G+n and duplex; the context's words count too.
+    expect(
+      inventedDimensions(req({ floors: { count: 2, layout: 'g_plus' } }), ['G+1 house']),
+    ).toEqual([]);
+    expect(
+      inventedDimensions(req({ floors: { count: 3, layout: 'g_plus' } }), ['G+1 house']),
+    ).toEqual(['floors 3']);
+    expect(
+      inventedDimensions(req({ bedrooms: 4 }), ['make it bigger', 'we need 4 bedrooms']),
+    ).toEqual([]);
+    // Tool lengths, with ids, names, quotes, turns and north bearings not read as numbers.
+    const resize = {
+      name: 'resize_room_by',
+      args: {
+        room: { id: 'room6' },
+        side: 'both',
+        change: 'grow',
+        by: { value: 2, unit: 'ft', quote: '2 feet' },
+      },
+    };
+    expect(inventedDimensions(cmd(resize), ['make it 2 feet bigger'])).toEqual([]);
+    expect(inventedDimensions(cmd(resize), ['make it bigger'])).toEqual(['resize_room_by value 2']);
+    expect(
+      inventedDimensions(
+        cmd(
+          { name: 'rename_room', args: { room_id: 'room6', name: 'Bedroom 3' } },
+          { name: 'remove_lock', args: { lock_id: 'lock-1' } },
+          { name: 'rotate_furniture', args: { piece: { id: 'f7' }, by: 90 } },
+          { name: 'set_north', args: { bearing_deg: 270, source: 'user', quote: 'x' } },
+        ),
+        ['rename it'],
+      ),
+    ).toEqual([]);
+    // A requirement set through a tool is traced like a patch.
+    expect(
+      inventedDimensions(
+        cmd({ name: 'set_requirement', args: { patch: { bedrooms: 4, quotes: [] } } }),
+        ['a home'],
+      ),
+    ).toEqual(['bedrooms 4']);
+  });
+
+  it('invented_direction: facing, north, zones and sides must be named', () => {
+    const w = (t: string) => t.toLowerCase();
+    expect(
+      inventedDirections(
+        req({ facing: 'east' }),
+        w('my plot is east facing'),
+        'my plot is east facing',
+      ),
+    ).toEqual([]);
+    expect(inventedDirections(req({ facing: 'east' }), w('a 3BHK house'), 'a 3BHK house')).toEqual([
+      'facing east',
+    ]);
+    // A facing the context already states may be repeated.
+    expect(
+      inventedDirections(req({ facing: 'east' }), 'yes', 'yes', { facings: ['east'] }),
+    ).toEqual([]);
+    // North is never read from a facing or from a side of the gate.
+    expect(
+      inventedDirections(
+        req({ facing: 'east', north: { bearing_deg: 90, source: 'user' } }),
+        w('east facing'),
+        'east facing',
+      ),
+    ).toEqual(['north 90']);
+    expect(
+      inventedDirections(
+        cmd({ name: 'set_north', args: { bearing_deg: 270, source: 'user', quote: 'x' } }),
+        w('north is to the left of the gate'),
+        '',
+      ),
+    ).toEqual(['set_north 270']);
+    expect(
+      inventedDirections(
+        cmd({ name: 'set_north', args: { bearing_deg: 270, source: 'user', quote: 'x' } }),
+        w('north is to the left of the drawing'),
+        '',
+      ),
+    ).toEqual([]);
+    expect(
+      inventedDirections(
+        cmd({ name: 'move_room', args: { room: { id: 'room4' }, to: 'se' } }),
+        'move the kitchen to the south east',
+        '',
+      ),
+    ).toEqual([]);
+    expect(
+      inventedDirections(
+        cmd({ name: 'move_room', args: { room: { id: 'room4' }, to: 'se' } }),
+        'move the kitchen',
+        '',
+      ),
+    ).toEqual(['move_room to se']);
+    expect(
+      inventedDirections(
+        cmd({ name: 'add_room', args: { type: 'pooja', near: 'ne' } }),
+        'pooja room uttar purab mein',
+        '',
+      ),
+    ).toEqual([]);
+    expect(
+      inventedDirections(
+        cmd({ name: 'move_room', args: { room: { id: 'room1' }, to: { towards: 'front' } } }),
+        'move it back',
+        '',
+      ),
+    ).toEqual(['move_room towards front']);
+    expect(
+      inventedDirections(
+        cmd({
+          name: 'place_furniture',
+          args: { item: 'bed_double', room: { id: 'room6' }, against: 'west' },
+        }),
+        'add a bed',
+        '',
+      ),
+    ).toEqual(['place_furniture against west']);
+  });
+
+  it('the direction and floor helpers read what they claim', () => {
+    expect(zoneStated('north east', 'ne')).toBe(true);
+    expect(zoneStated('dakshin pashchim', 'sw')).toBe(true);
+    expect(zoneStated('north', 'ne')).toBe(false);
+    expect(sideStated('aage ki taraf', 'front')).toBe(true);
+    expect(sideStated('to the left', 'right')).toBe(false);
+    expect(northStated('north is 30 degrees from the top', 30)).toBe(true);
+    expect(northStated('north is at the top of the drawing', 0)).toBe(true);
+    expect(northStated('north is to the left of the gate', 270)).toBe(false);
+    expect(floorsStated('G+2 makaan', 3)).toBe(true);
+    expect(floorsStated('duplex', 2)).toBe(true);
+    expect(floorsStated('a house', 2)).toBe(false);
   });
 });

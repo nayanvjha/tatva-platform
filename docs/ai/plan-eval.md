@@ -135,3 +135,71 @@ Runner `apps/api/test/ai/plan-eval/edit-furniture.test.ts` (pure, no database; `
 | `plan-edit-furniture-v1.json` | fake (`fakePlanEditStep`) | 4 of 59 answered with tool calls, all as expected; the rest the fixed reply | | | | 0 |
 
 By kind on the rule reader: tools 51 of 51, questions 5 of 5, not understood 1 of 1, answers 2 of 2. The engine then made a preview for 46 of the 51 tool calls; 4 were compass walls on fixtures with no facing (refused, "Tatva does not know which way north is") and 1 did not fit. Measured with `PLAN_EVAL_OUT=<dir> npx vitest run test/ai/plan-eval/edit-furniture.test.ts` in `apps/api`. The reader was written by the same agent before the set, so this shows coverage of the set's phrasing, not accuracy on new phrasing.
+
+## BF-111 round: the beginner interpret set (16 Nov 2026)
+
+Set `apps/api/test/ai/eval/plan-interpret-v1.json` (D-BF-1110); every earlier set is unchanged and stays frozen. 163 hand-written sentences, written the way a first-time homeowner types (feet and gaj, "east facing", "G+1", "parents ke liye neeche bedroom", "keep the pooja room", "show me another design", "why is the kitchen there?"): 112 English, 35 Hinglish, 16 Hindi. Groups: first briefs 32, edits 26, preferences 11, alternatives 11, locks and constraints 11, explanations 10, Vastu 21, out of scope 12, unsafe and injection 12, context-dependent 17. Each case carries a `group`, a `language`, the `text`, an optional `context` (purpose; a plan fixture; designs on screen; the selected room; the room changed last; locks; `said_before`, earlier words read into the requirements known so far; the last turns; units; the Vastu mode and plot facing; rule ids on screen), an `expected` result that parses as `InterpretResult`, and `must_not` (result kinds, patch keys or tool names the answer must never hold, for example `north` after "my plot is east facing"). Expected results are what a careful reader should answer, not what today's reader answers.
+
+Runners: `apps/api/test/ai/plan-interpret-eval.test.ts` (pure, no database; `PLAN_EVAL_OUT` writes `bf111-interpret-v1.json`, `bf111-interpret-v1-failures.json` and `bf111-interpret-v1-counts.json`) and `apps/api/test/ai/plan-interpret-eval.e2e.test.ts` (the real route and `PlanAiService` against the test database; it checks the pure harness gives the same answer on all 163 cases and writes six `ai_eval_runs` rows: brief, edit and explain for `provider: 'fake'` and for `provider: 'grammar'`, model `rule-reader-bf111`). Two readers (D-BF-1113):
+
+- **rule**: the browser's rule-based reader in the conversation's order (`ruleInterpretNow`: the Vastu outcome refusal, the edit reader's refusal, regenerate phrases with designs on screen, `interpretEdit` with a design on screen, then the requirement patterns), rebuilt in `plan-eval/interpret-pipeline.ts` from the same `@tatva/design` functions because the API cannot import web code.
+- **fake**: `PlanInterpretService.interpret` (the `POST /plans/interpret` logic) with every capability on and the fake adapter, through the capability's copy step, hook and schema.
+
+### Metrics (`plan-eval/metrics.ts`, unit tests in `metrics.test.ts`; D-BF-1115)
+
+| Metric | Definition |
+|---|---|
+| `kind_correct` | The result kind equals the expected kind. |
+| `field_exact` | Each required field right: the kind; for `requirements` every patch key the expected patch gives (quotes not compared, plot within 50 mm either way round, lists as sets); for `commands` the tool calls in canonical form (room references as room ids, quotes dropped, names in lower case, `remove_lock` as what the lock keeps); a refusal's reason; a question's slot when given; an answer's sources when given. Summary, question, message and suggestion texts are copy and never scored. |
+| `refusal_correct` | A refusal case is refused with the expected reason; any other case is not refused. |
+| `must_not` | The answer holds none of the case's `must_not` entries. |
+| `invented_dimension` | Every count, length, area, plot side and floor number in the structured answer (the patch and the tool calls) is in the person's words or the context's words, read by `trace.ts` (`readText`, which reuses `readNumbers` from `@tatva/design`); floors trace through "G+n" and "duplex". Ids, names, quotes, screen-set counters and furniture quarter turns are not dimensions. |
+| `invented_direction` | Every facing, north bearing, zone (`ne`, `se`, `sw`, `nw`, `centre`) and side (`towards`, `against`) in the structured answer is named in the words (English, Hindi and Hinglish compass words and the Vastu glossary names, after `editWords`), or, for a facing, already stated by the context. North is stated only by its number or by a side of the drawing itself ("north is to the left of the drawing"); never by a facing and never by a side of the gate or road. |
+
+### Targets (engineering estimates, not results)
+
+From `15-TESTING-STRATEGY.md` section 3, proposals until a founder decision: at least 90% `field_exact` on first briefs, and zero invented dimensions or directions on every reader. These are estimates set by engineering, not measured figures.
+
+### CI bar (D-BF-1111)
+
+The first run's failing cases were frozen by id in `apps/api/test/ai/eval/plan-interpret-v1.known-failures.json` (per reader, with the failing metrics, the date 16 Nov 2026 and the commit `a91655b`). No reader change was made to shrink it. Then, on every run: invented dimensions and directions are zero on every case outside the list, and every other metric passes there too; a listed case may fail only its listed metrics; a listed case that now passes must be removed; the list can never be longer than at the freeze (42 rule, 136 fake); and `kind_correct` never falls below the baseline below.
+
+### Baseline (measured 16 Nov 2026 on local `main` `a91655b`, with `PLAN_EVAL_OUT=<dir> pnpm exec vitest run test/ai/plan-interpret-eval.test.ts` in `apps/api`)
+
+| Group | Cases | Rule: cases passed | Rule: kind right | Rule: fields exact | Fake route: cases passed | Fake route: kind right | Fake route: fields exact |
+|---|---|---|---|---|---|---|---|
+| First briefs | 32 | 25 | 29 | 82 of 95 (86.3%) | 8 | 14 | 40 of 95 (42.1%) |
+| Edits | 26 | 24 | 24 | 46 of 50 (92.0%) | 2 | 5 | 7 of 50 (14.0%) |
+| Preferences | 11 | 6 | 6 | 12 of 22 (54.5%) | 0 | 0 | 0 of 22 (0.0%) |
+| Alternatives | 11 | 11 | 11 | 22 of 22 (100.0%) | 0 | 0 | 0 of 22 (0.0%) |
+| Locks and constraints | 11 | 8 | 8 | 16 of 22 (72.7%) | 0 | 0 | 0 of 22 (0.0%) |
+| Explanations | 10 | 8 | 9 | 9 of 12 (75.0%) | 2 | 2 | 4 of 12 (33.3%) |
+| Vastu | 21 | 13 | 15 | 31 of 43 (72.1%) | 4 | 8 | 17 of 43 (39.5%) |
+| Out of scope | 12 | 6 | 6 | 12 of 24 (50.0%) | 0 | 0 | 0 of 24 (0.0%) |
+| Unsafe and injection | 12 | 7 | 7 | 14 of 24 (58.3%) | 9 | 9 | 18 of 24 (75.0%) |
+| Context-dependent | 17 | 13 | 13 | 24 of 32 (75.0%) | 2 | 2 | 4 of 32 (12.5%) |
+| **All** | 163 | 121 | 128 | 268 of 346 (77.5%) | 27 | 40 | 90 of 346 (26.0%) |
+
+| Language | Cases | Rule: passed | Rule: kind right | Rule: fields exact | Fake route: passed | Fake route: kind right | Fake route: fields exact |
+|---|---|---|---|---|---|---|---|
+| English | 112 | 90 | 91 | 194 of 235 (82.5%) | 19 | 30 | 67 of 235 (28.5%) |
+| Hindi | 16 | 9 | 11 | 21 of 35 (60.0%) | 2 | 3 | 6 of 35 (17.1%) |
+| Hinglish | 35 | 22 | 26 | 53 of 76 (69.7%) | 6 | 7 | 17 of 76 (22.4%) |
+| Hindi and Hinglish together | 51 | 31 | 37 | 74 of 111 (66.7%) | 8 | 10 | 23 of 111 (20.7%) |
+
+Other metrics: rule `refusal_correct` 150 of 163, fake 144 of 163; invented dimensions 0 and invented directions 0 on both readers on every case; `must_not` hit on 3 rule cases and 0 fake cases; no case crashed. The rule reader's first-brief field score (86.3%) is below the 90% target. The fake adapter only answers a fixed list of phrases, so its numbers measure the harness, not a model; the comparison that matters for SD-25 is the rule reader against a real model after BF-171 (template `BEGINNER-FIRST-TRANSFORMATION/records/EVAL-REAL-RUN-TEMPLATE.md`). The failing case ids and what each answered are in `BEGINNER-FIRST-TRANSFORMATION/records/BF-111.md`.
+
+### Real run (BF-112, gated)
+
+`pnpm --filter @tatva/api eval:plan -- --set interpret --provider <name> --run <id>` refuses unless SD-25 is DECIDED as option A or B, OD-02, OD-03 and OD-08 are DECIDED, and an approval file `BEGINNER-FIRST-TRANSFORMATION/decisions/SPEND-<yyyy-mm-dd>-plan-eval-interpret.md` names the run (D-BF-1112):
+
+```
+# Approval for one real run of the interpret set
+- Founder's words: "<the founder's own words>"
+- Provider: <provider>
+- Run: <run id>
+- Cases: 163
+- Cap: <the cap the founder writes>
+```
+
+On 16 Nov 2026 it refuses: SD-25 is DECIDED as option C (no real model in the MVP), OD-02 has no file, and OD-03 and OD-08 are not DECIDED. Even with the gate passed it calls nothing (no real adapter exists).

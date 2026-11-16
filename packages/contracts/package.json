@@ -1,6 +1,6 @@
 {
   "name": "@tatva/contracts",
-  "version": "0.95.0",
+  "version": "0.98.0",
   "private": true,
   "description": "Tatva API contract: zod schemas shared by the API, web and app; generates the OpenAPI document",
   "main": "./dist/index.js",

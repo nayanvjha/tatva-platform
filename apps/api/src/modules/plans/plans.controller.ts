@@ -22,6 +22,8 @@ import {
   PlanExplainRequest,
   type PlanExplainResult,
   PlanBriefReadRequest,
+  PlanInterpretRequest,
+  type PlanInterpretResponse,
   type PlanBriefReadResult,
   SavePlan,
   type PlanBoq,
@@ -30,10 +32,11 @@ import {
   type PlanDetail,
   type PlanAiStatus,
   type PlanList,
+  PlanListQuery,
   type PlanStatus,
 } from '@tatva/contracts';
 import type { Response } from 'express';
-import { Access } from '../../common/access/access.decorator';
+import { Access, WebSession } from '../../common/access/access.decorator';
 import { CurrentUser, type UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
 import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
@@ -42,6 +45,7 @@ import { PlanAiService } from './plan-ai.service';
 import { PlanAssistantService } from './plan-assistant.service';
 import { PlanExplainService } from './plan-explain.service';
 import { PlanBriefService } from './plan-brief.service';
+import { PlanInterpretService } from './plan-interpret.service';
 import { PlanExportsService } from './plan-exports.service';
 import { PlansService } from './plans.service';
 
@@ -77,6 +81,9 @@ const L_PLAN = {
  * `:id`. Body size is bounded by the contract limits (400 walls, 200 openings, 100 rooms).
  */
 @Controller('plans')
+// DS-010 (BF-081): every /plans route also accepts the web session cookie (with the CSRF check on
+// writes) while `features.web_member_signin` is on. Bearer callers see no change.
+@WebSession()
 export class PlansController {
   constructor(
     private readonly plans: PlansService,
@@ -85,6 +92,7 @@ export class PlansController {
     private readonly assistant: PlanAssistantService,
     private readonly exports: PlanExportsService,
     private readonly explainer: PlanExplainService,
+    private readonly interpreter: PlanInterpretService,
   ) {}
 
   @Get('status')
@@ -123,6 +131,24 @@ export class PlansController {
     return this.briefs.read(actor, body.text);
   }
 
+  /**
+   * BF-110 (D-BF-1100, REVIEW): stateless interpret. The person's words, the design context (never
+   * raw geometry) and the purpose in; an `InterpretResult` and who answered out. Needs no stored
+   * plan. With every seed the rule-based reader answers (`fallback: 'switch_off'`); no switch is
+   * changed here. 404 while `features.plan_studio` is off.
+   */
+  @Post('interpret')
+  @Access(WRITE)
+  @RateLimit(AI_WRITE)
+  @HttpCode(200)
+  async interpret(
+    @CurrentUser() actor: UserActor,
+    @Body(new ZodPipe(PlanInterpretRequest)) body: PlanInterpretRequest,
+  ): Promise<PlanInterpretResponse> {
+    await this.plans.assertOn();
+    return this.interpreter.interpret(actor, body);
+  }
+
   @Post('generate')
   @Access(WRITE)
   @RateLimit(L_PLAN)
@@ -133,10 +159,14 @@ export class PlansController {
     return this.plans.generate(body.brief, body.site, body.engine);
   }
 
+  /** DS-009: `?project_id=` lists one home project's plans. */
   @Get()
   @Access(READ)
-  list(@CurrentUser() actor: UserActor): Promise<PlanList> {
-    return this.plans.list(actor);
+  list(
+    @CurrentUser() actor: UserActor,
+    @Query(new ZodPipe(PlanListQuery)) query: PlanListQuery,
+  ): Promise<PlanList> {
+    return this.plans.list(actor, query.project_id);
   }
 
   @Post()

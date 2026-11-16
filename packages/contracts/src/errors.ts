@@ -95,6 +95,8 @@ export const ERROR_STATUS = {
   DESIGN_LIMIT_REACHED: 422,
   DESIGN_ROOM_REQUIRED: 422,
   DESIGN_VERSION_CONFLICT: 409,
+  // Home projects (BF-081 / DS-009): writes inside an archived project
+  PROJECT_ARCHIVED: 409,
   // Scene v2 (TB-8): a v1 save over a scene that uses v2-only parts (D-TB-57), and an override of
   // a geometry or regulation rule (D-TB-61)
   DESIGN_SCENE_NEWER: 409,
@@ -208,6 +210,11 @@ export const ERROR_STATUS = {
   // DS-063 drawing sheets (D-DS-254): the asked plan version is not stored, or a named level is not in it.
   PLAN_VERSION_NOT_FOUND: 409,
   PLAN_LEVEL_NOT_FOUND: 422,
+  // DS-032 and DS-033 run by BF-092: a real catalogue import with any bad row (`details.rows`), a
+  // finish slug already used, and a texture map refused by its licence (`details.reason`).
+  CATALOGUE_IMPORT_INVALID: 422,
+  FINISH_SLUG_TAKEN: 409,
+  FINISH_MAP_LICENCE_REFUSED: 409,
 } as const;
 
 export type ErrorCode = keyof typeof ERROR_STATUS;
@@ -227,6 +234,7 @@ export const DEFAULT_ERROR_MESSAGE: Partial<Record<ErrorCode, string>> = {
   MALFORMED_JSON: 'The request body is not valid JSON.',
   UNAUTHENTICATED: 'Sign in to continue.',
   SESSION_EXPIRED: 'Your session has ended. Sign in again.',
+  PROJECT_ARCHIVED: 'This project is archived. Restore it to make changes.',
   FORBIDDEN: 'This action is not allowed.',
   NOT_FOUND: 'Not found.',
   METHOD_NOT_ALLOWED: 'This method is not allowed on this route.',

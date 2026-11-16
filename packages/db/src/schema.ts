@@ -1575,6 +1575,8 @@ export const M13_DESIGN_TABLES = ['design_projects', 'design_versions'] as const
 export const M17_DESIGN_ASSISTANT_TABLES = ['design_assistant_sessions'] as const;
 /** 0039 home plans (Plan Studio PS-1, D-PS-15). */
 export const M20_HOME_PLAN_TABLES = ['home_plans', 'home_plan_versions'] as const;
+/** 0048 home projects (BF-081 / DS-009); declared before `homePlans`. */
+export const M26_HOME_PROJECT_TABLES = ['home_projects'] as const;
 /** 0043 plan exports (DS-063, D-DS-252); declared after `homePlanVersions`. */
 export const M22_PLAN_EXPORT_TABLES = ['plan_exports'] as const;
 /** 0031 content library (Track C Part 3, D-TC-38); the tables are declared at the end of this file. */
@@ -1682,7 +1684,20 @@ export const M24_ROOM_PHOTO_TABLES = [
 /** EC-009 (0046): AI room redesigns tied to a design project and version. */
 export const M25_ROOM_REDESIGN_TABLES = ['room_redesigns'] as const;
 export const M26_REDESIGN_VERSION_TABLES = ['redesign_versions'] as const;
-export const M27_PLAN_ROOM_LINK_TABLES = ['plan_room_links'] as const;
+/** 0050 product catalogue (BF-092 / DS-032) and 0051 finish maps (DS-033); declared at the end. */
+export const M27_CATALOGUE_TABLES = [
+  'catalogue_makers',
+  'catalogue_products',
+  'catalogue_variants',
+  'catalogue_finishes',
+  'catalogue_variant_finishes',
+  'catalogue_import_runs',
+  'catalogue_prices',
+  'catalogue_availability',
+  'catalogue_finish_maps',
+] as const;
+/** EC-012 stage 1 = DS-037 (0052): a plan room opened in the room designer. */
+export const M28_PLAN_ROOM_LINK_TABLES = ['plan_room_links'] as const;
 
 export const ALL_TABLES = [
   ...M1_TABLES,
@@ -1714,11 +1729,13 @@ export const ALL_TABLES = [
   ...M20_HOME_PLAN_TABLES,
   ...M21_PROJECT_RECORD_TABLES,
   ...M22_PLAN_EXPORT_TABLES,
+  ...M26_HOME_PROJECT_TABLES,
   ...M23_INSPIRATION_TABLES,
   ...M24_ROOM_PHOTO_TABLES,
   ...M25_ROOM_REDESIGN_TABLES,
   ...M26_REDESIGN_VERSION_TABLES,
-  ...M27_PLAN_ROOM_LINK_TABLES,
+  ...M27_CATALOGUE_TABLES,
+  ...M28_PLAN_ROOM_LINK_TABLES,
 ] as const;
 
 // ---------------------------------------------------------------------------------------------
@@ -2148,13 +2165,36 @@ export const proDocuments = pgTable('pro_documents', {
 });
 
 /** A member's whole-home plan (migration 0039, D-PS-15); versions in `home_plan_versions`. */
+/** A member's home project, the list above plans (migration 0048, BF-081 / DS-009). */
+export const homeProjects = pgTable('home_projects', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  ownerUserId: uuid('owner_user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'restrict' }),
+  name: text('name').notNull(),
+  brief: jsonb('brief'),
+  requirements: jsonb('requirements'),
+  design: jsonb('design'),
+  archivedAt: tstz('archived_at'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+  deletedAt: tstz('deleted_at'),
+});
+
 export const homePlans = pgTable('home_plans', {
   id: uuid('id').primaryKey().defaultRandom(),
   ownerUserId: uuid('owner_user_id')
     .notNull()
     .references(() => users.id, { onDelete: 'restrict' }),
+  /** BF-081 / DS-009 (0048): nullable in this release; every plan gets one through the API. */
+  projectId: uuid('project_id').references(() => homeProjects.id, { onDelete: 'restrict' }),
   title: text('title').notNull(),
   currentVersion: integer('current_version').notNull().default(0),
+  /** BF-081 / DS-011 (0049): an alternative names the plan and version it was started from. */
+  basedOnPlanId: uuid('based_on_plan_id').references((): AnyPgColumn => homePlans.id, {
+    onDelete: 'set null',
+  }),
+  basedOnVersion: integer('based_on_version'),
   createdAt: tstz('created_at').notNull().defaultNow(),
   updatedAt: tstz('updated_at').notNull().defaultNow(),
   deletedAt: tstz('deleted_at'),
@@ -2175,6 +2215,10 @@ export const homePlanVersions = pgTable('home_plan_versions', {
     .notNull()
     .references(() => users.id, { onDelete: 'restrict' }),
   createdAt: tstz('created_at').notNull().defaultNow(),
+  /** BF-081 / DS-011 (0049): a note, what made the version, and the version a restore came from. */
+  note: text('note'),
+  kind: text('kind').notNull().default('save'),
+  restoredFrom: integer('restored_from'),
 });
 
 /** Drawing sheets made on the server by J-39 (migration 0043, DS-063, D-DS-252). */
@@ -2437,7 +2481,168 @@ export const redesignVersions = pgTable('redesign_versions', {
   noteUpdatedAt: tstz('note_updated_at'),
 });
 
-/** EC-012 stage 1 = DS-037 (0048): a plan room opened in the room designer; nothing syncs. */
+// ---------------------------------------------------------------------------------------------
+// 0050 product catalogue (BF-092 / DS-032) and 0051 finish maps (DS-033)
+// ---------------------------------------------------------------------------------------------
+
+/** A maker or brand; `source_id` is the content source holding the agreement (null for demo). */
+export const catalogueMakers = pgTable('catalogue_makers', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  slug: text('slug').notNull().unique(),
+  name: text('name').notNull(),
+  sourceId: uuid('source_id').references(() => contentSources.id, { onDelete: 'restrict' }),
+  status: text('status').notNull().default('active'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
+export const catalogueProducts = pgTable('catalogue_products', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  makerId: uuid('maker_id')
+    .notNull()
+    .references(() => catalogueMakers.id, { onDelete: 'restrict' }),
+  slug: text('slug').notNull(),
+  name: text('name').notNull(),
+  category: text('category').notNull(),
+  styles: text('styles')
+    .array()
+    .notNull()
+    .default(sql`'{}'`),
+  status: text('status').notNull().default('active'),
+  createdByStaff: uuid('created_by_staff').references(() => staff.id, { onDelete: 'set null' }),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
+/** One size of a product with where the size came from (`manufacturer_confirmed` needs evidence). */
+export const catalogueVariants = pgTable('catalogue_variants', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  productId: uuid('product_id')
+    .notNull()
+    .references(() => catalogueProducts.id, { onDelete: 'cascade' }),
+  code: text('code').notNull(),
+  label: text('label').notNull(),
+  widthMm: integer('width_mm').notNull(),
+  depthMm: integer('depth_mm').notNull(),
+  heightMm: integer('height_mm').notNull(),
+  frontAccess: text('front_access').notNull(),
+  sizeProvenance: text('size_provenance').notNull(),
+  sizeEvidenceRef: text('size_evidence_ref'),
+  legacyLibraryId: text('legacy_library_id').unique(),
+  sourceNote: text('source_note'),
+  status: text('status').notNull().default('active'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
+/** A finish (material); 0051 adds the surface and rendering properties. */
+export const catalogueFinishes = pgTable('catalogue_finishes', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  slug: text('slug').notNull().unique(),
+  label: text('label').notNull(),
+  family: text('family').notNull(),
+  tone: text('tone').notNull(),
+  swatchHex: text('swatch_hex').notNull(),
+  tagSlug: text('tag_slug'),
+  verification: text('verification').notNull().default('demo_template'),
+  surfaces: text('surfaces')
+    .array()
+    .notNull()
+    .default(sql`'{furniture}'`),
+  tileWidthMm: integer('tile_width_mm'),
+  tileHeightMm: integer('tile_height_mm'),
+  roughness: real('roughness'),
+  metalness: real('metalness'),
+  sheen: text('sheen'),
+  finishNote: text('finish_note'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
+export const catalogueVariantFinishes = pgTable(
+  'catalogue_variant_finishes',
+  {
+    variantId: uuid('variant_id')
+      .notNull()
+      .references(() => catalogueVariants.id, { onDelete: 'cascade' }),
+    finishId: uuid('finish_id')
+      .notNull()
+      .references(() => catalogueFinishes.id, { onDelete: 'restrict' }),
+    isDefault: boolean('is_default').notNull().default(false),
+  },
+  (t) => [primaryKey({ columns: [t.variantId, t.finishId] })],
+);
+
+export const catalogueImportRuns = pgTable('catalogue_import_runs', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  staffId: uuid('staff_id').references(() => staff.id, { onDelete: 'set null' }),
+  kind: text('kind').notNull(),
+  dryRun: boolean('dry_run').notNull(),
+  contentSha256: text('content_sha256').notNull(),
+  rowsTotal: integer('rows_total').notNull(),
+  rowsOk: integer('rows_ok').notNull(),
+  rowsFailed: integer('rows_failed').notNull(),
+  errors: jsonb('errors').notNull().default([]),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+});
+
+/** A price as seen, append-only and staff-only before SD-12 (D-BF-0920). */
+export const cataloguePrices = pgTable('catalogue_prices', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  variantId: uuid('variant_id')
+    .notNull()
+    .references(() => catalogueVariants.id, { onDelete: 'cascade' }),
+  amountPaise: bigint('amount_paise', { mode: 'number' }).notNull(),
+  currency: text('currency').notNull().default('INR'),
+  city: text('city').notNull(),
+  observedOn: date('observed_on').notNull(),
+  source: text('source').notNull(),
+  sourceRef: text('source_ref'),
+  priceType: text('price_type').notNull(),
+  importRunId: uuid('import_run_id').references(() => catalogueImportRuns.id, {
+    onDelete: 'set null',
+  }),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+});
+
+export const catalogueAvailability = pgTable(
+  'catalogue_availability',
+  {
+    variantId: uuid('variant_id')
+      .notNull()
+      .references(() => catalogueVariants.id, { onDelete: 'cascade' }),
+    city: text('city').notNull(),
+    status: text('status').notNull(),
+    asOf: date('as_of').notNull(),
+    source: text('source').notNull(),
+    updatedAt: tstz('updated_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.variantId, t.city] })],
+);
+
+/** A texture map of a finish (0051, DS-033): a library file under a licence. */
+export const catalogueFinishMaps = pgTable(
+  'catalogue_finish_maps',
+  {
+    finishId: uuid('finish_id')
+      .notNull()
+      .references(() => catalogueFinishes.id, { onDelete: 'cascade' }),
+    map: text('map').notNull(),
+    fileId: uuid('file_id')
+      .notNull()
+      .references(() => files.id, { onDelete: 'restrict' }),
+    licenceId: uuid('licence_id')
+      .notNull()
+      .references(() => contentLicences.id, { onDelete: 'restrict' }),
+    widthPx: integer('width_px').notNull(),
+    heightPx: integer('height_px').notNull(),
+    colourSpace: text('colour_space').notNull(),
+    createdAt: tstz('created_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.finishId, t.map] })],
+);
+
+/** EC-012 stage 1 = DS-037 (0052): a plan room opened in the room designer; nothing syncs. */
 export const planRoomLinks = pgTable('plan_room_links', {
   id: uuid('id').primaryKey().defaultRandom(),
   ownerUserId: uuid('owner_user_id')

@@ -687,10 +687,145 @@ Behind `PLAN_STUDIO_FURNITURE=on` for members (SD-28 is not decided); the engine
 
 **Screens.** The Simple workspace passes the switch and the last piece ("it") into the edit context. The preview (`ChangePreview`) shows the piece lines and the badge in `FurnishPreviewList`; a piece that does not fit is a held preview with the engine's reason and Apply off; a placement's undo toast reads "Added {label}." The reader label is unchanged. No new event (there is no web event client yet).
 
+## 2.8p Saving to an account (BF-081, running DS-008 to DS-011)
+
+SD-01 is DECIDED as option B (delegated by the founder, 16 Nov 2026): Studio-only phone and code sign-in on the web, reusing the OTP service, limits, accounts and `sessions`. Every switch is off: `features.web_member_signin` (seed 042) on the API and `WEB_MEMBER_SIGNIN=on` on the web. With either off the studio is the device-only studio of BF-080 and nothing about accounts appears.
+
+**Web session (DS-008).** `POST /api/v1/auth/web/verify` (404 while the switch is off; per-IP limit `L-WEB-VERIFY`, `limits.rate.web_verify_per_ip_hour` 30, PROPOSED) calls `AuthService.verify` with platform `web`, revokes any session cookie sent with it (rotation), and sets two cookies: `__Host-tatva_member` (the session token; `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`, no `Domain`) and `__Host-tatva_csrf` (readable by the page). The token is never in a body or a log. `POST /auth/web/logout`, `GET /auth/sessions` (at most 50, no IP), `DELETE /auth/sessions/:id` (another member's id is 404) and `GET /auth/web/status` (public) are in `WebAuthController`; the phone app's `POST /auth/otp/verify` is unchanged. Routes opt in with `@WebSession()`: with no `Authorization` header and the switch on, the guard resolves the cookie exactly like a bearer token; a request with both uses the bearer only. A cookie write (`POST`, `PUT`, `PATCH`, `DELETE`) passes the CSRF check: `Origin` in `PUBLIC_ORIGINS` (unset: `PUBLIC_WEB_URL`'s origin; or `Sec-Fetch-Site: same-origin` without `Origin`) and `x-tatva-csrf` equal to the CSRF cookie (constant-time). A dead cookie answers 401 `SESSION_EXPIRED` with a clearing `Set-Cookie`. Routes with the cookie: `/auth/web/logout`, `/auth/sessions*`, `/auth/logout-all`, `GET /me`, `GET` and `POST /me/consents`, every `/plans` route and every `/home-projects` route. Admin routes never read it.
+
+**Home projects (DS-009).** Migration 0047: `home_projects` (`name`, `brief` PlanBrief, `requirements` HomeRequirements, `design` turns and locks, `archived_at`, soft delete) and `home_plans.project_id` (nullable this release; the backfill gave every plan its own project). `limits.home_projects` (seed 043, PROPOSED: 20 projects per member, archived included; 10 plans per project). Eight owner-only routes under `/api/v1/home-projects` (list with a cursor and `?archived=true`, create, read, rename and save the brief and requirements, duplicate the current versions only through `preparePlan`, archive, restore, soft delete with the plans). An archived project is read-only (409 `PROJECT_ARCHIVED` on plan writes). `POST /plans` takes `project_id`, or makes a project named after the plan. Account deletion removes plans, then projects. The plan store's pure steps live in `plans/plan-store.ts`, so the two services do not import each other.
+
+**Saving from the editor (DS-010 with BF-081's beginner changes).** The browser copy is always written first (BF-080, IndexedDB). A design linked to the account (`account/link.ts`, `tatva.plans.account-links.v1`: device id to account plan id, project id, version and member id) is also written to `PUT /api/v1/plans/:id` by `account/account-sync.ts`: the newest scene goes to the outbox (`tatva.plans.outbox.v1.<id>`, latest only), and `account/autosave.ts` saves 3 s after the last change, at most one save in flight, at least 20 s between autosaves (at most 180 versions an hour, arithmetic estimate), "Save now" skipping the wait. Network and server failures keep the outbox and retry after 5 s, 15 s, 60 s, then every 60 s; a 409 pauses saving and opens the conflict dialog ("Keep my changes as a new version" writes on top of the account's current version; "Use the other version" loads it and keeps mine as a browser copy); the 500-version limit stops autosave with an honest message (SD-20 is not decided, so no compaction). Requirements, turns (phone numbers and emails removed by the server) and locks go to the project record by `PATCH /home-projects/:id` (D-BF-0812). On reopening, unsent changes newer than the account copy are offered ("Restore them", "Discard"), never applied. Over 2 MB a scene is not sent. Sign-out clears the outboxes (the changes stay as browser designs).
+
+**Beginner flow.** In Simple mode nobody is asked to sign in before a first design: after it is saved in the browser, one calm line offers "Save to my account so you can open this design on any device." with "Save to my account" and "Not now" (hidden for that design; the project menu keeps "Save to my account"). Sign-in opens in a dialog over the design (`account/SignInForm.tsx`; new numbers see the notices and agree first). On first sign-in on a browser, "Move your designs to your account" lists every browser design ticked (read from IndexedDB); each moves as one project with its plan, requirements, conversation and locks, and the copies stay until "Remove the copies on this laptop". The status then says "Saved to your account". Pages: `/studio/plan/sign-in`, `/studio/plan/account` (sessions and sign-out), `/studio/plan/projects` (home projects; "Open" goes to `/studio/plan?plan=<id>`). DS-009 proposed `/studio` for the dashboard; Track C owns that path.
+
+**Versions (DS-011).** Migration 0048: `home_plan_versions.note`, `kind` (`save`, `autosave`, `restore`, `import`, `duplicate`, `alternative`) and `restored_from`; `home_plans.based_on_plan_id` and `based_on_version`. `PlanVersionsController` (own file, registered before `PlansController` so `GET /plans/compare` is matched first): versions list (newest first, cursor, kind and autosave filters), one version, compare two versions, restore as a new version with `base_version`, alternatives as sibling plans ("<title> option B"), and compare two plans of one project. No route edits or deletes a version. `comparePlans` (`@tatva/design` `plan/compare.ts`) matches rooms by id with the engine's net areas. In Simple mode the list is "Earlier versions of this design" with "Restore this version" only; compare and alternatives stay in Advanced.
+
+**Not built here.** DS-012 (keeping uploaded plan sources) did not run in this branch; see `records/SKIPPED.md`. Retention purge waits on SD-17 and version compaction on SD-20.
+
+## 2.8q Walk collision (BF-101)
+
+No switch of its own: it works wherever the walk view and the walk presets work.
+
+**Obstacle rule.** `plan/walk.ts` (pure, plan millimetres). `walkObstacles(plan, an, { doc, levelId })` takes every `wallSolids` piece whose bottom is below the eye height (1,600 mm, the existing walk height) and whose top is above a step (150 mm, an estimate) (D-BF-1011): full wall pieces, the wall under a window's sill and the window glass block; lintels above a door or window do not; a door is cut from the floor, so its gap stays open. Every column blocks. Stairs on the floor block too, except their switch zone; a stair whose other level is missing blocks whole and never switches.
+
+**Radius and sliding.** The walker is a circle of 250 mm radius (`WALK_RADIUS_MM`, an estimate, D-BF-1010), so a door narrower than 510 mm cannot be passed. `resolveWalkStep(obstacles, from, to, radius)` moves in steps of at most half the radius (never jumping a thin wall), advances to the contact keeping a 0.5 mm gap, removes the part of the move into the blocking edge and tries again, at most three times per step. It never returns a point whose circle overlaps an obstacle when it starts free; any error returns `from`. `freeWalkStart` moves a start that lies in a wall to the nearest free point, from the main door inwards. On the 400-wall fixture building the obstacles takes about 1 ms and a step about 0.05 ms (median; BF-101 record).
+
+**Stairs.** `stairAt(doc, levelId, point)` (D-BF-1012): the first 600 mm of the first flight of a stair going up from this floor returns the floor above, standing at the stair's head (300 mm past the last riser); the last 600 mm of the last flight of a stair coming up to this floor returns the floor below, standing at its foot (300 mm before the first riser), facing away from the stair. The view switches after 400 ms on the zone (an estimate, against flicker) and says "Now on <floor name>." in a live region. The arrival point is outside the zone and the zone must be left before it switches again.
+
+**View.** `View3D.tsx` builds the obstacles once per plan and floor and sends every walk move (held keys, a reduced-motion step, the Zoom buttons, a pinch) through `resolveWalkStep`, converting scene metres to plan millimetres in one place. The floor reached by the stairs is kept in a small shared store in `View3DPresets.tsx` (the floor buttons show it pressed) until the person picks a floor or a preset or leaves 3D; room labels are left out on that floor, because the editor's labels are for its own floor. Editor and store are unchanged. BF-100's "Walls do not stop you yet in this preview." is gone; a floor with no walls says "This floor has no walls yet." Furniture is not an obstacle yet (`records/SKIPPED.md`).
+
+## 2.8r Model path wiring on the fake adapter (BF-110)
+
+Every switch is off (MVP-D-003; SD-25 decided C, rule-based reader only in the MVP). This builds the second, switchable path so a real model can be switched on later (BF-112) without changing the screens; nothing member-facing turns a model on.
+
+```
+screen (conversation, describe step, assistant panel)
+   |  interpretFrom / readBriefFrom / askFrom   (apps/web/.../plan-studio/model-path.tsx)
+   v
+Interpreter (apps/web/src/lib/plan-interpreter.ts)
+   |-- local:  the screen's own rule-based reader          (every switch off: always this one)
+   |-- remote: POST /api/v1/plans/interpret, 10 s abort
+          |-- reader 'model' from the API  -> shown with "Suggested by Tatva AI. Check before applying"
+          |-- timeout, network error, 4xx, 5xx, malformed, or a server rule answer
+          |       -> the screen's own rule-based reader ("The usual reader answered this time." on timeout or error)
+          v
+     PlanInterpretService (apps/api/.../plans/plan-interpret.service.ts)
+          |-- injection: refusal at once, no model
+          |-- capability off (every seed): server rule reader, fallback switch_off
+          |-- PlanAiService.call (gateway, quota, PII, plan_* hook) on the fake adapter
+          v
+     plan-interpret.ts (pure): PlanBriefDraft -> requirements, PlanEditStep -> commands | question | refusal,
+                               explanation -> answer; anything else -> not_understood
+```
+
+**Choosing.** `chooseInterpreter(flags, status, purpose)` is remote only when `PLAN_STUDIO_MODEL_PATH=on` (read on the server by `page.tsx`, default off, never set on staging by BF-110), the person is signed in (`GET /plans/ai/status` answers 200), and that purpose's capability reads on. With the switch off no request is made at all. `PlanInterpretersProvider` (in `PlanStudio`) holds the choice; each screen builds its function from it, and with a local interpreter that function is the screen's existing rule-based function itself (`ruleInterpret`, `localReadBrief`, `localAsk`), so the rendered output is unchanged.
+
+**Route.** `POST /api/v1/plans/interpret` (D-BF-1100): member session, `features.plan_studio` (404 off), rate L-41. Body `PlanInterpretRequest` (`text` up to 1,000 characters, `purpose`, the `DesignContext` with no raw geometry, optional `rule_ids`); answer `PlanInterpretResponse` (`result: InterpretResult`, `reader`, `fallback` only for a rule answer: `switch_off`, `consent_required`, `limit_reached`, `timeout`, `error`). It reads and stores no plan. Contracts 0.94.0.
+
+**Checks on a model answer.** The server runs the existing `plan_*` hooks inside `PlanAiService.call`; a hook refusal is `not_understood`, never a guess. The browser checks every remote `commands` answer on its current plan with the engine (`buildPreview` in the Simple workspace, `planToolCommands` then `buildProposal` in the assistant panel) before anything is shown.
+
+**Time limits.** Browser 10 s (`MODEL_PATH_TIMEOUT_MS`, spec `07` section 8); the API keeps `PLAN_AI_CALL_TIMEOUT_MS` 20 s for every route (D-BF-1101). BF-112 aligns them.
+
+**Labels.** Driven only by `reader`: `rule` shows "Understood by Tatva's rule-based reader (not AI)", `model` shows "Suggested by Tatva AI. Check before applying" (`HONESTY_LABELS.model`, now also the assistant panel's and describe step's model note). A local answer is forced to `reader: 'rule'`, so it can never show the model label. The fallback line has no "AI" word (D-BF-1102).
+
+## 2.8t Comparing options in 3D (BF-102)
+
+Behind the same switches as the option cards (`PLAN_STUDIO_SIMPLE=on`); nothing leaves the browser and nothing is stored until "Choose".
+
+**Entry.** The compare view (`options/CompareView.tsx`, BF-050) shows "See both in 3D". With two designs it opens at once; with three the person first picks two under "Compare in 3D: choose two options" (a third pick replaces the first). `options/Compare3D.tsx` replaces the compare panel until "Back to compare". The sides are named by their design letter ("Option A", "Option C"; D-BF-1024), each with its one-line strength from `optionStrengths`.
+
+**Layout (D-BF-1020).** From 768 px (48rem) wide: two `View3D` views side by side, each built from that option's own `PlanScene` (its ground floor; a note says so on a multi-floor home), each with its own BF-100 preset group so the person sees which presets that option has. A preset pressed on either side applies to both. Below 768 px: one view and a two-button toggle ("Option A", "Option B", `aria-pressed`); the view is rebuilt from the other scene and keeps the turn, the tilt and the preset. "Choose Option A" and "Choose Option B" run BF-050's existing choose path.
+
+**Linked camera (D-BF-1021, D-BF-1022).** `View3D` gains optional `camera` and `onCameraChange`. A turn, tilt or zoom by the person (drag, pinch, wheel, the move buttons, arrow keys, reset) reports `{ yaw, pitch, zoom }`, where `zoom` is the distance as a share of that plan's own size; the other view takes the same yaw and pitch and its own plan's distance, around its own centre. A preset is not shared as a camera (each side applies its own preset) and clears the shared turn. Where a walker stands is never shared: in the walk-type presets (Front, rooms, Walk) only the look is shared, and a step reports nothing.
+
+**Selection off (D-BF-1023).** No `onSelectRoom` is passed: a tap on a floor does nothing. Room names and sizes come from BF-100's label layer in the person's units.
+
+**Memory and failures.** Only the two compared scenes are built; leaving compare unmounts both views, which dispose their renderers, geometry and materials (`View3D`'s own clean-up; the unit test counts the `dispose` calls). When the browser will not create a second WebGL context (`View3D`'s new `onFail`), the toggle layout is used and the page says "Showing one option at a time on this device." A lost context shows "Try 3D again" on that side only. An option whose 3D cannot be built shows "This option could not be shown in 3D. You can still compare it in 2D." "Building both homes in 3D" shows after one second (the phone's single view keeps "Building your home in 3D").
+
+**Test hook.** The BF-100 hook gains `view(name)`: each compare view registers as "A", "B" (its design letter) and `window.__plan3d.view(name).camera()` reads that view; the top-level `camera()` is the newest view's. Still only when `APP_ENV=test`, frozen, removed on close.
+
+## 2.8s Four kinds of furniture item, and the catalogue (BF-092, running DS-032 to DS-036)
+
+SD-06 is DECIDED as option C and SD-07 as option A (delegated, 16 Nov 2026). DS-040 did not run: DS-038 has no record.
+
+**Four kinds, kept apart (D-BF-0922).** Every furniture item on screen and in the plan file is exactly one of three built kinds, each with one badge (`plan/furniture/kinds.ts`, `furnitureKind`, `furnitureBadge`):
+
+| Kind | In the plan | Badge |
+|---|---|---|
+| Generic piece (BF-090), and any demo template | `item.kind` `generic` or `demo_template` | "Generic, not a real product" |
+| Verified product | `item.kind` `catalogue`, `size.source` `catalogue_listed` (a DS-032 variant with `manufacturer_confirmed`) | "Verified product" |
+| The person's own item | `item.kind` `own` (contracts 0.97.0), or any size with `size.source` `user` or `site_verified` | "Your own item" |
+
+The fourth kind, "AI concept, not a real product", is not built: it needs SD-25, OD-02, OD-03 and OD-08. The badge shows in the picker, the piece panel, the change preview, each piece's accessible name ("..., verified product, ...") and the quantities line ("Panel bed (Verified product)").
+
+**One placement path (D-BF-0921).** `add_furniture` takes exactly one of a generic `key`, a verified `catalogue` entry or an `own` item; `placeFurniture` (the longest free wall first) places all three, and the `PL-FURN-01` to `PL-FURN-04` checks run on every kind. `plan/furniture/catalogue.ts` only turns a catalogue variant into a size and a record; it holds no placement code. `place_furniture.item` takes a generic key or `{ catalogue_id }`; the engine resolves the id among the verified products the screen read and refuses an unknown or demo-only id with a reason. Old calls with a generic key parse unchanged. Moving or replacing a catalogue piece by words is refused for now ("Tatva can change only generic pieces by words"); the piece panel's buttons move and turn it.
+
+**Server trust.** On every `POST /plans` and `PUT /plans/:id` the plans service reads the variants a scene names with a maker's size (`CatalogueService.verifiedVariants`) and `trustCatalogueSizes` stores any size the catalogue does not confirm today (forged id, edited size, retired product, paused maker) as `user` with "Not confirmed by the catalogue".
+
+**Catalogue (DS-032, migration 0050, seed 044).** Lists: makers, products, variants (whole millimetres, `size_provenance` with a CHECK that a maker's size has an evidence reference), finishes, variant finishes, prices (append-only, integer paise, city, date, source, type `mrp`, `list` or `retailer_advertised`; no `quote`), availability by city, import runs. The room designer's 17 demo items and 15 demo materials are `tatva-demo` rows with their ids kept; `GET /design/library` is unchanged. Staff import a products or prices CSV in the console (`/studio/catalogue/import`): a dry run lists every bad row with row and column; a real run is all or nothing with one audit row. Member reads `GET /catalogue/products`, `GET /catalogue/products/:id`, `GET /catalogue/finishes` are sign-in optional, behind `features.plan_catalogue` (off), and never carry a price (D-BF-0920; `tatva_app` has no grant on `catalogue_prices`).
+
+**Finishes (DS-033, migration 0051).** Finish surfaces, tile size, roughness, metalness, sheen; texture maps as their own list under a licence, refused when the licence has ended, not started, is hotlink-only or forbids display or commercial use; a map whose licence ends is hidden from members at once. `finishById` resolves every room designer and plan id. Simple mode offers "Floor" and "Walls" with at most eight named swatches each (D-BF-0923); the licence stays in the staff console. 3D shows each room's own floor colour.
+
+**Screens (DS-034, DS-036).** The furniture picker shows "Generic pieces", then "Real products" (filters: kind and "Fits this room" only; no price filter before SD-12; hidden with "No real products yet. Generic pieces are shown instead." when there is none, or "Real products could not be loaded. Generic pieces still work." when the read fails), then "Your own item" (name, kind and size in centimetres), then the furnish choice "Use real products where you can" or "Use generic pieces only" (kept on this device; default generic). `furnish_room` with `products: 'real'` tries verified products first in a fixed order (by catalogue id) and lists every slot that got a generic piece instead (D-BF-0926). In 3D a verified product is a box of its true size labelled "No 3D model yet".
+
+```
+staff CSV --> POST /admin/studio/catalogue/import (dry run, then all or nothing)
+                 |
+                 v
+           catalogue lists (0050, 0051) --- prices: staff only before SD-12
+                 |
+     GET /catalogue/products?verified=true (no price)
+                 v
+   picker "Real products" / words { catalogue_id } / furnish_room products real
+                 |
+                 v
+   add_furniture (one command) --> placeFurniture --> plan file --> PUT /plans
+                                                               (server re-checks maker sizes)
+```
+
+## 2.8u Honest estimates (BF-130)
+
+"How much will my house cost?" now has an honest answer in Simple mode, with no money in it. SD-12 is decided as B (delegated, 16 Nov 2026): staff enter dated rate cards later and homeowners see no rupee figure until then. Rupee ranges belong to BF-131 (DS-058), which adds its own `plan/estimate.ts`; this view lives in `plan/estimate-view.ts` so the two never clash.
+
+**Engine** (`packages/design/src/plan/estimate-view.ts`, pure). `estimateView(scene, requirements, opts)` reads DS-056's `planBoq` once (no second count) and returns `building`, `interior` and `about` (facts), the rooms that could not be measured (DS-056's reason; the rest still shows), the budget assumption, the four figure labels, notes and units, plus the BOQ itself for the download. One table, `ESTIMATE_TRADE_OF`, places every `BoqCategory` (D-BF-1300): building work is walls and masonry, doors, windows, ventilators, flooring, skirting, wall finish and ceiling; interior work is furniture and, once plans hold them, electrical points (today a note); areas and the door and window schedule are "About your home". A test fails if a category is missing. Every line keeps its quantity, unit and the DS-056 caution, and is labelled "Rule-calculated quantity". Nothing in the view reads a price field, so a plan file cannot put money on screen.
+
+**Budget choice** (D-BF-1301). Three choices on the existing five-value `BudgetBand`, no contract change: Budget-friendly is `essential`, Balanced is `comfort`, Premium is `premium`; a stored `luxury` reads as Premium and `unknown` as "Not chosen yet". The line reads "Your budget choice: {choice}. Your choice, used later for estimates." with "Change". The choice is read from the plan's requirements, else its brief. A change writes the requirements (`draft-store.ts` `writePlanRequirements`, source `answered` with the choice's label); a plan with no requirements keeps the choice for the visit only (D-BF-1305).
+
+**Four labels** (D-BF-1303, `03` section 10): Rule-calculated quantity (available now), Indicative estimate (after rate data is approved), Vendor-confirmed price (after products and partners are set up), Professional quotation (from your architect or contractor). The word "price" shows only inside "Vendor-confirmed price".
+
+**The cost question** (D-BF-1302). `isCostQuestion` and `costAnswer` read "how much will it cost", "what is the cost", "cost estimate", "What will it take to build?", "budget kitna lagega", "kitna kharcha hoga" and Hindi forms ("कितना खर्चा होगा", "खर्च कितना"). `InterpretResult` already had an `answer` outcome, so no contract change: the answer carries `sources: ['plan_boq']` (`ESTIMATE_ANSWER_SOURCE`) and the reply "Here is what Tatva can measure today. Rupee estimates arrive once rate data is approved." Because it rests on a source, the conversation labels it "From Tatva's rule table". "A more affordable option" and "kam kharche wala" stay BF-051's regenerate. `SimpleWorkspace` reads the cost question before any other reader (the model path included) and opens the view.
+
+**Screen** (`PS/EstimateView.tsx`, D-BF-1304). Opened from the Project menu (and the phone Menu), from a "What will it take to build?" chip in the conversation, and from the cost question. Title "What it takes to build your home"; the top line "Rupee estimates arrive once rate data is approved"; sections "Building work", "Interior work" ("No furniture placed yet." when empty), "About your home", "What these words mean". An empty plan shows "Make or open a design first." Laptop: a wide dialog over the plan with tables that have headers. Phone: the dialog is a full-height sheet (`Modal` `sheet`) and the tables are lists. "Download quantities" gives the DS-056 CSV and "Quantities sheet to print" the DS-056 print sheet (no new format; a failure says "The file could not be made. Try again."). "See a smaller design" runs BF-051's regenerate with `lower_cost`. Units follow the person. Advanced `BoqView` is unchanged, including its line about prices. No `plan_estimate_opened` event: the web has no `plan_*` event helper (`records/SKIPPED.md`).
+
+**No money test.** `estimate-view.test.ts` and `estimate-view.test.tsx` scan the engine file, the component file, the view's strings and every rendered text node with `MONEY_RE` (rebuilt from `packages/ai/src/hooks.ts`, which neither package depends on) plus the rupee sign, "Rs" and a digit, "INR", "lakh", "crore" and "per sq". Decisions D-BF-1300 to D-BF-1305.
+
 ## 2.8 Switches
 
 | Switch | Where | Default |
 |---|---|---|
+| `features.web_member_signin` setting | `AccessGuard` (cookie path) and `WebAuthController` (verify answers 404 when off); seed 042 (BF-081 / DS-008) | off |
+| `WEB_MEMBER_SIGNIN=on` environment variable | `apps/web/src/app/site/studio/plan/page.tsx` and the sign-in, account and projects pages (404 otherwise); account saving in the editor (BF-081) | off |
 | `PLAN_STUDIO=on` environment variable | `apps/web/src/app/site/studio/plan/page.tsx` (`notFound()` otherwise; `robots` noindex) | off |
 | `features.plan_studio` setting | `PlansService.assertOn`; seed 031 | off |
 | `features.plan_generator_v2` setting | `PlansService.generate` (engine when none is asked for, `planEngineDefault`); seed 033 | off: v1 on staging and production, v2 on local and test servers (BF-046, D-BF-0463) |
@@ -698,6 +833,7 @@ Behind `PLAN_STUDIO_FURNITURE=on` for members (SD-28 is not decided); the engine
 | `PLAN_GENERATOR_V2` environment variable (`on`, `off`, unset) | `apps/web/src/app/site/studio/plan/page.tsx` through `planGeneratorDefault` (`engine-default.ts`; the wizard's default engine; mirrors the setting, the web has no member sign-in) | unset: v2 when `APP_ENV` is `local`, `development` or `test`, v1 otherwise (staging unchanged); `off` is a kill switch to v1; any other value is unset with one server warning (BF-046, D-BF-0460) |
 | `PLAN_STUDIO_SIMPLE=on` environment variable | `apps/web/src/app/site/studio/plan/page.tsx` (offers Simple and Advanced editing, BF-011; the mode itself is a device setting); with it on, the home is "What would you like to build?" (BF-012) and its words open the conversation (BF-020), and with `PLAN_STUDIO=on` too, `apps/web/src/app/site/studio/plan/examples/page.tsx` shows the example homes | off (PS-1 editor and home) |
 
+| `PLAN_STUDIO_MODEL_PATH=on` environment variable | `apps/web/src/app/site/studio/plan/page.tsx` (the screens may ask `POST /plans/interpret` when the person is signed in and the capability is on, BF-110; a React context carries the choice) | off (MVP-D-003; never set on staging) |
 | `PLAN_STUDIO_FURNITURE=on` environment variable | `apps/web/src/app/site/studio/plan/page.tsx` (generic furniture: the picker, the room action, 2D outlines, 3D boxes and the piece panel, BF-090; furniture sentences in the conversation, BF-091; a React context carries it) | off (SD-28 open; off on staging) |
 | `PLAN_VASTU_ENGINE=v2` environment variable | `apps/web/src/app/site/studio/plan/page.tsx` (`planVastuEngine`; the editor's checks read the Vastu engine v2, BF-191) | v1 (today's four-quadrant findings) |
 | `PLAN_STUDIO_SIMPLE=on` environment variable | `apps/web/src/app/site/studio/plan/page.tsx` (offers Simple and Advanced editing, BF-011; the mode itself is a device setting); with it on, the home is "What would you like to build?" (BF-012), and with `PLAN_STUDIO=on` too, `apps/web/src/app/site/studio/plan/examples/page.tsx` shows the example homes | off (PS-1 editor and home) |

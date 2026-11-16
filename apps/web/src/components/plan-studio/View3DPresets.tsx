@@ -1,7 +1,7 @@
 'use client';
 
 import type { PresetResult, ViewPresetId, ViewPresets } from '@tatva/design';
-import { useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import styles from './studio.module.css';
 
 /** BF-100: the 3D view's words, by their BF-010 copy deck key (`design-sheets/copy.md`). */
@@ -22,7 +22,8 @@ export const VIEW3D_COPY = {
   'view3d.zoom_in': 'Zoom in',
   'view3d.zoom_out': 'Zoom out',
   'view3d.reset': 'Reset view',
-  'view3d.walk_note': 'Walls do not stop you yet in this preview.',
+  'view3d.no_walls': 'This floor has no walls yet.',
+  'view3d.floor_now': 'Now on {floor}.',
   'view3d.loading': 'Building your home in 3D',
   'view3d.aria': '3D view of your home. {n} rooms. Use the buttons to move the view.',
   'view3d.aria_one': '3D view of your home. 1 room. Use the buttons to move the view.',
@@ -30,6 +31,36 @@ export const VIEW3D_COPY = {
   'view3d.try_again': 'Try 3D again',
   'view3d.hint': 'This is a view of your plan, not a photo-style render.',
 } as const;
+
+/**
+ * BF-101 (D-BF-1012): the floor a walk reached by the stairs, while it differs from the editor's
+ * floor (`from`). Shared by the 3D view, which shows that floor, and the floor buttons below, which
+ * show it as the pressed one. Cleared when the person picks a floor or a preset, or leaves 3D.
+ */
+export type WalkFloor = { from: string; to: string } | null;
+let walkFloor: WalkFloor = null;
+const walkFloorListeners = new Set<() => void>();
+
+export function setWalkFloor(next: WalkFloor): void {
+  if (walkFloor?.from === next?.from && walkFloor?.to === next?.to) return;
+  walkFloor = next;
+  for (const fn of walkFloorListeners) fn();
+}
+
+const subscribeWalkFloor = (fn: () => void) => {
+  walkFloorListeners.add(fn);
+  return () => {
+    walkFloorListeners.delete(fn);
+  };
+};
+
+export function useWalkFloor(): WalkFloor {
+  return useSyncExternalStore(
+    subscribeWalkFloor,
+    () => walkFloor,
+    () => null,
+  );
+}
 
 const PRESET_LABEL: Record<ViewPresetId, string> = {
   above: VIEW3D_COPY['view3d.preset.above'],
@@ -77,6 +108,8 @@ export function View3DPresets({
   onBack?: () => void;
 }) {
   const [reason, setReason] = useState<string | null>(null);
+  const reached = useWalkFloor();
+  const shownLevel = reached && reached.from === activeLevel ? reached.to : activeLevel;
   const activeBedroom =
     active?.id === 'bedroom'
       ? (active.roomId ?? ('roomId' in presets.bedroom ? (presets.bedroom.roomId ?? null) : null))
@@ -146,9 +179,12 @@ export function View3DPresets({
             <button
               key={l.id}
               type="button"
-              className={`${styles.btn} ${activeLevel === l.id ? styles.active : ''}`}
-              aria-pressed={activeLevel === l.id}
-              onClick={() => onLevel(l.id)}
+              className={`${styles.btn} ${shownLevel === l.id ? styles.active : ''}`}
+              aria-pressed={shownLevel === l.id}
+              onClick={() => {
+                setWalkFloor(null);
+                onLevel(l.id);
+              }}
             >
               {l.name}
             </button>

@@ -1,3 +1,4 @@
+import { type FurnitureKind, furnitureKind } from './furniture/kinds';
 import {
   BOQ_CATEGORY_LABEL,
   BOQ_CAUTION_TEXT,
@@ -362,12 +363,16 @@ function furnitureLines(
   furniture: PlanFurniture[],
   units: BoqUnitPreference,
 ): BoqLine[] {
-  const by = new Map<string, { label: string; kind: string; ref: string; n: number }>();
+  const by = new Map<
+    string,
+    { label: string; kind: string; badge: FurnitureKind; ref: string; n: number }
+  >();
   for (const f of furniture) {
-    const key = `${f.item.kind}:${f.item.ref}:${f.item.variant_ref ?? ''}`;
+    const badge = furnitureKind(f);
+    const key = `${f.item.kind}:${f.item.ref}:${f.item.variant_ref ?? ''}${badge === 'own' && f.item.kind !== 'own' ? ':own' : ''}`;
     const g = by.get(key);
     if (g) g.n += 1;
-    else by.set(key, { label: f.item.label, kind: f.item.kind, ref: f.item.ref, n: 1 });
+    else by.set(key, { label: f.item.label, kind: f.item.kind, badge, ref: f.item.ref, n: 1 });
   }
   return [...by.entries()]
     .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
@@ -375,11 +380,18 @@ function furnitureLines(
       makeLine(
         `${prefix}:${key}`,
         'furniture',
-        // BF-090: a generic piece is listed by its label with the word "Generic".
-        g.kind === 'generic' ? `${g.label} (Generic)` : g.label,
+        // BF-090: a generic piece is listed by its label with the word "Generic"; BF-092 names the
+        // other kinds the same way (D-BF-0922). No price on any line (D-BF-0920).
+        g.kind === 'generic'
+          ? `${g.label} (Generic)`
+          : g.badge === 'verified'
+            ? `${g.label} (Verified product)`
+            : g.badge === 'own'
+              ? `${g.label} (Your own item)`
+              : g.label,
         'count',
         g.n,
-        `Count of placed items (${g.kind === 'catalogue' ? 'catalogue' : g.kind === 'generic' ? 'generic, not a real product' : 'demo template'} ${g.ref})`,
+        `Count of placed items (${g.kind === 'catalogue' ? 'catalogue' : g.kind === 'generic' ? 'generic, not a real product' : g.badge === 'own' ? 'your own item' : 'demo template'} ${g.ref})`,
         [],
         units,
         true,

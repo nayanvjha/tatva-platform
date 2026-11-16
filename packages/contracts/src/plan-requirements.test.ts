@@ -4,6 +4,9 @@ import {
   HomeRequirements,
   InterpretResult,
   Lock,
+  PLAN_INTERPRET_TEXT_MAX,
+  PlanInterpretRequest,
+  PlanInterpretResponse,
   Quote,
   RefusalReason,
   RequirementField,
@@ -436,5 +439,73 @@ describe('InterpretResult', () => {
     expect(RefusalReason.options).toHaveLength(6);
     expect(ok({ kind: 'refusal', reader: 'rule', reason: 'price', message: 'No' })).toBe(false);
     expect(ok({ kind: 'not_understood', reader: 'ai', suggestions: [] })).toBe(false);
+  });
+});
+
+describe('PlanInterpretRequest and PlanInterpretResponse (BF-110, 0.96.0)', () => {
+  const context = {
+    project_id: null,
+    requirements: empty,
+    locks: [],
+    level_id: null,
+    selection: [],
+    summary: null,
+    summary_error: null,
+    turns: [],
+    units: 'imperial',
+    vastu: { mode: 'off', preferences: [] },
+  };
+
+  it('accepts the words, a purpose and a design context, and caps the text', () => {
+    expect(DesignContext.safeParse(context).success).toBe(true);
+    for (const purpose of ['brief', 'edit', 'explain'])
+      expect(PlanInterpretRequest.safeParse({ text: '3 BHK', purpose, context }).success).toBe(
+        true,
+      );
+    const long = 'x'.repeat(PLAN_INTERPRET_TEXT_MAX + 1);
+    expect(PlanInterpretRequest.safeParse({ text: long, purpose: 'brief', context }).success).toBe(
+      false,
+    );
+    expect(PlanInterpretRequest.safeParse({ text: '  ', purpose: 'brief', context }).success).toBe(
+      false,
+    );
+    expect(PlanInterpretRequest.safeParse({ text: 'hi', purpose: 'render', context }).success).toBe(
+      false,
+    );
+    // No raw geometry and no extra keys: a plan is never accepted.
+    expect(
+      PlanInterpretRequest.safeParse({ text: 'hi', purpose: 'edit', context, walls: [] }).success,
+    ).toBe(false);
+    expect(
+      PlanInterpretRequest.safeParse({
+        text: 'why',
+        purpose: 'explain',
+        context,
+        rule_ids: ['RM-02'],
+      }).success,
+    ).toBe(true);
+  });
+
+  it('the rule-based and model answers share one shape, told apart only by reader', () => {
+    const shapes: InterpretResult[] = [
+      { kind: 'not_understood', reader: 'rule', suggestions: [] },
+      { kind: 'answer', reader: 'model', text: 'Because.', sources: ['RM-02'] },
+      { kind: 'refusal', reader: 'rule', reason: 'injection', message: 'No.' },
+    ];
+    for (const result of shapes) {
+      const fallback = result.reader === 'rule' ? { fallback: 'switch_off' } : {};
+      expect(
+        PlanInterpretResponse.safeParse({ result, reader: result.reader, ...fallback }).success,
+      ).toBe(true);
+      const other = result.reader === 'rule' ? 'model' : 'rule';
+      expect(PlanInterpretResponse.safeParse({ result, reader: other }).success).toBe(false);
+    }
+    expect(
+      PlanInterpretResponse.safeParse({
+        result: shapes[1],
+        reader: 'model',
+        fallback: 'error',
+      }).success,
+    ).toBe(false);
   });
 });

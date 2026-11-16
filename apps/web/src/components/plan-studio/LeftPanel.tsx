@@ -22,6 +22,7 @@ import {
 import { Check, Lock } from 'lucide-react';
 import { type KeyboardEvent, type ReactNode, useEffect, useId, useMemo, useState } from 'react';
 import { AssistantPanel } from './AssistantPanel';
+import { askFrom, usePlanInterpretersContext } from './model-path';
 import { BoqView } from './BoqView';
 import { STATE_LABEL, STEP_LABEL, type Units } from './format';
 import { LayersPanel } from './LayersPanel';
@@ -99,6 +100,9 @@ export function LeftPanel({
   vastuZones?: readonly { id: string; text: string }[];
 }) {
   const whole = doc ?? plan;
+  // BF-110: the editor passes the assistant's reader built from the chosen interpreter (the
+  // fixed reader itself while every switch is off).
+  const ask = askFrom(usePlanInterpretersContext().edit);
   const errors = findings.filter((f) => f.severity === 'error').length;
   const warnings = findings.filter((f) => f.severity === 'warning').length;
   // DS-030: the tabs pattern (WAI-ARIA): one tab stop, arrow keys, Home and End move between tabs.
@@ -156,6 +160,7 @@ export function LeftPanel({
               onUndo={assistant.undo}
               onPreview={assistant.preview}
               units={units}
+              ask={ask}
             />
           ) : null}
         </div>

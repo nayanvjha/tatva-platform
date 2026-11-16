@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  type BudgetBand,
   type HomeRequirements,
   type Lock,
   PLAN_CONVERSATION_MAX_TURNS,
@@ -11,8 +12,11 @@ import {
 } from '@tatva/contracts';
 import {
   type ChecksView,
+  costAnswer,
   type DesignHistory,
   type DesignStep,
+  ESTIMATE_COPY,
+  estimateView,
   type PlanCommand,
   type SelectionSet,
   singleItem,
@@ -28,13 +32,18 @@ import { ChecksList } from './ChecksList';
 import { CHECKS_COPY, ChecksPill } from './ChecksPill';
 import { Conversation, type SheetHeight, useConversationLayout } from './conversation/Conversation';
 import conv from './conversation/conversation.module.css';
-import { readPlanConversation, writePlanConversation } from './conversation/draft-store';
-import { startRequirements } from './conversation/interpret';
+import {
+  readPlanConversation,
+  writePlanConversation,
+  writePlanRequirements,
+} from './conversation/draft-store';
+import { type Interpret, startRequirements } from './conversation/interpret';
 import { emptyFlow, type RequirementFlowDraft } from './conversation/requirement-flow';
 import { EDIT_UI_COPY, sayTurn, useWorkspaceEdits } from './conversation/workspace-edits';
 import { SAFETY_COPY } from './save-queue';
 import type { SaveResult } from './store';
 import type { Units } from './format';
+import { EstimateView } from './EstimateView';
 import { Modal } from './Modal';
 import { SelectedThingCard } from './SelectedThingCard';
 import { MODE_LABEL } from './ModeSwitch';
@@ -222,6 +231,10 @@ export function SimpleWorkspace({
   const layout = useConversationLayout();
   const nameRef = useRef<HTMLInputElement>(null);
   const [checksOpen, setChecksOpen] = useState(false);
+  // BF-130: "What it takes to build your home" (from the menu, the chip or the cost question).
+  const [estimateOpen, setEstimateOpen] = useState(false);
+  // BF-130: a budget choice made on a plan with no requirements (kept for this visit only).
+  const [budgetHere, setBudgetHere] = useState<BudgetBand | null>(null);
   const [confirmNew, setConfirmNew] = useState(false);
   // The plan's conversation: read once, written through `draft-store.ts` (the one store of turns).
   const [turns, setTurns] = useState<PlanConversationTurn[]>(
@@ -294,6 +307,35 @@ export function SimpleWorkspace({
     compassOutline: vastuOutline,
     vastuBudgetMs: layout === 'sheet' ? VASTU_IMPROVE_PHONE_BUDGET_MS : VASTU_IMPROVE_BUDGET_MS,
   });
+  // BF-130 (D-BF-1302): the cost question in words opens the estimate view with the rule-based
+  // reader's answer (the existing `answer` outcome), before any other reader sees the words.
+  const interpret: Interpret = (text, context) => {
+    const cost = costAnswer(text);
+    if (!cost) return edits.interpret(text, context);
+    setEstimateOpen(true);
+    return Promise.resolve(cost);
+  };
+  const estimate = useMemo(
+    () =>
+      estimateOpen
+        ? estimateView(doc, budgetHere ? { budget: budgetHere } : requirements, { units })
+        : null,
+    [estimateOpen, doc, requirements, budgetHere, units],
+  );
+  const chooseBudget = (budget: BudgetBand, label: string) => {
+    if (!requirements) {
+      setBudgetHere(budget);
+      return;
+    }
+    const next: HomeRequirements = {
+      ...requirements,
+      budget,
+      sources: { ...requirements.sources, budget: { kind: 'answered', quote: label } },
+    };
+    onRequirements(next);
+    writePlanRequirements(planId, next);
+  };
+
   // BF-194: "Make it more Vastu friendly" while Vastu is on and the plan is not a full match.
   const vastuOn =
     vastuSettings?.vastu_mode === 'follow' || vastuSettings?.vastu_mode === 'practical';
@@ -443,6 +485,7 @@ export function SimpleWorkspace({
       },
     },
     ...extraMenuEntries,
+    { id: 'estimate', label: ESTIMATE_COPY.entry, onSelect: () => setEstimateOpen(true) },
     { id: 'new', label: WS_COPY['menu.new'], onSelect: () => setConfirmNew(true) },
   ];
 
@@ -581,11 +624,13 @@ export function SimpleWorkspace({
         <Conversation
           turns={turns}
           onTurns={saveTurns}
-          interpret={edits.interpret}
+          interpret={interpret}
           composerHold={hold}
           readErrorText={SAFETY_COPY['edit.read_error']}
           readingText={edits.working ? VASTU_EDIT_COPY.working : undefined}
-          suggestions={edits.preview || edits.vastuSpent ? [] : vastuChip}
+          suggestions={
+            edits.preview ? [] : [...(edits.vastuSpent ? [] : vastuChip), ESTIMATE_COPY.entry]
+          }
           sendRequest={sendRequest}
           onCommands={edits.onCommands}
           afterMessages={edits.card}
@@ -647,6 +692,27 @@ export function SimpleWorkspace({
               : undefined
           }
         />
+      </Modal>
+      <Modal
+        open={estimateOpen}
+        onClose={() => setEstimateOpen(false)}
+        title={ESTIMATE_COPY.title}
+        wide
+        sheet
+      >
+        {estimate ? (
+          <EstimateView
+            view={estimate}
+            title={doc.name}
+            phone={phone}
+            onBudget={chooseBudget}
+            onSmaller={() => {
+              // BF-051's regenerate, more affordable: a smaller built-up area, a simpler shape.
+              setEstimateOpen(false);
+              setRegenRequest((r) => ({ key: (r?.key ?? 0) + 1, prefer: ['lower_cost'] }));
+            }}
+          />
+        ) : null}
       </Modal>
       <Modal open={confirmNew} onClose={() => setConfirmNew(false)} title={WS_COPY['menu.new']}>
         <p className={styles.muted}>{WS_COPY['menu.new_confirm']}</p>

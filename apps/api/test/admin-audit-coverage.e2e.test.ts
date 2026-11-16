@@ -141,6 +141,14 @@ const TRACK_C_STAFF_WRITES: Record<string, string> = {
   'POST /api/v1/admin/studio/library/assets/:id/transition': 'library.transition',
   'POST /api/v1/admin/studio/library/assets/:id/clear-duplicate': 'library.duplicate_clear',
   'POST /api/v1/admin/studio/library/import': 'library.import_start',
+  // BF-092 (DS-032, DS-033): the staff catalogue and finish routes.
+  'POST /api/v1/admin/studio/catalogue/import': 'catalogue.import',
+  'POST /api/v1/admin/studio/catalogue/products/:id/retire': 'catalogue.product_retire',
+  'POST /api/v1/admin/studio/catalogue/products/:id/restore': 'catalogue.product_restore',
+  'POST /api/v1/admin/studio/catalogue/finishes': 'catalogue.finish_create',
+  'PATCH /api/v1/admin/studio/catalogue/finishes/:id': 'catalogue.finish_update',
+  'POST /api/v1/admin/studio/catalogue/finishes/:id/maps/:map': 'catalogue.finish_map_attach',
+  'DELETE /api/v1/admin/studio/catalogue/finishes/:id/maps/:map': 'catalogue.finish_map_detach',
 };
 const STAFF_WRITE = /^(POST|PUT|PATCH|DELETE) \/api\/v1\/admin\/studio\//;
 /** The one action only this file's behaviour case below reads back. */
