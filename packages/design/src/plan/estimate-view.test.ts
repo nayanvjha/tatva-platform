@@ -24,6 +24,7 @@ import {
   isCostQuestion,
   isEstimateAnswer,
 } from './estimate-view';
+import { viewBands } from './estimate';
 import { generatePlans } from './generate';
 import { DEFAULT_BRIEF } from './language';
 import { createBlankPlan } from './model';
@@ -355,5 +356,60 @@ describe('BF-130 the cost question (D-BF-1302)', () => {
       false,
     );
     expect(costAnswer('make the kitchen bigger')).toBeNull();
+  });
+});
+
+describe('BF-131 bands on the estimate view (D-BF-1310, D-BF-1311)', () => {
+  // TEST FIXTURE, not a rate: made-up figures for one trade, from no source.
+  const card = {
+    id: '00000000-0000-4000-8000-000000000132',
+    title: 'TEST FIXTURE, not a rate',
+    source_kind: 'public_works_schedule' as const,
+    source_name: 'Test fixture schedule',
+    source_url: 'https://example.test/fixture',
+    edition: 'Fixture edition',
+    city_slug: 'gurugram',
+    city_name: 'Gurugram',
+    effective_date: '2026-04-01',
+    review_by: '2027-03-31',
+    band_method: 'Fixture only.',
+    published_at: '2026-11-16T00:00:00.000Z',
+    items: [
+      {
+        item_code: 'FX-1',
+        category: 'flooring' as const,
+        description: 'TEST FIXTURE',
+        unit: 'sq_m' as const,
+        budget_band: null,
+        low_paise: 100,
+        high_paise: 300,
+        notes: '',
+      },
+    ],
+  };
+
+  it('shows a figure only with its source line, and no total', () => {
+    const v = estimateView(generated(), null, { units: 'metric' });
+    const b = viewBands(v, { state: 'ready', card, today: '2026-11-16' });
+    if (b.state !== 'ready') throw new Error('not ready');
+    for (const band of Object.values(b.bands)) expect(band.text).toContain('Source: ');
+    expect(JSON.stringify(Object.keys(b))).not.toMatch(/total/i);
+  });
+
+  it('the budget choice never scales a figure', () => {
+    const figures = (budget: BudgetBand) => {
+      const v = estimateView(generated(), { budget }, { units: 'metric' });
+      const b = viewBands(v, { state: 'ready', card, today: '2026-11-16' });
+      if (b.state !== 'ready') throw new Error('not ready');
+      return Object.values(b.bands).map((x) => [x.low_paise, x.high_paise]);
+    };
+    const first = figures('essential');
+    for (const budget of BudgetBand.options) expect(figures(budget)).toEqual(first);
+  });
+
+  it('with rates off, the view and its rupee line are unchanged', () => {
+    const v = estimateView(generated(), null, { units: 'metric' });
+    expect(viewBands(v, { state: 'off' })).toEqual({ state: 'off' });
+    expect(ESTIMATE_COPY.rupee_line).toBe('Rupee estimates arrive once rate data is approved');
   });
 });
