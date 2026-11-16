@@ -81,6 +81,7 @@ export function OptionCards({
       <CompareView
         options={shown}
         units={units}
+        requirements={requirements}
         onBack={() => {
           backToCompare.current = true;
           setComparing(false);

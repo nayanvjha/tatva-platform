@@ -452,3 +452,75 @@
   gap: var(--tv-space-16);
   padding: var(--tv-space-16);
 }
+
+/* BF-102: compare two options in 3D. Side by side from 48rem (768 px); one view and a toggle below. */
+.pick3d {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--tv-space-12);
+}
+
+.pick3dGroup {
+  display: grid;
+  gap: var(--tv-space-8);
+}
+
+.toggle {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tv-space-8);
+}
+
+.view3dPair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--tv-space-16);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.view3dItem {
+  display: grid;
+  align-content: start;
+  gap: var(--tv-space-8);
+  min-width: 0;
+}
+
+.view3dHead {
+  display: grid;
+  gap: var(--tv-space-8);
+  min-width: 0;
+}
+
+.view3dBox {
+  position: relative;
+  height: min(60vh, 32rem);
+  min-height: 18rem;
+  overflow: hidden;
+  border-radius: var(--tv-radius-card);
+  background: var(--tv-bg-sunken);
+}
+
+.view3dFailed {
+  margin: 0;
+  padding: var(--tv-space-16);
+  color: var(--tv-text-secondary);
+}
+
+.view3dChoose {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tv-space-8);
+}
+
+@media (max-width: 47.99rem) {
+  .view3dBox {
+    height: 55vh;
+  }
+
+  .view3dChoose .btn {
+    flex: 1 1 auto;
+  }
+}
