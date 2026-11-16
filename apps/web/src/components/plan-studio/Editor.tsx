@@ -1866,7 +1866,8 @@ export function Editor({
         onNewDesign={onExit}
         extraMenuEntries={[...projectEntries, ...account.menuEntries, ...commentEntries]}
         // BF-140 (section 7 item 2): Share only where it works (web sign-in available here).
-        {...(account.active ? { onShare: () => setShareOpen(true) } : {})}
+        // BF-196 item 3: not on a plan shared with this member to view or comment on.
+        {...(account.active && !account.viewOnly ? { onShare: () => setShareOpen(true) } : {})}
         before={skipLinks}
         notices={
           <>
@@ -2011,9 +2012,11 @@ export function Editor({
           )}
           {/* BF-140 / DS-059: Share is live where web sign-in is available; elsewhere it says why. */}
           {account.active ? (
-            <button type="button" className={styles.btn} onClick={() => setShareOpen(true)}>
-              {SHARE_COPY.button}
-            </button>
+            account.viewOnly ? null : (
+              <button type="button" className={styles.btn} onClick={() => setShareOpen(true)}>
+                {SHARE_COPY.button}
+              </button>
+            )
           ) : (
             unavailableButton(
               'Share',

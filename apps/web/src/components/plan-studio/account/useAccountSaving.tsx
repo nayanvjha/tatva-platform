@@ -27,7 +27,16 @@ import {
   type AccountSync,
 } from './account-sync';
 import { ConflictDialog } from './ConflictDialog';
-import { hideOffer, markMoveAsked, moveAsked, offerHidden, readLink, writeLink } from './link';
+import {
+  hideOffer,
+  markMoveAsked,
+  moveAsked,
+  offerHidden,
+  readLink,
+  VIEW_ONLY_COPY,
+  viewOnlyRole,
+  writeLink,
+} from './link';
 import { readMember, type MemberState } from './member-client';
 import { MOVE_COPY } from './move-to-account';
 import { MoveToAccountDialog } from './MoveToAccountDialog';
@@ -79,6 +88,11 @@ export function useAccountSaving(input: {
   sheets: SheetsAccount | null;
   /** EC-012 stage 1 (DS-037): the room inspector's room designer door; null when sign-in is off. */
   roomDesigner: RoomDesignerAccess | null;
+  /**
+   * BF-196 item 3 (D-BF-1964): true on a plan shared with this member as a viewer or commenter.
+   * Nothing is sent to the account, saving and sharing are not offered, and a line says why.
+   */
+  viewOnly: boolean;
 } {
   const flag = useAccountFlag();
   const { planId, simple, doc, locks, requirements, savedOnDevice, onReplaceScene } = input;
@@ -123,9 +137,12 @@ export function useAccountSaving(input: {
     [me, planId, linkTick],
   );
 
-  // The account copy: one sync per linked design while signed in.
+  const viewOnly = viewOnlyRole(link);
+
+  // The account copy: one sync per linked design while signed in (never for a view-only role:
+  // the server answers a viewer's or commenter's save as "not found").
   useEffect(() => {
-    if (!link) return;
+    if (!link || viewOnlyRole(link)) return;
     const sync = createAccountSync({ planId, link, onState: setState });
     syncRef.current = sync;
     // DS-010 item 9: changes from an earlier visit that were never sent are offered, never applied.
@@ -207,6 +224,7 @@ export function useAccountSaving(input: {
       startSave,
       sheets: null,
       roomDesigner: null,
+      viewOnly: false,
     };
 
   const offer = showAccountOffer({
@@ -219,14 +237,15 @@ export function useAccountSaving(input: {
   });
 
   const menuEntries: ProjectMenuEntry[] = [];
-  if (!link) menuEntries.push({ id: 'account-save', label: OFFER_COPY.menu, onSelect: startSave });
+  if (!link && !viewOnly)
+    menuEntries.push({ id: 'account-save', label: OFFER_COPY.menu, onSelect: startSave });
   if (me)
     menuEntries.push({
       id: 'account-move',
       label: MOVE_COPY.menu,
       onSelect: () => setMoveOpen(true),
     });
-  if (link)
+  if (link && !viewOnly)
     menuEntries.push({
       id: 'account-versions',
       label: VERSION_COPY.title,
@@ -235,6 +254,11 @@ export function useAccountSaving(input: {
 
   const notices = (
     <>
+      {viewOnly ? (
+        <p className={styles.notice} role="note" data-testid="view-only-line">
+          {VIEW_ONLY_COPY[viewOnly]}
+        </p>
+      ) : null}
       {offer ? (
         <AccountOffer
           onSave={startSave}
@@ -346,13 +370,16 @@ export function useAccountSaving(input: {
 
   return {
     active: true,
-    saveText: link && me ? accountSaveText(state) : null,
+    saveText: link && me ? (viewOnly ? VIEW_ONLY_COPY.status : accountSaveText(state)) : null,
     menuEntries,
     notices,
     dialogs,
     accountPlanId: link && me ? link.moved_to : null,
     startSave,
-    sheets: sheetsAccount,
-    roomDesigner: { planId: link && me ? link.moved_to : null, onSaveToAccount: startSave },
+    sheets: viewOnly ? null : sheetsAccount,
+    roomDesigner: viewOnly
+      ? null
+      : { planId: link && me ? link.moved_to : null, onSaveToAccount: startSave },
+    viewOnly: Boolean(viewOnly),
   };
 }
