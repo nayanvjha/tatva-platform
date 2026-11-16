@@ -334,10 +334,24 @@ export function allProvenance(plan: PlanScene): Provenance[] {
  * furniture size or the north reference marked `site_verified` without that review becomes
  * `user` (ADR 0008).
  */
-export function normalisePlanProvenance(plan: PlanScene, version: number): PlanScene {
-  const verified = plan.reviews.some((r) => r.step === 'site_verified' && r.version === version);
-  const fix = (p: Provenance, valueMm: number): Provenance => {
-    const source: PlanSource = p.source === 'site_verified' && !verified ? 'sensor' : p.source;
+export function normalisePlanProvenance(
+  plan: PlanScene,
+  version: number,
+  /**
+   * DS-055 item 6 (BF-141): when given, trust is per length. A wall length keeps `site_verified`
+   * only when its id is in the set (walls a stored, submitted site measurement backs for this
+   * version); every other `site_verified` claim (other walls, openings, heights, plot, levels,
+   * columns, stairs, voids, furniture, north) is downgraded whatever the reviews say. The server
+   * always passes a set (empty except on the site visit submit path).
+   */
+  verifiedIds?: ReadonlySet<string>,
+): PlanScene {
+  const verified =
+    verifiedIds === undefined &&
+    plan.reviews.some((r) => r.step === 'site_verified' && r.version === version);
+  const fix = (p: Provenance, valueMm: number, id?: string): Provenance => {
+    const keep = verified || (id !== undefined && verifiedIds?.has(id) === true);
+    const source: PlanSource = p.source === 'site_verified' && !keep ? 'sensor' : p.source;
     return {
       ...p,
       source,
@@ -359,7 +373,7 @@ export function normalisePlanProvenance(plan: PlanScene, version: number): PlanS
       const a = nodes.get(w.a);
       const b = nodes.get(w.b);
       const len = a && b ? Math.hypot(a.x_mm - b.x_mm, a.y_mm - b.y_mm) : 1;
-      return { ...w, length: fix(w.length, len) };
+      return { ...w, length: fix(w.length, len, w.id) };
     }),
     openings: plan.openings.map((o) => ({ ...o, provenance: fix(o.provenance, o.width_mm) })),
     wall_height: {
