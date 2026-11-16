@@ -27,7 +27,12 @@ import { RoomLinksService } from './room-links.service';
 @Module({
   imports: [AiModule, HomeProjectsModule, CatalogueModule],
   // DS-011: versions first, so `GET /plans/compare` is matched before `GET /plans/:id`.
-  controllers: [PlanVersionsController, PlansController, RoomLinksController, DesignPlanLinkController],
+  controllers: [
+    PlanVersionsController,
+    PlansController,
+    RoomLinksController,
+    DesignPlanLinkController,
+  ],
   providers: [
     PlansService,
     PlanVersionsService,
