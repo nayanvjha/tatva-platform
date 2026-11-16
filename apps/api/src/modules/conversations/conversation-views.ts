@@ -10,6 +10,7 @@ import {
   type EnquiryDeclineReason,
   type LocalityRef,
   type Message,
+  type PlanCardPayload,
   type ProjectEventCardPayload,
   type SystemEvent,
 } from '@tatva/contracts';
@@ -116,7 +117,7 @@ export function conversationColumns(me: string): SQL {
                                    WHERE lbs.id = (lm.card->>'share_id')::uuid
                                      AND lbs.revoked_at IS NULL AND lb.deleted_at IS NULL)
                                 THEN lm.card->>'title'
-                                WHEN lm.kind IN ('brief', 'document', 'project_event') THEN lm.card->>'title' END,
+                                WHEN lm.kind IN ('brief', 'document', 'project_event', 'plan') THEN lm.card->>'title' END,
                               'created_at', ${iso('lm.created_at')})
        FROM messages lm WHERE lm.conversation_id = c.id
       ORDER BY lm.created_at DESC, lm.id DESC LIMIT 1) AS last_message,
@@ -254,6 +255,21 @@ function lastMessageOf(row: ConversationRow, me: string): ConversationSummary['l
       created_at: m.created_at,
     };
   }
+  // BF-140 (DS-061): a plan previews its title for an app that draws plans; any other app gets the
+  // stored plain line as a text message, as a project card does.
+  if (m.kind === 'plan') {
+    const draws = clientDrawsKind('plan');
+    return {
+      snippet: m.hidden
+        ? null
+        : draws
+          ? `Sent a plan: ${m.card_title ?? 'Plan'}`.slice(0, 100)
+          : (m.body?.slice(0, 100) ?? null),
+      kind: draws ? 'plan' : 'text',
+      sender_is_me: m.sender_user_id === me,
+      created_at: m.created_at,
+    };
+  }
   return {
     snippet: visibleText && m.body ? m.body.slice(0, 100) : (boardTitle?.slice(0, 100) ?? null),
     kind: m.kind,
@@ -343,6 +359,8 @@ export interface MessageRow {
   brief_run_gone?: boolean | null;
   card_active?: boolean | null;
   card_cover?: PublicFile | null;
+  /** BF-140 (DS-061): on a `plan` card, the plan's current version while the share is live, else null. */
+  plan_live_version?: number | null;
 }
 
 /**
@@ -382,7 +400,11 @@ export const MESSAGE_COLUMNS = sql`
     AS card_cover,
   CASE WHEN m.kind = 'brief' THEN NOT EXISTS (
     SELECT 1 FROM ai_runs br WHERE br.id = (m.card->>'run_id')::uuid AND br.deleted_at IS NULL) END
-    AS brief_run_gone`;
+    AS brief_run_gone,
+  CASE WHEN m.kind = 'plan' THEN (
+    SELECT hp.current_version FROM plan_shares ps JOIN home_plans hp ON hp.id = ps.plan_id
+     WHERE ps.id = (m.card->>'share_id')::uuid AND ps.revoked_at IS NULL AND hp.deleted_at IS NULL) END
+    AS plan_live_version`;
 
 /** The viewer's open report on each message, for the "You reported this message." line. */
 export function reportedByMe(me: string): SQL {
@@ -399,6 +421,7 @@ export function toMessage(row: MessageRow, me: string): Message {
   if (row.kind === 'brief') return toBriefMessage(row, me, plainMessage(row, me));
   if (row.kind === 'document') return toDocumentMessage(row, plainMessage(row, me));
   if (row.kind === 'project_event') return toProjectEventMessage(row, plainMessage(row, me));
+  if (row.kind === 'plan') return toPlanMessage(row, plainMessage(row, me));
   return plainMessage(row, me);
 }
 
@@ -416,6 +439,25 @@ function toProjectEventMessage(row: MessageRow, base: Message): Message {
     kind: 'project_event',
     body: null,
     ...(row.hidden ? {} : { project_event: row.card as unknown as ProjectEventCardPayload }),
+  };
+}
+
+/**
+ * BF-140 (DS-061): a `plan` message. A client that lists `plan` in `x-tatva-message-kinds` gets the
+ * snapshot with `shared` and `current_version` worked out now; any other client gets kind `text` with
+ * the stored plain line ("{first name} sent a plan: {title}. Open it on the web: {link}").
+ */
+function toPlanMessage(row: MessageRow, base: Message): Message {
+  if (!clientDrawsKind('plan') || !row.card) {
+    return { ...base, kind: 'text', body: row.hidden ? null : row.body };
+  }
+  const stored = row.card as unknown as Omit<PlanCardPayload, 'shared' | 'current_version'>;
+  const live = row.plan_live_version ?? null;
+  return {
+    ...base,
+    kind: 'plan',
+    body: null,
+    ...(row.hidden ? {} : { plan: { ...stored, shared: live !== null, current_version: live } }),
   };
 }
 

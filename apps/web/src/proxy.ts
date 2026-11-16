@@ -45,13 +45,23 @@ export function proxy(request: NextRequest) {
 
   response.headers.set('Content-Security-Policy', csp);
   response.headers.set('X-Frame-Options', 'DENY');
-  const indexable = surface === 'public' && process.env.PUBLIC_INDEXING === 'on';
+  // BF-140 (DS-059 item 9): the Plan Studio, and above all a shared plan's page, is never indexed,
+  // even when PUBLIC_INDEXING is on.
+  const indexable =
+    surface === 'public' &&
+    process.env.PUBLIC_INDEXING === 'on' &&
+    !isNeverIndexed(request.nextUrl.pathname);
   response.headers.set('X-Robots-Tag', indexable ? 'index, follow' : 'noindex, nofollow');
   if (surface === 'admin') response.headers.set('Cache-Control', 'no-store');
   if (deployed) {
     response.headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
   }
   return response;
+}
+
+/** BF-140: paths that are `noindex, nofollow` in every environment (shared plans, the Studio). */
+export function isNeverIndexed(pathname: string): boolean {
+  return pathname === '/studio/plan' || pathname.startsWith('/studio/plan/');
 }
 
 // Every page request, including router prefetches, must pass through the host rewrite:

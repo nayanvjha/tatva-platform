@@ -10,7 +10,9 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { memberFetch } from '@/lib/member-api';
 import { readPlanConversation } from '../conversation/draft-store';
+import type { SheetsAccount } from '../DrawingSheetsCard';
 import { Modal } from '../Modal';
+import { memberSheetsClient } from '../pack/sheets';
 import type { ProjectMenuEntry } from '../ProjectMenu';
 import { savePlan } from '../store';
 import styles from '../studio.module.css';
@@ -66,6 +68,15 @@ export function useAccountSaving(input: {
   menuEntries: ProjectMenuEntry[];
   notices: ReactNode;
   dialogs: ReactNode;
+  /** BF-140: the plan's id in the account while signed in and linked, else null (browser only). */
+  accountPlanId: string | null;
+  /** BF-140: "Save to my account" (sign in first when needed). */
+  startSave: () => void;
+  /**
+   * BF-160 (D-BF-1602): DS-063 drawing sheets for this design, when signed in and the design is
+   * saved to the account (the server answers "off" when `features.plan_sheets` is off).
+   */
+  sheets: SheetsAccount | null;
   /** EC-012 stage 1 (DS-037): the room inspector's room designer door; null when sign-in is off. */
   roomDesigner: RoomDesignerAccess | null;
 } {
@@ -166,6 +177,20 @@ export function useAccountSaving(input: {
     setMember({ kind: 'signed_in', me: next });
   };
 
+  // BF-160: the sheets client for a linked design (one per design and saved version).
+  // The link is read again after every save state, so the version is the last one saved.
+  const sheetsAccount = useMemo<SheetsAccount | null>(() => {
+    const now = link && me ? (readLink(planId, me.id) ?? link) : null;
+    return now
+      ? {
+          planId: now.moved_to,
+          savedVersion: now.version,
+          unsaved: state.kind !== 'saved' && state.kind !== 'idle',
+          client: memberSheetsClient(),
+        }
+      : null;
+  }, [link, me, planId, state]);
+
   const startSave = useCallback(() => {
     if (member.kind === 'signed_in') setMoveOpen(true);
     else setSignInOpen(true);
@@ -178,6 +203,9 @@ export function useAccountSaving(input: {
       menuEntries: [],
       notices: null,
       dialogs: null,
+      accountPlanId: null,
+      startSave,
+      sheets: null,
       roomDesigner: null,
     };
 
@@ -322,6 +350,9 @@ export function useAccountSaving(input: {
     menuEntries,
     notices,
     dialogs,
+    accountPlanId: link && me ? link.moved_to : null,
+    startSave,
+    sheets: sheetsAccount,
     roomDesigner: { planId: link && me ? link.moved_to : null, onSaveToAccount: startSave },
   };
 }

@@ -1044,6 +1044,8 @@ export const reportTarget = pgEnum('report_target', [
   'ai_output',
   // 0038 (TC-15, D-EV-01): a library design; it has no member author.
   'library_design',
+  // 0054 (BF-140 / DS-060): a comment on a plan the reporter can read.
+  'plan_comment',
 ]);
 export const reportReason = pgEnum('report_reason', [
   'spam',
@@ -1067,6 +1069,8 @@ export const moderationTarget = pgEnum('moderation_target', [
   'ai_output',
   // 0038 (TC-15, D-EV-01).
   'library_design',
+  // 0054 (BF-140 / DS-060).
+  'plan_comment',
 ]);
 export const moderationActionType = pgEnum('moderation_action_type', [
   'hold',
@@ -1579,6 +1583,14 @@ export const M20_HOME_PLAN_TABLES = ['home_plans', 'home_plan_versions'] as cons
 export const M26_HOME_PROJECT_TABLES = ['home_projects'] as const;
 /** 0043 plan exports (DS-063, D-DS-252); declared after `homePlanVersions`. */
 export const M22_PLAN_EXPORT_TABLES = ['plan_exports'] as const;
+/** 0053 plan sharing (BF-140 / DS-059) and 0054 plan comments (BF-140 / DS-060); declared after `planExports`. */
+export const M27_PLAN_SHARING_TABLES = [
+  'plan_shares',
+  'plan_members',
+  'plan_threads',
+  'plan_comments',
+  'plan_comment_reads',
+] as const;
 /** 0031 content library (Track C Part 3, D-TC-38); the tables are declared at the end of this file. */
 export const M14_LIBRARY_TABLES = [
   'content_sources',
@@ -1736,6 +1748,7 @@ export const ALL_TABLES = [
   ...M26_REDESIGN_VERSION_TABLES,
   ...M27_CATALOGUE_TABLES,
   ...M28_PLAN_ROOM_LINK_TABLES,
+  ...M27_PLAN_SHARING_TABLES,
 ] as const;
 
 // ---------------------------------------------------------------------------------------------
@@ -2244,6 +2257,97 @@ export const planExports = pgTable('plan_exports', {
   createdAt: tstz('created_at').notNull().defaultNow(),
   updatedAt: tstz('updated_at').notNull().defaultNow(),
 });
+
+/** Plan shares (migration 0053, BF-140 / DS-059): a view-only link or a conversation share. */
+export const planShares = pgTable('plan_shares', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  planId: uuid('plan_id')
+    .notNull()
+    .references(() => homePlans.id, { onDelete: 'cascade' }),
+  kind: text('kind').notNull(),
+  tokenHash: text('token_hash'),
+  conversationId: uuid('conversation_id').references(() => conversations.id, {
+    onDelete: 'restrict',
+  }),
+  expiresAt: tstz('expires_at'),
+  createdBy: uuid('created_by')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  revokedAt: tstz('revoked_at'),
+});
+
+/** Plan members (migration 0053, BF-140 / DS-059): an invitation by phone to a role. */
+export const planMembers = pgTable('plan_members', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  planId: uuid('plan_id')
+    .notNull()
+    .references(() => homePlans.id, { onDelete: 'cascade' }),
+  userId: uuid('user_id').references(() => users.id, { onDelete: 'cascade' }),
+  invitedPhoneHash: text('invited_phone_hash'),
+  invitedPhoneLast4: text('invited_phone_last4'),
+  role: text('role').notNull(),
+  status: text('status').notNull().default('invited'),
+  invitedBy: uuid('invited_by')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  respondedAt: tstz('responded_at'),
+  removedAt: tstz('removed_at'),
+});
+
+/** Plan comment threads (migration 0054, BF-140 / DS-060). */
+export const planThreads = pgTable('plan_threads', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  planId: uuid('plan_id')
+    .notNull()
+    .references(() => homePlans.id, { onDelete: 'cascade' }),
+  madeOnVersion: integer('made_on_version').notNull(),
+  anchorKind: text('anchor_kind').notNull(),
+  elementKind: text('element_kind'),
+  elementId: text('element_id'),
+  levelId: text('level_id'),
+  xMm: integer('x_mm'),
+  yMm: integer('y_mm'),
+  createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  resolvedAt: tstz('resolved_at'),
+  resolvedBy: uuid('resolved_by').references(() => users.id, { onDelete: 'set null' }),
+  lastActivityAt: tstz('last_activity_at').notNull().defaultNow(),
+});
+
+/** Plan comments (migration 0054, BF-140 / DS-060); `body` is null once removed. */
+export const planComments = pgTable('plan_comments', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  threadId: uuid('thread_id')
+    .notNull()
+    .references(() => planThreads.id, { onDelete: 'cascade' }),
+  authorUserId: uuid('author_user_id').references(() => users.id, { onDelete: 'set null' }),
+  body: text('body'),
+  mentions: uuid('mentions')
+    .array()
+    .notNull()
+    .default(sql`'{}'`),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  editedAt: tstz('edited_at'),
+  deletedAt: tstz('deleted_at'),
+  hiddenAt: tstz('hidden_at'),
+});
+
+/** Per person comment read state on a plan (migration 0054, BF-140 / DS-060). */
+export const planCommentReads = pgTable(
+  'plan_comment_reads',
+  {
+    planId: uuid('plan_id')
+      .notNull()
+      .references(() => homePlans.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    lastReadAt: tstz('last_read_at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.planId, t.userId] })],
+);
 
 // ---------------------------------------------------------------------------------------------
 // 0041 project record (Track A, Project Record Part 1, PR1.1; D-PR1-04)

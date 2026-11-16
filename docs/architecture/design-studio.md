@@ -820,6 +820,59 @@ staff CSV --> POST /admin/studio/catalogue/import (dry run, then all or nothing)
 
 **No money test.** `estimate-view.test.ts` and `estimate-view.test.tsx` scan the engine file, the component file, the view's strings and every rendered text node with `MONEY_RE` (rebuilt from `packages/ai/src/hooks.ts`, which neither package depends on) plus the rupee sign, "Rs" and a digit, "INR", "lakh", "crore" and "per sq". Decisions D-BF-1300 to D-BF-1305.
 
+## 2.8v Sharing and comments (BF-140, running DS-059 to DS-061)
+
+SD-01 is DECIDED as option B (delegated, 16 Nov 2026). Everything here needs web sign-in (`WEB_MEMBER_SIGNIN=on` on the web, `features.web_member_signin` on the API) and `features.plan_studio`; the beginner screens also need `PLAN_STUDIO_SIMPLE=on`. Every switch stays off on staging.
+
+**Roles and the one check (DS-059).** `plans/plan-access.ts` `planAccess(runner, user, plan, need)` loads a plan for the owner or an active member whose role meets the need (`read`, `history`, `comment`, `write`, `owner`) and answers 404 otherwise, never 403. `PLAN_ROUTE_NEEDS` lists every `/plans` and `/plan-invites` route with its need; `plans-sharing.e2e` fails when the table and the real routes differ, and when any `owned(` or `head(` loader is left. Roles: owner everything; editor reads every version, saves (`base_version` 409 as before), restores, comments, and never deletes, renames, shares, invites, sends, exports sheets or makes alternatives; commenter reads every version and comments; viewer reads the current version and the version list. A version saved by someone else shows their first name ("Former member" after erasure).
+
+**Links and invitations (DS-059).** Migration 0052: `plan_shares` (kind `link` with a sha256 hex `token_hash`, or kind `conversation` with a `conversation_id`; optional `expires_at`; `revoked_at` keeps history) and `plan_members` (a user, or a pending phone HMAC plus the last four digits; role; `invited`, `active`, `declined`, `removed`, `left`). Seed 045: `limits.plan_shares` and `limits.rate.plan_share_read_per_ip_min` (PROPOSED). Tokens are 32 random bytes as base64url (43 characters), shown once. `GET /plans/shared/:token` needs no sign-in and returns the current version only (title, version, status, scene, findings, ladder); every failure is `PLAN_SHARE_NOT_FOUND`. Invitations: an active member with the number gets an `invited` row and NTF-77; any other number is kept by hash and appears when that number opens "Shared with me" (`GET /plans/shared-with-me`) or answers (`POST /plan-invites/:id/accept|decline`). No SMS. The owner's own number is 422; a blocked pair is 404. Deleting a plan revokes every share and membership.
+
+**Comments (DS-060).** Migration 0053: `plan_threads` (anchor `element`, `point` or `plan`, `made_on_version`, the element's centre), `plan_comments` (body 1 to 2,000 characters, `mentions`, soft delete, `hidden_at`), `plan_comment_reads`; `report_target` and `moderation_target` gain `plan_comment`. Seed 046: `limits.plan_comments` (PROPOSED). Routes under `/plans/:id/threads` and `/plans/:id/comments` need `comment`. Bodies are screened (`BLOCKED_TEXT` for phone numbers and links) and never logged, audited, put in events or notices. NTF-78 to the owner for a new thread, to the people who wrote in a thread for a reply, and to a mentioned person (one per person per comment). Blocks hide each other's comments and refuse mentions. A reader may report a comment; at the threshold it is held ("Hidden after reports" to all but its author). Staff hides are DS-066.
+
+**Send to a professional (DS-061).** Migration 0054: `message_kind` gains `plan` with `messages_plan_ck`. `POST /plans/:id/send` (owner, role homeowner, Idempotency-Key) runs `ConversationsService.sharePlan`: the board refusals (`PLAN_SEND_TARGET_INVALID` with the reason), the message rate, the read marker and NTF-17; it makes or reuses the conversation share and posts the card (plan id, share id, title, version, rooms, carpet area, status). Apps listing `plan` in `x-tatva-message-kinds` draw it with `shared` and `current_version` worked out at read time; others read "{first name} sent a plan: {title}. Open it on the web: {link}". The professional reads at `GET /plans/by-conversation/:conversationId/:planId` (participants only, live share, current version with the sent version named). `GET /conversations` and `POST /reports` also take the web session cookie. The hand-off pack waits on BF-160 (D-DS-325).
+
+**Screens (BF-140).** `share/ShareDialog.tsx` ("Share your home plan": "Share with my architect", "Invite people", "Send to a Tatva professional"), `share/CommentsPanel.tsx` (its own box, "Comments" in the menu with the new count), `share/SharedPlanView.tsx` (plan, "See in 3D", BF-120 finding cards with the screening line, the Vastu label), `share/SharedWithMe.tsx` on `/studio/plan/projects`. Routes `/studio/plan/shared/[token]` and `/studio/plan/received/[conversationId]/[planId]` are not found while `PLAN_STUDIO` is off; the proxy keeps `/studio/plan` paths `noindex, nofollow` in every environment.
+
+**Not built here.** The hand-off pack (BF-160 not merged), comment pins drawn on the canvas, push copy for NTF-77 and NTF-78, starting a new conversation from the Studio, and staff decisions on plan comments (DS-066). See `records/SKIPPED.md`.
+
+## 2.8w Architect pack (BF-160)
+
+Behind `PLAN_STUDIO_SIMPLE=on` (the Simple workspace is the only way in). "Get drawings" opens a Simple dialog (`GetDrawingsDialog.tsx`): "Download the pack for my architect" first, then "Print drawing sheets" (the browser's quick print of the floor on screen), then "More file types", which opens the export dialog unchanged. The pack is one ZIP made in the browser; nothing is sent to Tatva for a signed-out person.
+
+```
+GetDrawingsDialog (Simple)
+   |  dynamic import on click: pack/build-pack, pack/browser, pack/sheets (pdf-lib is loaded only here)
+   v
+buildArchitectPack (pure apart from the PDF writer; never reads the DOM; BF-140 can reuse it)
+   |-- packSummary (pack/summary.ts): requirements with their source words (BF-030), the chosen
+   |     design (BF-050) or the plan's facts, rooms with sizes, BF-120 checks with sources and
+   |     basis badges, BF-193 Vastu, the architect line
+   |-- summaryPdf (pack/summary-pdf.ts): A4, pdf-lib 1.17.1, IBM Plex Sans TTF via fontkit 1.1.1,
+   |     Helvetica when the fonts fail; "?" for a character the font cannot draw
+   |-- planSvg + rasterize (canvas, passed in) per floor with walls; planDxf per floor
+   |-- the plan file; the server sheets when passed in (packSheets, DS-063 routes, owner only)
+   v
+zipStore (pack/zip.ts): stored entries, CRC-32, UTF-8 names, safe paths only
+```
+
+**Files** (`<name>` is `safeFileName(plan.name)`; the ZIP is `<name>-for-architect-<YYYY-MM-DD>.zip`):
+
+| Path | What it is |
+|---|---|
+| `00-READ-ME-FIRST.txt` | What each file is in plain words, the date, each floor (an empty floor says "Empty floor"), anything left out, the screening line |
+| `<name>-summary.pdf` | The summary: title, "What you asked for", "The design chosen", "Rooms", "Checks", "Vastu", "For your architect" |
+| `drawings/<name>-<floor>.svg` and `.png` | Every floor with walls (no PNG when the browser cannot draw one) |
+| `cad/<name>-<floor>.dxf` | Every floor, as the DS-062 export makes them; a floor that fails is left out and named |
+| `project/<name>.tatva-plan.json` | The existing plan file |
+| `sheets/<name>-drawing-sheets.pdf` | Only when signed in, the design is saved to the account, sheets are on and "Include drawing sheets" is ticked |
+
+**No money (SD-12, D-BF-1604).** No cost figure, rate or total appears; the budget line of the requirements is left out; quantities stay in the BOQ export. Tested on every text file and the summary PDF.
+
+**Server sheets (D-BF-1602).** `useAccountSaving` now returns `sheets` (a `SheetsAccount` with `memberSheetsClient`, the DS-063 client the card was waiting for) when the member is signed in and the design is linked to the account. The export dialog's `DrawingSheetsCard` gets it in Simple and Advanced; signed out, the card keeps its signed-out words. The pack asks for A4 sheets of the last saved version with every schedule, shows the card's stage words, reads the file from its short-lived link and deletes it from Tatva. If anything fails (switch off, render failed, removed, the link cannot be read from the page) the pack is made without the sheets and says "Drawing sheets were not added. Use Print drawing sheets."
+
+**Event.** `plan_pack_downloaded` (client, contracts 0.98.0: `level_count`, `has_sheets`, `file_count`). The web has no `plan_*` event client yet, so it is not sent; `packEventProps` builds the props and a test parses them with the contract.
+
 ## 2.8 Switches
 
 | Switch | Where | Default |

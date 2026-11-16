@@ -39,13 +39,19 @@ const WRITE = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 export async function memberFetch<T>(
   path: string,
   schema: z.ZodType<T> | null,
-  init: { method?: string; body?: unknown; signal?: AbortSignal } = {},
+  init: {
+    method?: string;
+    body?: unknown;
+    signal?: AbortSignal;
+    /** BF-140: extra request headers (an Idempotency-Key, the message kinds this page draws). */
+    headers?: Record<string, string>;
+  } = {},
   fetcher: typeof fetch = typeof fetch === 'undefined'
     ? (undefined as never)
     : fetch.bind(globalThis),
 ): Promise<MemberResult<T>> {
   const method = (init.method ?? 'GET').toUpperCase();
-  const headers: Record<string, string> = { accept: 'application/json' };
+  const headers: Record<string, string> = { ...init.headers, accept: 'application/json' };
   if (init.body !== undefined) headers['content-type'] = 'application/json';
   if (WRITE.has(method)) {
     const csrf = csrfToken();

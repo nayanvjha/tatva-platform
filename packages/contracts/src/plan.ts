@@ -1285,6 +1285,8 @@ export const PlanDetail = z
     ladder: z.array(
       z.object({ step: PlanStatusStep, reached: z.boolean(), reason: z.string() }).strict(),
     ),
+    /** BF-140 / DS-059 (0.100.0): the caller's role on this plan (`plan-share.ts` `PlanRole`). */
+    my_role: z.enum(['owner', 'editor', 'commenter', 'viewer']).optional(),
   })
   .strict();
 export type PlanDetail = z.infer<typeof PlanDetail>;
@@ -1332,7 +1334,7 @@ export const PlanVersionSummary = z
     status: PlanStatusStep,
     errors: z.number().int(),
     warnings: z.number().int(),
-    /** "You" for the caller; a display name otherwise (sharing is not built). */
+    /** "You" for the caller; otherwise the author's first name, or "Former member" (BF-140 / DS-059). */
     author: z.object({ id: z.uuid(), label: z.string() }).strict(),
     created_at: isoInstant,
     restored_from: z.number().int().nullable(),

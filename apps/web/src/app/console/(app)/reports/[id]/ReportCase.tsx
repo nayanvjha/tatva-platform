@@ -611,6 +611,23 @@ function ReportedItem({
       </Region>
     );
   }
+  if (t.type === 'plan_comment') {
+    // BF-140 / DS-060: a comment on a shared plan. Staff decisions on it are DS-066.
+    return (
+      <Region title="Reported item">
+        <KeyValues
+          rows={[
+            ['Type', 'Plan comment'],
+            [
+              'State',
+              t.removed ? 'Removed by its author' : t.held ? 'Held after reports' : 'Visible',
+            ],
+          ]}
+        />
+        <p className={styles.caption}>{t.body ?? 'The comment has no text.'}</p>
+      </Region>
+    );
+  }
   const provenance = Object.entries(t.provenance)
     .filter(([, v]) => v !== null && typeof v !== 'object')
     .map(([k, v]) => [k.replace(/_/g, ' '), String(v)] as [string, string]);

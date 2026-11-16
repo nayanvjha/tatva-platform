@@ -302,6 +302,18 @@ export const CLIENT_EVENT_PROPS = {
     .strict(),
   studio_profile_viewed: z.object({ profile_user_id: id, is_own: z.boolean() }).strict(),
   studio_foryou_opted_in: z.object({ opted_in: z.boolean() }).strict(),
+  /**
+   * BF-160 (0.99.0, D-BF-1606, REVIEW): the "pack for my architect" ZIP was made and downloaded.
+   * A client event (the pack is made in the browser, signed in or not), named to sit with the
+   * server's `plan_sheets_requested`. Counts and a flag only: no plan id, name or content.
+   */
+  plan_pack_downloaded: z
+    .object({
+      level_count: z.number().int().min(0).max(50),
+      has_sheets: z.boolean(),
+      file_count: z.number().int().min(0).max(500),
+    })
+    .strict(),
 } as const;
 
 export type ClientEventName = keyof typeof CLIENT_EVENT_PROPS;
@@ -583,7 +595,7 @@ export const SERVER_EVENT_PROPS = {
       is_new_conversation: z.boolean(),
       attachment_count: count,
       /** A2 (D-A2-05): set only when M-03 was opened from an idea (C-02) or a design (ST-02, D-TC-16). */
-      origin: z.enum(['idea', 'studio_design']).optional(),
+      origin: z.enum(['idea', 'studio_design', 'studio_plan']).optional(),
     })
     .strict(),
   /** P9: a message was stored (a replay does not fire). No body, length or content flag. */
@@ -650,6 +662,8 @@ export const SERVER_EVENT_PROPS = {
         'ai_output',
         // TC-15 (D-EV-01): version 2.
         'library_design',
+        // BF-140 / DS-060: version 3.
+        'plan_comment',
       ]),
       reason: z.enum(['spam', 'abuse', 'fake', 'copyright', 'inappropriate', 'other']),
       has_note: z.boolean(),
@@ -804,6 +818,8 @@ export const SERVER_EVENT_PROPS = {
         'ai_output',
         // TC-15 (D-EV-01): version 2.
         'library_design',
+        // BF-140 / DS-060: an added value (staff hides of a plan comment are DS-066).
+        'plan_comment',
       ]),
       reason: z.enum(['spam', 'abuse', 'fake', 'copyright', 'inappropriate', 'other']),
       action: z.enum(['dismiss', 'hide', 'warn', 'suspend']),
@@ -857,6 +873,23 @@ export const SERVER_EVENT_PROPS = {
     .object({ plan_id: id, paper: z.enum(['A4', 'A3']), level_count: count })
     .strict(),
   plan_sheets_delivered: z.object({ plan_id: id, page_count: count }).strict(),
+  // BF-140 (DS-059 to DS-061): sharing, comments and sending a plan. Ids and enums only: never a
+  // plan title, a phone number, a token or any comment text.
+  plan_share_link_created: z
+    .object({ plan_id: id, expiry: z.enum(['7_days', '30_days', 'never']) })
+    .strict(),
+  plan_share_link_revoked: z.object({ plan_id: id }).strict(),
+  plan_member_invited: z
+    .object({
+      plan_id: id,
+      role: z.enum(['editor', 'commenter', 'viewer']),
+      pending_account: z.boolean(),
+    })
+    .strict(),
+  plan_comment_created: z
+    .object({ plan_id: id, anchor: z.enum(['element', 'point', 'plan']), reply: z.boolean() })
+    .strict(),
+  plan_sent_to_professional: z.object({ plan_id: id, conversation_id: id }).strict(),
 } as const;
 
 export type ServerEventName = keyof typeof SERVER_EVENT_PROPS;
@@ -926,6 +959,11 @@ export const SERVER_EVENT_ENTITY: Record<ServerEventName, string | null> = {
   project_cancelled: 'project_id',
   plan_sheets_requested: 'plan_id',
   plan_sheets_delivered: 'plan_id',
+  plan_share_link_created: 'plan_id',
+  plan_share_link_revoked: 'plan_id',
+  plan_member_invited: 'plan_id',
+  plan_comment_created: 'plan_id',
+  plan_sent_to_professional: 'plan_id',
 };
 
 /**
@@ -1001,6 +1039,11 @@ export const SERVER_EVENT_ACTOR: Record<
   project_cancelled: 'user',
   plan_sheets_requested: 'user',
   plan_sheets_delivered: 'user',
+  plan_share_link_created: 'user',
+  plan_share_link_revoked: 'user',
+  plan_member_invited: 'user',
+  plan_comment_created: 'user',
+  plan_sent_to_professional: 'user',
 };
 
 /** Server events kept inside Tatva (`forward_state = never`): staff work is not product analytics. */
@@ -1040,7 +1083,7 @@ export const EVENT_SCHEMA_VERSION: Readonly<Record<ClientEventName | ServerEvent
   // D-TC-97: the Phase 1 placeholder props were replaced before any build sent the event.
   studio_hidden_item: 2,
   // TC-15 (D-TC-123, D-TC-124): `target_type` and `kind` gain `library_design`.
-  report_created: 2,
+  report_created: 3,
   board_item_added: 2,
   board_item_removed: 2,
 };

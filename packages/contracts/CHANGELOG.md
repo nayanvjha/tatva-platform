@@ -1201,3 +1201,36 @@ at merge. No existing response shape changes (D-FO-06).
   /plans/{id}/room-links`, differences, reviewed, unlink) are not in the OpenAPI document, as no
   `/plans` route is. Additive.
 
+## 0.99.0 (16 November 2026, BF-160 architect pack; reserved as 0.98.0, took 0.99.0 at merge because EC-012 took 0.98.0)
+
+- `events.ts`: client event `plan_pack_downloaded` (`level_count`, `has_sheets`, `file_count`;
+  counts and a flag only) for the "Download the pack for my architect" ZIP made in the browser
+  (D-BF-1606). Additive. No route changes, so the OpenAPI document is unchanged. Set at merge
+  (rule 3): if another Part merges first with 0.98.0, the next free minor is used.
+
+## 0.100.0 (16 November 2026, BF-140 sharing: DS-059 to DS-061; reserved as 0.99.0, took 0.100.0 at merge because EC-012 took 0.98.0 and BF-160 0.99.0)
+
+- `plan-share.ts` (new): `PlanRole`, `PlanMemberRole`, `PlanMemberStatus`, `PlanShareToken` (43
+  characters), `PlanShareExpiry` (`7_days`, `30_days`, `never`) with `PLAN_SHARE_EXPIRY_DAYS`,
+  `CreatePlanShare`, `PlanShareCreated` (the token once), `PlanShareLink`, `PlanMember`,
+  `PlanConversationShare`, `PlanShareList`, `InvitePlanMember`, `UpdatePlanMember`,
+  `SharedPlanSummary`, `SharedPlanList`, `SharedPlan` (current version only, no owner identity),
+  `PlanShareLimitsSetting`, `SendPlanToConversation`, `ConversationPlan`.
+- `plan-comment.ts` (new): `PlanCommentAnchor` (element, point, plan), `CreatePlanThread`,
+  `CreatePlanReply`, `EditPlanComment`, `MarkPlanCommentsRead`, `PlanThreadsQuery`, `PlanComment`,
+  `PlanThread`, `PlanThreadList`, `PlanCommentLimitsSetting`, `PLAN_COMMENT_MAX`,
+  `PLAN_COMMENT_EDIT_WINDOW_MS`.
+- `plan.ts`: `PlanDetail.my_role` (optional).
+- `conversations.ts`: `MessageKind` gains `plan`; `PlanCardPayload`; `Message.plan` (only for clients
+  that list `plan`); `EXTRA_MESSAGE_KINDS` gains `plan`; `CreateConversation.origin` accepts
+  `studio_plan`.
+- `safety.ts`: `ReportTarget` gains `plan_comment`. `admin-ops.ts`: `AdminReportTarget` gains a
+  `plan_comment` variant.
+- `errors.ts`: `PLAN_SHARE_NOT_FOUND` 404, `PLAN_MEMBER_EXISTS` 409, `PLAN_INVITE_OWN_NUMBER` 422,
+  `PLAN_SHARE_LIMIT_REACHED` 429, `PLAN_COMMENT_LIMIT_REACHED` 429, `PLAN_COMMENT_EDIT_CLOSED` 409,
+  `PLAN_MENTION_NOT_ALLOWED` 422, `PLAN_SEND_TARGET_INVALID` 422.
+- `events.ts`: server events `plan_share_link_created`, `plan_share_link_revoked`,
+  `plan_member_invited`, `plan_comment_created`, `plan_sent_to_professional` (ids and enums only);
+  `report_created.target_type` and `report_decided.target_type` gain `plan_comment`
+  (`report_created` schema version 3); `enquiry_created.origin` gains `studio_plan`.
+- Additive. The plans routes are not in the OpenAPI document.

@@ -57,6 +57,7 @@ const MODERATION_TARGET: Record<
   message: 'message',
   portfolio_project: 'portfolio_project',
   portfolio_image: 'portfolio_image',
+  plan_comment: 'plan_comment',
 };
 
 function pgCode(err: unknown): string | undefined {
@@ -324,6 +325,24 @@ export class ReportsService {
         if (!d) throw new ApiError('NOT_FOUND');
         return { targetType: 'library_design', targetId: body.target_id!, subjectUserId: null };
       }
+      case 'plan_comment': {
+        // BF-140 / DS-060 item 10: a comment on a plan the reporter can read (the owner, or an active
+        // editor or commenter; viewers and link holders cannot read comments). Removed comments and
+        // anything else are 404; the author gets SELF_TARGET.
+        const c = await one<{ author: string | null; readable: boolean; removed: boolean }>(sql`
+          SELECT c.author_user_id AS author, c.deleted_at IS NOT NULL AS removed,
+                 (p.owner_user_id = ${me} OR EXISTS (
+                    SELECT 1 FROM plan_members m
+                     WHERE m.plan_id = p.id AND m.user_id = ${me} AND m.status = 'active'
+                       AND m.role IN ('editor', 'commenter'))) AS readable
+            FROM plan_comments c
+            JOIN plan_threads t ON t.id = c.thread_id
+            JOIN home_plans p ON p.id = t.plan_id AND p.deleted_at IS NULL
+           WHERE c.id = ${body.target_id!}`);
+        if (!c || !c.readable || c.removed || c.author === null) throw new ApiError('NOT_FOUND');
+        if (c.author === me) throw new ApiError('SELF_TARGET');
+        return { targetType: 'plan_comment', targetId: body.target_id!, subjectUserId: c.author };
+      }
       case 'user': {
         const u = await one<{ user_id: string }>(
           body.professional_id
@@ -354,7 +373,9 @@ export class ReportsService {
           : t.targetType === 'portfolio_image'
             ? sql`SELECT (f.moderation_status = 'flagged' OR pi.moderation_hidden_at IS NOT NULL) AS held
                     FROM portfolio_images pi JOIN files f ON f.id = pi.file_id WHERE pi.id = ${t.targetId}`
-            : null;
+            : t.targetType === 'plan_comment'
+              ? sql`SELECT hidden_at IS NOT NULL AS held FROM plan_comments WHERE id = ${t.targetId}`
+              : null;
     if (!query) return false;
     const [row] = (await tx.execute(query)) as unknown as { held: boolean }[];
     return row?.held === true;
@@ -378,6 +399,8 @@ export class ReportsService {
       await tx.execute(sql`SELECT id FROM messages WHERE id = ${t.targetId} FOR UPDATE`);
     } else if (t.targetType === 'portfolio_project') {
       await tx.execute(sql`SELECT id FROM portfolio_projects WHERE id = ${t.targetId} FOR UPDATE`);
+    } else if (t.targetType === 'plan_comment') {
+      await tx.execute(sql`SELECT id FROM plan_comments WHERE id = ${t.targetId} FOR UPDATE`);
     } else if (t.targetType === 'portfolio_image') {
       await tx.execute(sql`
         SELECT pp.id FROM portfolio_projects pp
@@ -422,7 +445,11 @@ export class ReportsService {
     const actionId = action!.id;
 
     let before: Record<string, unknown> | null = null;
-    if (t.targetType === 'message') {
+    if (t.targetType === 'plan_comment') {
+      // BF-140 / DS-060: a held comment reads "Hidden after reports" to everyone but its author.
+      // The author is not sent a notice in this prompt (staff decisions are DS-066).
+      await tx.execute(sql`UPDATE plan_comments SET hidden_at = now() WHERE id = ${t.targetId}`);
+    } else if (t.targetType === 'message') {
       const [m] = (await tx.execute(sql`
         UPDATE messages SET moderation_hidden_at = now() WHERE id = ${t.targetId}
         RETURNING conversation_id`)) as unknown as { conversation_id: string }[];

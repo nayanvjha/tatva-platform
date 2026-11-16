@@ -215,6 +215,18 @@ export const ERROR_STATUS = {
   CATALOGUE_IMPORT_INVALID: 422,
   FINISH_SLUG_TAKEN: 409,
   FINISH_MAP_LICENCE_REFUSED: 409,
+  // BF-140 running DS-059 to DS-061: one answer for every shared-read failure (revoked, expired, deleted,
+  // switched off, malformed), an invitation that already exists, an invitation to the owner's own
+  // number, a sharing or comment limit, a comment edit after the window, a mention of someone not on
+  // the plan, and a send into a conversation that cannot take it (`details.reason`).
+  PLAN_SHARE_NOT_FOUND: 404,
+  PLAN_MEMBER_EXISTS: 409,
+  PLAN_INVITE_OWN_NUMBER: 422,
+  PLAN_SHARE_LIMIT_REACHED: 429,
+  PLAN_COMMENT_LIMIT_REACHED: 429,
+  PLAN_COMMENT_EDIT_CLOSED: 409,
+  PLAN_MENTION_NOT_ALLOWED: 422,
+  PLAN_SEND_TARGET_INVALID: 422,
 } as const;
 
 export type ErrorCode = keyof typeof ERROR_STATUS;

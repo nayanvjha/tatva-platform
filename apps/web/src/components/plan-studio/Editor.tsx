@@ -90,6 +90,7 @@ import { Canvas2D, type ChainInfo, type Tool } from './Canvas2D';
 import { TypedEntry } from './TypedEntry';
 import { ColumnSizeEntry, type ColumnSizeText, readColumnSize } from './ColumnSizeEntry';
 import { ExportDialog } from './ExportDialog';
+import { GetDrawingsDialog } from './GetDrawingsDialog';
 import { len, lenBoth, STEP_LABEL, type Units } from './format';
 import { Inspector } from './Inspector';
 import { LevelBar } from './LevelBar';
@@ -138,6 +139,9 @@ import { VastuSettings } from './VastuSettings';
 import { useConversationLayout } from './conversation/Conversation';
 import { SIMPLE_SAVE_TEXT } from './SimpleTopBar';
 import type { ProjectMenuEntry } from './ProjectMenu';
+import { CommentsPanel, COMMENT_COPY, useCommentCount } from './share/CommentsPanel';
+import { ShareDialog } from './share/ShareDialog';
+import { SHARE_COPY } from './share/share-copy';
 import { type Mode3D, View3D, type View3DPreset } from './View3D';
 import { type PresetChoice, VIEW3D_COPY, View3DPresets } from './View3DPresets';
 
@@ -289,6 +293,12 @@ export function Editor({
   // DS-030: the zoom buttons (a single-pointer way to zoom, SC 2.5.1).
   const [zoomRequest, setZoomRequest] = useState({ n: 0, factor: 1 });
   const [exportOpen, setExportOpen] = useState(false);
+  // BF-140 (DS-059, DS-060): "Share your home plan" and the comments, for a plan in the account.
+  const [shareOpen, setShareOpen] = useState(false);
+  const [commentsOpen, setCommentsOpen] = useState(false);
+  const [commentsTick, setCommentsTick] = useState(0);
+  // BF-160: the Simple "Get drawings" dialog with the pack for the architect.
+  const [drawingsOpen, setDrawingsOpen] = useState(false);
   const [calib, setCalib] = useState<{
     a: { x: number; y: number };
     b: { x: number; y: number };
@@ -737,6 +747,19 @@ export function Editor({
     savedOnDevice: !saveFailed && saved !== 'Saving',
     onReplaceScene: (scene) => setHistory((h) => pushDesign(h, scene, h.present.locks)),
   });
+  // BF-140: comments open only to the people on an account plan (the menu shows the new count).
+  const commentCount = useCommentCount(account.accountPlanId, commentsTick);
+  const refreshComments = useCallback(() => setCommentsTick((t) => t + 1), []);
+  const commentEntries: ProjectMenuEntry[] =
+    account.accountPlanId && commentCount !== null
+      ? [
+          {
+            id: 'comments',
+            label: commentCount > 0 ? COMMENT_COPY.menu_count(commentCount) : COMMENT_COPY.menu,
+            onSelect: () => setCommentsOpen(true),
+          },
+        ]
+      : [];
   // BF-073 (item 9): leaving the page while a change is not saved asks first (only then).
   useEffect(() => {
     if (!saveFailed) return;
@@ -1331,7 +1354,11 @@ export function Editor({
       {saveCode === 'blocked' || !storageAvailable() ? (
         <>
           <p>{SAFETY_COPY['save.blocked']}</p>
-          <button type="button" className={styles.btn} onClick={() => setExportOpen(true)}>
+          <button
+            type="button"
+            className={styles.btn}
+            onClick={() => (simple ? setDrawingsOpen(true) : setExportOpen(true))}
+          >
             {SAFETY_COPY['save.get_drawings']}
           </button>
         </>
@@ -1593,6 +1620,24 @@ export function Editor({
           onClose={() => setMenu(null)}
         />
       ) : null}
+      {simple ? (
+        <GetDrawingsDialog
+          open={drawingsOpen}
+          onClose={() => setDrawingsOpen(false)}
+          plan={doc}
+          planId={planId}
+          levelId={activeLevel}
+          status={status}
+          requirements={requirements}
+          units={personUnits}
+          vastuEngine={vastuEngine}
+          sheets={account.sheets}
+          onMore={() => {
+            setDrawingsOpen(false);
+            setExportOpen(true);
+          }}
+        />
+      ) : null}
       <ExportDialog
         open={exportOpen}
         onClose={() => setExportOpen(false)}
@@ -1600,6 +1645,8 @@ export function Editor({
         levelId={activeLevel}
         status={status}
         has3d={has3d}
+        // BF-160 (D-BF-1602): DS-063 sheets when signed in with the design saved to the account.
+        sheets={account.sheets}
         // BF-060: in the simple workspace the project entries are in the project menu instead.
         planId={simple ? undefined : planId}
         onOpenProject={simple ? undefined : onOpenProject}
@@ -1666,6 +1713,46 @@ export function Editor({
           Close
         </button>
       </Modal>
+    </>
+  );
+
+  const selectedOne = singleItem(selection);
+  const selectedRoom =
+    selectedOne && selectedOne.kind === 'room'
+      ? (() => {
+          const room = doc.rooms.find((r) => r.id === selectedOne.id);
+          return room ? { id: room.id, name: room.name, level_id: room.level_id } : null;
+        })()
+      : null;
+  const shareDialogs = (
+    <>
+      <ShareDialog
+        open={shareOpen}
+        onClose={() => setShareOpen(false)}
+        accountPlanId={account.accountPlanId}
+        onSaveToAccount={account.startSave}
+      />
+      {account.accountPlanId ? (
+        <Modal
+          open={commentsOpen}
+          onClose={() => setCommentsOpen(false)}
+          title={COMMENT_COPY.title}
+        >
+          {commentsOpen ? (
+            <CommentsPanel
+              planId={account.accountPlanId}
+              selectedRoom={selectedRoom}
+              onRead={refreshComments}
+              onShowOnPlan={(id) => {
+                setCommentsOpen(false);
+                const sel = selectionFromIds(plan, [id]);
+                if (sel.items.length) setSelection(sel);
+                setView('2d');
+              }}
+            />
+          ) : null}
+        </Modal>
+      ) : null}
     </>
   );
 
@@ -1770,14 +1857,16 @@ export function Editor({
         }
         requirements={requirements}
         onRequirements={setRequirements}
-        onGetDrawings={() => setExportOpen(true)}
+        onGetDrawings={() => setDrawingsOpen(true)}
         onReadList={openOutline}
         onZoom={(factor) => setZoomRequest((z) => ({ n: z.n + 1, factor }))}
         onFit={() => setFitKey((x) => x + 1)}
         // BF-051: "Show me other designs" under the plan; choosing one is one undoable step.
         onReplacePlan={(scene, rebound) => setHistory((h) => pushDesign(h, scene, rebound))}
         onNewDesign={onExit}
-        extraMenuEntries={[...projectEntries, ...account.menuEntries]}
+        extraMenuEntries={[...projectEntries, ...account.menuEntries, ...commentEntries]}
+        // BF-140 (section 7 item 2): Share only where it works (web sign-in available here).
+        {...(account.active ? { onShare: () => setShareOpen(true) } : {})}
         before={skipLinks}
         notices={
           <>
@@ -1793,6 +1882,7 @@ export function Editor({
             ) : null}
             {dialogs}
             {account.dialogs}
+            {shareDialogs}
           </>
         }
       />
@@ -1919,11 +2009,23 @@ export function Editor({
             'AI render is not connected',
             'Photo-style AI renders need a paid image model, which is a founder decision (OD-02, OD-08). Until then, the 3D view with your chosen floor and wall finishes is the honest picture of this plan, and you can download it from Export.',
           )}
-          {unavailableButton(
-            'Share',
-            'Sharing needs sign-in',
-            'A share link needs the plan saved to a Tatva account, and sharing is not built yet. Export a PDF or PNG to share for now.',
+          {/* BF-140 / DS-059: Share is live where web sign-in is available; elsewhere it says why. */}
+          {account.active ? (
+            <button type="button" className={styles.btn} onClick={() => setShareOpen(true)}>
+              {SHARE_COPY.button}
+            </button>
+          ) : (
+            unavailableButton(
+              'Share',
+              'Sharing needs sign-in',
+              'A share link needs the plan saved to a Tatva account. Sign-in on the web is not switched on here. Export a PDF or PNG to share for now.',
+            )
           )}
+          {commentEntries.map((e) => (
+            <button key={e.id} type="button" className={styles.btn} onClick={e.onSelect}>
+              {e.label}
+            </button>
+          ))}
           {/* BF-081 (DS-008, DS-010): the account entries, when web sign-in is available. */}
           {account.menuEntries.map((e) => (
             <button key={e.id} type="button" className={styles.btn} onClick={e.onSelect}>
@@ -2228,6 +2330,7 @@ export function Editor({
       {dialogs}
       {account.notices}
       {account.dialogs}
+      {shareDialogs}
     </div>
   );
 }

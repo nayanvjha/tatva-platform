@@ -57,6 +57,8 @@ export const REPORT_TARGET_LABEL: Readonly<Record<ReportTarget, string>> = {
   board: 'Board',
   ai_output: 'AI output',
   library_design: 'Library design',
+  // BF-140 / DS-060: a comment on a shared plan (staff decisions are DS-066).
+  plan_comment: 'Plan comment',
 };
 
 /** The provenance a run carries (`AiProvenance` plus the capability it ran for). */

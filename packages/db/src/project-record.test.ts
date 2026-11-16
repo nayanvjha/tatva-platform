@@ -89,7 +89,10 @@ describe('0040 project_event message kind (D-PR1-05)', () => {
   it('appends project_event to message_kind', async () => {
     const values = await temp.sql<{ v: string }[]>`
       SELECT unnest(enum_range(NULL::message_kind))::text AS v`;
-    expect(values.map((r) => r.v).at(-1)).toBe('project_event');
+    // 0054 (BF-140, DS-061) appends `plan` after it; `project_event` stays in place.
+    const kinds = values.map((r) => r.v);
+    expect(kinds).toContain('project_event');
+    expect(kinds.indexOf('plan')).toBe(kinds.indexOf('project_event') + 1);
   });
 
   it('needs the fallback body, a client id and a project_event card naming its event; no sender needed', async () => {
