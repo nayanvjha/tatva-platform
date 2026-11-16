@@ -5,6 +5,7 @@ import dynamic from 'next/dynamic';
 import type { PlanFixtureId } from './fixture';
 import { AccountFlag } from './account/account-flag';
 import { FurnitureFlag } from './furniture-flag';
+import { PlanInterpretersProvider } from './model-path';
 import { Plan3dTestHook } from './plan3d-test-hook';
 import styles from './studio.module.css';
 
@@ -31,6 +32,7 @@ export function PlanStudio({
   testHook = false,
   account = false,
   openAccountPlanId = null,
+  modelPath = false,
 }: {
   fixture?: PlanFixtureId | null;
   /** DS-019: generator v2 as the wizard's default engine. */
@@ -49,6 +51,8 @@ export function PlanStudio({
   account?: boolean;
   /** BF-081 (DS-010): `?plan=<account plan id>` from the home projects page. */
   openAccountPlanId?: string | null;
+  /** BF-110 (D-BF-1105): `PLAN_STUDIO_MODEL_PATH=on`, read on the server (off unless set). */
+  modelPath?: boolean;
 }) {
   if (fixture)
     return (
@@ -64,12 +68,14 @@ export function PlanStudio({
         <AccountFlag.Provider
           value={{ enabled: account, openAccountPlanId: account ? openAccountPlanId : null }}
         >
-          <PlanStudioApp
-            generatorV2={generatorV2}
-            simpleAvailable={simple}
-            openPlanId={openPlanId}
-            vastuEngine={vastuEngine}
-          />
+          <PlanInterpretersProvider modelPath={modelPath}>
+            <PlanStudioApp
+              generatorV2={generatorV2}
+              simpleAvailable={simple}
+              openPlanId={openPlanId}
+              vastuEngine={vastuEngine}
+            />
+          </PlanInterpretersProvider>
         </AccountFlag.Provider>
       </FurnitureFlag.Provider>
     </Plan3dTestHook.Provider>

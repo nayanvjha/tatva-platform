@@ -45,6 +45,7 @@ import {
   underlayUrlFor,
 } from './store';
 import { siteSetupCommands } from './SitePanel';
+import { interpretFrom, usePlanInterpretersContext } from './model-path';
 import { SiteSetup } from './SiteSetup';
 import styles from './studio.module.css';
 import { useAccountFlag } from './account/account-flag';
@@ -85,6 +86,8 @@ export default function PlanStudioApp({
   /** BF-191: which Vastu engine the editor's checks read (`PLAN_VASTU_ENGINE`, default v1). */
   vastuEngine?: VastuEngineVersion;
 }) {
+  // BF-110: the conversation's reader from the chosen interpreter (the rule reader while off).
+  const conversationInterpret = interpretFrom(usePlanInterpretersContext().brief);
   // BF-080: designs are read from the browser database, so the first screen waits for it to open
   // ("Opening your design"; "Moving your designs to safer storage" when the one-time move takes
   // over a second).
@@ -334,6 +337,7 @@ export default function PlanStudioApp({
             void refresh();
           }}
           onUpload={() => setStart('upload')}
+          interpret={conversationInterpret}
           confirmGenerates
           // BF-050: the option cards replace the wizard hand-off on this screen. Choosing one saves
           // it as the plan under the draft's id (the conversation and the options move with it)

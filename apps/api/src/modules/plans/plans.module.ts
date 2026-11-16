@@ -6,6 +6,7 @@ import { PlanAssistantService } from './plan-assistant.service';
 import { PlanBriefService } from './plan-brief.service';
 import { PlanExplainService } from './plan-explain.service';
 import { PlanExportsService } from './plan-exports.service';
+import { PlanInterpretService } from './plan-interpret.service';
 import { PlansController } from './plans.controller';
 import { PlanVersionsController } from './plan-versions.controller';
 import { PlanVersionsService } from './plan-versions.service';
@@ -17,7 +18,8 @@ import { PlansService } from './plans.service';
  * `AiModule`; every Studio capability is off. DS-044: the brief reader (`PlanBriefService`).
  * DS-063: drawing sheets as a server PDF (`PlanExportsService`, J-39), behind `features.plan_sheets`.
  * DS-045: the plan assistant turn (`PlanAssistantService`). DS-046: "Why?" answers grounded in the
- * plan rule catalogue (`PlanExplainService`).
+ * plan rule catalogue (`PlanExplainService`). BF-110: the stateless interpret route
+ * (`PlanInterpretService`), on the fake adapter with every switch off.
  */
 @Module({
   imports: [AiModule, HomeProjectsModule],
@@ -31,6 +33,7 @@ import { PlansService } from './plans.service';
     PlanExportsService,
     PlanAssistantService,
     PlanExplainService,
+    PlanInterpretService,
   ],
   exports: [PlanAiService, PlanBriefService, PlanAssistantService],
 })

@@ -22,6 +22,8 @@ import {
   PlanExplainRequest,
   type PlanExplainResult,
   PlanBriefReadRequest,
+  PlanInterpretRequest,
+  type PlanInterpretResponse,
   type PlanBriefReadResult,
   SavePlan,
   type PlanBoq,
@@ -43,6 +45,7 @@ import { PlanAiService } from './plan-ai.service';
 import { PlanAssistantService } from './plan-assistant.service';
 import { PlanExplainService } from './plan-explain.service';
 import { PlanBriefService } from './plan-brief.service';
+import { PlanInterpretService } from './plan-interpret.service';
 import { PlanExportsService } from './plan-exports.service';
 import { PlansService } from './plans.service';
 
@@ -89,6 +92,7 @@ export class PlansController {
     private readonly assistant: PlanAssistantService,
     private readonly exports: PlanExportsService,
     private readonly explainer: PlanExplainService,
+    private readonly interpreter: PlanInterpretService,
   ) {}
 
   @Get('status')
@@ -125,6 +129,24 @@ export class PlansController {
   ): Promise<PlanBriefReadResult> {
     await this.plans.assertOn();
     return this.briefs.read(actor, body.text);
+  }
+
+  /**
+   * BF-110 (D-BF-1100, REVIEW): stateless interpret. The person's words, the design context (never
+   * raw geometry) and the purpose in; an `InterpretResult` and who answered out. Needs no stored
+   * plan. With every seed the rule-based reader answers (`fallback: 'switch_off'`); no switch is
+   * changed here. 404 while `features.plan_studio` is off.
+   */
+  @Post('interpret')
+  @Access(WRITE)
+  @RateLimit(AI_WRITE)
+  @HttpCode(200)
+  async interpret(
+    @CurrentUser() actor: UserActor,
+    @Body(new ZodPipe(PlanInterpretRequest)) body: PlanInterpretRequest,
+  ): Promise<PlanInterpretResponse> {
+    await this.plans.assertOn();
+    return this.interpreter.interpret(actor, body);
   }
 
   @Post('generate')

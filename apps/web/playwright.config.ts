@@ -4,7 +4,7 @@ import { defineConfig, devices } from '@playwright/test';
 // test server and adds the plan-perf and plan-behaviour projects. The default run is unchanged.
 const planStudio = process.env.PLAN_STUDIO_E2E === 'on';
 const PLAN_SPECS =
-  /plan-(perf|behaviour|a11y|touch|floors|generator-v2|boq|modes|home|conversation|requirements|durable-save|confirm|simple-options|simple-workspace|simple-phone|checks-simple|simple-edits|simple-actions|simple-safety|rule-provenance|vastu|vastu-edit|furniture|furniture-words|3d|account-save)\.spec\.ts$/;
+  /plan-(perf|behaviour|a11y|touch|floors|generator-v2|boq|modes|home|conversation|requirements|durable-save|confirm|simple-options|simple-workspace|simple-phone|checks-simple|simple-edits|simple-actions|simple-safety|rule-provenance|vastu|vastu-edit|furniture|furniture-words|3d|account-save|model-path)\.spec\.ts$/;
 // BF-011: PLAN_STUDIO_SIMPLE_E2E=on also turns the Simple mode switch on, for plan-modes,
 // plan-home (BF-012), plan-conversation (BF-020), plan-requirements (BF-021) and plan-confirm
 // (BF-032) only, so the other plan specs keep running with it off.
@@ -15,6 +15,9 @@ const planV2 = planStudio && process.env.PLAN_GENERATOR_V2_E2E === 'on';
 // BF-090: generic furniture (PLAN_STUDIO_FURNITURE) is on whenever the plan specs run; it only
 // adds controls, so the other plan specs are unaffected. Off on staging while SD-28 is open.
 const planFurniture = planStudio;
+// BF-110: a second test server with PLAN_STUDIO_MODEL_PATH=on (port 3010), for plan-model-path
+// only, so every other spec keeps the switch off. The API answers are stubbed per test.
+const planModelPath = planSimple;
 
 /**
  * Web smoke (spec §21: Playwright for admin and the public web). Runs against a production
@@ -55,6 +58,26 @@ export default defineConfig({
         ...(planStudio ? { WEB_MEMBER_SIGNIN: 'on' } : {}),
       },
     },
+    ...(planModelPath
+      ? [
+          {
+            command: 'pnpm exec next start --port 3010',
+            url: 'http://localhost:3010/healthz',
+            reuseExistingServer: false,
+            env: {
+              PUBLIC_HOST: 'localhost:3010',
+              ADMIN_HOST: 'admin.localhost:3010',
+              APP_ENV: 'test',
+              PUBLIC_INDEXING: 'off',
+              API_INTERNAL_URL: 'http://127.0.0.1:4100',
+              IMAGE_ORIGINS: 'http://127.0.0.1:4100',
+              PLAN_STUDIO: 'on',
+              PLAN_STUDIO_SIMPLE: 'on',
+              PLAN_STUDIO_MODEL_PATH: 'on',
+            },
+          },
+        ]
+      : []),
   ],
   projects: [
     {
@@ -311,6 +334,12 @@ export default defineConfig({
             },
           },
           // BF-091: furniture by words in the Simple workspace at 1440 and 375 px.
+          // BF-110: the model path on stubbed API answers (switch on, port 3010) and off (3000).
+          {
+            name: 'plan-model-path',
+            testMatch: /plan-model-path\.spec\.ts$/,
+            use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
+          },
           {
             name: 'plan-furniture-words',
             testMatch: /plan-furniture-words\.spec\.ts$/,

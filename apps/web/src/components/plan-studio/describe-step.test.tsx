@@ -3,7 +3,16 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it } from 'vitest';
 import { BriefWizard } from './BriefWizard';
-import { DESCRIBE_HINT, READER_NOTE_GRAMMAR, READER_NOTE_MODEL } from './DescribeStep';
+import { DEFAULT_BRIEF } from '@tatva/design';
+import { MODEL_PATH_COPY, localInterpreter, type Interpreter } from '@/lib/plan-interpreter';
+import {
+  DESCRIBE_HINT,
+  DescribeStep,
+  READER_NOTE_GRAMMAR,
+  READER_NOTE_MODEL,
+} from './DescribeStep';
+import { HONESTY_LABELS } from './honesty';
+import { localReadBrief, readBriefFrom } from './model-path';
 
 /** DS-044 (D-DS-233): the wizard's "Describe your home" step on the fixed reader (no session). */
 
@@ -106,5 +115,67 @@ describe('Describe your home (DS-044)', () => {
     expect(host!.textContent).toContain(`${READER_NOTE_GRAMMAR}.`);
     expect(host!.textContent).toContain('How wide and how deep');
     expect(host!.querySelectorAll('[aria-label^="From your words"]')).toHaveLength(0);
+  });
+});
+
+describe('BF-110 model path wiring on the describe step', () => {
+  const renderStep = (readBrief: Parameters<typeof DescribeStep>[0]['readBrief']) => {
+    (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
+    host = document.createElement('div');
+    document.body.append(host);
+    root = createRoot(host);
+    act(() =>
+      root!.render(<DescribeStep brief={DEFAULT_BRIEF} onBrief={() => {}} readBrief={readBrief} />),
+    );
+  };
+
+  it('the wizard passes the fixed reader itself while the switch is off', async () => {
+    expect(readBriefFrom(localInterpreter)).toBe(localReadBrief);
+    expect(READER_NOTE_MODEL).toBe(HONESTY_LABELS.model);
+    const r = await localReadBrief('3BHK flat', DEFAULT_BRIEF);
+    expect(r.reader).toBe('grammar');
+    expect(r.fallback_reason).toBeUndefined();
+  });
+
+  it('a model answer shows the model label and only quoted fields as from your words', async () => {
+    const remote: Interpreter = {
+      kind: 'remote',
+      interpret: () =>
+        Promise.resolve({
+          result: {
+            kind: 'requirements',
+            reader: 'model',
+            patch: { bedrooms: 3, quotes: [{ field: 'bedrooms', quote: '3BHK' }] },
+            quotes: ['3BHK'],
+          },
+          reader: 'model',
+        }),
+    };
+    renderStep(readBriefFrom(remote));
+    type('3BHK please');
+    click('Read my words');
+    await flush();
+    expect(host!.textContent).toContain(HONESTY_LABELS.model);
+    const chips = [...host!.querySelectorAll('[aria-label^="From your words"]')];
+    expect(chips.map((c) => c.getAttribute('aria-label'))).toEqual(['From your words: "3BHK"']);
+  });
+
+  it('a remote failure falls back to the fixed reader with the plain line, words kept', async () => {
+    const failing: Interpreter = {
+      kind: 'remote',
+      interpret: async (input) => ({
+        result: await input.rules(),
+        reader: 'rule',
+        fallback: 'error',
+      }),
+    };
+    renderStep(readBriefFrom(failing));
+    type('3BHK flat');
+    click('Read my words');
+    await flush();
+    expect(host!.textContent).toContain(READER_NOTE_GRAMMAR);
+    expect(host!.textContent).toContain(MODEL_PATH_COPY.fallback);
+    expect(host!.textContent).not.toContain(HONESTY_LABELS.model);
+    expect(host!.querySelector('textarea')!.value).toBe('3BHK flat');
   });
 });

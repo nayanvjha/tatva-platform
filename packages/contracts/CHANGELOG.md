@@ -1143,3 +1143,15 @@ at merge. No existing response shape changes (D-FO-06).
 - All additive: installed phone builds and earlier web builds still parse every response. The web
   sign-in, home project and version routes are not in the OpenAPI document, as no `/plans` route
   is today.
+
+## 0.94.0 (16 November 2026, BF-110 model path wiring on the fake adapter; set at merge)
+
+- `plan-requirements.ts`: `PlanInterpretRequest` (`text` up to `PLAN_INTERPRET_TEXT_MAX` 1,000
+  characters, `purpose` `brief` | `edit` | `explain`, the `DesignContext`, optional `rule_ids` for
+  `explain`) and `PlanInterpretResponse` (`result: InterpretResult`, `reader`, which must equal
+  `result.reader`, and `fallback` only when the rule-based reader answered), with
+  `PlanInterpretPurpose` and `PlanInterpretFallback` (`switch_off`, `consent_required`,
+  `limit_reached`, `timeout`, `error`). For the stateless route `POST /api/v1/plans/interpret`
+  (D-BF-1100). Additive. The plans routes are not in the OpenAPI document, so it is unchanged.
+  Reserved as 0.94.0 (EC-009 holds 0.91.0 and BF-081 holds 0.93.0 on branches); if another Part
+  merges first with 0.94.0, the next free minor is used at merge.

@@ -4,6 +4,7 @@ import type { InterpretReader, InterpretResult, PlanConversationTurn } from '@ta
 import { FURNITURE_COPY, FURNITURE_SUGGESTIONS } from '@tatva/design';
 import { Info } from 'lucide-react';
 import { type ReactNode, type Ref, useEffect, useRef } from 'react';
+import { fallbackOf, MODEL_PATH_COPY, showsFallbackLine } from '@/lib/plan-interpreter';
 import { HONESTY_LABELS } from '../honesty';
 import { CONV_COPY as C } from './copy';
 import styles from './conversation.module.css';
@@ -106,6 +107,12 @@ export function MessageList({
               <p className={styles.honest}>
                 <Info size={16} aria-hidden="true" />
                 <span>{labelForResult(t.result)}</span>
+              </p>
+            ) : null}
+            {t.from === 'tatva' && showsFallbackLine(fallbackOf(t.result)) ? (
+              // BF-110 (D-BF-1102): the remote reader timed out or failed; the rule-based one answered.
+              <p className={styles.honest} data-testid="reader-fallback">
+                {MODEL_PATH_COPY.fallback}
               </p>
             ) : null}
           </li>
