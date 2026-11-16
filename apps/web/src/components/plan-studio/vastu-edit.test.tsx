@@ -199,7 +199,8 @@ describe('BF-194 Vastu edits in the Simple workspace', () => {
       ['Master bedroom', 'master_bedroom', 0, 2],
       ['Pooja', 'pooja', 1, 0],
       ['Study', 'study', 2, 0],
-      ['Living', 'living', 1, 1],
+      // BF-195: the living room in the east, so VR-ROOM-01 matches and only the pooja room is out.
+      ['Living', 'living', 2, 1],
     ] as [string, RoomType, number, number][])
       p = applyPlanCommand(p, {
         type: 'add_rect_room',
@@ -231,7 +232,11 @@ describe('BF-194 Vastu edits in the Simple workspace', () => {
     const t = lastTatva().textContent ?? '';
     expect(t).toContain("From Tatva's rule table");
     expect(t).toContain('Master bedroom: Does not match.');
+    // BF-195 (D-BF-1955): a percentage is the guarantee refusal, with the check run.
     await say('is my home 100% Vastu?');
+    expect(lastTatva().textContent).toContain(VASTU_EDIT_COPY.certify_never);
+    expect(lastTatva().textContent).toMatch(/\d+ of \d+ preferences checked match\./);
+    await say('is my home fully Vastu?');
     expect(lastTatva().textContent).toContain(VASTU_EDIT_COPY.certainty);
   });
 

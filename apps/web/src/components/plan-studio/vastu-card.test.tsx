@@ -36,7 +36,8 @@ describe('VastuCard', () => {
   it('each status shows its word with an icon; tradition, source and edition are shown', () => {
     const view = vastuSectionView(
       vastuTestPlan([
-        ['Kitchen', 'kitchen', 'nw'],
+        // BF-195: the north (the north-west now matches the kitchen rule).
+        ['Kitchen', 'kitchen', 'n'],
         ['Master bedroom', 'master_bedroom', 'sw'],
         ['Pooja', 'pooja', 'ne'],
       ]),
@@ -49,15 +50,20 @@ describe('VastuCard', () => {
       </>,
     );
     const cards = host.querySelectorAll('[data-testid="vastu-card"]');
-    expect(cards).toHaveLength(3);
+    // The three defaults and VR-ROOM-06 (kitchen away from the north-east and south-west).
+    expect(cards).toHaveLength(4);
     expect(text()).toContain('Does not match');
     expect(text()).toContain('Matches');
     for (const c of cards) {
       expect(c.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
-      expect(c.textContent).toContain('Tradition used: Popular practice (three preferences)');
+      expect(c.textContent).toContain('Tradition used: Popular practice from dated guides');
       expect(c.textContent).toMatch(/Source: .+, .+/);
     }
-    expect(text()).toContain('Your kitchen is mostly in the north-west.');
+    expect(text()).toContain('Your kitchen is mostly in the north.');
+    // BF-195 (D-BF-1952): older texts that differ are notes on the card.
+    expect(host.querySelector('[data-testid="vastu-note"]')!.textContent).toMatch(
+      /^Some older texts place the kitchen in the north or north-east/,
+    );
   });
 
   it('"Show on plan" hands back the card (room and zone)', () => {
@@ -113,13 +119,18 @@ describe('VastuSection', () => {
   });
 
   it('with no direction every card is Not evaluated with the reason', () => {
-    mount(<VastuSection view={vastuSectionView(vastuTestPlan(undefined, { facing: null }))} />);
+    const view = vastuSectionView(vastuTestPlan(undefined, { facing: null }));
+    mount(<VastuSection view={view} />);
     const cards = host.querySelectorAll('[data-testid="vastu-card"]');
-    expect(cards).toHaveLength(3);
+    // BF-195: every active rule; the advice-only ones keep their own reason.
+    expect(cards).toHaveLength(view.not_evaluated.length);
+    expect(cards.length).toBe(30);
+    let noDirection = 0;
     for (const c of cards) {
       expect(c.textContent).toContain('Not evaluated');
-      expect(c.textContent).toContain(VASTU_NO_DIRECTION_TEXT);
+      if (c.textContent.includes(VASTU_NO_DIRECTION_TEXT)) noDirection++;
     }
+    expect(noDirection).toBeGreaterThanOrEqual(11);
     expect(host.querySelector('[aria-label="Not evaluated"]')).not.toBeNull();
   });
 

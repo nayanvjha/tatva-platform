@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  alsoCheckedVastuRows,
   proposedVastuRows,
   VASTU_PROPOSED_TEXT,
   vastuSettingRows,
@@ -14,8 +15,10 @@ import styles from './studio.module.css';
 export const VASTU_SETTINGS_COPY = {
   title: 'Vastu settings',
   tradition: 'Tradition used',
-  tradition_locked: 'More traditions after Tatva chooses its sources',
+  tradition_locked:
+    'One tradition for now: popular practice from dated guides. Older texts that differ are shown as notes.',
   rules: 'Preferences to check',
+  also: 'Also checked when Vastu is on',
   proposed: 'Proposed, not yet in use',
   zones: 'Show Vastu zones on the plan',
   zones_unavailable:
@@ -24,8 +27,8 @@ export const VASTU_SETTINGS_COPY = {
 } as const;
 
 /**
- * BF-193 (D-BF-1935, REVIEW): Advanced editing only. "Tradition used" (one choice until SD-13;
- * the control is disabled with the reason), a switch per active rule (writes
+ * BF-193 (D-BF-1935, REVIEW): Advanced editing only. "Tradition used" (one choice: SD-13 option
+ * A; the control is disabled with the reason), a switch per active rule (writes
  * `vastu_preferences`), the "Proposed, not yet in use" list (read-only, from
  * `proposedVastuRules()`), and "Show Vastu zones on the plan" (off by default; unavailable without
  * a direction, with the reason).
@@ -47,6 +50,7 @@ export function VastuSettings({
   const traditionId = useId();
   const rows = vastuSettingRows(settings);
   const proposed = proposedVastuRows();
+  const also = alsoCheckedVastuRows();
   const on = settings.vastu_mode === 'follow' || settings.vastu_mode === 'practical';
   return (
     <section
@@ -94,6 +98,17 @@ export function VastuSettings({
           </label>
         ))}
       </fieldset>
+      {/* BF-195 (D-BF-1953): the option A rules follow the Vastu switch as one set. */}
+      <section aria-label={VASTU_SETTINGS_COPY.also}>
+        <h4 className={styles.findingTitle}>{VASTU_SETTINGS_COPY.also}</h4>
+        <ul className={styles.list} data-testid="vastu-also-checked">
+          {also.map((p) => (
+            <li key={p.rule_id} className={styles.caption}>
+              {p.text}
+            </li>
+          ))}
+        </ul>
+      </section>
       <section aria-label={VASTU_SETTINGS_COPY.proposed}>
         <h4 className={styles.findingTitle}>{VASTU_SETTINGS_COPY.proposed}</h4>
         <ul className={styles.list} data-testid="vastu-proposed">
