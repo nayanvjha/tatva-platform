@@ -1696,6 +1696,8 @@ export const M27_CATALOGUE_TABLES = [
   'catalogue_availability',
   'catalogue_finish_maps',
 ] as const;
+/** EC-012 stage 1 = DS-037 (0052): a plan room opened in the room designer. */
+export const M28_PLAN_ROOM_LINK_TABLES = ['plan_room_links'] as const;
 
 export const ALL_TABLES = [
   ...M1_TABLES,
@@ -1733,6 +1735,7 @@ export const ALL_TABLES = [
   ...M25_ROOM_REDESIGN_TABLES,
   ...M26_REDESIGN_VERSION_TABLES,
   ...M27_CATALOGUE_TABLES,
+  ...M28_PLAN_ROOM_LINK_TABLES,
 ] as const;
 
 // ---------------------------------------------------------------------------------------------
@@ -2638,3 +2641,25 @@ export const catalogueFinishMaps = pgTable(
   },
   (t) => [primaryKey({ columns: [t.finishId, t.map] })],
 );
+
+/** EC-012 stage 1 = DS-037 (0052): a plan room opened in the room designer; nothing syncs. */
+export const planRoomLinks = pgTable('plan_room_links', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  ownerUserId: uuid('owner_user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'restrict' }),
+  planId: uuid('plan_id')
+    .notNull()
+    .references(() => homePlans.id, { onDelete: 'cascade' }),
+  planRoomId: text('plan_room_id').notNull(),
+  designProjectId: uuid('design_project_id')
+    .notNull()
+    .references(() => designProjects.id, { onDelete: 'cascade' }),
+  linkedPlanVersion: integer('linked_plan_version').notNull(),
+  linkedDesignVersion: integer('linked_design_version').notNull(),
+  reviewedPlanVersion: integer('reviewed_plan_version').notNull(),
+  reviewedDesignVersion: integer('reviewed_design_version').notNull(),
+  base: jsonb('base').notNull(),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+});

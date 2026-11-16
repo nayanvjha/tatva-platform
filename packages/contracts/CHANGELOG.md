@@ -1190,3 +1190,14 @@ at merge. No existing response shape changes (D-FO-06).
 - `plan-ai.ts` (DS-035, DS-036): `place_furniture.item` takes a generic key or `{ catalogue_id }`
   (`PlanFurnitureItemRef`; old calls parse unchanged); `furnish_room.products` (`real` or `generic`).
 - `plan.ts`: furniture `item.kind` adds `own` (the person's own item, a typed size).
+
+## 0.98.0 (16 November 2026, EC-012 stage 1 = DS-037 plan room in the room designer; built as 0.95.0, took 0.98.0 at merge because BF-081, BF-110 and BF-092 took 0.95.0 to 0.97.0)
+
+- `plan-room-links.ts`: `PlanRoomLink`, `PlanRoomLinkList`, `PlanRoomLinkNote`, `CreateRoomLinkResult`,
+  `RoomLinkDifference`, `RoomLinkDifferences`, `ReviewRoomLink`, `PlanLinkForDesign`.
+- Error codes `ROOM_NOT_PROJECTABLE` (422) and `ROOM_ALREADY_LINKED` (409).
+- Path `GET /design/projects/{id}/plan-link` (the phone's read, so the strict project responses do
+  not change). The plan routes (`POST /plans/{id}/rooms/{roomId}/design-project`, `GET
+  /plans/{id}/room-links`, differences, reviewed, unlink) are not in the OpenAPI document, as no
+  `/plans` route is. Additive.
+

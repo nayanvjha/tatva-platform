@@ -1,6 +1,6 @@
 # ADR 0004: plan and room scenes stay separate, joined by one link
 
-Date: 7 November 2026. Status: proposed (REVIEW by the founder), D-DS-008.
+Date: 7 November 2026. Status: superseded on 16 November 2026 by ADR 0009 (D-EC-04). Was proposed, D-DS-008.
 
 ## Context
 

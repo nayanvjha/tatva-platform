@@ -7,6 +7,7 @@ import { StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
 import { Card, Disclosure, Divider, FilterChip, ListRow } from '@/components/Display';
 import { PushedScreen } from '@/components/PushedScreen';
+import { PlanLinkBanner } from './PlanLinkBanner';
 import { Banner, ErrorState, Skeleton } from '@/components/States';
 import { TextField } from '@/components/TextField';
 import { Text } from '@/components/Text';
@@ -212,6 +213,7 @@ export function DesignProjectScreen({ id }: { id: string }) {
   return (
     <PushedScreen title={project.title}>
       {notice ? <Banner tone="warning" title={notice} onDismiss={() => setNotice(null)} /> : null}
+      <PlanLinkBanner projectId={project.id} version={project.version} />
       {project.attribution ? (
         <Text variant="caption" tone="tertiary" testID="attribution">
           {project.attribution.line}

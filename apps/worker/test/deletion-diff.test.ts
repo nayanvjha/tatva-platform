@@ -220,6 +220,10 @@ async function seedEverything(): Promise<void> {
     VALUES (${erased}, ${homeProject!.id}, 'My flat', 1) RETURNING id`;
   await sql`INSERT INTO home_plan_versions (plan_id, version, scene, findings, errors, warnings, status, created_by)
             VALUES (${plan!.id}, 1, '{}'::jsonb, '[]'::jsonb, 0, 0, 'user_edited', ${erased})`;
+  // EC-012 stage 1 = DS-037 (0048): a plan room opened in the room designer; the link goes too.
+  await sql`INSERT INTO plan_room_links (owner_user_id, plan_id, plan_room_id, design_project_id,
+              linked_plan_version, linked_design_version, reviewed_plan_version, reviewed_design_version, base)
+            VALUES (${erased}, ${plan!.id}, 'r1', ${project!.id}, 1, 1, 1, 1, '{}'::jsonb)`;
   // DS-063 (0043): the person's drawing sheet exports go, their PDF file marked deleted for J-15.
   const [sheets] = await sql<{ id: string }[]>`
     INSERT INTO files (owner_user_id, purpose, storage_key, mime, size_bytes, derivation)

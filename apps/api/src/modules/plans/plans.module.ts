@@ -12,6 +12,8 @@ import { PlansController } from './plans.controller';
 import { PlanVersionsController } from './plan-versions.controller';
 import { PlanVersionsService } from './plan-versions.service';
 import { PlansService } from './plans.service';
+import { DesignPlanLinkController, RoomLinksController } from './room-links.controller';
+import { RoomLinksService } from './room-links.service';
 
 /**
  * Plan Studio (PS-1): whole-home plans as versions, checked by `@tatva/design` on the server.
@@ -25,7 +27,12 @@ import { PlansService } from './plans.service';
 @Module({
   imports: [AiModule, HomeProjectsModule, CatalogueModule],
   // DS-011: versions first, so `GET /plans/compare` is matched before `GET /plans/:id`.
-  controllers: [PlanVersionsController, PlansController],
+  controllers: [
+    PlanVersionsController,
+    PlansController,
+    RoomLinksController,
+    DesignPlanLinkController,
+  ],
   providers: [
     PlansService,
     PlanVersionsService,
@@ -34,6 +41,7 @@ import { PlansService } from './plans.service';
     PlanExportsService,
     PlanAssistantService,
     PlanExplainService,
+    RoomLinksService,
     PlanInterpretService,
   ],
   exports: [PlanAiService, PlanBriefService, PlanAssistantService],
