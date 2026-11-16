@@ -20,11 +20,20 @@ const SHOTS =
   process.env.PLAN_3D_OUT ??
   '../../../TATVA-DOCS/32-AI-DESIGN-STUDIO/BEGINNER-FIRST-TRANSFORMATION/records/BF-100';
 
+const WALK_SHOTS =
+  process.env.PLAN_3D_WALK_OUT ??
+  '../../../TATVA-DOCS/32-AI-DESIGN-STUDIO/BEGINNER-FIRST-TRANSFORMATION/records/BF-101';
+
 interface AxeResult {
   violations: { id: string; impact: string | null; help: string; nodes: { target: string[] }[] }[];
 }
 interface Hook {
-  camera: () => { yaw: number; pitch: number; dist: number; eye: { x: number; y: number } };
+  camera: () => {
+    yaw: number;
+    pitch: number;
+    dist: number;
+    eye: { x: number; y: number; z: number };
+  };
   screenPointOfRoom: (id: string) => { x: number; y: number } | null;
 }
 
@@ -157,8 +166,8 @@ test.describe('See my home in 3D (BF-100)', () => {
         if ((await b.getAttribute('aria-disabled')) === 'true')
           await expect(page.getByTestId('view3d-reason')).toBeVisible();
         else await expect(b).toHaveAttribute('aria-pressed', 'true');
-        if (id === 'walk')
-          await expect(page.getByText('Walls do not stop you yet in this preview.')).toBeVisible();
+        // BF-101: the preview note is gone; walls now stop the walker.
+        if (id === 'walk') await expect(page.getByText(/do not stop you/)).toHaveCount(0);
         await page.waitForTimeout(600);
         await shot(id);
       }
@@ -228,5 +237,104 @@ test.describe('See my home in 3D (BF-100)', () => {
     await expect(page.locator('svg[role="application"]')).toBeVisible();
     await expect(page.getByTestId('selected-thing-card').locator('h2')).toHaveText(living!.name);
     await shot('back-to-2d');
+  });
+
+  // BF-101: "Walk through my home", then the up arrow held for 3 seconds from the main door. At
+  // 1.4 m a second that is about 4.2 m; the camera's eye (read through the BF-100 test hook, plan
+  // millimetres) must end inside a room of the plan, never in a wall or outside, and it must stay
+  // inside a room for another 3 seconds after turning a quarter turn. "Zoom in" steps (500 mm
+  // each, the phone's walk button) then walk on until a wall stops the walker.
+  test('walking into a wall keeps the walker inside the room (BF-101)', async ({ page }) => {
+    test.setTimeout(240_000);
+    await page.goto(`${BASE}/studio/plan`);
+    await chooseDesign(page);
+    const rooms = await page.locator('main polygon[data-kind="room"]').evaluateAll((els) =>
+      els.map((e) => ({
+        id: e.getAttribute('data-id') ?? '',
+        poly: (e.getAttribute('points') ?? '')
+          .trim()
+          .split(/\s+/)
+          .map((pt) => pt.split(',').map(Number) as [number, number]),
+      })),
+    );
+    expect(rooms.length).toBeGreaterThan(2);
+    const inside = (x: number, y: number, poly: [number, number][]) => {
+      let c = false;
+      for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+        const [xi, yi] = poly[i]!;
+        const [xj, yj] = poly[j]!;
+        if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c;
+      }
+      return c;
+    };
+    const roomAt = (e: { x: number; z: number }) =>
+      rooms.find((r) => inside(e.x, e.z, r.poly))?.id ?? null;
+
+    await page.getByTestId('see-3d').click();
+    await expect(page.getByTestId('view3d').locator('canvas')).toBeVisible();
+    await page.waitForFunction(
+      () => 'undefined' !== typeof (window as { __plan3d?: unknown }).__plan3d,
+    );
+    await presets(page).getByRole('button', { name: 'Walk through my home', exact: true }).click();
+    await page.waitForTimeout(600);
+    await expect(page.getByText(/do not stop you/)).toHaveCount(0);
+    const eyeOf = async () => {
+      const c = await camera(page);
+      return { x: c.eye.x, z: c.eye.z };
+    };
+    const start = await eyeOf();
+    const startRoom = roomAt(start);
+    expect(startRoom).not.toBeNull();
+
+    await page.getByTestId('view3d').locator('canvas').focus();
+    await page.keyboard.down('ArrowUp');
+    await page.waitForTimeout(3_000);
+    await page.keyboard.up('ArrowUp');
+    const end = await eyeOf();
+    const moved = Math.hypot(end.x - start.x, end.z - start.z);
+    expect(moved).toBeGreaterThan(200);
+    expect(roomAt(end)).not.toBeNull();
+    // Held against the wall: the walker is still where it stopped.
+    await page.keyboard.down('ArrowUp');
+    await page.waitForTimeout(1_000);
+    await page.keyboard.up('ArrowUp');
+    const pressed = await eyeOf();
+    expect(roomAt(pressed)).not.toBeNull();
+
+    // The test browser draws in software at a low frame rate, so the hold may not reach a wall.
+    // "Zoom in" (the phone's walk button) takes one 500 mm step per press through the same
+    // collision: 24 presses (12 m) end against a wall, inside a room, no longer moving.
+    const zoomIn = page.getByRole('button', { name: 'Zoom in', exact: true });
+    const trail: { x: number; z: number }[] = [];
+    // Focused once and pressed with Enter (a keyboard press of the button), so a slow software
+    // renderer does not stall pointer checks.
+    await zoomIn.focus();
+    for (let i = 0; i < 24; i++) {
+      await page.keyboard.press('Enter');
+      trail.push(await eyeOf());
+    }
+    const stopped = trail[trail.length - 1]!;
+    expect(roomAt(stopped)).not.toBeNull();
+    const before = trail[trail.length - 3]!;
+    expect(Math.hypot(stopped.x - before.x, stopped.z - before.z)).toBeLessThan(1);
+    expect(Math.hypot(stopped.x - pressed.x, stopped.z - pressed.z)).toBeLessThan(12_000 - 500);
+
+    // A quarter turn, then along: the walker stays inside a room.
+    await page.getByTestId('view3d').locator('canvas').focus();
+    await page.keyboard.down('ArrowLeft');
+    await page.waitForTimeout(980);
+    await page.keyboard.up('ArrowLeft');
+    await page.keyboard.down('ArrowUp');
+    await page.waitForTimeout(3_000);
+    await page.keyboard.up('ArrowUp');
+    const along = await eyeOf();
+    expect(roomAt(along)).not.toBeNull();
+    const w = page.viewportSize()?.width ?? 0;
+    mkdirSync(WALK_SHOTS, { recursive: true });
+    await page.screenshot({ path: join(WALK_SHOTS, `${w}-walk-wall.png`) });
+    writeFileSync(
+      join(WALK_SHOTS, `${w}-walk-eyes.json`),
+      `${JSON.stringify({ start, startRoom, end, endRoom: roomAt(end), pressed, stopped, stoppedRoom: roomAt(stopped), along, alongRoom: roomAt(along) }, null, 2)}\n`,
+    );
   });
 });

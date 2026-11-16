@@ -703,6 +703,18 @@ SD-01 is DECIDED as option B (delegated by the founder, 16 Nov 2026): Studio-onl
 
 **Not built here.** DS-012 (keeping uploaded plan sources) did not run in this branch; see `records/SKIPPED.md`. Retention purge waits on SD-17 and version compaction on SD-20.
 
+## 2.8q Walk collision (BF-101)
+
+No switch of its own: it works wherever the walk view and the walk presets work.
+
+**Obstacle rule.** `plan/walk.ts` (pure, plan millimetres). `walkObstacles(plan, an, { doc, levelId })` takes every `wallSolids` piece whose bottom is below the eye height (1,600 mm, the existing walk height) and whose top is above a step (150 mm, an estimate) (D-BF-1011): full wall pieces, the wall under a window's sill and the window glass block; lintels above a door or window do not; a door is cut from the floor, so its gap stays open. Every column blocks. Stairs on the floor block too, except their switch zone; a stair whose other level is missing blocks whole and never switches.
+
+**Radius and sliding.** The walker is a circle of 250 mm radius (`WALK_RADIUS_MM`, an estimate, D-BF-1010), so a door narrower than 510 mm cannot be passed. `resolveWalkStep(obstacles, from, to, radius)` moves in steps of at most half the radius (never jumping a thin wall), advances to the contact keeping a 0.5 mm gap, removes the part of the move into the blocking edge and tries again, at most three times per step. It never returns a point whose circle overlaps an obstacle when it starts free; any error returns `from`. `freeWalkStart` moves a start that lies in a wall to the nearest free point, from the main door inwards. On the 400-wall fixture building the obstacles takes about 1 ms and a step about 0.05 ms (median; BF-101 record).
+
+**Stairs.** `stairAt(doc, levelId, point)` (D-BF-1012): the first 600 mm of the first flight of a stair going up from this floor returns the floor above, standing at the stair's head (300 mm past the last riser); the last 600 mm of the last flight of a stair coming up to this floor returns the floor below, standing at its foot (300 mm before the first riser), facing away from the stair. The view switches after 400 ms on the zone (an estimate, against flicker) and says "Now on <floor name>." in a live region. The arrival point is outside the zone and the zone must be left before it switches again.
+
+**View.** `View3D.tsx` builds the obstacles once per plan and floor and sends every walk move (held keys, a reduced-motion step, the Zoom buttons, a pinch) through `resolveWalkStep`, converting scene metres to plan millimetres in one place. The floor reached by the stairs is kept in a small shared store in `View3DPresets.tsx` (the floor buttons show it pressed) until the person picks a floor or a preset or leaves 3D; room labels are left out on that floor, because the editor's labels are for its own floor. Editor and store are unchanged. BF-100's "Walls do not stop you yet in this preview." is gone; a floor with no walls says "This floor has no walls yet." Furniture is not an obstacle yet (`records/SKIPPED.md`).
+
 ## 2.8 Switches
 
 | Switch | Where | Default |
