@@ -36,6 +36,6 @@ import { PlansService } from './plans.service';
     PlanExplainService,
     PlanInterpretService,
   ],
-  exports: [PlanAiService, PlanBriefService, PlanAssistantService],
+  exports: [PlanAiService, PlanBriefService, PlanAssistantService, PlansService],
 })
 export class PlansModule {}

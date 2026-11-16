@@ -1,5 +1,6 @@
 import {
   CatalogueImportLimitsSetting,
+  PlanQuoteLimitsSetting,
   PlanLimitsSetting,
   PlanSheetsSetting,
   BoardExportSetting,
@@ -161,6 +162,12 @@ export const SETTING = {
   planCatalogue: { key: 'features.plan_catalogue', schema: FeatureSwitchSetting },
   /** DS-032 (seed 044, PROPOSED): staff import rows, bytes and the accepted city slugs. */
   catalogueImport: { key: 'limits.catalogue_import', schema: CatalogueImportLimitsSetting },
+  /** DS-058 (seed 047, BF-131): estimate reads, member rupee display, vendor quotes; all off. */
+  planEstimates: { key: 'features.plan_estimates', schema: FeatureSwitchSetting },
+  planEstimatesDisplay: { key: 'features.plan_estimates_display', schema: FeatureSwitchSetting },
+  planQuotes: { key: 'features.plan_quotes', schema: FeatureSwitchSetting },
+  /** DS-058 (seed 047, PROPOSED): quotes in one compare, live links per plan. */
+  planQuoteLimits: { key: 'limits.plan_quotes', schema: PlanQuoteLimitsSetting },
   /** DS-019 (seed 033): generator v2 by default when no engine is asked for; off (v1). */
   planGeneratorV2: { key: 'features.plan_generator_v2', schema: FeatureSwitchSetting },
   /** DS-063 drawing sheets switch, signed URL life and sweep age (seed 036, D-DS-253). */
