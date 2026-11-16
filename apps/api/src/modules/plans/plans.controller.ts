@@ -34,7 +34,7 @@ import {
   type PlanStatus,
 } from '@tatva/contracts';
 import type { Response } from 'express';
-import { Access } from '../../common/access/access.decorator';
+import { Access, WebSession } from '../../common/access/access.decorator';
 import { CurrentUser, type UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
 import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
@@ -78,6 +78,9 @@ const L_PLAN = {
  * `:id`. Body size is bounded by the contract limits (400 walls, 200 openings, 100 rooms).
  */
 @Controller('plans')
+// DS-010 (BF-081): every /plans route also accepts the web session cookie (with the CSRF check on
+// writes) while `features.web_member_signin` is on. Bearer callers see no change.
+@WebSession()
 export class PlansController {
   constructor(
     private readonly plans: PlansService,
