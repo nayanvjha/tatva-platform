@@ -4,7 +4,7 @@ import { defineConfig, devices } from '@playwright/test';
 // test server and adds the plan-perf and plan-behaviour projects. The default run is unchanged.
 const planStudio = process.env.PLAN_STUDIO_E2E === 'on';
 const PLAN_SPECS =
-  /plan-(perf|behaviour|a11y|touch|floors|generator-v2|boq|modes|home|conversation|requirements|durable-save|confirm|simple-options|simple-workspace|simple-phone|checks-simple|simple-edits|simple-actions|simple-safety|rule-provenance|vastu|vastu-edit|furniture|furniture-words|furniture-catalogue|3d|compare-3d|account-save|model-path|estimate|share|pack|estimate-bands)\.spec\.ts$/;
+  /plan-(perf|behaviour|a11y|touch|floors|generator-v2|boq|modes|home|conversation|requirements|durable-save|confirm|simple-options|simple-workspace|simple-phone|checks-simple|simple-edits|simple-actions|simple-safety|rule-provenance|vastu|vastu-edit|furniture|furniture-words|furniture-catalogue|3d|compare-3d|account-save|model-path|estimate|share|pack|estimate-bands|site|multi-floor|beginner-phone)\.spec\.ts$/;
 // BF-011: PLAN_STUDIO_SIMPLE_E2E=on also turns the Simple mode switch on, for plan-modes,
 // plan-home (BF-012), plan-conversation (BF-020), plan-requirements (BF-021) and plan-confirm
 // (BF-032) only, so the other plan specs keep running with it off.
@@ -399,6 +399,34 @@ export default defineConfig({
           {
             name: 'plan-pack',
             testMatch: /plan-pack\.spec\.ts$/,
+            use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
+          },
+          // BF-150: the whole beginner journey at three phone widths with touch, and the same
+          // walk at 768 and 1440 px so the tablet and laptop layouts are seen to stay as they were.
+          ...(
+            [
+              ['plan-phone-375', 375, 667],
+              ['plan-phone-390', 390, 844],
+              ['plan-phone-412', 412, 915],
+            ] as const
+          ).map(([name, width, height]) => ({
+            name,
+            testMatch: /plan-beginner-phone\.spec\.ts$/,
+            use: {
+              ...devices['Pixel 7'],
+              viewport: { width, height },
+              hasTouch: true,
+              isMobile: true,
+            },
+          })),
+          {
+            name: 'plan-beginner-768',
+            testMatch: /plan-beginner-phone\.spec\.ts$/,
+            use: { ...devices['Desktop Chrome'], viewport: { width: 768, height: 1024 } },
+          },
+          {
+            name: 'plan-beginner-1440',
+            testMatch: /plan-beginner-phone\.spec\.ts$/,
             use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
           },
           {
