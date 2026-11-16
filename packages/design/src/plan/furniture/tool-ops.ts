@@ -19,7 +19,14 @@ import { roomAt } from './clearance';
 import { type FurnitureCommand, placeFurniture, type PlaceOptions } from './commands';
 import { notEnoughSpace } from './explain-space';
 import { furnishRoom } from './furnish';
+import {
+  catalogueItem,
+  catalogueLabel,
+  type CatalogueFurnitureEntry,
+  resolveCatalogueId,
+} from './catalogue';
 import { GENERIC_BADGE, genericFurniture, type GenericFurnitureItem } from './generic';
+import { FURNITURE_BADGES } from './kinds';
 
 /**
  * BF-091 (D-BF-0911, D-BF-0912, D-BF-0914; REVIEW): the six furniture tools to BF-090 commands.
@@ -66,6 +73,11 @@ export interface FurnitureOpOptions {
   selection?: readonly string[];
   level_id?: string | null;
   units?: SimpleUnits;
+  /**
+   * BF-092 / DS-035: the catalogue variants the screen read (DS-032 `GET /catalogue/products`).
+   * A `{ catalogue_id }` names one of them; without the list every catalogue id is unknown.
+   */
+  catalogue?: readonly CatalogueFurnitureEntry[];
 }
 
 export type FurnitureOpResult =
@@ -344,6 +356,7 @@ const DEGREES = /(\d+)\s*(?:°|deg|degrees?|डिग्री)/i;
 interface Ctx {
   plan: PlanScene;
   said: string;
+  catalogue: readonly CatalogueFurnitureEntry[];
   units: SimpleUnits;
   selection: readonly string[];
   level_id: string | null;
@@ -428,20 +441,74 @@ const done = (
   commands: FurnitureCommand[],
   summary: string,
   pieces: string[],
+  /** BF-092 (D-BF-0922): the badges of the pieces added, each once; generic by default. */
+  badges: readonly string[] = [GENERIC_BADGE],
 ): FurnitureOpResult => ({
   ok: true,
   commands: commands,
   numbers: ctx.numbers,
   rooms: [...new Set(ctx.rooms)],
   summary: summary.slice(0, 300),
-  pieces: [...pieces, GENERIC_BADGE].slice(0, 40).map((l) => l.slice(0, 200)),
+  pieces: [...pieces, ...new Set(badges)].slice(0, 40).map((l) => l.slice(0, 200)),
 });
+
+/**
+ * BF-092 / DS-035 (D-BF-0921): `place_furniture` with `{ catalogue_id }`. The id resolves to its
+ * verified variant (an unknown or demo-only id is refused with the reason); the piece is placed by
+ * the same `placeFurniture` and `add_furniture` command as a generic piece, one at a time (a count
+ * is for generic pieces only).
+ */
+function placeProduct(
+  call: Extract<FurnitureToolCall, { name: 'place_furniture' }>,
+  ref: { catalogue_id: string },
+  ctx: Ctx,
+): FurnitureOpResult {
+  const found = resolveCatalogueId(ctx.catalogue, ref.catalogue_id);
+  if (!found.ok) throw new Refused('unsupported', found.message);
+  if (call.args.count && call.args.count.value > 1)
+    throw new Refused('unsupported', 'Add one real product at a time.');
+  const e = found.entry;
+  const r = room(ctx, call.args.room);
+  const item = catalogueItem(e);
+  const opts: PlaceOptions = call.args.against ? { against: vector(ctx, call.args.against) } : {};
+  const at = placeFurniture(ctx.plan, item, r.id, undefined, opts);
+  if (!at.ok) {
+    if (at.reason === 'no_room') throw new Refused('would_break_check', at.message);
+    const why = at.message;
+    throw new Refused('no_space', why, undefined, [
+      fill(FURNITURE_COPY.could_not_fit, { label: item.label, reason: why }),
+    ]);
+  }
+  const id = nextPlanId(ctx.plan, 'f');
+  const rotation = call.args.turn ? (at.rotation_deg + call.args.turn) % 360 : at.rotation_deg;
+  const step: FurnitureCommand[] = [
+    {
+      type: 'add_furniture',
+      catalogue: e,
+      room_id: r.id,
+      id,
+      at: { x_mm: at.x_mm, y_mm: at.y_mm, rotation_deg: at.rotation_deg },
+    },
+  ];
+  if (rotation !== at.rotation_deg)
+    step.push({ type: 'rotate_furniture', id, rotation_deg: rotation as 0 | 90 | 180 | 270 });
+  const after = applyPlanCommands(ctx.plan, step);
+  const placed = after.furniture.find((f) => f.id === id)!;
+  return done(
+    ctx,
+    step,
+    fill(FURNITURE_COPY.place_title, { label: catalogueLabel(e), room: r.name }),
+    [pieceLine(ctx.plan, item, placed.rotation_deg, ctx.units)],
+    [FURNITURE_BADGES.verified],
+  );
+}
 
 function run(call: FurnitureToolCall, ctx: Ctx): FurnitureOpResult {
   const { plan, units } = ctx;
   switch (call.name) {
     case 'place_furniture': {
-      const item = typeof call.args.item === 'string' ? genericFurniture(call.args.item) : undefined;
+      if (typeof call.args.item !== 'string') return placeProduct(call, call.args.item, ctx);
+      const item = genericFurniture(call.args.item);
       if (!item) throw new Refused('schema', 'Tatva does not know that piece.');
       if (seatNumberConflict(ctx.said, item.key))
         throw new Refused('invented_number', 'the seat number is not the one in the request');
@@ -627,13 +694,22 @@ function run(call: FurnitureToolCall, ctx: Ctx): FurnitureOpResult {
     }
     case 'furnish_room': {
       const r = room(ctx, call.args.room);
-      const res = furnishRoom(plan, r.id, call.args.style, units);
+      const real = call.args.products === 'real';
+      const res = furnishRoom(plan, r.id, call.args.style, units, {
+        ...(real ? { catalogue: ctx.catalogue } : {}),
+      });
       if (res.no_set) throw new Refused('unsupported', res.no_set);
-      const lines = res.placed.map((p) => pieceLine(plan, p.item, p.rotation_deg, units));
+      const lines = res.placed.map((p) =>
+        pieceLine(plan, p.catalogue ? catalogueItem(p.catalogue) : p.item, p.rotation_deg, units),
+      );
+      const badges = res.placed.map((p) =>
+        p.catalogue ? FURNITURE_BADGES.verified : FURNITURE_BADGES.generic,
+      );
       const misses = res.unplaced.map((u) =>
         fill(FURNITURE_COPY.could_not_fit, { label: u.item.label, reason: u.reason }),
       );
       const already = res.already.map((i) => `Already there: ${i.label}.`);
+      const instead = res.generic_instead.map((u) => u.reason);
       if (!res.placed.length) {
         if (!misses.length)
           throw new Refused(
@@ -651,7 +727,8 @@ function run(call: FurnitureToolCall, ctx: Ctx): FurnitureOpResult {
         ctx,
         res.commands,
         fill(FURNITURE_COPY.furnish_title, { room: r.name, n: res.placed.length }),
-        [...lines, ...misses, ...already],
+        [...lines, ...misses, ...instead, ...already],
+        badges,
       );
     }
   }
@@ -670,6 +747,7 @@ export function furnitureToolCommands(
     units: opts.units ?? simpleUnits(plan.display_units),
     selection: opts.selection ?? [],
     level_id: opts.level_id ?? null,
+    catalogue: opts.catalogue ?? [],
     rooms: [],
     numbers: [],
   };

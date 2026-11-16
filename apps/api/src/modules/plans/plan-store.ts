@@ -10,8 +10,10 @@ import {
   normalisePlanProvenance,
   statusLadder,
   upgradePlan,
+  trustCatalogueSizes,
   validatePlan,
   type LadderStep,
+  type VerifiedSize,
 } from '@tatva/design';
 import { sql } from 'drizzle-orm';
 import type { Runner } from '../conversations/conversation-views';
@@ -33,8 +35,16 @@ export function preparePlan(
   scene: PlanSceneAny,
   version: number,
   keptReviews: PlanScene['reviews'],
+  /**
+   * DS-035 (BF-092, D-BF-0921): the catalogue variants confirmed today, for a scene a client
+   * sent; a `catalogue_listed` size they do not confirm is stored as `user`. Omitted for scenes
+   * the server stored before (restore, duplicate), which were checked when they were saved.
+   */
+  verified?: ReadonlyMap<string, VerifiedSize>,
 ): PreparedPlan {
-  const withReviews = { ...upgradePlan(scene), reviews: keptReviews };
+  const upgraded = upgradePlan(scene);
+  const trusted = verified ? trustCatalogueSizes(upgraded, verified) : upgraded;
+  const withReviews = { ...trusted, reviews: keptReviews };
   const clean = normalisePlanProvenance(withReviews, version);
   const parsed = PlanScene.parse(clean);
   const findings = validatePlan(parsed);

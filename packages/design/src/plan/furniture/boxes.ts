@@ -2,12 +2,23 @@ import type { PlanScene } from '@tatva/contracts';
 import type { Polygon } from '../../geometry';
 import { planLevel } from '../model';
 import { furnitureFootprint } from './clearance';
+import { type FurnitureKind, furnitureKind } from './kinds';
+
+/** Exact words (BF-092 section 8) for a verified product without a checked model. */
+export const NO_MODEL_LINE = 'No 3D model yet';
 
 /** One piece as a 3D box: its footprint on the plan and its bottom and top in millimetres. */
 export interface FurnitureBox {
   id: string;
   label: string;
   generic: boolean;
+  /** BF-092 (D-BF-0922): the piece's one kind ("Generic", "Verified product", "Your own item"). */
+  kind: FurnitureKind;
+  /**
+   * BF-092: a verified product with no checked 3D model shows a box of its true size with this
+   * line (every product today: DS-040, the model files, has not run). Null otherwise.
+   */
+  model_line: string | null;
   polygon: Polygon;
   z0: number;
   z1: number;
@@ -28,6 +39,8 @@ export function furnitureBoxes(plan: PlanScene, levelId?: string | null): Furnit
       id: f.id,
       label: f.item.label,
       generic: f.item.kind === 'generic',
+      kind: furnitureKind(f),
+      model_line: furnitureKind(f) === 'verified' ? NO_MODEL_LINE : null,
       polygon: furnitureFootprint(f),
       z0: f.elevation_mm,
       z1: f.elevation_mm + f.size.height_mm,
