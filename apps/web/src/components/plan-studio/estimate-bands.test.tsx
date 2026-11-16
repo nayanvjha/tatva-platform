@@ -114,7 +114,7 @@ describe('BF-131 bands (web)', () => {
       const bands = [...v.querySelectorAll('[data-testid="estimate-band"]')];
       expect(bands.length).toBeGreaterThan(0);
       for (const b of bands) {
-        const shown = b.querySelector('[aria-hidden="true"]')!.textContent!;
+        const shown = b.querySelector('[aria-hidden="true"]')!.textContent;
         expect(shown).toMatch(
           /^Indicative estimate: ₹[\d,]+ to ₹[\d,]+\. Source: TEST FIXTURE, not a rate, Gurugram, 1 Apr 2026\.$/,
         );
@@ -132,7 +132,7 @@ describe('BF-131 bands (web)', () => {
             'Source: TEST FIXTURE',
           );
       expect(v.textContent).not.toMatch(/\btotal\b|cost will be|book now/i);
-      expect(v.textContent!.split('Vendor-confirmed price').join('')).not.toMatch(/price/i);
+      expect(v.textContent.split('Vendor-confirmed price').join('')).not.toMatch(/price/i);
       assertNoAiWord(v.textContent);
       // The indicative label now reads as available.
       const indicative = [...v.querySelectorAll('[data-available]')].find((d) =>
@@ -154,20 +154,20 @@ describe('BF-131 bands (web)', () => {
 
 describe('readRates (BF-131)', () => {
   const answer = (status: number, body: unknown) =>
-    (async () =>
-      new Response(JSON.stringify(body), {
-        status,
-        headers: { 'content-type': 'application/json' },
-      })) as unknown as typeof fetch;
+    (() =>
+      Promise.resolve(
+        new Response(JSON.stringify(body), {
+          status,
+          headers: { 'content-type': 'application/json' },
+        }),
+      )) as unknown as typeof fetch;
 
   it('404 is off (the switch), 500 or a network failure is an error', async () => {
     expect(await readRates('gurugram', answer(404, { error: { code: 'NOT_FOUND' } }))).toEqual({
       state: 'off',
     });
     expect((await readRates('gurugram', answer(500, {}))).state).toBe('error');
-    const down = (async () => {
-      throw new TypeError('offline');
-    }) as unknown as typeof fetch;
+    const down = (() => Promise.reject(new TypeError('offline'))) as unknown as typeof fetch;
     expect((await readRates('gurugram', down)).state).toBe('error');
   });
 

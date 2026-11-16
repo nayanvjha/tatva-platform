@@ -15,7 +15,6 @@ import {
 import type { DbHandle } from '@tatva/db';
 import { sql } from 'drizzle-orm';
 import type { UserActor } from '../../common/access/current-user.decorator';
-import type { Tx } from '../../common/database/transaction';
 import { ApiError } from '../../common/errors/api-error';
 import {
   IdempotencyService,
@@ -176,7 +175,7 @@ export class PlanQuotesService {
     );
     return this.db.transaction((tx) =>
       this.idempotency.run(
-        tx as unknown as Tx,
+        tx,
         { userId: actor.userId, scope: 'POST /plans/:id/quotes', key, body: { planId, ...body } },
         async () => {
           const plan = await this.ownedPlan(tx, actor.userId, planId, true);

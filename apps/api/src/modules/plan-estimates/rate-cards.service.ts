@@ -306,7 +306,7 @@ export class RateCardsService {
         add(line, col, code, msg, c[col] ?? '');
       };
       for (const col of ['item_code', 'description', 'notes'])
-        if (c[col] && isFormulaCell(c[col]!))
+        if (c[col] && isFormulaCell(c[col]))
           fail(col, 'FORMULA', 'Text may not start with =, +, - or @.');
       for (const col of [
         'item_code',
