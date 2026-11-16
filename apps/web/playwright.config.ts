@@ -4,7 +4,7 @@ import { defineConfig, devices } from '@playwright/test';
 // test server and adds the plan-perf and plan-behaviour projects. The default run is unchanged.
 const planStudio = process.env.PLAN_STUDIO_E2E === 'on';
 const PLAN_SPECS =
-  /plan-(perf|behaviour|a11y|touch|floors|generator-v2|boq|modes|home|conversation|requirements|durable-save|confirm|simple-options|simple-workspace|simple-phone|checks-simple|simple-edits|simple-actions|simple-safety|rule-provenance|vastu|vastu-edit|furniture|furniture-words|3d)\.spec\.ts$/;
+  /plan-(perf|behaviour|a11y|touch|floors|generator-v2|boq|modes|home|conversation|requirements|durable-save|confirm|simple-options|simple-workspace|simple-phone|checks-simple|simple-edits|simple-actions|simple-safety|rule-provenance|vastu|vastu-edit|furniture|furniture-words|3d|account-save)\.spec\.ts$/;
 // BF-011: PLAN_STUDIO_SIMPLE_E2E=on also turns the Simple mode switch on, for plan-modes,
 // plan-home (BF-012), plan-conversation (BF-020), plan-requirements (BF-021) and plan-confirm
 // (BF-032) only, so the other plan specs keep running with it off.
@@ -49,6 +49,10 @@ export default defineConfig({
         ...(planSimple ? { PLAN_STUDIO_SIMPLE: 'on' } : {}),
         ...(planV2 ? { PLAN_GENERATOR_V2: 'on' } : {}),
         ...(planFurniture ? { PLAN_STUDIO_FURNITURE: 'on' } : {}),
+        // BF-081 (DS-008): web sign-in on in the test server whenever the plan specs run. With no
+        // API behind /api the studio reads it as unavailable and nothing about accounts appears;
+        // plan-account-save stubs the API in the browser.
+        ...(planStudio ? { WEB_MEMBER_SIGNIN: 'on' } : {}),
       },
     },
   ],
@@ -154,6 +158,17 @@ export default defineConfig({
             name: 'plan-requirements-phone',
             testMatch: /plan-requirements\.spec\.ts$/,
             use: { ...devices['Pixel 7'] },
+          },
+          // BF-081: save to my account (stubbed API), on a laptop and at 375 px.
+          {
+            name: 'plan-account-save',
+            testMatch: /plan-account-save\.spec\.ts$/,
+            use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
+          },
+          {
+            name: 'plan-account-save-phone',
+            testMatch: /plan-account-save\.spec\.ts$/,
+            use: { ...devices['Pixel 7'], viewport: { width: 375, height: 812 } },
           },
           // BF-080: durable browser save, on a laptop and at a 390 px phone width.
           {

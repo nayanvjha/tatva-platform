@@ -125,6 +125,7 @@ import { SAVE_COPY, StorageNotice } from './SaveNotice';
 import { type SaveResult, storageAvailable } from './store';
 import { amendPlanStep, pushDesign, runDesignStep, runPlanStep } from './design-steps';
 import { createSaveQueue, SAFETY_COPY } from './save-queue';
+import { useAccountSaving } from './account/useAccountSaving';
 import { UndoToast } from './UndoToast';
 import { type KitchenPick, wetDrawing } from './wet-overlay';
 import styles from './studio.module.css';
@@ -725,6 +726,17 @@ export function Editor({
       else announcer.say(SAFETY_COPY['save.not_saved'], { assertive: true });
     });
   }, [saveDesign, history.present, announcer]);
+  // BF-081 (DS-008, DS-010): account saving, only when web sign-in is available here. The browser
+  // copy above is always written first; a linked design is also saved to the account.
+  const account = useAccountSaving({
+    planId,
+    simple,
+    doc: history.present.plan,
+    locks: history.present.locks,
+    requirements,
+    savedOnDevice: !saveFailed && saved !== 'Saving',
+    onReplaceScene: (scene) => setHistory((h) => pushDesign(h, scene, h.present.locks)),
+  });
   // BF-073 (item 9): leaving the page while a change is not saved asks first (only then).
   useEffect(() => {
     if (!saveFailed) return;
@@ -1660,8 +1672,10 @@ export function Editor({
   if (simple) {
     // BF-060 (D-BF-0600): the simple workspace wraps the same canvas, history and selection; the
     // editor never unmounts on a mode switch, so one undo history spans both modes.
+    // BF-081 item 5: a design saved to the account says so; signed out keeps BF-080's words.
     const saveText =
-      saved === 'Saving' ? SIMPLE_SAVE_TEXT.saving : saveFailed ? saved : SIMPLE_SAVE_TEXT.saved;
+      account.saveText ??
+      (saved === 'Saving' ? SIMPLE_SAVE_TEXT.saving : saveFailed ? saved : SIMPLE_SAVE_TEXT.saved);
     const projectEntries: ProjectMenuEntry[] = [
       {
         id: 'download',
@@ -1763,10 +1777,11 @@ export function Editor({
         // BF-051: "Show me other designs" under the plan; choosing one is one undoable step.
         onReplacePlan={(scene, rebound) => setHistory((h) => pushDesign(h, scene, rebound))}
         onNewDesign={onExit}
-        extraMenuEntries={projectEntries}
+        extraMenuEntries={[...projectEntries, ...account.menuEntries]}
         before={skipLinks}
         notices={
           <>
+            {account.notices}
             {notices}
             <LiveRegions announcer={announcer} />
           </>
@@ -1777,6 +1792,7 @@ export function Editor({
               <OpenProjectFile inputRef={openFileRef} onOpened={onOpenProject} />
             ) : null}
             {dialogs}
+            {account.dialogs}
           </>
         }
       />
@@ -1809,7 +1825,7 @@ export function Editor({
           {STEP_LABEL[status]}
         </span>
         <span className={styles.saved} role="status" title={SAVE_COPY['save.explain']}>
-          {saved}
+          {account.saveText ?? saved}
         </span>
         <span className={styles.spacer} />
         {simpleAvailable ? (
@@ -1906,8 +1922,14 @@ export function Editor({
           {unavailableButton(
             'Share',
             'Sharing needs sign-in',
-            'A share link needs the plan saved to a Tatva account. Web sign-in is not built yet. Export a PDF or PNG to share for now.',
+            'A share link needs the plan saved to a Tatva account, and sharing is not built yet. Export a PDF or PNG to share for now.',
           )}
+          {/* BF-081 (DS-008, DS-010): the account entries, when web sign-in is available. */}
+          {account.menuEntries.map((e) => (
+            <button key={e.id} type="button" className={styles.btn} onClick={e.onSelect}>
+              {e.label}
+            </button>
+          ))}
         </>
         <button
           type="button"
@@ -2203,6 +2225,8 @@ export function Editor({
       </footer>
 
       {dialogs}
+      {account.notices}
+      {account.dialogs}
     </div>
   );
 }

@@ -211,8 +211,13 @@ async function seedEverything(): Promise<void> {
   await sql`INSERT INTO design_assistant_sessions (project_id, user_id, brief)
             VALUES (${project!.id}, ${erased}, '{}'::jsonb)`;
   // PS-1 (0039): the person's home plans go whole, versions by cascade.
+  // BF-081 / DS-009 (0047): the person's home projects go after their plans.
+  const [homeProject] = await sql<{ id: string }[]>`
+    INSERT INTO home_projects (owner_user_id, name, requirements) VALUES (${erased}, 'My flat', '{}'::jsonb)
+    RETURNING id`;
   const [plan] = await sql<{ id: string }[]>`
-    INSERT INTO home_plans (owner_user_id, title, current_version) VALUES (${erased}, 'My flat', 1) RETURNING id`;
+    INSERT INTO home_plans (owner_user_id, project_id, title, current_version)
+    VALUES (${erased}, ${homeProject!.id}, 'My flat', 1) RETURNING id`;
   await sql`INSERT INTO home_plan_versions (plan_id, version, scene, findings, errors, warnings, status, created_by)
             VALUES (${plan!.id}, 1, '{}'::jsonb, '[]'::jsonb, 0, 0, 'user_edited', ${erased})`;
   // DS-063 (0043): the person's drawing sheet exports go, their PDF file marked deleted for J-15.

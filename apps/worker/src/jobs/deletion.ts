@@ -288,6 +288,8 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
   await tx`DELETE FROM plan_exports WHERE requested_by_user_id = ${userId}`;
   // Plan Studio (PS-1, D-PS-15): the person's home plans go whole, versions cascading.
   await tx`DELETE FROM home_plans WHERE owner_user_id = ${userId}`;
+  // BF-081 / DS-009: then the person's home projects (plans point at them with RESTRICT).
+  await tx`DELETE FROM home_projects WHERE owner_user_id = ${userId}`;
   // TB-11 (D-TB-112): the person's professional documents go, drafts and sent ones. A `document` card
   // they sent is a message and stays with the conversation under the KEEP rule, with its frozen snapshot.
   await tx`DELETE FROM pro_documents WHERE author_user_id = ${userId}`;

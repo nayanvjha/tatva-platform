@@ -12,10 +12,18 @@ import type { Request } from 'express';
 import { DB } from '../../infra/infra.module';
 import { SessionService } from '../../modules/auth/session.service';
 import { StaffSessionService } from '../../modules/staff/staff-session.service';
-import { ADMIN_SESSION_COOKIE } from '@tatva/contracts';
+import {
+  ADMIN_SESSION_COOKIE,
+  CSRF_COOKIE,
+  CSRF_HEADER,
+  MEMBER_SESSION_COOKIE,
+} from '@tatva/contracts';
+import { timingSafeEqual } from 'node:crypto';
+import { SettingsService } from '../../modules/settings/settings.service';
+import { SETTING } from '../../modules/settings/keys';
 import { ENV, type Env } from '../../config/env';
 import { ApiError } from '../errors/api-error';
-import { ACCESS_KEY, type AccessPolicy, type UserState } from './access.decorator';
+import { ACCESS_KEY, WEB_SESSION_KEY, type AccessPolicy, type UserState } from './access.decorator';
 import { isAdminPath } from './route-catalogue';
 
 export type Actor =
@@ -36,7 +44,15 @@ export type Actor =
       activeRole: 'homeowner' | 'professional' | null;
     };
 
-export type ActorRequest = Request & { actor?: Actor; userId?: string };
+export type ActorRequest = Request & {
+  actor?: Actor;
+  userId?: string;
+  /** DS-008: true when the member session came from the web cookie, not a bearer token. */
+  viaWebCookie?: boolean;
+};
+
+/** DS-008: the header that clears the member cookie (sent with a 401 for a dead cookie). */
+export const CLEAR_MEMBER_COOKIE = `${MEMBER_SESSION_COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax`;
 
 const STATE_ERROR: Record<
   UserState,
@@ -51,7 +67,9 @@ const STATE_ERROR: Record<
 /**
  * Enforces the declared AccessPolicy (08 §1.5, §1.6) in the order the contract fixes:
  * session → account state → active role. Ownership is a predicate inside each query.
- * The member realm reads only `Authorization: Bearer` (MVP-D-114) and ignores cookies.
+ * The member realm reads `Authorization: Bearer` (MVP-D-114). DS-008 (SD-01 option B): routes
+ * marked `@WebSession()` also read the member cookie when no bearer header is sent and
+ * `features.web_member_signin` is on; such writes pass a CSRF check. Other routes ignore cookies.
  * The staff realm (cookie + TOTP) is built later in P3; until then staff routes fail closed.
  */
 @Injectable()
@@ -64,6 +82,7 @@ export class AccessGuard implements CanActivate {
     private readonly staffSessions: StaffSessionService,
     @Inject(DB) private readonly db: DbHandle,
     @Inject(ENV) private readonly env: Env,
+    private readonly settings: SettingsService,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -89,7 +108,23 @@ export class AccessGuard implements CanActivate {
       return true;
     }
 
-    const token = bearerToken(req);
+    let token = bearerToken(req);
+    let viaCookie = false;
+    if (
+      !token &&
+      this.reflector.getAllAndOverride<boolean>(WEB_SESSION_KEY, [
+        context.getHandler(),
+        context.getClass(),
+      ])
+    ) {
+      const cookie = cookieValue(req, MEMBER_SESSION_COOKIE);
+      if (cookie && (await this.webSignInOn())) {
+        token = cookie;
+        viaCookie = true;
+        req.viaWebCookie = true;
+        if (!SAFE_METHODS.has(req.method)) this.checkCsrf(req);
+      }
+    }
     if (!token) {
       if (policy.auth === 'optional') {
         req.actor = { kind: 'guest' };
@@ -105,7 +140,12 @@ export class AccessGuard implements CanActivate {
         req.actor = { kind: 'guest' };
         return true;
       }
-      throw new ApiError('SESSION_EXPIRED');
+      throw new ApiError(
+        'SESSION_EXPIRED',
+        {},
+        undefined,
+        viaCookie ? { 'Set-Cookie': CLEAR_MEMBER_COOKIE } : {},
+      );
     }
 
     const [user] = await this.db.db
@@ -140,6 +180,36 @@ export class AccessGuard implements CanActivate {
       throw new ApiError('ROLE_REQUIRED', { required_role: policy.role });
     }
     return true;
+  }
+
+  private async webSignInOn(): Promise<boolean> {
+    try {
+      const flag = await this.settings.get(
+        SETTING.webMemberSignin.key,
+        SETTING.webMemberSignin.schema,
+      );
+      return flag.enabled;
+    } catch {
+      return false; // A missing or broken setting keeps the cookie path closed.
+    }
+  }
+
+  /**
+   * DS-008 CSRF check for a cookie-authenticated write: the `Origin` must be one of the public
+   * origins (or, with no `Origin`, `Sec-Fetch-Site: same-origin`, as the staff realm), and the
+   * `x-tatva-csrf` header must equal the CSRF cookie (double submit, compared in constant time).
+   * The token values are never logged.
+   */
+  private checkCsrf(req: Request): void {
+    const origin = req.get('origin');
+    const allowed = publicOrigins(this.env);
+    const originOk = origin
+      ? allowed.includes(origin)
+      : req.get('sec-fetch-site') === 'same-origin';
+    if (!originOk || !csrfTokensMatch(req.get(CSRF_HEADER), cookieValue(req, CSRF_COOKIE))) {
+      this.logger.warn({ path: req.path, origin_ok: originOk }, 'web session write refused (CSRF)');
+      throw new ApiError('CSRF_REJECTED');
+    }
   }
 
   /** DELETION_PENDING carries `execute_after` so the app can show A-20 without another call. */
@@ -202,6 +272,29 @@ export class AccessGuard implements CanActivate {
       throw new ApiError('STAFF_ROLE_REQUIRED');
     return true;
   }
+}
+
+const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+
+/** DS-008: the origins allowed to write with the member cookie (PUBLIC_ORIGINS, else PUBLIC_WEB_URL). */
+export function publicOrigins(env: Pick<Env, 'PUBLIC_ORIGINS' | 'PUBLIC_WEB_URL'>): string[] {
+  if (env.PUBLIC_ORIGINS.length > 0) return env.PUBLIC_ORIGINS;
+  if (!env.PUBLIC_WEB_URL) return [];
+  try {
+    return [new URL(env.PUBLIC_WEB_URL).origin];
+  } catch {
+    return [];
+  }
+}
+
+/** DS-008: double-submit comparison in constant time; both must be present, 32 to 128 characters and equal in length. */
+export function csrfTokensMatch(
+  header: string | null | undefined,
+  cookie: string | null | undefined,
+): boolean {
+  if (!header || !cookie) return false;
+  if (header.length < 32 || header.length > 128 || header.length !== cookie.length) return false;
+  return timingSafeEqual(Buffer.from(header), Buffer.from(cookie));
 }
 
 /** Reads one cookie value without a parser dependency. */

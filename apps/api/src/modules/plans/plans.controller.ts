@@ -30,10 +30,11 @@ import {
   type PlanDetail,
   type PlanAiStatus,
   type PlanList,
+  PlanListQuery,
   type PlanStatus,
 } from '@tatva/contracts';
 import type { Response } from 'express';
-import { Access } from '../../common/access/access.decorator';
+import { Access, WebSession } from '../../common/access/access.decorator';
 import { CurrentUser, type UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
 import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
@@ -77,6 +78,9 @@ const L_PLAN = {
  * `:id`. Body size is bounded by the contract limits (400 walls, 200 openings, 100 rooms).
  */
 @Controller('plans')
+// DS-010 (BF-081): every /plans route also accepts the web session cookie (with the CSRF check on
+// writes) while `features.web_member_signin` is on. Bearer callers see no change.
+@WebSession()
 export class PlansController {
   constructor(
     private readonly plans: PlansService,
@@ -133,10 +137,14 @@ export class PlansController {
     return this.plans.generate(body.brief, body.site, body.engine);
   }
 
+  /** DS-009: `?project_id=` lists one home project's plans. */
   @Get()
   @Access(READ)
-  list(@CurrentUser() actor: UserActor): Promise<PlanList> {
-    return this.plans.list(actor);
+  list(
+    @CurrentUser() actor: UserActor,
+    @Query(new ZodPipe(PlanListQuery)) query: PlanListQuery,
+  ): Promise<PlanList> {
+    return this.plans.list(actor, query.project_id);
   }
 
   @Post()

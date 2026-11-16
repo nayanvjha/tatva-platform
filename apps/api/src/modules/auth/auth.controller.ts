@@ -8,7 +8,7 @@ import {
 import type { Request } from 'express';
 import type { ActorRequest } from '../../common/access/access.guard';
 import { ApiError } from '../../common/errors/api-error';
-import { Access, Public } from '../../common/access/access.decorator';
+import { Access, Public, WebSession } from '../../common/access/access.decorator';
 import { ANY_STATE, CurrentUser, type UserActor } from '../../common/access/current-user.decorator';
 import { ZodPipe } from '../../common/validation/zod.pipe';
 import { AuthService } from './auth.service';
@@ -70,9 +70,11 @@ export class AuthController {
     await this.auth.logout(actor);
   }
 
+  /** DS-008: also reachable with the web session cookie (and its CSRF check). */
   @Post('logout-all')
   @HttpCode(204)
   @Access({ realm: 'app', auth: 'session', states: ANY_STATE, role: 'any' })
+  @WebSession()
   async logoutAll(@CurrentUser() actor: UserActor): Promise<void> {
     await this.auth.logoutAll(actor.userId);
   }

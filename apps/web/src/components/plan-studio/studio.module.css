@@ -3694,3 +3694,97 @@
   background: var(--tv-action-selected-bg);
   color: var(--tv-action-selected-text);
 }
+
+/* BF-081 (D-BF-0810): the "Save to my account" offer, one calm line under the top bar. It wraps
+   at phone widths (375 px) instead of scrolling sideways. */
+.accountOffer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tv-space-8);
+  margin: 0;
+  padding: var(--tv-space-8) var(--tv-space-12);
+  border-radius: var(--tv-radius-field);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  background: var(--tv-status-info-bg);
+  color: var(--tv-status-info-text);
+  font-size: var(--tv-type-body-size);
+  max-width: 100%;
+}
+
+.accountOfferText {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+
+.accountOfferActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tv-space-8);
+}
+
+/* DS-010: the conflict dialog needs a choice, so it is an always-open layer over the editor. */
+.accountBackdrop {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: var(--tv-space-16);
+  background: var(--tv-overlay-scrim);
+  z-index: var(--tv-z-dialog);
+}
+
+/* BF-081 item 4: the move dialog's list of designs, every one ticked at first. */
+.moveList {
+  display: grid;
+  gap: var(--tv-space-8);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.moveRow {
+  display: flex;
+  align-items: center;
+  gap: var(--tv-space-8);
+  min-height: var(--tv-target-min);
+  font-size: var(--tv-type-body-size);
+}
+
+/* DS-011 (BF-081 item 7): "Earlier versions of this design". */
+.versionRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--tv-space-8);
+  padding: var(--tv-space-8) 0;
+  border-bottom: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+}
+
+/* DS-008, DS-009: the sign-in, account and home project pages. */
+.accountPage {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: var(--tv-space-24) var(--tv-space-16);
+  display: grid;
+  gap: var(--tv-space-16);
+  font-size: var(--tv-type-body-size);
+}
+
+.projectCards {
+  display: grid;
+  gap: var(--tv-space-12);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.projectCard {
+  display: grid;
+  gap: var(--tv-space-8);
+  padding: var(--tv-space-12) var(--tv-space-16);
+  border-radius: var(--tv-radius-card);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  background: var(--tv-surface-card);
+}
