@@ -5,6 +5,7 @@ import {
   loadEditSet,
   loadEditV2Set,
   loadInjectionSet,
+  loadInterpretSet,
   loadVastuEditSet,
   rawSetTexts,
 } from './sets';
@@ -37,6 +38,7 @@ describe('no member data in the Studio AI sets (R-22)', () => {
       loadEditV2Set(),
       loadVastuEditSet(),
       loadEditFurnitureSet(),
+      loadInterpretSet(),
     ]) {
       expect(s.note).toContain('R-22');
       expect(s.note.toLowerCase()).toContain('hand-written');
