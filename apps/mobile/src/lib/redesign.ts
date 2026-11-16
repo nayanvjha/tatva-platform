@@ -1,4 +1,6 @@
 import {
+  RedesignVersion,
+  RedesignVersionList,
   RoomRedesign,
   RoomRedesignList,
   type CreateRoomRedesign,
@@ -55,4 +57,44 @@ export const redesignApi = {
       idempotencyKey: keys.keyFor(`redesign-save:${runId}:${fileId}`),
       screenId: 'EC-R-05',
     }),
+};
+
+/** EC-011 versions of a redesign (spec EC-R-10). No provider call: works without a key. */
+export const versionsApi = {
+  list: (projectId: string) =>
+    api.request(`/rooms/projects/${enc(projectId)}/versions`, {
+      schema: RedesignVersionList,
+      screenId: 'EC-R-05',
+    }),
+  restore: async (versionId: string, expectedCurrent: string | null) => {
+    const action = `restore:${versionId}:${expectedCurrent ?? ''}`;
+    const r = await api.request(`/rooms/versions/${enc(versionId)}/restore`, {
+      method: 'POST',
+      body: { expected_current_version_id: expectedCurrent },
+      schema: RedesignVersionList,
+      idempotencyKey: keys.keyFor(action),
+      screenId: 'EC-R-05',
+    });
+    keys.release(action);
+    return r;
+  },
+  note: (versionId: string, note: string) =>
+    api.request(`/rooms/versions/${enc(versionId)}`, {
+      method: 'PATCH',
+      body: { note },
+      schema: RedesignVersion,
+      screenId: 'EC-R-05',
+    }),
+  duplicate: async (versionId: string) => {
+    const action = `duplicate:${versionId}`;
+    const r = await api.request(`/rooms/versions/${enc(versionId)}/duplicate`, {
+      method: 'POST',
+      body: {},
+      schema: RedesignVersionList,
+      idempotencyKey: keys.keyFor(action),
+      screenId: 'EC-R-05',
+    });
+    keys.release(action);
+    return r;
+  },
 };

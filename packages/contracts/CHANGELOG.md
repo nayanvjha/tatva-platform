@@ -1134,3 +1134,15 @@ at merge. No existing response shape changes (D-FO-06).
 - OpenAPI: 5 paths under `/rooms/redesigns`.
 - `feature-flags.ts`: `ai_redesign` and `redesign_variations` are built (the first needs a provider
   key, the second follows it). Additive.
+
+## 0.95.0 (16 November 2026, EC-011 redesign versions; set at merge, may move if main moves)
+
+- `redesign-versions.ts`: `RedesignVersionKind` (`original`, `ai_redesign`, `copy`), `RedesignVersion`,
+  `RedesignVersionList`, `RestoreRedesignVersion` (`expected_current_version_id`, 409
+  `DESIGN_VERSION_CONFLICT` when another device moved it), `UpdateRedesignVersion` (note, 500
+  characters), `DuplicateRedesignVersion`, `REDESIGN_NOTE_MAX`.
+- Paths: `GET /rooms/projects/{projectId}/versions`, `POST /rooms/versions/{versionId}/restore`,
+  `PATCH /rooms/versions/{versionId}`, `POST /rooms/versions/{versionId}/duplicate`. Additive.
+- Keeping a variation (`POST /rooms/redesigns/{runId}/save`) now also adds it to the timeline; the
+  response shape is unchanged.
+

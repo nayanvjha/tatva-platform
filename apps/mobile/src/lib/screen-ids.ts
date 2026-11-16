@@ -42,6 +42,8 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   'ai/moodboard/[id]': 'AI-06',
   // EC-009 EC-R-05..07 redesign: no analytics screen id yet (the ScreenId list is a contract).
   'ai/redesign/[id]': null,
+  // EC-011 EC-R-10 versions: no analytics screen id yet (the ScreenId list is a contract).
+  'ai/versions/[projectId]': null,
   // TB-11: AI-07, AI-08 or AI-09 by the tool in the route, recorded by the route itself.
   'pro-tools/[conversationId]/[tool]': 'self',
   'app/update': 'A-16',
