@@ -1102,3 +1102,15 @@ at merge. No existing response shape changes (D-FO-06).
   `PatchRoomFindings` and `RoomReadingFindings` (D-EC-0801 to D-EC-0806).
 - OpenAPI: 10 paths under `/rooms/photo-sets` and `/rooms/readings/{runId}`. Additive:
   `RoomAnalysis` is unchanged, so installed app builds still parse stored readings.
+
+## 0.91.0 (16 November 2026, EC-009 AI room redesign; set at merge, may move if main moves)
+
+- `room-redesign.ts`: `CreateRoomRedesign` (a saved room, words, a style, how much change as
+  `refresh`, `moderate` or `makeover`, things to keep, 1 to 4 variations, an optional design
+  project), `ReviseRoomRedesign` (one variation, the whole picture or one of nine parts),
+  `SaveRoomRedesign`, `RoomRedesign` (the run, project and version, request, kept variation) and
+  its list, plus `redesignInstruction` and `REDESIGN_RULES`, the fixed words sent to the model
+  (D-EC-0901 to D-EC-0907). No price, size or brand field anywhere.
+- OpenAPI: 5 paths under `/rooms/redesigns`.
+- `feature-flags.ts`: `ai_redesign` and `redesign_variations` are built (the first needs a provider
+  key, the second follows it). Additive.

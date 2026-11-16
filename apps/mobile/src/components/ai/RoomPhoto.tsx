@@ -27,12 +27,14 @@ import { aiApi, useAiStatus } from '@/lib/ai';
 import { ApiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useIsOffline } from '@/lib/connection';
+import { featureState, useFeatures } from '@/lib/features';
 import { cameraAccess, deviceCheck, photosDenied, pickRoomPhoto } from '@/lib/room-photo';
 import { roomsApi } from '@/lib/rooms';
 import { uploadFile, UploadFailed, type PickedImage } from '@/lib/upload';
 import { color, radius, size, space } from '@/theme';
 import { AIConsentSheet } from './AIConsentSheet';
 import { RoomExtraViews, type ExtraView } from './RoomExtraViews';
+import { REDESIGN } from './redesign-copy';
 import { GONE, PHOTO, RESULT, VIEWS, type PhotoResult } from './room-copy';
 import { useAiConsent } from './useAiConsent';
 
@@ -161,6 +163,8 @@ export function RoomPhoto() {
   const offline = useIsOffline();
   const toast = useToast();
   const { status, reload } = useAiStatus();
+  // EC-009: the redesign starts from the saved room; it shows "Not set up yet" there without a key.
+  const redesignOn = featureState(useFeatures(), 'ai_redesign') !== 'off';
   // The start the person tapped before agreeing goes on after "Agree and continue" (and only then).
   const pending = useRef<Source | null>(null);
   const proceedRef = useRef<((s: Source) => Promise<void>) | null>(null);
@@ -543,6 +547,18 @@ export function RoomPhoto() {
               checked={false}
               views={views}
               onChange={setViews}
+            />
+          ) : null}
+          {room && redesignOn ? (
+            <ListRow
+              title={REDESIGN.entry}
+              supporting={REDESIGN.entrySub}
+              onPress={() =>
+                router.push({
+                  pathname: '/ai/redesign/[id]',
+                  params: { id: 'new', set: room.setId },
+                })
+              }
             />
           ) : null}
         </>

@@ -14,6 +14,8 @@ import { AiContextService } from './context.service';
 import { AiGatewayService } from './gateway.service';
 import { AI_REGISTRY, AiIntakeService } from './intake';
 import { AiRunsService } from './runs.service';
+import { RoomRedesignController } from './redesign.controller';
+import { RoomRedesignService } from './redesign.service';
 import { RoomsController } from './rooms.controller';
 import { RoomPhotosService } from './rooms.service';
 
@@ -26,7 +28,7 @@ import { RoomPhotosService } from './rooms.service';
  */
 @Module({
   imports: [MeModule, SafetyModule, BoardsModule, ConversationsModule],
-  controllers: [AiController, AdminAiController, RoomsController],
+  controllers: [AiController, AdminAiController, RoomsController, RoomRedesignController],
   providers: [
     AiGatewayService,
     AiRunsService,
@@ -34,6 +36,7 @@ import { RoomPhotosService } from './rooms.service';
     AiIntakeService,
     RoomAnalysisService,
     RoomPhotosService,
+    RoomRedesignService,
     DesignBriefService,
     MoodboardService,
     // D-EC-02 (EC-003): the fake adapter is registered in local and test only; on staging and
