@@ -5,7 +5,7 @@ import type { PlanCommand } from './commands';
 import { PLAN_MATERIALS } from './india';
 
 /**
- * DS-033 run by BF-092 (D-DS-309): one finish model for the room designer and the plan. Every id
+ * DS-033 run by BF-092 (D-DS-312): one finish model for the room designer and the plan. Every id
  * the room designer stores (`DEMO_MATERIALS`) and every id the plan stores (`PLAN_MATERIALS`)
  * resolves through `finishById`; `libraryMaterial` and `planMaterial` keep returning what they
  * returned. Surfaces follow migration 0051 (floor for tiles, stone and wood floors; wall and

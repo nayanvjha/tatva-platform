@@ -76,9 +76,9 @@ function todayInIndia(now = new Date()): string {
  * `limits.catalogue_import` before it is read. Every row is validated and every error collected
  * with its row and column. A dry run writes only the import-run row. A real run writes all rows
  * in one transaction with one audit row, or nothing at all when any row has an error (all or
- * nothing, D-DS-302): the answer is then 422 `CATALOGUE_IMPORT_INVALID` with the rows. The server
+ * nothing, D-DS-305): the answer is then 422 `CATALOGUE_IMPORT_INVALID` with the rows. The server
  * never fetches a URL found in a cell (D-TC-57); `size_evidence_ref` and `source_ref` are text.
- * Text cells that would run as a spreadsheet formula are refused (D-DS-304).
+ * Text cells that would run as a spreadsheet formula are refused (D-DS-307).
  */
 @Injectable()
 export class CatalogueImportService {

@@ -32,7 +32,7 @@ export function requireJsonBody(req: Request, res: Response, next: NextFunction)
 export const PLAN_JSON_BODY_LIMIT_BYTES = 2_200_000;
 
 /**
- * DS-032 (BF-092, D-DS-307): the staff catalogue import carries a CSV file as text, which
+ * DS-032 (BF-092, D-DS-310): the staff catalogue import carries a CSV file as text, which
  * `limits.catalogue_import.max_bytes` (seed 044, 2 MiB) bounds; the route answers 413
  * `FILE_TOO_LARGE` itself above the setting. The body limit leaves room for JSON escaping of
  * quotes and line ends in that file (about double in the worst case) and is the setting's ceiling.

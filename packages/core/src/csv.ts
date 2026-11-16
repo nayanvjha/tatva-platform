@@ -1,5 +1,5 @@
 /**
- * DS-032 task 8 (D-DS-303, REVIEW): a small RFC 4180 CSV reader for the staff catalogue import.
+ * DS-032 task 8 (D-DS-306, REVIEW): a small RFC 4180 CSV reader for the staff catalogue import.
  * No dependency: quoted fields, doubled quotes inside quotes, CRLF and LF line ends, a leading
  * byte-order mark, and a row cap. Every cell is text; nothing is evaluated. An unclosed quote is
  * an error, not a guess.
@@ -96,7 +96,7 @@ export function parseCsv(text: string, opts: { maxRows?: number } = {}): CsvResu
 /**
  * True when a text cell would run as a formula if the file were opened in a spreadsheet
  * (DS-032 section 11): it starts with `=`, `+`, `-` or `@`. The import refuses such cells in text
- * columns (D-DS-304) rather than rewriting them.
+ * columns (D-DS-307) rather than rewriting them.
  */
 export function isFormulaCell(value: string): boolean {
   return /^[=+\-@]/.test(value);

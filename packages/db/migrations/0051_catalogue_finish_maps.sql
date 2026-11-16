@@ -34,7 +34,7 @@ UPDATE catalogue_finishes SET surfaces = '{floor}' WHERE slug IN ('marble-white'
 UPDATE catalogue_finishes SET surfaces = '{floor,furniture}' WHERE slug = 'oak-natural';
 UPDATE catalogue_finishes SET surfaces = '{wall,ceiling}' WHERE slug IN ('paint-ivory', 'paint-olive', 'gypsum-white');
 
--- DS-033 task 3 (D-DS-305): maps are their own list, not `library_assets` rows: the library's
+-- DS-033 task 3 (D-DS-308): maps are their own list, not `library_assets` rows: the library's
 -- thirteen-status graph and feed publishing do not fit a texture map.
 CREATE TABLE catalogue_finish_maps (
   finish_id     uuid        NOT NULL REFERENCES catalogue_finishes(id) ON DELETE CASCADE,

@@ -28,7 +28,7 @@ function licenceState(f: AdminCatalogueFinish): string {
 
 /**
  * DS-033 task 13 (BF-092): the finish list with surfaces, tile size, maps present and the licence
- * state. Maps are attached through the API under an existing licence (deviation D-DS-306: no
+ * state. Maps are attached through the API under an existing licence (deviation D-DS-309: no
  * upload widget on this screen yet). Swatches are drawn from data as SVG fills.
  */
 export default async function FinishesPage() {

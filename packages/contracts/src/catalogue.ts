@@ -29,7 +29,7 @@ const slug = z
   .regex(/^[a-z0-9][a-z0-9-]*$/);
 
 /**
- * DS-032 task 2 (D-DS-300, REVIEW): the catalogue's categories, a superset of the room designer's
+ * DS-032 task 2 (D-DS-303, REVIEW): the catalogue's categories, a superset of the room designer's
  * `FurnitureCategory` (never a rename) plus the BF-090 generic categories and the ones SD-06
  * section 2 proposed. Kept equal to `PlanFurnitureCategory`'s regex so a product's category is a
  * valid plan category.
@@ -170,7 +170,7 @@ export type CatalogueProductsQuery = z.infer<typeof CatalogueProductsQuery>;
 // ---------------------------------------------------------------------------------------------
 // Prices (staff only before SD-12)
 
-/** DS-032 task 3 (D-DS-301, REVIEW): no `quote` type; quotes are DS-058's own records. */
+/** DS-032 task 3 (D-DS-304, REVIEW): no `quote` type; quotes are DS-058's own records. */
 export const CataloguePriceType = z.enum(['mrp', 'list', 'retailer_advertised']);
 export type CataloguePriceType = z.infer<typeof CataloguePriceType>;
 
@@ -328,7 +328,7 @@ export const CatalogueImportResult = z
     rows_total: z.number().int().min(0),
     rows_ok: z.number().int().min(0),
     rows_failed: z.number().int().min(0),
-    /** False on a dry run and on any file with an error (all or nothing, D-DS-302). */
+    /** False on a dry run and on any file with an error (all or nothing, D-DS-305). */
     written: z.boolean(),
     errors: z.array(CatalogueImportRowError).max(CATALOGUE_IMPORT_ERRORS_MAX),
   })
@@ -505,7 +505,7 @@ export const UpdateCatalogueFinish = z
 export type UpdateCatalogueFinish = z.infer<typeof UpdateCatalogueFinish>;
 
 /**
- * Attach a map (DS-033 task 12, BF-092 deviation D-DS-306): a library file a staff member already
+ * Attach a map (DS-033 task 12, BF-092 deviation D-DS-309): a library file a staff member already
  * uploaded through the content library's holder-owned upload, under an existing licence. The
  * server reads the file's sniffed type, size and pixel size; it never trusts the client and never
  * fetches a URL.

@@ -26,7 +26,7 @@ const productId = new ParseUUIDPipe({ exceptionFactory: () => new ApiError('NOT_
 
 /**
  * The catalogue as the Plan Studio reads it (DS-032, DS-033; BF-092). Sign-in is optional
- * (D-DS-308: SD-06 option C limits nothing to members, and the Studio works signed out), the web
+ * (D-DS-311: SD-06 option C limits nothing to members, and the Studio works signed out), the web
  * session is accepted, and every route answers 404 while `features.plan_catalogue` is off. No
  * answer carries a price, rate or currency before SD-12 (D-BF-0920).
  */
