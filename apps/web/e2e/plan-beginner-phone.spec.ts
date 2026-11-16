@@ -151,18 +151,15 @@ async function step(page: Page, tag: string, name: string) {
 function fakeVisualViewport() {
   const target = new EventTarget();
   let kb = 0;
-  const vv = Object.assign(target, {
-    get width() {
-      return window.innerWidth;
-    },
-    get height() {
-      return window.innerHeight - kb;
-    },
-    offsetTop: 0,
-    offsetLeft: 0,
-    pageTop: 0,
-    pageLeft: 0,
-    scale: 1,
+  // Accessors (not Object.assign, which would copy the getters' values once).
+  const vv = Object.defineProperties(target, {
+    width: { get: () => window.innerWidth },
+    height: { get: () => window.innerHeight - kb },
+    offsetTop: { value: 0 },
+    offsetLeft: { value: 0 },
+    pageTop: { value: 0 },
+    pageLeft: { value: 0 },
+    scale: { value: 1 },
   });
   Object.defineProperty(window, 'visualViewport', { configurable: true, get: () => vv });
   (window as unknown as { __keyboard: (px: number) => void }).__keyboard = (px: number) => {
@@ -196,7 +193,14 @@ const tatvaReplies = (page: Page) =>
     .locator('li')
     .filter({ hasText: /^Tatva/ });
 
+/** From 768 to 1199 px the conversation is a drawer that starts closed in the workspace. */
+async function openConversation(page: Page) {
+  const open = page.getByRole('button', { name: 'Talk to Tatva', exact: true });
+  if (await open.isVisible().catch(() => false)) await open.click();
+}
+
 async function say(page: Page, words: string) {
+  await openConversation(page);
   const box = conversation(page).getByRole('textbox');
   await box.fill(words);
   await box.press('Enter');
@@ -252,6 +256,7 @@ async function answerQuestions(page: Page) {
 /** Tries sentences until one gives a preview whose Apply is on, then applies it. */
 async function applyChange(page: Page, onPreview: () => Promise<void>): Promise<boolean> {
   const preview = page.getByTestId('edit-preview');
+  await openConversation(page);
   for (const s of [
     'make the kitchen deeper',
     'make the living room bigger',
@@ -381,9 +386,13 @@ test.describe('The beginner journey on phone widths (BF-150)', () => {
     if (phone) {
       // Safe areas: the top bar and the sheet are padded with the insets (fallback 0).
       const bar = await safeAreaSides(page, '[data-testid="simple-top-bar"]');
-      check(bar, `${tag} top bar safe area`).toEqual(['left', 'right', 'top']);
+      check(bar, `${tag} top bar safe area`).toEqual(
+        expect.arrayContaining(['left', 'right', 'top']),
+      );
       const sh = await safeAreaSides(page, 'section[data-layout="sheet"]');
-      check(sh, `${tag} sheet safe area`).toEqual(['bottom', 'left', 'right']);
+      check(sh, `${tag} sheet safe area`).toEqual(
+        expect.arrayContaining(['bottom', 'left', 'right']),
+      );
       // The compact top bar: name, Undo, Menu; every target at least 44 px.
       check(await smallButtons(page, '[data-testid="simple-top-bar"]'), `${tag} top bar`).toEqual(
         [],

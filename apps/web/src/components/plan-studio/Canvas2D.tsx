@@ -1521,7 +1521,22 @@ export function Canvas2D(props: CanvasProps) {
 
   // ---- BF-062: touch in the simple workspace (D-BF-0620, D-BF-0622). ----
   /** One finger in Simple mode: the view and the element under it when it went down. */
-  const simpleFinger = useRef<{ view: View; k: number; target: Element | null } | null>(null);
+  const simpleFinger = useRef<{
+    view: View;
+    k: number;
+    target: Element | null;
+    /** BF-150: the long-press timer, and whether it already selected the thing. */
+    timer: ReturnType<typeof setTimeout> | null;
+    pressed: boolean;
+  } | null>(null);
+  /** BF-150: drops a pending long press (the finger moved, a second finger came, or it lifted). */
+  const dropSimplePress = () => {
+    const one = simpleFinger.current;
+    if (one?.timer) {
+      clearTimeout(one.timer);
+      one.timer = null;
+    }
+  };
   /** When a finger last touched the canvas: a long press's own context menu is ignored in Simple. */
   const lastTouchAt = useRef(-Infinity);
 
@@ -1535,6 +1550,7 @@ export function Canvas2D(props: CanvasProps) {
     }
     if (simpleGestureFor(fingers.current.size, undefined) === 'pinch') {
       // A second finger: pinch to zoom and pan; the first finger's tap or pan is dropped.
+      dropSimplePress();
       simpleFinger.current = null;
       gestured.current = true;
       startPinch();
@@ -1542,11 +1558,28 @@ export function Canvas2D(props: CanvasProps) {
     }
     if (gestured.current) return;
     svg.current?.focus();
-    simpleFinger.current = {
+    const target = e.target as Element;
+    const one: NonNullable<typeof simpleFinger.current> = {
       view,
       k: view.w / Math.max(1, svg.current?.clientWidth ?? 1),
-      target: e.target as Element,
+      target,
+      timer: null,
+      pressed: false,
     };
+    // BF-150 (D-BF-1502): a long press on a room, door or window selects it while the finger is
+    // still down, so its card opens in the sheet; lifting the finger then does nothing more. On
+    // empty space a long press does nothing (the browser's own menu stays off, D-BF-0622).
+    const hit = simpleTapTarget(target.getAttribute('data-kind'), target.getAttribute('data-id'));
+    if (hit)
+      one.timer = setTimeout(() => {
+        one.timer = null;
+        if (simpleFinger.current !== one || gestured.current) return;
+        const f = fingers.current.get(e.pointerId);
+        if (!f || movedPast(f)) return;
+        one.pressed = true;
+        props.onSelect(selectOne(hit));
+      }, LONG_PRESS_MS);
+    simpleFinger.current = one;
   };
 
   const simpleMove = (e: RPointerEvent<SVGSVGElement>) => {
@@ -1569,8 +1602,10 @@ export function Canvas2D(props: CanvasProps) {
     const one = simpleFinger.current;
     if (!one || !f) return;
     // One finger pans the plan; it never draws a wall or drags a room.
-    if (simpleGestureFor(fingers.current.size, f) === 'pan')
+    if (simpleGestureFor(fingers.current.size, f) === 'pan') {
+      dropSimplePress();
       setView(panView(one.view, f.x - f.sx, f.y - f.sy, one.k));
+    }
   };
 
   const simpleUp = (e: RPointerEvent<SVGSVGElement>) => {
@@ -1582,9 +1617,15 @@ export function Canvas2D(props: CanvasProps) {
       if (fingers.current.size === 0) gestured.current = false;
       return;
     }
+    dropSimplePress();
     const one = simpleFinger.current;
     simpleFinger.current = null;
     if (!one || !f || !isSimpleTap(f, false)) return;
+    // A long press already selected the thing; the lift is not a tap too.
+    if (one.pressed) {
+      lastTap.current = null;
+      return;
+    }
     const now = e.timeStamp;
     const at = { x: e.clientX, y: e.clientY };
     if (isDoubleTap(lastTap.current, now, at)) {
@@ -1606,6 +1647,7 @@ export function Canvas2D(props: CanvasProps) {
   const simpleCancel = (e: RPointerEvent<SVGSVGElement>) => {
     lastTouchAt.current = e.timeStamp;
     fingers.current.delete(e.pointerId);
+    dropSimplePress();
     simpleFinger.current = null;
     if (fingers.current.size === 0) {
       gestured.current = false;

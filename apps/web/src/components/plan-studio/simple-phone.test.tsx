@@ -8,6 +8,7 @@ import { crowdedSizeIds } from './canvas/label-crowding';
 import { Editor } from './Editor';
 import { assertNoAiWord } from './honesty';
 import type { PlanMode } from './prefs';
+import { PHONE_COPY } from './phone-copy';
 import { WS_COPY } from './SimpleWorkspace';
 import { openFreshStore } from './store-test-utils';
 
@@ -204,7 +205,11 @@ describe('the simple workspace on a phone (BF-062)', () => {
     act(() => button('Menu', header())!.click());
     act(() => button('3D', menuSheet()!)!.click());
     expect(menuSheet()).toBeNull();
-    expect(host.querySelector('svg[role="application"]')).toBeNull();
+    // BF-150: this browser (jsdom) has no WebGL, so on a phone the plan stays and says so.
+    expect(host.querySelector('svg[role="application"]')).not.toBeNull();
+    expect(document.querySelector('[data-testid="phone-3d-failed"]')?.textContent).toBe(
+      PHONE_COPY['phone.3d_failed'],
+    );
     expect(document.activeElement).toBe(button('Menu', header()));
     act(() => button('Menu', header())!.click());
     act(() => button('2D', menuSheet()!)!.click());
