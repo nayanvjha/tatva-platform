@@ -81,6 +81,10 @@ export const INFO_ACT_ON: ReadonlySet<string> = new Set([
   'PL-SITE-04',
   // The road side of the plot is not set.
   'PL-SITE-05',
+  // DS-053 (BF-141): step-free advice the person can act on, and a check that could not run.
+  'PL-ACC-01',
+  'PL-ACC-02',
+  'PL-CHECK-ERR',
 ]);
 
 /** The `info` rule ids that are notes (Looks good). Listed so the test can hold the split. */
@@ -307,6 +311,23 @@ export const PLAIN_RULE_WORDS: Readonly<Record<string, PlainRuleWords>> = Object
   'PL-FURN-04': {
     plain_title: 'Not enough walking space',
     next_step: 'Move the piece, or choose a smaller one, to leave more space around it.',
+  },
+  // DS-053 (BF-141): circulation and step-free living (advice).
+  'PL-CIRC-01': {
+    plain_title: 'A passage is narrow',
+    next_step: 'Make the passage wider, or ask your architect if the width is enough.',
+  },
+  'PL-ACC-01': {
+    plain_title: 'A door is narrow for a wheelchair',
+    next_step: 'Make the door wider if anyone at home uses a wheelchair or a walker.',
+  },
+  'PL-ACC-02': {
+    plain_title: 'No space to turn a wheelchair',
+    next_step: 'Move furniture or make the room larger if anyone at home uses a wheelchair.',
+  },
+  'PL-CHECK-ERR': {
+    plain_title: 'One check could not run',
+    next_step: 'Tidy the walls and rooms here, then look at the checks again.',
   },
   'PL-GEN-ROOMS': {
     plain_title: "Room sizes started from Tatva's room table",

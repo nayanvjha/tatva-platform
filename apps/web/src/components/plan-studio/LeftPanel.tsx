@@ -66,6 +66,8 @@ export function LeftPanel({
   assistant,
   vastu,
   vastuZones,
+  checksExtra,
+  statusExtra,
 }: {
   tab: LeftTab;
   onTab: (t: LeftTab) => void;
@@ -98,6 +100,10 @@ export function LeftPanel({
   vastu?: ReactNode;
   /** BF-193: the rooms' Vastu zones for the plan list. */
   vastuZones?: readonly { id: string; text: string }[];
+  /** BF-141 / DS-053: "Report" under the checks. */
+  checksExtra?: ReactNode;
+  /** BF-141 / DS-054, DS-055: review, site visit and approval under the status ladder. */
+  statusExtra?: ReactNode;
 }) {
   const whole = doc ?? plan;
   // BF-110: the editor passes the assistant's reader built from the chosen interpreter (the
@@ -176,7 +182,9 @@ export function LeftPanel({
           />
         ) : null}
         {tab === 'checks' && vastu ? <div className={styles.panel}>{vastu}</div> : null}
+        {tab === 'checks' && checksExtra ? <div className={styles.panel}>{checksExtra}</div> : null}
         {tab === 'status' ? <Status ladder={ladder} /> : null}
+        {tab === 'status' && statusExtra ? <div className={styles.panel}>{statusExtra}</div> : null}
         {tab === 'quantities' ? (
           <Quantities
             plan={plan}

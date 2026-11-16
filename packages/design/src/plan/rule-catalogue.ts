@@ -15,6 +15,7 @@ import {
   WINDOW_SOURCE,
 } from './india';
 import { STAIR_ASSUMPTION_LABEL, STAIR_RULES } from './stairs';
+import { extendedRule } from './rules-extended';
 import { PLUMBER_POINTER, WET_AREA_RULES } from './wet';
 import { PLAN_RULES_VERSION } from './validate';
 import { DEFAULT_VASTU_RULES, proposedVastuRules } from './vastu/rules';
@@ -469,6 +470,51 @@ const DRAFTS: Draft[] = [
       .join('; '),
     source_from: 'finding',
     verified: false,
+  },
+  // DS-053 (BF-141): circulation and basic accessibility. Values are Tatva assumptions marked
+  // REVIEW in `rules-extended.ts`; accessibility is advice (info) unless the brief asks for elders.
+  {
+    id: 'PL-CIRC-01',
+    title: extendedRule('PL-CIRC-01').title,
+    kind: 'check',
+    basis: 'assumption',
+    what_it_checks: `The narrowest width of a passage or foyer, between the inside faces of its walls, against ${mm(extendedRule('PL-CIRC-01').value)} mm.`,
+    why_it_matters:
+      'A narrow passage is hard to walk through with things in your hands. The width is a Tatva assumption, so a short width is something for you and a professional to look at.',
+    source: extendedRule('PL-CIRC-01').source,
+    verified: false,
+  },
+  {
+    id: 'PL-ACC-01',
+    title: extendedRule('PL-ACC-01').title,
+    kind: 'check',
+    basis: 'assumption',
+    what_it_checks: `Whether the living room, a bedroom, a bathroom and the kitchen can each be reached through doors at least ${mm(extendedRule('PL-ACC-01').value)} mm wide.`,
+    why_it_matters:
+      'Wider doors help anyone using a wheelchair or a walker. This is advice only, and matters more when the brief asks for a home that suits elders.',
+    source: extendedRule('PL-ACC-01').source,
+    verified: false,
+  },
+  {
+    id: 'PL-ACC-02',
+    title: extendedRule('PL-ACC-02').title,
+    kind: 'check',
+    basis: 'assumption',
+    what_it_checks: `Whether a clear circle of ${mm(extendedRule('PL-ACC-02').value)} mm fits in the living room and in at least one bathroom, after the furniture.`,
+    why_it_matters:
+      'A wheelchair needs this space to turn. This is advice only, and matters more when the brief asks for a home that suits elders.',
+    source: extendedRule('PL-ACC-02').source,
+    verified: false,
+  },
+  {
+    id: 'PL-CHECK-ERR',
+    title: 'A check could not run',
+    kind: 'check',
+    basis: 'geometric',
+    what_it_checks: 'Whether each extended check could run on the shape of the plan.',
+    why_it_matters:
+      'An unusual shape can stop one check from running. The other checks still run; tidy the walls and rooms and check again.',
+    source: null,
   },
   {
     id: 'PL-GEN-ROOMS',

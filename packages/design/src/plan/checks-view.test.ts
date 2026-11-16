@@ -197,6 +197,9 @@ describe('status mapping (D-BF-1200, D-BF-1201)', () => {
       'PL-SITE-03': 'needs_attention',
       'PL-SITE-04': 'needs_attention',
       'PL-SITE-05': 'needs_attention',
+      'PL-ACC-01': 'needs_attention',
+      'PL-ACC-02': 'needs_attention',
+      'PL-CHECK-ERR': 'needs_attention',
       'PL-GEO-06': 'looks_good',
       'PL-SITE-06': 'looks_good',
       'PL-WET-02': 'looks_good',
@@ -232,6 +235,8 @@ describe('status mapping (D-BF-1200, D-BF-1201)', () => {
     };
     walk(dir);
     expect(count).toEqual({
+      // DS-053 (BF-141): PL-ACC-01, PL-ACC-02 and PL-CHECK-ERR.
+      'rules-extended.ts': 3,
       'site-checks.ts': 4,
       'stairs.ts': 1,
       'validate.ts': 5,
