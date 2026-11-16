@@ -24,7 +24,7 @@ import {
   type MessageList,
 } from '@tatva/contracts';
 import type { Response } from 'express';
-import { Access } from '../../common/access/access.decorator';
+import { Access, WebSession } from '../../common/access/access.decorator';
 import { CurrentUser, type UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
 import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
@@ -77,8 +77,10 @@ export class ConversationsController {
     return result.body;
   }
 
+  /** BF-140 (DS-061): also read by the Plan Studio's send dialog with the web session cookie. */
   @Get()
   @Access(READ)
+  @WebSession()
   list(
     @CurrentUser() actor: UserActor,
     @Query(new ZodPipe(ConversationsQuery)) query: ConversationsQuery,
