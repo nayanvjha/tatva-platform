@@ -917,6 +917,16 @@ SD-03 was decided as option A (Gurugram first, 16 Nov 2026). `CITY_RULE_SETS` no
 - **Rooms.** Room minimums stay Code 7.4 (the state rows); for a Gurugram plot the card says it is the state code that applies there (D-BF-1975).
 - **Version.** `SITE_RULES_VERSION` stays `site-rules-2026.11-v1` (D-BF-1974).
 
+## 2.8za Phone app viewer and conversation (BF-151, running DS-041)
+
+SD-01 was decided as B and SD-27 as A, with an addendum of 16 Nov 2026 that opens the phone app's read-only viewer and conversation sheet now, behind a switch that is off; editing stays on the web.
+
+- **Switch.** Registry flag `plan_app_viewer` ("Home plans in the phone app"), backed by `features.plan_app_viewer` (seed 050, stored off), requiring `plan_generation`, with `testingDefault: false`, so it is off in staging too until the founder asks for the phone walk (D-BF-1512). The app reads it from `GET /app/features`. Signed out or switched off, the `plans` route group (`apps/mobile/src/app/plans`) goes home with no error screen; Account shows "Home plans (preview)" only while it is on.
+- **Reads only.** `GET /home-projects`, `GET /plans`, `GET /plans/:id` and `GET /plans/:id/room-links`, on the phone's bearer session (READ access, owner or shared role from BF-140). No new route; no write of any kind (a test reads the viewer's sources and fails on PUT, POST, PATCH or DELETE). The last plan opened is kept in memory for the session, never on the device (D-BF-1517).
+- **Screens.** "Your home plans" groups plans under their home projects; the viewer has the tabs Plan (2D from `analysePlan`, pinch, pan and Fit with the installed gesture handler), Rooms (size in the person's units by SD-29 A, area, provenance words, direction, "Open in room designer" for a DS-037 link), 3D (`planIsometricFaces` in `packages/design/src/plan/iso.ts`, quarter turns, cap 3,000 faces, D-DS-352) and Checks (the BF-120 cards, read-only, under the screening line). `tatva://plans/<id>` opens the viewer and `?ask=1` opens it with the sheet; `/plans/[id]` is a push link (D-BF-1518).
+- **Conversation sheet.** "Ask about this plan" is a React Native `Modal` with a message list and a composer above the keyboard. `answerPlanQuestion` (`apps/mobile/src/lib/plan-conversation.ts`) runs the engine's rule-based readers in the app on the plan in memory: explain a room, how big a room is, why something is marked, and Vastu from the rule table, each with its exact honesty label (a copy of the web's `HONESTY_LABELS`, tested word for word against it). A change request gets "Changes can be made on a laptop or tablet for now." and nothing else (D-BF-1511). It never calls `/plans/:id/assistant/turn`, `/plans/interpret` or the proposal pipeline. Events `plan_app_viewer_opened` and `plan_app_question_asked` carry ids and enums only (D-BF-1515).
+- **No native change.** Only `react-native-svg` and `react-native-gesture-handler`, already installed, so the screens can ship as an app update when the founder asks. Decisions D-BF-1510 to D-BF-1519 and D-DS-352 to D-DS-355.
+
 ## 2.8 Switches
 
 | Switch | Where | Default |
@@ -930,6 +940,7 @@ SD-03 was decided as option A (Gurugram first, 16 Nov 2026). `CITY_RULE_SETS` no
 | `features.plan_estimates` setting | `RateCardsService.assertDisplayOn` (`GET /rate-cards`, `GET /plans/:id/estimate`); seed 047 (BF-131 / DS-058) | off |
 | `features.plan_estimates_display` setting | the same two reads: on only after the rate source's written permission and counsel's reading are recorded in SD-12 (D-DS-071); seed 047 | off |
 | `features.plan_quotes` setting | `PlanQuotesService` (every `/plans/:id/quotes` route); seed 047; the web shows no quote screen before SD-01 and BF-140 | off |
+| `features.plan_app_viewer` setting (flag `plan_app_viewer`, `testingDefault: false`) | the phone app's `plans` route group and the Account row, read from `GET /app/features`; seed 050 (BF-151 / DS-041) | off, staging included |
 | `PLAN_GENERATOR_V2` environment variable (`on`, `off`, unset) | `apps/web/src/app/site/studio/plan/page.tsx` through `planGeneratorDefault` (`engine-default.ts`; the wizard's default engine; mirrors the setting, the web has no member sign-in) | unset: v2 when `APP_ENV` is `local`, `development` or `test`, v1 otherwise (staging unchanged); `off` is a kill switch to v1; any other value is unset with one server warning (BF-046, D-BF-0460) |
 | `PLAN_STUDIO_SIMPLE=on` environment variable | `apps/web/src/app/site/studio/plan/page.tsx` (offers Simple and Advanced editing, BF-011; the mode itself is a device setting); with it on, the home is "What would you like to build?" (BF-012) and its words open the conversation (BF-020), and with `PLAN_STUDIO=on` too, `apps/web/src/app/site/studio/plan/examples/page.tsx` shows the example homes | off (PS-1 editor and home) |
 
