@@ -1260,11 +1260,17 @@ export const PlanSummary = z
     errors: z.number().int(),
     warnings: z.number().int(),
     updated_at: isoInstant,
+    /** BF-081 / DS-009 (0.93.0): the home project the plan belongs to (always sent by the server). */
+    project_id: z.uuid().nullable().optional(),
   })
   .strict();
 export type PlanSummary = z.infer<typeof PlanSummary>;
 
 export const PlanList = z.object({ items: z.array(PlanSummary) }).strict();
+
+/** BF-081 / DS-009 (0.93.0): `GET /plans?project_id=` lists one home project's plans. */
+export const PlanListQuery = z.object({ project_id: z.uuid().optional() }).strict();
+export type PlanListQuery = z.infer<typeof PlanListQuery>;
 export type PlanList = z.infer<typeof PlanList>;
 
 export const PlanDetail = z
@@ -1280,7 +1286,13 @@ export const PlanDetail = z
 export type PlanDetail = z.infer<typeof PlanDetail>;
 
 /** DS-006: a client may send `plan-1` or `plan-2`; the server upgrades it and stores `plan-2`. */
-export const CreatePlan = z.object({ scene: PlanSceneAny }).strict();
+export const CreatePlan = z
+  .object({
+    scene: PlanSceneAny,
+    /** BF-081 / DS-009 (0.93.0): the caller's project; absent, the server makes one named after the plan. */
+    project_id: z.uuid().optional(),
+  })
+  .strict();
 export type CreatePlan = z.infer<typeof CreatePlan>;
 
 export const SavePlan = z

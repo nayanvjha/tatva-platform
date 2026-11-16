@@ -30,6 +30,7 @@ import {
   type PlanDetail,
   type PlanAiStatus,
   type PlanList,
+  PlanListQuery,
   type PlanStatus,
 } from '@tatva/contracts';
 import type { Response } from 'express';
@@ -133,10 +134,14 @@ export class PlansController {
     return this.plans.generate(body.brief, body.site, body.engine);
   }
 
+  /** DS-009: `?project_id=` lists one home project's plans. */
   @Get()
   @Access(READ)
-  list(@CurrentUser() actor: UserActor): Promise<PlanList> {
-    return this.plans.list(actor);
+  list(
+    @CurrentUser() actor: UserActor,
+    @Query(new ZodPipe(PlanListQuery)) query: PlanListQuery,
+  ): Promise<PlanList> {
+    return this.plans.list(actor, query.project_id);
   }
 
   @Post()

@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { AiModule } from '../ai/ai.module';
+import { HomeProjectsModule } from '../home-projects/home-projects.module';
 import { PlanAiService } from './plan-ai.service';
 import { PlanAssistantService } from './plan-assistant.service';
 import { PlanBriefService } from './plan-brief.service';
@@ -17,7 +18,7 @@ import { PlansService } from './plans.service';
  * plan rule catalogue (`PlanExplainService`).
  */
 @Module({
-  imports: [AiModule],
+  imports: [AiModule, HomeProjectsModule],
   controllers: [PlansController],
   providers: [
     PlansService,

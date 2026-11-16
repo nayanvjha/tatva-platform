@@ -1,0 +1,63 @@
+import { PlanScene, PlanSceneAny, type PlanFinding, type PlanStatusStep } from '@tatva/contracts';
+import {
+  currentStatus,
+  normalisePlanProvenance,
+  statusLadder,
+  upgradePlan,
+  validatePlan,
+  type LadderStep,
+} from '@tatva/design';
+import { sql } from 'drizzle-orm';
+import type { Runner } from '../conversations/conversation-views';
+
+/**
+ * The plan store's pure steps, shared by `PlansService` and `HomeProjectsService` (BF-081 moved
+ * them here from `PlansService`'s statics, which still point at them, so the two services do not
+ * import each other).
+ */
+export interface PreparedPlan {
+  scene: PlanScene;
+  findings: PlanFinding[];
+  ladder: LadderStep[];
+  status: PlanStatusStep;
+}
+
+/** The trust step: what is stored is the server's reading of the plan. */
+export function preparePlan(
+  scene: PlanSceneAny,
+  version: number,
+  keptReviews: PlanScene['reviews'],
+): PreparedPlan {
+  const withReviews = { ...upgradePlan(scene), reviews: keptReviews };
+  const clean = normalisePlanProvenance(withReviews, version);
+  const parsed = PlanScene.parse(clean);
+  const findings = validatePlan(parsed);
+  const ladder = statusLadder(parsed, findings, version);
+  return { scene: parsed, findings, ladder, status: currentStatus(ladder) };
+}
+
+/**
+ * A stored scene of either version, upgraded to `plan-2`. A row that parses as neither is a
+ * server fault (500); the error names the plan only, never the scene's content.
+ */
+export function readStoredPlan(planId: string, stored: unknown): PlanScene {
+  const parsed = PlanSceneAny.safeParse(stored);
+  if (!parsed.success) throw new Error(`Stored plan ${planId} does not parse as a plan scene`);
+  return upgradePlan(parsed.data);
+}
+
+/** Inserts one append-only version row with the server's findings and status. */
+export async function insertVersionRow(
+  tx: Runner,
+  id: string,
+  version: number,
+  ready: PreparedPlan,
+  me: string,
+): Promise<void> {
+  const errors = ready.findings.filter((f) => f.severity === 'error').length;
+  const warnings = ready.findings.filter((f) => f.severity === 'warning').length;
+  await tx.execute(sql`
+    INSERT INTO home_plan_versions (plan_id, version, scene, findings, errors, warnings, status, created_by)
+    VALUES (${id}, ${version}, ${JSON.stringify(ready.scene)}::jsonb, ${JSON.stringify(ready.findings)}::jsonb,
+            ${errors}, ${warnings}, ${ready.status}, ${me})`);
+}
