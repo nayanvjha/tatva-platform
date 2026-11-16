@@ -117,6 +117,7 @@
                   "DESIGN_LIMIT_REACHED",
                   "DESIGN_ROOM_REQUIRED",
                   "DESIGN_VERSION_CONFLICT",
+                  "PROJECT_ARCHIVED",
                   "DESIGN_SCENE_NEWER",
                   "DESIGN_OVERRIDE_NOT_ALLOWED",
                   "DESIGN_BRIEF_CONFLICT",

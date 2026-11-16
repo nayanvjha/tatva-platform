@@ -1122,3 +1122,24 @@ at merge. No existing response shape changes (D-FO-06).
   `PlanFurnitureTarget` and `FURNITURE_COUNT_MAX` (4). The six tools are left out of the stored
   `plan_edit` `p2` schema until BF-110 adds their prompt row. Additive. Merged together with
   BF-194 (0.91.0) at int-11, so the closed tool list has 32 names.
+
+## 0.93.0 (16 November 2026, BF-081 account saving: DS-008 to DS-011; reserved as 0.93.0, set at merge)
+
+- `auth.ts` (DS-008, SD-01 option B): `MEMBER_SESSION_COOKIE` (`__Host-tatva_member`),
+  `CSRF_COOKIE` (`__Host-tatva_csrf`), `CSRF_HEADER` (`x-tatva-csrf`); `WebVerify` (the phone
+  app's `OtpVerify` without `client`), `WebSignInResult` (no token in the body; the session is
+  only in `Set-Cookie`), `WebSignInStatus`, `MemberSession` (no IP, no token) and
+  `MemberSessionList`. The phone app's `OtpVerify` and `OtpVerifyResult` are unchanged.
+- `home-projects.ts` (DS-009, new): `HomeProjectSummary`, `HomeProjectDetail` (with `brief`, the
+  beginner's `requirements` as BF-030 `HomeRequirements`, and `design` turns and locks,
+  D-BF-0812), `HomeProjectPlan`, `HomeProjectList`, `HomeProjectListQuery`, `CreateHomeProject`,
+  `UpdateHomeProject`, `DuplicateHomeProject`, `HomeProjectDesign`, `HomeProjectLimitsSetting`.
+- `plan.ts`: `PlanSummary.project_id` (optional, nullable), `CreatePlan.project_id` (optional),
+  `PlanListQuery` (DS-009); `SavePlan.note` and `SavePlan.kind` (`save` or `autosave`),
+  `PlanVersionKind`, `PlanVersionSummary`, `PlanVersionList`, `PlanVersionDetail`,
+  `PlanVersionListQuery`, `RestorePlanVersion`, `CreateAlternative`, `PlanCompareQuery`,
+  `PlanPairCompareQuery`, `PlanComparison` (DS-011).
+- `errors.ts`: `PROJECT_ARCHIVED` (409).
+- All additive: installed phone builds and earlier web builds still parse every response. The web
+  sign-in, home project and version routes are not in the OpenAPI document, as no `/plans` route
+  is today.
