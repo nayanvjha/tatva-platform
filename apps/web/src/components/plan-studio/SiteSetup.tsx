@@ -3,6 +3,7 @@
 import type { Facing, PlanNorth, PlanSite, PlanSiteEdgeClass } from '@tatva/contracts';
 import {
   buildableEnvelope,
+  CITY_RULE_SET_CAPTION,
   CITY_RULE_SETS,
   classifyEdges,
   NATIONAL_RULE_SET,
@@ -538,18 +539,27 @@ function RulesStep({ form, set, fieldError }: StepProps) {
   return (
     <fieldset className={styles.field}>
       <legend className={styles.h3}>Rules to screen against</legend>
-      <label className={styles.row}>
-        <input
-          type="radio"
-          name="rules"
-          checked={form.rules === 'city'}
-          disabled
-          onChange={() => set({ rules: 'city' })}
-        />
-        <span>
-          {CITY_RULE_SETS.length ? 'A city rule set' : `A city rule set. ${NO_CITY_RULES_NOTE}`}
-        </span>
-      </label>
+      {CITY_RULE_SETS.length ? (
+        CITY_RULE_SETS.map((c) => (
+          <label key={c.id} className={styles.row}>
+            <input
+              type="radio"
+              name="rules"
+              checked={form.rules === 'city' && form.cityId === c.id}
+              onChange={() => set({ rules: 'city', cityId: c.id })}
+            />
+            <span>{`${c.title} (sources read ${readableDate(c.sources_read_on)})`}</span>
+          </label>
+        ))
+      ) : (
+        <label className={styles.row}>
+          <input type="radio" name="rules" checked={form.rules === 'city'} disabled />
+          <span>{`A city rule set. ${NO_CITY_RULES_NOTE}`}</span>
+        </label>
+      )}
+      {form.rules === 'city' && CITY_RULE_SETS.some((c) => c.id === form.cityId) ? (
+        <p className={styles.caption}>{CITY_RULE_SET_CAPTION}</p>
+      ) : null}
       <label className={styles.row}>
         <input
           type="radio"
