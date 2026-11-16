@@ -228,7 +228,7 @@ async function seedEverything(): Promise<void> {
   // EC-009 (0046): a redesign goes with its project (and its run) by cascade.
   await sql`INSERT INTO room_redesigns (run_id, user_id, project_id, base_version, source_file_id, request)
             VALUES (${aiRun!.id}, ${erased}, ${project!.id}, 0, ${sheets!.id}, '{}'::jsonb)`;
-  // EC-011 (0049): a version goes with its project, and the project's pointer with it.
+  // EC-011 (0047): a version goes with its project, and the project's pointer with it.
   const [version] = await sql<{ id: string }[]>`
     INSERT INTO redesign_versions (project_id, user_id, number, kind, file_id, original_file_id, made_with_ai)
     VALUES (${project!.id}, ${erased}, 1, 'original', ${sheets!.id}, ${sheets!.id}, false) RETURNING id`;

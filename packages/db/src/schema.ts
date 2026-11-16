@@ -1623,7 +1623,7 @@ export const designProjects = pgTable('design_projects', {
   createdAt: tstz('created_at').notNull().defaultNow(),
   updatedAt: tstz('updated_at').notNull().defaultNow(),
   deletedAt: tstz('deleted_at'),
-  /** EC-011 (0049): the redesign version the person is working on. */
+  /** EC-011 (0047): the redesign version the person is working on. */
   currentRedesignVersionId: uuid('current_redesign_version_id').references(
     (): AnyPgColumn => redesignVersions.id,
     { onDelete: 'set null' },
@@ -2408,7 +2408,7 @@ export const roomRedesigns = pgTable('room_redesigns', {
   createdAt: tstz('created_at').notNull().defaultNow(),
 });
 
-/** EC-011 (0049): one image in a design project's redesign timeline; never overwritten. */
+/** EC-011 (0047): one image in a design project's redesign timeline; never overwritten. */
 export const redesignVersions = pgTable('redesign_versions', {
   id: uuid('id').primaryKey().defaultRandom(),
   projectId: uuid('project_id')

@@ -1,4 +1,4 @@
--- 0049 (EC-011, home design ecosystem Prompt 011): versions of a room redesign.
+-- 0047 (EC-011, home design ecosystem Prompt 011): versions of a room redesign.
 --
 -- `redesign_versions`: the timeline of one design project's room images. The person's own photo is
 -- kept as an `original` version when the first redesign is made from it, every variation the person

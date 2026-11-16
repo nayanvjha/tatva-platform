@@ -1135,7 +1135,7 @@ at merge. No existing response shape changes (D-FO-06).
 - `feature-flags.ts`: `ai_redesign` and `redesign_variations` are built (the first needs a provider
   key, the second follows it). Additive.
 
-## 0.95.0 (16 November 2026, EC-011 redesign versions; set at merge, may move if main moves)
+## 0.94.0 (16 November 2026, EC-011 redesign versions; built as 0.95.0, took 0.94.0 at merge because it merged before BF-110, which held 0.94.0 on its branch)
 
 - `redesign-versions.ts`: `RedesignVersionKind` (`original`, `ai_redesign`, `copy`), `RedesignVersion`,
   `RedesignVersionList`, `RestoreRedesignVersion` (`expected_current_version_id`, 409
