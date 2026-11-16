@@ -2194,6 +2194,7 @@ export function Editor({
             onWetOverlay={setWetOn}
             kitchenPick={kitchenPick}
             onKitchenPick={setKitchenPick}
+            roomDesigner={account.roomDesigner}
           />
         </aside>
       </div>

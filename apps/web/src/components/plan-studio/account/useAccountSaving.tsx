@@ -16,6 +16,7 @@ import { memberSheetsClient } from '../pack/sheets';
 import type { ProjectMenuEntry } from '../ProjectMenu';
 import { savePlan } from '../store';
 import styles from '../studio.module.css';
+import type { RoomDesignerAccess } from './OpenInRoomDesigner';
 import { useAccountFlag } from './account-flag';
 import { AccountOffer, OFFER_COPY, showAccountOffer } from './AccountOffer';
 import {
@@ -76,6 +77,8 @@ export function useAccountSaving(input: {
    * saved to the account (the server answers "off" when `features.plan_sheets` is off).
    */
   sheets: SheetsAccount | null;
+  /** EC-012 stage 1 (DS-037): the room inspector's room designer door; null when sign-in is off. */
+  roomDesigner: RoomDesignerAccess | null;
 } {
   const flag = useAccountFlag();
   const { planId, simple, doc, locks, requirements, savedOnDevice, onReplaceScene } = input;
@@ -203,6 +206,7 @@ export function useAccountSaving(input: {
       accountPlanId: null,
       startSave,
       sheets: null,
+      roomDesigner: null,
     };
 
   const offer = showAccountOffer({
@@ -349,5 +353,6 @@ export function useAccountSaving(input: {
     accountPlanId: link && me ? link.moved_to : null,
     startSave,
     sheets: sheetsAccount,
+    roomDesigner: { planId: link && me ? link.moved_to : null, onSaveToAccount: startSave },
   };
 }
