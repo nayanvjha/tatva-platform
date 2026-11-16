@@ -4142,3 +4142,23 @@
   font-variant-numeric: tabular-nums;
   color: var(--tv-text-primary);
 }
+
+/* BF-196 item 1: a tab panel's sections keep their content height (they used to shrink and draw
+   over each other on a long Checks list); the left column scrolls instead. */
+.tabPanel > .panel {
+  flex-shrink: 0;
+}
+
+/* BF-196 item 2: picker rows run to several lines, so they take the field corner, not the pill
+   corner of one-line controls; a long product name keeps to two lines (full name in `title`). */
+.furnItem {
+  border-radius: var(--tv-radius-field);
+}
+
+.furnClamp {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}

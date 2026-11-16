@@ -2,6 +2,7 @@ import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, type Page, type Route, test } from '@playwright/test';
+import { applyPlanCommand, createBlankPlan } from '@tatva/design';
 
 // BF-140 walk (DS-059 with the beginner words) in a real browser against a stubbed API (page.route;
 // no real server, no SMS), on a laptop (plan-share) and at 375 px (plan-share-phone):
@@ -18,6 +19,9 @@ const SHOTS =
   process.env.PLAN_SHARE_OUT ??
   '../../../TATVA-DOCS/32-AI-DESIGN-STUDIO/BEGINNER-FIRST-TRANSFORMATION/records/BF-140';
 const MODE_KEY = 'tatva.plans.mode.v1';
+const SHOTS_196 =
+  process.env.PLAN_REPAIRS_OUT ??
+  '../../../TATVA-DOCS/32-AI-DESIGN-STUDIO/BEGINNER-FIRST-TRANSFORMATION/records/BF-196';
 const USER = '22222222-2222-4222-8222-222222222222';
 const PROJECT = '33333333-3333-4333-8333-333333333333';
 const PLAN = '44444444-4444-4444-8444-444444444444';
@@ -305,5 +309,156 @@ test.describe('Share with my architect (BF-140)', () => {
       { timeout: 30_000 },
     );
     await other.close();
+  });
+});
+
+// BF-196 item 3: a plan shared with this member to view (viewer) or comment on (commenter), opened
+// through the account path (`/studio/plan?plan=<id>`, as "Shared with me" links it). The editor
+// says why it cannot save, offers no saving or sharing, and sends no save after an edit.
+/** The first sign-in on a browser offers to move its designs; "Not now" (or "Close") answers it. */
+async function closeMoveOffer(page: Page) {
+  const move = page.getByTestId('move-to-account');
+  await expect(move).toBeVisible({ timeout: 15_000 });
+  await move
+    .getByRole('button', { name: /^(Not now|Close)$/ })
+    .first()
+    .click();
+  await expect(move).toHaveCount(0);
+}
+
+test.describe('A shared plan opened to view or comment on (BF-196)', () => {
+  for (const role of ['viewer', 'commenter'] as const) {
+    test(`a ${role} sees the view-only line and nothing is saved`, async ({ page }, info) => {
+      test.setTimeout(120_000);
+      const scene = applyPlanCommand(createBlankPlan('Sharma home'), {
+        type: 'add_rect_room',
+        x_mm: 0,
+        y_mm: 0,
+        w_mm: 4_000,
+        h_mm: 4_000,
+        name: 'Bedroom',
+        room_type: 'bedroom',
+        source: 'user',
+      });
+      const writes: string[] = [];
+      await page.route('**/api/v1/**', async (route) => {
+        const req = route.request();
+        const path = new URL(req.url()).pathname.replace('/api/v1', '');
+        if (req.method() !== 'GET') writes.push(`${req.method()} ${path}`);
+        if (path === '/auth/web/status') return json(route, 200, { enabled: true });
+        if (path === '/me') return json(route, 200, me);
+        if (path === `/plans/${PLAN}` && req.method() === 'GET')
+          return json(route, 200, {
+            id: PLAN,
+            title: 'Sharma home',
+            current_version: 2,
+            status: 'user_edited',
+            errors: 0,
+            warnings: 0,
+            updated_at: NOW,
+            project_id: PROJECT,
+            scene,
+            findings: [],
+            ladder: [],
+            my_role: role,
+          });
+        if (path.startsWith(`/plans/${PLAN}/threads`))
+          return json(route, 200, { items: [], unread_count: 0, people: [] });
+        if (path === '/conversations')
+          return json(route, 200, {
+            data: [],
+            next_cursor: null,
+            meta: { unread_conversations: 0, new_total: null },
+          });
+        return notFound(route);
+      });
+      await page.goto(`${BASE}/healthz`);
+      await page.evaluate(([k]) => window.localStorage.setItem(k!, 'advanced'), [MODE_KEY]);
+      await page.goto(`${BASE}/studio/plan?plan=${PLAN}`, { waitUntil: 'load' });
+      const canvas = page.locator('svg[role="application"]');
+      await expect(canvas).toBeVisible({ timeout: 30_000 });
+      await closeMoveOffer(page);
+      const line = page.getByTestId('view-only-line');
+      await expect(line).toHaveText(
+        role === 'commenter'
+          ? 'You can view and comment on this plan. Only the owner can change it.'
+          : 'You can view this plan. Only the owner can change it.',
+      );
+      await expect(page.getByText('View only', { exact: true }).first()).toBeAttached();
+      await expect(page.getByRole('button', { name: 'Share', exact: true })).toHaveCount(0);
+      await expect(page.getByText('Saved to your account')).toHaveCount(0);
+      // An edit (the plan renamed) stays in this browser: no save reaches the account.
+      const name = page.getByLabel('Plan name');
+      await name.fill('Sharma home, my idea');
+      await name.press('Tab');
+      await expect(name).toHaveValue('Sharma home, my idea');
+      await page.waitForTimeout(4_000);
+      expect(writes).toEqual([]);
+      mkdirSync(SHOTS_196, { recursive: true });
+      await page.screenshot({ path: join(SHOTS_196, `after-3-${role}-${info.project.name}.png`) });
+    });
+  }
+
+  // The control: the same rename by an editor is saved to the account, so the walk above would
+  // see a save if one were sent.
+  test('an editor making the same edit saves it', async ({ page }) => {
+    test.setTimeout(120_000);
+    const scene = applyPlanCommand(createBlankPlan('Sharma home'), {
+      type: 'add_rect_room',
+      x_mm: 0,
+      y_mm: 0,
+      w_mm: 4_000,
+      h_mm: 4_000,
+      name: 'Bedroom',
+      room_type: 'bedroom',
+      source: 'user',
+    });
+    const writes: string[] = [];
+    let version = 2;
+    const detail = () => ({
+      id: PLAN,
+      title: 'Sharma home',
+      current_version: version,
+      status: 'user_edited',
+      errors: 0,
+      warnings: 0,
+      updated_at: NOW,
+      project_id: PROJECT,
+      scene,
+      findings: [],
+      ladder: [],
+      my_role: 'editor',
+    });
+    await page.route('**/api/v1/**', async (route) => {
+      const req = route.request();
+      const path = new URL(req.url()).pathname.replace('/api/v1', '');
+      if (req.method() !== 'GET') writes.push(`${req.method()} ${path}`);
+      if (path === '/auth/web/status') return json(route, 200, { enabled: true });
+      if (path === '/me') return json(route, 200, me);
+      if (path === `/plans/${PLAN}` && req.method() === 'PUT') {
+        version += 1;
+        return json(route, 200, detail());
+      }
+      if (path === `/plans/${PLAN}`) return json(route, 200, detail());
+      if (path.startsWith(`/plans/${PLAN}/threads`))
+        return json(route, 200, { items: [], unread_count: 0, people: [] });
+      if (path === '/conversations')
+        return json(route, 200, {
+          data: [],
+          next_cursor: null,
+          meta: { unread_conversations: 0, new_total: null },
+        });
+      return notFound(route);
+    });
+    await page.goto(`${BASE}/healthz`);
+    await page.evaluate(([k]) => window.localStorage.setItem(k!, 'advanced'), [MODE_KEY]);
+    await page.goto(`${BASE}/studio/plan?plan=${PLAN}`, { waitUntil: 'load' });
+    await expect(page.locator('svg[role="application"]')).toBeVisible({ timeout: 30_000 });
+    await closeMoveOffer(page);
+    await expect(page.getByTestId('view-only-line')).toHaveCount(0);
+    const name = page.getByLabel('Plan name');
+    await name.fill('Sharma home, my idea');
+    await name.press('Tab');
+    await expect.poll(() => writes, { timeout: 15_000 }).toContain(`PUT /plans/${PLAN}`);
   });
 });

@@ -107,13 +107,17 @@ test.describe('Plot and site walk (DS-018)', () => {
   test('3 and 4: a brief refused against the buildable area, then generated inside it', async ({
     page,
   }) => {
+    test.setTimeout(90_000);
     mkdirSync(SHOTS, { recursive: true });
     await page.goto(`${BASE}/studio/plan`, { waitUntil: 'load' });
     await page
       .getByRole('button', { name: /Generate/ })
       .first()
       .click();
-    await page.getByRole('button', { name: 'Independent house' }).click();
+    // BF-196 item 5: the brief now opens on "Describe your home" (DS-044); Next goes to Home.
+    await expect(page.getByRole('heading', { name: 'Describe your home' })).toBeVisible();
+    await next(page);
+    await page.getByRole('button', { name: 'Independent house', exact: true }).click();
     await page.getByRole('button', { name: /Set up plot shape, roads and rules/ }).click();
     await page.getByLabel('Plot width (along the road side)').fill('9 m');
     await page.getByLabel('Plot depth').fill('9 m');
@@ -127,20 +131,23 @@ test.describe('Plot and site walk (DS-018)', () => {
     await page.getByLabel('Side setback').fill('1.5 m');
     await next(page);
     await page.getByRole('button', { name: 'Use this plot' }).click();
-    await expect(page.getByText(/Sizes pre-filled from the buildable area/)).toBeVisible();
-    for (let i = 0; i < 4; i++) await next(page);
+    // The Home step now says at once that the rooms do not fit the buildable area.
     await expect(page.getByText(/this plot allows about/)).toBeVisible();
     await shot(page, '3-brief-refused');
     // 4. A larger plot: generation fits inside the buildable rectangle.
-    for (let i = 0; i < 4; i++) await page.getByRole('button', { name: 'Back' }).click();
     await page.getByRole('button', { name: /Edit plot shape, roads and rules/ }).click();
     await page.getByLabel('Plot width (along the road side)').fill('12 m');
     await page.getByLabel('Plot depth').fill('18 m');
     for (let i = 0; i < 4; i++) await next(page);
     await page.getByRole('button', { name: 'Use this plot' }).click();
-    for (let i = 0; i < 4; i++) await next(page);
-    await page.getByRole('button', { name: 'Generate 3 layouts' }).click();
-    await expect(page.getByRole('button', { name: 'Open this layout' })).toBeEnabled();
+    await expect(page.getByText(/Sizes pre-filled from the buildable area/)).toBeVisible();
+    await expect(page.getByText(/this plot allows about/)).toHaveCount(0);
+    // Home, then Floors, Rooms, People and Preferences to Review.
+    for (let i = 0; i < 5; i++) await next(page);
+    await page.getByRole('button', { name: /^Generate (3 )?layouts$/ }).click();
+    await expect(page.getByRole('button', { name: 'Open this layout' }).first()).toBeEnabled({
+      timeout: 30_000,
+    });
     await shot(page, '4-generated-in-envelope');
   });
 });

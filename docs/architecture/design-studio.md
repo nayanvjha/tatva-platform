@@ -849,7 +849,8 @@ buildArchitectPack (pure apart from the PDF writer; never reads the DOM; BF-140 
    |     design (BF-050) or the plan's facts, rooms with sizes, BF-120 checks with sources and
    |     basis badges, BF-193 Vastu, the architect line
    |-- summaryPdf (pack/summary-pdf.ts): A4, pdf-lib 1.17.1, IBM Plex Sans TTF via fontkit 1.1.1,
-   |     Helvetica when the fonts fail; "?" for a character the font cannot draw
+   |     Noto Sans Devanagari TTF for runs of Hindi letters (BF-196), Helvetica when the fonts
+   |     fail; "?" for a character no embedded font can draw
    |-- planSvg + rasterize (canvas, passed in) per floor with walls; planDxf per floor
    |-- the plan file; the server sheets when passed in (packSheets, DS-063 routes, owner only)
    v
@@ -870,6 +871,8 @@ zipStore (pack/zip.ts): stored entries, CRC-32, UTF-8 names, safe paths only
 **No money (SD-12, D-BF-1604).** No cost figure, rate or total appears; the budget line of the requirements is left out; quantities stay in the BOQ export. Tested on every text file and the summary PDF.
 
 **Server sheets (D-BF-1602).** `useAccountSaving` now returns `sheets` (a `SheetsAccount` with `memberSheetsClient`, the DS-063 client the card was waiting for) when the member is signed in and the design is linked to the account. The export dialog's `DrawingSheetsCard` gets it in Simple and Advanced; signed out, the card keeps its signed-out words. The pack asks for A4 sheets of the last saved version with every schedule, shows the card's stage words, reads the file from its short-lived link and deletes it from Tatva. If anything fails (switch off, render failed, removed, the link cannot be read from the page) the pack is made without the sheets and says "Drawing sheets were not added. Use Print drawing sheets."
+
+**Hindi (BF-196, D-BF-1962, D-BF-1963).** Each summary line is split into runs (`scriptRuns`): Devanagari letters are drawn in Noto Sans Devanagari 400 or 500 (OFL 1.1, from `@fontsource/noto-sans-devanagari` 5.2.8, unpacked from WOFF to TTF by `scripts/pack-fonts.mjs`; files and OFL text in `apps/web/public/fonts/pack/`), the rest in Plex. fontkit shapes the Hindi (joined letters, the reph, the i vowel sign) once `pack/fontkit-shim.ts` gives it the small generator helper its build expects. The Noto fonts are embedded only when the summary has Devanagari; if they cannot load or shape, Hindi prints "?" as before.
 
 **Event.** `plan_pack_downloaded` (client, contracts 0.98.0: `level_count`, `has_sheets`, `file_count`). The web has no `plan_*` event client yet, so it is not sent; `packEventProps` builds the props and a test parses them with the contract.
 
