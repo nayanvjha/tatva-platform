@@ -1,5 +1,5 @@
 import { Facing, PlanDisplayUnits, PlanId, VastuRuleId } from './plan';
-import { PLAN_EDIT_MAX_TOOL_CALLS, PlanSide, PlanToolCall } from './plan-ai';
+import { PLAN_EDIT_MAX_TOOL_CALLS, PlanRuleId, PlanSide, PlanToolCall } from './plan-ai';
 import {
   Quote,
   RequirementField,
@@ -306,6 +306,61 @@ export const InterpretResult = z.discriminatedUnion('kind', [
     .strict(),
 ]);
 export type InterpretResult = z.infer<typeof InterpretResult>;
+
+// ---------------------------------------------------------------------------------------------
+// BF-110 (contracts 0.94.0, D-BF-1100, REVIEW): the stateless interpret route
+// `POST /api/v1/plans/interpret`. The browser sends the person's words, the design context (never
+// raw geometry) and what the words are for; the API answers in the same `InterpretResult` shape
+// the rule-based reader returns, with who answered and, when the rule-based reader answered in
+// place of a model, why. Every switch is off (MVP-D-003): the route answers with the rule-based
+// reader and `fallback: 'switch_off'` everywhere today.
+
+/** Longest text the interpret route reads (an engineering limit, not a product figure). */
+export const PLAN_INTERPRET_TEXT_MAX = 1_000;
+
+/** What the words are for: describing the home, changing the design, or asking why. */
+export const PlanInterpretPurpose = z.enum(['brief', 'edit', 'explain']);
+export type PlanInterpretPurpose = z.infer<typeof PlanInterpretPurpose>;
+
+/** Why the rule-based reader answered in place of a model (absent when a model answered). */
+export const PlanInterpretFallback = z.enum([
+  'switch_off',
+  'consent_required',
+  'limit_reached',
+  'timeout',
+  'error',
+]);
+export type PlanInterpretFallback = z.infer<typeof PlanInterpretFallback>;
+
+/** `POST /api/v1/plans/interpret` body. The person's id comes from the session only. */
+export const PlanInterpretRequest = z
+  .object({
+    text: z.string().trim().min(1).max(PLAN_INTERPRET_TEXT_MAX),
+    purpose: PlanInterpretPurpose,
+    context: DesignContext,
+    /** `explain` only: the rule ids being asked about (from the checks on screen). */
+    rule_ids: z.array(PlanRuleId).max(6).optional(),
+  })
+  .strict();
+export type PlanInterpretRequest = z.infer<typeof PlanInterpretRequest>;
+
+/** `POST /api/v1/plans/interpret` answer: `reader` always equals `result.reader`. */
+export const PlanInterpretResponse = z
+  .object({
+    result: InterpretResult,
+    reader: InterpretReader,
+    fallback: PlanInterpretFallback.optional(),
+  })
+  .strict()
+  .refine((r) => r.reader === r.result.reader, {
+    message: 'reader must match result.reader',
+    path: ['reader'],
+  })
+  .refine((r) => r.reader === 'rule' || r.fallback === undefined, {
+    message: 'a model answer has no fallback',
+    path: ['fallback'],
+  });
+export type PlanInterpretResponse = z.infer<typeof PlanInterpretResponse>;
 
 /**
  * BF-020 (contracts 0.74.0, D-BF-0200, REVIEW): one turn of the beginner conversation. `from` says
