@@ -1,6 +1,7 @@
 'use client';
 
 import type { InterpretReader, InterpretResult, PlanConversationTurn } from '@tatva/contracts';
+import { FURNITURE_COPY, FURNITURE_SUGGESTIONS } from '@tatva/design';
 import { Info } from 'lucide-react';
 import { type ReactNode, type Ref, useEffect, useRef } from 'react';
 import { HONESTY_LABELS } from '../honesty';
@@ -182,13 +183,19 @@ function TatvaBody({
           ) : null}
         </>
       );
-    case 'not_understood':
+    case 'not_understood': {
+      // BF-091: furniture words with a piece the reader does not know get their own sentence.
+      const furniture =
+        r.suggestions.length === FURNITURE_SUGGESTIONS.length &&
+        r.suggestions.every((s, i) => s === FURNITURE_SUGGESTIONS[i]);
       return (
         <>
-          <p className={styles.body}>{C['not_understood.title']}</p>
+          <p className={styles.body}>
+            {furniture ? FURNITURE_COPY.not_understood : C['not_understood.title']}
+          </p>
           {r.suggestions.length ? (
             <>
-              <p className={styles.body}>{C['not_understood.body']}</p>
+              {furniture ? null : <p className={styles.body}>{C['not_understood.body']}</p>}
               <ul className={styles.chips}>
                 {r.suggestions.slice(0, 3).map((s) => (
                   <li key={s}>
@@ -217,6 +224,7 @@ function TatvaBody({
           ) : null}
         </>
       );
+    }
     case 'refusal':
       return <p className={styles.body}>{r.message}</p>;
     case 'commands':

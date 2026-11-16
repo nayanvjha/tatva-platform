@@ -302,6 +302,67 @@ describe('Studio output hooks (DS-042, D-DS-201)', () => {
     ).toEqual([{ path: '$.tool_calls[0].args.to.x_mm', rule: 'coordinate' }]);
   });
 
+  it('plan_edit (BF-091): the six furniture tools pass with the same rules', () => {
+    const hook = OUTPUT_HOOKS.plan_edit!;
+    const said = { user_text: 'add two side tables to bedroom 2 and furnish the living room' };
+    const tools = [
+      {
+        name: 'place_furniture',
+        args: {
+          item: 'side_table',
+          room: { name: 'Bedroom 2' },
+          count: { value: 2, quote: 'two side tables' },
+        },
+      },
+      { name: 'move_furniture', args: { piece: { category: 'sofa' }, to: { against: 'west' } } },
+      { name: 'rotate_furniture', args: { piece: { id: 'f1' }, by: 90 } },
+      { name: 'remove_furniture', args: { piece: { item: 'bed_king' } } },
+      { name: 'replace_furniture', args: { piece: { category: 'bed' }, with: 'bed_single' } },
+      { name: 'furnish_room', args: { room: { type: 'living' }, style: 'standard' } },
+    ];
+    const ok = { reply: 'Here is the change.', tool_calls: tools, flags };
+    expect(hook(ok, said)).toEqual([]);
+    // A count the person did not say, a coordinate, a rotation key, a size tool and an unknown key.
+    const count = {
+      ...tools[0]!,
+      args: { ...tools[0]!.args, count: { value: 3, quote: 'three side tables' } },
+    };
+    expect(hook({ ...ok, tool_calls: [count] }, said)).toEqual([
+      { path: '$.tool_calls[0].args.count.quote', rule: 'not_quoted' },
+    ]);
+    expect(
+      hook(
+        { ...ok, tool_calls: [{ ...tools[0]!, args: { ...tools[0]!.args, rotation: 90 } }] },
+        said,
+      ),
+    ).toEqual([{ path: '$.tool_calls[0].args.rotation', rule: 'coordinate' }]);
+    expect(
+      hook(
+        {
+          ...ok,
+          tool_calls: [
+            { name: 'move_furniture', args: { piece: { id: 'f1' }, to: { x_mm: 1, y_mm: 2 } } },
+          ],
+        },
+        said,
+      )[0],
+    ).toMatchObject({ rule: 'coordinate' });
+    expect(
+      hook({ ...ok, tool_calls: [{ name: 'set_furniture_lock', args: { id: 'f1' } }] }, said),
+    ).toEqual([{ path: '$.tool_calls[0].name', rule: 'trust_tool' }]);
+    expect(
+      hook(
+        {
+          ...ok,
+          tool_calls: [
+            { name: 'place_furniture', args: { item: 'throne', room: { type: 'living' } } },
+          ],
+        },
+        said,
+      )[0],
+    ).toMatchObject({ rule: 'schema' });
+  });
+
   it('plan_explain: clean passes; a coordinate key, a measurement, a schema miss or an unknown rule is refused', () => {
     const hook = OUTPUT_HOOKS.plan_explain!;
     expect(hook(explanation, { rule_ids: ['room.min_area'] })).toEqual([]);

@@ -11,9 +11,14 @@ export const UNDO_TOAST_COPY = {
 /** D-BF-0734 (REVIEW; an estimate): long enough for a beginner to read and reach Undo. */
 export const UNDO_TOAST_MS = 8_000;
 
-/** "Changed: <summary>." with the summary's own closing full stop removed. */
+/**
+ * "Changed: <summary>." with the summary's own closing full stop removed. BF-091: a summary that
+ * already says what happened ("Added King-size bed.") is shown as it is.
+ */
 export const changedText = (summary: string) =>
-  UNDO_TOAST_COPY['toast.changed'].replace('{summary}', summary.trim().replace(/[.!?]+$/, ''));
+  /^Added /.test(summary.trim())
+    ? `${summary.trim().replace(/[.!?]+$/, '')}.`
+    : UNDO_TOAST_COPY['toast.changed'].replace('{summary}', summary.trim().replace(/[.!?]+$/, ''));
 
 /**
  * BF-073 (item 10): after each Apply, "Changed: <summary>." with Undo for eight seconds. It is a

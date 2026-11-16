@@ -63,6 +63,8 @@ export default async function PlanStudioPage({
       simple={simple}
       openPlanId={simple && open.success ? open.data : null}
       furniture={furniture}
+      // BF-100 (D-BF-1004): the read-only 3D test hook, only in the Playwright test server.
+      testHook={process.env.APP_ENV === 'test'}
     />
   );
 }

@@ -1102,3 +1102,23 @@ at merge. No existing response shape changes (D-FO-06).
   `PatchRoomFindings` and `RoomReadingFindings` (D-EC-0801 to D-EC-0806).
 - OpenAPI: 10 paths under `/rooms/photo-sets` and `/rooms/readings/{runId}`. Additive:
   `RoomAnalysis` is unchanged, so installed app builds still parse stored readings.
+
+## 0.91.0 (16 November 2026, BF-194 Vastu edits by words; reserved as 0.90.0, took 0.91.0 at merge because EC-008 used 0.90.0)
+
+- `plan-ai.ts`: `PlanToolName` gains `improve_vastu`; `PlanToolCall` gains its strict shape
+  (`scope`: `plan` or a `RoomRef`; optional `keep` lock ids, at most 20; `quote`; optional
+  `choice` 1 to 3, set by the screen) and `IMPROVE_VASTU_CHOICES_MAX` (D-BF-1940). The tool is
+  left out of the stored `plan_edit` `p2` schema until BF-110 adds its prompt row. Additive.
+  Reserved in `RESERVATIONS.md`; if another Part merges first with 0.90.0, the next free minor is
+  used at merge.
+
+## 0.92.0 (16 November 2026, BF-091 furniture by words; reserved as 0.91.0, took 0.92.0 at merge because BF-194 took 0.91.0)
+
+- `plan-ai.ts`: `PlanToolName` gains six furniture tools, `place_furniture`, `move_furniture`,
+  `rotate_furniture`, `remove_furniture`, `replace_furniture` and `furnish_room`, each with a
+  strict `PlanToolCall` shape and no coordinate key (D-BF-0911). New `PlanGenericFurnitureKey`
+  (the 30 generic keys, kept equal to `GENERIC_FURNITURE` in `@tatva/design` by a test),
+  `FurnitureRef` (id, the selected piece, an exact key or a category, optionally in a room),
+  `PlanFurnitureTarget` and `FURNITURE_COUNT_MAX` (4). The six tools are left out of the stored
+  `plan_edit` `p2` schema until BF-110 adds their prompt row. Additive. Merged together with
+  BF-194 (0.91.0) at int-11, so the closed tool list has 32 names.

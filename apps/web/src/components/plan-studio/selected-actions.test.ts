@@ -33,8 +33,10 @@ describe('actionsFor: a room (BF-061 item 3)', () => {
   const id = bedroomId(p);
   const steps = actionsFor(p, { kind: 'room', id }, 'imperial');
 
-  it('lists the room actions in order, with "Add furniture" hidden while no furniture tool exists', () => {
-    expect(hasTool('place_furniture')).toBe(false);
+  it('lists the room actions in order, with "Add furniture" hidden while the furniture switch is off', () => {
+    // BF-091: the furniture tools exist now; the card still offers "Add furniture" only with the
+    // PLAN_STUDIO_FURNITURE switch on (BF-090, D-BF-0906).
+    expect(hasTool('place_furniture')).toBe(true);
     expect(hasTool('set_room_finish')).toBe(true);
     expect(steps.map((s) => s.label)).toEqual([
       'Make bigger',
@@ -288,8 +290,8 @@ describe('actionsFor: a window (BF-061 item 5)', () => {
 });
 
 describe('actionsFor: furniture (BF-061 item 6)', () => {
-  it('is empty while no furniture command exists', () => {
-    expect(hasTool('place_furniture')).toBe(false);
+  it('is empty: changes to a piece are made by words or in Advanced (BF-091)', () => {
+    expect(hasTool('place_furniture')).toBe(true);
     expect(actionsFor(cardPlan(), { kind: 'furniture', id: 'f1' }, 'imperial')).toEqual([]);
   });
 });

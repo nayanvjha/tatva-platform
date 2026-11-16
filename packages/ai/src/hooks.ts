@@ -279,6 +279,10 @@ export const PLAN_TRUST_TOOL_NAMES: readonly string[] = [
   'set_plot',
   'set_underlay',
   'calibrate_underlay',
+  // BF-091: a piece's lock is the person's own choice in the inspector; a model never sets it,
+  // and never sizes a piece (sizes come from the engine's generic list only).
+  'set_furniture_lock',
+  'set_furniture_size',
 ];
 const TRUST_TOOL_RE = /review|verif|approv|source|calibrat|confirm|status|underlay|plot/i;
 
@@ -330,7 +334,8 @@ export function planEditIssues(
     const quotes: [string, unknown][] = [
       ['quote', args.quote],
       // BF-071: `by` (resize_room_by) and `size.width`, `size.depth` (add_room) are lengths too.
-      ...(['delta', 'size', 'height', 'by'] as const).map((k): [string, unknown] => [
+      // BF-091: `count` (place_furniture) is the person's number of pieces.
+      ...(['delta', 'size', 'height', 'by', 'count'] as const).map((k): [string, unknown] => [
         `${k}.quote`,
         (args[k] as { quote?: unknown } | undefined)?.quote,
       ]),

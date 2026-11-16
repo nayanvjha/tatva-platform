@@ -7,3 +7,4 @@ export * from './memory';
 export * from './suggest';
 export * from './refusals';
 export * from './interpret-edit';
+export * from './read-furniture';

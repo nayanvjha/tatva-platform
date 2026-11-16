@@ -1,7 +1,7 @@
 'use client';
 
 import type { PlanAssistantProposal } from '@tatva/contracts';
-import { areaText, PLAIN_RULE_WORDS, UNKNOWN_FINDING_TITLE } from '@tatva/design';
+import { areaText, GENERIC_BADGE, PLAIN_RULE_WORDS, UNKNOWN_FINDING_TITLE } from '@tatva/design';
 import { type ReactNode, useId } from 'react';
 import type { Units } from './format';
 import styles from './studio.module.css';
@@ -22,7 +22,26 @@ export const PREVIEW_COPY = {
   'preview.confirm_length': 'Yes, change the length I gave',
   'preview.apply': 'Apply',
   'common.cancel': 'Cancel',
+  // BF-194 (spec section 8): the Vastu change preview.
+  'preview.what_changes': 'What changes',
+  'preview.other_choice': 'Show the other choice',
+  'preview.choice_of': 'Choice {n} of {count}',
 } as const;
+
+/** BF-194: an `improve_vastu` change in the preview: the move in words, Vastu before and after,
+ * each changed preference, and the rooms whose floor area changes (the person's units). */
+export interface VastuPreview {
+  moves: string;
+  /** "Vastu: Mostly aligned, was Needs attention." */
+  line: string;
+  rules: string[];
+  areas: { name: string; before_mm2: number; after_mm2: number }[];
+  /** 1-based choice shown, and how many there are. */
+  choice: number;
+  count: number;
+  /** "Show the other choice", when there is another. */
+  other: (() => void) | null;
+}
 
 const P = PREVIEW_COPY;
 const LINES_MAX = 6;
@@ -65,6 +84,34 @@ export function previewSections(proposal: PlanAssistantProposal | null, units: U
 }
 
 /**
+ * BF-091 (D-BF-0918): a furniture preview's pieces, one line each ("King-size bed, 6 ft 1 in x
+ * 6 ft 9 in, against the north wall", "Could not fit: ..."), then the generic badge. Text only.
+ */
+export function FurnishPreviewList({ pieces }: { pieces: readonly string[] }) {
+  const lines = pieces.filter((l) => l !== GENERIC_BADGE);
+  const generic = pieces.includes(GENERIC_BADGE);
+  if (!lines.length && !generic) return null;
+  return (
+    <>
+      {lines.length ? (
+        <ul className={styles.list} data-testid="preview-pieces">
+          {lines.map((l) => (
+            <li key={l} className={/^Could not fit:/.test(l) ? styles.error : styles.muted}>
+              {l}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {generic ? (
+        <p className={styles.muted} data-testid="preview-generic">
+          {GENERIC_BADGE}
+        </p>
+      ) : null}
+    </>
+  );
+}
+
+/**
  * BF-073 (item 1; D-BF-0730, REVIEW): the one change preview, used by the Simple conversation, the
  * selected-thing card and the Advanced assistant panel, so every change reads the same. In order:
  * the one-line summary (and the room's size before and after), "What else moves" (the proposal's
@@ -87,6 +134,8 @@ export function ChangePreview({
   title = true,
   footer,
   testId = 'change-preview',
+  vastu = null,
+  pieces = null,
 }: {
   /** The checked proposal (null for a change to locks only). */
   proposal: PlanAssistantProposal | null;
@@ -112,6 +161,10 @@ export function ChangePreview({
   title?: boolean;
   footer?: ReactNode;
   testId?: string;
+  /** BF-194: the Vastu part of an `improve_vastu` change. */
+  vastu?: VastuPreview | null;
+  /** BF-091: a furniture change's piece lines (shown under the summary). */
+  pieces?: readonly string[] | null;
 }) {
   const id = useId();
   const s = previewSections(proposal, units);
@@ -122,10 +175,42 @@ export function ChangePreview({
   return (
     <div className={styles.selPreview} data-testid={testId}>
       {title ? <p className={styles.selTitle}>{P['preview.title']}</p> : null}
+      {vastu ? <p className={styles.selGroupLabel}>{P['preview.what_changes']}</p> : null}
       <p className={styles.selExplain} data-testid="preview-summary">
         {summary}
       </p>
-      {s.sizes.map((line) => (
+      {vastu ? (
+        <div data-testid="preview-vastu">
+          <p className={styles.selExplain} data-testid="preview-vastu-line">
+            {vastu.line}
+          </p>
+          {vastu.rules.length || vastu.areas.length ? (
+            <ul className={styles.list}>
+              {vastu.rules.map((t) => (
+                <li key={t} className={styles.muted}>
+                  {t}
+                </li>
+              ))}
+              {vastu.areas.map((a) => (
+                <li key={a.name} className={styles.muted}>
+                  {fillCopy(P['preview.summary'], {
+                    room: a.name,
+                    before: areaText(a.before_mm2, units),
+                    after: areaText(a.after_mm2, units),
+                  })}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {vastu.count > 1 ? (
+            <p className={styles.muted}>
+              {fillCopy(P['preview.choice_of'], { n: vastu.choice, count: vastu.count })}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+      {pieces?.length ? <FurnishPreviewList pieces={pieces} /> : null}
+      {(vastu ? [] : s.sizes).map((line) => (
         <p key={line} className={styles.muted}>
           {line}
         </p>
@@ -211,6 +296,11 @@ export function ChangePreview({
         <button type="button" className={styles.selAction} onClick={onCancel}>
           {P['common.cancel']}
         </button>
+        {vastu?.other ? (
+          <button type="button" className={styles.selAction} onClick={vastu.other}>
+            {P['preview.other_choice']}
+          </button>
+        ) : null}
       </div>
       {footer}
     </div>
