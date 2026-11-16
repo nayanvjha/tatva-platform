@@ -112,6 +112,9 @@ function serve(state: 'on' | 'not_set_up', over: Routes = {}) {
     return Promise.reject(new Error(`unexpected ${key}`));
   });
 }
+const dividerAt = () =>
+  (screen.getByRole('adjustable').props as { accessibilityValue: { now: number } })
+    .accessibilityValue.now;
 const calls = (method: string, prefix: string) =>
   mockRequest.mock.calls.filter(
     ([p, o]) => (o?.method ?? 'GET') === method && p.startsWith(prefix),
@@ -232,14 +235,37 @@ describe('EC-R-06 and EC-R-07 generating and results (EC-009)', () => {
     expect(screen.getByRole('button', { name: 'Kept in your designs' })).toBeTruthy();
   });
 
-  it('compare shows the person’s own photo, then the design again', async () => {
+  it('before and after: the buttons show the photo or the design, and the divider is adjustable', async () => {
     serve('on', { [`GET /rooms/redesigns/${RUN}`]: () => Promise.resolve(redesign()) });
     show(<RoomRedesign runId={RUN} />);
     await flush();
-    await press('Compare with your photo');
-    expect(screen.getByLabelText('Your photo')).toBeTruthy();
-    await press('Show the design');
-    expect(screen.queryByLabelText('Your photo')).toBeNull();
+    expect(screen.getByText('Before')).toBeTruthy();
+    expect(screen.getByText('After')).toBeTruthy();
+    expect(screen.getByRole('adjustable', { name: 'Before and after divider' })).toBeTruthy();
+    expect(dividerAt()).toBe(50);
+    await press('Show before');
+    expect(dividerAt()).toBe(0);
+    await press('Show after');
+    expect(dividerAt()).toBe(100);
+    await act(async () => {
+      fireEvent(screen.getByRole('adjustable'), 'accessibilityAction', {
+        nativeEvent: { actionName: 'decrement' },
+      });
+      await Promise.resolve();
+    });
+    expect(dividerAt()).toBe(90);
+  });
+
+  it('after keeping a design, "See all versions" opens the project timeline', async () => {
+    const { router } = jest.requireMock<{ router: { push: jest.Mock } }>('expo-router');
+    serve('on', {
+      [`GET /rooms/redesigns/${RUN}`]: () =>
+        Promise.resolve(redesign({ saved_file_id: OUT[0]!, saved_at: '2026-11-16T06:02:00.000Z' })),
+    });
+    show(<RoomRedesign runId={RUN} />);
+    await flush();
+    await press('See all versions');
+    expect(router.push).toHaveBeenCalledWith(`/ai/versions/${PROJECT}`);
   });
 
   it('"Change one part" sends the part and the words, keeping the earlier choices', async () => {

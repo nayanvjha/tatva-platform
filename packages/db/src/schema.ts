@@ -1623,6 +1623,11 @@ export const designProjects = pgTable('design_projects', {
   createdAt: tstz('created_at').notNull().defaultNow(),
   updatedAt: tstz('updated_at').notNull().defaultNow(),
   deletedAt: tstz('deleted_at'),
+  /** EC-011 (0047): the redesign version the person is working on. */
+  currentRedesignVersionId: uuid('current_redesign_version_id').references(
+    (): AnyPgColumn => redesignVersions.id,
+    { onDelete: 'set null' },
+  ),
 });
 
 /** One saved scene graph with the server's validation report (migration 0026). */
@@ -1676,6 +1681,7 @@ export const M24_ROOM_PHOTO_TABLES = [
 
 /** EC-009 (0046): AI room redesigns tied to a design project and version. */
 export const M25_ROOM_REDESIGN_TABLES = ['room_redesigns'] as const;
+export const M26_REDESIGN_VERSION_TABLES = ['redesign_versions'] as const;
 
 export const ALL_TABLES = [
   ...M1_TABLES,
@@ -1710,6 +1716,7 @@ export const ALL_TABLES = [
   ...M23_INSPIRATION_TABLES,
   ...M24_ROOM_PHOTO_TABLES,
   ...M25_ROOM_REDESIGN_TABLES,
+  ...M26_REDESIGN_VERSION_TABLES,
 ] as const;
 
 // ---------------------------------------------------------------------------------------------
@@ -2399,4 +2406,31 @@ export const roomRedesigns = pgTable('room_redesigns', {
   savedFileId: uuid('saved_file_id').references(() => files.id, { onDelete: 'set null' }),
   savedAt: tstz('saved_at'),
   createdAt: tstz('created_at').notNull().defaultNow(),
+});
+
+/** EC-011 (0047): one image in a design project's redesign timeline; never overwritten. */
+export const redesignVersions = pgTable('redesign_versions', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  projectId: uuid('project_id')
+    .notNull()
+    .references(() => designProjects.id, { onDelete: 'cascade' }),
+  userId: uuid('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  number: integer('number').notNull(),
+  kind: text('kind').notNull(),
+  fileId: uuid('file_id')
+    .notNull()
+    .references(() => files.id, { onDelete: 'cascade' }),
+  originalFileId: uuid('original_file_id')
+    .notNull()
+    .references(() => files.id, { onDelete: 'cascade' }),
+  madeWithAi: boolean('made_with_ai').notNull(),
+  runId: uuid('run_id').references(() => aiRuns.id, { onDelete: 'set null' }),
+  sourceVersionId: uuid('source_version_id').references((): AnyPgColumn => redesignVersions.id, {
+    onDelete: 'set null',
+  }),
+  note: text('note'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  noteUpdatedAt: tstz('note_updated_at'),
 });
