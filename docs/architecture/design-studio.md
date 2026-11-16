@@ -749,6 +749,22 @@ Interpreter (apps/web/src/lib/plan-interpreter.ts)
 
 **Labels.** Driven only by `reader`: `rule` shows "Understood by Tatva's rule-based reader (not AI)", `model` shows "Suggested by Tatva AI. Check before applying" (`HONESTY_LABELS.model`, now also the assistant panel's and describe step's model note). A local answer is forced to `reader: 'rule'`, so it can never show the model label. The fallback line has no "AI" word (D-BF-1102).
 
+## 2.8t Comparing options in 3D (BF-102)
+
+Behind the same switches as the option cards (`PLAN_STUDIO_SIMPLE=on`); nothing leaves the browser and nothing is stored until "Choose".
+
+**Entry.** The compare view (`options/CompareView.tsx`, BF-050) shows "See both in 3D". With two designs it opens at once; with three the person first picks two under "Compare in 3D: choose two options" (a third pick replaces the first). `options/Compare3D.tsx` replaces the compare panel until "Back to compare". The sides are named by their design letter ("Option A", "Option C"; D-BF-1024), each with its one-line strength from `optionStrengths`.
+
+**Layout (D-BF-1020).** From 768 px (48rem) wide: two `View3D` views side by side, each built from that option's own `PlanScene` (its ground floor; a note says so on a multi-floor home), each with its own BF-100 preset group so the person sees which presets that option has. A preset pressed on either side applies to both. Below 768 px: one view and a two-button toggle ("Option A", "Option B", `aria-pressed`); the view is rebuilt from the other scene and keeps the turn, the tilt and the preset. "Choose Option A" and "Choose Option B" run BF-050's existing choose path.
+
+**Linked camera (D-BF-1021, D-BF-1022).** `View3D` gains optional `camera` and `onCameraChange`. A turn, tilt or zoom by the person (drag, pinch, wheel, the move buttons, arrow keys, reset) reports `{ yaw, pitch, zoom }`, where `zoom` is the distance as a share of that plan's own size; the other view takes the same yaw and pitch and its own plan's distance, around its own centre. A preset is not shared as a camera (each side applies its own preset) and clears the shared turn. Where a walker stands is never shared: in the walk-type presets (Front, rooms, Walk) only the look is shared, and a step reports nothing.
+
+**Selection off (D-BF-1023).** No `onSelectRoom` is passed: a tap on a floor does nothing. Room names and sizes come from BF-100's label layer in the person's units.
+
+**Memory and failures.** Only the two compared scenes are built; leaving compare unmounts both views, which dispose their renderers, geometry and materials (`View3D`'s own clean-up; the unit test counts the `dispose` calls). When the browser will not create a second WebGL context (`View3D`'s new `onFail`), the toggle layout is used and the page says "Showing one option at a time on this device." A lost context shows "Try 3D again" on that side only. An option whose 3D cannot be built shows "This option could not be shown in 3D. You can still compare it in 2D." "Building both homes in 3D" shows after one second (the phone's single view keeps "Building your home in 3D").
+
+**Test hook.** The BF-100 hook gains `view(name)`: each compare view registers as "A", "B" (its design letter) and `window.__plan3d.view(name).camera()` reads that view; the top-level `camera()` is the newest view's. Still only when `APP_ENV=test`, frozen, removed on close.
+
 ## 2.8 Switches
 
 | Switch | Where | Default |
