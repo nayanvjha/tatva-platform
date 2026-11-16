@@ -304,6 +304,34 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
   await tx`UPDATE plan_threads SET created_by = NULL WHERE created_by = ${userId}`;
   await tx`UPDATE plan_threads SET resolved_by = NULL WHERE resolved_by = ${userId}`;
   await tx`DELETE FROM plan_comment_reads WHERE user_id = ${userId}`;
+  // BF-141 / DS-054 and DS-055 (D-DS rows, REVIEW; retention wording [COUNSEL]): as the owner,
+  // reviews, visits, measurements and approvals of their plans cascade with the plans below, and
+  // the wall photos taken on those visits are marked deleted for J-15 first. As a reviewer or a
+  // visitor on someone else's plan, the record stays for that owner with the name replaced by
+  // "Former Tatva professional" and no link to the person; their comments keep their text as part
+  // of the owner's review record, with no author. Approvals keep their times with no person named.
+  // The wall photos a visitor took are their own files and are marked deleted with their other files
+  // below; the measured lengths stay in the owner's record.
+  await tx`
+    UPDATE files SET deleted_at = coalesce(deleted_at, now())
+     WHERE id IN (SELECT ph.file_id FROM site_measurement_photos ph
+                    JOIN site_measurements m ON m.id = ph.measurement_id
+                    JOIN site_visits v ON v.id = m.visit_id
+                    JOIN home_plans p ON p.id = v.plan_id
+                   WHERE p.owner_user_id = ${userId})`;
+  await tx`
+    UPDATE plan_reviews SET reviewer_user_id = NULL, reviewer_name_snapshot = 'Former Tatva professional',
+                            registration_body = NULL, registration_no_snapshot = NULL,
+                            registration_checked_at = NULL
+     WHERE reviewer_user_id = ${userId}`;
+  await tx`UPDATE plan_review_comments SET author_user_id = NULL WHERE author_user_id = ${userId}`;
+  await tx`
+    UPDATE site_visits SET visitor_user_id = NULL, visitor_name_snapshot = 'Former Tatva professional'
+     WHERE visitor_user_id = ${userId}`;
+  await tx`
+    UPDATE execution_approvals SET reviewer_user_id = NULL, reviewer_name_snapshot = 'Former Tatva professional'
+     WHERE reviewer_user_id = ${userId}`;
+  await tx`UPDATE execution_approvals SET withdrawn_by = NULL WHERE withdrawn_by = ${userId}`;
   // Plan Studio (PS-1, D-PS-15): the person's home plans go whole, versions cascading.
   await tx`DELETE FROM home_plans WHERE owner_user_id = ${userId}`;
   // BF-081 / DS-009: then the person's home projects (plans point at them with RESTRICT).

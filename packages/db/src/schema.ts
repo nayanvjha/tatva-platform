@@ -623,6 +623,8 @@ export const filePurpose = pgEnum('file_purpose', [
   'library_asset',
   // 0043 (DS-063): plan drawing sheets made by J-39, server-only, deleted after delivery (D-DS-252).
   'plan_export',
+  // 0058 (BF-141 / DS-055): wall photos from a site visit, private to the owner and the visitor.
+  'site_photo',
 ]);
 export const fileVisibility = pgEnum('file_visibility', ['public', 'private']);
 export const scanStatus = pgEnum('scan_status', ['pending', 'clean', 'blocked']);
@@ -1591,6 +1593,15 @@ export const M27_PLAN_SHARING_TABLES = [
   'plan_comments',
   'plan_comment_reads',
 ] as const;
+/** 0057 plan reviews and 0058 site visits and approvals (BF-141 / DS-054, DS-055); declared at the end. */
+export const M29_PLAN_REVIEW_TABLES = [
+  'plan_reviews',
+  'plan_review_comments',
+  'site_visits',
+  'site_measurements',
+  'site_measurement_photos',
+  'execution_approvals',
+] as const;
 /** 0031 content library (Track C Part 3, D-TC-38); the tables are declared at the end of this file. */
 export const M14_LIBRARY_TABLES = [
   'content_sources',
@@ -1749,6 +1760,7 @@ export const ALL_TABLES = [
   ...M27_CATALOGUE_TABLES,
   ...M28_PLAN_ROOM_LINK_TABLES,
   ...M27_PLAN_SHARING_TABLES,
+  ...M29_PLAN_REVIEW_TABLES,
 ] as const;
 
 // ---------------------------------------------------------------------------------------------
@@ -2766,4 +2778,136 @@ export const planRoomLinks = pgTable('plan_room_links', {
   base: jsonb('base').notNull(),
   createdAt: tstz('created_at').notNull().defaultNow(),
   updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
+/** BF-141 / DS-054 (0057): a professional review of one plan version; written by the review service only. */
+export const planReviews = pgTable('plan_reviews', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  planId: uuid('plan_id')
+    .notNull()
+    .references(() => homePlans.id, { onDelete: 'cascade' }),
+  version: integer('version').notNull(),
+  ownerUserId: uuid('owner_user_id')
+    .notNull()
+    .references(() => users.id),
+  reviewerUserId: uuid('reviewer_user_id').references(() => users.id, { onDelete: 'set null' }),
+  reviewerProfessionalId: uuid('reviewer_professional_id').references(() => professionals.id, {
+    onDelete: 'set null',
+  }),
+  status: text('status').notNull().default('requested'),
+  scope: text('scope').array().notNull(),
+  requestNote: text('request_note'),
+  reviewerNameSnapshot: text('reviewer_name_snapshot').notNull(),
+  registrationBody: text('registration_body'),
+  registrationNoSnapshot: text('registration_no_snapshot'),
+  registrationCheckedAt: tstz('registration_checked_at'),
+  geometryFingerprint: text('geometry_fingerprint').notNull(),
+  outcome: text('outcome'),
+  summary: text('summary'),
+  declineReason: text('decline_reason'),
+  requestedAt: tstz('requested_at').notNull().defaultNow(),
+  respondedAt: tstz('responded_at'),
+  submittedAt: tstz('submitted_at'),
+  withdrawnAt: tstz('withdrawn_at'),
+  removedByOwnerAt: tstz('removed_by_owner_at'),
+  requestExpiresAt: tstz('request_expires_at').notNull(),
+  reviewExpiresAt: tstz('review_expires_at'),
+});
+
+/** BF-141 / DS-054 (0057): a reviewer's comment pinned to a finding key, an element or a point. */
+export const planReviewComments = pgTable('plan_review_comments', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  reviewId: uuid('review_id')
+    .notNull()
+    .references(() => planReviews.id, { onDelete: 'cascade' }),
+  authorUserId: uuid('author_user_id').references(() => users.id, { onDelete: 'set null' }),
+  findingKey: text('finding_key'),
+  elementId: text('element_id'),
+  levelId: text('level_id'),
+  xMm: integer('x_mm'),
+  yMm: integer('y_mm'),
+  body: text('body').notNull(),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+  deletedAt: tstz('deleted_at'),
+});
+
+/** BF-141 / DS-055 (0058): a site visit for one plan version. */
+export const siteVisits = pgTable('site_visits', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  planId: uuid('plan_id')
+    .notNull()
+    .references(() => homePlans.id, { onDelete: 'cascade' }),
+  version: integer('version').notNull(),
+  ownerUserId: uuid('owner_user_id')
+    .notNull()
+    .references(() => users.id),
+  visitorUserId: uuid('visitor_user_id').references(() => users.id, { onDelete: 'set null' }),
+  visitorProfessionalId: uuid('visitor_professional_id').references(() => professionals.id, {
+    onDelete: 'set null',
+  }),
+  reviewId: uuid('review_id').references(() => planReviews.id, { onDelete: 'set null' }),
+  visitorNameSnapshot: text('visitor_name_snapshot').notNull(),
+  requestNote: text('request_note'),
+  status: text('status').notNull().default('requested'),
+  requestedAt: tstz('requested_at').notNull().defaultNow(),
+  startedAt: tstz('started_at'),
+  submittedAt: tstz('submitted_at'),
+  withdrawnAt: tstz('withdrawn_at'),
+  expiresAt: tstz('expires_at').notNull(),
+  resultVersion: integer('result_version'),
+  toleranceMm: integer('tolerance_mm'),
+});
+
+/** BF-141 / DS-055 (0058): one measured length on a visit. */
+export const siteMeasurements = pgTable('site_measurements', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  visitId: uuid('visit_id')
+    .notNull()
+    .references(() => siteVisits.id, { onDelete: 'cascade' }),
+  elementKind: text('element_kind').notNull().default('wall'),
+  elementId: text('element_id').notNull(),
+  drawnMm: integer('drawn_mm').notNull(),
+  measuredMm: integer('measured_mm').notNull(),
+  note: text('note'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+});
+
+/** BF-141 / DS-055 (0058): the photos of a measurement (`site_photo` files). */
+export const siteMeasurementPhotos = pgTable(
+  'site_measurement_photos',
+  {
+    measurementId: uuid('measurement_id')
+      .notNull()
+      .references(() => siteMeasurements.id, { onDelete: 'cascade' }),
+    fileId: uuid('file_id')
+      .notNull()
+      .references(() => files.id, { onDelete: 'cascade' }),
+  },
+  (t) => [primaryKey({ columns: [t.measurementId, t.fileId] })],
+);
+
+/** BF-141 / DS-055 (0058): two-party execution approval of one exact version. */
+export const executionApprovals = pgTable('execution_approvals', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  planId: uuid('plan_id')
+    .notNull()
+    .references(() => homePlans.id, { onDelete: 'cascade' }),
+  version: integer('version').notNull(),
+  ownerUserId: uuid('owner_user_id')
+    .notNull()
+    .references(() => users.id),
+  ownerNameSnapshot: text('owner_name_snapshot').notNull(),
+  ownerApprovedAt: tstz('owner_approved_at'),
+  reviewerUserId: uuid('reviewer_user_id').references(() => users.id, { onDelete: 'set null' }),
+  reviewerReviewId: uuid('reviewer_review_id').references(() => planReviews.id, {
+    onDelete: 'set null',
+  }),
+  reviewerNameSnapshot: text('reviewer_name_snapshot').notNull(),
+  reviewerApprovedAt: tstz('reviewer_approved_at'),
+  wordingVersion: text('wording_version').notNull(),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  completedAt: tstz('completed_at'),
+  withdrawnAt: tstz('withdrawn_at'),
+  withdrawnBy: uuid('withdrawn_by').references(() => users.id, { onDelete: 'set null' }),
 });

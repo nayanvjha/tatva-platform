@@ -71,6 +71,6 @@ import { RoomLinksService } from './room-links.service';
     PlanCommentsService,
     PlanSendService,
   ],
-  exports: [PlanAiService, PlanBriefService, PlanAssistantService],
+  exports: [PlanAiService, PlanBriefService, PlanAssistantService, PlansService],
 })
 export class PlansModule {}

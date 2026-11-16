@@ -259,6 +259,50 @@ async function seedEverything(): Promise<void> {
                    (${thread!.id}, ${other}, 'Agreed', ARRAY[${erased}]::uuid[])`;
   await sql`INSERT INTO plan_comment_reads (plan_id, user_id, last_read_at)
             VALUES (${otherPlan!.id}, ${erased}, now())`;
+  // BF-141 (0057, 0058): the person as a reviewer and site visitor on another member's plan (a
+  // review with a comment, a visit with a measured wall and a photo, an approval they withdrew), and
+  // as an owner whose own plan has a review, a visit and an approval by someone else.
+  const otherProUser = await user('+919800000034', 'Meera Rao');
+  const reviewerPro = await professional(otherProUser, 'meera-rao-bf141', 'Meera Rao');
+  const review = async (planId: string, owner: string, reviewer: string, pro: string) => {
+    const [r] = await sql<{ id: string }[]>`
+      INSERT INTO plan_reviews (plan_id, version, owner_user_id, reviewer_user_id, reviewer_professional_id,
+                                status, scope, reviewer_name_snapshot, registration_body, registration_no_snapshot,
+                                registration_checked_at, geometry_fingerprint, outcome, summary, submitted_at,
+                                request_expires_at)
+      VALUES (${planId}, 1, ${owner}, ${reviewer}, ${pro}, 'submitted', ARRAY['layout']::text[], 'Asha Rao',
+              'coa', 'CA/2010/1', now(), 'g1-x', 'no_concerns', 'Looks fine', now(), now() + interval '14 days')
+      RETURNING id`;
+    return r!.id;
+  };
+  const asReviewer = await review(otherPlan!.id, other, erased, myPro);
+  await sql`INSERT INTO plan_review_comments (review_id, author_user_id, finding_key, body)
+            VALUES (${asReviewer}, ${erased}, 'PL-DOOR-01||o1', 'Widen this door')`;
+  const [visitAsVisitor] = await sql<{ id: string }[]>`
+    INSERT INTO site_visits (plan_id, version, owner_user_id, visitor_user_id, visitor_professional_id,
+                             review_id, visitor_name_snapshot, expires_at)
+    VALUES (${otherPlan!.id}, 1, ${other}, ${erased}, ${myPro}, ${asReviewer}, 'Asha Rao', now() + interval '30 days')
+    RETURNING id`;
+  const [measured] = await sql<{ id: string }[]>`
+    INSERT INTO site_measurements (visit_id, element_id, drawn_mm, measured_mm)
+    VALUES (${visitAsVisitor!.id}, 'w1', 4000, 4010) RETURNING id`;
+  const [photo] = await sql<{ id: string }[]>`
+    INSERT INTO files (owner_user_id, purpose, storage_key, mime, size_bytes)
+    VALUES (${erased}, 'site_photo', ${`incoming/${randomUUID()}`}, 'image/jpeg', 10) RETURNING id`;
+  await sql`INSERT INTO site_measurement_photos (measurement_id, file_id) VALUES (${measured!.id}, ${photo!.id})`;
+  await sql`INSERT INTO execution_approvals (plan_id, version, owner_user_id, owner_name_snapshot, reviewer_user_id,
+                                             reviewer_review_id, reviewer_name_snapshot, wording_version,
+                                             withdrawn_at, withdrawn_by)
+            VALUES (${otherPlan!.id}, 1, ${other}, 'Neha Jain', ${erased}, ${asReviewer}, 'Asha Rao', 'draft',
+                    now(), ${erased})`;
+  const onMine = await review(plan!.id, erased, otherProUser, reviewerPro);
+  await sql`INSERT INTO site_visits (plan_id, version, owner_user_id, visitor_user_id, visitor_professional_id,
+                                     review_id, visitor_name_snapshot, expires_at)
+            VALUES (${plan!.id}, 1, ${erased}, ${otherProUser}, ${reviewerPro}, ${onMine}, 'Meera Rao',
+                    now() + interval '30 days')`;
+  await sql`INSERT INTO execution_approvals (plan_id, version, owner_user_id, owner_name_snapshot, reviewer_user_id,
+                                             reviewer_review_id, reviewer_name_snapshot, wording_version)
+            VALUES (${plan!.id}, 1, ${erased}, 'Asha Rao', ${otherProUser}, ${onMine}, 'Meera Rao', 'draft')`;
   const [aiRun] = await sql<{ id: string }[]>`
     INSERT INTO ai_runs (user_id, capability, prompt_version, input_hash, consent_version, data_left_india)
     VALUES (${erased}, 'design_brief', 'v1', ${hex64()}, 'v1', false) RETURNING id`;
@@ -327,7 +371,29 @@ describe('the deletion diff (D-TC-111)', () => {
       { purpose: 'cover', deleted: true },
       { purpose: 'message', deleted: false },
       { purpose: 'plan_export', deleted: true },
+      // BF-141: a wall photo the person took on another member's site visit goes with their files;
+      // the measured length stays in that owner's record.
+      { purpose: 'site_photo', deleted: true },
     ]);
+    // BF-141: their review and visit on another member's plan stay, with no name and no link.
+    expect(
+      await sql`SELECT reviewer_user_id, reviewer_name_snapshot, registration_no_snapshot FROM plan_reviews
+                 WHERE owner_user_id = ${other}`,
+    ).toEqual([
+      {
+        reviewer_user_id: null,
+        reviewer_name_snapshot: 'Former Tatva professional',
+        registration_no_snapshot: null,
+      },
+    ]);
+    expect(
+      await sql`SELECT visitor_user_id, visitor_name_snapshot FROM site_visits WHERE owner_user_id = ${other}`,
+    ).toEqual([{ visitor_user_id: null, visitor_name_snapshot: 'Former Tatva professional' }]);
+    // Their own plan's review, visit and approval went with the plan.
+    expect(await sql`SELECT 1 FROM plan_reviews WHERE owner_user_id = ${erased}`).toEqual([]);
+    expect(await sql`SELECT 1 FROM execution_approvals WHERE owner_user_id = ${erased}`).toEqual(
+      [],
+    );
     // BF-140 / DS-060: their comment keeps its place in the thread with no text and no author.
     expect(
       await sql`SELECT body, author_user_id, deleted_at IS NOT NULL AS removed, mentions FROM plan_comments

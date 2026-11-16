@@ -97,6 +97,8 @@ describe('migrations', () => {
       '0053',
       '0054',
       '0055',
+      '0057',
+      '0058',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
@@ -162,7 +164,10 @@ describe('seeds', () => {
     // BF-092 adds `features.plan_catalogue` and `limits.catalogue_import` (seed 044, DS-032).
     // BF-140 adds `limits.plan_shares` (seed 045, DS-059; its `limits.rate` key merges into an existing
     // key) and `limits.plan_comments` (seed 046, DS-060).
-    expect(settingsCount?.n).toBe(89);
+    // BF-141 adds `features.plan_review`, `plan_review.eligibility`, `limits.plan_review` (seed 048,
+    // DS-054) and `features.plan_site_visit`, `features.plan_execution_approval`,
+    // `plan_site_visit.eligibility`, `limits.plan_site_visit` (seed 049, DS-055).
+    expect(settingsCount?.n).toBe(96);
     expect(noticeCount?.n).toBe(3);
     const [categories] = await temp.sql<{ active: number; total: number }[]>`
       SELECT count(*) FILTER (WHERE status = 'active')::int AS active, count(*)::int AS total FROM categories`;
@@ -3774,5 +3779,110 @@ describe('0052 to 0054 plan sharing, comments and the plan card (BF-140, DS-059 
       /messages_plan_ck/,
     );
     await msg('Sent a plan: Home', card);
+  });
+});
+
+describe('0057 and 0058 plan reviews, site visits and execution approval (BF-141, DS-054, DS-055)', () => {
+  let owner: string;
+  let proUser: string;
+  let pro: string;
+  let plan: string;
+  beforeAll(async () => {
+    const [u] = await temp.sql<{ id: string }[]>`
+      INSERT INTO users (phone) VALUES ('+919038141401') RETURNING id`;
+    owner = u!.id;
+    const [pu] = await temp.sql<{ id: string }[]>`
+      INSERT INTO users (phone) VALUES ('+919038141402') RETURNING id`;
+    proUser = pu!.id;
+    const [cat] = await temp.sql<{ id: string }[]>`SELECT id FROM categories LIMIT 1`;
+    const [p] = await temp.sql<{ id: string }[]>`
+      INSERT INTO professionals (user_id, slug, display_name, primary_category_id)
+      VALUES (${proUser}, 'bf141-pro', 'Meera Rao', ${cat!.id}) RETURNING id`;
+    pro = p!.id;
+    const [hp] = await temp.sql<{ id: string }[]>`
+      INSERT INTO home_plans (owner_user_id, title, current_version) VALUES (${owner}, 'Home', 1)
+      RETURNING id`;
+    plan = hp!.id;
+    await temp.sql`INSERT INTO home_plan_versions (plan_id, version, scene, findings, errors, warnings, status, created_by)
+                   VALUES (${plan}, 1, '{}'::jsonb, '[]'::jsonb, 0, 0, 'user_edited', ${owner})`;
+  });
+
+  const review = (o: {
+    status?: string;
+    outcome?: string | null;
+    reviewer?: string;
+    version?: number;
+  }) =>
+    temp.sql<{ id: string }[]>`
+      INSERT INTO plan_reviews (plan_id, version, owner_user_id, reviewer_user_id, reviewer_professional_id,
+                                status, scope, reviewer_name_snapshot, geometry_fingerprint, outcome,
+                                summary, submitted_at, request_expires_at)
+      VALUES (${plan}, ${o.version ?? 1}, ${owner}, ${o.reviewer ?? proUser}, ${pro}, ${o.status ?? 'requested'},
+              ARRAY['layout']::text[], 'Meera Rao', 'g1-x', ${o.outcome ?? null},
+              ${o.outcome ? 'Fine' : null}, CASE WHEN ${!!o.outcome} THEN now() END, now() + interval '14 days')
+      RETURNING id`;
+
+  it('checks review states, one open request per professional and version, and no self review (0057)', async () => {
+    await expect(review({ version: 2 })).rejects.toThrow(/plan_reviews_version_fk/);
+    await expect(review({ reviewer: owner })).rejects.toThrow(/plan_reviews_not_self_ck/);
+    await expect(review({ status: 'submitted' })).rejects.toThrow(/plan_reviews_submitted_ck/);
+    await expect(review({ outcome: 'no_concerns' })).rejects.toThrow(/plan_reviews_submitted_ck/);
+    const [r] = await review({});
+    await expect(review({})).rejects.toThrow(/plan_reviews_open_uq/);
+    const comment = (key: string | null, el: string | null, x: number | null) =>
+      temp.sql`INSERT INTO plan_review_comments (review_id, author_user_id, finding_key, element_id, x_mm, y_mm, body)
+               VALUES (${r!.id}, ${proUser}, ${key}, ${el}, ${x}, ${x}, 'Check this')`;
+    await expect(comment('k', 'w1', null)).rejects.toThrow(/plan_review_comments_anchor_ck/);
+    await expect(comment(null, null, null)).rejects.toThrow(/plan_review_comments_anchor_ck/);
+    await comment('PL-DOOR-01||o1', null, null);
+    await comment(null, null, 100);
+    await temp.sql`UPDATE plan_reviews SET status = 'withdrawn', withdrawn_at = now() WHERE id = ${r!.id}`;
+    await review({ status: 'submitted', outcome: 'minor_concerns' });
+  });
+
+  it('checks visits, measurements and the two-party approval (0058)', async () => {
+    const [v] = await temp.sql<{ id: string }[]>`
+      INSERT INTO site_visits (plan_id, version, owner_user_id, visitor_user_id, visitor_professional_id,
+                               visitor_name_snapshot, expires_at)
+      VALUES (${plan}, 1, ${owner}, ${proUser}, ${pro}, 'Meera Rao', now() + interval '30 days') RETURNING id`;
+    await expect(
+      temp.sql`UPDATE site_visits SET status = 'submitted', submitted_at = now() WHERE id = ${v!.id}`,
+    ).rejects.toThrow(/site_visits_submitted_ck/);
+    await expect(
+      temp.sql`INSERT INTO site_measurements (visit_id, element_id, drawn_mm, measured_mm)
+               VALUES (${v!.id}, 'w1', 4000, 0)`,
+    ).rejects.toThrow(/site_measurements_measured_ck/);
+    await temp.sql`INSERT INTO site_measurements (visit_id, element_id, drawn_mm, measured_mm)
+                   VALUES (${v!.id}, 'w1', 4000, 4010)`;
+    const approval = (reviewer: string) =>
+      temp.sql<{ id: string }[]>`
+        INSERT INTO execution_approvals (plan_id, version, owner_user_id, owner_name_snapshot,
+                                         reviewer_user_id, reviewer_name_snapshot, wording_version)
+        VALUES (${plan}, 1, ${owner}, 'Asha', ${reviewer}, 'Meera Rao', 'draft') RETURNING id`;
+    await expect(approval(owner)).rejects.toThrow(/execution_approvals_two_people_ck/);
+    const [a] = await approval(proUser);
+    await expect(
+      temp.sql`UPDATE execution_approvals SET owner_approved_at = now(), completed_at = now() WHERE id = ${a!.id}`,
+    ).rejects.toThrow(/execution_approvals_complete_ck/);
+    await expect(approval(proUser)).rejects.toThrow(/execution_approvals_open_uq/);
+    const [purpose] = await temp.sql<{ ok: boolean }[]>`
+      SELECT 'site_photo' = ANY (enum_range(NULL::file_purpose)::text[]) AS ok`;
+    expect(purpose!.ok).toBe(true);
+  });
+
+  it('gives staff read only and the worker no insert on the new tables', async () => {
+    const grants = await temp.sql<
+      { grantee: string; table_name: string; privilege_type: string }[]
+    >`
+      SELECT grantee, table_name, privilege_type FROM information_schema.role_table_grants
+       WHERE table_name IN ('plan_reviews', 'plan_review_comments', 'site_visits', 'site_measurements',
+                            'site_measurement_photos', 'execution_approvals')
+         AND grantee IN ('tatva_admin', 'tatva_worker')`;
+    expect(
+      grants.filter((g) => g.grantee === 'tatva_admin').every((g) => g.privilege_type === 'SELECT'),
+    ).toBe(true);
+    expect(grants.some((g) => g.grantee === 'tatva_worker' && g.privilege_type === 'INSERT')).toBe(
+      false,
+    );
   });
 });
