@@ -3808,7 +3808,8 @@
   margin: 0;
 }
 
-.estimateBudget .boqRadio {
+.estimateBudget .boqRadio,
+.estimate button {
   min-height: var(--tv-target-min);
 }
 

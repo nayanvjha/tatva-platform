@@ -149,7 +149,7 @@ test.describe('Honest estimate view (BF-130)', () => {
       'Your budget choice: Not chosen yet. Your choice, used later for estimates.',
     );
     await budget.getByRole('button', { name: 'Change' }).click();
-    await budget.getByRole('radio', { name: 'Balanced' }).check();
+    await budget.getByRole('radio', { name: 'Balanced' }).click();
     await expect(budget.locator('p')).toHaveText(
       'Your budget choice: Balanced. Your choice, used later for estimates.',
     );
