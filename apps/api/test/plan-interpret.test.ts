@@ -1,6 +1,6 @@
 import { FAKE_PLAN_EDIT_REPLY, fakePlanBriefDraft, PLAN_EDIT_REQUEST_MARKER } from '@tatva/ai';
 import {
-  InterpretResult,
+  type InterpretResult,
   PlanInterpretRequest,
   PlanInterpretResponse,
   type PlanEditStep,
