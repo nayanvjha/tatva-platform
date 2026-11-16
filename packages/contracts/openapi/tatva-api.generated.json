@@ -120,6 +120,8 @@
                   "PROJECT_ARCHIVED",
                   "DESIGN_SCENE_NEWER",
                   "DESIGN_OVERRIDE_NOT_ALLOWED",
+                  "ROOM_NOT_PROJECTABLE",
+                  "ROOM_ALREADY_LINKED",
                   "DESIGN_BRIEF_CONFLICT",
                   "DESIGN_ASSISTANT_STALE",
                   "BOARD_NOT_FOUND",
@@ -206,6 +208,14 @@
                   "CATALOGUE_IMPORT_INVALID",
                   "FINISH_SLUG_TAKEN",
                   "FINISH_MAP_LICENCE_REFUSED",
+                  "PLAN_SHARE_NOT_FOUND",
+                  "PLAN_MEMBER_EXISTS",
+                  "PLAN_INVITE_OWN_NUMBER",
+                  "PLAN_SHARE_LIMIT_REACHED",
+                  "PLAN_COMMENT_LIMIT_REACHED",
+                  "PLAN_COMMENT_EDIT_CLOSED",
+                  "PLAN_MENTION_NOT_ALLOWED",
+                  "PLAN_SEND_TARGET_INVALID",
                   "RATE_CARD_INVALID",
                   "RATE_CARD_STATE",
                   "PLAN_ESTIMATE_NO_CARD",
@@ -7223,7 +7233,8 @@
                         "brief",
                         "ai_image",
                         "document",
-                        "project_event"
+                        "project_event",
+                        "plan"
                       ]
                     },
                     "sender_is_me": {
@@ -7544,7 +7555,8 @@
                                 "brief",
                                 "ai_image",
                                 "document",
-                                "project_event"
+                                "project_event",
+                                "plan"
                               ]
                             },
                             "sender_is_me": {
@@ -8263,7 +8275,8 @@
                         "brief",
                         "ai_image",
                         "document",
-                        "project_event"
+                        "project_event",
+                        "plan"
                       ]
                     },
                     "sender_is_me": {
@@ -8578,7 +8591,8 @@
                   "brief",
                   "ai_image",
                   "document",
-                  "project_event"
+                  "project_event",
+                  "plan"
                 ]
               },
               "sender_is_me": {
@@ -8917,7 +8931,8 @@
                       "brief",
                       "ai_image",
                       "document",
-                      "project_event"
+                      "project_event",
+                      "plan"
                     ]
                   },
                   "sender_is_me": {
@@ -9068,7 +9083,8 @@
                   "brief",
                   "ai_image",
                   "document",
-                  "project_event"
+                  "project_event",
+                  "plan"
                 ]
               },
               "sender": {
@@ -9888,6 +9904,72 @@
                   "professional_name"
                 ],
                 "additionalProperties": false
+              },
+              "plan": {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "plan"
+                    ]
+                  },
+                  "plan_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "share_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  },
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "rooms_count": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "carpet_area_m2": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "minimum": 0
+                  },
+                  "status": {
+                    "type": "string",
+                    "maxLength": 40
+                  },
+                  "shared": {
+                    "type": "boolean"
+                  },
+                  "current_version": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 1
+                  }
+                },
+                "required": [
+                  "type",
+                  "plan_id",
+                  "share_id",
+                  "title",
+                  "version",
+                  "rooms_count",
+                  "carpet_area_m2",
+                  "status",
+                  "shared",
+                  "current_version"
+                ],
+                "additionalProperties": false
               }
             },
             "required": [
@@ -9930,7 +10012,8 @@
               "brief",
               "ai_image",
               "document",
-              "project_event"
+              "project_event",
+              "plan"
             ]
           },
           "sender": {
@@ -10750,6 +10833,72 @@
               "professional_name"
             ],
             "additionalProperties": false
+          },
+          "plan": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "plan"
+                ]
+              },
+              "plan_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "share_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "version": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "rooms_count": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "carpet_area_m2": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "status": {
+                "type": "string",
+                "maxLength": 40
+              },
+              "shared": {
+                "type": "boolean"
+              },
+              "current_version": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 1
+              }
+            },
+            "required": [
+              "type",
+              "plan_id",
+              "share_id",
+              "title",
+              "version",
+              "rooms_count",
+              "carpet_area_m2",
+              "status",
+              "shared",
+              "current_version"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [
@@ -10790,7 +10939,8 @@
                     "brief",
                     "ai_image",
                     "document",
-                    "project_event"
+                    "project_event",
+                    "plan"
                   ]
                 },
                 "sender": {
@@ -11608,6 +11758,72 @@
                     "kind",
                     "title",
                     "professional_name"
+                  ],
+                  "additionalProperties": false
+                },
+                "plan": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "plan"
+                      ]
+                    },
+                    "plan_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "share_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "title": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80
+                    },
+                    "version": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "rooms_count": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "carpet_area_m2": {
+                      "type": [
+                        "number",
+                        "null"
+                      ],
+                      "minimum": 0
+                    },
+                    "status": {
+                      "type": "string",
+                      "maxLength": 40
+                    },
+                    "shared": {
+                      "type": "boolean"
+                    },
+                    "current_version": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "minimum": 1
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "plan_id",
+                    "share_id",
+                    "title",
+                    "version",
+                    "rooms_count",
+                    "carpet_area_m2",
+                    "status",
+                    "shared",
+                    "current_version"
                   ],
                   "additionalProperties": false
                 }
@@ -19764,7 +19980,8 @@
                         "portfolio_image",
                         "board",
                         "ai_output",
-                        "library_design"
+                        "library_design",
+                        "plan_comment"
                       ]
                     },
                     "target_id": {
@@ -20525,6 +20742,46 @@
                   "licence_id",
                   "file_id",
                   "status"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "plan_comment"
+                    ]
+                  },
+                  "comment_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "plan_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "body": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "removed": {
+                    "type": "boolean"
+                  },
+                  "held": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "type",
+                  "comment_id",
+                  "plan_id",
+                  "body",
+                  "removed",
+                  "held"
                 ],
                 "additionalProperties": false
               }
@@ -28904,6 +29161,125 @@
           "validation",
           "attribution",
           "updated_at"
+        ],
+        "additionalProperties": false
+      },
+      "PlanLinkForDesign": {
+        "type": "object",
+        "properties": {
+          "link_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "plan_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "plan_title": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "room_name": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "plan_version": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "design_version": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "differences_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "differences": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "maxLength": 120
+                },
+                "message": {
+                  "type": "string",
+                  "maxLength": 400
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "size",
+                    "opening_added",
+                    "opening_removed",
+                    "opening_moved",
+                    "opening_resized",
+                    "measurement_state",
+                    "shape"
+                  ]
+                },
+                "changed_in": {
+                  "type": "string",
+                  "enum": [
+                    "plan",
+                    "room",
+                    "both"
+                  ]
+                },
+                "plan_value": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "room_value": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "key",
+                "message",
+                "kind",
+                "changed_in",
+                "plan_value",
+                "room_value"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "needs_review": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "link_id",
+          "plan_id",
+          "plan_title",
+          "room_name",
+          "plan_version",
+          "design_version",
+          "differences_count",
+          "differences",
+          "needs_review"
         ],
         "additionalProperties": false
       },
@@ -38112,7 +38488,8 @@
               "brief",
               "ai_image",
               "document",
-              "project_event"
+              "project_event",
+              "plan"
             ]
           },
           "sender": {
@@ -38930,6 +39307,72 @@
               "kind",
               "title",
               "professional_name"
+            ],
+            "additionalProperties": false
+          },
+          "plan": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "plan"
+                ]
+              },
+              "plan_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "share_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "version": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "rooms_count": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "carpet_area_m2": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "status": {
+                "type": "string",
+                "maxLength": 40
+              },
+              "shared": {
+                "type": "boolean"
+              },
+              "current_version": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 1
+              }
+            },
+            "required": [
+              "type",
+              "plan_id",
+              "share_id",
+              "title",
+              "version",
+              "rooms_count",
+              "carpet_area_m2",
+              "status",
+              "shared",
+              "current_version"
             ],
             "additionalProperties": false
           }
@@ -46823,7 +47266,8 @@
                     "type": "string",
                     "enum": [
                       "idea",
-                      "studio_design"
+                      "studio_design",
+                      "studio_plan"
                     ]
                   }
                 },
@@ -48329,7 +48773,8 @@
                       "portfolio_image",
                       "board",
                       "ai_output",
-                      "library_design"
+                      "library_design",
+                      "plan_comment"
                     ]
                   },
                   "target_id": {
@@ -58320,7 +58765,8 @@
                 "portfolio_image",
                 "board",
                 "ai_output",
-                "library_design"
+                "library_design",
+                "plan_comment"
               ]
             },
             "required": false,
@@ -65158,6 +65604,105 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/DesignVersionList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Design off, or not the caller's project (DESIGN_PROJECT_NOT_FOUND)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/design/projects/{id}/plan-link": {
+      "get": {
+        "operationId": "getDesignPlanLink",
+        "summary": "The home plan this room was opened from, with differences since the last review (EC-012, DS-037)",
+        "tags": [
+          "Design"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The link; 404 NOT_FOUND when the room has no plan",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanLinkForDesign"
                 }
               }
             }
