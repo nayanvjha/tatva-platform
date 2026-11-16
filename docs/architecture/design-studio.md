@@ -820,6 +820,15 @@ staff CSV --> POST /admin/studio/catalogue/import (dry run, then all or nothing)
 
 **No money test.** `estimate-view.test.ts` and `estimate-view.test.tsx` scan the engine file, the component file, the view's strings and every rendered text node with `MONEY_RE` (rebuilt from `packages/ai/src/hooks.ts`, which neither package depends on) plus the rupee sign, "Rs" and a digit, "INR", "lakh", "crore" and "per sq". Decisions D-BF-1300 to D-BF-1305.
 
+## 2.8z Gurugram plot rules (BF-197)
+
+SD-03 was decided as option A (Gurugram first, 16 Nov 2026). `CITY_RULE_SETS` now ships one set, `in-hr-gurugram-hbc-2017` ("Haryana Building Code 2017 (Gurugram)"), in `packages/design/src/plan/site-rules/gurugram-hbc-2017.ts`: 24 `VERIFIED` statutory rows read on 16 Nov 2026 in the Haryana Building Code 2017 consolidated with amendments up to 13.08.2026 (TCP Haryana). They give ground coverage, FAR and height for five plot area slabs up to 1000 m², front and rear setbacks for four slabs, and four dwelling units per plot, for residential plots outside core areas (Code 6.3(3)(i)(a)). The table and its sources are in `docs/plan-rules.md`.
+
+- **How a plan uses it.** Plot setup offers the set as a radio choice (no typed setbacks); the site stores `{ kind: 'city', id, version }` and `resolveSiteRules` matches rows by plot area, as for the national set. Typed "Gurugram" or "Gurgaon" sets `city_rule_set_id` through the alias table, and the rules card names the set.
+- **What is not checked.** Side setbacks (no row: a resolver note and a Not checked item), a floor count, core area plots, stilt and basement permissions, and purchasable FAR (D-BF-1973, D-BF-1976).
+- **Rooms.** Room minimums stay Code 7.4 (the state rows); for a Gurugram plot the card says it is the state code that applies there (D-BF-1975).
+- **Version.** `SITE_RULES_VERSION` stays `site-rules-2026.11-v1` (D-BF-1974).
+
 ## 2.8 Switches
 
 | Switch | Where | Default |
