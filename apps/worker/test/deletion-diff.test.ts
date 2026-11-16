@@ -227,8 +227,12 @@ async function seedEverything(): Promise<void> {
     RETURNING id`;
   await sql`INSERT INTO plan_exports (plan_id, version, requested_by_user_id, status, stage, file_id)
             VALUES (${plan!.id}, 1, ${erased}, 'ready', 'ready', ${sheets!.id})`;
-  await sql`INSERT INTO ai_runs (user_id, capability, prompt_version, input_hash, consent_version, data_left_india)
-            VALUES (${erased}, 'design_brief', 'v1', ${hex64()}, 'v1', false)`;
+  const [aiRun] = await sql<{ id: string }[]>`
+    INSERT INTO ai_runs (user_id, capability, prompt_version, input_hash, consent_version, data_left_india)
+    VALUES (${erased}, 'design_brief', 'v1', ${hex64()}, 'v1', false) RETURNING id`;
+  // EC-009 (0046): a redesign goes with its project (and its run) by cascade.
+  await sql`INSERT INTO room_redesigns (run_id, user_id, project_id, base_version, source_file_id, request)
+            VALUES (${aiRun!.id}, ${erased}, ${project!.id}, 0, ${sheets!.id}, '{}'::jsonb)`;
   await sql`INSERT INTO ai_usage (user_id, capability, period_start) VALUES (${erased}, 'design_brief', current_date)`;
 
   await sql`INSERT INTO leads (kind, name, phone, email, message, consent_notice_id, converted_user_id)

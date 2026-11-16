@@ -1676,6 +1676,9 @@ export const M24_ROOM_PHOTO_TABLES = [
   'room_findings',
 ] as const;
 
+/** EC-009 (0046): AI room redesigns tied to a design project and version. */
+export const M25_ROOM_REDESIGN_TABLES = ['room_redesigns'] as const;
+
 export const ALL_TABLES = [
   ...M1_TABLES,
   ...M2_AUTH_TABLES,
@@ -1709,6 +1712,7 @@ export const ALL_TABLES = [
   ...M26_HOME_PROJECT_TABLES,
   ...M23_INSPIRATION_TABLES,
   ...M24_ROOM_PHOTO_TABLES,
+  ...M25_ROOM_REDESIGN_TABLES,
 ] as const;
 
 // ---------------------------------------------------------------------------------------------
@@ -2403,4 +2407,26 @@ export const roomFindings = pgTable('room_findings', {
   provenance: jsonb('provenance').notNull(),
   createdAt: tstz('created_at').notNull().defaultNow(),
   updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
+/** One AI room redesign run, its design project and version, and the kept variation (0046, D-EC-0901). */
+export const roomRedesigns = pgTable('room_redesigns', {
+  runId: uuid('run_id')
+    .primaryKey()
+    .references(() => aiRuns.id, { onDelete: 'cascade' }),
+  userId: uuid('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  projectId: uuid('project_id')
+    .notNull()
+    .references(() => designProjects.id, { onDelete: 'cascade' }),
+  baseVersion: integer('base_version').notNull(),
+  setId: uuid('set_id').references(() => roomPhotoSets.id, { onDelete: 'set null' }),
+  sourceFileId: uuid('source_file_id')
+    .notNull()
+    .references(() => files.id, { onDelete: 'cascade' }),
+  request: jsonb('request').notNull(),
+  savedFileId: uuid('saved_file_id').references(() => files.id, { onDelete: 'set null' }),
+  savedAt: tstz('saved_at'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
 });

@@ -308,7 +308,7 @@ export const InterpretResult = z.discriminatedUnion('kind', [
 export type InterpretResult = z.infer<typeof InterpretResult>;
 
 // ---------------------------------------------------------------------------------------------
-// BF-110 (contracts 0.94.0, D-BF-1100, REVIEW): the stateless interpret route
+// BF-110 (contracts 0.95.0, D-BF-1100, REVIEW): the stateless interpret route
 // `POST /api/v1/plans/interpret`. The browser sends the person's words, the design context (never
 // raw geometry) and what the words are for; the API answers in the same `InterpretResult` shape
 // the rule-based reader returns, with who answered and, when the rule-based reader answered in

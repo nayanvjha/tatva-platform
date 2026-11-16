@@ -168,7 +168,7 @@ export const SwitchRole = z.object({ role: UserRole }).strict();
 export type SwitchRole = z.infer<typeof SwitchRole>;
 
 /**
- * DS-008 (0.93.0, SD-01 option B, D-DS rows in the decision log): member sign-in on the web for
+ * DS-008 (0.94.0, SD-01 option B, D-DS rows in the decision log): member sign-in on the web for
  * the Plan Studio only. The browser holds the session in an httpOnly cookie, never in script.
  * Every state-changing request made with that cookie sends the CSRF cookie's value back in the
  * `x-tatva-csrf` header (double submit) from an allowed origin.

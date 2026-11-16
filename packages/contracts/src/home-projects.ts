@@ -5,7 +5,7 @@ import { z } from './zod';
 const isoInstant = z.iso.datetime({ offset: false });
 
 /**
- * BF-081 running DS-009 (0.93.0): home projects, the member's list above plans. "Home project" is
+ * BF-081 running DS-009 (0.94.0): home projects, the member's list above plans. "Home project" is
  * its own word, separate from the room designer's `design_projects` and professionals' portfolio
  * projects. Every route is owner-only, behind `features.plan_studio`, and accepts the web session.
  */
