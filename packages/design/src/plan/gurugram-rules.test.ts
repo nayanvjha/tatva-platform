@@ -62,7 +62,7 @@ describe('Gurugram rows: provenance', () => {
       });
       expect(r.applies_to.use).toBe('residential_plotted');
       expect(r.notes).toMatch(/zoning plan/);
-      expect(r.notes).not.toMatch(/—/);
+      expect(r.notes).not.toContain(String.fromCharCode(0x2014));
     }
     expect(GURUGRAM_RULE_SET).toMatchObject({
       kind: 'city',
