@@ -122,6 +122,7 @@ export function SimpleWorkspace({
   onReplacePlan,
   onNewDesign,
   extraMenuEntries = [],
+  onShare,
   selectedLabel = null,
   before,
   notices,
@@ -212,6 +213,8 @@ export function SimpleWorkspace({
   onNewDesign: () => void;
   /** BF-080's entries, between "Rename" and "Start a new design". */
   extraMenuEntries?: readonly ProjectMenuEntry[];
+  /** BF-140: "Share" in the top bar (and the phone menu) when sharing works here. */
+  onShare?: () => void;
   /** Live regions and skip links, before the top bar. */
   before?: ReactNode;
   /** Storage notices, under the top bar. */
@@ -477,6 +480,7 @@ export function SimpleWorkspace({
           disabled: plan.walls.length === 0,
         },
         { id: 'as-list', label: WS_COPY['plan.as_list'], onSelect: onReadList },
+        ...(onShare ? [{ id: 'share', label: TOP_COPY['top.share'], onSelect: onShare }] : []),
         ...menuEntries,
         { id: 'advanced', label: MODE_LABEL.advanced, onSelect: () => setPhoneNote(true) },
       ]
@@ -507,6 +511,7 @@ export function SimpleWorkspace({
         onModeChange={onModeChange}
         modeSwitchRef={modeSwitchRef}
         compactMenu={compactMenu}
+        {...(onShare ? { onShare } : {})}
       />
       <div className={styles.wsNotices}>{notices}</div>
       <div

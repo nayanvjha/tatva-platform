@@ -65,6 +65,10 @@ export function useAccountSaving(input: {
   menuEntries: ProjectMenuEntry[];
   notices: ReactNode;
   dialogs: ReactNode;
+  /** BF-140: the plan's id in the account while signed in and linked, else null (browser only). */
+  accountPlanId: string | null;
+  /** BF-140: "Save to my account" (sign in first when needed). */
+  startSave: () => void;
 } {
   const flag = useAccountFlag();
   const { planId, simple, doc, locks, requirements, savedOnDevice, onReplaceScene } = input;
@@ -169,7 +173,15 @@ export function useAccountSaving(input: {
   }, [member.kind]);
 
   if (!flag.enabled || member.kind === 'unavailable' || member.kind === 'loading')
-    return { active: false, saveText: null, menuEntries: [], notices: null, dialogs: null };
+    return {
+      active: false,
+      saveText: null,
+      menuEntries: [],
+      notices: null,
+      dialogs: null,
+      accountPlanId: null,
+      startSave,
+    };
 
   const offer = showAccountOffer({
     simple,
@@ -312,5 +324,7 @@ export function useAccountSaving(input: {
     menuEntries,
     notices,
     dialogs,
+    accountPlanId: link && me ? link.moved_to : null,
+    startSave,
   };
 }

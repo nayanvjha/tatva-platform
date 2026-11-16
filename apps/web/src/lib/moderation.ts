@@ -26,6 +26,7 @@ export const TARGET_WORD: Record<QueueReport['target_type'], string> = {
   board: 'Board',
   ai_output: 'AI output',
   library_design: 'Library design',
+  plan_comment: 'Plan comment',
 };
 
 /** The thing a hide removes, for "Hide this message?". */
@@ -37,6 +38,7 @@ export const TARGET_NOUN: Record<QueueReport['target_type'], string> = {
   board: 'board',
   ai_output: 'AI output',
   library_design: 'library design',
+  plan_comment: 'plan comment',
 };
 
 export const REASON_WORD: Record<QueueReport['reason'], string> = {
