@@ -93,6 +93,9 @@ describe('migrations', () => {
       '0049',
       '0050',
       '0051',
+      '0052',
+      '0053',
+      '0054',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
@@ -156,7 +159,9 @@ describe('seeds', () => {
     // BF-081 adds `features.web_member_signin` (seed 042, DS-008) and `limits.home_projects`
     // (seed 043, DS-009); seed 042's `limits.rate` key merges into an existing key.
     // BF-092 adds `features.plan_catalogue` and `limits.catalogue_import` (seed 044, DS-032).
-    expect(settingsCount?.n).toBe(87);
+    // BF-140 adds `limits.plan_shares` (seed 045, DS-059; its `limits.rate` key merges into an existing
+    // key) and `limits.plan_comments` (seed 046, DS-060).
+    expect(settingsCount?.n).toBe(89);
     expect(noticeCount?.n).toBe(3);
     const [categories] = await temp.sql<{ active: number; total: number }[]>`
       SELECT count(*) FILTER (WHERE status = 'active')::int AS active, count(*)::int AS total FROM categories`;
@@ -1494,6 +1499,8 @@ describe('0015 and 0016 boards (MB-3)', () => {
       'document',
       // PR-1 (0040, D-PR1-04).
       'project_event',
+      // BF-140 (0054, DS-061).
+      'plan',
     ]);
     const brief = { type: 'brief', run_id: id(), version: 1, title: 'Living room brief' };
     await expect(msg('brief', null, null, id())).rejects.toThrow(/messages_brief_ck/);
@@ -3378,8 +3385,12 @@ describe('0038 trust and organisation (TC-15, D-EV-01 to D-EV-04)', () => {
     ).map((r) => r.v);
 
   it('appends library_design to the report, moderation and board item enums', async () => {
-    expect((await values('report_target')).at(-1)).toBe('library_design');
-    expect((await values('moderation_target')).at(-1)).toBe('library_design');
+    // BF-140 (0053) appends `plan_comment` after it.
+    expect((await values('report_target')).slice(-2)).toEqual(['library_design', 'plan_comment']);
+    expect((await values('moderation_target')).slice(-2)).toEqual([
+      'library_design',
+      'plan_comment',
+    ]);
     expect((await values('board_item_kind')).slice(-2)).toEqual(['post', 'library_design']);
   });
 
@@ -3670,5 +3681,97 @@ describe('DS-051 plan_brief schemas follow HomeKind (seed 038, D-DS-248)', () =>
       await temp.sql`UPDATE ai_prompts SET schema = ${JSON.stringify(PLAN_BRIEF_DRAFT_P2_JSON_SCHEMA)}::jsonb
                       WHERE capability = 'plan_brief' AND version = 'p2'`;
     }
+  });
+});
+
+describe('0052 to 0054 plan sharing, comments and the plan card (BF-140, DS-059 to DS-061)', () => {
+  let owner: string;
+  let plan: string;
+  let conversation: string;
+  const hex = 'a'.repeat(64);
+  beforeAll(async () => {
+    const [u] = await temp.sql<{ id: string }[]>`
+      INSERT INTO users (phone) VALUES ('+919038123401') RETURNING id`;
+    owner = u!.id;
+    const [p] = await temp.sql<{ id: string }[]>`
+      INSERT INTO home_plans (owner_user_id, title, current_version) VALUES (${owner}, 'Home', 1)
+      RETURNING id`;
+    plan = p!.id;
+    const [pu] = await temp.sql<{ id: string }[]>`
+      INSERT INTO users (phone) VALUES ('+919038123402') RETURNING id`;
+    const [cat] = await temp.sql<{ id: string }[]>`SELECT id FROM categories LIMIT 1`;
+    const [pro] = await temp.sql<{ id: string }[]>`
+      INSERT INTO professionals (user_id, slug, display_name, primary_category_id)
+      VALUES (${pu!.id}, 'bf140-pro', 'Asha Designs', ${cat!.id}) RETURNING id`;
+    const [c] = await temp.sql<{ id: string }[]>`
+      INSERT INTO conversations (homeowner_user_id, professional_id) VALUES (${owner}, ${pro!.id})
+      RETURNING id`;
+    conversation = c!.id;
+  });
+
+  it('keeps one shape per share kind and one live row per token (0052)', async () => {
+    const link = (hash: string | null, conv: string | null, kind = 'link') =>
+      temp.sql`INSERT INTO plan_shares (plan_id, kind, token_hash, conversation_id, created_by)
+               VALUES (${plan}, ${kind}, ${hash}, ${conv}, ${owner})`;
+    await expect(link('nothex', null)).rejects.toThrow(/plan_shares_kind_ck/);
+    await expect(link(hex, conversation)).rejects.toThrow(/plan_shares_kind_ck/);
+    await expect(link(null, null, 'conversation')).rejects.toThrow(/plan_shares_kind_ck/);
+    await link(hex, null);
+    await expect(link(hex, null)).rejects.toThrow(/plan_shares_token_uq/);
+    await link(null, conversation, 'conversation');
+  });
+
+  it('keeps one open invitation per person or number, with a hash and four digits only (0052)', async () => {
+    const invite = (
+      user: string | null,
+      hash: string | null,
+      last4: string | null,
+      role = 'viewer',
+    ) =>
+      temp.sql`INSERT INTO plan_members (plan_id, user_id, invited_phone_hash, invited_phone_last4, role, invited_by)
+               VALUES (${plan}, ${user}, ${hash}, ${last4}, ${role}, ${owner})`;
+    await expect(invite(null, null, null)).rejects.toThrow(/plan_members_who_ck/);
+    await expect(invite(null, hex, '12345')).rejects.toThrow(/plan_members_last4_ck/);
+    await expect(invite(null, hex, '1234', 'owner')).rejects.toThrow(/plan_members_role_ck/);
+    await invite(null, hex, '1234');
+    await expect(invite(null, hex, '1234')).rejects.toThrow(/plan_members_phone_uq/);
+    await temp.sql`UPDATE plan_members SET status = 'removed' WHERE invited_phone_hash = ${hex}`;
+    await invite(null, hex, '1234');
+  });
+
+  it('checks thread anchors and comment bodies (0053)', async () => {
+    const thread = (kind: string, ek: string | null, eid: string | null, x: number | null) =>
+      temp.sql<{ id: string }[]>`
+        INSERT INTO plan_threads (plan_id, made_on_version, anchor_kind, element_kind, element_id, x_mm, y_mm, created_by)
+        VALUES (${plan}, 1, ${kind}, ${ek}, ${eid}, ${x}, ${x}, ${owner}) RETURNING id`;
+    await expect(thread('element', 'door', 'w1', null)).rejects.toThrow(/plan_threads_anchor_ck/);
+    await expect(thread('point', null, null, null)).rejects.toThrow(/plan_threads_anchor_ck/);
+    await expect(thread('plan', null, null, 10)).rejects.toThrow(/plan_threads_anchor_ck/);
+    await thread('element', 'wall', 'w1', 100);
+    const [t] = await thread('plan', null, null, null);
+    const comment = (body: string | null, deleted: boolean) =>
+      temp.sql`INSERT INTO plan_comments (thread_id, author_user_id, body, deleted_at)
+               VALUES (${t!.id}, ${owner}, ${body}, CASE WHEN ${deleted} THEN now() END)`;
+    await expect(comment('', false)).rejects.toThrow(/plan_comments_body_ck/);
+    await expect(comment('x'.repeat(2001), false)).rejects.toThrow(/plan_comments_body_ck/);
+    await expect(comment('Still here', true)).rejects.toThrow(/plan_comments_removed_ck/);
+    await comment('Move the pooja room here', false);
+    await comment(null, true);
+  });
+
+  it('checks the plan card message (0054)', async () => {
+    const msg = (body: string | null, card: unknown) =>
+      temp.sql`INSERT INTO messages (conversation_id, kind, sender_user_id, body, client_msg_id, card)
+               VALUES (${conversation}, 'plan'::message_kind, ${owner}, ${body}, ${crypto.randomUUID()},
+                       ${card === null ? null : JSON.stringify(card)}::jsonb)`;
+    const card = { type: 'plan', plan_id: plan, share_id: crypto.randomUUID(), title: 'Home' };
+    await expect(msg(null, card)).rejects.toThrow(/messages_plan_ck/);
+    await expect(msg('Sent a plan', { ...card, type: 'board' })).rejects.toThrow(
+      /messages_plan_ck/,
+    );
+    await expect(msg('Sent a plan', { type: 'plan', plan_id: plan })).rejects.toThrow(
+      /messages_plan_ck/,
+    );
+    await msg('Sent a plan: Home', card);
   });
 });

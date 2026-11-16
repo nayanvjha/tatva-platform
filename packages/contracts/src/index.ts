@@ -37,6 +37,8 @@ export * from './plan-ai';
 export * from './plan-requirements';
 export * from './plan-project-file';
 export * from './plan-export';
+export * from './plan-share';
+export * from './plan-comment';
 export * from './assistant';
 export * from './community';
 export * from './library';

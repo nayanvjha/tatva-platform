@@ -11,6 +11,7 @@ import { ApiError } from '../../common/errors/api-error';
 import { DB, EXPORT_JOBS, STORAGE } from '../../infra/infra.module';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
+import { planAccess } from './plan-access';
 import { PlansService } from './plans.service';
 
 interface ExportRow {
@@ -75,13 +76,15 @@ export class PlanExportsService {
   }
 
   private async row(me: string, planId: string, exportId: string): Promise<ExportRow> {
+    // BF-140 / DS-059: sheets stay owner only, through the one permission check.
+    await planAccess(this.db, me, planId, 'owner');
     const rows = (await this.db.execute(sql`
       SELECT e.id, e.plan_id, e.version, e.kind, e.status, e.stage, e.progress_done, e.progress_total,
              e.page_count, e.byte_size, e.failure_reason,
              to_char(e.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS created_at,
              f.storage_key, e.file_id, p.title, e.options->>'paper' AS paper
         FROM plan_exports e
-        JOIN home_plans p ON p.id = e.plan_id AND p.owner_user_id = ${me} AND p.deleted_at IS NULL
+        JOIN home_plans p ON p.id = e.plan_id AND p.deleted_at IS NULL
         LEFT JOIN files f ON f.id = e.file_id AND f.deleted_at IS NULL
        WHERE e.id = ${exportId} AND e.plan_id = ${planId}`)) as unknown as ExportRow[];
     const row = rows[0];
@@ -128,11 +131,7 @@ export class PlanExportsService {
     const s = await this.setting();
     const me = actor.userId;
     const created = await this.db.transaction(async (tx) => {
-      const [plan] = (await tx.execute(sql`
-        SELECT id, current_version FROM home_plans
-         WHERE id = ${planId} AND owner_user_id = ${me} AND deleted_at IS NULL
-         FOR UPDATE`)) as unknown as { id: string; current_version: number }[];
-      if (!plan || plan.current_version < 1) throw new ApiError('NOT_FOUND');
+      const { plan } = await planAccess(tx, me, planId, 'owner', true);
       const [active] = (await tx.execute(sql`
         SELECT id FROM plan_exports
          WHERE plan_id = ${planId} AND kind = 'sheets' AND status IN ('queued', 'preparing')`)) as unknown as {

@@ -20,7 +20,7 @@ import {
   type ReportCreated,
 } from '@tatva/contracts';
 import type { Response } from 'express';
-import { Access } from '../../common/access/access.decorator';
+import { Access, WebSession } from '../../common/access/access.decorator';
 import { CurrentUser, type UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
 import { ZodPipe } from '../../common/validation/zod.pipe';
@@ -55,8 +55,10 @@ export class SafetyController {
     private readonly reports: ReportsService,
   ) {}
 
+  /** BF-140 (DS-060): the Plan Studio reports a plan comment with the web session cookie too. */
   @Post('reports')
   @Access(REPORTS)
+  @WebSession()
   async report(
     @CurrentUser() actor: UserActor,
     @Body(new ZodPipe(CreateReport)) body: CreateReport,

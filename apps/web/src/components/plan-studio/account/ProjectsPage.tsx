@@ -4,6 +4,7 @@ import { HomeProjectDetail, HomeProjectList, type HomeProjectSummary } from '@ta
 import { useCallback, useEffect, useState } from 'react';
 import { memberFetch, type MemberResult } from '@/lib/member-api';
 import styles from '../studio.module.css';
+import { SharedWithMe } from '../share/SharedWithMe';
 import { readMember, type MemberState } from './member-client';
 
 export const PROJECTS_COPY = {
@@ -315,6 +316,8 @@ export function ProjectsPage() {
           </li>
         ))}
       </ul>
+      {/* BF-140 (DS-059 item 10): plans other people shared with this member. */}
+      <SharedWithMe />
     </main>
   );
 }

@@ -643,6 +643,31 @@ export class ReportsAdminService {
           },
         };
       }
+      case 'plan_comment': {
+        // BF-140 / DS-060: the comment and its state for staff; decisions on it are DS-066.
+        const c = await one<{
+          plan_id: string;
+          body: string | null;
+          removed: boolean;
+          held: boolean;
+        }>(
+          tx,
+          sql`SELECT t.plan_id, c.body, c.deleted_at IS NOT NULL AS removed, c.hidden_at IS NOT NULL AS held
+                FROM plan_comments c JOIN plan_threads t ON t.id = c.thread_id
+               WHERE c.id = ${r.target_id}`,
+        );
+        if (!c) throw new ApiError('NOT_FOUND');
+        return {
+          target: {
+            type: 'plan_comment',
+            comment_id: r.target_id,
+            plan_id: c.plan_id,
+            body: c.body,
+            removed: c.removed,
+            held: c.held,
+          },
+        };
+      }
       case 'library_design': {
         // TC-15 (D-EV-01): what staff need to follow the takedown path; never the licence terms.
         const d = await one<{
@@ -812,9 +837,11 @@ export class ReportsAdminService {
         ).actionId;
       } else {
         if (body.action === 'hide') {
+          // BF-140: a plan comment is not hideable by staff until DS-066 (`allowedDecisions`).
+          if (r.target_type === 'plan_comment') throw new ApiError('INVALID_STATE');
           change = await this.moderation.hideTarget(
             tx,
-            r.target_type as Exclude<ReportTargetType, 'user'>,
+            r.target_type as Exclude<ReportTargetType, 'user' | 'plan_comment'>,
             r.target_id,
             body.reason_code,
           );

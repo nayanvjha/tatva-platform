@@ -1,5 +1,7 @@
 import {
   CatalogueImportLimitsSetting,
+  PlanCommentLimitsSetting,
+  PlanShareLimitsSetting,
   PlanLimitsSetting,
   PlanSheetsSetting,
   BoardExportSetting,
@@ -161,6 +163,10 @@ export const SETTING = {
   planCatalogue: { key: 'features.plan_catalogue', schema: FeatureSwitchSetting },
   /** DS-032 (seed 044, PROPOSED): staff import rows, bytes and the accepted city slugs. */
   catalogueImport: { key: 'limits.catalogue_import', schema: CatalogueImportLimitsSetting },
+  /** BF-140 / DS-059 (seed 045, PROPOSED): people and links per plan, invitations a day. */
+  planShareLimits: { key: 'limits.plan_shares', schema: PlanShareLimitsSetting },
+  /** BF-140 / DS-060 (seed 046, PROPOSED): threads per plan, comments per thread and per hour. */
+  planCommentLimits: { key: 'limits.plan_comments', schema: PlanCommentLimitsSetting },
   /** DS-019 (seed 033): generator v2 by default when no engine is asked for; off (v1). */
   planGeneratorV2: { key: 'features.plan_generator_v2', schema: FeatureSwitchSetting },
   /** DS-063 drawing sheets switch, signed URL life and sweep age (seed 036, D-DS-253). */
