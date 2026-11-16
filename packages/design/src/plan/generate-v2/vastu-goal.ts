@@ -5,7 +5,13 @@ import { ringArea } from '../offset';
 import { ELEMENT_ROOM_TYPES, VASTU_PRIORITY_WEIGHT } from '../vastu/evaluate';
 import { generationVastuMode, VASTU_COMPONENT_LABEL, VASTU_GOAL_WEIGHTS } from '../vastu/mode';
 import { resolveNorth } from '../vastu/north';
-import { activeVastuRules, canonicalVastuId, vastuRuleById } from '../vastu/rules';
+import {
+  activeVastuRules,
+  canonicalVastuId,
+  DEFAULT_VASTU_RULES,
+  vastuRuleById,
+} from '../vastu/rules';
+import { isVastuAvoidRule } from '../vastu/types';
 import type {
   VastuEngineVersion,
   VastuPriority,
@@ -28,6 +34,8 @@ import {
 import { vastuPlanLabel } from '../vastu/evaluate';
 import { VASTU_NO_DIRECTION_TEXT } from '../vastu/words';
 import { type Frame, toLocal } from './zoning';
+
+const DEFAULT_IDS = new Set(DEFAULT_VASTU_RULES.map((r) => r.id));
 
 /**
  * BF-192: Vastu as a goal in generator v2. Built once per search from the brief; absent when the
@@ -95,10 +103,14 @@ export function makeVastuGoal(
 ): VastuGoal | null {
   const mode = generationVastuMode(brief);
   if (mode === 'off') return null;
+  // BF-195 (D-BF-1957): engine v1 measures only the three default preferences (quadrants), so it
+  // leads only those rooms; the SD-13 option A rules join the goal with engine v2.
   const rules = activeVastuRules({
     vastu_mode: mode,
     vastu_preferences: brief.vastu_preferences,
-  }).filter(SEARCHABLE);
+  })
+    .filter(SEARCHABLE)
+    .filter((r) => engine === 'v2' || DEFAULT_IDS.has(r.id));
   if (!rules.length) return null;
   const north = resolveNorth(probe, { facing: frame.topFacing });
   const area = vastuArea(probe);
@@ -106,6 +118,10 @@ export function makeVastuGoal(
   const lead = new Map<string, Point>();
   if (mode === 'follow' && grid)
     for (const rule of rules) {
+      // BF-195 (D-BF-1954, D-BF-1957): an avoid rule names where a room may go, not where it
+      // belongs; only the strongly preferred placements lead, so the other option A rules count in
+      // the measure without pulling rooms away from the three main preferences.
+      if (isVastuAvoidRule(rule) || rule.priority !== 'strongly_preferred') continue;
       const types = ELEMENT_ROOM_TYPES[rule.element] ?? [];
       const cell = grid.cells[rule.direction![0]!];
       const target = toLocal(frame, polygonCentroid([...cell]));
@@ -185,11 +201,13 @@ export function measureOnGrid(goal: VastuGoal, rooms: readonly WorldRoom[]): Vas
   const rank: VastuStatus[] = ['matches', 'partly_matches', 'does_not_match'];
   for (const rule of goal.rules) {
     const types = ELEMENT_ROOM_TYPES[rule.element] ?? [];
+    // BF-195 (D-BF-1954): for an avoid rule the room that matches least decides.
+    const order = isVastuAvoidRule(rule) ? [...rank].reverse() : rank;
     let best: VastuStatus | null = null;
     for (const r of rooms) {
       if (!types.includes(r.type)) continue;
       const s = roomStatus(goal.grid, r.polys, rule.direction!);
-      if (s && (best === null || rank.indexOf(s.status) < rank.indexOf(best))) best = s.status;
+      if (s && (best === null || order.indexOf(s.status) < order.indexOf(best))) best = s.status;
     }
     if (best === null) continue;
     statuses[rule.id] = best;

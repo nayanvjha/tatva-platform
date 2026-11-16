@@ -97,6 +97,7 @@ describe('migrations', () => {
       '0053',
       '0054',
       '0055',
+      '0056',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
@@ -161,8 +162,10 @@ describe('seeds', () => {
     // (seed 043, DS-009); seed 042's `limits.rate` key merges into an existing key.
     // BF-092 adds `features.plan_catalogue` and `limits.catalogue_import` (seed 044, DS-032).
     // BF-140 adds `limits.plan_shares` (seed 045, DS-059; its `limits.rate` key merges into an existing
-    // key) and `limits.plan_comments` (seed 046, DS-060).
-    expect(settingsCount?.n).toBe(89);
+    // key) and `limits.plan_comments` (seed 046, DS-060). BF-131 adds `features.plan_estimates`,
+    // `features.plan_estimates_display`, `features.plan_quotes` and `limits.plan_quotes` (seed 047,
+    // DS-058); its `limits.rate` key merges into an existing key.
+    expect(settingsCount?.n).toBe(93);
     expect(noticeCount?.n).toBe(3);
     const [categories] = await temp.sql<{ active: number; total: number }[]>`
       SELECT count(*) FILTER (WHERE status = 'active')::int AS active, count(*)::int AS total FROM categories`;
@@ -3774,5 +3777,139 @@ describe('0052 to 0054 plan sharing, comments and the plan card (BF-140, DS-059 
       /messages_plan_ck/,
     );
     await msg('Sent a plan: Home', card);
+  });
+});
+
+describe('BF-131 / DS-058 rate cards and quote links (migration 0056, seed 047)', () => {
+  const card = async (staffId: string, title = 'TEST FIXTURE, not a rate') => {
+    const [row] = await temp.sql<{ id: string }[]>`
+      INSERT INTO rate_cards (title, source_kind, source_name, source_url, edition, city_slug,
+                              effective_date, retrieved_on, review_by, band_method, licence_note,
+                              entered_by_staff_id)
+      VALUES (${title}, 'public_works_schedule', 'Fixture schedule', 'https://example.test/s',
+              'Fixture', 'gurugram', '2026-04-01', '2026-11-16', '2027-03-31', 'Fixture method',
+              'Fixture licence note', ${staffId})
+      RETURNING id`;
+    return row!.id;
+  };
+  const addItem = (cardId: string, code: string) => temp.sql`
+    INSERT INTO rate_card_items (card_id, item_code, category, description, unit, low_paise, high_paise)
+    VALUES (${cardId}, ${code}, 'flooring', 'TEST FIXTURE', 'sq_m', 100, 200)`;
+  const staff = async (email: string) => {
+    const [row] = await temp.sql<{ id: string }[]>`
+      INSERT INTO staff (email, name, role) VALUES (${email}, 'Fixture', 'ops') RETURNING id`;
+    return row!.id;
+  };
+
+  it('publishes only by a second staff member, then freezes the card and its items', async () => {
+    const a = await staff('bf131-a@example.test');
+    const b = await staff('bf131-b@example.test');
+    const id = await card(a);
+    await addItem(id, 'FX-1');
+    await expect(
+      temp.sql`INSERT INTO rate_card_items (card_id, item_code, category, description, unit, low_paise, high_paise)
+               VALUES (${id}, 'FX-2', 'flooring', 'x', 'sq_m', 300, 200)`,
+    ).rejects.toThrow(/rate_card_items_paise_ck/);
+    await expect(addItem(id, 'FX-3')).rejects.toThrow(/rate_card_items_pick_uq/);
+    await expect(
+      temp.sql`UPDATE rate_cards SET status = 'published', published_at = now(),
+                                     published_by_staff_id = ${a} WHERE id = ${id}`,
+    ).rejects.toThrow(/rate_cards_two_person_ck/);
+    await temp.sql`UPDATE rate_cards SET status = 'published', published_at = now(),
+                                         published_by_staff_id = ${b} WHERE id = ${id}`;
+    await expect(
+      temp.sql`UPDATE rate_cards SET title = 'Changed' WHERE id = ${id}`,
+    ).rejects.toThrow(/never edited/);
+    await expect(
+      temp.sql`UPDATE rate_card_items SET high_paise = 900 WHERE card_id = ${id}`,
+    ).rejects.toThrow(/never edited/);
+    await expect(addItem(id, 'FX-9')).rejects.toThrow(/never edited/);
+    await expect(temp.sql`UPDATE rate_cards SET status = 'draft' WHERE id = ${id}`).rejects.toThrow(
+      /only be withdrawn/,
+    );
+    await temp.sql`UPDATE rate_cards SET status = 'withdrawn', withdrawn_at = now(),
+                                         withdrawn_by_staff_id = ${b} WHERE id = ${id}`;
+    await expect(
+      temp.sql`UPDATE rate_cards SET status = 'published' WHERE id = ${id}`,
+    ).rejects.toThrow(/withdrawn/);
+    // A staff member's removal still nulls their columns on a frozen card.
+    await temp.sql`DELETE FROM staff WHERE id = ${a}`;
+    const [after] = await temp.sql<{ entered_by_staff_id: string | null }[]>`
+      SELECT entered_by_staff_id FROM rate_cards WHERE id = ${id}`;
+    expect(after!.entered_by_staff_id).toBeNull();
+  });
+
+  it('keeps a quote snapshot fixed, one accepted quote per version, and acceptances append-only', async () => {
+    const [ho] = await temp.sql<{ id: string }[]>`
+      INSERT INTO users (phone) VALUES ('+919000013101') RETURNING id`;
+    const [proUser] = await temp.sql<{ id: string }[]>`
+      INSERT INTO users (phone) VALUES ('+919000013102') RETURNING id`;
+    const [cat] = await temp.sql<{ id: string }[]>`
+      INSERT INTO categories (slug, name) VALUES ('bf131-cat', 'BF-131') RETURNING id`;
+    const [pro] = await temp.sql<{ id: string }[]>`
+      INSERT INTO professionals (user_id, slug, display_name, primary_category_id)
+      VALUES (${proUser!.id}, 'bf131-pro', 'Fixture Pro', ${cat!.id}) RETURNING id`;
+    const [conv] = await temp.sql<{ id: string }[]>`
+      INSERT INTO conversations (homeowner_user_id, professional_id) VALUES (${ho!.id}, ${pro!.id})
+      RETURNING id`;
+    const [plan] = await temp.sql<{ id: string }[]>`
+      INSERT INTO home_plans (owner_user_id, title, current_version) VALUES (${ho!.id}, 'Q', 1)
+      RETURNING id`;
+    const hash = 'a'.repeat(64);
+    const link = async () => {
+      const [row] = await temp.sql<{ id: string }[]>`
+        INSERT INTO plan_quotes (plan_id, plan_version, pro_document_version, conversation_id,
+                                 professional_id, professional_name_snapshot, title_snapshot,
+                                 body_snapshot, totals_snapshot, snapshot_hash, linked_by_user_id)
+        VALUES (${plan!.id}, 1, 1, ${conv!.id}, ${pro!.id}, 'Fixture Pro', 'Quote', '{}'::jsonb,
+                '{}'::jsonb, ${hash}, ${ho!.id})
+        RETURNING id`;
+      return row!.id;
+    };
+    const q1 = await link();
+    const q2 = await link();
+    await expect(
+      temp.sql`UPDATE plan_quotes SET body_snapshot = '{"x":1}'::jsonb WHERE id = ${q1}`,
+    ).rejects.toThrow(/never edited/);
+    await expect(
+      temp.sql`UPDATE plan_quotes SET status = 'accepted' WHERE id = ${q1}`,
+    ).rejects.toThrow(/plan_quotes_accepted_ck/);
+    await temp.sql`UPDATE plan_quotes SET status = 'accepted', accepted_at = now() WHERE id = ${q1}`;
+    await expect(
+      temp.sql`UPDATE plan_quotes SET status = 'accepted', accepted_at = now() WHERE id = ${q2}`,
+    ).rejects.toThrow(/plan_quotes_accepted_uq/);
+    const [acc] = await temp.sql<{ id: string }[]>`
+      INSERT INTO plan_quote_acceptances (quote_id, action, by_user_id, wording_version, snapshot_hash)
+      VALUES (${q1}, 'accepted', ${ho!.id}, 'qa-1', ${hash}) RETURNING id`;
+    await expect(
+      temp.sql`UPDATE plan_quote_acceptances SET action = 'withdrawn' WHERE id = ${acc!.id}`,
+    ).rejects.toThrow(/append-only/);
+    // The plan's removal removes its links and their history.
+    await temp.sql`DELETE FROM home_plans WHERE id = ${plan!.id}`;
+    expect(await temp.sql`SELECT 1 FROM plan_quotes WHERE plan_id = ${plan!.id}`).toHaveLength(0);
+    expect(await temp.sql`SELECT 1 FROM plan_quote_acceptances WHERE id = ${acc!.id}`).toHaveLength(
+      0,
+    );
+  });
+
+  it('seeds the three switches off, the proposed quote limits, and no rate rows', async () => {
+    await seed(temp.sql);
+    const rows = await temp.sql<{ key: string; value: Record<string, unknown> }[]>`
+      SELECT key, value FROM settings
+       WHERE key IN ('features.plan_estimates', 'features.plan_estimates_display',
+                     'features.plan_quotes', 'limits.plan_quotes')
+       ORDER BY key`;
+    expect(rows).toEqual([
+      { key: 'features.plan_estimates', value: { enabled: false } },
+      { key: 'features.plan_estimates_display', value: { enabled: false } },
+      { key: 'features.plan_quotes', value: { enabled: false } },
+      { key: 'limits.plan_quotes', value: { compare_max: 4, links_per_plan: 20 } },
+    ]);
+    const [rate] = await temp.sql<{ value: Record<string, number> }[]>`
+      SELECT value FROM settings WHERE key = 'limits.rate'`;
+    expect(rate!.value.rate_card_read_per_ip_min).toBe(60);
+    const [n] = await temp.sql<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM rate_cards WHERE title NOT LIKE 'TEST FIXTURE%'`;
+    expect(n!.n).toBe(0);
   });
 });

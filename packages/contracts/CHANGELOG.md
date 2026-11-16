@@ -1234,3 +1234,19 @@ at merge. No existing response shape changes (D-FO-06).
   `report_created.target_type` and `report_decided.target_type` gain `plan_comment`
   (`report_created` schema version 3); `enquiry_created.origin` gains `studio_plan`.
 - Additive. The plans routes are not in the OpenAPI document.
+
+## 0.101.0 (16 November 2026, BF-131 running DS-058; reserved as 0.100.0, took 0.101.0 at merge because BF-140 took 0.100.0)
+
+- `plan-estimate.ts` (DS-058): rate cards (`RateCard`, `RateCardItem`, `RateCardSummary`, staff
+  `AdminRateCard`, `AdminRateCardList`, `CreateRateCard` with the items as CSV text,
+  `RATE_CARD_CSV_COLUMNS`, row errors), `RateSourceKind` (`public_works_schedule` only, SD-12 B),
+  `RateCategory` (every BOQ trade, never a fact), `RateBudgetBand`; estimates (`PlanEstimate`,
+  lines and not-covered gaps, always `label: 'estimate'` with `PLAN_ESTIMATE_DISCLAIMER`, no total
+  of any kind); vendor quote links (`PlanQuoteLink`, `LinkPlanQuote`, `QuoteCompare`,
+  `AcceptPlanQuote` with wording version `qa-1`, `QuoteAcceptance`); `PlanQuoteLimitsSetting`.
+- Routes: `GET /rate-cards` (member, sign-in optional; 404 unless `features.plan_estimates` and
+  `features.plan_estimates_display` are on) and `/admin/studio/rate-cards` (list, enter, get,
+  publish, withdraw) in the OpenAPI document. The plan routes (`/plans/{id}/estimate`,
+  `/plans/{id}/quotes...`) sit with the other plans routes, outside the document.
+- Errors `RATE_CARD_INVALID` (422), `RATE_CARD_STATE` (409), `PLAN_ESTIMATE_NO_CARD` (422),
+  `PLAN_QUOTE_STATE` (409), `PLAN_QUOTE_LINKED` (409). Additive.

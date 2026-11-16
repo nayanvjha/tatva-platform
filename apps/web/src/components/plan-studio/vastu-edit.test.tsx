@@ -106,7 +106,8 @@ const field = () => conv().querySelector('textarea')!;
 const preview = () => conv().querySelector<HTMLElement>('[data-testid="edit-preview"]');
 
 async function settle() {
-  for (let i = 0; i < 100; i++) {
+  // BF-196 item 8: up to about 5 s under load; it stops as soon as the work is done.
+  for (let i = 0; i < 500; i++) {
     await wait(10);
     if (!conv().querySelector('[data-testid="vastu-working"]')) break;
   }
@@ -199,7 +200,8 @@ describe('BF-194 Vastu edits in the Simple workspace', () => {
       ['Master bedroom', 'master_bedroom', 0, 2],
       ['Pooja', 'pooja', 1, 0],
       ['Study', 'study', 2, 0],
-      ['Living', 'living', 1, 1],
+      // BF-195: the living room in the east, so VR-ROOM-01 matches and only the pooja room is out.
+      ['Living', 'living', 2, 1],
     ] as [string, RoomType, number, number][])
       p = applyPlanCommand(p, {
         type: 'add_rect_room',
@@ -213,16 +215,24 @@ describe('BF-194 Vastu edits in the Simple workspace', () => {
     mount(<Host initial={{ ...p, facing: 'north', brief: { ...DEFAULT_BRIEF, vastu: true } }} />);
     await say('keep the pooja room');
     act(() => button('Apply')!.click());
-    await wait(50);
+    // BF-196 item 8: the chip is waited for (up to 5 s) rather than a fixed 50 ms, so a loaded
+    // machine does not fail it; what is checked is unchanged.
+    for (let i = 0; i < 500 && !button(VASTU_EDIT_COPY.chip); i++) await wait(10);
     expect(button(VASTU_EDIT_COPY.chip)).not.toBeNull();
     act(() => button(VASTU_EDIT_COPY.chip)!.click());
     await settle();
+    for (
+      let i = 0;
+      i < 500 && !(lastTatva().textContent ?? '').includes(VASTU_EDIT_COPY.no_help);
+      i++
+    )
+      await wait(10);
     const t = lastTatva().textContent ?? '';
     expect(t).toContain(VASTU_EDIT_COPY.no_help);
     expect(t).toContain('Pooja room in the north-east: you asked to keep the pooja.');
     expect(preview()).toBeNull();
     expect(button(VASTU_EDIT_COPY.chip)).toBeNull();
-  });
+  }, 20_000);
 
   it('a check explains from the rule table and shows no preview', async () => {
     mount(<Host initial={home()} />);
@@ -231,7 +241,11 @@ describe('BF-194 Vastu edits in the Simple workspace', () => {
     const t = lastTatva().textContent ?? '';
     expect(t).toContain("From Tatva's rule table");
     expect(t).toContain('Master bedroom: Does not match.');
+    // BF-195 (D-BF-1955): a percentage is the guarantee refusal, with the check run.
     await say('is my home 100% Vastu?');
+    expect(lastTatva().textContent).toContain(VASTU_EDIT_COPY.certify_never);
+    expect(lastTatva().textContent).toMatch(/\d+ of \d+ preferences checked match\./);
+    await say('is my home fully Vastu?');
     expect(lastTatva().textContent).toContain(VASTU_EDIT_COPY.certainty);
   });
 

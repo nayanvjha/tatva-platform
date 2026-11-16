@@ -111,12 +111,23 @@ const BF192_VASTU_HASHES: Readonly<Record<string, string>> = Object.freeze({
   'r17-1bhk-vastu-s': 'c4879991',
 });
 
+/**
+ * BF-195 (D-BF-1951, D-BF-1957): the kitchen also matches in the north-west (SD-13 option A), so the
+ * Vastu wording, labels and conflicts of two Vastu-on homes changed; their layouts, scores and areas
+ * are the same as BF-192's (engine v1 leads only the three defaults).
+ */
+const BF195_VASTU_HASHES: Readonly<Record<string, string>> = Object.freeze({
+  'r04-2bhk-vastu-n': '803a1359',
+  'r12-3bhk-open-vastu-w': '62fb076f',
+});
+
 describe('no-site output is byte-identical after BF-042', () => {
   it.each(fixtures.filter((f) => !f.site).map((f) => [f.id]))('%s', (id) => {
     expect(NO_SITE_HASH_BEFORE_BF042[id]).toBeDefined();
     const r = runPlanBenchmark({ only: [id], repeat: false }).results[0]!;
     expect(r.v2.output_hash).toBe(
-      BF192_VASTU_HASHES[id] ??
+      BF195_VASTU_HASHES[id] ??
+        BF192_VASTU_HASHES[id] ??
         BF045_VENTILATOR_HASHES[id] ??
         BF044_ELDERS_HASHES[id] ??
         NO_SITE_HASH_BEFORE_BF042[id],

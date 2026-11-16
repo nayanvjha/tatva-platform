@@ -199,8 +199,12 @@ describe('room sizes (D-BF-1210)', () => {
 
 describe('city sentences', () => {
   it('match and no match, exact copy; nothing with no city', () => {
+    expect(cityRuleSetSentence('Pune')).toBe(
+      'We do not have checked rules for Pune yet, so we use the national guidance. Your local authority has the final word.',
+    );
+    // BF-197: Gurugram has checked rules now.
     expect(cityRuleSetSentence('Gurgaon')).toBe(
-      'We do not have checked rules for Gurgaon yet, so we use the national guidance. Your local authority has the final word.',
+      'We use Haryana Building Code 2017 (Gurugram) for your plot.',
     );
     expect(cityRuleSetSentence('Testpur', fx)).toBe('We use Testpur Building Rules for your plot.');
     expect(cityRuleSetSentence('  ')).toBeNull();

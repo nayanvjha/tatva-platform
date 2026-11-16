@@ -1,6 +1,6 @@
 # Plan generator benchmark: plan-v2-multifloor
 
-Fixtures: 20 synthetic briefs: a regression set, not a measure of homeowner satisfaction. Run date: 2026-11-15. Runtimes are machine-specific: measured in Node on the laptop that ran the script.
+Fixtures: 20 synthetic briefs: a regression set, not a measure of homeowner satisfaction. Run date: 2026-11-16. Runtimes are machine-specific: measured in Node on the laptop that ran the script.
 
 Homes on two or three floors from generator v2 (DS-021). Each returned home is checked on every level with the plan checks.
 
@@ -17,9 +17,9 @@ Homes on two or three floors from generator v2 (DS-021). Each returned home is c
 | Wet stacking ratio, least                                            | 0        |
 | Refusals as expected                                                 | 100%     |
 | Determinism                                                          | 100%     |
-| Runtime median per brief (ms)                                        | 143.8    |
-| Runtime p95 per brief (ms)                                           | 268.7    |
-| Slowest G+2 brief (ms)                                               | 325.9    |
+| Runtime median per brief (ms)                                        | 208      |
+| Runtime p95 per brief (ms)                                           | 436.8    |
+| Slowest G+2 brief (ms)                                               | 379.6    |
 | Single-floor briefs with byte-identical v2 output (DS-019 benchmark) | 42 of 42 |
 
 ## Targets (DS-021 sub-task 16, D-DS-182)
@@ -34,7 +34,7 @@ Homes on two or three floors from generator v2 (DS-021). Each returned home is c
 | Refusals as expected                                      | 100 per cent                              | 100 per cent       | yes | hard (test asserts it) |
 | Determinism                                               | 100 per cent                              | 100 per cent       | yes | hard (test asserts it) |
 | Wet stacking (mean; minimum to be set from this run)      | reported; see the decision log (D-DS-182) | mean 0.64, least 0 | yes | reported               |
-| Runtime of the slowest G+2 brief (Node, machine-specific) | under the 5,000 ms API limit              | 325.9 ms           | yes | reported               |
+| Runtime of the slowest G+2 brief (Node, machine-specific) | under the 5,000 ms API limit              | 379.6 ms           | yes | reported               |
 
 ## What each metric means
 
@@ -73,26 +73,26 @@ Homes with a plot limit finding: 0 of 48 (PL-SITE-01 0, PL-SITE-02 0, PL-SITE-03
 
 | Fixture                    | Floors | Homes   | Valid | Stair valid | Void linked | Walls stacked | Wet stacking     | Scores     | ms    |
 | -------------------------- | ------ | ------- | ----- | ----------- | ----------- | ------------- | ---------------- | ---------- | ----- |
-| mf01-g1-two-kitchens       | 2      | 3       | 3/3   | 3/3         | 3/3         | 3/3           | 1.00, 1.00, 0.86 | 87, 86, 79 | 174.8 |
-| mf02-g1-two-kitchens-large | 2      | 3       | 3/3   | 3/3         | 3/3         | 3/3           | 0.85, 0.46, 0.51 | 81, 69, 64 | 266.1 |
-| mf03-g1-one-kitchen        | 2      | 3       | 3/3   | 3/3         | 3/3         | 3/3           | 0.37, 0.59, 0.27 | 64, 64, 61 | 138.4 |
-| mf04-g1-one-kitchen-study  | 2      | 3       | 3/3   | 3/3         | 3/3         | 3/3           | 0.20, 0.87, 0.67 | 76, 73, 73 | 239.5 |
-| mf05-duplex                | 2      | 3       | 3/3   | 3/3         | 3/3         | 3/3           | 0.24, 0.77, 0.76 | 74, 80, 78 | 144.7 |
-| mf06-duplex-open-kitchen   | 2      | 3       | 3/3   | 3/3         | 3/3         | 3/3           | 0.00, 0.83, 0.70 | 68, 75, 72 | 129.4 |
-| mf07-duplex-elders         | 2      | 3       | 3/3   | 3/3         | 3/3         | 3/3           | 0.49, 0.51, 0.25 | 62, 69, 66 | 137.3 |
-| mf08-g1-elders             | 2      | 3       | 3/3   | 3/3         | 3/3         | 3/3           | 0.52, 0.71, 0.24 | 62, 73, 65 | 131.9 |
-| mf09-g2                    | 3      | 3       | 3/3   | 3/3         | 3/3         | 3/3           | 0.65, 0.78, 0.61 | 63, 73, 63 | 268.7 |
-| mf10-g2-three-kitchens     | 3      | 3       | 3/3   | 3/3         | 3/3         | 3/3           | 0.94, 0.90, 0.85 | 89, 81, 81 | 187.9 |
-| mf11-external-two-kitchens | 2      | 3       | 3/3   | 3/3         | 3/3         | 3/3           | 0.93, 0.84, 0.84 | 88, 81, 82 | 150.8 |
-| mf12-external-rooms-above  | 2      | 3       | 3/3   | 3/3         | 3/3         | 3/3           | 0.22, 0.21, 0.41 | 63, 60, 76 | 125.8 |
-| mf13-either-stair          | 2      | 3       | 3/3   | 3/3         | 3/3         | 3/3           | 0.85, 0.95, 0.91 | 86, 81, 81 | 174.4 |
-| mf14-site-rectangle        | 2      | 3       | 3/3   | 3/3         | 3/3         | 3/3           | 0.94, 0.98, 1.00 | 86, 88, 81 | 150.1 |
-| mf15-site-national         | 2      | 3       | 3/3   | 3/3         | 3/3         | 3/3           | 0.20, 0.65, 0.58 | 76, 75, 72 | 143.8 |
+| mf01-g1-two-kitchens       | 2      | 3       | 3/3   | 3/3         | 3/3         | 3/3           | 1.00, 1.00, 0.86 | 87, 86, 79 | 436.8 |
+| mf02-g1-two-kitchens-large | 2      | 3       | 3/3   | 3/3         | 3/3         | 3/3           | 0.85, 0.46, 0.51 | 81, 69, 64 | 577.1 |
+| mf03-g1-one-kitchen        | 2      | 3       | 3/3   | 3/3         | 3/3         | 3/3           | 0.37, 0.59, 0.27 | 64, 64, 61 | 294.1 |
+| mf04-g1-one-kitchen-study  | 2      | 3       | 3/3   | 3/3         | 3/3         | 3/3           | 0.20, 0.87, 0.67 | 76, 73, 73 | 318.5 |
+| mf05-duplex                | 2      | 3       | 3/3   | 3/3         | 3/3         | 3/3           | 0.24, 0.77, 0.76 | 74, 80, 78 | 254.7 |
+| mf06-duplex-open-kitchen   | 2      | 3       | 3/3   | 3/3         | 3/3         | 3/3           | 0.00, 0.83, 0.70 | 68, 75, 72 | 234.9 |
+| mf07-duplex-elders         | 2      | 3       | 3/3   | 3/3         | 3/3         | 3/3           | 0.49, 0.51, 0.25 | 62, 69, 66 | 265.1 |
+| mf08-g1-elders             | 2      | 3       | 3/3   | 3/3         | 3/3         | 3/3           | 0.52, 0.71, 0.24 | 62, 73, 65 | 186   |
+| mf09-g2                    | 3      | 3       | 3/3   | 3/3         | 3/3         | 3/3           | 0.65, 0.78, 0.61 | 63, 73, 63 | 276.6 |
+| mf10-g2-three-kitchens     | 3      | 3       | 3/3   | 3/3         | 3/3         | 3/3           | 0.94, 0.90, 0.85 | 89, 81, 81 | 222.7 |
+| mf11-external-two-kitchens | 2      | 3       | 3/3   | 3/3         | 3/3         | 3/3           | 0.93, 0.84, 0.84 | 88, 81, 82 | 183.8 |
+| mf12-external-rooms-above  | 2      | 3       | 3/3   | 3/3         | 3/3         | 3/3           | 0.22, 0.21, 0.41 | 63, 60, 76 | 134   |
+| mf13-either-stair          | 2      | 3       | 3/3   | 3/3         | 3/3         | 3/3           | 0.85, 0.95, 0.91 | 86, 81, 81 | 204.8 |
+| mf14-site-rectangle        | 2      | 3       | 3/3   | 3/3         | 3/3         | 3/3           | 0.94, 0.98, 1.00 | 86, 88, 81 | 208   |
+| mf15-site-national         | 2      | 3       | 3/3   | 3/3         | 3/3         | 3/3           | 0.20, 0.65, 0.58 | 76, 75, 72 | 204.1 |
 | mf16-refuse-floor-limit    | 3      | refused | -     | -           | -           | -             | -                | -          | 0.2   |
-| mf17-refuse-tight          | 2      | refused | -     | -           | -           | -             | -                | -          | 0.1   |
+| mf17-refuse-tight          | 2      | refused | -     | -           | -           | -             | -                | -          | 0.2   |
 | mf18-refuse-tight-g2       | 3      | refused | -     | -           | -           | -             | -                | -          | 0.1   |
-| mf19-refuse-l-plot         | 2      | refused | -     | -           | -           | -             | -                | -          | 0.7   |
-| mf20-worst-g2              | 3      | 3       | 3/3   | 3/3         | 3/3         | 3/3           | 0.35, 0.85, 0.63 | 71, 69, 71 | 325.9 |
+| mf19-refuse-l-plot         | 2      | refused | -     | -           | -           | -             | -                | -          | 1     |
+| mf20-worst-g2              | 3      | 3       | 3/3   | 3/3         | 3/3         | 3/3           | 0.35, 0.85, 0.63 | 71, 69, 71 | 379.6 |
 
 ## Refusals and missing layouts
 

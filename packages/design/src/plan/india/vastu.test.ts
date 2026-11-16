@@ -58,7 +58,8 @@ describe('DS-051 Vastu preference set', () => {
         text: 'Pooja room in the north-east part of the home',
       },
     ]);
-    expect(VASTU_RULE_SETS.default!.decided_source).toBeNull();
+    // BF-195: SD-13 DECIDED as option A; the v1 preferences above are unchanged.
+    expect(VASTU_RULE_SETS.default!.decided_source).toBe('sd13-a-popular-practice');
   });
 
   it('never uses a banned word in any Vastu text, note or finding', () => {

@@ -6,6 +6,7 @@ import type {
   PlanSiteRuleSet,
 } from '@tatva/contracts';
 import {
+  CITY_RULE_SETS,
   classifyEdges,
   makeSite,
   nationalRuleSet,
@@ -15,6 +16,7 @@ import {
   rectSite,
   siteEdgeLength,
   siteFromTurns,
+  SITE_RULES_VERSION,
 } from '@tatva/design';
 import { PlanSite as PlanSiteSchema } from '@tatva/contracts';
 import { len, parseTypedLength, parseAngle, type Units } from './format';
@@ -264,7 +266,10 @@ export function siteFromForm(
       };
     }
   } else if (f.rules === 'city') {
-    return { ok: false, field: 'rules', error: 'No verified rules for this city yet.' };
+    // BF-197: only a shipped, verified city set may be chosen; its own rows give the setbacks.
+    const set = CITY_RULE_SETS.find((c) => c.id === f.cityId);
+    if (!set) return { ok: false, field: 'rules', error: 'No verified rules for this city yet.' };
+    rule_set = { kind: 'city', id: set.id, version: SITE_RULES_VERSION };
   }
   const site = normaliseSite({
     ...shape.value,

@@ -1,4 +1,5 @@
-import type { Facing, PlanScene, RoomType } from '@tatva/contracts';
+import type { Facing, PlanScene } from '@tatva/contracts';
+import { ELEMENT_ROOM_TYPES } from './elements';
 import type { Point } from '../../geometry';
 import { analysePlan, type PlanAnalysis } from '../analyse';
 import { siteFacing, sitePoints } from '../site';
@@ -12,6 +13,7 @@ import {
 } from './rules';
 import {
   FACING_SIDE,
+  isVastuAvoidRule,
   type VastuCondition,
   type VastuPlanLabel,
   type VastuPriority,
@@ -129,25 +131,21 @@ export interface EvaluateVastuOptions {
   method?: VastuZoningMethod;
 }
 
-/** Engine element names to room types (`guest_bedroom` and `store` are not room types yet; exported
- * for BF-192). */
-export const ELEMENT_ROOM_TYPES: Partial<Record<string, RoomType[]>> = {
-  living: ['living'],
-  master_bedroom: ['master_bedroom'],
-  kids_bedroom: ['kids_bedroom'],
-  bedroom: ['bedroom'],
-  kitchen: ['kitchen'],
-  pooja: ['pooja'],
-  dining: ['dining'],
-  bathroom: ['bathroom'],
-  utility: ['utility'],
-  balcony: ['balcony'],
-};
+export { ELEMENT_ROOM_TYPES, vastuRuleCanRaise } from './elements';
 
 const STATUS_ORDER: VastuStatus[] = [
   'matches',
   'partly_matches',
   'does_not_match',
+  'not_evaluated',
+  'not_applicable',
+];
+
+/** For an avoid rule the room that matches least decides (BF-195, D-BF-1954). */
+const AVOID_ORDER: VastuStatus[] = [
+  'does_not_match',
+  'partly_matches',
+  'matches',
   'not_evaluated',
   'not_applicable',
 ];
@@ -450,9 +448,8 @@ export function evaluateVastu(
     if (pieces === null) return result(rule, 'not_evaluated', 'not_modelled_yet');
     if (!pieces.length) return result(rule, 'not_evaluated', 'element_missing');
     const rooms = pieces.map((p) => zoneResult(p, rule.direction!, grid, method));
-    const best = [...rooms].sort(
-      (x, y) => STATUS_ORDER.indexOf(x.status) - STATUS_ORDER.indexOf(y.status),
-    )[0]!;
+    const order = isVastuAvoidRule(rule) ? AVOID_ORDER : STATUS_ORDER;
+    const best = [...rooms].sort((x, y) => order.indexOf(x.status) - order.indexOf(y.status))[0]!;
     return result(rule, best.status, best.reason, rooms, best);
   });
   return report(results);

@@ -136,7 +136,7 @@ test.describe('Vastu in the conversation and checks (BF-193)', () => {
     ).toBeVisible();
     const card = section.getByTestId('vastu-card').first();
     await expect(card).toBeVisible();
-    await expect(card).toContainText('Tradition used: Popular practice (three preferences)');
+    await expect(card).toContainText('Tradition used: Popular practice from dated guides');
     await expect(card).toContainText('Source:');
     await expect(section.getByRole('button', { name: 'Show me this alternative' })).toHaveCount(0);
     const text = await section.innerText();

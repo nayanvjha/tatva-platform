@@ -19,6 +19,11 @@ const Link = z
     version: z.number().int().min(1),
     /** The member it belongs to: another member signing in on this browser does not write here. */
     user_id: z.uuid(),
+    /**
+     * BF-196 item 3 (D-BF-1964): the member's role when the plan was opened (`my_role`). A viewer
+     * or commenter cannot save, so their copy is never sent back. Absent on older links: owner.
+     */
+    role: z.enum(['owner', 'editor', 'commenter', 'viewer']).optional(),
   })
   .strict();
 export type AccountLink = z.infer<typeof Link>;
@@ -73,3 +78,15 @@ export function markMoveAsked(userId: string): void {
   const list = Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
   if (!list.includes(userId)) deviceWrite(MOVE_ASKED_KEY, [...list, userId]);
 }
+
+/** BF-196 item 3: the role on a linked plan that may look (and comment) but not change it. */
+export function viewOnlyRole(link: AccountLink | null): 'viewer' | 'commenter' | null {
+  return link?.role === 'viewer' || link?.role === 'commenter' ? link.role : null;
+}
+
+/** BF-196 item 3: the line shown on a plan someone shared with a viewer or a commenter. */
+export const VIEW_ONLY_COPY = {
+  commenter: 'You can view and comment on this plan. Only the owner can change it.',
+  viewer: 'You can view this plan. Only the owner can change it.',
+  status: 'View only',
+} as const;

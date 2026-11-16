@@ -58,10 +58,12 @@ const ONE_RULE = [
     rule: 'VR-ROOM-05',
     room: 'Kitchen',
     rooms: [
-      room4('Kitchen', 'kitchen', 'nw'),
+      // BF-195: the kitchen in the north (the north-west now matches); a study in the south-east,
+      // so the swap changes no other rule.
+      room4('Kitchen', 'kitchen', 'n'),
       room4('Master bedroom', 'master_bedroom', 'sw'),
       room4('Pooja', 'pooja', 'ne'),
-      room4('Bedroom 2', 'bedroom', 'se'),
+      room4('Bedroom 2', 'study', 'se'),
       room4('Living', 'living', 'centre'),
     ],
   },
@@ -84,7 +86,8 @@ const ONE_RULE = [
       room4('Master bedroom', 'master_bedroom', 'sw'),
       room4('Pooja', 'pooja', 'n'),
       room4('Study', 'study', 'ne'),
-      room4('Living', 'living', 'centre'),
+      // BF-195: the living room in the east (VR-ROOM-01 matches), so only the pooja room is out.
+      room4('Living', 'living', 'e'),
     ],
   },
 ] as const;
@@ -146,7 +149,11 @@ describe('BF-194 improveVastu', () => {
     const r = proposal(improveVastu(plan, FOLLOW_NORTH, { scope: { type: 'kitchen' } }));
     for (const c of r.choices) {
       expect(c.rooms).toContain(kitchen);
-      expect(c.rule_changes.map((x) => x.rule_id)).toEqual(['VR-ROOM-05']);
+      // BF-195: the swap may also settle an option A rule (a bedroom out of the south-east).
+      expect(c.rule_changes.map((x) => x.rule_id)).toContain('VR-ROOM-05');
+      expect(
+        c.rule_changes.every((x) => x.rule_id === 'VR-ROOM-05' || x.rule_id === 'VR-ROOM-15'),
+      ).toBe(true);
     }
     const study = improveVastu(plan, FOLLOW_NORTH, { scope: { type: 'study' } });
     expect(study.kind).toBe('no_help');
@@ -369,7 +376,7 @@ describe('BF-194 explanations', () => {
   it('the selected-room line, only when Vastu is on and a preference reads the room', () => {
     const plan = vastuHome();
     expect(vastuRoomLine(plan, idOf(plan, 'Kitchen'), FOLLOW_NORTH)).toBe(
-      'Vastu: Does not match. Your kitchen is not in the south-east, which guides recommend.',
+      'Vastu: Does not match. Your kitchen is not in the south-east or the north-west, which guides recommend.',
     );
     expect(vastuRoomLine(plan, idOf(plan, 'Study'), FOLLOW_NORTH)).toBeNull();
     expect(vastuRoomLine(plan, idOf(plan, 'Kitchen'), { vastu_mode: 'off' })).toBeNull();

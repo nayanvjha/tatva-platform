@@ -62,6 +62,7 @@ export * from './regenerate';
 export * from './room-ops';
 export * from './checks-view';
 export * from './estimate-view';
+export * from './estimate';
 export * from './rule-set-view';
 export * from './furniture';
 export * from './view-presets';

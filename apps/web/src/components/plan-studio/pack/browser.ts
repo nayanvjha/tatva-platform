@@ -33,17 +33,30 @@ export async function svgToPng(svg: string): Promise<Uint8Array | null> {
   }
 }
 
-/** IBM Plex Sans 400 and 500, as the web serves them; null when they cannot be read. */
+async function fontBytes(path: string): Promise<Uint8Array> {
+  const res = await fetch(path);
+  if (!res.ok) throw new Error(path);
+  return new Uint8Array(await res.arrayBuffer());
+}
+
+/**
+ * IBM Plex Sans 400 and 500, as the web serves them; null when they cannot be read. BF-196: with
+ * Noto Sans Devanagari 400 and 500 for Hindi names (left out, so Hindi prints "?", when they fail).
+ */
 export async function loadPackFonts(): Promise<SummaryFonts | null> {
   try {
     const [regular, medium] = await Promise.all(
-      ['/fonts/pack/IBMPlexSans-400.ttf', '/fonts/pack/IBMPlexSans-500.ttf'].map(async (path) => {
-        const res = await fetch(path);
-        if (!res.ok) throw new Error(path);
-        return new Uint8Array(await res.arrayBuffer());
-      }),
+      ['/fonts/pack/IBMPlexSans-400.ttf', '/fonts/pack/IBMPlexSans-500.ttf'].map(fontBytes),
     );
-    return { regular: regular!, medium: medium! };
+    const devanagari = await Promise.all(
+      ['/fonts/pack/NotoSansDevanagari-400.ttf', '/fonts/pack/NotoSansDevanagari-500.ttf'].map(
+        fontBytes,
+      ),
+    ).then(
+      ([r, m]) => ({ regular: r!, medium: m! }),
+      () => null,
+    );
+    return { regular: regular!, medium: medium!, devanagari };
   } catch {
     return null;
   }

@@ -19,7 +19,8 @@ function plan(): PlanScene {
   let p = createBlankPlan('Vastu', { width_mm: 9_000, depth_mm: 9_000, source: 'user' });
   p = applyPlanCommand(p, {
     type: 'add_rect_room',
-    x_mm: 0,
+    // BF-195: the north-east, as the north-west now matches the kitchen rule (SD-13 option A).
+    x_mm: 6_000,
     y_mm: 0,
     w_mm: 3_000,
     h_mm: 3_000,

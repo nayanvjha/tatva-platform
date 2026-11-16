@@ -3,7 +3,13 @@ import { VASTU_RULE_SETS } from '../india/vastu';
 import { VASTU_SKIPPED_TEXT } from '../conversation/questions';
 import { evaluateVastu, type VastuReport, type VastuRuleResult } from './evaluate';
 import type { VastuSettings } from './rules';
-import { activeVastuRules, DEFAULT_VASTU_RULES, proposedVastuRules, vastuRuleById } from './rules';
+import {
+  activeVastuRules,
+  DEFAULT_VASTU_RULES,
+  extraActiveVastuRules,
+  proposedVastuRules,
+  vastuRuleById,
+} from './rules';
 import { VASTU_STATUS_LABEL, type VastuPlanLabel, type VastuStatus, type Zone } from './types';
 import {
   elementWords,
@@ -48,7 +54,7 @@ export const VASTU_VIEW_COPY = {
     'Tatva cannot promise any result from Vastu. It can show how your design matches the Vastu preferences you chose.',
 } as const;
 
-/** The tradition's name on screen (only one until SD-13). */
+/** The tradition's name on screen (one: SD-13 option A, popular practice from dated guides). */
 export function vastuTraditionName(traditionId: string): string {
   void traditionId;
   return VASTU_RULE_SETS.default!.label;
@@ -68,6 +74,8 @@ export interface VastuCardData {
   tradition: string;
   /** "Source: {title}, {edition}" per source. */
   sources: string[];
+  /** BF-195: older texts that differ ("Some older texts ..."), context only. */
+  notes: string[];
   verified: boolean;
   /** BF-192's alternative as text, or null. */
   alternative: string | null;
@@ -163,6 +171,7 @@ function cardOf(r: VastuRuleResult, conflicts: readonly VastuConflict[]): VastuC
     sources: r.sources.map((s) =>
       fill(VASTU_VIEW_COPY.source, { title: s.title, edition: s.edition_or_year }),
     ),
+    notes: [...(rule?.notes ?? [])],
     verified: r.verified,
     alternative: alt ? vastuAlternativeText(alt) : null,
     element_ids: best ? [best.id] : [],
@@ -270,9 +279,17 @@ export function toggleVastuPreference(
   );
 }
 
-/** The "Proposed, not yet in use" list (read-only). */
+/** The "Proposed, not yet in use" list (read-only): the candidates option A left off. */
 export function proposedVastuRows(): { rule_id: string; text: string }[] {
   return proposedVastuRules().map((r) => ({ rule_id: r.id, text: r.description }));
+}
+
+/**
+ * BF-195 (D-BF-1953): the "Also checked" list (read-only): the option A rules beyond the three
+ * switchable preferences. They follow the Vastu switch as one set.
+ */
+export function alsoCheckedVastuRows(): { rule_id: string; text: string }[] {
+  return extraActiveVastuRules().map((r) => ({ rule_id: r.id, text: r.description }));
 }
 
 /**
@@ -336,6 +353,7 @@ export function vastuViewStrings(view: VastuSectionView): string[] {
       c.recommendation,
       c.tradition,
       ...c.sources,
+      ...c.notes,
       c.alternative ?? '',
     ]),
   ].filter(Boolean);

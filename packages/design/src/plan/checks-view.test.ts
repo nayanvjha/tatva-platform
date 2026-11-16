@@ -207,6 +207,15 @@ describe('status mapping (D-BF-1200, D-BF-1201)', () => {
       'VR-ROOM-02': 'looks_good',
       'VR-ROOM-05': 'looks_good',
       'VR-ROOM-07': 'looks_good',
+      // BF-195: the SD-13 option A rules that can raise a finding are notes too.
+      'VR-ENT-01': 'looks_good',
+      'VR-ENT-04': 'looks_good',
+      'VR-ROOM-01': 'looks_good',
+      'VR-ROOM-06': 'looks_good',
+      'VR-ROOM-11': 'looks_good',
+      'VR-ROOM-15': 'looks_good',
+      'VR-STAIR-02': 'looks_good',
+      'VR-OPEN-02': 'looks_good',
     };
     for (const [id, place] of Object.entries(INFO_TABLE)) {
       expect(planRuleEntry(id), id).not.toBeNull();
