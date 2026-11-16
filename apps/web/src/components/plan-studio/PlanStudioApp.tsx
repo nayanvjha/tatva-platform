@@ -47,6 +47,8 @@ import {
 import { siteSetupCommands } from './SitePanel';
 import { SiteSetup } from './SiteSetup';
 import styles from './studio.module.css';
+import { useAccountFlag } from './account/account-flag';
+import { ACCOUNT_PLAN_MISSING, openAccountPlan } from './account/open-account-plan';
 import { ACCEPT, type LoadedPlanImage, loadPlanFile, UNCALIBRATED_MM_PER_PX } from './upload';
 
 type Screen =
@@ -88,6 +90,9 @@ export default function PlanStudioApp({
   // over a second).
   const [boot, setBoot] = useState<'opening' | 'moving' | 'ready'>('opening');
   const [screen, setScreen] = useState<Screen>({ kind: 'home' });
+  const accountFlag = useAccountFlag();
+  // BF-081 (DS-010 item 14): an account plan id that is not the member's (or no longer exists).
+  const [accountMissing, setAccountMissing] = useState(false);
   // BF-073: a chosen design that could not be saved (it is not opened; the person is told).
   const [chooseError, setChooseError] = useState<string | null>(null);
   // BF-012 (D-BF-0120): the words from the home ask box, read once by the wizard's Describe step.
@@ -150,6 +155,20 @@ export default function PlanStudioApp({
       setCanSave(storageAvailable());
       if (r.privateMode) setProblem('private');
       setMoveFailed(r.moveFailed);
+      // BF-081 (DS-010 item 14): `?plan=<account plan id>` opens the account copy in this
+      // browser (as a linked design), or says it was not found in the account.
+      if (accountFlag.openAccountPlanId) {
+        const opened = await openAccountPlan(accountFlag.openAccountPlanId);
+        if (!live) return;
+        try {
+          window.history.replaceState(null, '', window.location.pathname);
+        } catch {
+          // Opening still works without a history API.
+        }
+        if (opened) {
+          setScreen({ kind: 'editor', id: opened.id, scene: opened.scene, underlayUrl: null });
+        } else setAccountMissing(true);
+      }
       const scene = simpleAvailable && openPlanId ? await loadPlan(openPlanId) : null;
       if (scene && openPlanId) {
         // The plan id leaves the address once opened, so a reload or "Plans" returns home.
@@ -168,6 +187,7 @@ export default function PlanStudioApp({
       live = false;
       off();
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the flag is fixed for the page
   }, [refresh, simpleAvailable, openPlanId]);
 
   /** A new plan, saved at once; an uploaded image is kept with it (BF-080 item 5). */
@@ -382,6 +402,11 @@ export default function PlanStudioApp({
   const notice = (
     <>
       <StorageNotice problem={problem} />
+      {accountMissing ? (
+        <p className={styles.notice} role="alert" data-testid="account-plan-missing">
+          {ACCOUNT_PLAN_MISSING} <a href="/studio/plan/projects">Your home projects</a>
+        </p>
+      ) : null}
       {moveFailed.length ? (
         <p className={styles.muted} role="status">
           {moveFailed.length === 1

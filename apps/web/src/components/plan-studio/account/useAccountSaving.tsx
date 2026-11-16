@@ -1,0 +1,316 @@
+'use client';
+
+import {
+  PlanDetail,
+  type HomeRequirements,
+  type Lock,
+  type Me,
+  type PlanScene,
+} from '@tatva/contracts';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { memberFetch } from '@/lib/member-api';
+import { readPlanConversation } from '../conversation/draft-store';
+import { Modal } from '../Modal';
+import type { ProjectMenuEntry } from '../ProjectMenu';
+import { savePlan } from '../store';
+import styles from '../studio.module.css';
+import { useAccountFlag } from './account-flag';
+import { AccountOffer, OFFER_COPY, showAccountOffer } from './AccountOffer';
+import {
+  accountSaveText,
+  createAccountSync,
+  SYNC_COPY,
+  type AccountSaveState,
+  type AccountSync,
+} from './account-sync';
+import { ConflictDialog } from './ConflictDialog';
+import { hideOffer, markMoveAsked, moveAsked, offerHidden, readLink, writeLink } from './link';
+import { readMember, type MemberState } from './member-client';
+import { MOVE_COPY } from './move-to-account';
+import { MoveToAccountDialog } from './MoveToAccountDialog';
+import { clearOutbox, readOutbox } from './outbox';
+import { SignInForm, SIGN_IN_COPY } from './SignInForm';
+import { VersionHistory, VERSION_COPY } from './VersionHistory';
+
+export const RECOVERY_COPY = {
+  found: (time: string) => `We found changes from ${time} that were not saved.`,
+  restore: 'Restore them',
+  discard: 'Discard',
+} as const;
+
+const hhmm = (iso: string) =>
+  new Date(iso).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+
+/**
+ * BF-081 with DS-008 and DS-010: account saving inside the editor. It adds, only when web
+ * sign-in is available here: the "Save to my account" offer (Simple, after the first design),
+ * sign-in in a dialog (the design stays on screen), the move of this browser's designs on first
+ * sign-in, the account copy of a linked design with its save words, the conflict dialog, crash
+ * recovery from the outbox, and "Earlier versions of this design" (DS-011, Simple list).
+ * With the flag off it returns nothing and changes nothing.
+ */
+export function useAccountSaving(input: {
+  planId: string;
+  simple: boolean;
+  doc: PlanScene;
+  locks: readonly Lock[];
+  requirements: HomeRequirements | null;
+  /** True once this browser has saved the design (BF-080). */
+  savedOnDevice: boolean;
+  /** "Use the other version" and "Restore this version": the editor loads the scene. */
+  onReplaceScene: (scene: PlanScene) => void;
+}): {
+  active: boolean;
+  saveText: string | null;
+  menuEntries: ProjectMenuEntry[];
+  notices: ReactNode;
+  dialogs: ReactNode;
+} {
+  const flag = useAccountFlag();
+  const { planId, simple, doc, locks, requirements, savedOnDevice, onReplaceScene } = input;
+  const [member, setMember] = useState<MemberState>({
+    kind: flag.enabled ? 'loading' : 'unavailable',
+  });
+  const [hidden, setHidden] = useState(() => offerHidden(planId));
+  const [signInOpen, setSignInOpen] = useState(false);
+  const [moveOpen, setMoveOpen] = useState(false);
+  const [versionsOpen, setVersionsOpen] = useState(false);
+  const [state, setState] = useState<AccountSaveState>({ kind: 'idle' });
+  const [linkTick, setLinkTick] = useState(0);
+  const [recovery, setRecovery] = useState<{ at: string } | null>(null);
+  const syncRef = useRef<AccountSync | null>(null);
+  const pendingMove = useRef(false);
+  /** A scene that came from the account is not sent back to it as a new version. */
+  const skipNext = useRef(false);
+  const fromAccount = useCallback(
+    (scene: PlanScene) => {
+      skipNext.current = true;
+      onReplaceScene(scene);
+    },
+    [onReplaceScene],
+  );
+
+  useEffect(() => {
+    if (!flag.enabled) return;
+    let live = true;
+    void readMember().then((m) => {
+      if (live) setMember(m);
+    });
+    return () => {
+      live = false;
+    };
+  }, [flag.enabled]);
+
+  const me: Me | null = member.kind === 'signed_in' ? member.me : null;
+  // linkTick re-reads the link after a move.
+  const link = useMemo(
+    () => (me ? readLink(planId, me.id) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [me, planId, linkTick],
+  );
+
+  // The account copy: one sync per linked design while signed in.
+  useEffect(() => {
+    if (!link) return;
+    const sync = createAccountSync({ planId, link, onState: setState });
+    syncRef.current = sync;
+    // DS-010 item 9: changes from an earlier visit that were never sent are offered, never applied.
+    const pending = readOutbox(planId);
+    if (pending) {
+      void memberFetch(`/plans/${link.moved_to}`, PlanDetail).then((r) => {
+        if (!r.ok || new Date(pending.at) > new Date(r.data.updated_at))
+          setRecovery({ at: pending.at });
+        else clearOutbox(planId);
+      });
+    }
+    return () => {
+      sync.dispose();
+      syncRef.current = null;
+    };
+  }, [link, planId]);
+
+  // Every new present state goes to the account (the browser copy is saved by BF-080 first).
+  const firstPush = useRef(true);
+  useEffect(() => {
+    const sync = syncRef.current;
+    if (!sync) return;
+    if (firstPush.current || skipNext.current) {
+      // Opening, or a scene that came from the account, is not an edit: nothing to send.
+      firstPush.current = false;
+      skipNext.current = false;
+      return;
+    }
+    sync.push(doc, {
+      locks,
+      turns: readPlanConversation(planId)?.turns ?? [],
+      requirements,
+    });
+  }, [doc, locks, requirements, planId, link]);
+
+  // First sign-in on this browser: offer to move every browser design (all ticked).
+  useEffect(() => {
+    if (!me) return;
+    if (pendingMove.current || !moveAsked(me.id)) {
+      pendingMove.current = false;
+      markMoveAsked(me.id);
+      setMoveOpen(true);
+    }
+  }, [me]);
+
+  const signedIn = (next: Me) => {
+    setSignInOpen(false);
+    pendingMove.current = true;
+    setMember({ kind: 'signed_in', me: next });
+  };
+
+  const startSave = useCallback(() => {
+    if (member.kind === 'signed_in') setMoveOpen(true);
+    else setSignInOpen(true);
+  }, [member.kind]);
+
+  if (!flag.enabled || member.kind === 'unavailable' || member.kind === 'loading')
+    return { active: false, saveText: null, menuEntries: [], notices: null, dialogs: null };
+
+  const offer = showAccountOffer({
+    simple,
+    member: member.kind,
+    firstDesignChosen: doc.walls.length > 0,
+    savedOnDevice,
+    hidden,
+    linked: Boolean(link),
+  });
+
+  const menuEntries: ProjectMenuEntry[] = [];
+  if (!link) menuEntries.push({ id: 'account-save', label: OFFER_COPY.menu, onSelect: startSave });
+  if (me)
+    menuEntries.push({
+      id: 'account-move',
+      label: MOVE_COPY.menu,
+      onSelect: () => setMoveOpen(true),
+    });
+  if (link)
+    menuEntries.push({
+      id: 'account-versions',
+      label: VERSION_COPY.title,
+      onSelect: () => setVersionsOpen(true),
+    });
+
+  const notices = (
+    <>
+      {offer ? (
+        <AccountOffer
+          onSave={startSave}
+          onNotNow={() => {
+            hideOffer(planId);
+            setHidden(true);
+          }}
+        />
+      ) : null}
+      {recovery ? (
+        <div
+          className={styles.accountOffer}
+          role="region"
+          aria-label={RECOVERY_COPY.restore}
+          data-testid="account-recovery"
+        >
+          <span className={styles.accountOfferText}>{RECOVERY_COPY.found(hhmm(recovery.at))}</span>
+          <span className={styles.accountOfferActions}>
+            <button
+              type="button"
+              className={`${styles.btn} ${styles.btnPrimary}`}
+              onClick={() => {
+                const entry = readOutbox(planId);
+                setRecovery(null);
+                if (entry) {
+                  onReplaceScene(entry.scene);
+                  syncRef.current?.saveNow();
+                }
+              }}
+            >
+              {RECOVERY_COPY.restore}
+            </button>
+            <button
+              type="button"
+              className={styles.btnGhost}
+              onClick={() => {
+                clearOutbox(planId);
+                setRecovery(null);
+              }}
+            >
+              {RECOVERY_COPY.discard}
+            </button>
+          </span>
+        </div>
+      ) : null}
+      {state.kind === 'signed_out' ? (
+        <p className={styles.notice} role="alert">
+          {SYNC_COPY.signed_out}{' '}
+          <button type="button" className={styles.linkBtn} onClick={() => setSignInOpen(true)}>
+            Sign in
+          </button>
+        </p>
+      ) : null}
+      {state.kind === 'limit' ? (
+        <p className={styles.notice} role="alert">
+          {SYNC_COPY.limit}
+        </p>
+      ) : null}
+    </>
+  );
+
+  const dialogs = (
+    <>
+      <Modal open={signInOpen} onClose={() => setSignInOpen(false)} title={SIGN_IN_COPY.title}>
+        {signInOpen ? <SignInForm onSignedIn={signedIn} /> : null}
+      </Modal>
+      {me ? (
+        <MoveToAccountDialog
+          open={moveOpen}
+          userId={me.id}
+          currentPlanId={planId}
+          onClose={() => setMoveOpen(false)}
+          onMoved={() => setLinkTick((t) => t + 1)}
+        />
+      ) : null}
+      {state.kind === 'conflict' ? (
+        <ConflictDialog
+          onKeepMine={() => syncRef.current?.keepMine() ?? Promise.resolve()}
+          onTakeTheirs={async () => {
+            const sync = syncRef.current;
+            if (!sync) return;
+            // "Use the other version": keep mine as a browser copy first, so it can be recovered.
+            const copyId = `copy-${Date.now().toString(36)}`;
+            await savePlan(copyId, {
+              ...doc,
+              name: `${doc.name} (unsaved copy, ${hhmm(new Date().toISOString())})`.slice(0, 80),
+            });
+            const theirs = await sync.takeTheirs();
+            if (theirs) fromAccount(theirs);
+          }}
+        />
+      ) : null}
+      {link ? (
+        <VersionHistory
+          open={versionsOpen}
+          onClose={() => setVersionsOpen(false)}
+          accountPlanId={link.moved_to}
+          simple={simple}
+          onRestored={(scene, version) => {
+            setVersionsOpen(false);
+            if (me) writeLink(planId, { ...link, version });
+            fromAccount(scene);
+            setLinkTick((t) => t + 1);
+          }}
+        />
+      ) : null}
+    </>
+  );
+
+  return {
+    active: true,
+    saveText: link && me ? accountSaveText(state) : null,
+    menuEntries,
+    notices,
+    dialogs,
+  };
+}
