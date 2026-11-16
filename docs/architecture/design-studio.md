@@ -836,6 +836,43 @@ SD-01 is DECIDED as option B (delegated, 16 Nov 2026). Everything here needs web
 
 **Not built here.** The hand-off pack (BF-160 not merged), comment pins drawn on the canvas, push copy for NTF-77 and NTF-78, starting a new conversation from the Studio, and staff decisions on plan comments (DS-066). See `records/SKIPPED.md`.
 
+## 2.8w Architect pack (BF-160)
+
+Behind `PLAN_STUDIO_SIMPLE=on` (the Simple workspace is the only way in). "Get drawings" opens a Simple dialog (`GetDrawingsDialog.tsx`): "Download the pack for my architect" first, then "Print drawing sheets" (the browser's quick print of the floor on screen), then "More file types", which opens the export dialog unchanged. The pack is one ZIP made in the browser; nothing is sent to Tatva for a signed-out person.
+
+```
+GetDrawingsDialog (Simple)
+   |  dynamic import on click: pack/build-pack, pack/browser, pack/sheets (pdf-lib is loaded only here)
+   v
+buildArchitectPack (pure apart from the PDF writer; never reads the DOM; BF-140 can reuse it)
+   |-- packSummary (pack/summary.ts): requirements with their source words (BF-030), the chosen
+   |     design (BF-050) or the plan's facts, rooms with sizes, BF-120 checks with sources and
+   |     basis badges, BF-193 Vastu, the architect line
+   |-- summaryPdf (pack/summary-pdf.ts): A4, pdf-lib 1.17.1, IBM Plex Sans TTF via fontkit 1.1.1,
+   |     Helvetica when the fonts fail; "?" for a character the font cannot draw
+   |-- planSvg + rasterize (canvas, passed in) per floor with walls; planDxf per floor
+   |-- the plan file; the server sheets when passed in (packSheets, DS-063 routes, owner only)
+   v
+zipStore (pack/zip.ts): stored entries, CRC-32, UTF-8 names, safe paths only
+```
+
+**Files** (`<name>` is `safeFileName(plan.name)`; the ZIP is `<name>-for-architect-<YYYY-MM-DD>.zip`):
+
+| Path | What it is |
+|---|---|
+| `00-READ-ME-FIRST.txt` | What each file is in plain words, the date, each floor (an empty floor says "Empty floor"), anything left out, the screening line |
+| `<name>-summary.pdf` | The summary: title, "What you asked for", "The design chosen", "Rooms", "Checks", "Vastu", "For your architect" |
+| `drawings/<name>-<floor>.svg` and `.png` | Every floor with walls (no PNG when the browser cannot draw one) |
+| `cad/<name>-<floor>.dxf` | Every floor, as the DS-062 export makes them; a floor that fails is left out and named |
+| `project/<name>.tatva-plan.json` | The existing plan file |
+| `sheets/<name>-drawing-sheets.pdf` | Only when signed in, the design is saved to the account, sheets are on and "Include drawing sheets" is ticked |
+
+**No money (SD-12, D-BF-1604).** No cost figure, rate or total appears; the budget line of the requirements is left out; quantities stay in the BOQ export. Tested on every text file and the summary PDF.
+
+**Server sheets (D-BF-1602).** `useAccountSaving` now returns `sheets` (a `SheetsAccount` with `memberSheetsClient`, the DS-063 client the card was waiting for) when the member is signed in and the design is linked to the account. The export dialog's `DrawingSheetsCard` gets it in Simple and Advanced; signed out, the card keeps its signed-out words. The pack asks for A4 sheets of the last saved version with every schedule, shows the card's stage words, reads the file from its short-lived link and deletes it from Tatva. If anything fails (switch off, render failed, removed, the link cannot be read from the page) the pack is made without the sheets and says "Drawing sheets were not added. Use Print drawing sheets."
+
+**Event.** `plan_pack_downloaded` (client, contracts 0.98.0: `level_count`, `has_sheets`, `file_count`). The web has no `plan_*` event client yet, so it is not sent; `packEventProps` builds the props and a test parses them with the contract.
+
 ## 2.8 Switches
 
 | Switch | Where | Default |

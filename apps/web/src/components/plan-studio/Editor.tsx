@@ -90,6 +90,7 @@ import { Canvas2D, type ChainInfo, type Tool } from './Canvas2D';
 import { TypedEntry } from './TypedEntry';
 import { ColumnSizeEntry, type ColumnSizeText, readColumnSize } from './ColumnSizeEntry';
 import { ExportDialog } from './ExportDialog';
+import { GetDrawingsDialog } from './GetDrawingsDialog';
 import { len, lenBoth, STEP_LABEL, type Units } from './format';
 import { Inspector } from './Inspector';
 import { LevelBar } from './LevelBar';
@@ -296,6 +297,8 @@ export function Editor({
   const [shareOpen, setShareOpen] = useState(false);
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [commentsTick, setCommentsTick] = useState(0);
+  // BF-160: the Simple "Get drawings" dialog with the pack for the architect.
+  const [drawingsOpen, setDrawingsOpen] = useState(false);
   const [calib, setCalib] = useState<{
     a: { x: number; y: number };
     b: { x: number; y: number };
@@ -1351,7 +1354,11 @@ export function Editor({
       {saveCode === 'blocked' || !storageAvailable() ? (
         <>
           <p>{SAFETY_COPY['save.blocked']}</p>
-          <button type="button" className={styles.btn} onClick={() => setExportOpen(true)}>
+          <button
+            type="button"
+            className={styles.btn}
+            onClick={() => (simple ? setDrawingsOpen(true) : setExportOpen(true))}
+          >
             {SAFETY_COPY['save.get_drawings']}
           </button>
         </>
@@ -1613,6 +1620,24 @@ export function Editor({
           onClose={() => setMenu(null)}
         />
       ) : null}
+      {simple ? (
+        <GetDrawingsDialog
+          open={drawingsOpen}
+          onClose={() => setDrawingsOpen(false)}
+          plan={doc}
+          planId={planId}
+          levelId={activeLevel}
+          status={status}
+          requirements={requirements}
+          units={personUnits}
+          vastuEngine={vastuEngine}
+          sheets={account.sheets}
+          onMore={() => {
+            setDrawingsOpen(false);
+            setExportOpen(true);
+          }}
+        />
+      ) : null}
       <ExportDialog
         open={exportOpen}
         onClose={() => setExportOpen(false)}
@@ -1620,6 +1645,8 @@ export function Editor({
         levelId={activeLevel}
         status={status}
         has3d={has3d}
+        // BF-160 (D-BF-1602): DS-063 sheets when signed in with the design saved to the account.
+        sheets={account.sheets}
         // BF-060: in the simple workspace the project entries are in the project menu instead.
         planId={simple ? undefined : planId}
         onOpenProject={simple ? undefined : onOpenProject}
@@ -1830,7 +1857,7 @@ export function Editor({
         }
         requirements={requirements}
         onRequirements={setRequirements}
-        onGetDrawings={() => setExportOpen(true)}
+        onGetDrawings={() => setDrawingsOpen(true)}
         onReadList={openOutline}
         onZoom={(factor) => setZoomRequest((z) => ({ n: z.n + 1, factor }))}
         onFit={() => setFitKey((x) => x + 1)}

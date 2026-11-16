@@ -182,6 +182,8 @@ const ADDITIONS = new Set([
   'plan_member_invited',
   'plan_comment_created',
   'plan_sent_to_professional',
+  // Beginner-first BF-160 architect pack (D-BF-1606).
+  'plan_pack_downloaded',
 ]);
 
 const registered = [...CLIENT_EVENT_NAMES, ...SERVER_EVENT_NAMES] as string[];
