@@ -242,6 +242,15 @@ export function writePlanRegenerate(planId: string, regenerate: RegenerateDraft 
   });
 }
 
+/** BF-130: replaces the plan's requirements (the budget choice); everything else is kept. */
+export function writePlanRequirements(planId: string, requirements: HomeRequirements): boolean {
+  const e = readPlanEntry(planId);
+  return writePlanEntry(planId, e.conversation ?? { turns: [] }, e.locks, e.options, {
+    requirements,
+    regenerate: e.regenerate,
+  });
+}
+
 /**
  * A plan was made from the draft: its conversation and its locks move to the plan's key and the
  * draft key is cleared. Returns false (and keeps the draft) when there is no draft or the write
