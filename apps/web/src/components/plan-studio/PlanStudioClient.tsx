@@ -3,6 +3,7 @@
 import type { VastuEngineVersion } from '@tatva/design';
 import dynamic from 'next/dynamic';
 import type { PlanFixtureId } from './fixture';
+import { AccountFlag } from './account/account-flag';
 import { FurnitureFlag } from './furniture-flag';
 import { Plan3dTestHook } from './plan3d-test-hook';
 import styles from './studio.module.css';
@@ -28,6 +29,8 @@ export function PlanStudio({
   vastuEngine = 'v1',
   furniture = false,
   testHook = false,
+  account = false,
+  openAccountPlanId = null,
 }: {
   fixture?: PlanFixtureId | null;
   /** DS-019: generator v2 as the wizard's default engine. */
@@ -42,6 +45,10 @@ export function PlanStudio({
   furniture?: boolean;
   /** BF-100 (D-BF-1004): `APP_ENV=test`, read on the server; turns on the 3D test hook. */
   testHook?: boolean;
+  /** BF-081 (DS-008): `WEB_MEMBER_SIGNIN=on`, read on the server (off unless set). */
+  account?: boolean;
+  /** BF-081 (DS-010): `?plan=<account plan id>` from the home projects page. */
+  openAccountPlanId?: string | null;
 }) {
   if (fixture)
     return (
@@ -54,12 +61,16 @@ export function PlanStudio({
   return (
     <Plan3dTestHook.Provider value={testHook}>
       <FurnitureFlag.Provider value={furniture}>
-        <PlanStudioApp
-          generatorV2={generatorV2}
-          simpleAvailable={simple}
-          openPlanId={openPlanId}
-          vastuEngine={vastuEngine}
-        />
+        <AccountFlag.Provider
+          value={{ enabled: account, openAccountPlanId: account ? openAccountPlanId : null }}
+        >
+          <PlanStudioApp
+            generatorV2={generatorV2}
+            simpleAvailable={simple}
+            openPlanId={openPlanId}
+            vastuEngine={vastuEngine}
+          />
+        </AccountFlag.Provider>
       </FurnitureFlag.Provider>
     </Plan3dTestHook.Provider>
   );
