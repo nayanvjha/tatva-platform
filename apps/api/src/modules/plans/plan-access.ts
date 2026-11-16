@@ -89,6 +89,13 @@ export const PLAN_ROUTE_NEEDS: Record<
   string,
   PlanNeed | 'none' | 'token' | 'participant' | 'invitee' | 'owner_or_self'
 > = {
+  // EC-012 (DS-037): room links between a plan room and a room design. Owner only: the room links
+  // service reads `owner_user_id` itself, so a member of the plan gets 404.
+  'POST /plans/:id/rooms/:roomId/design-project': 'owner',
+  'GET /plans/:id/room-links': 'owner',
+  'GET /plans/:id/room-links/:linkId/differences': 'owner',
+  'POST /plans/:id/room-links/:linkId/reviewed': 'owner',
+  'DELETE /plans/:id/room-links/:linkId': 'owner',
   'GET /plans/status': 'none',
   'GET /plans/ai/status': 'none',
   'POST /plans/brief/read': 'none',
