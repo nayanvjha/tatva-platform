@@ -227,9 +227,9 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     area: 'Room design',
     brief: true,
     built: true,
-    backing: [],
-    follows: 'design_canvas',
-    note: 'Part of the room designer; follows its switch. Its own switch comes with Prompt 012.',
+    backing: [feature('editor_2d')],
+    requires: ['design_canvas'],
+    note: 'Editing a room on the phone (features.editor_2d, seed 045, EC-012 stage 3). Off: the room opens to look at, with no editing tools. Needs the room designer (design_canvas).',
   },
   {
     id: 'editor_3d',

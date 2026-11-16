@@ -146,6 +146,28 @@ describe('feature flag registry (EC-003)', () => {
       expect({ id, on: off[id].on }).toEqual({ id, on: false });
   });
 
+  it('EC-012 stage 3: the 2D editor has its own switch and needs the room designer', () => {
+    expect(resolveFeatureFlags(input()).editor_2d).toMatchObject({
+      on: true,
+      source: 'environment',
+    });
+    const both = new Map([
+      ['features.design_studio#enabled', true],
+      ['features.editor_2d#enabled', true],
+    ]);
+    expect(resolveFeatureFlags(input({ appEnv: 'production', stored: both })).editor_2d.on).toBe(
+      true,
+    );
+    const editorOff = new Map([['features.design_studio#enabled', true]]);
+    expect(
+      resolveFeatureFlags(input({ appEnv: 'production', stored: editorOff })).editor_2d.on,
+    ).toBe(false);
+    const canvasOff = new Map([['features.editor_2d#enabled', true]]);
+    expect(
+      resolveFeatureFlags(input({ appEnv: 'production', stored: canvasOff })).editor_2d,
+    ).toMatchObject({ on: false, source: 'requires' });
+  });
+
   it('an override cannot switch on a feature that is not built', () => {
     const r = resolveFeatureFlags(input({ overrides: { catalogue: true, product_search: true } }));
     expect(r.catalogue).toMatchObject({ on: false, state: 'off', source: 'not_built' });

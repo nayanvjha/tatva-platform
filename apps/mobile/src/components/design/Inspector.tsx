@@ -58,6 +58,45 @@ function SizeField({
   );
 }
 
+/** EC-012 stage 3 (D-EC-1210): a free angle, behind "More options". Whole degrees, 0 to 359. */
+function AngleField({
+  value,
+  disabled,
+  onCommit,
+}: {
+  value: number;
+  disabled: boolean;
+  onCommit: (deg: number) => void;
+}) {
+  const [text, setText] = useState(String(Math.round(value)));
+  const [error, setError] = useState<string | null>(null);
+  const commit = () => {
+    const t = text.trim();
+    const deg = /^\d{1,3}$/.test(t) ? Number(t) : NaN;
+    if (!Number.isInteger(deg) || deg < 0 || deg > 359) {
+      setError(DS.angleError);
+      return;
+    }
+    setError(null);
+    if (deg !== Math.round(value)) onCommit(deg);
+  };
+  return (
+    <TextField
+      label={DS.angle}
+      value={text}
+      onChangeText={setText}
+      onBlur={commit}
+      onSubmitEditing={commit}
+      helper={DS.angleHint}
+      error={error}
+      disabled={disabled}
+      keyboardType="number-pad"
+      returnKeyType="done"
+      testID="angle-field"
+    />
+  );
+}
+
 /**
  * Properties of the selected object (master prompt §10): size in millimetres (feet accepted),
  * nudges and turns, finish, swap within the same kind, duplicate, lock and remove, and a typed
@@ -74,6 +113,7 @@ export function Inspector({
   const [typed, setTyped] = useState('');
   const [span, setSpan] = useState<string | null>(null);
   const [typedError, setTypedError] = useState<string | null>(null);
+  const [more, setMore] = useState(false);
   const item = libraryItem(object.catalog_id);
   const locked = object.locked;
   const swaps = DEMO_LIBRARY.filter(
@@ -187,6 +227,47 @@ export function Inspector({
           }
         />
       </View>
+
+      <Button
+        label={more ? DS.fewerOptions : DS.moreOptions}
+        variant="tertiary"
+        size="sm"
+        fullWidth={false}
+        onPress={() => setMore((m) => !m)}
+        testID="more-options"
+      />
+      {more ? (
+        <View style={styles.group} testID="more-options-panel">
+          <AngleField
+            key={`angle-${object.id}-${object.rotation_deg}`}
+            value={object.rotation_deg}
+            disabled={locked}
+            onCommit={(deg) => onCommand({ type: 'rotate', id: object.id, rotation_deg: deg })}
+          />
+          <View style={styles.row}>
+            <Button
+              label={DS.turnLeft15}
+              variant="secondary"
+              size="sm"
+              fullWidth={false}
+              disabled={locked}
+              onPress={() =>
+                onCommand({ type: 'rotate', id: object.id, rotation_deg: object.rotation_deg - 15 })
+              }
+            />
+            <Button
+              label={DS.turnRight15}
+              variant="secondary"
+              size="sm"
+              fullWidth={false}
+              disabled={locked}
+              onPress={() =>
+                onCommand({ type: 'rotate', id: object.id, rotation_deg: object.rotation_deg + 15 })
+              }
+            />
+          </View>
+        </View>
+      ) : null}
 
       {finishes.length ? (
         <View style={styles.group}>

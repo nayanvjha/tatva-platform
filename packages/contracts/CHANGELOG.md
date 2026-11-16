@@ -1201,3 +1201,10 @@ at merge. No existing response shape changes (D-FO-06).
   /plans/{id}/room-links`, differences, reviewed, unlink) are not in the OpenAPI document, as no
   `/plans` route is. Additive.
 
+
+## 0.99.0 (16 November 2026, EC-012 stage 3 editor polish; set at merge, may move if main moves)
+
+- `feature-flags.ts`: `editor_2d` has its own switch, `features.editor_2d` (seed 045), and
+  `requires: ['design_canvas']` instead of following it. By the EC-003 rules it is on in `local`
+  and `staging`; in `production` and `test` the stored value decides (seeded off). Off, the phone
+  opens a room to look at, with no editing tools. No shape changes.
