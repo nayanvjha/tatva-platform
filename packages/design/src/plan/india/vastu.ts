@@ -71,12 +71,17 @@ export interface VastuRuleSet {
   preferences: readonly VastuPreference[];
 }
 
-/** The rule sets the engine knows. Only `default` exists until SD-13 is DECIDED. */
+/**
+ * The rule sets the engine knows. SD-13 is DECIDED (delegated, 16 Nov 2026) as option A: popular
+ * practice from dated guides, older texts that differ shown as notes. BF-195 sets the default
+ * set's source to option A's tradition id (`SD13_A_TRADITION` in `vastu/rules/sd13-a.ts`).
+ * `preferences` stays the three v1 quadrant preferences (engine v1 is unchanged).
+ */
 export const VASTU_RULE_SETS: Readonly<Record<string, VastuRuleSet>> = {
   default: {
     id: 'default',
-    label: 'Popular practice (three preferences)',
-    decided_source: null,
+    label: 'Popular practice from dated guides',
+    decided_source: 'sd13-a-popular-practice',
     preferences: VASTU_PREFERENCES,
   },
 };

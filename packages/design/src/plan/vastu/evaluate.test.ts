@@ -21,7 +21,8 @@ const byRule = (plan: PlanScene, rules?: readonly VastuRule[]) =>
 
 /** Each default rule's room and its recommended cell on the 9 m square (bearing 0). */
 const CASES = [
-  { id: 'VR-ROOM-05', type: 'kitchen', name: 'Kitchen', cell: 'se', wrong: 'nw', words: 'kitchen' },
+  // BF-195: the kitchen also matches in the north-west (SD-13 option A), so `wrong` is the north.
+  { id: 'VR-ROOM-05', type: 'kitchen', name: 'Kitchen', cell: 'se', wrong: 'n', words: 'kitchen' },
   {
     id: 'VR-ROOM-02',
     type: 'master_bedroom',
@@ -136,13 +137,19 @@ describe('BF-191 evaluateVastu: five statuses for each default rule', () => {
   it('with no area every rule is not evaluated (no_area)', () => {
     const blank = { ...createBlankPlan('x'), facing: 'north' as const };
     const r = evaluateVastu(blank, FOLLOW);
-    expect(r.results).toHaveLength(3);
-    for (const x of r.results)
+    expect(r.results).toHaveLength(30);
+    // Directional rules that can be read need an area; the rest are advice (BF-195).
+    const read = r.results.filter(
+      (x) => x.direction && x.reason !== 'not_modelled_yet' && x.reason !== 'custom_check',
+    );
+    expect(read.length).toBeGreaterThanOrEqual(3);
+    for (const x of read)
       expect(x).toMatchObject({
         status: 'not_evaluated',
         reason: 'no_area',
         text: VASTU_NO_AREA_TEXT,
       });
+    expect(r.results.every((x) => x.status === 'not_evaluated')).toBe(true);
   });
 
   it('with neither north nor facing every directional rule is not evaluated', () => {
@@ -150,8 +157,12 @@ describe('BF-191 evaluateVastu: five statuses for each default rule', () => {
     expect(r.north).toBeNull();
     expect(r.label).toBe('Not evaluated');
     for (const x of r.results) {
-      expect(x.direction).not.toBeNull();
-      expect(x).toMatchObject({ status: 'not_evaluated', reason: 'no_direction' });
+      expect(x.status).toBe('not_evaluated');
+      // BF-195: custom (advice) rules say so; every other directional rule waits on a direction.
+      if (x.reason !== 'custom_check') {
+        expect(x.direction).not.toBeNull();
+        expect(x.reason).toBe('no_direction');
+      }
     }
   });
 
@@ -219,7 +230,10 @@ describe('BF-191 evaluateVastu: five statuses for each default rule', () => {
       vastu_mode: 'follow',
       vastu_preferences: ['PL-VASTU-03', 'PL-VASTU-99'],
     });
-    expect(r.results.map((x) => [x.rule_id, x.legacy_id])).toEqual([['VR-ROOM-07', 'PL-VASTU-03']]);
+    // BF-195 (D-BF-1953): the choices narrow the three defaults; the option A rules stay on.
+    const defaults = r.results.filter((x) => x.legacy_id !== null);
+    expect(defaults.map((x) => [x.rule_id, x.legacy_id])).toEqual([['VR-ROOM-07', 'PL-VASTU-03']]);
+    expect(r.results).toHaveLength(28);
   });
 
   it('candidate check types it cannot read yet are not evaluated (not_modelled_yet)', () => {
@@ -262,7 +276,7 @@ describe('BF-191 orientation groups (15 section 2): entrance facing each way', (
         const u = cell.endsWith('w') ? 1 / 6 : 5 / 6;
         const v = cell.startsWith('n') ? 1 / 6 : 5 / 6;
         expect(v2.zone, `${facing} ${cell}`).toBe(compassZone(facing, u, v));
-        expect(v2.status).toBe(v2.zone === 'se' ? 'matches' : 'does_not_match');
+        expect(v2.status).toBe(v2.zone === 'se' || v2.zone === 'nw' ? 'matches' : 'does_not_match');
       }
     });
   }
@@ -270,7 +284,7 @@ describe('BF-191 orientation groups (15 section 2): entrance facing each way', (
 
 describe('BF-191 validatePlan wiring', () => {
   const plan = vastuPlan([
-    room('Kitchen', 'kitchen', 'nw'),
+    room('Kitchen', 'kitchen', 'n'),
     room('Master bedroom', 'master_bedroom', 'sw'),
     room('Pooja', 'pooja', 'ne'),
   ]);
@@ -287,9 +301,12 @@ describe('BF-191 validatePlan wiring', () => {
     expect(f.some((x) => x.rule_id.startsWith('PL-VASTU'))).toBe(false);
     const k = f.find((x) => x.rule_id === 'VR-ROOM-05')!;
     expect(k).toMatchObject({ severity: 'info', basis: 'preference' });
-    expect(k.message).toContain('north-west');
+    expect(k.message).toContain('in the north.');
     expect(k.message).toContain(VASTU_ASSUMED_NORTH_TEXT);
     expect(f.some((x) => x.rule_id === 'VR-ROOM-02' || x.rule_id === 'VR-ROOM-07')).toBe(false);
+    // BF-195: only rules that can be read raise findings, each a preference.
+    for (const x of f.filter((y) => y.rule_id.startsWith('VR-')))
+      expect(x).toMatchObject({ severity: 'info', basis: 'preference' });
     const off = { ...plan, brief: { ...plan.brief!, vastu: false } };
     expect(
       validatePlan(off, undefined, { vastuEngine: 'v2' }).some((x) => x.rule_id.startsWith('VR-')),
