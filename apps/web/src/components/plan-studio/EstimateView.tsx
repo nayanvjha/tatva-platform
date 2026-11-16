@@ -195,7 +195,7 @@ export function EstimateView({
           <div className={styles.checksScreening} role="note" data-testid="estimate-bands-note">
             <p>{bands.under_line}</p>
             {bands.stale_line ? <p data-testid="estimate-stale">{bands.stale_line}</p> : null}
-            <p className={styles.caption}>{BAND_COPY.professional_link}</p>
+            <p>{BAND_COPY.professional_link}</p>
           </div>
         ) : (
           <p className={styles.checksScreening} role="note" data-testid="estimate-rupee-line">
