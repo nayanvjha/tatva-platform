@@ -1178,3 +1178,10 @@ at merge. No existing response shape changes (D-FO-06).
   (D-BF-1100). Additive. The plans routes are not in the OpenAPI document, so it is unchanged.
   Reserved as 0.94.0 (EC-009 holds 0.91.0 and BF-081 holds 0.93.0 on branches); if another Part
   merges first with 0.94.0, the next free minor is used at merge.
+
+## 0.98.0 (16 November 2026, BF-160 architect pack; reserved by BF-130 and released to BF-160, set at merge)
+
+- `events.ts`: client event `plan_pack_downloaded` (`level_count`, `has_sheets`, `file_count`;
+  counts and a flag only) for the "Download the pack for my architect" ZIP made in the browser
+  (D-BF-1606). Additive. No route changes, so the OpenAPI document is unchanged. Set at merge
+  (rule 3): if another Part merges first with 0.98.0, the next free minor is used.

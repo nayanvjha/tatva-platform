@@ -176,6 +176,8 @@ const ADDITIONS = new Set([
   // Design Studio DS-063 drawing sheets (D-DS-256).
   'plan_sheets_requested',
   'plan_sheets_delivered',
+  // Beginner-first BF-160 architect pack (D-BF-1606).
+  'plan_pack_downloaded',
 ]);
 
 const registered = [...CLIENT_EVENT_NAMES, ...SERVER_EVENT_NAMES] as string[];
