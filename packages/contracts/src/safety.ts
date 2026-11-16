@@ -42,6 +42,11 @@ export const ReportTarget = z.enum([
    * the report has no subject, is never auto-held, and nobody is blocked through it.
    */
   'library_design',
+  /**
+   * BF-140 / DS-060 (0053): a comment on a plan the reporter can read (owner or member). The author is
+   * the subject; reporters cannot report their own comment.
+   */
+  'plan_comment',
 ]);
 export type ReportTarget = z.infer<typeof ReportTarget>;
 

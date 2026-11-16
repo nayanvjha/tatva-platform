@@ -12,6 +12,7 @@ import {
   type PlanList,
   type PlanStatus,
   type PlanStatusStep,
+  type PlanRole,
   type SavePlan,
 } from '@tatva/contracts';
 import {
@@ -36,6 +37,7 @@ import { SettingsService } from '../settings/settings.service';
 import { planEngineDefault } from './plan-engine-default';
 import { insertVersionRow, preparePlan, readStoredPlan } from './plan-store';
 import { HomeProjectsService } from '../home-projects/home-projects.service';
+import { planAccess, type PlanNeed } from './plan-access';
 
 interface PlanRow {
   id: string;
@@ -98,25 +100,15 @@ export class PlansService {
   /** The trust step: what is stored is the server's reading of the plan (`plan-store.ts`). */
   static prepare = preparePlan;
 
-  private async owned(runner: Runner, me: string, id: string, lock = false): Promise<PlanRow> {
-    const rows = (await runner.execute(sql`
-      SELECT p.id, p.title, p.current_version, p.updated_at, p.project_id,
-             (hp.archived_at IS NOT NULL) AS project_archived,
-             v.scene, v.findings, v.errors, v.warnings, v.status
-        FROM home_plans p
-        LEFT JOIN home_projects hp ON hp.id = p.project_id
-        LEFT JOIN home_plan_versions v ON v.plan_id = p.id AND v.version = p.current_version
-       WHERE p.id = ${id} AND p.owner_user_id = ${me} AND p.deleted_at IS NULL
-       ${lock ? sql`FOR UPDATE OF p` : sql``}`)) as unknown as PlanRow[];
-    const row = rows[0];
-    if (!row || row.current_version < 1) throw new ApiError('NOT_FOUND');
-    return row;
+  /** BF-140 / DS-059: every plan read goes through `planAccess` (owner or member with the role). */
+  access(runner: Runner, me: string, id: string, need: PlanNeed, lock = false) {
+    return planAccess(runner, me, id, need, lock);
   }
 
   /** A stored scene of either version, upgraded to `plan-2` (`plan-store.ts`). */
   static readStored = readStoredPlan;
 
-  private toDetail(row: PlanRow): PlanDetail {
+  toDetail(row: PlanRow, role: PlanRole = 'owner'): PlanDetail {
     const scene = PlansService.readStored(row.id, row.scene);
     const findings = row.findings ?? [];
     const ladder = statusLadder(scene, findings, row.current_version);
@@ -132,6 +124,7 @@ export class PlansService {
       scene,
       findings,
       ladder,
+      my_role: role,
     };
   }
 
@@ -159,9 +152,10 @@ export class PlansService {
     };
   }
 
-  async get(actor: UserActor, id: string): Promise<PlanDetail> {
+  async get(actor: UserActor, id: string, need: PlanNeed = 'read'): Promise<PlanDetail> {
     await this.assertOn();
-    return this.toDetail(await this.owned(this.db, actor.userId, id));
+    const { plan, role } = await this.access(this.db, actor.userId, id, need);
+    return this.toDetail(plan, role);
   }
 
   /**
@@ -170,7 +164,8 @@ export class PlansService {
    * Quantities only, no rates (D-AID-09). `generated_at` is the version's save time, so the same
    * version always gives the same JSON and CSV bytes. Owner predicate as every plan read: another
    * member's plan, a deleted plan or a missing version is 404.
-   * TODO(DS-059): widen the predicate to shared roles when plan sharing lands.
+   * BF-140 / DS-059: any role reads the current version's quantities; `?version=n` of another
+   * version needs `history` (not a viewer), through `planAccess`.
    */
   async boq(
     actor: UserActor,
@@ -178,12 +173,15 @@ export class PlansService {
     query: PlanBoqQuery,
   ): Promise<{ boq: PlanBoq; filename: string }> {
     await this.assertOn();
+    const { plan } = await this.access(this.db, actor.userId, id, 'read');
+    if (query.version !== undefined && query.version !== plan.current_version)
+      await this.access(this.db, actor.userId, id, 'history');
     const rows = (await this.db.execute(sql`
       SELECT p.id, p.title, v.version, v.scene, v.created_at
         FROM home_plans p
         JOIN home_plan_versions v
           ON v.plan_id = p.id AND v.version = COALESCE(${query.version ?? null}::int, p.current_version)
-       WHERE p.id = ${id} AND p.owner_user_id = ${actor.userId} AND p.deleted_at IS NULL`)) as unknown as {
+       WHERE p.id = ${id} AND p.deleted_at IS NULL`)) as unknown as {
       id: string;
       title: string;
       version: number;
@@ -248,7 +246,7 @@ export class PlansService {
         id: string;
       }[];
       await PlansService.insertVersionRow(tx, row!.id, 1, ready, me);
-      return this.toDetail(await this.owned(tx, me, row!.id));
+      return this.toDetail((await this.access(tx, me, row!.id, 'owner')).plan);
     });
   }
 
@@ -260,7 +258,7 @@ export class PlansService {
     const me = actor.userId;
     const limits = await this.settings.get(SETTING.planLimits.key, SETTING.planLimits.schema);
     return this.db.transaction(async (tx) => {
-      const row = await this.owned(tx, me, id, true);
+      const { plan: row, role } = await this.access(tx, me, id, 'write', true);
       if (row.project_archived) throw new ApiError('PROJECT_ARCHIVED');
       if (row.current_version !== body.base_version) {
         throw new ApiError('DESIGN_VERSION_CONFLICT', { current_version: row.current_version });
@@ -276,19 +274,30 @@ export class PlansService {
         kind: body.kind ?? 'save',
         note: body.note ?? null,
       });
+      // DS-059 item 1 (proposal): an editor cannot rename; the title follows the scene for the owner only.
       await tx.execute(sql`
-        UPDATE home_plans SET current_version = ${version}, title = ${ready.scene.name} WHERE id = ${id}`);
-      return this.toDetail(await this.owned(tx, me, id));
+        UPDATE home_plans SET current_version = ${version},
+               title = ${role === 'owner' ? ready.scene.name : row.title} WHERE id = ${id}`);
+      const next = await this.access(tx, me, id, 'write');
+      return this.toDetail(next.plan, next.role);
     });
   }
 
+  /** Owner only. BF-140 / DS-059 item 13: deleting a plan revokes every share and membership. */
   async remove(actor: UserActor, id: string): Promise<void> {
     await this.assertOn();
-    const row = await this.owned(this.db, actor.userId, id);
-    if (row.project_archived) throw new ApiError('PROJECT_ARCHIVED');
-    await this.db.execute(sql`
-      UPDATE home_plans SET deleted_at = now()
-       WHERE id = ${id} AND owner_user_id = ${actor.userId} AND deleted_at IS NULL`);
+    await this.db.transaction(async (tx) => {
+      const { plan: row } = await this.access(tx, actor.userId, id, 'owner', true);
+      if (row.project_archived) throw new ApiError('PROJECT_ARCHIVED');
+      await tx.execute(sql`
+        UPDATE home_plans SET deleted_at = now()
+         WHERE id = ${id} AND owner_user_id = ${actor.userId} AND deleted_at IS NULL`);
+      await tx.execute(sql`
+        UPDATE plan_shares SET revoked_at = now() WHERE plan_id = ${id} AND revoked_at IS NULL`);
+      await tx.execute(sql`
+        UPDATE plan_members SET status = 'removed', removed_at = now()
+         WHERE plan_id = ${id} AND status IN ('invited', 'active')`);
+    });
   }
 
   /** Deterministic generation (no AI provider, nothing stored): up to three variants or a refusal.

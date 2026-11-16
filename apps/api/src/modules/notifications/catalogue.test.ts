@@ -60,3 +60,27 @@ describe('P14 account standing and report outcomes (7.1)', () => {
     expect(NTF.signedOutEverywhere(at)).toMatchObject({ code: 'NTF-53', group: 'security' });
   });
 });
+
+describe('NTF-77 and NTF-78 plan sharing and comments (BF-140, DS-059, DS-060)', () => {
+  const plan = '6f1c2f9e-6c5b-4e8a-9a51-3a1d1b2c4d5e';
+  const thread = '7a1c2f9e-6c5b-4e8a-9a51-3a1d1b2c4d5e';
+  it('names the first name only and opens the web Plan Studio', () => {
+    expect(NTF.planShared('Asha', plan)).toMatchObject({
+      code: 'NTF-77',
+      group: 'messages',
+      title: 'Asha shared a plan with you',
+    });
+    expect(NTF.planComment('Ravi', 'mention', plan, thread)).toMatchObject({
+      code: 'NTF-78',
+      group: 'messages',
+      body: null,
+      deepLink: `/studio/plan/${plan}?thread=${thread}`,
+    });
+    expect(NTF.planComment('Ravi', 'reply', plan, thread).title).toBe(
+      'Ravi replied to a comment on a plan',
+    );
+    expect(NTF.planComment('Ravi', 'thread', plan, thread).title).toBe(
+      'Ravi commented on your plan',
+    );
+  });
+});

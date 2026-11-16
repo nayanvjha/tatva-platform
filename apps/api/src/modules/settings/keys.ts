@@ -1,4 +1,6 @@
 import {
+  PlanCommentLimitsSetting,
+  PlanShareLimitsSetting,
   PlanLimitsSetting,
   PlanSheetsSetting,
   BoardExportSetting,
@@ -156,6 +158,10 @@ export const SETTING = {
   webMemberSignin: { key: 'features.web_member_signin', schema: FeatureSwitchSetting },
   /** DS-009 (seed 043, PROPOSED): projects per member and plans per project. */
   homeProjectLimits: { key: 'limits.home_projects', schema: HomeProjectLimitsSetting },
+  /** BF-140 / DS-059 (seed 045, PROPOSED): people and links per plan, invitations a day. */
+  planShareLimits: { key: 'limits.plan_shares', schema: PlanShareLimitsSetting },
+  /** BF-140 / DS-060 (seed 046, PROPOSED): threads per plan, comments per thread and per hour. */
+  planCommentLimits: { key: 'limits.plan_comments', schema: PlanCommentLimitsSetting },
   /** DS-019 (seed 033): generator v2 by default when no engine is asked for; off (v1). */
   planGeneratorV2: { key: 'features.plan_generator_v2', schema: FeatureSwitchSetting },
   /** DS-063 drawing sheets switch, signed URL life and sweep age (seed 036, D-DS-253). */

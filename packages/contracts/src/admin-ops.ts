@@ -517,6 +517,20 @@ export const AdminReportTarget = z.discriminatedUnion('type', [
       status: z.string(),
     })
     .strict(),
+  /**
+   * BF-140 / DS-060: a comment on a shared plan. Staff see the comment (moderation) and whether it
+   * is removed or held; never the plan. Decisions on it are DS-066.
+   */
+  z
+    .object({
+      type: z.literal('plan_comment'),
+      comment_id: id,
+      plan_id: id,
+      body: z.string().nullable(),
+      removed: z.boolean(),
+      held: z.boolean(),
+    })
+    .strict(),
 ]);
 export type AdminReportTarget = z.infer<typeof AdminReportTarget>;
 

@@ -223,5 +223,35 @@ export const NTF = {
     title: `${proName} is waiting for your reply on the estimate for ${title}`,
     body: null,
     deepLink: `/record/${projectId}`,
+  }) /**
+   * BF-140 running DS-059 and DS-060 (PROPOSED copy, D-DS rows): plan sharing and comments, group
+   * `messages` so members can mute them. In-app only (no push code yet). The owner's or author's first
+   * name only: never the plan title, a phone number or any comment text. Each opens the web Plan Studio.
+   */,
+  planShared: (ownerFirstName: string, planId: string): InAppCopy => ({
+    code: 'NTF-77',
+    group: 'messages',
+    priority: 'normal',
+    title: `${ownerFirstName} shared a plan with you`,
+    body: 'Open the Tatva Plan Studio on the web to see it.',
+    deepLink: `/studio/plan/projects?plan=${planId}`,
+  }),
+  planComment: (
+    authorFirstName: string,
+    kind: 'thread' | 'reply' | 'mention',
+    planId: string,
+    threadId: string,
+  ): InAppCopy => ({
+    code: 'NTF-78',
+    group: 'messages',
+    priority: 'normal',
+    title:
+      kind === 'mention'
+        ? `${authorFirstName} mentioned you in a comment on a plan`
+        : kind === 'reply'
+          ? `${authorFirstName} replied to a comment on a plan`
+          : `${authorFirstName} commented on your plan`,
+    body: null,
+    deepLink: `/studio/plan/${planId}?thread=${threadId}`,
   }),
 };

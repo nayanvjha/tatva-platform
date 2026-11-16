@@ -280,7 +280,9 @@ export type ReportTargetType =
   | 'board'
   | 'ai_output'
   /** TC-15 (D-EV-01): a hide removes the library file, as an AI design's (no member to tell). */
-  | 'library_design';
+  | 'library_design'
+  /** BF-140 / DS-060: a plan comment; staff decisions on it are DS-066 (not hideable here yet). */
+  | 'plan_comment';
 export type DecisionAction = 'dismiss' | 'hide' | 'warn' | 'suspend';
 
 /** The reason level each decision needs (08 §4.6.4). */

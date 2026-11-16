@@ -35,7 +35,7 @@ export class PlanAssistantService {
     planId: string,
     body: PlanAssistantTurnRequest,
   ): Promise<PlanAssistantTurnResult> {
-    const detail = await this.plans.get(actor, planId);
+    const detail = await this.plans.get(actor, planId, 'write');
     if (detail.current_version !== body.version)
       throw new ApiError('DESIGN_VERSION_CONFLICT', { current_version: detail.current_version });
     const plan: PlanScene = detail.scene;
