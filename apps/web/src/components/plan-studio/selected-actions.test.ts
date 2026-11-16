@@ -109,18 +109,26 @@ describe('actionsFor: a room (BF-061 item 3)', () => {
     expect(chip(shape, 'Deeper').typed).toBeTypeOf('function');
   });
 
-  it('"Change this room\'s finish" offers the floor materials only, through set_room_finish', () => {
+  it('"Change this room\'s finish" offers Floor and Walls, at most eight swatches each, through set_room_finish', () => {
     const fin = step(steps, 'room.finish');
+    expect(fin.choices!.map((c) => c.label)).toEqual(['Floor', 'Walls']);
+    const [floor, walls] = fin.choices!;
     const floors = PLAN_MATERIALS.filter((m) => m.surface === 'floor');
-    expect(fin.choices!.map((c) => c.label)).toEqual(floors.map((m) => m.label));
-    for (const c of fin.choices!) expect(c.swatch).toMatch(/^#/);
-    const b = tool(fin.choices![1]!.build!());
+    const wallMats = PLAN_MATERIALS.filter((m) => m.surface === 'wall');
+    expect(floor!.choices!.map((c) => c.label)).toEqual(floors.map((m) => m.label));
+    expect(walls!.choices!.map((c) => c.label)).toEqual(wallMats.map((m) => m.label));
+    for (const c of [...floor!.choices!, ...walls!.choices!]) expect(c.swatch).toMatch(/^#/);
+    expect(floor!.choices!.length).toBeLessThanOrEqual(8);
+    expect(walls!.choices!.length).toBeLessThanOrEqual(8);
+    const b = tool(floor!.choices![1]!.build!());
     expect(b.calls).toEqual([
       {
         name: 'set_room_finish',
         args: { room: { id }, surface: 'floor', material_id: floors[1]!.id },
       },
     ]);
+    const w = tool(walls!.choices![0]!.build!());
+    expect(w.calls[0]!.args).toMatchObject({ surface: 'wall', material_id: wallMats[0]!.id });
     expect(JSON.stringify(b)).not.toContain('set_finish"');
   });
 

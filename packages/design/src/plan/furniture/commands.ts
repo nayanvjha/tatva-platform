@@ -10,7 +10,18 @@ import {
   insideRoom,
   roomAt,
 } from './clearance';
+import {
+  CATALOGUE_COPY,
+  type CatalogueFurnitureEntry,
+  catalogueItem,
+  cataloguePiece,
+  type OwnFurnitureInput,
+  ownItemProblem,
+  ownPiece,
+} from './catalogue';
 import { genericFurniture, type GenericFurnitureItem } from './generic';
+
+type Position = { x_mm: number; y_mm: number; rotation_deg: number };
 
 /**
  * BF-090 furniture commands (D-BF-0904; REVIEW). Each runs through `applyPlanCommand`, so it is
@@ -22,8 +33,14 @@ import { genericFurniture, type GenericFurnitureItem } from './generic';
 export type FurnitureCommand =
   | {
       type: 'add_furniture';
-      /** A `GENERIC_FURNITURE` key. */
-      key: string;
+      /**
+       * What to add: exactly one of a `GENERIC_FURNITURE` key, a verified catalogue product
+       * (BF-092 / DS-035, D-BF-0921: the same command, so there is one placement path) or the
+       * person's own item (a typed size, BF-092 D-BF-0924).
+       */
+      key?: string;
+      catalogue?: CatalogueFurnitureEntry;
+      own?: OwnFurnitureInput;
       room_id: string;
       id?: string;
       /** A position the engine worked out before (a preview); otherwise the engine places it. */
@@ -269,20 +286,39 @@ function nudgeInside(plan: PlanScene, before: PlanFurniture, after: PlanFurnitur
 export function applyFurnitureCommand(plan: PlanScene, c: FurnitureCommand): PlanScene {
   switch (c.type) {
     case 'add_furniture': {
-      const item = genericFurniture(c.key);
-      if (!item) throw new FurnitureCommandError('unknown', 'Tatva does not know that piece.');
+      const asked = [c.key, c.catalogue, c.own].filter((x) => x !== undefined).length;
+      if (asked !== 1)
+        throw new FurnitureCommandError('unknown', 'Tatva does not know that piece.');
+      let size: Pick<GenericFurnitureItem, 'label' | 'width_mm' | 'depth_mm'>;
+      let make: (id: string, levelId: string, at: Position) => PlanFurniture;
+      if (c.catalogue) {
+        const e = c.catalogue;
+        if (!e.verified) throw new FurnitureCommandError('unknown', CATALOGUE_COPY.demo_only);
+        if (![e.width_mm, e.depth_mm, e.height_mm].every((n) => n >= 10 && n <= 20_000))
+          throw new FurnitureCommandError('unknown', CATALOGUE_COPY.unknown);
+        size = catalogueItem(e);
+        make = (id, levelId, at) => cataloguePiece(e, id, levelId, at);
+      } else if (c.own) {
+        const own = c.own;
+        const problem = ownItemProblem(own);
+        if (problem) throw new FurnitureCommandError('unknown', problem);
+        size = { label: own.label.trim(), width_mm: own.width_mm, depth_mm: own.depth_mm };
+        make = (id, levelId, at) => ownPiece(own, id, levelId, at);
+      } else {
+        const item = genericFurniture(c.key!);
+        if (!item) throw new FurnitureCommandError('unknown', 'Tatva does not know that piece.');
+        size = item;
+        make = (id, levelId, at) => genericPiece(item, id, levelId, at);
+      }
       const room = plan.rooms.find((r) => r.id === c.room_id);
       if (!room) throw new FurnitureCommandError('no_room', 'Choose a room first.');
-      const at = c.at ?? placeFurniture(plan, item, c.room_id);
+      const at = c.at ?? placeFurniture(plan, size, c.room_id);
       if ('ok' in at && !at.ok) throw new FurnitureCommandError(at.reason, at.message, at.details);
-      const pos = at as { x_mm: number; y_mm: number; rotation_deg: number };
+      const pos = at as Position;
       const id = c.id ?? nextPlanId(plan, 'f');
       if (plan.furniture.some((f) => f.id === id))
         throw new FurnitureCommandError('unknown', `Duplicate id ${id}.`);
-      return {
-        ...plan,
-        furniture: [...plan.furniture, genericPiece(item, id, room.level_id, pos)],
-      };
+      return { ...plan, furniture: [...plan.furniture, make(id, room.level_id, pos)] };
     }
     case 'move_furniture': {
       const f = needPiece(plan, c.id);

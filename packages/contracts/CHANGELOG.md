@@ -1178,3 +1178,15 @@ at merge. No existing response shape changes (D-FO-06).
   (D-BF-1100). Additive. The plans routes are not in the OpenAPI document, so it is unchanged.
   Reserved as 0.94.0 (EC-009 holds 0.91.0 and BF-081 holds 0.93.0 on branches); if another Part
   merges first with 0.94.0, the next free minor is used at merge.
+
+## 0.97.0 (16 November 2026, BF-092 running DS-032 to DS-036)
+
+- `catalogue.ts` (DS-032, DS-033): catalogue products, variants with size provenance, finishes,
+  prices (staff only), availability, the staff CSV import request and result, the finish shapes
+  and map attach. Member shapes carry no price, currency or rupee figure until SD-12 is decided
+  (D-BF-0920). `GET /catalogue/products`, `GET /catalogue/products/{id}`, `GET /catalogue/finishes`
+  and the `/admin/studio/catalogue/*` staff routes.
+- Errors `CATALOGUE_IMPORT_INVALID` (422), `FINISH_SLUG_TAKEN` (409), `FINISH_MAP_LICENCE_REFUSED` (409).
+- `plan-ai.ts` (DS-035, DS-036): `place_furniture.item` takes a generic key or `{ catalogue_id }`
+  (`PlanFurnitureItemRef`; old calls parse unchanged); `furnish_room.products` (`real` or `generic`).
+- `plan.ts`: furniture `item.kind` adds `own` (the person's own item, a typed size).

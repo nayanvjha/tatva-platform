@@ -24,6 +24,7 @@ import {
 } from './locks';
 import { buildProposal } from './proposal';
 import type { RefOption } from './refs';
+import type { CatalogueFurnitureEntry } from './furniture/catalogue';
 import { furnitureToolCommands, isFurnitureCall } from './furniture/tool-ops';
 import { isRoomOpCall, roomOpCommands, roomsBelowMinimum } from './room-ops';
 import { planToolCommands, type PlanToolNumber, type PlanToolRefusal, trustChanged } from './tools';
@@ -60,6 +61,11 @@ export interface PlanToolStepOptions {
   vastu?: VastuRequirements | null;
   /** BF-194: the Vastu search's time budget in milliseconds (default `VASTU_IMPROVE_BUDGET_MS`). */
   vastu_budget_ms?: number;
+  /**
+   * BF-092 / DS-035: the catalogue variants the screen read, for `place_furniture` with a
+   * `catalogue_id` and `furnish_room` with real products (default: none, so generic only).
+   */
+  catalogue?: readonly CatalogueFurnitureEntry[];
 }
 
 /** BF-194: what an `improve_vastu` step found, for the preview (the chosen change and how many
@@ -215,6 +221,7 @@ export function planToolStep(
       selection: opts.selection ?? [],
       level_id: opts.level_id ?? null,
       ...(opts.units ? { units: opts.units } : {}),
+      ...(opts.catalogue ? { catalogue: opts.catalogue } : {}),
     });
     return r.ok ? { ...r, lock_changes: [] } : r;
   }

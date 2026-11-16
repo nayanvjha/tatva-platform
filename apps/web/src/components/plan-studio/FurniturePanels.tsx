@@ -4,6 +4,8 @@ import type { PlanFinding, PlanScene } from '@tatva/contracts';
 import {
   analysePlan,
   FURNITURE_SNAP_MM,
+  furnitureBadge,
+  furnitureKind,
   genericFurniture,
   genericSizeLine,
   nextQuarterTurn,
@@ -102,7 +104,10 @@ export function FurniturePanel({
       >
         {f.item.label}
       </p>
-      {f.item.kind === 'generic' ? <span className={styles.furnBadge}>{C.badge}</span> : null}
+      {/* BF-092 (D-BF-0922): exactly one badge for every piece. */}
+      <span className={styles.furnBadge} data-testid="furniture-badge">
+        {furnitureBadge(f)}
+      </span>
       <table className={styles.table}>
         <tbody>
           <tr>
@@ -111,7 +116,13 @@ export function FurniturePanel({
           </tr>
           <tr>
             <th scope="row">{C.basis}</th>
-            <td>{item ? genericSizeLine(item) : C.estimate}</td>
+            <td>
+              {item
+                ? genericSizeLine(item)
+                : furnitureKind(f) === 'verified'
+                  ? C.confirmed
+                  : (f.size.note ?? C.estimate)}
+            </td>
           </tr>
           <tr>
             <th scope="row">{C.rotation}</th>

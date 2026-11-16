@@ -6,6 +6,7 @@ import { nextPlanId } from '../model';
 import { furnitureFootprint, roomAt } from './clearance';
 import { type FurnitureCommand, placeFurniture } from './commands';
 import { notEnoughSpace } from './explain-space';
+import { type CatalogueFurnitureEntry, catalogueItem } from './catalogue';
 import { genericFurniture, type GenericFurnitureItem } from './generic';
 
 /**
@@ -75,7 +76,10 @@ export const FURNISH_SETS: Partial<Record<RoomType, Record<FurnishStyle, readonl
 
 export interface FurnishPlaced {
   id: string;
+  /** The slot's generic piece (for a real product: the generic piece it stands in for). */
   item: GenericFurnitureItem;
+  /** BF-092 / DS-036: the verified product placed instead, when real products were chosen. */
+  catalogue?: CatalogueFurnitureEntry;
   x_mm: number;
   y_mm: number;
   rotation_deg: number;
@@ -95,7 +99,27 @@ export interface FurnishResult {
   already: GenericFurnitureItem[];
   /** Set when the room type has no basic set (a bathroom), or the room is not closed. */
   no_set: string | null;
+  /**
+   * BF-092 / DS-036 (D-BF-0926): with real products chosen, the slots that got a generic piece
+   * instead, and why ("No real product for this yet" or "No real product fits here").
+   */
+  generic_instead: FurnishUnplaced[];
 }
+
+export interface FurnishOptions {
+  /**
+   * BF-092 / DS-036: the catalogue variants to try first ("Use real products where you can").
+   * Only verified variants are tried, in a fixed order (by catalogue id), so the same plan and
+   * catalogue always give the same pieces. Absent: generic pieces only.
+   */
+  catalogue?: readonly CatalogueFurnitureEntry[];
+}
+
+/** Exact words for a slot that got a generic piece although real products were chosen. */
+export const FURNISH_REAL_COPY = {
+  none_yet: 'There is no real {piece} in the catalogue yet, so a generic piece is used.',
+  none_fits: 'No real {piece} fits here, so a generic piece is used.',
+} as const;
 
 /** Plain words for a room type with no set. */
 const NO_SET_MESSAGE = 'Tatva has no basic set of furniture for {room} yet.';
@@ -118,7 +142,15 @@ export function furnishRoom(
   roomId: string,
   style: FurnishStyle,
   units: SimpleUnits = simpleUnits(scene.display_units),
+  options: FurnishOptions = {},
 ): FurnishResult {
+  const real = options.catalogue
+    ? [...options.catalogue]
+        .filter((e) => e.verified)
+        .sort((a, b) =>
+          a.catalogue_id < b.catalogue_id ? -1 : a.catalogue_id > b.catalogue_id ? 1 : 0,
+        )
+    : null;
   const room = scene.rooms.find((r) => r.id === roomId);
   const empty: FurnishResult = {
     room_id: roomId,
@@ -127,6 +159,7 @@ export function furnishRoom(
     unplaced: [],
     already: [],
     no_set: null,
+    generic_instead: [],
   };
   if (!room) return { ...empty, no_set: 'Choose a room first.' };
   const set = FURNISH_SETS[room.type]?.[style];
@@ -146,6 +179,46 @@ export function furnishRoom(
     }
     let done = false;
     let lastReason: string | null = null;
+    if (real) {
+      const word = first.label.toLowerCase();
+      const products = real.filter((e) => e.category === first.category);
+      for (const e of products) {
+        const at = placeFurniture(cur, catalogueItem(e), roomId);
+        if (!at.ok) {
+          if (at.reason === 'no_room') return { ...empty, no_set: at.message };
+          continue;
+        }
+        const id = nextPlanId(cur, 'f');
+        const cmd: FurnitureCommand = {
+          type: 'add_furniture',
+          catalogue: e,
+          room_id: roomId,
+          id,
+          at: { x_mm: at.x_mm, y_mm: at.y_mm, rotation_deg: at.rotation_deg },
+        };
+        cur = applyPlanCommands(cur, [cmd]);
+        out.commands.push(cmd);
+        out.placed.push({
+          id,
+          item: first,
+          catalogue: e,
+          x_mm: at.x_mm,
+          y_mm: at.y_mm,
+          rotation_deg: at.rotation_deg,
+        });
+        have.add(first.category);
+        done = true;
+        break;
+      }
+      if (done) continue;
+      out.generic_instead.push({
+        item: first,
+        reason: (products.length
+          ? FURNISH_REAL_COPY.none_fits
+          : FURNISH_REAL_COPY.none_yet
+        ).replace('{piece}', word),
+      });
+    }
     for (const item of items) {
       const at = placeFurniture(cur, item, roomId);
       if (!at.ok) {
@@ -178,10 +251,11 @@ export function furnishRoom(
 
 /** The footprint of a placed piece (tests). */
 export function placedFootprint(p: FurnishPlaced) {
+  const size = p.catalogue ?? p.item;
   return furnitureFootprint({
     x_mm: p.x_mm,
     y_mm: p.y_mm,
     rotation_deg: p.rotation_deg,
-    size: { width_mm: p.item.width_mm, depth_mm: p.item.depth_mm },
+    size: { width_mm: size.width_mm, depth_mm: size.depth_mm },
   });
 }

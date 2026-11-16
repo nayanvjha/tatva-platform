@@ -7,6 +7,7 @@ import {
   describeLock,
   type DesignStep,
   explainRoom,
+  catalogueLabel,
   genericFurniture,
   type LockChange,
   type PlanCommand,
@@ -522,7 +523,13 @@ export function SelectedThingCard({
               const commands = Array.isArray(c) ? c : [c];
               const first = commands[0];
               const label =
-                first?.type === 'add_furniture' ? genericFurniture(first.key)?.label : undefined;
+                first?.type === 'add_furniture'
+                  ? first.key
+                    ? genericFurniture(first.key)?.label
+                    : first.catalogue
+                      ? catalogueLabel(first.catalogue)
+                      : first.own?.label
+                  : undefined;
               onApply(
                 { commands, lock_changes: [] },
                 label

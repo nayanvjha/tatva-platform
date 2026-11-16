@@ -6,3 +6,5 @@ export * from './words';
 export * from './explain-space';
 export * from './furnish';
 export * from './tool-ops';
+export * from './catalogue';
+export * from './kinds';

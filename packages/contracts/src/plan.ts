@@ -894,9 +894,13 @@ export const PlanFurniture = z
     level_id: PlanId,
     item: z
       .object({
-        /** `generic` (BF-090, D-BF-0900): a generic piece, not a real product. */
-        kind: z.enum(['demo_template', 'catalogue', 'generic']),
-        /** Not checked against any table yet (DS-032). */
+        /**
+         * `generic` (BF-090, D-BF-0900): a generic piece, not a real product. `catalogue`
+         * (DS-035): a catalogue product; `ref` is its product id and `variant_ref` its variant id,
+         * checked by the server on save (a maker's size it cannot confirm becomes `user`). `own`
+         * (BF-092, D-BF-0924): the person's own item, a size they typed (`size.source` `user`).
+         */
+        kind: z.enum(['demo_template', 'catalogue', 'generic', 'own']),
         ref: z.string().min(1).max(60),
         variant_ref: z.string().min(1).max(60).nullable(),
         label: z.string().min(1).max(80),

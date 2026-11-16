@@ -765,6 +765,45 @@ Behind the same switches as the option cards (`PLAN_STUDIO_SIMPLE=on`); nothing 
 
 **Test hook.** The BF-100 hook gains `view(name)`: each compare view registers as "A", "B" (its design letter) and `window.__plan3d.view(name).camera()` reads that view; the top-level `camera()` is the newest view's. Still only when `APP_ENV=test`, frozen, removed on close.
 
+## 2.8s Four kinds of furniture item, and the catalogue (BF-092, running DS-032 to DS-036)
+
+SD-06 is DECIDED as option C and SD-07 as option A (delegated, 16 Nov 2026). DS-040 did not run: DS-038 has no record.
+
+**Four kinds, kept apart (D-BF-0922).** Every furniture item on screen and in the plan file is exactly one of three built kinds, each with one badge (`plan/furniture/kinds.ts`, `furnitureKind`, `furnitureBadge`):
+
+| Kind | In the plan | Badge |
+|---|---|---|
+| Generic piece (BF-090), and any demo template | `item.kind` `generic` or `demo_template` | "Generic, not a real product" |
+| Verified product | `item.kind` `catalogue`, `size.source` `catalogue_listed` (a DS-032 variant with `manufacturer_confirmed`) | "Verified product" |
+| The person's own item | `item.kind` `own` (contracts 0.97.0), or any size with `size.source` `user` or `site_verified` | "Your own item" |
+
+The fourth kind, "AI concept, not a real product", is not built: it needs SD-25, OD-02, OD-03 and OD-08. The badge shows in the picker, the piece panel, the change preview, each piece's accessible name ("..., verified product, ...") and the quantities line ("Panel bed (Verified product)").
+
+**One placement path (D-BF-0921).** `add_furniture` takes exactly one of a generic `key`, a verified `catalogue` entry or an `own` item; `placeFurniture` (the longest free wall first) places all three, and the `PL-FURN-01` to `PL-FURN-04` checks run on every kind. `plan/furniture/catalogue.ts` only turns a catalogue variant into a size and a record; it holds no placement code. `place_furniture.item` takes a generic key or `{ catalogue_id }`; the engine resolves the id among the verified products the screen read and refuses an unknown or demo-only id with a reason. Old calls with a generic key parse unchanged. Moving or replacing a catalogue piece by words is refused for now ("Tatva can change only generic pieces by words"); the piece panel's buttons move and turn it.
+
+**Server trust.** On every `POST /plans` and `PUT /plans/:id` the plans service reads the variants a scene names with a maker's size (`CatalogueService.verifiedVariants`) and `trustCatalogueSizes` stores any size the catalogue does not confirm today (forged id, edited size, retired product, paused maker) as `user` with "Not confirmed by the catalogue".
+
+**Catalogue (DS-032, migration 0050, seed 044).** Lists: makers, products, variants (whole millimetres, `size_provenance` with a CHECK that a maker's size has an evidence reference), finishes, variant finishes, prices (append-only, integer paise, city, date, source, type `mrp`, `list` or `retailer_advertised`; no `quote`), availability by city, import runs. The room designer's 17 demo items and 15 demo materials are `tatva-demo` rows with their ids kept; `GET /design/library` is unchanged. Staff import a products or prices CSV in the console (`/studio/catalogue/import`): a dry run lists every bad row with row and column; a real run is all or nothing with one audit row. Member reads `GET /catalogue/products`, `GET /catalogue/products/:id`, `GET /catalogue/finishes` are sign-in optional, behind `features.plan_catalogue` (off), and never carry a price (D-BF-0920; `tatva_app` has no grant on `catalogue_prices`).
+
+**Finishes (DS-033, migration 0051).** Finish surfaces, tile size, roughness, metalness, sheen; texture maps as their own list under a licence, refused when the licence has ended, not started, is hotlink-only or forbids display or commercial use; a map whose licence ends is hidden from members at once. `finishById` resolves every room designer and plan id. Simple mode offers "Floor" and "Walls" with at most eight named swatches each (D-BF-0923); the licence stays in the staff console. 3D shows each room's own floor colour.
+
+**Screens (DS-034, DS-036).** The furniture picker shows "Generic pieces", then "Real products" (filters: kind and "Fits this room" only; no price filter before SD-12; hidden with "No real products yet. Generic pieces are shown instead." when there is none, or "Real products could not be loaded. Generic pieces still work." when the read fails), then "Your own item" (name, kind and size in centimetres), then the furnish choice "Use real products where you can" or "Use generic pieces only" (kept on this device; default generic). `furnish_room` with `products: 'real'` tries verified products first in a fixed order (by catalogue id) and lists every slot that got a generic piece instead (D-BF-0926). In 3D a verified product is a box of its true size labelled "No 3D model yet".
+
+```
+staff CSV --> POST /admin/studio/catalogue/import (dry run, then all or nothing)
+                 |
+                 v
+           catalogue lists (0050, 0051) --- prices: staff only before SD-12
+                 |
+     GET /catalogue/products?verified=true (no price)
+                 v
+   picker "Real products" / words { catalogue_id } / furnish_room products real
+                 |
+                 v
+   add_furniture (one command) --> placeFurniture --> plan file --> PUT /plans
+                                                               (server re-checks maker sizes)
+```
+
 ## 2.8 Switches
 
 | Switch | Where | Default |

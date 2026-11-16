@@ -9,6 +9,7 @@ import {
   furnitureBoxes,
   levelView,
   planMaterial,
+  roomFinishHex,
   type PresetCamera,
   resolveWalkStep,
   type RoomLabel3D,
@@ -346,19 +347,35 @@ export function View3D({
       disposables.push(furnMat);
       for (const b of furnitureBoxes(plan)) {
         const mesh = new THREE.Mesh(extrude([...b.polygon], b.z0, b.z1), furnMat);
-        mesh.userData.label = b.label;
+        // BF-092: a verified product with no checked model says so ("No 3D model yet").
+        mesh.userData.label = b.model_line ? `${b.label}. ${b.model_line}` : b.label;
         addSolid(mesh, b.z1, true);
         furnMeshes.push(mesh);
       }
     }
     // BF-100: each floor is tagged with its room id, for a tap to select it.
+    // DS-033 task 14 (BF-092, D-DS-313): a room with its own floor finish shows that swatch colour;
+    // walls keep the plan's one wall colour (a wall between two rooms has no single owner).
     const floorMeshes = new Map<string, THREE.Mesh>();
+    const roomFloorMat = new Map<string, THREE.MeshStandardMaterial>();
+    const floorMatFor = (roomId: string) => {
+      const hex = roomFinishHex(plan, roomId, 'floor', floorHex);
+      if (hex === floorHex) return floorMat;
+      let m = roomFloorMat.get(hex);
+      if (!m) {
+        m = new THREE.MeshStandardMaterial({ color: hex, roughness: 0.8, side: THREE.DoubleSide });
+        roomFloorMat.set(hex, m);
+        disposables.push(m);
+      }
+      return m;
+    };
     for (const r of an.rooms) {
       if (!r.polygon) continue;
       const shape = new THREE.Shape(r.polygon.map((p) => new THREE.Vector2(p.x * k, p.y * k)));
       const geo = new THREE.ShapeGeometry(shape);
       disposables.push(geo);
-      const mesh = new THREE.Mesh(geo, floorMat);
+      const mesh = new THREE.Mesh(geo, floorMatFor(r.room.id));
+      mesh.userData.floorMat = mesh.material;
       mesh.rotation.x = Math.PI / 2;
       mesh.position.y = 0.001;
       mesh.receiveShadow = true;
@@ -657,7 +674,8 @@ export function View3D({
     let selected = new Set(selectionRef.current);
     const select = (ids: readonly string[]) => {
       selected = new Set(ids);
-      for (const [id, m] of floorMeshes) m.material = selected.has(id) ? selMat : floorMat;
+      for (const [id, m] of floorMeshes)
+        m.material = selected.has(id) ? selMat : (m.userData.floorMat as THREE.Material);
       labelsDirty = true;
     };
     select(selectionRef.current);

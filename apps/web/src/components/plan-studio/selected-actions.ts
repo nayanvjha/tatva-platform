@@ -11,7 +11,7 @@ import {
   feetInches,
   FURNITURE_COMMAND_TYPES,
   metres,
-  PLAN_MATERIALS,
+  simpleFinishes,
   type PlanCommand,
   quoteStatesLength,
   roomSize,
@@ -36,6 +36,8 @@ export const SELECTED_COPY = {
   'action.room.shape': 'Change shape',
   'action.room.furniture': 'Add furniture',
   'action.room.finish': "Change this room's finish",
+  'action.room.finish.floor': 'Floor',
+  'action.room.finish.wall': 'Walls',
   'action.room.explain': 'Explain this room',
   'action.door.move': 'Move',
   'action.door.direction': 'Change direction',
@@ -253,29 +255,37 @@ function roomSteps(
       hasTool('place_furniture'))
   )
     steps.push({ id: 'room.furniture', label: C['action.room.furniture'] });
-  // D-BF-0615: this room's floor only, through the per-room tool (never `set_finish`).
-  if (hasTool('set_room_finish'))
-    steps.push({
-      id: 'room.finish',
-      label: C['action.room.finish'],
-      choices: PLAN_MATERIALS.filter((m) => m.surface === 'floor').map((m) => ({
+  // D-BF-0615: this room only, through the per-room tool (never `set_finish`). BF-092 / DS-033
+  // (D-BF-0923): Simple mode shows at most eight named swatches per surface, as "Floor" and
+  // "Walls"; the licence of a textured finish stays in the staff console.
+  if (hasTool('set_room_finish')) {
+    const surface = (s: 'floor' | 'wall'): ActionStep => ({
+      id: `room.finish.${s}`,
+      label: C[s === 'floor' ? 'action.room.finish.floor' : 'action.room.finish.wall'],
+      choices: simpleFinishes(s).map((m) => ({
         id: m.id,
         label: m.label,
         swatch: m.hex,
-        current: room.finishes?.floor === m.id,
+        current: room.finishes?.[s] === m.id,
         build: (): ActionBuild => ({
           kind: 'tool',
           calls: [
             {
               name: 'set_room_finish',
-              args: { room: ref, surface: 'floor', material_id: m.id },
+              args: { room: ref, surface: s, material_id: m.id },
             },
           ],
           said: m.label,
-          words: `change the floor of ${roomLower(name) === name ? name : `the ${roomLower(name)}`} to ${m.label.toLowerCase()}`,
+          words: `change the ${s === 'floor' ? 'floor' : 'walls'} of ${roomLower(name) === name ? name : `the ${roomLower(name)}`} to ${m.label.toLowerCase()}`,
         }),
       })),
     });
+    steps.push({
+      id: 'room.finish',
+      label: C['action.room.finish'],
+      choices: [surface('floor'), surface('wall')],
+    });
+  }
   steps.push({ id: 'room.explain', label: C['action.room.explain'], explain: true });
   return steps;
 }

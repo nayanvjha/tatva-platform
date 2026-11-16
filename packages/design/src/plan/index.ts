@@ -65,3 +65,4 @@ export * from './rule-set-view';
 export * from './furniture';
 export * from './view-presets';
 export * from './walk';
+export * from './finishes';

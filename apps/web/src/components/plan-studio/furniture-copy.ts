@@ -1,5 +1,5 @@
 import type { PlanFurniture } from '@tatva/contracts';
-import { GENERIC_BADGE, GENERIC_ESTIMATE_LABEL } from '@tatva/design';
+import { furnitureKind, GENERIC_BADGE, GENERIC_ESTIMATE_LABEL } from '@tatva/design';
 import { len, type Units } from './format';
 
 /**
@@ -31,6 +31,8 @@ export const FURNITURE_COPY = Object.freeze({
   size: 'Size',
   basis: 'Size from',
   rotation: 'Turned',
+  /** BF-092: the size line of a verified product. */
+  confirmed: 'Size confirmed by the maker',
 });
 
 /** "{width} x {depth}" in the person's units: "1,850 x 2,050 mm" or "6 ft 1 in x 6 ft 9 in". */
@@ -40,7 +42,12 @@ export function furnitureSize(width_mm: number, depth_mm: number, units: Units):
   return `${len(width_mm, 'imperial')} x ${len(depth_mm, 'imperial')}`;
 }
 
-/** The accessible name of a piece: "{label}, generic, {w} by {d}, in {room}". */
+const KIND_WORDS = { generic: ', generic', verified: ', verified product', own: ', your own item' };
+
+/**
+ * The accessible name of a piece: "{label}, generic, {w} by {d}, in {room}" (BF-092: the kind
+ * in words for every piece, "verified product" or "your own item" for the other kinds).
+ */
 export function furnitureName(
   f: Pick<PlanFurniture, 'item' | 'size'>,
   room: string | null,
@@ -48,6 +55,6 @@ export function furnitureName(
 ): string {
   const w = len(f.size.width_mm, units);
   const d = len(f.size.depth_mm, units);
-  const generic = f.item.kind === 'generic' ? ', generic' : '';
-  return `${f.item.label}${generic}, ${w} by ${d}, ${room ? `in ${room}` : 'not in a room'}`;
+  const kind = KIND_WORDS[furnitureKind(f)];
+  return `${f.item.label}${kind}, ${w} by ${d}, ${room ? `in ${room}` : 'not in a room'}`;
 }
