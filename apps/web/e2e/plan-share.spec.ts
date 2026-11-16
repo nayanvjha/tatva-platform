@@ -285,7 +285,7 @@ test.describe('Share with my architect (BF-140)', () => {
       { timeout: 30_000 },
     );
     await expect(
-      guest.getByText('This is a screening check, not a building approval.'),
+      guest.getByText('This is a screening check, not a building approval.').first(),
     ).toBeVisible();
     await expect(guest.getByRole('button', { name: 'See in 3D' })).toBeVisible();
     await expect(guest.getByText(/\bAI\b/)).toHaveCount(0);
