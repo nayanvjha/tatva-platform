@@ -184,6 +184,9 @@ const ADDITIONS = new Set([
   'plan_sent_to_professional',
   // Beginner-first BF-160 architect pack (D-BF-1606).
   'plan_pack_downloaded',
+  // Beginner-first BF-151 phone app plan viewer (D-BF-1515).
+  'plan_app_viewer_opened',
+  'plan_app_question_asked',
 ]);
 
 const registered = [...CLIENT_EVENT_NAMES, ...SERVER_EVENT_NAMES] as string[];

@@ -1250,3 +1250,14 @@ at merge. No existing response shape changes (D-FO-06).
   `/plans/{id}/quotes...`) sit with the other plans routes, outside the document.
 - Errors `RATE_CARD_INVALID` (422), `RATE_CARD_STATE` (409), `PLAN_ESTIMATE_NO_CARD` (422),
   `PLAN_QUOTE_STATE` (409), `PLAN_QUOTE_LINKED` (409). Additive.
+
+## 0.103.0 (16 November 2026, BF-151 phone app plan viewer; reserved after BF-141's 0.102.0, set at merge)
+
+- `feature-flags.ts`: flag `plan_app_viewer` ("Home plans in the phone app", area House plans),
+  backed by `features.plan_app_viewer` (seed 050, stored off), requires `plan_generation`, and
+  `testingDefault: false`, so it stays off in staging too until the founder asks for the phone walk
+  (SD-27 addendum, D-BF-1512). `GET /app/features` answers it like every other flag.
+- `events.ts`: client events `plan_app_viewer_opened` (`plan_id`, `from`, `ask`) and
+  `plan_app_question_asked` (`plan_id`, `answer` kind); ids and enums only, never the typed words
+  (D-BF-1515). Additive. No route changes, so the OpenAPI document is unchanged. Set at merge
+  (rule 3): if another Part merges first with 0.103.0, the next free minor is used.
