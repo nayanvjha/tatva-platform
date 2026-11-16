@@ -11,8 +11,11 @@ and never read or chosen by a model.
   TCPO). 62 rows, all `VERIFIED` by DS-017 on 8 Nov 2026. Advisory: a state code, Master Plan or
   Zonal Plan prevails. Findings that use it have basis `guideline` and say "national guidance,
   not your local rule".
-- `index.ts`: `SITE_RULES_VERSION`, the national rule set, and `CITY_RULE_SETS` (empty: SD-03,
-  the first city, is not decided, so no city row is verified).
+- `gurugram-hbc-2017.ts`: Gurugram (BF-197, SD-03 option A), 24 rows read on 16 Nov 2026 in the
+  Haryana Building Code 2017 consolidated to 13.08.2026 (TCP Haryana), residential plots outside
+  core areas. All `VERIFIED`, statutory. No side setback or floor count row (none in the table).
+- `index.ts`: `SITE_RULES_VERSION`, the national rule set, `GURUGRAM_RULE_SET`, `CITY_RULE_SETS`
+  and the alias table ("Gurugram", "Gurgaon").
 
 ## Adding a city
 
@@ -21,9 +24,11 @@ and never read or chosen by a model.
 2. Copy the rows with the script the national file was made with (in DS-018's session scratchpad,
    `gen-site-rules.py`: it reads the proposal JSON, keeps `VERIFIED` rows only, and writes the
    fields as written, never rewritten), then run Prettier on the new file.
-3. Add a `SiteRuleSetData` entry with `kind: 'city'` to `CITY_RULE_SETS`, and raise
-   `SITE_RULES_VERSION` (format `site-rules-YYYY.MM-vN`). Plans that chose the older version get
-   PL-SITE-06.
+3. Add a `SiteRuleSetData` entry with `kind: 'city'` to `CITY_RULE_SETS`. Raise
+   `SITE_RULES_VERSION` (format `site-rules-YYYY.MM-vN`) only when a row a plan could already have
+   chosen changes; plans that chose the older version get PL-SITE-06. A new city alone does not
+   raise it (D-BF-1974). Rows may also be written by hand from the official text, as BF-197 did
+   for Gurugram, with a test that types the printed table a second time.
 4. List the `SECONDARY` and `UNVERIFIED` rows you skipped in the prompt's record.
 5. Add the city's aliases to `CITY_RULE_SET_ALIASES` in `index.ts` (BF-121, D-BF-1211), for
    example "Gurugram" and "Gurgaon" for one set. A typed city picks a set only when, after

@@ -6,6 +6,7 @@ import {
   createBlankPlan,
   facingForNorth,
   rectSite,
+  SITE_RULES_VERSION,
   siteFacing,
 } from '@tatva/design';
 import { act } from 'react';
@@ -116,6 +117,29 @@ describe('plot setup form (DS-018)', () => {
       ok: false,
       field: 'rules',
     });
+    expect(siteFromForm({ ...base, rules: 'city', cityId: 'pune' }, 'metric')).toMatchObject({
+      ok: false,
+      field: 'rules',
+    });
+  });
+
+  it('BF-197: the Gurugram set can be chosen; its rows give the setbacks, and it reopens', () => {
+    const f = {
+      ...emptySiteForm('metric'),
+      roads: { 0: '9 m' },
+      rules: 'city' as const,
+      cityId: 'in-hr-gurugram-hbc-2017',
+    };
+    const r = siteFromForm(f, 'metric');
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.value.site.rule_set).toEqual({
+      kind: 'city',
+      id: 'in-hr-gurugram-hbc-2017',
+      version: SITE_RULES_VERSION,
+    });
+    const back = formFromSite(r.value.site, null, 'metric');
+    expect(back).toMatchObject({ rules: 'city', cityId: 'in-hr-gurugram-hbc-2017', front: '' });
   });
 
   it('a stored site opens in the form and comes back the same', () => {

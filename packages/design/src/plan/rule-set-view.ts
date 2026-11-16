@@ -64,6 +64,7 @@ export const RULE_SET_COPY = {
   rooms:
     'Room sizes: Haryana Building Code 2017. Used for every city until Tatva has checked rules for yours.',
   rooms_city: 'Room sizes: {title}.',
+  rooms_state: 'Room sizes: Haryana Building Code 2017, the state code that applies in {city}.',
   verified: 'Source checked',
   not_verified: 'Source not yet checked',
   due: 'These rules are due to be checked again.',
@@ -149,6 +150,7 @@ function yourNumbers(key: string, line: string): RuleSetInUse {
 function roomsInUse(
   scene: Pick<PlanScene, 'site'>,
   citySets: readonly SiteRuleSetData[],
+  typedSet: SiteRuleSetData | null = null,
 ): RuleSetInUse {
   const cityId = planCityId(scene);
   const overrides = cityId ? CITY_ROOM_OVERRIDES[cityId] : undefined;
@@ -163,6 +165,15 @@ function roomsInUse(
   const entriesVerified = ['RM-01', 'RM-02', 'RM-04'].every(
     (id) => planRuleEntry(id)?.verified === true,
   );
+  // BF-197 (D-BF-1975): a Haryana city (Gurugram) follows this state code, so the "every city"
+  // note would be wrong there. The city comes from the plot's set, else the typed city's match.
+  const plotSet = citySet ?? (cityId ? undefined : (typedSet ?? undefined));
+  const stateCity =
+    plotSet &&
+    plotSet.rows.length > 0 &&
+    plotSet.rows.every((r) => r.jurisdiction.state === 'Haryana')
+      ? (plotSet.rows[0]!.jurisdiction.city ?? null)
+      : null;
   return {
     key: 'rooms:hbc-2017',
     scope: 'rooms',
@@ -175,8 +186,8 @@ function roomsInUse(
     verified: hbc?.verified === true && entriesVerified,
     due: false,
     checked: true,
-    line: RULE_SET_COPY.rooms,
-    note: ROOM_MINIMUMS_NOTE,
+    line: stateCity ? fill(RULE_SET_COPY.rooms_state, { city: stateCity }) : RULE_SET_COPY.rooms,
+    note: stateCity ? null : ROOM_MINIMUMS_NOTE,
   };
 }
 
@@ -245,7 +256,7 @@ export function ruleSetsInUse(
     if (rs.kind === 'national')
       out.push(yourNumbers('plot:your-setbacks', RULE_SET_COPY.your_numbers));
   }
-  out.push(roomsInUse(scene, citySets));
+  out.push(roomsInUse(scene, citySets, typedSet));
   return out;
 }
 
@@ -272,6 +283,7 @@ export interface MissingSiteRule {
 
 const LIMIT_TITLES = {
   setbacks: 'Open space at the edges of the plot',
+  side_setback: 'Open space at the sides of the plot',
   ground_coverage_pct: 'How much of the plot the house may cover',
   far: 'Total built area for the plot',
   height: 'How tall the house may be',
@@ -291,6 +303,9 @@ export function missingSiteRules(scene: Pick<PlanScene, 'site'>): MissingSiteRul
   const anySetback = Object.values(r.setbacks).some((x) => x !== null);
   const setbackAmbiguous = [...ambiguous].some((p) => p.startsWith('setback_'));
   if (!anySetback && !setbackAmbiguous) add('setbacks');
+  // BF-197 (D-BF-1973): a city set with front and rear rows but no side row (Gurugram's table).
+  else if (anySetback && r.setbacks.side === null && !ambiguous.has('setback_side_mm'))
+    add('side_setback');
   if (!r.ground_coverage_pct && !ambiguous.has('ground_coverage_pct')) add('ground_coverage_pct');
   if (!r.far && !ambiguous.has('far')) add('far');
   if (

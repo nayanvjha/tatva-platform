@@ -196,3 +196,28 @@ Left off: 15 candidates, listed in Advanced as "Proposed, not yet in use".
 | VR-WATER-01 | Well, borewell or underground tank in the north-east | One dated popular source (Houseyog 2026); the Manasara also names other squares. |
 | VR-WATER-05 | Fountain or aquarium in the north or north-east | Not verified by BF-190 (one source gives the direction). |
 | VR-STAIR-01 | Staircase in the south, south-west or west | Sources disagree: Digit (2026) lists the south-east as best, and Casagrand (2024) names the south-east for east-facing homes. |
+
+## Gurugram site rule rows (BF-197)
+
+Rule set `in-hr-gurugram-hbc-2017`, "Haryana Building Code 2017 (Gurugram)", in `packages/design/src/plan/site-rules/gurugram-hbc-2017.ts`. SD-03 option A (decided 16 Nov 2026). Source: Haryana Building Code 2017, consolidated with amendments up to 13.08.2026, Town and Country Planning Department, Haryana, https://tcpharyana.gov.in/Haryana%20Building%20Code/hbc2017_upto_13082026.pdf, read 16 Nov 2026, re-read due 16 Feb 2027 (quarterly, an estimate). The code applies to the entire State (Code 1.1(2)). All 24 rows are `VERIFIED` and statutory. They cover residential plots in areas other than core areas (Code 6.3(3)(i)(a)); the zoning plan or architectural control sheet of the sector prevails (Note II). The checks stay screening for professional review, never an approval. Typed "Gurugram" or "Gurgaon" picks this set (exact alias match only).
+
+| Plot area | Ground coverage | FAR | Height | Clause |
+|---|---|---|---|---|
+| Up to 100 m² | 75% | 165% (1.65) | 16.5 m | 6.3(3)(i)(a) table row 1, p.39 |
+| Above 100 to 250 m² | 75% | 145% (1.45) | 16.5 m | row 2, p.39 |
+| Above 250 to 350 m² | 66% | 130% (1.30) | 16.5 m | row 3, p.39 |
+| Above 350 to 500 m² | 66% | 120% (1.20) | 16.5 m | row 4, p.39 |
+| Above 500 to 1000 m² | 66% | 100% (1.00) | 16.5 m | row 5, p.39 |
+
+Height 16.5 m is the table's value (ground plus three floors, or stilt plus four); Code 5.1(2) Note (p.34, inserted 25.07.2024) reads 15 m for residential plots outside core areas as 16.5 m.
+
+| Plot area | Front setback | Rear setback | Clause |
+|---|---|---|---|
+| Up to 75 m² | 1.0 m | 1.5 m | 6.3(3)(i)(a) Note VII row 1, p.40 |
+| Above 75 up to 150 m² | 1.5 m | 2.0 m | row 2, p.40 |
+| Above 150 up to 250 m² | 2.0 m | 2.0 m | row 3, p.40 |
+| Above 250 m² | 3.0 m | 3.0 m | row 4, p.40 |
+
+Also carried, not checked by the plot screening: at most four dwelling units per plot, one per floor (Note II, substituted 13.08.2026, p.40).
+
+Not encoded: side setbacks (the table has none, so the side edges are not checked and the checks say so); a floor count (the table's "G+3" or "S+4" depends on a stilt, which plans do not model); core area rows (Code 6.3(2), Tatva cannot tell a core area plot); stilt and basement (no row parameter; stilts for parking are permitted for plots of all sizes, Note V, and one basement level, table column); purchasable FAR (draft of 02.11.2026, not in force). Room sizes stay the state rows above (Code 7.4), which apply in Gurugram. Details and every source: `TATVA-DOCS/32-AI-DESIGN-STUDIO/BEGINNER-FIRST-TRANSFORMATION/records/BF-197.md`.

@@ -905,6 +905,15 @@ SD-13 is DECIDED (delegated by the founder, 16 Nov 2026) as option A: popular pr
 
 **Generator** (D-BF-1957). Only strongly preferred placements lead rooms in Vastu-led seeds (never an avoid rule). With engine v1 (the default) only the three defaults are measured, so the default generator's layouts do not change (two Vastu-on benchmark homes and three site homes changed hash only because the kitchen's words now name the north-west). With engine v2 the option A rules that can be read from a layout (living room, kitchen away from the north-east and south-west, bathrooms, bedrooms away from the south-east, balcony) count in the measure. Measured with the BF-192 Vastu group (24 fixtures per engine) before and after; options with a hard finding stay 0. The numbers are in `records/BF-195.md`. Decisions D-BF-1950 to D-BF-1957.
 
+## 2.8z Gurugram plot rules (BF-197)
+
+SD-03 was decided as option A (Gurugram first, 16 Nov 2026). `CITY_RULE_SETS` now ships one set, `in-hr-gurugram-hbc-2017` ("Haryana Building Code 2017 (Gurugram)"), in `packages/design/src/plan/site-rules/gurugram-hbc-2017.ts`: 24 `VERIFIED` statutory rows read on 16 Nov 2026 in the Haryana Building Code 2017 consolidated with amendments up to 13.08.2026 (TCP Haryana). They give ground coverage, FAR and height for five plot area slabs up to 1000 m², front and rear setbacks for four slabs, and four dwelling units per plot, for residential plots outside core areas (Code 6.3(3)(i)(a)). The table and its sources are in `docs/plan-rules.md`.
+
+- **How a plan uses it.** Plot setup offers the set as a radio choice (no typed setbacks); the site stores `{ kind: 'city', id, version }` and `resolveSiteRules` matches rows by plot area, as for the national set. Typed "Gurugram" or "Gurgaon" sets `city_rule_set_id` through the alias table, and the rules card names the set.
+- **What is not checked.** Side setbacks (no row: a resolver note and a Not checked item), a floor count, core area plots, stilt and basement permissions, and purchasable FAR (D-BF-1973, D-BF-1976).
+- **Rooms.** Room minimums stay Code 7.4 (the state rows); for a Gurugram plot the card says it is the state code that applies there (D-BF-1975).
+- **Version.** `SITE_RULES_VERSION` stays `site-rules-2026.11-v1` (D-BF-1974).
+
 ## 2.8 Switches
 
 | Switch | Where | Default |

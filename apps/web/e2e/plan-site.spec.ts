@@ -92,7 +92,10 @@ test.describe('Plot and site walk (DS-018)', () => {
     await page.getByRole('checkbox', { name: /Edge 6:/ }).check();
     await next(page);
     await next(page);
-    await expect(page.getByText(/No verified rules for any city yet/)).toBeVisible();
+    // BF-197: Gurugram is the first city with checked rules (SD-03 option A).
+    await page.getByRole('radio', { name: /Haryana Building Code 2017 \(Gurugram\)/ }).check();
+    await expect(page.getByText(/sector's zoning plan has the final word/)).toBeVisible();
+    await expect(page.getByLabel('Front setback')).toHaveCount(0);
     await page.getByRole('radio', { name: /National guidance/ }).check();
     await page.getByLabel('Front setback').fill('2 m');
     await page.getByLabel('Side setback').fill('1 m');

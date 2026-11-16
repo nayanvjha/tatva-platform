@@ -63,8 +63,8 @@ describe('reader: a city in the first sentence', () => {
     const r = readRequirementsByGrammar('A 3BHK one floor house in Gurgaon on a 30 x 40 ft plot');
     expect(r.requirements.city).toBe('Gurgaon');
     expect(r.requirements.sources.city).toEqual({ kind: 'said', quote: 'in Gurgaon' });
-    // No verified city set exists, so nothing is matched.
-    expect(r.requirements.city_rule_set_id).toBeNull();
+    // BF-197: Gurgaon is an alias of the Gurugram set.
+    expect(r.requirements.city_rule_set_id).toBe('in-hr-gurugram-hbc-2017');
     // BF-193: only the Vastu question is left; the city question is not asked after it.
     expect(planQuestions(r.requirements, { asked: [], notSure: [] })!.field).toBe('vastu_mode');
     expect(planQuestions(r.requirements, { asked: ['vastu_mode'], notSure: [] })).toBeNull();
@@ -157,9 +157,23 @@ describe('typed answer (requirement 8)', () => {
 });
 
 describe('alias table (D-BF-1211)', () => {
-  it('shipped: empty, like the city sets (SD-03 not decided)', () => {
-    expect(CITY_RULE_SETS).toEqual([]);
-    expect(CITY_RULE_SET_ALIASES).toEqual([]);
+  it('shipped: Gurugram and Gurgaon name the Gurugram set (BF-197, SD-03 option A)', () => {
+    expect(CITY_RULE_SETS.map((s) => s.id)).toEqual(['in-hr-gurugram-hbc-2017']);
+    expect(CITY_RULE_SET_ALIASES).toEqual([
+      { rule_set_id: 'in-hr-gurugram-hbc-2017', aliases: ['Gurugram', 'Gurgaon'] },
+    ]);
+    for (const typed of ['Gurugram', 'gurgaon', '  GURUGRAM ', 'Gurgaon.'])
+      expect(matchCityRuleSet(typed)?.id, typed).toBe('in-hr-gurugram-hbc-2017');
+    // No fuzzy or partial guess.
+    for (const typed of ['Gurugram Sector 45', 'Gurgoan', 'New Gurgaon', 'Faridabad'])
+      expect(matchCityRuleSet(typed), typed).toBeNull();
+  });
+
+  it('a typed Gurugram sets the Gurugram rule set id', () => {
+    const r = applyRequirementPatch(emptyRequirements(), cityAnswerPatch('Gurgaon')!, 'answered');
+    expect(r.requirements.city).toBe('Gurgaon');
+    expect(r.requirements.city_rule_set_id).toBe('in-hr-gurugram-hbc-2017');
+    expect(HomeRequirements.safeParse(r.requirements).success).toBe(true);
   });
 
   it('every alias names a shipped city set, and no alias is in two sets', () => {

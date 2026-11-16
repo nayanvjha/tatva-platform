@@ -37,9 +37,12 @@ describe('site rule data (DS-018)', () => {
     expect(new Set(NATIONAL_MBBL_2016_ROWS.map((r) => r.rule_id)).size).toBe(62);
   });
 
-  it('only VERIFIED rows are present, and no city is encoded while SD-03 is open', () => {
+  it('only VERIFIED rows are present; the only city is Gurugram (SD-03 option A, BF-197)', () => {
     expect(NATIONAL_MBBL_2016_ROWS.every((r) => r.verification === 'VERIFIED')).toBe(true);
-    expect(CITY_RULE_SETS).toHaveLength(0);
+    expect(CITY_RULE_SETS.map((s) => s.id)).toEqual(['in-hr-gurugram-hbc-2017']);
+    expect(CITY_RULE_SETS.every((s) => s.rows.every((r) => r.verification === 'VERIFIED'))).toBe(
+      true,
+    );
     const text = readFileSync(join(__dirname, 'site-rules', 'national-mbbl-2016.ts'), 'utf8');
     expect(text).not.toMatch(/verification: ['"](SECONDARY|UNVERIFIED)['"]/);
     expect(text.match(/verification: ['"]VERIFIED['"]/g)).toHaveLength(62);
