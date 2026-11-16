@@ -1710,6 +1710,13 @@ export const M27_CATALOGUE_TABLES = [
 ] as const;
 /** EC-012 stage 1 = DS-037 (0052): a plan room opened in the room designer. */
 export const M28_PLAN_ROOM_LINK_TABLES = ['plan_room_links'] as const;
+/** 0056 rate cards and vendor quote links (BF-131 / DS-058); declared at the end. */
+export const M28_ESTIMATE_TABLES = [
+  'rate_cards',
+  'rate_card_items',
+  'plan_quotes',
+  'plan_quote_acceptances',
+] as const;
 
 export const ALL_TABLES = [
   ...M1_TABLES,
@@ -1749,6 +1756,7 @@ export const ALL_TABLES = [
   ...M27_CATALOGUE_TABLES,
   ...M28_PLAN_ROOM_LINK_TABLES,
   ...M27_PLAN_SHARING_TABLES,
+  ...M28_ESTIMATE_TABLES,
 ] as const;
 
 // ---------------------------------------------------------------------------------------------
@@ -2766,4 +2774,99 @@ export const planRoomLinks = pgTable('plan_room_links', {
   base: jsonb('base').notNull(),
   createdAt: tstz('created_at').notNull().defaultNow(),
   updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+// BF-131 running DS-058 (0056): rate cards, estimate bands and vendor quote links. SD-12 B, staged.
+
+/** A dated rate card from one source for one city (0056). Frozen once it leaves draft. */
+export const rateCards = pgTable('rate_cards', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  title: text('title').notNull(),
+  sourceKind: text('source_kind').notNull(),
+  sourceName: text('source_name').notNull(),
+  sourceUrl: text('source_url').notNull(),
+  edition: text('edition').notNull(),
+  citySlug: text('city_slug').notNull(),
+  effectiveDate: date('effective_date').notNull(),
+  retrievedOn: date('retrieved_on').notNull(),
+  reviewBy: date('review_by').notNull(),
+  bandMethod: text('band_method').notNull(),
+  licenceNote: text('licence_note').notNull(),
+  status: text('status').notNull().default('draft'),
+  enteredByStaffId: uuid('entered_by_staff_id').references(() => staff.id, {
+    onDelete: 'set null',
+  }),
+  publishedByStaffId: uuid('published_by_staff_id').references(() => staff.id, {
+    onDelete: 'set null',
+  }),
+  publishedAt: tstz('published_at'),
+  withdrawnByStaffId: uuid('withdrawn_by_staff_id').references(() => staff.id, {
+    onDelete: 'set null',
+  }),
+  withdrawnAt: tstz('withdrawn_at'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+});
+
+/** One rate on a card, low and high in paise (0055). */
+export const rateCardItems = pgTable('rate_card_items', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  cardId: uuid('card_id')
+    .notNull()
+    .references(() => rateCards.id, { onDelete: 'cascade' }),
+  itemCode: text('item_code').notNull(),
+  category: text('category').notNull(),
+  description: text('description').notNull(),
+  unit: text('unit').notNull(),
+  budgetBand: text('budget_band'),
+  lowPaise: bigint('low_paise', { mode: 'number' }).notNull(),
+  highPaise: bigint('high_paise', { mode: 'number' }).notNull(),
+  notes: text('notes').notNull().default(''),
+});
+
+/** A professional's sent quotation linked to a plan version, with its snapshot (0055). */
+export const planQuotes = pgTable('plan_quotes', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  planId: uuid('plan_id')
+    .notNull()
+    .references(() => homePlans.id, { onDelete: 'cascade' }),
+  planVersion: integer('plan_version').notNull(),
+  proDocumentId: uuid('pro_document_id').references(() => proDocuments.id, {
+    onDelete: 'set null',
+  }),
+  proDocumentVersion: integer('pro_document_version').notNull(),
+  conversationId: uuid('conversation_id')
+    .notNull()
+    .references(() => conversations.id, { onDelete: 'cascade' }),
+  professionalId: uuid('professional_id')
+    .notNull()
+    .references(() => professionals.id, { onDelete: 'cascade' }),
+  professionalNameSnapshot: text('professional_name_snapshot').notNull(),
+  titleSnapshot: text('title_snapshot').notNull(),
+  bodySnapshot: jsonb('body_snapshot').notNull(),
+  totalsSnapshot: jsonb('totals_snapshot').notNull(),
+  madeWithAi: boolean('made_with_ai').notNull().default(false),
+  figuresRemoved: boolean('figures_removed').notNull().default(false),
+  snapshotHash: text('snapshot_hash').notNull(),
+  status: text('status').notNull().default('linked'),
+  linkedByUserId: uuid('linked_by_user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  acceptedAt: tstz('accepted_at'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
+/** Append-only history of accepting and withdrawing a quote (0055). */
+export const planQuoteAcceptances = pgTable('plan_quote_acceptances', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  quoteId: uuid('quote_id')
+    .notNull()
+    .references(() => planQuotes.id, { onDelete: 'cascade' }),
+  action: text('action').notNull(),
+  byUserId: uuid('by_user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  at: tstz('at').notNull().defaultNow(),
+  wordingVersion: text('wording_version').notNull(),
+  wording: text('wording').notNull().default(''),
+  snapshotHash: text('snapshot_hash').notNull(),
 });

@@ -873,6 +873,20 @@ zipStore (pack/zip.ts): stored entries, CRC-32, UTF-8 names, safe paths only
 
 **Event.** `plan_pack_downloaded` (client, contracts 0.98.0: `level_count`, `has_sheets`, `file_count`). The web has no `plan_*` event client yet, so it is not sent; `packEventProps` builds the props and a test parses them with the contract.
 
+## 2.8x Estimates with rates (BF-131, running DS-058)
+
+SD-12 is DECIDED as B, staged (delegated, 16 Nov 2026): staff enter dated public works schedule cards per city as low to high bands; homeowners see no rupee figure until the publisher's written permission and counsel's reading are recorded in `IMPLEMENTATION-PROMPTS/decisions/SD-12-rate-data.md` (D-DS-071). Neither exists today, so every member-facing rupee path is built and switched off. No rate is seeded anywhere; tests use cards titled "TEST FIXTURE, not a rate".
+
+**Rate card lifecycle** (migration 0055, `apps/api/src/modules/plan-estimates/rate-cards.service.ts`). A card is one source edition for one city: title, `source_kind` (only `public_works_schedule`, D-DS-335), source name, https link (stored, never fetched), edition, city, the date rates apply from, the date staff read it, the date to check it again, the band method in words and the licence note. Staff with `ops` or `super_admin` enter it as a draft with its items as CSV (`item_code,category,description,unit,budget_band,low_rupees,high_rupees,notes`; all rows checked, all or nothing, formula cells refused, D-DS-334). A different staff member publishes it (database CHECK and service, D-DS-329). Once published a card and its items are frozen by triggers; it can only be withdrawn, and a correction is a new card. Every write is audited with the staff reason (`rate_card.create`, `rate_card.publish`, `rate_card.withdraw`). Console: `/studio/rate-cards` (list, enter, card with Publish or Withdraw), following BF-092's catalogue placement (D-BF-1316).
+
+**Mapping and band rule** (`packages/design/src/plan/estimate.ts`, pure). A BOQ trade line takes the card item with the same category and a unit that is its own or converts exactly (one foot is 0.3048 m); facts (areas, the schedule) are never rated (D-DS-326). A line's band is quantity times low rate to quantity times high rate, in whole paise with integer arithmetic (D-DS-328). Lines on estimated lengths keep their band and add "Measure before you rely on this range." (no invented widening, D-DS-327). Items a card marks for a budget are chosen by the person's budget choice; with no choice the range spans the marked items; an unmarked item reads "This range does not change with your budget choice." (D-BF-1311). A trade the card does not cover reads "No reference rate. Ask for quotes." There is no total of any kind (D-BF-1310).
+
+**Member display** (D-BF-1312, D-BF-1313). `GET /api/v1/rate-cards?city=` (sign-in optional) and `GET /api/v1/plans/:id/estimate` (owner) answer 404 unless both `features.plan_estimates` and `features.plan_estimates_display` are on. The web reads the card once per page load when the estimate view opens and works the bands out on the device (`viewBands`), so a plan kept in the browser gets them too. A 404 keeps the BF-130 line "Rupee estimates arrive once rate data is approved"; any other failure shows "Ranges could not be loaded. Quantities are still shown." With a card, each trade line shows "Indicative estimate: {low} to {high}. Source: {card title}, {city}, {date}." (screen readers hear "from {low} to {high}"), the view says "These ranges come from a public works rate list, not from sellers. Ask for quotations before you decide.", and a card past its review date says "This rate list is due to be checked again."
+
+**Quote link and acceptance states** (`plan-quotes.service.ts`, behind `features.plan_quotes`, off). A homeowner links a quotation a professional sent in the homeowner's own conversation to a version of one of their plans (`linked`); the body and totals are copied as sent with a SHA-256 hash. A newer sent version supersedes the link of the version it replaces (`superseded`). Compare shows up to four side by side with the plan's own quantities by trade (D-DS-332). Accepting (`accepted`) is the homeowner's own action with the fixed wording `qa-1` ([COUNSEL], D-DS-333): one accepted quote per plan version; withdrawing it is recorded too; the history table is append-only. Unlinking sets `unlinked`. The web shows none of this until SD-01 and BF-140 (D-BF-1315).
+
+**No money.** No payment, deposit, invoice, ledger, escrow or contract object exists or is created; a test fails if the module imports any, and another if any AI code names these tables (D-DS-074). Decisions D-BF-1310 to D-BF-1317 and D-DS-326 to D-DS-335.
+
 ## 2.8 Switches
 
 | Switch | Where | Default |
@@ -883,6 +897,9 @@ zipStore (pack/zip.ts): stored entries, CRC-32, UTF-8 names, safe paths only
 | `features.plan_studio` setting | `PlansService.assertOn`; seed 031 | off |
 | `features.plan_generator_v2` setting | `PlansService.generate` (engine when none is asked for, `planEngineDefault`); seed 033 | off: v1 on staging and production, v2 on local and test servers (BF-046, D-BF-0463) |
 | `features.plan_sheets` setting | `PlanExportsService` (sheets routes) and the J-39 sweep age; seed 036 | off |
+| `features.plan_estimates` setting | `RateCardsService.assertDisplayOn` (`GET /rate-cards`, `GET /plans/:id/estimate`); seed 047 (BF-131 / DS-058) | off |
+| `features.plan_estimates_display` setting | the same two reads: on only after the rate source's written permission and counsel's reading are recorded in SD-12 (D-DS-071); seed 047 | off |
+| `features.plan_quotes` setting | `PlanQuotesService` (every `/plans/:id/quotes` route); seed 047; the web shows no quote screen before SD-01 and BF-140 | off |
 | `PLAN_GENERATOR_V2` environment variable (`on`, `off`, unset) | `apps/web/src/app/site/studio/plan/page.tsx` through `planGeneratorDefault` (`engine-default.ts`; the wizard's default engine; mirrors the setting, the web has no member sign-in) | unset: v2 when `APP_ENV` is `local`, `development` or `test`, v1 otherwise (staging unchanged); `off` is a kill switch to v1; any other value is unset with one server warning (BF-046, D-BF-0460) |
 | `PLAN_STUDIO_SIMPLE=on` environment variable | `apps/web/src/app/site/studio/plan/page.tsx` (offers Simple and Advanced editing, BF-011; the mode itself is a device setting); with it on, the home is "What would you like to build?" (BF-012) and its words open the conversation (BF-020), and with `PLAN_STUDIO=on` too, `apps/web/src/app/site/studio/plan/examples/page.tsx` shows the example homes | off (PS-1 editor and home) |
 
@@ -926,7 +943,10 @@ The public `/studio/*` and the console `/studio` do not collide, because the web
 | `/api/v1/plans/:id/comments` | proposed by DS-060 |
 | `/api/v1/plans/:id/reviews` | proposed by DS-054 |
 | `/api/v1/catalogue/*` | proposed by DS-032 |
-| `/api/v1/plans/:id/estimates` | proposed by DS-058 |
+| `GET /api/v1/rate-cards?city=` (optional session) | exists (BF-131 / DS-058, behind `features.plan_estimates` and `features.plan_estimates_display`) |
+| `GET /api/v1/plans/:id/estimate` | exists (BF-131 / DS-058, owner, same switches) |
+| `GET`, `POST /api/v1/plans/:id/quotes`, `GET .../quotes/compare`, `DELETE .../quotes/:linkId`, `POST .../quotes/:linkId/accept`, `POST .../quotes/:linkId/withdraw-acceptance` | exist (BF-131 / DS-058, behind `features.plan_quotes`) |
+| `/api/v1/admin/studio/rate-cards` (list, enter), `/:id` (read), `/:id/publish`, `/:id/withdraw` | exist (BF-131 / DS-058, staff) |
 | `/api/v1/auth/web/*` (web member session) | proposed by DS-008 |
 
 **Console:** `/studio` belongs to Track C (`apps/web/src/app/console/(app)/studio/`). Plan Studio's console pages use `/plan-studio` (proposed for DS-066, D-DS-006).

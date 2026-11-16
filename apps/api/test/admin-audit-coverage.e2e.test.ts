@@ -149,6 +149,10 @@ const TRACK_C_STAFF_WRITES: Record<string, string> = {
   'PATCH /api/v1/admin/studio/catalogue/finishes/:id': 'catalogue.finish_update',
   'POST /api/v1/admin/studio/catalogue/finishes/:id/maps/:map': 'catalogue.finish_map_attach',
   'DELETE /api/v1/admin/studio/catalogue/finishes/:id/maps/:map': 'catalogue.finish_map_detach',
+  // BF-131 (DS-058): rate cards; each action is read back in plan-estimates.e2e.test.ts.
+  'POST /api/v1/admin/studio/rate-cards': 'rate_card.create',
+  'POST /api/v1/admin/studio/rate-cards/:id/publish': 'rate_card.publish',
+  'POST /api/v1/admin/studio/rate-cards/:id/withdraw': 'rate_card.withdraw',
 };
 const STAFF_WRITE = /^(POST|PUT|PATCH|DELETE) \/api\/v1\/admin\/studio\//;
 /** The one action only this file's behaviour case below reads back. */
