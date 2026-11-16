@@ -3788,3 +3788,45 @@
   border: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
   background: var(--tv-surface-card);
 }
+
+/* BF-092 (DS-034, DS-036): the picker's Real products filters, the own item form and the
+   furnish choice. Tatva tokens only; 44 px targets through --tv-target-min. */
+.furnFilters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tv-space-8);
+  margin-bottom: var(--tv-space-8);
+}
+
+.furnFilter {
+  display: grid;
+  gap: var(--tv-space-2);
+  font-size: var(--tv-type-small-size);
+  color: var(--tv-text-secondary);
+  min-width: 0;
+}
+
+.furnFilter select,
+.furnFilter input {
+  min-height: var(--tv-target-min);
+}
+
+.furnOwn {
+  display: grid;
+  gap: var(--tv-space-8);
+}
+
+.furnChoice {
+  display: grid;
+  gap: var(--tv-space-4);
+  margin: var(--tv-space-12) 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.furnRadio {
+  display: flex;
+  align-items: center;
+  gap: var(--tv-space-8);
+  min-height: var(--tv-target-min);
+}

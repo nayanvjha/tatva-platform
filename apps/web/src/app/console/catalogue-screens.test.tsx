@@ -14,8 +14,13 @@ const { importGate, priceLine, IMPORT_COPY, productProvenance, cellText } =
 const { navFor } = await import('@/components/admin/nav');
 
 const sha = 'a'.repeat(64);
-const check = (over: Partial<CatalogueImportResult> = {}) =>
-  ({ dry_run: true, errors: [], content_sha256: sha, kind: 'products', ...over }) as const;
+const check = (over: Partial<CatalogueImportResult> = {}) => ({
+  dry_run: true,
+  errors: [] as CatalogueImportResult['errors'],
+  content_sha256: sha,
+  kind: 'products' as const,
+  ...over,
+});
 
 describe('catalogue import screen (DS-032 task 14)', () => {
   it('Import stays off until a clean check of the same content', () => {

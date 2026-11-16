@@ -2,7 +2,6 @@
 .form {
   display: grid;
   gap: var(--tv-space-16);
-  max-width: 960px;
 }
 .help {
   margin: 0;

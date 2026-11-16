@@ -307,13 +307,14 @@ export function View3D({
       disposables.push(furnMat);
       for (const b of furnitureBoxes(plan)) {
         const mesh = new THREE.Mesh(extrude([...b.polygon], b.z0, b.z1), furnMat);
-        mesh.userData.label = b.label;
+        // BF-092: a verified product with no checked model says so ("No 3D model yet").
+        mesh.userData.label = b.model_line ? `${b.label}. ${b.model_line}` : b.label;
         addSolid(mesh, b.z1, true);
         furnMeshes.push(mesh);
       }
     }
     // BF-100: each floor is tagged with its room id, for a tap to select it.
-    // DS-033 task 14 (BF-092, D-DS-310): a room with its own floor finish shows that swatch colour;
+    // DS-033 task 14 (BF-092, D-DS-313): a room with its own floor finish shows that swatch colour;
     // walls keep the plan's one wall colour (a wall between two rooms has no single owner).
     const floorMeshes = new Map<string, THREE.Mesh>();
     const roomFloorMat = new Map<string, THREE.MeshStandardMaterial>();

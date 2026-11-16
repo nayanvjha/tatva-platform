@@ -1,7 +1,13 @@
 'use client';
 
 import type { PlanAssistantProposal } from '@tatva/contracts';
-import { areaText, GENERIC_BADGE, PLAIN_RULE_WORDS, UNKNOWN_FINDING_TITLE } from '@tatva/design';
+import {
+  areaText,
+  FURNITURE_BADGES,
+  GENERIC_BADGE,
+  PLAIN_RULE_WORDS,
+  UNKNOWN_FINDING_TITLE,
+} from '@tatva/design';
 import { type ReactNode, useId } from 'react';
 import type { Units } from './format';
 import styles from './studio.module.css';
@@ -88,9 +94,11 @@ export function previewSections(proposal: PlanAssistantProposal | null, units: U
  * 6 ft 9 in, against the north wall", "Could not fit: ..."), then the generic badge. Text only.
  */
 export function FurnishPreviewList({ pieces }: { pieces: readonly string[] }) {
-  const lines = pieces.filter((l) => l !== GENERIC_BADGE);
-  const generic = pieces.includes(GENERIC_BADGE);
-  if (!lines.length && !generic) return null;
+  // BF-092 (D-BF-0922): every kind badge the change adds, once each, under the piece lines.
+  const BADGES: readonly string[] = Object.values(FURNITURE_BADGES);
+  const lines = pieces.filter((l) => !BADGES.includes(l));
+  const badges = BADGES.filter((b) => pieces.includes(b));
+  if (!lines.length && !badges.length) return null;
   return (
     <>
       {lines.length ? (
@@ -102,11 +110,15 @@ export function FurnishPreviewList({ pieces }: { pieces: readonly string[] }) {
           ))}
         </ul>
       ) : null}
-      {generic ? (
-        <p className={styles.muted} data-testid="preview-generic">
-          {GENERIC_BADGE}
+      {badges.map((b) => (
+        <p
+          key={b}
+          className={styles.muted}
+          data-testid={b === GENERIC_BADGE ? 'preview-generic' : 'preview-badge'}
+        >
+          {b}
         </p>
-      ) : null}
+      ))}
     </>
   );
 }
