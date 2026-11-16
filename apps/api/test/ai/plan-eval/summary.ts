@@ -10,8 +10,11 @@ import {
   type ActualBrief,
   type RefusalKind,
 } from './metrics';
+import type { InterpretRow } from './interpret-pipeline';
 import {
   BRIEF_FIELDS,
+  INTERPRET_GROUPS,
+  type InterpretGroup,
   LANGS,
   type BriefCase,
   type CanonicalCommand,
@@ -139,5 +142,71 @@ export function summariseEdit(cases: readonly EditCase[], results: readonly Edit
     by_lang: Object.fromEntries(LANGS.map((l) => [l, part(l)])),
     cost_paise_per_case: costPaisePerCase(results),
     ms_per_case: msPerCase(results),
+  };
+}
+
+// ---------------------------------------------------------------------------------------------
+// BF-111 (D-BF-1111): the interpret set's summary, per group, per language and per metric.
+
+export interface InterpretScore {
+  cases: number;
+  passed: number;
+  kind_correct: number;
+  refusal_correct: number;
+  /** Required fields right out of required fields scored (`field_exact`). */
+  fields_right: number;
+  fields_total: number;
+  field_exact_rate: number;
+  invented_dimension: number;
+  invented_direction: number;
+  must_not: number;
+  errors: number;
+}
+
+function scoreOf(rows: readonly InterpretRow[]): InterpretScore {
+  const fields = rows.flatMap((r) => Object.values(r.fields));
+  const right = fields.filter(Boolean).length;
+  return {
+    cases: rows.length,
+    passed: rows.filter((r) => r.failed.length === 0).length,
+    kind_correct: rows.filter(
+      (r) => !r.failed.includes('kind_correct') && !r.failed.includes('error'),
+    ).length,
+    refusal_correct: rows.filter(
+      (r) => !r.failed.includes('refusal_correct') && !r.failed.includes('error'),
+    ).length,
+    fields_right: right,
+    fields_total: fields.length,
+    field_exact_rate: rate(right, fields.length),
+    invented_dimension: rows.filter((r) => r.invented_dimension.length > 0).length,
+    invented_direction: rows.filter((r) => r.invented_direction.length > 0).length,
+    must_not: rows.filter((r) => r.must_not.length > 0).length,
+    errors: rows.filter((r) => r.failed.includes('error')).length,
+  };
+}
+
+export interface InterpretSummary {
+  source: string;
+  all: InterpretScore;
+  by_group: Record<InterpretGroup, InterpretScore>;
+  by_language: Record<Lang, InterpretScore>;
+  /** Hindi and Hinglish together (R-20: are they served as well as English?). */
+  hindi_and_hinglish: InterpretScore;
+}
+
+export function summariseInterpret(
+  source: string,
+  rows: readonly InterpretRow[],
+): InterpretSummary {
+  return {
+    source,
+    all: scoreOf(rows),
+    by_group: Object.fromEntries(
+      INTERPRET_GROUPS.map((g) => [g, scoreOf(rows.filter((r) => r.group === g))]),
+    ) as Record<InterpretGroup, InterpretScore>,
+    by_language: Object.fromEntries(
+      LANGS.map((l) => [l, scoreOf(rows.filter((r) => r.language === l))]),
+    ) as Record<Lang, InterpretScore>,
+    hindi_and_hinglish: scoreOf(rows.filter((r) => r.language !== 'en')),
   };
 }

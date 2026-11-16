@@ -81,6 +81,19 @@ export const OPTIONS_COPY = {
   'regen.keep_needs_plan': 'Choose a design first. Then Tatva can keep its rooms.',
   'regen.summary': 'New designs: {what}',
   'regen.summary_plain': 'New designs',
+  // BF-102: compare two options in 3D.
+  'compare3d.open': 'See both in 3D',
+  'compare3d.pick': 'Compare in 3D: choose two options',
+  'compare3d.pick_one': 'Design {letter}',
+  'compare3d.side': 'Option {letter}',
+  'compare3d.choose': 'Choose Option {letter}',
+  'compare3d.back': 'Back to compare',
+  'compare3d.one_at_a_time': 'Showing one option at a time on this device.',
+  'compare3d.building': 'Building both homes in 3D',
+  'compare3d.aria': '3D view of Option {letter}',
+  'compare3d.toggle_aria': 'Which option to show',
+  'compare3d.failed': 'This option could not be shown in 3D. You can still compare it in 2D.',
+  'compare3d.floor_only': 'Showing the {floor} only. Whole-house 3D with all floors comes later.',
 } as const;
 
 export type OptionsCopyKey = keyof typeof OPTIONS_COPY;

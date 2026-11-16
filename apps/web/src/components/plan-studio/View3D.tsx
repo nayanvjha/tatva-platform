@@ -43,6 +43,19 @@ export interface View3DPreset {
 
 const NO_LABELS: readonly RoomLabel3D[] = [];
 
+/**
+ * BF-102 (D-BF-1022): a camera shared by two views (compare in 3D). The same turn (`yaw`) and tilt
+ * (`pitch`); `zoom` is the distance as a share of the plan's own size, so each view fits its own
+ * plan. The point turned about stays each plan's own. Where a walker stands is never shared, only
+ * which way they look (D-BF-1021).
+ */
+export interface LinkedCamera {
+  yaw: number;
+  pitch: number;
+  /** Absent while walking (a step is not shared). */
+  zoom?: number;
+}
+
 /** BF-100 (an estimate, D-BF-1001): the longest a preset's camera move takes. */
 export const PRESET_MOVE_MS = 400;
 /** A press that moves less than this many pixels is a tap (it selects a room). */
@@ -95,6 +108,12 @@ export function View3D({
   selection = [],
   onSelectRoom,
   onBack,
+  camera = null,
+  onCameraChange,
+  ariaLabel,
+  testName,
+  onFail,
+  loadingText = VIEW3D_COPY['view3d.loading'],
 }: {
   plan: PlanScene;
   mode: Mode3D;
@@ -111,6 +130,18 @@ export function View3D({
   onSelectRoom?: (roomId: string | null) => void;
   /** BF-100: "Back to 2D" beside the WebGL messages. */
   onBack?: () => void;
+  /** BF-102: a shared camera to follow (turn, tilt and zoom; never while walking). */
+  camera?: LinkedCamera | null;
+  /** BF-102: called when the person turns or zooms this view (not for presets or walking). */
+  onCameraChange?: (c: LinkedCamera) => void;
+  /** BF-102: the canvas's name, in place of the room count (for example "3D view of Option A"). */
+  ariaLabel?: string;
+  /** BF-102: this view's name in the test hook (`window.__plan3d.view(name)`). */
+  testName?: string;
+  /** BF-102: the browser would not give this view a WebGL context (another view may hold one). */
+  onFail?: () => void;
+  /** BF-102: the words while building (null: none, another view says it). */
+  loadingText?: string | null;
 }) {
   const mount = useRef<HTMLDivElement>(null);
   // BF-090: generic furniture as plain boxes, only while PLAN_STUDIO_FURNITURE is on.
@@ -158,12 +189,18 @@ export function View3D({
   const selectionRef = useRef(selection);
   const onSelectRef = useRef(onSelectRoom);
   const labelsRef = useRef(shownLabels);
+  const cameraRef = useRef(camera);
+  const onCameraRef = useRef(onCameraChange);
+  const onFailRef = useRef(onFail);
   // The latest props for the scene's handlers, kept without rebuilding the scene.
   useLayoutEffect(() => {
     presetRef.current = preset;
     selectionRef.current = selection;
     onSelectRef.current = onSelectRoom;
     labelsRef.current = shownLabels;
+    cameraRef.current = camera;
+    onCameraRef.current = onCameraChange;
+    onFailRef.current = onFail;
   });
   const ctrl = useRef<{
     apply: (c: PresetCamera, animate: boolean) => void;
@@ -172,6 +209,7 @@ export function View3D({
     reset: () => void;
     select: (ids: readonly string[]) => void;
     labels: (l: readonly RoomLabel3D[]) => void;
+    follow: (c: LinkedCamera) => void;
   } | null>(null);
   const appliedKey = useRef<number | null>(null);
 
@@ -191,6 +229,7 @@ export function View3D({
     try {
       renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
     } catch {
+      onFailRef.current?.();
       return;
     }
     renderer.setPixelRatio(Math.min(2, window.devicePixelRatio));
@@ -202,11 +241,12 @@ export function View3D({
     const roomCount = an.rooms.filter((r) => r.polygon).length;
     canvas.setAttribute(
       'aria-label',
-      mode === 'walk'
-        ? 'Walkthrough view. Arrow keys walk, drag to look.'
-        : mode === 'iso'
-          ? '3D view of the plan. Drag to turn, scroll to zoom.'
-          : view3dAria(roomCount),
+      ariaLabel ??
+        (mode === 'walk'
+          ? 'Walkthrough view. Arrow keys walk, drag to look.'
+          : mode === 'iso'
+            ? '3D view of the plan. Drag to turn, scroll to zoom.'
+            : view3dAria(roomCount)),
     );
     canvas.tabIndex = 0;
     el.appendChild(canvas);
@@ -479,6 +519,24 @@ export function View3D({
       }
     };
 
+    // BF-102: a turn, tilt or zoom by the person is shared with a linked view. A step while
+    // walking is not (D-BF-1021): each walker stands where they walked; only the look is shared.
+    const moved = (walkStep = false) => {
+      place();
+      if (kind === 'walk' && walkStep) return;
+      onCameraRef.current?.(kind === 'walk' ? { yaw, pitch } : { yaw, pitch, zoom: dist / span });
+    };
+    const follow = (c: LinkedCamera) => {
+      glide = null;
+      yaw = c.yaw;
+      if (kind === 'walk') pitch = Math.max(-1.2, Math.min(1.2, c.pitch));
+      else {
+        pitch = Math.max(0.1, Math.min(1.5, c.pitch));
+        if (c.zoom !== undefined) dist = Math.max(2, Math.min(span * 6, c.zoom * span));
+      }
+      place();
+    };
+
     // BF-100: a preset's camera, in one step or a short glide (never under reduced motion).
     const reduced = prefersReducedMotion();
     let glide: {
@@ -538,6 +596,7 @@ export function View3D({
       const p = presetRef.current;
       if (p) {
         apply(p.camera, false);
+        moved();
         return;
       }
       kind = defaults.kind;
@@ -548,7 +607,7 @@ export function View3D({
       target.copy(defaults.target);
       eye.copy(defaults.eye);
       settleEye();
-      place();
+      moved();
     };
     const zoomBy = (factor: number) => {
       glide = null;
@@ -558,12 +617,12 @@ export function View3D({
       } else {
         dist = Math.max(2, Math.min(span * 6, dist * factor));
       }
-      place();
+      moved(kind === 'walk');
     };
     const turnBy = (dir: 1 | -1) => {
       glide = null;
       yaw += dir * (kind === 'iso' ? Math.PI / 2 : WALK_TURN_RAD);
-      place();
+      moved();
     };
 
     // Restore the person's camera after a rebuild, else the preset's, else the mode's own.
@@ -588,6 +647,8 @@ export function View3D({
       appliedKey.current = presetRef.current.key;
     } else settleEye();
     setFov();
+    // BF-102: a linked camera (the other option's, or the one kept by the phone's toggle).
+    if (!(saved && saved.mode === mode) && cameraRef.current) follow(cameraRef.current);
     const ro = new ResizeObserver(resize);
     ro.observe(el);
     resize();
@@ -721,7 +782,7 @@ export function View3D({
           dist = Math.max(2, Math.min(span * 6, (pinch.dist * pinch.spread) / s));
         }
         pinch.last = s;
-        place();
+        moved(kind === 'walk');
         return;
       }
       if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > TAP_SLOP_PX)
@@ -744,7 +805,7 @@ export function View3D({
         yaw = dragging.yaw - dx;
         pitch = Math.max(0.1, Math.min(1.5, dragging.pitch + dy));
       }
-      place();
+      moved();
     };
     const up = (e: PointerEvent) => {
       pointers.delete(e.pointerId);
@@ -764,7 +825,7 @@ export function View3D({
       if (kind === 'walk') return;
       glide = null;
       dist = Math.max(2, Math.min(span * 6, dist * Math.exp(Math.sign(e.deltaY) * 0.1)));
-      place();
+      moved();
     };
     const keys = new Set<string>();
     // DS-030: with "reduce motion" on, each key press jumps one step or a turn of 15 degrees
@@ -785,7 +846,7 @@ export function View3D({
           if (e.key === 'ArrowRight') yaw -= WALK_TURN_RAD;
           if (e.key === 'ArrowUp') pitch = Math.min(1.5, pitch + WALK_TURN_RAD / 2);
           if (e.key === 'ArrowDown') pitch = Math.max(0.1, pitch - WALK_TURN_RAD / 2);
-          place();
+          moved();
         }
         return;
       }
@@ -800,7 +861,7 @@ export function View3D({
         if (e.key === 'ArrowDown' || e.key === 's') walkBy(fwd.multiplyScalar(-WALK_STEP_M));
         if (e.key === 'ArrowLeft' || e.key === 'a') yaw += WALK_TURN_RAD;
         if (e.key === 'ArrowRight' || e.key === 'd') yaw -= WALK_TURN_RAD;
-        place();
+        moved(!['ArrowLeft', 'ArrowRight', 'a', 'd'].includes(e.key));
       }
     };
     const ku = (e: KeyboardEvent) => keys.delete(e.key);
@@ -824,6 +885,7 @@ export function View3D({
       reset,
       select,
       labels: setLabels,
+      follow,
     };
 
     let raf = 0;
@@ -854,7 +916,7 @@ export function View3D({
         if (keys.has('ArrowDown') || keys.has('s')) walkBy(fwd.clone().multiplyScalar(-speed));
         if (keys.has('ArrowLeft') || keys.has('a')) yaw += 1.6 * dt;
         if (keys.has('ArrowRight') || keys.has('d')) yaw -= 1.6 * dt;
-        place();
+        moved(!['ArrowLeft', 'ArrowRight', 'a', 'd'].some((k) => keys.has(k)));
       }
       // D-BF-1012: standing on a stair's zone for 400 ms (an estimate) changes the floor.
       if (pending && kind === 'walk' && now - pending.since >= STAIR_SWITCH_PAUSE_MS)
@@ -871,21 +933,25 @@ export function View3D({
     if (mode === 'walk') canvas.focus();
 
     // BF-100 (D-BF-1004): the read-only test hook, only when APP_ENV=test. Plan units (mm).
-    const removeHook = installPlan3dHook(testHook, {
-      camera: () => ({
-        yaw,
-        pitch,
-        dist: dist * 1000,
-        eye: { x: eye.x * 1000, y: eye.y * 1000, z: eye.z * 1000 },
-      }),
-      screenPointOfRoom: (roomId: string) => {
-        const l = labelsRef.current.find((x) => x.roomId === roomId);
-        const p = l ? toScreen(l.x, l.z) : null;
-        if (!p) return null;
-        const r = canvas.getBoundingClientRect();
-        return { x: r.left + p.x, y: r.top + p.y };
+    const removeHook = installPlan3dHook(
+      testHook,
+      {
+        camera: () => ({
+          yaw,
+          pitch,
+          dist: dist * 1000,
+          eye: { x: eye.x * 1000, y: eye.y * 1000, z: eye.z * 1000 },
+        }),
+        screenPointOfRoom: (roomId: string) => {
+          const l = labelsRef.current.find((x) => x.roomId === roomId);
+          const p = l ? toScreen(l.x, l.z) : null;
+          if (!p) return null;
+          const r = canvas.getBoundingClientRect();
+          return { x: r.left + p.x, y: r.top + p.y };
+        },
       },
-    });
+      testName,
+    );
 
     return () => {
       cancelAnimationFrame(raf);
@@ -905,7 +971,19 @@ export function View3D({
       layer.remove();
       canvas.remove();
     };
-  }, [shown, shownLevel, mode, error, doc, levelId, furnitureOn, testHook, retry]);
+  }, [
+    shown,
+    shownLevel,
+    mode,
+    error,
+    doc,
+    levelId,
+    furnitureOn,
+    testHook,
+    retry,
+    ariaLabel,
+    testName,
+  ]);
 
   // BF-100: a newly chosen preset moves the camera (the same key is not applied twice).
   useEffect(() => {
@@ -923,6 +1001,11 @@ export function View3D({
   useEffect(() => {
     ctrl.current?.labels(shownLabels);
   }, [shownLabels]);
+
+  // BF-102: the linked view was turned or zoomed.
+  useEffect(() => {
+    if (camera) ctrl.current?.follow(camera);
+  }, [camera]);
 
   const btn = (label: string, onClick: () => void) => (
     <button type="button" className={styles.btn} onClick={onClick}>
@@ -949,9 +1032,9 @@ export function View3D({
           {onBack ? btn(VIEW3D_COPY['plan.back_2d'], onBack) : null}
         </div>
       ) : null}
-      {!error && !ready && slow ? (
+      {!error && !ready && slow && loadingText ? (
         <p className={styles.v3Loading} role="status">
-          {VIEW3D_COPY['view3d.loading']}
+          {loadingText}
         </p>
       ) : null}
       {hoverLabel ? (

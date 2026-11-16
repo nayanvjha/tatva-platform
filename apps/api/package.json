@@ -12,7 +12,7 @@
     "dev": "tsc -p tsconfig.build.json --watch --preserveWatchOutput & node --watch --env-file-if-exists=.env dist/main.js",
     "start": "node dist/main.js",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint .",
+    "lint": "NODE_OPTIONS=--max-old-space-size=4096 eslint .",
     "test": "vitest run",
     "eval:plan": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/plan-eval.ts",
     "staff:bootstrap": "node dist/cli/staff-bootstrap.js",

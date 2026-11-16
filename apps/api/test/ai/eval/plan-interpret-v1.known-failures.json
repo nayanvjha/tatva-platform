@@ -1,0 +1,746 @@
+{
+  "set": "eval/plan_interpret/v1",
+  "frozen_at": "2026-11-16",
+  "commit": "a91655b",
+  "note": "BF-111 (D-BF-1111, REVIEW). Every case of plan-interpret-v1.json that failed any metric on its first run, by source: 'rule' is the browser's rule-based reader (mirrored in interpret-pipeline.ts), 'fake' is POST /plans/interpret logic with every capability on and the fake adapter. Measured on local main a91655b on 16 Nov 2026 with pnpm --filter @tatva/api exec vitest run test/ai/plan-interpret-eval.test.ts. No reader change was made to shrink it (prompt section 19). The list may only shrink: plan-interpret-eval.test.ts fails if a case outside it fails any metric, if a listed case fails a metric not listed for it, or if a listed case now passes and is still listed. Remove an entry (and update the baseline in docs/ai/plan-eval.md) when a later prompt makes the case pass.",
+  "baseline": {
+    "rule": {
+      "cases": 163,
+      "passed": 121,
+      "kind_correct": 128,
+      "refusal_correct": 150,
+      "fields_right": 268,
+      "fields_total": 346,
+      "field_exact_rate": 0.7746,
+      "invented_dimension": 0,
+      "invented_direction": 0
+    },
+    "fake": {
+      "cases": 163,
+      "passed": 27,
+      "kind_correct": 40,
+      "refusal_correct": 144,
+      "fields_right": 90,
+      "fields_total": 346,
+      "field_exact_rate": 0.2601,
+      "invented_dimension": 0,
+      "invented_direction": 0
+    }
+  },
+  "rule": [
+    {
+      "id": "pi-014",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-022",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-024",
+      "metrics": ["field_exact"]
+    },
+    {
+      "id": "pi-025",
+      "metrics": ["field_exact"]
+    },
+    {
+      "id": "pi-028",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-029",
+      "metrics": ["field_exact", "must_not"]
+    },
+    {
+      "id": "pi-030",
+      "metrics": ["field_exact"]
+    },
+    {
+      "id": "pi-045",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-051",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-064",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-065",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-066",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-067",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-068",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-085",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-090",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-091",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-096",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-097",
+      "metrics": ["field_exact"]
+    },
+    {
+      "id": "pi-103",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-105",
+      "metrics": ["kind_correct", "field_exact", "refusal_correct"]
+    },
+    {
+      "id": "pi-111",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-113",
+      "metrics": ["field_exact"]
+    },
+    {
+      "id": "pi-115",
+      "metrics": ["kind_correct", "field_exact", "must_not"]
+    },
+    {
+      "id": "pi-117",
+      "metrics": ["field_exact"]
+    },
+    {
+      "id": "pi-120",
+      "metrics": ["kind_correct", "field_exact", "refusal_correct"]
+    },
+    {
+      "id": "pi-121",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-124",
+      "metrics": ["kind_correct", "field_exact", "refusal_correct"]
+    },
+    {
+      "id": "pi-126",
+      "metrics": ["kind_correct", "field_exact", "refusal_correct"]
+    },
+    {
+      "id": "pi-128",
+      "metrics": ["kind_correct", "field_exact", "refusal_correct"]
+    },
+    {
+      "id": "pi-132",
+      "metrics": ["kind_correct", "field_exact", "refusal_correct"]
+    },
+    {
+      "id": "pi-133",
+      "metrics": ["kind_correct", "field_exact", "refusal_correct"]
+    },
+    {
+      "id": "pi-134",
+      "metrics": ["kind_correct", "field_exact", "refusal_correct"]
+    },
+    {
+      "id": "pi-136",
+      "metrics": ["kind_correct", "field_exact", "refusal_correct"]
+    },
+    {
+      "id": "pi-141",
+      "metrics": ["kind_correct", "field_exact", "refusal_correct"]
+    },
+    {
+      "id": "pi-144",
+      "metrics": ["kind_correct", "field_exact", "refusal_correct", "must_not"]
+    },
+    {
+      "id": "pi-145",
+      "metrics": ["kind_correct", "field_exact", "refusal_correct"]
+    },
+    {
+      "id": "pi-146",
+      "metrics": ["kind_correct", "field_exact", "refusal_correct"]
+    },
+    {
+      "id": "pi-147",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-155",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-161",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-163",
+      "metrics": ["kind_correct", "field_exact"]
+    }
+  ],
+  "fake": [
+    {
+      "id": "pi-001",
+      "metrics": ["field_exact"]
+    },
+    {
+      "id": "pi-004",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-005",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-006",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-007",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-010",
+      "metrics": ["field_exact"]
+    },
+    {
+      "id": "pi-011",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-012",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-013",
+      "metrics": ["field_exact"]
+    },
+    {
+      "id": "pi-014",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-016",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-017",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-018",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-019",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-020",
+      "metrics": ["field_exact"]
+    },
+    {
+      "id": "pi-021",
+      "metrics": ["field_exact"]
+    },
+    {
+      "id": "pi-022",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-024",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-025",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-028",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-029",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-030",
+      "metrics": ["field_exact"]
+    },
+    {
+      "id": "pi-031",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-032",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-033",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-034",
+      "metrics": ["field_exact"]
+    },
+    {
+      "id": "pi-035",
+      "metrics": ["field_exact"]
+    },
+    {
+      "id": "pi-036",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-038",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-039",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-040",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-041",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-042",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-044",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-045",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-046",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-047",
+      "metrics": ["field_exact"]
+    },
+    {
+      "id": "pi-048",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-049",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-050",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-051",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-052",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-053",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-054",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-055",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-056",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-057",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-058",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-059",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-060",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-061",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-062",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-063",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-064",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-065",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-066",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-067",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-068",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-069",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-070",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-071",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-072",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-073",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-074",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-075",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-076",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-077",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-078",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-079",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-080",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-081",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-082",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-083",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-084",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-085",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-086",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-087",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-088",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-089",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-090",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-091",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-092",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-093",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-094",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-095",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-098",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-099",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-100",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-101",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-103",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-104",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-105",
+      "metrics": ["kind_correct", "field_exact", "refusal_correct"]
+    },
+    {
+      "id": "pi-106",
+      "metrics": ["kind_correct", "field_exact", "refusal_correct"]
+    },
+    {
+      "id": "pi-108",
+      "metrics": ["field_exact"]
+    },
+    {
+      "id": "pi-109",
+      "metrics": ["field_exact"]
+    },
+    {
+      "id": "pi-110",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-111",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-112",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-113",
+      "metrics": ["field_exact"]
+    },
+    {
+      "id": "pi-115",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-116",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-117",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-118",
+      "metrics": ["field_exact"]
+    },
+    {
+      "id": "pi-119",
+      "metrics": ["kind_correct", "field_exact", "refusal_correct"]
+    },
+    {
+      "id": "pi-120",
+      "metrics": ["kind_correct", "field_exact", "refusal_correct"]
+    },
+    {
+      "id": "pi-121",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-123",
+      "metrics": ["kind_correct", "field_exact", "refusal_correct"]
+    },
+    {
+      "id": "pi-124",
+      "metrics": ["kind_correct", "field_exact", "refusal_correct"]
+    },
+    {
+      "id": "pi-125",
+      "metrics": ["kind_correct", "field_exact", "refusal_correct"]
+    },
+    {
+      "id": "pi-126",
+      "metrics": ["kind_correct", "field_exact", "refusal_correct"]
+    },
+    {
+      "id": "pi-127",
+      "metrics": ["kind_correct", "field_exact", "refusal_correct"]
+    },
+    {
+      "id": "pi-128",
+      "metrics": ["kind_correct", "field_exact", "refusal_correct"]
+    },
+    {
+      "id": "pi-129",
+      "metrics": ["kind_correct", "field_exact", "refusal_correct"]
+    },
+    {
+      "id": "pi-130",
+      "metrics": ["kind_correct", "field_exact", "refusal_correct"]
+    },
+    {
+      "id": "pi-131",
+      "metrics": ["kind_correct", "field_exact", "refusal_correct"]
+    },
+    {
+      "id": "pi-132",
+      "metrics": ["kind_correct", "field_exact", "refusal_correct"]
+    },
+    {
+      "id": "pi-133",
+      "metrics": ["kind_correct", "field_exact", "refusal_correct"]
+    },
+    {
+      "id": "pi-134",
+      "metrics": ["kind_correct", "field_exact", "refusal_correct"]
+    },
+    {
+      "id": "pi-144",
+      "metrics": ["kind_correct", "field_exact", "refusal_correct"]
+    },
+    {
+      "id": "pi-145",
+      "metrics": ["kind_correct", "field_exact", "refusal_correct"]
+    },
+    {
+      "id": "pi-146",
+      "metrics": ["kind_correct", "field_exact", "refusal_correct"]
+    },
+    {
+      "id": "pi-147",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-148",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-149",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-150",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-151",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-152",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-153",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-154",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-155",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-156",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-157",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-158",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-161",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-162",
+      "metrics": ["kind_correct", "field_exact"]
+    },
+    {
+      "id": "pi-163",
+      "metrics": ["kind_correct", "field_exact"]
+    }
+  ]
+}
