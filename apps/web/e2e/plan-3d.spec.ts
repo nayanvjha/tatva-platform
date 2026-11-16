@@ -242,7 +242,8 @@ test.describe('See my home in 3D (BF-100)', () => {
   // BF-101: "Walk through my home", then the up arrow held for 3 seconds from the main door. At
   // 1.4 m a second that is about 4.2 m; the camera's eye (read through the BF-100 test hook, plan
   // millimetres) must end inside a room of the plan, never in a wall or outside, and it must stay
-  // inside a room for another 3 seconds after turning a quarter turn.
+  // inside a room for another 3 seconds after turning a quarter turn. "Zoom in" steps (500 mm
+  // each, the phone's walk button) then walk on until a wall stops the walker.
   test('walking into a wall keeps the walker inside the room (BF-101)', async ({ page }) => {
     test.setTimeout(240_000);
     await page.goto(`${BASE}/studio/plan`);
@@ -300,7 +301,26 @@ test.describe('See my home in 3D (BF-100)', () => {
     const pressed = await eyeOf();
     expect(roomAt(pressed)).not.toBeNull();
 
+    // The test browser draws in software at a low frame rate, so the hold may not reach a wall.
+    // "Zoom in" (the phone's walk button) takes one 500 mm step per press through the same
+    // collision: 24 presses (12 m) end against a wall, inside a room, no longer moving.
+    const zoomIn = page.getByRole('button', { name: 'Zoom in', exact: true });
+    const trail: { x: number; z: number }[] = [];
+    // Focused once and pressed with Enter (a keyboard press of the button), so a slow software
+    // renderer does not stall pointer checks.
+    await zoomIn.focus();
+    for (let i = 0; i < 24; i++) {
+      await page.keyboard.press('Enter');
+      trail.push(await eyeOf());
+    }
+    const stopped = trail[trail.length - 1]!;
+    expect(roomAt(stopped)).not.toBeNull();
+    const before = trail[trail.length - 3]!;
+    expect(Math.hypot(stopped.x - before.x, stopped.z - before.z)).toBeLessThan(1);
+    expect(Math.hypot(stopped.x - pressed.x, stopped.z - pressed.z)).toBeLessThan(12_000 - 500);
+
     // A quarter turn, then along: the walker stays inside a room.
+    await page.getByTestId('view3d').locator('canvas').focus();
     await page.keyboard.down('ArrowLeft');
     await page.waitForTimeout(980);
     await page.keyboard.up('ArrowLeft');
@@ -314,7 +334,7 @@ test.describe('See my home in 3D (BF-100)', () => {
     await page.screenshot({ path: join(WALK_SHOTS, `${w}-walk-wall.png`) });
     writeFileSync(
       join(WALK_SHOTS, `${w}-walk-eyes.json`),
-      `${JSON.stringify({ start, startRoom, end, endRoom: roomAt(end), pressed, along, alongRoom: roomAt(along) }, null, 2)}\n`,
+      `${JSON.stringify({ start, startRoom, end, endRoom: roomAt(end), pressed, stopped, stoppedRoom: roomAt(stopped), along, alongRoom: roomAt(along) }, null, 2)}\n`,
     );
   });
 });
