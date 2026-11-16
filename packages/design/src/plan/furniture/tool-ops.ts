@@ -441,7 +441,7 @@ function run(call: FurnitureToolCall, ctx: Ctx): FurnitureOpResult {
   const { plan, units } = ctx;
   switch (call.name) {
     case 'place_furniture': {
-      const item = genericFurniture(call.args.item);
+      const item = typeof call.args.item === 'string' ? genericFurniture(call.args.item) : undefined;
       if (!item) throw new Refused('schema', 'Tatva does not know that piece.');
       if (seatNumberConflict(ctx.said, item.key))
         throw new Refused('invented_number', 'the seat number is not the one in the request');

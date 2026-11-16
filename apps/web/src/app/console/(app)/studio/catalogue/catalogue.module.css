@@ -1,0 +1,41 @@
+/* DS-032 and DS-033 console screens (BF-092). Tatva tokens only. */
+.form {
+  display: grid;
+  gap: var(--tv-space-16);
+  max-width: 960px;
+}
+.help {
+  margin: 0;
+  font-size: var(--tv-type-caption-size);
+  line-height: var(--tv-type-caption-line);
+  color: var(--tv-text-secondary);
+  overflow-wrap: anywhere;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tv-space-12);
+}
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--tv-type-small-size);
+  background: var(--tv-surface-card);
+}
+.table th,
+.table td {
+  text-align: start;
+  padding: var(--tv-space-8);
+  border-bottom: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  vertical-align: top;
+}
+.table th {
+  color: var(--tv-text-secondary);
+  font-weight: 600;
+}
+.swatch {
+  display: inline-block;
+  vertical-align: middle;
+  margin-inline-end: var(--tv-space-8);
+}

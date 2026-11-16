@@ -21,6 +21,7 @@ import { registerSafety } from './safety';
 import { registerVerification } from './verification';
 import { registerCommunity } from './community';
 import { registerLibrary } from './library';
+import { registerCatalogue } from './catalogue';
 import { registerProTools } from './pro-tools';
 import { registerProjectRecord } from './project-record';
 
@@ -181,6 +182,7 @@ export function buildOpenApiDocument(version = '0.1.0') {
   registerDesign(registry, { error, requestIdHeader });
   registerCommunity(registry, { error, requestIdHeader });
   registerLibrary(registry, { error, requestIdHeader });
+  registerCatalogue(registry, { error, requestIdHeader });
   registerProTools(registry, { error, requestIdHeader });
   registerProjectRecord(registry, { error, requestIdHeader });
 

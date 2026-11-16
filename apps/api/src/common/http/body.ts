@@ -31,8 +31,22 @@ export function requireJsonBody(req: Request, res: Response, next: NextFunction)
  */
 export const PLAN_JSON_BODY_LIMIT_BYTES = 2_200_000;
 
+/**
+ * DS-032 (BF-092, D-DS-307): the staff catalogue import carries a CSV file as text, which
+ * `limits.catalogue_import.max_bytes` (seed 044, 2 MiB) bounds; the route answers 413
+ * `FILE_TOO_LARGE` itself above the setting. The body limit leaves room for JSON escaping of
+ * quotes and line ends in that file (about double in the worst case) and is the setting's ceiling.
+ */
+export const CATALOGUE_IMPORT_BODY_LIMIT_BYTES = 4_500_000;
+
 const parseJson = express.json({ limit: JSON_BODY_LIMIT_BYTES, strict: true });
 const parsePlanJson = express.json({ limit: PLAN_JSON_BODY_LIMIT_BYTES, strict: true });
+const parseImportJson = express.json({ limit: CATALOGUE_IMPORT_BODY_LIMIT_BYTES, strict: true });
+
+/** `POST /api/v1/admin/studio/catalogue/import` only. */
+export function isCatalogueImport(method: string, path: string): boolean {
+  return method === 'POST' && /^\/api\/v1\/admin\/studio\/catalogue\/import\/?$/.test(path);
+}
 
 /** `POST /api/v1/plans` and `PUT /api/v1/plans/:id` only (not `/plans/generate`, a brief). */
 export function isPlanWrite(method: string, path: string): boolean {
@@ -44,13 +58,20 @@ export function isPlanWrite(method: string, path: string): boolean {
 /** express.json with its failures mapped onto the error envelope instead of an HTML page. */
 export function jsonBodyParser(req: Request, res: Response, next: NextFunction): void {
   const plan = isPlanWrite(req.method, req.path);
-  const parse = plan ? parsePlanJson : parseJson;
+  const importing = isCatalogueImport(req.method, req.path);
+  const parse = plan ? parsePlanJson : importing ? parseImportJson : parseJson;
   parse(req, res, (err?: unknown) => {
     if (!err) return next();
     const type = (err as { type?: string }).type;
     if (type === 'entity.too.large') {
       writeError(res, requestIdOf(req), 'PAYLOAD_TOO_LARGE', {
-        details: { max_bytes: plan ? PLAN_JSON_BODY_LIMIT_BYTES : JSON_BODY_LIMIT_BYTES },
+        details: {
+          max_bytes: plan
+            ? PLAN_JSON_BODY_LIMIT_BYTES
+            : importing
+              ? CATALOGUE_IMPORT_BODY_LIMIT_BYTES
+              : JSON_BODY_LIMIT_BYTES,
+        },
       });
     } else if (type === 'entity.parse.failed') {
       writeError(res, requestIdOf(req), 'MALFORMED_JSON');

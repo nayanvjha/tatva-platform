@@ -1,0 +1,65 @@
+import { Controller, Get, Param, ParseUUIDPipe, Query } from '@nestjs/common';
+import {
+  CatalogueFinishesQuery,
+  CatalogueProductsQuery,
+  type CatalogueFinishList,
+  type CatalogueProductDetail,
+  type CatalogueProductList,
+} from '@tatva/contracts';
+import { Access, WebSession } from '../../common/access/access.decorator';
+import { ApiError } from '../../common/errors/api-error';
+import { RateLimit, type RateLimitPolicy } from '../../common/rate-limit/rate-limit.decorator';
+import { ZodPipe } from '../../common/validation/zod.pipe';
+import { CatalogueFinishesService } from './catalogue-finishes.service';
+import { CatalogueService } from './catalogue.service';
+
+/** DS-032 section 8 (proposal, estimate): 120 catalogue reads per minute per address. */
+const L_CATALOGUE: RateLimitPolicy = {
+  id: 'catalogue_read',
+  limit: 120,
+  windowS: 60,
+  key: 'ip',
+  limitSetting: 'catalogue_read_per_ip_min',
+};
+
+const productId = new ParseUUIDPipe({ exceptionFactory: () => new ApiError('NOT_FOUND') });
+
+/**
+ * The catalogue as the Plan Studio reads it (DS-032, DS-033; BF-092). Sign-in is optional
+ * (D-DS-308: SD-06 option C limits nothing to members, and the Studio works signed out), the web
+ * session is accepted, and every route answers 404 while `features.plan_catalogue` is off. No
+ * answer carries a price, rate or currency before SD-12 (D-BF-0920).
+ */
+@Controller('catalogue')
+@WebSession()
+export class CatalogueController {
+  constructor(
+    private readonly catalogue: CatalogueService,
+    private readonly finishes: CatalogueFinishesService,
+  ) {}
+
+  @Get('products')
+  @Access({ realm: 'app', auth: 'optional' })
+  @RateLimit(L_CATALOGUE)
+  list(
+    @Query(new ZodPipe(CatalogueProductsQuery)) query: CatalogueProductsQuery,
+  ): Promise<CatalogueProductList> {
+    return this.catalogue.list(query);
+  }
+
+  @Get('products/:id')
+  @Access({ realm: 'app', auth: 'optional' })
+  @RateLimit(L_CATALOGUE)
+  detail(@Param('id', productId) id: string): Promise<CatalogueProductDetail> {
+    return this.catalogue.detail(id);
+  }
+
+  @Get('finishes')
+  @Access({ realm: 'app', auth: 'optional' })
+  @RateLimit(L_CATALOGUE)
+  finishList(
+    @Query(new ZodPipe(CatalogueFinishesQuery)) query: CatalogueFinishesQuery,
+  ): Promise<CatalogueFinishList> {
+    return this.finishes.list(query);
+  }
+}

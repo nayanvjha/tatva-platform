@@ -354,11 +354,16 @@ export const CatalogueImportRunList = z
   .strict();
 export type CatalogueImportRunList = z.infer<typeof CatalogueImportRunList>;
 
-/** `limits.catalogue_import` (seed 044, PROPOSED values). */
+/**
+ * `limits.catalogue_import` (seed 044, PROPOSED values). `cities` is the short list a price or
+ * availability row's city slug is checked against, together with the `localities` cities (only
+ * `gurugram` today), because no cities table exists (DS-032 section 3).
+ */
 export const CatalogueImportLimitsSetting = z
   .object({
     max_rows: z.number().int().min(1).max(50_000),
     max_bytes: z.number().int().min(1_024).max(16_777_216),
+    cities: z.array(slug).max(200),
   })
   .strict();
 export type CatalogueImportLimitsSetting = z.infer<typeof CatalogueImportLimitsSetting>;

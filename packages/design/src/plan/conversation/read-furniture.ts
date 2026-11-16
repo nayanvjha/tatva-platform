@@ -243,7 +243,9 @@ export function furnitureSummary(call: PlanToolCall, plan: PlanScene): string {
   const lower = (s: string) => s.toLowerCase();
   switch (call.name) {
     case 'place_furniture': {
-      const one = genericFurniture(call.args.item)?.label ?? 'piece';
+      const one =
+        (typeof call.args.item === 'string' ? genericFurniture(call.args.item)?.label : null) ??
+        'piece';
       const label = call.args.count ? `${one} x ${call.args.count.value}` : one;
       const room = 'id' in call.args.room ? roomNameOf(plan, call.args.room.id) : 'the room';
       return FURNITURE_COPY.place_title.replace('{label}', label).replace('{room}', room);

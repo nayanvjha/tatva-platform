@@ -6,6 +6,7 @@ import {
   LayoutGrid,
   Library,
   Lightbulb,
+  PackageSearch,
   MapPin,
   Palette,
   ShieldCheck,
@@ -163,6 +164,15 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         icon: Library,
         screen: 'ADM-30',
         phase: 'TC-3',
+        roles: ['ops', 'support'],
+      },
+      {
+        // BF-092 / DS-032: the product catalogue (list, import, finishes); DS-066 completes it.
+        href: '/studio/catalogue',
+        label: 'Catalogue',
+        icon: PackageSearch,
+        screen: 'ADM-33',
+        phase: 'DS-032',
         roles: ['ops', 'support'],
       },
     ],
