@@ -90,6 +90,7 @@ import { Canvas2D, type ChainInfo, type Tool } from './Canvas2D';
 import { TypedEntry } from './TypedEntry';
 import { ColumnSizeEntry, type ColumnSizeText, readColumnSize } from './ColumnSizeEntry';
 import { ExportDialog } from './ExportDialog';
+import { GetDrawingsDialog } from './GetDrawingsDialog';
 import { len, lenBoth, STEP_LABEL, type Units } from './format';
 import { Inspector } from './Inspector';
 import { LevelBar } from './LevelBar';
@@ -289,6 +290,8 @@ export function Editor({
   // DS-030: the zoom buttons (a single-pointer way to zoom, SC 2.5.1).
   const [zoomRequest, setZoomRequest] = useState({ n: 0, factor: 1 });
   const [exportOpen, setExportOpen] = useState(false);
+  // BF-160: the Simple "Get drawings" dialog with the pack for the architect.
+  const [drawingsOpen, setDrawingsOpen] = useState(false);
   const [calib, setCalib] = useState<{
     a: { x: number; y: number };
     b: { x: number; y: number };
@@ -1331,7 +1334,11 @@ export function Editor({
       {saveCode === 'blocked' || !storageAvailable() ? (
         <>
           <p>{SAFETY_COPY['save.blocked']}</p>
-          <button type="button" className={styles.btn} onClick={() => setExportOpen(true)}>
+          <button
+            type="button"
+            className={styles.btn}
+            onClick={() => (simple ? setDrawingsOpen(true) : setExportOpen(true))}
+          >
             {SAFETY_COPY['save.get_drawings']}
           </button>
         </>
@@ -1593,6 +1600,23 @@ export function Editor({
           onClose={() => setMenu(null)}
         />
       ) : null}
+      {simple ? (
+        <GetDrawingsDialog
+          open={drawingsOpen}
+          onClose={() => setDrawingsOpen(false)}
+          plan={doc}
+          planId={planId}
+          levelId={activeLevel}
+          status={status}
+          requirements={requirements}
+          units={personUnits}
+          vastuEngine={vastuEngine}
+          onMore={() => {
+            setDrawingsOpen(false);
+            setExportOpen(true);
+          }}
+        />
+      ) : null}
       <ExportDialog
         open={exportOpen}
         onClose={() => setExportOpen(false)}
@@ -1770,7 +1794,7 @@ export function Editor({
         }
         requirements={requirements}
         onRequirements={setRequirements}
-        onGetDrawings={() => setExportOpen(true)}
+        onGetDrawings={() => setDrawingsOpen(true)}
         onReadList={openOutline}
         onZoom={(factor) => setZoomRequest((z) => ({ n: z.n + 1, factor }))}
         onFit={() => setFitKey((x) => x + 1)}

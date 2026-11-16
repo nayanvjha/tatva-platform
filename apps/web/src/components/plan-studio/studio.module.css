@@ -3788,3 +3788,34 @@
   border: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
   background: var(--tv-surface-card);
 }
+
+/* BF-160: the Simple "Get drawings" dialog with the pack for the architect. */
+.packSheet {
+  display: grid;
+  gap: var(--tv-space-12);
+}
+
+.packMain {
+  display: grid;
+  gap: var(--tv-space-8);
+}
+
+.packButton {
+  width: 100%;
+  min-height: var(--tv-target-min);
+  height: auto;
+  padding-block: var(--tv-space-8);
+  white-space: normal;
+}
+
+/* Under 768 px the dialog is a full-height sheet (BF-160 section 8). */
+@media (max-width: 47.99rem) {
+  .dialog:has(.packSheet) {
+    width: 100vw;
+    max-width: 100vw;
+    height: 100dvh;
+    max-height: 100dvh;
+    margin: 0;
+    border-radius: 0;
+  }
+}
