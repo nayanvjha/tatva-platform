@@ -108,6 +108,8 @@ export const PlanReviewSummary = z
     request_note: z.string().nullable(),
     reviewer_name: z.string(),
     reviewer_first_name: z.string(),
+    /** The reviewer's professional id (for "Ask {first name} to visit", SD-10 A); null once erased. */
+    reviewer_professional_id: z.uuid().nullable(),
     registration: ReviewRegistration.nullable(),
     outcome: ReviewOutcome.nullable(),
     summary: z.string().nullable(),

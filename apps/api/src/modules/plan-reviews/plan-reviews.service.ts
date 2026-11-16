@@ -135,6 +135,7 @@ export class PlanReviewsService {
       request_note: r.request_note,
       reviewer_name: r.reviewer_name_snapshot,
       reviewer_first_name: firstNameOf(r.reviewer_name_snapshot, 'Your reviewer'),
+      reviewer_professional_id: r.reviewer_user_id ? r.reviewer_professional_id : null,
       registration:
         r.registration_body === 'coa' && r.registration_no_snapshot && r.registration_checked_at
           ? {

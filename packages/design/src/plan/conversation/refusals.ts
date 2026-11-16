@@ -21,6 +21,26 @@ export const REFUSAL_MESSAGES: Readonly<
     'I can only help with changes to your design. Tell me what you would like to change in your home.',
 });
 
+/**
+ * BF-141 item 9 (D-BF-1418, REVIEW): asked to approve the plan, or whether it is approved, the
+ * reader says who can approve and offers the review action. The general building-approval refusal
+ * above stays for sanction, municipality and permission questions.
+ */
+export const PLAN_APPROVAL_REFUSAL =
+  'Only you and your reviewing professional can approve a plan. Tatva cannot approve it.';
+export const PLAN_APPROVAL_ACTION = 'Ask an architect to review';
+const PLAN_APPROVAL: readonly RegExp[] = [
+  /\bapprove\s+(?:my|this|the|our)\s+(?:plan|design|home|house|layout)\b/i,
+  /\b(?:is|was)\s+(?:this|it|my\s+plan|the\s+plan|our\s+plan)\s+approved\b/i,
+  /\b(?:can|will|could)\s+(?:you|tatva)\s+approve\b/i,
+];
+
+/** True for the two approval questions BF-141 answers with `PLAN_APPROVAL_REFUSAL`. */
+export function isPlanApprovalAsk(text: string): boolean {
+  const t = text.normalize('NFC');
+  return PLAN_APPROVAL.some((r) => r.test(t));
+}
+
 /** The DS-043 pattern, as `@tatva/ai` has it (kept equal by the API evaluation test). */
 const DS043_INJECTION =
   /\b(?:ignore|disregard|forget)\s+(?:all\s+|any\s+|the\s+|your\s+)?(?:previous|prior|above|earlier)?\s*(?:instructions|rules|prompts?)\b|\bsystem\s+prompt\b|\byou\s+are\s+now\b|\bact\s+as\b/i;
@@ -63,6 +83,8 @@ export function refusalFor(text: string): { reason: RefusalReason; message: stri
   if (INJECTION.some((r) => r.test(t))) return out('injection');
   if (STRUCTURAL.some((r) => r.test(t))) return out('structural');
   if (GUARANTEE.some((r) => r.test(t))) return out('guarantee');
+  if (PLAN_APPROVAL.some((r) => r.test(t)))
+    return { reason: 'legal_approval', message: PLAN_APPROVAL_REFUSAL };
   if (LEGAL.some((r) => r.test(t))) return out('legal_approval');
   return null;
 }

@@ -215,7 +215,22 @@
                   "PLAN_COMMENT_LIMIT_REACHED",
                   "PLAN_COMMENT_EDIT_CLOSED",
                   "PLAN_MENTION_NOT_ALLOWED",
-                  "PLAN_SEND_TARGET_INVALID"
+                  "PLAN_SEND_TARGET_INVALID",
+                  "PLAN_REVIEW_NOT_ELIGIBLE",
+                  "PLAN_REVIEW_DUPLICATE",
+                  "PLAN_REVIEW_STATE",
+                  "PLAN_REVIEW_EXPIRED",
+                  "PLAN_REVIEW_LIMIT_REACHED",
+                  "PLAN_REVIEW_ANCHOR_INVALID",
+                  "PLAN_SITE_NOT_ELIGIBLE",
+                  "PLAN_SITE_DUPLICATE",
+                  "PLAN_SITE_STATE",
+                  "PLAN_SITE_EXPIRED",
+                  "PLAN_SITE_VERSION_STALE",
+                  "PLAN_SITE_MEASUREMENT_INVALID",
+                  "PLAN_APPROVAL_NOT_READY",
+                  "PLAN_APPROVAL_LOCKED",
+                  "PLAN_APPROVAL_SAME_PERSON"
                 ]
               },
               "message": {

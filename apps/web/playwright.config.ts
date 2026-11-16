@@ -204,6 +204,12 @@ export default defineConfig({
             testMatch: /plan-share\.spec\.ts$/,
             use: { ...devices['Pixel 7'], viewport: { width: 375, height: 812 } },
           },
+          // BF-141: professional review (stubbed API), on a laptop.
+          {
+            name: 'plan-review',
+            testMatch: /plan-review\.spec\.ts$/,
+            use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
+          },
           // BF-080: durable browser save, on a laptop and at a 390 px phone width.
           {
             name: 'plan-durable-save',
