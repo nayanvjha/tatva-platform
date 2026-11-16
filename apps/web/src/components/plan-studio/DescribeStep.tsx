@@ -14,6 +14,7 @@ import {
   readBriefByGrammar,
 } from '@tatva/design';
 import { useState } from 'react';
+import { MODEL_PATH_COPY } from '@/lib/plan-interpreter';
 import { HONESTY_LABELS } from './honesty';
 import styles from './studio.module.css';
 
@@ -29,7 +30,8 @@ import styles from './studio.module.css';
 
 /** BF-072 (D-BF-0725): the one reader label (`honesty.ts`), as in the Simple workspace. */
 export const READER_NOTE_GRAMMAR = HONESTY_LABELS.ruleReader;
-export const READER_NOTE_MODEL = 'Read by an AI model; please check every line';
+// BF-110 (D-BF-1102): the model label is the one approved label, shown only for `reader: 'model'`.
+export const READER_NOTE_MODEL = HONESTY_LABELS.model;
 export const READ_ERROR =
   'We could not read that. Your words are kept; you can fill the steps below.';
 export const DESCRIBE_HINT =
@@ -373,6 +375,11 @@ export function DescribeStep({
               ? `. AI reading is paused for you until ${new Date(result.paused_until).toLocaleDateString('en-IN')}; the fixed reader was used.`
               : '.'}
           </p>
+          {result.reader === 'grammar' && result.fallback_reason === 'model_failed' ? (
+            <p className={styles.caption} data-testid="reader-fallback">
+              {MODEL_PATH_COPY.fallback}
+            </p>
+          ) : null}
           {result.ignored?.length ? (
             <p
               className={styles.muted}

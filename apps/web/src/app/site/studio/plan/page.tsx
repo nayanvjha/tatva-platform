@@ -55,6 +55,10 @@ export default async function PlanStudioPage({
   // BF-090 (D-BF-0902): generic furniture only with PLAN_STUDIO_FURNITURE=on (off on staging while
   // SD-28 is open). Read here on the server; the browser cannot switch it on by itself.
   const furniture = process.env.PLAN_STUDIO_FURNITURE === 'on';
+  // BF-110 (D-BF-1105): PLAN_STUDIO_MODEL_PATH=on lets the screens ask the API to read words when
+  // the person is signed in and the capability is on. Off unless set; never set on staging by
+  // BF-110 (MVP-D-003). Read here on the server; the browser cannot switch it on by itself.
+  const modelPath = process.env.PLAN_STUDIO_MODEL_PATH === 'on';
   return (
     <PlanStudio
       fixture={fixture}
@@ -63,6 +67,7 @@ export default async function PlanStudioPage({
       simple={simple}
       openPlanId={simple && open.success ? open.data : null}
       furniture={furniture}
+      modelPath={modelPath}
       // BF-100 (D-BF-1004): the read-only 3D test hook, only in the Playwright test server.
       testHook={process.env.APP_ENV === 'test'}
     />
