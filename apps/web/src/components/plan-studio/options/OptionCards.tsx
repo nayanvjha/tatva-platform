@@ -28,6 +28,7 @@ export function OptionCards({
   current = null,
   changes,
   onKeepCurrent,
+  onCompare,
 }: {
   options: StoredOption[];
   units: PlanDisplayUnits;
@@ -39,6 +40,8 @@ export function OptionCards({
   /** BF-051: per new design (by key), what changed against the current design. */
   changes?: Readonly<Record<string, readonly string[]>>;
   onKeepCurrent?: () => void;
+  /** BF-198 (D-BF-1987): told when the compare panel opens. */
+  onCompare?: (open: boolean) => void;
 }) {
   const shown = options.slice(0, 3);
   const strengths = optionStrengths(shown, units);
@@ -126,7 +129,10 @@ export function OptionCards({
             ref={compareRef}
             type="button"
             className={styles.btn}
-            onClick={() => setComparing(true)}
+            onClick={() => {
+              setComparing(true);
+              onCompare?.(true);
+            }}
           >
             <Columns3 size={16} aria-hidden="true" />
             {C['options.compare']}

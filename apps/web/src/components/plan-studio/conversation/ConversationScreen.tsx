@@ -104,6 +104,8 @@ export function ConversationScreen({
   const [failed, setFailed] = useState(false);
   const [stale, setStale] = useState(false);
   const [undo, setUndo] = useState<{ requirements: HomeRequirements; change: string }[]>([]);
+  // BF-198 (D-BF-1987): opening the compare panel closes the tablet drawer (768 to 1199 px).
+  const [drawerClose, setDrawerClose] = useState(0);
   const [sheetRequest, setSheetRequest] = useState<{ height: SheetHeight; key: number } | null>(
     null,
   );
@@ -352,6 +354,9 @@ export function ConversationScreen({
             units={units}
             requirements={draft.requirements}
             onChoose={choose}
+            onCompare={(open) => {
+              if (open) setDrawerClose((n) => n + 1);
+            }}
           />
           {undoButton}
         </>
@@ -420,6 +425,7 @@ export function ConversationScreen({
           onConfirm={optionCards ? confirmHere : () => onConfirm(latest.current)}
           confirmGenerates={confirmGenerates}
           sheetRequest={sheetRequest}
+          drawerCloseRequest={drawerClose}
           onCommands={optionCards ? onCommands : undefined}
           belowComposer={
             // BF-051: under the input on a laptop, in the bottom sheet on a phone.

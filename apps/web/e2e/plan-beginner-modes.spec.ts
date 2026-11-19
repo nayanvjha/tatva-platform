@@ -47,9 +47,9 @@ test.describe('Simple and Advanced (BF-170)', () => {
 
     await openAdvanced(page);
     await expect(page.getByTestId('simple-workspace')).toHaveCount(0);
-    // BF-170-R4: at 768 px with a mouse the Advanced "View" and "Units" switches are under axe's
-    // 24 px target size; that check is the fixme test below, the rest of this step runs.
-    await step(page, info, '02-advanced', { axe: info.project.name !== 'plan-beginner-tablet' });
+    // BF-198 (BF-170-R4 fixed): the Advanced "View" and "Units" switches meet axe's 24 px target
+    // size at every width, so axe runs on this step in every project.
+    await step(page, info, '02-advanced');
     await page.reload({ waitUntil: 'load' });
     await reopenFromHome(page);
     await expect(btn(page, 'Back to simple view')).toBeVisible({ timeout: 30_000 });
@@ -65,7 +65,6 @@ test.describe('Simple and Advanced (BF-170)', () => {
 
   test('Advanced at 768 px: every switch meets the 24 px target size', async ({ page }, info) => {
     test.skip(info.project.name !== 'plan-beginner-tablet', 'tablet only');
-    test.fixme(true, 'BF-170-R4: the View and Units switches are under 24 px at 768 px');
     test.setTimeout(240_000);
     await openHome(page);
     await ask(page, '3BHK on a 40 by 50 feet plot, one floor, east facing');
@@ -74,6 +73,15 @@ test.describe('Simple and Advanced (BF-170)', () => {
     await optionCards(page);
     await chooseOption(page, 1);
     await openAdvanced(page);
+    for (const name of ['View', 'Units']) {
+      const buttons = page.getByRole('group', { name, exact: true }).getByRole('button');
+      for (const box of await buttons.evaluateAll((els) =>
+        els.map((e) => e.getBoundingClientRect()).map((r) => [r.width, r.height]),
+      )) {
+        expect(box[0], `${name} switch width`).toBeGreaterThanOrEqual(24);
+        expect(box[1], `${name} switch height`).toBeGreaterThanOrEqual(24);
+      }
+    }
     await step(page, info, '04-advanced-axe');
   });
 });

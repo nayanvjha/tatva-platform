@@ -2797,9 +2797,10 @@
   font-weight: var(--tv-font-weight-medium);
 }
 
-/* A multi-floor plan's floor bar sits under the pill, not over it. */
+/* A multi-floor plan's floor bar sits under the pill and "See my home in 3D", not over them
+   (BF-198: --ws-hud-bottom is the hud's measured bottom edge plus a gap). */
 .wsPhone .levelBar {
-  top: calc(var(--tv-target-min) + var(--tv-space-24));
+  top: var(--ws-hud-bottom, calc(var(--tv-target-min) + var(--tv-space-24)));
   right: var(--tv-space-12);
   left: var(--tv-space-12);
   justify-content: flex-start;
@@ -4389,6 +4390,13 @@
 .seg button {
   min-width: var(--tv-space-24);
   min-height: var(--tv-space-24);
+}
+
+/* BF-198 (D-BF-1983, BF-170-R4): a switch group keeps its own width, so where the top bar is too
+   narrow for everything (768 px) the bar scrolls sideways (overflow-x: auto above) instead of
+   squeezing the group until its buttons overlap one another and are cut down below 24 px. */
+.seg {
+  flex-shrink: 0;
 }
 
 @media (pointer: coarse) {
