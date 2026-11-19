@@ -123,3 +123,20 @@ jobs:
       - run: pnpm --filter @tatva/web e2e
         env:
           CI: 'true'
+      # BF-170 (D-BF-1702): the beginner suite, rule-based path only, at laptop, tablet and phone
+      # widths. No secrets; the test server talks only to the stub API.
+      - name: Beginner suite (Plan Studio)
+        run: pnpm --filter @tatva/web exec playwright test --project=plan-beginner-desktop --project=plan-beginner-tablet --project=plan-beginner-phone
+        env:
+          CI: 'true'
+          PLAN_STUDIO_E2E: 'on'
+          PLAN_BEGINNER_E2E: 'on'
+      - name: Upload the beginner suite report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: plan-beginner-report
+          path: |
+            apps/web/test-results
+            apps/web/playwright-report
+          if-no-files-found: ignore
