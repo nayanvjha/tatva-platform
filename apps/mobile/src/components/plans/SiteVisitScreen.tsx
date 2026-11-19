@@ -19,7 +19,7 @@ import {
   visitDrafts,
 } from '@/lib/site-visit';
 import { uploadFile } from '@/lib/upload';
-import { color, space } from '@/theme';
+import { color, radius, space } from '@/theme';
 
 /**
  * BF-141 running DS-055 item 3 and BF-141 item 7: the professional records a site visit for one
@@ -246,6 +246,6 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   photos: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },
   photo: { alignItems: 'center', gap: space[4] },
-  thumb: { width: 64, height: 64, borderRadius: 8 },
+  thumb: { width: 64, height: 64, borderRadius: radius.tile },
   target: { minHeight: 44, justifyContent: 'center' },
 });
