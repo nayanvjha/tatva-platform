@@ -145,6 +145,7 @@ export function Conversation({
   confirmGenerates = false,
   sheetRequest = null,
   initialDrawerOpen = true,
+  drawerCloseRequest = 0,
   onCommands,
   belowComposer = null,
   regionLabel,
@@ -193,6 +194,12 @@ export function Conversation({
   /** BF-060: the simple workspace opens with the tablet drawer closed ("Talk to Tatva" opens it). */
   initialDrawerOpen?: boolean;
   /**
+   * BF-198 (D-BF-1987): a new number closes the tablet drawer (the compare panel opening at 768
+   * to 1199 px, so the drawer never covers "Back to the designs"); "Talk to Tatva" opens it again.
+   * No effect on the laptop panel or the phone sheet.
+   */
+  drawerCloseRequest?: number;
+  /**
    * BF-051: a `commands` result (for example `regenerate` from "show me another design") goes to
    * the caller after Tatva's reply is shown; the conversation then waits for the next sentence.
    */
@@ -237,6 +244,12 @@ export function Conversation({
   const [failedText, setFailedText] = useState<string | null>(null);
   const [sheet, setSheet] = useState<SheetHeight>(initialSheet);
   const [drawerOpen, setDrawerOpen] = useState(initialDrawerOpen);
+  // A new close request closes the drawer (state adjusted while rendering, not in an effect).
+  const [closeSeen, setCloseSeen] = useState(drawerCloseRequest);
+  if (drawerCloseRequest !== closeSeen) {
+    setCloseSeen(drawerCloseRequest);
+    setDrawerOpen(false);
+  }
   const announcer = useMemo(() => createAnnouncer(), []);
   const fieldRef = useRef<HTMLTextAreaElement>(null);
   const firstOptionRef = useRef<HTMLButtonElement>(null);

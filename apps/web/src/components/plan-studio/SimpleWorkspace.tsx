@@ -506,6 +506,25 @@ export function SimpleWorkspace({
     return () => ro.disconnect();
   }, [phone, sheetNow]);
 
+  // BF-198 (D-BF-1980, BF-170-R1): on a phone a two-floor plan's floor bar sits under the pill
+  // and "See my home in 3D" (the hud), never over them: the hud's bottom edge is measured, so a
+  // wrapped pill, a hint or the 3D failure line moves the floor bar down with it.
+  const hudRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const hudEl = hudRef.current;
+    const main = hudEl?.parentElement;
+    if (!phone || !hudEl || !main) return;
+    const measure = () => {
+      const below = hudEl.getBoundingClientRect().bottom - main.getBoundingClientRect().top;
+      main.style.setProperty('--ws-hud-bottom', `${Math.round(below) + 8}px`);
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(hudEl);
+    return () => ro.disconnect();
+  }, [phone]);
+
   // BF-150: on a phone 3D opens full screen; if this phone cannot start 3D, the plan stays and
   // says so in words (never a browser alert).
   const [no3d, setNo3d] = useState(false);
@@ -617,7 +636,7 @@ export function SimpleWorkspace({
       >
         <main className={`${styles.canvasWrap} ${styles.wsPlan}`} aria-label={WS_COPY['plan.aria']}>
           {/* The pill comes first, so the Tab order is top bar, pill, plan, conversation. */}
-          <div className={styles.hud}>
+          <div ref={hudRef} className={styles.hud}>
             <ChecksPill
               view={checks}
               onOpen={() => {

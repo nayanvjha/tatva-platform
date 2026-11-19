@@ -188,11 +188,13 @@ const VASTU_FOLLOW = re(
 const VASTU_BARE = re(String.raw`${B0}${VASTU_WORD}${B1}`);
 
 // Units: feet words set imperial, metre words metric, both set both.
+// BF-198 (D-BF-1985, BF-170-R6): the number before the unit is read whole, so "40 by 50 feet" quotes
+// "50 feet" for "Sizes in", never "0 feet".
 const FEET_WORDS = re(
-  String.raw`\d ?(?:ft|feet|foot|')(?![\p{L}])|${B0}(?:feet|foot|ft|sq ?ft|sqft)${B1}|फ़ीट|फीट|फ़ुट|फुट`,
+  String.raw`(?<![\d.])\d+(?:\.\d+)? ?(?:ft|feet|foot|')(?![\p{L}])|${B0}(?:feet|foot|ft|sq ?ft|sqft)${B1}|फ़ीट|फीट|फ़ुट|फुट`,
 );
 const METRE_WORDS = re(
-  String.raw`\d ?(?:m|mtrs?|metres?|meters?)${B1}|${B0}(?:metres?|meters?|mtrs?|sqm|sq m)${B1}|मीटर`,
+  String.raw`(?<![\d.])\d+(?:\.\d+)? ?(?:m|mtrs?|metres?|meters?)${B1}|${B0}(?:metres?|meters?|mtrs?|sqm|sq m)${B1}|मीटर`,
 );
 
 // Devanagari facing ("पूर्व मुखी", "पूर्वमुखी", "मुख पूर्व की ओर"), which the brief reader leaves

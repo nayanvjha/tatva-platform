@@ -967,7 +967,7 @@ PLAN_STUDIO_E2E=on PLAN_BEGINNER_E2E=on pnpm --filter @tatva/web exec playwright
 - **Switches** (D-BF-1701). `PLAN_BEGINNER_E2E=on` turns `PLAN_STUDIO_SIMPLE` and `PLAN_GENERATOR_V2` on in the test server; the earlier plan specs keep their own switches. BF-150's phone walk keeps its five projects (D-BF-1704).
 - **Every step** runs axe-core (no serious or critical finding), checks nothing scrolls sideways and runs the "no AI word" check: page text plus every `aria-label`, `title`, `alt` and `placeholder`, minus exactly the `HONESTY_LABELS` strings, must not match `/\bAI\b/i` (D-BF-1700). Each journey asserts no request to `/plans/brief/read` or `/assistant/turn`.
 - **CI** (D-BF-1702). Job `web-e2e` runs the suite after the default smoke run and uploads the report on failure.
-- **Known defects** (D-BF-1709) are repair prompts BF-170-R1 to R6; R1 and R4 are `test.fixme` tests that will pass when fixed.
+- **Known defects** (D-BF-1709) were repair prompts BF-170-R1 to R6, fixed by BF-198 (D-BF-1980 to D-BF-1988): the R1 and R4 tests run (no `fixme`), the journey checks a 3BHK on two floors has three bedrooms, and the edits spec checks the refusal says the change does not fit.
 - The usability record template is `records/USABILITY-TEMPLATE.md`; the founder walk is `records/BF-170/founder-walk.md`.
 
 ## 2.8 Switches

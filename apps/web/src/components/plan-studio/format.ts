@@ -36,9 +36,12 @@ export const ROOM_TYPE_LABEL: Record<RoomType, string> = {
   other: 'Other (passage, store)',
 };
 
+// BF-198 (D-BF-1984): a value the layout rules or the plan reader estimated reads "Tatva's guess,
+// please check" (the BF-160 pack's and BF-170 accessible name's words), never "AI estimate": the
+// rule path says "AI" only inside an exact honesty label. The stored source id stays `ai_estimate`.
 export const SOURCE_LABEL: Record<PlanSource, string> = {
   user: 'Entered by you',
-  ai_estimate: 'AI estimate',
+  ai_estimate: "Tatva's guess, please check",
   extracted: 'Found in your plan image',
   calibrated: 'Traced on a scaled plan',
   sensor: 'Measured (not yet confirmed on site)',

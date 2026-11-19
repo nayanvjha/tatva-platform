@@ -125,6 +125,9 @@ test.describe('Changes in words (BF-170)', () => {
     expect(await canApply(page)).toBe(false);
     expect(reply).not.toMatch(/\b(?:error|exception|undefined|null|NaN)\b/i);
     expect(reply).not.toContain('Done.');
+    // BF-198 (D-BF-1982): the true reason (it does not fit the plot), not a wall that broke.
+    expect(reply).toMatch(/does not fit/);
+    expect(reply).not.toMatch(/closed by walls/);
     expect(await roomNames(page)).toEqual(before);
     await step(page, info, '02-refused');
     if (await preview(page).isVisible()) await cancelPreview(page);

@@ -1,6 +1,6 @@
 # Plan generator benchmark: plan-v2
 
-Fixtures: 42 synthetic briefs: a regression set, not a measure of homeowner satisfaction. Run date: 2026-11-16. Runtimes are machine-specific: measured in Node on the laptop that ran the script.
+Fixtures: 42 synthetic briefs: a regression set, not a measure of homeowner satisfaction. Run date: 2026-11-19. Runtimes are machine-specific: measured in Node on the laptop that ran the script.
 
 Generator v1 runs only with no plot or a rectangular buildable area; on L-shaped and splayed plots it cannot run, so the "comparable" columns use only the briefs both engines laid out. Both engines are measured with the same v2 scorer.
 
@@ -17,8 +17,8 @@ Generator v1 runs only with no plot or a rectangular buildable area; on L-shaped
 | Room minimum warnings per variant | 0               | 1.6      | 0               | 1.5             |
 | Least variant distance            | 0               | 0.333    | 0               | 0.333           |
 | Refusals as expected              | 52.9%           | 100%     | 100%            | 100%            |
-| Runtime median per brief (ms)     | 25              | 433.4    | 24.3            | 545.2           |
-| Runtime p95 per brief (ms)        | 58.6            | 995.2    | 58.6            | 1657.3          |
+| Runtime median per brief (ms)     | 32.4            | 670.9    | 31.4            | 839.4           |
+| Runtime p95 per brief (ms)        | 146             | 1463.9   | 152             | 2021.4          |
 | Determinism                       | 100%            | 100%     | 100%            | 100%            |
 
 ## Targets (DS-019 sub-task 16, D-DS-159)
@@ -33,7 +33,7 @@ Generator v1 runs only with no plot or a rectangular buildable area; on L-shaped
 | `should` adjacency against v1                  | at least v1's 57.9 per cent on the briefs v1 can run | 83.1 per cent | yes | reported               |
 | Mean area error against v1                     | at most v1's 20.2 per cent on the briefs v1 can run  | 15.2 per cent | yes | reported               |
 | Vastu group: hard findings (BF-192)            | zero on every option                                 | 0             | yes | hard (test asserts it) |
-| Runtime p95 per brief (Node, machine-specific) | under 2,000 ms                                       | 995.2 ms      | yes | reported               |
+| Runtime p95 per brief (Node, machine-specific) | under 2,000 ms                                       | 1463.9 ms     | yes | reported               |
 
 ## What each metric means
 
@@ -94,48 +94,48 @@ Each number counts layouts with at least one such finding, not findings. A limit
 
 | Fixture               | Shape     | v1 variants | v1 should | v1 area error | v2 variants | v2 should | v2 area error | v2 scores  | v2 ms  |
 | --------------------- | --------- | ----------- | --------- | ------------- | ----------- | --------- | ------------- | ---------- | ------ |
-| r01-1bhk-small        | none      | refused     | -         | -             | 3           | 13/15     | 12.4          | 85, 77, 91 | 683.8  |
-| r02-1bhk-open         | none      | refused     | -         | -             | 3           | 13/15     | 18.7          | 84, 72, 86 | 347.6  |
-| r03-2bhk-default      | none      | refused     | -         | -             | 3           | 18/21     | 9.5           | 89, 86, 86 | 433.4  |
-| r04-2bhk-vastu-n      | none      | refused     | -         | -             | 3           | 16/21     | 11.7          | 90, 76, 79 | 702.5  |
-| r05-2bhk-elders       | none      | 1           | 5/9       | 28.9          | 3           | 22/27     | 12.7          | 85, 81, 84 | 995.2  |
-| r06-2bhk-wide         | none      | 2           | 9/14      | 13.3          | 3           | 18/21     | 13            | 81, 88, 87 | 624.5  |
-| r07-2bhk-narrow       | none      | 1           | 3/7       | 17.3          | 3           | 19/21     | 17.1          | 89, 77, 86 | 766.3  |
-| r08-3bhk-default      | none      | 1           | 6/10      | 12.3          | 3           | 28/30     | 14.6          | 90, 82, 90 | 464.4  |
-| r09-3bhk-vastu-e      | none      | 1           | 6/9       | 36.9          | 3           | 22/27     | 19.3          | 81, 77, 82 | 699.1  |
-| r10-3bhk-wfh          | none      | refused     | -         | -             | 3           | 22/27     | 10.4          | 86, 84, 90 | 711.5  |
-| r11-3bhk-large        | none      | refused     | -         | -             | 3           | 24/30     | 19.9          | 81, 75, 79 | 962.9  |
-| r12-3bhk-open-vastu-w | none      | 2           | 12/20     | 13.1          | 3           | 22/30     | 15            | 79, 71, 84 | 645.8  |
-| r13-4bhk              | none      | refused     | -         | -             | 3           | 29/39     | 24.4          | 77, 64, 82 | 735.7  |
-| r14-4bhk-family       | none      | 1           | 7/12      | 17.6          | 3           | 32/36     | 20.2          | 83, 77, 85 | 1657.3 |
-| r15-4bhk-vastu-s      | none      | 1           | 8/15      | 22.7          | 3           | 30/45     | 25.2          | 71, 66, 71 | 1486.2 |
-| r16-4bhk-large        | none      | refused     | -         | -             | 3           | 26/36     | 25.5          | 71, 68, 83 | 938.8  |
-| r17-1bhk-vastu-s      | none      | 1           | 3/5       | 3.7           | 3           | 12/15     | 8.2           | 88, 77, 87 | 327.4  |
-| r18-2bhk-foyer-w      | none      | 1           | 4/8       | 25.7          | 3           | 21/24     | 14.9          | 87, 82, 83 | 354.9  |
-| r19-3bhk-children-n   | none      | 1           | 6/10      | 24.5          | 3           | 28/30     | 13            | 89, 84, 90 | 457.6  |
-| r20-2bhk-house        | none      | refused     | -         | -             | 3           | 19/24     | 11            | 87, 83, 88 | 385.9  |
-| s01-rect-top          | rectangle | 1           | 3/7       | 19.4          | 3           | 18/21     | 11.5          | 88, 86, 86 | 368.6  |
-| s02-rect-right        | rectangle | 1           | 6/8       | 32.8          | 3           | 21/24     | 9.6           | 88, 88, 86 | 321.3  |
-| s03-rect-bottom       | rectangle | 1           | 6/11      | 15            | 3           | 26/33     | 17.8          | 81, 75, 85 | 545.2  |
-| s04-rect-left         | rectangle | refused     | -         | -             | 3           | 18/21     | 9.3           | 88, 88, 84 | 301.1  |
-| s05-rect-noroad       | rectangle | refused     | -         | -             | 3           | 19/21     | 9             | 90, 83, 95 | 286.2  |
-| s06-rect-4bhk         | rectangle | refused     | -         | -             | 3           | 29/39     | 19.7          | 78, 76, 80 | 624.8  |
-| l01-lshape-2bhk       | l_shape   | cannot run  | -         | -             | 3           | 18/21     | 22.3          | 83, 77, 82 | 362.9  |
-| l02-lshape-3bhk-vastu | l_shape   | cannot run  | -         | -             | 3           | 21/24     | 29.9          | 76, 74, 80 | 238.6  |
-| l03-lshape-1bhk       | l_shape   | cannot run  | -         | -             | 3           | 13/15     | 12.9          | 95, 76, 83 | 261.4  |
-| l04-lshape-3bhk       | l_shape   | cannot run  | -         | -             | 3           | 26/36     | 29.7          | 72, 82, 65 | 230.7  |
-| t01-trap-2bhk         | trapezoid | cannot run  | -         | -             | 3           | 25/27     | 14            | 89, 91, 85 | 608.2  |
-| t02-trap-3bhk         | trapezoid | cannot run  | -         | -             | 3           | 19/24     | 13.1          | 88, 79, 79 | 425    |
-| t03-trap-narrowing    | trapezoid | cannot run  | -         | -             | 3           | 18/21     | 11.4          | 87, 86, 85 | 344.5  |
-| t04-trap-4bhk         | trapezoid | cannot run  | -         | -             | 3           | 32/39     | 18.4          | 81, 81, 80 | 623.4  |
-| c01-corner-2bhk       | corner    | refused     | -         | -             | 2           | 12/14     | 11.4          | 89, 86     | 166.8  |
-| c02-corner-3bhk       | corner    | refused     | -         | -             | 3           | 22/27     | 17.7          | 82, 73, 86 | 509.9  |
-| c03-corner-1bhk       | corner    | refused     | -         | -             | 2           | 12/12     | 18.8          | 86, 92     | 334.3  |
-| c04-corner-4bhk       | corner    | refused     | -         | -             | 3           | 26/39     | 19.7          | 75, 72, 76 | 611.1  |
-| x01-too-narrow        | none      | refused     | -         | -             | refused     | -         | -             | -          | 0.4    |
+| r01-1bhk-small        | none      | refused     | -         | -             | 3           | 13/15     | 12.4          | 85, 77, 91 | 249.6  |
+| r02-1bhk-open         | none      | refused     | -         | -             | 3           | 13/15     | 18.7          | 84, 72, 86 | 528.8  |
+| r03-2bhk-default      | none      | refused     | -         | -             | 3           | 18/21     | 9.5           | 89, 86, 86 | 421.5  |
+| r04-2bhk-vastu-n      | none      | refused     | -         | -             | 3           | 16/21     | 11.7          | 90, 76, 79 | 472.9  |
+| r05-2bhk-elders       | none      | 1           | 5/9       | 28.9          | 3           | 22/27     | 12.7          | 85, 81, 84 | 1041   |
+| r06-2bhk-wide         | none      | 2           | 9/14      | 13.3          | 3           | 18/21     | 13            | 81, 88, 87 | 712.9  |
+| r07-2bhk-narrow       | none      | 1           | 3/7       | 17.3          | 3           | 19/21     | 17.1          | 89, 77, 86 | 623.6  |
+| r08-3bhk-default      | none      | 1           | 6/10      | 12.3          | 3           | 28/30     | 14.6          | 90, 82, 90 | 839.4  |
+| r09-3bhk-vastu-e      | none      | 1           | 6/9       | 36.9          | 3           | 22/27     | 19.3          | 81, 77, 82 | 1260   |
+| r10-3bhk-wfh          | none      | refused     | -         | -             | 3           | 22/27     | 10.4          | 86, 84, 90 | 1190   |
+| r11-3bhk-large        | none      | refused     | -         | -             | 3           | 24/30     | 19.9          | 81, 75, 79 | 1463.9 |
+| r12-3bhk-open-vastu-w | none      | 2           | 12/20     | 13.1          | 3           | 22/30     | 15            | 79, 71, 84 | 1220.1 |
+| r13-4bhk              | none      | refused     | -         | -             | 3           | 29/39     | 24.4          | 77, 64, 82 | 1094.8 |
+| r14-4bhk-family       | none      | 1           | 7/12      | 17.6          | 3           | 32/36     | 20.2          | 83, 77, 85 | 2021.4 |
+| r15-4bhk-vastu-s      | none      | 1           | 8/15      | 22.7          | 3           | 30/45     | 25.2          | 71, 66, 71 | 1324.3 |
+| r16-4bhk-large        | none      | refused     | -         | -             | 3           | 26/36     | 25.5          | 71, 68, 83 | 1016.5 |
+| r17-1bhk-vastu-s      | none      | 1           | 3/5       | 3.7           | 3           | 12/15     | 8.2           | 88, 77, 87 | 586    |
+| r18-2bhk-foyer-w      | none      | 1           | 4/8       | 25.7          | 3           | 21/24     | 14.9          | 87, 82, 83 | 378.4  |
+| r19-3bhk-children-n   | none      | 1           | 6/10      | 24.5          | 3           | 28/30     | 13            | 89, 84, 90 | 975    |
+| r20-2bhk-house        | none      | refused     | -         | -             | 3           | 19/24     | 11            | 87, 83, 88 | 540    |
+| s01-rect-top          | rectangle | 1           | 3/7       | 19.4          | 3           | 18/21     | 11.5          | 88, 86, 86 | 488    |
+| s02-rect-right        | rectangle | 1           | 6/8       | 32.8          | 3           | 21/24     | 9.6           | 88, 88, 86 | 670.9  |
+| s03-rect-bottom       | rectangle | 1           | 6/11      | 15            | 3           | 26/33     | 17.8          | 81, 75, 85 | 1190.8 |
+| s04-rect-left         | rectangle | refused     | -         | -             | 3           | 18/21     | 9.3           | 88, 88, 84 | 426.9  |
+| s05-rect-noroad       | rectangle | refused     | -         | -             | 3           | 19/21     | 9             | 90, 83, 95 | 1179.8 |
+| s06-rect-4bhk         | rectangle | refused     | -         | -             | 3           | 29/39     | 19.7          | 78, 76, 80 | 944.6  |
+| l01-lshape-2bhk       | l_shape   | cannot run  | -         | -             | 3           | 18/21     | 22.3          | 83, 77, 82 | 1086.7 |
+| l02-lshape-3bhk-vastu | l_shape   | cannot run  | -         | -             | 3           | 21/24     | 29.9          | 76, 74, 80 | 443.9  |
+| l03-lshape-1bhk       | l_shape   | cannot run  | -         | -             | 3           | 13/15     | 12.9          | 95, 76, 83 | 526.6  |
+| l04-lshape-3bhk       | l_shape   | cannot run  | -         | -             | 3           | 26/36     | 29.7          | 72, 82, 65 | 541.1  |
+| t01-trap-2bhk         | trapezoid | cannot run  | -         | -             | 3           | 25/27     | 14            | 89, 91, 85 | 1106.8 |
+| t02-trap-3bhk         | trapezoid | cannot run  | -         | -             | 3           | 19/24     | 13.1          | 88, 79, 79 | 576.7  |
+| t03-trap-narrowing    | trapezoid | cannot run  | -         | -             | 3           | 18/21     | 11.4          | 87, 86, 85 | 1336.4 |
+| t04-trap-4bhk         | trapezoid | cannot run  | -         | -             | 3           | 32/39     | 18.4          | 81, 81, 80 | 1527   |
+| c01-corner-2bhk       | corner    | refused     | -         | -             | 2           | 12/14     | 11.4          | 89, 86     | 510.2  |
+| c02-corner-3bhk       | corner    | refused     | -         | -             | 3           | 22/27     | 17.7          | 82, 73, 86 | 806.2  |
+| c03-corner-1bhk       | corner    | refused     | -         | -             | 2           | 12/12     | 18.8          | 86, 92     | 228.1  |
+| c04-corner-4bhk       | corner    | refused     | -         | -             | 3           | 26/39     | 19.7          | 75, 72, 76 | 1008.9 |
+| x01-too-narrow        | none      | refused     | -         | -             | refused     | -         | -             | -          | 0.2    |
 | x02-too-many-rooms    | none      | refused     | -         | -             | refused     | -         | -             | -          | 0.2    |
-| x03-setbacks-collapse | rectangle | refused     | -         | -             | refused     | -         | -             | -          | 0.3    |
-| x04-site-too-small    | rectangle | refused     | -         | -             | refused     | -         | -             | -          | 1.1    |
+| x03-setbacks-collapse | rectangle | refused     | -         | -             | refused     | -         | -             | -          | 0.2    |
+| x04-site-too-small    | rectangle | refused     | -         | -             | refused     | -         | -             | -          | 4.4    |
 
 ## Vastu group (BF-192)
 

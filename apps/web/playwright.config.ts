@@ -1,13 +1,9 @@
 import { defineConfig, devices } from '@playwright/test';
+import { PLAN_SPECS } from './e2e/plan-specs';
 
 // Plan Studio scripts (DS-027) run only when asked: PLAN_STUDIO_E2E=on turns the studio on in the
 // test server and adds the plan-perf and plan-behaviour projects. The default run is unchanged.
 const planStudio = process.env.PLAN_STUDIO_E2E === 'on';
-const PLAN_SPECS = [
-  /plan-(perf|behaviour|a11y|touch|floors|generator-v2|boq|modes|home|conversation|requirements|durable-save|confirm|simple-options|simple-workspace|simple-phone|checks-simple|simple-edits|simple-actions|simple-safety|rule-provenance|vastu|vastu-edit|furniture|furniture-words|furniture-catalogue|3d|compare-3d|account-save|model-path|estimate|share|pack|estimate-bands|site|multi-floor|beginner-phone|review)\.spec\.ts$/,
-  // BF-170: the beginner suite (plan-beginner-*.spec.ts) runs only in its own projects.
-  /plan-beginner-.*\.spec\.ts$/,
-];
 // BF-011: PLAN_STUDIO_SIMPLE_E2E=on also turns the Simple mode switch on, for plan-modes,
 // plan-home (BF-012), plan-conversation (BF-020), plan-requirements (BF-021) and plan-confirm
 // (BF-032) only, so the other plan specs keep running with it off.

@@ -373,9 +373,11 @@ test.describe('The beginner journey on phone widths (BF-150)', () => {
         }
       }
       await step(page, tag, '05-compare');
-      // Escape is the compare panel's own way back (at 768 px the conversation drawer covers its
-      // "Back to the designs" button; recorded as a tablet finding, not changed here).
-      await panel.locator('#compare-title').press('Escape');
+      // BF-198 (D-BF-1987, BF-150's D-BF-1508): at 768 px opening compare closes the conversation
+      // drawer, so "Back to the designs" is reached by a tap at every width (Playwright's click
+      // checks nothing covers it).
+      await panel.getByRole('button', { name: 'Back to the designs', exact: true }).click();
+      await expect(panel).toHaveCount(0);
     }
 
     // 6. Choose design A: the workspace.

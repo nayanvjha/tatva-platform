@@ -252,6 +252,18 @@ describe('units', () => {
     expect(req('a house please').sources.units).toBeUndefined();
     expect(req("I'm looking for a house").sources.units).toBeUndefined();
   });
+
+  // BF-198 (D-BF-1985, BF-170-R6): the quote holds the whole number, never a cut-off "0 feet".
+  it.each([
+    ['A 3BHK on 40 by 50 feet', '50 feet'],
+    ['3BHK on a 30 by 40 ft plot', '40 ft'],
+    ['plot is 12.5 m by 20 m', '12.5 m'],
+    ["a 30' x 40' plot", "30'"],
+  ])('quotes the whole size for "Sizes in" in %j', (text, quote) => {
+    const r = req(text);
+    expect(r.sources.units).toEqual({ kind: 'said', quote });
+    expect(text).toContain(quote);
+  });
 });
 
 describe('wishes', () => {

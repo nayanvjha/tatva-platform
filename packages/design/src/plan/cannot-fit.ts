@@ -96,6 +96,20 @@ export function parkingRelax(brief: PlanBrief): RelaxSuggestion[] {
 /** The share of the allowed area a brief's minimum may use (as `checkBriefOnSite`). */
 export const FIT_SHARE = 0.95;
 
+/**
+ * BF-198 (D-BF-1986): true when a refusal's numbers pass Tatva's own area test (the rooms' need,
+ * passages included, is at most `FIT_SHARE` of what the plot allows, as `checkBrief` and
+ * `fitsOnSite` test), so "the plot is too small" would not be true.
+ */
+export function roomToSpare(n: Readonly<Record<string, number | undefined>>): boolean {
+  return (
+    typeof n.need_mm2 === 'number' &&
+    typeof n.available_mm2 === 'number' &&
+    n.need_mm2 > 0 &&
+    n.need_mm2 <= n.available_mm2 * FIT_SHARE
+  );
+}
+
 const m2 = (mm2: number) => mm2 / 1_000_000;
 const fmtM2 = (mm2: number) =>
   `${m2(mm2).toLocaleString('en-IN', { maximumFractionDigits: 1 })} m²`;

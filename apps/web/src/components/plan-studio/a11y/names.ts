@@ -79,7 +79,7 @@ export function wallSides(an: PlanAnalysis, wallId: string): (string | null)[] {
 }
 
 /** How a wall's estimated length is spoken in its accessible name. */
-export const ESTIMATE_SPOKEN = "Tatva's guess, please check";
+export const ESTIMATE_SPOKEN = SOURCE_LABEL.ai_estimate;
 
 /** "Wall, 3,600 mm, outside wall, entered by you, between Kitchen and outside". */
 export function wallLabel(

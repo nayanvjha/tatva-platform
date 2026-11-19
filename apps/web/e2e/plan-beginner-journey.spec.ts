@@ -66,6 +66,13 @@ test.describe('The beginner journey (BF-170)', () => {
     for (let i = 0; i < n; i++) {
       const facts = await cards.nth(i).evaluate((el) => el.textContent ?? '');
       expect(facts, `design ${i + 1}: no important issue`).not.toMatch(/important issue/i);
+      // BF-198 (BF-170-R2 fixed): a 3BHK on two floors has three bedrooms, not five.
+      await expect(
+        cards
+          .nth(i)
+          .getByText(/^\d+ bedrooms?$/)
+          .first(),
+      ).toHaveText('3 bedrooms');
       info.annotations.push({ type: `design ${i + 1}`, description: facts.replace(/\s+/g, ' ') });
     }
     await expect(page.getByText("Made by Tatva's layout rules (not AI)").first()).toBeVisible();
@@ -108,23 +115,8 @@ test.describe('The beginner journey (BF-170)', () => {
       y0: Math.min(...ys) - 300,
       y1: Math.max(...ys) + 300,
     };
-    const see3d = page.getByTestId('see-3d');
-    // BF-170-R1: on a phone the floor bar of a two-floor plan covers "See my home in 3D" (the
-    // fixme test below); the journey goes on through the keyboard so the rest is still checked.
-    if (
-      isPhone(page) &&
-      !(await see3d.click({ trial: true, timeout: 2_000 }).then(
-        () => true,
-        () => false,
-      ))
-    ) {
-      info.annotations.push({
-        type: 'defect',
-        description: 'BF-170-R1: floor bar covers See my home in 3D',
-      });
-      await see3d.focus();
-      await page.keyboard.press('Enter');
-    } else await see3d.click();
+    // BF-198 (BF-170-R1 fixed): on a phone the floor bar sits under "See my home in 3D".
+    await page.getByTestId('see-3d').click();
     await expect(page.getByTestId('view3d').locator('canvas')).toBeVisible();
     await page.waitForFunction(
       () => 'undefined' !== typeof (window as { __plan3d?: unknown }).__plan3d,
@@ -186,12 +178,12 @@ test.describe('The beginner journey (BF-170)', () => {
     expect(model, 'no request to a model route').toEqual([]);
   });
 
-  // BF-170-R1 (repair prompt): at 390 px the floor bar of a two-floor plan ("First floor", "Ground
-  // floor", "Add floor", "Delete floor", "Show floor below") covers "See my home in 3D", so a
-  // finger cannot reach it. Fails today; fixme until the repair prompt lands.
+  // BF-170-R1, fixed by BF-198 (D-BF-1980): at 390 px the floor bar of a two-floor plan ("First
+  // floor", "Ground floor", "Add floor", "Delete floor", "Show floor below") covered "See my home
+  // in 3D". The floor bar now sits under it; a finger reaches both (Playwright's click checks
+  // nothing else receives the tap).
   test('phone: a two-floor plan leaves "See my home in 3D" reachable', async ({ page }) => {
     test.skip(!isPhone(page), 'phone widths only');
-    test.fixme(true, 'BF-170-R1: the floor bar covers "See my home in 3D" on a phone');
     test.setTimeout(180_000);
     await openHome(page);
     await ask(page, SENTENCE);
@@ -199,7 +191,16 @@ test.describe('The beginner journey (BF-170)', () => {
     await makeDesigns(page);
     await optionCards(page);
     await chooseOption(page, 1);
-    await page.getByTestId('see-3d').click({ timeout: 5_000 });
+    const floors = page.getByRole('group', { name: 'Floors' });
+    await expect(floors).toBeVisible();
+    const see3d = await page.getByTestId('see-3d').boundingBox();
+    const bar = await floors.boundingBox();
+    expect(see3d && bar && see3d.y + see3d.height <= bar.y).toBe(true);
+    await floors.getByRole('button', { name: /First floor/ }).click({ timeout: 5_000 });
+    await floors.getByRole('button', { name: /Ground floor/ }).click({ timeout: 5_000 });
+    // The tap reaches the button (no "intercepts pointer events"); opening 3D can hold the page
+    // for a few seconds on a busy machine, so the click gets the default action time.
+    await page.getByTestId('see-3d').click();
     await expect(page.getByTestId('view3d').locator('canvas')).toBeVisible();
   });
 });
