@@ -4,6 +4,8 @@
  */
 export {
   FACING_SIDE,
+  isVastuAvoidRule,
+  VASTU_AVOID_MIN_ZONES,
   VASTU_STATUS_LABEL,
   ZONES as VASTU_ZONES,
   type VastuCategory,

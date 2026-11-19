@@ -820,6 +820,103 @@ staff CSV --> POST /admin/studio/catalogue/import (dry run, then all or nothing)
 
 **No money test.** `estimate-view.test.ts` and `estimate-view.test.tsx` scan the engine file, the component file, the view's strings and every rendered text node with `MONEY_RE` (rebuilt from `packages/ai/src/hooks.ts`, which neither package depends on) plus the rupee sign, "Rs" and a digit, "INR", "lakh", "crore" and "per sq". Decisions D-BF-1300 to D-BF-1305.
 
+## 2.8v Sharing and comments (BF-140, running DS-059 to DS-061)
+
+SD-01 is DECIDED as option B (delegated, 16 Nov 2026). Everything here needs web sign-in (`WEB_MEMBER_SIGNIN=on` on the web, `features.web_member_signin` on the API) and `features.plan_studio`; the beginner screens also need `PLAN_STUDIO_SIMPLE=on`. Every switch stays off on staging.
+
+**Roles and the one check (DS-059).** `plans/plan-access.ts` `planAccess(runner, user, plan, need)` loads a plan for the owner or an active member whose role meets the need (`read`, `history`, `comment`, `write`, `owner`) and answers 404 otherwise, never 403. `PLAN_ROUTE_NEEDS` lists every `/plans` and `/plan-invites` route with its need; `plans-sharing.e2e` fails when the table and the real routes differ, and when any `owned(` or `head(` loader is left. Roles: owner everything; editor reads every version, saves (`base_version` 409 as before), restores, comments, and never deletes, renames, shares, invites, sends, exports sheets or makes alternatives; commenter reads every version and comments; viewer reads the current version and the version list. A version saved by someone else shows their first name ("Former member" after erasure).
+
+**Links and invitations (DS-059).** Migration 0052: `plan_shares` (kind `link` with a sha256 hex `token_hash`, or kind `conversation` with a `conversation_id`; optional `expires_at`; `revoked_at` keeps history) and `plan_members` (a user, or a pending phone HMAC plus the last four digits; role; `invited`, `active`, `declined`, `removed`, `left`). Seed 045: `limits.plan_shares` and `limits.rate.plan_share_read_per_ip_min` (PROPOSED). Tokens are 32 random bytes as base64url (43 characters), shown once. `GET /plans/shared/:token` needs no sign-in and returns the current version only (title, version, status, scene, findings, ladder); every failure is `PLAN_SHARE_NOT_FOUND`. Invitations: an active member with the number gets an `invited` row and NTF-77; any other number is kept by hash and appears when that number opens "Shared with me" (`GET /plans/shared-with-me`) or answers (`POST /plan-invites/:id/accept|decline`). No SMS. The owner's own number is 422; a blocked pair is 404. Deleting a plan revokes every share and membership.
+
+**Comments (DS-060).** Migration 0053: `plan_threads` (anchor `element`, `point` or `plan`, `made_on_version`, the element's centre), `plan_comments` (body 1 to 2,000 characters, `mentions`, soft delete, `hidden_at`), `plan_comment_reads`; `report_target` and `moderation_target` gain `plan_comment`. Seed 046: `limits.plan_comments` (PROPOSED). Routes under `/plans/:id/threads` and `/plans/:id/comments` need `comment`. Bodies are screened (`BLOCKED_TEXT` for phone numbers and links) and never logged, audited, put in events or notices. NTF-78 to the owner for a new thread, to the people who wrote in a thread for a reply, and to a mentioned person (one per person per comment). Blocks hide each other's comments and refuse mentions. A reader may report a comment; at the threshold it is held ("Hidden after reports" to all but its author). Staff hides are DS-066.
+
+**Send to a professional (DS-061).** Migration 0054: `message_kind` gains `plan` with `messages_plan_ck`. `POST /plans/:id/send` (owner, role homeowner, Idempotency-Key) runs `ConversationsService.sharePlan`: the board refusals (`PLAN_SEND_TARGET_INVALID` with the reason), the message rate, the read marker and NTF-17; it makes or reuses the conversation share and posts the card (plan id, share id, title, version, rooms, carpet area, status). Apps listing `plan` in `x-tatva-message-kinds` draw it with `shared` and `current_version` worked out at read time; others read "{first name} sent a plan: {title}. Open it on the web: {link}". The professional reads at `GET /plans/by-conversation/:conversationId/:planId` (participants only, live share, current version with the sent version named). `GET /conversations` and `POST /reports` also take the web session cookie. The hand-off pack waits on BF-160 (D-DS-325).
+
+**Screens (BF-140).** `share/ShareDialog.tsx` ("Share your home plan": "Share with my architect", "Invite people", "Send to a Tatva professional"), `share/CommentsPanel.tsx` (its own box, "Comments" in the menu with the new count), `share/SharedPlanView.tsx` (plan, "See in 3D", BF-120 finding cards with the screening line, the Vastu label), `share/SharedWithMe.tsx` on `/studio/plan/projects`. Routes `/studio/plan/shared/[token]` and `/studio/plan/received/[conversationId]/[planId]` are not found while `PLAN_STUDIO` is off; the proxy keeps `/studio/plan` paths `noindex, nofollow` in every environment.
+
+**Not built here.** The hand-off pack (BF-160 not merged), comment pins drawn on the canvas, push copy for NTF-77 and NTF-78, starting a new conversation from the Studio, and staff decisions on plan comments (DS-066). See `records/SKIPPED.md`.
+
+## 2.8w Architect pack (BF-160)
+
+Behind `PLAN_STUDIO_SIMPLE=on` (the Simple workspace is the only way in). "Get drawings" opens a Simple dialog (`GetDrawingsDialog.tsx`): "Download the pack for my architect" first, then "Print drawing sheets" (the browser's quick print of the floor on screen), then "More file types", which opens the export dialog unchanged. The pack is one ZIP made in the browser; nothing is sent to Tatva for a signed-out person.
+
+```
+GetDrawingsDialog (Simple)
+   |  dynamic import on click: pack/build-pack, pack/browser, pack/sheets (pdf-lib is loaded only here)
+   v
+buildArchitectPack (pure apart from the PDF writer; never reads the DOM; BF-140 can reuse it)
+   |-- packSummary (pack/summary.ts): requirements with their source words (BF-030), the chosen
+   |     design (BF-050) or the plan's facts, rooms with sizes, BF-120 checks with sources and
+   |     basis badges, BF-193 Vastu, the architect line
+   |-- summaryPdf (pack/summary-pdf.ts): A4, pdf-lib 1.17.1, IBM Plex Sans TTF via fontkit 1.1.1,
+   |     Noto Sans Devanagari TTF for runs of Hindi letters (BF-196), Helvetica when the fonts
+   |     fail; "?" for a character no embedded font can draw
+   |-- planSvg + rasterize (canvas, passed in) per floor with walls; planDxf per floor
+   |-- the plan file; the server sheets when passed in (packSheets, DS-063 routes, owner only)
+   v
+zipStore (pack/zip.ts): stored entries, CRC-32, UTF-8 names, safe paths only
+```
+
+**Files** (`<name>` is `safeFileName(plan.name)`; the ZIP is `<name>-for-architect-<YYYY-MM-DD>.zip`):
+
+| Path | What it is |
+|---|---|
+| `00-READ-ME-FIRST.txt` | What each file is in plain words, the date, each floor (an empty floor says "Empty floor"), anything left out, the screening line |
+| `<name>-summary.pdf` | The summary: title, "What you asked for", "The design chosen", "Rooms", "Checks", "Vastu", "For your architect" |
+| `drawings/<name>-<floor>.svg` and `.png` | Every floor with walls (no PNG when the browser cannot draw one) |
+| `cad/<name>-<floor>.dxf` | Every floor, as the DS-062 export makes them; a floor that fails is left out and named |
+| `project/<name>.tatva-plan.json` | The existing plan file |
+| `sheets/<name>-drawing-sheets.pdf` | Only when signed in, the design is saved to the account, sheets are on and "Include drawing sheets" is ticked |
+
+**No money (SD-12, D-BF-1604).** No cost figure, rate or total appears; the budget line of the requirements is left out; quantities stay in the BOQ export. Tested on every text file and the summary PDF.
+
+**Server sheets (D-BF-1602).** `useAccountSaving` now returns `sheets` (a `SheetsAccount` with `memberSheetsClient`, the DS-063 client the card was waiting for) when the member is signed in and the design is linked to the account. The export dialog's `DrawingSheetsCard` gets it in Simple and Advanced; signed out, the card keeps its signed-out words. The pack asks for A4 sheets of the last saved version with every schedule, shows the card's stage words, reads the file from its short-lived link and deletes it from Tatva. If anything fails (switch off, render failed, removed, the link cannot be read from the page) the pack is made without the sheets and says "Drawing sheets were not added. Use Print drawing sheets."
+
+**Hindi (BF-196, D-BF-1962, D-BF-1963).** Each summary line is split into runs (`scriptRuns`): Devanagari letters are drawn in Noto Sans Devanagari 400 or 500 (OFL 1.1, from `@fontsource/noto-sans-devanagari` 5.2.8, unpacked from WOFF to TTF by `scripts/pack-fonts.mjs`; files and OFL text in `apps/web/public/fonts/pack/`), the rest in Plex. fontkit shapes the Hindi (joined letters, the reph, the i vowel sign) once `pack/fontkit-shim.ts` gives it the small generator helper its build expects. The Noto fonts are embedded only when the summary has Devanagari; if they cannot load or shape, Hindi prints "?" as before.
+
+**Event.** `plan_pack_downloaded` (client, contracts 0.98.0: `level_count`, `has_sheets`, `file_count`). The web has no `plan_*` event client yet, so it is not sent; `packEventProps` builds the props and a test parses them with the contract.
+
+## 2.8x Estimates with rates (BF-131, running DS-058)
+
+SD-12 is DECIDED as B, staged (delegated, 16 Nov 2026): staff enter dated public works schedule cards per city as low to high bands; homeowners see no rupee figure until the publisher's written permission and counsel's reading are recorded in `IMPLEMENTATION-PROMPTS/decisions/SD-12-rate-data.md` (D-DS-071). Neither exists today, so every member-facing rupee path is built and switched off. No rate is seeded anywhere; tests use cards titled "TEST FIXTURE, not a rate".
+
+**Rate card lifecycle** (migration 0055, `apps/api/src/modules/plan-estimates/rate-cards.service.ts`). A card is one source edition for one city: title, `source_kind` (only `public_works_schedule`, D-DS-335), source name, https link (stored, never fetched), edition, city, the date rates apply from, the date staff read it, the date to check it again, the band method in words and the licence note. Staff with `ops` or `super_admin` enter it as a draft with its items as CSV (`item_code,category,description,unit,budget_band,low_rupees,high_rupees,notes`; all rows checked, all or nothing, formula cells refused, D-DS-334). A different staff member publishes it (database CHECK and service, D-DS-329). Once published a card and its items are frozen by triggers; it can only be withdrawn, and a correction is a new card. Every write is audited with the staff reason (`rate_card.create`, `rate_card.publish`, `rate_card.withdraw`). Console: `/studio/rate-cards` (list, enter, card with Publish or Withdraw), following BF-092's catalogue placement (D-BF-1316).
+
+**Mapping and band rule** (`packages/design/src/plan/estimate.ts`, pure). A BOQ trade line takes the card item with the same category and a unit that is its own or converts exactly (one foot is 0.3048 m); facts (areas, the schedule) are never rated (D-DS-326). A line's band is quantity times low rate to quantity times high rate, in whole paise with integer arithmetic (D-DS-328). Lines on estimated lengths keep their band and add "Measure before you rely on this range." (no invented widening, D-DS-327). Items a card marks for a budget are chosen by the person's budget choice; with no choice the range spans the marked items; an unmarked item reads "This range does not change with your budget choice." (D-BF-1311). A trade the card does not cover reads "No reference rate. Ask for quotes." There is no total of any kind (D-BF-1310).
+
+**Member display** (D-BF-1312, D-BF-1313). `GET /api/v1/rate-cards?city=` (sign-in optional) and `GET /api/v1/plans/:id/estimate` (owner) answer 404 unless both `features.plan_estimates` and `features.plan_estimates_display` are on. The web reads the card once per page load when the estimate view opens and works the bands out on the device (`viewBands`), so a plan kept in the browser gets them too. A 404 keeps the BF-130 line "Rupee estimates arrive once rate data is approved"; any other failure shows "Ranges could not be loaded. Quantities are still shown." With a card, each trade line shows "Indicative estimate: {low} to {high}. Source: {card title}, {city}, {date}." (screen readers hear "from {low} to {high}"), the view says "These ranges come from a public works rate list, not from sellers. Ask for quotations before you decide.", and a card past its review date says "This rate list is due to be checked again."
+
+**Quote link and acceptance states** (`plan-quotes.service.ts`, behind `features.plan_quotes`, off). A homeowner links a quotation a professional sent in the homeowner's own conversation to a version of one of their plans (`linked`); the body and totals are copied as sent with a SHA-256 hash. A newer sent version supersedes the link of the version it replaces (`superseded`). Compare shows up to four side by side with the plan's own quantities by trade (D-DS-332). Accepting (`accepted`) is the homeowner's own action with the fixed wording `qa-1` ([COUNSEL], D-DS-333): one accepted quote per plan version; withdrawing it is recorded too; the history table is append-only. Unlinking sets `unlinked`. The web shows none of this until SD-01 and BF-140 (D-BF-1315).
+
+**No money.** No payment, deposit, invoice, ledger, escrow or contract object exists or is created; a test fails if the module imports any, and another if any AI code names these tables (D-DS-074). Decisions D-BF-1310 to D-BF-1317 and D-DS-326 to D-DS-335.
+
+## 2.8y Vastu rules switched on (BF-195)
+
+SD-13 is DECIDED (delegated by the founder, 16 Nov 2026) as option A: popular practice from dated guides is Tatva's default Vastu set, and older texts that differ are shown as notes. BF-191 built the engine with three active preferences; BF-195 switches on the BF-190 candidates that meet option A. No contract, migration or seed changes.
+
+**Which rules** (`packages/design/src/plan/vastu/rules/sd13-a.ts`, D-BF-1950). `SD13_A_REVIEW` holds all 45 candidates, each with on or off and the reason. A candidate is on when BF-190 verified it, at least two dated popular guides (2021 or later) in its own sources agree (`datedPopularSources`: older texts such as the Brihat Samhita, Manasara and Shukla never count, nor do undated guides), and no dated popular guide read by BF-190 puts the main placement elsewhere or recommends a zone the rule advises against. A guide that accepts one more zone is a variant. Result: 30 active (the three defaults and 27 more), 15 off (6 with fewer than two dated guides, 6 where guides disagree, 3 not verified). The full list with sources is in `docs/plan-rules.md`, section "Vastu rules in use". `VASTU_RULE_SETS.default` now reads `decided_source: 'sd13-a-popular-practice'` and the label "Popular practice from dated guides".
+
+**Zones and notes** (D-BF-1951, D-BF-1952). A zone named by one dated guide only, or only by an older text, is not matched: the kitchen now matches in the south-east or the north-west (three dated guides name the north-west), the pooja room stays north-east only (one guide names the east), the store room is south-west only (the north-west came from the Brihat Samhita), the overhead tank is south-west or west (one guide allows the south). Where an older text disagrees with an active rule it becomes `VastuRule.notes`, shown on the Vastu card under the sources ("Some older texts place the kitchen in the north or north-east instead (Manasara, 1933 translation, chapter 36)."), never a second rule. The bed rule keeps only "not facing the door" (two dated guides); the beam point is a note.
+
+**The person's choices** (D-BF-1953). `vastu_preferences` (at most 20 ids in the contract) was only ever the three-preference picker, so it narrows the three defaults only; the option A rules follow the Vastu switch as one set. Advanced settings list them read-only under "Also checked when Vastu is on" (`alsoCheckedVastuRows`); "Proposed, not yet in use" now lists the 15 left off. Per-rule switches for them would need a contract change and wait for a later prompt.
+
+**Avoid rules** (D-BF-1954). A rule written as the zones that match (BF-190, D-BF-1904) and accepting five or more of the nine zones is an avoid rule (`isVastuAvoidRule`): VR-ENT-04, VR-ROOM-06, VR-ROOM-15, VR-INT-07, VR-STAIR-02. Every room of its element is meant, so the room that matches least decides its status (engine and generator measure), and it never pulls a room toward a zone in Vastu-led seeds.
+
+**Checks and answers.** Only rules the engine can read from a drawing raise findings (`vastuRuleCanRaise`: rooms by area centroid, the staircase, the main door on the entrance side). Eight new ones join the rule catalogue as checks (VR-ENT-01, VR-ENT-04, VR-ROOM-01, VR-ROOM-06, VR-ROOM-11, VR-ROOM-15, VR-STAIR-02, VR-OPEN-02), each with plain words and placed as a note under "Looks good"; `plan-explain-v5.json` adds two cases for each (v1 to v4 frozen). Advice-only rules show in the Vastu section as Not evaluated with their reason. The whole-plan Vastu answer lists the rules that could be read and counts the rest (D-BF-1956); an answer's sources stay within the contract's 10.
+
+**"Is my home 100% Vastu?"** (D-BF-1955, settles D-BF-1114). A question that asks for a percentage or a certificate is the `guarantee` refusal, and its words run the check: "Tatva never certifies a home as fully Vastu. Vastu is a tradition, not a rule that can be certified. This design: {label}. {n} of {m} preferences checked match." (at most 300 characters). Other certainty questions ("fully", "good for Vastu", Hindi and Hinglish) keep BF-194's certainty answer. `plan-interpret-v1` case pi-105 now passes on the rule reader and left the known-failures list; `plan-vastu-edit-v2.json` (v1 frozen) changes v-037 to the refusal and the kitchen and living room checks to cite the new rules.
+
+**Generator** (D-BF-1957). Only strongly preferred placements lead rooms in Vastu-led seeds (never an avoid rule). With engine v1 (the default) only the three defaults are measured, so the default generator's layouts do not change (two Vastu-on benchmark homes and three site homes changed hash only because the kitchen's words now name the north-west). With engine v2 the option A rules that can be read from a layout (living room, kitchen away from the north-east and south-west, bathrooms, bedrooms away from the south-east, balcony) count in the measure. Measured with the BF-192 Vastu group (24 fixtures per engine) before and after; options with a hard finding stay 0. The numbers are in `records/BF-195.md`. Decisions D-BF-1950 to D-BF-1957.
+
+## 2.8z Gurugram plot rules (BF-197)
+
+SD-03 was decided as option A (Gurugram first, 16 Nov 2026). `CITY_RULE_SETS` now ships one set, `in-hr-gurugram-hbc-2017` ("Haryana Building Code 2017 (Gurugram)"), in `packages/design/src/plan/site-rules/gurugram-hbc-2017.ts`: 24 `VERIFIED` statutory rows read on 16 Nov 2026 in the Haryana Building Code 2017 consolidated with amendments up to 13.08.2026 (TCP Haryana). They give ground coverage, FAR and height for five plot area slabs up to 1000 m², front and rear setbacks for four slabs, and four dwelling units per plot, for residential plots outside core areas (Code 6.3(3)(i)(a)). The table and its sources are in `docs/plan-rules.md`.
+
+- **How a plan uses it.** Plot setup offers the set as a radio choice (no typed setbacks); the site stores `{ kind: 'city', id, version }` and `resolveSiteRules` matches rows by plot area, as for the national set. Typed "Gurugram" or "Gurgaon" sets `city_rule_set_id` through the alias table, and the rules card names the set.
+- **What is not checked.** Side setbacks (no row: a resolver note and a Not checked item), a floor count, core area plots, stilt and basement permissions, and purchasable FAR (D-BF-1973, D-BF-1976).
+- **Rooms.** Room minimums stay Code 7.4 (the state rows); for a Gurugram plot the card says it is the state code that applies there (D-BF-1975).
+- **Version.** `SITE_RULES_VERSION` stays `site-rules-2026.11-v1` (D-BF-1974).
+
 ## 2.8 Switches
 
 | Switch | Where | Default |
@@ -830,6 +927,9 @@ staff CSV --> POST /admin/studio/catalogue/import (dry run, then all or nothing)
 | `features.plan_studio` setting | `PlansService.assertOn`; seed 031 | off |
 | `features.plan_generator_v2` setting | `PlansService.generate` (engine when none is asked for, `planEngineDefault`); seed 033 | off: v1 on staging and production, v2 on local and test servers (BF-046, D-BF-0463) |
 | `features.plan_sheets` setting | `PlanExportsService` (sheets routes) and the J-39 sweep age; seed 036 | off |
+| `features.plan_estimates` setting | `RateCardsService.assertDisplayOn` (`GET /rate-cards`, `GET /plans/:id/estimate`); seed 047 (BF-131 / DS-058) | off |
+| `features.plan_estimates_display` setting | the same two reads: on only after the rate source's written permission and counsel's reading are recorded in SD-12 (D-DS-071); seed 047 | off |
+| `features.plan_quotes` setting | `PlanQuotesService` (every `/plans/:id/quotes` route); seed 047; the web shows no quote screen before SD-01 and BF-140 | off |
 | `PLAN_GENERATOR_V2` environment variable (`on`, `off`, unset) | `apps/web/src/app/site/studio/plan/page.tsx` through `planGeneratorDefault` (`engine-default.ts`; the wizard's default engine; mirrors the setting, the web has no member sign-in) | unset: v2 when `APP_ENV` is `local`, `development` or `test`, v1 otherwise (staging unchanged); `off` is a kill switch to v1; any other value is unset with one server warning (BF-046, D-BF-0460) |
 | `PLAN_STUDIO_SIMPLE=on` environment variable | `apps/web/src/app/site/studio/plan/page.tsx` (offers Simple and Advanced editing, BF-011; the mode itself is a device setting); with it on, the home is "What would you like to build?" (BF-012) and its words open the conversation (BF-020), and with `PLAN_STUDIO=on` too, `apps/web/src/app/site/studio/plan/examples/page.tsx` shows the example homes | off (PS-1 editor and home) |
 
@@ -873,7 +973,10 @@ The public `/studio/*` and the console `/studio` do not collide, because the web
 | `/api/v1/plans/:id/comments` | proposed by DS-060 |
 | `/api/v1/plans/:id/reviews` | proposed by DS-054 |
 | `/api/v1/catalogue/*` | proposed by DS-032 |
-| `/api/v1/plans/:id/estimates` | proposed by DS-058 |
+| `GET /api/v1/rate-cards?city=` (optional session) | exists (BF-131 / DS-058, behind `features.plan_estimates` and `features.plan_estimates_display`) |
+| `GET /api/v1/plans/:id/estimate` | exists (BF-131 / DS-058, owner, same switches) |
+| `GET`, `POST /api/v1/plans/:id/quotes`, `GET .../quotes/compare`, `DELETE .../quotes/:linkId`, `POST .../quotes/:linkId/accept`, `POST .../quotes/:linkId/withdraw-acceptance` | exist (BF-131 / DS-058, behind `features.plan_quotes`) |
+| `/api/v1/admin/studio/rate-cards` (list, enter), `/:id` (read), `/:id/publish`, `/:id/withdraw` | exist (BF-131 / DS-058, staff) |
 | `/api/v1/auth/web/*` (web member session) | proposed by DS-008 |
 
 **Console:** `/studio` belongs to Track C (`apps/web/src/app/console/(app)/studio/`). Plan Studio's console pages use `/plan-studio` (proposed for DS-066, D-DS-006).

@@ -600,6 +600,69 @@ export class ConversationsService {
   }
 
   /**
+   * BF-140 (DS-061): a homeowner sends a Plan Studio plan into one of their conversations. The same
+   * refusals as a board share (`shareTarget`), rate limit, read marker, inbox order and NTF-17 notice
+   * as a document card. `make` runs in the same transaction after the checks: it creates (or reuses)
+   * the plan's conversation share and returns the card snapshot and the plain line an older app shows.
+   * The optional covering note follows as a text message. Idempotent on the key.
+   */
+  async sharePlan(
+    actor: UserActor,
+    conversationId: string,
+    planId: string,
+    make: (
+      tx: Tx,
+      info: { conversationId: string; senderFirstName: string },
+    ) => Promise<{ card: Record<string, unknown>; fallback: string }>,
+    note: string | undefined,
+    key: string | undefined,
+  ): Promise<{ status: number; body: Message; replayed: boolean }> {
+    const me = actor.userId;
+    return this.db.db.transaction((tx) =>
+      this.idempotency.run(
+        tx,
+        {
+          userId: me,
+          scope: 'POST /plans/:id/send',
+          key,
+          body: { plan: planId, conversation_id: conversationId, note: note ?? null },
+        },
+        async () => {
+          const { row, side } = await this.shareTarget(tx, actor, conversationId);
+          if (side !== 'homeowner')
+            throw new ApiError('ROLE_REQUIRED', { required_role: 'homeowner' });
+          const limits = await this.limits();
+          const now = await this.dbNow(tx);
+          await this.checkMessageRate(tx, me, now, limits.messages_per_hour);
+          const senderName = row.ho_name ?? firstName(null);
+          const { card, fallback } = await make(tx, {
+            conversationId: row.id,
+            senderFirstName: firstName(senderName),
+          });
+          const [inserted] = (await tx.execute(sql`
+            INSERT INTO messages (conversation_id, sender_user_id, kind, body, card, client_msg_id, created_at)
+            VALUES (${row.id}, ${me}, 'plan', ${fallback}, ${JSON.stringify(card)}::jsonb, ${randomUUID()},
+                    clock_timestamp())
+            RETURNING id`)) as unknown as { id: string }[];
+          const messageId = inserted!.id;
+          const last = note ? await this.insertText(tx, row.id, me, note, randomUUID()) : messageId;
+          await tx.execute(sql`
+            UPDATE conversations SET last_message_at = now(), homeowner_last_read_message_id = ${last}
+             WHERE id = ${row.id}`);
+          await this.notifyMessage(tx, row.id, row.pro_user_id, 'professional', senderName, me);
+          return {
+            status: 201,
+            resourceType: 'message',
+            resourceId: messageId,
+            body: toMessage(await loadMessage(tx, messageId), me),
+          };
+        },
+        async (_type, id) => toMessage(await loadMessage(tx, id), me),
+      ),
+    );
+  }
+
+  /**
    * NTF-17 to the other participant (D-P9-18): keyed by the first message they have not read, so
    * a burst leaves one unread row per conversation; a new row comes only after they read.
    */

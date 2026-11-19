@@ -17,6 +17,8 @@ import {
   type DesignStep,
   ESTIMATE_COPY,
   estimateView,
+  type RatesInput,
+  viewBands,
   type PlanCommand,
   type SelectionSet,
   singleItem,
@@ -27,7 +29,16 @@ import {
   type VastuRequirements,
 } from '@tatva/design';
 import { Box, List, Maximize, ZoomIn, ZoomOut } from 'lucide-react';
-import { type ReactNode, type Ref, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+  type ReactNode,
+  type Ref,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import { loadRates } from '@/lib/rate-cards';
 import { ChecksList } from './ChecksList';
 import { CHECKS_COPY, ChecksPill } from './ChecksPill';
 import { Conversation, type SheetHeight, useConversationLayout } from './conversation/Conversation';
@@ -131,6 +142,7 @@ export function SimpleWorkspace({
   onReplacePlan,
   onNewDesign,
   extraMenuEntries = [],
+  onShare,
   selectedLabel = null,
   before,
   notices,
@@ -221,6 +233,8 @@ export function SimpleWorkspace({
   onNewDesign: () => void;
   /** BF-080's entries, between "Rename" and "Start a new design". */
   extraMenuEntries?: readonly ProjectMenuEntry[];
+  /** BF-140: "Share" in the top bar (and the phone menu) when sharing works here. */
+  onShare?: () => void;
   /** Live regions and skip links, before the top bar. */
   before?: ReactNode;
   /** Storage notices, under the top bar. */
@@ -233,6 +247,19 @@ export function SimpleWorkspace({
   const [checksOpen, setChecksOpen] = useState(false);
   // BF-130: "What it takes to build your home" (from the menu, the chip or the cost question).
   const [estimateOpen, setEstimateOpen] = useState(false);
+  // BF-131: the rate card read, once per page load, when the estimate view first opens. The
+  // server answers 404 (off) until the member display is switched on.
+  const [rates, setRates] = useState<RatesInput>({ state: 'off' });
+  useEffect(() => {
+    if (!estimateOpen) return;
+    let live = true;
+    void loadRates().then((r) => {
+      if (live) setRates(r);
+    });
+    return () => {
+      live = false;
+    };
+  }, [estimateOpen]);
   // BF-130: a budget choice made on a plan with no requirements (kept for this visit only).
   const [budgetHere, setBudgetHere] = useState<BudgetBand | null>(null);
   const [confirmNew, setConfirmNew] = useState(false);
@@ -321,6 +348,10 @@ export function SimpleWorkspace({
         ? estimateView(doc, budgetHere ? { budget: budgetHere } : requirements, { units })
         : null,
     [estimateOpen, doc, requirements, budgetHere, units],
+  );
+  const bands = useMemo(
+    () => (estimate ? viewBands(estimate, rates) : ({ state: 'off' } as const)),
+    [estimate, rates],
   );
   const chooseBudget = (budget: BudgetBand, label: string) => {
     if (!requirements) {
@@ -520,6 +551,7 @@ export function SimpleWorkspace({
           disabled: plan.walls.length === 0,
         },
         { id: 'as-list', label: WS_COPY['plan.as_list'], onSelect: onReadList },
+        ...(onShare ? [{ id: 'share', label: TOP_COPY['top.share'], onSelect: onShare }] : []),
         ...menuEntries,
         { id: 'advanced', label: MODE_LABEL.advanced, onSelect: () => setPhoneNote(true) },
       ]
@@ -550,6 +582,7 @@ export function SimpleWorkspace({
         onModeChange={onModeChange}
         modeSwitchRef={modeSwitchRef}
         compactMenu={compactMenu}
+        {...(onShare ? { onShare } : {})}
       />
       <div className={styles.wsNotices}>{notices}</div>
       <div
@@ -703,6 +736,7 @@ export function SimpleWorkspace({
         {estimate ? (
           <EstimateView
             view={estimate}
+            bands={bands}
             title={doc.name}
             phone={phone}
             onBudget={chooseBudget}

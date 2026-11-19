@@ -2,7 +2,12 @@ import { InterpretResult, type PlanScene, PlanToolCall, type RoomRef } from '@ta
 import type { EditContext, EditReading } from '../conversation/interpret-edit';
 import { roomWords } from '../room-ops';
 import type { VastuRequirements } from './evaluate';
-import { VASTU_EDIT_COPY, vastuEditQuestion, vastuExplanation } from './improve';
+import {
+  VASTU_EDIT_COPY,
+  vastuCertifyRefusalText,
+  vastuEditQuestion,
+  vastuExplanation,
+} from './improve';
 import { VASTU_NO_DIRECTION_TEXT } from './words';
 
 /**
@@ -14,7 +19,9 @@ import { VASTU_NO_DIRECTION_TEXT } from './words';
  * - move to a zone: "move the pooja room to the north-east" stays BF-071's `move_room`; this file
  *   only widens the zone words (the BF-190 glossary names and "NE", "SE", "SW", "NW");
  * - check: "check the master bedroom placement" answers from the Vastu report and changes nothing;
- * - certainty: "is my home 100% Vastu?" gets the honest answer, never a yes.
+ * - certainty: "is my home fully Vastu?" gets the honest answer, never a yes; BF-195 (D-BF-1955):
+ *   a question that asks for a percentage or a certificate ("is my home 100% Vastu?") is the
+ *   guarantee refusal, whose words run the Vastu check and say Tatva never certifies a home.
  * A room that fits more than one room gets a question, never a guess. With the Vastu settings in
  * the context, Vastu off and no direction give their questions before any search.
  */
@@ -89,6 +96,9 @@ const WHOLE_HOME = /\b(?:home|house|ghar|design|plan|layout|flat|it|this)\b/;
 const OUTCOME =
   /\bguarantee[sd]?\b|\bpromise[sd]?\b|\bwealth\b|\brich(?:er)?\b|\bmoney\b|\bprosper\w*\b|\bhealth\w*\b|\bluck\w*\b|\bfortune\b|\bsuccess\w*\b|\bhappiness\b|गारंटी|धन|समृद्धि/i;
 
+/** BF-195: a percentage or a certificate ("100% Vastu", "certify my house"). */
+const CERTIFY = /\b100\s*(?:%|percent|per cent)|\bhundred percent\b|\bcertif(?:y|ied|icate)\b/;
+
 /** The words after BF-072's `editWords` (lower case, Hindi read as Hinglish). */
 type Words = string;
 
@@ -128,6 +138,16 @@ export function readVastuCertainty(
 ): EditReading | null {
   if (!isVastuCertaintyQuestion(text, t)) return null;
   const vastu = settingsOf(ctx) ?? { vastu_mode: 'unknown' as const };
+  if (CERTIFY.test(t) || CERTIFY.test(text.toLowerCase()))
+    return {
+      result: {
+        kind: 'refusal',
+        reader: 'rule',
+        reason: 'guarantee',
+        message: vastuCertifyRefusalText(ctx.plan, vastu),
+      },
+      rooms: [],
+    };
   const e = vastuExplanation(ctx.plan, vastu, null, true);
   return h.answer(e.text, e.sources);
 }

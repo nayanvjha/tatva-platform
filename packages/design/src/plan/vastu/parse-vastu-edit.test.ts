@@ -149,13 +149,27 @@ describe('BF-194 check and certainty', () => {
     const r = read(text);
     expect(r.kind, JSON.stringify(r)).toBe('answer');
     if (r.kind !== 'answer') return;
-    expect(r.sources).toEqual([rule]);
+    // BF-195: a room lists every active rule about it (the kitchen also has VR-ROOM-06).
+    expect(r.sources[0]).toBe(rule);
     expect(r.text).toContain(VASTU_EDIT_COPY.rule_table);
     expect(vastuWordingOk(r.text)).toBe(true);
   });
 
+  it('"is my home 100% Vastu?" is the guarantee refusal that runs the check (BF-195, D-BF-1955)', () => {
+    for (const text of ['is my home 100% Vastu?', 'is my house 100 percent vastu?']) {
+      const r = read(text);
+      expect(r, text).toMatchObject({ kind: 'refusal', reader: 'rule', reason: 'guarantee' });
+      if (r.kind !== 'refusal') return;
+      expect(r.message.startsWith(VASTU_EDIT_COPY.certify_never)).toBe(true);
+      expect(r.message).toContain('This design: Needs attention.');
+      expect(r.message).toMatch(/\d+ of \d+ preferences checked match\./);
+      expect(r.message.length).toBeLessThanOrEqual(300);
+      expect(r.message).not.toMatch(/\byes\b|100%/i);
+      expect(vastuWordingOk(r.message)).toBe(true);
+    }
+  });
+
   it.each([
-    'is my home 100% Vastu?',
     'Is this house good for Vastu?',
     'is my house fully vastu',
     'kya mera ghar vastu ke hisaab se hai?',

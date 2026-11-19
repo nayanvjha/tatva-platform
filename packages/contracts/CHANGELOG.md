@@ -1201,10 +1201,60 @@ at merge. No existing response shape changes (D-FO-06).
   /plans/{id}/room-links`, differences, reviewed, unlink) are not in the OpenAPI document, as no
   `/plans` route is. Additive.
 
+## 0.99.0 (16 November 2026, BF-160 architect pack; reserved as 0.98.0, took 0.99.0 at merge because EC-012 took 0.98.0)
 
-## 0.99.0 (16 November 2026, EC-012 stage 3 editor polish; set at merge, may move if main moves)
+- `events.ts`: client event `plan_pack_downloaded` (`level_count`, `has_sheets`, `file_count`;
+  counts and a flag only) for the "Download the pack for my architect" ZIP made in the browser
+  (D-BF-1606). Additive. No route changes, so the OpenAPI document is unchanged. Set at merge
+  (rule 3): if another Part merges first with 0.98.0, the next free minor is used.
 
-- `feature-flags.ts`: `editor_2d` has its own switch, `features.editor_2d` (seed 045), and
+## 0.100.0 (16 November 2026, BF-140 sharing: DS-059 to DS-061; reserved as 0.99.0, took 0.100.0 at merge because EC-012 took 0.98.0 and BF-160 0.99.0)
+
+- `plan-share.ts` (new): `PlanRole`, `PlanMemberRole`, `PlanMemberStatus`, `PlanShareToken` (43
+  characters), `PlanShareExpiry` (`7_days`, `30_days`, `never`) with `PLAN_SHARE_EXPIRY_DAYS`,
+  `CreatePlanShare`, `PlanShareCreated` (the token once), `PlanShareLink`, `PlanMember`,
+  `PlanConversationShare`, `PlanShareList`, `InvitePlanMember`, `UpdatePlanMember`,
+  `SharedPlanSummary`, `SharedPlanList`, `SharedPlan` (current version only, no owner identity),
+  `PlanShareLimitsSetting`, `SendPlanToConversation`, `ConversationPlan`.
+- `plan-comment.ts` (new): `PlanCommentAnchor` (element, point, plan), `CreatePlanThread`,
+  `CreatePlanReply`, `EditPlanComment`, `MarkPlanCommentsRead`, `PlanThreadsQuery`, `PlanComment`,
+  `PlanThread`, `PlanThreadList`, `PlanCommentLimitsSetting`, `PLAN_COMMENT_MAX`,
+  `PLAN_COMMENT_EDIT_WINDOW_MS`.
+- `plan.ts`: `PlanDetail.my_role` (optional).
+- `conversations.ts`: `MessageKind` gains `plan`; `PlanCardPayload`; `Message.plan` (only for clients
+  that list `plan`); `EXTRA_MESSAGE_KINDS` gains `plan`; `CreateConversation.origin` accepts
+  `studio_plan`.
+- `safety.ts`: `ReportTarget` gains `plan_comment`. `admin-ops.ts`: `AdminReportTarget` gains a
+  `plan_comment` variant.
+- `errors.ts`: `PLAN_SHARE_NOT_FOUND` 404, `PLAN_MEMBER_EXISTS` 409, `PLAN_INVITE_OWN_NUMBER` 422,
+  `PLAN_SHARE_LIMIT_REACHED` 429, `PLAN_COMMENT_LIMIT_REACHED` 429, `PLAN_COMMENT_EDIT_CLOSED` 409,
+  `PLAN_MENTION_NOT_ALLOWED` 422, `PLAN_SEND_TARGET_INVALID` 422.
+- `events.ts`: server events `plan_share_link_created`, `plan_share_link_revoked`,
+  `plan_member_invited`, `plan_comment_created`, `plan_sent_to_professional` (ids and enums only);
+  `report_created.target_type` and `report_decided.target_type` gain `plan_comment`
+  (`report_created` schema version 3); `enquiry_created.origin` gains `studio_plan`.
+- Additive. The plans routes are not in the OpenAPI document.
+
+## 0.101.0 (16 November 2026, BF-131 running DS-058; reserved as 0.100.0, took 0.101.0 at merge because BF-140 took 0.100.0)
+
+- `plan-estimate.ts` (DS-058): rate cards (`RateCard`, `RateCardItem`, `RateCardSummary`, staff
+  `AdminRateCard`, `AdminRateCardList`, `CreateRateCard` with the items as CSV text,
+  `RATE_CARD_CSV_COLUMNS`, row errors), `RateSourceKind` (`public_works_schedule` only, SD-12 B),
+  `RateCategory` (every BOQ trade, never a fact), `RateBudgetBand`; estimates (`PlanEstimate`,
+  lines and not-covered gaps, always `label: 'estimate'` with `PLAN_ESTIMATE_DISCLAIMER`, no total
+  of any kind); vendor quote links (`PlanQuoteLink`, `LinkPlanQuote`, `QuoteCompare`,
+  `AcceptPlanQuote` with wording version `qa-1`, `QuoteAcceptance`); `PlanQuoteLimitsSetting`.
+- Routes: `GET /rate-cards` (member, sign-in optional; 404 unless `features.plan_estimates` and
+  `features.plan_estimates_display` are on) and `/admin/studio/rate-cards` (list, enter, get,
+  publish, withdraw) in the OpenAPI document. The plan routes (`/plans/{id}/estimate`,
+  `/plans/{id}/quotes...`) sit with the other plans routes, outside the document.
+- Errors `RATE_CARD_INVALID` (422), `RATE_CARD_STATE` (409), `PLAN_ESTIMATE_NO_CARD` (422),
+  `PLAN_QUOTE_STATE` (409), `PLAN_QUOTE_LINKED` (409). Additive.
+
+
+## 0.102.0 (19 November 2026, EC-012 stage 3 editor polish; built as 0.99.0, took 0.102.0 at merge because BF-160, BF-140 and BF-131 took 0.99.0 to 0.101.0)
+
+- `feature-flags.ts`: `editor_2d` has its own switch, `features.editor_2d` (seed 048), and
   `requires: ['design_canvas']` instead of following it. By the EC-003 rules it is on in `local`
   and `staging`; in `production` and `test` the stored value decides (seeded off). Off, the phone
   opens a room to look at, with no editing tools. No shape changes.

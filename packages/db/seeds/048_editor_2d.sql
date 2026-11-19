@@ -1,4 +1,4 @@
--- Seed 045 (EC-012 stage 3, home design ecosystem Prompt 012, D-EC-1214): the 2D room editor's own
+-- Seed 048 (EC-012 stage 3, home design ecosystem Prompt 012, D-EC-1214): the 2D room editor's own
 -- switch. Idempotent; runs in every environment. Stored off, like every own switch: by the EC-003
 -- rules `local` and `staging` show it on, and `production` and `test` follow the stored value, so
 -- production stays off until the founder turns it on (the room designer itself is off there too).

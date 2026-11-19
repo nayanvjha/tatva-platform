@@ -92,6 +92,12 @@ export function VastuCard({
             {s}
           </dd>
         ))}
+        {/* BF-195 (D-BF-1952): older texts that differ, as notes the person can read. */}
+        {card.notes.map((n) => (
+          <dd key={n} className={styles.caption} data-testid="vastu-note">
+            {n}
+          </dd>
+        ))}
         {card.alternative ? (
           <>
             <dt>{V.label_alternative}</dt>

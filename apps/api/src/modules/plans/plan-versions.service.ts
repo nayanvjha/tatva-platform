@@ -21,6 +21,7 @@ import { DB } from '../../infra/infra.module';
 import type { Runner } from '../conversations/conversation-views';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
+import { planAccess, type PlanNeed } from './plan-access';
 import { insertVersionRow, preparePlan, readStoredPlan } from './plan-store';
 import { PlansService } from './plans.service';
 
@@ -34,6 +35,9 @@ interface VersionRow {
   created_by: string;
   created_at: string | Date;
   restored_from: number | null;
+  /** BF-140 / DS-059 item 11: the author's name, for "first name" labels on shared plans. */
+  author_name?: string | null;
+  author_gone?: boolean | null;
 }
 
 interface HeadRow {
@@ -48,8 +52,8 @@ const iso = (v: string | Date) => new Date(v).toISOString().replace(/\.\d{3}Z$/,
 const LETTERS = 'BCDEFGHIJKLMNOPQRSTUVWXYZ';
 
 /**
- * BF-081 running DS-011: version history, restore, alternatives and compare. Owner only; another
- * member's plan or version is 404. Versions are insert-only: there is no route or method here that
+ * BF-081 running DS-011: version history, restore, alternatives and compare. BF-140 / DS-059: the
+ * plan is loaded through `planAccess` with each route's need; a plan the person is not on is 404. Versions are insert-only: there is no route or method here that
  * edits or deletes one. Restore re-runs `preparePlan` with the plan's current kept reviews, so a
  * restored version never carries review entries or provenance it did not earn.
  */
@@ -65,17 +69,15 @@ export class PlanVersionsService {
     return this.handle.db;
   }
 
-  private async head(runner: Runner, me: string, id: string, lock = false): Promise<HeadRow> {
-    const rows = (await runner.execute(sql`
-      SELECT p.id, p.title, p.current_version, p.project_id,
-             (hp.archived_at IS NOT NULL) AS project_archived
-        FROM home_plans p
-        LEFT JOIN home_projects hp ON hp.id = p.project_id
-       WHERE p.id = ${id} AND p.owner_user_id = ${me} AND p.deleted_at IS NULL
-       ${lock ? sql`FOR UPDATE OF p` : sql``}`)) as unknown as HeadRow[];
-    const row = rows[0];
-    if (!row || row.current_version < 1) throw new ApiError('NOT_FOUND');
-    return row;
+  /** BF-140 / DS-059: the plan through `planAccess` with the route's need (404 otherwise). */
+  private async plan(
+    runner: Runner,
+    me: string,
+    id: string,
+    need: PlanNeed,
+    lock = false,
+  ): Promise<HeadRow> {
+    return (await planAccess(runner, me, id, need, lock)).plan;
   }
 
   private summary(r: VersionRow, me: string): PlanVersionSummary {
@@ -86,7 +88,15 @@ export class PlanVersionsService {
       status: r.status,
       errors: r.errors,
       warnings: r.warnings,
-      author: { id: r.created_by, label: r.created_by === me ? 'You' : 'Another person' },
+      author: {
+        id: r.created_by,
+        label:
+          r.created_by === me
+            ? 'You'
+            : r.author_gone
+              ? 'Former member'
+              : (r.author_name?.trim().split(/\s+/)[0] ?? 'Another person'),
+      },
       created_at: iso(r.created_at),
       restored_from: r.restored_from,
     };
@@ -98,9 +108,11 @@ export class PlanVersionsService {
     version: number,
   ): Promise<VersionRow & { scene: unknown; findings: PlanFinding[] }> {
     const rows = (await runner.execute(sql`
-      SELECT version, kind, note, status, errors, warnings, created_by, created_at, restored_from,
-             scene, findings
-        FROM home_plan_versions WHERE plan_id = ${planId} AND version = ${version}`)) as unknown as (VersionRow & {
+      SELECT v.version, v.kind, v.note, v.status, v.errors, v.warnings, v.created_by, v.created_at,
+             v.restored_from, v.scene, v.findings, u.name AS author_name,
+             (u.deleted_at IS NOT NULL) AS author_gone
+        FROM home_plan_versions v LEFT JOIN users u ON u.id = v.created_by
+       WHERE v.plan_id = ${planId} AND v.version = ${version}`)) as unknown as (VersionRow & {
       scene: unknown;
       findings: PlanFinding[];
     })[];
@@ -115,19 +127,20 @@ export class PlanVersionsService {
     query: PlanVersionListQuery,
   ): Promise<PlanVersionList> {
     await this.plans.assertOn();
-    await this.head(this.db, actor.userId, planId);
+    await this.plan(this.db, actor.userId, planId, 'read');
     const limit = query.limit ?? 20;
     const before = query.cursor ? Number(query.cursor) : null;
     if (before !== null && (!Number.isInteger(before) || before < 1))
       throw new ApiError('INVALID_CURSOR');
     const rows = (await this.db.execute(sql`
-      SELECT version, kind, note, status, errors, warnings, created_by, created_at, restored_from
-        FROM home_plan_versions
-       WHERE plan_id = ${planId}
-         ${before !== null ? sql`AND version < ${before}` : sql``}
-         ${query.kind ? sql`AND kind = ${query.kind}` : sql``}
-         ${query.autosaves === 'false' ? sql`AND kind <> 'autosave'` : sql``}
-       ORDER BY version DESC
+      SELECT v.version, v.kind, v.note, v.status, v.errors, v.warnings, v.created_by, v.created_at,
+             v.restored_from, u.name AS author_name, (u.deleted_at IS NOT NULL) AS author_gone
+        FROM home_plan_versions v LEFT JOIN users u ON u.id = v.created_by
+       WHERE v.plan_id = ${planId}
+         ${before !== null ? sql`AND v.version < ${before}` : sql``}
+         ${query.kind ? sql`AND v.kind = ${query.kind}` : sql``}
+         ${query.autosaves === 'false' ? sql`AND v.kind <> 'autosave'` : sql``}
+       ORDER BY v.version DESC
        LIMIT ${limit + 1}`)) as unknown as VersionRow[];
     const page = rows.slice(0, limit);
     return {
@@ -138,7 +151,9 @@ export class PlanVersionsService {
 
   async get(actor: UserActor, planId: string, version: number): Promise<PlanVersionDetail> {
     await this.plans.assertOn();
-    await this.head(this.db, actor.userId, planId);
+    // A viewer reads the current version only; any other version needs `history`.
+    const head = await this.plan(this.db, actor.userId, planId, 'read');
+    if (version !== head.current_version) await this.plan(this.db, actor.userId, planId, 'history');
     const row = await this.stored(this.db, planId, version);
     const scene = readStoredPlan(planId, row.scene);
     const findings = row.findings ?? [];
@@ -152,7 +167,7 @@ export class PlanVersionsService {
 
   async compare(actor: UserActor, planId: string, a: number, b: number): Promise<PlanComparison> {
     await this.plans.assertOn();
-    await this.head(this.db, actor.userId, planId);
+    await this.plan(this.db, actor.userId, planId, 'history');
     const va = await this.stored(this.db, planId, a);
     const vb = await this.stored(this.db, planId, b);
     return comparePlans(
@@ -175,7 +190,7 @@ export class PlanVersionsService {
     const me = actor.userId;
     const limits = await this.settings.get(SETTING.planLimits.key, SETTING.planLimits.schema);
     await this.db.transaction(async (tx) => {
-      const head = await this.head(tx, me, planId, true);
+      const head = await this.plan(tx, me, planId, 'write', true);
       if (head.project_archived) throw new ApiError('PROJECT_ARCHIVED');
       if (head.current_version !== body.base_version)
         throw new ApiError('DESIGN_VERSION_CONFLICT', { current_version: head.current_version });
@@ -211,7 +226,7 @@ export class PlanVersionsService {
       SETTING.homeProjectLimits.schema,
     );
     const newId = await this.db.transaction(async (tx) => {
-      const head = await this.head(tx, me, planId, true);
+      const head = await this.plan(tx, me, planId, 'owner', true);
       if (head.project_archived) throw new ApiError('PROJECT_ARCHIVED');
       if (!head.project_id) throw new ApiError('NOT_FOUND');
       await tx.execute(sql`SELECT 1 FROM home_projects WHERE id = ${head.project_id} FOR UPDATE`);
@@ -244,8 +259,8 @@ export class PlanVersionsService {
   /** Current versions of two plans of the same project. */
   async comparePair(actor: UserActor, left: string, right: string): Promise<PlanComparison> {
     await this.plans.assertOn();
-    const l = await this.head(this.db, actor.userId, left);
-    const r = await this.head(this.db, actor.userId, right);
+    const l = await this.plan(this.db, actor.userId, left, 'owner');
+    const r = await this.plan(this.db, actor.userId, right, 'owner');
     if (!l.project_id || l.project_id !== r.project_id)
       throw new ApiError('VALIDATION_FAILED', { reason: 'different_projects' });
     const vl = await this.stored(this.db, left, l.current_version);

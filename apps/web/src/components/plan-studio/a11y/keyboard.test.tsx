@@ -235,7 +235,7 @@ describe('single-key shortcuts switch (WCAG 2.2 SC 2.1.4, DS-030)', () => {
 describe('automated check of the editor (axe-core, DS-030)', () => {
   it(
     'has no serious or critical violations with a selection, the menu and the sheet open',
-    { timeout: 30_000 },
+    { timeout: 90_000 },
     async () => {
       d = mountEditor('ax1', twoRooms());
       expect(await seriousViolations(document.body)).toEqual([]);

@@ -26,6 +26,8 @@ export async function openAccountPlan(
     project_id: r.data.project_id ?? null,
     version: r.data.current_version,
     user_id: member.me.id,
+    // BF-196 item 3: a viewer or commenter gets a view-only editor (nothing is sent back).
+    ...(r.data.my_role ? { role: r.data.my_role } : {}),
   });
   return { id, scene: r.data.scene };
 }

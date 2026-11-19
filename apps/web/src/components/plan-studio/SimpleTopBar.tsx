@@ -30,6 +30,8 @@ export const TOP_COPY = {
   'top.project': 'Project',
   'top.name_aria': 'Plan name',
   'top.menu': 'Menu',
+  // BF-140 (section 7 item 2): shown only where sharing works (web sign-in available here).
+  'top.share': 'Share',
 } as const;
 
 export type SimpleView = '2d' | '3d';
@@ -37,7 +39,8 @@ export type SimpleView = '2d' | '3d';
 /**
  * BF-060 requirement 3: the simple workspace's plain top bar, in this order: the project name,
  * the save status in words, Undo, Redo, 2D or 3D, "Get drawings", "Project" and "Advanced
- * editing". No Share and no Render (they do not work yet). It holds no state of its own.
+ * editing". No Render (it does not work yet). BF-140: "Share" shows only when sharing works here
+ * (`onShare` given); for a plan saved only in this browser it opens the short card instead.
  */
 export function SimpleTopBar({
   name,
@@ -57,6 +60,8 @@ export function SimpleTopBar({
   onModeChange,
   modeSwitchRef,
   compactMenu,
+  onShare,
+  shareRef,
 }: {
   name: string;
   /** `set_name`; the engine keeps its 80 character limit. */
@@ -81,6 +86,9 @@ export function SimpleTopBar({
    * Advanced editing). Absent: the full BF-060 bar.
    */
   compactMenu?: readonly SimpleMenuItem[];
+  /** BF-140: opens "Share your home plan"; absent, no Share button (sharing does not work here). */
+  onShare?: () => void;
+  shareRef?: Ref<HTMLButtonElement>;
 }) {
   const nameField = (
     <input
@@ -204,6 +212,17 @@ export function SimpleTopBar({
       >
         {TOP_COPY['top.drawings']}
       </button>
+      {onShare ? (
+        <button
+          ref={shareRef}
+          type="button"
+          className={styles.btn}
+          onClick={onShare}
+          data-testid="simple-share"
+        >
+          {TOP_COPY['top.share']}
+        </button>
+      ) : null}
       <ProjectMenu label={TOP_COPY['top.project']} entries={menuEntries} />
       <ModeSwitch ref={modeSwitchRef} mode="simple" onSwitch={onModeChange} />
     </header>

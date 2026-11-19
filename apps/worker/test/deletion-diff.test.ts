@@ -39,6 +39,10 @@ const KEEP: Record<string, string> = {
   'project_estimates.decided_by_user_id':
     'history of what was agreed, kept with the record (D-PR1-14)',
   'project_events.actor_user_id': 'history of what was agreed, kept with the record (D-PR1-14)',
+  // BF-140 / DS-059 item 13: a version the person saved as an editor on someone else's plan is that
+  // plan's history (append-only, RESTRICT); it carries no text of theirs and reads "Former member".
+  'home_plan_versions.created_by':
+    "versions saved as an editor on another member's plan stay as that plan's history (DS-059)",
 };
 
 async function userColumns(): Promise<string[]> {
@@ -224,6 +228,25 @@ async function seedEverything(): Promise<void> {
   await sql`INSERT INTO plan_room_links (owner_user_id, plan_id, plan_room_id, design_project_id,
               linked_plan_version, linked_design_version, reviewed_plan_version, reviewed_design_version, base)
             VALUES (${erased}, ${plan!.id}, 'r1', ${project!.id}, 1, 1, 1, 1, '{}'::jsonb)`;
+  // BF-131 / DS-058 (0056): a quote linked to the person's plan, accepted; both go with the plan.
+  const [quote] = await sql<{ id: string }[]>`
+    INSERT INTO plan_quotes (plan_id, plan_version, pro_document_version, conversation_id,
+                             professional_id, professional_name_snapshot, title_snapshot,
+                             body_snapshot, totals_snapshot, snapshot_hash, linked_by_user_id)
+    VALUES (${plan!.id}, 1, 1, ${asHomeowner!.id}, ${otherPro}, 'Other Pro', 'Quote', '{}'::jsonb,
+            '{}'::jsonb, ${'a'.repeat(64)}, ${erased})
+    RETURNING id`;
+  await sql`INSERT INTO plan_quote_acceptances (quote_id, action, by_user_id, wording_version, snapshot_hash)
+            VALUES (${quote!.id}, 'accepted', ${erased}, 'qa-1', ${'a'.repeat(64)})`;
+  // And another member's copy of a quotation the person sent as a professional: kept, renamed.
+  const [quotePlan] = await sql<{ id: string }[]>`
+    INSERT INTO home_plans (owner_user_id, title, current_version) VALUES (${other}, 'Their flat', 1)
+    RETURNING id`;
+  await sql`INSERT INTO plan_quotes (plan_id, plan_version, pro_document_version, conversation_id,
+                                     professional_id, professional_name_snapshot, title_snapshot,
+                                     body_snapshot, totals_snapshot, snapshot_hash, linked_by_user_id)
+            VALUES (${quotePlan!.id}, 1, 1, ${asProfessional!.id}, ${myPro}, 'Erased Pro Name', 'Quote',
+                    '{}'::jsonb, '{}'::jsonb, ${'b'.repeat(64)}, ${other})`;
   // DS-063 (0043): the person's drawing sheet exports go, their PDF file marked deleted for J-15.
   const [sheets] = await sql<{ id: string }[]>`
     INSERT INTO files (owner_user_id, purpose, storage_key, mime, size_bytes, derivation)
@@ -231,6 +254,30 @@ async function seedEverything(): Promise<void> {
     RETURNING id`;
   await sql`INSERT INTO plan_exports (plan_id, version, requested_by_user_id, status, stage, file_id)
             VALUES (${plan!.id}, 1, ${erased}, 'ready', 'ready', ${sheets!.id})`;
+  // BF-140 (0053, 0054): the person on another member's plan as an editor who saved a version,
+  // started and resolved a thread and commented; and a link and an invitation on their own plan.
+  const [otherProject] = await sql<{ id: string }[]>`
+    INSERT INTO home_projects (owner_user_id, name) VALUES (${other}, 'Their flat') RETURNING id`;
+  const [otherPlan] = await sql<{ id: string }[]>`
+    INSERT INTO home_plans (owner_user_id, project_id, title, current_version)
+    VALUES (${other}, ${otherProject!.id}, 'Their flat', 2) RETURNING id`;
+  await sql`INSERT INTO home_plan_versions (plan_id, version, scene, findings, errors, warnings, status, created_by)
+            VALUES (${otherPlan!.id}, 1, '{}'::jsonb, '[]'::jsonb, 0, 0, 'user_edited', ${other}),
+                   (${otherPlan!.id}, 2, '{}'::jsonb, '[]'::jsonb, 0, 0, 'user_edited', ${erased})`;
+  await sql`INSERT INTO plan_members (plan_id, user_id, role, status, invited_by)
+            VALUES (${otherPlan!.id}, ${erased}, 'editor', 'active', ${other})`;
+  await sql`INSERT INTO plan_members (plan_id, invited_phone_hash, invited_phone_last4, role, invited_by)
+            VALUES (${plan!.id}, ${hex64()}, '1234', 'viewer', ${erased})`;
+  await sql`INSERT INTO plan_shares (plan_id, kind, token_hash, created_by)
+            VALUES (${plan!.id}, 'link', ${hex64()}, ${erased})`;
+  const [thread] = await sql<{ id: string }[]>`
+    INSERT INTO plan_threads (plan_id, made_on_version, anchor_kind, created_by, resolved_at, resolved_by)
+    VALUES (${otherPlan!.id}, 2, 'plan', ${erased}, now(), ${erased}) RETURNING id`;
+  await sql`INSERT INTO plan_comments (thread_id, author_user_id, body, mentions)
+            VALUES (${thread!.id}, ${erased}, 'Pooja room in the north east', ARRAY[${other}]::uuid[]),
+                   (${thread!.id}, ${other}, 'Agreed', ARRAY[${erased}]::uuid[])`;
+  await sql`INSERT INTO plan_comment_reads (plan_id, user_id, last_read_at)
+            VALUES (${otherPlan!.id}, ${erased}, now())`;
   const [aiRun] = await sql<{ id: string }[]>`
     INSERT INTO ai_runs (user_id, capability, prompt_version, input_hash, consent_version, data_left_india)
     VALUES (${erased}, 'design_brief', 'v1', ${hex64()}, 'v1', false) RETURNING id`;
@@ -300,6 +347,14 @@ describe('the deletion diff (D-TC-111)', () => {
       { purpose: 'message', deleted: false },
       { purpose: 'plan_export', deleted: true },
     ]);
+    // BF-140 / DS-060: their comment keeps its place in the thread with no text and no author.
+    expect(
+      await sql`SELECT body, author_user_id, deleted_at IS NOT NULL AS removed, mentions FROM plan_comments
+                 ORDER BY created_at, body NULLS FIRST`,
+    ).toEqual([
+      { body: null, author_user_id: null, removed: true, mentions: [] },
+      { body: 'Agreed', author_user_id: other, removed: false, mentions: [] },
+    ]);
     expect(await sql`SELECT note FROM reports WHERE reporter_user_id = ${erased}`).toEqual([
       { note: null },
     ]);
@@ -309,5 +364,9 @@ describe('the deletion diff (D-TC-111)', () => {
     expect(leads).toEqual([{ name: null, phone: null, email: null, message: null, erased: true }]);
     // Other members' notifications no longer name the person.
     expect(await sql`SELECT 1 FROM notifications WHERE actor_user_id = ${erased}`).toHaveLength(0);
+    // BF-131 (D-DS-331): another member's copy of the person's quotation keeps no name.
+    expect(
+      await sql`SELECT professional_name_snapshot AS name FROM plan_quotes WHERE linked_by_user_id = ${other}`,
+    ).toEqual([{ name: 'Former Tatva professional' }]);
   });
 });

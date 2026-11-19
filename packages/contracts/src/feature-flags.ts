@@ -229,7 +229,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     built: true,
     backing: [feature('editor_2d')],
     requires: ['design_canvas'],
-    note: 'Editing a room on the phone (features.editor_2d, seed 045, EC-012 stage 3). Off: the room opens to look at, with no editing tools. Needs the room designer (design_canvas).',
+    note: 'Editing a room on the phone (features.editor_2d, seed 048, EC-012 stage 3). Off: the room opens to look at, with no editing tools. Needs the room designer (design_canvas).',
   },
   {
     id: 'editor_3d',

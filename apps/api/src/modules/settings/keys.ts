@@ -1,5 +1,8 @@
 import {
   CatalogueImportLimitsSetting,
+  PlanCommentLimitsSetting,
+  PlanShareLimitsSetting,
+  PlanQuoteLimitsSetting,
   PlanLimitsSetting,
   PlanSheetsSetting,
   BoardExportSetting,
@@ -150,7 +153,7 @@ export const SETTING = {
   aiFeatures: { key: 'features.ai', schema: FeatureSwitchSetting },
   /** AI design slice (26-AI-DESIGN-PLATFORM, seed 019): room projects and the scene editor. */
   designFeatures: { key: 'features.design_studio', schema: FeatureSwitchSetting },
-  /** EC-012 stage 3 (seed 045): editing a room on the phone; off opens it to look at only. */
+  /** EC-012 stage 3 (seed 048): editing a room on the phone; off opens it to look at only. */
   editor2dFeatures: { key: 'features.editor_2d', schema: FeatureSwitchSetting },
   designLimits: { key: 'limits.design', schema: DesignLimitsSetting },
   planFeatures: { key: 'features.plan_studio', schema: FeatureSwitchSetting },
@@ -163,6 +166,16 @@ export const SETTING = {
   planCatalogue: { key: 'features.plan_catalogue', schema: FeatureSwitchSetting },
   /** DS-032 (seed 044, PROPOSED): staff import rows, bytes and the accepted city slugs. */
   catalogueImport: { key: 'limits.catalogue_import', schema: CatalogueImportLimitsSetting },
+  /** BF-140 / DS-059 (seed 045, PROPOSED): people and links per plan, invitations a day. */
+  planShareLimits: { key: 'limits.plan_shares', schema: PlanShareLimitsSetting },
+  /** BF-140 / DS-060 (seed 046, PROPOSED): threads per plan, comments per thread and per hour. */
+  planCommentLimits: { key: 'limits.plan_comments', schema: PlanCommentLimitsSetting },
+  /** DS-058 (seed 047, BF-131): estimate reads, member rupee display, vendor quotes; all off. */
+  planEstimates: { key: 'features.plan_estimates', schema: FeatureSwitchSetting },
+  planEstimatesDisplay: { key: 'features.plan_estimates_display', schema: FeatureSwitchSetting },
+  planQuotes: { key: 'features.plan_quotes', schema: FeatureSwitchSetting },
+  /** DS-058 (seed 047, PROPOSED): quotes in one compare, live links per plan. */
+  planQuoteLimits: { key: 'limits.plan_quotes', schema: PlanQuoteLimitsSetting },
   /** DS-019 (seed 033): generator v2 by default when no engine is asked for; off (v1). */
   planGeneratorV2: { key: 'features.plan_generator_v2', schema: FeatureSwitchSetting },
   /** DS-063 drawing sheets switch, signed URL life and sweep age (seed 036, D-DS-253). */

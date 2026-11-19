@@ -1,6 +1,14 @@
 import { EXTRA_MESSAGE_KINDS, ErrorEnvelope, HEADER, type ErrorCode } from '@tatva/contracts';
+
 import { uuidV4 } from '@tatva/core';
 import type { ZodType } from 'zod';
+
+/**
+ * The extra message kinds this app can draw. BF-140 added `plan` to the contract's list, but the
+ * app has no plan card until DS-041, so it does not claim it: the server then sends the plain line
+ * with a web link instead (D-TB-31).
+ */
+export const APP_MESSAGE_KINDS = EXTRA_MESSAGE_KINDS.filter((k) => k !== 'plan');
 
 /** Design scene versions this build reads (TB-8, `x-tatva-scene-versions`). */
 export const SCENE_VERSIONS = '1,2';
@@ -81,7 +89,7 @@ export function createApiClient(options: ApiClientOptions) {
       [HEADER.platform]: options.platform,
       // TB-3 (D-TB-31): this build draws `brief` cards; without this header the server sends a brief
       // as a plain text line, so older builds keep parsing message lists.
-      [HEADER.messageKinds]: EXTRA_MESSAGE_KINDS.join(','),
+      [HEADER.messageKinds]: APP_MESSAGE_KINDS.join(','),
       // TB-8 (D-TB-56): this build reads and edits scene v2 (L-shaped rooms, columns, beams,
       // service points, overrides); without this header the server sends v1 scenes only.
       [HEADER.sceneVersions]: SCENE_VERSIONS,

@@ -21,7 +21,7 @@ import {
   vastuSettingsOf,
   vastuViewStrings,
 } from './view';
-import { VASTU_MODE_OFF_TEXT, VASTU_NO_DIRECTION_TEXT } from './words';
+import { VASTU_CUSTOM_TEXT, VASTU_MODE_OFF_TEXT, VASTU_NO_DIRECTION_TEXT } from './words';
 
 /** BF-193: the Vastu section in the checks (D-BF-1932 to D-BF-1936). */
 
@@ -73,31 +73,39 @@ describe('section states', () => {
     const v = vastuSectionView(vastuPlan(ALL_MATCH));
     expect(v.state).toBe('ready');
     expect(v.label).toBe('Matches selected preferences');
-    expect(v.cards.map((c) => c.rule_id)).toEqual(DEFAULT_VASTU_RULES.map((r) => r.id));
+    // BF-195: the three defaults, then the option A rules the plan can be read for (here the
+    // kitchen away from the north-east and south-west); the rest are Not evaluated.
+    expect(v.cards.map((c) => c.rule_id)).toEqual([
+      ...DEFAULT_VASTU_RULES.map((r) => r.id),
+      'VR-ROOM-06',
+    ]);
+    expect(v.not_evaluated.length).toBe(26);
     for (const c of v.cards) {
       expect(c.status_word).toBe('Matches');
-      expect(c.tradition).toBe('Tradition used: Popular practice (three preferences)');
+      expect(c.tradition).toBe('Tradition used: Popular practice from dated guides');
       expect(c.sources.length).toBeGreaterThan(0);
       for (const s of c.sources) expect(s).toMatch(/^Source: .+, .+$/);
       expect(c.element_ids).toHaveLength(1);
       expect(c.zone).not.toBeNull();
     }
     const kitchen = v.cards[0]!;
-    expect(kitchen.title).toBe('Kitchen in the south-east');
+    expect(kitchen.title).toBe('Kitchen in the south-east or north-west');
+    // Older texts that differ are notes on the card (D-BF-1952).
+    expect(kitchen.notes[0]).toMatch(/^Some older texts place the kitchen in the north/);
     expect(kitchen.found).toBe(
-      'Your kitchen is mostly in the south-east. All of it is in the south-east.',
+      'Your kitchen is mostly in the south-east. All of it is in the south-east or north-west.',
     );
   });
 
   it('each status word: matches, partly, does not match', () => {
     const v = vastuSectionView(
       vastuPlan([
-        room('Kitchen', 'kitchen', 'nw'),
+        room('Kitchen', 'kitchen', 'n'),
         { name: 'Master bedroom', type: 'master_bedroom', x: 1_500, y: 6_000, w: 3_000, h: 3_000 },
         room('Pooja', 'pooja', 'ne'),
       ]),
     );
-    expect(Object.fromEntries(v.cards.map((c) => [c.rule_id, c.status_word]))).toEqual({
+    expect(Object.fromEntries(v.cards.map((c) => [c.rule_id, c.status_word]))).toMatchObject({
       'VR-ROOM-05': 'Does not match',
       'VR-ROOM-02': 'Partly matches',
       'VR-ROOM-07': 'Matches',
@@ -108,10 +116,11 @@ describe('section states', () => {
     const v = vastuSectionView(vastuPlan(ALL_MATCH, { facing: null }));
     expect(v.no_direction).toBe(true);
     expect(v.cards).toEqual([]);
-    expect(v.not_evaluated).toHaveLength(3);
+    expect(v.not_evaluated).toHaveLength(30);
     for (const c of v.not_evaluated) {
       expect(c.status_word).toBe('Not evaluated');
-      expect(c.found).toBe(VASTU_NO_DIRECTION_TEXT);
+      // BF-195: advice-only rules keep their own words.
+      if (c.found !== VASTU_CUSTOM_TEXT) expect(c.found).toBe(VASTU_NO_DIRECTION_TEXT);
     }
   });
 
@@ -258,7 +267,11 @@ describe('set_vastu (D-BF-1935)', () => {
       vastu_preferences: ['VR-ROOM-05'],
     });
     expect(prefs.brief!.vastu_preferences).toEqual(['VR-ROOM-05']);
-    expect(vastuSectionView(prefs).cards.map((c) => c.rule_id)).toEqual(['VR-ROOM-05']);
+    // BF-195 (D-BF-1953): the choice narrows the three defaults; the option A rules stay.
+    const ids = vastuSectionView(prefs).cards.map((c) => c.rule_id);
+    expect(ids).toContain('VR-ROOM-05');
+    expect(ids).not.toContain('VR-ROOM-02');
+    expect(ids).not.toContain('VR-ROOM-07');
     expect(() =>
       applyPlanCommand(plan, { type: 'set_vastu', vastu_preferences: ['nope'] }),
     ).toThrow();

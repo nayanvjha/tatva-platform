@@ -1,4 +1,5 @@
 import { CANDIDATE_VASTU_RULES } from './candidate';
+import { sd13aReview } from './sd13-a';
 import type { VastuRule, Zone } from '../types';
 import { VASTU_NO_DIRECTION_TEXT } from '../words';
 
@@ -13,6 +14,10 @@ import { VASTU_NO_DIRECTION_TEXT } from '../words';
  * other candidates, so the active result for a saved plan does not change. The sources,
  * recommendation and interpretation are the BF-190 rows', which read the same guides as the
  * existing registry entries (`designcafe-vastu-2026`, `livspace-vastu-2022`).
+ *
+ * BF-195 (SD-13 DECIDED as option A, D-BF-1951): the kitchen also matches in the north-west, the
+ * alternative three dated guides name; the pooja room stays north-east only (one dated guide names
+ * the east). Each default carries its option A notes (older texts that differ).
  */
 
 /** The tradition the three default rules belong to (the existing source id). */
@@ -34,23 +39,33 @@ function fromCandidate(
   id: string,
   direction: readonly Zone[],
   text: { satisfied: string; not_satisfied: string },
+  description?: string,
 ): VastuRule {
   const c = CANDIDATE_VASTU_RULES.find((r) => r.id === id);
   if (!c) throw new Error(`BF-190 rule ${id} is missing`);
+  const notes = sd13aReview(id)?.notes;
   return {
     ...c,
     direction,
     tradition_id: DEFAULT_VASTU_TRADITION,
     exceptions: [],
     homeowner_text: { ...text, not_evaluated: VASTU_NO_DIRECTION_TEXT },
+    ...(notes ? { notes } : {}),
+    ...(description ? { description } : {}),
   };
 }
 
 export const DEFAULT_VASTU_RULES: readonly VastuRule[] = [
-  fromCandidate('VR-ROOM-05', ['se'], {
-    satisfied: 'Your kitchen is in the south-east, as guides recommend.',
-    not_satisfied: 'Your kitchen is not in the south-east, which guides recommend.',
-  }),
+  fromCandidate(
+    'VR-ROOM-05',
+    ['se', 'nw'],
+    {
+      satisfied: 'Your kitchen is in the south-east or the north-west, as guides recommend.',
+      not_satisfied:
+        'Your kitchen is not in the south-east or the north-west, which guides recommend.',
+    },
+    'Kitchen in the south-east or north-west',
+  ),
   fromCandidate('VR-ROOM-02', ['sw'], {
     satisfied: 'Your master bedroom is in the south-west, as guides recommend.',
     not_satisfied: 'Your master bedroom is not in the south-west, which guides recommend.',

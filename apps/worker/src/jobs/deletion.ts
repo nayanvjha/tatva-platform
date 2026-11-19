@@ -246,6 +246,11 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
         gstin = NULL, coa_registration_no = NULL, cover_file_id = NULL, previous_slugs = '{}',
         slug = 'former-' || replace(id::text, '-', ''), deleted_at = coalesce(deleted_at, now())
     WHERE user_id = ${userId}`;
+  // BF-131 / DS-058 (D-DS-331, [COUNSEL]): a homeowner's linked copy of this professional's
+  // quotation stays with the homeowner's plan, with the name replaced.
+  await tx`
+    UPDATE plan_quotes SET professional_name_snapshot = 'Former Tatva professional'
+    WHERE professional_id IN (SELECT id FROM professionals WHERE user_id = ${userId})`;
   await tx`
     UPDATE files SET deleted_at = coalesce(deleted_at, now())
     WHERE owner_user_id = ${userId} AND purpose <> 'message'`;
@@ -288,7 +293,26 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
   // below for J-15, which removes the stored objects). Exports of the person's own plans would also
   // cascade with the plans just below; this removes any row first, whatever plan it points at.
   await tx`DELETE FROM plan_exports WHERE requested_by_user_id = ${userId}`;
-  // Plan Studio (PS-1, D-PS-15): the person's home plans go whole, versions cascading.
+  // BF-140 / DS-059 and DS-060 (D-DS rows): sharing and comments. Their memberships and the invitations
+  // and links they made go; their comments on other people's plans keep the thread but lose the text
+  // ("Comment removed") and the author; their mentions and read state go; threads they started or
+  // resolved keep their place with no person named. Versions they saved as an editor on someone
+  // else's plan stay (KEEP: the plan's history, shown as "Former member").
+  await tx`DELETE FROM plan_members WHERE user_id = ${userId} OR invited_by = ${userId}`;
+  await tx`DELETE FROM plan_shares WHERE created_by = ${userId}`;
+  await tx`
+    UPDATE plan_comments SET body = NULL, mentions = '{}', deleted_at = coalesce(deleted_at, now()),
+                             author_user_id = NULL
+     WHERE author_user_id = ${userId}`;
+  await tx`UPDATE plan_comments SET mentions = array_remove(mentions, ${userId}::uuid)
+            WHERE ${userId}::uuid = ANY (mentions)`;
+  await tx`UPDATE plan_threads SET created_by = NULL WHERE created_by = ${userId}`;
+  await tx`UPDATE plan_threads SET resolved_by = NULL WHERE resolved_by = ${userId}`;
+  await tx`DELETE FROM plan_comment_reads WHERE user_id = ${userId}`;
+  // Plan Studio (PS-1, D-PS-15): the person's home plans go whole, versions cascading; BF-131 /
+  // DS-058 quote links and their acceptance history cascade with the plans. Any link the person
+  // made on a plan that is not theirs (none should exist) goes first.
+  await tx`DELETE FROM plan_quotes WHERE linked_by_user_id = ${userId}`;
   await tx`DELETE FROM home_plans WHERE owner_user_id = ${userId}`;
   // BF-081 / DS-009: then the person's home projects (plans point at them with RESTRICT).
   await tx`DELETE FROM home_projects WHERE owner_user_id = ${userId}`;

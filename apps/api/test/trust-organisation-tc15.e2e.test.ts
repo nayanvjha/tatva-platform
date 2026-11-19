@@ -105,12 +105,13 @@ describe('TC15.1 Report and Block on ST-02 (D-EV-01)', () => {
       reason: 'spam',
     }).expect(409);
     expect(errorOf(again.body).code).toBe('REPORT_EXISTS');
-    // The server event carries the new target at schema version 2, and never the note.
+    // The server event carries the new target, and never the note. Schema version 2 added
+    // `library_design`; BF-140 (DS-060) moved `report_created` to version 3 for `plan_comment`.
     const [event] = await h.db.sql<{ schema_version: number; props: Record<string, unknown> }[]>`
       SELECT schema_version, props FROM analytics_events
        WHERE name = 'report_created' AND props ->> 'report_id' = ${report_id}`;
     expect(event).toMatchObject({
-      schema_version: 2,
+      schema_version: 3,
       props: { target_type: 'library_design', source_screen_id: 'ST-02', has_note: false },
     });
   });

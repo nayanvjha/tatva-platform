@@ -60,7 +60,8 @@ export type ConversationOrigin = z.infer<typeof ConversationOrigin>;
  * in `x-tatva-message-kinds`, else read as a `text` line (D-TB-31). `ai_image` is reserved for TB-5
  * and never sent yet. `document` since TB-11: a professional's sent document (D-TB-104), under the same
  * header rule as `brief`. `project_event` since PR-1: a change to a project record (D-PR1-05), under the
- * same header rule.
+ * same header rule. `plan` since BF-140 (DS-061): a Plan Studio plan the homeowner sent, under the same
+ * header rule.
  */
 export const MessageKind = z.enum([
   'text',
@@ -71,6 +72,7 @@ export const MessageKind = z.enum([
   'ai_image',
   'document',
   'project_event',
+  'plan',
 ]);
 export type MessageKind = z.infer<typeof MessageKind>;
 export const EnquiryDeclineReason = z.enum([
@@ -228,6 +230,28 @@ export const CallLink = z
   .strict();
 export type CallLink = z.infer<typeof CallLink>;
 
+/**
+ * BF-140 (DS-061): the `plan` card, a snapshot frozen when sent. Never the scene, never a phone
+ * number. `shared` is worked out at read time: false once the homeowner stops sharing or deletes the
+ * plan ("The homeowner stopped sharing this plan"). `current_version` is the plan's version now, when
+ * it is still shared, so the card can say "Updated since it was sent".
+ */
+export const PlanCardPayload = z
+  .object({
+    type: z.literal('plan'),
+    plan_id: id,
+    share_id: id,
+    title: z.string().min(1).max(80),
+    version: z.number().int().min(1),
+    rooms_count: z.number().int().min(0),
+    carpet_area_m2: z.number().min(0).nullable(),
+    status: z.string().max(40),
+    shared: z.boolean(),
+    current_version: z.number().int().min(1).nullable(),
+  })
+  .strict();
+export type PlanCardPayload = z.infer<typeof PlanCardPayload>;
+
 export const MessageSender = z.enum(['me', 'counterpart', 'system']);
 export type MessageSender = z.infer<typeof MessageSender>;
 
@@ -280,12 +304,17 @@ export const Message = z
      * fallback line as a `text` message.
      */
     project_event: ProjectEventCardPayload.optional(),
+    /**
+     * BF-140 (DS-061): present only on `plan` messages, and only to a client that sends
+     * `x-tatva-message-kinds: plan`, as `brief` above. Other clients read the plain line as `text`.
+     */
+    plan: PlanCardPayload.optional(),
   })
   .strict();
 export type Message = z.infer<typeof Message>;
 
 /** Message kinds a client can draw beyond the four of MB-3, sent in `x-tatva-message-kinds` (D-TB-31). */
-export const EXTRA_MESSAGE_KINDS = ['brief', 'document', 'project_event'] as const;
+export const EXTRA_MESSAGE_KINDS = ['brief', 'document', 'project_event', 'plan'] as const;
 
 /** History by `cursor` (newest page first) or a poll by `since`, never both (D-P9-11). */
 export const MessagesQuery = z
@@ -324,9 +353,10 @@ export const CreateConversation = z
       .strict(),
     /**
      * A2 (D-A2-05): where M-03 was opened from; analytics only, never shown. `studio_design` is a
-     * Studio design (ST-02, TC-2, D-TC-16).
+     * Studio design (ST-02, TC-2, D-TC-16). `studio_plan` is the Plan Studio's "Send to a Tatva
+     * professional" (BF-140, DS-061).
      */
-    origin: z.enum(['idea', 'studio_design']).optional(),
+    origin: z.enum(['idea', 'studio_design', 'studio_plan']).optional(),
   })
   .strict();
 export type CreateConversation = z.infer<typeof CreateConversation>;

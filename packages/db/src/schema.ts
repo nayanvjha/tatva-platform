@@ -1044,6 +1044,8 @@ export const reportTarget = pgEnum('report_target', [
   'ai_output',
   // 0038 (TC-15, D-EV-01): a library design; it has no member author.
   'library_design',
+  // 0054 (BF-140 / DS-060): a comment on a plan the reporter can read.
+  'plan_comment',
 ]);
 export const reportReason = pgEnum('report_reason', [
   'spam',
@@ -1067,6 +1069,8 @@ export const moderationTarget = pgEnum('moderation_target', [
   'ai_output',
   // 0038 (TC-15, D-EV-01).
   'library_design',
+  // 0054 (BF-140 / DS-060).
+  'plan_comment',
 ]);
 export const moderationActionType = pgEnum('moderation_action_type', [
   'hold',
@@ -1579,6 +1583,14 @@ export const M20_HOME_PLAN_TABLES = ['home_plans', 'home_plan_versions'] as cons
 export const M26_HOME_PROJECT_TABLES = ['home_projects'] as const;
 /** 0043 plan exports (DS-063, D-DS-252); declared after `homePlanVersions`. */
 export const M22_PLAN_EXPORT_TABLES = ['plan_exports'] as const;
+/** 0053 plan sharing (BF-140 / DS-059) and 0054 plan comments (BF-140 / DS-060); declared after `planExports`. */
+export const M27_PLAN_SHARING_TABLES = [
+  'plan_shares',
+  'plan_members',
+  'plan_threads',
+  'plan_comments',
+  'plan_comment_reads',
+] as const;
 /** 0031 content library (Track C Part 3, D-TC-38); the tables are declared at the end of this file. */
 export const M14_LIBRARY_TABLES = [
   'content_sources',
@@ -1698,6 +1710,13 @@ export const M27_CATALOGUE_TABLES = [
 ] as const;
 /** EC-012 stage 1 = DS-037 (0052): a plan room opened in the room designer. */
 export const M28_PLAN_ROOM_LINK_TABLES = ['plan_room_links'] as const;
+/** 0056 rate cards and vendor quote links (BF-131 / DS-058); declared at the end. */
+export const M28_ESTIMATE_TABLES = [
+  'rate_cards',
+  'rate_card_items',
+  'plan_quotes',
+  'plan_quote_acceptances',
+] as const;
 
 export const ALL_TABLES = [
   ...M1_TABLES,
@@ -1736,6 +1755,8 @@ export const ALL_TABLES = [
   ...M26_REDESIGN_VERSION_TABLES,
   ...M27_CATALOGUE_TABLES,
   ...M28_PLAN_ROOM_LINK_TABLES,
+  ...M27_PLAN_SHARING_TABLES,
+  ...M28_ESTIMATE_TABLES,
 ] as const;
 
 // ---------------------------------------------------------------------------------------------
@@ -2245,6 +2266,97 @@ export const planExports = pgTable('plan_exports', {
   updatedAt: tstz('updated_at').notNull().defaultNow(),
 });
 
+/** Plan shares (migration 0053, BF-140 / DS-059): a view-only link or a conversation share. */
+export const planShares = pgTable('plan_shares', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  planId: uuid('plan_id')
+    .notNull()
+    .references(() => homePlans.id, { onDelete: 'cascade' }),
+  kind: text('kind').notNull(),
+  tokenHash: text('token_hash'),
+  conversationId: uuid('conversation_id').references(() => conversations.id, {
+    onDelete: 'restrict',
+  }),
+  expiresAt: tstz('expires_at'),
+  createdBy: uuid('created_by')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  revokedAt: tstz('revoked_at'),
+});
+
+/** Plan members (migration 0053, BF-140 / DS-059): an invitation by phone to a role. */
+export const planMembers = pgTable('plan_members', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  planId: uuid('plan_id')
+    .notNull()
+    .references(() => homePlans.id, { onDelete: 'cascade' }),
+  userId: uuid('user_id').references(() => users.id, { onDelete: 'cascade' }),
+  invitedPhoneHash: text('invited_phone_hash'),
+  invitedPhoneLast4: text('invited_phone_last4'),
+  role: text('role').notNull(),
+  status: text('status').notNull().default('invited'),
+  invitedBy: uuid('invited_by')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  respondedAt: tstz('responded_at'),
+  removedAt: tstz('removed_at'),
+});
+
+/** Plan comment threads (migration 0054, BF-140 / DS-060). */
+export const planThreads = pgTable('plan_threads', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  planId: uuid('plan_id')
+    .notNull()
+    .references(() => homePlans.id, { onDelete: 'cascade' }),
+  madeOnVersion: integer('made_on_version').notNull(),
+  anchorKind: text('anchor_kind').notNull(),
+  elementKind: text('element_kind'),
+  elementId: text('element_id'),
+  levelId: text('level_id'),
+  xMm: integer('x_mm'),
+  yMm: integer('y_mm'),
+  createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  resolvedAt: tstz('resolved_at'),
+  resolvedBy: uuid('resolved_by').references(() => users.id, { onDelete: 'set null' }),
+  lastActivityAt: tstz('last_activity_at').notNull().defaultNow(),
+});
+
+/** Plan comments (migration 0054, BF-140 / DS-060); `body` is null once removed. */
+export const planComments = pgTable('plan_comments', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  threadId: uuid('thread_id')
+    .notNull()
+    .references(() => planThreads.id, { onDelete: 'cascade' }),
+  authorUserId: uuid('author_user_id').references(() => users.id, { onDelete: 'set null' }),
+  body: text('body'),
+  mentions: uuid('mentions')
+    .array()
+    .notNull()
+    .default(sql`'{}'`),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  editedAt: tstz('edited_at'),
+  deletedAt: tstz('deleted_at'),
+  hiddenAt: tstz('hidden_at'),
+});
+
+/** Per person comment read state on a plan (migration 0054, BF-140 / DS-060). */
+export const planCommentReads = pgTable(
+  'plan_comment_reads',
+  {
+    planId: uuid('plan_id')
+      .notNull()
+      .references(() => homePlans.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    lastReadAt: tstz('last_read_at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.planId, t.userId] })],
+);
+
 // ---------------------------------------------------------------------------------------------
 // 0041 project record (Track A, Project Record Part 1, PR1.1; D-PR1-04)
 // ---------------------------------------------------------------------------------------------
@@ -2662,4 +2774,99 @@ export const planRoomLinks = pgTable('plan_room_links', {
   base: jsonb('base').notNull(),
   createdAt: tstz('created_at').notNull().defaultNow(),
   updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+// BF-131 running DS-058 (0056): rate cards, estimate bands and vendor quote links. SD-12 B, staged.
+
+/** A dated rate card from one source for one city (0056). Frozen once it leaves draft. */
+export const rateCards = pgTable('rate_cards', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  title: text('title').notNull(),
+  sourceKind: text('source_kind').notNull(),
+  sourceName: text('source_name').notNull(),
+  sourceUrl: text('source_url').notNull(),
+  edition: text('edition').notNull(),
+  citySlug: text('city_slug').notNull(),
+  effectiveDate: date('effective_date').notNull(),
+  retrievedOn: date('retrieved_on').notNull(),
+  reviewBy: date('review_by').notNull(),
+  bandMethod: text('band_method').notNull(),
+  licenceNote: text('licence_note').notNull(),
+  status: text('status').notNull().default('draft'),
+  enteredByStaffId: uuid('entered_by_staff_id').references(() => staff.id, {
+    onDelete: 'set null',
+  }),
+  publishedByStaffId: uuid('published_by_staff_id').references(() => staff.id, {
+    onDelete: 'set null',
+  }),
+  publishedAt: tstz('published_at'),
+  withdrawnByStaffId: uuid('withdrawn_by_staff_id').references(() => staff.id, {
+    onDelete: 'set null',
+  }),
+  withdrawnAt: tstz('withdrawn_at'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+});
+
+/** One rate on a card, low and high in paise (0055). */
+export const rateCardItems = pgTable('rate_card_items', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  cardId: uuid('card_id')
+    .notNull()
+    .references(() => rateCards.id, { onDelete: 'cascade' }),
+  itemCode: text('item_code').notNull(),
+  category: text('category').notNull(),
+  description: text('description').notNull(),
+  unit: text('unit').notNull(),
+  budgetBand: text('budget_band'),
+  lowPaise: bigint('low_paise', { mode: 'number' }).notNull(),
+  highPaise: bigint('high_paise', { mode: 'number' }).notNull(),
+  notes: text('notes').notNull().default(''),
+});
+
+/** A professional's sent quotation linked to a plan version, with its snapshot (0055). */
+export const planQuotes = pgTable('plan_quotes', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  planId: uuid('plan_id')
+    .notNull()
+    .references(() => homePlans.id, { onDelete: 'cascade' }),
+  planVersion: integer('plan_version').notNull(),
+  proDocumentId: uuid('pro_document_id').references(() => proDocuments.id, {
+    onDelete: 'set null',
+  }),
+  proDocumentVersion: integer('pro_document_version').notNull(),
+  conversationId: uuid('conversation_id')
+    .notNull()
+    .references(() => conversations.id, { onDelete: 'cascade' }),
+  professionalId: uuid('professional_id')
+    .notNull()
+    .references(() => professionals.id, { onDelete: 'cascade' }),
+  professionalNameSnapshot: text('professional_name_snapshot').notNull(),
+  titleSnapshot: text('title_snapshot').notNull(),
+  bodySnapshot: jsonb('body_snapshot').notNull(),
+  totalsSnapshot: jsonb('totals_snapshot').notNull(),
+  madeWithAi: boolean('made_with_ai').notNull().default(false),
+  figuresRemoved: boolean('figures_removed').notNull().default(false),
+  snapshotHash: text('snapshot_hash').notNull(),
+  status: text('status').notNull().default('linked'),
+  linkedByUserId: uuid('linked_by_user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  acceptedAt: tstz('accepted_at'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
+/** Append-only history of accepting and withdrawing a quote (0055). */
+export const planQuoteAcceptances = pgTable('plan_quote_acceptances', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  quoteId: uuid('quote_id')
+    .notNull()
+    .references(() => planQuotes.id, { onDelete: 'cascade' }),
+  action: text('action').notNull(),
+  byUserId: uuid('by_user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  at: tstz('at').notNull().defaultNow(),
+  wordingVersion: text('wording_version').notNull(),
+  wording: text('wording').notNull().default(''),
+  snapshotHash: text('snapshot_hash').notNull(),
 });

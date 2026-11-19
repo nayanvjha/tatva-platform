@@ -7,6 +7,7 @@ import {
   Library,
   Lightbulb,
   PackageSearch,
+  Receipt,
   MapPin,
   Palette,
   ShieldCheck,
@@ -173,6 +174,15 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         icon: PackageSearch,
         screen: 'ADM-33',
         phase: 'DS-032',
+        roles: ['ops', 'support'],
+      },
+      {
+        // BF-131 / DS-058: rate cards (enter, publish by a second person, withdraw).
+        href: '/studio/rate-cards',
+        label: 'Rate cards',
+        icon: Receipt,
+        screen: 'ADM-34',
+        phase: 'DS-058',
         roles: ['ops', 'support'],
       },
     ],

@@ -17,7 +17,12 @@ export type ReportTarget =
    * TC-15 (D-EV-01): a library design (licensed or Tatva editorial). It has no member author, so it
    * is never auto-held: reports raise its severity and staff decide through the takedown path.
    */
-  | 'library_design';
+  | 'library_design'
+  /**
+   * BF-140 / DS-060: a comment on a plan the reporter can read. Its author is the subject; at the
+   * threshold the comment is held ("Hidden after reports"), as a message is.
+   */
+  | 'plan_comment';
 export type ReportReason = 'spam' | 'abuse' | 'fake' | 'copyright' | 'inappropriate' | 'other';
 export type ReportSeverity = 'low' | 'normal' | 'high';
 
@@ -48,6 +53,8 @@ export function reportTitle(target: ReportTarget, first: string): string {
       return 'Report this AI design';
     case 'library_design':
       return 'Report this design';
+    case 'plan_comment':
+      return 'Report this comment';
   }
 }
 

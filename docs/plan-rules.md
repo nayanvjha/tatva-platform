@@ -24,9 +24,17 @@ Regenerate after a rule change: `node -e "console.log(require('./packages/design
 | PL-VASTU-01 | Vastu preference: Kitchen in the south-east part of the home | check | preference | Popular Vastu practice: a preference, not a building rule (29-KB _CONVENTIONS rule 6) | No |
 | PL-VASTU-02 | Vastu preference: Master bedroom in the south-west part of the home | check | preference | Popular Vastu practice: a preference, not a building rule (29-KB _CONVENTIONS rule 6) | No |
 | PL-VASTU-03 | Vastu preference: Pooja room in the north-east part of the home | check | preference | Popular Vastu practice: a preference, not a building rule (29-KB _CONVENTIONS rule 6) | No |
-| VR-ROOM-05 | Vastu preference: Kitchen in the south-east | check | preference | Popular Vastu practice: a preference, not a building rule (29-KB _CONVENTIONS rule 6) | No |
+| VR-ROOM-05 | Vastu preference: Kitchen in the south-east or north-west | check | preference | Popular Vastu practice: a preference, not a building rule (29-KB _CONVENTIONS rule 6) | No |
 | VR-ROOM-02 | Vastu preference: Master bedroom in the south-west | check | preference | Popular Vastu practice: a preference, not a building rule (29-KB _CONVENTIONS rule 6) | No |
 | VR-ROOM-07 | Vastu preference: Pooja room in the north-east | check | preference | Popular Vastu practice: a preference, not a building rule (29-KB _CONVENTIONS rule 6) | No |
+| VR-ENT-01 | Vastu preference: Main door in the north, north-east or east | check | preference | Popular Vastu practice: a preference, not a building rule (29-KB _CONVENTIONS rule 6) | No |
+| VR-ENT-04 | Vastu preference: Main door away from the south-west | check | preference | Popular Vastu practice: a preference, not a building rule (29-KB _CONVENTIONS rule 6) | No |
+| VR-ROOM-01 | Vastu preference: Living room in the north, north-east, east or north-west | check | preference | Popular Vastu practice: a preference, not a building rule (29-KB _CONVENTIONS rule 6) | No |
+| VR-ROOM-06 | Vastu preference: Kitchen away from the north-east and south-west | check | preference | Popular Vastu practice: a preference, not a building rule (29-KB _CONVENTIONS rule 6) | No |
+| VR-ROOM-11 | Vastu preference: Toilets and bathrooms in the north-west or west | check | preference | Popular Vastu practice: a preference, not a building rule (29-KB _CONVENTIONS rule 6) | No |
+| VR-ROOM-15 | Vastu preference: Bedrooms away from the south-east | check | preference | Popular Vastu practice: a preference, not a building rule (29-KB _CONVENTIONS rule 6) | No |
+| VR-STAIR-02 | Vastu preference: No staircase in the north-east | check | preference | Popular Vastu practice: a preference, not a building rule (29-KB _CONVENTIONS rule 6) | No |
+| VR-OPEN-02 | Vastu preference: Balcony on the north or east | check | preference | Popular Vastu practice: a preference, not a building rule (29-KB _CONVENTIONS rule 6) | No |
 | PL-NORTH-01 | North arrow and facing disagree | check | geometric | None | No |
 | PL-STAIR-01 | Stair riser height | check | regulation | Model Building Bye-Laws 2016 (TCPO, Ministry of Housing and Urban Affairs; national advisory model, not your city's bye-law), clause 4.17.4.1, p.57; https://www.mohua.gov.in/static/uploads/2026/07/0e33558a9326c8a89f945cae00cc3647.pdf; read 8 November 2026 (DS-017 row NAT-IN-MBBL16-STAIR-RISER-01) | Yes |
 | PL-STAIR-02 | Stair going | check | regulation | Model Building Bye-Laws 2016 (TCPO, Ministry of Housing and Urban Affairs; national advisory model, not your city's bye-law), clause 4.17.3, p.57; https://www.mohua.gov.in/static/uploads/2026/07/0e33558a9326c8a89f945cae00cc3647.pdf; read 8 November 2026 (DS-017 row NAT-IN-MBBL16-STAIR-TREAD-01) | Yes |
@@ -88,6 +96,14 @@ Regenerate: `node -e "console.log(require('./packages/design/dist/index.js').pla
 | VR-ROOM-05 | Kitchen is not in the south-east (Vastu preference) | If this matters to you, look at another design or move the room. It is a preference, not a building rule. | Note |
 | VR-ROOM-02 | Master bedroom is not in the south-west (Vastu preference) | If this matters to you, look at another design or move the room. It is a preference, not a building rule. | Note |
 | VR-ROOM-07 | Pooja room is not in the north-east (Vastu preference) | If this matters to you, look at another design or move the room. It is a preference, not a building rule. | Note |
+| VR-ENT-01 | Main door is not north, east or north-east (Vastu) | If this matters to you, look at another design or move the room. It is a preference, not a building rule. | Note |
+| VR-ENT-04 | Main door is in the south-west (Vastu preference) | If this matters to you, look at another design or move the room. It is a preference, not a building rule. | Note |
+| VR-ROOM-01 | Living room is not where guides place it (Vastu preference) | If this matters to you, look at another design or move the room. It is a preference, not a building rule. | Note |
+| VR-ROOM-06 | Kitchen is in the north-east or south-west (Vastu) | If this matters to you, look at another design or move the room. It is a preference, not a building rule. | Note |
+| VR-ROOM-11 | Bathroom is not where guides place it (Vastu preference) | If this matters to you, look at another design or move the room. It is a preference, not a building rule. | Note |
+| VR-ROOM-15 | A bedroom is in the south-east (Vastu preference) | If this matters to you, look at another design or move the room. It is a preference, not a building rule. | Note |
+| VR-STAIR-02 | Staircase is in the north-east (Vastu preference) | If this matters to you, look at another design or move the room. It is a preference, not a building rule. | Note |
+| VR-OPEN-02 | Balcony is not on the north or east (Vastu preference) | If this matters to you, look at another design or move the room. It is a preference, not a building rule. | Note |
 | PL-NORTH-01 | Where north is does not match the way the front faces | Check which way the front of the house faces, and where north is. | Needs attention |
 | PL-STAIR-01 | A stair step is taller than the limit | Give the stair more steps, so each step is lower. |  |
 | PL-STAIR-02 | A stair step is not deep enough | Make the stair longer, so each step is deeper. |  |
@@ -121,3 +137,87 @@ Regenerate: `node -e "console.log(require('./packages/design/dist/index.js').pla
 | PL-GEN-SCORE | How Tatva ranked this design | Nothing to do. |  |
 | PL-GEN-STAIR | The floors are not joined by a stair | Add a stair between the floors. |  |
 | PL-GEN-ADJ | Rooms that should touch do not | Move the rooms so they touch, for example a bedroom and its bathroom. |  |
+
+## Vastu rules in use (SD-13 option A, BF-195)
+
+SD-13 was DECIDED on 16 Nov 2026 (delegated by the founder) as option A: popular practice from dated guides is the default Vastu set, and older texts that differ are shown as notes. A BF-190 candidate is on when BF-190 verified it, at least two dated popular guides (2021 or later) in its own sources agree, and no dated popular guide read by BF-190 puts the main placement elsewhere (D-BF-1950). A zone named by one dated guide only, or only by an older text, is not matched (D-BF-1951). Every rule is a preference, never a building rule or a blocker: building rules always come first. The rules are data in `packages/design/src/plan/vastu/rules/` (`default.ts`, `sd13-a.ts`); `vastu/rules.test.ts` holds the counts. "Read from the plan" is Yes when the engine can give the rule a status from the drawing today; the others show as Not evaluated with their reason. Avoid rules (five or more zones match) are judged by the room that matches least (D-BF-1954).
+
+Active: 30 rules.
+
+| Id | Rule | Zones that match | Priority | Read from the plan | Dated guides | Dated guides read | Notes from older texts |
+|---|---|---|---|---|---|---|---|
+| VR-ROOM-05 | Kitchen in the south-east or north-west | south-east, north-west | strongly_preferred | Yes | 4 | Basic Vastu tips for home, Mohita Adhvaryu, DesignCafe (26 Jan 2026); Basic Vastu for home, Livspace (14 Sep 2022); Vastu-friendly home design: a complete guide, Houseyog Editorial Team (updated 6 Mar 2026); Vastu tips for buying, renting a house, flat, Agnelo Pires, The Goan (11 Sep 2021) | Some older texts place the kitchen in the north or north-east instead (Manasara, 1933 translation, chapter 36). The Brihat Samhita agrees with the south-east. |
+| VR-ROOM-02 | Master bedroom in the south-west | south-west | strongly_preferred | Yes | 4 | Basic Vastu tips for home, Mohita Adhvaryu, DesignCafe (26 Jan 2026); Basic Vastu for home, Livspace (14 Sep 2022); Vastu-friendly home design: a complete guide, Houseyog Editorial Team (updated 6 Mar 2026); What is the best bedroom direction according to Vastu, Thejus K S, Interior Company (21 Jan 2026) | The older texts Tatva read (Brihat Samhita, Manasara) give no direction for a main bedroom. |
+| VR-ROOM-07 | Pooja room in the north-east | north-east | strongly_preferred | Yes | 3 | Basic Vastu tips for home, Mohita Adhvaryu, DesignCafe (26 Jan 2026); Complete guide to Vastu Shastra for home plans and directions, L&T Realty (13 Nov 2025); Vastu-friendly home design: a complete guide, Houseyog Editorial Team (updated 6 Mar 2026) | Some older texts place the room for worship in the north-west instead (Manasara, 1933 translation, chapter 36). The Brihat Samhita agrees with the north-east. |
+| VR-SITE-02 | Plot shape | none (advice) | preferred | No | 2 | Complete guide to Vastu Shastra for home plans and directions, L&T Realty (13 Nov 2025); Vastu tips for buying, renting a house, flat, Agnelo Pires, The Goan (11 Sep 2021) | None |
+| VR-ENT-01 | Main door in the north, north-east or east | north, north-east, east | strongly_preferred | Yes | 4 | Basic Vastu tips for home, Mohita Adhvaryu, DesignCafe (26 Jan 2026); Basic Vastu for home, Livspace (14 Sep 2022); Vastu tips for buying, renting a house, flat, Agnelo Pires, The Goan (11 Sep 2021); Vastu-friendly home design: a complete guide, Houseyog Editorial Team (updated 6 Mar 2026) | None |
+| VR-ENT-04 | Main door away from the south-west | all but south-west and centre | preferred | Yes | 3 | Complete guide to Vastu Shastra for home plans and directions, L&T Realty (13 Nov 2025); Vastu-friendly home design: a complete guide, Houseyog Editorial Team (updated 6 Mar 2026); Vastu tips for home, Team Digit, Digit Insurance (updated 17 Sep 2026) | None |
+| VR-ROOM-01 | Living room in the north, north-east, east or north-west | north, north-east, east, north-west | preferred | Yes | 4 | Basic Vastu tips for home, Mohita Adhvaryu, DesignCafe (26 Jan 2026); Complete guide to Vastu Shastra for home plans and directions, L&T Realty (13 Nov 2025); Vastu-friendly home design: a complete guide, Houseyog Editorial Team (updated 6 Mar 2026); Vastu tips for buying, renting a house, flat, Agnelo Pires, The Goan (11 Sep 2021) | None |
+| VR-ROOM-04 | Guest bedroom in the north-west | north-west, north, east | optional | No | 2 | Vastu tips for home, Team Digit, Digit Insurance (updated 17 Sep 2026); What is the best bedroom direction according to Vastu, Thejus K S, Interior Company (21 Jan 2026) | None |
+| VR-ROOM-06 | Kitchen away from the north-east and south-west | all but north-east and south-west and centre | preferred | Yes | 2 | Complete guide to Vastu Shastra for home plans and directions, L&T Realty (13 Nov 2025); Vastu tips for home, Team Digit, Digit Insurance (updated 17 Sep 2026) | Some older texts place the kitchen in the north or north-east (Manasara, 1933 translation, chapter 36). |
+| VR-ROOM-08 | Pooja room not under the stairs or next to a toilet | none (advice) | preferred | No | 3 | Complete guide to Vastu Shastra for home plans and directions, L&T Realty (13 Nov 2025); Vastu tips for home, Team Digit, Digit Insurance (updated 17 Sep 2026); Vastu tips for bathroom and toilets, Jahanavi Arora, Interior Company (updated 17 Nov 2025) | None |
+| VR-ROOM-09 | Dining close to the kitchen | none (advice) | preferred | No | 2 | Complete guide to Vastu Shastra for home plans and directions, L&T Realty (13 Nov 2025); Complete Vastu guide for home construction: room-wise tips, acchelp.in (author Sam) (30 Dec 2025) | None |
+| VR-ROOM-11 | Toilets and bathrooms in the north-west or west | north-west, west, north | preferred | Yes | 4 | Basic Vastu for home, Livspace (14 Sep 2022); Complete guide to Vastu Shastra for home plans and directions, L&T Realty (13 Nov 2025); Vastu tips for bathroom and toilets, Jahanavi Arora, Interior Company (updated 17 Nov 2025); Vastu for toilets, Team TDJI, The Decor Journal India (6 Sep 2021) | None |
+| VR-ROOM-14 | Store room in the south-west | south-west | optional | No | 2 | Vastu-friendly home design: a complete guide, Houseyog Editorial Team (updated 6 Mar 2026); Vastu tips for home, Team Digit, Digit Insurance (updated 17 Sep 2026) | Some older texts put the granary and treasury in the north-west (Brihat Samhita, 1884 translation, verse 53.118). |
+| VR-ROOM-15 | Bedrooms away from the south-east | all but south-east and centre | optional | Yes | 3 | Basic Vastu for home, Livspace (14 Sep 2022); Vastu tips for kids' room, Nikita Raikwar, DesignCafe (12 Sep 2025); What is the best bedroom direction according to Vastu, Thejus K S, Interior Company (21 Jan 2026) | None |
+| VR-INT-01 | Facing east while cooking | none (advice) | preferred | No | 3 | Complete guide to Vastu Shastra for home plans and directions, L&T Realty (13 Nov 2025); Complete Vastu guide for home construction: room-wise tips, acchelp.in (author Sam) (30 Dec 2025); Vastu tips for home, Team Digit, Digit Insurance (updated 17 Sep 2026) | None |
+| VR-INT-02 | Head of the bed not toward the north | none (advice) | strongly_preferred | No | 3 | Basic Vastu for home, Livspace (14 Sep 2022); Vastu tips for home, Team Digit, Digit Insurance (updated 17 Sep 2026); What is the best bedroom direction according to Vastu, Thejus K S, Interior Company (21 Jan 2026) | Some older texts also advise against sleeping with the head toward the west (Brihat Samhita, 1884 translation, verse 53.124). |
+| VR-INT-03 | Head of the bed toward the south or east | none (advice) | optional | No | 3 | What is the best bedroom direction according to Vastu, Thejus K S, Interior Company (21 Jan 2026); Vastu tips for kids' room, Nikita Raikwar, DesignCafe (12 Sep 2025); Basic Vastu for home, Livspace (14 Sep 2022) | None |
+| VR-INT-04 | Facing east while praying | none (advice) | optional | No | 3 | Complete guide to Vastu Shastra for home plans and directions, L&T Realty (13 Nov 2025); Complete Vastu guide for home construction: room-wise tips, acchelp.in (author Sam) (30 Dec 2025); Vastu tips for home, Team Digit, Digit Insurance (updated 17 Sep 2026) | None |
+| VR-INT-05 | Larger windows on the north and east | north, east, north-east | optional | No | 3 | Complete guide to Vastu Shastra for home plans and directions, L&T Realty (13 Nov 2025); Complete Vastu guide for home construction: room-wise tips, acchelp.in (author Sam) (30 Dec 2025); Vastu-friendly home design: a complete guide, Houseyog Editorial Team (updated 6 Mar 2026) | None |
+| VR-INT-06 | Heavy furniture in the south, south-west or west | south, south-west, west | optional | No | 3 | Basic Vastu tips for home, Mohita Adhvaryu, DesignCafe (26 Jan 2026); Complete guide to Vastu Shastra for home plans and directions, L&T Realty (13 Nov 2025); Vastu tips for home, Team Digit, Digit Insurance (updated 17 Sep 2026) | None |
+| VR-INT-07 | No heavy furniture in the north-east | all but north-east and centre | optional | No | 2 | Vastu-friendly home design: a complete guide, Houseyog Editorial Team (updated 6 Mar 2026); Vastu tips for buying, renting a house, flat, Agnelo Pires, The Goan (11 Sep 2021) | None |
+| VR-INT-08 | Bed not facing the door | none (advice) | preferred | No | 2 | What is the best bedroom direction according to Vastu, Thejus K S, Interior Company (21 Jan 2026); Vastu tips for home, Team Digit, Digit Insurance (updated 17 Sep 2026) | Some older texts also advise against a bed under a beam (Brihat Samhita, 1884 translation, verse 53.124). |
+| VR-WATER-02 | Overhead water tank in the south-west or west | south-west, west | optional | No | 3 | Basic Vastu for home, Livspace (14 Sep 2022); Vastu-friendly home design: a complete guide, Houseyog Editorial Team (updated 6 Mar 2026); Vastu tips for home, Team Digit, Digit Insurance (updated 17 Sep 2026) | None |
+| VR-WATER-03 | Basins, showers and taps on the north or east side | north, east, north-east | optional | No | 2 | Vastu tips for bathroom and toilets, Jahanavi Arora, Interior Company (updated 17 Nov 2025); Vastu for toilets, Team TDJI, The Decor Journal India (6 Sep 2021) | None |
+| VR-WATER-04 | Floor drains toward the north or east | north, east, north-east | optional | No | 2 | Vastu for toilets, Team TDJI, The Decor Journal India (6 Sep 2021); Vastu tips for bathroom and toilets, Jahanavi Arora, Interior Company (updated 17 Nov 2025) | None |
+| VR-STAIR-02 | No staircase in the north-east | all but north-east and centre | preferred | Yes | 3 | Vastu-friendly home design: a complete guide, Houseyog Editorial Team (updated 6 Mar 2026); How to design your staircase as per Vastu: a complete guide, Casagrand (24 Dec 2024); Best direction for staircase as per Vastu Shastra, L&T Realty (24 Jul 2026) | None |
+| VR-STAIR-03 | Stairs turn clockwise going up | none (advice) | optional | No | 2 | How to design your staircase as per Vastu: a complete guide, Casagrand (24 Dec 2024); Best direction for staircase as per Vastu Shastra, L&T Realty (24 Jul 2026) | None |
+| VR-OPEN-01 | More open space on the north and east | north, east, north-east | preferred | No | 3 | Vastu-friendly home design: a complete guide, Houseyog Editorial Team (updated 6 Mar 2026); Complete guide to Vastu Shastra for home plans and directions, L&T Realty (13 Nov 2025); Vastu tips for buying, renting a house, flat, Agnelo Pires, The Goan (11 Sep 2021) | None |
+| VR-OPEN-02 | Balcony on the north or east | north, east, north-east | optional | Yes | 3 | Complete guide to Vastu Shastra for home plans and directions, L&T Realty (13 Nov 2025); Vastu-friendly home design: a complete guide, Houseyog Editorial Team (updated 6 Mar 2026); Complete Vastu guide for home construction: room-wise tips, acchelp.in (author Sam) (30 Dec 2025) | None |
+| VR-OPEN-03 | Keep the centre of the home open | centre | preferred | No | 3 | Complete guide to Vastu Shastra for home plans and directions, L&T Realty (13 Nov 2025); Vastu tips for home, Team Digit, Digit Insurance (updated 17 Sep 2026); Best direction for staircase as per Vastu Shastra, L&T Realty (24 Jul 2026) | None |
+
+Left off: 15 candidates, listed in Advanced as "Proposed, not yet in use".
+
+| Id | Candidate | Why it is off |
+|---|---|---|
+| VR-SITE-01 | Which way the plot faces | One dated popular source (Digit 2026); UltraTech is undated. |
+| VR-SITE-03 | Slope of the ground | Sources disagree: UltraTech calls a south-west slope good, and the Brihat Samhita asks for level ground. |
+| VR-SITE-04 | A road that ends straight at the plot | One dated popular source (The Goan 2021). |
+| VR-SITE-05 | What is around the plot | One dated popular source (The Goan 2021). |
+| VR-ENT-02 | Main door on a west-facing plot | Sources disagree: Digit (2026) puts the west-side door on a different square (Varun pada), not the north-west end. |
+| VR-ENT-03 | Main door on a south-facing plot | Sources disagree: Digit (2026) puts the south-side door toward the west end, against L&T Realty, acchelp and Houseyog. |
+| VR-ENT-05 | Entrance position by plan square (pada) | Not verified by BF-190 (no square model; texts differ). |
+| VR-ENT-06 | Nothing directly in front of the entrance | One dated popular source (The Goan 2021). |
+| VR-ROOM-03 | Children's bedroom in the west or north-west | Sources disagree: DesignCafe and Interior Company say west or north-west, Livspace says south-west, Digit says north-east. |
+| VR-ROOM-10 | Dining area zone | One dated popular source (Digit 2026), and the Manasara names other zones. |
+| VR-ROOM-12 | No toilet in the north-east | Sources disagree: The Decor Journal (2021) ranks the north-east as next best for a toilet, against the others. |
+| VR-ROOM-13 | Utility area in the north-west | Not verified by BF-190 (one clear source). |
+| VR-WATER-01 | Well, borewell or underground tank in the north-east | One dated popular source (Houseyog 2026); the Manasara also names other squares. |
+| VR-WATER-05 | Fountain or aquarium in the north or north-east | Not verified by BF-190 (one source gives the direction). |
+| VR-STAIR-01 | Staircase in the south, south-west or west | Sources disagree: Digit (2026) lists the south-east as best, and Casagrand (2024) names the south-east for east-facing homes. |
+
+## Gurugram site rule rows (BF-197)
+
+Rule set `in-hr-gurugram-hbc-2017`, "Haryana Building Code 2017 (Gurugram)", in `packages/design/src/plan/site-rules/gurugram-hbc-2017.ts`. SD-03 option A (decided 16 Nov 2026). Source: Haryana Building Code 2017, consolidated with amendments up to 13.08.2026, Town and Country Planning Department, Haryana, https://tcpharyana.gov.in/Haryana%20Building%20Code/hbc2017_upto_13082026.pdf, read 16 Nov 2026, re-read due 16 Feb 2027 (quarterly, an estimate). The code applies to the entire State (Code 1.1(2)). All 24 rows are `VERIFIED` and statutory. They cover residential plots in areas other than core areas (Code 6.3(3)(i)(a)); the zoning plan or architectural control sheet of the sector prevails (Note II). The checks stay screening for professional review, never an approval. Typed "Gurugram" or "Gurgaon" picks this set (exact alias match only).
+
+| Plot area | Ground coverage | FAR | Height | Clause |
+|---|---|---|---|---|
+| Up to 100 m² | 75% | 165% (1.65) | 16.5 m | 6.3(3)(i)(a) table row 1, p.39 |
+| Above 100 to 250 m² | 75% | 145% (1.45) | 16.5 m | row 2, p.39 |
+| Above 250 to 350 m² | 66% | 130% (1.30) | 16.5 m | row 3, p.39 |
+| Above 350 to 500 m² | 66% | 120% (1.20) | 16.5 m | row 4, p.39 |
+| Above 500 to 1000 m² | 66% | 100% (1.00) | 16.5 m | row 5, p.39 |
+
+Height 16.5 m is the table's value (ground plus three floors, or stilt plus four); Code 5.1(2) Note (p.34, inserted 25.07.2024) reads 15 m for residential plots outside core areas as 16.5 m.
+
+| Plot area | Front setback | Rear setback | Clause |
+|---|---|---|---|
+| Up to 75 m² | 1.0 m | 1.5 m | 6.3(3)(i)(a) Note VII row 1, p.40 |
+| Above 75 up to 150 m² | 1.5 m | 2.0 m | row 2, p.40 |
+| Above 150 up to 250 m² | 2.0 m | 2.0 m | row 3, p.40 |
+| Above 250 m² | 3.0 m | 3.0 m | row 4, p.40 |
+
+Also carried, not checked by the plot screening: at most four dwelling units per plot, one per floor (Note II, substituted 13.08.2026, p.40).
+
+Not encoded: side setbacks (the table has none, so the side edges are not checked and the checks say so); a floor count (the table's "G+3" or "S+4" depends on a stilt, which plans do not model); core area rows (Code 6.3(2), Tatva cannot tell a core area plot); stilt and basement (no row parameter; stilts for parking are permitted for plots of all sizes, Note V, and one basement level, table column); purchasable FAR (draft of 02.11.2026, not in force). Room sizes stay the state rows above (Code 7.4), which apply in Gurugram. Details and every source: `TATVA-DOCS/32-AI-DESIGN-STUDIO/BEGINNER-FIRST-TRANSFORMATION/records/BF-197.md`.

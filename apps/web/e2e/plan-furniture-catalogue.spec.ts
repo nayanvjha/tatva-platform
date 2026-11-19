@@ -71,6 +71,8 @@ test.describe('Catalogue products next to generic pieces (BF-092)', () => {
   test('a generic piece and a verified product in one room: 2D, 3D, quantities, axe', async ({
     page,
   }) => {
+    // BF-196 item 7: it walks 2D, 3D, quantities and axe, so it gets the room other 3D specs have.
+    test.setTimeout(120_000);
     mkdirSync(SHOTS, { recursive: true });
     const shot = (name: string) => page.screenshot({ path: `${SHOTS}/1440-${name}.png` });
     await page.route('**/api/v1/catalogue/products**', (route) =>
@@ -136,4 +138,81 @@ test.describe('Catalogue products next to generic pieces (BF-092)', () => {
     await expect(boq).not.toContainText(/₹|\bRs\b|INR/);
     await shot('4-quantities');
   });
+});
+
+// BF-196 items 1 and 2 at 1440 and 390 px on the 50-room test plan (many findings): the Checks list
+// ends above the Vastu section (they used to draw over each other), and a product row in the picker
+// is a rounded card, not an oval, with a long name kept to two lines. Screenshots to BF-196.
+const REPAIRS =
+  process.env.PLAN_REPAIRS_OUT ??
+  '../../../TATVA-DOCS/32-AI-DESIGN-STUDIO/BEGINNER-FIRST-TRANSFORMATION/records/BF-196';
+const LONG_NAME = 'Extra long storage bed with hydraulic lift and two side drawers in walnut';
+
+test.describe('Screen repairs (BF-196)', () => {
+  for (const width of [1440, 390]) {
+    test(`checks above Vastu, product rows as cards at ${width} px`, async ({ page }) => {
+      test.setTimeout(120_000);
+      mkdirSync(REPAIRS, { recursive: true });
+      const tag = process.env.PLAN_REPAIRS_TAG ?? 'after';
+      await page.setViewportSize({ width, height: width > 800 ? 900 : 844 });
+      const long = structuredClone(PRODUCTS);
+      long.data[0]!.name = LONG_NAME;
+      await page.route('**/api/v1/catalogue/products**', (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(long) }),
+      );
+      await page.goto(`${BASE}/studio/plan?fixture=grid-50`, { waitUntil: 'load' });
+      const canvas = page.locator('svg[role="application"]');
+      await expect(canvas).toBeVisible();
+
+      // Item 1: the Checks tab, with the Vastu section after the list.
+      if (width < 1024)
+        await page.getByRole('button', { name: 'Assistant and checks panel' }).click();
+      await page.getByRole('tab', { name: /^Checks/ }).click();
+      const vastu = page.getByTestId('vastu-section');
+      await expect(vastu).toBeVisible();
+      const checks = page
+        .locator('[role="tabpanel"]')
+        .locator('div', { has: page.getByRole('heading', { name: 'Checks', exact: true }) })
+        .last();
+      const lastFinding = checks.locator('li').last();
+      await lastFinding.scrollIntoViewIfNeeded();
+      const listBottom = await lastFinding.evaluate((el) => el.getBoundingClientRect().bottom);
+      const vastuTop = await vastu.evaluate((el) => el.getBoundingClientRect().top);
+      // The picture shows where the list meets the Vastu section.
+      await vastu.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+      await page.screenshot({ path: `${REPAIRS}/${tag}-1-checks-${width}.png` });
+      expect.soft(listBottom).toBeLessThanOrEqual(vastuTop);
+
+      // Item 2: a product row with a long name.
+      if (width < 1024)
+        await page.getByRole('button', { name: 'Assistant and checks panel' }).click();
+      await canvas.focus();
+      await page.keyboard.press('j');
+      await page.keyboard.press('Enter');
+      const add = page.getByTestId('add-furniture');
+      if (!(await add.isVisible()))
+        await page.getByRole('button', { name: 'Inspector panel' }).click();
+      await add.scrollIntoViewIfNeeded();
+      await add.click();
+      const picker = page.getByTestId('furniture-picker');
+      await expect(picker).toBeVisible();
+      const product = picker.getByTestId(`real-product-${VARIANT}`);
+      await product.scrollIntoViewIfNeeded();
+      await expect(product).toHaveAccessibleName(new RegExp(`^Example Maker ${LONG_NAME}, `));
+      await page.screenshot({ path: `${REPAIRS}/${tag}-2-product-${width}.png` });
+      const shape = await product.evaluate((el) => {
+        const cs = getComputedStyle(el);
+        const label = el.firstElementChild as HTMLElement;
+        const lh = parseFloat(getComputedStyle(label).lineHeight);
+        return {
+          radius: parseFloat(cs.borderTopLeftRadius),
+          height: el.getBoundingClientRect().height,
+          labelLines: Math.round(label.getBoundingClientRect().height / lh),
+        };
+      });
+      // A card corner, far from half the row's height (an oval).
+      expect(shape.radius).toBeLessThan(shape.height / 4);
+      expect(shape.labelLines).toBeLessThanOrEqual(2);
+    });
+  }
 });

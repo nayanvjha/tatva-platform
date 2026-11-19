@@ -3922,3 +3922,243 @@
     border-radius: var(--tv-radius-card) var(--tv-radius-card) 0 0;
   }
 }
+
+/* BF-140 (DS-059 to DS-061): "Share your home plan", comments and the shared view. */
+.shareBody {
+  display: grid;
+  gap: var(--tv-space-16);
+}
+
+.shareSection {
+  display: grid;
+  gap: var(--tv-space-8);
+  padding-bottom: var(--tv-space-12);
+  border-bottom: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+}
+
+.shareCard {
+  display: grid;
+  gap: var(--tv-space-8);
+  padding: var(--tv-space-12);
+  border-radius: var(--tv-radius-field);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  background: var(--tv-status-info-bg);
+  color: var(--tv-status-info-text);
+}
+
+.shareChoices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tv-space-8);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.shareChoices legend {
+  margin-bottom: var(--tv-space-4);
+  font-size: var(--tv-type-small-size);
+  color: var(--tv-text-secondary);
+}
+
+.shareChoice {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tv-space-4);
+  min-height: var(--tv-target-min);
+}
+
+.shareRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tv-space-8);
+}
+
+.shareRow > .input {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+
+.shareList {
+  display: grid;
+  gap: var(--tv-space-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.commentsPanel {
+  display: grid;
+  gap: var(--tv-space-12);
+}
+
+.commentNew {
+  display: grid;
+  gap: var(--tv-space-8);
+}
+
+.threadList,
+.commentList {
+  display: grid;
+  gap: var(--tv-space-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.thread {
+  display: grid;
+  gap: var(--tv-space-8);
+  padding: var(--tv-space-12);
+  border-radius: var(--tv-radius-card);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  background: var(--tv-surface-card);
+}
+
+.comment {
+  display: grid;
+  gap: var(--tv-space-4);
+}
+
+.commentAuthor {
+  font-weight: var(--tv-font-weight-medium);
+  color: var(--tv-text-primary);
+}
+
+.commentBody {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.unreadDot {
+  display: inline-block;
+  width: var(--tv-space-8);
+  height: var(--tv-space-8);
+  margin-right: var(--tv-space-4);
+  border-radius: 50%;
+  background: var(--tv-color-brand);
+}
+
+.sharedPage {
+  max-width: 64rem;
+  margin: 0 auto;
+  padding: var(--tv-space-16);
+  font-family: var(--tv-font-family-text);
+  color: var(--tv-text-primary);
+}
+
+.sharedView {
+  display: grid;
+  gap: var(--tv-space-16);
+}
+
+.sharedBanner {
+  margin: 0;
+  padding: var(--tv-space-8) var(--tv-space-12);
+  border-radius: var(--tv-radius-field);
+  background: var(--tv-status-info-bg);
+  color: var(--tv-status-info-text);
+}
+
+.sharedHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--tv-space-8);
+}
+
+.sharedPlan {
+  min-height: 18rem;
+  height: 60vh;
+  border-radius: var(--tv-radius-card);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  background: var(--tv-surface-card);
+  overflow: hidden;
+}
+
+.sharedPlan > svg {
+  width: 100%;
+  height: 100%;
+}
+
+.sharedChecks {
+  display: grid;
+  gap: var(--tv-space-8);
+}
+
+.sharedStopped {
+  display: grid;
+  gap: var(--tv-space-12);
+  padding: var(--tv-space-24) 0;
+}
+
+/* BF-160: the Simple "Get drawings" dialog with the pack for the architect. */
+.packSheet {
+  display: grid;
+  gap: var(--tv-space-12);
+}
+
+.packMain {
+  display: grid;
+  gap: var(--tv-space-8);
+}
+
+.packButton {
+  width: 100%;
+  min-height: var(--tv-target-min);
+  height: auto;
+  padding-block: var(--tv-space-8);
+  white-space: normal;
+}
+
+/* Under 768 px the dialog is a full-height sheet (BF-160 section 8). */
+@media (max-width: 47.99rem) {
+  .dialog:has(.packSheet) {
+    width: 100vw;
+    max-width: 100vw;
+    height: 100dvh;
+    max-height: 100dvh;
+    margin: 0;
+    border-radius: 0;
+  }
+}
+
+/* BF-131 (DS-058): an indicative range under a trade line, with its source; the range itself
+   stays on one line and the line wraps under the item on a phone. */
+.estimateBand {
+  display: grid;
+  gap: var(--tv-space-4);
+  margin-top: var(--tv-space-4);
+  font-size: var(--tv-type-caption-size);
+  line-height: var(--tv-type-caption-line);
+  color: var(--tv-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.estimateBandRange {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  color: var(--tv-text-primary);
+}
+
+/* BF-196 item 1: a tab panel's sections keep their content height (they used to shrink and draw
+   over each other on a long Checks list); the left column scrolls instead. */
+.tabPanel > .panel {
+  flex-shrink: 0;
+}
+
+/* BF-196 item 2: picker rows run to several lines, so they take the field corner, not the pill
+   corner of one-line controls; a long product name keeps to two lines (full name in `title`). */
+.furnItem {
+  border-radius: var(--tv-radius-field);
+}
+
+.furnClamp {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}

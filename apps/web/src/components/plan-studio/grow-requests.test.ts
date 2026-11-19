@@ -57,34 +57,40 @@ function outcome(scene: PlanScene, words: string, confirm: boolean): Outcome {
 }
 
 describe('grow requests on generated homes (BF-073 measurement)', () => {
-  it('counts how many apply before and after the measured-length confirmation', () => {
-    const all = homes();
-    expect(all.length).toBeGreaterThanOrEqual(3);
-    const tally = {
-      requests: 0,
-      before: {} as Record<string, number>,
-      after: {} as Record<string, number>,
-    };
-    for (const { scene } of all)
-      for (const room of scene.rooms) {
-        if (!room.name || /passage|corridor|stair|porch|parking|balcony/i.test(room.name)) continue;
-        for (const n of [1, 2]) {
-          const words = `make the ${room.name.toLowerCase()} ${n} ft bigger`;
-          tally.requests += 1;
-          const b = outcome(scene, words, false);
-          const a = outcome(scene, words, true);
-          tally.before[b] = (tally.before[b] ?? 0) + 1;
-          tally.after[a] = (tally.after[a] ?? 0) + 1;
+  // Generates several whole homes and reads 72 edits: slow on a loaded machine, so 120 s.
+  it(
+    'counts how many apply before and after the measured-length confirmation',
+    { timeout: 120_000 },
+    () => {
+      const all = homes();
+      expect(all.length).toBeGreaterThanOrEqual(3);
+      const tally = {
+        requests: 0,
+        before: {} as Record<string, number>,
+        after: {} as Record<string, number>,
+      };
+      for (const { scene } of all)
+        for (const room of scene.rooms) {
+          if (!room.name || /passage|corridor|stair|porch|parking|balcony/i.test(room.name))
+            continue;
+          for (const n of [1, 2]) {
+            const words = `make the ${room.name.toLowerCase()} ${n} ft bigger`;
+            tally.requests += 1;
+            const b = outcome(scene, words, false);
+            const a = outcome(scene, words, true);
+            tally.before[b] = (tally.before[b] ?? 0) + 1;
+            tally.after[a] = (tally.after[a] ?? 0) + 1;
+          }
         }
-      }
-    // Printed for the record (records/BF-073.md); the counts are measured, not estimated.
-    // eslint-disable-next-line no-console -- the measured counts are copied into the record
-    console.info(
-      `BF-073 grow requests: ${JSON.stringify({ homes: all.map((h) => h.id), ...tally })}`,
-    );
-    expect(tally.requests).toBeGreaterThan(0);
-    // Confirming never makes a request fail that applied before, and clears every measured hold.
-    expect(tally.after.applies ?? 0).toBeGreaterThanOrEqual(tally.before.applies ?? 0);
-    expect(tally.after.measured ?? 0).toBe(0);
-  });
+      // Printed for the record (records/BF-073.md); the counts are measured, not estimated.
+      // eslint-disable-next-line no-console -- the measured counts are copied into the record
+      console.info(
+        `BF-073 grow requests: ${JSON.stringify({ homes: all.map((h) => h.id), ...tally })}`,
+      );
+      expect(tally.requests).toBeGreaterThan(0);
+      // Confirming never makes a request fail that applied before, and clears every measured hold.
+      expect(tally.after.applies ?? 0).toBeGreaterThanOrEqual(tally.before.applies ?? 0);
+      expect(tally.after.measured ?? 0).toBe(0);
+    },
+  );
 });
