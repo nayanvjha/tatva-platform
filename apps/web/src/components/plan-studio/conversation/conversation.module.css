@@ -645,3 +645,26 @@
   font-size: var(--tv-type-small-size);
   line-height: var(--tv-type-small-line);
 }
+
+/* ---------- BF-150: the phone sheet (D-BF-1500, D-BF-1504) ---------- */
+/* Safe areas: the sheet keeps its input above the home bar and inside rounded corners. It never
+   grows past the visible screen, even when lifted above the on-screen keyboard. */
+.sheet {
+  padding-right: env(safe-area-inset-right, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
+  max-height: calc(100dvh - var(--conv-kb, 0px) - env(safe-area-inset-top, 0px));
+}
+
+/* With the keyboard open the home bar is under the keyboard: no bottom padding then. */
+.sheet[data-keyboard='open'] {
+  padding-bottom: 0;
+}
+
+/* At peek height the workspace's phone sheet is the handle, Tatva's last line and the input, so a
+   short phone (375 by 667) keeps most of the screen for the plan. The title and the suggestions
+   come back at half and full height. */
+.sheetPeek[data-phone='true'] .head,
+.sheetPeek[data-phone='true'] .chips {
+  display: none;
+}

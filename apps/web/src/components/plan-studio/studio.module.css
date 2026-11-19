@@ -4287,3 +4287,147 @@
   -webkit-line-clamp: 2;
   line-clamp: 2;
 }
+
+/* ---------- BF-150: the beginner journey on phone browsers ---------- */
+/* Safari needs the prefixed property too: a long press on the plan selects no text, so iOS shows
+   no text menu (the conversation and cards stay selectable). */
+.svg {
+  -webkit-user-select: none;
+}
+
+/* Safe areas (D-BF-1500): the page runs under a notch and a home bar (`viewportFit: 'cover'`),
+   so the bars, sheets and toast pad themselves with the insets. Each falls back to 0, so a
+   laptop or tablet without insets looks exactly as before. */
+.topbar {
+  padding-top: calc(var(--tv-space-8) + env(safe-area-inset-top, 0px));
+  padding-right: calc(var(--tv-space-16) + env(safe-area-inset-right, 0px));
+  padding-left: calc(var(--tv-space-16) + env(safe-area-inset-left, 0px));
+}
+
+.simpleTopbarCompact {
+  padding-top: calc(var(--tv-space-4) + env(safe-area-inset-top, 0px));
+  padding-right: calc(var(--tv-space-8) + env(safe-area-inset-right, 0px));
+  padding-left: calc(var(--tv-space-8) + env(safe-area-inset-left, 0px));
+}
+
+.bottombar {
+  padding-right: calc(var(--tv-space-16) + env(safe-area-inset-right, 0px));
+  padding-bottom: calc(var(--tv-space-8) + env(safe-area-inset-bottom, 0px));
+  padding-left: calc(var(--tv-space-16) + env(safe-area-inset-left, 0px));
+}
+
+.simpleMenuSheet {
+  padding-right: calc(var(--tv-space-8) + env(safe-area-inset-right, 0px));
+  padding-bottom: calc(var(--tv-space-24) + env(safe-area-inset-bottom, 0px));
+  padding-left: calc(var(--tv-space-8) + env(safe-area-inset-left, 0px));
+}
+
+.undoToast {
+  max-width: calc(
+    100% - 2 * var(--tv-space-16) - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)
+  );
+  margin-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+@media (max-width: 47.99rem) {
+  .projectMenuList {
+    padding-bottom: calc(var(--tv-space-24) + env(safe-area-inset-bottom, 0px));
+  }
+
+  .dialogSheet {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  /* At least 16 px in every field, so iOS Safari does not zoom the page on focus (the Advanced
+     editor's own fields too). */
+  .askField,
+  .nameInput,
+  .app :where(input, select, textarea) {
+    font-size: var(--tv-type-body-lg-size);
+  }
+}
+
+/* "See my home in 3D" on a phone: the plan area fills the screen over the top bar and the sheet,
+   inside the safe areas, with "Back to plan" in the presets row (D-BF-1505). */
+.wsPhone3d .wsPlan {
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--tv-z-overlay) + 1);
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
+    env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+  background: var(--tv-bg-sunken);
+}
+
+/* On a phone the zoom buttons are 44 px squares with their names for screen readers only, so
+   they cover less of a short plan (375 by 667). */
+.wsZoomStack .btn {
+  justify-content: center;
+}
+
+/* Advanced editing on a phone: one line above its top bar (04 section 7). */
+.appPhoneAdvanced {
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+}
+
+.phoneAdvancedLine {
+  margin: 0;
+  padding: calc(var(--tv-space-8) + env(safe-area-inset-top, 0px))
+    calc(var(--tv-space-16) + env(safe-area-inset-right, 0px)) var(--tv-space-8)
+    calc(var(--tv-space-16) + env(safe-area-inset-left, 0px));
+  background: var(--tv-status-info-bg);
+  color: var(--tv-status-info-text);
+  font-size: var(--tv-type-body-lg-size);
+  line-height: var(--tv-type-body-lg-line);
+}
+
+.appPhoneAdvanced .topbar {
+  padding-top: var(--tv-space-8);
+}
+
+/* BF-196 follow-up: the Advanced editor's View and Units switches meet the 24 px target size
+   (WCAG 2.2 SC 2.5.8) wherever the bar is, and 44 px under a finger. */
+.seg button {
+  min-width: var(--tv-space-24);
+  min-height: var(--tv-space-24);
+}
+
+@media (pointer: coarse) {
+  .seg button {
+    min-width: var(--tv-target-min);
+    min-height: var(--tv-target-min);
+  }
+}
+
+/* The hidden timing readout (`?timing=1` only, D-BF-1501): a small panel that never takes a
+   tap from the screen under it. */
+.timingReadout {
+  position: fixed;
+  top: calc(var(--tv-space-64) + env(safe-area-inset-top, 0px));
+  right: calc(var(--tv-space-8) + env(safe-area-inset-right, 0px));
+  z-index: var(--tv-z-toast);
+  max-width: min(20rem, calc(100vw - 2 * var(--tv-space-8)));
+  padding: var(--tv-space-8) var(--tv-space-12);
+  border-radius: var(--tv-radius-card);
+  background: var(--tv-surface-inverse);
+  color: var(--tv-text-on-inverse);
+  font-size: var(--tv-type-small-size);
+  line-height: var(--tv-type-small-line);
+  pointer-events: none;
+}
+
+.timingReadout dl,
+.timingReadout dd {
+  margin: 0;
+}
+
+.timingReadout dt {
+  margin-top: var(--tv-space-4);
+}
+
+.timingReadout dd {
+  font-weight: var(--tv-font-weight-medium);
+}
+
+.timingTitle {
+  margin: 0;
+}

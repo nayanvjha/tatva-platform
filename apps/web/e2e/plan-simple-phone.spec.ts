@@ -292,12 +292,12 @@ test.describe('Simple workspace on a phone (BF-062)', () => {
     await expect(menu).toHaveCount(0);
     await expect(menuButton).toBeFocused();
 
-    // 3D and back, through the menu.
+    // 3D through the menu; BF-150 (D-BF-1505): on a phone 3D is full screen over the top bar,
+    // and "Back to plan" returns to the plan.
     await menuButton.click();
     await menu.getByRole('button', { name: '3D', exact: true }).click();
     await expect(canvas(page)).toHaveCount(0);
-    await menuButton.click();
-    await menu.getByRole('button', { name: '2D', exact: true }).click();
+    await page.getByRole('button', { name: 'Back to plan', exact: true }).click();
     await expect(canvas(page)).toBeVisible();
 
     // Advanced editing asks first on a phone; "Stay in simple view" keeps the workspace.

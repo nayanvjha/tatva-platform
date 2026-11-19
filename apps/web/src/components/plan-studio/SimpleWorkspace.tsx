@@ -64,6 +64,8 @@ import type { ProjectMenuEntry } from './ProjectMenu';
 import type { SimpleMenuItem } from './SimpleMenu';
 import { SimpleTopBar, type SimpleView, TOP_COPY } from './SimpleTopBar';
 import styles from './studio.module.css';
+import { PHONE_COPY, webglAvailable } from './phone-copy';
+import { timingEnd, timingStart } from './timing';
 import { VIEW3D_COPY } from './View3DPresets';
 
 /** BF-060: the workspace's own words, by their BF-010 copy deck key. */
@@ -302,8 +304,11 @@ export function SimpleWorkspace({
   const [hold, setHold] = useState<string | null>(null);
   const holdSeq = useRef(0);
   const applyStep = (step: DesignStep, summary: string): boolean => {
+    // BF-150: the timing readout's "Applying a change" (only with `?timing=1`).
+    timingStart('change');
     const done = onApplyStep(step, summary);
     if (!done) return false;
+    timingEnd('change');
     const mine = ++holdSeq.current;
     setHold(SAFETY_COPY['save.saving_change']);
     announce?.(SAFETY_COPY['save.saving_change']);
@@ -501,12 +506,24 @@ export function SimpleWorkspace({
     return () => ro.disconnect();
   }, [phone, sheetNow]);
 
+  // BF-150: on a phone 3D opens full screen; if this phone cannot start 3D, the plan stays and
+  // says so in words (never a browser alert).
+  const [no3d, setNo3d] = useState(false);
+  const open3d = () => {
+    if (phone && !webglAvailable()) {
+      setNo3d(true);
+      announce?.(PHONE_COPY['phone.3d_failed']);
+      return;
+    }
+    setNo3d(false);
+    onView('3d');
+  };
   // BF-100: "See my home in 3D" opens the 3D view "From above" (the top bar's 3D does the same).
   const see3d = (
     <button
       type="button"
       className={styles.btn}
-      onClick={() => onView('3d')}
+      onClick={open3d}
       disabled={plan.walls.length === 0}
       data-testid="see-3d"
     >
@@ -548,7 +565,7 @@ export function SimpleWorkspace({
         {
           id: 'view-3d',
           label: TOP_COPY['top.view_3d'],
-          onSelect: () => onView('3d'),
+          onSelect: open3d,
           pressed: !view2d,
           disabled: plan.walls.length === 0,
           group: 'view',
@@ -568,7 +585,7 @@ export function SimpleWorkspace({
 
   return (
     <div
-      className={`${styles.app} ${styles.wsApp} ${phone ? styles.wsPhone : ''}`}
+      className={`${styles.app} ${styles.wsApp} ${phone ? styles.wsPhone : ''} ${phone && !view2d ? styles.wsPhone3d : ''}`}
       data-testid="simple-workspace"
       data-phone={phone ? 'true' : undefined}
     >
@@ -611,6 +628,11 @@ export function SimpleWorkspace({
             {/* BF-100 (section 7 item 12): under the pill, above the plan (a phone too: a floating
                 button at the bottom could sit over the pill when the plan is short). */}
             {view2d ? see3d : null}
+            {no3d && view2d ? (
+              <p className={styles.warnLine} role="status" data-testid="phone-3d-failed">
+                {PHONE_COPY['phone.3d_failed']}
+              </p>
+            ) : null}
             {hasRooms ? null : (
               <p className={styles.wsEmpty} role="status">
                 {WS_COPY['ws.empty']}
@@ -624,6 +646,7 @@ export function SimpleWorkspace({
           {overlays}
           {phone ? (
             // BF-062: zoom for people who cannot pinch, at the plan's bottom-right above the peek.
+            // BF-150: icons with their names for screen readers, so they cover less of the plan.
             view2d && sheetNow !== 'full' ? (
               <div
                 className={styles.wsZoomStack}
@@ -631,13 +654,16 @@ export function SimpleWorkspace({
                 aria-label={WS_COPY['plan.zoom_aria']}
               >
                 <button type="button" className={styles.btn} onClick={() => onZoom(0.8)}>
-                  <ZoomIn size={16} aria-hidden="true" /> {WS_COPY['plan.zoom_in']}
+                  <ZoomIn size={20} aria-hidden="true" />
+                  <span className={styles.srOnly}>{WS_COPY['plan.zoom_in']}</span>
                 </button>
                 <button type="button" className={styles.btn} onClick={() => onZoom(1.25)}>
-                  <ZoomOut size={16} aria-hidden="true" /> {WS_COPY['plan.zoom_out']}
+                  <ZoomOut size={20} aria-hidden="true" />
+                  <span className={styles.srOnly}>{WS_COPY['plan.zoom_out']}</span>
                 </button>
                 <button type="button" className={styles.btn} onClick={onFit}>
-                  <Maximize size={16} aria-hidden="true" /> {WS_COPY['plan.fit']}
+                  <Maximize size={20} aria-hidden="true" />
+                  <span className={styles.srOnly}>{WS_COPY['plan.fit']}</span>
                 </button>
               </div>
             ) : null

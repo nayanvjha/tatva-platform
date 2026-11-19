@@ -32,7 +32,7 @@ function readWide(): boolean {
   }
 }
 
-function useWide(): boolean {
+export function useWide(): boolean {
   const [wide, setWide] = useState(readWide);
   useEffect(() => {
     const update = () => setWide(readWide());

@@ -32,6 +32,7 @@ import {
 } from '../options/options-state';
 import optionStyles from '../options/options.module.css';
 import { RegenerateBar } from '../options/RegenerateBar';
+import { timingStart } from '../timing';
 import { emptyRegenerate, nextVariation } from '../options/regenerate-state';
 import type { PlanMode } from '../prefs';
 import studio from '../studio.module.css';
@@ -146,6 +147,8 @@ export function ConversationScreen({
   const run = (extraTurns: PlanConversationTurn[] = []): Promise<RunOutcome> =>
     new Promise((resolve) => {
       if (!optionCards) return resolve('failed');
+      // BF-150: the timing readout's "Make my designs" to options (only with `?timing=1`).
+      timingStart('designs');
       setWorking(true);
       setFailed(false);
       setStale(false);

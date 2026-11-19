@@ -8,6 +8,7 @@ import { FurnitureFlag } from './furniture-flag';
 import { PlanInterpretersProvider } from './model-path';
 import { Plan3dTestHook } from './plan3d-test-hook';
 import styles from './studio.module.css';
+import { TimingReadout } from './TimingReadout';
 
 /** The studio reads browser storage and WebGL, so it renders in the browser only. */
 const PlanStudioApp = dynamic(() => import('./PlanStudioApp'), {
@@ -75,6 +76,8 @@ export function PlanStudio({
               openPlanId={openPlanId}
               vastuEngine={vastuEngine}
             />
+            {/* BF-150: the hidden timing readout (`?timing=1` only), for the Simple journey. */}
+            {simple ? <TimingReadout /> : null}
           </PlanInterpretersProvider>
         </AccountFlag.Provider>
       </FurnitureFlag.Provider>

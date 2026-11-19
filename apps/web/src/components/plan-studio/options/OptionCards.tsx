@@ -11,6 +11,7 @@ import { CompareView } from './CompareView';
 import { ChecksPill, OptionCard, OptionThumb } from './OptionCard';
 import type { StoredOption } from './options-state';
 import styles from './options.module.css';
+import { timingEnd } from '../timing';
 
 /**
  * BF-050: up to three option cards, in the order `generateHome` returns them. Three in a row on a
@@ -53,6 +54,8 @@ export function OptionCards({
   // The parent remounts this list for new options (its `key`), so focus moves on arrival.
   useEffect(() => {
     firstRef.current?.focus();
+    // BF-150: the timing readout's "Make my designs" to options (only with `?timing=1`).
+    timingEnd('designs');
   }, []);
   useEffect(() => {
     if (!comparing && backToCompare.current) {

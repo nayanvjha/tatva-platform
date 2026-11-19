@@ -130,6 +130,7 @@ import { createSaveQueue, SAFETY_COPY } from './save-queue';
 import { useAccountSaving } from './account/useAccountSaving';
 import { UndoToast } from './UndoToast';
 import { type KitchenPick, wetDrawing } from './wet-overlay';
+import { PHONE_COPY } from './phone-copy';
 import styles from './studio.module.css';
 import { findWalls } from './upload';
 import { simpleUnits } from './units-display';
@@ -1502,6 +1503,15 @@ export function Editor({
           selection={selectedRoomIds}
           onSelectRoom={selectRoom3d}
           onBack={() => setView('2d')}
+          // BF-150: if 3D cannot start on a phone, stay on the plan and say so in words.
+          {...(simple && phone
+            ? {
+                onFail: () => {
+                  setView('2d');
+                  fail(PHONE_COPY['phone.3d_failed']);
+                },
+              }
+            : {})}
         />
       )}
     </>
@@ -1568,6 +1578,8 @@ export function Editor({
           activeLevel={activeLevel}
           onLevel={goToLevel}
           onBack={simple ? () => setView('2d') : undefined}
+          // BF-150: on a phone 3D is full screen, so the way out says where it goes.
+          {...(simple && phone ? { backLabel: PHONE_COPY['phone.back_to_plan'] } : {})}
         />
       ) : null}
       {view === 'walk' ? (
@@ -1948,8 +1960,14 @@ export function Editor({
   }
 
   return (
-    <div className={styles.app}>
+    <div className={`${styles.app} ${phone ? styles.appPhoneAdvanced : ''}`}>
       {skipLinks}
+      {/* BF-150 (04 section 7): Advanced editing on a phone says what is easier elsewhere. */}
+      {phone ? (
+        <p className={styles.phoneAdvancedLine} data-testid="phone-advanced-line">
+          {PHONE_COPY['phone.advanced_line']}
+        </p>
+      ) : null}
       <header className={styles.topbar}>
         <button type="button" className={styles.btnGhost} onClick={onExit}>
           <ArrowLeft size={16} aria-hidden="true" /> Plans
