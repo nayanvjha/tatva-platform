@@ -3,21 +3,30 @@ import { defineConfig, devices } from '@playwright/test';
 // Plan Studio scripts (DS-027) run only when asked: PLAN_STUDIO_E2E=on turns the studio on in the
 // test server and adds the plan-perf and plan-behaviour projects. The default run is unchanged.
 const planStudio = process.env.PLAN_STUDIO_E2E === 'on';
-const PLAN_SPECS =
-  /plan-(perf|behaviour|a11y|touch|floors|generator-v2|boq|modes|home|conversation|requirements|durable-save|confirm|simple-options|simple-workspace|simple-phone|checks-simple|simple-edits|simple-actions|simple-safety|rule-provenance|vastu|vastu-edit|furniture|furniture-words|furniture-catalogue|3d|compare-3d|account-save|model-path|estimate|share|pack|estimate-bands|site|multi-floor|beginner-phone)\.spec\.ts$/;
+const PLAN_SPECS = [
+  /plan-(perf|behaviour|a11y|touch|floors|generator-v2|boq|modes|home|conversation|requirements|durable-save|confirm|simple-options|simple-workspace|simple-phone|checks-simple|simple-edits|simple-actions|simple-safety|rule-provenance|vastu|vastu-edit|furniture|furniture-words|furniture-catalogue|3d|compare-3d|account-save|model-path|estimate|share|pack|estimate-bands|site|multi-floor|beginner-phone)\.spec\.ts$/,
+  // BF-170: the beginner suite (plan-beginner-*.spec.ts) runs only in its own projects.
+  /plan-beginner-.*\.spec\.ts$/,
+];
 // BF-011: PLAN_STUDIO_SIMPLE_E2E=on also turns the Simple mode switch on, for plan-modes,
 // plan-home (BF-012), plan-conversation (BF-020), plan-requirements (BF-021) and plan-confirm
 // (BF-032) only, so the other plan specs keep running with it off.
-const planSimple = planStudio && process.env.PLAN_STUDIO_SIMPLE_E2E === 'on';
+// BF-170 (D-BF-1701): PLAN_BEGINNER_E2E=on also turns PLAN_STUDIO_SIMPLE on in the test server and
+// adds the projects plan-beginner-desktop, -tablet and -phone; without it the earlier plan specs
+// keep running against the PS-1 screens.
+const planBeginner = planStudio && process.env.PLAN_BEGINNER_E2E === 'on';
+const planSimple = planStudio && (process.env.PLAN_STUDIO_SIMPLE_E2E === 'on' || planBeginner);
 // BF-050: PLAN_GENERATOR_V2_E2E=on also turns generator v2 on in the test server (opt-in; the
 // option cards walk on one floor needs it until BF-046 makes v2 the default).
-const planV2 = planStudio && process.env.PLAN_GENERATOR_V2_E2E === 'on';
+// BF-170: the beginner suite also runs on generator v2, the engine its option cards are built on (the
+// page reads the `plan_generator_v2` web flag, so v2 is not on in the test server by default).
+const planV2 = planStudio && (process.env.PLAN_GENERATOR_V2_E2E === 'on' || planBeginner);
 // BF-090: generic furniture (PLAN_STUDIO_FURNITURE) is on whenever the plan specs run; it only
 // adds controls, so the other plan specs are unaffected. Off on staging while SD-28 is open.
 const planFurniture = planStudio;
 // BF-110: a second test server with PLAN_STUDIO_MODEL_PATH=on (port 3010), for plan-model-path
 // only, so every other spec keeps the switch off. The API answers are stubbed per test.
-const planModelPath = planSimple;
+const planModelPath = planStudio && process.env.PLAN_STUDIO_SIMPLE_E2E === 'on';
 
 /**
  * Web smoke (spec §21: Playwright for admin and the public web). Runs against a production
@@ -435,6 +444,27 @@ export default defineConfig({
             testMatch: /plan-beginner-phone\.spec\.ts$/,
             use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
           },
+          // BF-170: the beginner suite at 1440 by 900, 768 by 1024 (touch) and 390 by 844 (touch).
+          // BF-150's own phone walk (plan-beginner-phone.spec.ts) keeps its five projects above.
+          ...(planBeginner
+            ? (
+                [
+                  ['plan-beginner-desktop', devices['Desktop Chrome'], 1440, 900, false],
+                  ['plan-beginner-tablet', devices['Desktop Chrome'], 768, 1024, true],
+                  ['plan-beginner-phone', devices['Pixel 7'], 390, 844, true],
+                ] as const
+              ).map(([name, device, width, height, touch]) => ({
+                name,
+                testMatch: /plan-beginner-.*\.spec\.ts$/,
+                testIgnore: /plan-beginner-phone\.spec\.ts$/,
+                use: {
+                  ...device,
+                  viewport: { width, height },
+                  ...(touch ? { hasTouch: true } : {}),
+                  ...(name === 'plan-beginner-phone' ? { isMobile: true } : {}),
+                },
+              }))
+            : []),
           {
             name: 'plan-touch',
             testMatch: /plan-touch\.spec\.ts$/,
