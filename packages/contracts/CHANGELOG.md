@@ -1250,3 +1250,11 @@ at merge. No existing response shape changes (D-FO-06).
   `/plans/{id}/quotes...`) sit with the other plans routes, outside the document.
 - Errors `RATE_CARD_INVALID` (422), `RATE_CARD_STATE` (409), `PLAN_ESTIMATE_NO_CARD` (422),
   `PLAN_QUOTE_STATE` (409), `PLAN_QUOTE_LINKED` (409). Additive.
+
+
+## 0.102.0 (19 November 2026, EC-012 stage 3 editor polish; built as 0.99.0, took 0.102.0 at merge because BF-160, BF-140 and BF-131 took 0.99.0 to 0.101.0)
+
+- `feature-flags.ts`: `editor_2d` has its own switch, `features.editor_2d` (seed 048), and
+  `requires: ['design_canvas']` instead of following it. By the EC-003 rules it is on in `local`
+  and `staging`; in `production` and `test` the stored value decides (seeded off). Off, the phone
+  opens a room to look at, with no editing tools. No shape changes.

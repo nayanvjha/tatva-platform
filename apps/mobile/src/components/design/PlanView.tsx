@@ -28,6 +28,9 @@ import { Button } from '@/components/Button';
 import { DS, SERVICE_TAG } from './copy';
 import {
   FIT_VIEW,
+  HANDLE_HIT_PT,
+  handlePoint,
+  resizeFromHandle,
   PinchPanTracker,
   clearDims,
   hatchLines,
@@ -73,6 +76,7 @@ export function PlanView({
   selectedIds,
   onSelect,
   onMove,
+  onResize,
   interactive = true,
   maxHeight,
   dimensions = false,
@@ -86,6 +90,8 @@ export function PlanView({
   selectedIds?: readonly string[];
   onSelect?: (id: string | null) => void;
   onMove?: (id: string, x: number, y: number) => void;
+  /** EC-012 stage 3 (D-EC-1211): the selected piece's corner handle; no handle when absent. */
+  onResize?: (id: string, width_mm: number, depth_mm: number) => void;
   interactive?: boolean;
   maxHeight?: number;
   dimensions?: boolean;
@@ -103,10 +109,14 @@ export function PlanView({
   }, [track, view]);
   const [drag, setDrag] = useState<{
     id: string;
+    /** EC-012 stage 3: a drag of the corner handle resizes; any other drag moves. */
+    mode: 'move' | 'resize';
     dx: number;
     dy: number;
     x: number;
     y: number;
+    w: number;
+    d: number;
   } | null>(null);
   const W = scene.room.width.value_mm;
   const D = scene.room.depth.value_mm;
@@ -142,24 +152,52 @@ export function PlanView({
         onStartShouldSetResponder: () => true,
         onResponderGrant: (e: GestureResponderEvent) => {
           const { locationX, locationY } = e.nativeEvent;
+          const sel = scene.objects.find((x) => x.id === selectedId);
+          if (onResize && canDrag && sel && !sel.locked) {
+            const p = toMm(locationX, locationY);
+            const hp = handlePoint(sel);
+            const reach = HANDLE_HIT_PT / (k * track.current().s);
+            if (Math.hypot(p.x - hp.x, p.y - hp.y) <= reach) {
+              const { x_mm: x, y_mm: y, width_mm: w, depth_mm: d } = sel;
+              setDrag({ id: sel.id, mode: 'resize', dx: 0, dy: 0, x, y, w, d });
+              return;
+            }
+          }
           const o = hit(locationX, locationY);
           onSelect?.(o?.id ?? hitColumn(locationX, locationY)?.id ?? null);
           if (o && !o.locked && canDrag) {
             const p = toMm(locationX, locationY);
-            setDrag({ id: o.id, dx: o.x_mm - p.x, dy: o.y_mm - p.y, x: o.x_mm, y: o.y_mm });
+            setDrag({
+              id: o.id,
+              mode: 'move',
+              dx: o.x_mm - p.x,
+              dy: o.y_mm - p.y,
+              x: o.x_mm,
+              y: o.y_mm,
+              w: o.width_mm,
+              d: o.depth_mm,
+            });
           } else setDrag(null);
         },
         onResponderMove: (e: GestureResponderEvent) => {
           if (!drag) return;
           const p = toMm(e.nativeEvent.locationX, e.nativeEvent.locationY);
-          setDrag({ ...drag, x: p.x + drag.dx, y: p.y + drag.dy });
+          if (drag.mode === 'resize') {
+            const o = scene.objects.find((x) => x.id === drag.id);
+            if (!o) return;
+            const r = resizeFromHandle(o, p);
+            setDrag({ ...drag, w: r.width_mm, d: r.depth_mm });
+          } else setDrag({ ...drag, x: p.x + drag.dx, y: p.y + drag.dy });
         },
         onResponderRelease: () => {
           const d = drag;
           setDrag(null);
           if (!d) return;
           const o = scene.objects.find((x) => x.id === d.id);
-          if (o && Math.hypot(d.x - o.x_mm, d.y - o.y_mm) > 10) onMove?.(d.id, d.x, d.y);
+          if (!o) return;
+          if (d.mode === 'resize') {
+            if (d.w !== o.width_mm || d.d !== o.depth_mm) onResize?.(d.id, d.w, d.d);
+          } else if (Math.hypot(d.x - o.x_mm, d.y - o.y_mm) > 10) onMove?.(d.id, d.x, d.y);
         },
         // Keep a drag once it has started; otherwise let the screen's scroll take over.
         onResponderTerminationRequest: () => drag === null,
@@ -194,6 +232,17 @@ export function PlanView({
     ? [...roomSideDims(scene), ...(selectedObj ? clearDims(scene, selectedObj) : [])]
     : [];
   const chosen = new Set(selectedIds ?? (selectedId ? [selectedId] : []));
+  // EC-012 stage 3 (D-EC-1211): one selected, unlocked piece shows its corner handle.
+  const handleObj = onResize && canDrag && selectedObj && !selectedObj.locked ? selectedObj : null;
+  const handleAt = handleObj
+    ? toPx(
+        handlePoint(
+          drag?.id === handleObj.id
+            ? { ...handleObj, x_mm: drag.x, y_mm: drag.y, width_mm: drag.w, depth_mm: drag.d }
+            : handleObj,
+        ),
+      )
+    : null;
   function poly0(pts: readonly Point[]) {
     return pts
       .map((p) => {
@@ -296,7 +345,10 @@ export function PlanView({
                   />
                 ) : null}
                 {objects.map((o) => {
-                  const live = drag?.id === o.id ? { ...o, x_mm: drag.x, y_mm: drag.y } : o;
+                  const live =
+                    drag?.id === o.id
+                      ? { ...o, x_mm: drag.x, y_mm: drag.y, width_mm: drag.w, depth_mm: drag.d }
+                      : o;
                   const pts = footprint(live);
                   const sev = severityOf(report, o.id);
                   const selected = chosen.has(o.id);
@@ -343,6 +395,17 @@ export function PlanView({
                     </G>
                   );
                 })}
+                {handleAt ? (
+                  <Circle
+                    cx={handleAt.x}
+                    cy={handleAt.y}
+                    r={9 / view.s}
+                    fill={color.surfaceCard}
+                    stroke={color.actionPrimary}
+                    strokeWidth={2 / view.s}
+                    testID="resize-handle"
+                  />
+                ) : null}
                 {columns.map((c) => {
                   const r = columnRect(c);
                   return (

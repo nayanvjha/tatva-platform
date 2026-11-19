@@ -24,6 +24,7 @@ import { Text } from '@/components/Text';
 import { ApiError } from '@/lib/api';
 import { designApi } from '@/lib/design';
 import { useAssistantAvailable } from '@/lib/design-assistant';
+import { useFeatureSnapshot } from '@/lib/features';
 import { space } from '@/theme';
 import { DS, SERVICE_LABEL, saveErrorText } from './copy';
 import { Findings } from './Findings';
@@ -32,6 +33,7 @@ import { ExportSheet } from './ExportSheet';
 import { Inspector } from './Inspector';
 import { IsoView } from './IsoView';
 import { PlanView } from './PlanView';
+import { RoomFinishes } from './RoomFinishes';
 import { StructureAdd, StructureInspector } from './Structure';
 
 /** The six ways to line up two or more pieces (D-TB-64), in the order shown. */
@@ -93,6 +95,10 @@ export function DesignEditor({
   const [savedScene, setSavedScene] = useState<DesignSceneV2>(opened);
   // TB-9 (D-TB-82): "Talk it through" only when the assistant answers 200 for this project.
   const assistant = useAssistantAvailable(project.id);
+  // EC-012 stage 3 (D-EC-1214): `editor_2d` off opens the room to look at only. A server that does
+  // not answer for the switch (older, or offline) leaves editing as it was.
+  const features = useFeatureSnapshot();
+  const editable = features.editor_2d?.state !== 'off';
   const scene = history.present;
   const report = useMemo(() => validateScene(scene), [scene]);
   const object = multi ? null : (scene.objects.find((o) => o.id === selected) ?? null);
@@ -113,6 +119,7 @@ export function DesignEditor({
 
   /** Runs one command through the history; false (with a banner) when the engine refuses it. */
   const exec = (cmd: DesignCommand): boolean => {
+    if (!editable) return false;
     try {
       setHistory(run(latest.current, cmd));
       setMessage(null);
@@ -150,6 +157,11 @@ export function DesignEditor({
     if (!o) return;
     const s = snapPosition(scene, o, x, y);
     exec({ type: 'move', id, ...s });
+  };
+
+  /** EC-012 stage 3 (D-EC-1211): the corner handle's new size, as one undo step. */
+  const onResize = (id: string, width_mm: number, depth_mm: number) => {
+    exec({ type: 'resize', id, width_mm, depth_mm });
   };
 
   const save = async () => {
@@ -191,36 +203,39 @@ export function DesignEditor({
     <PushedScreen
       title={project.title}
       footer={
-        <View style={styles.footer}>
-          <Button
-            label={DS.undo}
-            variant="secondary"
-            size="md"
-            fullWidth={false}
-            disabled={!history.past.length}
-            onPress={() => setHistory(undo(latest.current))}
-          />
-          <Button
-            label={DS.redo}
-            variant="secondary"
-            size="md"
-            fullWidth={false}
-            disabled={!history.future.length}
-            onPress={() => setHistory(redo(latest.current))}
-          />
-          <View style={styles.flex}>
+        editable ? (
+          <View style={styles.footer}>
             <Button
-              label={DS.save}
+              label={DS.undo}
+              variant="secondary"
               size="md"
-              loading={saving}
-              loadingLabel="Saving"
-              disabled={!dirty}
-              onPress={() => void save()}
+              fullWidth={false}
+              disabled={!history.past.length}
+              onPress={() => setHistory(undo(latest.current))}
             />
+            <Button
+              label={DS.redo}
+              variant="secondary"
+              size="md"
+              fullWidth={false}
+              disabled={!history.future.length}
+              onPress={() => setHistory(redo(latest.current))}
+            />
+            <View style={styles.flex}>
+              <Button
+                label={DS.save}
+                size="md"
+                loading={saving}
+                loadingLabel="Saving"
+                disabled={!dirty}
+                onPress={() => void save()}
+              />
+            </View>
           </View>
-        </View>
+        ) : undefined
       }
     >
+      {editable ? null : <Banner tone="info" title={DS.viewOnly} />}
       {message ? <Banner tone={message.tone} title={message.text} /> : null}
       <ExportSheet
         projectId={project.id}
@@ -240,8 +255,10 @@ export function DesignEditor({
         <View style={styles.group}>
           <View style={styles.tools}>
             <FilterChip label={DS.dimensions} selected={dims} onPress={() => setDims((d) => !d)} />
-            <FilterChip label={DS.selectSeveral} selected={multi} onPress={toggleMulti} />
-            {assistant ? (
+            {editable ? (
+              <FilterChip label={DS.selectSeveral} selected={multi} onPress={toggleMulti} />
+            ) : null}
+            {assistant && editable ? (
               <FilterChip
                 label={DS.talkItThrough}
                 selected={false}
@@ -263,12 +280,13 @@ export function DesignEditor({
             selectedIds={multi ? picks : undefined}
             onSelect={choose}
             onMove={onMove}
-            canDrag={!multi}
+            onResize={onResize}
+            canDrag={!multi && editable}
             dimensions={dims}
             zoomable
           />
           <Text variant="caption" tone="tertiary">
-            {multi ? DS.selectSeveralHint : DS.zoomHint}
+            {multi ? DS.selectSeveralHint : object && editable ? DS.zoomHintResize : DS.zoomHint}
           </Text>
         </View>
       ) : (
@@ -365,7 +383,7 @@ export function DesignEditor({
         </View>
       ) : null}
 
-      {object?.group_id ? (
+      {object?.group_id && editable ? (
         <View style={styles.tools} testID="group-note">
           <Text variant="caption" tone="tertiary">
             {DS.inGroup}
@@ -380,8 +398,8 @@ export function DesignEditor({
           />
         </View>
       ) : null}
-      {object ? <Inspector object={object} onCommand={exec} /> : null}
-      {fixture ? (
+      {object && editable ? <Inspector object={object} onCommand={exec} /> : null}
+      {fixture && editable ? (
         <StructureInspector
           scene={scene}
           id={fixture.id}
@@ -401,94 +419,101 @@ export function DesignEditor({
         onRemoveOverride={(ruleId) => exec({ type: 'remove_rule_override', rule_id: ruleId })}
       />
 
-      <Divider />
-      <View style={styles.group}>
-        <Text variant="label">{DS.ceiling}</Text>
-        <View style={styles.chips}>
-          {CEILINGS.map((c) => (
-            <FilterChip
-              key={c.key}
-              single
-              label={c.label}
-              selected={scene.ceiling.style === c.key}
-              onPress={() =>
-                exec({
-                  type: 'set_ceiling',
-                  ceiling:
-                    c.key === 'none'
-                      ? { style: 'none', drop_mm: 0, band_mm: 0, corner_radius_mm: 0 }
-                      : {
-                          style: c.key,
-                          drop_mm: scene.ceiling.drop_mm || 150,
-                          band_mm: scene.ceiling.band_mm || 600,
-                          corner_radius_mm: c.key === 'rounded_corners' ? 300 : 0,
-                          material_id: 'gypsum-white',
-                        },
-                })
-              }
-            />
-          ))}
-        </View>
-        {scene.ceiling.style !== 'none' ? (
-          <Text variant="caption" tone="tertiary">
-            Drop {scene.ceiling.drop_mm} mm, band {scene.ceiling.band_mm} mm. Finished height{' '}
-            {scene.room.ceiling_height.value_mm - scene.ceiling.drop_mm} mm. These starting values
-            are yours to change with a professional.
-          </Text>
-        ) : null}
-        {scene.ceiling.style !== 'none' ? (
-          <View style={styles.chips}>
-            {[100, 150, 200, 300].map((d) => (
-              <FilterChip
-                key={d}
-                single
-                label={`${d} mm drop`}
-                selected={scene.ceiling.drop_mm === d}
-                onPress={() => exec({ type: 'set_ceiling', ceiling: { drop_mm: d } })}
-              />
-            ))}
+      {editable ? (
+        <>
+          <Divider />
+          <RoomFinishes scene={scene} onCommand={exec} />
+
+          <Divider />
+          <View style={styles.group}>
+            <Text variant="label">{DS.ceiling}</Text>
+            <View style={styles.chips}>
+              {CEILINGS.map((c) => (
+                <FilterChip
+                  key={c.key}
+                  single
+                  label={c.label}
+                  selected={scene.ceiling.style === c.key}
+                  onPress={() =>
+                    exec({
+                      type: 'set_ceiling',
+                      ceiling:
+                        c.key === 'none'
+                          ? { style: 'none', drop_mm: 0, band_mm: 0, corner_radius_mm: 0 }
+                          : {
+                              style: c.key,
+                              drop_mm: scene.ceiling.drop_mm || 150,
+                              band_mm: scene.ceiling.band_mm || 600,
+                              corner_radius_mm: c.key === 'rounded_corners' ? 300 : 0,
+                              material_id: 'gypsum-white',
+                            },
+                    })
+                  }
+                />
+              ))}
+            </View>
+            {scene.ceiling.style !== 'none' ? (
+              <Text variant="caption" tone="tertiary">
+                Drop {scene.ceiling.drop_mm} mm, band {scene.ceiling.band_mm} mm. Finished height{' '}
+                {scene.room.ceiling_height.value_mm - scene.ceiling.drop_mm} mm. These starting
+                values are yours to change with a professional.
+              </Text>
+            ) : null}
+            {scene.ceiling.style !== 'none' ? (
+              <View style={styles.chips}>
+                {[100, 150, 200, 300].map((d) => (
+                  <FilterChip
+                    key={d}
+                    single
+                    label={`${d} mm drop`}
+                    selected={scene.ceiling.drop_mm === d}
+                    onPress={() => exec({ type: 'set_ceiling', ceiling: { drop_mm: d } })}
+                  />
+                ))}
+              </View>
+            ) : null}
           </View>
-        ) : null}
-      </View>
 
-      <Divider />
-      <BenchSizer
-        projectId={project.id}
-        dirty={dirty}
-        onPlace={(obj) => {
-          const id = scene.objects.some((o) => o.id === obj.id)
-            ? `${obj.id}-${scene.objects.length + 1}`
-            : obj.id;
-          exec({ type: 'place', object: { ...obj, id } });
-          setSelected(id);
-        }}
-      />
+          <Divider />
+          <BenchSizer
+            projectId={project.id}
+            dirty={dirty}
+            onPlace={(obj) => {
+              const id = scene.objects.some((o) => o.id === obj.id)
+                ? `${obj.id}-${scene.objects.length + 1}`
+                : obj.id;
+              exec({ type: 'place', object: { ...obj, id } });
+              setSelected(id);
+            }}
+          />
 
-      <Divider />
-      <StructureAdd
-        scene={scene}
-        onCommand={exec}
-        onAdded={(id) => {
-          setMulti(false);
-          setPicks([]);
-          setSelected(id);
-        }}
-      />
+          <Divider />
+          <StructureAdd
+            scene={scene}
+            onCommand={exec}
+            onAdded={(id) => {
+              setMulti(false);
+              setPicks([]);
+              setSelected(id);
+            }}
+          />
 
-      <Divider />
-      <View style={styles.group}>
-        <Text variant="label">{DS.addPiece}</Text>
-        <View style={styles.chips}>
-          {addable.map((i) => (
-            <FilterChip
-              key={i.id}
-              label={i.label}
-              selected={false}
-              onPress={() => exec({ type: 'add_item', catalog_id: i.id })}
-            />
-          ))}
-        </View>
-      </View>
+          <Divider />
+          <View style={styles.group}>
+            <Text variant="label">{DS.addPiece}</Text>
+            <View style={styles.chips}>
+              {addable.map((i) => (
+                <FilterChip
+                  key={i.id}
+                  label={i.label}
+                  selected={false}
+                  onPress={() => exec({ type: 'add_item', catalog_id: i.id })}
+                />
+              ))}
+            </View>
+          </View>
+        </>
+      ) : null}
     </PushedScreen>
   );
 }

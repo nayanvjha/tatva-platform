@@ -75,8 +75,9 @@ describe('feature flag registry (EC-003)', () => {
         expect(owners.get(backingPath(b)), backingPath(b)).toBeUndefined();
         owners.set(backingPath(b), f.id);
       }
-    // The 17 features.* switches 001 found and the 12 AI capabilities all have an owner.
-    expect([...owners.keys()].filter((k) => k.startsWith('features.')).length).toBe(17);
+    // The 17 features.* switches 001 found, EC-012 stage 3's `features.editor_2d` and the 12 AI
+    // capabilities all have an owner.
+    expect([...owners.keys()].filter((k) => k.startsWith('features.')).length).toBe(18);
     expect([...owners.keys()].filter((k) => k.startsWith('ai.capabilities')).length).toBe(12);
   });
 
@@ -144,6 +145,28 @@ describe('feature flag registry (EC-003)', () => {
       'design_assistant',
     ] as const)
       expect({ id, on: off[id].on }).toEqual({ id, on: false });
+  });
+
+  it('EC-012 stage 3: the 2D editor has its own switch and needs the room designer', () => {
+    expect(resolveFeatureFlags(input()).editor_2d).toMatchObject({
+      on: true,
+      source: 'environment',
+    });
+    const both = new Map([
+      ['features.design_studio#enabled', true],
+      ['features.editor_2d#enabled', true],
+    ]);
+    expect(resolveFeatureFlags(input({ appEnv: 'production', stored: both })).editor_2d.on).toBe(
+      true,
+    );
+    const editorOff = new Map([['features.design_studio#enabled', true]]);
+    expect(
+      resolveFeatureFlags(input({ appEnv: 'production', stored: editorOff })).editor_2d.on,
+    ).toBe(false);
+    const canvasOff = new Map([['features.editor_2d#enabled', true]]);
+    expect(
+      resolveFeatureFlags(input({ appEnv: 'production', stored: canvasOff })).editor_2d,
+    ).toMatchObject({ on: false, source: 'requires' });
   });
 
   it('an override cannot switch on a feature that is not built', () => {

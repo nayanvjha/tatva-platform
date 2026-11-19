@@ -165,7 +165,8 @@ describe('seeds', () => {
     // key) and `limits.plan_comments` (seed 046, DS-060). BF-131 adds `features.plan_estimates`,
     // `features.plan_estimates_display`, `features.plan_quotes` and `limits.plan_quotes` (seed 047,
     // DS-058); its `limits.rate` key merges into an existing key.
-    expect(settingsCount?.n).toBe(93);
+    // EC-012 stage 3 adds `features.editor_2d` (seed 048).
+    expect(settingsCount?.n).toBe(94);
     expect(noticeCount?.n).toBe(3);
     const [categories] = await temp.sql<{ active: number; total: number }[]>`
       SELECT count(*) FILTER (WHERE status = 'active')::int AS active, count(*)::int AS total FROM categories`;

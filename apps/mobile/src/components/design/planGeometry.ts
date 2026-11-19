@@ -254,3 +254,38 @@ function clear(id: string, a: Point, b: Point, normal: Point): DimLine {
 
 /** "1,200 mm" in the Indian grouping the app uses. */
 export const mmLabel = (mm: number) => `${mm.toLocaleString('en-IN')} mm`;
+
+// ---------------------------------------------------------------------------------------------
+// EC-012 stage 3 (D-EC-1211): the resize handle
+// ---------------------------------------------------------------------------------------------
+
+/** The smallest size the handle gives a piece, and the step it snaps to (millimetres). */
+export const HANDLE_MIN_MM = 100;
+export const HANDLE_SNAP_MM = 10;
+/** How close (screen points) a touch must be to the handle to take it. */
+export const HANDLE_HIT_PT = 22;
+
+type Box = Pick<SceneObject, 'x_mm' | 'y_mm' | 'rotation_deg' | 'width_mm' | 'depth_mm'>;
+
+/** Where the handle sits: the piece's front-right corner, wherever it is turned. */
+export function handlePoint(o: Box): Point {
+  return footprint(o)[2]!;
+}
+
+/**
+ * The size a drag of the handle to `p` gives, keeping the piece's centre where it is (so a turned
+ * piece grows evenly on both sides). Snapped to 10 mm, never under 100 mm, never over 20,000 mm.
+ */
+export function resizeFromHandle(o: Box, p: Point): { width_mm: number; depth_mm: number } {
+  const r = (-o.rotation_deg * Math.PI) / 180;
+  const dx = p.x - o.x_mm;
+  const dy = p.y - o.y_mm;
+  const lx = dx * Math.cos(r) - dy * Math.sin(r);
+  const ly = dx * Math.sin(r) + dy * Math.cos(r);
+  const fit = (half: number) =>
+    Math.min(
+      20_000,
+      Math.max(HANDLE_MIN_MM, Math.round((2 * Math.abs(half)) / HANDLE_SNAP_MM) * HANDLE_SNAP_MM),
+    );
+  return { width_mm: fit(lx), depth_mm: fit(ly) };
+}
