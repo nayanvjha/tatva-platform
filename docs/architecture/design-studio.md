@@ -953,6 +953,23 @@ SD-01 was decided as B and SD-27 as A, with an addendum of 16 Nov 2026 that open
 - **Conversation sheet.** "Ask about this plan" is a React Native `Modal` with a message list and a composer above the keyboard. `answerPlanQuestion` (`apps/mobile/src/lib/plan-conversation.ts`) runs the engine's rule-based readers in the app on the plan in memory: explain a room, how big a room is, why something is marked, and Vastu from the rule table, each with its exact honesty label (a copy of the web's `HONESTY_LABELS`, tested word for word against it). A change request gets "Changes can be made on a laptop or tablet for now." and nothing else (D-BF-1511). It never calls `/plans/:id/assistant/turn`, `/plans/interpret` or the proposal pipeline. Events `plan_app_viewer_opened` and `plan_app_question_asked` carry ids and enums only (D-BF-1515).
 - **No native change.** Only `react-native-svg` and `react-native-gesture-handler`, already installed, so the screens can ship as an app update when the founder asks. Decisions D-BF-1510 to D-BF-1519 and D-DS-352 to D-DS-355.
 
+## 2.8zd Beginner test suite (BF-170)
+
+**One command runs the whole beginner experience in a real browser.** Seven Playwright specs, `apps/web/e2e/plan-beginner-{journey,edits,cannot-fit,language,vastu,modes,honesty}.spec.ts`, with shared steps in `plan-beginner-helpers.ts`, run in the projects `plan-beginner-desktop` (1440 by 900), `plan-beginner-tablet` (768 by 1024, touch) and `plan-beginner-phone` (390 by 844, touch). Run after `pnpm --filter @tatva/web build`:
+
+```
+pnpm --filter @tatva/web e2e:beginner
+# the same as
+PLAN_STUDIO_E2E=on PLAN_BEGINNER_E2E=on pnpm --filter @tatva/web exec playwright test \
+  --project=plan-beginner-desktop --project=plan-beginner-tablet --project=plan-beginner-phone
+```
+
+- **Switches** (D-BF-1701). `PLAN_BEGINNER_E2E=on` turns `PLAN_STUDIO_SIMPLE` and `PLAN_GENERATOR_V2` on in the test server; the earlier plan specs keep their own switches. BF-150's phone walk keeps its five projects (D-BF-1704).
+- **Every step** runs axe-core (no serious or critical finding), checks nothing scrolls sideways and runs the "no AI word" check: page text plus every `aria-label`, `title`, `alt` and `placeholder`, minus exactly the `HONESTY_LABELS` strings, must not match `/\bAI\b/i` (D-BF-1700). Each journey asserts no request to `/plans/brief/read` or `/assistant/turn`.
+- **CI** (D-BF-1702). Job `web-e2e` runs the suite after the default smoke run and uploads the report on failure.
+- **Known defects** (D-BF-1709) are repair prompts BF-170-R1 to R6; R1 and R4 are `test.fixme` tests that will pass when fixed.
+- The usability record template is `records/USABILITY-TEMPLATE.md`; the founder walk is `records/BF-170/founder-walk.md`.
+
 ## 2.8 Switches
 
 | Switch | Where | Default |

@@ -78,6 +78,9 @@ export function wallSides(an: PlanAnalysis, wallId: string): (string | null)[] {
   return wallSidesMap(an).get(wallId) ?? [];
 }
 
+/** How a wall's estimated length is spoken in its accessible name. */
+export const ESTIMATE_SPOKEN = "Tatva's guess, please check";
+
 /** "Wall, 3,600 mm, outside wall, entered by you, between Kitchen and outside". */
 export function wallLabel(
   plan: PlanScene,
@@ -98,7 +101,14 @@ export function wallLabel(
         : w.kind === 'partition'
           ? 'partition'
           : 'glass wall';
-  return `Wall, ${len(g.length_mm, units)}, ${kind}, ${SOURCE_LABEL[w.length.source].toLowerCase()}${sidesPhrase(plan, sides ? (sides.get(wallId) ?? []) : wallSides(an, wallId))}`;
+  // BF-170 (D-BF-1703): a length the layout rules or the plan reader estimated is spoken as
+  // "Tatva's guess, please check" (the BF-160 pack's words), never "ai estimate": the rule path
+  // never says "AI" outside an honesty label.
+  const source =
+    w.length.source === 'ai_estimate'
+      ? ESTIMATE_SPOKEN
+      : SOURCE_LABEL[w.length.source].toLowerCase();
+  return `Wall, ${len(g.length_mm, units)}, ${kind}, ${source}${sidesPhrase(plan, sides ? (sides.get(wallId) ?? []) : wallSides(an, wallId))}`;
 }
 
 /** "Door, 900 mm, between Kitchen and Living". */

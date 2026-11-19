@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "lint": "node ../../scripts/lint-tokens.mjs src && eslint .",
     "test": "vitest run",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "e2e:beginner": "PLAN_STUDIO_E2E=on PLAN_BEGINNER_E2E=on playwright test --project=plan-beginner-desktop --project=plan-beginner-tablet --project=plan-beginner-phone"
   },
   "dependencies": {
     "@fontsource/noto-sans-devanagari": "5.2.8",
