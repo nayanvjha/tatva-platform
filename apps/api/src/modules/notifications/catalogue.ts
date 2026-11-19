@@ -254,4 +254,65 @@ export const NTF = {
     body: null,
     deepLink: `/studio/plan/${planId}?thread=${threadId}`,
   }),
+  /**
+   * BF-141 running DS-054 and DS-055 (PROPOSED copy, D-DS rows): review, site visit and approval,
+   * group `messages`. In-app only. First names only: never a plan title, a phone number, a
+   * registration number or a comment. Professionals open their web workspace; owners open the plan.
+   */
+  planReviewRequested: (ownerFirstName: string, reviewId: string): InAppCopy => ({
+    code: 'NTF-79',
+    group: 'messages',
+    priority: 'normal',
+    title: `${ownerFirstName} asked you to review a plan`,
+    body: 'Open the Tatva Plan Studio on the web to see it.',
+    deepLink: `/studio/plan/review/${reviewId}`,
+  }),
+  planReviewSubmitted: (reviewerFirstName: string, planId: string): InAppCopy => ({
+    code: 'NTF-80',
+    group: 'messages',
+    priority: 'normal',
+    title: `${reviewerFirstName} reviewed your plan`,
+    body: null,
+    deepLink: `/studio/plan/${planId}`,
+  }),
+  planReviewWithdrawn: (ownerFirstName: string): InAppCopy => ({
+    code: 'NTF-81',
+    group: 'messages',
+    priority: 'normal',
+    title: `${ownerFirstName} withdrew a review request`,
+    body: null,
+    deepLink: null,
+  }),
+  planSiteVisitRequested: (ownerFirstName: string, visitId: string): InAppCopy => ({
+    code: 'NTF-82',
+    group: 'messages',
+    priority: 'normal',
+    title: `${ownerFirstName} asked you to measure a home on site`,
+    body: 'Open the Tatva app to record the visit.',
+    deepLink: `/plans/visit/${visitId}`,
+  }),
+  planSiteVisitSubmitted: (visitorFirstName: string, planId: string): InAppCopy => ({
+    code: 'NTF-83',
+    group: 'messages',
+    priority: 'normal',
+    title: `${visitorFirstName} sent the site measurements for your plan`,
+    body: null,
+    deepLink: `/studio/plan/${planId}`,
+  }),
+  planApprovalWaiting: (firstName: string, deepLink: string): InAppCopy => ({
+    code: 'NTF-84',
+    group: 'messages',
+    priority: 'normal',
+    title: `${firstName} approved a plan version and is waiting for you`,
+    body: null,
+    deepLink,
+  }),
+  planApprovalComplete: (deepLink: string): InAppCopy => ({
+    code: 'NTF-85',
+    group: 'messages',
+    priority: 'normal',
+    title: 'Both of you approved the plan version',
+    body: null,
+    deepLink,
+  }),
 };

@@ -1,6 +1,10 @@
 import {
   CatalogueImportLimitsSetting,
   PlanCommentLimitsSetting,
+  PlanReviewLimitsSetting,
+  PlanSiteVisitLimitsSetting,
+  ReviewEligibilitySetting,
+  SiteVisitEligibilitySetting,
   PlanShareLimitsSetting,
   PlanQuoteLimitsSetting,
   PlanLimitsSetting,
@@ -174,6 +178,23 @@ export const SETTING = {
   planQuotes: { key: 'features.plan_quotes', schema: FeatureSwitchSetting },
   /** DS-058 (seed 047, PROPOSED): quotes in one compare, live links per plan. */
   planQuoteLimits: { key: 'limits.plan_quotes', schema: PlanQuoteLimitsSetting },
+  /** BF-141 / DS-054 (seed 048): professional review; off until counsel reads the wording. */
+  planReview: { key: 'features.plan_review', schema: FeatureSwitchSetting },
+  /** BF-141 / DS-054 (seed 048, SD-09 option C): who may review. */
+  planReviewEligibility: { key: 'plan_review.eligibility', schema: ReviewEligibilitySetting },
+  /** BF-141 / DS-054 (seed 048, PROPOSED): requests, comments and expiry. */
+  planReviewLimits: { key: 'limits.plan_review', schema: PlanReviewLimitsSetting },
+  /** BF-141 / DS-055 (seed 049): site visits; off until counsel reads the wording. */
+  planSiteVisit: { key: 'features.plan_site_visit', schema: FeatureSwitchSetting },
+  /** BF-141 / DS-055 (seed 049, SD-11 option B): execution approval; off until counsel reads it. */
+  planExecutionApproval: { key: 'features.plan_execution_approval', schema: FeatureSwitchSetting },
+  /** BF-141 / DS-055 (seed 049, SD-10 option A): who may record a site visit. */
+  planSiteVisitEligibility: {
+    key: 'plan_site_visit.eligibility',
+    schema: SiteVisitEligibilitySetting,
+  },
+  /** BF-141 / DS-055 (seed 049, PROPOSED): tolerance, photos per wall, expiry. */
+  planSiteVisitLimits: { key: 'limits.plan_site_visit', schema: PlanSiteVisitLimitsSetting },
   /** DS-019 (seed 033): generator v2 by default when no engine is asked for; off (v1). */
   planGeneratorV2: { key: 'features.plan_generator_v2', schema: FeatureSwitchSetting },
   /** DS-063 drawing sheets switch, signed URL life and sweep age (seed 036, D-DS-253). */

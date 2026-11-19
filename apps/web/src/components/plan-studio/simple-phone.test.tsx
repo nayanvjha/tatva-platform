@@ -183,6 +183,8 @@ describe('the simple workspace on a phone (BF-062)', () => {
       'Read my plan as a list',
       'Rename',
       'Download my project',
+      // BF-141 (D-BF-1414): the check report.
+      'Check report',
       'What will it take to build?',
       'Start a new design',
       'Advanced editing',

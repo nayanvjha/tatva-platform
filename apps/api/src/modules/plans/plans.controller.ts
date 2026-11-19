@@ -17,6 +17,8 @@ import {
   CreatePlanSheets,
   GeneratePlanRequest,
   PlanBoqQuery,
+  PlanReportQuery,
+  type PlanValidationReport,
   PlanAssistantTurnRequest,
   type PlanAssistantTurnResult,
   PlanExplainRequest,
@@ -195,6 +197,17 @@ export class PlansController {
     @Query(new ZodPipe(PlanBoqQuery)) query: PlanBoqQuery,
   ): Promise<PlanBoq> {
     return (await this.plans.boq(actor, id, query)).boq;
+  }
+
+  /** DS-053 (BF-141): the validation report of the current version (or `?version=n`). */
+  @Get(':id/report')
+  @Access(READ)
+  report(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Query(new ZodPipe(PlanReportQuery)) query: PlanReportQuery,
+  ): Promise<PlanValidationReport> {
+    return this.plans.report(actor, id, query);
   }
 
   /** DS-056: the same as CSV, as a download (`units` picks metric or imperial). */

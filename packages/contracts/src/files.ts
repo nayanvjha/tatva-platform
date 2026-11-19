@@ -33,6 +33,9 @@ export const FilePurpose = z.enum([
   'library_asset',
   // DS-063 (0043, D-DS-252): plan drawing sheets made by J-39, server-only, deleted after delivery.
   'plan_export',
+  // BF-141 / DS-055 (0058): a photo of a wall taken on a site visit; private, read by the plan's
+  // owner and the visitor only, location data removed by J-12 (`exif_stripped`).
+  'site_photo',
 ]);
 export type FilePurpose = z.infer<typeof FilePurpose>;
 

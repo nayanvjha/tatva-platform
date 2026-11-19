@@ -13,7 +13,7 @@ import {
   readEdit,
 } from './interpret-edit';
 import { emptyEditMemory, markApplied, rememberTurn } from './memory';
-import { REFUSAL_MESSAGES } from './refusals';
+import { PLAN_APPROVAL_REFUSAL, REFUSAL_MESSAGES } from './refusals';
 
 /**
  * BF-072 section 15: every pattern of section 7 items 3 and 6 with its result, a missing number
@@ -336,7 +336,8 @@ describe('interpretEdit: refusals, why, not understood', () => {
       kind: 'refusal',
       reader: 'rule',
       reason,
-      message: REFUSAL_MESSAGES[reason],
+      // BF-141 item 9: asked whether the plan is approved, the reader names who can approve it.
+      message: text === 'is this approved' ? PLAN_APPROVAL_REFUSAL : REFUSAL_MESSAGES[reason],
     });
   });
 

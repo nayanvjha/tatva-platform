@@ -143,6 +143,9 @@ export function SimpleWorkspace({
   onNewDesign,
   extraMenuEntries = [],
   onShare,
+  checksBefore,
+  reviewNotes,
+  onChecksOpen,
   selectedLabel = null,
   before,
   notices,
@@ -235,6 +238,12 @@ export function SimpleWorkspace({
   extraMenuEntries?: readonly ProjectMenuEntry[];
   /** BF-140: "Share" in the top bar (and the phone menu) when sharing works here. */
   onShare?: () => void;
+  /** BF-141: the professional review line, shown at the top of the checks. */
+  checksBefore?: ReactNode;
+  /** BF-141: reviewer comments by finding key, inside the matching cards. */
+  reviewNotes?: ReadonlyMap<string, string[]>;
+  /** BF-141: the checks opened (the review line reads the latest state). */
+  onChecksOpen?: () => void;
   /** Live regions and skip links, before the top bar. */
   before?: ReactNode;
   /** Storage notices, under the top bar. */
@@ -592,7 +601,13 @@ export function SimpleWorkspace({
         <main className={`${styles.canvasWrap} ${styles.wsPlan}`} aria-label={WS_COPY['plan.aria']}>
           {/* The pill comes first, so the Tab order is top bar, pill, plan, conversation. */}
           <div className={styles.hud}>
-            <ChecksPill view={checks} onOpen={() => setChecksOpen(true)} />
+            <ChecksPill
+              view={checks}
+              onOpen={() => {
+                onChecksOpen?.();
+                setChecksOpen(true);
+              }}
+            />
             {/* BF-100 (section 7 item 12): under the pill, above the plan (a phone too: a floating
                 button at the bottom could sit over the pill when the plan is short). */}
             {view2d ? see3d : null}
@@ -705,6 +720,8 @@ export function SimpleWorkspace({
         <ChecksList
           view={checks}
           names={elementNames}
+          before={checksBefore}
+          {...(reviewNotes ? { reviewNotes } : {})}
           onShowOnPlan={(ids, levelId) => {
             setChecksOpen(false);
             // On a phone the sheet drops to peek height first, so the plan shows.

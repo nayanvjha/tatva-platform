@@ -236,6 +236,26 @@ export const ERROR_STATUS = {
   PLAN_ESTIMATE_NO_CARD: 422,
   PLAN_QUOTE_STATE: 409,
   PLAN_QUOTE_LINKED: 409,
+  // BF-141 running DS-054 and DS-055: a reviewer or visitor the policy does not allow, a second
+  // open request, a move the current state does not allow (`details.status`), an expired request,
+  // a request limit, a comment anchor that is not on the version, a stale visit version, a bad
+  // measurement (`details.reason`), approval before "Site verified", after completion, or by the
+  // same person twice.
+  PLAN_REVIEW_NOT_ELIGIBLE: 422,
+  PLAN_REVIEW_DUPLICATE: 409,
+  PLAN_REVIEW_STATE: 409,
+  PLAN_REVIEW_EXPIRED: 410,
+  PLAN_REVIEW_LIMIT_REACHED: 429,
+  PLAN_REVIEW_ANCHOR_INVALID: 422,
+  PLAN_SITE_NOT_ELIGIBLE: 422,
+  PLAN_SITE_DUPLICATE: 409,
+  PLAN_SITE_STATE: 409,
+  PLAN_SITE_EXPIRED: 410,
+  PLAN_SITE_VERSION_STALE: 409,
+  PLAN_SITE_MEASUREMENT_INVALID: 422,
+  PLAN_APPROVAL_NOT_READY: 409,
+  PLAN_APPROVAL_LOCKED: 409,
+  PLAN_APPROVAL_SAME_PERSON: 409,
 } as const;
 
 export type ErrorCode = keyof typeof ERROR_STATUS;

@@ -1,6 +1,6 @@
 # Plan rules catalogue
 
-Generated from `PLAN_RULE_CATALOGUE` in `packages/design/src/plan/rule-catalogue.ts` (DS-046, D-DS-270; DS-052 water and air rules added after its merge), rules version `plan-rules-2026.11-v1`. It is the single source of citations for "Why?" answers: an explanation cites only these ids, and the source shown beside it is the one here (for site screening, the rule row named on the finding the server recomputed). Sources are imported from the engine tables (`rules.ts`, `india`, `stairs.ts`), never retyped; a test holds them equal.
+Generated from `PLAN_RULE_CATALOGUE` in `packages/design/src/plan/rule-catalogue.ts` (DS-046, D-DS-270; DS-052 water and air rules added after its merge), rules version `plan-rules-2026.11-v2`. It is the single source of citations for "Why?" answers: an explanation cites only these ids, and the source shown beside it is the one here (for site screening, the rule row named on the finding the server recomputed). Sources are imported from the engine tables (`rules.ts`, `india`, `stairs.ts`), never retyped; a test holds them equal.
 
 Verified means the source string records a check in its primary source (regulation basis only). Geometry checks have no source. Vastu items are preferences, not rules. Regulation items are flagged for professional review, never certified; nothing here is structural, legal or approval advice.
 
@@ -64,6 +64,10 @@ Regenerate after a rule change: `node -e "console.log(require('./packages/design
 | PL-FURN-02 | A piece goes through a wall | check | geometric | None | No |
 | PL-FURN-03 | A piece blocks a door | check | geometric | None | No |
 | PL-FURN-04 | Not enough walking space | check | assumption | TATVA-DOCS/24-AI-DESIGN-INTELLIGENCE/research/06 BED-01: 600 proposed, 750 preferred; Neufert and Panero not yet read (unverified); TATVA-DOCS/24-AI-DESIGN-INTELLIGENCE/research/06 BED-02: 600 proposed (unverified); TATVA-DOCS/24-AI-DESIGN-INTELLIGENCE/research/06 WRD-01: about 900 from the carcass face, leaf swing included (unverified); TATVA-DOCS/24-AI-DESIGN-INTELLIGENCE/research/06 WRD-02: drawer extension plus 450 standing zone (unverified); extension taken as the carcass depth; TATVA-DOCS/24-AI-DESIGN-INTELLIGENCE/research/06 WRD-03: 600 proposed (unverified); TATVA-DOCS/24-AI-DESIGN-INTELLIGENCE/research/06 LIV-01: 400 to 450 proposed (unverified); TATVA-DOCS/24-AI-DESIGN-INTELLIGENCE/04 §6.3 and §6.5: H5 path width, example parameter 750 (the one that applies is named on the finding) | No |
+| PL-CIRC-01 | Passage narrower than the walking width | check | assumption | Tatva assumption, REVIEW: passage clear width (india.ts PASSAGE_MM, from the 27/01 H5 path example of 750 mm plus walls) | No |
+| PL-ACC-01 | Door narrower than a step-free door | check | assumption | Tatva assumption, REVIEW: 900 mm clear door width; to be checked against the Harmonised Guidelines and Standards for Universal Accessibility in India 2021 (Ministry of Housing and Urban Affairs), candidate source not yet read by Tatva | No |
+| PL-ACC-02 | No clear turning circle | check | assumption | Tatva assumption, REVIEW: 1,500 mm turning circle for a wheelchair; to be checked against the Harmonised Guidelines and Standards for Universal Accessibility in India 2021 (Ministry of Housing and Urban Affairs), candidate source not yet read by Tatva | No |
+| PL-CHECK-ERR | A check could not run | check | geometric | None | No |
 | PL-GEN-ROOMS | Generated room sizes | generator | assumption | Tatva assumption (spec 03 §10), not a code value | No |
 | PL-GEN-SCORE | Layout score | generator | assumption | Tatva assumption (D-DS-157): generator v2 score weights and bands, not a code value | No |
 | PL-GEN-STAIR | Floors joined by a stair | generator | geometric | None | No |
@@ -133,6 +137,10 @@ Regenerate: `node -e "console.log(require('./packages/design/dist/index.js').pla
 | PL-FURN-02 | A piece goes through a wall | Move the piece fully inside its room. |  |
 | PL-FURN-03 | A piece blocks a door | Move the piece out of the way of the door. |  |
 | PL-FURN-04 | Not enough walking space | Move the piece, or choose a smaller one, to leave more space around it. |  |
+| PL-CIRC-01 | A passage is narrow | Make the passage wider, or ask your architect if the width is enough. |  |
+| PL-ACC-01 | A door is narrow for a wheelchair | Make the door wider if anyone at home uses a wheelchair or a walker. | Needs attention |
+| PL-ACC-02 | No space to turn a wheelchair | Move furniture or make the room larger if anyone at home uses a wheelchair. | Needs attention |
+| PL-CHECK-ERR | One check could not run | Tidy the walls and rooms here, then look at the checks again. | Needs attention |
 | PL-GEN-ROOMS | Room sizes started from Tatva's room table | Nothing to do. Change any room size you like. |  |
 | PL-GEN-SCORE | How Tatva ranked this design | Nothing to do. |  |
 | PL-GEN-STAIR | The floors are not joined by a stair | Add a stair between the floors. |  |

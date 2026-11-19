@@ -128,6 +128,22 @@ export const PLAN_ROUTE_NEEDS: Record<
   // A viewer reads the current version's quantities only; `?version=` needs `history`.
   'GET /plans/:id/boq': 'read',
   'GET /plans/:id/boq.csv': 'read',
+  // BF-141 / DS-053: the validation report, as the plan; `?version=` needs `history`.
+  'GET /plans/:id/report': 'read',
+  // BF-141 / DS-054: review requests are the owner's; reviewers use `/plan-reviews` (their own grant).
+  'GET /plans/:id/review-candidates': 'owner',
+  'POST /plans/:id/reviews': 'owner',
+  'GET /plans/:id/reviews': 'owner',
+  'GET /plans/:id/reviews/:reviewId': 'owner',
+  'POST /plans/:id/reviews/:reviewId/withdraw': 'owner',
+  'POST /plans/:id/reviews/:reviewId/remove': 'owner',
+  // BF-141 / DS-055: site visits and the owner's half of execution approval.
+  'POST /plans/:id/site-visits': 'owner',
+  'GET /plans/:id/site-visits': 'owner',
+  'POST /plans/:id/site-visits/:visitId/withdraw': 'owner',
+  'GET /plans/:id/execution-approval': 'owner',
+  'POST /plans/:id/execution-approval/approve': 'owner',
+  'POST /plans/:id/execution-approval/withdraw': 'owner',
   'POST /plans/:id/assistant/turn': 'write',
   'POST /plans/:id/explain': 'read',
   'POST /plans/:id/exports/sheets': 'owner',

@@ -182,6 +182,11 @@ const ADDITIONS = new Set([
   'plan_member_invited',
   'plan_comment_created',
   'plan_sent_to_professional',
+  // Beginner-first BF-141 review, site visit and approval (DS-054, DS-055).
+  'plan_review_requested',
+  'plan_review_submitted',
+  'plan_site_visit_recorded',
+  'plan_execution_approved',
   // Beginner-first BF-160 architect pack (D-BF-1606).
   'plan_pack_downloaded',
 ]);

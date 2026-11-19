@@ -5,6 +5,7 @@ import {
   CHECKS_SCREENING_LINE,
   type CheckStatus,
   explainFinding,
+  findingKey,
   type FindingCardData,
   type NotCheckedItem,
   VERIFIED_WORDS,
@@ -52,11 +53,14 @@ export function FindingCard({
   card,
   names,
   onShowOnPlan,
+  reviewNotes,
 }: {
   card: FindingCardData | NotCheckedItem;
   /** Element names for "Why?". */
   names: Readonly<Record<string, string>>;
   onShowOnPlan?: (elementIds: string[], levelId: string | null) => void;
+  /** BF-141 item 6: the reviewer's comments on this finding ("{name} says: ..."), by finding key. */
+  reviewNotes?: ReadonlyMap<string, string[]>;
 }) {
   const headingId = useId();
   const isFinding = 'finding' in card;
@@ -116,6 +120,13 @@ export function FindingCard({
           ariaLabel={`Why? ${card.title}`}
           hideRuleId
         />
+      ) : null}
+      {isFinding && reviewNotes?.get(findingKey(card.finding))?.length ? (
+        <ul className={styles.reviewNotes} aria-label="Reviewer comments">
+          {reviewNotes.get(findingKey(card.finding))!.map((n, i) => (
+            <li key={i}>{n}</li>
+          ))}
+        </ul>
       ) : null}
       <p className={styles.readerNote}>{HONESTY_LABELS.ruleTable}</p>
       <p className={styles.caption}>{CHECKS_SCREENING_LINE}</p>
