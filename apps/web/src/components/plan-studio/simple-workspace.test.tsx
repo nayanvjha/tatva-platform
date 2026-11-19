@@ -422,6 +422,8 @@ describe('the project menu (BF-060, D-BF-0601)', () => {
       'Rename',
       'Download my project',
       'Open a project file',
+      // BF-141 (D-BF-1414): the check report.
+      'Check report',
       'What will it take to build?',
       'Start a new design',
     ]);

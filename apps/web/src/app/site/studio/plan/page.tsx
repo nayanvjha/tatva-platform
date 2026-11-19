@@ -1,4 +1,5 @@
-import type { Metadata } from 'next';
+import { tokens } from '@tatva/tokens';
+import type { Metadata, Viewport } from 'next';
 import Link from 'next/link';
 import { PlanId } from '@tatva/contracts';
 import { z } from 'zod';
@@ -18,6 +19,22 @@ import { NOT_AVAILABLE_COPY, webFlagOn } from '@/lib/web-features';
 export const metadata: Metadata = {
   title: 'Plan Studio (preview) | Tatva',
   robots: { index: false, follow: false },
+};
+
+/**
+ * BF-150 (D-BF-1500, REVIEW): the Plan Studio page's own viewport (the root layout's is unchanged,
+ * so other pages do not move). `viewportFit: 'cover'` lets the studio run under a notch and a
+ * home bar, and the top bar, the sheets and the undo toast pad themselves with the safe-area
+ * insets. `interactiveWidget: 'resizes-content'` makes Chrome on Android shrink the page when the
+ * on-screen keyboard opens, so the conversation sheet sits above it; Safari, which ignores it,
+ * lifts the sheet by the visual viewport instead (`keyboard-inset.ts`).
+ */
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  themeColor: tokens.semantic.bg.page,
+  viewportFit: 'cover',
+  interactiveWidget: 'resizes-content',
 };
 
 export const dynamic = 'force-dynamic';

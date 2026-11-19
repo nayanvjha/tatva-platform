@@ -1291,6 +1291,104 @@ export const PlanDetail = z
   .strict();
 export type PlanDetail = z.infer<typeof PlanDetail>;
 
+// ---------------------------------------------------------------------------------------------
+// DS-053 (BF-141, 0.103.0): the validation report. Computed from a stored version (or, on the
+// device, from the open plan), never stored. The disclaimer is one fixed string so the web view and
+// the print use the same words.
+
+/** DS-053 item 14: the fixed disclaimer (no other report text may claim compliance). */
+export const PLAN_REPORT_DISCLAIMER =
+  "These checks are Tatva's own reading of the plan against the named sources. They are not a building approval or a certificate of code compliance. Regulation findings need a professional's review.";
+
+export const PlanReportFamily = z.enum([
+  'layout',
+  'room_sizes',
+  'light_air',
+  'circulation',
+  'furniture',
+  'stairs',
+  'accessibility',
+  'site',
+  'vastu',
+]);
+export type PlanReportFamily = z.infer<typeof PlanReportFamily>;
+
+export const PlanReportFinding = z
+  .object({
+    /** DS-053 item 11 `findingKey`: rule id, level and sorted element ids. */
+    key: z.string().max(4000),
+    rule_id: z.string(),
+    severity: PlanFindingSeverity,
+    basis: PlanRuleBasis,
+    message: z.string(),
+    element_ids: z.array(z.string()),
+    /** The rooms named by `element_ids`, resolved on the plan (empty when none). */
+    room_names: z.array(z.string()),
+    level_id: z.string().optional(),
+    source: z.string().nullable(),
+  })
+  .strict();
+export type PlanReportFinding = z.infer<typeof PlanReportFinding>;
+
+export const PlanValidationReport = z
+  .object({
+    plan_id: z.uuid().nullable(),
+    version: z.number().int().min(1).nullable(),
+    title: z.string(),
+    rules_version: z.string(),
+    generated_at: isoInstant,
+    status: PlanStatusStep,
+    /** The status stored on the version row when it was saved (null on the device); a difference
+     * from `status` means the rules changed since (DS-053 items 15 and 17). */
+    stored_status: PlanStatusStep.nullable(),
+    summary: z
+      .object({
+        errors: z.number().int().min(0),
+        warnings: z.number().int().min(0),
+        info: z.number().int().min(0),
+        by_basis: z.record(PlanRuleBasis, z.number().int().min(0)),
+      })
+      .strict(),
+    sections: z.array(
+      z
+        .object({
+          family: PlanReportFamily,
+          title: z.string(),
+          level_id: z.string().nullable(),
+          findings: z.array(PlanReportFinding),
+        })
+        .strict(),
+    ),
+    light_air: z.array(
+      z
+        .object({
+          room_id: z.string(),
+          room: z.string(),
+          level_id: z.string(),
+          floor_m2: z.number().min(0),
+          glazed_m2: z.number().min(0),
+          ratio: z.number().min(0),
+          needed_ratio: z.number().nullable(),
+        })
+        .strict(),
+    ),
+    measurements: z.array(
+      z.object({ source: PlanSource, count: z.number().int().min(0) }).strict(),
+    ),
+    ladder: z.array(
+      z.object({ step: PlanStatusStep, reached: z.boolean(), reason: z.string() }).strict(),
+    ),
+    disclaimer: z.literal(PLAN_REPORT_DISCLAIMER),
+  })
+  .strict();
+export type PlanValidationReport = z.infer<typeof PlanValidationReport>;
+
+/** `GET /plans/:id/report?version=n`. */
+export const PlanReportQuery = z
+  .object({ version: z.coerce.number().int().min(1).max(100_000).optional() })
+  .strict();
+export type PlanReportQuery = z.infer<typeof PlanReportQuery>;
+
 /** DS-006: a client may send `plan-1` or `plan-2`; the server upgrades it and stores `plan-2`. */
 export const CreatePlan = z
   .object({

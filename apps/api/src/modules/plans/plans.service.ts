@@ -9,6 +9,9 @@ import {
   type PlanFinding,
   type PlanBoq,
   type PlanBoqQuery,
+  type PlanReportQuery,
+  type PlanReview,
+  type PlanValidationReport,
   type PlanList,
   type PlanStatus,
   type PlanStatusStep,
@@ -17,6 +20,7 @@ import {
 } from '@tatva/contracts';
 import {
   boqCsv,
+  buildValidationReport,
   catalogueVariantRefs,
   upgradePlan,
   type VerifiedSize,
@@ -42,6 +46,7 @@ import { insertVersionRow, preparePlan, readStoredPlan } from './plan-store';
 import { HomeProjectsService } from '../home-projects/home-projects.service';
 import { CatalogueService } from '../catalogue/catalogue.service';
 import { planAccess, type PlanNeed } from './plan-access';
+import { reviewEntriesFor } from '../plan-reviews/review-entries';
 
 interface PlanRow {
   id: string;
@@ -124,15 +129,21 @@ export class PlansService {
   /** A stored scene of either version, upgraded to `plan-2` (`plan-store.ts`). */
   static readStored = readStoredPlan;
 
-  toDetail(row: PlanRow, role: PlanRole = 'owner'): PlanDetail {
-    const scene = PlansService.readStored(row.id, row.scene);
+  /**
+   * BF-141: with `live` (the review entries from `reviewEntriesFor`), the ladder and the status are
+   * worked out again from the stored review, site visit and approval records, so a review submitted
+   * after the save shows at once. Without it, the entries stored with the version are used.
+   */
+  toDetail(row: PlanRow, role: PlanRole = 'owner', live?: PlanReview[]): PlanDetail {
+    const stored = PlansService.readStored(row.id, row.scene);
+    const scene = live ? { ...stored, reviews: live } : stored;
     const findings = row.findings ?? [];
     const ladder = statusLadder(scene, findings, row.current_version);
     return {
       id: row.id,
       title: row.title,
       current_version: row.current_version,
-      status: row.status ?? currentStatus(ladder),
+      status: live ? currentStatus(ladder) : (row.status ?? currentStatus(ladder)),
       errors: row.errors ?? 0,
       warnings: row.warnings ?? 0,
       updated_at: iso(row.updated_at),
@@ -171,7 +182,53 @@ export class PlansService {
   async get(actor: UserActor, id: string, need: PlanNeed = 'read'): Promise<PlanDetail> {
     await this.assertOn();
     const { plan, role } = await this.access(this.db, actor.userId, id, need);
-    return this.toDetail(plan, role);
+    return this.toDetail(plan, role, await this.liveReviews(this.db, plan));
+  }
+
+  /** BF-141: the review entries of a plan's current version (see `toDetail`). */
+  liveReviews(runner: Runner, plan: { id: string; current_version: number; scene: unknown }) {
+    return reviewEntriesFor(
+      runner,
+      plan.id,
+      plan.current_version,
+      PlansService.readStored(plan.id, plan.scene),
+    );
+  }
+
+  /**
+   * DS-053 item 15 (BF-141): the validation report of the current version, or `?version=n` (which
+   * needs `history`, as the version list). Recomputed with the current rules from the stored
+   * scene, with the stored status beside it so a difference is visible. Any role that reads the
+   * plan reads its report (DS-059). Nothing is stored.
+   */
+  async report(
+    actor: UserActor,
+    id: string,
+    query: PlanReportQuery,
+  ): Promise<PlanValidationReport> {
+    await this.assertOn();
+    const { plan } = await this.access(this.db, actor.userId, id, 'read');
+    if (query.version !== undefined && query.version !== plan.current_version)
+      await this.access(this.db, actor.userId, id, 'history');
+    const rows = (await this.db.execute(sql`
+      SELECT v.version, v.scene, v.status FROM home_plan_versions v
+       WHERE v.plan_id = ${id} AND v.version = ${query.version ?? plan.current_version}`)) as unknown as {
+      version: number;
+      scene: unknown;
+      status: PlanStatusStep;
+    }[];
+    const row = rows[0];
+    if (!row) throw new ApiError('NOT_FOUND');
+    const stored = PlansService.readStored(id, row.scene);
+    const scene = { ...stored, reviews: await reviewEntriesFor(this.db, id, row.version, stored) };
+    const findings = validatePlan(scene, undefined, { extended: true });
+    return buildValidationReport(scene, findings, statusLadder(scene, findings, row.version), {
+      plan_id: id,
+      version: row.version,
+      title: plan.title,
+      generated_at: iso(new Date()),
+      stored_status: row.status,
+    });
   }
 
   /**

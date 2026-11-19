@@ -229,11 +229,9 @@ test.describe('See my home in 3D (BF-100)', () => {
     await shot('living-selected-3d');
     if (w >= 1024)
       await presets(page).getByRole('button', { name: 'Back to 2D', exact: true }).click();
-    else {
-      // On a phone the selected room's card raises the sheet over the plan: the menu's 2D.
-      await page.getByRole('button', { name: 'Menu', exact: true }).click();
-      await page.getByRole('button', { name: '2D', exact: true }).click();
-    }
+    // BF-150 (D-BF-1505): on a phone 3D is full screen over the top bar and the sheet, and the
+    // way out is "Back to plan" in the presets row.
+    else await presets(page).getByRole('button', { name: 'Back to plan', exact: true }).click();
     await expect(page.locator('svg[role="application"]')).toBeVisible();
     await expect(page.getByTestId('selected-thing-card').locator('h2')).toHaveText(living!.name);
     await shot('back-to-2d');

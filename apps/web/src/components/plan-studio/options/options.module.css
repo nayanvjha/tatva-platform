@@ -524,3 +524,19 @@
     flex: 1 1 auto;
   }
 }
+
+/* ---------- BF-150: compare one option at a time on a phone (D-BF-1503) ---------- */
+.compareItem[hidden] {
+  display: none;
+}
+
+.comparePager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--tv-space-8);
+}
+
+.comparePager .btn {
+  min-height: var(--tv-target-min);
+}

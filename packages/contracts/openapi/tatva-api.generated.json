@@ -220,7 +220,22 @@
                   "RATE_CARD_STATE",
                   "PLAN_ESTIMATE_NO_CARD",
                   "PLAN_QUOTE_STATE",
-                  "PLAN_QUOTE_LINKED"
+                  "PLAN_QUOTE_LINKED",
+                  "PLAN_REVIEW_NOT_ELIGIBLE",
+                  "PLAN_REVIEW_DUPLICATE",
+                  "PLAN_REVIEW_STATE",
+                  "PLAN_REVIEW_EXPIRED",
+                  "PLAN_REVIEW_LIMIT_REACHED",
+                  "PLAN_REVIEW_ANCHOR_INVALID",
+                  "PLAN_SITE_NOT_ELIGIBLE",
+                  "PLAN_SITE_DUPLICATE",
+                  "PLAN_SITE_STATE",
+                  "PLAN_SITE_EXPIRED",
+                  "PLAN_SITE_VERSION_STALE",
+                  "PLAN_SITE_MEASUREMENT_INVALID",
+                  "PLAN_APPROVAL_NOT_READY",
+                  "PLAN_APPROVAL_LOCKED",
+                  "PLAN_APPROVAL_SAME_PERSON"
                 ]
               },
               "message": {
@@ -1413,6 +1428,34 @@
                   "state",
                   "missing"
                 ]
+              },
+              "plan_app_viewer": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
               }
             }
           }
@@ -1477,7 +1520,8 @@
                     "studio_web",
                     "studio_facets",
                     "community",
-                    "portfolio_pairing"
+                    "portfolio_pairing",
+                    "plan_app_viewer"
                   ]
                 },
                 "title": {
@@ -1544,6 +1588,7 @@
                     "studio_facets",
                     "community",
                     "portfolio_pairing",
+                    "plan_app_viewer",
                     null
                   ]
                 },
@@ -1588,7 +1633,8 @@
                       "studio_web",
                       "studio_facets",
                       "community",
-                      "portfolio_pairing"
+                      "portfolio_pairing",
+                      "plan_app_viewer"
                     ]
                   }
                 },

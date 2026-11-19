@@ -25,6 +25,8 @@ import { api, NetworkError } from '@/lib/api';
 import { useAppStatus } from '@/lib/app-status';
 import { useAppFlags } from '@/lib/boards';
 import { useDesignEnabled } from '@/lib/design';
+import { usePlanViewerEnabled } from '@/lib/plans';
+import { PLAN_APP } from '@/components/plans/copy';
 import { onSafetyChange, safetyApi } from '@/lib/safety';
 import { NoContent, useAuth } from '@/lib/auth';
 import { useIsOffline } from '@/lib/connection';
@@ -197,6 +199,16 @@ function AccountSettings({ me }: { me: Me }) {
       title="Room designs (preview)"
       dense={pro}
       onPress={() => router.push('/design')}
+    />
+  ) : null;
+  // BF-151 / DS-041 item 4: the read-only home plan viewer, behind `plan_app_viewer` (off).
+  const planViewerEnabled = usePlanViewerEnabled();
+  const homePlansRow = planViewerEnabled ? (
+    <ListRow
+      key="home-plans"
+      title={PLAN_APP.accountRow}
+      dense={pro}
+      onPress={() => router.push('/plans')}
     />
   ) : null;
   const blockedRow = (
@@ -404,6 +416,7 @@ function AccountSettings({ me }: { me: Me }) {
           />
           {aiDesignsRow}
           {roomDesignsRow}
+          {homePlansRow}
           <ListRow
             title="Verification"
             dense
@@ -501,6 +514,7 @@ function AccountSettings({ me }: { me: Me }) {
           )}
           {aiDesignsRow}
           {roomDesignsRow}
+          {homePlansRow}
         </RowGroup>
         {dual ? null : (
           <RowGroup title="Role">

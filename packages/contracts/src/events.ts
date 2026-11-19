@@ -314,6 +314,29 @@ export const CLIENT_EVENT_PROPS = {
       file_count: z.number().int().min(0).max(500),
     })
     .strict(),
+  /**
+   * BF-151 (0.104.0, D-BF-1515, REVIEW): the phone app's read-only plan viewer. Ids and enums only:
+   * never a plan title, room name or the words typed in the sheet.
+   */
+  plan_app_viewer_opened: z
+    .object({ plan_id: id, from: z.enum(['list', 'link']), ask: z.boolean() })
+    .strict(),
+  /** One question in "Ask about this plan": what kind of answer it got, never the words. */
+  plan_app_question_asked: z
+    .object({
+      plan_id: id,
+      answer: z.enum([
+        'explain_room',
+        'room_size',
+        'why_marked',
+        'vastu',
+        'change_on_laptop',
+        'refusal',
+        'other_answer',
+        'not_understood',
+      ]),
+    })
+    .strict(),
 } as const;
 
 export type ClientEventName = keyof typeof CLIENT_EVENT_PROPS;
@@ -324,6 +347,8 @@ export const CLIENT_EVENT_NAMES = Object.keys(CLIENT_EVENT_PROPS) as ClientEvent
  * event's main id prop").
  */
 export const CLIENT_EVENT_ENTITY: Partial<Record<ClientEventName, string>> = {
+  plan_app_viewer_opened: 'plan_id',
+  plan_app_question_asked: 'plan_id',
   category_opened: 'category_id',
   profile_viewed: 'professional_id',
   verification_facts_opened: 'professional_id',
@@ -890,6 +915,31 @@ export const SERVER_EVENT_PROPS = {
     .object({ plan_id: id, anchor: z.enum(['element', 'point', 'plan']), reply: z.boolean() })
     .strict(),
   plan_sent_to_professional: z.object({ plan_id: id, conversation_id: id }).strict(),
+  // BF-141 (DS-054, DS-055, names PROPOSED): review, site visit and approval. Ids, versions and
+  // enums only: never a name, a registration number, a phone number or any comment text.
+  plan_review_requested: z
+    .object({ plan_id: id, review_id: id, version: z.number().int().min(1) })
+    .strict(),
+  plan_review_submitted: z
+    .object({
+      plan_id: id,
+      review_id: id,
+      version: z.number().int().min(1),
+      outcome: z.enum(['no_concerns', 'minor_concerns', 'major_concerns']),
+    })
+    .strict(),
+  plan_site_visit_recorded: z
+    .object({
+      plan_id: id,
+      visit_id: id,
+      result_version: z.number().int().min(1),
+      verified_count: count,
+      outside_count: count,
+    })
+    .strict(),
+  plan_execution_approved: z
+    .object({ plan_id: id, version: z.number().int().min(1), party: z.enum(['owner', 'reviewer']) })
+    .strict(),
 } as const;
 
 export type ServerEventName = keyof typeof SERVER_EVENT_PROPS;
@@ -964,6 +1014,10 @@ export const SERVER_EVENT_ENTITY: Record<ServerEventName, string | null> = {
   plan_member_invited: 'plan_id',
   plan_comment_created: 'plan_id',
   plan_sent_to_professional: 'plan_id',
+  plan_review_requested: 'plan_id',
+  plan_review_submitted: 'plan_id',
+  plan_site_visit_recorded: 'plan_id',
+  plan_execution_approved: 'plan_id',
 };
 
 /**
@@ -1044,6 +1098,10 @@ export const SERVER_EVENT_ACTOR: Record<
   plan_member_invited: 'user',
   plan_comment_created: 'user',
   plan_sent_to_professional: 'user',
+  plan_review_requested: 'user',
+  plan_review_submitted: 'user',
+  plan_site_visit_recorded: 'user',
+  plan_execution_approved: 'user',
 };
 
 /** Server events kept inside Tatva (`forward_state = never`): staff work is not product analytics. */

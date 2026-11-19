@@ -58,6 +58,7 @@ import {
   vastuSettingsOf,
   zoneGrid,
   type VastuGridZone,
+  REVIEW_COPY,
 } from '@tatva/design';
 import {
   ArrowLeft,
@@ -129,6 +130,7 @@ import { createSaveQueue, SAFETY_COPY } from './save-queue';
 import { useAccountSaving } from './account/useAccountSaving';
 import { UndoToast } from './UndoToast';
 import { type KitchenPick, wetDrawing } from './wet-overlay';
+import { PHONE_COPY } from './phone-copy';
 import styles from './studio.module.css';
 import { findWalls } from './upload';
 import { simpleUnits } from './units-display';
@@ -141,6 +143,9 @@ import { SIMPLE_SAVE_TEXT } from './SimpleTopBar';
 import type { ProjectMenuEntry } from './ProjectMenu';
 import { CommentsPanel, COMMENT_COPY, useCommentCount } from './share/CommentsPanel';
 import { ShareDialog } from './share/ShareDialog';
+import { AskReviewDialog, OpenRequests, ReviewLine, useReviews } from './review/ReviewPieces';
+import { ReportDialog } from './review/ReportDialog';
+import { SitePanel } from './review/SitePanel';
 import { SHARE_COPY } from './share/share-copy';
 import { type Mode3D, View3D, type View3DPreset } from './View3D';
 import { type PresetChoice, VIEW3D_COPY, View3DPresets } from './View3DPresets';
@@ -297,6 +302,9 @@ export function Editor({
   const [shareOpen, setShareOpen] = useState(false);
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [commentsTick, setCommentsTick] = useState(0);
+  // BF-141: "Ask an architect to review" and the check report.
+  const [reviewOpen, setReviewOpen] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
   // BF-160: the Simple "Get drawings" dialog with the pack for the architect.
   const [drawingsOpen, setDrawingsOpen] = useState(false);
   const [calib, setCalib] = useState<{
@@ -750,6 +758,28 @@ export function Editor({
   // BF-140: comments open only to the people on an account plan (the menu shows the new count).
   const commentCount = useCommentCount(account.accountPlanId, commentsTick);
   const refreshComments = useCallback(() => setCommentsTick((t) => t + 1), []);
+  // BF-141: the owner's reviews of the account plan (the Simple line and the reviewer's notes).
+  const reviews = useReviews(account.accountPlanId, commentsTick);
+  const reviewEntries: ProjectMenuEntry[] = [
+    { id: 'report', label: 'Check report', onSelect: () => setReportOpen(true) },
+    ...(account.active
+      ? [{ id: 'review', label: REVIEW_COPY.ask, onSelect: () => setReviewOpen(true) }]
+      : []),
+  ];
+  const reviewLine = account.accountPlanId ? (
+    <>
+      <ReviewLine
+        reviews={reviews.reviews}
+        currentVersion={reviews.currentVersion ?? 0}
+        onAsk={() => setReviewOpen(true)}
+      />
+      <OpenRequests
+        planId={account.accountPlanId}
+        reviews={reviews.reviews}
+        onChanged={reviews.refresh}
+      />
+    </>
+  ) : null;
   const commentEntries: ProjectMenuEntry[] =
     account.accountPlanId && commentCount !== null
       ? [
@@ -1473,6 +1503,15 @@ export function Editor({
           selection={selectedRoomIds}
           onSelectRoom={selectRoom3d}
           onBack={() => setView('2d')}
+          // BF-150: if 3D cannot start on a phone, stay on the plan and say so in words.
+          {...(simple && phone
+            ? {
+                onFail: () => {
+                  setView('2d');
+                  fail(PHONE_COPY['phone.3d_failed']);
+                },
+              }
+            : {})}
         />
       )}
     </>
@@ -1539,6 +1578,8 @@ export function Editor({
           activeLevel={activeLevel}
           onLevel={goToLevel}
           onBack={simple ? () => setView('2d') : undefined}
+          // BF-150: on a phone 3D is full screen, so the way out says where it goes.
+          {...(simple && phone ? { backLabel: PHONE_COPY['phone.back_to_plan'] } : {})}
         />
       ) : null}
       {view === 'walk' ? (
@@ -1726,6 +1767,26 @@ export function Editor({
       : null;
   const shareDialogs = (
     <>
+      <AskReviewDialog
+        open={reviewOpen}
+        onClose={() => setReviewOpen(false)}
+        accountPlanId={account.accountPlanId}
+        currentVersion={reviews.currentVersion}
+        unsaved={account.unsaved}
+        onSaveNow={account.saveNow}
+        onSaveToAccount={() => {
+          setReviewOpen(false);
+          account.startSave();
+        }}
+        onSent={reviews.refresh}
+      />
+      <ReportDialog
+        open={reportOpen}
+        onClose={() => setReportOpen(false)}
+        accountPlanId={account.accountPlanId}
+        scene={doc}
+        reviewNotes={reviews.notes}
+      />
       <ShareDialog
         open={shareOpen}
         onClose={() => setShareOpen(false)}
@@ -1864,7 +1925,15 @@ export function Editor({
         // BF-051: "Show me other designs" under the plan; choosing one is one undoable step.
         onReplacePlan={(scene, rebound) => setHistory((h) => pushDesign(h, scene, rebound))}
         onNewDesign={onExit}
-        extraMenuEntries={[...projectEntries, ...account.menuEntries, ...commentEntries]}
+        extraMenuEntries={[
+          ...projectEntries,
+          ...account.menuEntries,
+          ...commentEntries,
+          ...reviewEntries,
+        ]}
+        checksBefore={reviewLine}
+        reviewNotes={reviews.notes}
+        onChecksOpen={reviews.refresh}
         // BF-140 (section 7 item 2): Share only where it works (web sign-in available here).
         // BF-196 item 3: not on a plan shared with this member to view or comment on.
         {...(account.active && !account.viewOnly ? { onShare: () => setShareOpen(true) } : {})}
@@ -1891,8 +1960,14 @@ export function Editor({
   }
 
   return (
-    <div className={styles.app}>
+    <div className={`${styles.app} ${phone ? styles.appPhoneAdvanced : ''}`}>
       {skipLinks}
+      {/* BF-150 (04 section 7): Advanced editing on a phone says what is easier elsewhere. */}
+      {phone ? (
+        <p className={styles.phoneAdvancedLine} data-testid="phone-advanced-line">
+          {PHONE_COPY['phone.advanced_line']}
+        </p>
+      ) : null}
       <header className={styles.topbar}>
         <button type="button" className={styles.btnGhost} onClick={onExit}>
           <ArrowLeft size={16} aria-hidden="true" /> Plans
@@ -2098,6 +2173,44 @@ export function Editor({
             outlineHeadingId={outlineHeadingId}
             doc={doc}
             activeLevel={activeLevel}
+            checksExtra={
+              <button type="button" className={styles.btn} onClick={() => setReportOpen(true)}>
+                Report
+              </button>
+            }
+            statusExtra={
+              account.active ? (
+                <>
+                  {reviewLine}
+                  {account.accountPlanId ? null : (
+                    <p className={styles.muted}>{REVIEW_COPY.askNeedsAccount}</p>
+                  )}
+                  <button type="button" className={styles.btn} onClick={() => setReviewOpen(true)}>
+                    Ask a professional to review
+                  </button>
+                  {account.accountPlanId ? (
+                    <SitePanel
+                      planId={account.accountPlanId}
+                      reviews={reviews.reviews}
+                      currentVersion={reviews.currentVersion}
+                      onShowOnPlan={(ids) => {
+                        const sel = selectionFromIds(plan, ids);
+                        if (sel.items.length) setSelection(sel);
+                        setView('2d');
+                      }}
+                    />
+                  ) : null}
+                  {account.accountPlanId ? (
+                    <a
+                      className={styles.linkBtn}
+                      href={`/studio/plan/approve/${account.accountPlanId}`}
+                    >
+                      Approval for execution
+                    </a>
+                  ) : null}
+                </>
+              ) : null
+            }
             onLevelFinding={(levelId, ids) => {
               goToLevel(levelId);
               const s = selectionFromIds(focusLevel(doc, levelId), ids);

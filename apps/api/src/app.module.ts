@@ -26,6 +26,8 @@ import { ProToolsModule } from './modules/pro-tools/pro-tools.module';
 import { ProjectRecordModule } from './modules/project-record/project-record.module';
 import { PlansModule } from './modules/plans/plans.module';
 import { PlanEstimatesModule } from './modules/plan-estimates/plan-estimates.module';
+import { PlanReviewsModule } from './modules/plan-reviews/plan-reviews.module';
+import { SiteVisitsModule } from './modules/site-visits/site-visits.module';
 import { ConversationsModule } from './modules/conversations/conversations.module';
 import { SafetyModule } from './modules/safety/safety.module';
 import { DiscoveryModule } from './modules/discovery/discovery.module';
@@ -73,6 +75,8 @@ export const FEATURE_MODULES: Type[] = [
   CanvasModule,
   DesignModule,
   PlansModule,
+  PlanReviewsModule,
+  SiteVisitsModule,
   AdminContentModule,
   AiModule,
   ProToolsModule,

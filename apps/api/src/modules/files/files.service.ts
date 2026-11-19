@@ -23,9 +23,11 @@ import { SettingsService } from '../settings/settings.service';
 type FileRow = typeof schema.files.$inferSelect;
 
 /** Purposes that need the professional role held (08 §2.7 purpose rules). */
-const PROFESSIONAL_PURPOSES = new Set(['cover', 'portfolio', 'verification']);
+// BF-141 / DS-055: `site_photo` (a wall photo on a site visit) is a professional's upload; it is
+// attached to a measurement only for a visit that professional is recording (site visits service).
+const PROFESSIONAL_PURPOSES = new Set(['cover', 'portfolio', 'verification', 'site_photo']);
 /** Never sent to Rekognition: they never become public (10 §6.2 step 7). */
-const NOT_MODERATED = new Set(['verification', 'message', 'data_export']);
+const NOT_MODERATED = new Set(['verification', 'message', 'data_export', 'site_photo']);
 
 export function isReady(f: Pick<FileRow, 'scanStatus' | 'exifStripped' | 'moderationStatus'>) {
   return (
@@ -74,6 +76,15 @@ export class FilesService {
     }
     if (body.purpose === 'board_photo') {
       throw new ApiError('FILE_PURPOSE_NOT_ALLOWED', { purpose: body.purpose });
+    }
+    // BF-141 / DS-055: site photos only while site visits are switched on.
+    if (body.purpose === 'site_photo') {
+      const visits = await this.settings.get(
+        SETTING.planSiteVisit.key,
+        SETTING.planSiteVisit.schema,
+      );
+      if (!visits.enabled)
+        throw new ApiError('FILE_PURPOSE_NOT_ALLOWED', { purpose: body.purpose });
     }
     if (PROFESSIONAL_PURPOSES.has(body.purpose)) {
       const held = await this.db.db

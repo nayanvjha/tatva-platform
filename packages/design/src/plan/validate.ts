@@ -11,6 +11,7 @@ import { ventilationFindings } from './ventilation';
 import { voidFindings } from './voids';
 import { kitchenFindings } from './kitchen';
 import { furnitureFindings } from './furniture/clearance';
+import { extendedFindings } from './rules-extended';
 import { wetClusterFindings, wetStackFindings } from './wet';
 import {
   DOOR_SOURCE,
@@ -34,7 +35,8 @@ import { elementWords, VASTU_ASSUMED_NORTH_TEXT, ZONE_WORDS } from './vastu/word
  * are preferences and only appear when the person turned Vastu on and set the facing.
  */
 
-export const PLAN_RULES_VERSION = 'plan-rules-2026.11-v1';
+/** DS-053 (BF-141, D-DS row): v2 adds the extended checks (`rules-extended.ts`) and the report. */
+export const PLAN_RULES_VERSION = 'plan-rules-2026.11-v2';
 const END_CLEARANCE_MM = 50;
 const m2 = (mm2: number) => (mm2 / 1_000_000).toLocaleString('en-IN', { maximumFractionDigits: 1 });
 const mm = (v: number) => Math.round(v).toLocaleString('en-IN');
@@ -73,6 +75,9 @@ export function validatePlan(
     // BF-090: furniture on this level (PL-FURN-01 to 04, warnings only; none without furniture).
     if (plan.furniture.length)
       found.push(...furnitureFindings(plan, level.id, analyses.get(level.id)));
+    // DS-053 (BF-141): circulation and basic accessibility, only when asked (the server, the
+    // editor and the report ask; the golden outputs keep the PS-1 set).
+    if (options.extended) found.push(...extendedFindings(plan, level.id, analyses.get(level.id)!));
     out.push(...(multi ? found.map((f) => ({ ...f, level_id: level.id })) : found));
   }
   // DS-015: stairs, floor openings and the level stack (none of them on a PS-1 plan).
@@ -118,6 +123,18 @@ export function validatePlan(
 export interface PlanValidateOptions {
   /** `v1`: today's four-quadrant findings (PL-VASTU-nn). `v2`: the Vastu engine v2 (VR-...). */
   vastuEngine?: VastuEngineVersion;
+  /** DS-053 (BF-141): also run the extended checks (`PL-CIRC-*`, `PL-ACC-*`). Default false. */
+  extended?: boolean;
+}
+
+/**
+ * DS-053 item 11: a stable key for a finding, so a reviewer's comment can be pinned to it
+ * (DS-054). The rule id, the level (if any) and the sorted element ids; the order of
+ * `element_ids` does not change it. Not a field of the strict `PlanFinding` contract.
+ */
+export function findingKey(f: Pick<PlanFinding, 'rule_id' | 'element_ids' | 'level_id'>): string {
+  const ids = [...f.element_ids].sort(compareIds).join(',');
+  return `${f.rule_id}|${f.level_id ?? ''}|${ids}`;
 }
 
 /**

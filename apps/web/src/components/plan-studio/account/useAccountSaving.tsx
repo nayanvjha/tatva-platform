@@ -81,6 +81,10 @@ export function useAccountSaving(input: {
   accountPlanId: string | null;
   /** BF-140: "Save to my account" (sign in first when needed). */
   startSave: () => void;
+  /** BF-141: the account has not got the latest change yet (a review asks "Save this version first"). */
+  unsaved: boolean;
+  /** BF-141: send the latest change to the account now. */
+  saveNow: () => void;
   /**
    * BF-160 (D-BF-1602): DS-063 drawing sheets for this design, when signed in and the design is
    * saved to the account (the server answers "off" when `features.plan_sheets` is off).
@@ -221,6 +225,8 @@ export function useAccountSaving(input: {
       notices: null,
       dialogs: null,
       accountPlanId: null,
+      unsaved: false,
+      saveNow: () => {},
       startSave,
       sheets: null,
       roomDesigner: null,
@@ -376,6 +382,8 @@ export function useAccountSaving(input: {
     dialogs,
     accountPlanId: link && me ? link.moved_to : null,
     startSave,
+    unsaved: Boolean(link && me) && state.kind !== 'saved' && state.kind !== 'idle',
+    saveNow: () => syncRef.current?.saveNow(),
     sheets: viewOnly ? null : sheetsAccount,
     roomDesigner: viewOnly
       ? null

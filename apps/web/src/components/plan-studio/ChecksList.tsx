@@ -23,6 +23,8 @@ export function ChecksList({
   names,
   onShowOnPlan,
   vastu,
+  before,
+  reviewNotes,
 }: {
   view: ChecksView;
   names: Readonly<Record<string, string>>;
@@ -35,6 +37,10 @@ export function ChecksList({
     showOnPlan: (elementIds: string[], levelId: string | null) => void,
     say?: (words: string) => void,
   ) => ReactNode;
+  /** BF-141 item 1: the professional review line, in the checks area (laptop and phone). */
+  before?: ReactNode;
+  /** BF-141 item 6: reviewer comments by finding key. */
+  reviewNotes?: ReadonlyMap<string, string[]>;
 }) {
   const [notesOpen, setNotesOpen] = useState(false);
   const issues = view.cards.filter((c) => c.status === 'important_issue');
@@ -48,13 +54,20 @@ export function ChecksList({
       <section className={styles.checksSection} aria-label={CHECK_SECTION_HEADS[key]}>
         <h3 className={styles.h3}>{CHECK_SECTION_HEADS[key]}</h3>
         {list.map((c) => (
-          <FindingCard key={c.key} card={c} names={names} onShowOnPlan={onShowOnPlan} />
+          <FindingCard
+            key={c.key}
+            card={c}
+            names={names}
+            onShowOnPlan={onShowOnPlan}
+            {...(reviewNotes ? { reviewNotes } : {})}
+          />
         ))}
       </section>
     ) : null;
   return (
     <div className={styles.checksList} data-testid="checks-list">
       <p className={styles.checksScreening}>{CHECKS_SCREENING_LINE}</p>
+      {before}
       {view.empty ? (
         <p className={styles.muted}>{CHECKS_COPY['checks.empty']}</p>
       ) : (
@@ -84,7 +97,13 @@ export function ChecksList({
                 {notesOpen ? (
                   <div aria-label={CHECKS_COPY['checks.notes']} role="group">
                     {notes.map((c) => (
-                      <FindingCard key={c.key} card={c} names={names} onShowOnPlan={onShowOnPlan} />
+                      <FindingCard
+                        key={c.key}
+                        card={c}
+                        names={names}
+                        onShowOnPlan={onShowOnPlan}
+                        {...(reviewNotes ? { reviewNotes } : {})}
+                      />
                     ))}
                   </div>
                 ) : null}

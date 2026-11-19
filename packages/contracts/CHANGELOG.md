@@ -1258,3 +1258,22 @@ at merge. No existing response shape changes (D-FO-06).
   `requires: ['design_canvas']` instead of following it. By the EC-003 rules it is on in `local`
   and `staging`; in `production` and `test` the stored value decides (seeded off). Off, the phone
   opens a room to look at, with no editing tools. No shape changes.
+
+## 0.103.0 (16 November 2026, BF-141 running DS-053 to DS-055: checks report, professional review, site visit and approval; reserved as 0.102.0, took 0.103.0 at merge because EC-012 stage 3 took 0.102.0; entry written at the int-17 merge)
+
+- `plan-review.ts` (new): review requests, reviewer comments and decisions (DS-054), with the eligibility setting (SD-09 option C).
+- `plan-site.ts` (new): site visits, wall measurements and photos, and execution approval by the homeowner and the reviewer (DS-055, SD-10 option A, SD-11 option B).
+- `plan.ts`: `PlanValidationReport` and the extended check ids (DS-053, rules version `plan-rules-2026.11-v2`).
+- `files.ts`: the `site_photo` file purpose. `events.ts`: four `plan_` events with ids only. `errors.ts`: the review, site visit and approval error codes.
+- All additive and behind `features.plan_review`, `features.plan_site_visit` and `features.plan_execution_approval`, all off. Review and approval wording is a draft for counsel.
+
+## 0.104.0 (16 November 2026, BF-151 phone app plan viewer; reserved as 0.103.0, took 0.104.0 at merge because EC-012 stage 3 took 0.102.0 and BF-141 0.103.0)
+
+- `feature-flags.ts`: flag `plan_app_viewer` ("Home plans in the phone app", area House plans),
+  backed by `features.plan_app_viewer` (seed 050, stored off), requires `plan_generation`, and
+  `testingDefault: false`, so it stays off in staging too until the founder asks for the phone walk
+  (SD-27 addendum, D-BF-1512). `GET /app/features` answers it like every other flag.
+- `events.ts`: client events `plan_app_viewer_opened` (`plan_id`, `from`, `ask`) and
+  `plan_app_question_asked` (`plan_id`, `answer` kind); ids and enums only, never the typed words
+  (D-BF-1515). Additive. No route changes, so the OpenAPI document is unchanged. Set at merge
+  (rule 3): if another Part merges first with 0.103.0, the next free minor is used.

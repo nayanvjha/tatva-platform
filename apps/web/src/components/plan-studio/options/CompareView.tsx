@@ -2,10 +2,11 @@
 
 import type { HomeRequirements, PlanDisplayUnits } from '@tatva/contracts';
 import { compareOptions, optionFacts, optionStrengths } from '@tatva/design';
-import { ArrowLeft, Box } from 'lucide-react';
+import { ArrowLeft, Box, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { HONESTY_LABELS } from '../honesty';
-import { Compare3D } from './Compare3D';
+import { PHONE_COPY } from '../phone-copy';
+import { Compare3D, useWide } from './Compare3D';
 import { OPTIONS_COPY as C, fill } from './copy';
 import { ChecksPill, OptionThumb } from './OptionCard';
 import type { StoredOption } from './options-state';
@@ -34,6 +35,11 @@ export function CompareView({
   requirements?: HomeRequirements | null;
 }) {
   const headRef = useRef<HTMLHeadingElement>(null);
+  // BF-150 (D-BF-1503): under 768 px one option at a time, with "Previous option" and "Next
+  // option", instead of the drawings stacked one under another.
+  const wide = useWide();
+  const [at, setAt] = useState(0);
+  const shownAt = Math.min(at, Math.max(0, options.length - 1));
   const open3dRef = useRef<HTMLButtonElement>(null);
   const [in3d, setIn3d] = useState(false);
   const back3d = useRef(false);
@@ -90,10 +96,10 @@ export function CompareView({
         </button>
       </div>
       <ul className={styles.compareGrid} data-count={options.length}>
-        {options.map((o) => {
+        {options.map((o, i) => {
           const f = optionFacts(o, units);
           return (
-            <li key={o.key} className={styles.compareItem}>
+            <li key={o.key} className={styles.compareItem} hidden={!wide && i !== shownAt}>
               <div className={styles.thumbBox}>
                 <OptionThumb option={o} />
               </div>
@@ -115,6 +121,33 @@ export function CompareView({
           );
         })}
       </ul>
+      {!wide && options.length > 1 ? (
+        <div className={styles.comparePager}>
+          <button
+            type="button"
+            className={styles.btn}
+            disabled={shownAt === 0}
+            onClick={() => setAt(shownAt - 1)}
+          >
+            <ChevronLeft size={16} aria-hidden="true" />
+            {PHONE_COPY['compare.previous_option']}
+          </button>
+          <span className={styles.small} aria-live="polite">
+            {PHONE_COPY['compare.position']
+              .replace('{n}', String(shownAt + 1))
+              .replace('{total}', String(options.length))}
+          </span>
+          <button
+            type="button"
+            className={styles.btn}
+            disabled={shownAt === options.length - 1}
+            onClick={() => setAt(shownAt + 1)}
+          >
+            {PHONE_COPY['compare.next_option']}
+            <ChevronRight size={16} aria-hidden="true" />
+          </button>
+        </div>
+      ) : null}
       {options.length >= 2 ? (
         <div className={styles.pick3d}>
           {options.length > 2 ? (

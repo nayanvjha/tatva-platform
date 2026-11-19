@@ -96,6 +96,7 @@ export function View3DPresets({
   activeLevel = null,
   onLevel,
   onBack,
+  backLabel = VIEW3D_COPY['plan.back_2d'],
 }: {
   presets: ViewPresets;
   active: PresetChoice | null;
@@ -106,6 +107,8 @@ export function View3DPresets({
   onLevel?: (levelId: string) => void;
   /** "Back to 2D" (absent: not shown). */
   onBack?: () => void;
+  /** BF-150: the back button's words ("Back to plan" on a phone, where 3D is full screen). */
+  backLabel?: string;
 }) {
   const [reason, setReason] = useState<string | null>(null);
   const reached = useWalkFloor();
@@ -145,7 +148,7 @@ export function View3DPresets({
         })}
         {onBack ? (
           <button type="button" className={styles.btn} onClick={onBack} data-testid="back-to-2d">
-            {VIEW3D_COPY['plan.back_2d']}
+            {backLabel}
           </button>
         ) : null}
       </div>

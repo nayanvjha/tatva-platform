@@ -41,13 +41,20 @@ export function preparePlan(
    * the server stored before (restore, duplicate), which were checked when they were saved.
    */
   verified?: ReadonlyMap<string, VerifiedSize>,
+  /**
+   * BF-141 / DS-055 item 6: the wall ids a stored, submitted site measurement backs on this
+   * version. Only the site visit submit path passes any; every other save keeps none, so a client
+   * claim of `site_verified` is stored as `sensor`.
+   */
+  siteVerifiedIds: ReadonlySet<string> = new Set(),
 ): PreparedPlan {
   const upgraded = upgradePlan(scene);
   const trusted = verified ? trustCatalogueSizes(upgraded, verified) : upgraded;
   const withReviews = { ...trusted, reviews: keptReviews };
-  const clean = normalisePlanProvenance(withReviews, version);
+  const clean = normalisePlanProvenance(withReviews, version, siteVerifiedIds);
   const parsed = PlanScene.parse(clean);
-  const findings = validatePlan(parsed);
+  // BF-141 / DS-053: stored findings include the extended checks (circulation, accessibility).
+  const findings = validatePlan(parsed, undefined, { extended: true });
   const ladder = statusLadder(parsed, findings, version);
   return { scene: parsed, findings, ladder, status: currentStatus(ladder) };
 }

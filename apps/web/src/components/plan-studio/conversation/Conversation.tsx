@@ -22,11 +22,20 @@ import {
 } from '@tatva/design';
 import { typedCityAnswer } from './city-answer';
 import { CircleAlert, MessageCircle, X } from 'lucide-react';
-import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+  type CSSProperties,
+  type ReactNode,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { createAnnouncer } from '../a11y/announce';
 import { CompassPicker } from '../CompassPicker';
 import { VASTU_CHIP_COPY, VastuChipLine } from '../VastuQuestion';
 import { LiveRegions } from '../a11y/LiveRegions';
+import { useKeyboardInset } from '../keyboard-inset';
 import type { PlanMode } from '../prefs';
 import { Composer } from './Composer';
 import { CONV_COPY as C, fill } from './copy';
@@ -815,7 +824,14 @@ export function Conversation({
 
   // Focus moves to the first option when a question arrives; for a requirement question (BF-021)
   // it moves to the question text, so the question is read first.
+  // BF-150 (D-BF-1504): at peek height a phone sheet hides the messages, so a question with
+  // choices raises it to half first; the focus moves on the next render, once they show.
   useEffect(() => {
+    const wants = (focusQuestion.current || focusOption.current) && machine.status === 'asking';
+    if (wants && layout === 'sheet' && sheet === 'peek') {
+      setSheet('half');
+      return;
+    }
     if (focusQuestion.current && machine.status === 'asking') {
       focusQuestion.current = false;
       questionRef.current?.focus();
@@ -823,26 +839,11 @@ export function Conversation({
       focusOption.current = false;
       firstOptionRef.current?.focus();
     }
-  }, [machine.status, turns]);
+  }, [machine.status, turns, layout, sheet]);
 
-  // Phones: lift the sheet above the on-screen keyboard (full phone fixes are BF-150).
-  useEffect(() => {
-    if (layout !== 'sheet') return;
-    const vv = typeof window !== 'undefined' ? window.visualViewport : null;
-    const el = regionRef.current;
-    if (!vv || !el) return;
-    const lift = () => {
-      const kb = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
-      el.style.setProperty('--conv-kb', `${Math.round(kb)}px`);
-    };
-    lift();
-    vv.addEventListener('resize', lift);
-    vv.addEventListener('scroll', lift);
-    return () => {
-      vv.removeEventListener('resize', lift);
-      vv.removeEventListener('scroll', lift);
-    };
-  }, [layout]);
+  // BF-150 (D-BF-1500): phones lift the sheet, with its composer and question card, above the
+  // on-screen keyboard (the visual viewport's inset; 0 where the browser resizes the page).
+  const keyboard = useKeyboardInset(layout === 'sheet');
 
   const status = machine.status;
   const busy = status === 'reading' || status === 'generating';
@@ -906,6 +907,9 @@ export function Conversation({
       aria-label={regionLabel ?? C['conv.region_aria']}
       data-layout={layout}
       data-sheet={layout === 'sheet' ? sheet : undefined}
+      data-keyboard={layout === 'sheet' && keyboard > 0 ? 'open' : undefined}
+      data-phone={phoneSheet && layout === 'sheet' ? 'true' : undefined}
+      style={layout === 'sheet' ? ({ '--conv-kb': `${keyboard}px` } as CSSProperties) : undefined}
       data-status={status}
       data-mode={mode}
       onKeyDown={(e) => {

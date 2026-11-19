@@ -250,6 +250,10 @@ export const PUSH_LINK_ROUTES = [
   '/home',
   // PR-1 (PR1.3, D-PR1-38): NTF-71 to NTF-76 open the project record (PR-01).
   '/record/[id]',
+  // BF-141 (DS-055): NTF-82 opens the professional's site visit on the phone.
+  '/plans/visit/[visitId]',
+  // BF-151 (D-BF-1518): a home plan in the read-only viewer (`tatva://plans/<id>`).
+  '/plans/[id]',
 ] as const;
 
 const routeRegex = (route: string) =>

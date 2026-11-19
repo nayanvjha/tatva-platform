@@ -110,6 +110,7 @@ async function projectMenu(page: Page, tag: string) {
     'Rename',
     'Download my project',
     'Open a project file',
+    'Check report',
     'What will it take to build?',
     'Start a new design',
   ]);

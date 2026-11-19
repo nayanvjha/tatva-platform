@@ -60,6 +60,8 @@ export const FeatureFlagId = z.enum([
   'studio_facets',
   'community',
   'portfolio_pairing',
+  // BF-151 (0.104.0, D-BF-1512): the phone app's read-only plan viewer and conversation sheet.
+  'plan_app_viewer',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -490,6 +492,19 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     built: true,
     backing: [{ key: 'features.portfolio', field: 'pairing' }],
     note: 'features.portfolio.pairing.',
+  },
+  {
+    // BF-151 (D-BF-1512, REVIEW): SD-27 addendum of 16 Nov 2026, "behind a switch that is off".
+    // Off in staging too (not the D-EC-01 default) until the founder asks for the phone walk.
+    id: 'plan_app_viewer',
+    title: 'Home plans in the phone app',
+    area: 'House plans',
+    brief: false,
+    built: true,
+    backing: [feature('plan_app_viewer')],
+    requires: ['plan_generation'],
+    testingDefault: false,
+    note: 'Read-only plan viewer and the "Ask about this plan" sheet in the phone app (features.plan_app_viewer, seed 051). Editing stays on the web. Stays off in staging until the founder asks for the phone walk.',
   },
 ];
 
