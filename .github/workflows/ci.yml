@@ -68,7 +68,9 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm format:check
       - run: pnpm turbo run build
-      - run: pnpm turbo run lint typecheck
+      # Two tasks at a time: all at once starved the 7 GB runner (it "lost communication", 19 Nov 2026)
+      # once the API lint needed 4 GB.
+      - run: pnpm turbo run lint typecheck --concurrency=2
       - name: S3 stand-in for the file tests (SeaweedFS; same test-only identities as local)
         run: |
           docker run -d --name s3 -p 9002:8333 \
@@ -80,7 +82,7 @@ jobs:
             sleep 1
           done
           docker logs s3; exit 1
-      - run: pnpm turbo run test
+      - run: pnpm turbo run test --concurrency=2
       - name: OpenAPI document is generated from the contracts
         run: pnpm --filter @tatva/contracts openapi && git diff --exit-code packages/contracts/openapi
 
