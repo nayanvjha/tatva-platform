@@ -97,12 +97,13 @@ describe('zipStore and readZip', () => {
       writeFileSync(file, zipStore(entries, WHEN));
       const out = execFileSync('unzip', ['-t', file], { encoding: 'utf8' });
       expect(out).toMatch(/No errors detected/);
-      // macOS's unzip is built without Unicode names and shows "?" for them; the UTF-8 name is
-      // checked by `readZip` above, so only the ASCII names are compared here.
+      // macOS's unzip is built without Unicode names and shows "?" for them, while Linux's shows
+      // them as they are; the UTF-8 name is checked by `readZip` above, so only the ASCII names
+      // are compared here, on both.
       const list = execFileSync('unzip', ['-Z1', file], { encoding: 'utf8' }).trim().split('\n');
       expect(list).toHaveLength(entries.length);
       const ascii = (p: string) => /^[\x20-\x7e]+$/.test(p);
-      expect(list.filter((p) => !p.includes('?'))).toEqual(
+      expect(list.filter((p) => ascii(p) && !p.includes('?'))).toEqual(
         entries.map((e) => e.path).filter(ascii),
       );
     } finally {
