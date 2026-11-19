@@ -315,7 +315,7 @@ export const CLIENT_EVENT_PROPS = {
     })
     .strict(),
   /**
-   * BF-151 (0.103.0, D-BF-1515, REVIEW): the phone app's read-only plan viewer. Ids and enums only:
+   * BF-151 (0.104.0, D-BF-1515, REVIEW): the phone app's read-only plan viewer. Ids and enums only:
    * never a plan title, room name or the words typed in the sheet.
    */
   plan_app_viewer_opened: z

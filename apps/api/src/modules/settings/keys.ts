@@ -157,6 +157,8 @@ export const SETTING = {
   aiFeatures: { key: 'features.ai', schema: FeatureSwitchSetting },
   /** AI design slice (26-AI-DESIGN-PLATFORM, seed 019): room projects and the scene editor. */
   designFeatures: { key: 'features.design_studio', schema: FeatureSwitchSetting },
+  /** EC-012 stage 3 (seed 048): editing a room on the phone; off opens it to look at only. */
+  editor2dFeatures: { key: 'features.editor_2d', schema: FeatureSwitchSetting },
   designLimits: { key: 'limits.design', schema: DesignLimitsSetting },
   planFeatures: { key: 'features.plan_studio', schema: FeatureSwitchSetting },
   planLimits: { key: 'limits.plans', schema: PlanLimitsSetting },
@@ -176,26 +178,26 @@ export const SETTING = {
   planEstimates: { key: 'features.plan_estimates', schema: FeatureSwitchSetting },
   planEstimatesDisplay: { key: 'features.plan_estimates_display', schema: FeatureSwitchSetting },
   planQuotes: { key: 'features.plan_quotes', schema: FeatureSwitchSetting },
-  /** BF-151 / DS-041 (seed 050): the phone app's read-only plan viewer (flag `plan_app_viewer`). */
+  /** BF-151 / DS-041 (seed 051): the phone app's read-only plan viewer (flag `plan_app_viewer`). */
   planAppViewer: { key: 'features.plan_app_viewer', schema: FeatureSwitchSetting },
   /** DS-058 (seed 047, PROPOSED): quotes in one compare, live links per plan. */
   planQuoteLimits: { key: 'limits.plan_quotes', schema: PlanQuoteLimitsSetting },
-  /** BF-141 / DS-054 (seed 048): professional review; off until counsel reads the wording. */
+  /** BF-141 / DS-054 (seed 049): professional review; off until counsel reads the wording. */
   planReview: { key: 'features.plan_review', schema: FeatureSwitchSetting },
-  /** BF-141 / DS-054 (seed 048, SD-09 option C): who may review. */
+  /** BF-141 / DS-054 (seed 049, SD-09 option C): who may review. */
   planReviewEligibility: { key: 'plan_review.eligibility', schema: ReviewEligibilitySetting },
-  /** BF-141 / DS-054 (seed 048, PROPOSED): requests, comments and expiry. */
+  /** BF-141 / DS-054 (seed 049, PROPOSED): requests, comments and expiry. */
   planReviewLimits: { key: 'limits.plan_review', schema: PlanReviewLimitsSetting },
-  /** BF-141 / DS-055 (seed 049): site visits; off until counsel reads the wording. */
+  /** BF-141 / DS-055 (seed 050): site visits; off until counsel reads the wording. */
   planSiteVisit: { key: 'features.plan_site_visit', schema: FeatureSwitchSetting },
-  /** BF-141 / DS-055 (seed 049, SD-11 option B): execution approval; off until counsel reads it. */
+  /** BF-141 / DS-055 (seed 050, SD-11 option B): execution approval; off until counsel reads it. */
   planExecutionApproval: { key: 'features.plan_execution_approval', schema: FeatureSwitchSetting },
-  /** BF-141 / DS-055 (seed 049, SD-10 option A): who may record a site visit. */
+  /** BF-141 / DS-055 (seed 050, SD-10 option A): who may record a site visit. */
   planSiteVisitEligibility: {
     key: 'plan_site_visit.eligibility',
     schema: SiteVisitEligibilitySetting,
   },
-  /** BF-141 / DS-055 (seed 049, PROPOSED): tolerance, photos per wall, expiry. */
+  /** BF-141 / DS-055 (seed 050, PROPOSED): tolerance, photos per wall, expiry. */
   planSiteVisitLimits: { key: 'limits.plan_site_visit', schema: PlanSiteVisitLimitsSetting },
   /** DS-019 (seed 033): generator v2 by default when no engine is asked for; off (v1). */
   planGeneratorV2: { key: 'features.plan_generator_v2', schema: FeatureSwitchSetting },

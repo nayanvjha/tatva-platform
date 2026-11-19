@@ -109,6 +109,14 @@ export function useFeatures(): Features {
   return value;
 }
 
+/**
+ * EC-012 stage 3: the features as last read, without asking again. For screens behind a
+ * `FeatureGate`, which has already read them (the design editor's `editor_2d`).
+ */
+export function useFeatureSnapshot(): Features {
+  return useSyncExternalStore(subscribe, currentFeatures, currentFeatures);
+}
+
 /** Whether the first answer has arrived, for gates that must not redirect before it. */
 export function useFeaturesLoaded(): boolean {
   useFeatures();

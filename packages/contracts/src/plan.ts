@@ -1292,7 +1292,7 @@ export const PlanDetail = z
 export type PlanDetail = z.infer<typeof PlanDetail>;
 
 // ---------------------------------------------------------------------------------------------
-// DS-053 (BF-141, 0.102.0): the validation report. Computed from a stored version (or, on the
+// DS-053 (BF-141, 0.103.0): the validation report. Computed from a stored version (or, on the
 // device, from the open plan), never stored. The disclaimer is one fixed string so the web view and
 // the print use the same words.
 

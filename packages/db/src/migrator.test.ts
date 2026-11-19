@@ -167,11 +167,12 @@ describe('seeds', () => {
     // key) and `limits.plan_comments` (seed 046, DS-060). BF-131 adds `features.plan_estimates`,
     // `features.plan_estimates_display`, `features.plan_quotes` and `limits.plan_quotes` (seed 047,
     // DS-058); its `limits.rate` key merges into an existing key.
-    // BF-141 adds `features.plan_review`, `plan_review.eligibility`, `limits.plan_review` (seed 048,
+    // EC-012 stage 3 adds `features.editor_2d` (seed 048).
+    // BF-141 adds `features.plan_review`, `plan_review.eligibility`, `limits.plan_review` (seed 049,
     // DS-054) and `features.plan_site_visit`, `features.plan_execution_approval`,
-    // `plan_site_visit.eligibility`, `limits.plan_site_visit` (seed 049, DS-055).
-    // BF-151 adds `features.plan_app_viewer` (seed 050).
-    expect(settingsCount?.n).toBe(101);
+    // `plan_site_visit.eligibility`, `limits.plan_site_visit` (seed 050, DS-055).
+    // BF-151 adds `features.plan_app_viewer` (seed 051).
+    expect(settingsCount?.n).toBe(102);
     expect(noticeCount?.n).toBe(3);
     const [categories] = await temp.sql<{ active: number; total: number }[]>`
       SELECT count(*) FILTER (WHERE status = 'active')::int AS active, count(*)::int AS total FROM categories`;

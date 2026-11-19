@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { PlanScene, PlanValidationReport } from './plan';
 
 /**
- * BF-141 running DS-054 (0.102.0): professional review of one plan version. A homeowner asks a
+ * BF-141 running DS-054 (0.103.0): professional review of one plan version. A homeowner asks a
  * verified architect (SD-09 option C, decided by delegation on 16 Nov 2026) to review one named
  * version; the reviewer reads that version and the DS-053 report, comments and submits an outcome.
  * The ladder step "Professionally reviewed" is computed from the stored review, never typed in.
@@ -64,7 +64,7 @@ export const ReviewEligibilitySetting = z
   .strict();
 export type ReviewEligibilitySetting = z.infer<typeof ReviewEligibilitySetting>;
 
-/** `limits.plan_review` (seed 048, PROPOSED estimates, D-DS row). */
+/** `limits.plan_review` (seed 049, PROPOSED estimates, D-DS row). */
 export const PlanReviewLimitsSetting = z
   .object({
     open_requests_per_plan: z.number().int().positive(),

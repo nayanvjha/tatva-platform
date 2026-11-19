@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { ReviewEligibilitySetting } from './plan-review';
 
 /**
- * BF-141 running DS-055 (0.102.0): site visits and execution approval. SD-10 option A (the plan's
+ * BF-141 running DS-055 (0.103.0): site visits and execution approval. SD-10 option A (the plan's
  * reviewing professional records the visit) and SD-11 option B (homeowner and reviewing
  * professional both approve) were decided by delegation on 16 Nov 2026. Both switches stay off
  * until counsel reads the wording. Only the site visit submit path writes `site_verified`; no staff
@@ -20,7 +20,7 @@ export const SiteVisitStatus = z.enum([
 ]);
 export type SiteVisitStatus = z.infer<typeof SiteVisitStatus>;
 
-/** `plan_site_visit.eligibility` (seed 049): `reviewer` is SD-10 A; the DS-054 policies remain. */
+/** `plan_site_visit.eligibility` (seed 050): `reviewer` is SD-10 A; the DS-054 policies remain. */
 export const SiteVisitEligibilitySetting = z
   .object({
     policy: z.enum(['nobody', 'reviewer']),
@@ -30,7 +30,7 @@ export const SiteVisitEligibilitySetting = z
   .strict();
 export type SiteVisitEligibilitySetting = z.infer<typeof SiteVisitEligibilitySetting>;
 
-/** `limits.plan_site_visit` (seed 049, PROPOSED estimates; no published tolerance has been read). */
+/** `limits.plan_site_visit` (seed 050, PROPOSED estimates; no published tolerance has been read). */
 export const PlanSiteVisitLimitsSetting = z
   .object({
     tolerance_mm: z.number().int().min(1).max(500),

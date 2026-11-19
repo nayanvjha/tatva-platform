@@ -60,7 +60,7 @@ export const FeatureFlagId = z.enum([
   'studio_facets',
   'community',
   'portfolio_pairing',
-  // BF-151 (0.103.0, D-BF-1512): the phone app's read-only plan viewer and conversation sheet.
+  // BF-151 (0.104.0, D-BF-1512): the phone app's read-only plan viewer and conversation sheet.
   'plan_app_viewer',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
@@ -229,9 +229,9 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     area: 'Room design',
     brief: true,
     built: true,
-    backing: [],
-    follows: 'design_canvas',
-    note: 'Part of the room designer; follows its switch. Its own switch comes with Prompt 012.',
+    backing: [feature('editor_2d')],
+    requires: ['design_canvas'],
+    note: 'Editing a room on the phone (features.editor_2d, seed 048, EC-012 stage 3). Off: the room opens to look at, with no editing tools. Needs the room designer (design_canvas).',
   },
   {
     id: 'editor_3d',
@@ -504,7 +504,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('plan_app_viewer')],
     requires: ['plan_generation'],
     testingDefault: false,
-    note: 'Read-only plan viewer and the "Ask about this plan" sheet in the phone app (features.plan_app_viewer, seed 050). Editing stays on the web. Stays off in staging until the founder asks for the phone walk.',
+    note: 'Read-only plan viewer and the "Ask about this plan" sheet in the phone app (features.plan_app_viewer, seed 051). Editing stays on the web. Stays off in staging until the founder asks for the phone walk.',
   },
 ];
 

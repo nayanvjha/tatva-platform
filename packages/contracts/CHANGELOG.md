@@ -1251,7 +1251,15 @@ at merge. No existing response shape changes (D-FO-06).
 - Errors `RATE_CARD_INVALID` (422), `RATE_CARD_STATE` (409), `PLAN_ESTIMATE_NO_CARD` (422),
   `PLAN_QUOTE_STATE` (409), `PLAN_QUOTE_LINKED` (409). Additive.
 
-## 0.102.0 (16 November 2026, BF-141 running DS-053 to DS-055: checks report, professional review, site visit and approval; entry written at the int-17 merge)
+
+## 0.102.0 (19 November 2026, EC-012 stage 3 editor polish; built as 0.99.0, took 0.102.0 at merge because BF-160, BF-140 and BF-131 took 0.99.0 to 0.101.0)
+
+- `feature-flags.ts`: `editor_2d` has its own switch, `features.editor_2d` (seed 048), and
+  `requires: ['design_canvas']` instead of following it. By the EC-003 rules it is on in `local`
+  and `staging`; in `production` and `test` the stored value decides (seeded off). Off, the phone
+  opens a room to look at, with no editing tools. No shape changes.
+
+## 0.103.0 (16 November 2026, BF-141 running DS-053 to DS-055: checks report, professional review, site visit and approval; reserved as 0.102.0, took 0.103.0 at merge because EC-012 stage 3 took 0.102.0; entry written at the int-17 merge)
 
 - `plan-review.ts` (new): review requests, reviewer comments and decisions (DS-054), with the eligibility setting (SD-09 option C).
 - `plan-site.ts` (new): site visits, wall measurements and photos, and execution approval by the homeowner and the reviewer (DS-055, SD-10 option A, SD-11 option B).
@@ -1259,7 +1267,7 @@ at merge. No existing response shape changes (D-FO-06).
 - `files.ts`: the `site_photo` file purpose. `events.ts`: four `plan_` events with ids only. `errors.ts`: the review, site visit and approval error codes.
 - All additive and behind `features.plan_review`, `features.plan_site_visit` and `features.plan_execution_approval`, all off. Review and approval wording is a draft for counsel.
 
-## 0.103.0 (16 November 2026, BF-151 phone app plan viewer; reserved after BF-141's 0.102.0, set at merge)
+## 0.104.0 (16 November 2026, BF-151 phone app plan viewer; reserved as 0.103.0, took 0.104.0 at merge because EC-012 stage 3 took 0.102.0 and BF-141 0.103.0)
 
 - `feature-flags.ts`: flag `plan_app_viewer` ("Home plans in the phone app", area House plans),
   backed by `features.plan_app_viewer` (seed 050, stored off), requires `plan_generation`, and

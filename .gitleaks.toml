@@ -66,3 +66,13 @@ condition = "AND"
 regexTarget = "line"
 paths = ['''^packages/contracts/src/project-record\.test\.ts$''']
 regexes = ['''const KEY_[A-C] = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';''']
+
+[[allowlists]]
+# Plan Studio's browser storage slot names (`tatva.plans.<name>.v<n>`) are fixed key names in
+# localStorage, not credentials (EC-012 push, 19 Nov 2026). Only `*_KEY = 'tatva.plans...'`
+# lines under the Plan Studio folder are allowed.
+description = "Plan Studio browser storage key names"
+condition = "AND"
+regexTarget = "line"
+paths = ['''^apps/web/src/components/plan-studio/''']
+regexes = ['''_KEY = 'tatva\.plans\.[a-z0-9.-]+\.v[0-9]+';''']

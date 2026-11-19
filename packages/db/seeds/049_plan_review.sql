@@ -1,4 +1,4 @@
--- Seed 048 (BF-141 running DS-054). Professional review stays switched off until counsel reads the
+-- Seed 049 (BF-141 running DS-054). Professional review stays switched off until counsel reads the
 -- wording. Eligibility follows SD-09 option C (decided by delegation, 16 Nov 2026): verified
 -- architects whose COA registration Tatva staff checked. Limits are PROPOSED estimates (D-DS row):
 -- 3 open requests per plan, 5 requests per owner a day, 200 comments per review, requests expire
