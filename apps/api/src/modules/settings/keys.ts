@@ -176,6 +176,8 @@ export const SETTING = {
   planEstimates: { key: 'features.plan_estimates', schema: FeatureSwitchSetting },
   planEstimatesDisplay: { key: 'features.plan_estimates_display', schema: FeatureSwitchSetting },
   planQuotes: { key: 'features.plan_quotes', schema: FeatureSwitchSetting },
+  /** BF-151 / DS-041 (seed 050): the phone app's read-only plan viewer (flag `plan_app_viewer`). */
+  planAppViewer: { key: 'features.plan_app_viewer', schema: FeatureSwitchSetting },
   /** DS-058 (seed 047, PROPOSED): quotes in one compare, live links per plan. */
   planQuoteLimits: { key: 'limits.plan_quotes', schema: PlanQuoteLimitsSetting },
   /** BF-141 / DS-054 (seed 048): professional review; off until counsel reads the wording. */

@@ -252,6 +252,8 @@ export const PUSH_LINK_ROUTES = [
   '/record/[id]',
   // BF-141 (DS-055): NTF-82 opens the professional's site visit on the phone.
   '/plans/visit/[visitId]',
+  // BF-151 (D-BF-1518): a home plan in the read-only viewer (`tatva://plans/<id>`).
+  '/plans/[id]',
 ] as const;
 
 const routeRegex = (route: string) =>

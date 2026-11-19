@@ -170,7 +170,8 @@ describe('seeds', () => {
     // BF-141 adds `features.plan_review`, `plan_review.eligibility`, `limits.plan_review` (seed 048,
     // DS-054) and `features.plan_site_visit`, `features.plan_execution_approval`,
     // `plan_site_visit.eligibility`, `limits.plan_site_visit` (seed 049, DS-055).
-    expect(settingsCount?.n).toBe(100);
+    // BF-151 adds `features.plan_app_viewer` (seed 050).
+    expect(settingsCount?.n).toBe(101);
     expect(noticeCount?.n).toBe(3);
     const [categories] = await temp.sql<{ active: number; total: number }[]>`
       SELECT count(*) FILTER (WHERE status = 'active')::int AS active, count(*)::int AS total FROM categories`;

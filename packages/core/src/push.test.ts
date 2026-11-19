@@ -171,6 +171,9 @@ describe('push deep links (D-P11-14)', () => {
       expect(m.routeForLink(link), `${code} ${link}`).not.toBeNull();
     }
     expect(m.routeForLink('/admin/verifications/1')).toBeNull();
+    // BF-151: a home plan opens the read-only viewer; the sheet flag is not a push link.
+    expect(m.routeForLink(`/plans/${id}`)).toBe('/plans/[id]');
+    expect(m.routeForLink(`/plans/${id}/edit`)).toBeNull();
     expect(m.routeForLink(null)).toBeNull();
   });
 });

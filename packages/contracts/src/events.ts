@@ -314,6 +314,29 @@ export const CLIENT_EVENT_PROPS = {
       file_count: z.number().int().min(0).max(500),
     })
     .strict(),
+  /**
+   * BF-151 (0.103.0, D-BF-1515, REVIEW): the phone app's read-only plan viewer. Ids and enums only:
+   * never a plan title, room name or the words typed in the sheet.
+   */
+  plan_app_viewer_opened: z
+    .object({ plan_id: id, from: z.enum(['list', 'link']), ask: z.boolean() })
+    .strict(),
+  /** One question in "Ask about this plan": what kind of answer it got, never the words. */
+  plan_app_question_asked: z
+    .object({
+      plan_id: id,
+      answer: z.enum([
+        'explain_room',
+        'room_size',
+        'why_marked',
+        'vastu',
+        'change_on_laptop',
+        'refusal',
+        'other_answer',
+        'not_understood',
+      ]),
+    })
+    .strict(),
 } as const;
 
 export type ClientEventName = keyof typeof CLIENT_EVENT_PROPS;
@@ -324,6 +347,8 @@ export const CLIENT_EVENT_NAMES = Object.keys(CLIENT_EVENT_PROPS) as ClientEvent
  * event's main id prop").
  */
 export const CLIENT_EVENT_ENTITY: Partial<Record<ClientEventName, string>> = {
+  plan_app_viewer_opened: 'plan_id',
+  plan_app_question_asked: 'plan_id',
   category_opened: 'category_id',
   profile_viewed: 'professional_id',
   verification_facts_opened: 'professional_id',
