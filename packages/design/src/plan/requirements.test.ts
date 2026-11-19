@@ -176,15 +176,13 @@ describe('briefFromRequirements', () => {
   });
 
   const rooms = { bedrooms: 3, bathrooms: 2, kitchen: 'open' as const, extras: ['pooja' as const] };
-  // What the web wizard's `startFloors` returned for these rooms before the move (D-BF-0305).
+  // BF-198 (D-BF-1981): the home's bedrooms and bathrooms split over the floors (they used to
+  // stay on the ground floor with two more of each upstairs: five bedrooms for a 3BHK).
   const startFloorsGPlus2 = [
-    { bedrooms: 3, bathrooms: 2, kitchen: 'open', extras: ['pooja'] },
-    { bedrooms: 2, bathrooms: 2, kitchen: 'none', extras: [] },
-  ];
-  const startFloorsDuplex = [
     { bedrooms: 1, bathrooms: 1, kitchen: 'open', extras: ['pooja'] },
-    { bedrooms: 2, bathrooms: 2, kitchen: 'none', extras: [] },
+    { bedrooms: 2, bathrooms: 1, kitchen: 'none', extras: [] },
   ];
+  const startFloorsDuplex = startFloorsGPlus2;
 
   it('two floors without a programme use the wizard split, marked assumed', () => {
     const r = briefFromRequirements(withPlot({ ...rooms, floors: { count: 2, layout: null } }));

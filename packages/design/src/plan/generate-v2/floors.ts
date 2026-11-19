@@ -54,17 +54,25 @@ export function singleFloorBrief(brief: PlanBrief): PlanBrief {
   };
 }
 
-const blankFloor = (kitchen: PlanFloorBrief['kitchen']): PlanFloorBrief => ({
-  bedrooms: kitchen === 'none' ? 2 : 1,
-  bathrooms: kitchen === 'none' ? 2 : 1,
-  kitchen,
-  extras: [],
-});
+/** `total` over `n` floors, as even as it goes; the remainder on the upper floors, top first. */
+function spread(total: number, n: number): number[] {
+  const per = Math.floor(total / n);
+  const rem = total % n;
+  return Array.from({ length: n }, (_, i) => per + (i >= n - rem ? 1 : 0));
+}
 
 /**
  * BF-030 (D-BF-0305): the floors a layout kind starts with, from the single-floor brief's rooms.
- * Moved unchanged from the web wizard's `startFloors` (`FloorsStep.tsx`), which now re-exports it,
- * so the wizard and `briefFromRequirements` split floors the same way.
+ * Moved from the web wizard's `startFloors` (`FloorsStep.tsx`), which now re-exports it, so the
+ * wizard and `briefFromRequirements` split floors the same way.
+ *
+ * BF-198 (D-BF-1981, BF-170-R2): the brief's bedrooms and bathrooms are the home's, not each
+ * floor's (the contract's `PlanBrief` reading). They are split over the floors, as even as it
+ * goes with the remainder upstairs (a 3BHK on two floors: one bedroom below, two above), so the
+ * floors add up to the home's bedrooms exactly. Before, the ground floor kept them all and every
+ * upper floor added two more ("3BHK, two floors" gave five bedrooms). A floor with a bedroom, and
+ * the ground floor, keep at least one bathroom, so the bathrooms can be one more than asked when
+ * there are fewer bathrooms than floors. The kitchen and the extra rooms stay on the ground floor.
  */
 export function defaultFloorProgramme(
   brief: Pick<PlanBrief, 'bedrooms' | 'bathrooms' | 'kitchen' | 'extras'>,
@@ -78,8 +86,17 @@ export function defaultFloorProgramme(
     extras: [...brief.extras],
   };
   if (kind === 'single') return [ground];
-  if (kind === 'duplex') return [{ ...ground, bedrooms: 1, bathrooms: 1 }, blankFloor('none')];
-  return [ground, ...Array.from({ length: count - 1 }, () => blankFloor('none'))];
+  const n = kind === 'duplex' ? 2 : Math.max(2, count);
+  const beds = spread(brief.bedrooms, n);
+  const baths = spread(brief.bathrooms, n).map((b, i) =>
+    b === 0 && (i === 0 || beds[i]! > 0) ? 1 : b,
+  );
+  return beds.map((bedrooms, i) => ({
+    bedrooms,
+    bathrooms: baths[i]!,
+    kitchen: i === 0 ? brief.kitchen : 'none',
+    extras: i === 0 ? [...brief.extras] : [],
+  }));
 }
 
 export interface FloorProgramme {

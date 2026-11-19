@@ -28,7 +28,9 @@ import type { CatalogueFurnitureEntry } from './furniture/catalogue';
 import { furnitureToolCommands, isFurnitureCall } from './furniture/tool-ops';
 import { isRoomOpCall, roomOpCommands, roomsBelowMinimum } from './room-ops';
 import { planToolCommands, type PlanToolNumber, type PlanToolRefusal, trustChanged } from './tools';
+import { buildableEnvelope } from './site';
 import { validatePlan } from './validate';
+import { pointInPolygon, type Point } from '../geometry';
 import type { VastuRequirements } from './vastu/evaluate';
 import { improveVastu, type VastuChoice } from './vastu/improve';
 import { vastuSettingsFromBrief } from './vastu/rules';
@@ -403,13 +405,17 @@ export function checkToolStep(
   try {
     after = applyPlanCommands(plan, step.commands);
   } catch (err) {
-    if (err instanceof PlanCommandError)
+    if (err instanceof PlanCommandError) {
+      // BF-198 (D-BF-1982): a size change far bigger than the plot breaks the walls on the way;
+      // its true reason is that it does not fit, not the wall that broke first.
+      const tooBig = beyondPlot(plan, step.commands);
       return {
         ok: false,
         stage: 'geometry',
-        reason_kind: 'would_break_check',
-        detail: err.message,
+        reason_kind: tooBig ? 'no_space' : 'would_break_check',
+        detail: tooBig ?? err.message,
       };
+    }
     throw err;
   }
   const locks = opts.locks ?? [];
@@ -452,8 +458,15 @@ export function checkToolStep(
       detail: 'That change would alter where a measurement came from or a review.',
     };
   const geometry = geometryProblem(plan, after, before);
-  if (geometry)
-    return { ok: false, stage: 'geometry', reason_kind: 'would_break_check', detail: geometry };
+  if (geometry) {
+    const tooBig = beyondPlot(plan, step.commands);
+    return {
+      ok: false,
+      stage: 'geometry',
+      reason_kind: tooBig ? 'no_space' : 'would_break_check',
+      detail: tooBig ?? geometry,
+    };
+  }
   // 5. Hard checks.
   const had = new Set([...before, ...engineFindings(plan)].filter(isHardFinding).map(findingKey));
   const hard = [...validatePlan(after), ...engineFindings(after)].find(
@@ -514,6 +527,71 @@ function withVastu(p: PlanAssistantProposal, v: VastuStepInfo): PlanAssistantPro
       .slice(0, 20)
       .map((t) => t.slice(0, 200)),
   };
+}
+
+/** Corners closer than this to the allowed area's edge count as inside it. */
+const BEYOND_SLACK_MM = 25;
+
+/**
+ * BF-198 (D-BF-1982, BF-170-R3): the true reason a room-size change cannot be made when it would
+ * take the room past the plot (a plan without a site) or past the area the plot's rules allow
+ * (a plan with a site), or null. Only for changes that move sides of one room
+ * (`move_room_side`; east is +x and north is -y, as `moveRoomSideByCompass` reads them). It is
+ * asked only after the change failed, so a change that applies keeps its preview and checks.
+ */
+export function beyondPlot(plan: PlanScene, commands: readonly PlanCommand[]): string | null {
+  const sides = commands.filter(
+    (c): c is Extract<PlanCommand, { type: 'move_room_side' }> => c.type === 'move_room_side',
+  );
+  if (!sides.length || sides.length !== commands.length) return null;
+  const id = sides[0]!.id;
+  if (sides.some((c) => c.id !== id)) return null;
+  const room = plan.rooms.find((r) => r.id === id);
+  if (!room) return null;
+  const g = analysePlan(plan, room.level_id).rooms.find((r) => r.room.id === id);
+  if (!g?.polygon) return null;
+  const xs = g.polygon.map((p) => p.x);
+  const ys = g.polygon.map((p) => p.y);
+  const box = {
+    x0: Math.min(...xs),
+    x1: Math.max(...xs),
+    y0: Math.min(...ys),
+    y1: Math.max(...ys),
+  };
+  for (const c of sides) {
+    if (c.side === 'east') box.x1 += c.delta_mm;
+    else if (c.side === 'west') box.x0 -= c.delta_mm;
+    else if (c.side === 'north') box.y0 -= c.delta_mm;
+    else box.y1 += c.delta_mm;
+  }
+  if (box.x1 <= box.x0 || box.y1 <= box.y0) return null;
+  let ring: Point[] | null = null;
+  let where: string;
+  if (plan.site) {
+    const env = buildableEnvelope(plan.site);
+    if (!env.ok) return null;
+    ring = env.polygon;
+    where = 'past the area the plot rules allow you to build on';
+  } else if (plan.plot) {
+    const W = plan.plot.width.value_mm;
+    const D = plan.plot.depth.value_mm;
+    ring = [
+      { x: 0, y: 0 },
+      { x: W, y: 0 },
+      { x: W, y: D },
+      { x: 0, y: D },
+    ];
+    where = 'past the edge of the plot';
+  } else return null;
+  const k = BEYOND_SLACK_MM;
+  const corners: Point[] = [
+    { x: box.x0 + k, y: box.y0 + k },
+    { x: box.x1 - k, y: box.y0 + k },
+    { x: box.x1 - k, y: box.y1 - k },
+    { x: box.x0 + k, y: box.y1 - k },
+  ];
+  if (corners.every((p) => pointInPolygon(p, ring))) return null;
+  return `That change does not fit: ${room.name} would reach ${where}. Try a smaller change.`;
 }
 
 /** Step 4's plain reason, or null: a closed room left open, a room removed by accident, building

@@ -2,7 +2,7 @@ import type { HomeRequirements, PlanDisplayUnits, PlanFinding, PlanScene } from 
 import type { Point } from '../geometry';
 import { analysePlan, type PlanAnalysis } from './analyse';
 import { builtUpArea } from './areas';
-import type { CannotFit } from './cannot-fit';
+import { type CannotFit, roomToSpare } from './cannot-fit';
 import {
   areaAbout,
   feetInches,
@@ -620,6 +620,10 @@ export const CANNOT_FIT_HEADINGS: Readonly<Record<CannotFit['cause'], string>> =
   engine_error: 'Tatva could not make layouts just now',
 });
 
+/** BF-198 (D-BF-1986): the heading when the plot is big enough but no layout fitted every room. */
+export const TOO_SMALL_ROOM_TO_SPARE_HEADING =
+  'Tatva could not fit every room at its smallest size';
+
 export interface CannotFitView {
   heading: string;
   /** One sentence with the engine's numbers in the person's units. */
@@ -637,6 +641,15 @@ export function cannotFitView(cf: CannotFit, units: PlanDisplayUnits): CannotFit
   let sentence: string;
   switch (cf.cause) {
     case 'too_small':
+      // BF-198 (D-BF-1986): the plot passes Tatva's own area test, so it is not too small; the
+      // layouts tried could not give every room its least size (generator v1's fixed layouts do
+      // this most). The heading and the sentence say so.
+      if (roomToSpare(n))
+        return {
+          heading: TOO_SMALL_ROOM_TO_SPARE_HEADING,
+          sentence: `Your plot allows ${area(n.available_mm2!)}, enough for these rooms (${area(n.need_mm2!)} at their smallest sizes), but every layout Tatva tried left a room below its smallest size.`,
+          source: cf.limit?.source ?? null,
+        };
       sentence = has('need_mm2', 'available_mm2')
         ? `These rooms need at least ${area(n.need_mm2!)} at their smallest sizes. Your plot allows ${area(n.available_mm2!)}; walls and passages need more.`
         : has('width_mm', 'depth_mm')

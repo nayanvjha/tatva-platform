@@ -1,7 +1,7 @@
 {
   "fixture_set": "plan-v2",
   "label": "synthetic briefs: a regression set, not a measure of homeowner satisfaction",
-  "run_date": "2026-11-16",
+  "run_date": "2026-11-19",
   "runtime_note": "Runtimes are machine-specific: measured in Node on the laptop that ran the script.",
   "results": [
     {
@@ -13,7 +13,7 @@
       "v1": {
         "ran": true,
         "refused": true,
-        "refusal": "Every layout Tatva tried left a room below its minimum size. These rooms need at least about 50 m² at their minimum sizes, and this plot allows about 67.5 m²; walls and passages need the rest.",
+        "refusal": "Every layout Tatva tried left a room below its minimum size. The plot is big enough: these rooms need at least about 50 m² at their minimum sizes, and this plot allows about 67.5 m². The rooms did not fit in the shapes of layout Tatva tried.",
         "refusal_as_expected": false,
         "variants": 0,
         "valid": 0,
@@ -35,8 +35,8 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [],
-        "runtime_ms": 23.5,
-        "output_hash": "8008e052",
+        "runtime_ms": 15.1,
+        "output_hash": "deb0a5a8",
         "deterministic": true
       },
       "v2": {
@@ -64,7 +64,7 @@
         "site_ambiguous": 0,
         "min_distance": 0.455,
         "scores": [85, 77, 91],
-        "runtime_ms": 683.8,
+        "runtime_ms": 249.6,
         "output_hash": "a99d521",
         "deterministic": true
       }
@@ -78,7 +78,7 @@
       "v1": {
         "ran": true,
         "refused": true,
-        "refusal": "Every layout Tatva tried left a room below its minimum size. These rooms need at least about 54.1 m² at their minimum sizes, and this plot allows about 80 m²; walls and passages need the rest.",
+        "refusal": "Every layout Tatva tried left a room below its minimum size. The plot is big enough: these rooms need at least about 54.1 m² at their minimum sizes, and this plot allows about 80 m². The rooms did not fit in the shapes of layout Tatva tried.",
         "refusal_as_expected": false,
         "variants": 0,
         "valid": 0,
@@ -100,8 +100,8 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [],
-        "runtime_ms": 45.1,
-        "output_hash": "ef67875",
+        "runtime_ms": 17,
+        "output_hash": "376b41f9",
         "deterministic": true
       },
       "v2": {
@@ -129,7 +129,7 @@
         "site_ambiguous": 0,
         "min_distance": 0.533,
         "scores": [84, 72, 86],
-        "runtime_ms": 347.6,
+        "runtime_ms": 528.8,
         "output_hash": "5fe265eb",
         "deterministic": true
       }
@@ -143,7 +143,7 @@
       "v1": {
         "ran": true,
         "refused": true,
-        "refusal": "Every layout Tatva tried left a room below its minimum size. These rooms need at least about 66 m² at their minimum sizes, and this plot allows about 108 m²; walls and passages need the rest.",
+        "refusal": "Every layout Tatva tried left a room below its minimum size. The plot is big enough: these rooms need at least about 66 m² at their minimum sizes, and this plot allows about 108 m². The rooms did not fit in the shapes of layout Tatva tried.",
         "refusal_as_expected": false,
         "variants": 0,
         "valid": 0,
@@ -165,8 +165,8 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [],
-        "runtime_ms": 19.9,
-        "output_hash": "27027308",
+        "runtime_ms": 19.8,
+        "output_hash": "9e3e35ce",
         "deterministic": true
       },
       "v2": {
@@ -194,7 +194,7 @@
         "site_ambiguous": 0,
         "min_distance": 0.4,
         "scores": [89, 86, 86],
-        "runtime_ms": 433.4,
+        "runtime_ms": 421.5,
         "output_hash": "a4890183",
         "deterministic": true
       }
@@ -208,7 +208,7 @@
       "v1": {
         "ran": true,
         "refused": true,
-        "refusal": "Every layout Tatva tried left a room below its minimum size. These rooms need at least about 67.2 m² at their minimum sizes, and this plot allows about 108 m²; walls and passages need the rest.",
+        "refusal": "Every layout Tatva tried left a room below its minimum size. The plot is big enough: these rooms need at least about 67.2 m² at their minimum sizes, and this plot allows about 108 m². The rooms did not fit in the shapes of layout Tatva tried.",
         "refusal_as_expected": false,
         "variants": 0,
         "valid": 0,
@@ -230,8 +230,8 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [],
-        "runtime_ms": 38.4,
-        "output_hash": "821eb205",
+        "runtime_ms": 15.8,
+        "output_hash": "12040c91",
         "deterministic": true
       },
       "v2": {
@@ -259,7 +259,7 @@
         "site_ambiguous": 0,
         "min_distance": 0.5,
         "scores": [90, 76, 79],
-        "runtime_ms": 702.5,
+        "runtime_ms": 472.9,
         "output_hash": "803a1359",
         "deterministic": true
       }
@@ -295,7 +295,7 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [69],
-        "runtime_ms": 24.3,
+        "runtime_ms": 53,
         "output_hash": "a888e3d5",
         "deterministic": true
       },
@@ -324,7 +324,7 @@
         "site_ambiguous": 0,
         "min_distance": 0.353,
         "scores": [85, 81, 84],
-        "runtime_ms": 995.2,
+        "runtime_ms": 1041,
         "output_hash": "5d42e555",
         "deterministic": true
       }
@@ -360,7 +360,7 @@
         "site_ambiguous": 0,
         "min_distance": 0.563,
         "scores": [89, 68],
-        "runtime_ms": 25,
+        "runtime_ms": 22,
         "output_hash": "814a83c",
         "deterministic": true
       },
@@ -389,7 +389,7 @@
         "site_ambiguous": 0,
         "min_distance": 0.438,
         "scores": [81, 88, 87],
-        "runtime_ms": 624.5,
+        "runtime_ms": 712.9,
         "output_hash": "49ec3ff",
         "deterministic": true
       }
@@ -425,7 +425,7 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [68],
-        "runtime_ms": 21.2,
+        "runtime_ms": 8.4,
         "output_hash": "6d0dc3c4",
         "deterministic": true
       },
@@ -454,7 +454,7 @@
         "site_ambiguous": 0,
         "min_distance": 0.333,
         "scores": [89, 77, 86],
-        "runtime_ms": 766.3,
+        "runtime_ms": 623.6,
         "output_hash": "a2cde415",
         "deterministic": true
       }
@@ -490,7 +490,7 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [77],
-        "runtime_ms": 27.2,
+        "runtime_ms": 25.5,
         "output_hash": "84eaa4c",
         "deterministic": true
       },
@@ -519,7 +519,7 @@
         "site_ambiguous": 0,
         "min_distance": 0.409,
         "scores": [90, 82, 90],
-        "runtime_ms": 464.4,
+        "runtime_ms": 839.4,
         "output_hash": "93370d63",
         "deterministic": true
       }
@@ -555,7 +555,7 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [67],
-        "runtime_ms": 33.9,
+        "runtime_ms": 22.3,
         "output_hash": "40b2f9fc",
         "deterministic": true
       },
@@ -584,7 +584,7 @@
         "site_ambiguous": 0,
         "min_distance": 0.364,
         "scores": [81, 77, 82],
-        "runtime_ms": 699.1,
+        "runtime_ms": 1260,
         "output_hash": "2ca74b24",
         "deterministic": true
       }
@@ -598,7 +598,7 @@
       "v1": {
         "ran": true,
         "refused": true,
-        "refusal": "Every layout Tatva tried left a room below its minimum size. These rooms need at least about 91.2 m² at their minimum sizes, and this plot allows about 180 m²; walls and passages need the rest.",
+        "refusal": "Every layout Tatva tried left a room below its minimum size. The plot is big enough: these rooms need at least about 91.2 m² at their minimum sizes, and this plot allows about 180 m². The rooms did not fit in the shapes of layout Tatva tried.",
         "refusal_as_expected": false,
         "variants": 0,
         "valid": 0,
@@ -620,8 +620,8 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [],
-        "runtime_ms": 32.8,
-        "output_hash": "d968273a",
+        "runtime_ms": 118.9,
+        "output_hash": "b7cde8e0",
         "deterministic": true
       },
       "v2": {
@@ -649,7 +649,7 @@
         "site_ambiguous": 0,
         "min_distance": 0.391,
         "scores": [86, 84, 90],
-        "runtime_ms": 711.5,
+        "runtime_ms": 1190,
         "output_hash": "6984e5",
         "deterministic": true
       }
@@ -663,7 +663,7 @@
       "v1": {
         "ran": true,
         "refused": true,
-        "refusal": "Every layout Tatva tried left a room below its minimum size. These rooms need at least about 88.6 m² at their minimum sizes, and this plot allows about 192 m²; walls and passages need the rest.",
+        "refusal": "Every layout Tatva tried left a room below its minimum size. The plot is big enough: these rooms need at least about 88.6 m² at their minimum sizes, and this plot allows about 192 m². The rooms did not fit in the shapes of layout Tatva tried.",
         "refusal_as_expected": false,
         "variants": 0,
         "valid": 0,
@@ -685,8 +685,8 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [],
-        "runtime_ms": 38.1,
-        "output_hash": "237bc4cd",
+        "runtime_ms": 28.5,
+        "output_hash": "9903ee85",
         "deterministic": true
       },
       "v2": {
@@ -714,7 +714,7 @@
         "site_ambiguous": 0,
         "min_distance": 0.462,
         "scores": [81, 75, 79],
-        "runtime_ms": 962.9,
+        "runtime_ms": 1463.9,
         "output_hash": "b1c96f44",
         "deterministic": true
       }
@@ -750,7 +750,7 @@
         "site_ambiguous": 0,
         "min_distance": 0,
         "scores": [77, 77],
-        "runtime_ms": 24.2,
+        "runtime_ms": 24.3,
         "output_hash": "8f575d28",
         "deterministic": true
       },
@@ -779,7 +779,7 @@
         "site_ambiguous": 0,
         "min_distance": 0.364,
         "scores": [79, 71, 84],
-        "runtime_ms": 645.8,
+        "runtime_ms": 1220.1,
         "output_hash": "62fb076f",
         "deterministic": true
       }
@@ -793,7 +793,7 @@
       "v1": {
         "ran": true,
         "refused": true,
-        "refusal": "Every layout Tatva tried left a room below its minimum size. These rooms need at least about 114.1 m² at their minimum sizes, and this plot allows about 234 m²; walls and passages need the rest.",
+        "refusal": "Every layout Tatva tried left a room below its minimum size. The plot is big enough: these rooms need at least about 114.1 m² at their minimum sizes, and this plot allows about 234 m². The rooms did not fit in the shapes of layout Tatva tried.",
         "refusal_as_expected": false,
         "variants": 0,
         "valid": 0,
@@ -815,8 +815,8 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [],
-        "runtime_ms": 38,
-        "output_hash": "fdd44d8d",
+        "runtime_ms": 74.1,
+        "output_hash": "b6dd75b9",
         "deterministic": true
       },
       "v2": {
@@ -844,7 +844,7 @@
         "site_ambiguous": 0,
         "min_distance": 0.553,
         "scores": [77, 64, 82],
-        "runtime_ms": 735.7,
+        "runtime_ms": 1094.8,
         "output_hash": "2f176940",
         "deterministic": true
       }
@@ -880,7 +880,7 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [73],
-        "runtime_ms": 27.7,
+        "runtime_ms": 152,
         "output_hash": "9c54f6ca",
         "deterministic": true
       },
@@ -909,7 +909,7 @@
         "site_ambiguous": 0,
         "min_distance": 0.5,
         "scores": [83, 77, 85],
-        "runtime_ms": 1657.3,
+        "runtime_ms": 2021.4,
         "output_hash": "cb4fe122",
         "deterministic": true
       }
@@ -945,7 +945,7 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [70],
-        "runtime_ms": 58.6,
+        "runtime_ms": 46.8,
         "output_hash": "af5c96b",
         "deterministic": true
       },
@@ -974,7 +974,7 @@
         "site_ambiguous": 0,
         "min_distance": 0.622,
         "scores": [71, 66, 71],
-        "runtime_ms": 1486.2,
+        "runtime_ms": 1324.3,
         "output_hash": "2b9d0d5b",
         "deterministic": true
       }
@@ -988,7 +988,7 @@
       "v1": {
         "ran": true,
         "refused": true,
-        "refusal": "Every layout Tatva tried left a room below its minimum size. These rooms need at least about 110.7 m² at their minimum sizes, and this plot allows about 300 m²; walls and passages need the rest.",
+        "refusal": "Every layout Tatva tried left a room below its minimum size. The plot is big enough: these rooms need at least about 110.7 m² at their minimum sizes, and this plot allows about 300 m². The rooms did not fit in the shapes of layout Tatva tried.",
         "refusal_as_expected": false,
         "variants": 0,
         "valid": 0,
@@ -1010,8 +1010,8 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [],
-        "runtime_ms": 44.6,
-        "output_hash": "1042c74b",
+        "runtime_ms": 32.4,
+        "output_hash": "5c914137",
         "deterministic": true
       },
       "v2": {
@@ -1039,7 +1039,7 @@
         "site_ambiguous": 0,
         "min_distance": 0.448,
         "scores": [71, 68, 83],
-        "runtime_ms": 938.8,
+        "runtime_ms": 1016.5,
         "output_hash": "f47c4222",
         "deterministic": true
       }
@@ -1075,7 +1075,7 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [79],
-        "runtime_ms": 19.7,
+        "runtime_ms": 51.2,
         "output_hash": "aced5899",
         "deterministic": true
       },
@@ -1104,7 +1104,7 @@
         "site_ambiguous": 0,
         "min_distance": 0.471,
         "scores": [88, 77, 87],
-        "runtime_ms": 327.4,
+        "runtime_ms": 586,
         "output_hash": "c4879991",
         "deterministic": true
       }
@@ -1140,7 +1140,7 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [65],
-        "runtime_ms": 12.2,
+        "runtime_ms": 72.7,
         "output_hash": "463d0223",
         "deterministic": true
       },
@@ -1169,7 +1169,7 @@
         "site_ambiguous": 0,
         "min_distance": 0.4,
         "scores": [87, 82, 83],
-        "runtime_ms": 354.9,
+        "runtime_ms": 378.4,
         "output_hash": "c8a18028",
         "deterministic": true
       }
@@ -1205,7 +1205,7 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [70],
-        "runtime_ms": 17.5,
+        "runtime_ms": 14.9,
         "output_hash": "19ffaa32",
         "deterministic": true
       },
@@ -1234,7 +1234,7 @@
         "site_ambiguous": 0,
         "min_distance": 0.577,
         "scores": [89, 84, 90],
-        "runtime_ms": 457.6,
+        "runtime_ms": 975,
         "output_hash": "63ebbe35",
         "deterministic": true
       }
@@ -1248,7 +1248,7 @@
       "v1": {
         "ran": true,
         "refused": true,
-        "refusal": "Every layout Tatva tried left a room below its minimum size. These rooms need at least about 77.9 m² at their minimum sizes, and this plot allows about 135 m²; walls and passages need the rest.",
+        "refusal": "Every layout Tatva tried left a room below its minimum size. The plot is big enough: these rooms need at least about 77.9 m² at their minimum sizes, and this plot allows about 135 m². The rooms did not fit in the shapes of layout Tatva tried.",
         "refusal_as_expected": false,
         "variants": 0,
         "valid": 0,
@@ -1270,8 +1270,8 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [],
-        "runtime_ms": 20,
-        "output_hash": "2f110ae5",
+        "runtime_ms": 48,
+        "output_hash": "93e40ad1",
         "deterministic": true
       },
       "v2": {
@@ -1299,7 +1299,7 @@
         "site_ambiguous": 0,
         "min_distance": 0.421,
         "scores": [87, 83, 88],
-        "runtime_ms": 385.9,
+        "runtime_ms": 540,
         "output_hash": "57f9e604",
         "deterministic": true
       }
@@ -1340,7 +1340,7 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [67],
-        "runtime_ms": 56.6,
+        "runtime_ms": 39.3,
         "output_hash": "cae61fd1",
         "deterministic": true
       },
@@ -1369,7 +1369,7 @@
         "site_ambiguous": 0,
         "min_distance": 0.4,
         "scores": [88, 86, 86],
-        "runtime_ms": 368.6,
+        "runtime_ms": 488,
         "output_hash": "f4576b8a",
         "deterministic": true
       }
@@ -1410,7 +1410,7 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [72],
-        "runtime_ms": 18.3,
+        "runtime_ms": 31.4,
         "output_hash": "127572f7",
         "deterministic": true
       },
@@ -1439,7 +1439,7 @@
         "site_ambiguous": 0,
         "min_distance": 0.455,
         "scores": [88, 88, 86],
-        "runtime_ms": 321.3,
+        "runtime_ms": 670.9,
         "output_hash": "76ff9af9",
         "deterministic": true
       }
@@ -1480,7 +1480,7 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [75],
-        "runtime_ms": 28,
+        "runtime_ms": 53.5,
         "output_hash": "e28fce12",
         "deterministic": true
       },
@@ -1509,7 +1509,7 @@
         "site_ambiguous": 0,
         "min_distance": 0.44,
         "scores": [81, 75, 85],
-        "runtime_ms": 545.2,
+        "runtime_ms": 1190.8,
         "output_hash": "9ff06b94",
         "deterministic": true
       }
@@ -1528,7 +1528,7 @@
       "v1": {
         "ran": true,
         "refused": true,
-        "refusal": "Every layout Tatva tried left a room below its minimum size. These rooms need at least about 67.7 m² at their minimum sizes, and this plot allows about 115 m²; walls and passages need the rest.",
+        "refusal": "Every layout Tatva tried left a room below its minimum size. The plot is big enough: these rooms need at least about 67.7 m² at their minimum sizes, and this plot allows about 115 m². The rooms did not fit in the shapes of layout Tatva tried.",
         "refusal_as_expected": false,
         "variants": 0,
         "valid": 0,
@@ -1550,8 +1550,8 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [],
-        "runtime_ms": 27.2,
-        "output_hash": "bf935686",
+        "runtime_ms": 35.2,
+        "output_hash": "539d65f4",
         "deterministic": true
       },
       "v2": {
@@ -1579,7 +1579,7 @@
         "site_ambiguous": 0,
         "min_distance": 0.474,
         "scores": [88, 88, 84],
-        "runtime_ms": 301.1,
+        "runtime_ms": 426.9,
         "output_hash": "fb70832d",
         "deterministic": true
       }
@@ -1620,7 +1620,7 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [],
-        "runtime_ms": 20.7,
+        "runtime_ms": 53.6,
         "output_hash": "7a1d909a",
         "deterministic": true
       },
@@ -1649,7 +1649,7 @@
         "site_ambiguous": 0,
         "min_distance": 0.385,
         "scores": [90, 83, 95],
-        "runtime_ms": 286.2,
+        "runtime_ms": 1179.8,
         "output_hash": "852cd8e9",
         "deterministic": true
       }
@@ -1690,7 +1690,7 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [],
-        "runtime_ms": 36.1,
+        "runtime_ms": 48.4,
         "output_hash": "7a1d909a",
         "deterministic": true
       },
@@ -1719,7 +1719,7 @@
         "site_ambiguous": 0,
         "min_distance": 0.605,
         "scores": [78, 76, 80],
-        "runtime_ms": 624.8,
+        "runtime_ms": 944.6,
         "output_hash": "fa06a836",
         "deterministic": true
       }
@@ -1789,7 +1789,7 @@
         "site_ambiguous": 0,
         "min_distance": 0.438,
         "scores": [83, 77, 82],
-        "runtime_ms": 362.9,
+        "runtime_ms": 1086.7,
         "output_hash": "96610cf8",
         "deterministic": true
       }
@@ -1859,7 +1859,7 @@
         "site_ambiguous": 0,
         "min_distance": 0.429,
         "scores": [76, 74, 80],
-        "runtime_ms": 238.6,
+        "runtime_ms": 443.9,
         "output_hash": "5b7ee62e",
         "deterministic": true
       }
@@ -1929,7 +1929,7 @@
         "site_ambiguous": 0,
         "min_distance": 0.364,
         "scores": [95, 76, 83],
-        "runtime_ms": 261.4,
+        "runtime_ms": 526.6,
         "output_hash": "19e77dcb",
         "deterministic": true
       }
@@ -1999,7 +1999,7 @@
         "site_ambiguous": 0,
         "min_distance": 0.5,
         "scores": [72, 82, 65],
-        "runtime_ms": 230.7,
+        "runtime_ms": 541.1,
         "output_hash": "750ceabf",
         "deterministic": true
       }
@@ -2069,7 +2069,7 @@
         "site_ambiguous": 0,
         "min_distance": 0.45,
         "scores": [89, 91, 85],
-        "runtime_ms": 608.2,
+        "runtime_ms": 1106.8,
         "output_hash": "162dfa3c",
         "deterministic": true
       }
@@ -2139,7 +2139,7 @@
         "site_ambiguous": 0,
         "min_distance": 0.474,
         "scores": [88, 79, 79],
-        "runtime_ms": 425,
+        "runtime_ms": 576.7,
         "output_hash": "a964564e",
         "deterministic": true
       }
@@ -2209,7 +2209,7 @@
         "site_ambiguous": 0,
         "min_distance": 0.474,
         "scores": [87, 86, 85],
-        "runtime_ms": 344.5,
+        "runtime_ms": 1336.4,
         "output_hash": "bd85b65e",
         "deterministic": true
       }
@@ -2279,7 +2279,7 @@
         "site_ambiguous": 0,
         "min_distance": 0.517,
         "scores": [81, 81, 80],
-        "runtime_ms": 623.4,
+        "runtime_ms": 1527,
         "output_hash": "f6e0e7b0",
         "deterministic": true
       }
@@ -2298,7 +2298,7 @@
       "v1": {
         "ran": true,
         "refused": true,
-        "refusal": "Every layout Tatva tried left a room below its minimum size. These rooms need at least about 65.2 m² at their minimum sizes, and this plot allows about 97.8 m²; walls and passages need the rest.",
+        "refusal": "Every layout Tatva tried left a room below its minimum size. The plot is big enough: these rooms need at least about 65.2 m² at their minimum sizes, and this plot allows about 97.8 m². The rooms did not fit in the shapes of layout Tatva tried.",
         "refusal_as_expected": false,
         "variants": 0,
         "valid": 0,
@@ -2320,8 +2320,8 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [],
-        "runtime_ms": 26,
-        "output_hash": "9fbc6152",
+        "runtime_ms": 53.6,
+        "output_hash": "3951f7f0",
         "deterministic": true
       },
       "v2": {
@@ -2349,7 +2349,7 @@
         "site_ambiguous": 0,
         "min_distance": 0.5,
         "scores": [89, 86],
-        "runtime_ms": 166.8,
+        "runtime_ms": 510.2,
         "output_hash": "2537f967",
         "deterministic": true
       }
@@ -2368,7 +2368,7 @@
       "v1": {
         "ran": true,
         "refused": true,
-        "refusal": "Every layout Tatva tried left a room below its minimum size. These rooms need at least about 83.4 m² at their minimum sizes, and this plot allows about 148.5 m²; walls and passages need the rest.",
+        "refusal": "Every layout Tatva tried left a room below its minimum size. The plot is big enough: these rooms need at least about 83.4 m² at their minimum sizes, and this plot allows about 148.5 m². The rooms did not fit in the shapes of layout Tatva tried.",
         "refusal_as_expected": false,
         "variants": 0,
         "valid": 0,
@@ -2390,8 +2390,8 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [],
-        "runtime_ms": 28.6,
-        "output_hash": "d28ead42",
+        "runtime_ms": 35.3,
+        "output_hash": "eb8f222c",
         "deterministic": true
       },
       "v2": {
@@ -2419,7 +2419,7 @@
         "site_ambiguous": 0,
         "min_distance": 0.633,
         "scores": [82, 73, 86],
-        "runtime_ms": 509.9,
+        "runtime_ms": 806.2,
         "output_hash": "363f3361",
         "deterministic": true
       }
@@ -2438,7 +2438,7 @@
       "v1": {
         "ran": true,
         "refused": true,
-        "refusal": "Every layout Tatva tried left a room below its minimum size. These rooms need at least about 54.1 m² at their minimum sizes, and this plot allows about 80 m²; walls and passages need the rest.",
+        "refusal": "Every layout Tatva tried left a room below its minimum size. The plot is big enough: these rooms need at least about 54.1 m² at their minimum sizes, and this plot allows about 80 m². The rooms did not fit in the shapes of layout Tatva tried.",
         "refusal_as_expected": false,
         "variants": 0,
         "valid": 0,
@@ -2460,8 +2460,8 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [],
-        "runtime_ms": 16.4,
-        "output_hash": "ef67875",
+        "runtime_ms": 33.4,
+        "output_hash": "376b41f9",
         "deterministic": true
       },
       "v2": {
@@ -2489,7 +2489,7 @@
         "site_ambiguous": 0,
         "min_distance": 0.6,
         "scores": [86, 92],
-        "runtime_ms": 334.3,
+        "runtime_ms": 228.1,
         "output_hash": "ce7baa7b",
         "deterministic": true
       }
@@ -2530,7 +2530,7 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [],
-        "runtime_ms": 90.5,
+        "runtime_ms": 146,
         "output_hash": "7a1d909a",
         "deterministic": true
       },
@@ -2559,7 +2559,7 @@
         "site_ambiguous": 0,
         "min_distance": 0.559,
         "scores": [75, 72, 76],
-        "runtime_ms": 611.1,
+        "runtime_ms": 1008.9,
         "output_hash": "383fe5d8",
         "deterministic": true
       }
@@ -2595,7 +2595,7 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [],
-        "runtime_ms": 2.1,
+        "runtime_ms": 0.6,
         "output_hash": "22868720",
         "deterministic": true
       },
@@ -2624,7 +2624,7 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [],
-        "runtime_ms": 0.4,
+        "runtime_ms": 0.2,
         "output_hash": "583e85ee",
         "deterministic": true
       }
@@ -2660,7 +2660,7 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [],
-        "runtime_ms": 0.9,
+        "runtime_ms": 1.7,
         "output_hash": "c87434a7",
         "deterministic": true
       },
@@ -2730,7 +2730,7 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [],
-        "runtime_ms": 4.2,
+        "runtime_ms": 8.5,
         "output_hash": "2560389a",
         "deterministic": true
       },
@@ -2759,7 +2759,7 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [],
-        "runtime_ms": 0.3,
+        "runtime_ms": 0.2,
         "output_hash": "62169340",
         "deterministic": true
       }
@@ -2800,7 +2800,7 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [],
-        "runtime_ms": 4,
+        "runtime_ms": 2.2,
         "output_hash": "5f6c53de",
         "deterministic": true
       },
@@ -2829,7 +2829,7 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [],
-        "runtime_ms": 1.1,
+        "runtime_ms": 4.4,
         "output_hash": "93def258",
         "deterministic": true
       }
@@ -2856,8 +2856,8 @@
       "site_ambiguous": 0,
       "min_distance": 0,
       "refusals_as_expected_share": 0.529,
-      "runtime_median_ms": 25,
-      "runtime_p95_ms": 58.6,
+      "runtime_median_ms": 32.4,
+      "runtime_p95_ms": 146,
       "determinism_share": 1
     },
     "v2": {
@@ -2880,8 +2880,8 @@
       "site_ambiguous": 0,
       "min_distance": 0.333,
       "refusals_as_expected_share": 1,
-      "runtime_median_ms": 433.4,
-      "runtime_p95_ms": 995.2,
+      "runtime_median_ms": 670.9,
+      "runtime_p95_ms": 1463.9,
       "determinism_share": 1
     },
     "v1_comparable": {
@@ -2904,8 +2904,8 @@
       "site_ambiguous": 0,
       "min_distance": 0,
       "refusals_as_expected_share": 1,
-      "runtime_median_ms": 24.3,
-      "runtime_p95_ms": 58.6,
+      "runtime_median_ms": 31.4,
+      "runtime_p95_ms": 152,
       "determinism_share": 1
     },
     "v2_comparable": {
@@ -2928,8 +2928,8 @@
       "site_ambiguous": 0,
       "min_distance": 0.333,
       "refusals_as_expected_share": 1,
-      "runtime_median_ms": 545.2,
-      "runtime_p95_ms": 1657.3,
+      "runtime_median_ms": 839.4,
+      "runtime_p95_ms": 2021.4,
       "determinism_share": 1
     }
   },
@@ -2993,7 +2993,7 @@
     {
       "name": "Runtime p95 per brief (Node, machine-specific)",
       "target": "under 2,000 ms",
-      "value": "995.2 ms",
+      "value": "1463.9 ms",
       "met": true,
       "hard": false
     }

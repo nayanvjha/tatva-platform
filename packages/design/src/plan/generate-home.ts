@@ -14,6 +14,7 @@ import {
   type RelaxSuggestion,
   parkingRelax,
   relaxSuggestions,
+  roomToSpare,
   scaleSiteToArea,
 } from './cannot-fit';
 import type { Point } from '../geometry';
@@ -722,6 +723,10 @@ function searchWords(cause: CannotFitCause, n: Record<string, number>): string {
     case 'rule_cap':
       return 'Every layout Tatva tried went over a plot limit.';
     case 'too_small':
+      // BF-198 (D-BF-1986): when the plot has more room than the rooms need, the plot is not
+      // the reason; say what is (the layouts tried could not give every room its least size).
+      if (roomToSpare(n))
+        return `Every layout Tatva tried left a room below its minimum size. The plot is big enough: these rooms need at least about ${m2(n.need_mm2!)} m² at their minimum sizes, and this plot allows about ${m2(n.available_mm2!)} m². The rooms did not fit in the shapes of layout Tatva tried.`;
       return `Every layout Tatva tried left a room below its minimum size. These rooms need at least about ${m2(n.need_mm2 ?? 0)} m² at their minimum sizes, and this plot allows about ${m2(n.available_mm2 ?? 0)} m²; walls and passages need the rest.`;
     case 'stair_no_space':
       return 'Tatva could not fit a stair that reaches every floor with every room reachable.';
