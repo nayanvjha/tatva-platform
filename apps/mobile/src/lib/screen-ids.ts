@@ -105,6 +105,11 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   'sign-in/verify': 'A-04',
   suspended: 'A-17',
   welcome: 'A-02',
+  // BF-151 (DS-041) home plans viewer and BF-141 (DS-055) site visit: switched off, no screen id
+  // assigned yet (int-17); null until the analytics catalogue names them.
+  plans: null,
+  'plans/[id]': null,
+  'plans/visit/[visitId]': null,
   // PR-1 project record (PR1.3, D-PR1-17, D-PR1-18, D-PR1-43).
   'record/[id]': 'PR-01',
   'record/[id]/estimate/[v]': 'PR-02',
