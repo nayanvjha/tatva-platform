@@ -67,7 +67,12 @@ test.describe('The beginner journey (BF-170)', () => {
       const facts = await cards.nth(i).evaluate((el) => el.textContent ?? '');
       expect(facts, `design ${i + 1}: no important issue`).not.toMatch(/important issue/i);
       // BF-198 (BF-170-R2 fixed): a 3BHK on two floors has three bedrooms, not five.
-      await expect(cards.nth(i).getByText(/^\d+ bedrooms?$/).first()).toHaveText('3 bedrooms');
+      await expect(
+        cards
+          .nth(i)
+          .getByText(/^\d+ bedrooms?$/)
+          .first(),
+      ).toHaveText('3 bedrooms');
       info.annotations.push({ type: `design ${i + 1}`, description: facts.replace(/\s+/g, ' ') });
     }
     await expect(page.getByText("Made by Tatva's layout rules (not AI)").first()).toBeVisible();
