@@ -1428,6 +1428,34 @@
                   "state",
                   "missing"
                 ]
+              },
+              "plan_app_viewer": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
               }
             }
           }
@@ -1492,7 +1520,8 @@
                     "studio_web",
                     "studio_facets",
                     "community",
-                    "portfolio_pairing"
+                    "portfolio_pairing",
+                    "plan_app_viewer"
                   ]
                 },
                 "title": {
@@ -1559,6 +1588,7 @@
                     "studio_facets",
                     "community",
                     "portfolio_pairing",
+                    "plan_app_viewer",
                     null
                   ]
                 },
@@ -1603,7 +1633,8 @@
                       "studio_web",
                       "studio_facets",
                       "community",
-                      "portfolio_pairing"
+                      "portfolio_pairing",
+                      "plan_app_viewer"
                     ]
                   }
                 },

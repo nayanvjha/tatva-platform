@@ -100,6 +100,7 @@ describe('planIsometricFaces (DS-041 item 8)', () => {
       );
       expect(last.faces).toHaveLength(last.count);
     }
-    console.log(`BF-151 iso timing (laptop proxy, not a phone result)\n${rows.join('\n')}`);
+    // BF-151 timing rows (laptop proxy, not a phone result) are in records/BF-151.md.
+    expect(rows.length).toBeGreaterThan(0);
   });
 });
