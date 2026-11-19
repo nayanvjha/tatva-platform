@@ -252,6 +252,10 @@ const libraryAsset = (
   title,
   summary: null,
   room_type: 'balcony',
+  // EC-007 part 1 (migration 0044): the three tag bands, none set on these fixtures.
+  home_type_band: null,
+  budget_band: null,
+  room_size_band: null,
   category_id: id(71),
   research_notes: null,
   trend_label: null,

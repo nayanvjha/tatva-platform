@@ -4,7 +4,7 @@ import { defineConfig, devices } from '@playwright/test';
 // test server and adds the plan-perf and plan-behaviour projects. The default run is unchanged.
 const planStudio = process.env.PLAN_STUDIO_E2E === 'on';
 const PLAN_SPECS = [
-  /plan-(perf|behaviour|a11y|touch|floors|generator-v2|boq|modes|home|conversation|requirements|durable-save|confirm|simple-options|simple-workspace|simple-phone|checks-simple|simple-edits|simple-actions|simple-safety|rule-provenance|vastu|vastu-edit|furniture|furniture-words|furniture-catalogue|3d|compare-3d|account-save|model-path|estimate|share|pack|estimate-bands|site|multi-floor|beginner-phone)\.spec\.ts$/,
+  /plan-(perf|behaviour|a11y|touch|floors|generator-v2|boq|modes|home|conversation|requirements|durable-save|confirm|simple-options|simple-workspace|simple-phone|checks-simple|simple-edits|simple-actions|simple-safety|rule-provenance|vastu|vastu-edit|furniture|furniture-words|furniture-catalogue|3d|compare-3d|account-save|model-path|estimate|share|pack|estimate-bands|site|multi-floor|beginner-phone|review)\.spec\.ts$/,
   // BF-170: the beginner suite (plan-beginner-*.spec.ts) runs only in its own projects.
   /plan-beginner-.*\.spec\.ts$/,
 ];
