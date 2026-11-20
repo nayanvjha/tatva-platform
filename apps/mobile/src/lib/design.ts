@@ -21,6 +21,7 @@ import {
   type DesignVisibility,
   type SharedDesignV2,
   PlanLinkForDesign,
+  RoomChangesApplied,
   PlanRoomLink,
 } from '@tatva/contracts';
 import { IdempotencyKeys } from '@tatva/core';
@@ -143,6 +144,23 @@ export const designApi = {
       method: 'POST',
       body: { plan_version: planVersion, design_version: designVersion },
       schema: PlanRoomLink,
+      screenId: 'DS-03',
+    }),
+  /**
+   * EC-012 stage 2 (D-EC-1206): the room designer's own changes written to the home plan. With
+   * `preview` nothing is written; the answer lists what would change and what stays.
+   */
+  applyRoomChanges: (
+    planId: string,
+    linkId: string,
+    planVersion: number,
+    designVersion: number,
+    preview: boolean,
+  ) =>
+    api.request(`/plans/${enc(planId)}/room-links/${enc(linkId)}/apply-room-changes`, {
+      method: 'POST',
+      body: { plan_version: planVersion, design_version: designVersion, preview },
+      schema: RoomChangesApplied,
       screenId: 'DS-03',
     }),
 };
