@@ -52,7 +52,7 @@ import { RoomPhotosService } from './rooms.service';
     // production a route naming it answers "not set up", never a made-up result.
     {
       provide: AI_REGISTRY,
-      useFactory: (env: Env) => createAiRegistry(env.APP_ENV),
+      useFactory: (env: Env) => createAiRegistry(env.APP_ENV, env),
       inject: [ENV],
     },
   ],

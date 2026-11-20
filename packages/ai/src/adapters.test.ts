@@ -16,7 +16,7 @@ describe('fake output guard (D-EC-02, EC-003)', () => {
   it('refuses a registry with the fake adapter on staging and production', () => {
     for (const env of ['staging', 'production'] as const) {
       expect(() => assertFakeAllowed(env)).toThrow(/refused on/);
-      expect(() => createAiRegistry(env, [new FakeAdapter()])).toThrow(/D-EC-02/);
+      expect(() => createAiRegistry(env, {}, [new FakeAdapter()])).toThrow(/D-EC-02/);
     }
   });
 

@@ -357,7 +357,7 @@ async function main(): Promise<void> {
     ? createDb({ url: env.DATABASE_URL_AI, max: 4, applicationName: 'tatva-worker-ai' })
     : db;
   // D-EC-02 (EC-003): no fake adapter on staging or production; a fake route is refused there.
-  const registry = createAiRegistry(env.APP_ENV);
+  const registry = createAiRegistry(env.APP_ENV, env);
   const aiQueue = new Queue(AI_QUEUE, { connection });
   for (const name of [AI_RETENTION_JOB, AI_USAGE_RESET_JOB]) {
     await aiQueue.upsertJobScheduler(

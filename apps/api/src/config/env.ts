@@ -69,6 +69,8 @@ export const EnvSchema = z
      * logged or returned. The adapters that use them arrive with Prompts 008 and 009.
      */
     GEMINI_API_KEY: z.string().min(1).optional(),
+    /** EC-009a: the Claude key; with it the `anthropic` adapter registers (text and image understanding). */
+    ANTHROPIC_API_KEY: z.string().min(1).optional(),
     OPENAI_API_KEY: z.string().min(1).optional(),
     /** HMAC key for phone hashes and OTP code hashes (07 principle 10). 32+ characters, from Secrets Manager. */
     OTP_HMAC_KEY: z.string().min(32),

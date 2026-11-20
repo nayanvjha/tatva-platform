@@ -77,7 +77,7 @@ export class AiGatewayService {
    * provider answers `AI_DISABLED` with reason `not_set_up`, and the app shows "Not set up yet".
    */
   setUp(route: AiRoute | undefined): boolean {
-    return !!route && aiAdapterNames(this.env.APP_ENV).includes(route.primary);
+    return !!route && aiAdapterNames(this.env.APP_ENV, this.env).includes(route.primary);
   }
 
   /** 503 `AI_DISABLED` unless `features.ai` is on; used by every member AI route. */
