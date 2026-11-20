@@ -33,7 +33,11 @@ const UNDECIDED_SOURCES: Readonly<Record<Exclude<FeatureNeed, 'ai_key'>, boolean
 };
 
 /** Providers named by D-EC-03 and the variable each reads; the value is never read out. */
-const KEYED_PROVIDERS: readonly { name: string; key: 'GEMINI_API_KEY' | 'OPENAI_API_KEY' }[] = [
+const KEYED_PROVIDERS: readonly {
+  name: string;
+  key: 'GEMINI_API_KEY' | 'OPENAI_API_KEY' | 'ANTHROPIC_API_KEY';
+}[] = [
+  { name: 'anthropic', key: 'ANTHROPIC_API_KEY' },
   { name: 'gemini', key: 'GEMINI_API_KEY' },
   { name: 'openai', key: 'OPENAI_API_KEY' },
 ];
@@ -77,7 +81,7 @@ export class FeatureFlagsService {
     ]);
     const routes = AiRoutesSetting.parse(routesRaw ?? {});
     const providers = AiProvidersSetting.parse(providersRaw ?? {});
-    const here = new Set(aiAdapterNames(this.env.APP_ENV));
+    const here = new Set(aiAdapterNames(this.env.APP_ENV, this.env));
     return (cap) => {
       const name = routes[cap]?.primary;
       return !!name && here.has(name) && providers[name]?.enabled === true;
@@ -155,7 +159,7 @@ export class FeatureFlagsService {
       here: { state: all[def.id].state, source: all[def.id].source, missing: all[def.id].missing },
       last_change: lastChangeFor(def, changes),
     }));
-    const runnableHere = new Set(aiAdapterNames(this.env.APP_ENV));
+    const runnableHere = new Set(aiAdapterNames(this.env.APP_ENV, this.env));
     const providers = AiProvidersSetting.parse(providersRaw ?? {});
     const routes = AiRoutesSetting.parse(routesRaw ?? {});
     const names = [

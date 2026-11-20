@@ -11,6 +11,8 @@ export const WorkerEnv = z
      * tatva_ai"). Optional: without it the AI jobs use DATABASE_URL (local and test).
      */
     DATABASE_URL_AI: z.string().url().optional(),
+    /** EC-009a: the Claude key (Railway variable); with it the `anthropic` adapter registers. */
+    ANTHROPIC_API_KEY: z.string().min(1).optional(),
     VALKEY_URL: z.string().url(),
     /**
      * Public website origin for live profile links in board PDFs (A4, D-A4-48). The production
