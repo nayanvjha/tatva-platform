@@ -95,6 +95,7 @@ export const PLAN_ROUTE_NEEDS: Record<
   'GET /plans/:id/room-links': 'owner',
   'GET /plans/:id/room-links/:linkId/differences': 'owner',
   'POST /plans/:id/room-links/:linkId/reviewed': 'owner',
+  'POST /plans/:id/room-links/:linkId/apply-room-changes': 'owner',
   'DELETE /plans/:id/room-links/:linkId': 'owner',
   // BF-131 (DS-058): the estimate reads the plan through the quantities path, so it needs what the
   // quantities need; vendor quote links are the owner's only (the quotes service reads

@@ -1277,3 +1277,7 @@ at merge. No existing response shape changes (D-FO-06).
   `plan_app_question_asked` (`plan_id`, `answer` kind); ids and enums only, never the typed words
   (D-BF-1515). Additive. No route changes, so the OpenAPI document is unchanged. Set at merge
   (rule 3): if another Part merges first with 0.103.0, the next free minor is used.
+
+## 0.105.0 (20 November 2026, EC-012 stage 2)
+
+- `ApplyRoomChanges`, `RoomChangeSkipped`, `RoomChangesApplied` for `POST /plans/{id}/room-links/{linkId}/apply-room-changes`: a preview, then the room designer's changes written to the plan (D-EC-1206).

@@ -9,8 +9,10 @@ import {
   Post,
 } from '@nestjs/common';
 import {
+  ApplyRoomChanges,
   PlanId,
   ReviewRoomLink,
+  type RoomChangesApplied,
   type CreateRoomLinkResult,
   type PlanLinkForDesign,
   type PlanRoomLink,
@@ -89,6 +91,20 @@ export class RoomLinksController {
     @Body(new ZodPipe(ReviewRoomLink)) body: ReviewRoomLink,
   ): Promise<PlanRoomLink> {
     return this.links.review(actor, id, linkId, body);
+  }
+
+  /** EC-012 stage 2: the room designer's changes written to the plan (a preview writes nothing). */
+  @Post(':id/room-links/:linkId/apply-room-changes')
+  @Access(WRITE)
+  @RateLimit(L_PLAN)
+  @HttpCode(200)
+  applyRoomChanges(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Param('linkId', uuid) linkId: string,
+    @Body(new ZodPipe(ApplyRoomChanges)) body: ApplyRoomChanges,
+  ): Promise<RoomChangesApplied> {
+    return this.links.applyRoomChanges(actor, id, linkId, body);
   }
 
   @Delete(':id/room-links/:linkId')

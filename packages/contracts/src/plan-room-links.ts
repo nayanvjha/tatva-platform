@@ -85,6 +85,50 @@ export const ReviewRoomLink = z
 export type ReviewRoomLink = z.infer<typeof ReviewRoomLink>;
 
 /**
+ * EC-012 stage 2 (D-EC-1206): `POST /plans/{id}/room-links/{linkId}/apply-room-changes`. With
+ * `preview: true` nothing is written and the answer lists what would change; without it the plan
+ * gets one new version holding the room designer's changes. Only changes made in the room designer
+ * are sent; anything the plan cannot take exactly is skipped with a reason.
+ */
+export const ApplyRoomChanges = z
+  .object({
+    plan_version: z.number().int().min(1),
+    design_version: z.number().int().min(1),
+    preview: z.boolean(),
+  })
+  .strict();
+export type ApplyRoomChanges = z.infer<typeof ApplyRoomChanges>;
+
+export const RoomChangeSkipped = z
+  .object({
+    difference: RoomLinkDifference,
+    reason: z.enum([
+      'changed_in_plan',
+      'conflict',
+      'not_supported',
+      'plan_refused',
+      'plan_room_unavailable',
+    ]),
+    message: z.string().max(400),
+  })
+  .strict();
+export type RoomChangeSkipped = z.infer<typeof RoomChangeSkipped>;
+
+export const RoomChangesApplied = z
+  .object({
+    preview: z.boolean(),
+    applied: z.array(RoomLinkDifference),
+    skipped: z.array(RoomChangeSkipped),
+    /** Other rooms whose size changes because a shared wall moves. */
+    neighbours_changed: z.array(z.string().max(200)).max(50),
+    /** The plan version after the call (unchanged on a preview or when nothing applied). */
+    plan_version: version,
+    link: PlanRoomLink,
+  })
+  .strict();
+export type RoomChangesApplied = z.infer<typeof RoomChangesApplied>;
+
+/**
  * `GET /design/projects/{id}/plan-link`: for the phone, on its own route so the strict project
  * responses installed builds parse do not change. 404 when the room has no plan.
  */
