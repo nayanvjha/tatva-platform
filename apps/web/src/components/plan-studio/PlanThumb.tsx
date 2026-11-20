@@ -1,7 +1,15 @@
 'use client';
 
 import type { PlanScene } from '@tatva/contracts';
-import { analysePlan, interiorPoint, isCarPorchRoom, planBounds, pointAt } from '@tatva/design';
+import {
+  analysePlan,
+  interiorPoint,
+  isCarPorchRoom,
+  levelView,
+  planBounds,
+  planLevel,
+  pointAt,
+} from '@tatva/design';
 import { OpenSpaceShape } from './canvas/OpenSpace';
 import styles from './studio.module.css';
 
@@ -10,10 +18,24 @@ import styles from './studio.module.css';
  * open side. BF-050 moved it out of `BriefWizard.tsx` (still re-exported there) so the option
  * cards reuse it. `label` is the text alternative, for example "Design A: living room at the
  * front, three bedrooms at the back" (`optionAlt`).
+ *
+ * BF-199: `levelId` draws one floor of a home with floors. Pass the whole plan and the floor, never
+ * a `levelView` of it: the analysis picks the lowest floor when no floor is named, so a first-floor
+ * view came out blank. The open space on the plot is drawn on the lowest floor only.
  */
-export function PlanThumb({ scene, label }: { scene: PlanScene; label: string }) {
-  const an = analysePlan(scene);
+export function PlanThumb({
+  scene,
+  label,
+  levelId,
+}: {
+  scene: PlanScene;
+  label: string;
+  levelId?: string;
+}) {
+  const an = analysePlan(scene, levelId);
   const b = planBounds(scene, 600);
+  const lowest = !levelId || planLevel(scene, levelId).id === planLevel(scene).id;
+  const rooms = levelId ? levelView(scene, levelId).rooms : scene.rooms;
   return (
     <svg
       className={styles.thumb}
@@ -22,7 +44,7 @@ export function PlanThumb({ scene, label }: { scene: PlanScene; label: string })
       aria-label={label}
     >
       {/* BF-042: the open space the house leaves on its plot (hatch only at this size). */}
-      {scene.site ? (
+      {scene.site && lowest ? (
         <OpenSpaceShape
           plan={scene}
           units="metric"
@@ -43,7 +65,7 @@ export function PlanThumb({ scene, label }: { scene: PlanScene; label: string })
       {an.openings.map((o) => {
         if (!o.wall || o.opening.kind !== 'opening') return null;
         const porch = o.sides.find((id) => {
-          const room = scene.rooms.find((x) => x.id === id);
+          const room = rooms.find((x) => x.id === id);
           return room ? isCarPorchRoom(room) : false;
         });
         if (!porch || !o.sides.includes(null)) return null;

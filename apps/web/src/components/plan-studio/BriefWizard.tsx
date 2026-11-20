@@ -34,7 +34,6 @@ import {
   generateHome,
   isMultiFloorBrief,
   LEVEL_NAMES,
-  levelView,
   TOO_LONG,
   explainVariant,
   cannotFitWords,
@@ -1194,7 +1193,8 @@ export function BriefWizard({
                           {variant.scene.levels.map((l) => (
                             <span key={l.id} className={styles.floorThumb}>
                               <PlanThumb
-                                scene={levelView(variant.scene, l.id)}
+                                scene={variant.scene}
+                                levelId={l.id}
                                 label={`Layout ${variant.key}, ${l.name}: ${variant.title}`}
                               />
                               <span className={styles.caption}>{l.name}</span>

@@ -1,7 +1,7 @@
 'use client';
 
 import type { HomeRequirements, PlanDisplayUnits } from '@tatva/contracts';
-import { checksStatus, levelView, optionAlt, optionFacts, vastuSummary } from '@tatva/design';
+import { checksStatus, optionAlt, optionFacts, vastuSummary } from '@tatva/design';
 import {
   BedDouble,
   CircleCheck,
@@ -27,7 +27,7 @@ export function OptionThumb({ option }: { option: StoredOption }) {
     <span className={styles.floors}>
       {levels.map((l) => (
         <span key={l.id} className={styles.floor}>
-          <PlanThumb scene={levelView(option.scene, l.id)} label={`${alt}. ${l.name}`} />
+          <PlanThumb scene={option.scene} levelId={l.id} label={`${alt}. ${l.name}`} />
           <span className={styles.caption}>{l.name}</span>
         </span>
       ))}
