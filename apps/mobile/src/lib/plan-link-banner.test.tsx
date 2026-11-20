@@ -157,17 +157,17 @@ describe('PlanLinkBanner send to plan (EC-012 stage 2)', () => {
     });
     show(<PlanLinkBanner projectId={PROJECT} version={2} />);
     await flush();
-    await act(async () => {
+    act(() => {
       fireEvent.press(screen.getByRole('button', { name: 'See the differences' }));
     });
-    await act(async () => {
+    act(() => {
       fireEvent.press(screen.getByRole('button', { name: 'Send my changes to the plan' }));
     });
     await flush();
     expect(bodies).toEqual([{ plan_version: 2, design_version: 2, preview: true }]);
     expect(screen.getByText('These will change in the plan')).toBeTruthy();
     expect(screen.getByText('Rooms next to this one change size too: Kitchen.')).toBeTruthy();
-    await act(async () => {
+    act(() => {
       fireEvent.press(screen.getByRole('button', { name: 'Send to the plan' }));
     });
     await flush();
@@ -179,7 +179,7 @@ describe('PlanLinkBanner send to plan (EC-012 stage 2)', () => {
     mockRequest.mockResolvedValue(changed);
     show(<PlanLinkBanner projectId={PROJECT} version={1} />);
     await flush();
-    await act(async () => {
+    act(() => {
       fireEvent.press(screen.getByRole('button', { name: 'See the differences' }));
     });
     expect(screen.queryByRole('button', { name: 'Send my changes to the plan' })).toBeNull();
@@ -196,14 +196,14 @@ describe('PlanLinkBanner send to plan (EC-012 stage 2)', () => {
     });
     show(<PlanLinkBanner projectId={PROJECT} version={2} />);
     await flush();
-    await act(async () => {
+    act(() => {
       fireEvent.press(screen.getByRole('button', { name: 'See the differences' }));
     });
-    await act(async () => {
+    act(() => {
       fireEvent.press(screen.getByRole('button', { name: 'Send my changes to the plan' }));
     });
     await flush();
-    await act(async () => {
+    act(() => {
       fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
     });
     expect(bodies).toHaveLength(1);
@@ -218,10 +218,10 @@ describe('PlanLinkBanner send to plan (EC-012 stage 2)', () => {
     );
     show(<PlanLinkBanner projectId={PROJECT} version={2} />);
     await flush();
-    await act(async () => {
+    act(() => {
       fireEvent.press(screen.getByRole('button', { name: 'See the differences' }));
     });
-    await act(async () => {
+    act(() => {
       fireEvent.press(screen.getByRole('button', { name: 'Send my changes to the plan' }));
     });
     await flush();
