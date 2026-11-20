@@ -25,6 +25,7 @@ import {
   normaliseSceneStates,
   parseProjectedScene,
   planProvenanceToMeasurement,
+  applyRoomChangesToPlan,
   projectPlanRoom,
   provenance,
   reconcilePlanRoom,
@@ -1153,5 +1154,108 @@ describe('DS-007 reconcile', () => {
     expect(groupDigitsIn(3_600)).toBe('3,600');
     expect(groupDigitsIn(1_234_567)).toBe('12,34,567');
     expect(groupDigitsIn(-100_000)).toBe('-1,00,000');
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// 12. EC-012 stage 2: room designer changes written to the plan
+
+const withOpening = (
+  scene: DesignSceneV2,
+  id: string,
+  patch: Partial<DesignSceneV2['room']['openings'][number]>,
+): DesignSceneV2 => ({
+  ...scene,
+  room: {
+    ...scene.room,
+    openings: scene.room.openings.map((o) => (o.id === id ? { ...o, ...patch } : o)),
+  },
+});
+
+describe('EC-012 stage 2: apply room changes to the plan', () => {
+  const plan = tb8Plan();
+  const first = projected(plan);
+
+  it('nothing changed: nothing applied, plan unchanged', () => {
+    const r = applyRoomChangesToPlan({ base: first.base, plan, scene: first.scene });
+    expect(r.applied).toEqual([]);
+    expect(r.skipped).toEqual([]);
+    expect(r.plan).toBe(plan);
+  });
+
+  it('a room width edit moves a plan side so the plan room reads the new width', () => {
+    const scene = withWidth(first.scene, 3_900);
+    const r = applyRoomChangesToPlan({ base: first.base, plan, scene });
+    expect(r.applied.map((d) => d.key)).toEqual(['width']);
+    expect(r.skipped).toEqual([]);
+    const after = projected(r.plan);
+    expect(after.base.width_mm).toBe(3_900);
+    expect(after.base.depth_mm).toBe(first.base.depth_mm);
+    expect(r.base.width_mm).toBe(3_900);
+    // Afterwards only measurement states may differ: a moved wall is drawn, not site measured.
+    const left = reconcilePlanRoom({ base: r.base, plan: r.plan, scene }).differences;
+    expect(left.filter((d) => d.kind !== 'measurement_state')).toEqual([]);
+  });
+
+  it('a window width and sill edit are written to the plan opening', () => {
+    const win = first.scene.room.openings.find((o) => o.id === 'window-1')!;
+    const scene = withOpening(first.scene, 'window-1', {
+      width: { ...win.width, value_mm: 1_200 },
+      sill_mm: 750,
+    });
+    const r = applyRoomChangesToPlan({ base: first.base, plan, scene });
+    expect(r.applied.map((d) => d.key).sort()).toEqual([
+      'opening:window-1:sill',
+      'opening:window-1:width',
+    ]);
+    const o = r.plan.openings.find((x) => x.id === 'window-1')!;
+    expect(o.width_mm).toBe(1_200);
+    expect(o.sill_mm).toBe(750);
+    expect(reconcilePlanRoom({ base: r.base, plan: r.plan, scene }).status).toBe('in_step');
+  });
+
+  it('a door moved along its wall is written as a plan offset in the right direction', () => {
+    const scene = withOpening(first.scene, 'door-1', { offset_mm: 2_000 });
+    const r = applyRoomChangesToPlan({ base: first.base, plan, scene });
+    expect(r.applied.map((d) => d.key)).toEqual(['opening:door-1:offset']);
+    const after = projected(r.plan);
+    expect(after.base.openings.find((o) => o.id === 'door-1')!.offset_mm).toBe(2_000);
+  });
+
+  it('a change made in the plan is not sent back, and a conflict is skipped with its reason', () => {
+    const changedPlan = moveEast(plan, 300);
+    const planOnly = applyRoomChangesToPlan({
+      base: first.base,
+      plan: changedPlan,
+      scene: first.scene,
+    });
+    expect(planOnly.applied).toEqual([]);
+    expect(planOnly.skipped.length).toBeGreaterThan(0);
+    expect(planOnly.skipped.every((x) => x.reason === 'changed_in_plan')).toBe(true);
+    expect(planOnly.plan).toBe(changedPlan);
+    const conflict = applyRoomChangesToPlan({
+      base: first.base,
+      plan: changedPlan,
+      scene: withWidth(first.scene, 3_650),
+    });
+    const c = conflict.skipped.find((x) => x.difference.key === 'width')!;
+    expect(c.reason).toBe('conflict');
+    expect(c.message).toContain('Pick the value');
+  });
+
+  it('a change it cannot write (a door moved to another wall) is skipped, not guessed', () => {
+    const scene = withOpening(first.scene, 'door-1', { wall: 'west' });
+    const r = applyRoomChangesToPlan({ base: first.base, plan, scene });
+    expect(r.applied).toEqual([]);
+    expect(
+      r.skipped.every((s) => s.reason === 'not_supported' || s.reason === 'plan_refused'),
+    ).toBe(true);
+    expect(r.plan).toBe(plan);
+  });
+
+  it('does not change its inputs', () => {
+    const before = JSON.stringify({ plan, base: first.base });
+    applyRoomChangesToPlan({ base: first.base, plan, scene: withWidth(first.scene, 3_900) });
+    expect(JSON.stringify({ plan, base: first.base })).toBe(before);
   });
 });
