@@ -7,10 +7,12 @@ import {
   type PlanRoomLink,
   type PlanRoomLinkList,
   type PlanScene,
+  type RoomChangesApplied,
   type RoomLinkDifference,
   type RoomLinkDifferences,
 } from '@tatva/contracts';
 import {
+  applyRoomChangesToPlan,
   normaliseSceneStates,
   projectPlanRoom,
   reconcilePlanRoom,
@@ -41,6 +43,23 @@ interface LinkRow {
   plan_version: number;
   design_version: number;
 }
+
+/** An engine difference as the contract carries it. */
+const toDifference = (d: {
+  key: string;
+  label: string;
+  kind: RoomLinkDifference['kind'];
+  changed_in: RoomLinkDifference['changed_in'];
+  plan: number | string | null;
+  room: number | string | null;
+}): RoomLinkDifference => ({
+  key: d.key.slice(0, 120),
+  message: d.label.slice(0, 400),
+  kind: d.kind,
+  changed_in: d.changed_in,
+  plan_value: d.plan,
+  room_value: d.room,
+});
 
 const iso = (v: string | Date) => new Date(v).toISOString().replace(/\.\d{3}Z$/, '.000Z');
 
@@ -190,6 +209,78 @@ export class RoomLinksService {
     });
   }
 
+  /**
+   * EC-012 stage 2 (D-EC-1206, ADR 0009 point 3): the room designer's own changes written to the
+   * plan, only when the member asks. A preview writes nothing. Otherwise the plan gets one new
+   * version (through the ordinary save, so its version check, limits and findings apply) and the
+   * link's base takes the applied values, so they no longer show as differences. Changes made in
+   * the plan, conflicts and anything the plan cannot take exactly stay for review.
+   */
+  async applyRoomChanges(
+    actor: UserActor,
+    planId: string,
+    linkId: string,
+    body: { plan_version: number; design_version: number; preview: boolean },
+  ): Promise<RoomChangesApplied> {
+    await this.assertOn(true);
+    const me = actor.userId;
+    const row = await this.row(this.db, me, linkId);
+    if (row.plan_id !== planId) throw new ApiError('NOT_FOUND');
+    if (
+      body.plan_version !== Number(row.plan_version) ||
+      body.design_version !== Number(row.design_version)
+    ) {
+      throw new ApiError('DESIGN_VERSION_CONFLICT', {
+        plan_version: Number(row.plan_version),
+        design_version: Number(row.design_version),
+      });
+    }
+    const plan = await this.plan(this.db, me, planId, false);
+    const scene = await this.designScene(row);
+    const base = PlanRoomLinkBase.parse(row.base);
+    const result = applyRoomChangesToPlan({ base, plan: plan.scene, scene });
+    const out = (
+      link: PlanRoomLink,
+      planVersion: number,
+      preview: boolean,
+    ): RoomChangesApplied => ({
+      preview,
+      applied: result.applied.map(toDifference),
+      skipped: result.skipped.map((s) => ({
+        difference: toDifference(s.difference),
+        reason: s.reason,
+        message: s.message.slice(0, 400),
+      })),
+      neighbours_changed: result.neighbours_changed.slice(0, 50).map((n) => n.slice(0, 200)),
+      plan_version: planVersion,
+      link,
+    });
+    if (body.preview || result.applied.length === 0) {
+      return out(this.toLink(row), Number(row.plan_version), body.preview);
+    }
+    const roomName = plan.scene.rooms.find((r) => r.id === row.plan_room_id)?.name ?? 'room';
+    const saved = await this.plans.save(actor, planId, {
+      base_version: Number(row.plan_version),
+      scene: result.plan,
+      kind: 'save',
+      note: `Room designer changes: ${roomName}`.slice(0, 200),
+    });
+    const nextBase = PlanRoomLinkBase.parse({
+      ...result.base,
+      plan_version: saved.current_version,
+    });
+    return this.db.transaction(async (tx) => {
+      await this.row(tx, me, linkId, true);
+      await tx.execute(sql`
+        UPDATE plan_room_links
+           SET base = ${JSON.stringify(nextBase)}::jsonb,
+               reviewed_plan_version = GREATEST(reviewed_plan_version, ${saved.current_version}),
+               reviewed_design_version = GREATEST(reviewed_design_version, ${Number(row.design_version)})
+         WHERE id = ${linkId}`);
+      return out(this.toLink(await this.row(tx, me, linkId)), saved.current_version, false);
+    });
+  }
+
   /** Removes the link only; the plan and the room design both stay. */
   async unlink(actor: UserActor, planId: string, linkId: string): Promise<void> {
     await this.assertOn(false);
@@ -232,30 +323,17 @@ export class RoomLinksService {
 
   private async report(row: LinkRow, me: string): Promise<RoomLinkDifferences> {
     const plan = await this.plan(this.db, me, row.plan_id, false);
-    const [design] = (await this.db.execute(sql`
-      SELECT v.scene FROM design_versions v
-       WHERE v.project_id = ${row.design_project_id} AND v.version = ${row.design_version}`)) as unknown as {
-      scene: unknown;
-    }[];
-    if (!design) throw new ApiError('NOT_FOUND');
     const result = reconcilePlanRoom({
       base: PlanRoomLinkBase.parse(row.base),
       plan: plan.scene,
-      scene: DesignSceneAny.parse(design.scene),
+      scene: await this.designScene(row),
     });
     return {
       link: this.toLink(row),
       plan_version: row.plan_version,
       design_version: row.design_version,
       status: result.status,
-      differences: result.differences.map((d): RoomLinkDifference => ({
-        key: d.key.slice(0, 120),
-        message: d.label.slice(0, 400),
-        kind: d.kind,
-        changed_in: d.changed_in,
-        plan_value: d.plan,
-        room_value: d.room,
-      })),
+      differences: result.differences.map(toDifference),
     };
   }
 
@@ -292,6 +370,16 @@ export class RoomLinksService {
        ${lock ? sql`FOR UPDATE OF l` : sql``}`)) as unknown as LinkRow[];
     if (!rows[0]) throw new ApiError('NOT_FOUND');
     return rows[0];
+  }
+
+  private async designScene(row: LinkRow): Promise<DesignSceneAny> {
+    const [design] = (await this.db.execute(sql`
+      SELECT v.scene FROM design_versions v
+       WHERE v.project_id = ${row.design_project_id} AND v.version = ${row.design_version}`)) as unknown as {
+      scene: unknown;
+    }[];
+    if (!design) throw new ApiError('NOT_FOUND');
+    return DesignSceneAny.parse(design.scene);
   }
 
   private toLink(r: LinkRow): PlanRoomLink {

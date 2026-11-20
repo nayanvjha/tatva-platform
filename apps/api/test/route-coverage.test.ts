@@ -415,6 +415,7 @@ describe('route coverage', () => {
       'POST /api/v1/plans/:id/reviews session',
       'POST /api/v1/plans/:id/reviews/:reviewId/remove session',
       'POST /api/v1/plans/:id/reviews/:reviewId/withdraw session',
+      'POST /api/v1/plans/:id/room-links/:linkId/apply-room-changes session',
       'POST /api/v1/plans/:id/room-links/:linkId/reviewed session',
       'POST /api/v1/plans/:id/rooms/:roomId/design-project session',
       'POST /api/v1/plans/:id/send session',

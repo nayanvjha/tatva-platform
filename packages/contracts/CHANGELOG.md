@@ -2,6 +2,10 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+
+## 0.105.0
+
+- EC-012 stage 2 (D-EC-1206): `ApplyRoomChanges`, `RoomChangeSkipped`, `RoomChangesApplied` for `POST /plans/{id}/room-links/{linkId}/apply-room-changes` (preview, then apply room designer changes to the plan).
 ## 0.1.0 (1 October 2026, P1 Foundation)
 
 - Error envelope and the complete ErrorCode catalogue (08 §1.8, §1.9).

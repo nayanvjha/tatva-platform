@@ -6,6 +6,7 @@ import {
   PlanLinkForDesign,
   PlanRoomLink,
   PlanRoomLinkList,
+  RoomChangesApplied,
   RoomLinkDifferences,
   type PlanScene,
 } from '@tatva/contracts';
@@ -188,6 +189,69 @@ describe('plan room in the room designer (EC-012 stage 1, DS-037)', () => {
       ).body,
     );
     expect(after.needs_review).toBe(false);
+  });
+
+  it('stage 2: room designer changes are previewed, then written to the plan only when asked', async () => {
+    const p = await newPlan(ho.token);
+    const made = CreateRoomLinkResult.parse(
+      (await open(ho.token, p.id, p.roomId).expect(201)).body,
+    );
+    const project = await api('get', `/design/projects/${made.design_project_id}`, ho.token).expect(
+      200,
+    );
+    const scene = project.body.scene as { room: { width: { value_mm: number } } };
+    const wider = {
+      ...scene,
+      room: { ...scene.room, width: { ...scene.room.width, value_mm: 4_000 } },
+    };
+    await api('put', `/design/projects/${made.design_project_id}/scene`, ho.token)
+      .send({ base_version: 1, scene: wider })
+      .expect(200);
+    const url = `/plans/${p.id}/room-links/${made.link.id}/apply-room-changes`;
+
+    // Stale versions are refused.
+    await api('post', url, ho.token)
+      .send({ plan_version: 1, design_version: 1, preview: true })
+      .expect(409);
+
+    // A preview lists the change and writes nothing.
+    const preview = RoomChangesApplied.parse(
+      (
+        await api('post', url, ho.token)
+          .send({ plan_version: 1, design_version: 2, preview: true })
+          .expect(200)
+      ).body,
+    );
+    expect(preview.preview).toBe(true);
+    expect(preview.applied.map((d) => d.key)).toEqual(['width']);
+    expect(preview.plan_version).toBe(1);
+    const still = PlanDetail.parse((await api('get', `/plans/${p.id}`, ho.token).expect(200)).body);
+    expect(still.current_version).toBe(1);
+
+    // Applying writes one plan version; the width is then in step.
+    const applied = RoomChangesApplied.parse(
+      (
+        await api('post', url, ho.token)
+          .send({ plan_version: 1, design_version: 2, preview: false })
+          .expect(200)
+      ).body,
+    );
+    expect(applied.plan_version).toBe(2);
+    expect(applied.link.plan_changed).toBe(false);
+    expect(applied.link.room_changed).toBe(false);
+    const diff = RoomLinkDifferences.parse(
+      (
+        await api('get', `/plans/${p.id}/room-links/${made.link.id}/differences`, ho.token).expect(
+          200,
+        )
+      ).body,
+    );
+    expect(diff.differences.filter((d) => d.kind === 'size')).toEqual([]);
+
+    // Another member cannot apply.
+    await api('post', url, other.token)
+      .send({ plan_version: 2, design_version: 2, preview: true })
+      .expect(404);
   });
 
   it('a room that is not closed by walls is refused with the reason, and nothing is made', async () => {
