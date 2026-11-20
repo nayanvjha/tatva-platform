@@ -12,7 +12,9 @@ import { HONESTY_LABELS } from '../src/components/plan-studio/honesty';
 //   PLAN_STUDIO_E2E=on PLAN_BEGINNER_E2E=on pnpm --filter @tatva/web e2e:beginner
 // (the script sets both switches; a production build is needed first).
 
-export const BASE = 'http://localhost:3000';
+// BF-180 (D-BF-1800): PLAN_E2E_BASE_URL points the journeys at staging; the config then starts no
+// test server. The journey saves only in the browser, so it writes nothing on the server.
+export const BASE = process.env.PLAN_E2E_BASE_URL ?? 'http://localhost:3000';
 const AXE = createRequire(join(process.cwd(), 'package.json')).resolve('axe-core/axe.min.js');
 // Screenshots: the BF-170 record folder on the laptop; inside test-results in CI (the docs folder is
 // not part of the CI checkout).
