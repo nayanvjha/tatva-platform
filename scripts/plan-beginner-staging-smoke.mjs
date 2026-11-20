@@ -67,7 +67,7 @@ export async function runSmoke(base, fetchImpl = fetch) {
   const page = await get('/studio/plan');
   if (!page) {
     step('FAIL', 'studio-plan', null, 'no answer');
-    step('FAIL', 'home-heading', null, 'no page');
+    step('FAIL', 'simple-switch', null, 'no page');
   } else {
     const robots = page.headers.get('x-robots-tag') ?? '';
     const csp = page.headers.get('content-security-policy') ?? '';
@@ -78,9 +78,12 @@ export async function runSmoke(base, fetchImpl = fetch) {
       step('FAIL', 'studio-plan', 200, 'no CSP with a nonce');
     else step('PASS', 'studio-plan', 200, 'noindex, nofollow and a CSP nonce');
     const html = page.status === 200 ? await page.text() : '';
-    // React escapes the apostrophe-free heading as is; this proves PLAN_STUDIO_SIMPLE is on.
-    if (html.includes(HOME_HEADING)) step('PASS', 'home-heading', page.status, 'Simple home shown');
-    else step('FAIL', 'home-heading', page.status, `"${HOME_HEADING}" not in the page`);
+    // The home heading (HOME_HEADING) is drawn in the browser, so the server's page carries only
+    // the switch in its page data; the browser journey proves the heading itself (D-BF-1803).
+    if (/\\?"simple\\?":true/.test(html))
+      step('PASS', 'simple-switch', page.status, 'PLAN_STUDIO_SIMPLE is on in the page data');
+    else
+      step('FAIL', 'simple-switch', page.status, 'PLAN_STUDIO_SIMPLE is not on in the page data');
     if (/\bAI (estimate|suggestion|generated)\b/.test(html))
       step('FAIL', 'honesty', page.status, 'a model label is on the home page');
     else step('PASS', 'honesty', page.status, 'no model label on the home page');

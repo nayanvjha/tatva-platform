@@ -32,7 +32,7 @@ function fakeFetch(over = {}) {
         'content-security-policy': `default-src 'self'; script-src 'self' '${SECRET}'`,
         'set-cookie': COOKIE,
       },
-      text: `<html><h1>${HOME_HEADING}</h1><p>Tatva's guess, please check</p></html>`,
+      text: `<html><script>self.__next_f.push([1,"{\\"simple\\":true}"])</script><p>Tatva's guess, please check</p></html>`,
     }),
     '/api/v1/plans/status': res(200, { json: { enabled: true } }),
     ...over,
@@ -66,7 +66,7 @@ test('passes every step on a good staging', async () => {
   for (const l of lines) assert.match(l, /^PASS /);
 });
 
-test('fails the heading check when Simple mode is off', async () => {
+test('fails the switch check when Simple mode is off', async () => {
   const { lines, ok } = await runSmoke(
     'https://s',
     fakeFetch({
@@ -75,12 +75,12 @@ test('fails the heading check when Simple mode is off', async () => {
           'x-robots-tag': 'noindex, nofollow',
           'content-security-policy': "script-src 'nonce-abc'",
         },
-        text: '<h1>Draw your plan</h1>',
+        text: '<script>{\\"simple\\":false}</script><h1>Draw your plan</h1>',
       }),
     }),
   );
   assert.equal(ok, false);
-  assert.ok(lines.some((l) => l.startsWith('FAIL home-heading')));
+  assert.ok(lines.some((l) => l.startsWith('FAIL simple-switch')));
 });
 
 test('fails the header checks: indexable page, or no nonce', async () => {
@@ -115,7 +115,7 @@ test('fails the honesty check on a model label, and a bad status body', async ()
     fakeFetch({
       '/studio/plan': res(200, {
         headers: { 'x-robots-tag': 'noindex, nofollow', 'content-security-policy': "'nonce-a'" },
-        text: `${HOME_HEADING} AI estimate`,
+        text: `{\\"simple\\":true} AI estimate`,
       }),
       '/api/v1/plans/status': res(200, { json: { enabled: 'yes' } }),
     }),
