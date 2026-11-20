@@ -146,6 +146,25 @@ railway ssh --service api -- node dist/cli/settings.js set --by <email> --key <k
 
 The older commands keep their own scripts: `staff:cli`, `verification:cli` (revoke and reinstate), `safety:cli` and `notify-update:cli`. The maintenance switch is also on the console (`PUT /admin/settings/maintenance`, Super admin, C2). Running API processes read a changed setting within 60 seconds.
 
+## Plan Studio beginner screens (BF-180)
+
+The Plan Studio's switches live on the `web` service and are read by the server on each request, so a change needs only the redeploy that Railway starts when a variable changes (no rebuild).
+
+| Variable (web) | staging (20 Nov 2026) | production | Effect |
+|---|---|---|---|
+| `PLAN_STUDIO` | `on` | unset (off) | The Plan Studio at `/studio/plan`; "not found" without it |
+| `PLAN_STUDIO_SIMPLE` | `on` (BF-180, the founder's ask) | unset (off) | The beginner screens: "What would you like to build?", the conversation, the design cards, Simple mode |
+| `PLAN_GENERATOR_V2` | unset (the registry default: on in staging, off in production, D-EC-01) | unset | Generator v2 |
+| `PLAN_STUDIO_FURNITURE`, `PLAN_STUDIO_MODEL_PATH`, `WEB_MEMBER_SIGNIN` | unset (off) | unset (off) | Furniture (SD-28), the model path (MVP-D-003) and web sign-in stay off |
+
+Smoke test: `node scripts/plan-beginner-staging-smoke.mjs --host edge-staging-32ac.up.railway.app` (refuses any other host, prints no header values). The browser journey against staging: `cd apps/web && PLAN_STUDIO_E2E=on PLAN_BEGINNER_E2E=on PLAN_E2E_BASE_URL=https://edge-staging-32ac.up.railway.app npx playwright test --project=plan-beginner-desktop --project=plan-beginner-phone plan-beginner-journey` (no local server starts; the journey saves only in the browser).
+
+Rollback:
+1. Back to the earlier Plan Studio screens: `railway variables --service web --environment staging --set PLAN_STUDIO_SIMPLE=off` (or delete the variable in the dashboard). Railway redeploys `web`; the smoke's `home-heading` step then fails, which is expected.
+2. Hide the Plan Studio entirely: also set `PLAN_STUDIO=off`. `/studio/plan` answers "not found".
+
+Neither step touches members' plans saved in their browsers, or any table. Never drop tables or delete versions to roll back.
+
 ## Rollback
 
 In Railway, open the service's Deployments and redeploy the previous successful deployment. For a code rollback across services, revert on `main` (staging) or move `production` back to the earlier commit.

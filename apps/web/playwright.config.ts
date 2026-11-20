@@ -23,6 +23,9 @@ const planFurniture = planStudio;
 // BF-110: a second test server with PLAN_STUDIO_MODEL_PATH=on (port 3010), for plan-model-path
 // only, so every other spec keeps the switch off. The API answers are stubbed per test.
 const planModelPath = planStudio && process.env.PLAN_STUDIO_SIMPLE_E2E === 'on';
+// BF-180 (D-BF-1800): PLAN_E2E_BASE_URL runs the beginner journeys against a deployed host (staging
+// only), so no local test server is started.
+const remoteBase = process.env.PLAN_E2E_BASE_URL;
 
 /**
  * Web smoke (spec §21: Playwright for admin and the public web). Runs against a production
@@ -34,56 +37,58 @@ export default defineConfig({
   fullyParallel: true,
   reporter: [['list']],
   use: { trace: 'retain-on-failure' },
-  webServer: [
-    {
-      // Stand-in for GET /api/v1/admin/me so the console can be exercised without the API.
-      command: 'node --no-warnings e2e/stub-api.ts',
-      url: 'http://127.0.0.1:4100/healthz',
-      reuseExistingServer: false,
-    },
-    {
-      command: 'pnpm start',
-      url: 'http://localhost:3000/healthz',
-      reuseExistingServer: false,
-      env: {
-        PUBLIC_HOST: 'localhost:3000',
-        ADMIN_HOST: 'admin.localhost:3000',
-        APP_ENV: 'test',
-        PUBLIC_INDEXING: 'off',
-        API_INTERNAL_URL: 'http://127.0.0.1:4100',
-        // The stub serves the stand-in signed image links (e2e/stub-api.ts).
-        IMAGE_ORIGINS: 'http://127.0.0.1:4100',
-        ...(planStudio ? { PLAN_STUDIO: 'on' } : {}),
-        ...(planSimple ? { PLAN_STUDIO_SIMPLE: 'on' } : {}),
-        ...(planV2 ? { PLAN_GENERATOR_V2: 'on' } : {}),
-        ...(planFurniture ? { PLAN_STUDIO_FURNITURE: 'on' } : {}),
-        // BF-081 (DS-008): web sign-in on in the test server whenever the plan specs run. With no
-        // API behind /api the studio reads it as unavailable and nothing about accounts appears;
-        // plan-account-save stubs the API in the browser.
-        ...(planStudio ? { WEB_MEMBER_SIGNIN: 'on' } : {}),
-      },
-    },
-    ...(planModelPath
-      ? [
-          {
-            command: 'pnpm exec next start --port 3010',
-            url: 'http://localhost:3010/healthz',
-            reuseExistingServer: false,
-            env: {
-              PUBLIC_HOST: 'localhost:3010',
-              ADMIN_HOST: 'admin.localhost:3010',
-              APP_ENV: 'test',
-              PUBLIC_INDEXING: 'off',
-              API_INTERNAL_URL: 'http://127.0.0.1:4100',
-              IMAGE_ORIGINS: 'http://127.0.0.1:4100',
-              PLAN_STUDIO: 'on',
-              PLAN_STUDIO_SIMPLE: 'on',
-              PLAN_STUDIO_MODEL_PATH: 'on',
-            },
+  webServer: remoteBase
+    ? []
+    : [
+        {
+          // Stand-in for GET /api/v1/admin/me so the console can be exercised without the API.
+          command: 'node --no-warnings e2e/stub-api.ts',
+          url: 'http://127.0.0.1:4100/healthz',
+          reuseExistingServer: false,
+        },
+        {
+          command: 'pnpm start',
+          url: 'http://localhost:3000/healthz',
+          reuseExistingServer: false,
+          env: {
+            PUBLIC_HOST: 'localhost:3000',
+            ADMIN_HOST: 'admin.localhost:3000',
+            APP_ENV: 'test',
+            PUBLIC_INDEXING: 'off',
+            API_INTERNAL_URL: 'http://127.0.0.1:4100',
+            // The stub serves the stand-in signed image links (e2e/stub-api.ts).
+            IMAGE_ORIGINS: 'http://127.0.0.1:4100',
+            ...(planStudio ? { PLAN_STUDIO: 'on' } : {}),
+            ...(planSimple ? { PLAN_STUDIO_SIMPLE: 'on' } : {}),
+            ...(planV2 ? { PLAN_GENERATOR_V2: 'on' } : {}),
+            ...(planFurniture ? { PLAN_STUDIO_FURNITURE: 'on' } : {}),
+            // BF-081 (DS-008): web sign-in on in the test server whenever the plan specs run. With no
+            // API behind /api the studio reads it as unavailable and nothing about accounts appears;
+            // plan-account-save stubs the API in the browser.
+            ...(planStudio ? { WEB_MEMBER_SIGNIN: 'on' } : {}),
           },
-        ]
-      : []),
-  ],
+        },
+        ...(planModelPath
+          ? [
+              {
+                command: 'pnpm exec next start --port 3010',
+                url: 'http://localhost:3010/healthz',
+                reuseExistingServer: false,
+                env: {
+                  PUBLIC_HOST: 'localhost:3010',
+                  ADMIN_HOST: 'admin.localhost:3010',
+                  APP_ENV: 'test',
+                  PUBLIC_INDEXING: 'off',
+                  API_INTERNAL_URL: 'http://127.0.0.1:4100',
+                  IMAGE_ORIGINS: 'http://127.0.0.1:4100',
+                  PLAN_STUDIO: 'on',
+                  PLAN_STUDIO_SIMPLE: 'on',
+                  PLAN_STUDIO_MODEL_PATH: 'on',
+                },
+              },
+            ]
+          : []),
+      ],
   projects: [
     {
       name: 'desktop',
