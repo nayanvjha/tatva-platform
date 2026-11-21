@@ -3,6 +3,7 @@ import { createTempDatabase } from '@tatva/db/testing';
 import type { CatalogueIngestData } from '@tatva/storage';
 import sharp from 'sharp';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { runCatalogueHeldSheetSweep } from '../src/catalogue/held-sheet-sweep';
 import { runCatalogueIngest, type CatalogueIngestDeps } from '../src/catalogue/ingest';
 
 /**
@@ -458,3 +459,48 @@ function xlsx(parts: Record<string, string>): Buffer {
   end.writeUInt32LE(offset, 16);
   return Buffer.concat([...locals, cd, end]);
 }
+
+describe('EC-020 held sheet sweep (D-EC-2003)', () => {
+  it('clears sheets of old failed, cancelled and trial imports only', async () => {
+    const { sourceId } = await source();
+    const ids: Record<string, string> = {};
+    for (const [name, status, dry] of [
+      ['failed', 'failed', false],
+      ['cancelled', 'cancelled', false],
+      ['trial', 'completed', true],
+      ['queued', 'queued', false],
+      ['waiting', 'waiting_rate_limit', false],
+    ] as const) {
+      const id = await sheetJob(sourceId, 'sku,name\n1,Bed\n', { dry });
+      await temp.sql`
+        UPDATE catalogue_ingest_jobs SET status = ${status},
+               error_code = ${status === 'failed' ? 'WORKER_ERROR' : null},
+               error_detail = ${status === 'failed' ? 'Fixture failure' : null}
+         WHERE id = ${id}`;
+      ids[name] = id;
+    }
+    const held = async () =>
+      Object.fromEntries(
+        (
+          await temp.sql<{ id: string; held: boolean }[]>`
+            SELECT id, payload IS NOT NULL AS held FROM catalogue_ingest_jobs
+             WHERE id = ANY(${Object.values(ids)}::uuid[])`
+        ).map((r) => [Object.keys(ids).find((k) => ids[k] === r.id)!, r.held]),
+      );
+
+    // Today nothing is old enough.
+    await runCatalogueHeldSheetSweep(temp.sql);
+    expect(Object.values(await held()).every(Boolean)).toBe(true);
+
+    const later = new Date(Date.now() + 15 * 86_400_000);
+    const { cleared } = await runCatalogueHeldSheetSweep(temp.sql, later);
+    expect(cleared).toBeGreaterThanOrEqual(3);
+    expect(await held()).toEqual({
+      failed: false,
+      cancelled: false,
+      trial: false,
+      queued: true,
+      waiting: true,
+    });
+  });
+});

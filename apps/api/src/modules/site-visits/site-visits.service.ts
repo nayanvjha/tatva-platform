@@ -41,6 +41,7 @@ import { insertVersionRow, preparePlan } from '../plans/plan-store';
 import { PlansService } from '../plans/plans.service';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
+import { pgArray } from '../catalogue/sql-array';
 
 const iso = (v: string | Date) => new Date(v).toISOString().replace(/\.\d{3}Z$/, '.000Z');
 const isoOrNull = (v: string | Date | null) => (v === null ? null : iso(v));
@@ -495,7 +496,7 @@ export class SiteVisitsService {
       if (photoIds.length) {
         const ok = (await tx.execute(sql`
           SELECT id FROM files
-           WHERE id = ANY(${sql.raw(`ARRAY[${photoIds.map((x) => `'${x}'`).join(',')}]::uuid[]`)})
+           WHERE id = ANY(${pgArray(photoIds, 'uuid')})
              AND owner_user_id = ${me} AND purpose::text = 'site_photo' AND deleted_at IS NULL
              AND upload_completed_at IS NOT NULL`)) as unknown as { id: string }[];
         if (ok.length !== photoIds.length)

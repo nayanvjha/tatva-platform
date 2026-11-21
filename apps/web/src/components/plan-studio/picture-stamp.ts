@@ -1,4 +1,5 @@
 import { PLAN_DXF_DISCLAIMER } from '@tatva/design';
+import { tokens } from '@tatva/tokens';
 
 /**
  * EC-014 (D-EC-1404, spec 12.7 item 2): the 3D picture download carries the same concept-drawing
@@ -37,11 +38,11 @@ export function stampPicture(
   const ctx = out.getContext('2d');
   if (!ctx) return null;
   ctx.drawImage(src, 0, 0);
-  // Tatva ivory band, charcoal words (the drawing sheet's title line colours).
-  ctx.fillStyle = '#F7F3EA';
+  // Tatva chalk band, ink words (design tokens; EC-020 replaced two raw colours, D-EC-2006).
+  ctx.fillStyle = tokens.color['chalk-1'];
   ctx.fillRect(0, src.height, out.width, band);
   let size = Math.round(band * 0.4);
-  ctx.fillStyle = '#2B2A27';
+  ctx.fillStyle = tokens.color['ink-1'];
   ctx.textBaseline = 'middle';
   ctx.font = `${size}px sans-serif`;
   // Shrink the words until the whole note fits on one line (never cut off).

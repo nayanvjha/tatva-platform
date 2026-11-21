@@ -152,8 +152,8 @@ export const SETTING = {
   studioRightsLine: { key: 'studio.rights_line', schema: StudioRightsLineSetting },
   /** TC-6a (seed 026, D-TC-96): ST-05 limits for materials and colour families. PROPOSED. */
   interestsLimits: { key: 'limits.interests', schema: InterestsLimitsSetting },
-  // MB-8 AI platform (prompt 09 section 8.3). `ai.limits` and `ai.envelope_paise_month` are absent
-  // while OD-08 is open; read them with `getOptional`.
+  // MB-8 AI platform (prompt 09 section 8.3). `ai.limits` and `ai.envelope_paise_month` may be
+  // absent (a staff clear); read them with `getOptional`. EC-020 seeds the envelope (seed 052).
   aiFeatures: { key: 'features.ai', schema: FeatureSwitchSetting },
   /** AI design slice (26-AI-DESIGN-PLATFORM, seed 019): room projects and the scene editor. */
   designFeatures: { key: 'features.design_studio', schema: FeatureSwitchSetting },

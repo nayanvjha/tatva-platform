@@ -33,6 +33,7 @@ import {
   type Storage,
 } from '@tatva/storage';
 import type { Sql, TransactionSql } from 'postgres';
+import { pinnedFetch } from './pinned-fetch';
 
 /**
  * J-40 catalogue import (EC-005, TATVA-DOCS/36 Prompt 005; D-EC-05). One run reads a supplier's
@@ -49,7 +50,9 @@ import type { Sql, TransactionSql } from 'postgres';
  * run's remaining fetches at once.
  *
  * Fetches use the AI layer's safe fetch: https only, under the one allowed address, no redirects,
- * a size cap and a timeout.
+ * a size cap and a timeout. The network call is the pinned fetch (EC-020, D-EC-2002): the host is
+ * resolved once, any private, loopback, link-local or metadata address refuses the fetch, and the
+ * connection goes to the checked address only.
  */
 
 export interface CatalogueIngestDeps {
@@ -329,7 +332,7 @@ async function readInput(
       url,
       { method: 'GET', headers: { accept: 'text/csv, application/json' } },
       safety(source.fetch_base_url!, maxBytes, FEED_TIMEOUT_MS),
-      deps.fetchImpl,
+      deps.fetchImpl ?? pinnedFetch,
     );
     await recordFetch(deps.sql, source.id, job.id, 'feed', res.status < 400, res.status);
     if (res.status >= 400) throw new JobFailure('FETCH_FAILED', `The feed answered ${res.status}.`);
@@ -849,7 +852,7 @@ async function imagesPhase(
         img.url,
         { method: 'GET', headers: { accept: 'image/jpeg, image/png, image/webp' } },
         safety(fresh.fetch_base_url!, IMAGE_MAX_BYTES, IMAGE_TIMEOUT_MS),
-        deps.fetchImpl,
+        deps.fetchImpl ?? pinnedFetch,
       );
       await recordFetch(sql, fresh.id, job.id, 'image', res.status < 400, res.status);
       if (res.status >= 400) {
