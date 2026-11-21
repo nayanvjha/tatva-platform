@@ -14,7 +14,7 @@ import {
   CatalogueItemPage,
   CatalogueMaterial,
 } from './catalogue-browse';
-import { z } from './zod';
+import { type z } from './zod';
 
 /** Every key of a zod object shape, nested objects and arrays included. */
 function keysOf(schema: z.ZodType): string[] {
