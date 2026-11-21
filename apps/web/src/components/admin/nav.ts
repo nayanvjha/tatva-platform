@@ -1,4 +1,5 @@
 import {
+  Compass,
   FileX,
   Flag,
   House,
@@ -207,6 +208,15 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         icon: Store,
         screen: 'EC-A-06',
         phase: 'EC-004',
+        roles: ['ops', 'support'],
+      },
+      {
+        // EC-015 (D-EC-1503): the Vastu rule table, read only.
+        href: '/vastu',
+        label: 'Vastu rules',
+        icon: Compass,
+        screen: 'EC-A-08',
+        phase: 'EC-015',
         roles: ['ops', 'support'],
       },
     ],

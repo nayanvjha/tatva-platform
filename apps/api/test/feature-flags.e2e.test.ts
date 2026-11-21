@@ -217,7 +217,7 @@ describe('GET /admin/features (EC-A-01, EC-A-10)', () => {
       key_configured: null,
       allowed_here: true,
     });
-    expect(status.needs).toEqual({ ai_key: false, rate_source: false, vastu_source: false });
+    expect(status.needs).toEqual({ ai_key: false, rate_source: false, vastu_source: true });
   });
 
   it('records who changed an override and why', async () => {

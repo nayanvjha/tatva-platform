@@ -1,4 +1,4 @@
-import type { Zone } from './types';
+import type { VastuPlanLabel, Zone } from './types';
 
 /**
  * BF-191 Vastu engine wording (spec BF-191 section 8). Every string here passes the extended
@@ -107,4 +107,29 @@ export function elementWords(element: string): string {
 /** Partly matches: the centre of the room is outside, but a good share of it is inside. */
 export function vastuPartlyText(element: string, zones: readonly Zone[]): string {
   return `Part of your ${elementWords(element)} is in ${zoneListWords(zones)}, which guides recommend; its centre is outside it.`;
+}
+
+/**
+ * EC-015 (D-EC-1501): the one line that ends every Vastu panel (spec `04` section 2.5). The same
+ * words as the help page footer (`ECOSYSTEM_HELP`, tested). Screens import it; none retypes it.
+ */
+export const VASTU_GUIDANCE_LINE =
+  'Vastu is traditional guidance. It is not a building rule or an engineering check.';
+
+/**
+ * EC-015 (D-EC-1501): the five result words a screen shows (spec `04` section 2.5). The stored
+ * plan label (`PlanVastuLabel`, kept in saved plans since BF-191) is unchanged; only the words on
+ * screen follow the spec. The thresholds that pick a label are unchanged (D-BF-1916).
+ */
+export const VASTU_RESULT_WORDS: Record<VastuPlanLabel, string> = {
+  'Matches selected preferences': 'Strongly aligned with your preferences',
+  'Mostly aligned': 'Mostly aligned',
+  'Needs attention': 'Some considerations',
+  'Alternative suggested': 'Alternative suggested',
+  'Not evaluated': 'Not evaluated',
+};
+
+/** The result words for a stored plan label. */
+export function vastuResultWords(label: VastuPlanLabel): string {
+  return VASTU_RESULT_WORDS[label];
 }

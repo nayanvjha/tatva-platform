@@ -1326,3 +1326,10 @@ at merge. No existing response shape changes (D-FO-06).
 - Routes behind `ai_redesign`, homeowners only: `POST /rooms/versions/{versionId}/exports`,
   `GET /rooms/exports/{exportId}`, `DELETE /rooms/exports/{exportId}`.
 - `FilePurpose` gains `redesign_export` (server-only). Error `REDESIGN_EXPORT_NOT_AI` (409).
+
+## 0.111.0 (21 November 2026, EC-015 Vastu engine; TATVA-DOCS/36 Prompt 015)
+
+- `feature-flags.ts`: the `vastu` registry note now says Plan Studio checks rooms against the
+  SD-13 option A rules and that staff can read them on the Vastu rules page. No shape changes; the
+  API now reports the `vastu_source` need as met (SD-13 decided, D-EC-1504), so `vastu` is no
+  longer "not set up yet".

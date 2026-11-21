@@ -109,7 +109,7 @@ describe('VastuSection', () => {
     mount(<VastuSection view={vastuSectionView(vastuTestPlan())} />);
     expect(text()).toContain('Vastu preferences');
     expect(host.querySelector('[data-testid="vastu-label"]')!.textContent).toBe(
-      'Matches selected preferences',
+      'Strongly aligned with your preferences',
     );
     expect(text()).toContain(
       'Vastu is a tradition, not a building rule. This is not a certificate.',
@@ -188,5 +188,59 @@ describe('VastuSection', () => {
       root = null;
       host.remove();
     }
+  });
+});
+
+describe('EC-015 Vastu panel gaps (spec 04 sections 2.5 and 12.8)', () => {
+  const GUIDANCE =
+    'Vastu is traditional guidance. It is not a building rule or an engineering check.';
+
+  it('the fixed guidance line ends the panel in every state', () => {
+    const views = [
+      vastuSectionView(vastuTestPlan()),
+      vastuSectionView(vastuTestPlan(undefined, { facing: null })),
+      vastuSectionView(vastuTestPlan(undefined, { brief: { vastu: false } })),
+    ];
+    for (const view of views) {
+      mount(<VastuSection view={view} />);
+      const section = host.querySelector('[data-testid="vastu-section"]')!;
+      expect(section.lastElementChild!.textContent).toBe(GUIDANCE);
+      act(() => root?.unmount());
+      root = null;
+      host.remove();
+    }
+    mount(<VastuSection view={vastuSectionView(vastuTestPlan())} loading />);
+    expect(text()).toContain(GUIDANCE);
+  });
+
+  it('no north and no facing: Not evaluated with Set north offered', () => {
+    const view = vastuSectionView(vastuTestPlan(undefined, { facing: null }));
+    mount(<VastuSection view={view} onSetNorth={() => {}} />);
+    expect(host.querySelector('[data-testid="vastu-label"]')!.textContent).toBe('Not evaluated');
+    expect(button('Set north on the compass')).not.toBeNull();
+  });
+
+  it('a building check on the same room is shown on the card', () => {
+    const plan = vastuTestPlan();
+    const kitchen = plan.rooms.find((r) => r.type === 'kitchen')!.id;
+    const view = vastuSectionView(plan, {
+      findings: [
+        {
+          rule_id: 'PL-VENT-01',
+          severity: 'warning',
+          basis: 'regulation',
+          message: 'No outside opening',
+          element_ids: [kitchen],
+          source: null,
+        },
+      ],
+    });
+    const card = view.cards.find((c) => c.building_notes.length)!;
+    mount(<VastuCard card={card} />);
+    const notes = host.querySelectorAll('[data-testid="vastu-building-note"]');
+    expect(notes.length).toBe(1);
+    expect(notes[0]!.textContent).toContain('Building checks come first; Vastu is guidance.');
+    expect(text()).toContain('Building checks');
+    expect(vastuWordingOk(text())).toBe(true);
   });
 });

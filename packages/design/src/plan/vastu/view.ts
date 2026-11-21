@@ -1,4 +1,5 @@
-import type { HomeRequirements, PlanScene, VastuMode } from '@tatva/contracts';
+import type { HomeRequirements, PlanFinding, PlanScene, VastuMode } from '@tatva/contracts';
+import { isVastuRuleId, PLAIN_RULE_WORDS, UNKNOWN_FINDING_TITLE } from '../checks-view';
 import { VASTU_RULE_SETS } from '../india/vastu';
 import { VASTU_SKIPPED_TEXT } from '../conversation/questions';
 import { evaluateVastu, type VastuReport, type VastuRuleResult } from './evaluate';
@@ -13,8 +14,10 @@ import {
 import { VASTU_STATUS_LABEL, type VastuPlanLabel, type VastuStatus, type Zone } from './types';
 import {
   elementWords,
+  VASTU_GUIDANCE_LINE,
   VASTU_MODE_OFF_TEXT,
   VASTU_NO_DIRECTION_TEXT,
+  vastuResultWords,
   ZONE_WORDS,
   zoneListWords,
 } from './words';
@@ -52,6 +55,12 @@ export const VASTU_VIEW_COPY = {
   north_failed: 'North could not be set. Try again.',
   guarantee:
     'Tatva cannot promise any result from Vastu. It can show how your design matches the Vastu preferences you chose.',
+  /** EC-015: the fixed line that ends every Vastu panel (spec `04` section 2.5). */
+  guidance: VASTU_GUIDANCE_LINE,
+  /** EC-015 (D-EC-1502): a building check on the same room, named beside the Vastu card. */
+  building_note:
+    'The building checks also found this in the same room: {title}. Building checks come first; Vastu is guidance.',
+  label_building: 'Building checks',
 } as const;
 
 /** The tradition's name on screen (one: SD-13 option A, popular practice from dated guides). */
@@ -79,6 +88,11 @@ export interface VastuCardData {
   verified: boolean;
   /** BF-192's alternative as text, or null. */
   alternative: string | null;
+  /**
+   * EC-015 (D-EC-1502): building-check findings (light, air, size, reach) on a room this rule
+   * read, in plain words, so a Vastu placement that costs daylight or ventilation is explained.
+   */
+  building_notes: string[];
   element_ids: string[];
   level_id: string | null;
   zone: Zone | null;
@@ -91,6 +105,8 @@ export interface VastuSectionView {
   mode: VastuMode;
   /** The plan label shown as a pill (`ready` only). */
   label: VastuPlanLabel | null;
+  /** EC-015: the label in the five result words (spec `04` section 2.5), for the screen. */
+  label_words: string | null;
   /** The line under the heading for `not_chosen` and `off`. */
   line: string | null;
   /** True when north was taken from the facing (the assumed line shows). */
@@ -143,7 +159,34 @@ export function shareWords(share: number, zones: readonly Zone[]): string {
   return `About ${Math.round(share * 100)}% of it is in ${where}.`;
 }
 
-function cardOf(r: VastuRuleResult, conflicts: readonly VastuConflict[]): VastuCardData {
+/**
+ * EC-015 (D-EC-1502): plain words for the building findings on the rooms a rule read. Only errors
+ * and warnings that are not Vastu findings count; each title is named once.
+ */
+export function vastuBuildingNotes(
+  roomIds: readonly string[],
+  findings: readonly Pick<PlanFinding, 'rule_id' | 'severity' | 'element_ids'>[],
+): string[] {
+  if (!roomIds.length || !findings.length) return [];
+  const rooms = new Set(roomIds);
+  const titles: string[] = [];
+  for (const f of findings) {
+    if (f.severity === 'info' || isVastuRuleId(f.rule_id)) continue;
+    if (!f.element_ids.some((id) => rooms.has(id))) continue;
+    const title = (PLAIN_RULE_WORDS[f.rule_id]?.plain_title ?? UNKNOWN_FINDING_TITLE).replace(
+      /\.$/,
+      '',
+    );
+    if (!titles.includes(title)) titles.push(title);
+  }
+  return titles.map((t) => fill(VASTU_VIEW_COPY.building_note, { title: t }));
+}
+
+function cardOf(
+  r: VastuRuleResult,
+  conflicts: readonly VastuConflict[],
+  findings: readonly PlanFinding[] = [],
+): VastuCardData {
   const rule = vastuRuleById(r.rule_id);
   const room = elementWords(r.element);
   const dir = r.direction ?? [];
@@ -174,6 +217,13 @@ function cardOf(r: VastuRuleResult, conflicts: readonly VastuConflict[]): VastuC
     notes: [...(rule?.notes ?? [])],
     verified: r.verified,
     alternative: alt ? vastuAlternativeText(alt) : null,
+    building_notes:
+      r.status === 'not_evaluated'
+        ? []
+        : vastuBuildingNotes(
+            r.rooms.map((x) => x.id),
+            findings,
+          ),
     element_ids: best ? [best.id] : [],
     level_id: best?.level_id ?? null,
     zone: r.zone,
@@ -187,6 +237,8 @@ export interface VastuSectionOptions {
     | null;
   /** BF-192 conflicts recorded for this design, when the caller has them. */
   conflicts?: readonly VastuConflict[];
+  /** EC-015: the plan's building-check findings, to name beside the Vastu cards. */
+  findings?: readonly PlanFinding[];
   /** Tests only: an evaluator that throws, for the error state. */
   evaluate?: typeof evaluateVastu;
 }
@@ -202,6 +254,7 @@ export function vastuSectionView(
     state: 'ready',
     mode: settings.vastu_mode,
     label: null,
+    label_words: null,
     line: null,
     assumed: false,
     no_direction: false,
@@ -224,11 +277,13 @@ export function vastuSectionView(
     return { ...base, state: 'error', line: VASTU_VIEW_COPY.error };
   }
   const conflicts = opts.conflicts ?? [];
-  const cards = report.results.map((r) => cardOf(r, conflicts));
+  const findings = opts.findings ?? [];
+  const cards = report.results.map((r) => cardOf(r, conflicts, findings));
   const evaluated = cards.filter((c) => c.status !== 'not_evaluated');
   return {
     ...base,
     label: report.label,
+    label_words: vastuResultWords(report.label),
     assumed: report.assumed,
     no_direction: report.north === null,
     cards: evaluated,
@@ -355,6 +410,9 @@ export function vastuViewStrings(view: VastuSectionView): string[] {
       ...c.sources,
       ...c.notes,
       c.alternative ?? '',
+      ...c.building_notes,
     ]),
+    view.label_words ?? '',
+    VASTU_VIEW_COPY.guidance,
   ].filter(Boolean);
 }

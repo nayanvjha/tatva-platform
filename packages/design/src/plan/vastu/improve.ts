@@ -16,7 +16,7 @@ import {
 } from './evaluate';
 import { resolveNorth } from './north';
 import { VASTU_STATUS_LABEL, type VastuPlanLabel, type VastuStatus, type Zone } from './types';
-import { elementWords, VASTU_NO_DIRECTION_TEXT } from './words';
+import { elementWords, VASTU_NO_DIRECTION_TEXT, vastuResultWords } from './words';
 import { areaCentroid, GRID_3X3 } from './zones';
 
 /**
@@ -194,11 +194,13 @@ export function vastuMatchScore(
   return got;
 }
 
-/** "Vastu: Mostly aligned, was Needs attention." */
+/** "Vastu: Mostly aligned, was Some considerations." (the result words, EC-015 D-EC-1501). */
 export function vastuLine(before: VastuPlanLabel, after: VastuPlanLabel): string {
+  const a = vastuResultWords(after);
+  const b = vastuResultWords(before);
   return before === after
-    ? VASTU_EDIT_COPY.vastu_same.replace('{after}', after)
-    : VASTU_EDIT_COPY.vastu_line.replace('{after}', after).replace('{before}', before);
+    ? VASTU_EDIT_COPY.vastu_same.replace('{after}', a)
+    : VASTU_EDIT_COPY.vastu_line.replace('{after}', a).replace('{before}', b);
 }
 
 const cap = (s: string) => (s ? s[0]!.toUpperCase() + s.slice(1) : s);
@@ -811,7 +813,7 @@ export function vastuExplanation(
       : `${cap(elementWords(r.element))}: ${VASTU_STATUS_LABEL[r.status]}. ${r.text}`,
   );
   if (hidden > 0) lines.push(VASTU_EDIT_COPY.not_checked.replace('{n}', String(hidden)));
-  const label = roomId ? '' : ` Plan: ${report.label}.`;
+  const label = roomId ? '' : ` Plan: ${vastuResultWords(report.label)}.`;
   const assumed = report.assumed && report.assumed_text ? ` ${report.assumed_text}` : '';
   return {
     text: `${head}${VASTU_EDIT_COPY.rule_table}:${label} ${lines.join(' ')}${assumed}`

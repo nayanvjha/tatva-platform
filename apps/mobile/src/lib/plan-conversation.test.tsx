@@ -95,9 +95,18 @@ describe('answerPlanQuestion (BF-151 items 5 to 7)', () => {
     const a = ask('What does Vastu say about the kitchen?');
     expect(a).toMatchObject({ kind: 'vastu', label: HONESTY_LABELS.ruleTable });
     expect(a.text).toMatch(/Kitchen in the south-east or north-west: Matches\./);
+    // EC-015: the fixed guidance line ends every Vastu answer (spec 04 section 2.5).
     expect(a.text).toMatch(
-      /Vastu is a tradition, not a building rule\. This is not a certificate\.$/,
+      /Vastu is a tradition, not a building rule\. This is not a certificate\. Vastu is traditional guidance\. It is not a building rule or an engineering check\.$/,
     );
+    // EC-015: the whole plan gets its result in the five result words; a room question does not.
+    expect(a.text).not.toMatch(/^Vastu: |\. Vastu: [A-Z]/);
+    const plan = ask('What does Vastu say about this plan?');
+    expect(plan.kind).toBe('vastu');
+    expect(plan.text).toMatch(
+      /Vastu: (Strongly aligned with your preferences|Mostly aligned|Some considerations|Alternative suggested)\./,
+    );
+    expect(plan.text).not.toMatch(/Matches selected preferences|Needs attention/);
     expect(ask('Is the kitchen in the right place for Vastu?').kind).toBe('vastu');
     // A promise from Vastu is refused, never made.
     expect(ask('Will Vastu bring us wealth?').text).toBe(

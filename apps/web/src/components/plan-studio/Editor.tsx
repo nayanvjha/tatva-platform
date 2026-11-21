@@ -479,7 +479,12 @@ export function Editor({
     [doc, findings, requirements],
   );
   // BF-193: the Vastu section (engine v2 grid, D-BF-1933) and the zone grid for the overlay.
-  const vastuView = useMemo(() => vastuSectionView(doc, { requirements }), [doc, requirements]);
+  // EC-015 (D-EC-1502): the building findings go in too, so a Vastu card names a daylight,
+  // ventilation or size finding on the same room.
+  const vastuView = useMemo(
+    () => vastuSectionView(doc, { requirements, findings }),
+    [doc, requirements, findings],
+  );
   // BF-194: the settings Vastu edits in words read (the checks' own settings, north and facing).
   const vastuEditSettings = useMemo(
     () => ({

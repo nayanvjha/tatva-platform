@@ -183,6 +183,8 @@ function vastuAnswer(ctx: PhoneQuestionContext, pick: RoomPick): PhoneAnswer {
   const lines: string[] = [];
   if (view.no_direction) lines.push(VASTU_NO_DIRECTION_TEXT);
   else if (view.assumed) lines.push(VASTU_VIEW_COPY.assumed_north);
+  // EC-015: the plan's result in the five result words (spec 04 section 2.5).
+  if (!roomId && !view.no_direction && view.label_words) lines.push(`Vastu: ${view.label_words}.`);
   for (const c of cards.slice(0, 3)) lines.push(`${c.title}: ${c.status_word}. ${c.found}`);
   if (!cards.length && !view.no_direction) {
     const name = roomId ? ctx.plan.rooms.find((r) => r.id === roomId)?.name : null;
@@ -192,7 +194,7 @@ function vastuAnswer(ctx: PhoneQuestionContext, pick: RoomPick): PhoneAnswer {
         : "Tatva's Vastu rules checked nothing on this plan yet.",
     );
   }
-  lines.push(VASTU_VIEW_COPY.disclaimer);
+  lines.push(VASTU_VIEW_COPY.disclaimer, VASTU_VIEW_COPY.guidance);
   return answer('vastu', lines.join(' '), TABLE, roomId ? [roomId] : []);
 }
 
