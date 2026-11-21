@@ -773,9 +773,9 @@ async function imageRows(
       });
     await exec`
       INSERT INTO catalogue_ingest_images (job_id, row_no, product_id, url, status, reason,
-                                           permission_id)
+                                           permission_id, created_at)
       VALUES (${job.id}, ${r.line}, ${productId}, ${url.slice(0, 500)}, ${status}, ${reason},
-              ${status === 'pending' ? permission.id : null})`;
+              ${status === 'pending' ? permission.id : null}, clock_timestamp())`;
   }
 }
 
@@ -792,7 +792,7 @@ async function imagesPhase(
   const { sql } = deps;
   const pending = await sql<{ id: string; url: string; product_id: string | null }[]>`
     SELECT id, url, product_id FROM catalogue_ingest_images
-     WHERE job_id = ${job.id} AND status = 'pending' ORDER BY created_at, id`;
+     WHERE job_id = ${job.id} AND status = 'pending' ORDER BY row_no, created_at, id`;
   const mark = (
     id: string,
     status: string,
