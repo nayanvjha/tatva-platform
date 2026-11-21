@@ -60,6 +60,8 @@ interface SourceRow {
   maker_name: string | null;
   status: AdminCatalogueSource['status'];
   notes: string | null;
+  fetch_base_url: string | null;
+  fetch_per_hour: number;
   permission_on_file: boolean;
   product_count: number;
   created_at: Instant;
@@ -78,6 +80,7 @@ interface PermissionRow {
   allow_transform: boolean;
   allow_commercial: boolean;
   allow_ai_training: boolean;
+  allow_server_fetch: boolean;
   attribution_text: string | null;
   expires_on: Instant | null;
   removal_terms: string | null;
@@ -292,7 +295,8 @@ export class CatalogueSupplyService {
   private sourceSelect(where: SQL): SQL {
     return sql`
       SELECT s.id, s.kind, s.name, s.supplier_id, su.name AS supplier_name, s.maker_id,
-             m.name AS maker_name, s.status, s.notes, s.created_at,
+             m.name AS maker_name, s.status, s.notes, s.fetch_base_url, s.fetch_per_hour,
+             s.created_at,
              (s.status = 'active' AND ${sourcePermitted('s')}) AS permission_on_file,
              (SELECT count(*)::int FROM catalogue_products p WHERE p.source_id = s.id) AS product_count
         FROM catalogue_sources s
@@ -327,6 +331,7 @@ export class CatalogueSupplyService {
       allow_transform: p.allow_transform,
       allow_commercial: p.allow_commercial,
       allow_ai_training: p.allow_ai_training,
+      allow_server_fetch: p.allow_server_fetch,
       attribution_text: p.attribution_text,
       expires_on: dayOrNull(p.expires_on),
       removal_terms: p.removal_terms,
@@ -416,7 +421,7 @@ export class CatalogueSupplyService {
       const before = await this.source(tx, id);
       await tx.execute(
         sql`UPDATE catalogue_sources SET ${sql.join(
-          setList(body, ['name', 'status', 'notes']),
+          setList(body, ['name', 'status', 'notes', 'fetch_base_url', 'fetch_per_hour']),
           sql`, `,
         )} WHERE id = ${id}`,
       );
@@ -425,7 +430,12 @@ export class CatalogueSupplyService {
         action: 'catalogue.source_update',
         entityType: 'catalogue_source',
         entityId: id,
-        before: { name: before.name, status: before.status },
+        before: {
+          name: before.name,
+          status: before.status,
+          fetch_base_url: before.fetch_base_url,
+          fetch_per_hour: before.fetch_per_hour,
+        },
         after: body,
       });
       return this.source(tx, id);
@@ -456,12 +466,13 @@ export class CatalogueSupplyService {
       const [row] = (await tx.execute(sql`
         INSERT INTO catalogue_source_permissions (source_id, granted_by_name, granted_by_role,
           granted_on, evidence_ref, evidence_file_id, allow_display, allow_download, allow_transform,
-          allow_commercial, allow_ai_training, attribution_text, expires_on, removal_terms,
-          recorded_by_staff)
+          allow_commercial, allow_ai_training, allow_server_fetch, attribution_text, expires_on,
+          removal_terms, recorded_by_staff)
         VALUES (${sourceId}, ${body.granted_by_name}, ${body.granted_by_role ?? null},
                 ${body.granted_on}, ${body.evidence_ref}, ${body.evidence_file_id ?? null},
                 ${body.allow_display}, ${body.allow_download}, ${body.allow_transform},
-                ${body.allow_commercial}, ${body.allow_ai_training}, ${body.attribution_text ?? null},
+                ${body.allow_commercial}, ${body.allow_ai_training}, ${body.allow_server_fetch},
+                ${body.attribution_text ?? null},
                 ${body.expires_on ?? null}, ${body.removal_terms ?? null}, ${staff.staffId})
         RETURNING id`)) as unknown as { id: string }[];
       await this.audit.write(tx, {
@@ -478,6 +489,7 @@ export class CatalogueSupplyService {
           allow_transform: body.allow_transform,
           allow_commercial: body.allow_commercial,
           allow_ai_training: body.allow_ai_training,
+          allow_server_fetch: body.allow_server_fetch,
         },
       });
       return this.source(tx, sourceId);

@@ -22,3 +22,4 @@ export * from './canvas';
 export * from './chip-set';
 export * from './colour';
 export * from './csv';
+export * from './catalogue-ingest';

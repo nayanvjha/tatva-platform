@@ -5,6 +5,8 @@ import { CatalogueSupplyController } from './catalogue-supply.controller';
 import { CatalogueSupplyService } from './catalogue-supply.service';
 import { CatalogueFinishesService } from './catalogue-finishes.service';
 import { CatalogueImportService } from './catalogue-import.service';
+import { CatalogueIngestController } from './catalogue-ingest.controller';
+import { CatalogueIngestService } from './catalogue-ingest.service';
 import { CatalogueController } from './catalogue.controller';
 import { CatalogueService } from './catalogue.service';
 
@@ -14,13 +16,19 @@ import { CatalogueService } from './catalogue.service';
  * (DS-035 task 6); no other module queries the catalogue tables.
  */
 @Module({
-  controllers: [CatalogueController, CatalogueAdminController, CatalogueSupplyController],
+  controllers: [
+    CatalogueController,
+    CatalogueAdminController,
+    CatalogueSupplyController,
+    CatalogueIngestController,
+  ],
   providers: [
     CatalogueService,
     CatalogueImportService,
     CatalogueFinishesService,
     CatalogueSupplyService,
     CatalogueReviewService,
+    CatalogueIngestService,
   ],
   exports: [CatalogueService],
 })

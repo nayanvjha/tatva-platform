@@ -101,6 +101,7 @@ describe('migrations', () => {
       '0057',
       '0058',
       '0059',
+      '0060',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
@@ -4128,6 +4129,99 @@ describe('0059 catalogue suppliers, sources and review (EC-004, D-EC-05, D-EC-06
       admin_perm_delete: false,
       admin_event_update: false,
       app_events: false,
+    });
+  });
+});
+
+describe('0060 catalogue ingestion (EC-005, D-EC-05)', () => {
+  const sheetSource = async (slug: string) => {
+    const [sup] = await temp.sql<{ id: string }[]>`
+      INSERT INTO catalogue_suppliers (slug, name) VALUES (${slug}, 'Fixture Supplier') RETURNING id`;
+    const [src] = await temp.sql<{ id: string }[]>`
+      INSERT INTO catalogue_sources (kind, name, supplier_id)
+      VALUES ('supplier_sheet', 'Fixture sheet', ${sup!.id}) RETURNING id`;
+    return src!.id;
+  };
+
+  it('keeps the server-fetch use off by default and never edited', async () => {
+    const src = await sheetSource('ec005-sup-a');
+    const [perm] = await temp.sql<{ id: string; allow_server_fetch: boolean }[]>`
+      INSERT INTO catalogue_source_permissions (source_id, granted_by_name, granted_on, evidence_ref,
+        allow_display, allow_download, allow_transform, allow_commercial)
+      VALUES (${src}, 'Fixture Owner', '2026-11-01', 'Fixture letter 1', true, true, false, true)
+      RETURNING id, allow_server_fetch`;
+    expect(perm!.allow_server_fetch).toBe(false);
+    await expect(
+      temp.sql`UPDATE catalogue_source_permissions SET allow_server_fetch = true WHERE id = ${perm!.id}`,
+    ).rejects.toThrow(/never edited/);
+  });
+
+  it('allows only an https fetch address with a path ending in a slash, never a social site', async () => {
+    const src = await sheetSource('ec005-sup-b');
+    await temp.sql`UPDATE catalogue_sources SET fetch_base_url = 'https://feeds.example.in/tatva/'
+                   WHERE id = ${src}`;
+    for (const bad of [
+      'http://feeds.example.in/',
+      'https://feeds.example.in',
+      'https://user@feeds.example.in/',
+      'https://feeds.example.in/?q=1/',
+      'https://www.pinterest.com/',
+    ])
+      await expect(
+        temp.sql`UPDATE catalogue_sources SET fetch_base_url = ${bad} WHERE id = ${src}`,
+      ).rejects.toThrow(/catalogue_sources_fetch/);
+    await expect(
+      temp.sql`UPDATE catalogue_sources SET fetch_per_hour = 0 WHERE id = ${src}`,
+    ).rejects.toThrow(/catalogue_sources_fetch_rate_ck/);
+  });
+
+  it("accepts a supplier's stated size only with its evidence", async () => {
+    const [p] = await temp.sql<{ id: string }[]>`
+      SELECT p.id FROM catalogue_products p JOIN catalogue_makers m ON m.id = p.maker_id
+       WHERE m.slug = 'tatva-demo' LIMIT 1`;
+    await expect(
+      temp.sql`INSERT INTO catalogue_variants (product_id, code, label, width_mm, depth_mm, height_mm,
+                 front_access, size_provenance)
+               VALUES (${p!.id}, 'ec005-a', 'Fixture', 100, 100, 100, 'none', 'supplier_stated')`,
+    ).rejects.toThrow(/catalogue_variants_evidence_ck/);
+    await temp.sql`INSERT INTO catalogue_variants (product_id, code, label, width_mm, depth_mm,
+                     height_mm, front_access, size_provenance, size_evidence_ref)
+                   VALUES (${p!.id}, 'ec005-b', 'Fixture', 100, 100, 100, 'none', 'supplier_stated',
+                           'Fixture sheet row 2')`;
+    await temp.sql`DELETE FROM catalogue_variants WHERE code = 'ec005-b'`;
+  });
+
+  it('shapes a job by its kind and needs an error code when it fails', async () => {
+    const src = await sheetSource('ec005-sup-c');
+    await expect(
+      temp.sql`INSERT INTO catalogue_ingest_jobs (source_id, kind, reason) VALUES (${src}, 'sheet', 'r')`,
+    ).rejects.toThrow(/catalogue_ingest_shape_ck/);
+    const [job] = await temp.sql<{ id: string; status: string }[]>`
+      INSERT INTO catalogue_ingest_jobs (source_id, kind, format, file_name, reason)
+      VALUES (${src}, 'sheet', 'csv', 'fixture.csv', 'Fixture import') RETURNING id, status`;
+    expect(job!.status).toBe('queued');
+    await expect(
+      temp.sql`UPDATE catalogue_ingest_jobs SET status = 'failed' WHERE id = ${job!.id}`,
+    ).rejects.toThrow(/catalogue_ingest_failed_ck/);
+    await expect(
+      temp.sql`INSERT INTO catalogue_ingest_jobs (source_id, kind, feed_url, reason)
+               VALUES (${src}, 'feed', 'http://feeds.example.in/a.csv', 'r')`,
+    ).rejects.toThrow(/catalogue_ingest_feed_ck/);
+  });
+
+  it('keeps import records away from members', async () => {
+    const [g] = await temp.sql<Record<string, boolean>[]>`
+      SELECT has_table_privilege('tatva_app', 'catalogue_ingest_jobs', 'SELECT') AS app_jobs,
+             has_table_privilege('tatva_app', 'catalogue_field_provenance', 'SELECT') AS app_prov,
+             has_table_privilege('tatva_admin', 'catalogue_source_fetches', 'DELETE') AS admin_fetch_delete,
+             has_table_privilege('tatva_worker', 'catalogue_ingest_rows', 'INSERT') AS worker_rows,
+             has_table_privilege('tatva_worker', 'catalogue_products', 'INSERT') AS worker_products`;
+    expect(g).toEqual({
+      app_jobs: false,
+      app_prov: false,
+      admin_fetch_delete: false,
+      worker_rows: true,
+      worker_products: true,
     });
   });
 });

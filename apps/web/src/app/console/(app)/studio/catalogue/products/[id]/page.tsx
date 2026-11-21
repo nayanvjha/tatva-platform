@@ -19,6 +19,9 @@ import {
   ASSET_KIND_LABEL,
   CATALOGUE_REVIEW_PATH,
   EVENT_LABEL,
+  FIELD_LABEL,
+  HOW_LABEL,
+  importPath,
   priceLine,
   productPath,
   PROVENANCE_LABEL,
@@ -205,6 +208,43 @@ export default async function CatalogueProductPage({
           </div>
         ))}
       </dl>
+      {p.field_sources.length ? (
+        <table className={styles.table} aria-label="Imported fields">
+          <thead>
+            <tr>
+              <th scope="col">Field</th>
+              <th scope="col">Size</th>
+              <th scope="col">From</th>
+              <th scope="col">How it was read</th>
+              <th scope="col">As written</th>
+            </tr>
+          </thead>
+          <tbody>
+            {p.field_sources.map((f) => (
+              <tr key={`${f.field}-${f.variant_id ?? 'product'}`}>
+                <td>{FIELD_LABEL[f.field] ?? f.field}</td>
+                <td>
+                  {f.variant_id
+                    ? (p.variants.find((v) => v.id === f.variant_id)?.label ?? 'A size')
+                    : 'Whole product'}
+                </td>
+                <td>
+                  {f.source_name}
+                  {f.job_id ? (
+                    <>
+                      , <Link href={importPath(f.job_id)}>import</Link>
+                      {f.row ? ` row ${f.row}` : ''}
+                    </>
+                  ) : null}
+                  {f.column ? `, column "${f.column}"` : ''}
+                </td>
+                <td>{HOW_LABEL[f.how]}</td>
+                <td>{f.raw_value ?? ''}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : null}
 
       <h2>Sizes</h2>
       <table className={styles.table} aria-label="Sizes">

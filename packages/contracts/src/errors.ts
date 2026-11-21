@@ -265,6 +265,13 @@ export const ERROR_STATUS = {
   CATALOGUE_SLUG_TAKEN: 409,
   CATALOGUE_DUPLICATE: 409,
   CATALOGUE_MERGE_REFUSED: 409,
+  // EC-005 catalogue ingestion (D-EC-05): an import the source's permission does not allow
+  // (`details.reason`: no_permission, source_not_active, tatva_own, no_fetch_use,
+  // no_fetch_address, outside_fetch_address); a sheet that cannot be read (`details.reason`:
+  // format, unreadable, empty, too_many_rows); a retry or cancel the import's state refuses.
+  CATALOGUE_INGEST_NOT_PERMITTED: 409,
+  CATALOGUE_INGEST_FILE: 422,
+  CATALOGUE_INGEST_STATE: 409,
 } as const;
 
 export type ErrorCode = keyof typeof ERROR_STATUS;

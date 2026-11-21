@@ -169,6 +169,14 @@ const TRACK_C_STAFF_WRITES: Record<string, string> = {
   'POST /api/v1/admin/studio/catalogue/variants/:id/prices': 'catalogue.price_add',
   'PUT /api/v1/admin/studio/catalogue/variants/:id/availability/:city':
     'catalogue.availability_set',
+  // EC-005 (D-EC-05): ingestion and rights; each action is read back in catalogue-ingest.e2e.test.ts.
+  'POST /api/v1/admin/studio/catalogue/ingest/preview': 'catalogue.ingest_preview',
+  'POST /api/v1/admin/studio/catalogue/ingest/sheet': 'catalogue.ingest_start',
+  'POST /api/v1/admin/studio/catalogue/ingest/feed': 'catalogue.ingest_start',
+  'POST /api/v1/admin/studio/catalogue/ingest/:id/retry': 'catalogue.ingest_retry',
+  'POST /api/v1/admin/studio/catalogue/ingest/:id/cancel': 'catalogue.ingest_cancel',
+  'POST /api/v1/admin/studio/catalogue/permissions/:id/remove-images':
+    'catalogue.permission_images_remove',
   // BF-131 (DS-058): rate cards; each action is read back in plan-estimates.e2e.test.ts.
   'POST /api/v1/admin/studio/rate-cards': 'rate_card.create',
   'POST /api/v1/admin/studio/rate-cards/:id/publish': 'rate_card.publish',

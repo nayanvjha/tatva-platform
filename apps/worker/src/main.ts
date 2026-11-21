@@ -1,6 +1,9 @@
 import * as Sentry from '@sentry/node';
 import { createDb } from '@tatva/db';
 import {
+  CATALOGUE_INGEST_JOB,
+  catalogueIngestJobId,
+  type CatalogueIngestData,
   CROP_RENDER_JOB,
   FIRST_REPLY_STATS_JOB,
   LIBRARY_IMPORT_JOB,
@@ -67,6 +70,7 @@ import { FILE_PURGE_JOB, runFilePurge } from './media/purge-files';
 import { LICENCE_REVIEW_JOB, runLicenceReview } from './content/licence-review';
 import { LIBRARY_EXPIRY_JOB, runLibraryExpirySweep } from './content/library-expiry';
 import { runLibraryImport, type ProviderRegistry } from './content/library-import';
+import { runCatalogueIngest } from './catalogue/ingest';
 import { runRemovalPurge } from './content/removal-purge';
 import { REMOVAL_SLA_SWEEP_JOB, runRemovalSlaSweep } from './content/removal-sla';
 import { PORTFOLIO_PURGE_JOB, runPortfolioPurge } from './media/purge-portfolio';
@@ -292,6 +296,32 @@ async function main(): Promise<void> {
           job.data as LibraryImportData,
         );
         log.info({ job: job.name, ...result }, 'library import run finished');
+        return result;
+      }
+      if (job.name === CATALOGUE_INGEST_JOB) {
+        // J-40 (EC-005, D-EC-05): fetches only under the source's own address and permission.
+        const data = job.data as CatalogueIngestData;
+        const result = await runCatalogueIngest(
+          {
+            sql: db.sql,
+            storage,
+            enqueueProcess: async (fileId) => {
+              await mediaJobs.add(PROCESS_FILE_JOB, { fileId }, { jobId: `j12-${fileId}` });
+            },
+            requeue: async (next, attempt, delayMs) => {
+              await maintenance.add(CATALOGUE_INGEST_JOB, next, {
+                jobId: catalogueIngestJobId(next.jobId, attempt, next.continuation ?? 0),
+                delay: delayMs,
+                attempts: 1,
+                removeOnComplete: 100,
+                removeOnFail: 500,
+              });
+            },
+            log,
+          },
+          data,
+        );
+        log.info({ job: job.name, ...result }, 'catalogue import run finished');
         return result;
       }
       if (job.name === ANALYTICS_RETENTION_JOB) {

@@ -164,3 +164,19 @@ export const IDEAS_FEED_ORDER_JOB = 'j23-ideas-feed-order';
 export const IDEAS_FEED_ORDER_PENDING_ID = 'j23-pending';
 /** On-demand refreshes wait this long, so a burst of publishes becomes one refresh. */
 export const IDEAS_FEED_ORDER_DEBOUNCE_MS = 5_000;
+
+/**
+ * J-40 catalogue import (EC-005, TATVA-DOCS/36 Prompt 005; D-EC-05): on demand from
+ * `POST /admin/studio/catalogue/ingest/sheet` or `/feed` and its retry, on the maintenance queue,
+ * one attempt (the job records its own failure). A run that reaches a source's hourly fetch limit
+ * re-queues itself with a delay. The worker re-checks the source's permission before every fetch.
+ */
+export const CATALOGUE_INGEST_JOB = 'j40-catalogue-ingest';
+export interface CatalogueIngestData {
+  jobId: string;
+  /** Set on a run re-queued after the hourly fetch limit (1, 2, ...). */
+  continuation?: number;
+}
+/** One BullMQ job per attempt and continuation (`j40-{id}-{attempt}[-c{n}]`). */
+export const catalogueIngestJobId = (jobId: string, attempt: number, continuation = 0) =>
+  `j40-${jobId}-${attempt}${continuation ? `-c${continuation}` : ''}`;

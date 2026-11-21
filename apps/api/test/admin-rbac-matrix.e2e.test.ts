@@ -66,8 +66,9 @@ describe('admin RBAC matrix (P14.7-1)', () => {
     // (route-coverage.test.ts holds the full surface), plus the two read-only project routes of PR1.4,
     // plus the read-only Feature status of EC-003, plus the 10 staff catalogue and finish routes of
     // BF-092 (DS-032, DS-033), plus the 5 rate card routes of BF-131 (DS-058), plus the 21
-    // catalogue supply and review routes of EC-004.
-    expect(staffRoutes().length).toBe(124);
+    // catalogue supply and review routes of EC-004, plus the 9 ingestion and rights routes of
+    // EC-005.
+    expect(staffRoutes().length).toBe(133);
   });
 
   it('answers 401 with no session, and 401 for a member app session, on every staff route', async () => {
