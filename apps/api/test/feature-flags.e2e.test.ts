@@ -220,6 +220,35 @@ describe('GET /admin/features (EC-A-01, EC-A-10)', () => {
     expect(status.needs).toEqual({ ai_key: false, rate_source: false, vastu_source: true });
   });
 
+  it('EC-016: the rate source is met only with both estimate switches on and a published card', async () => {
+    await remember('features.plan_estimates', 'features.plan_estimates_display');
+    const cookie = await staffSession(h, 'ops-ec016@tatva.test', 'ops');
+    const needs = async () =>
+      AdminFeatureStatus.parse(
+        (await request(server()).get('/api/v1/admin/features').set('Cookie', cookie).expect(200))
+          .body,
+      ).needs.rate_source;
+    const [card] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO rate_cards (title, source_kind, source_name, source_url, edition, city_slug,
+                              effective_date, retrieved_on, review_by, band_method, licence_note,
+                              status, published_at)
+      VALUES ('TEST FIXTURE, not a rate', 'public_works_schedule', 'Fixture', 'https://example.test/f',
+              'Fixture', 'gurugram', '2026-04-01', '2026-04-02', '2027-03-31', 'Fixture', 'Fixture',
+              'published', now())
+      RETURNING id`;
+    try {
+      // A published card alone is not enough: members may not see rupee bands yet.
+      await setting('features.plan_estimates', { enabled: true });
+      await setting('features.plan_estimates_display', { enabled: false });
+      expect(await needs()).toBe(false);
+      await setting('features.plan_estimates_display', { enabled: true });
+      expect(await needs()).toBe(true);
+      expect((await features()).cost_estimation?.missing ?? []).not.toContain('rate_source');
+    } finally {
+      await h.db.sql`DELETE FROM rate_cards WHERE id = ${card!.id}`;
+    }
+  });
+
   it('records who changed an override and why', async () => {
     const before = { overrides: {} };
     const after = { overrides: { design_canvas: false } };

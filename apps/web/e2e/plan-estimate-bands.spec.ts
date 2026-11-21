@@ -7,8 +7,8 @@ import { expect, type Page, test } from '@playwright/test';
 // and 375 by 812 (project plan-estimate-bands). The API is stubbed in the browser: GET
 // /api/v1/rate-cards answers one published TEST FIXTURE card (made-up figures, from no source), as
 // the server would once `features.plan_estimates` and `features.plan_estimates_display` are on.
-// Bands show with their source, city and date; uncovered trades say "No reference rate. Ask for
-// quotes."; there is no total; the budget choice never changes a no-split range. A failed read
+// Bands show with their source, city and date; uncovered trades say "No rate yet. Ask for
+// quotes." (EC-016, D-EC-1602); there is no total; the budget choice never changes a no-split range. A failed read
 // shows "Ranges could not be loaded. Quantities are still shown." axe-core (MPL-2.0, D-DS-094)
 // finds no serious or critical violation; nothing scrolls sideways. Run with all three switches on:
 //   PLAN_STUDIO_E2E=on PLAN_STUDIO_SIMPLE_E2E=on PLAN_GENERATOR_V2_E2E=on pnpm --filter @tatva/web \
@@ -177,7 +177,7 @@ test.describe('Rupee bands on the estimate view (BF-131)', () => {
       );
     }
     await expect(view.getByTestId('estimate-no-rate').first()).toHaveText(
-      'No reference rate. Ask for quotes.',
+      'No rate yet. Ask for quotes.',
     );
     const text = await view.innerText();
     expect(text).not.toMatch(/\btotal\b|cost will be|book now/i);

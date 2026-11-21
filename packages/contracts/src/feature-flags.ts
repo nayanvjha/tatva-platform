@@ -284,7 +284,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [],
     follows: 'plan_generation',
     needs: ['rate_source'],
-    note: 'Quantities only; no rate source (SD-12), so no prices. Prompt 016.',
+    note: 'Quantities from the plan for every line; rupee ranges only from a published rate card with its source, city and date, once members may see them (SD-12 B); other lines say "No rate yet". Quotations are shown apart. Prompt 016.',
   },
   {
     id: 'plan_generation',

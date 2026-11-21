@@ -24,17 +24,20 @@ import type { DbHandle } from '@tatva/db';
 import { ApiError } from '../../common/errors/api-error';
 import { ENV, type Env } from '../../config/env';
 import { DB } from '../../infra/infra.module';
+import { SETTING } from './keys';
 import { SettingsService } from './settings.service';
 
+type SourceNeed = Exclude<FeatureNeed, 'ai_key'>;
+
 /**
- * Outside sources a flag needs: SD-12 (rate source) is not met yet. SD-13 (the Vastu rule source)
- * is DECIDED as option A (16 Nov 2026) and its rules ship in `@tatva/design` (BF-195), so it is
- * met in every environment (EC-015, D-EC-1504).
+ * Outside sources a flag needs. SD-13 (the Vastu rule source) is DECIDED as option A (16 Nov 2026)
+ * and its rules ship in `@tatva/design` (BF-195), so it is met in every environment (EC-015,
+ * D-EC-1504). SD-12 (rates) is decided as B, staged: the rate source is met only where members may
+ * see rupee bands (`features.plan_estimates` and `features.plan_estimates_display`, the second
+ * waiting for the source's written permission) and staff have published at least one rate card
+ * (EC-016, D-EC-1605). Until then "Cost estimate" stays "not set up yet", honestly.
  */
-const UNDECIDED_SOURCES: Readonly<Record<Exclude<FeatureNeed, 'ai_key'>, boolean>> = {
-  rate_source: false,
-  vastu_source: true,
-};
+const SWITCH_ON = (v: unknown): boolean => (v as { enabled?: unknown } | null)?.enabled === true;
 
 /** Providers named by D-EC-03 and the variable each reads; the value is never read out. */
 const KEYED_PROVIDERS: readonly {
@@ -92,19 +95,35 @@ export class FeatureFlagsService {
     };
   }
 
+  /** Whether each outside source is in place here (see `SourceNeed` above). */
+  private async sources(): Promise<Record<SourceNeed, boolean>> {
+    const [estimates, display] = await Promise.all([
+      this.settings.raw(SETTING.planEstimates.key),
+      this.settings.raw(SETTING.planEstimatesDisplay.key),
+    ]);
+    let rate = SWITCH_ON(estimates) && SWITCH_ON(display);
+    if (rate) {
+      const [row] = await this.db.sql<{ n: number }[]>`
+        SELECT count(*)::int AS n FROM rate_cards WHERE status = 'published'`;
+      rate = (row?.n ?? 0) > 0;
+    }
+    return { rate_source: rate, vastu_source: true };
+  }
+
   /** Every flag resolved for this environment. */
   async resolve(): Promise<Record<FeatureFlagId, ResolvedFlag>> {
-    const [overrides, stored, runnable] = await Promise.all([
+    const [overrides, stored, runnable, sources] = await Promise.all([
       this.settings.flagOverrides(),
       this.stored(),
       this.aiRunnable(),
+      this.sources(),
     ]);
     return resolveFeatureFlags({
       appEnv: this.env.APP_ENV,
       overrides,
       stored,
       setUp: (need, id) => {
-        if (need !== 'ai_key') return UNDECIDED_SOURCES[need];
+        if (need !== 'ai_key') return sources[need];
         const def = FEATURE_FLAGS.find((f) => f.id === id)!;
         const caps = capabilitiesOf(def);
         return caps.length > 0 && caps.every(runnable);
@@ -136,12 +155,13 @@ export class FeatureFlagsService {
 
   /** `GET /admin/features` (EC-A-01, EC-A-10). Keys are reported as present or not, never read out. */
   async forConsole(): Promise<AdminFeatureStatus> {
-    const [all, overridesRaw, changes, providersRaw, routesRaw] = await Promise.all([
+    const [all, overridesRaw, changes, providersRaw, routesRaw, sources] = await Promise.all([
       this.resolve(),
       this.settings.raw(FEATURE_FLAGS_KEY),
       this.changes(),
       this.settings.raw('ai.providers'),
       this.settings.raw('ai.routes'),
+      this.sources(),
     ]);
     const overrides = overridesRaw ? FeatureFlagsSetting.parse(overridesRaw).overrides : {};
     const flags = FEATURE_FLAGS.map((def) => ({
@@ -192,7 +212,7 @@ export class FeatureFlagsService {
         ai_key: KEYED_PROVIDERS.some(
           (p) => Boolean(this.env[p.key]) && REAL_ADAPTERS.includes(p.name),
         ),
-        ...UNDECIDED_SOURCES,
+        ...sources,
       },
       providers: providerRows,
     };

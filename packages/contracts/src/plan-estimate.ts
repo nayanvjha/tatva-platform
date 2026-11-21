@@ -231,7 +231,7 @@ export const PlanEstimateLine = z
   .strict();
 export type PlanEstimateLine = z.infer<typeof PlanEstimateLine>;
 
-/** A BOQ line the card does not cover: "No reference rate. Ask for quotes." (D-DS-073). */
+/** A BOQ line the card does not cover: "No rate yet. Ask for quotes." (D-DS-073, D-EC-1602). */
 export const PlanEstimateGap = z
   .object({
     boq_line_id: z.string().min(1).max(120),

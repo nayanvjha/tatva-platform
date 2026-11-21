@@ -38,6 +38,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { readPlanQuotes, type QuotesState } from '@/lib/plan-quotes';
 import { loadRates } from '@/lib/rate-cards';
 import { ChecksList } from './ChecksList';
 import { CHECKS_COPY, ChecksPill } from './ChecksPill';
@@ -271,6 +272,23 @@ export function SimpleWorkspace({
       live = false;
     };
   }, [estimateOpen]);
+  // EC-016: the quotations linked to this design, read each time the estimate view opens (a
+  // professional may have sent one since); shown apart from the bands.
+  const [quotes, setQuotes] = useState<QuotesState>({ state: 'loading' });
+  const [quotesTry, setQuotesTry] = useState(0);
+  useEffect(() => {
+    if (!estimateOpen) return;
+    let live = true;
+    setQuotes({ state: 'loading' });
+    void readPlanQuotes(planId)
+      .catch(() => ({ state: 'error' }) as const)
+      .then((q) => {
+        if (live) setQuotes(q);
+      });
+    return () => {
+      live = false;
+    };
+  }, [estimateOpen, planId, quotesTry]);
   // BF-130: a budget choice made on a plan with no requirements (kept for this visit only).
   const [budgetHere, setBudgetHere] = useState<BudgetBand | null>(null);
   const [confirmNew, setConfirmNew] = useState(false);
@@ -802,6 +820,8 @@ export function SimpleWorkspace({
             title={doc.name}
             phone={phone}
             onBudget={chooseBudget}
+            quotes={quotes}
+            onQuotesRetry={() => setQuotesTry((n) => n + 1)}
             onSmaller={() => {
               // BF-051's regenerate, more affordable: a smaller built-up area, a simpler shape.
               setEstimateOpen(false);

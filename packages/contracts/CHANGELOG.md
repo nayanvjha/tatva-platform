@@ -1333,3 +1333,13 @@ at merge. No existing response shape changes (D-FO-06).
   SD-13 option A rules and that staff can read them on the Vastu rules page. No shape changes; the
   API now reports the `vastu_source` need as met (SD-13 decided, D-EC-1504), so `vastu` is no
   longer "not set up yet".
+
+## 0.112.0 (21 November 2026, EC-016 cost and BOQ; TATVA-DOCS/36 Prompt 016)
+
+- `feature-flags.ts`: the `cost_estimation` registry note now describes the built estimate (plan
+  quantities, rupee ranges only from a published rate card with source, city and date, "No rate
+  yet" on other lines, quotations apart). No shape changes. The API now reports the `rate_source`
+  need as met only where `features.plan_estimates` and `features.plan_estimates_display` are on and
+  a published rate card exists (D-EC-1605).
+- `plan-estimate.ts`: doc comment only; uncovered lines read "No rate yet. Ask for quotes."
+  (`@tatva/design` `BAND_COPY.not_covered`, D-EC-1602).

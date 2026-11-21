@@ -10,6 +10,7 @@ import {
   estimatePlan,
   lineAmount,
   newestCard,
+  noRateCountLine,
   pickRate,
   rangeForReaders,
   rupees,
@@ -261,6 +262,20 @@ describe('viewBands (BF-131 requirements 2 to 6)', () => {
     const trades = [...v.building, ...v.interior].flatMap((g) => g.lines.map((l) => l.id));
     for (const id of trades) expect(Boolean(b.bands[id]) !== b.not_covered.has(id)).toBe(true);
     for (const l of v.about) expect(b.bands[l.id] ?? null).toBeNull();
+  });
+
+  it('EC-016: lines without a rate say "No rate yet" and the count is said once, with no total', () => {
+    expect(BAND_COPY.not_covered).toBe('No rate yet. Ask for quotes.');
+    expect(noRateCountLine(0)).toBeNull();
+    expect(noRateCountLine(1)).toBe('1 line has no rate yet.');
+    expect(noRateCountLine(7)).toBe('7 lines have no rate yet.');
+    const v = estimateView(generated(), { budget: 'comfort' }, { units: 'metric' });
+    const b = viewBands(v, { state: 'ready', card: FIXTURE, today: '2026-11-16' });
+    if (b.state !== 'ready') throw new Error('not ready');
+    expect(b.not_covered.size).toBeGreaterThan(0);
+    expect(b.no_rate_line).toBe(noRateCountLine(b.not_covered.size));
+    // No total of any kind, and no contingency or labour figure invented (spec 12.9 rule 3).
+    expect(JSON.stringify(b)).not.toMatch(/total|contingency|labour/i);
   });
 
   it('the budget line follows the card: no split, or the choice applied', () => {
