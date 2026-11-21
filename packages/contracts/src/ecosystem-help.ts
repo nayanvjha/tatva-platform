@@ -31,6 +31,9 @@ export const ECOSYSTEM_HELP: {
       "Sizes, areas, quantities and costs come from Tatva's own fixed calculations, never from AI.",
       'AI never shows a made-up answer. If a feature is not ready in this version, it says "Not set up yet" and keeps your photo and choices.',
       'Nothing is sent to an AI service until you agree, and you can turn AI off any time in Account.',
+      // EC-022 (spec 12.4.5, D-EC-03): the configured AI services run outside India, so say so wherever
+      // photos go to AI. The phone consent sheet and privacy page say it too.
+      'Photos and words you use with AI are sent to an outside AI service and may be processed outside India.',
     ],
   },
   labels: {

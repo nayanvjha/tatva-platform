@@ -242,7 +242,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     brief: true,
     built: false,
     backing: [],
-    note: 'Not built (3D viewing exists in Plan Studio on the web). Prompt 013.',
+    note: 'Phone 3D room editor: not built (D-EC-1305), so off everywhere. Whole-house 3D in Plan Studio on the web (EC-013) does not use this switch and is on wherever Plan Studio is.',
   },
   {
     id: 'furniture_placement',

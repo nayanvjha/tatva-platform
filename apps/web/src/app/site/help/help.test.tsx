@@ -15,6 +15,11 @@ describe('EC-X-05 web help (EC-003)', () => {
     expect(out).toContain('Vastu is traditional guidance.');
   });
 
+  it('says AI photos may be processed outside India (spec 12.4.5, EC-022)', () => {
+    const out = renderToStaticMarkup(<HelpPage />);
+    expect(out).toContain('may be processed outside India');
+  });
+
   it('uses none of the banned words (spec 12.13)', () => {
     const text = JSON.stringify(ECOSYSTEM_HELP);
     expect(text).not.toMatch(/—|Vastu compliant|100%|guaranteed|\bapproved\b/i);
