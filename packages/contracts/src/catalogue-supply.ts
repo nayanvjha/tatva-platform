@@ -81,6 +81,16 @@ const email = z
   .max(200)
   .regex(/^[^@\s]+@[^@\s]+\.[^@\s]+$/);
 
+/** EC-017: an https address on a named host, never a social or pin site (as the database check). */
+export const supplierPageUrl = z
+  .string()
+  .trim()
+  .max(300)
+  .regex(/^https:\/\/[^/\s@]+(\/\S*)?$/, { message: 'Use an https address.' })
+  .refine((v) => !/(pinterest|instagram|houzz|facebook)\./i.test(v), {
+    message: 'Use the supplier’s own site, not a social or pin site.',
+  });
+
 export const AdminCatalogueSupplier = z
   .object({
     id: z.uuid(),
@@ -97,6 +107,10 @@ export const AdminCatalogueSupplier = z
     source_count: z.number().int().min(0),
     product_count: z.number().int().min(0),
     created_at: isoInstant,
+    // EC-017 (0.113.0): members, a profile change waiting for staff, the supplier's own page.
+    member_count: z.number().int().min(0),
+    profile_waiting: z.boolean(),
+    public_url: z.string().nullable(),
   })
   .strict();
 export type AdminCatalogueSupplier = z.infer<typeof AdminCatalogueSupplier>;
@@ -131,6 +145,11 @@ export const UpdateCatalogueSupplier = z
     contact_email: email.nullable().optional(),
     notes: note(2000).nullable().optional(),
     status: CatalogueSupplierStatus.optional(),
+    /**
+     * EC-017 (D-EC-1706): the supplier's own web page, only from their written permission; the server
+     * stamps who and when. https only, never a social or pin site.
+     */
+    public_url: supplierPageUrl.nullable().optional(),
   })
   .strict()
   .refine((v) => Object.keys(v).length > 0, { message: 'Change at least one field.' });

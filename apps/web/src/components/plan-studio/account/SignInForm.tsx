@@ -51,9 +51,12 @@ type Step =
 export function SignInForm({
   onSignedIn,
   initialPhone = '',
+  consentBody = SIGN_IN_COPY.consent_body,
 }: {
   onSignedIn: (me: Me) => void;
   initialPhone?: string;
+  /** EC-017: the supplier area says what its account keeps; the Plan Studio keeps the default. */
+  consentBody?: string;
 }) {
   const [step, setStep] = useState<Step>({ kind: 'phone' });
   const [phone, setPhone] = useState(initialPhone);
@@ -128,7 +131,7 @@ export function SignInForm({
     return (
       <div className={styles.column} data-testid="sign-in-consent">
         <h3 className={styles.cardTitle}>{SIGN_IN_COPY.consent_title}</h3>
-        <p className={styles.muted}>{SIGN_IN_COPY.consent_body}</p>
+        <p className={styles.muted}>{consentBody}</p>
         <ul className={styles.list}>
           {step.notices.map((n) => (
             <li key={n.id}>

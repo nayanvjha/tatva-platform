@@ -16,6 +16,8 @@ import {
   type RetryCatalogueIngest,
   type StartCatalogueFeedIngest,
   type StartCatalogueSheetIngest,
+  type StartSupplierImport,
+  SUPPLIER_RIGHTS_STATEMENT,
 } from '@tatva/contracts';
 import { missingIngestFields, parseCsv, suggestIngestMapping } from '@tatva/core';
 import type { DbHandle } from '@tatva/db';
@@ -591,4 +593,202 @@ export class CatalogueIngestService {
       return { permission_id: permissionId, removed: removed.length };
     });
   }
+
+  // EC-017 supplier self-upload (EC-SU-03, EC-SU-04; D-EC-1704) -------------------------------------
+
+  /**
+   * The same column reading as staff get, for a supplier member. Writes one audit row naming the
+   * member; the file itself is not kept.
+   */
+  async previewForSupplier(
+    member: SupplierUploader,
+    body: PreviewCatalogueSheet,
+  ): Promise<CatalogueSheetPreview> {
+    const { bytes, sheet } = await this.readUpload(body.file_name, body.content_base64);
+    const headers = sheet.rows[0]!.map((h) => h.trim().slice(0, 200)).slice(0, 80);
+    const suggested = suggestIngestMapping(headers);
+    await this.db.transaction(async (tx) => {
+      await this.audit.write(tx, {
+        actor: { actorType: 'user', actorId: member.userId },
+        action: 'supplier.import_preview',
+        entityType: 'catalogue_supplier',
+        entityId: member.supplierId,
+        after: {
+          file_name: body.file_name,
+          content_sha256: createHash('sha256').update(bytes).digest('hex'),
+          rows: sheet.rows.length - 1,
+        },
+      });
+    });
+    return {
+      format: sheetFormat(body.file_name, bytes) as CatalogueSheetPreview['format'],
+      headers,
+      sample: sheet.rows.slice(1, 6).map((r) => r.slice(0, 80).map((c) => c.slice(0, 200))),
+      rows_total: sheet.rows.length - 1,
+      suggested_mapping: suggested,
+      missing: missingIngestFields(suggested),
+    };
+  }
+
+  /** The source must be the member's own organisation's sheet or entry source (else 404). */
+  private async ownSource(exec: Pick<Tx, 'execute'>, supplierId: string, sourceId: string) {
+    const [own] = (await exec.execute(sql`
+      SELECT id FROM catalogue_sources
+       WHERE id = ${sourceId} AND supplier_id = ${supplierId}
+         AND kind IN ('supplier_sheet', 'supplier_entry')`)) as unknown as { id: string }[];
+    if (!own) throw new ApiError('NOT_FOUND');
+  }
+
+  /**
+   * A supplier member's sheet becomes a J-40 job on their own source, under the same written
+   * permission check as staff imports (D-EC-05). The rights statement they confirmed is the job's
+   * reason. Every product it creates waits for staff review (spec 12.10 rule 2).
+   */
+  async startSupplierSheet(
+    member: SupplierUploader,
+    body: StartSupplierImport,
+  ): Promise<AdminCatalogueIngestJob> {
+    await this.ownSource(this.db, member.supplierId, body.source_id);
+    await this.checkSource(this.db, body.source_id, null);
+    const { bytes, format, sheet } = await this.readUpload(body.file_name, body.content_base64);
+    this.mappingColumnsKnown(
+      body.mapping,
+      sheet.rows[0]!.map((h) => h.trim()),
+    );
+    const sha = createHash('sha256').update(bytes).digest('hex');
+    const reason = `Supplier upload. Rights confirmed: ${SUPPLIER_RIGHTS_STATEMENT}`.slice(0, 500);
+    const id = await this.db.transaction(async (tx) => {
+      const [row] = (await tx.execute(sql`
+        INSERT INTO catalogue_ingest_jobs (source_id, kind, format, file_name, content_sha256,
+                                           payload, mapping, price_city, price_observed_on, dry_run,
+                                           attempts, created_by_member, reason)
+        VALUES (${body.source_id}, 'sheet', ${format}, ${body.file_name}, ${sha}, ${bytes},
+                ${JSON.stringify(body.mapping ?? {})}::jsonb, ${body.price_city ?? null},
+                ${body.price_observed_on ?? null}, ${body.dry_run}, 1, ${member.memberId},
+                ${reason})
+        RETURNING id`)) as unknown as { id: string }[];
+      await this.audit.write(tx, {
+        actor: { actorType: 'user', actorId: member.userId },
+        action: 'supplier.import_start',
+        entityType: 'catalogue_ingest_job',
+        entityId: row!.id,
+        after: {
+          supplier_id: member.supplierId,
+          source_id: body.source_id,
+          file_name: body.file_name,
+          content_sha256: sha,
+          dry_run: body.dry_run,
+          rights_confirmed: true,
+        },
+      });
+      return row!.id;
+    });
+    await this.enqueue(id, 1);
+    return this.supplierJob(id);
+  }
+
+  /** "Upload for real": runs a completed check of the member's organisation for real. */
+  async runSupplierCheck(member: SupplierUploader, id: string): Promise<AdminCatalogueIngestJob> {
+    const attempt = await this.db.transaction(async (tx) => {
+      const [j] = (await tx.execute(sql`
+        SELECT j.id, j.source_id, j.status, j.dry_run, j.attempts, j.payload IS NOT NULL AS has_payload
+          FROM catalogue_ingest_jobs j JOIN catalogue_sources s ON s.id = j.source_id
+         WHERE j.id = ${id} AND s.supplier_id = ${member.supplierId} AND j.kind = 'sheet'
+         FOR UPDATE OF j`)) as unknown as {
+        id: string;
+        source_id: string;
+        status: string;
+        dry_run: boolean;
+        attempts: number;
+        has_payload: boolean;
+      }[];
+      if (!j) throw new ApiError('NOT_FOUND');
+      if (!(j.status === 'completed' && j.dry_run && j.has_payload))
+        throw new ApiError('CATALOGUE_INGEST_STATE', { status: j.status });
+      await this.checkSource(tx, j.source_id, null);
+      await tx.execute(sql`DELETE FROM catalogue_ingest_rows WHERE job_id = ${id}`);
+      await tx.execute(sql`DELETE FROM catalogue_ingest_images WHERE job_id = ${id}`);
+      const next = j.attempts + 1;
+      await tx.execute(sql`
+        UPDATE catalogue_ingest_jobs
+           SET status = 'queued', attempts = ${next}, error_code = NULL, error_detail = NULL,
+               rows_total = 0, rows_ok = 0, rows_warned = 0, rows_failed = 0, rows_duplicate = 0,
+               products_created = 0, variants_created = 0, prices_added = 0, started_at = NULL,
+               finished_at = NULL, dry_run = false
+         WHERE id = ${id}`);
+      await this.audit.write(tx, {
+        actor: { actorType: 'user', actorId: member.userId },
+        action: 'supplier.import_run',
+        entityType: 'catalogue_ingest_job',
+        entityId: id,
+        before: { status: j.status, dry_run: true },
+        after: { attempt: next, dry_run: false },
+      });
+      return next;
+    });
+    await this.enqueue(id, attempt);
+    return this.supplierJob(id);
+  }
+
+  private async supplierJob(id: string): Promise<AdminCatalogueIngestJob> {
+    const [row] = (await this.db.execute(this.jobSelect(sql`j.id = ${id}`))) as unknown as JobRow[];
+    if (!row) throw new ApiError('NOT_FOUND');
+    return this.supplierJobOut(row);
+  }
+
+  /** The organisation's imports (any member's or staff's), newest first. */
+  async supplierJobs(supplierId: string): Promise<AdminCatalogueIngestJobList> {
+    const rows = (await this.db.execute(
+      sql`${this.jobSelect(sql`s.supplier_id = ${supplierId} AND j.kind = 'sheet'`)}
+          ORDER BY j.created_at DESC, j.id DESC LIMIT 100`,
+    )) as unknown as JobRow[];
+    return { data: rows.map((r) => this.supplierJobOut(r)) };
+  }
+
+  /** One import of the organisation with its rows and photos; another organisation's is 404. */
+  async supplierReport(supplierId: string, id: string): Promise<AdminCatalogueIngestReport> {
+    const [own] = (await this.db.execute(
+      this.jobSelect(sql`j.id = ${id} AND s.supplier_id = ${supplierId} AND j.kind = 'sheet'`),
+    )) as unknown as JobRow[];
+    if (!own) throw new ApiError('NOT_FOUND');
+    const report = await this.report(id);
+    return { ...report, job: this.supplierJobOut(own) };
+  }
+
+  /**
+   * A supplier sees "Run again" only for a clean check (they cannot retry failed staff imports or
+   * cancel); the staff reason is replaced by the upload statement for imports staff started.
+   */
+  private supplierJobOut(r: JobRow): AdminCatalogueIngestJob {
+    const job = this.jobOut(r);
+    return {
+      ...job,
+      can_retry: job.status === 'completed' && job.dry_run && r.has_payload,
+      can_cancel: false,
+      reason: job.reason.startsWith('Supplier upload.') ? job.reason : 'Imported by Tatva staff.',
+    };
+  }
+
+  /** Counts for the supplier home (EC-SU-01). */
+  async supplierImportCounts(
+    supplierId: string,
+  ): Promise<{ with_problems: number; running: number }> {
+    const [c] = (await this.db.execute(sql`
+      SELECT count(*) FILTER (WHERE j.status = 'failed' OR (j.status = 'completed' AND j.rows_failed > 0))::int AS with_problems,
+             count(*) FILTER (WHERE j.status IN ('queued', 'running', 'waiting_rate_limit'))::int AS running
+        FROM catalogue_ingest_jobs j JOIN catalogue_sources s ON s.id = j.source_id
+       WHERE s.supplier_id = ${supplierId} AND j.kind = 'sheet'
+         AND j.created_at > now() - interval '30 days'`)) as unknown as {
+      with_problems: number;
+      running: number;
+    }[];
+    return c ?? { with_problems: 0, running: 0 };
+  }
+}
+
+/** The supplier member an upload is for (resolved by the supplier module from the session). */
+export interface SupplierUploader {
+  memberId: string;
+  supplierId: string;
+  userId: string;
 }

@@ -94,7 +94,9 @@ describe('feature flag registry (EC-003)', () => {
     for (const env of ['local', 'staging'] as FlagEnv[]) {
       const r = resolveFeatureFlags(input({ appEnv: env }));
       for (const f of FEATURE_FLAGS) {
-        const want = f.built && f.testingDefault !== false;
+        // EC-017: supplier accounts need web sign-in, whose stored switch decides everywhere
+        // (testingDefault false), so it is on only where web sign-in is (staging since 20 Nov 2026).
+        const want = f.built && f.testingDefault !== false && f.id !== 'supplier_onboarding';
         expect({ id: f.id, env, on: r[f.id].on }).toEqual({ id: f.id, env, on: want });
       }
     }
@@ -172,8 +174,8 @@ describe('feature flag registry (EC-003)', () => {
   });
 
   it('an override cannot switch on a feature that is not built', () => {
-    const r = resolveFeatureFlags(input({ overrides: { supplier_onboarding: true } }));
-    expect(r.supplier_onboarding).toMatchObject({ on: false, state: 'off', source: 'not_built' });
+    const r = resolveFeatureFlags(input({ overrides: { editor_3d: true } }));
+    expect(r.editor_3d).toMatchObject({ on: false, state: 'off', source: 'not_built' });
   });
 
   it('EC-010: product matching is built and needs both the catalogue and the AI redesign', () => {
@@ -228,3 +230,19 @@ describe('feature flag registry (EC-003)', () => {
 });
 
 const FlagEnvs: FlagEnv[] = ['local', 'test', 'staging', 'production'];
+
+describe('EC-017 supplier accounts', () => {
+  it('is built and on only where the catalogue and web sign-in are on', () => {
+    const signin = new Map([['features.web_member_signin#enabled', true]]);
+    expect(
+      resolveFeatureFlags(input({ appEnv: 'staging', stored: signin })).supplier_onboarding,
+    ).toMatchObject({ on: true });
+    expect(resolveFeatureFlags(input({ appEnv: 'staging' })).supplier_onboarding).toMatchObject({
+      on: false,
+      source: 'requires',
+    });
+    expect(
+      resolveFeatureFlags(input({ appEnv: 'production', stored: signin })).supplier_onboarding.on,
+    ).toBe(false);
+  });
+});

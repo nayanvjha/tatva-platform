@@ -44,13 +44,18 @@ const parsePlanJson = express.json({ limit: PLAN_JSON_BODY_LIMIT_BYTES, strict: 
 const parseImportJson = express.json({ limit: CATALOGUE_IMPORT_BODY_LIMIT_BYTES, strict: true });
 
 /**
- * `POST /api/v1/admin/studio/catalogue/import`, and EC-005's sheet preview and sheet import, whose
+ * `POST /api/v1/admin/studio/catalogue/import`, EC-005's sheet preview and sheet import, and EC-017's
+ * supplier sheet preview and upload (`/api/v1/supplier/imports`), whose
  * file comes as base64 (a third larger than the file; a 2 MiB sheet is about 2.8 MB of text).
  */
 export function isCatalogueImport(method: string, path: string): boolean {
   return (
     method === 'POST' &&
-    /^\/api\/v1\/admin\/studio\/catalogue\/(import|ingest\/preview|ingest\/sheet)\/?$/.test(path)
+    (/^\/api\/v1\/admin\/studio\/catalogue\/(import|ingest\/preview|ingest\/sheet)\/?$/.test(
+      path,
+    ) ||
+      // EC-017 (D-EC-1704): a supplier member's sheet, the same file limits.
+      /^\/api\/v1\/supplier\/imports(\/preview)?\/?$/.test(path))
   );
 }
 

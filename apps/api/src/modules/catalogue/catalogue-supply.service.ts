@@ -48,6 +48,9 @@ interface SupplierRow {
   source_count: number;
   product_count: number;
   created_at: Instant;
+  member_count: number;
+  profile_waiting: boolean;
+  public_url: string | null;
 }
 
 interface SourceRow {
@@ -200,7 +203,10 @@ export class CatalogueSupplyService {
       SELECT su.id, su.slug, su.name, su.legal_name, su.city, su.contact_name, su.contact_phone,
              su.contact_email, su.status, su.verified_at, su.notes, su.created_at,
              (SELECT count(*)::int FROM catalogue_sources s WHERE s.supplier_id = su.id) AS source_count,
-             (SELECT count(*)::int FROM catalogue_products p WHERE p.supplier_id = su.id) AS product_count
+             (SELECT count(*)::int FROM catalogue_products p WHERE p.supplier_id = su.id) AS product_count,
+             (SELECT count(*)::int FROM catalogue_supplier_members sm
+               WHERE sm.supplier_id = su.id AND sm.status <> 'removed') AS member_count,
+             su.profile_draft IS NOT NULL AS profile_waiting, su.public_url
         FROM catalogue_suppliers su WHERE ${where}`;
   }
 
@@ -270,7 +276,15 @@ export class CatalogueSupplyService {
         'contact_email',
         'notes',
         'status',
+        'public_url',
       ]);
+      // EC-017 (D-EC-1706): the supplier's own page is stamped with who set it and when.
+      if (Object.prototype.hasOwnProperty.call(body, 'public_url'))
+        sets.push(
+          body.public_url
+            ? sql`public_url_set_at = now(), public_url_set_by_staff = ${staff.staffId}`
+            : sql`public_url_set_at = NULL, public_url_set_by_staff = NULL`,
+        );
       // Listing a supplier is its verification: stamp who and when, once.
       const verifying = body.status === 'active' && before.verified_at === null;
       if (verifying) sets.push(sql`verified_at = now()`, sql`verified_by_staff = ${staff.staffId}`);

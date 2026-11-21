@@ -274,6 +274,13 @@ export const ERROR_STATUS = {
   CATALOGUE_INGEST_NOT_PERMITTED: 409,
   CATALOGUE_INGEST_FILE: 422,
   CATALOGUE_INGEST_STATE: 409,
+  // EC-017 (0.113.0, TATVA-DOCS/36 Prompt 017): the signed-in account is not a live member of a
+  // supplier organisation; the phone number already belongs to a live membership; the enquiry is
+  // closed; the product's supplier cannot take enquiries now (not active, or nobody to answer).
+  SUPPLIER_NOT_MEMBER: 403,
+  SUPPLIER_MEMBER_TAKEN: 409,
+  SUPPLIER_ENQUIRY_CLOSED: 409,
+  SUPPLIER_NOT_ENQUIRABLE: 409,
 } as const;
 
 export type ErrorCode = keyof typeof ERROR_STATUS;

@@ -88,9 +88,9 @@ describe('GET /app/features (EC-003)', () => {
     expect(f.room_upload?.state).toBe('on');
     expect(f.photo_analysis).toEqual({ state: 'on', missing: [] });
     // Not built stays off whatever an override says.
-    await overrides({ supplier_onboarding: true });
+    await overrides({ editor_3d: true });
     const g = await features();
-    expect(g.supplier_onboarding?.state).toBe('off');
+    expect(g.editor_3d?.state).toBe('off');
   });
 });
 
@@ -189,7 +189,7 @@ describe('GET /admin/features (EC-A-01, EC-A-10)', () => {
     const room = status.flags.find((f) => f.id === 'photo_analysis')!;
     expect(room.defaults).toEqual({ local: true, staging: true, production: false });
     expect(room.backing).toEqual(['ai.capabilities#room_analysis']);
-    const unbuilt = status.flags.find((f) => f.id === 'supplier_onboarding')!;
+    const unbuilt = status.flags.find((f) => f.id === 'editor_3d')!;
     expect(unbuilt).toMatchObject({ built: false, here: { state: 'off', source: 'not_built' } });
     // EC-010: product matching is built, needs the catalogue and the AI redesign.
     const matching = status.flags.find((f) => f.id === 'product_matching')!;

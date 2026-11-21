@@ -7,6 +7,8 @@ import {
   AdminCatalogueProductDetail,
   AdminCatalogueSource,
   AdminCatalogueSupplier,
+  AdminSupplierMember,
+  AdminSupplierProfile,
   CatalogueImagesRemoved,
 } from '@tatva/contracts';
 import { useRouter } from 'next/navigation';
@@ -39,6 +41,9 @@ const RESPONSE = {
   maker: AdminCatalogueMaker,
   ingestJob: AdminCatalogueIngestJob,
   imagesRemoved: CatalogueImagesRemoved,
+  // EC-017: supplier members and profile changes.
+  supplierMember: AdminSupplierMember,
+  supplierProfile: AdminSupplierProfile,
 } as const satisfies Record<string, ZodType>;
 
 /** Plain words for the EC-004 refusals; anything else uses the console's usual line. */
@@ -61,10 +66,16 @@ function refusal(err: unknown): string {
         return ingestRefusal(err.details.reason);
       case 'CATALOGUE_INGEST_STATE':
         return 'This import cannot do that now. Reload the page to see where it stands.';
+      case 'SUPPLIER_MEMBER_TAKEN':
+        return 'That mobile number already belongs to a supplier member. Remove it there first.';
       case 'INVALID_STATE':
         return err.details.reason === 'permission_in_force'
           ? 'The permission is still in force. Revoke it first.'
-          : writeError(err);
+          : err.details.reason === 'nothing_waiting'
+            ? 'There is no profile change waiting. Reload the page.'
+            : err.details.reason === 'supplier_ended'
+              ? 'This supplier has ended. Members cannot be added.'
+              : writeError(err);
       default:
         break;
     }

@@ -318,9 +318,10 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     title: 'Supplier accounts',
     area: 'Products',
     brief: true,
-    built: false,
+    built: true,
     backing: [],
-    note: 'Not built. Prompt 017; waits on D-EC-06.',
+    requires: ['catalogue', 'web_sign_in'],
+    note: 'Prompt 017 first stage (D-EC-06 decided): staff add members to a supplier organisation by phone number; members sign in on the web at /supplier, upload sheets into review (005 pipeline), propose profile changes staff publish, and answer "Ask the supplier" enquiries. Public supplier page at /suppliers. No reviews (D-EC-10), no prices (D-EC-0601), no supplier screens in the phone app (D-EC-14). Sub-switch of the catalogue and web sign-in.',
   },
   {
     id: 'professional_workflows',
