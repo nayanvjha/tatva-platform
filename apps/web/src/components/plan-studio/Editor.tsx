@@ -1503,6 +1503,9 @@ export function Editor({
           selection={selectedRoomIds}
           onSelectRoom={selectRoom3d}
           onBack={() => setView('2d')}
+          // EC-013 (D-EC-1304): a slow first frame offers the lighter Isometric view (Advanced
+          // only: Simple has no Isometric view, so there the note says it without a button).
+          {...(simple ? {} : { onUseIso: () => setView('iso') })}
           // BF-150: if 3D cannot start on a phone, stay on the plan and say so in words.
           {...(simple && phone
             ? {

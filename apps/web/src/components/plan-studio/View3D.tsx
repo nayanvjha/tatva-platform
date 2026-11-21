@@ -4,9 +4,16 @@ import type { PlanScene } from '@tatva/contracts';
 import {
   analysePlan,
   columnPolygon,
+  compareSolids,
+  DEFAULT_LIGHTING,
+  expectedSolids,
   focusLevel,
   freeWalkStart,
   furnitureBoxes,
+  LIGHTING_COPY,
+  LIGHTING_PRESETS,
+  type LightingId,
+  lightingPreset,
   levelView,
   planMaterial,
   roomFinishHex,
@@ -14,10 +21,13 @@ import {
   resolveWalkStep,
   type RoomLabel3D,
   SCENE_COLOURS,
+  type SolidBox,
   STAIR_SWITCH_PAUSE_MS,
   stairAt,
   type StairSwitch,
   stairSolids,
+  VIEW_AGREEMENT_COPY,
+  type ViewMismatch,
   WALL_TYPES,
   wallSolids,
   walkObstacles,
@@ -32,6 +42,40 @@ import { spread } from './touch';
 import { setWalkFloor, useWalkFloor, VIEW3D_COPY } from './View3DPresets';
 
 export type Mode3D = 'orbit' | 'iso' | 'walk';
+
+/**
+ * EC-013 (D-EC-1304): a first frame slower than this offers the Isometric view. 1,500 ms is a Tatva
+ * estimate to be checked on the founder's phones (spec 8.3), not a measured figure.
+ */
+export const SLOW_FIRST_FRAME_MS = 1_500;
+
+const LIGHTING_KEY = 'tatva.view3d.lighting';
+
+function readLighting(): LightingId {
+  try {
+    return lightingPreset(window.localStorage.getItem(LIGHTING_KEY)).id;
+  } catch {
+    return DEFAULT_LIGHTING;
+  }
+}
+
+function writeLighting(id: LightingId) {
+  try {
+    window.localStorage.setItem(LIGHTING_KEY, id);
+  } catch {
+    // Storage blocked (a private window): the choice lasts while the view is open.
+  }
+}
+
+export const EC013_COPY = {
+  slow: '3D is slow on this device. The Isometric view is lighter.',
+  use_iso: 'Use Isometric',
+  all_floors: 'Show all floors',
+  one_floor: 'Show this floor only',
+  stacked_note: (floor: string) =>
+    `Showing every floor. Room labels and selection are on the ${floor}.`,
+  one_floor_note: (floor: string) => `Showing the ${floor} only.`,
+} as const;
 
 /** BF-100: a preset's camera, with a counter so the same preset chosen again moves back to it. */
 export interface View3DPreset {
@@ -115,6 +159,7 @@ export function View3D({
   testName,
   onFail,
   loadingText = VIEW3D_COPY['view3d.loading'],
+  onUseIso,
 }: {
   plan: PlanScene;
   mode: Mode3D;
@@ -143,6 +188,8 @@ export function View3D({
   onFail?: () => void;
   /** BF-102: the words while building (null: none, another view says it). */
   loadingText?: string | null;
+  /** EC-013 (D-EC-1304): "Use Isometric" when the first 3D frame was slow on this device. */
+  onUseIso?: () => void;
 }) {
   const mount = useRef<HTMLDivElement>(null);
   // BF-090: generic furniture as plain boxes, only while PLAN_STUDIO_FURNITURE is on.
@@ -183,6 +230,16 @@ export function View3D({
   const [retry, setRetry] = useState(0);
   const [ready, setReady] = useState(false);
   const [slow, setSlow] = useState(false);
+  // EC-013 (D-EC-1302): the light mood, a viewer's choice kept in this browser only.
+  const [lighting, setLighting] = useState<LightingId>(readLighting);
+  const lightingRef = useRef(lighting);
+  // EC-013 (D-EC-1303): objects the 3D view built in a different place from the 2D plan.
+  const [mismatches, setMismatches] = useState<readonly ViewMismatch[]>([]);
+  // EC-013 (D-EC-1304): the first frame took longer than SLOW_FIRST_FRAME_MS on this device.
+  const [tooSlow, setTooSlow] = useState(false);
+  // EC-013 (D-EC-1301): every floor of the home stacked (orbit and isometric only).
+  const [allFloors, setAllFloors] = useState(false);
+  const stacked = allFloors && mode !== 'walk' && !!doc && doc.levels.length > 1 && !walkLevel;
   // The camera survives a rebuild (a plan change, "Try 3D again"); a new mode (Advanced's 3D,
   // Isometric or Walk) starts from its own view, because the saved state names its mode.
   const camState = useRef<CamState | null>(null);
@@ -211,6 +268,7 @@ export function View3D({
     select: (ids: readonly string[]) => void;
     labels: (l: readonly RoomLabel3D[]) => void;
     follow: (c: LinkedCamera) => void;
+    light: (id: LightingId) => void;
   } | null>(null);
   const appliedKey = useRef<number | null>(null);
 
@@ -226,6 +284,7 @@ export function View3D({
     if (!el || error) return;
     const plan = shown;
     const lvl = shownLevel;
+    const startedAt = performance.now();
     let renderer: THREE.WebGLRenderer;
     try {
       renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
@@ -349,6 +408,7 @@ export function View3D({
         const mesh = new THREE.Mesh(extrude([...b.polygon], b.z0, b.z1), furnMat);
         // BF-092: a verified product with no checked model says so ("No 3D model yet").
         mesh.userData.label = b.model_line ? `${b.label}. ${b.model_line}` : b.label;
+        mesh.userData.solid = { id: `furniture:${b.id}`, kind: 'furniture', label: b.label };
         addSolid(mesh, b.z1, true);
         furnMeshes.push(mesh);
       }
@@ -380,10 +440,71 @@ export function View3D({
       mesh.position.y = 0.001;
       mesh.receiveShadow = true;
       mesh.userData.roomId = r.room.id;
+      mesh.userData.solid = { id: `floor:${r.room.id}`, kind: 'floor', label: r.room.name };
       floorMeshes.set(r.room.id, mesh);
       group.add(mesh);
     }
     scene.add(group);
+
+    // EC-013 (D-EC-1303): measure what was built and compare it with what the 2D plan places.
+    group.updateMatrixWorld(true);
+    const measured: SolidBox[] = [];
+    const box3 = new THREE.Box3();
+    for (const o of group.children) {
+      const tag = o.userData.solid as Pick<SolidBox, 'id' | 'kind' | 'label'> | undefined;
+      if (!tag) continue;
+      box3.setFromObject(o);
+      measured.push({
+        ...tag,
+        min_x: box3.min.x / k,
+        max_x: box3.max.x / k,
+        min_y: box3.min.z / k,
+        max_y: box3.max.z / k,
+        z0: box3.min.y / k,
+        z1: box3.max.y / k,
+      });
+    }
+    setMismatches(compareSolids(expectedSolids(plan, { furniture: furnitureOn }), measured));
+
+    // EC-013 (D-EC-1301): the other floors, stacked at their own heights, for looking only (no
+    // selection, labels or walking). Built from each floor's own plan, as the editor's floor is.
+    if (stacked && doc) {
+      const here = doc.levels.find((l) => l.id === lvl)?.elevation.value_mm ?? 0;
+      const others = new THREE.Group();
+      for (const L of doc.levels) {
+        if (L.id === lvl) continue;
+        const lp = focusLevel(doc, L.id);
+        const sub = new THREE.Group();
+        sub.position.y = (L.elevation.value_mm - here) * k;
+        const put = (mesh: THREE.Mesh, z1: number) => {
+          mesh.rotation.x = Math.PI / 2;
+          mesh.position.y = z1 * k;
+          mesh.castShadow = true;
+          mesh.receiveShadow = true;
+          sub.add(mesh);
+        };
+        const lan = analysePlan(lp);
+        for (const s of wallSolids(lp, lan))
+          put(new THREE.Mesh(extrude(s.polygon, s.z0, s.z1), materialFor(s)), s.z1);
+        for (const r of lan.rooms) {
+          if (!r.polygon) continue;
+          const geo = new THREE.ShapeGeometry(
+            new THREE.Shape(r.polygon.map((p) => new THREE.Vector2(p.x * k, p.y * k))),
+          );
+          disposables.push(geo);
+          const mesh = new THREE.Mesh(geo, floorMat);
+          put(mesh, 1);
+        }
+        if (furnitureOn) {
+          const furnMat = new THREE.MeshStandardMaterial({ color: SCENE_COLOURS.furniture });
+          disposables.push(furnMat);
+          for (const b of furnitureBoxes(lp))
+            put(new THREE.Mesh(extrude([...b.polygon], b.z0, b.z1), furnMat), b.z1);
+        }
+        others.add(sub);
+      }
+      scene.add(others);
+    }
 
     const xs = plan.nodes.map((n) => n.x_mm * k);
     const zs = plan.nodes.map((n) => n.y_mm * k);
@@ -402,8 +523,19 @@ export function View3D({
     ground.receiveShadow = true;
     scene.add(ground);
 
-    scene.add(new THREE.HemisphereLight(SCENE_COLOURS.sky, SCENE_COLOURS.skyGround, 1.1));
-    const sun = new THREE.DirectionalLight(SCENE_COLOURS.sun, 1.6);
+    // EC-013 (D-EC-1302): the two lights take the chosen mood (Daylight is the scene before 013).
+    const mood = lightingPreset(lightingRef.current);
+    const hemi = new THREE.HemisphereLight(mood.sky, mood.ground, mood.sky_intensity);
+    scene.add(hemi);
+    const sun = new THREE.DirectionalLight(mood.sun, mood.sun_intensity);
+    const light = (id: LightingId) => {
+      const m = lightingPreset(id);
+      hemi.color.set(m.sky);
+      hemi.groundColor.set(m.ground);
+      hemi.intensity = m.sky_intensity;
+      sun.color.set(m.sun);
+      sun.intensity = m.sun_intensity;
+    };
     sun.position.set(cx + span, span * 1.5, cz - span * 0.6);
     sun.target.position.set(cx, 0, cz);
     sun.castShadow = true;
@@ -904,6 +1036,7 @@ export function View3D({
       select,
       labels: setLabels,
       follow,
+      light,
     };
 
     let raf = 0;
@@ -944,6 +1077,8 @@ export function View3D({
       if (first) {
         first = false;
         setReady(true);
+        // EC-013 (D-EC-1304): a slow first frame on this device offers the lighter view.
+        if (mode !== 'iso' && now - startedAt > SLOW_FIRST_FRAME_MS) setTooSlow(true);
       }
       raf = requestAnimationFrame(tick);
     };
@@ -997,6 +1132,7 @@ export function View3D({
     doc,
     levelId,
     furnitureOn,
+    stacked,
     testHook,
     retry,
     ariaLabel,
@@ -1019,6 +1155,13 @@ export function View3D({
   useEffect(() => {
     ctrl.current?.labels(shownLabels);
   }, [shownLabels]);
+
+  // EC-013: a new light mood changes the lights without rebuilding, and is remembered here.
+  useEffect(() => {
+    lightingRef.current = lighting;
+    ctrl.current?.light(lighting);
+    writeLighting(lighting);
+  }, [lighting]);
 
   // BF-102: the linked view was turned or zoomed.
   useEffect(() => {
@@ -1053,6 +1196,38 @@ export function View3D({
       {!error && !ready && slow && loadingText ? (
         <p className={styles.v3Loading} role="status">
           {loadingText}
+        </p>
+      ) : null}
+      {mismatches.length ? (
+        <div className={styles.v3Message} role="alert" data-testid="view3d-mismatch">
+          <p className={styles.hint}>
+            <strong>{VIEW_AGREEMENT_COPY.title}</strong> {VIEW_AGREEMENT_COPY.body}
+          </p>
+          <ul>
+            {mismatches.slice(0, 3).map((m) => (
+              <li key={m.id}>{VIEW_AGREEMENT_COPY.line(m)}</li>
+            ))}
+            {mismatches.length > 3 ? (
+              <li>{VIEW_AGREEMENT_COPY.more(mismatches.length - 3)}</li>
+            ) : null}
+          </ul>
+          {btn(VIEW3D_COPY['view3d.try_again'], () => {
+            setMismatches([]);
+            setReady(false);
+            setRetry((n) => n + 1);
+          })}
+          {onBack ? btn(VIEW3D_COPY['plan.back_2d'], onBack) : null}
+        </div>
+      ) : null}
+      {tooSlow ? (
+        <p className={styles.v3Note} role="note" data-testid="view3d-slow">
+          {EC013_COPY.slow}{' '}
+          {onUseIso
+            ? btn(EC013_COPY.use_iso, () => {
+                setTooSlow(false);
+                onUseIso();
+              })
+            : null}
         </p>
       ) : null}
       {hoverLabel ? (
@@ -1106,11 +1281,32 @@ export function View3D({
               {VIEW3D_COPY['view3d.reset']}
             </button>
           </div>
+          <div className={styles.v3Group} role="group" aria-label={LIGHTING_COPY.group}>
+            {LIGHTING_PRESETS.map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                className={styles.btn}
+                aria-pressed={lighting === p.id}
+                onClick={() => setLighting(p.id)}
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
         </div>
       )}
       {doc && doc.levels.length > 1 ? (
         <p className={styles.honestNote} role="note">
-          {`Showing the ${doc.levels.find((l) => l.id === shownLevel)?.name ?? 'floor'} only. Whole-house 3D with all floors comes later.`}
+          {(() => {
+            const floor = doc.levels.find((l) => l.id === shownLevel)?.name ?? 'floor';
+            return stacked ? EC013_COPY.stacked_note(floor) : EC013_COPY.one_floor_note(floor);
+          })()}{' '}
+          {mode !== 'walk' && !walkLevel
+            ? btn(allFloors ? EC013_COPY.one_floor : EC013_COPY.all_floors, () =>
+                setAllFloors((v) => !v),
+              )
+            : null}
         </p>
       ) : null}
       <p className={styles.srOnly} role="status" data-testid="view3d-live">

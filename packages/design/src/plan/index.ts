@@ -68,6 +68,8 @@ export * from './furniture';
 export * from './view-presets';
 export * from './walk';
 export * from './finishes';
+export * from './lighting';
+export * from './view-agreement';
 export * from './rules-extended';
 export * from './report';
 export * from './site-visit';
