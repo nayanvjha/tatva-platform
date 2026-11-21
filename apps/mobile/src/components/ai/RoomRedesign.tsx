@@ -6,6 +6,7 @@ import {
   RedesignBudget,
   RedesignKeep,
   type AiRunStatus,
+  type RedesignRoom,
   type RoomRedesign as Redesign,
   type Style,
 } from '@tatva/contracts';
@@ -30,12 +31,14 @@ import { redesignApi } from '@/lib/redesign';
 import { color, radius, size, space } from '@/theme';
 import { BeforeAfter } from './BeforeAfter';
 import { PrivateImage } from './PrivateImage';
+import { ProductShortlist } from './RedesignProducts';
 import {
   AREA_LABEL,
   BUDGET_LABEL,
   BUDGET_SUB,
   KEEP_LABEL,
   REDESIGN,
+  PRODUCTS,
   VERSIONS,
 } from './redesign-copy';
 
@@ -92,6 +95,10 @@ function RedesignSetup({
   const [count, setCount] = useState<number | null>(REDESIGN_VARIATIONS_DEFAULT);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // EC-010 (EC-R-05b): real products for the room, only while product matching is on.
+  const matching = featureState(useFeatures(), 'product_matching') !== 'off';
+  const [productIds, setProductIds] = useState<string[]>([]);
+  const [room, setRoom] = useState<RedesignRoom | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -119,6 +126,7 @@ function RedesignSetup({
         budget,
         keep,
         variations,
+        ...(matching ? { product_ids: productIds, ...(room ? { room } : {}) } : {}),
       });
       onStarted(r.run.id);
     } catch (err) {
@@ -212,6 +220,22 @@ function RedesignSetup({
         </View>
       </View>
 
+      {matching && setId ? (
+        <ProductShortlist
+          params={{
+            set_id: setId,
+            ...(room ? { room } : {}),
+            ...(styleId ? { style_id: styleId } : {}),
+            budget,
+            keep_furniture: keep.includes('existing_furniture'),
+          }}
+          chosen={productIds}
+          onChange={setProductIds}
+          room={room}
+          onRoom={setRoom}
+        />
+      ) : null}
+
       <TextField
         label={REDESIGN.note}
         placeholder={REDESIGN.notePlaceholder}
@@ -235,6 +259,7 @@ function RedesignSetup({
 }
 
 function RedesignRun({ runId, onNewRun }: { runId: string; onNewRun: (id: string) => void }) {
+  const matching = featureState(useFeatures(), 'product_matching') !== 'off';
   const [r, setR] = useState<Redesign | null>(null);
   const [failed, setFailed] = useState(false);
   const [selected, setSelected] = useState(0);
@@ -405,6 +430,15 @@ function RedesignRun({ runId, onNewRun }: { runId: string; onNewRun: (id: string
           <Text variant="caption" tone="secondary">
             {REDESIGN.notAPlan}
           </Text>
+          {matching ? (
+            <Button
+              label={PRODUCTS.open}
+              variant="tertiary"
+              size="sm"
+              fullWidth={false}
+              onPress={() => router.push(`/ai/redesign/products/${r.run.id}`)}
+            />
+          ) : null}
           {r.saved_file_id ? (
             <Button
               label={VERSIONS.open}

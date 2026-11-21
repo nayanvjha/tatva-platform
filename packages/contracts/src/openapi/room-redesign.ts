@@ -7,6 +7,11 @@ import {
   RoomRedesignListQuery,
   SaveRoomRedesign,
 } from '../room-redesign';
+import {
+  RedesignProducts,
+  RedesignShortlist,
+  RedesignShortlistQuery,
+} from '../room-redesign-products';
 import { z } from '../zod';
 
 interface Helpers {
@@ -68,6 +73,47 @@ export function registerRoomRedesign(
       200: ok('Up to 50 redesigns', list),
       401: error('Signed out'),
       404: error('NOT_FOUND (redesign is off)'),
+      429: error('RATE_LIMITED'),
+    },
+  });
+  // EC-010 (0.109.0): product-aware redesign. Behind `product_matching` (404 while off).
+  registry.registerPath({
+    method: 'get',
+    path: '/rooms/redesigns/shortlist',
+    operationId: 'getRedesignShortlist',
+    summary:
+      'Real catalogue products for a saved room before a redesign is made (EC-010, EC-R-05b)',
+    tags: ['Rooms'],
+    security: member,
+    request: { query: RedesignShortlistQuery },
+    responses: {
+      200: ok(
+        'Up to 4 approved, permitted products with a photo per category; no price',
+        registry.register('RedesignShortlist', RedesignShortlist),
+      ),
+      400: error('VALIDATION_FAILED (unknown style)'),
+      401: error('Signed out'),
+      403: error('FORBIDDEN (not a homeowner)'),
+      404: error('NOT_FOUND (not your saved room, or product matching is off)'),
+      429: error('RATE_LIMITED'),
+    },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/rooms/redesigns/{runId}/products',
+    operationId: 'getRedesignProducts',
+    summary:
+      'Products in a redesign, each labelled exact, similar, AI approximation or concept (EC-010)',
+    tags: ['Rooms'],
+    security: member,
+    request: { params: runId },
+    responses: {
+      200: ok(
+        'The lines; exact only when the product photo was an input to this run; no price or total',
+        registry.register('RedesignProducts', RedesignProducts),
+      ),
+      401: error('Signed out'),
+      404: error('AI_RUN_NOT_FOUND, NOT_FOUND (no products were matched, or matching is off)'),
       429: error('RATE_LIMITED'),
     },
   });

@@ -1,5 +1,12 @@
 import { z } from 'zod';
 import { AiRun } from './ai';
+import type { CatalogueCategory } from './catalogue';
+import { CatalogueColour, CatalogueMaterial } from './catalogue-browse';
+import {
+  RedesignProductIds,
+  RedesignRoom,
+  redesignProductSentence,
+} from './room-redesign-products';
 
 const isoInstant = z.iso.datetime({ offset: false });
 const id = z.uuid();
@@ -77,6 +84,17 @@ export const CreateRoomRedesign = z
     variations: variations.default(REDESIGN_VARIATIONS_DEFAULT),
     /** An existing design project of the member; without it a new project is made. */
     project_id: id.optional(),
+    /**
+     * EC-010 (0.109.0): catalogue products chosen on the shortlist (EC-R-05b), at most three. Needs
+     * `product_matching`. Empty: Tatva matches no product and every item is drawn by AI.
+     */
+    product_ids: RedesignProductIds.default([]),
+    /** EC-010: the room products are matched for, when the reading did not give one. */
+    room: RedesignRoom.optional(),
+    /** EC-010: what the shortlist was narrowed by, kept for "Similar product" lines after. */
+    colour: CatalogueColour.optional(),
+    material: CatalogueMaterial.optional(),
+    max_width_mm: z.number().int().min(300).max(20_000).optional(),
   })
   .strict();
 export type CreateRoomRedesign = z.input<typeof CreateRoomRedesign>;
@@ -94,6 +112,11 @@ export const ReviseRoomRedesign = z
     budget: RedesignBudget.optional(),
     keep: keepList.default([]),
     variations: variations.default(1),
+    /**
+     * EC-010 (0.109.0): the products for this revision. Absent: the earlier redesign's products
+     * carry over (and go to the model again); empty: none.
+     */
+    product_ids: RedesignProductIds.optional(),
   })
   .strict();
 export type ReviseRoomRedesign = z.input<typeof ReviseRoomRedesign>;
@@ -189,8 +212,11 @@ export function redesignInstruction(r: {
   budget: RedesignBudget | null;
   keep: readonly RedesignKeep[];
   area: RedesignArea | null;
+  /** EC-010: the categories of the chosen products, in the order their photos are sent. */
+  products?: readonly CatalogueCategory[];
 }): string {
   const parts = [REDESIGN_RULES];
+  if (r.products?.length) parts.push(redesignProductSentence(r.products));
   if (r.area) {
     parts.push(
       `Change only ${AREA_WORDS[r.area]} of the photo. Keep everything else exactly as it is.`,

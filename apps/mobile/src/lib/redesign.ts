@@ -1,4 +1,6 @@
 import {
+  RedesignProducts,
+  RedesignShortlist,
   RedesignVersion,
   RedesignVersionList,
   RoomRedesign,
@@ -17,7 +19,33 @@ import { api } from './api';
 const enc = encodeURIComponent;
 const keys = new IdempotencyKeys();
 
+/** EC-010 shortlist filters, as the app sends them (query strings). */
+export interface ShortlistParams {
+  set_id: string;
+  room?: string;
+  style_id?: string;
+  budget?: string;
+  keep_furniture?: boolean;
+}
+
 export const redesignApi = {
+  /** EC-010 (EC-R-05b): real products for the room before generating; 404 while matching is off. */
+  shortlist: (p: ShortlistParams) => {
+    const q = Object.entries(p)
+      .filter(([, v]) => v !== undefined && v !== null && v !== '')
+      .map(([k, v]) => `${k}=${enc(String(v))}`)
+      .join('&');
+    return api.request(`/rooms/redesigns/shortlist?${q}`, {
+      schema: RedesignShortlist,
+      screenId: 'EC-R-05',
+    });
+  },
+  /** EC-010 (EC-R-09): every item of a design with its label; no price or total. */
+  products: (runId: string) =>
+    api.request(`/rooms/redesigns/${enc(runId)}/products`, {
+      schema: RedesignProducts,
+      screenId: 'EC-R-05',
+    }),
   create: async (body: CreateRoomRedesign) => {
     const action = `redesign:${JSON.stringify(body)}`;
     const r = await api.request('/rooms/redesigns', {

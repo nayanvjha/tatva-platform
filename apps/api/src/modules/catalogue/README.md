@@ -62,3 +62,11 @@ facets; `q` needs `product_search`) and `GET /catalogue/items/:id` (gallery unde
 force with its credit line, sizes, availability, the supplier's public fields, similar and related
 rails). `catalogue-browse.service.ts`. Demo templates never appear; no price (D-EC-0601). Products
 gain `materials` and `colours` tags from fixed lists (staff create and correct).
+
+EC-010 (TATVA-DOCS/36 Prompt 010; migration 0062, contracts 0.109.0) adds three reads on
+`CatalogueBrowseService` for the AI module (the only other module that queries the catalogue):
+`matchForDesign` (products per category for a room redesign: the member rule plus a photo under a
+permission in force, width as a hard limit, style, colour and material as stated reasons),
+`cardsForDesign` (visible cards by id) and `referencePhotos` (the first photo per product whose
+permission also allows changes, D-EC-1002). The routes are `GET /rooms/redesigns/shortlist` and
+`GET /rooms/redesigns/{runId}/products` in the AI module (`redesign-products.service.ts`).

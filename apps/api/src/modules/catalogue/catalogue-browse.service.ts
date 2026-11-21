@@ -20,6 +20,8 @@ import {
   type CatalogueItemPage,
   type CatalogueVariant,
   type FrontAccess,
+  type RedesignMatchReason,
+  type RedesignShortlistProduct,
   type SizeProvenance,
 } from '@tatva/contracts';
 import type { DbHandle, schema } from '@tatva/db';
@@ -401,6 +403,121 @@ export class CatalogueBrowseService {
       related,
       price_display: 'not_shown',
     };
+  }
+
+  // EC-010 product-aware redesign (D-EC-1001 to D-EC-1004) ----------------------------------------
+
+  /** An image under a permission in force, from a clean file; `transform` also needs changes allowed. */
+  private permittedImage(transform: boolean): SQL {
+    return sql`EXISTS (SELECT 1 FROM catalogue_product_images ri
+                 JOIN catalogue_source_permissions rp ON rp.id = ri.permission_id
+                 JOIN files rf ON rf.id = ri.file_id
+                WHERE ri.product_id = p.id AND ${permissionCurrent('rp')}
+                  ${transform ? sql`AND rp.allow_transform AND rf.sha256 IS NOT NULL` : sql``}
+                  AND rf.scan_status = 'clean' AND rf.deleted_at IS NULL)`;
+  }
+
+  /**
+   * Products for a room redesign (EC-R-05b): the member rule plus at least one photo under a
+   * permission in force (D-EC-1004). The width is a hard limit; style, colour and material only
+   * order the list, and each product says which of them it matches. Up to `perCategory` each.
+   */
+  async matchForDesign(input: {
+    categories: readonly CatalogueCategory[];
+    style: string | null;
+    colour: CatalogueColour | null;
+    material: CatalogueMaterial | null;
+    maxWidthMm: number | null;
+    perCategory: number;
+    exclude?: readonly string[];
+  }): Promise<Map<CatalogueCategory, RedesignShortlistProduct[]>> {
+    const out = new Map<CatalogueCategory, RedesignShortlistProduct[]>();
+    if (input.categories.length === 0) return out;
+    await this.assertOn(false);
+    const where: SQL[] = [
+      this.visible(),
+      this.permittedImage(false),
+      sql`p.category = ANY(${pgArray([...input.categories], 'text')})`,
+    ];
+    if (input.exclude?.length)
+      where.push(sql`NOT (p.id = ANY(${pgArray([...input.exclude], 'uuid')}))`);
+    if (input.maxWidthMm !== null)
+      where.push(sql`EXISTS (SELECT 1 FROM catalogue_variants mv WHERE mv.product_id = p.id
+                               AND mv.status = 'active' AND mv.width_mm <= ${input.maxWidthMm})`);
+    const style = input.style
+      ? sql`CASE WHEN ${input.style} = ANY(p.styles) THEN 2 ELSE 0 END`
+      : sql`0`;
+    const colour = input.colour
+      ? sql`CASE WHEN ${input.colour} = ANY(p.colours) THEN 1 ELSE 0 END`
+      : sql`0`;
+    const material = input.material
+      ? sql`CASE WHEN ${input.material} = ANY(p.materials) THEN 1 ELSE 0 END`
+      : sql`0`;
+    const rows = (await this.db.execute(sql`
+      SELECT id, name, category, styles, materials, colours, description, supplier_id, brand,
+             brand_slug, usable FROM (
+        SELECT p.id, p.name, p.category, p.styles, p.materials, p.colours, p.description,
+               p.supplier_id, m.name AS brand, m.slug AS brand_slug,
+               ${this.permittedImage(true)} AS usable,
+               row_number() OVER (PARTITION BY p.category
+                                  ORDER BY ${style} + ${colour} + ${material} DESC,
+                                           ${this.permittedImage(true)} DESC, lower(p.name), p.id) AS n
+          FROM catalogue_products p JOIN catalogue_makers m ON m.id = p.maker_id
+         WHERE ${sql.join(where, sql` AND `)}) x
+       WHERE n <= ${input.perCategory}
+       ORDER BY category, n`)) as unknown as (CardRow & { usable: boolean })[];
+    const cards = new Map((await this.cards(rows)).map((c) => [c.id, c]));
+    for (const r of rows) {
+      const card = cards.get(r.id);
+      if (!card) continue;
+      const reasons: RedesignMatchReason[] = [];
+      if (input.style && r.styles.includes(input.style)) reasons.push('style');
+      if (input.colour && r.colours.includes(input.colour)) reasons.push('colour');
+      if (input.material && r.materials.includes(input.material)) reasons.push('material');
+      if (input.maxWidthMm !== null) reasons.push('fits_width');
+      const list = out.get(r.category) ?? [];
+      list.push({ card, reasons, usable_in_image: r.usable === true });
+      out.set(r.category, list);
+    }
+    return out;
+  }
+
+  /**
+   * Visible products with a permitted photo, by id (EC-R-09 cards), in the order asked. A product
+   * that is no longer listed (permission ended, retired, in review) is simply absent.
+   */
+  async cardsForDesign(ids: readonly string[]): Promise<CatalogueCard[]> {
+    if (ids.length === 0) return [];
+    await this.assertOn(false);
+    const rows = (await this.db.execute(sql`
+      SELECT p.id, p.name, p.category, p.styles, p.materials, p.colours, p.description,
+             p.supplier_id, m.name AS brand, m.slug AS brand_slug
+        FROM catalogue_products p JOIN catalogue_makers m ON m.id = p.maker_id
+       WHERE p.id = ANY(${pgArray([...ids], 'uuid')}) AND ${this.visible()}
+         AND ${this.permittedImage(false)}`)) as unknown as CardRow[];
+    const cards = await this.cards(rows);
+    return ids.flatMap((i) => cards.filter((c) => c.id === i));
+  }
+
+  /**
+   * The photo of each product the image model may use (D-EC-1002): the first, in staff order, whose
+   * permission is in force and allows changes. A product without one is absent from the map.
+   */
+  async referencePhotos(productIds: readonly string[]): Promise<Map<string, string>> {
+    if (productIds.length === 0) return new Map();
+    const rows = (await this.db.execute(sql`
+      SELECT DISTINCT ON (i.product_id) i.product_id, i.file_id
+        FROM catalogue_product_images i
+        JOIN catalogue_source_permissions cp ON cp.id = i.permission_id
+        JOIN files f ON f.id = i.file_id
+       WHERE i.product_id = ANY(${pgArray([...productIds], 'uuid')}) AND ${permissionCurrent('cp')}
+         AND cp.allow_transform AND f.scan_status = 'clean' AND f.deleted_at IS NULL
+         AND f.sha256 IS NOT NULL
+       ORDER BY i.product_id, i.position, i.created_at`)) as unknown as {
+      product_id: string;
+      file_id: string;
+    }[];
+    return new Map(rows.map((r) => [r.product_id, r.file_id]));
   }
 
   // Rails (D-EC-0605) -----------------------------------------------------------------------------
