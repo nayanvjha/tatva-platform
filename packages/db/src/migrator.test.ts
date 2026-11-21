@@ -100,6 +100,7 @@ describe('migrations', () => {
       '0056',
       '0057',
       '0058',
+      '0059',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
@@ -4023,5 +4024,110 @@ describe('0057 and 0058 plan reviews, site visits and execution approval (BF-141
     expect(grants.some((g) => g.grantee === 'tatva_worker' && g.privilege_type === 'INSERT')).toBe(
       false,
     );
+  });
+});
+
+describe('0059 catalogue suppliers, sources and review (EC-004, D-EC-05, D-EC-06)', () => {
+  const supplier = async (slug: string) => {
+    const [row] = await temp.sql<{ id: string }[]>`
+      INSERT INTO catalogue_suppliers (slug, name) VALUES (${slug}, 'Fixture Supplier') RETURNING id`;
+    return row!.id;
+  };
+
+  it("approves the demo products under Tatva's own source and nothing else", async () => {
+    const rows = await temp.sql<{ slug: string; review_state: string; kind: string | null }[]>`
+      SELECT m.slug, p.review_state, s.kind
+        FROM catalogue_products p JOIN catalogue_makers m ON m.id = p.maker_id
+        LEFT JOIN catalogue_sources s ON s.id = p.source_id`;
+    for (const r of rows.filter((x) => x.slug === 'tatva-demo'))
+      expect(r).toEqual({ slug: 'tatva-demo', review_state: 'approved', kind: 'tatva_own' });
+    const [mk] = await temp.sql<{ id: string }[]>`
+      INSERT INTO catalogue_makers (slug, name) VALUES ('ec004-maker', 'Fixture Maker') RETURNING id`;
+    const [p] = await temp.sql<{ review_state: string; version: number }[]>`
+      INSERT INTO catalogue_products (maker_id, slug, name, category)
+      VALUES (${mk!.id}, 'ec004-bed', 'Fixture bed', 'bed') RETURNING review_state, version`;
+    expect(p).toEqual({ review_state: 'in_review', version: 1 });
+    await expect(
+      temp.sql`UPDATE catalogue_products SET review_state = 'approved' WHERE slug = 'ec004-bed'`,
+    ).rejects.toThrow(/catalogue_products_approved_ck/);
+    await expect(
+      temp.sql`UPDATE catalogue_products SET review_state = 'rejected' WHERE slug = 'ec004-bed'`,
+    ).rejects.toThrow(/catalogue_products_rejected_ck/);
+  });
+
+  it('ties every source to its owner and refuses social sites', async () => {
+    const s = await supplier('ec004-sup-a');
+    await expect(
+      temp.sql`INSERT INTO catalogue_sources (kind, name) VALUES ('supplier_sheet', 'No owner')`,
+    ).rejects.toThrow(/catalogue_sources_owner_ck/);
+    await expect(
+      temp.sql`INSERT INTO catalogue_sources (kind, name, supplier_id)
+               VALUES ('supplier_sheet', 'Pinterest boards', ${s})`,
+    ).rejects.toThrow(/catalogue_sources_never_ck/);
+    await expect(
+      temp.sql`UPDATE catalogue_suppliers SET status = 'active' WHERE id = ${s}`,
+    ).rejects.toThrow(/catalogue_suppliers_verified_ck/);
+  });
+
+  it('keeps a permission as a record: never edited, revoked once with a reason', async () => {
+    const s = await supplier('ec004-sup-b');
+    const [src] = await temp.sql<{ id: string }[]>`
+      INSERT INTO catalogue_sources (kind, name, supplier_id)
+      VALUES ('supplier_sheet', 'Fixture sheet', ${s}) RETURNING id`;
+    const [perm] = await temp.sql<{ id: string }[]>`
+      INSERT INTO catalogue_source_permissions (source_id, granted_by_name, granted_on, evidence_ref,
+        allow_display, allow_download, allow_transform, allow_commercial)
+      VALUES (${src!.id}, 'Fixture Owner', '2026-11-01', 'Fixture letter 1', true, false, false, true)
+      RETURNING id`;
+    await expect(
+      temp.sql`UPDATE catalogue_source_permissions SET allow_download = true WHERE id = ${perm!.id}`,
+    ).rejects.toThrow(/never edited/);
+    await expect(
+      temp.sql`UPDATE catalogue_source_permissions SET revoked_at = now() WHERE id = ${perm!.id}`,
+    ).rejects.toThrow(/catalogue_permissions_revoke_ck/);
+    await temp.sql`UPDATE catalogue_source_permissions SET revoked_at = now(),
+                   revoked_reason = 'Fixture revoke' WHERE id = ${perm!.id}`;
+    await expect(
+      temp.sql`UPDATE catalogue_source_permissions SET revoked_reason = 'Again' WHERE id = ${perm!.id}`,
+    ).rejects.toThrow(/never changed/);
+    await expect(
+      temp.sql`INSERT INTO catalogue_source_permissions (source_id, granted_by_name, granted_on,
+        evidence_ref, allow_display, allow_download, allow_transform, allow_commercial, expires_on)
+      VALUES (${src!.id}, 'Fixture Owner', '2026-11-01', 'Fixture letter 2', true, false, false,
+              true, '2026-10-01')`,
+    ).rejects.toThrow(/catalogue_permissions_window_ck/);
+  });
+
+  it('keeps one variant per GTIN', async () => {
+    const [v] = await temp.sql<{ id: string }[]>`
+      SELECT id FROM catalogue_variants WHERE legacy_library_id = 'bed-queen-panel'`;
+    const [w] = await temp.sql<{ id: string }[]>`
+      SELECT id FROM catalogue_variants WHERE legacy_library_id = 'desk-slim'`;
+    await temp.sql`UPDATE catalogue_variants SET gtin = '8901234567890' WHERE id = ${v!.id}`;
+    await expect(
+      temp.sql`UPDATE catalogue_variants SET gtin = '8901234567890' WHERE id = ${w!.id}`,
+    ).rejects.toThrow(/catalogue_variants_gtin_uq/);
+    await expect(
+      temp.sql`UPDATE catalogue_variants SET gtin = '12AB' WHERE id = ${w!.id}`,
+    ).rejects.toThrow(/catalogue_variants_gtin_ck/);
+    await temp.sql`UPDATE catalogue_variants SET gtin = NULL WHERE id = ${v!.id}`;
+  });
+
+  it('gives members only the public supplier columns and nobody a delete on permissions', async () => {
+    const [g] = await temp.sql<Record<string, boolean>[]>`
+      SELECT has_column_privilege('tatva_app', 'catalogue_suppliers', 'name', 'SELECT') AS app_name,
+             has_column_privilege('tatva_app', 'catalogue_suppliers', 'contact_phone', 'SELECT') AS app_phone,
+             has_column_privilege('tatva_app', 'catalogue_source_permissions', 'evidence_ref', 'SELECT') AS app_evidence,
+             has_table_privilege('tatva_admin', 'catalogue_source_permissions', 'DELETE') AS admin_perm_delete,
+             has_table_privilege('tatva_admin', 'catalogue_product_events', 'UPDATE') AS admin_event_update,
+             has_table_privilege('tatva_app', 'catalogue_product_events', 'SELECT') AS app_events`;
+    expect(g).toEqual({
+      app_name: true,
+      app_phone: false,
+      app_evidence: false,
+      admin_perm_delete: false,
+      admin_event_update: false,
+      app_events: false,
+    });
   });
 });

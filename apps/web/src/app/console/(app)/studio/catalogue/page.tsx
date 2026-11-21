@@ -12,22 +12,29 @@ import { adminGet } from '@/lib/admin-api';
 import { hrefWith, param, shortDate } from '@/lib/admin-list';
 import { requireStaff, signInAgain } from '@/lib/admin-session';
 import {
-  CATALOGUE_FINISHES_PATH,
-  CATALOGUE_IMPORT_PATH,
   CATALOGUE_PATH,
+  MISSING_LABEL,
+  REVIEW_LABEL,
   priceLine,
+  productPath,
   productProvenance,
 } from '@/lib/catalogue-model';
+import { buttonClass } from '@/components/ui/button-class';
+import { DataStateLabel } from '@/components/ui/DataStateLabel';
+import { Field } from '@/components/ui/Field';
+import styles from './catalogue.module.css';
+import { FilterTabs } from '@/components/admin/FilterTabs';
 import { RetireButton } from './CatalogueActions';
+import { CatalogueLinks } from './CatalogueLinks';
 
 export const metadata: Metadata = { title: 'Catalogue' };
 
 type Search = Record<string, string | string[] | undefined>;
 
 /**
- * DS-032 catalogue list (BF-092): products with category, maker, variant count, size provenance,
- * the last price date, status, and the import runs. Full management (edit, assets, licences) is
- * DS-066; here only list, retire and restore. Prices are staff data: they never reach a member
+ * DS-032 catalogue list (BF-092), extended by EC-004: products with brand, supplier, data state,
+ * review state, category, variant count, size provenance, the last price date and status, with
+ * search and the review and "missing" filters; each product opens its detail page (EC-A-03). Prices are staff data: they never reach a member
  * before SD-12 (D-BF-0920).
  */
 export default async function CataloguePage({ searchParams }: { searchParams: Promise<Search> }) {
@@ -35,19 +42,35 @@ export default async function CataloguePage({ searchParams }: { searchParams: Pr
   const sp = await searchParams;
   const pageNo = Math.max(1, Math.floor(Number(param(sp.page) ?? 1)) || 1);
   const canAct = me.role !== 'support';
+  // EC-004: search, review state and "missing" filters (EC-A-02), all in the address.
+  const filters = {
+    q: param(sp.q),
+    review: param(sp.review),
+    missing: param(sp.missing),
+  };
+  const query = new URLSearchParams({ page: String(pageNo) });
+  for (const [k, v] of Object.entries(filters)) if (v) query.set(k, v);
   const [res, runs] = await Promise.all([
-    adminGet(`/studio/catalogue/products?page=${pageNo}`, AdminCatalogueProductList),
+    adminGet(`/studio/catalogue/products?${query.toString()}`, AdminCatalogueProductList),
     adminGet('/studio/catalogue/imports', CatalogueImportRunList),
   ]);
   if (!res.ok && res.status === 401) await signInAgain(res.ended ?? null);
   const rows = res.ok ? res.data.data : [];
   const total = res.ok ? res.data.total : 0;
   const here = (extra: Record<string, string | number | undefined> = {}) =>
-    hrefWith(CATALOGUE_PATH, extra);
+    hrefWith(CATALOGUE_PATH, { ...filters, ...extra });
 
   const columns: Column<AdminCatalogueProduct>[] = [
-    { key: 'name', label: 'Product', wrap: true, render: (p) => p.name },
-    { key: 'maker', label: 'Maker', render: (p) => p.maker },
+    {
+      key: 'name',
+      label: 'Product',
+      wrap: true,
+      render: (p) => <Link href={productPath(p.id)}>{p.name}</Link>,
+    },
+    { key: 'maker', label: 'Brand', render: (p) => p.maker },
+    { key: 'supplier', label: 'Supplier', render: (p) => p.supplier ?? 'None' },
+    { key: 'state', label: 'State', render: (p) => <DataStateLabel state={p.data_state} /> },
+    { key: 'review', label: 'Review', render: (p) => REVIEW_LABEL[p.review_state] },
     { key: 'category', label: 'Category', render: (p) => p.category.replace(/_/g, ' ') },
     { key: 'variants', label: 'Variants', align: 'end', render: (p) => p.variants.length },
     { key: 'size', label: 'Sizes', wrap: true, render: (p) => productProvenance(p) },
@@ -87,14 +110,49 @@ export default async function CataloguePage({ searchParams }: { searchParams: Pr
       <PageHeader
         eyebrow="Platform / Studio"
         title="Catalogue"
-        description={
-          <>
-            <Link href={CATALOGUE_IMPORT_PATH}>Import a file</Link>
-            {' · '}
-            <Link href={CATALOGUE_FINISHES_PATH}>Finishes</Link>
-          </>
-        }
+        description={<CatalogueLinks here={CATALOGUE_PATH} />}
       />
+      <FilterTabs
+        label="Review state"
+        current={filters.review}
+        tabs={[
+          { href: hrefWith(CATALOGUE_PATH, { q: filters.q }), label: 'All', value: undefined },
+          ...(['in_review', 'approved', 'rejected'] as const).map((r) => ({
+            href: hrefWith(CATALOGUE_PATH, { q: filters.q, review: r }),
+            label: REVIEW_LABEL[r],
+            value: r,
+          })),
+        ]}
+      />
+      <FilterTabs
+        label="Missing"
+        current={filters.missing}
+        tabs={[
+          {
+            href: here({ missing: undefined, page: undefined }),
+            label: 'Anything',
+            value: undefined,
+          },
+          ...(['source', 'permission', 'price', 'image', 'size_evidence'] as const).map((m) => ({
+            href: here({ missing: m, page: undefined }),
+            label: MISSING_LABEL[m],
+            value: m,
+          })),
+        ]}
+      />
+      <form method="get" action={CATALOGUE_PATH} role="search" className={styles.actions}>
+        {filters.review ? <input type="hidden" name="review" value={filters.review} /> : null}
+        <Field
+          label="Search by product, brand or supplier"
+          name="q"
+          defaultValue={filters.q ?? ''}
+          minLength={2}
+          maxLength={60}
+        />
+        <button type="submit" className={buttonClass('secondary', 'sm')}>
+          Search
+        </button>
+      </form>
       <DataTable
         caption="Catalogue products"
         columns={columns}

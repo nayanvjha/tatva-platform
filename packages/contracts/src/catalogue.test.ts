@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   AdminCatalogueProduct,
+  CATALOGUE_DATA_STATE_LABEL,
+  catalogueDataState,
   CatalogueCategory,
   CatalogueFinish,
   CatalogueImportRequest,
@@ -11,6 +13,11 @@ import {
   colourSpaceFor,
   CreateCatalogueFinish,
 } from './catalogue';
+import {
+  CatalogueVariantInput,
+  CreateCatalogueSource,
+  RecordCataloguePermission,
+} from './catalogue-supply';
 import { FurnitureCategory } from './design';
 import { PlanFurniture, PlanFurnitureCategory } from './plan';
 import { PlanToolCall } from './plan-ai';
@@ -112,8 +119,96 @@ describe('catalogue contracts (DS-032, BF-092)', () => {
       prices: [price],
       last_price_on: '2026-11-03',
       updated_at: '2026-11-16T00:00:00.000Z',
+      review_state: 'approved',
+      data_state: 'verified',
+      version: 2,
+      supplier: null,
+      source: null,
+      image_count: 0,
     });
     expect(p.success).toBe(true);
+  });
+
+  it('EC-004: the data state follows the record, never a guess (D-EC-0402)', () => {
+    const confirmed = {
+      status: 'active' as const,
+      size_provenance: 'manufacturer_confirmed' as const,
+    };
+    const demo = { status: 'active' as const, size_provenance: 'demo_template' as const };
+    const base = { status: 'active' as const, review_state: 'approved' as const };
+    expect(catalogueDataState({ ...base, variants: [confirmed] })).toBe('verified');
+    expect(catalogueDataState({ ...base, variants: [confirmed, demo] })).toBe('indicative');
+    expect(catalogueDataState({ ...base, review_state: 'in_review', variants: [confirmed] })).toBe(
+      'unverified',
+    );
+    expect(catalogueDataState({ ...base, status: 'retired', variants: [confirmed] })).toBe(
+      'discontinued',
+    );
+    expect(
+      catalogueDataState({
+        ...base,
+        variants: [confirmed],
+        availability: [{ status: 'not_available' }, { status: 'not_available' }],
+      }),
+    ).toBe('unavailable');
+    expect(
+      catalogueDataState({
+        ...base,
+        variants: [confirmed],
+        availability: [{ status: 'not_available' }, { status: 'made_to_order' }],
+      }),
+    ).toBe('verified');
+    expect(Object.values(CATALOGUE_DATA_STATE_LABEL)).toEqual([
+      'Verified',
+      'Indicative',
+      'Unverified',
+      'Unavailable',
+      'Discontinued',
+    ]);
+  });
+
+  it('EC-004: sources need their owner, permissions a later end date, sizes their evidence', () => {
+    expect(CreateCatalogueSource.safeParse({ kind: 'supplier_sheet', name: 'Sheet' }).success).toBe(
+      false,
+    );
+    expect(
+      CreateCatalogueSource.safeParse({
+        kind: 'tatva_own',
+        name: 'Own',
+        supplier_id: '00000000-0000-4000-8000-000000000001',
+      }).success,
+    ).toBe(false);
+    const perm = {
+      granted_by_name: 'Fixture Owner',
+      granted_on: '2026-11-01',
+      evidence_ref: 'Fixture letter',
+      allow_display: true,
+      allow_download: false,
+      allow_transform: false,
+      allow_commercial: true,
+      allow_ai_training: false,
+    };
+    expect(RecordCataloguePermission.safeParse(perm).success).toBe(true);
+    expect(RecordCataloguePermission.safeParse({ ...perm, expires_on: '2026-10-01' }).success).toBe(
+      false,
+    );
+    const v = {
+      code: 'q',
+      label: 'Queen',
+      width_mm: 1600,
+      depth_mm: 2000,
+      height_mm: 900,
+      front_access: 'none',
+      size_provenance: 'manufacturer_confirmed',
+    };
+    expect(CatalogueVariantInput.safeParse(v).success).toBe(false);
+    expect(CatalogueVariantInput.safeParse({ ...v, size_evidence_ref: 'spec 1' }).success).toBe(
+      true,
+    );
+    expect(
+      CatalogueVariantInput.safeParse({ ...v, size_evidence_ref: 'x', gtin: '123' }).success,
+    ).toBe(false);
+    expect(ERROR_STATUS.CATALOGUE_PERMISSION_MISSING).toBe(409);
   });
 
   it('import request and error codes', () => {

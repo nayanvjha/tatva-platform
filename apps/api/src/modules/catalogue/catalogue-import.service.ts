@@ -22,6 +22,7 @@ import { AuditService } from '../../common/audit/audit.service';
 import type { Tx } from '../../common/database/transaction';
 import { ApiError } from '../../common/errors/api-error';
 import { DB } from '../../infra/infra.module';
+import { recordEvent } from './catalogue-rules';
 import { pgArray } from './sql-array';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
@@ -388,6 +389,7 @@ export class CatalogueImportService {
   }
 
   private async writeProducts(tx: Tx, staff: StaffActor, rows: ProductRow[]): Promise<void> {
+    const created = new Set<string>();
     for (const r of rows) {
       const [maker] = (await tx.execute(sql`
         INSERT INTO catalogue_makers (slug, name) VALUES (${r.maker_slug}, ${r.maker_name})
@@ -399,7 +401,19 @@ export class CatalogueImportService {
                 ${pgArray(r.styles, 'text')}, ${staff.staffId})
         ON CONFLICT (maker_id, slug) DO UPDATE
           SET name = EXCLUDED.name, category = EXCLUDED.category, styles = EXCLUDED.styles
-        RETURNING id`)) as unknown as { id: string }[];
+        RETURNING id, (xmax = 0) AS inserted`)) as unknown as { id: string; inserted: boolean }[];
+      // EC-004: a new product lands in review (column default) with its first history entry.
+      if (product!.inserted && !created.has(product!.id)) {
+        created.add(product!.id);
+        await recordEvent(tx, {
+          productId: product!.id,
+          kind: 'imported',
+          staffId: staff.staffId,
+          reason: null,
+          changes: { maker: r.maker_slug, product: r.product_slug },
+          bump: false,
+        });
+      }
       const [variant] = (await tx.execute(sql`
         INSERT INTO catalogue_variants (product_id, code, label, width_mm, depth_mm, height_mm,
                                         front_access, size_provenance, size_evidence_ref)

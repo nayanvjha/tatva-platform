@@ -256,6 +256,15 @@ export const ERROR_STATUS = {
   PLAN_APPROVAL_NOT_READY: 409,
   PLAN_APPROVAL_LOCKED: 409,
   PLAN_APPROVAL_SAME_PERSON: 409,
+  // EC-004 catalogue supply (D-EC-05, D-EC-06): approval of a product whose source has no current
+  // written permission on file; a correction made against an older version; a slug already used
+  // by a brand, supplier or product; a GTIN or maker SKU already on another variant
+  // (`details.field`); a merge the two products cannot make (`details.reason`).
+  CATALOGUE_PERMISSION_MISSING: 409,
+  CATALOGUE_VERSION_STALE: 409,
+  CATALOGUE_SLUG_TAKEN: 409,
+  CATALOGUE_DUPLICATE: 409,
+  CATALOGUE_MERGE_REFUSED: 409,
 } as const;
 
 export type ErrorCode = keyof typeof ERROR_STATUS;

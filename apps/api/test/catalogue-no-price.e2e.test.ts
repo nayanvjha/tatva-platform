@@ -1,5 +1,6 @@
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { permitAndApproveImported } from './catalogue-fixtures';
 import { createHarness, type Harness } from './harness';
 import { bearer, memberFactory } from './member';
 import { ADMIN_ORIGIN, staffSession } from './staff-session';
@@ -45,6 +46,7 @@ beforeAll(async () => {
       'priced-co,priced-bed,q,4299900,delhi,2026-11-02,Example Store,,list',
     ].join('\n'),
   );
+  await permitAndApproveImported(h);
   await h.db
     .sql`UPDATE settings SET value = '{"enabled":true}'::jsonb WHERE key = 'features.plan_catalogue'`;
 });

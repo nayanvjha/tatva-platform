@@ -61,7 +61,8 @@ describe('feature flag registry (EC-003)', () => {
     expect(FEATURE_FLAGS.filter((f) => f.brief).map((f) => f.id)).toEqual(PART_4);
     expect(FEATURE_FLAGS.map((f) => f.id)).toEqual(FeatureFlagId.options);
     expect(new Set(FEATURE_FLAGS.map((f) => f.id)).size).toBe(FEATURE_FLAGS.length);
-    expect(FEATURE_FLAGS.find((f) => f.id === 'web_sign_in')?.built).toBe(false);
+    // 003a (D-EC-07): web sign-in was built by the BF series and is recorded as built.
+    expect(FEATURE_FLAGS.find((f) => f.id === 'web_sign_in')?.built).toBe(true);
     for (const f of FEATURE_FLAGS) {
       expect(f.title.length).toBeGreaterThan(2);
       expect(`${f.title} ${f.note}`).not.toMatch(/—/);
@@ -76,9 +77,9 @@ describe('feature flag registry (EC-003)', () => {
         owners.set(backingPath(b), f.id);
       }
     // The 17 features.* switches 001 found, EC-012 stage 3's `features.editor_2d`, BF-151's
-    // `features.plan_app_viewer` and the 12 AI
-    // capabilities all have an owner.
-    expect([...owners.keys()].filter((k) => k.startsWith('features.')).length).toBe(19);
+    // `features.plan_app_viewer`, EC-004's `features.plan_catalogue`, 003a's
+    // `features.web_member_signin` and the 12 AI capabilities all have an owner.
+    expect([...owners.keys()].filter((k) => k.startsWith('features.')).length).toBe(21);
     expect([...owners.keys()].filter((k) => k.startsWith('ai.capabilities')).length).toBe(12);
   });
 
@@ -171,8 +172,10 @@ describe('feature flag registry (EC-003)', () => {
   });
 
   it('an override cannot switch on a feature that is not built', () => {
-    const r = resolveFeatureFlags(input({ overrides: { catalogue: true, product_search: true } }));
-    expect(r.catalogue).toMatchObject({ on: false, state: 'off', source: 'not_built' });
+    const r = resolveFeatureFlags(
+      input({ overrides: { product_matching: true, product_search: true } }),
+    );
+    expect(r.product_matching).toMatchObject({ on: false, state: 'off', source: 'not_built' });
     expect(r.product_search).toMatchObject({ on: false, state: 'off', source: 'not_built' });
   });
 

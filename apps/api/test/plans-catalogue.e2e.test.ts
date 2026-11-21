@@ -3,6 +3,7 @@ import { applyPlanCommands, catalogueEntry, createBlankPlan } from '@tatva/desig
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { conversationKit } from './conversations';
+import { permitAndApproveImported } from './catalogue-fixtures';
 import { createHarness, type Harness } from './harness';
 import { bearer } from './member';
 import { ADMIN_ORIGIN, staffSession } from './staff-session';
@@ -58,6 +59,7 @@ beforeAll(async () => {
       ].join('\n'),
     })
     .expect(200);
+  await permitAndApproveImported(h);
   const list = CatalogueProductList.parse(
     (await request(server()).get('/api/v1/catalogue/products?verified=true').expect(200)).body,
   );
