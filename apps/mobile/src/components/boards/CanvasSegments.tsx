@@ -3,7 +3,7 @@ import { color, radius, size, space } from '@/theme';
 import { Text } from '../Text';
 import { BOARDS } from './copy';
 
-export type CanvasSegment = 'ideas' | 'boards';
+export type CanvasSegment = 'ideas' | 'products' | 'boards';
 
 /**
  * The segment the Canvas tab opens on next, once (tatva-boards "B-01 / Guest signed in, returns":
@@ -21,18 +21,27 @@ export function takeCanvasSegment(): CanvasSegment | null {
   return s;
 }
 
-/** The Canvas segmented control, Ideas | Boards, exposed as tabs (prompt 61.1 accessibility). */
+const LABEL: Record<CanvasSegment, string> = {
+  ideas: BOARDS.segIdeas,
+  products: BOARDS.segProducts,
+  boards: BOARDS.segBoards,
+};
+
+/**
+ * The Ideas tab's segmented control, Ideas | Products | Boards (EC-019, EC-S-07: Products joins
+ * while `catalogue` is on), exposed as tabs (prompt 61.1 accessibility). `shown` lists the
+ * segments that are on, in that order; the default is today's Ideas | Boards.
+ */
 export function CanvasSegments({
   value,
   onChange,
+  shown = ['ideas', 'boards'],
 }: {
   value: CanvasSegment;
   onChange: (v: CanvasSegment) => void;
+  shown?: readonly CanvasSegment[];
 }) {
-  const items: { id: CanvasSegment; label: string }[] = [
-    { id: 'ideas', label: BOARDS.segIdeas },
-    { id: 'boards', label: BOARDS.segBoards },
-  ];
+  const items = shown.map((id) => ({ id, label: LABEL[id] }));
   return (
     <View style={styles.row} accessibilityRole="tablist">
       {items.map((it, i) => {

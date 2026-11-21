@@ -1,4 +1,5 @@
 import { BoardSnapshot } from './boards';
+import { CatalogueCard } from './catalogue-browse';
 import { LibraryDesign } from './studio';
 import { z } from './zod';
 
@@ -46,3 +47,30 @@ export const BoardExtras = z
   })
   .strict();
 export type BoardExtras = z.infer<typeof BoardExtras>;
+
+/**
+ * EC-019 (0.115.0, D-EC-1902): a catalogue product saved to a board. `product` is null while the
+ * product is not listed any more (permission ended, retired, back in review, or `catalogue` off),
+ * and the snapshot (its name and brand) draws the row, as an idea whose photo is gone. Never a price
+ * (D-EC-0601).
+ */
+export const BoardProductItem = z
+  .object({
+    id,
+    board_id: id,
+    kind: z.literal('product'),
+    state: z.enum(['ok', 'unavailable']),
+    sort_order: z.number().int().min(0),
+    product_id: id,
+    product: CatalogueCard.nullable(),
+    snapshot: BoardSnapshot,
+    created_at: isoInstant,
+  })
+  .strict();
+export type BoardProductItem = z.infer<typeof BoardProductItem>;
+
+/** EC-019 (D-EC-1902): `GET /boards/{id}/products` (owner): the board's products in board order. */
+export const BoardProducts = z
+  .object({ board_id: id, product_items: z.array(BoardProductItem).max(500) })
+  .strict();
+export type BoardProducts = z.infer<typeof BoardProducts>;

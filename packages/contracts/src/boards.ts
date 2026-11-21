@@ -59,7 +59,14 @@ export const BoardItemKind = z.enum([
 ]);
 export type BoardItemKind = z.infer<typeof BoardItemKind>;
 /** The kinds MB-3 accepts; the others answer 422 BOARD_ITEM_KIND_UNAVAILABLE. */
-export const WritableBoardItemKind = z.enum(['idea', 'note', 'colour_swatch', 'library_design']);
+export const WritableBoardItemKind = z.enum([
+  'idea',
+  'note',
+  'colour_swatch',
+  'library_design',
+  /** EC-019 (D-EC-1902): a catalogue product, while `catalogue` is on. */
+  'product',
+]);
 export type WritableBoardItemKind = z.infer<typeof WritableBoardItemKind>;
 /** How the item's source resolves at read time (Canvas rule 3); MB-3 produces `ok` and `unavailable`. */
 export const BoardItemState = z.enum(['ok', 'unavailable', 'not_sold', 'deleted_ai']);
@@ -208,8 +215,12 @@ export const AddBoardItem = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('colour_swatch'), swatch: Swatch }).strict(),
   /** TC-15 (D-EV-02): a library design by its `studio_designs.id`, while the design is eligible. */
   z.object({ kind: z.literal('library_design'), design_id: id }).strict(),
+  /**
+   * EC-019 (0.115.0, D-EC-1902): a listed catalogue product by its id (needs `catalogue` on).
+   * Read through `GET /boards/{id}/products`, never inside `BoardDetail.items` (D-FO-06).
+   */
+  z.object({ kind: z.literal('product'), product_id: id }).strict(),
   // Known kinds MB-3 refuses with 422 BOARD_ITEM_KIND_UNAVAILABLE rather than 400.
-  z.object({ kind: z.literal('product') }).passthrough(),
   z.object({ kind: z.literal('ai_design') }).passthrough(),
   z.object({ kind: z.literal('own_photo') }).passthrough(),
   z.object({ kind: z.literal('material_swatch') }).passthrough(),
@@ -296,12 +307,19 @@ export const SavedInQuery = z
     portfolio_image_id: id.optional(),
     /** TC-15 (D-EV-02): where one library design sits, by its design id. */
     library_design_id: id.optional(),
+    /** EC-019 (D-EC-1902): where one catalogue product sits, by its product id. */
+    product_id: id.optional(),
   })
   .strict()
-  .refine((q) => (q.portfolio_image_id === undefined) !== (q.library_design_id === undefined), {
-    message: 'Give exactly one of portfolio_image_id or library_design_id',
-    path: ['portfolio_image_id'],
-  });
+  .refine(
+    (q) =>
+      [q.portfolio_image_id, q.library_design_id, q.product_id].filter((v) => v !== undefined)
+        .length === 1,
+    {
+      message: 'Give exactly one of portfolio_image_id, library_design_id or product_id',
+      path: ['portfolio_image_id'],
+    },
+  );
 export type SavedInQuery = z.infer<typeof SavedInQuery>;
 export const SavedIn = z.object({ board_ids: z.array(id) }).strict();
 export type SavedIn = z.infer<typeof SavedIn>;

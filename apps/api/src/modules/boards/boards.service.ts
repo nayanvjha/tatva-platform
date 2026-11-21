@@ -11,6 +11,7 @@ import type {
   BoardItemKind,
   BoardLimits,
   BoardList,
+  BoardProducts,
   BoardsQuery,
   CreateBoard,
   RoomType,
@@ -31,6 +32,7 @@ import { IdempotencyService } from '../../common/idempotency/idempotency.service
 import { decodeCursor, encodeCursor, inputHash } from '../../common/pagination/cursor';
 import { ENV, type Env } from '../../config/env';
 import { STORAGE } from '../../infra/infra.module';
+import { CatalogueBrowseService } from '../catalogue/catalogue-browse.service';
 import { LibraryReader } from '../library/library-reader';
 import type { Runner } from '../conversations/conversation-views';
 import { BoardAccess } from './board-access';
@@ -46,10 +48,11 @@ import {
   type BoardRow,
   readDetails,
   readExtras,
+  readProducts,
 } from './views';
 
 const PAGE = 20;
-const WRITABLE = new Set(['idea', 'note', 'colour_swatch', 'library_design']);
+const WRITABLE = new Set(['idea', 'note', 'colour_swatch', 'library_design', 'product']);
 
 interface ImageSource {
   portfolio_image_id: string;
@@ -73,6 +76,7 @@ export class BoardsService {
     private readonly idempotency: IdempotencyService,
     private readonly events: ServerEventsService,
     private readonly library: LibraryReader,
+    private readonly catalogue: CatalogueBrowseService,
     @Inject(STORAGE) private readonly storage: Storage,
     @Inject(ENV) env: Env,
   ) {
@@ -202,13 +206,16 @@ export class BoardsService {
 
   async savedIn(
     actor: UserActor,
-    source: { portfolio_image_id?: string; library_design_id?: string },
+    source: { portfolio_image_id?: string; library_design_id?: string; product_id?: string },
   ): Promise<SavedIn> {
     await this.access.assertOn();
     // TC-15 (D-EV-02): a library design by its design id, under the same rule as a photo.
-    const match = source.library_design_id
-      ? sql`i.studio_design_id = ${source.library_design_id}`
-      : sql`i.portfolio_image_id = ${source.portfolio_image_id!}`;
+    // EC-019 (D-EC-1902): a catalogue product by its product id.
+    const match = source.product_id
+      ? sql`i.product_id = ${source.product_id}`
+      : source.library_design_id
+        ? sql`i.studio_design_id = ${source.library_design_id}`
+        : sql`i.portfolio_image_id = ${source.portfolio_image_id!}`;
     const rows = (await this.db.execute(sql`
       SELECT b.id FROM boards b JOIN board_items i ON i.board_id = b.id
        WHERE b.owner_user_id = ${actor.userId} AND b.deleted_at IS NULL AND ${match}
@@ -427,6 +434,13 @@ export class BoardsService {
     return readExtras(this.db, board.id, (ids) => this.library.designs(ids));
   }
 
+  /** EC-019 (D-EC-1902): the products on the caller's board, each resolved as listed or not. */
+  async products(actor: UserActor, id: string): Promise<BoardProducts> {
+    await this.access.assertOn();
+    const board = await this.access.owned(this.db, actor.userId, id);
+    return readProducts(this.db, board.id, (ids) => this.catalogue.listedCards(ids));
+  }
+
   /**
    * TC-15 (D-EV-04): an item note, trimmed by the contract; empty or null clears it. A phone
    * number or a link is 422 BLOCKED_TEXT, the board description's rule (D-TC-92).
@@ -519,7 +533,7 @@ export class BoardsService {
     me: string,
     boardId: string,
     imageId: string,
-    column: 'portfolio_image_id' | 'studio_design_id' = 'portfolio_image_id',
+    column: 'portfolio_image_id' | 'studio_design_id' | 'product_id' = 'portfolio_image_id',
   ) {
     const [dup] = (await tx.execute(sql`
       SELECT id FROM board_items
@@ -582,6 +596,22 @@ export class BoardsService {
             };
             insert = sql`INSERT INTO board_items (board_id, kind, studio_design_id, snapshot, sort_order, added_by_user_id)
               VALUES (${boardId}, 'library_design', ${design.id}, ${JSON.stringify(snapshot)}::jsonb, ${sort}, ${me})`;
+          } else if (body.kind === 'product') {
+            // EC-019 (D-EC-1902): only a listed product (approved, permission in force, not
+            // retired) and only while `catalogue` is on; the snapshot keeps its name and brand.
+            const [card] = await this.catalogue.listedCards([body.product_id]);
+            if (!card) throw new ApiError('BOARD_ITEM_SOURCE_UNAVAILABLE');
+            const dup = await this.existing(tx, me, boardId, card.id, 'product_id');
+            if (dup) throw new ApiError('BOARD_ITEM_EXISTS', { item: dup });
+            snapshot = {
+              title: card.name.slice(0, 80),
+              professional_name: card.brand.slice(0, 80),
+              placeholder_hash: null,
+              w: null,
+              h: null,
+            };
+            insert = sql`INSERT INTO board_items (board_id, kind, product_id, snapshot, sort_order, added_by_user_id)
+              VALUES (${boardId}, 'product', ${card.id}, ${JSON.stringify(snapshot)}::jsonb, ${sort}, ${me})`;
           } else if (body.kind === 'note') {
             await this.noteLength(body.note_text);
             this.screen(body.note_text);
@@ -652,12 +682,13 @@ export class BoardsService {
     return this.db.transaction(async (tx) => {
       await this.access.owned(tx, me, boardId, true);
       const [item] = (await tx.execute(sql`
-        SELECT id, kind, portfolio_image_id, studio_design_id FROM board_items
+        SELECT id, kind, portfolio_image_id, studio_design_id, product_id FROM board_items
          WHERE id = ${itemId} AND board_id = ${boardId} FOR UPDATE`)) as unknown as {
         id: string;
         kind: string;
         portfolio_image_id: string | null;
         studio_design_id: string | null;
+        product_id: string | null;
       }[];
       if (!item) throw new ApiError('NOT_FOUND');
       if (itemNote !== undefined) {
@@ -696,6 +727,10 @@ export class BoardsService {
             item.studio_design_id,
             'studio_design_id',
           );
+          if (dup) throw new ApiError('BOARD_ITEM_EXISTS', { item: dup });
+        }
+        if (item.product_id) {
+          const dup = await this.existing(tx, me, target, item.product_id, 'product_id');
           if (dup) throw new ApiError('BOARD_ITEM_EXISTS', { item: dup });
         }
         const c = await this.checkLimits(tx, target, item.kind);

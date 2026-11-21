@@ -42,6 +42,8 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   'ai/moodboard/[id]': 'AI-06',
   // EC-009 EC-R-05..07 redesign: no analytics screen id yet (the ScreenId list is a contract).
   'ai/redesign/[id]': null,
+  // EC-010 and EC-019: no analytics screen id yet (the ScreenId list is a contract).
+  'ai/redesign/products/[id]': null,
   // EC-011 EC-R-10 versions: no analytics screen id yet (the ScreenId list is a contract).
   'ai/versions/[projectId]': null,
   // TB-11: AI-07, AI-08 or AI-09 by the tool in the route, recorded by the route itself.
@@ -110,6 +112,12 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   plans: null,
   'plans/[id]': null,
   'plans/visit/[visitId]': null,
+  // EC-019: a home project's people and checklist (EC-J-06); products (EC-P-02 to EC-P-06).
+  'plans/project/[id]': null,
+  'products/browse': null,
+  'products/[id]': null,
+  'products/enquiries': null,
+  'products/enquiries/[id]': null,
   // PR-1 project record (PR1.3, D-PR1-17, D-PR1-18, D-PR1-43).
   'record/[id]': 'PR-01',
   'record/[id]/estimate/[v]': 'PR-02',

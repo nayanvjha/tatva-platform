@@ -6,6 +6,7 @@ import {
   BoardItem,
   BoardLimits,
   BoardList,
+  BoardProducts,
   SavedIn,
   SaveSuggestion,
   Share,
@@ -93,6 +94,12 @@ export const boardsApi = {
   /** TC-15 (D-EV-02): where one library design sits among the caller's boards. */
   savedInLibrary: (designId: string) =>
     api.request(`/boards/saved-in?library_design_id=${enc(designId)}`, { schema: SavedIn }),
+  /** EC-019 (D-EC-1902): where one catalogue product sits among the caller's boards. */
+  savedInProduct: (productId: string) =>
+    api.request(`/boards/saved-in?product_id=${enc(productId)}`, { schema: SavedIn }),
+  /** EC-019 (D-EC-1902): the catalogue products saved to the board (B-02). */
+  products: (id: string) =>
+    api.request(`/boards/${enc(id)}/products`, { schema: BoardProducts, screenId: 'B-02' }),
   /** TC-15 (D-EV-02, D-EV-04): the board's library designs and every item note (B-02). */
   extras: (id: string) =>
     api.request(`/boards/${enc(id)}/extras`, { schema: BoardExtras, screenId: 'B-02' }),
@@ -200,6 +207,15 @@ export async function findLibraryItem(
 ): Promise<{ id: string } | null> {
   const extras = await boardsApi.extras(boardId);
   return extras.library_items.find((i) => i.design?.id === designId) ?? null;
+}
+
+/** EC-019 (D-EC-1902): the item that holds one catalogue product on one board. */
+export async function findProductItem(
+  boardId: string,
+  productId: string,
+): Promise<{ id: string } | null> {
+  const list = await boardsApi.products(boardId);
+  return list.product_items.find((i) => i.product_id === productId) ?? null;
 }
 
 /**

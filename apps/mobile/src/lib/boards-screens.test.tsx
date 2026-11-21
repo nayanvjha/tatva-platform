@@ -290,7 +290,7 @@ describe('Canvas tab and the flag (MB-3 T12, T16)', () => {
     const visible = mockTabScreens
       .filter((s) => !('href' in s.options && s.options.href === null))
       .map((s) => String(s.options.title));
-    expect(visible).not.toContain('Canvas');
+    expect(visible).not.toContain('Ideas');
     mockReplace.mockReset();
     await show(<CanvasTab />);
     expect(mockReplace).toHaveBeenCalledWith('/');
@@ -302,7 +302,8 @@ describe('Canvas tab and the flag (MB-3 T12, T16)', () => {
     const titles = mockTabScreens
       .filter((s) => !('href' in s.options && s.options.href === null))
       .map((s) => String(s.options.title));
-    expect(titles).toContain('Canvas');
+    // EC-019 (D-EC-11): the tab is called Ideas.
+    expect(titles).toContain('Ideas');
     await show(<CanvasTab />);
     expect(screen.queryByRole('tablist')).toBeNull();
     expect(screen.getByText('Gather a room before you build it.')).toBeTruthy();

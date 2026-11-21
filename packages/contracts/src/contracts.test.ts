@@ -188,6 +188,7 @@ describe('openapi', () => {
       '/boards/{id}/extras',
       '/boards/{id}/items',
       '/boards/{id}/items/{itemId}',
+      '/boards/{id}/products',
       '/boards/{id}/shares',
       '/boards/{id}/shares/{shareId}',
       '/canvas/feed',

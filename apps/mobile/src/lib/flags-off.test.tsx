@@ -77,7 +77,7 @@ describe('every Amendment A switch off', () => {
     mockTitles.length = 0;
     render(<TabsLayout />);
     expect(mockTitles.length).toBeGreaterThan(0);
-    expect(mockTitles).not.toContain('Canvas');
+    expect(mockTitles).not.toContain('Ideas');
   });
 
   it('the Canvas route sends the person to Discover', () => {

@@ -312,15 +312,13 @@ describe('boards (MB-3)', () => {
     expect(detail.cover_swatches).toEqual([{ hex: '#6f7358', name: 'Olive' }]);
   });
 
-  it('14. refuses own_photo and product items with 422', async () => {
+  it('14. refuses own_photo items with 422; a product that is not listed is unavailable', async () => {
     const b = await board(ho.token, 'Kinds');
-    for (const body of [
-      { kind: 'own_photo', file_id: randomUUID() },
-      { kind: 'product', product_id: randomUUID() },
-    ]) {
-      const res = await add(ho.token, b.id, body).expect(422);
-      expect(errorOf(res.body).code).toBe('BOARD_ITEM_KIND_UNAVAILABLE');
-    }
+    const res = await add(ho.token, b.id, { kind: 'own_photo', file_id: randomUUID() }).expect(422);
+    expect(errorOf(res.body).code).toBe('BOARD_ITEM_KIND_UNAVAILABLE');
+    // EC-019 (D-EC-1902): products are writable now; an unknown product is not listed.
+    const missing = await add(ho.token, b.id, { kind: 'product', product_id: randomUUID() });
+    expect(errorOf(missing.body).code).toBe('BOARD_ITEM_SOURCE_UNAVAILABLE');
   });
 
   it('15. enforces items_per_board and notes_per_board', async () => {

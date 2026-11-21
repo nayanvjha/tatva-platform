@@ -13,6 +13,7 @@ import { FloatingTabBar, TabIcon, tabBarOptions } from '@/components/TabBar';
 import { useAuth } from '@/lib/auth';
 import { useAppFlags } from '@/lib/boards';
 import { useBadgeRefresh, useUnreadBadge } from '@/lib/inbox';
+import { featureOn, useFeatures } from '@/lib/features';
 import { useBellRefresh } from '@/lib/notifications';
 import { homeFor, useSignInFlow } from '@/lib/sign-in-flow';
 
@@ -37,6 +38,9 @@ export default function TabsLayout() {
   const unread = useUnreadBadge();
   // The Canvas tab shows while `features.canvas` or `features.boards` is on (MB-3, MB-4).
   const flags = useAppFlags();
+  // EC-019 (EC-S-07): the Ideas tab also shows for products while `catalogue` is on.
+  const features = useFeatures();
+  const products = featureOn(features, 'catalogue');
   // A-02: the session check shows the wordmark only; signed out starts on Welcome until the guest
   // chooses "Browse without signing in".
   if (state.kind === 'loading') return <SessionCheck />;
@@ -80,8 +84,9 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="canvas"
         options={{
-          title: 'Canvas',
-          ...show(flags.canvas || flags.boards),
+          // EC-019 (D-EC-11): "Canvas" is called "Ideas" in the bar.
+          title: 'Ideas',
+          ...show(flags.canvas || flags.boards || products),
           tabBarIcon: ({ focused }) => <TabIcon icon={LayoutDashboard} focused={focused} />,
         }}
       />

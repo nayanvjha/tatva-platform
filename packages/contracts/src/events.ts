@@ -701,8 +701,8 @@ export const SERVER_EVENT_PROPS = {
   board_item_added: z
     .object({
       board_id: id,
-      /** TC-15 (D-EV-02): `library_design`, version 2. */
-      kind: z.enum(['idea', 'note', 'colour_swatch', 'library_design']),
+      /** TC-15 (D-EV-02): `library_design`, version 2. EC-019 (D-EC-1902): `product`, version 3. */
+      kind: z.enum(['idea', 'note', 'colour_swatch', 'library_design', 'product']),
       suggested: z.boolean(),
     })
     .strict(),
@@ -1142,6 +1142,7 @@ export const EVENT_SCHEMA_VERSION: Readonly<Record<ClientEventName | ServerEvent
   studio_hidden_item: 2,
   // TC-15 (D-TC-123, D-TC-124): `target_type` and `kind` gain `library_design`.
   report_created: 3,
-  board_item_added: 2,
+  // EC-019 (D-EC-1902): `kind` gains `product`.
+  board_item_added: 3,
   board_item_removed: 2,
 };

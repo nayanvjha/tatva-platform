@@ -12,30 +12,40 @@ import { MyBoards } from '@/components/boards/MyBoards';
 import { useRootBar } from '@/components/AccountAvatar';
 import { AppBar } from '@/components/AppBar';
 import { IdeasFeed } from '@/components/ideas/IdeasFeed';
+import { ProductsHome } from '@/components/products/ProductsHome';
 import { Screen } from '@/components/Screen';
 import { StudioEntry } from '@/components/studio/StudioEntry';
 import { Text } from '@/components/Text';
 import { useAppFlags } from '@/lib/boards';
+import { featureOn, useFeatures } from '@/lib/features';
 import { color, space } from '@/theme';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 /**
- * The Canvas tab (MB-3, shared rule with MB-4): shown while `features.canvas` or `features.boards`
- * is on, opening on Ideas. The Ideas segment follows `features.canvas` (C-01, MB-4), the Boards
- * segment follows `features.boards`. With only one of them on there is no segment control. Ideas
- * is a windowed feed, so it is the screen's one list (no outer ScrollView): the C-01 hero (with
+ * The Ideas tab (MB-3, shared rule with MB-4; renamed from Canvas by EC-019, D-EC-11): shown while
+ * `features.canvas`, `features.boards` or (EC-019, EC-S-07) `catalogue` is on, opening on Ideas.
+ * The Ideas segment follows `features.canvas` (C-01, MB-4), Products follows `catalogue` (EC-P-01),
+ * Boards follows `features.boards`. With only one of them on there is no segment control. Ideas is
+ * a windowed feed, so it is the screen's one list (no outer ScrollView): the C-01 hero (with
  * "Design with AI" only while `features.ai` is on, MB-8) and the segments ride in its header, and
- * once the hero has scrolled away the AppBar gains its rule and the centred word "Canvas".
+ * once the hero has scrolled away the AppBar gains its rule and the centred tab word.
  */
 export default function CanvasTab() {
   const flags = useAppFlags();
+  const features = useFeatures();
   const rootBar = useRootBar();
-  const both = flags.canvas && flags.boards;
+  const products = featureOn(features, 'catalogue');
+  const on: CanvasSegment[] = [
+    ...(flags.canvas ? (['ideas'] as const) : []),
+    ...(products ? (['products'] as const) : []),
+    ...(flags.boards ? (['boards'] as const) : []),
+  ];
   const [segment, setSegment] = useState<CanvasSegment>(() => takeCanvasSegment() ?? 'ideas');
   const [stuck, setStuck] = useState(false);
-  if (!flags.canvas && !flags.boards) return <Redirect href="/" />;
-  const shown: CanvasSegment = both ? segment : flags.boards ? 'boards' : 'ideas';
-  const segments = both ? <CanvasSegments value={segment} onChange={setSegment} /> : null;
+  if (on.length === 0) return <Redirect href="/" />;
+  const shown: CanvasSegment = on.includes(segment) ? segment : on[0]!;
+  const segments =
+    on.length > 1 ? <CanvasSegments value={shown} onChange={setSegment} shown={on} /> : null;
   if (shown === 'ideas') {
     return (
       <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
@@ -52,6 +62,13 @@ export default function CanvasTab() {
         />
         <IdeasFeed hero segments={segments} onStuckChange={setStuck} />
       </SafeAreaView>
+    );
+  }
+  if (shown === 'products') {
+    return (
+      <Screen title={BOARDS.canvas} appBar={rootBar}>
+        <ProductsHome segments={segments} />
+      </Screen>
     );
   }
   return (

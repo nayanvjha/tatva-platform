@@ -2,6 +2,8 @@ import type {
   BoardCard,
   BoardExtras,
   BoardItem,
+  BoardProducts,
+  CatalogueCard,
   LibraryDesign,
   BoardSnapshot,
   PublicImage,
@@ -96,8 +98,8 @@ export function itemJoins(viewer: string): SQL {
 }
 
 /**
- * Items of the given boards, in board order (sort_order, then created_at). Library designs are left
- * out: these lists feed `BoardDetail`, `SharedBoardDetail` and the canvas, which installed builds
+ * Items of the given boards, in board order (sort_order, then created_at). Library designs and
+ * (EC-019, D-EC-1902) catalogue products are left out: these lists feed `BoardDetail`, `SharedBoardDetail` and the canvas, which installed builds
  * parse strictly (D-FO-06); they are read through `readExtras` (TC-15, D-EV-02).
  */
 export async function loadItems(
@@ -112,7 +114,7 @@ export async function loadItems(
   );
   return (await runner.execute(sql`
     SELECT ${itemColumns()} ${itemJoins(viewer)}
-     WHERE i.board_id IN (${ids}) AND i.kind::text <> 'library_design'
+     WHERE i.board_id IN (${ids}) AND i.kind::text NOT IN ('library_design', 'product')
      ORDER BY i.board_id, i.sort_order, i.created_at, i.id`)) as unknown as ItemRow[];
 }
 
@@ -315,5 +317,47 @@ export async function readExtras(
       };
     }),
     notes: notes.map((n) => ({ item_id: n.item_id, note: n.note })),
+  };
+}
+
+/**
+ * EC-019 (D-EC-1902): the board's catalogue products in board order, each resolved through the
+ * member catalogue rule (`listedCards`). A product that is not listed any more is `unavailable`
+ * with its snapshot; nothing says why. Never a price (D-EC-0601).
+ */
+export async function readProducts(
+  runner: Runner,
+  boardId: string,
+  cards: (ids: readonly string[]) => Promise<CatalogueCard[]>,
+): Promise<BoardProducts> {
+  const rows = (await runner.execute(sql`
+    SELECT id, board_id, sort_order, product_id, snapshot, ${iso('created_at')} AS created_at
+      FROM board_items
+     WHERE board_id = ${boardId} AND kind::text = 'product' AND product_id IS NOT NULL
+     ORDER BY sort_order, created_at, id`)) as unknown as {
+    id: string;
+    board_id: string;
+    sort_order: number;
+    product_id: string;
+    snapshot: Partial<BoardSnapshot>;
+    created_at: string;
+  }[];
+  const found = new Map((await cards(rows.map((r) => r.product_id))).map((c) => [c.id, c]));
+  return {
+    board_id: boardId,
+    product_items: rows.map((r) => {
+      const product = found.get(r.product_id) ?? null;
+      return {
+        id: r.id,
+        board_id: r.board_id,
+        kind: 'product' as const,
+        state: product ? ('ok' as const) : ('unavailable' as const),
+        sort_order: r.sort_order,
+        product_id: r.product_id,
+        product,
+        snapshot: snapshotOf(r.snapshot ?? {}),
+        created_at: r.created_at,
+      };
+    }),
   };
 }

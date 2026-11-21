@@ -67,6 +67,7 @@ import { Text } from '../Text';
 import { TextField } from '../TextField';
 import { aspectOf, BoardItemTile } from './BoardItemTile';
 import { SuspendedBoardsNotice, useSignedOutReturn } from './BoardNotices';
+import { BoardProductsSection, useBoardProducts } from './BoardProductsSection';
 import { BOARDS } from './copy';
 import { DeleteBoardDialog } from './DeleteBoardDialog';
 import { useReadOnlyBoards } from './MyBoards';
@@ -173,6 +174,9 @@ export function BoardDetailScreen({ id }: { id: string }) {
     void SecureStore.setItemAsync(COACH_KEY, '1');
   };
   const openCanvas = () => router.push(`/boards/${id}/canvas`);
+  // EC-019 (D-EC-1902): products saved to the board, read beside it.
+  const boardProducts = useBoardProducts(id, true);
+  const refreshProducts = boardProducts.refresh;
 
   // Loading draws the header from the B-01 copy at once (tatva-boards "B-02 / Loading").
   useEffect(() => {
@@ -191,6 +195,7 @@ export function BoardDetailScreen({ id }: { id: string }) {
     void fetchBoardLimits().then((l) => {
       if (mine === seq.current) setLimits(l);
     });
+    refreshProducts();
     boardsApi.extras(id).then(
       (x) => {
         if (mine === seq.current) setExtras(x);
@@ -216,7 +221,7 @@ export function BoardDetailScreen({ id }: { id: string }) {
         );
       },
     );
-  }, [id]);
+  }, [id, refreshProducts]);
   useFocusEffect(reload);
 
   const board = load.kind === 'ready' ? load.board.value : null;
@@ -696,7 +701,7 @@ export function BoardDetailScreen({ id }: { id: string }) {
             onRetry={reload}
           />
         </View>
-      ) : items.length === 0 ? (
+      ) : items.length === 0 && boardProducts.items.length === 0 ? (
         <View style={styles.pad}>
           {header}
           <Text variant="title2">{COPY['B02.empty.title']}</Text>
@@ -718,13 +723,22 @@ export function BoardDetailScreen({ id }: { id: string }) {
       ) : (
         <ScrollView contentContainerStyle={styles.scroll}>
           <View style={styles.pad}>{header}</View>
-          <MasonryGrid
-            items={masonry}
-            status="loaded"
-            listLabel={board?.name ?? ''}
-            captionReserve={CAPTION}
-            nested
-          />
+          {masonry.length > 0 ? (
+            <MasonryGrid
+              items={masonry}
+              status="loaded"
+              listLabel={board?.name ?? ''}
+              captionReserve={CAPTION}
+              nested
+            />
+          ) : null}
+          <View style={styles.pad}>
+            <BoardProductsSection
+              items={boardProducts.items}
+              canWrite={canWrite}
+              onRemove={boardProducts.remove}
+            />
+          </View>
           {board ? (
             <View style={styles.furtherWrap}>
               <View style={styles.further}>
