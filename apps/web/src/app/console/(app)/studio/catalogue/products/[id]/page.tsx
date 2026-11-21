@@ -1,4 +1,8 @@
 import {
+  CATALOGUE_COLOUR_LABEL,
+  CATALOGUE_MATERIAL_LABEL,
+  CatalogueColour,
+  CatalogueMaterial,
   AdminCatalogueProductDetail,
   AdminCatalogueSourceList,
   AdminCatalogueSupplierList,
@@ -155,6 +159,27 @@ export default async function CatalogueProductPage({
                 initial: p.description ?? '',
               },
               {
+                name: 'styles',
+                label: 'Styles',
+                kind: 'list',
+                initial: p.styles.join(', '),
+                helper: 'Comma separated, lower case with hyphens (japandi, warm-modern).',
+              },
+              {
+                name: 'materials',
+                label: 'Materials (search tags)',
+                kind: 'list',
+                initial: p.materials.join(', '),
+                helper: `Comma separated, from: ${CatalogueMaterial.options.join(', ')}.`,
+              },
+              {
+                name: 'colours',
+                label: 'Colours (search tags)',
+                kind: 'list',
+                initial: p.colours.join(', '),
+                helper: `Comma separated, from: ${CatalogueColour.options.join(', ')}.`,
+              },
+              {
                 name: 'source_id',
                 label: 'Source',
                 kind: 'select',
@@ -198,6 +223,13 @@ export default async function CatalogueProductPage({
           ],
           ['Category', p.category.replace(/_/g, ' ')],
           ['Description', p.description ?? 'None'],
+          [
+            'Search tags',
+            [
+              ...p.materials.map((m) => CATALOGUE_MATERIAL_LABEL[m]),
+              ...p.colours.map((c) => CATALOGUE_COLOUR_LABEL[c]),
+            ].join(', ') || 'None yet (homeowners filter only on tags staff set)',
+          ],
           ['Sizes', 'Each size names its own evidence below'],
           ['Prices', 'Each price names its date, city and source below'],
           ['Reviewed', p.reviewed_at ? shortDate(p.reviewed_at) : 'Not yet'],
