@@ -84,7 +84,8 @@ describe('bottom bars per role (70.4)', () => {
   it('guest: Discover, Sign in; with Canvas on, Discover, Canvas, Sign in', () => {
     mock.state = { kind: 'signed_out' };
     expect(titles()).toEqual(['Discover', 'Sign in']);
-    expect(titles({ canvas: true })).toEqual(['Discover', 'Canvas', 'Sign in']);
+    // EC-019 (D-EC-11): the tab is called Ideas.
+    expect(titles({ canvas: true })).toEqual(['Discover', 'Ideas', 'Sign in']);
   });
 
   it('guest Sign in uses log-in, a signed-in Account uses user-round', () => {
@@ -99,7 +100,7 @@ describe('bottom bars per role (70.4)', () => {
   it('homeowner: Home, Discover, Messages, Account; Canvas joins after Discover', () => {
     mock.state = member('homeowner');
     expect(titles()).toEqual(['Home', 'Discover', 'Messages', 'Account']);
-    expect(titles({ boards: true })).toEqual(['Home', 'Discover', 'Canvas', 'Messages', 'Account']);
+    expect(titles({ boards: true })).toEqual(['Home', 'Discover', 'Ideas', 'Messages', 'Account']);
   });
 
   it('professional: Home, Discover, Messages, Portfolio; Account only from the header', () => {
@@ -108,7 +109,7 @@ describe('bottom bars per role (70.4)', () => {
     expect(titles({ canvas: true, boards: true })).toEqual([
       'Home',
       'Discover',
-      'Canvas',
+      'Ideas',
       'Messages',
       'Portfolio',
     ]);

@@ -560,6 +560,22 @@ export class CatalogueBrowseService {
   }
 
   /**
+   * EC-019 (D-EC-1902): listed products by id for a board, in the order asked, photo or not. A
+   * product that is no longer listed is absent; with `catalogue` off every product is absent (the
+   * board keeps its rows and shows them as no longer available), so this never throws on the flag.
+   */
+  async listedCards(ids: readonly string[]): Promise<CatalogueCard[]> {
+    if (ids.length === 0 || !(await this.flags.isOn('catalogue'))) return [];
+    const rows = (await this.db.execute(sql`
+      SELECT p.id, p.name, p.category, p.styles, p.materials, p.colours, p.description,
+             p.supplier_id, m.name AS brand, m.slug AS brand_slug
+        FROM catalogue_products p JOIN catalogue_makers m ON m.id = p.maker_id
+       WHERE p.id = ANY(${pgArray([...ids], 'uuid')}) AND ${this.visible()}`)) as unknown as CardRow[];
+    const cards = await this.cards(rows);
+    return ids.flatMap((i) => cards.filter((c) => c.id === i));
+  }
+
+  /**
    * The photo of each product the image model may use (D-EC-1002): the first, in staff order, whose
    * permission is in force and allows changes. A product without one is absent from the map.
    */

@@ -20,7 +20,7 @@ import {
   UpdateBoard,
   UpdateBoardItem,
 } from '../boards';
-import { BoardExtras } from '../board-extras';
+import { BoardExtras, BoardProducts } from '../board-extras';
 import {
   BoardCanvasView,
   BoardExport,
@@ -413,6 +413,18 @@ export function registerBoards(registry: OpenAPIRegistry, { error, requestIdHead
     security: session,
     request: { params: boardParams },
     responses: { 200: ok('Library designs and notes', extras), ...common },
+  });
+  // EC-019 (D-EC-1902): products saved to a board, on their own path (D-FO-06).
+  const products = registry.register('BoardProducts', BoardProducts);
+  registry.registerPath({
+    method: 'get',
+    path: '/boards/{id}/products',
+    operationId: 'getBoardProducts',
+    summary: 'The catalogue products saved to the board, owner only (B-02); never a price',
+    tags,
+    security: session,
+    request: { params: boardParams },
+    responses: { 200: ok('Products on the board', products), ...common },
   });
   registry.registerPath({
     method: 'get',

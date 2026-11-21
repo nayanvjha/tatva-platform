@@ -6,9 +6,14 @@
  */
 export const BOARDS = {
   // Canvas tab (prompt 61.1 header and segment)
-  canvas: 'Canvas',
+  /** EC-019 (D-EC-11): the tab is called Ideas now; the feed's hero keeps its own display word. */
+  canvas: 'Ideas',
   segIdeas: 'Ideas',
+  segProducts: 'Products',
   segBoards: 'Boards',
+  /** EC-019 (D-EC-1902): the products saved to a board (B-02). */
+  products: (n: number) => (n === 1 ? '1 product' : `${n} products`),
+  removeProduct: 'Remove',
 
   // B-01
   yourBoards: 'Your boards',

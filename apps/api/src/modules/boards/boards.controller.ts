@@ -30,6 +30,7 @@ import {
   type BoardDetail,
   type BoardDetails,
   type BoardExtras,
+  type BoardProducts,
   type BoardExport,
   type CopyBoardResult,
   type SharedBoardCanvas,
@@ -161,6 +162,16 @@ export class BoardsController {
     @Param('id', boardUuid) id: string,
   ): Promise<BoardExtras> {
     return this.boards.extras(actor, id);
+  }
+
+  /** EC-019 (D-EC-1902): the products saved to the board; `BoardDetail` is parsed strictly. */
+  @Get(':id/products')
+  @Access(READ)
+  products(
+    @CurrentUser() actor: UserActor,
+    @Param('id', boardUuid) id: string,
+  ): Promise<BoardProducts> {
+    return this.boards.products(actor, id);
   }
 
   /** TC-6a (D-TC-92): the description on its own route; `BoardDetail` is parsed strictly. */

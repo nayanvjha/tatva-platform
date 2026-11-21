@@ -304,7 +304,8 @@ describe('TC15.2 library designs on boards and item notes (D-EV-02, D-EV-04)', (
     const [event] = await h.db.sql<{ schema_version: number; props: Record<string, unknown> }[]>`
       SELECT schema_version, props FROM analytics_events
        WHERE name = 'board_item_added' AND props ->> 'board_id' = ${board}`;
-    expect(event).toMatchObject({ schema_version: 2, props: { kind: 'library_design' } });
+    // EC-019 (D-EC-1902): version 3 adds `product` to the kinds.
+    expect(event).toMatchObject({ schema_version: 3, props: { kind: 'library_design' } });
   });
 
   it('refuses an unknown, an idea or a display-refused design with BOARD_ITEM_SOURCE_UNAVAILABLE', async () => {

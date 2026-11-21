@@ -23,7 +23,7 @@ export const PLAN_APP = {
   notAvailable: 'This plan is not available',
   notAvailableBody: 'It may have been deleted, or it is not shared with you.',
   newer: 'This plan was made with a newer version of Tatva. Update the app to view it.',
-  tabs: { plan: 'Plan', rooms: 'Rooms', iso: '3D', checks: 'Checks' },
+  tabs: { plan: 'Plan', rooms: 'Rooms', iso: '3D', checks: 'Checks', estimate: 'Estimate' },
   fit: 'Fit',
   roomList: 'Room list',
   turnLeft: 'Turn left',
@@ -50,6 +50,8 @@ export const PLAN_APP = {
   whichRoom: 'More than one room fits. Name the room as the plan does, for example {example}.',
   noRoom: 'I could not find that room in this plan. Name a room from the plan.',
   level: 'Floor',
+  /** EC-019 (EC-J-06): a home project's people and checklist. */
+  people: 'People and checklist',
 } as const;
 
 /** Room provenance in the screen words of `06` section 6 (D-BF-1510's companion, D-BF-1514). */

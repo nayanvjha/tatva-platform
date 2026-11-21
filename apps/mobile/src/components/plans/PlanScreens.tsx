@@ -19,6 +19,7 @@ import { space } from '@/theme';
 import { ConversationSheet } from './ConversationSheet';
 import { PLAN_APP, STEP_WORDS } from './copy';
 import { PlanChecks } from './PlanChecks';
+import { PlanEstimate } from './PlanEstimate';
 import { PlanIso } from './PlanIso';
 import { PlanView2D } from './PlanView2D';
 import { RoomList } from './RoomList';
@@ -60,6 +61,15 @@ export function PlanListScreen() {
           <Text variant="label" accessibilityRole="header">
             {g.name}
           </Text>
+          {g.id ? (
+            <ListRow
+              title={PLAN_APP.people}
+              onPress={() =>
+                router.push(`/plans/project/${g.id}?name=${encodeURIComponent(g.name)}`)
+              }
+              testID={`project-team-${g.id}`}
+            />
+          ) : null}
           {g.plans.map((p) => (
             <ListRow
               key={p.id}
@@ -75,7 +85,7 @@ export function PlanListScreen() {
   );
 }
 
-type Tab = 'plan' | 'rooms' | 'iso' | 'checks';
+type Tab = 'plan' | 'rooms' | 'iso' | 'checks' | 'estimate';
 
 /** DS-041 items 5 to 13 and BF-151 section 7: the read-only viewer and the conversation sheet. */
 export function PlanViewerScreen({
@@ -188,11 +198,13 @@ function PlanViewer({
           { key: 'rooms', label: PLAN_APP.tabs.rooms },
           { key: 'iso', label: PLAN_APP.tabs.iso },
           { key: 'checks', label: PLAN_APP.tabs.checks },
+          // EC-019 (EC-C-01): the plan's quantities, and ranges once rate data is approved.
+          { key: 'estimate', label: PLAN_APP.tabs.estimate },
         ]}
         value={tab}
         onChange={setTab}
       />
-      {levels.length > 1 && tab !== 'checks' ? (
+      {levels.length > 1 && tab !== 'checks' && tab !== 'estimate' ? (
         <View style={styles.levels} accessibilityLabel={PLAN_APP.level}>
           {levels.map((l) => (
             <FilterChip
@@ -219,6 +231,7 @@ function PlanViewer({
       ) : null}
       {tab === 'iso' ? <PlanIso plan={plan} levelId={levelId} /> : null}
       {tab === 'checks' ? <PlanChecks plan={plan} findings={detail.findings} /> : null}
+      {tab === 'estimate' ? <PlanEstimate plan={plan} /> : null}
       <ConversationSheet
         visible={sheet}
         onClose={() => setSheet(false)}

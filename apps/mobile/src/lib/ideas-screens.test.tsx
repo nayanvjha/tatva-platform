@@ -1096,8 +1096,9 @@ describe('C-01 hero, chips and search (canvas polish)', () => {
     scrollTo(600);
     await flush();
     expect(screen.getByTestId('ideas-pinned')).toBeTruthy();
-    // The AppBar gains the word "Canvas" (the hero's display is the other one).
-    expect(screen.getAllByText('Canvas', { includeHiddenElements: true })).toHaveLength(2);
+    // The AppBar gains the tab word, "Ideas" since EC-019 (D-EC-11); the hero keeps "Canvas".
+    expect(screen.getAllByText('Ideas', { includeHiddenElements: true }).length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Canvas', { includeHiddenElements: true })).toHaveLength(1);
     expect(within(screen.getByTestId('ideas-pinned')).queryByLabelText('Rooms')).toBeNull();
     scrollTo(550);
     await flush();

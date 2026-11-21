@@ -70,3 +70,9 @@ permission in force, width as a hard limit, style, colour and material as stated
 `cardsForDesign` (visible cards by id) and `referencePhotos` (the first photo per product whose
 permission also allows changes, D-EC-1002). The routes are `GET /rooms/redesigns/shortlist` and
 `GET /rooms/redesigns/{runId}/products` in the AI module (`redesign-products.service.ts`).
+
+EC-019 (TATVA-DOCS/36 Prompt 019; contracts 0.115.0, D-EC-1902) adds `listedCards` for the boards
+module: listed products by id, photo or not, and an empty answer (never a throw) while `catalogue`
+is off, so a board keeps its saved products and shows them as no longer available. Boards save a
+product as a `board_items` row of kind `product` (the `product_id` column and its unique index
+exist since 0015) and read them through `GET /boards/{id}/products`, never inside `BoardDetail`.
