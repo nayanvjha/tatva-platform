@@ -545,7 +545,9 @@ export function regressionCases(): RegressionCase[] {
       id: 'irregular-l-g1',
       group: 'irregular',
       tags: ['l_shape', 'floors'],
-      description: `G+1 (2BHK below, 2 bedrooms above) on the L-shaped plot: multi-floor needs a rectangle (${SETBACK_WORDS})`,
+      // EC-014 (D-EC-1402): floors now stack on the largest rectangle inside the L; on this plot
+      // that rectangle is a little too small for the ground floor's rooms, which is said.
+      description: `G+1 (2BHK below, 2 bedrooms above) on the L-shaped plot: the largest rectangle inside it is too small (${SETBACK_WORDS})`,
       inputs: {
         plot: `${plotWords(40, 55)} less 15 x 20 ft`,
         shape: 'l_shape',
@@ -557,14 +559,15 @@ export function regressionCases(): RegressionCase[] {
       brief: floorsBrief(ls, [floor(2, 2, 'closed'), floor(2, 2, 'none')], 'north'),
       site: ls,
       engine_path: 'multifloor',
-      expect: { kind: 'cannot_fit', cause: 'shape_unsupported' },
+      expect: { kind: 'cannot_fit', cause: 'too_small' },
     });
     const ts = onRoad(T, 0);
     add({
       id: 'irregular-trap-g1',
       group: 'irregular',
       tags: ['trapezoid', 'floors'],
-      description: `G+1 (2BHK below, 2 bedrooms above) on the trapezoid plot: multi-floor needs a rectangle (${SETBACK_WORDS})`,
+      // EC-014 (D-EC-1402): floors stack on the largest rectangle inside the splayed plot.
+      description: `G+1 (2BHK below, 2 bedrooms above) on the trapezoid plot, on the largest rectangle inside it (${SETBACK_WORDS})`,
       inputs: {
         plot: `${plotWords(35, 50)}, splayed 8 ft`,
         shape: 'trapezoid',
@@ -576,7 +579,7 @@ export function regressionCases(): RegressionCase[] {
       brief: floorsBrief(ts, [floor(2, 2, 'closed'), floor(2, 2, 'none')], 'north'),
       site: ts,
       engine_path: 'multifloor',
-      expect: { kind: 'cannot_fit', cause: 'shape_unsupported' },
+      expect: OPTIONS,
     });
   }
 

@@ -105,7 +105,7 @@ describe('plan regression set: shape', () => {
             ),
           ).toBe(true);
     }
-    // Irregular: L shape and trapezoid with the road on each side, a cut corner, multi-floor refusal.
+    // Irregular: L shape and trapezoid with the road on each side, a cut corner, multi-floor.
     for (const shape of ['l_shape', 'trapezoid'] as const)
       for (const side of ['north', 'east', 'south', 'west'] as const)
         expect(
@@ -114,13 +114,23 @@ describe('plan regression set: shape', () => {
           ),
         ).toBe(true);
     expect(cases.some((c) => c.inputs.shape === 'cut_corner')).toBe(true);
+    // EC-014 (D-EC-1402): multi-floor on irregular plots runs on the largest inner rectangle: a
+    // trapezoid that returns options and an L whose rectangle is too small, said as too_small.
     expect(
       cases.some(
         (c) =>
           c.inputs.shape === 'l_shape' &&
           c.engine_path === 'multifloor' &&
           c.expect.kind === 'cannot_fit' &&
-          c.expect.cause === 'shape_unsupported',
+          c.expect.cause === 'too_small',
+      ),
+    ).toBe(true);
+    expect(
+      cases.some(
+        (c) =>
+          c.inputs.shape === 'trapezoid' &&
+          c.engine_path === 'multifloor' &&
+          c.expect.kind === 'options',
       ),
     ).toBe(true);
     // Floors: one, two and three.

@@ -45,6 +45,8 @@ import {
   minFrameDepth,
   minFrameWidth,
   buildProgramme,
+  MF_MIN_RECT_MM,
+  MF_NO_RECTANGLE,
   PORCH_NEEDS_RECTANGLE,
   KEPT_OUTLINE_OVER_CAP,
   KEPT_OUTLINE_UNUSABLE,
@@ -392,6 +394,18 @@ export const REFUSAL_TABLE: readonly RefusalRow[] = [
     numbers: (c): Record<string, number> => {
       const env = c.site ? envelopeOf(c.site) : null;
       return env && env.ok ? { corners: env.polygon.length } : {};
+    },
+  },
+  {
+    path: 'EC-014: multi-floor, no 6 m by 6 m rectangle inside the buildable area',
+    match: (r) => r === MF_NO_RECTANGLE,
+    cause: 'too_narrow',
+    numbers: (c): Record<string, number> => {
+      const env = c.site ? envelopeOf(c.site) : null;
+      return {
+        min_width_mm: MF_MIN_RECT_MM,
+        ...(env && env.ok ? { corners: env.polygon.length } : {}),
+      };
     },
   },
   {

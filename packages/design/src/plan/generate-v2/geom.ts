@@ -239,3 +239,137 @@ export function centroid(poly: readonly Point[]): Point {
 }
 
 export { pointInPolygon };
+
+/**
+ * EC-014 (D-EC-1402): the largest axis-aligned rectangle inside a simple polygon, on a 50 mm grid,
+ * or null when none is at least `minW` by `minD`. Used where a generator path needs a rectangle
+ * (multi-floor stacking) and the buildable area is not one (an L-shaped, splayed or cut plot).
+ *
+ * Columns run between the polygon's corner x values (and every `stepMm` between them), so inside a
+ * column each boundary is one straight piece and the free interval is narrowest at the column's
+ * ends. A run of columns gives a rectangle from the deepest top to the shallowest bottom. Ties go to
+ * the rectangle nearer the top (the entrance side in the generator's frame). Every candidate is
+ * checked with `clipToRect`: the polygon clipped by the rectangle must be the whole rectangle, and
+ * with `fits` (the caller's own test, such as outer faces inside an envelope).
+ */
+export function largestInnerRect(
+  poly: readonly Point[],
+  minW = 0,
+  minD = 0,
+  stepMm = 250,
+  fits: (r: Rect) => boolean = () => true,
+): Rect | null {
+  if (poly.length < 3) return null;
+  const b = bbox(poly);
+  const xs = new Set<number>(poly.map((p) => p.x));
+  for (let x = Math.ceil(b.x0 / stepMm) * stepMm; x < b.x1; x += stepMm) xs.add(x);
+  const cols = [...xs].sort((a, c) => a - c);
+  /** The longest vertical interval inside the polygon at `x` (null when the line misses it). */
+  const span = (x: number): [number, number] | null => {
+    const ys: number[] = [];
+    for (let i = 0; i < poly.length; i++) {
+      const p = poly[i]!;
+      const q = poly[(i + 1) % poly.length]!;
+      if (p.x === q.x) continue;
+      const lo = Math.min(p.x, q.x);
+      const hi = Math.max(p.x, q.x);
+      if (x < lo || x >= hi) continue;
+      ys.push(p.y + ((x - p.x) / (q.x - p.x)) * (q.y - p.y));
+    }
+    ys.sort((a, c) => a - c);
+    let best: [number, number] | null = null;
+    for (let i = 0; i + 1 < ys.length; i += 2) {
+      const s: [number, number] = [ys[i]!, ys[i + 1]!];
+      if (!best || s[1] - s[0] > best[1] - best[0]) best = s;
+    }
+    return best;
+  };
+  // Each column's free interval: the narrowest of its two ends (a hair inside) and its middle.
+  const free: ([number, number] | null)[] = [];
+  for (let i = 0; i + 1 < cols.length; i++) {
+    const a = cols[i]!;
+    const c = cols[i + 1]!;
+    const parts = [span(a + 0.5), span((a + c) / 2), span(c - 0.5)];
+    if (parts.some((s) => s === null)) {
+      free.push(null);
+      continue;
+    }
+    const top = Math.max(...parts.map((s) => s![0]));
+    const bottom = Math.min(...parts.map((s) => s![1]));
+    free.push(bottom > top ? [top, bottom] : null);
+  }
+  const G = 50;
+  let best: Rect | null = null;
+  let bestArea = 0;
+  for (let i = 0; i < free.length; i++) {
+    let top = -Infinity;
+    let bottom = Infinity;
+    for (let j = i; j < free.length; j++) {
+      const f = free[j];
+      if (!f) break;
+      top = Math.max(top, f[0]);
+      bottom = Math.min(bottom, f[1]);
+      if (bottom <= top) break;
+      const r: Rect = {
+        x0: Math.ceil(cols[i]! / G) * G,
+        x1: Math.floor(cols[j + 1]! / G) * G,
+        y0: Math.ceil(top / G) * G,
+        y1: Math.floor(bottom / G) * G,
+      };
+      if (rectW(r) < minW || rectH(r) < minD || rectW(r) <= 0 || rectH(r) <= 0) continue;
+      const area = rectW(r) * rectH(r);
+      if (area < bestArea || (area === bestArea && best && r.y0 >= best.y0)) continue;
+      if (!rectInside(poly, r) || !fits(r)) continue;
+      best = r;
+      bestArea = area;
+    }
+  }
+  return best;
+}
+
+/**
+ * True when the rectangle lies inside the polygon: every corner inside or on the boundary (0.5 mm),
+ * no polygon corner strictly inside the rectangle, and the clip keeping all of it (to about 1 mm).
+ */
+export function rectInside(poly: readonly Point[], r: Rect): boolean {
+  const corners = [
+    { x: r.x0, y: r.y0 },
+    { x: r.x1, y: r.y0 },
+    { x: r.x1, y: r.y1 },
+    { x: r.x0, y: r.y1 },
+  ];
+  if (!corners.every((c) => onBoundary(poly, c) || insideRing(poly, c))) return false;
+  if (
+    poly.some((p) => p.x > r.x0 + 0.5 && p.x < r.x1 - 0.5 && p.y > r.y0 + 0.5 && p.y < r.y1 - 0.5)
+  )
+    return false;
+  const clipped = clipToRect(poly, r);
+  if (!clipped.length) return false;
+  const area = rectW(r) * rectH(r);
+  return Math.abs(polyArea(clipped) - area) <= 2 * (rectW(r) + rectH(r));
+}
+
+function insideRing(poly: readonly Point[], p: Point): boolean {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const a = poly[i]!;
+    const b = poly[j]!;
+    if (a.y > p.y !== b.y > p.y && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x)
+      inside = !inside;
+  }
+  return inside;
+}
+
+function onBoundary(poly: readonly Point[], p: Point): boolean {
+  for (let i = 0; i < poly.length; i++) {
+    const a = poly[i]!;
+    const b = poly[(i + 1) % poly.length]!;
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const len2 = dx * dx + dy * dy;
+    const t =
+      len2 === 0 ? 0 : Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / len2));
+    if (Math.hypot(a.x + t * dx - p.x, a.y + t * dy - p.y) <= 0.5) return true;
+  }
+  return false;
+}

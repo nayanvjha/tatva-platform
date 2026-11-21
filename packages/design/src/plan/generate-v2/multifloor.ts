@@ -4,7 +4,14 @@ import { analysePlan, projectOnWall } from '../analyse';
 import { DOOR_HEIGHT, DOOR_WIDTH, PARKING_ROOM_ID, parkingCarsOf, PASSAGE_MM } from '../india';
 import { carveRects, porchRect } from './porch';
 import { applyLevelCommand } from '../levels';
-import { createBlankPlan, DEFAULT_LEVEL_ID, levelView, planLength, provenance } from '../model';
+import {
+  createBlankPlan,
+  DEFAULT_LEVEL_ID,
+  EXTERIOR_WALL_MM,
+  levelView,
+  planLength,
+  provenance,
+} from '../model';
 import { buildableEnvelope, resolveSiteRules, SCREENING_NOTE, siteArea } from '../site';
 import { applyStairCommand } from '../stairs';
 import { type CannotFit, cannotFitWords, ruleCapCannotFit } from '../cannot-fit';
@@ -21,7 +28,7 @@ import {
   LEVEL_IDS,
   LEVEL_NAMES,
 } from './floors';
-import { isAxisRect, type Rect } from './geom';
+import { isAxisRect, largestInnerRect, type Rect, rectInside } from './geom';
 import {
   type Candidate,
   type Cell,
@@ -87,6 +94,7 @@ import {
   combinedCap,
   type Frame,
   makeFrame,
+  toLocal,
   toWorld,
   V2_STRATEGIES,
   type StrategyKey,
@@ -1108,7 +1116,7 @@ export function generatePlansMultiFloor(
   // BF-042: every floor uses the same frame, capped at min(coverage x plot, FAR x plot / floors,
   // envelope), so the outer walls still stack (DS-021).
   const allow = site && env ? allowedFootprint(site, null, fps.length) : null;
-  const frame = makeFrame(
+  const made = makeFrame(
     brief,
     site,
     env,
@@ -1122,12 +1130,14 @@ export function generatePlansMultiFloor(
       ...(options.footprintCapMm2 ? { capWithoutSite: true } : {}),
     },
   );
-  if ('error' in frame) return refuse(frame.error, 'Lower the setbacks, or choose a larger plot.');
-  if (!isAxisRect(frame.poly))
-    return refuse(
-      'Homes on two or three floors need a rectangular buildable area for now.',
-      'Enter a rectangle inside the buildable area, or choose one floor.',
-    );
+  if ('error' in made) return refuse(made.error, 'Lower the setbacks, or choose a larger plot.');
+  // EC-014 (D-EC-1402): floors must stack, so a buildable area that is not a rectangle (an L, a
+  // splayed or a cut plot) is built on the largest rectangle inside it, said on every option.
+  const fitted = isAxisRect(made.poly)
+    ? null
+    : rectFrame(made, env ? env.polygon.map((p) => toLocal(made, p)) : null);
+  if (fitted === 'none') return refuse(MF_NO_RECTANGLE, 'Lower the setbacks, or choose one floor.');
+  const frame = fitted ? fitted.frame : made;
   const { spec, tried } = chooseStair(FLOOR_TO_FLOOR_MM);
   if (!spec)
     return refuse(
@@ -1252,5 +1262,65 @@ export function generatePlansMultiFloor(
       'Remove a bedroom from an upper floor, or choose a larger plot.',
       problems,
     );
-  return { ok: true, variants: chosen.map((c) => c.variant), problems, seed };
+  const variants = chosen.map((c) =>
+    fitted
+      ? {
+          ...c.variant,
+          reasons: [...c.variant.reasons, { tone: 'info' as const, text: fitted.note }],
+        }
+      : c.variant,
+  );
+  return { ok: true, variants, problems, seed };
+}
+
+/** EC-014: the smallest rectangle a multi-floor frame may use (as the no-site outer size floor). */
+export const MF_MIN_RECT_MM = 6_000;
+/** EC-014: how the note on every option laid out on an inner rectangle begins. */
+export const MF_RECTANGLE_NOTE_START =
+  "Your plot's buildable area is not a rectangle, so every floor uses the largest rectangle inside it";
+/** EC-014: the refusal when no such rectangle fits inside a non-rectangular buildable area. */
+export const MF_NO_RECTANGLE =
+  'Homes on two or three floors need a rectangle of at least 6 m by 6 m inside the buildable area, and this plot has none.';
+
+/**
+ * EC-014 (D-EC-1402): the frame moved onto the largest rectangle inside a non-rectangular frame
+ * outline, with the note every option carries; `'none'` when no 6 m by 6 m rectangle fits. The
+ * local origin stays at the rectangle's top left (as `makeFrame`'s BF-042 shrink keeps it).
+ */
+export function rectFrame(
+  f: Frame,
+  envelopeLocal: readonly Point[] | null = null,
+): { frame: Frame; note: string } | 'none' {
+  // The outer faces (half an outer wall outside the centre line) must stay inside the envelope: at
+  // a splayed side the centre-line test alone lets a corner's outer face cross the setback line.
+  const h = EXTERIOR_WALL_MM / 2;
+  const r = largestInnerRect(
+    f.poly,
+    MF_MIN_RECT_MM,
+    MF_MIN_RECT_MM,
+    250,
+    envelopeLocal
+      ? (q) => rectInside(envelopeLocal, { x0: q.x0 - h, y0: q.y0 - h, x1: q.x1 + h, y1: q.y1 + h })
+      : undefined,
+  );
+  if (!r) return 'none';
+  const W = r.x1 - r.x0;
+  const D = r.y1 - r.y0;
+  const m = (v: number) => (v / 1000).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+  return {
+    frame: {
+      ...f,
+      poly: [
+        { x: 0, y: 0 },
+        { x: W, y: 0 },
+        { x: W, y: D },
+        { x: 0, y: D },
+      ],
+      W,
+      D,
+      dx: f.dx - r.x0,
+      dy: f.dy - r.y0,
+    },
+    note: `${MF_RECTANGLE_NOTE_START} (about ${m(W + 2 * h)} m by ${m(D + 2 * h)} m outside); the rest of the plot stays open.`,
+  };
 }

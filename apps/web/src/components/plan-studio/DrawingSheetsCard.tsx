@@ -9,8 +9,8 @@ import styles from './studio.module.css';
  * Tatva (J-39), shows the real stage the worker reports (no percentage, no spinner without words),
  * offers the file once it is ready and deletes it from Tatva after the download has started.
  *
- * The card talks to the plans API through `SheetsAccount.client`. The web has no member sign-in
- * yet (DS-008 and DS-010, gated on SD-01), so the editor passes no account and the card says why it
+ * The card talks to the plans API through `SheetsAccount.client`. When the person is signed out,
+ * or the plan is kept only on this device, the editor passes no account and the card says why it
  * cannot be used instead of showing a dead button. Every state is tested with a fake client.
  */
 
@@ -20,8 +20,9 @@ export const SHEETS_POLL_MS = 2_000;
 export const SHEETS_DELETE_AFTER_MS = 10_000;
 
 export const SHEETS_SIGNED_OUT = 'Save this plan to your account to make drawing sheets.';
+/** EC-014 (D-EC-1406): web sign-in exists (DS-008), so the reason no longer says it does not. */
 export const SHEETS_SIGNED_OUT_REASON =
-  'Signing in on the web is not available yet, so plans saved only on this device cannot be sent to Tatva for sheets. Use Quick print for now.';
+  'Sheets are made on Tatva from a plan saved to your account; a plan kept only on this device cannot be sent. Sign in and save the plan to your account, or use Quick print for now.';
 export const SHEETS_OFF = 'Drawing sheets are not switched on yet.';
 export const SHEETS_PLAN_GONE = 'This plan version no longer exists.';
 export const SHEETS_RENDER_FAILED = 'The sheets could not be drawn. Try again, or use Quick print.';
