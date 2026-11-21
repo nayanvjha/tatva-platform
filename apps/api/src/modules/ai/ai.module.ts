@@ -17,6 +17,8 @@ import { AI_REGISTRY, AiIntakeService } from './intake';
 import { AiRunsService } from './runs.service';
 import { RedesignExportsService } from './redesign-exports.service';
 import { RedesignProductsService } from './redesign-products.service';
+import { RedesignSharesController } from './redesign-shares.controller';
+import { RedesignSharesService } from './redesign-shares.service';
 import { RedesignVersionsController } from './redesign-versions.controller';
 import { RedesignVersionsService } from './redesign-versions.service';
 import { RoomRedesignController } from './redesign.controller';
@@ -39,6 +41,7 @@ import { RoomPhotosService } from './rooms.service';
     RoomsController,
     RoomRedesignController,
     RedesignVersionsController,
+    RedesignSharesController,
   ],
   providers: [
     AiGatewayService,
@@ -51,6 +54,7 @@ import { RoomPhotosService } from './rooms.service';
     RedesignProductsService,
     RedesignVersionsService,
     RedesignExportsService,
+    RedesignSharesService,
     DesignBriefService,
     MoodboardService,
     // D-EC-02 (EC-003): the fake adapter is registered in local and test only; on staging and

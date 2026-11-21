@@ -287,6 +287,13 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
   await tx`DELETE FROM boards WHERE owner_user_id = ${userId}`;
   // EC-012 stage 1 = DS-037 (0052): plan room links go first (they would also cascade with either side).
   await tx`DELETE FROM plan_room_links WHERE owner_user_id = ${userId}`;
+  // EC-018 (0065): links and conversation shares the person made, and any approval naming them, go
+  // first (they also cascade with the projects deleted just below).
+  await tx`DELETE FROM redesign_shares WHERE created_by = ${userId}`;
+  await tx`
+    UPDATE design_projects SET approved_redesign_version_id = NULL, approved_by_user_id = NULL,
+                               approved_at = NULL
+     WHERE approved_by_user_id = ${userId}`;
   // AI design slice (26-AI-DESIGN-PLATFORM): the person's room projects go whole, versions cascading.
   await tx`DELETE FROM design_projects WHERE owner_user_id = ${userId}`;
   // DS-063 (D-DS-252): drawing sheet exports the person asked for go (their PDFs are marked deleted
@@ -345,6 +352,10 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
   // made on a plan that is not theirs (none should exist) goes first.
   await tx`DELETE FROM plan_quotes WHERE linked_by_user_id = ${userId}`;
   await tx`DELETE FROM home_plans WHERE owner_user_id = ${userId}`;
+  // EC-018 (0065): checklist steps they wrote go, and a step they ticked keeps its tick with no
+  // person named (steps also cascade with the home projects just below).
+  await tx`DELETE FROM home_project_steps WHERE created_by = ${userId}`;
+  await tx`UPDATE home_project_steps SET done_by = NULL WHERE done_by = ${userId}`;
   // BF-081 / DS-009: then the person's home projects (plans point at them with RESTRICT).
   await tx`DELETE FROM home_projects WHERE owner_user_id = ${userId}`;
   // TB-11 (D-TB-112): the person's professional documents go, drafts and sent ones. A `document` card

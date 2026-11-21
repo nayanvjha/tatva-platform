@@ -186,3 +186,52 @@ export const PRODUCTS = {
   priceLine: 'Price not shown on Tatva yet',
   by: (brand: string) => `by ${brand}`,
 } as const;
+
+/**
+ * EC-018 copy (spec EC-J-04 share, EC-J-07 approve, EC-M-03 send to a professional). A link always
+ * ends; the person who opens it sees only this version, with "Made with AI" kept, and never the
+ * phone number, name or note. Approval is the person's own named action; AI never approves.
+ */
+export const SHARE = {
+  heading: 'Share and approve',
+  open: 'Share this version',
+  title: 'Share this version',
+  lede: 'People you share with see only this version and its "before" photo, marked "Made with AI". They never see your phone number, your name or your note.',
+  linkHeading: 'View-only link',
+  linkHelp: 'Anyone with the link can look. They cannot change anything.',
+  life: 'How long the link works',
+  days30: '30 days',
+  days7: '7 days',
+  makeLink: 'Make a view-only link',
+  making: 'Making the link',
+  shareLink: 'Share the link',
+  linkTitle: (title: string) => `${title}, a room design`,
+  until: (d: string) => `Works until ${d}`,
+  stop: 'Stop sharing',
+  stopped: 'The link no longer works.',
+  noOrigin: 'The link is made, but this build has no website address to share it with.',
+  limit: 'This design has the most links it can have. Stop one to make another.',
+  sendHeading: 'Send to a professional',
+  sendHelp: 'They see this version on the Tatva website. You can stop it at any time.',
+  sendNone: 'You have no open conversations with professionals yet.',
+  note: 'A note for them (optional)',
+  send: 'Send',
+  sending: 'Sending',
+  sent: (name: string) => `Sent to ${name}.`,
+  sentTo: (name: string) => `Shared with ${name}`,
+  sendBlocked: 'Remove phone numbers and links from the note.',
+  sendClosed: 'This conversation cannot take a design now.',
+  approveHeading: 'Your approval',
+  approve: 'Approve this version',
+  approveTitle: 'Approve this version?',
+  approveBody: 'Your name and the date are recorded with it. You can withdraw it later.',
+  approveConfirm: 'Approve',
+  approved: (n: number, d: string) => `Version ${n} has your approval, given on ${d}.`,
+  approvedOther: (n: number) => `Version ${n} has your approval.`,
+  withdraw: 'Withdraw approval',
+  withdrawn: 'Approval withdrawn.',
+  failed: "That didn't work. Try again.",
+  loadFailed: "Couldn't load what is shared. Try again.",
+  retry: 'Try again',
+  done: 'Done',
+} as const;

@@ -67,7 +67,11 @@ export function isNeverIndexed(pathname: string): boolean {
     // EC-017: the supplier area and the member's enquiries are private pages.
     pathname === '/supplier' ||
     pathname.startsWith('/supplier/') ||
-    pathname.startsWith('/products/enquiries')
+    pathname.startsWith('/products/enquiries') ||
+    // EC-018: the general sign-in page, shared room designs and designs sent to a professional.
+    pathname === '/sign-in' ||
+    pathname.startsWith('/shared/') ||
+    pathname.startsWith('/rooms/')
   );
 }
 

@@ -1655,6 +1655,15 @@ export const designProjects = pgTable('design_projects', {
     (): AnyPgColumn => redesignVersions.id,
     { onDelete: 'set null' },
   ),
+  /** EC-018 (0065): the one redesign version a person approved, by name (D-EC-1806); never AI. */
+  approvedRedesignVersionId: uuid('approved_redesign_version_id').references(
+    (): AnyPgColumn => redesignVersions.id,
+    { onDelete: 'set null' },
+  ),
+  approvedByUserId: uuid('approved_by_user_id').references(() => users.id, {
+    onDelete: 'set null',
+  }),
+  approvedAt: tstz('approved_at'),
 });
 
 /** One saved scene graph with the server's validation report (migration 0026). */
@@ -1751,6 +1760,8 @@ export const M34_SUPPLIER_PORTAL_TABLES = [
   'catalogue_supplier_enquiries',
   'catalogue_supplier_enquiry_messages',
 ] as const;
+/** EC-018 (0065): redesign version shares and the home project checklist. */
+export const M35_SHARING_TABLES = ['redesign_shares', 'home_project_steps'] as const;
 /** EC-012 stage 1 = DS-037 (0052): a plan room opened in the room designer. */
 export const M28_PLAN_ROOM_LINK_TABLES = ['plan_room_links'] as const;
 /** 0056 rate cards and vendor quote links (BF-131 / DS-058); declared at the end. */
@@ -1806,6 +1817,7 @@ export const ALL_TABLES = [
   ...M32_REDESIGN_PRODUCT_TABLES,
   ...M33_REDESIGN_EXPORT_TABLES,
   ...M34_SUPPLIER_PORTAL_TABLES,
+  ...M35_SHARING_TABLES,
 ] as const;
 
 // ---------------------------------------------------------------------------------------------
@@ -2642,6 +2654,47 @@ export const redesignVersions = pgTable('redesign_versions', {
   note: text('note'),
   createdAt: tstz('created_at').notNull().defaultNow(),
   noteUpdatedAt: tstz('note_updated_at'),
+});
+
+/** EC-018 (0065): one redesign version shared as an expiring link or into one conversation. */
+export const redesignShares = pgTable('redesign_shares', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  projectId: uuid('project_id')
+    .notNull()
+    .references(() => designProjects.id, { onDelete: 'cascade' }),
+  versionId: uuid('version_id')
+    .notNull()
+    .references(() => redesignVersions.id, { onDelete: 'cascade' }),
+  kind: text('kind').notNull(),
+  tokenHash: text('token_hash'),
+  conversationId: uuid('conversation_id').references(() => conversations.id, {
+    onDelete: 'restrict',
+  }),
+  expiresAt: tstz('expires_at'),
+  createdBy: uuid('created_by')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  revokedAt: tstz('revoked_at'),
+});
+
+/** EC-018 (0065): a step on a homeowner's project checklist (EC-J-06); dates only as typed. */
+export const homeProjectSteps = pgTable('home_project_steps', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  projectId: uuid('project_id')
+    .notNull()
+    .references(() => homeProjects.id, { onDelete: 'cascade' }),
+  position: integer('position').notNull(),
+  title: text('title').notNull(),
+  who: text('who'),
+  dueOn: date('due_on'),
+  doneAt: tstz('done_at'),
+  doneBy: uuid('done_by').references(() => users.id, { onDelete: 'set null' }),
+  createdBy: uuid('created_by')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
 });
 
 // ---------------------------------------------------------------------------------------------

@@ -10,6 +10,7 @@ import {
 } from '@tatva/design';
 import { useEffect, useMemo, useState } from 'react';
 import { memberFetch } from '@/lib/member-api';
+import { signInHref } from '../../sharing/return-path';
 import { ChecksList } from '../ChecksList';
 import { PlanThumb } from '../PlanThumb';
 import { View3D } from '../View3D';
@@ -92,9 +93,18 @@ export function SharedPlanView({ source }: { source: SharedSource }) {
     );
   if (state.kind === 'sign_in')
     return (
-      <p className={styles.notice} role="alert">
-        {V.sign_in}
-      </p>
+      <div className={styles.sharedStopped}>
+        <p className={styles.notice} role="alert">
+          {V.sign_in}
+        </p>
+        {/* EC-018 (003a gap): sign in, then come back to this plan. */}
+        <a
+          className={`${styles.btn} ${styles.btnPrimary}`}
+          href={signInHref(typeof window === 'undefined' ? '/' : window.location.pathname)}
+        >
+          {V.sign_in_button}
+        </a>
+      </div>
     );
   if (state.kind === 'stopped')
     return (

@@ -95,6 +95,7 @@ export const SHARED_VIEW_COPY = {
   received_stopped: 'The homeowner stopped sharing this plan.',
   pack_later: 'Drawings for professionals are not ready yet.',
   sign_in: 'Sign in to Tatva to open this plan.',
+  sign_in_button: 'Sign in',
 } as const;
 
 /** The view-only link a person copies (never shown again once the dialog closes). */

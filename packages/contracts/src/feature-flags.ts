@@ -311,7 +311,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     brief: true,
     built: true,
     backing: [],
-    note: 'Sub-switch for sharing boards into a conversation and room design links.',
+    note: 'Sub-switch for sharing boards into a conversation and room design links. Prompt 018 first stage: a room redesign version as a view-only link that always ends (7 or 30 days) or sent to a professional in a conversation, with the same "private or has expired" words for every failed open; named approval of a version by its owner (never AI). Room redesign sharing also needs ai_redesign.',
   },
   {
     id: 'supplier_onboarding',

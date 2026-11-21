@@ -1365,3 +1365,23 @@ at merge. No existing response shape changes (D-FO-06).
 - Errors `SUPPLIER_NOT_MEMBER` (403), `SUPPLIER_MEMBER_TAKEN`, `SUPPLIER_ENQUIRY_CLOSED`,
   `SUPPLIER_NOT_ENQUIRABLE` (409).
 - `feature-flags.ts`: `supplier_onboarding` is built, requires `catalogue` and `web_sign_in`.
+
+## 0.114.0 (21 November 2026, EC-018 sharing and projects, first stage)
+
+- New `sharing.ts` (TATVA-DOCS/36 Prompt 018; D-EC-1801 to D-EC-1810): `CreateRedesignShare`
+  (`expiry` 7 or 30 days, default 30; links always end), `RedesignShareCreated` (token shown once),
+  `RedesignSharing`, `RedesignApproval`, `ApproveRedesignVersion` (`confirm: true`),
+  `SendRedesignVersion`, `RedesignCardPayload` (stored only; no client draws it yet),
+  `SharedRedesign`, `ReceivedRedesign`, `HomeProjectPeople`, `HomeProjectStep(s)`,
+  `CreateHomeProjectStep`, `UpdateHomeProjectStep`, `SHARE_LINK_GONE_TEXT`, path helpers.
+- Routes: `GET /rooms/projects/{projectId}/sharing`, `POST /rooms/versions/{versionId}/shares`,
+  `DELETE /rooms/versions/{versionId}/shares/{shareId}`, `POST /rooms/versions/{versionId}/approve`,
+  `POST /rooms/projects/{projectId}/approval/withdraw`, `POST /rooms/versions/{versionId}/send`,
+  `GET /rooms/shared/{token}` (no sign-in), `GET /rooms/received/{conversationId}/{shareId}`; all
+  accept the web session. `GET /home-projects/{id}/people`, `GET` and `POST /home-projects/{id}/steps`,
+  `PATCH` and `DELETE /home-projects/{id}/steps/{stepId}` (not in the OpenAPI document, as the other
+  home project routes).
+- Errors `REDESIGN_SHARE_LIMIT_REACHED` (429), `REDESIGN_SEND_TARGET_INVALID` (422).
+- `MessageKind` is unchanged: `redesign` messages reach every client as `text` with the plain line.
+- `feature-flags.ts`: the `sharing` note describes the redesign sharing and approval.
+

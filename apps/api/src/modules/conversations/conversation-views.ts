@@ -255,6 +255,15 @@ function lastMessageOf(row: ConversationRow, me: string): ConversationSummary['l
       created_at: m.created_at,
     };
   }
+  // EC-018 (D-EC-1804): no app draws a room redesign card yet, so every app gets the plain line.
+  if ((m.kind as string) === 'redesign') {
+    return {
+      snippet: m.hidden ? null : (m.body?.slice(0, 100) ?? null),
+      kind: 'text',
+      sender_is_me: m.sender_user_id === me,
+      created_at: m.created_at,
+    };
+  }
   // BF-140 (DS-061): a plan previews its title for an app that draws plans; any other app gets the
   // stored plain line as a text message, as a project card does.
   if (m.kind === 'plan') {
@@ -422,6 +431,11 @@ export function toMessage(row: MessageRow, me: string): Message {
   if (row.kind === 'document') return toDocumentMessage(row, plainMessage(row, me));
   if (row.kind === 'project_event') return toProjectEventMessage(row, plainMessage(row, me));
   if (row.kind === 'plan') return toPlanMessage(row, plainMessage(row, me));
+  // EC-018 (D-EC-1804): a room redesign is the stored plain line with its web link, for every app.
+  if ((row.kind as string) === 'redesign') {
+    const base = plainMessage(row, me);
+    return { ...base, kind: 'text', body: row.hidden ? null : row.body };
+  }
   return plainMessage(row, me);
 }
 
