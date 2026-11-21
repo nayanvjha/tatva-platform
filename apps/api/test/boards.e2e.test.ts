@@ -317,7 +317,9 @@ describe('boards (MB-3)', () => {
     const res = await add(ho.token, b.id, { kind: 'own_photo', file_id: randomUUID() }).expect(422);
     expect(errorOf(res.body).code).toBe('BOARD_ITEM_KIND_UNAVAILABLE');
     // EC-019 (D-EC-1902): products are writable now; an unknown product is not listed.
-    const missing = await add(ho.token, b.id, { kind: 'product', product_id: randomUUID() });
+    const missing = await add(ho.token, b.id, { kind: 'product', product_id: randomUUID() }).expect(
+      404,
+    );
     expect(errorOf(missing.body).code).toBe('BOARD_ITEM_SOURCE_UNAVAILABLE');
   });
 

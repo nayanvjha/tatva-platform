@@ -20,10 +20,10 @@ afterAll(async () => {
 
 /**
  * Keys deliberately left unseeded until a founder decision; the reader treats absence as "no cap"
- * (D-MB8-03, OD-08). `ai.limits` is seeded since seed 028 with the design assistant's cap only
- * (D-TB-68); every other capability still reads as uncapped.
+ * (D-MB8-03, OD-08). None today: `ai.limits` has a row for every capability (seeds 028, 030, 034)
+ * and EC-020 seeded `ai.envelope_paise_month` with the budget's hard cap (seed 052, D-EC-2004).
  */
-const UNSEEDED = new Set(['ai.envelope_paise_month']);
+const UNSEEDED = new Set<string>([]);
 
 describe('settings keys', () => {
   it.each(Object.entries(SETTING))('%s parses as seeded', async (_name, { key, schema }) => {

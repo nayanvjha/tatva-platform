@@ -119,19 +119,20 @@ export class AiIntakeService {
     const promptVersion = await this.gateway.promptVersion('room_analysis');
     const started = Date.now();
     let verdict: z.infer<typeof IntakeVerdict>;
-    let usage = { tokens_in: 0, tokens_out: 0 };
+    let usage = { tokens_in: 0, tokens_out: 0, cost_paise: 0 };
+    const req = {
+      capability: 'room_analysis' as const,
+      model_id: resolved.modelId,
+      prompt_version: promptVersion,
+      system: INTAKE_SYSTEM,
+      user_text: '',
+      images: [image],
+      schema: INTAKE_SCHEMA,
+      max_output_tokens: 200,
+    };
     try {
       const result = await Promise.race([
-        resolved.primary.analyseImage({
-          capability: 'room_analysis',
-          model_id: resolved.modelId,
-          prompt_version: promptVersion,
-          system: INTAKE_SYSTEM,
-          user_text: '',
-          images: [image],
-          schema: INTAKE_SCHEMA,
-          max_output_tokens: 200,
-        }),
+        resolved.primary.analyseImage(req),
         new Promise<never>((_, reject) =>
           setTimeout(
             () => reject(new AiProviderError('timeout', 'intake_timeout')),
@@ -140,7 +141,13 @@ export class AiIntakeService {
         ),
       ]);
       verdict = IntakeVerdict.parse(result.output);
-      usage = { tokens_in: result.usage.tokens_in, tokens_out: result.usage.tokens_out };
+      // EC-020 (D-EC-2005): the check is a real model call once a provider is routed, so its
+      // estimated cost counts toward the monthly envelope like every other run (it was 0).
+      usage = {
+        tokens_in: result.usage.tokens_in,
+        tokens_out: result.usage.tokens_out,
+        cost_paise: resolved.primary.estimate('analyseImage', req).paise,
+      };
     } catch (err) {
       await this.record(
         actor,
@@ -218,7 +225,7 @@ export class AiIntakeService {
     status: 'done' | 'unclear_photo' | 'failed',
     output: Record<string, unknown> | null,
     started: number,
-    usage: { tokens_in: number; tokens_out: number },
+    usage: { tokens_in: number; tokens_out: number; cost_paise: number },
   ): Promise<void> {
     const params = { stage: 'intake' };
     const hash = AiGatewayService.inputHash([file.sha256 ?? ''], params, '');
@@ -229,7 +236,7 @@ export class AiIntakeService {
       VALUES (${actor.userId}, 'room_analysis', ${status}::ai_run_status, ${route.primary}, ${route.model_id},
               ${route.region}, ${promptVersion}, ${hash}, ARRAY[${file.id}]::uuid[], ${JSON.stringify(params)}::jsonb,
               ${JSON.stringify({ stage: 'checking_photo' })}::jsonb, ${consentVersion}, ${dataLeavesIndia(route.region)},
-              ${output ? JSON.stringify(output) : null}::jsonb, ${usage.tokens_in}, ${usage.tokens_out}, 0,
+              ${output ? JSON.stringify(output) : null}::jsonb, ${usage.tokens_in}, ${usage.tokens_out}, ${usage.cost_paise},
               ${Date.now() - started}, ${status === 'failed' ? 'PROVIDER_UNAVAILABLE' : status === 'unclear_photo' ? 'UNCLEAR_PHOTO' : null},
               to_timestamp(${started / 1000}), now())`;
   }

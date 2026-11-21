@@ -77,6 +77,10 @@ import { LICENCE_REVIEW_JOB, runLicenceReview } from './content/licence-review';
 import { LIBRARY_EXPIRY_JOB, runLibraryExpirySweep } from './content/library-expiry';
 import { runLibraryImport, type ProviderRegistry } from './content/library-import';
 import { runCatalogueIngest } from './catalogue/ingest';
+import {
+  CATALOGUE_HELD_SHEET_SWEEP_JOB,
+  runCatalogueHeldSheetSweep,
+} from './catalogue/held-sheet-sweep';
 import { runRemovalPurge } from './content/removal-purge';
 import { REMOVAL_SLA_SWEEP_JOB, runRemovalSlaSweep } from './content/removal-sla';
 import { PORTFOLIO_PURGE_JOB, runPortfolioPurge } from './media/purge-portfolio';
@@ -190,6 +194,8 @@ async function main(): Promise<void> {
     [LEAD_ERASURE_JOB, SCHEDULE.daily],
     // P15: analytics retention (13 months; unlinked guest ids after 30 days).
     [ANALYTICS_RETENTION_JOB, SCHEDULE.daily],
+    // EC-020 (D-EC-2003): supplier sheets held by old failed, cancelled or trial imports.
+    [CATALOGUE_HELD_SHEET_SWEEP_JOB, SCHEDULE.daily],
     // TC-4b J-37: popular Studio search chips and chip pairs (D-TC-66, D-TC-67).
     [STUDIO_SEARCH_POPULAR_JOB, SCHEDULE.daily],
     // TC-4b J-38: measured colour families for the colour facet (D-TC-69), whatever the switch.
@@ -332,6 +338,11 @@ async function main(): Promise<void> {
           data,
         );
         log.info({ job: job.name, ...result }, 'catalogue import run finished');
+        return result;
+      }
+      if (job.name === CATALOGUE_HELD_SHEET_SWEEP_JOB) {
+        const result = await runCatalogueHeldSheetSweep(db.sql);
+        log.info({ job: job.name, ...result }, 'held catalogue sheets cleared');
         return result;
       }
       if (job.name === ANALYTICS_RETENTION_JOB) {

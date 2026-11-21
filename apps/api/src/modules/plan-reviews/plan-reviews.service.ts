@@ -41,6 +41,7 @@ import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
 import { firstNameOf, reviewerEligible, reviewerRecord } from './eligibility';
 import { reviewEntriesFor } from './review-entries';
+import { pgArray } from '../catalogue/sql-array';
 
 const iso = (v: string | Date) => new Date(v).toISOString().replace(/\.\d{3}Z$/, '.000Z');
 const isoOrNull = (v: string | Date | null) => (v === null ? null : iso(v));
@@ -325,7 +326,7 @@ export class PlanReviewsService {
                                       registration_no_snapshot, registration_checked_at, geometry_fingerprint,
                                       request_expires_at)
             VALUES (${planId}, ${body.version}, ${me}, ${pro.user_id}, ${pro.professional_id},
-                    ${sql.raw(`ARRAY[${body.scope.map((x) => `'${x}'`).join(',')}]::text[]`)},
+                    ${pgArray(body.scope, 'text')},
                     ${body.note ?? null}, ${pro.display_name.slice(0, 120)},
                     ${checked ? 'coa' : null}, ${checked ? pro.coa_registration_no : null},
                     ${checked ? pro.coa_checked_at : null}, ${geometryFingerprint(scene)},

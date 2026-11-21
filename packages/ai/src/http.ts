@@ -81,6 +81,8 @@ export async function safeFetch(
   } catch (err) {
     clearTimeout(timer);
     if (controller.signal.aborted) throw new AiProviderError('timeout', 'provider_timeout');
+    // A network call that refuses on its own (EC-020 pinned fetch: a private address) keeps its kind.
+    if (err instanceof AiProviderError) throw err;
     throw new AiProviderError('unavailable', err instanceof Error ? err.name : 'network');
   }
   try {

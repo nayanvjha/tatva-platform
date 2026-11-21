@@ -182,7 +182,8 @@ describe('seeds', () => {
     // DS-054) and `features.plan_site_visit`, `features.plan_execution_approval`,
     // `plan_site_visit.eligibility`, `limits.plan_site_visit` (seed 050, DS-055).
     // BF-151 adds `features.plan_app_viewer` (seed 051).
-    expect(settingsCount?.n).toBe(102);
+    // EC-020 adds `ai.envelope_paise_month` (seed 052, D-EC-2004).
+    expect(settingsCount?.n).toBe(103);
     expect(noticeCount?.n).toBe(3);
     const [categories] = await temp.sql<{ active: number; total: number }[]>`
       SELECT count(*) FILTER (WHERE status = 'active')::int AS active, count(*)::int AS total FROM categories`;
