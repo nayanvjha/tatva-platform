@@ -1136,9 +1136,11 @@ describe('plan-2 (DS-006)', () => {
     // too_narrow: under 2 m between the side setbacks.
     const narrow = pick('impossible-too-narrow-12ft');
     await expectCause({ brief: narrow.brief, site: narrow.site, engine: 'v2' }, 'too_narrow');
-    // shape_unsupported: two floors on an L-shaped plot.
+    // Two floors on an L-shaped plot: since EC-014 (D-EC-1401) the engine lays the home out on the
+    // largest rectangle inside the buildable area, so this case now refuses with the real reason
+    // (the rectangle is too small for the rooms) instead of "this plot shape is not supported".
     const l = pick('irregular-l-g1');
-    await expectCause({ brief: l.brief, site: l.site }, 'shape_unsupported');
+    await expectCause({ brief: l.brief, site: l.site }, 'too_small');
     // stair_no_space: three floors where the stair hall does not fit beside the rooms.
     const stair = pick('floors-30x50-g2-east');
     await expectCause({ brief: stair.brief, site: stair.site }, 'stair_no_space');
