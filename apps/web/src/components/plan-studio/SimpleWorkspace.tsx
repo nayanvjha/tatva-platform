@@ -279,7 +279,6 @@ export function SimpleWorkspace({
   useEffect(() => {
     if (!estimateOpen) return;
     let live = true;
-    setQuotes({ state: 'loading' });
     void readPlanQuotes(planId)
       .catch(() => ({ state: 'error' }) as const)
       .then((q) => {
@@ -808,7 +807,10 @@ export function SimpleWorkspace({
       </Modal>
       <Modal
         open={estimateOpen}
-        onClose={() => setEstimateOpen(false)}
+        onClose={() => {
+          setEstimateOpen(false);
+          setQuotes({ state: 'loading' });
+        }}
         title={ESTIMATE_COPY.title}
         wide
         sheet
@@ -821,7 +823,10 @@ export function SimpleWorkspace({
             phone={phone}
             onBudget={chooseBudget}
             quotes={quotes}
-            onQuotesRetry={() => setQuotesTry((n) => n + 1)}
+            onQuotesRetry={() => {
+              setQuotes({ state: 'loading' });
+              setQuotesTry((n) => n + 1);
+            }}
             onSmaller={() => {
               // BF-051's regenerate, more affordable: a smaller built-up area, a simpler shape.
               setEstimateOpen(false);
