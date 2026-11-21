@@ -2669,6 +2669,15 @@ export const catalogueProducts = pgTable('catalogue_products', {
   mergedIntoId: uuid('merged_into_id').references((): AnyPgColumn => catalogueProducts.id, {
     onDelete: 'set null',
   }),
+  // EC-006 (0061): search tags from the fixed lists (D-EC-0603).
+  materials: text('materials')
+    .array()
+    .notNull()
+    .default(sql`'{}'`),
+  colours: text('colours')
+    .array()
+    .notNull()
+    .default(sql`'{}'`),
   createdAt: tstz('created_at').notNull().defaultNow(),
   updatedAt: tstz('updated_at').notNull().defaultNow(),
 });

@@ -6,6 +6,7 @@ import {
   CataloguePriceType,
   SizeProvenance,
 } from './catalogue';
+import { CatalogueColour, CatalogueMaterial } from './catalogue-browse';
 import { FrontAccess } from './design';
 import { z } from './zod';
 
@@ -330,6 +331,9 @@ export const CreateCatalogueProduct = z
     name: z.string().trim().min(2).max(120),
     category: CatalogueCategory,
     styles: z.array(slug).max(20).optional(),
+    /** EC-006 (0.108.0, D-EC-0603): search tags from the fixed lists. */
+    materials: z.array(CatalogueMaterial).max(12).optional(),
+    colours: z.array(CatalogueColour).max(12).optional(),
     description: note(2000).optional(),
     variants: z.array(CatalogueVariantInput).min(1).max(40),
   })
@@ -347,6 +351,8 @@ export const CorrectCatalogueProduct = z
     name: z.string().trim().min(2).max(120).optional(),
     category: CatalogueCategory.optional(),
     styles: z.array(slug).max(20).optional(),
+    materials: z.array(CatalogueMaterial).max(12).optional(),
+    colours: z.array(CatalogueColour).max(12).optional(),
     description: note(2000).nullable().optional(),
     source_id: z.uuid().optional(),
     supplier_id: z.uuid().nullable().optional(),
@@ -492,6 +498,9 @@ export const AdminCatalogueProductDetail = z
   .object({
     ...AdminCatalogueProduct.shape,
     description: z.string().nullable(),
+    /** EC-006 (0.108.0): the search tags. */
+    materials: z.array(CatalogueMaterial).max(12),
+    colours: z.array(CatalogueColour).max(12),
     review_note: z.string().nullable(),
     reviewed_at: isoInstant.nullable(),
     merged_into_id: z.uuid().nullable(),

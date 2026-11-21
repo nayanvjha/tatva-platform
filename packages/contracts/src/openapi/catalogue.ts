@@ -53,6 +53,12 @@ import {
   StartCatalogueFeedIngest,
   StartCatalogueSheetIngest,
 } from '../catalogue-ingest';
+import {
+  CatalogueBrowseQuery,
+  CatalogueBrowseResult,
+  CatalogueCategoryList,
+  CatalogueItemPage,
+} from '../catalogue-browse';
 import { z } from '../zod';
 
 interface Helpers {
@@ -120,6 +126,42 @@ export function registerCatalogue(registry: OpenAPIRegistry, { error, requestIdH
     security: [],
     request: { params: id },
     responses: { 200: ok('The product', detail), ...memberCommon },
+  });
+  // EC-006 (0.108.0): homeowner browse and search. Approved, permitted products only; no price.
+  const categoryList = registry.register('CatalogueCategoryList', CatalogueCategoryList);
+  const browseResult = registry.register('CatalogueBrowseResult', CatalogueBrowseResult);
+  const itemPage = registry.register('CatalogueItemPage', CatalogueItemPage);
+  registry.registerPath({
+    method: 'get',
+    path: '/catalogue/categories',
+    operationId: 'listCatalogueCategories',
+    summary:
+      'Categories with counts; whether text and photo search are set up; never a price (EC-006)',
+    tags: ['Catalogue'],
+    security: [],
+    responses: { 200: ok('The categories', categoryList), ...memberCommon },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/catalogue/browse',
+    operationId: 'browseCatalogue',
+    summary:
+      'Browse and search listed products with filters, sort and facets; `q` needs product_search; never a price (EC-006)',
+    tags: ['Catalogue'],
+    security: [],
+    request: { query: CatalogueBrowseQuery },
+    responses: { 200: ok('A page of product cards', browseResult), ...memberCommon },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/catalogue/items/{id}',
+    operationId: 'getCatalogueItem',
+    summary:
+      'One listed product: gallery with credits, sizes, availability, public supplier fields, similar and related rails; never a price (EC-006)',
+    tags: ['Catalogue'],
+    security: [],
+    request: { params: id },
+    responses: { 200: ok('The product page', itemPage), ...memberCommon },
   });
   registry.registerPath({
     method: 'get',

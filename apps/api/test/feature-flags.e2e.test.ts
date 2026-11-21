@@ -88,10 +88,9 @@ describe('GET /app/features (EC-003)', () => {
     expect(f.room_upload?.state).toBe('on');
     expect(f.photo_analysis).toEqual({ state: 'on', missing: [] });
     // Not built stays off whatever an override says.
-    await overrides({ product_matching: true, product_search: true });
+    await overrides({ product_matching: true });
     const g = await features();
     expect(g.product_matching?.state).toBe('off');
-    expect(g.product_search?.state).toBe('off');
   });
 });
 
@@ -190,8 +189,11 @@ describe('GET /admin/features (EC-A-01, EC-A-10)', () => {
     const room = status.flags.find((f) => f.id === 'photo_analysis')!;
     expect(room.defaults).toEqual({ local: true, staging: true, production: false });
     expect(room.backing).toEqual(['ai.capabilities#room_analysis']);
+    const matching = status.flags.find((f) => f.id === 'product_matching')!;
+    expect(matching).toMatchObject({ built: false, here: { state: 'off', source: 'not_built' } });
+    // EC-006: product search is built and follows the catalogue.
     const search = status.flags.find((f) => f.id === 'product_search')!;
-    expect(search).toMatchObject({ built: false, here: { state: 'off', source: 'not_built' } });
+    expect(search).toMatchObject({ built: true, requires: ['catalogue'] });
     // EC-004: the catalogue is built on the BF-092 switch; 003a: web sign-in keeps its stored switch.
     const catalogue = status.flags.find((f) => f.id === 'catalogue')!;
     expect(catalogue).toMatchObject({ built: true, backing: ['features.plan_catalogue#enabled'] });

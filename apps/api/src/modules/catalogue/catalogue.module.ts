@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { CatalogueAdminController } from './catalogue-admin.controller';
+import { CatalogueBrowseService } from './catalogue-browse.service';
 import { CatalogueReviewService } from './catalogue-review.service';
 import { CatalogueSupplyController } from './catalogue-supply.controller';
 import { CatalogueSupplyService } from './catalogue-supply.service';
@@ -29,6 +30,7 @@ import { CatalogueService } from './catalogue.service';
     CatalogueSupplyService,
     CatalogueReviewService,
     CatalogueIngestService,
+    CatalogueBrowseService,
   ],
   exports: [CatalogueService],
 })

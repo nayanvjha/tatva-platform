@@ -36668,6 +36668,1494 @@
         ],
         "additionalProperties": false
       },
+      "CatalogueCategoryList": {
+        "type": "object",
+        "properties": {
+          "categories": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "category": {
+                  "type": "string",
+                  "enum": [
+                    "bed",
+                    "wardrobe",
+                    "side_table",
+                    "desk",
+                    "chair",
+                    "dresser",
+                    "bench",
+                    "sofa",
+                    "coffee_table",
+                    "tv_unit",
+                    "rug",
+                    "other",
+                    "cot",
+                    "bookshelf",
+                    "console_table",
+                    "dining_set",
+                    "cabinet",
+                    "kitchen_base",
+                    "appliance",
+                    "pooja_unit",
+                    "shoe_rack",
+                    "dining_table",
+                    "dining_chair",
+                    "kitchen_wall",
+                    "vanity"
+                  ]
+                },
+                "label": {
+                  "type": "string"
+                },
+                "count": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "category",
+                "label",
+                "count"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 40
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "text_search": {
+            "type": "boolean"
+          },
+          "visual_search": {
+            "type": "string",
+            "enum": [
+              "not_set_up",
+              "on"
+            ]
+          },
+          "price_display": {
+            "type": "string",
+            "enum": [
+              "not_shown"
+            ]
+          }
+        },
+        "required": [
+          "categories",
+          "total",
+          "text_search",
+          "visual_search",
+          "price_display"
+        ],
+        "additionalProperties": false
+      },
+      "CatalogueBrowseResult": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "brand": {
+                  "type": "string"
+                },
+                "brand_slug": {
+                  "type": "string",
+                  "minLength": 2,
+                  "maxLength": 60,
+                  "pattern": "^[a-z0-9][a-z0-9-]*$"
+                },
+                "category": {
+                  "type": "string",
+                  "enum": [
+                    "bed",
+                    "wardrobe",
+                    "side_table",
+                    "desk",
+                    "chair",
+                    "dresser",
+                    "bench",
+                    "sofa",
+                    "coffee_table",
+                    "tv_unit",
+                    "rug",
+                    "other",
+                    "cot",
+                    "bookshelf",
+                    "console_table",
+                    "dining_set",
+                    "cabinet",
+                    "kitchen_base",
+                    "appliance",
+                    "pooja_unit",
+                    "shoe_rack",
+                    "dining_table",
+                    "dining_chair",
+                    "kitchen_wall",
+                    "vanity"
+                  ]
+                },
+                "styles": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "maxItems": 20
+                },
+                "materials": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "solid_wood",
+                      "engineered_wood",
+                      "plywood",
+                      "mdf",
+                      "laminate",
+                      "veneer",
+                      "cane_rattan",
+                      "bamboo",
+                      "metal",
+                      "glass",
+                      "marble",
+                      "stone",
+                      "ceramic",
+                      "fabric",
+                      "leather",
+                      "faux_leather",
+                      "jute",
+                      "cotton",
+                      "wool",
+                      "plastic"
+                    ]
+                  },
+                  "maxItems": 12
+                },
+                "colours": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "white",
+                      "off_white",
+                      "cream",
+                      "beige",
+                      "grey",
+                      "black",
+                      "brown",
+                      "natural_wood",
+                      "walnut",
+                      "teak",
+                      "red",
+                      "orange",
+                      "yellow",
+                      "green",
+                      "olive",
+                      "blue",
+                      "navy",
+                      "pink",
+                      "gold",
+                      "silver",
+                      "multicolour"
+                    ]
+                  },
+                  "maxItems": 12
+                },
+                "cover": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "image": {
+                      "type": "object",
+                      "properties": {
+                        "file_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "url": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "width": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "exclusiveMinimum": 0
+                        },
+                        "height": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "exclusiveMinimum": 0
+                        },
+                        "alt": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "file_id",
+                        "url",
+                        "width",
+                        "height",
+                        "alt"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "credit": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "maxLength": 300
+                    }
+                  },
+                  "required": [
+                    "image",
+                    "credit"
+                  ],
+                  "additionalProperties": false
+                },
+                "data_state": {
+                  "type": "string",
+                  "enum": [
+                    "verified",
+                    "indicative",
+                    "unverified",
+                    "unavailable",
+                    "discontinued"
+                  ]
+                },
+                "size": {
+                  "type": "object",
+                  "properties": {
+                    "min_width_mm": {
+                      "type": "integer"
+                    },
+                    "max_width_mm": {
+                      "type": "integer"
+                    },
+                    "min_depth_mm": {
+                      "type": "integer"
+                    },
+                    "max_depth_mm": {
+                      "type": "integer"
+                    },
+                    "min_height_mm": {
+                      "type": "integer"
+                    },
+                    "max_height_mm": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "min_width_mm",
+                    "max_width_mm",
+                    "min_depth_mm",
+                    "max_depth_mm",
+                    "min_height_mm",
+                    "max_height_mm"
+                  ],
+                  "additionalProperties": false
+                },
+                "size_count": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "brand",
+                "brand_slug",
+                "category",
+                "styles",
+                "materials",
+                "colours",
+                "cover",
+                "data_state",
+                "size",
+                "size_count"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 24
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "sort": {
+            "type": "string",
+            "enum": [
+              "relevance",
+              "name",
+              "newest",
+              "width"
+            ]
+          },
+          "facets": {
+            "type": "object",
+            "properties": {
+              "brands": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "value": {
+                      "type": "string"
+                    },
+                    "label": {
+                      "type": "string"
+                    },
+                    "count": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "value",
+                    "label",
+                    "count"
+                  ],
+                  "additionalProperties": false
+                },
+                "maxItems": 100
+              },
+              "materials": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "value": {
+                      "type": "string"
+                    },
+                    "label": {
+                      "type": "string"
+                    },
+                    "count": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "value",
+                    "label",
+                    "count"
+                  ],
+                  "additionalProperties": false
+                },
+                "maxItems": 30
+              },
+              "colours": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "value": {
+                      "type": "string"
+                    },
+                    "label": {
+                      "type": "string"
+                    },
+                    "count": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "value",
+                    "label",
+                    "count"
+                  ],
+                  "additionalProperties": false
+                },
+                "maxItems": 30
+              },
+              "styles": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "value": {
+                      "type": "string"
+                    },
+                    "label": {
+                      "type": "string"
+                    },
+                    "count": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "value",
+                    "label",
+                    "count"
+                  ],
+                  "additionalProperties": false
+                },
+                "maxItems": 50
+              },
+              "categories": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "value": {
+                      "type": "string"
+                    },
+                    "label": {
+                      "type": "string"
+                    },
+                    "count": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "value",
+                    "label",
+                    "count"
+                  ],
+                  "additionalProperties": false
+                },
+                "maxItems": 40
+              }
+            },
+            "required": [
+              "brands",
+              "materials",
+              "colours",
+              "styles",
+              "categories"
+            ],
+            "additionalProperties": false
+          },
+          "price_display": {
+            "type": "string",
+            "enum": [
+              "not_shown"
+            ]
+          }
+        },
+        "required": [
+          "data",
+          "page",
+          "total",
+          "sort",
+          "facets",
+          "price_display"
+        ],
+        "additionalProperties": false
+      },
+      "CatalogueItemPage": {
+        "type": "object",
+        "properties": {
+          "card": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": "string"
+              },
+              "brand": {
+                "type": "string"
+              },
+              "brand_slug": {
+                "type": "string",
+                "minLength": 2,
+                "maxLength": 60,
+                "pattern": "^[a-z0-9][a-z0-9-]*$"
+              },
+              "category": {
+                "type": "string",
+                "enum": [
+                  "bed",
+                  "wardrobe",
+                  "side_table",
+                  "desk",
+                  "chair",
+                  "dresser",
+                  "bench",
+                  "sofa",
+                  "coffee_table",
+                  "tv_unit",
+                  "rug",
+                  "other",
+                  "cot",
+                  "bookshelf",
+                  "console_table",
+                  "dining_set",
+                  "cabinet",
+                  "kitchen_base",
+                  "appliance",
+                  "pooja_unit",
+                  "shoe_rack",
+                  "dining_table",
+                  "dining_chair",
+                  "kitchen_wall",
+                  "vanity"
+                ]
+              },
+              "styles": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 20
+              },
+              "materials": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "solid_wood",
+                    "engineered_wood",
+                    "plywood",
+                    "mdf",
+                    "laminate",
+                    "veneer",
+                    "cane_rattan",
+                    "bamboo",
+                    "metal",
+                    "glass",
+                    "marble",
+                    "stone",
+                    "ceramic",
+                    "fabric",
+                    "leather",
+                    "faux_leather",
+                    "jute",
+                    "cotton",
+                    "wool",
+                    "plastic"
+                  ]
+                },
+                "maxItems": 12
+              },
+              "colours": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "white",
+                    "off_white",
+                    "cream",
+                    "beige",
+                    "grey",
+                    "black",
+                    "brown",
+                    "natural_wood",
+                    "walnut",
+                    "teak",
+                    "red",
+                    "orange",
+                    "yellow",
+                    "green",
+                    "olive",
+                    "blue",
+                    "navy",
+                    "pink",
+                    "gold",
+                    "silver",
+                    "multicolour"
+                  ]
+                },
+                "maxItems": 12
+              },
+              "cover": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "image": {
+                    "type": "object",
+                    "properties": {
+                      "file_id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "url": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "width": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "exclusiveMinimum": 0
+                      },
+                      "height": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "exclusiveMinimum": 0
+                      },
+                      "alt": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "file_id",
+                      "url",
+                      "width",
+                      "height",
+                      "alt"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "credit": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 300
+                  }
+                },
+                "required": [
+                  "image",
+                  "credit"
+                ],
+                "additionalProperties": false
+              },
+              "data_state": {
+                "type": "string",
+                "enum": [
+                  "verified",
+                  "indicative",
+                  "unverified",
+                  "unavailable",
+                  "discontinued"
+                ]
+              },
+              "size": {
+                "type": "object",
+                "properties": {
+                  "min_width_mm": {
+                    "type": "integer"
+                  },
+                  "max_width_mm": {
+                    "type": "integer"
+                  },
+                  "min_depth_mm": {
+                    "type": "integer"
+                  },
+                  "max_depth_mm": {
+                    "type": "integer"
+                  },
+                  "min_height_mm": {
+                    "type": "integer"
+                  },
+                  "max_height_mm": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "min_width_mm",
+                  "max_width_mm",
+                  "min_depth_mm",
+                  "max_depth_mm",
+                  "min_height_mm",
+                  "max_height_mm"
+                ],
+                "additionalProperties": false
+              },
+              "size_count": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "brand",
+              "brand_slug",
+              "category",
+              "styles",
+              "materials",
+              "colours",
+              "cover",
+              "data_state",
+              "size",
+              "size_count"
+            ],
+            "additionalProperties": false
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 2000
+          },
+          "gallery": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "image": {
+                  "type": "object",
+                  "properties": {
+                    "file_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "url": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "width": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "exclusiveMinimum": 0
+                    },
+                    "height": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "exclusiveMinimum": 0
+                    },
+                    "alt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "file_id",
+                    "url",
+                    "width",
+                    "height",
+                    "alt"
+                  ],
+                  "additionalProperties": false
+                },
+                "credit": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 300
+                }
+              },
+              "required": [
+                "image",
+                "credit"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 20
+          },
+          "variants": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "code": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 60
+                },
+                "label": {
+                  "type": "string"
+                },
+                "width_mm": {
+                  "type": "integer",
+                  "minimum": 10,
+                  "maximum": 20000
+                },
+                "depth_mm": {
+                  "type": "integer",
+                  "minimum": 10,
+                  "maximum": 20000
+                },
+                "height_mm": {
+                  "type": "integer",
+                  "minimum": 10,
+                  "maximum": 20000
+                },
+                "front_access": {
+                  "type": "string",
+                  "enum": [
+                    "none",
+                    "hinged_doors",
+                    "sliding_doors",
+                    "drawers",
+                    "seat"
+                  ]
+                },
+                "size_provenance": {
+                  "type": "string",
+                  "enum": [
+                    "demo_template",
+                    "manufacturer_confirmed",
+                    "supplier_stated"
+                  ]
+                },
+                "legacy_library_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 60
+                },
+                "finishes": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "slug": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 60
+                      },
+                      "label": {
+                        "type": "string"
+                      },
+                      "swatch_hex": {
+                        "type": "string",
+                        "pattern": "^#[0-9A-F]{6}$"
+                      },
+                      "is_default": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "slug",
+                      "label",
+                      "swatch_hex",
+                      "is_default"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "maxItems": 40
+                }
+              },
+              "required": [
+                "id",
+                "code",
+                "label",
+                "width_mm",
+                "depth_mm",
+                "height_mm",
+                "front_access",
+                "size_provenance",
+                "legacy_library_id",
+                "finishes"
+              ],
+              "additionalProperties": false
+            },
+            "minItems": 1,
+            "maxItems": 40
+          },
+          "availability": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "variant_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "city": {
+                  "type": "string",
+                  "minLength": 2,
+                  "maxLength": 60,
+                  "pattern": "^[a-z0-9][a-z0-9-]*$"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "available",
+                    "made_to_order",
+                    "not_available"
+                  ]
+                },
+                "as_of": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "source": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                }
+              },
+              "required": [
+                "variant_id",
+                "city",
+                "status",
+                "as_of",
+                "source"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 400
+          },
+          "supplier": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "city": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 2,
+                "maxLength": 60,
+                "pattern": "^[a-z0-9][a-z0-9-]*$"
+              },
+              "verified_on": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date"
+              }
+            },
+            "required": [
+              "name",
+              "city",
+              "verified_on"
+            ],
+            "additionalProperties": false
+          },
+          "similar": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "brand": {
+                  "type": "string"
+                },
+                "brand_slug": {
+                  "type": "string",
+                  "minLength": 2,
+                  "maxLength": 60,
+                  "pattern": "^[a-z0-9][a-z0-9-]*$"
+                },
+                "category": {
+                  "type": "string",
+                  "enum": [
+                    "bed",
+                    "wardrobe",
+                    "side_table",
+                    "desk",
+                    "chair",
+                    "dresser",
+                    "bench",
+                    "sofa",
+                    "coffee_table",
+                    "tv_unit",
+                    "rug",
+                    "other",
+                    "cot",
+                    "bookshelf",
+                    "console_table",
+                    "dining_set",
+                    "cabinet",
+                    "kitchen_base",
+                    "appliance",
+                    "pooja_unit",
+                    "shoe_rack",
+                    "dining_table",
+                    "dining_chair",
+                    "kitchen_wall",
+                    "vanity"
+                  ]
+                },
+                "styles": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "maxItems": 20
+                },
+                "materials": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "solid_wood",
+                      "engineered_wood",
+                      "plywood",
+                      "mdf",
+                      "laminate",
+                      "veneer",
+                      "cane_rattan",
+                      "bamboo",
+                      "metal",
+                      "glass",
+                      "marble",
+                      "stone",
+                      "ceramic",
+                      "fabric",
+                      "leather",
+                      "faux_leather",
+                      "jute",
+                      "cotton",
+                      "wool",
+                      "plastic"
+                    ]
+                  },
+                  "maxItems": 12
+                },
+                "colours": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "white",
+                      "off_white",
+                      "cream",
+                      "beige",
+                      "grey",
+                      "black",
+                      "brown",
+                      "natural_wood",
+                      "walnut",
+                      "teak",
+                      "red",
+                      "orange",
+                      "yellow",
+                      "green",
+                      "olive",
+                      "blue",
+                      "navy",
+                      "pink",
+                      "gold",
+                      "silver",
+                      "multicolour"
+                    ]
+                  },
+                  "maxItems": 12
+                },
+                "cover": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "image": {
+                      "type": "object",
+                      "properties": {
+                        "file_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "url": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "width": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "exclusiveMinimum": 0
+                        },
+                        "height": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "exclusiveMinimum": 0
+                        },
+                        "alt": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "file_id",
+                        "url",
+                        "width",
+                        "height",
+                        "alt"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "credit": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "maxLength": 300
+                    }
+                  },
+                  "required": [
+                    "image",
+                    "credit"
+                  ],
+                  "additionalProperties": false
+                },
+                "data_state": {
+                  "type": "string",
+                  "enum": [
+                    "verified",
+                    "indicative",
+                    "unverified",
+                    "unavailable",
+                    "discontinued"
+                  ]
+                },
+                "size": {
+                  "type": "object",
+                  "properties": {
+                    "min_width_mm": {
+                      "type": "integer"
+                    },
+                    "max_width_mm": {
+                      "type": "integer"
+                    },
+                    "min_depth_mm": {
+                      "type": "integer"
+                    },
+                    "max_depth_mm": {
+                      "type": "integer"
+                    },
+                    "min_height_mm": {
+                      "type": "integer"
+                    },
+                    "max_height_mm": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "min_width_mm",
+                    "max_width_mm",
+                    "min_depth_mm",
+                    "max_depth_mm",
+                    "min_height_mm",
+                    "max_height_mm"
+                  ],
+                  "additionalProperties": false
+                },
+                "size_count": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "brand",
+                "brand_slug",
+                "category",
+                "styles",
+                "materials",
+                "colours",
+                "cover",
+                "data_state",
+                "size",
+                "size_count"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 8
+          },
+          "related": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "brand": {
+                  "type": "string"
+                },
+                "brand_slug": {
+                  "type": "string",
+                  "minLength": 2,
+                  "maxLength": 60,
+                  "pattern": "^[a-z0-9][a-z0-9-]*$"
+                },
+                "category": {
+                  "type": "string",
+                  "enum": [
+                    "bed",
+                    "wardrobe",
+                    "side_table",
+                    "desk",
+                    "chair",
+                    "dresser",
+                    "bench",
+                    "sofa",
+                    "coffee_table",
+                    "tv_unit",
+                    "rug",
+                    "other",
+                    "cot",
+                    "bookshelf",
+                    "console_table",
+                    "dining_set",
+                    "cabinet",
+                    "kitchen_base",
+                    "appliance",
+                    "pooja_unit",
+                    "shoe_rack",
+                    "dining_table",
+                    "dining_chair",
+                    "kitchen_wall",
+                    "vanity"
+                  ]
+                },
+                "styles": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "maxItems": 20
+                },
+                "materials": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "solid_wood",
+                      "engineered_wood",
+                      "plywood",
+                      "mdf",
+                      "laminate",
+                      "veneer",
+                      "cane_rattan",
+                      "bamboo",
+                      "metal",
+                      "glass",
+                      "marble",
+                      "stone",
+                      "ceramic",
+                      "fabric",
+                      "leather",
+                      "faux_leather",
+                      "jute",
+                      "cotton",
+                      "wool",
+                      "plastic"
+                    ]
+                  },
+                  "maxItems": 12
+                },
+                "colours": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "white",
+                      "off_white",
+                      "cream",
+                      "beige",
+                      "grey",
+                      "black",
+                      "brown",
+                      "natural_wood",
+                      "walnut",
+                      "teak",
+                      "red",
+                      "orange",
+                      "yellow",
+                      "green",
+                      "olive",
+                      "blue",
+                      "navy",
+                      "pink",
+                      "gold",
+                      "silver",
+                      "multicolour"
+                    ]
+                  },
+                  "maxItems": 12
+                },
+                "cover": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "image": {
+                      "type": "object",
+                      "properties": {
+                        "file_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "url": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "width": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "exclusiveMinimum": 0
+                        },
+                        "height": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "exclusiveMinimum": 0
+                        },
+                        "alt": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "file_id",
+                        "url",
+                        "width",
+                        "height",
+                        "alt"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "credit": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "maxLength": 300
+                    }
+                  },
+                  "required": [
+                    "image",
+                    "credit"
+                  ],
+                  "additionalProperties": false
+                },
+                "data_state": {
+                  "type": "string",
+                  "enum": [
+                    "verified",
+                    "indicative",
+                    "unverified",
+                    "unavailable",
+                    "discontinued"
+                  ]
+                },
+                "size": {
+                  "type": "object",
+                  "properties": {
+                    "min_width_mm": {
+                      "type": "integer"
+                    },
+                    "max_width_mm": {
+                      "type": "integer"
+                    },
+                    "min_depth_mm": {
+                      "type": "integer"
+                    },
+                    "max_depth_mm": {
+                      "type": "integer"
+                    },
+                    "min_height_mm": {
+                      "type": "integer"
+                    },
+                    "max_height_mm": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "min_width_mm",
+                    "max_width_mm",
+                    "min_depth_mm",
+                    "max_depth_mm",
+                    "min_height_mm",
+                    "max_height_mm"
+                  ],
+                  "additionalProperties": false
+                },
+                "size_count": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "brand",
+                "brand_slug",
+                "category",
+                "styles",
+                "materials",
+                "colours",
+                "cover",
+                "data_state",
+                "size",
+                "size_count"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 8
+          },
+          "price_display": {
+            "type": "string",
+            "enum": [
+              "not_shown"
+            ]
+          }
+        },
+        "required": [
+          "card",
+          "description",
+          "gallery",
+          "variants",
+          "availability",
+          "supplier",
+          "similar",
+          "related",
+          "price_display"
+        ],
+        "additionalProperties": false
+      },
       "AdminCatalogueMaker": {
         "type": "object",
         "properties": {
@@ -37779,6 +39267,65 @@
               "null"
             ]
           },
+          "materials": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "solid_wood",
+                "engineered_wood",
+                "plywood",
+                "mdf",
+                "laminate",
+                "veneer",
+                "cane_rattan",
+                "bamboo",
+                "metal",
+                "glass",
+                "marble",
+                "stone",
+                "ceramic",
+                "fabric",
+                "leather",
+                "faux_leather",
+                "jute",
+                "cotton",
+                "wool",
+                "plastic"
+              ]
+            },
+            "maxItems": 12
+          },
+          "colours": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "white",
+                "off_white",
+                "cream",
+                "beige",
+                "grey",
+                "black",
+                "brown",
+                "natural_wood",
+                "walnut",
+                "teak",
+                "red",
+                "orange",
+                "yellow",
+                "green",
+                "olive",
+                "blue",
+                "navy",
+                "pink",
+                "gold",
+                "silver",
+                "multicolour"
+              ]
+            },
+            "maxItems": 12
+          },
           "review_note": {
             "type": [
               "string",
@@ -38122,6 +39669,8 @@
           "source",
           "image_count",
           "description",
+          "materials",
+          "colours",
           "review_note",
           "reviewed_at",
           "merged_into_id",
@@ -74459,6 +76008,486 @@
         }
       }
     },
+    "/catalogue/categories": {
+      "get": {
+        "operationId": "listCatalogueCategories",
+        "summary": "Categories with counts; whether text and photo search are set up; never a price (EC-006)",
+        "tags": [
+          "Catalogue"
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "The categories",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogueCategoryList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (the catalogue is off, or no such listed product)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/catalogue/browse": {
+      "get": {
+        "operationId": "browseCatalogue",
+        "summary": "Browse and search listed products with filters, sort and facets; `q` needs product_search; never a price (EC-006)",
+        "tags": [
+          "Catalogue"
+        ],
+        "security": [],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 80
+            },
+            "required": false,
+            "name": "q",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "bed",
+                "wardrobe",
+                "side_table",
+                "desk",
+                "chair",
+                "dresser",
+                "bench",
+                "sofa",
+                "coffee_table",
+                "tv_unit",
+                "rug",
+                "other",
+                "cot",
+                "bookshelf",
+                "console_table",
+                "dining_set",
+                "cabinet",
+                "kitchen_base",
+                "appliance",
+                "pooja_unit",
+                "shoe_rack",
+                "dining_table",
+                "dining_chair",
+                "kitchen_wall",
+                "vanity"
+              ]
+            },
+            "required": false,
+            "name": "category",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 60,
+              "pattern": "^[a-z0-9][a-z0-9-]*$"
+            },
+            "required": false,
+            "name": "brand",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "solid_wood",
+                "engineered_wood",
+                "plywood",
+                "mdf",
+                "laminate",
+                "veneer",
+                "cane_rattan",
+                "bamboo",
+                "metal",
+                "glass",
+                "marble",
+                "stone",
+                "ceramic",
+                "fabric",
+                "leather",
+                "faux_leather",
+                "jute",
+                "cotton",
+                "wool",
+                "plastic"
+              ]
+            },
+            "required": false,
+            "name": "material",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "white",
+                "off_white",
+                "cream",
+                "beige",
+                "grey",
+                "black",
+                "brown",
+                "natural_wood",
+                "walnut",
+                "teak",
+                "red",
+                "orange",
+                "yellow",
+                "green",
+                "olive",
+                "blue",
+                "navy",
+                "pink",
+                "gold",
+                "silver",
+                "multicolour"
+              ]
+            },
+            "required": false,
+            "name": "colour",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 60,
+              "pattern": "^[a-z0-9][a-z0-9-]*$"
+            },
+            "required": false,
+            "name": "style",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 10,
+              "maximum": 20000
+            },
+            "required": false,
+            "name": "min_width_mm",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 10,
+              "maximum": 20000
+            },
+            "required": false,
+            "name": "max_width_mm",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 10,
+              "maximum": 20000
+            },
+            "required": false,
+            "name": "min_depth_mm",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 10,
+              "maximum": 20000
+            },
+            "required": false,
+            "name": "max_depth_mm",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 60,
+              "pattern": "^[a-z0-9][a-z0-9-]*$"
+            },
+            "required": false,
+            "name": "in_city",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "required": false,
+            "name": "verified_only",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "relevance",
+                "name",
+                "newest",
+                "width"
+              ]
+            },
+            "required": false,
+            "name": "sort",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500
+            },
+            "required": false,
+            "name": "page",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of product cards",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogueBrowseResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (the catalogue is off, or no such listed product)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/catalogue/items/{id}": {
+      "get": {
+        "operationId": "getCatalogueItem",
+        "summary": "One listed product: gallery with credits, sizes, availability, public supplier fields, similar and related rails; never a price (EC-006)",
+        "tags": [
+          "Catalogue"
+        ],
+        "security": [],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The product page",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogueItemPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (the catalogue is off, or no such listed product)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/catalogue/finishes": {
       "get": {
         "operationId": "listCatalogueFinishes",
@@ -74833,6 +76862,65 @@
                       "pattern": "^[a-z0-9][a-z0-9-]*$"
                     },
                     "maxItems": 20
+                  },
+                  "materials": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "solid_wood",
+                        "engineered_wood",
+                        "plywood",
+                        "mdf",
+                        "laminate",
+                        "veneer",
+                        "cane_rattan",
+                        "bamboo",
+                        "metal",
+                        "glass",
+                        "marble",
+                        "stone",
+                        "ceramic",
+                        "fabric",
+                        "leather",
+                        "faux_leather",
+                        "jute",
+                        "cotton",
+                        "wool",
+                        "plastic"
+                      ]
+                    },
+                    "maxItems": 12
+                  },
+                  "colours": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "white",
+                        "off_white",
+                        "cream",
+                        "beige",
+                        "grey",
+                        "black",
+                        "brown",
+                        "natural_wood",
+                        "walnut",
+                        "teak",
+                        "red",
+                        "orange",
+                        "yellow",
+                        "green",
+                        "olive",
+                        "blue",
+                        "navy",
+                        "pink",
+                        "gold",
+                        "silver",
+                        "multicolour"
+                      ]
+                    },
+                    "maxItems": 12
                   },
                   "description": {
                     "type": "string",
@@ -78557,6 +80645,65 @@
                       "pattern": "^[a-z0-9][a-z0-9-]*$"
                     },
                     "maxItems": 20
+                  },
+                  "materials": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "solid_wood",
+                        "engineered_wood",
+                        "plywood",
+                        "mdf",
+                        "laminate",
+                        "veneer",
+                        "cane_rattan",
+                        "bamboo",
+                        "metal",
+                        "glass",
+                        "marble",
+                        "stone",
+                        "ceramic",
+                        "fabric",
+                        "leather",
+                        "faux_leather",
+                        "jute",
+                        "cotton",
+                        "wool",
+                        "plastic"
+                      ]
+                    },
+                    "maxItems": 12
+                  },
+                  "colours": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "white",
+                        "off_white",
+                        "cream",
+                        "beige",
+                        "grey",
+                        "black",
+                        "brown",
+                        "natural_wood",
+                        "walnut",
+                        "teak",
+                        "red",
+                        "orange",
+                        "yellow",
+                        "green",
+                        "olive",
+                        "blue",
+                        "navy",
+                        "pink",
+                        "gold",
+                        "silver",
+                        "multicolour"
+                      ]
+                    },
+                    "maxItems": 12
                   },
                   "description": {
                     "type": [
