@@ -14,6 +14,7 @@ import { printBoq } from './boq-print';
 import { DrawingSheetsCard, type SheetsAccount } from './DrawingSheetsCard';
 import { download, safeFileName, STEP_LABEL } from './format';
 import { Modal } from './Modal';
+import { PICTURE_STAMP_FAILED, pictureNote, stampPicture } from './picture-stamp';
 import { type OpenedProject, ProjectFileActions } from './ProjectFileActions';
 import styles from './studio.module.css';
 
@@ -156,11 +157,17 @@ export function ExportDialog({
       setMsg('Open the 3D, Isometric or Walk view first.');
       return;
     }
-    c.toBlob((b) => {
+    // EC-014 (D-EC-1404): the note and status go under the picture, as on every drawing.
+    const stamped = stampPicture(c, pictureNote(STEP_LABEL[status]));
+    if (!stamped) {
+      setMsg(PICTURE_STAMP_FAILED);
+      return;
+    }
+    stamped.toBlob((b) => {
       if (b) {
         download(`${base}-3d.png`, 'image/png', b);
         setMsg('3D picture downloaded.');
-      }
+      } else setMsg(PICTURE_STAMP_FAILED);
     }, 'image/png');
   };
 
@@ -250,7 +257,9 @@ export function ExportDialog({
         >
           <span className={styles.cardTitle}>3D picture</span>
           <span className={styles.caption}>
-            {has3d ? 'The 3D view as it is on screen.' : 'Open a 3D view first.'}
+            {has3d
+              ? 'The 3D view as it is on screen, with the drawing note and status under it.'
+              : 'Open a 3D view first.'}
           </span>
         </button>
         <button

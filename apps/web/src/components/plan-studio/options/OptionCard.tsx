@@ -1,7 +1,13 @@
 'use client';
 
 import type { HomeRequirements, PlanDisplayUnits } from '@tatva/contracts';
-import { checksStatus, optionAlt, optionFacts, vastuSummary } from '@tatva/design';
+import {
+  checksStatus,
+  MF_RECTANGLE_NOTE_START,
+  optionAlt,
+  optionFacts,
+  vastuSummary,
+} from '@tatva/design';
 import {
   BedDouble,
   CircleCheck,
@@ -83,6 +89,9 @@ export function OptionCard({
   const f = optionFacts(option, units);
   const checks = checksStatus(option);
   const vastu = vastuSummary(option, requirements);
+  // EC-014 (D-EC-1402): a home on floors built on the largest rectangle inside the plot says so.
+  const plotNote =
+    option.reasons?.find((r) => r.text.startsWith(MF_RECTANGLE_NOTE_START))?.text ?? null;
   const name = current ? C['regen.current_name'] : fill(C['options.name'], { letter: option.key });
   const headId = `opt-${option.key}-name`;
   const strengthId = `opt-${option.key}-strength`;
@@ -138,6 +147,11 @@ export function OptionCard({
         </div>
       ) : null}
       {vastu ? <p className={styles.vastu}>{vastu}</p> : null}
+      {plotNote ? (
+        <p className={styles.vastu} data-testid="plot-rectangle-note">
+          {plotNote}
+        </p>
+      ) : null}
       <div className={styles.cardActions}>
         <button
           type="button"

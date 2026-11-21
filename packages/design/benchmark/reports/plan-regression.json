@@ -1,7 +1,7 @@
 {
   "set": "plan-regression-v1",
   "label": "synthetic plots and families: test inputs, not market statistics and not local rules",
-  "run_date": "2026-11-16",
+  "run_date": "2026-11-21",
   "runtime_note": "Runtimes are machine-specific: measured in Node on the laptop that ran the script.",
   "vastu_note": "Vastu modes: until BF-192 adds them, \"follow\" and \"where practical\" both run as Vastu on, so their results are the same.",
   "cases": 139,
@@ -35,7 +35,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 0.8,
+      "runtime_ms": 0.4,
       "before": {
         "options": 0,
         "with_hard": 0
@@ -70,7 +70,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 0.6,
+      "runtime_ms": 0.3,
       "before": {
         "options": 0,
         "with_hard": 0
@@ -105,7 +105,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 0.6,
+      "runtime_ms": 0.3,
       "before": {
         "options": 0,
         "with_hard": 0
@@ -140,7 +140,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 0.6,
+      "runtime_ms": 0.4,
       "before": {
         "options": 0,
         "with_hard": 0
@@ -175,7 +175,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 0.5,
+      "runtime_ms": 0.3,
       "before": {
         "options": 0,
         "with_hard": 0
@@ -210,7 +210,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 0.5,
+      "runtime_ms": 0.4,
       "before": {
         "options": 0,
         "with_hard": 0
@@ -245,7 +245,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 0.5,
+      "runtime_ms": 0.3,
       "before": {
         "options": 0,
         "with_hard": 0
@@ -280,7 +280,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 1,
+      "runtime_ms": 0.5,
       "before": {
         "options": 0,
         "with_hard": 0
@@ -315,7 +315,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 0.7,
+      "runtime_ms": 0.4,
       "before": {
         "options": 0,
         "with_hard": 0
@@ -350,7 +350,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 0.5,
+      "runtime_ms": 0.3,
       "before": {
         "options": 0,
         "with_hard": 0
@@ -385,7 +385,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 0.5,
+      "runtime_ms": 0.2,
       "before": {
         "options": 0,
         "with_hard": 0
@@ -420,7 +420,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 0.5,
+      "runtime_ms": 0.3,
       "before": {
         "options": 0,
         "with_hard": 0
@@ -455,7 +455,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 194.3,
+      "runtime_ms": 102.9,
       "before": {
         "options": 3,
         "with_hard": 3
@@ -490,7 +490,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 32.7,
+      "runtime_ms": 18.9,
       "before": {
         "options": 0,
         "with_hard": 0
@@ -525,7 +525,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 166.9,
+      "runtime_ms": 99.3,
       "before": {
         "options": 3,
         "with_hard": 3
@@ -560,7 +560,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 26.6,
+      "runtime_ms": 18.2,
       "before": {
         "options": 0,
         "with_hard": 0
@@ -595,7 +595,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 75.6,
+      "runtime_ms": 58.2,
       "before": {
         "options": 3,
         "with_hard": 3
@@ -630,7 +630,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 23.1,
+      "runtime_ms": 13.9,
       "before": {
         "options": 0,
         "with_hard": 0
@@ -665,7 +665,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 77.1,
+      "runtime_ms": 52.9,
       "before": {
         "options": 3,
         "with_hard": 3
@@ -700,7 +700,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 25.1,
+      "runtime_ms": 15.2,
       "before": {
         "options": 0,
         "with_hard": 0
@@ -735,7 +735,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 148.4,
+      "runtime_ms": 119.2,
       "before": {
         "options": 3,
         "with_hard": 3
@@ -770,7 +770,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 15.3,
+      "runtime_ms": 13.1,
       "before": {
         "options": 0,
         "with_hard": 0
@@ -805,7 +805,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 146.7,
+      "runtime_ms": 104.2,
       "before": {
         "options": 3,
         "with_hard": 3
@@ -840,7 +840,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 18.8,
+      "runtime_ms": 12.3,
       "before": {
         "options": 0,
         "with_hard": 0
@@ -875,7 +875,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 99.9,
+      "runtime_ms": 72.5,
       "before": {
         "options": 3,
         "with_hard": 2
@@ -910,7 +910,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 48.6,
+      "runtime_ms": 39.4,
       "before": {
         "options": 1,
         "with_hard": 1
@@ -945,7 +945,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 80.3,
+      "runtime_ms": 68.1,
       "before": {
         "options": 3,
         "with_hard": 1
@@ -980,7 +980,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 47.4,
+      "runtime_ms": 41,
       "before": {
         "options": 1,
         "with_hard": 1
@@ -1015,7 +1015,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 95.3,
+      "runtime_ms": 84.1,
       "before": {
         "options": 3,
         "with_hard": 2
@@ -1050,7 +1050,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 65.4,
+      "runtime_ms": 52.5,
       "before": {
         "options": 2,
         "with_hard": 1
@@ -1085,7 +1085,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 147.6,
+      "runtime_ms": 94.2,
       "before": {
         "options": 3,
         "with_hard": 1
@@ -1120,7 +1120,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 54,
+      "runtime_ms": 43.4,
       "before": {
         "options": 2,
         "with_hard": 1
@@ -1155,7 +1155,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 85.2,
+      "runtime_ms": 76,
       "before": {
         "options": 3,
         "with_hard": 1
@@ -1190,7 +1190,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 53.1,
+      "runtime_ms": 47.9,
       "before": {
         "options": 3,
         "with_hard": 2
@@ -1225,7 +1225,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 112.7,
+      "runtime_ms": 80.7,
       "before": {
         "options": 3,
         "with_hard": 2
@@ -1260,7 +1260,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 60.2,
+      "runtime_ms": 45.3,
       "before": {
         "options": 3,
         "with_hard": 2
@@ -1295,7 +1295,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 0.6,
+      "runtime_ms": 0.4,
       "before": {
         "options": 0,
         "with_hard": 0
@@ -1330,7 +1330,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 0.5,
+      "runtime_ms": 0.4,
       "before": {
         "options": 0,
         "with_hard": 0
@@ -1365,7 +1365,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 0.7,
+      "runtime_ms": 0.5,
       "before": {
         "options": 0,
         "with_hard": 0
@@ -1400,7 +1400,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 1,
+      "runtime_ms": 0.5,
       "before": {
         "options": 0,
         "with_hard": 0
@@ -1435,7 +1435,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 15.2,
+      "runtime_ms": 13.9,
       "before": {
         "options": 2,
         "with_hard": 2
@@ -1505,7 +1505,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 15.4,
+      "runtime_ms": 13.4,
       "before": {
         "options": 2,
         "with_hard": 2
@@ -1575,7 +1575,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 43.7,
+      "runtime_ms": 44,
       "before": {
         "options": 2,
         "with_hard": 2
@@ -1610,7 +1610,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 11.2,
+      "runtime_ms": 10.9,
       "before": {
         "options": 0,
         "with_hard": 0
@@ -1645,7 +1645,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 41.6,
+      "runtime_ms": 41.5,
       "before": {
         "options": 2,
         "with_hard": 2
@@ -1680,7 +1680,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 10.8,
+      "runtime_ms": 10.6,
       "before": {
         "options": 0,
         "with_hard": 0
@@ -1715,7 +1715,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 13.1,
+      "runtime_ms": 12.6,
       "before": {
         "options": 0,
         "with_hard": 0
@@ -1750,7 +1750,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 49.6,
+      "runtime_ms": 48.9,
       "before": {
         "options": 3,
         "with_hard": 3
@@ -1785,7 +1785,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 15.3,
+      "runtime_ms": 15,
       "before": {
         "options": 0,
         "with_hard": 0
@@ -1820,7 +1820,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 49.3,
+      "runtime_ms": 49.1,
       "before": {
         "options": 3,
         "with_hard": 3
@@ -1855,7 +1855,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 16.1,
+      "runtime_ms": 11.6,
       "before": {
         "options": 0,
         "with_hard": 0
@@ -1890,7 +1890,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 151.2,
+      "runtime_ms": 67.6,
       "before": {
         "options": 3,
         "with_hard": 2
@@ -1925,7 +1925,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 17.1,
+      "runtime_ms": 11.1,
       "before": {
         "options": 0,
         "with_hard": 0
@@ -1960,7 +1960,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 82.8,
+      "runtime_ms": 65.6,
       "before": {
         "options": 3,
         "with_hard": 2
@@ -1995,7 +1995,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 93.6,
+      "runtime_ms": 68.2,
       "before": {
         "options": 3,
         "with_hard": 3
@@ -2030,7 +2030,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 167.7,
+      "runtime_ms": 109.9,
       "before": {
         "options": 3,
         "with_hard": 3
@@ -2065,7 +2065,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 57.1,
+      "runtime_ms": 44.9,
       "before": {
         "options": 2,
         "with_hard": 1
@@ -2100,7 +2100,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 74,
+      "runtime_ms": 53.6,
       "before": {
         "options": 2,
         "with_hard": 2
@@ -2135,7 +2135,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 154.9,
+      "runtime_ms": 106.6,
       "before": {
         "options": 3,
         "with_hard": 3
@@ -2170,7 +2170,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 97.3,
+      "runtime_ms": 80.4,
       "before": {
         "options": 3,
         "with_hard": 3
@@ -2205,7 +2205,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 48.7,
+      "runtime_ms": 44.3,
       "before": {
         "options": 2,
         "with_hard": 2
@@ -2240,7 +2240,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 53.7,
+      "runtime_ms": 44.2,
       "before": {
         "options": 2,
         "with_hard": 2
@@ -2275,7 +2275,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 234,
+      "runtime_ms": 134.7,
       "before": {
         "options": 3,
         "with_hard": 3
@@ -2285,7 +2285,7 @@
       "id": "irregular-l-g1",
       "group": "irregular",
       "tags": ["l_shape", "floors"],
-      "description": "G+1 (2BHK below, 2 bedrooms above) on the L-shaped plot: multi-floor needs a rectangle (national guidance; setbacks by plot size are a Tatva assumption)",
+      "description": "G+1 (2BHK below, 2 bedrooms above) on the L-shaped plot: the largest rectangle inside it is too small (national guidance; setbacks by plot size are a Tatva assumption)",
       "inputs": {
         "plot": "40 x 55 ft (12.2 x 16.75 m) less 15 x 20 ft",
         "shape": "l_shape",
@@ -2297,7 +2297,7 @@
       "engine_path": "multifloor",
       "expect": {
         "kind": "cannot_fit",
-        "cause": "shape_unsupported"
+        "cause": "too_small"
       },
       "known_gap": null,
       "outcome": "refused",
@@ -2305,12 +2305,12 @@
       "hard_per_option": [],
       "hard_rules": [],
       "scores": [],
-      "refusal": "Homes on two or three floors need a rectangular buildable area for now. Enter a rectangle inside the buildable area, or choose one floor.",
-      "cause": "shape_unsupported",
+      "refusal": "The rooms on the ground floor need at least about 62.8 m² at their minimum sizes, and the floor gives about 63.7 m². Remove a bedroom from the ground floor, or choose a larger plot.",
+      "cause": "too_small",
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 2,
+      "runtime_ms": 5.1,
       "before": {
         "options": 0,
         "with_hard": 0
@@ -2320,7 +2320,7 @@
       "id": "irregular-trap-g1",
       "group": "irregular",
       "tags": ["trapezoid", "floors"],
-      "description": "G+1 (2BHK below, 2 bedrooms above) on the trapezoid plot: multi-floor needs a rectangle (national guidance; setbacks by plot size are a Tatva assumption)",
+      "description": "G+1 (2BHK below, 2 bedrooms above) on the trapezoid plot, on the largest rectangle inside it (national guidance; setbacks by plot size are a Tatva assumption)",
       "inputs": {
         "plot": "35 x 50 ft (10.65 x 15.25 m), splayed 8 ft",
         "shape": "trapezoid",
@@ -2331,24 +2331,24 @@
       },
       "engine_path": "multifloor",
       "expect": {
-        "kind": "cannot_fit",
-        "cause": "shape_unsupported"
+        "kind": "options",
+        "min": 1
       },
       "known_gap": null,
-      "outcome": "refused",
-      "options": 0,
-      "hard_per_option": [],
+      "outcome": "options",
+      "options": 2,
+      "hard_per_option": [0, 0],
       "hard_rules": [],
-      "scores": [],
-      "refusal": "Homes on two or three floors need a rectangular buildable area for now. Enter a rectangle inside the buildable area, or choose one floor.",
-      "cause": "shape_unsupported",
+      "scores": [65, 65],
+      "refusal": null,
+      "cause": null,
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 0.2,
+      "runtime_ms": 199.6,
       "before": {
-        "options": 0,
-        "with_hard": 0
+        "options": 3,
+        "with_hard": 3
       }
     },
     {
@@ -2380,7 +2380,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 63.3,
+      "runtime_ms": 76.9,
       "before": {
         "options": 3,
         "with_hard": 2
@@ -2415,7 +2415,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 59.2,
+      "runtime_ms": 65.5,
       "before": {
         "options": 3,
         "with_hard": 2
@@ -2450,7 +2450,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 58.1,
+      "runtime_ms": 52.6,
       "before": {
         "options": 3,
         "with_hard": 3
@@ -2485,7 +2485,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 75.7,
+      "runtime_ms": 60.8,
       "before": {
         "options": 2,
         "with_hard": 2
@@ -2520,7 +2520,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 146,
+      "runtime_ms": 61.3,
       "before": {
         "options": 3,
         "with_hard": 3
@@ -2555,7 +2555,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 87.6,
+      "runtime_ms": 65.7,
       "before": {
         "options": 3,
         "with_hard": 3
@@ -2585,12 +2585,12 @@
       "hard_per_option": [],
       "hard_rules": [],
       "scores": [],
-      "refusal": "Every layout Tatva tried left a room below its minimum size. These rooms need at least about 76.7 m² at their minimum sizes, and this plot allows about 90.7 m²; walls and passages need the rest. Ask for 1 bedroom instead of 2.",
+      "refusal": "Every layout Tatva tried left a room below its minimum size. The plot is big enough: these rooms need at least about 76.7 m² at their minimum sizes, and this plot allows about 90.7 m². The rooms did not fit in the shapes of layout Tatva tried. Ask for 1 bedroom instead of 2.",
       "cause": "too_small",
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 57.7,
+      "runtime_ms": 54.7,
       "before": {
         "options": 2,
         "with_hard": 2
@@ -2625,7 +2625,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 64.1,
+      "runtime_ms": 63.1,
       "before": {
         "options": 3,
         "with_hard": 3
@@ -2660,7 +2660,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 55.3,
+      "runtime_ms": 47.3,
       "before": {
         "options": 3,
         "with_hard": 3
@@ -2690,12 +2690,12 @@
       "hard_per_option": [],
       "hard_rules": [],
       "scores": [],
-      "refusal": "Every layout Tatva tried left a room below its minimum size. These rooms need at least about 77.9 m² at their minimum sizes, and this plot allows about 90.7 m²; walls and passages need the rest. Ask for 2 bedrooms instead of 3.",
+      "refusal": "Every layout Tatva tried left a room below its minimum size. The plot is big enough: these rooms need at least about 77.9 m² at their minimum sizes, and this plot allows about 90.7 m². The rooms did not fit in the shapes of layout Tatva tried. Ask for 2 bedrooms instead of 3.",
       "cause": "too_small",
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 82.9,
+      "runtime_ms": 48.9,
       "before": {
         "options": 3,
         "with_hard": 3
@@ -2730,7 +2730,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 0.7,
+      "runtime_ms": 0.3,
       "before": {
         "options": 0,
         "with_hard": 0
@@ -2760,12 +2760,12 @@
       "hard_per_option": [],
       "hard_rules": [],
       "scores": [],
-      "refusal": "Every layout Tatva tried left a room below its minimum size. These rooms need at least about 76.7 m² at their minimum sizes, and this plot allows about 90.7 m²; walls and passages need the rest. Ask for 2 bedrooms instead of 3.",
+      "refusal": "Every layout Tatva tried left a room below its minimum size. The plot is big enough: these rooms need at least about 76.7 m² at their minimum sizes, and this plot allows about 90.7 m². The rooms did not fit in the shapes of layout Tatva tried. Ask for 2 bedrooms instead of 3.",
       "cause": "too_small",
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 148.2,
+      "runtime_ms": 92.3,
       "before": {
         "options": 2,
         "with_hard": 2
@@ -2800,7 +2800,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 0.4,
+      "runtime_ms": 0.3,
       "before": {
         "options": 0,
         "with_hard": 0
@@ -2835,7 +2835,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 0.4,
+      "runtime_ms": 0.3,
       "before": {
         "options": 0,
         "with_hard": 0
@@ -2870,7 +2870,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 0.6,
+      "runtime_ms": 0.3,
       "before": {
         "options": 0,
         "with_hard": 0
@@ -2905,7 +2905,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 0.3,
+      "runtime_ms": 0.2,
       "before": {
         "options": 0,
         "with_hard": 0
@@ -2935,12 +2935,12 @@
       "hard_per_option": [],
       "hard_rules": [],
       "scores": [],
-      "refusal": "Every layout Tatva tried left a room below its minimum size. These rooms need at least about 82 m² at their minimum sizes, and this plot allows about 90.7 m²; walls and passages need the rest. Ask for 1 bedroom instead of 2.",
+      "refusal": "Every layout Tatva tried left a room below its minimum size. The plot is big enough: these rooms need at least about 82 m² at their minimum sizes, and this plot allows about 90.7 m². The rooms did not fit in the shapes of layout Tatva tried. Ask for 1 bedroom instead of 2.",
       "cause": "too_small",
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 124.4,
+      "runtime_ms": 75.2,
       "before": {
         "options": 2,
         "with_hard": 2
@@ -2975,7 +2975,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 0.6,
+      "runtime_ms": 0.4,
       "before": {
         "options": 0,
         "with_hard": 0
@@ -3010,7 +3010,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 0.5,
+      "runtime_ms": 0.3,
       "before": {
         "options": 0,
         "with_hard": 0
@@ -3045,7 +3045,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 0.6,
+      "runtime_ms": 0.4,
       "before": {
         "options": 0,
         "with_hard": 0
@@ -3075,12 +3075,12 @@
       "hard_per_option": [],
       "hard_rules": [],
       "scores": [],
-      "refusal": "Every layout Tatva tried left a room below its minimum size. These rooms need at least about 82 m² at their minimum sizes, and this plot allows about 90.7 m²; walls and passages need the rest. Ask for 1 bedroom instead of 2.",
+      "refusal": "Every layout Tatva tried left a room below its minimum size. The plot is big enough: these rooms need at least about 82 m² at their minimum sizes, and this plot allows about 90.7 m². The rooms did not fit in the shapes of layout Tatva tried. Ask for 1 bedroom instead of 2.",
       "cause": "too_small",
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 83.9,
+      "runtime_ms": 61.2,
       "before": {
         "options": 2,
         "with_hard": 2
@@ -3115,7 +3115,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 0.6,
+      "runtime_ms": 0.4,
       "before": {
         "options": 0,
         "with_hard": 0
@@ -3150,7 +3150,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 1.4,
+      "runtime_ms": 0.7,
       "before": {
         "options": 0,
         "with_hard": 0
@@ -3185,7 +3185,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 0.5,
+      "runtime_ms": 0.3,
       "before": {
         "options": 0,
         "with_hard": 0
@@ -3215,12 +3215,12 @@
       "hard_per_option": [],
       "hard_rules": [],
       "scores": [],
-      "refusal": "Every layout Tatva tried left a room below its minimum size. These rooms need at least about 82 m² at their minimum sizes, and this plot allows about 90.7 m²; walls and passages need the rest. Ask for 1 bedroom instead of 2.",
+      "refusal": "Every layout Tatva tried left a room below its minimum size. The plot is big enough: these rooms need at least about 82 m² at their minimum sizes, and this plot allows about 90.7 m². The rooms did not fit in the shapes of layout Tatva tried. Ask for 1 bedroom instead of 2.",
       "cause": "too_small",
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 70.4,
+      "runtime_ms": 55.9,
       "before": {
         "options": 2,
         "with_hard": 2
@@ -3290,7 +3290,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 0.7,
+      "runtime_ms": 0.5,
       "before": {
         "options": 0,
         "with_hard": 0
@@ -3360,7 +3360,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 113.8,
+      "runtime_ms": 117.5,
       "before": {
         "options": 3,
         "with_hard": 3
@@ -3395,7 +3395,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 91.2,
+      "runtime_ms": 85.8,
       "before": {
         "options": 2,
         "with_hard": 2
@@ -3430,7 +3430,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 429.8,
+      "runtime_ms": 141.5,
       "before": {
         "options": 3,
         "with_hard": 3
@@ -3465,7 +3465,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 191.5,
+      "runtime_ms": 130.5,
       "before": {
         "options": 3,
         "with_hard": 3
@@ -3500,7 +3500,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 81.8,
+      "runtime_ms": 69.8,
       "before": {
         "options": 3,
         "with_hard": 2
@@ -3535,7 +3535,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 81.7,
+      "runtime_ms": 65.9,
       "before": {
         "options": 3,
         "with_hard": 2
@@ -3570,7 +3570,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 115.9,
+      "runtime_ms": 95.8,
       "before": {
         "options": 3,
         "with_hard": 1
@@ -3605,7 +3605,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 83.1,
+      "runtime_ms": 73.1,
       "before": {
         "options": 3,
         "with_hard": 3
@@ -3640,7 +3640,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 42.1,
+      "runtime_ms": 36.3,
       "before": {
         "options": 3,
         "with_hard": 2
@@ -3675,7 +3675,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 64.8,
+      "runtime_ms": 51.7,
       "before": {
         "options": 3,
         "with_hard": 2
@@ -3710,7 +3710,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 132.9,
+      "runtime_ms": 110.5,
       "before": {
         "options": 3,
         "with_hard": 3
@@ -3745,7 +3745,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 58.4,
+      "runtime_ms": 55.1,
       "before": {
         "options": 3,
         "with_hard": 3
@@ -3780,7 +3780,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 147,
+      "runtime_ms": 124.5,
       "before": {
         "options": 3,
         "with_hard": 3
@@ -3815,7 +3815,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 202.9,
+      "runtime_ms": 169.8,
       "before": {
         "options": 3,
         "with_hard": 3
@@ -3850,7 +3850,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 158.5,
+      "runtime_ms": 145.9,
       "before": {
         "options": 3,
         "with_hard": 3
@@ -3885,7 +3885,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 22.1,
+      "runtime_ms": 13.8,
       "before": {
         "options": 0,
         "with_hard": 0
@@ -3920,7 +3920,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 81.9,
+      "runtime_ms": 53.1,
       "before": {
         "options": 0,
         "with_hard": 0
@@ -3955,7 +3955,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 1.3,
+      "runtime_ms": 0.9,
       "before": {
         "options": 0,
         "with_hard": 0
@@ -3990,7 +3990,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 86.4,
+      "runtime_ms": 68.3,
       "before": {
         "options": 3,
         "with_hard": 1
@@ -4025,7 +4025,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 124.3,
+      "runtime_ms": 106.6,
       "before": {
         "options": 3,
         "with_hard": 3
@@ -4060,7 +4060,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 203,
+      "runtime_ms": 181.1,
       "before": {
         "options": 3,
         "with_hard": 3
@@ -4095,7 +4095,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 114.2,
+      "runtime_ms": 101.6,
       "before": {
         "options": 3,
         "with_hard": 2
@@ -4130,7 +4130,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 45.8,
+      "runtime_ms": 40.9,
       "before": {
         "options": 2,
         "with_hard": 1
@@ -4165,7 +4165,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 157,
+      "runtime_ms": 134.8,
       "before": {
         "options": 3,
         "with_hard": 1
@@ -4200,7 +4200,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 213.7,
+      "runtime_ms": 181.1,
       "before": {
         "options": 3,
         "with_hard": 1
@@ -4271,7 +4271,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 153.2,
+      "runtime_ms": 130.5,
       "before": {
         "options": 3,
         "with_hard": 2
@@ -4306,7 +4306,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 103.2,
+      "runtime_ms": 80.3,
       "before": {
         "options": 3,
         "with_hard": 3
@@ -4341,7 +4341,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 93.4,
+      "runtime_ms": 59.5,
       "before": {
         "options": 3,
         "with_hard": 3
@@ -4376,7 +4376,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 61.9,
+      "runtime_ms": 43.7,
       "before": {
         "options": 3,
         "with_hard": 3
@@ -4411,7 +4411,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 47.1,
+      "runtime_ms": 36.2,
       "before": {
         "options": 0,
         "with_hard": 0
@@ -4446,7 +4446,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 36.7,
+      "runtime_ms": 30.4,
       "before": {
         "options": 0,
         "with_hard": 0
@@ -4481,7 +4481,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 20.5,
+      "runtime_ms": 15.7,
       "before": {
         "options": 0,
         "with_hard": 0
@@ -4511,12 +4511,12 @@
       "hard_per_option": [],
       "hard_rules": [],
       "scores": [],
-      "refusal": "Every layout Tatva tried left a room below its minimum size. These rooms need at least about 63.6 m² at their minimum sizes, and this plot allows about 72.6 m²; walls and passages need the rest. Ask for 1 bedroom instead of 2.",
+      "refusal": "Every layout Tatva tried left a room below its minimum size. The plot is big enough: these rooms need at least about 63.6 m² at their minimum sizes, and this plot allows about 72.6 m². The rooms did not fit in the shapes of layout Tatva tried. Ask for 1 bedroom instead of 2.",
       "cause": "too_small",
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 66,
+      "runtime_ms": 56.8,
       "before": {
         "options": 3,
         "with_hard": 3
@@ -4546,12 +4546,12 @@
       "hard_per_option": [],
       "hard_rules": [],
       "scores": [],
-      "refusal": "Every layout Tatva tried left a room below its minimum size. These rooms need at least about 63.6 m² at their minimum sizes, and this plot allows about 72.6 m²; walls and passages need the rest. Ask for 1 bedroom instead of 2.",
+      "refusal": "Every layout Tatva tried left a room below its minimum size. The plot is big enough: these rooms need at least about 63.6 m² at their minimum sizes, and this plot allows about 72.6 m². The rooms did not fit in the shapes of layout Tatva tried. Ask for 1 bedroom instead of 2.",
       "cause": "too_small",
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 95,
+      "runtime_ms": 78.4,
       "before": {
         "options": 3,
         "with_hard": 3
@@ -4581,12 +4581,12 @@
       "hard_per_option": [],
       "hard_rules": [],
       "scores": [],
-      "refusal": "Every layout Tatva tried left a room below its minimum size. These rooms need at least about 63.6 m² at their minimum sizes, and this plot allows about 72.6 m²; walls and passages need the rest. Ask for 1 bedroom instead of 2.",
+      "refusal": "Every layout Tatva tried left a room below its minimum size. The plot is big enough: these rooms need at least about 63.6 m² at their minimum sizes, and this plot allows about 72.6 m². The rooms did not fit in the shapes of layout Tatva tried. Ask for 1 bedroom instead of 2.",
       "cause": "too_small",
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 62.7,
+      "runtime_ms": 39.6,
       "before": {
         "options": 3,
         "with_hard": 3
@@ -4621,7 +4621,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 43,
+      "runtime_ms": 35.5,
       "before": {
         "options": 0,
         "with_hard": 0
@@ -4656,7 +4656,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 32.2,
+      "runtime_ms": 28.1,
       "before": {
         "options": 0,
         "with_hard": 0
@@ -4691,7 +4691,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 15,
+      "runtime_ms": 14,
       "before": {
         "options": 0,
         "with_hard": 0
@@ -4831,7 +4831,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 0.5,
+      "runtime_ms": 0.4,
       "before": {
         "options": 0,
         "with_hard": 0
@@ -4866,7 +4866,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 1,
+      "runtime_ms": 0.6,
       "before": {
         "options": 0,
         "with_hard": 0
@@ -4917,7 +4917,7 @@
     {
       "group": "irregular",
       "cases": 11,
-      "options_shown": 17,
+      "options_shown": 19,
       "options_with_hard": 0,
       "held": 11,
       "known_gaps": 0

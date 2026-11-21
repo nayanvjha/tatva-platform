@@ -34,6 +34,7 @@ export function hardFindingsOf<T extends Pick<PlanFinding, 'rule_id' | 'severity
  */
 export function refusalCause(reason: string): CannotFitCause | null {
   const r = reason.toLowerCase();
+  if (r.includes('need a rectangle of at least')) return 'too_narrow';
   if (r.includes('rectangular buildable area') || r.includes('plot shape needs'))
     return 'shape_unsupported';
   if (r.includes('stair')) return 'stair_no_space';

@@ -60,11 +60,12 @@ export const SITE_LIMIT_BASELINE: Readonly<{
     'x03-setbacks-collapse': 0,
     'x04-site-too-small': 0,
   }),
-  /** The multi-floor path: 0 of the 6 homes on the 2 plots that return homes (BF-040: 3). */
+  /** The multi-floor path: no home over a limit on the plots that return homes (BF-040: 3); EC-014
+   * added the L-shaped plot (mf19), which now returns homes. */
   multifloor: Object.freeze({
     'mf14-site-rectangle': 0,
     'mf15-site-national': 0,
     'mf16-refuse-floor-limit': 0,
-    'mf19-refuse-l-plot': 0,
+    'mf19-l-plot': 0,
   }),
 });

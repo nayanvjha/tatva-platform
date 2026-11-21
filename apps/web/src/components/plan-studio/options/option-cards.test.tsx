@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { optionStrengths } from '@tatva/design';
+import { MF_RECTANGLE_NOTE_START, optionStrengths } from '@tatva/design';
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -216,5 +216,23 @@ describe('Choose (through the conversation screen)', () => {
     expect(host.querySelectorAll('article')).toHaveLength(0);
     expect(textOf(host)).toContain(C['options.stale']);
     expect(readDraft()!.options).toBeUndefined();
+  });
+});
+
+describe('EC-014: the inner rectangle note (D-EC-1402)', () => {
+  const note = `${MF_RECTANGLE_NOTE_START} (about 13.98 m by 10.98 m outside); the rest of the plot stays open.`;
+
+  it('a home built on the largest rectangle inside the plot says so on its card', () => {
+    const withNote: StoredOption[] = three.map((o, i) =>
+      i === 0 ? { ...o, reasons: [...o.reasons, { tone: 'info', text: note }] } : o,
+    );
+    cards(withNote);
+    const notes = [...host.querySelectorAll('[data-testid="plot-rectangle-note"]')];
+    expect(notes.map((n) => n.textContent)).toEqual([note]);
+  });
+
+  it('no card carries the note when no option was built on an inner rectangle', () => {
+    cards(three);
+    expect(host.querySelector('[data-testid="plot-rectangle-note"]')).toBeNull();
   });
 });

@@ -294,9 +294,9 @@ export function multiFloorFixtures(): MultiFloorFixture[] {
       expect_refusal: true,
     },
     {
-      id: 'mf19-refuse-l-plot',
-      description:
-        'G+1 on an L-shaped plot (refused: a rectangular buildable area is needed for now)',
+      id: 'mf19-l-plot',
+      // EC-014 (D-EC-1402): laid out on the largest rectangle inside the L (refused before).
+      description: 'G+1 on an L-shaped plot, on the largest rectangle inside its buildable area',
       brief: b(14_000, 20_000, [f(2, 2, 'closed'), f(2, 2, 'none')]),
       site: {
         ...L,
@@ -309,8 +309,8 @@ export function multiFloorFixtures(): MultiFloorFixture[] {
         entrance_edge: 0,
         rule_set: nationalRuleSet({ front: 2_000, rear: 1_000, side: 1_000 }),
       },
-      kind: 'refuse',
-      expect_refusal: true,
+      kind: 'site',
+      expect_refusal: false,
     },
     {
       id: 'mf20-worst-g2',

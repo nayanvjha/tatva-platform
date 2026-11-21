@@ -332,11 +332,11 @@ describe('the refusal table (item 7), path by path', () => {
     expect(r.cannot_fit.limit).toMatchObject({ kind: 'floors', value: 2 });
   });
 
-  it('shape: multi-floor on an L plot and v1 off a rectangle are shape_unsupported', () => {
-    const f = mfFixture('mf19-refuse-l-plot');
-    expect(refused(generateHome(f.brief, f.site, { strict: true })).cannot_fit.cause).toBe(
-      'shape_unsupported',
-    );
+  it('shape: multi-floor on an L plot is laid out (EC-014); v1 off a rectangle is shape_unsupported', () => {
+    const f = mfFixture('mf19-l-plot');
+    const mf = generateHome(f.brief, f.site, { strict: true });
+    expect(mf.ok).toBe(true);
+    if (mf.ok) for (const o of mf.options) expect(hardOf(o.scene)).toEqual([]);
     const l = planFixture('l01-lshape-2bhk');
     const r = refused(generateHome(l.brief, l.site, { engine: 'v1', strict: true }));
     expect(r.cannot_fit.cause).toBe('shape_unsupported');
