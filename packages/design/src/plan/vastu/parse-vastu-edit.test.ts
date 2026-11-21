@@ -179,7 +179,7 @@ describe('BF-194 check and certainty', () => {
     expect(r.kind, JSON.stringify(r)).toBe('answer');
     if (r.kind !== 'answer') return;
     expect(r.text.startsWith(VASTU_EDIT_COPY.certainty)).toBe(true);
-    expect(r.text).toContain('Plan: Needs attention.');
+    expect(r.text).toContain('Plan: Some considerations.');
     expect(r.text).not.toMatch(/\byes\b|100%/i);
     expect(vastuWordingOk(r.text)).toBe(true);
   });

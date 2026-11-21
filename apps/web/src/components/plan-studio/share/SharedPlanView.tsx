@@ -1,7 +1,13 @@
 'use client';
 
 import { ConversationPlan, SharedPlan } from '@tatva/contracts';
-import { checksView, focusLevel, planElementNames, vastuSectionView } from '@tatva/design';
+import {
+  checksView,
+  focusLevel,
+  planElementNames,
+  VASTU_GUIDANCE_LINE,
+  vastuSectionView,
+} from '@tatva/design';
 import { useEffect, useMemo, useState } from 'react';
 import { memberFetch } from '@/lib/member-api';
 import { ChecksList } from '../ChecksList';
@@ -147,7 +153,8 @@ export function SharedPlanView({ source }: { source: SharedSource }) {
       {vastu && vastu.state === 'ready' && vastu.label ? (
         <section className={styles.sharedChecks} aria-label={V.vastu} data-testid="shared-vastu">
           <h2 className={styles.h3}>{V.vastu}</h2>
-          <p>{vastu.label}</p>
+          <p>{vastu.label_words ?? vastu.label}</p>
+          <p className={styles.caption}>{VASTU_GUIDANCE_LINE}</p>
         </section>
       ) : null}
       {source.kind === 'conversation' ? <p className={styles.muted}>{V.pack_later}</p> : null}

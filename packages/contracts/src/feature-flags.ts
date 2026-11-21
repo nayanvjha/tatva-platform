@@ -273,7 +273,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [],
     follows: 'plan_generation',
     needs: ['vastu_source'],
-    note: 'Three basic preferences in Plan Studio. The rule source (SD-13) is not decided. Prompt 015.',
+    note: 'Plan Studio checks rooms against the SD-13 option A rules (popular practice from dated guides); staff can read them on the Vastu rules page. Prompt 015.',
   },
   {
     id: 'cost_estimation',

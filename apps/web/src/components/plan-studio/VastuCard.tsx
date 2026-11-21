@@ -98,6 +98,17 @@ export function VastuCard({
             {n}
           </dd>
         ))}
+        {/* EC-015 (D-EC-1502): a building check on the same room comes first. */}
+        {card.building_notes.length ? (
+          <>
+            <dt>{V.label_building}</dt>
+            {card.building_notes.map((n) => (
+              <dd key={n} data-testid="vastu-building-note">
+                {n}
+              </dd>
+            ))}
+          </>
+        ) : null}
         {card.alternative ? (
           <>
             <dt>{V.label_alternative}</dt>

@@ -21,7 +21,8 @@ import { PLAN_RULES_VERSION } from './validate';
 import { vastuRuleCanRaise } from './vastu/elements';
 import { availableVastuRules, proposedVastuRules } from './vastu/rules';
 import { isVastuAvoidRule, type VastuRule, type VastuSourceRef, ZONES } from './vastu/types';
-import { zoneListWords } from './vastu/words';
+import { sd13aReview } from './vastu/rules/sd13-a';
+import { elementWords, zoneListWords } from './vastu/words';
 
 /**
  * DS-046 rule catalogue (sub-task 1, D-DS-270; proposal). One entry for every rule id the plan
@@ -666,9 +667,28 @@ export interface VastuCatalogueEntry {
   sources: readonly VastuSourceRef[];
   /** One line per source: "title, edition, locator". */
   source_lines: string[];
+  /** EC-015 (EC-A-08): the room or element in words ("pooja room", "main door"). */
+  element: string;
+  /** EC-015: the zones in words ("the south-east or north-west"), or null when none. */
+  direction_words: string | null;
+  category: VastuRule['category'];
+  /** EC-015: how Tatva checks it, in plain words. */
+  how_checked: string;
+  /** EC-015: the traditional recommendation, paraphrased. */
+  recommendation: string;
+  /** EC-015: the words a homeowner reads when the rule matches. */
+  explanation: string;
+  exceptions: readonly string[];
+  /** EC-015: older texts that differ (context only, never checked). */
+  notes: readonly string[];
+  /** EC-015: why the SD-13 option A review kept it on or left it off, when reviewed. */
+  review_reason: string | null;
 }
 
-const catalogueEntry = (r: VastuRule, status: VastuCatalogueEntry['status']) => ({
+const catalogueEntry = (
+  r: VastuRule,
+  status: VastuCatalogueEntry['status'],
+): VastuCatalogueEntry => ({
   id: r.id,
   title: r.description,
   status,
@@ -677,6 +697,20 @@ const catalogueEntry = (r: VastuRule, status: VastuCatalogueEntry['status']) => 
   verified: r.verified,
   sources: r.sources,
   source_lines: r.sources.map((x) => `${x.title}, ${x.edition_or_year}, ${x.locator}`),
+  element: elementWords(r.element),
+  direction_words: r.direction?.length ? zoneListWords(r.direction) : null,
+  category: r.category,
+  how_checked:
+    r.check === 'custom'
+      ? 'Shown as information only; not checked.'
+      : r.check === 'centre_open' || r.check === 'zone_of_fixture' || !r.direction
+        ? 'Not checked yet: Tatva shows it as Not evaluated.'
+        : vastuWhatItChecks(r),
+  recommendation: r.recommendation,
+  explanation: r.homeowner_text.satisfied,
+  exceptions: r.exceptions,
+  notes: r.notes ?? [],
+  review_reason: sd13aReview(r.id)?.reason ?? null,
 });
 
 /**

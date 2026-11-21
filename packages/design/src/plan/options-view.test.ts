@@ -23,6 +23,7 @@ import {
 import { emptyRequirements } from './requirements';
 import { nationalRuleSet, rectSite } from './site';
 import { validatePlan } from './validate';
+import { vastuResultWords } from './vastu/words';
 
 /**
  * BF-050: the option card words. Every number is rebuilt here from the scene; strengths are
@@ -284,7 +285,7 @@ describe('vastuSummary', () => {
       if (o.vastu && o.vastu.of > 0) {
         counted++;
         // BF-192: the option's own sentence, then the plan label.
-        expect(s).toBe(`${o.vastu_summary} ${o.vastu.label}.`);
+        expect(s).toBe(`${o.vastu_summary} ${vastuResultWords(o.vastu.label!)}.`);
       }
     }
     expect(counted).toBeGreaterThan(0);

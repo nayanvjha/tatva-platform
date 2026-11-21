@@ -26,10 +26,14 @@ import { ENV, type Env } from '../../config/env';
 import { DB } from '../../infra/infra.module';
 import { SettingsService } from './settings.service';
 
-/** Outside needs that no environment meets yet: SD-12 (rate source) and SD-13 (Vastu rules). */
+/**
+ * Outside sources a flag needs: SD-12 (rate source) is not met yet. SD-13 (the Vastu rule source)
+ * is DECIDED as option A (16 Nov 2026) and its rules ship in `@tatva/design` (BF-195), so it is
+ * met in every environment (EC-015, D-EC-1504).
+ */
 const UNDECIDED_SOURCES: Readonly<Record<Exclude<FeatureNeed, 'ai_key'>, boolean>> = {
   rate_source: false,
-  vastu_source: false,
+  vastu_source: true,
 };
 
 /** Providers named by D-EC-03 and the variable each reads; the value is never read out. */

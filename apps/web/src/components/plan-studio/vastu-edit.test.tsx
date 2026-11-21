@@ -159,7 +159,7 @@ describe('BF-194 Vastu edits in the Simple workspace', () => {
     const text = p.textContent ?? '';
     expect(text).toContain(PREVIEW_COPY['preview.what_changes']);
     expect(p.querySelector('[data-testid="preview-vastu-line"]')?.textContent).toBe(
-      'Vastu: Mostly aligned, was Needs attention.',
+      'Vastu: Mostly aligned, was Some considerations.',
     );
     expect(text).toContain('Pooja room: Matches, was Does not match.');
     expect(text).toContain(HONESTY_LABELS.ruleReader);

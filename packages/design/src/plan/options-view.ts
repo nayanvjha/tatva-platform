@@ -13,6 +13,7 @@ import {
 } from './display-units';
 import { pairKey, statsFromPlan } from './generate-v2/score';
 import { VASTU_NOTE } from './generate-v2/vastu-score';
+import { vastuResultWords } from './vastu/words';
 import type { HomeOption } from './generate-home';
 import { isCarPorchRoom } from './india/parking';
 import { openSpaceOf } from './site-limits';
@@ -576,7 +577,7 @@ export function vastuSummary(
   if (!requirements.facing && !requirements.north) return VASTU_NOT_CHECKED_FACING;
   // BF-192: the option's own sentence, then the plan label.
   if (option.vastu_summary && option.vastu?.label)
-    return `${option.vastu_summary} ${option.vastu.label}.`;
+    return `${option.vastu_summary} ${vastuResultWords(option.vastu.label)}.`;
   const v = vastuCounts(option as OptionView);
   if (!v) return VASTU_NOT_CHECKED_OPTION;
   return `Vastu: ${v.met} of ${v.of} of your preferences met. ${VASTU_NOTE}`;

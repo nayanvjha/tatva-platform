@@ -118,7 +118,7 @@ describe('EC-A-01 Feature status (EC-003)', () => {
   it('every staff role finds Feature status and Suppliers (EC-004) under Ecosystem', () => {
     for (const role of ['ops', 'support', 'super_admin'] as const) {
       const group = navFor(role).find((g) => g.label === 'Ecosystem');
-      expect(group?.items.map((i) => i.href)).toEqual(['/features', '/suppliers']);
+      expect(group?.items.map((i) => i.href)).toEqual(['/features', '/suppliers', '/vastu']);
     }
   });
 });

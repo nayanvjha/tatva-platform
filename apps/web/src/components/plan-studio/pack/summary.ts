@@ -207,7 +207,7 @@ function vastuSection(plan: PlanScene, req: HomeRequirements | null): SummarySec
       text: VASTU_VIEW_COPY.tradition.replace('{name}', vastuTraditionName('default')),
     });
     if (v.no_direction) lines.push({ text: VASTU_VIEW_COPY.not_evaluated });
-    else if (v.label) lines.push({ text: `Result: ${v.label}` });
+    else if (v.label) lines.push({ text: `Result: ${v.label_words ?? v.label}` });
     for (const c of v.cards)
       lines.push({
         text: `${c.title}: ${c.status_word}`,
@@ -217,6 +217,8 @@ function vastuSection(plan: PlanScene, req: HomeRequirements | null): SummarySec
       lines.push({ text: `${c.title}: ${c.status_word}`, note: c.found || undefined });
   }
   lines.push({ text: VASTU_VIEW_COPY.disclaimer });
+  // EC-015: the fixed line ends the Vastu section of the summary too.
+  lines.push({ text: VASTU_VIEW_COPY.guidance });
   return { heading: S.vastu, lines };
 }
 

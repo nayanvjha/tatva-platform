@@ -61,7 +61,7 @@ export function VastuSection({
         </h3>
         {view.state === 'ready' && view.label ? (
           <span className={`${styles.badge}`} data-testid="vastu-label">
-            {view.label}
+            {view.label_words ?? view.label}
           </span>
         ) : null}
       </div>
@@ -137,6 +137,10 @@ export function VastuSection({
           ) : null}
         </>
       )}
+      {/* EC-015: the fixed line that ends every Vastu panel (spec 04 section 2.5). */}
+      <p className={styles.caption} data-testid="vastu-guidance">
+        {V.guidance}
+      </p>
     </section>
   );
 }

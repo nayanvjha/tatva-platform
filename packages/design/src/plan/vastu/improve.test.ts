@@ -127,7 +127,7 @@ describe('BF-194 improveVastu', () => {
       'VR-ROOM-02',
       'VR-ROOM-07',
     ]);
-    expect(r.choices[0]!.vastu_line).toBe('Vastu: Mostly aligned, was Needs attention.');
+    expect(r.choices[0]!.vastu_line).toBe('Vastu: Mostly aligned, was Some considerations.');
     const second = proposal(improveVastu(plan, FOLLOW_NORTH, { scope: 'plan', choice: 2 }));
     expect(second.index).toBe(1);
     expect(second.choices[1]!.commands).toEqual(r.choices[1]!.commands);
@@ -313,7 +313,7 @@ describe('BF-194 improve_vastu through the tool step', () => {
     expect(step.vastu?.index).toBe(1);
     expect(step.vastu?.count).toBeGreaterThan(1);
     const p = step.proposal!;
-    expect(p.lines[0]).toBe('Vastu: Mostly aligned, was Needs attention.');
+    expect(p.lines[0]).toBe('Vastu: Mostly aligned, was Some considerations.');
     expect(p.lines).toContain('Pooja room: Matches, was Does not match.');
     expect(p.summary).toBe(step.vastu!.choice.moves);
     expect(p.apply_blocked).toBeUndefined();
@@ -368,7 +368,7 @@ describe('BF-194 explanations', () => {
     ]);
     const e = vastuExplanation(plan, FOLLOW_NORTH, null, true);
     expect(e.text.startsWith(VASTU_EDIT_COPY.certainty)).toBe(true);
-    expect(e.text).toContain('Plan: Matches selected preferences.');
+    expect(e.text).toContain('Plan: Strongly aligned with your preferences.');
     expect(e.text).not.toMatch(/\byes\b|100%/i);
     expect(vastuWordingOk(e.text)).toBe(true);
   });

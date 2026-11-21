@@ -42,6 +42,7 @@ import {
   PARKING_SIZE_NOTE,
   parkingSizeWords,
   type GenerateHomeResult,
+  vastuResultWords,
 } from '@tatva/design';
 import { useEffect, useRef, useState } from 'react';
 import { FloorRooms, floorsProblem, FloorsStep, withFloorSummary } from './FloorsStep';
@@ -175,7 +176,7 @@ export function VariantScore({
           <div>
             <p className={styles.caption}>
               {variant.vastu_summary
-                ? `${variant.vastu_summary}${variant.vastu.label ? ` ${variant.vastu.label}.` : ''} ${VASTU_NOTE}${home ? ' Checked on the ground floor only.' : ''}`
+                ? `${variant.vastu_summary}${variant.vastu.label ? ` ${vastuResultWords(variant.vastu.label)}.` : ''} ${VASTU_NOTE}${home ? ' Checked on the ground floor only.' : ''}`
                 : `Vastu preferences: ${variant.vastu.met} of ${variant.vastu.of} met. ${VASTU_NOTE}${home ? ' Checked on the ground floor only.' : ''}`}
             </p>
             {variant.vastu_conflicts?.length ? (

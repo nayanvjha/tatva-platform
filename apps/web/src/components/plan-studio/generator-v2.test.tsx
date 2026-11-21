@@ -11,6 +11,7 @@ import {
   rectSite,
   siteScreening,
   VASTU_NO_DIRECTION_TEXT,
+  vastuResultWords,
 } from '@tatva/design';
 import type * as Design from '@tatva/design';
 import { act } from 'react';
@@ -87,7 +88,7 @@ describe('generator v2 layout card', () => {
     const html = renderToStaticMarkup(<VariantScore variant={v} vastuAsked />);
     // BF-192: the option's own sentence and plan label replace "N of M met".
     expect(v.vastu_summary).toBeTruthy();
-    expect(html).toContain(`${v.vastu_summary} ${v.vastu!.label}.`);
+    expect(html).toContain(`${v.vastu_summary} ${vastuResultWords(v.vastu!.label!)}.`);
     expect(html).not.toContain('of 3 met');
     expect(html).toContain(VASTU_NOTE);
     expect(html).toContain('Kitchen in the south-east part of the home');
