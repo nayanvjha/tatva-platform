@@ -53,6 +53,7 @@ export * from './room-photos';
 export * from './room-redesign';
 export * from './room-redesign-products';
 export * from './redesign-versions';
+export * from './redesign-export';
 export * from './plan-room-links';
 export * from './catalogue';
 export * from './catalogue-supply';

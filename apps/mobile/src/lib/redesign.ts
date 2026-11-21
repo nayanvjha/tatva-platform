@@ -1,4 +1,5 @@
 import {
+  RedesignExport,
   RedesignProducts,
   RedesignShortlist,
   RedesignVersion,
@@ -6,9 +7,11 @@ import {
   RoomRedesign,
   RoomRedesignList,
   type CreateRoomRedesign,
+  type RedesignExportKind,
   type ReviseRoomRedesign,
 } from '@tatva/contracts';
 import { IdempotencyKeys } from '@tatva/core';
+import { z } from 'zod';
 import { api } from './api';
 
 /**
@@ -17,6 +20,7 @@ import { api } from './api';
  */
 
 const enc = encodeURIComponent;
+const NoContent = z.undefined();
 const keys = new IdempotencyKeys();
 
 /** EC-010 shortlist filters, as the app sends them (query strings). */
@@ -125,4 +129,26 @@ export const versionsApi = {
     keys.release(action);
     return r;
   },
+};
+
+/**
+ * EC-011a (spec EC-R-11): a version made with AI as a PNG with the "Made with AI" mark, drawn on the
+ * server (J-41), then handed to the share sheet and deleted.
+ */
+export const redesignExportApi = {
+  create: (versionId: string, kind: RedesignExportKind) =>
+    api.request(`/rooms/versions/${enc(versionId)}/exports`, {
+      method: 'POST',
+      body: { kind },
+      schema: RedesignExport,
+      screenId: 'EC-R-11',
+    }),
+  get: (exportId: string) =>
+    api.request(`/rooms/exports/${enc(exportId)}`, { schema: RedesignExport, screenId: 'EC-R-11' }),
+  remove: (exportId: string) =>
+    api.request(`/rooms/exports/${enc(exportId)}`, {
+      method: 'DELETE',
+      schema: NoContent,
+      screenId: 'EC-R-11',
+    }),
 };

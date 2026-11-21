@@ -6,6 +6,7 @@ import {
   RestoreRedesignVersion,
   UpdateRedesignVersion,
 } from '../redesign-versions';
+import { CreateRedesignExport, RedesignExport } from '../redesign-export';
 import { z } from '../zod';
 
 interface Helpers {
@@ -90,5 +91,44 @@ export function registerRedesignVersions(
       400: error('VALIDATION_FAILED'),
       ...common,
     },
+  });
+  // EC-011a (spec EC-R-11, D-EC-11A01): a version as a PNG with the "Made with AI" mark (J-41).
+  const exp = registry.register('RedesignExport', RedesignExport);
+  registry.registerPath({
+    method: 'post',
+    path: '/rooms/versions/{versionId}/exports',
+    operationId: 'createRedesignExport',
+    summary: 'Ask for a PNG of a version with the "Made with AI" mark (EC-011a)',
+    tags: ['Rooms'],
+    security: member,
+    request: { params: versionId, body: json(CreateRedesignExport) },
+    responses: {
+      201: ok('The new export, queued', exp),
+      200: ok('The export of this kind already being made', exp),
+      409: error('REDESIGN_EXPORT_NOT_AI (the version is not made with AI)'),
+      400: error('VALIDATION_FAILED'),
+      ...common,
+    },
+  });
+  const exportId = z.object({ exportId: z.uuid() });
+  registry.registerPath({
+    method: 'get',
+    path: '/rooms/exports/{exportId}',
+    operationId: 'getRedesignExport',
+    summary: 'An export, with a short-lived link once ready (EC-011a)',
+    tags: ['Rooms'],
+    security: member,
+    request: { params: exportId },
+    responses: { 200: ok('The export', exp), ...common },
+  });
+  registry.registerPath({
+    method: 'delete',
+    path: '/rooms/exports/{exportId}',
+    operationId: 'deleteRedesignExport',
+    summary: 'Stop an export, or delete its file now (EC-011a)',
+    tags: ['Rooms'],
+    security: member,
+    request: { params: exportId },
+    responses: { 204: { description: 'Stopped or deleted', headers: requestIdHeader }, ...common },
   });
 }

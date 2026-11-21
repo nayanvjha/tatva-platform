@@ -121,6 +121,36 @@ export const VERSIONS = {
 } as const;
 
 /**
+ * EC-011a copy (spec EC-R-11 download). The mark is part of the picture and cannot be switched off
+ * (D-EC-11A01); the size is said before anything is downloaded to the phone (spec 9.1).
+ */
+export const EXPORT = {
+  heading: 'Download',
+  image: 'Download this design',
+  pair: 'Download before and after',
+  title: 'Download with "Made with AI"',
+  lede: 'A PNG picture. "Made with AI" is part of the picture and cannot be removed.',
+  stage: {
+    queued: 'Waiting to start',
+    reading_image: 'Reading your design',
+    adding_mark: 'Adding the "Made with AI" mark',
+    writing_file: 'Saving the picture',
+    ready: 'Ready',
+    failed: 'Stopped',
+    cancelled: 'Stopped',
+  } as const,
+  ready: 'Your picture is ready',
+  size: (w: number, h: number, bytes: number) =>
+    `${w} by ${h} pixels, ${(bytes / 1_000_000).toFixed(1)} MB`,
+  share: 'Share or save',
+  done: 'Done',
+  stop: 'Stop',
+  failed: "Couldn't make the picture. Try again.",
+  retry: 'Try again',
+  needsConnection: 'Needs a connection',
+} as const;
+
+/**
  * EC-010 copy (spec EC-R-05b shortlist, EC-R-09 products in this design). The four label words and
  * their notes come from `MATCH_LABEL_TEXT` and `MATCH_LABEL_NOTE` in @tatva/contracts, never from
  * here. No price, total or score anywhere (D-EC-0601, D-EC-1004).

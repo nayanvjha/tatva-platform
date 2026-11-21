@@ -107,6 +107,7 @@ describe('migrations', () => {
       '0060',
       '0061',
       '0062',
+      '0063',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
@@ -4308,5 +4309,73 @@ describe('0062 product-aware redesign (EC-010, D-EC-1002)', () => {
       'room_redesign_matches:CASCADE',
       'room_redesign_products:CASCADE',
     ]);
+  });
+});
+
+describe('0063 redesign exports (EC-011a, D-EC-11A01)', () => {
+  async function versionFor(phone: string) {
+    const [user] = await temp.sql<{ id: string }[]>`
+      INSERT INTO users (phone) VALUES (${phone}) RETURNING id`;
+    const [project] = await temp.sql<{ id: string }[]>`
+      INSERT INTO design_projects (owner_user_id, title, room_type)
+      VALUES (${user!.id}, 'Living room', 'living') RETURNING id`;
+    const [file] = await temp.sql<{ id: string }[]>`
+      INSERT INTO files (owner_user_id, purpose, storage_key, mime, size_bytes)
+      VALUES (${user!.id}, 'cover', ${`files/${crypto.randomUUID()}`}, 'image/jpeg', 10) RETURNING id`;
+    const [version] = await temp.sql<{ id: string }[]>`
+      INSERT INTO redesign_versions (project_id, user_id, number, kind, file_id, original_file_id, made_with_ai)
+      VALUES (${project!.id}, ${user!.id}, 1, 'original', ${file!.id}, ${file!.id}, false) RETURNING id`;
+    return { user: user!.id, project: project!.id, file: file!.id, version: version!.id };
+  }
+
+  it('adds the redesign_export purpose, which keeps its source file', async () => {
+    const rows = await temp.sql<{ v: string }[]>`
+      SELECT unnest(enum_range(NULL::file_purpose))::text AS v`;
+    expect(rows.map((r) => r.v)).toContain('redesign_export');
+    const { user, file: source } = await versionFor('+919000077301');
+    const [file] = await temp.sql<{ id: string }[]>`
+      INSERT INTO files (owner_user_id, purpose, storage_key, mime, size_bytes, scan_status, exif_stripped,
+                         moderation_status, derivation, source_file_id)
+      VALUES (${user}, 'redesign_export', 'exports/redesigns/t.png', 'image/png', 10, 'clean', true,
+              'approved', 'redesign_export', ${source}) RETURNING id`;
+    await expect(
+      temp.sql`UPDATE files SET source_file_id = NULL WHERE id = ${file!.id}`,
+    ).rejects.toThrow(/files_derived_ck/);
+    await expect(
+      temp.sql`UPDATE files SET derivation = 'nonsense' WHERE id = ${file!.id}`,
+    ).rejects.toThrow(/files_derivation_ck/);
+  });
+
+  it('allows one active export of each kind per version, checks its values, cascades', async () => {
+    const { user, project, version } = await versionFor('+919000077302');
+    await temp.sql`
+      INSERT INTO redesign_exports (version_id, project_id, requested_by_user_id)
+      VALUES (${version}, ${project}, ${user})`;
+    await expect(
+      temp.sql`
+        INSERT INTO redesign_exports (version_id, project_id, requested_by_user_id)
+        VALUES (${version}, ${project}, ${user})`,
+    ).rejects.toThrow(/redesign_exports_active_uq/);
+    const [other] = await temp.sql<{ id: string }[]>`
+      INSERT INTO redesign_exports (version_id, project_id, requested_by_user_id, kind)
+      VALUES (${version}, ${project}, ${user}, 'before_after') RETURNING id`;
+    for (const [col, value, ck] of [
+      ['status', 'done', 'redesign_exports_status_ck'],
+      ['stage', 'thinking', 'redesign_exports_stage_ck'],
+      ['failure_reason', 'images', 'redesign_exports_failure_ck'],
+      ['kind', 'video', 'redesign_exports_kind_ck'],
+      ['width', 0, 'redesign_exports_counts_ck'],
+    ] as const) {
+      await expect(
+        temp.sql.unsafe(`UPDATE redesign_exports SET ${col} = $1 WHERE id = $2`, [
+          value,
+          other!.id,
+        ]),
+      ).rejects.toThrow(new RegExp(ck));
+    }
+    await temp.sql`DELETE FROM design_projects WHERE id = ${project}`;
+    expect(
+      await temp.sql`SELECT 1 FROM redesign_exports WHERE project_id = ${project}`,
+    ).toHaveLength(0);
   });
 });

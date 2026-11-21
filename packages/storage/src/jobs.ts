@@ -151,6 +151,14 @@ export const PLAN_SHEETS_JOB = 'j39-plan-sheets';
 export interface PlanSheetsData {
   export_id: string;
 }
+/**
+ * J-41 (EC-011a, D-EC-11A01): one redesign version as a PNG with the "Made with AI" mark, on the same
+ * `exports` queue. The API produces it with jobId `j41-{export_id}`; the worker routes by name.
+ */
+export const REDESIGN_EXPORT_JOB = 'j41-redesign-export';
+export interface RedesignExportData {
+  export_id: string;
+}
 
 /**
  * J-23 Ideas feed order keys (Track C Part 14, TC14.3; D-TC-106): refreshes `ideas_feed_order` (0035)

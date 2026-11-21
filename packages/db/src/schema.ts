@@ -625,6 +625,8 @@ export const filePurpose = pgEnum('file_purpose', [
   'plan_export',
   // 0058 (BF-141 / DS-055): wall photos from a site visit, private to the owner and the visitor.
   'site_photo',
+  // 0063 (EC-011a): PNGs of a redesign with the "Made with AI" mark, made by J-41, deleted after delivery.
+  'redesign_export',
 ]);
 export const fileVisibility = pgEnum('file_visibility', ['public', 'private']);
 export const scanStatus = pgEnum('scan_status', ['pending', 'clean', 'blocked']);
@@ -1741,6 +1743,8 @@ export const M32_REDESIGN_PRODUCT_TABLES = [
   'room_redesign_matches',
   'room_redesign_products',
 ] as const;
+/** EC-011a (0063): PNG downloads of a redesign version with the "Made with AI" mark; declared at the end. */
+export const M33_REDESIGN_EXPORT_TABLES = ['redesign_exports'] as const;
 /** EC-012 stage 1 = DS-037 (0052): a plan room opened in the room designer. */
 export const M28_PLAN_ROOM_LINK_TABLES = ['plan_room_links'] as const;
 /** 0056 rate cards and vendor quote links (BF-131 / DS-058); declared at the end. */
@@ -1794,6 +1798,7 @@ export const ALL_TABLES = [
   ...M30_CATALOGUE_SUPPLY_TABLES,
   ...M31_CATALOGUE_INGEST_TABLES,
   ...M32_REDESIGN_PRODUCT_TABLES,
+  ...M33_REDESIGN_EXPORT_TABLES,
 ] as const;
 
 // ---------------------------------------------------------------------------------------------
@@ -3337,3 +3342,31 @@ export const roomRedesignProducts = pgTable(
   },
   (t) => [primaryKey({ columns: [t.runId, t.productId] })],
 );
+
+// ---------------------------------------------------------------------------------------------
+// EC-011a (0063) design exports
+// ---------------------------------------------------------------------------------------------
+
+/** A PNG of a redesign version with the "Made with AI" mark, made by J-41 (D-EC-11A01). */
+export const redesignExports = pgTable('redesign_exports', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  versionId: uuid('version_id')
+    .notNull()
+    .references(() => redesignVersions.id, { onDelete: 'cascade' }),
+  projectId: uuid('project_id')
+    .notNull()
+    .references(() => designProjects.id, { onDelete: 'cascade' }),
+  requestedByUserId: uuid('requested_by_user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  kind: text('kind').notNull().default('image'),
+  status: text('status').notNull().default('queued'),
+  stage: text('stage').notNull().default('queued'),
+  width: integer('width'),
+  height: integer('height'),
+  byteSize: integer('byte_size'),
+  fileId: uuid('file_id').references(() => files.id, { onDelete: 'set null' }),
+  failureReason: text('failure_reason'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+});

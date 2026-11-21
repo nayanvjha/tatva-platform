@@ -1315,3 +1315,14 @@ at merge. No existing response shape changes (D-FO-06).
   `CATALOGUE_INGEST_STATE` (409).
 - Member shapes are unchanged except that a size may read `supplier_stated` once such a product is
   approved.
+
+## 0.110.0 (21 November 2026, EC-011a export with a "Made with AI" mark; TATVA-DOCS/36 Prompt 011a)
+
+- New `redesign-export.ts`: `CreateRedesignExport` (`image` or `before_after`), `RedesignExport`
+  with honest stages (`queued`, `reading_image`, `adding_mark`, `writing_file`, `ready`, `failed`,
+  `cancelled`), pixel size and bytes once ready, a safe file name and a short-lived signed PNG link;
+  `REDESIGN_EXPORT_URL_TTL_SECONDS` (300), `REDESIGN_EXPORT_SWEEP_AFTER_MINUTES` (30),
+  `REDESIGN_EXPORT_MAX_EDGE` (2048) and `REDESIGN_EXPORT_PAIR_MAX_WIDTH` (2560).
+- Routes behind `ai_redesign`, homeowners only: `POST /rooms/versions/{versionId}/exports`,
+  `GET /rooms/exports/{exportId}`, `DELETE /rooms/exports/{exportId}`.
+- `FilePurpose` gains `redesign_export` (server-only). Error `REDESIGN_EXPORT_NOT_AI` (409).

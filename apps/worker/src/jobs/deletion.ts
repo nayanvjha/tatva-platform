@@ -293,6 +293,9 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
   // below for J-15, which removes the stored objects). Exports of the person's own plans would also
   // cascade with the plans just below; this removes any row first, whatever plan it points at.
   await tx`DELETE FROM plan_exports WHERE requested_by_user_id = ${userId}`;
+  // EC-011a (D-EC-11A05): redesign PNG exports the person asked for go (they also cascade with the
+  // projects deleted above); their files are marked deleted below for J-15.
+  await tx`DELETE FROM redesign_exports WHERE requested_by_user_id = ${userId}`;
   // BF-140 / DS-059 and DS-060 (D-DS rows): sharing and comments. Their memberships and the invitations
   // and links they made go; their comments on other people's plans keep the thread but lose the text
   // ("Comment removed") and the author; their mentions and read state go; threads they started or
@@ -352,7 +355,7 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
   // above, so no board item of theirs still points at an output (board_items FK is SET NULL).
   await tx`
     UPDATE files SET deleted_at = coalesce(deleted_at, now())
-     WHERE owner_user_id = ${userId} AND purpose IN ('ai_input', 'ai_output', 'board_export', 'plan_export')`;
+     WHERE owner_user_id = ${userId} AND purpose IN ('ai_input', 'ai_output', 'board_export', 'plan_export', 'redesign_export')`;
   // EC-008: the person's saved rooms go (their photos were marked deleted just above); room
   // findings cascade with the runs.
   await tx`DELETE FROM room_photo_sets WHERE user_id = ${userId}`;
