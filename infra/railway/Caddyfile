@@ -14,7 +14,9 @@
 
 :{$PORT} {
 	encode zstd gzip
-	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
+	# The web app and the API also send HSTS. ">" defers this until the response is written and
+	# replaces theirs, so the browser gets exactly one header (EC-022, D-EC-2203).
+	header >Strict-Transport-Security "max-age=31536000; includeSubDomains"
 	header -Server
 
 	handle /api/* {

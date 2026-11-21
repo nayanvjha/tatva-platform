@@ -1385,3 +1385,10 @@ at merge. No existing response shape changes (D-FO-06).
 - `MessageKind` is unchanged: `redesign` messages reach every client as `text` with the plain line.
 - `feature-flags.ts`: the `sharing` note describes the redesign sharing and approval.
 
+
+## Unreleased (21 November 2026, EC-022 release readiness; version set at merge)
+
+- Copy only, no shape change: `ECOSYSTEM_HELP.ai.lines` gains "Photos and words you use with AI are
+  sent to an outside AI service and may be processed outside India." (spec 12.4.5), shown on the web
+  help page and the phone help screen. `feature-flags.ts`: the `editor_3d` note now says the phone 3D
+  room editor is not built and that web Plan Studio 3D (EC-013) does not use this switch.
