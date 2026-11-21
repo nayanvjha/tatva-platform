@@ -27,8 +27,9 @@ import type { BudgetChoice, EstimateView } from './estimate-view';
  *   integer arithmetic. There is no grand total, no room total and no section total (D-BF-1310).
  * - The budget choice only picks among card items staff marked for a budget; it never scales a
  *   figure (D-BF-1311).
- * - A trade line the card does not cover is listed as "No reference rate. Ask for quotes." and
- *   never gets a figure (D-DS-073).
+ * - A trade line the card does not cover is listed as "No rate yet. Ask for quotes." and never
+ *   gets a figure (D-DS-073; EC-016 D-EC-1602 uses the spec's "No rate yet" words). The count of
+ *   such lines is said once above the lines; there is still no total (D-BF-1310, D-EC-1601).
  * - A line resting on estimated lengths keeps its band unchanged and says "Measure before you rely
  *   on this range." (D-DS-327: no widening factor is invented).
  * - Every band string names its source, city and date.
@@ -39,7 +40,7 @@ export const BAND_COPY = Object.freeze({
   label: 'Indicative estimate',
   no_split: 'This range does not change with your budget choice.',
   not_chosen: 'Choose a budget to narrow this range.',
-  not_covered: 'No reference rate. Ask for quotes.',
+  not_covered: 'No rate yet. Ask for quotes.',
   measure: 'Measure before you rely on this range.',
   load_failed: 'Ranges could not be loaded. Quantities are still shown.',
   stale: 'This rate list is due to be checked again.',
@@ -48,6 +49,15 @@ export const BAND_COPY = Object.freeze({
   label_meaning: 'a rupee range from approved rate data, with its source and date.',
   available_now: 'Available now',
 });
+
+/**
+ * EC-016 (D-EC-1602): how many trade lines have no rate yet, said once above the lines: "1 line
+ * has no rate yet." or "{n} lines have no rate yet."; null when every trade line has a range.
+ */
+export function noRateCountLine(n: number): string | null {
+  if (n <= 0) return null;
+  return n === 1 ? '1 line has no rate yet.' : `${n} lines have no rate yet.`;
+}
 
 /** "These ranges come from {source kind}, not from sellers. Ask for quotations before you decide." */
 export function bandsUnderLine(card: Pick<RateCard, 'source_kind'>): string {
@@ -292,6 +302,8 @@ export type ViewBands =
       under_line: string;
       source_line: string;
       stale_line: string | null;
+      /** EC-016: "{n} lines have no rate yet.", or null when every trade line has a range. */
+      no_rate_line: string | null;
     };
 
 /** Bands for an estimate view (BF-131). Building and interior stay apart; no total of any kind. */
@@ -328,6 +340,7 @@ export function viewBands(view: EstimateView, rates: RatesInput): ViewBands {
     under_line: bandsUnderLine(card),
     source_line: rateSourceLine(card),
     stale_line: estimate.due_for_review ? BAND_COPY.stale : null,
+    no_rate_line: noRateCountLine(estimate.not_covered.length),
   };
 }
 

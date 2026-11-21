@@ -13,8 +13,10 @@ import {
   type ViewBands,
 } from '@tatva/design';
 import { createContext, useContext, useId, useState } from 'react';
+import type { QuotesState } from '@/lib/plan-quotes';
 import { printBoq } from './boq-print';
 import { download, safeFileName } from './format';
+import { QuotesReceived } from './QuotesReceived';
 import styles from './studio.module.css';
 
 /**
@@ -29,8 +31,9 @@ import styles from './studio.module.css';
  *
  * BF-131 (D-BF-1310 to D-BF-1313, REVIEW): when `bands` is ready (a published rate card and the
  * member display switched on at the server), each trade line also shows its indicative range with
- * the card's source, city and date, or "No reference rate. Ask for quotes."; facts never get one.
- * There is no total of any kind. Every rupee string comes from `viewBands` (a published card), so
+ * the card's source, city and date, or "No rate yet. Ask for quotes."; facts never get one.
+ * There is no total of any kind; EC-016 says once how many lines have no rate yet (D-EC-1602) and
+ * adds "Quotations received" as a section of its own (D-EC-1603), never mixed into the bands. Every rupee string comes from `viewBands` (a published card), so
  * this file writes no figure itself. With `bands` off the view is BF-130's, unchanged.
  */
 
@@ -140,7 +143,12 @@ export function EstimateView({
   onBudget,
   onSmaller,
   bands = { state: 'off' },
+  quotes,
+  onQuotesRetry,
 }: {
+  /** EC-016: the quotations linked to this design; the section is left out when not given. */
+  quotes?: QuotesState;
+  onQuotesRetry?: () => void;
   view: EstimateViewData;
   /** BF-131: the rate card bands (`viewBands`); off keeps the BF-130 view exactly. */
   bands?: ViewBands;
@@ -195,6 +203,9 @@ export function EstimateView({
           <div className={styles.checksScreening} role="note" data-testid="estimate-bands-note">
             <p>{bands.under_line}</p>
             {bands.stale_line ? <p data-testid="estimate-stale">{bands.stale_line}</p> : null}
+            {bands.no_rate_line ? (
+              <p data-testid="estimate-no-rate-count">{bands.no_rate_line}</p>
+            ) : null}
             <p>{BAND_COPY.professional_link}</p>
           </div>
         ) : (
@@ -299,6 +310,7 @@ export function EstimateView({
             })}
           </dl>
         </section>
+        {quotes ? <QuotesReceived quotes={quotes} onRetry={onQuotesRetry} /> : null}
         <div className={styles.row}>
           {view.empty ? null : (
             <>
