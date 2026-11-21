@@ -198,6 +198,52 @@ export const AdminCatalogueVariant = z
   .strict();
 export type AdminCatalogueVariant = z.infer<typeof AdminCatalogueVariant>;
 
+// ---------------------------------------------------------------------------------------------
+// EC-004 (0.106.0): review and the data state label (spec section 10.3, Part 2 A)
+
+/** Members see only `approved` products (spec 12.3 rule 3). New rows start `in_review`. */
+export const CatalogueReviewState = z.enum(['in_review', 'approved', 'rejected']);
+export type CatalogueReviewState = z.infer<typeof CatalogueReviewState>;
+
+/** Part 2 A's explicit states, shown by `DataStateLabel`. Never guessed from missing data. */
+export const CatalogueDataState = z.enum([
+  'verified',
+  'indicative',
+  'unverified',
+  'unavailable',
+  'discontinued',
+]);
+export type CatalogueDataState = z.infer<typeof CatalogueDataState>;
+
+export const CATALOGUE_DATA_STATE_LABEL: Readonly<Record<CatalogueDataState, string>> = {
+  verified: 'Verified',
+  indicative: 'Indicative',
+  unverified: 'Unverified',
+  unavailable: 'Unavailable',
+  discontinued: 'Discontinued',
+};
+
+/**
+ * EC-004 (D-EC-0402): one product's data state. Retired is Discontinued; not approved is
+ * Unverified; every city saying "not available" is Unavailable; every active size confirmed by the
+ * maker is Verified; anything else (a demo or unconfirmed size) is Indicative.
+ */
+export function catalogueDataState(p: {
+  status: 'active' | 'retired';
+  review_state: CatalogueReviewState;
+  variants: readonly { status?: 'active' | 'retired'; size_provenance: SizeProvenance }[];
+  availability?: readonly { status: 'available' | 'made_to_order' | 'not_available' }[];
+}): CatalogueDataState {
+  if (p.status === 'retired') return 'discontinued';
+  if (p.review_state !== 'approved') return 'unverified';
+  const avail = p.availability ?? [];
+  if (avail.length > 0 && avail.every((a) => a.status === 'not_available')) return 'unavailable';
+  const active = p.variants.filter((v) => (v.status ?? 'active') === 'active');
+  if (active.length > 0 && active.every((v) => v.size_provenance === 'manufacturer_confirmed'))
+    return 'verified';
+  return 'indicative';
+}
+
 /** A product as the console reads it, with prices (staff only). */
 export const AdminCatalogueProduct = z
   .object({
@@ -214,6 +260,16 @@ export const AdminCatalogueProduct = z
     prices: z.array(CataloguePrice).max(400),
     last_price_on: isoDate.nullable(),
     updated_at: isoInstant,
+    // EC-004 (0.106.0)
+    review_state: CatalogueReviewState,
+    data_state: CatalogueDataState,
+    version: z.number().int().min(1),
+    supplier: z.string().nullable(),
+    source: z
+      .object({ id: z.uuid(), name: z.string(), kind: z.string(), permission_on_file: z.boolean() })
+      .strict()
+      .nullable(),
+    image_count: z.number().int().min(0),
   })
   .strict();
 export type AdminCatalogueProduct = z.infer<typeof AdminCatalogueProduct>;
@@ -227,11 +283,21 @@ export const AdminCatalogueProductList = z
   .strict();
 export type AdminCatalogueProductList = z.infer<typeof AdminCatalogueProductList>;
 
+/** EC-004: what the review queue can ask to see missing (EC-A-02 "missing field"). */
+export const CatalogueMissing = z.enum(['source', 'permission', 'price', 'image', 'size_evidence']);
+export type CatalogueMissing = z.infer<typeof CatalogueMissing>;
+
 export const AdminCatalogueQuery = z
   .object({
     status: CatalogueStatus.optional(),
     category: CatalogueCategory.optional(),
     page: intParam(1, 1_000).optional(),
+    // EC-004 (0.106.0): search and review filters.
+    q: z.string().trim().min(2).max(60).optional(),
+    review: CatalogueReviewState.optional(),
+    supplier_id: z.uuid().optional(),
+    maker_id: z.uuid().optional(),
+    missing: CatalogueMissing.optional(),
   })
   .strict();
 export type AdminCatalogueQuery = z.infer<typeof AdminCatalogueQuery>;

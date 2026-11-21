@@ -12,6 +12,7 @@ import {
   Palette,
   ShieldCheck,
   Sofa,
+  Store,
   ToggleRight,
   Users,
   WandSparkles,
@@ -197,6 +198,15 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         icon: ToggleRight,
         screen: 'EC-A-01',
         phase: 'EC-003',
+        roles: ['ops', 'support'],
+      },
+      {
+        // EC-004 (D-EC-06): supplier organisations, onboarded and verified by staff.
+        href: '/suppliers',
+        label: 'Suppliers',
+        icon: Store,
+        screen: 'EC-A-06',
+        phase: 'EC-004',
         roles: ['ops', 'support'],
       },
     ],

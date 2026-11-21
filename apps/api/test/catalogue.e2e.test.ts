@@ -8,6 +8,7 @@ import {
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { errorOf } from './conversations';
+import { permitAndApproveImported } from './catalogue-fixtures';
 import { createHarness, type Harness } from './harness';
 import { bearer, memberFactory } from './member';
 import { ADMIN_ORIGIN, staffSession } from './staff-session';
@@ -48,6 +49,7 @@ beforeAll(async () => {
     .set('X-Action-Reason', encodeURIComponent(REASON))
     .send({ kind: 'products', csv, dry_run: false })
     .expect(200);
+  await permitAndApproveImported(h);
   const [v] = await h.db.sql<{ id: string }[]>`
     SELECT v.id FROM catalogue_variants v JOIN catalogue_products p ON p.id = v.product_id
      WHERE p.slug = 'panel-bed' AND v.code = 'q-1600'`;

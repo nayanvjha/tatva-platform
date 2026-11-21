@@ -18,6 +18,29 @@ import {
   FinishMapKind,
   UpdateCatalogueFinish,
 } from '../catalogue';
+import {
+  AddCataloguePrice,
+  AdminCatalogueMaker,
+  AdminCatalogueMakerList,
+  AdminCatalogueProductDetail,
+  AdminCatalogueSource,
+  AdminCatalogueSourceList,
+  AdminCatalogueSupplier,
+  AdminCatalogueSupplierList,
+  AttachCatalogueImage,
+  CorrectCatalogueProduct,
+  CreateCatalogueMaker,
+  CreateCatalogueProduct,
+  CreateCatalogueSource,
+  CreateCatalogueSupplier,
+  MergeCatalogueProduct,
+  RecordCataloguePermission,
+  RejectCatalogueProduct,
+  SetCatalogueAvailability,
+  UpdateCatalogueMaker,
+  UpdateCatalogueSource,
+  UpdateCatalogueSupplier,
+} from '../catalogue-supply';
 import { z } from '../zod';
 
 interface Helpers {
@@ -205,4 +228,261 @@ export function registerCatalogue(registry: OpenAPIRegistry, { error, requestIdH
     request: { params: mapParams, headers: actionReason },
     responses: { 200: ok('The finish', adminFinish), ...write },
   });
+
+  // EC-004 (0.106.0; D-EC-05, D-EC-06): brands, suppliers, sources with written permission, and
+  // product review, correction, merge, prices, availability and images. Staff only.
+  const maker = registry.register('AdminCatalogueMaker', AdminCatalogueMaker);
+  const makers = registry.register('AdminCatalogueMakerList', AdminCatalogueMakerList);
+  const supplier = registry.register('AdminCatalogueSupplier', AdminCatalogueSupplier);
+  const suppliers = registry.register('AdminCatalogueSupplierList', AdminCatalogueSupplierList);
+  const source = registry.register('AdminCatalogueSource', AdminCatalogueSource);
+  const sources = registry.register('AdminCatalogueSourceList', AdminCatalogueSourceList);
+  const productDetail = registry.register(
+    'AdminCatalogueProductDetail',
+    AdminCatalogueProductDetail,
+  );
+  const imageParams = z.object({ id: z.uuid(), imageId: z.uuid() });
+  const cityParams = z.object({ id: z.uuid(), city: z.string() });
+  const conflicts = (codes: string) => ({ 409: error(codes) });
+  type Row = {
+    method: 'get' | 'post' | 'patch' | 'put' | 'delete';
+    path: string;
+    operationId: string;
+    summary: string;
+    params?: z.ZodObject;
+    body?: z.ZodType;
+    status: 200 | 201;
+    out: z.ZodType;
+    errors?: Record<number, ResponseConfig>;
+  };
+  const rows: Row[] = [
+    {
+      method: 'get',
+      path: '/makers',
+      operationId: 'adminListCatalogueMakers',
+      summary: 'Every brand (maker) with its product count',
+      status: 200,
+      out: makers,
+    },
+    {
+      method: 'post',
+      path: '/makers',
+      operationId: 'createCatalogueMaker',
+      summary: 'Add a brand (EC-004)',
+      body: CreateCatalogueMaker,
+      status: 201,
+      out: maker,
+      errors: conflicts('CATALOGUE_SLUG_TAKEN'),
+    },
+    {
+      method: 'patch',
+      path: '/makers/{id}',
+      operationId: 'updateCatalogueMaker',
+      summary: 'Rename or pause a brand; the demo brand is fixed',
+      params: id,
+      body: UpdateCatalogueMaker,
+      status: 200,
+      out: maker,
+      errors: conflicts('INVALID_STATE (the demo brand)'),
+    },
+    {
+      method: 'get',
+      path: '/suppliers',
+      operationId: 'adminListCatalogueSuppliers',
+      summary: 'Every supplier organisation with contact details (staff only, D-EC-06)',
+      status: 200,
+      out: suppliers,
+    },
+    {
+      method: 'post',
+      path: '/suppliers',
+      operationId: 'createCatalogueSupplier',
+      summary: 'Onboard a supplier organisation (starts in onboarding)',
+      body: CreateCatalogueSupplier,
+      status: 201,
+      out: supplier,
+      errors: conflicts('CATALOGUE_SLUG_TAKEN'),
+    },
+    {
+      method: 'patch',
+      path: '/suppliers/{id}',
+      operationId: 'updateCatalogueSupplier',
+      summary: 'Change a supplier; status active is the staff verification',
+      params: id,
+      body: UpdateCatalogueSupplier,
+      status: 200,
+      out: supplier,
+    },
+    {
+      method: 'get',
+      path: '/sources',
+      operationId: 'adminListCatalogueSources',
+      summary: 'Every catalogue source with its written-permission records (D-EC-05)',
+      status: 200,
+      out: sources,
+    },
+    {
+      method: 'post',
+      path: '/sources',
+      operationId: 'createCatalogueSource',
+      summary: 'Add a source (never a social or pin site)',
+      body: CreateCatalogueSource,
+      status: 201,
+      out: source,
+    },
+    {
+      method: 'patch',
+      path: '/sources/{id}',
+      operationId: 'updateCatalogueSource',
+      summary: 'Rename, pause or end a source',
+      params: id,
+      body: UpdateCatalogueSource,
+      status: 200,
+      out: source,
+    },
+    {
+      method: 'post',
+      path: '/sources/{id}/permissions',
+      operationId: 'recordCataloguePermission',
+      summary: 'Record a written permission with each permitted use kept separately',
+      params: id,
+      body: RecordCataloguePermission,
+      status: 201,
+      out: source,
+      errors: conflicts("INVALID_STATE (Tatva's own source needs none)"),
+    },
+    {
+      method: 'post',
+      path: '/permissions/{id}/revoke',
+      operationId: 'revokeCataloguePermission',
+      summary: "Revoke a permission; the source's products leave members at once",
+      params: id,
+      status: 200,
+      out: source,
+      errors: conflicts('INVALID_STATE (already revoked)'),
+    },
+    {
+      method: 'post',
+      path: '/products',
+      operationId: 'createCatalogueProduct',
+      summary: 'Enter a product from a source; it lands in review',
+      body: CreateCatalogueProduct,
+      status: 201,
+      out: productDetail,
+      errors: conflicts('CATALOGUE_SLUG_TAKEN, CATALOGUE_DUPLICATE (details.field), INVALID_STATE'),
+    },
+    {
+      method: 'get',
+      path: '/products/{id}',
+      operationId: 'adminGetCatalogueProduct',
+      summary: 'One product with field sources, history, duplicates, images and 3D slots',
+      params: id,
+      status: 200,
+      out: productDetail,
+    },
+    {
+      method: 'patch',
+      path: '/products/{id}',
+      operationId: 'correctCatalogueProduct',
+      summary: 'Correct a product against the version the editor saw',
+      params: id,
+      body: CorrectCatalogueProduct,
+      status: 200,
+      out: productDetail,
+      errors: conflicts('CATALOGUE_VERSION_STALE, INVALID_STATE'),
+    },
+    {
+      method: 'post',
+      path: '/products/{id}/approve',
+      operationId: 'approveCatalogueProduct',
+      summary: 'Approve a product; needs a source permission on file (D-EC-05)',
+      params: id,
+      status: 200,
+      out: productDetail,
+      errors: conflicts('CATALOGUE_PERMISSION_MISSING, INVALID_STATE'),
+    },
+    {
+      method: 'post',
+      path: '/products/{id}/reject',
+      operationId: 'rejectCatalogueProduct',
+      summary: 'Reject a product with a note',
+      params: id,
+      body: RejectCatalogueProduct,
+      status: 200,
+      out: productDetail,
+      errors: conflicts('INVALID_STATE'),
+    },
+    {
+      method: 'post',
+      path: '/products/{id}/merge',
+      operationId: 'mergeCatalogueProduct',
+      summary: 'Merge a duplicate into the product it repeats; variants keep their ids',
+      params: id,
+      body: MergeCatalogueProduct,
+      status: 200,
+      out: productDetail,
+      errors: conflicts('CATALOGUE_MERGE_REFUSED (details.reason)'),
+    },
+    {
+      method: 'post',
+      path: '/products/{id}/images',
+      operationId: 'attachCatalogueImage',
+      summary: "Attach a scanned library image under the source's permission",
+      params: id,
+      body: AttachCatalogueImage,
+      status: 200,
+      out: productDetail,
+      errors: conflicts('CATALOGUE_PERMISSION_MISSING, INVALID_STATE'),
+    },
+    {
+      method: 'delete',
+      path: '/products/{id}/images/{imageId}',
+      operationId: 'detachCatalogueImage',
+      summary: 'Detach an image; the file is kept for audit',
+      params: imageParams,
+      status: 200,
+      out: productDetail,
+    },
+    {
+      method: 'post',
+      path: '/variants/{id}/prices',
+      operationId: 'addCataloguePrice',
+      summary: 'Record a price as seen, with city, date and source (staff only)',
+      params: id,
+      body: AddCataloguePrice,
+      status: 201,
+      out: adminProduct,
+    },
+    {
+      method: 'put',
+      path: '/variants/{id}/availability/{city}',
+      operationId: 'setCatalogueAvailability',
+      summary: 'Set availability in a city with its date and source',
+      params: cityParams,
+      body: SetCatalogueAvailability,
+      status: 200,
+      out: adminProduct,
+    },
+  ];
+  for (const r of rows) {
+    const isRead = r.method === 'get';
+    registry.registerPath({
+      method: r.method,
+      path: `${base}${r.path}`,
+      operationId: r.operationId,
+      summary: r.summary,
+      tags,
+      security: staff,
+      request: {
+        ...(r.params ? { params: r.params } : {}),
+        ...(isRead ? {} : { headers: actionReason }),
+        ...(r.body ? { body: json(r.body) } : {}),
+      },
+      responses: {
+        [r.status]: ok(r.summary, r.out),
+        ...(r.errors ?? {}),
+        ...(isRead ? read : write),
+      },
+    });
+  }
 }

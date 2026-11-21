@@ -1281,3 +1281,20 @@ at merge. No existing response shape changes (D-FO-06).
 ## 0.105.0 (20 November 2026, EC-012 stage 2)
 
 - `ApplyRoomChanges`, `RoomChangeSkipped`, `RoomChangesApplied` for `POST /plans/{id}/room-links/{linkId}/apply-room-changes`: a preview, then the room designer's changes written to the plan (D-EC-1206).
+
+## 0.106.0 (21 November 2026, EC-004 catalogue database and admin; TATVA-DOCS/36 Prompt 004)
+
+- `catalogue.ts`: `CatalogueReviewState`, `CatalogueDataState` with `catalogueDataState()` and
+  `CATALOGUE_DATA_STATE_LABEL` (Part 2 A states, D-EC-0402), `CatalogueMissing`.
+  `AdminCatalogueProduct` gains `review_state`, `data_state`, `version`, `supplier`, `source` and
+  `image_count`; `AdminCatalogueQuery` gains `q`, `review`, `supplier_id`, `maker_id`, `missing`.
+  Member shapes are unchanged.
+- New `catalogue-supply.ts`: brands (makers), suppliers (D-EC-06), sources and written-permission
+  records (D-EC-05), product create, correct (with `expected_version`), reject, merge, staff price
+  and availability entry, image attach, 3D slots, history, duplicates, and
+  `AdminCatalogueProductDetail`.
+- Errors: `CATALOGUE_PERMISSION_MISSING`, `CATALOGUE_VERSION_STALE`, `CATALOGUE_SLUG_TAKEN`,
+  `CATALOGUE_DUPLICATE`, `CATALOGUE_MERGE_REFUSED` (all 409).
+- `feature-flags.ts`: `catalogue` is built and backed by `features.plan_catalogue`; `web_sign_in`
+  is built (BF DS-008, checked by 003a) and backed by `features.web_member_signin` with
+  `testingDefault: false`, so the stored switch decides everywhere.

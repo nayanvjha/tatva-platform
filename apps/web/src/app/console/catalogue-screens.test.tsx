@@ -12,6 +12,9 @@ const { ImportErrors, ImportForm } = await import('./(app)/studio/catalogue/impo
 const { importGate, priceLine, IMPORT_COPY, productProvenance, cellText } =
   await import('@/lib/catalogue-model');
 const { navFor } = await import('@/components/admin/nav');
+const { approveBlock, permittedUses } = await import('@/lib/catalogue-model');
+const { bodyOf, CatalogueWrite } = await import('./(app)/studio/catalogue/CatalogueWrite');
+const { DataStateLabel } = await import('@/components/ui/DataStateLabel');
 
 const sha = 'a'.repeat(64);
 const check = (over: Partial<CatalogueImportResult> = {}) => ({
@@ -108,5 +111,106 @@ describe('catalogue import screen (DS-032 task 14)', () => {
       expect(navFor(role).flatMap((g) => g.items.map((i) => i.href))).toContain(
         '/studio/catalogue',
       );
+  });
+});
+
+describe('EC-004 catalogue review screens', () => {
+  it('names why a product cannot be approved yet, in plain words', () => {
+    const base = { review_state: 'in_review', status: 'active', maker_slug: 'acme' } as const;
+    expect(approveBlock({ ...base, source: null })).toBe(
+      'Choose where this product comes from first.',
+    );
+    expect(
+      approveBlock({
+        ...base,
+        source: { id: 'x', name: 'Sheet', kind: 'supplier_sheet', permission_on_file: false },
+      }),
+    ).toContain('no written permission on file');
+    expect(
+      approveBlock({
+        ...base,
+        source: { id: 'x', name: 'Sheet', kind: 'supplier_sheet', permission_on_file: true },
+      }),
+    ).toBeNull();
+    expect(approveBlock({ ...base, maker_slug: 'tatva-demo', source: null })).toBe(
+      'Demo templates are fixed.',
+    );
+  });
+
+  it('says what a written permission allows', () => {
+    const none = {
+      allow_display: false,
+      allow_download: false,
+      allow_transform: false,
+      allow_commercial: false,
+      allow_ai_training: false,
+    };
+    expect(permittedUses(none)).toBe('Nothing allowed');
+    expect(permittedUses({ ...none, allow_display: true, allow_commercial: true })).toBe(
+      'Show, use commercially',
+    );
+  });
+
+  it('shows each data state as an icon and a word', () => {
+    for (const [state, word] of [
+      ['verified', 'Verified'],
+      ['indicative', 'Indicative'],
+      ['unverified', 'Unverified'],
+      ['unavailable', 'Unavailable'],
+      ['discontinued', 'Discontinued'],
+    ] as const) {
+      const html = renderToStaticMarkup(<DataStateLabel state={state} />);
+      expect(html).toContain(word);
+      expect(html).toContain('<svg');
+    }
+  });
+
+  it('builds the request body from the form, nesting one size for a new product', () => {
+    expect(
+      bodyOf(
+        [
+          { name: 'name', label: 'Name', kind: 'text' },
+          { name: 'note', label: 'Note', kind: 'text', nullable: true },
+          { name: 'styles', label: 'Styles', kind: 'list' },
+          { name: 'allow_display', label: 'Show', kind: 'checkbox' },
+          { name: 'width_mm', label: 'Width', kind: 'number' },
+          { name: 'code', label: 'Code', kind: 'text' },
+        ],
+        {
+          name: ' Bed ',
+          note: '',
+          styles: 'japandi, minimal',
+          allow_display: true,
+          width_mm: '1600',
+          code: 'q',
+        },
+        { expected_version: 2 },
+        'product',
+      ),
+    ).toEqual({
+      expected_version: 2,
+      name: 'Bed',
+      note: null,
+      styles: ['japandi', 'minimal'],
+      allow_display: true,
+      variants: [{ width_mm: 1600, code: 'q' }],
+    });
+  });
+
+  it('a write button renders for Operations and nothing for Support', () => {
+    const props = {
+      label: 'Approve',
+      title: 'Approve',
+      body: 'b',
+      method: 'POST' as const,
+      path: '/x',
+      response: 'productDetail' as const,
+    };
+    expect(renderToStaticMarkup(<CatalogueWrite {...props} />)).toContain('Approve');
+    expect(renderToStaticMarkup(<CatalogueWrite {...props} canAct={false} />)).toBe('');
+  });
+
+  it('the console nav has Suppliers under Ecosystem', () => {
+    expect(navFor('ops').flatMap((g) => g.items.map((i) => i.href))).toContain('/suppliers');
   });
 });

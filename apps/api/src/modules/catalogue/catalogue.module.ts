@@ -1,5 +1,8 @@
 import { Module } from '@nestjs/common';
 import { CatalogueAdminController } from './catalogue-admin.controller';
+import { CatalogueReviewService } from './catalogue-review.service';
+import { CatalogueSupplyController } from './catalogue-supply.controller';
+import { CatalogueSupplyService } from './catalogue-supply.service';
 import { CatalogueFinishesService } from './catalogue-finishes.service';
 import { CatalogueImportService } from './catalogue-import.service';
 import { CatalogueController } from './catalogue.controller';
@@ -11,8 +14,14 @@ import { CatalogueService } from './catalogue.service';
  * (DS-035 task 6); no other module queries the catalogue tables.
  */
 @Module({
-  controllers: [CatalogueController, CatalogueAdminController],
-  providers: [CatalogueService, CatalogueImportService, CatalogueFinishesService],
+  controllers: [CatalogueController, CatalogueAdminController, CatalogueSupplyController],
+  providers: [
+    CatalogueService,
+    CatalogueImportService,
+    CatalogueFinishesService,
+    CatalogueSupplyService,
+    CatalogueReviewService,
+  ],
   exports: [CatalogueService],
 })
 export class CatalogueModule {}

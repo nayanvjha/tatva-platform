@@ -149,6 +149,26 @@ const TRACK_C_STAFF_WRITES: Record<string, string> = {
   'PATCH /api/v1/admin/studio/catalogue/finishes/:id': 'catalogue.finish_update',
   'POST /api/v1/admin/studio/catalogue/finishes/:id/maps/:map': 'catalogue.finish_map_attach',
   'DELETE /api/v1/admin/studio/catalogue/finishes/:id/maps/:map': 'catalogue.finish_map_detach',
+  // EC-004 (D-EC-05, D-EC-06): brands, suppliers, sources, permissions and product review; each
+  // action is read back in catalogue-supply.e2e.test.ts.
+  'POST /api/v1/admin/studio/catalogue/makers': 'catalogue.maker_create',
+  'PATCH /api/v1/admin/studio/catalogue/makers/:id': 'catalogue.maker_update',
+  'POST /api/v1/admin/studio/catalogue/suppliers': 'catalogue.supplier_create',
+  'PATCH /api/v1/admin/studio/catalogue/suppliers/:id': 'catalogue.supplier_update',
+  'POST /api/v1/admin/studio/catalogue/sources': 'catalogue.source_create',
+  'PATCH /api/v1/admin/studio/catalogue/sources/:id': 'catalogue.source_update',
+  'POST /api/v1/admin/studio/catalogue/sources/:id/permissions': 'catalogue.permission_record',
+  'POST /api/v1/admin/studio/catalogue/permissions/:id/revoke': 'catalogue.permission_revoke',
+  'POST /api/v1/admin/studio/catalogue/products': 'catalogue.product_create',
+  'PATCH /api/v1/admin/studio/catalogue/products/:id': 'catalogue.product_correct',
+  'POST /api/v1/admin/studio/catalogue/products/:id/approve': 'catalogue.product_approve',
+  'POST /api/v1/admin/studio/catalogue/products/:id/reject': 'catalogue.product_reject',
+  'POST /api/v1/admin/studio/catalogue/products/:id/merge': 'catalogue.product_merge',
+  'POST /api/v1/admin/studio/catalogue/products/:id/images': 'catalogue.image_attach',
+  'DELETE /api/v1/admin/studio/catalogue/products/:id/images/:imageId': 'catalogue.image_detach',
+  'POST /api/v1/admin/studio/catalogue/variants/:id/prices': 'catalogue.price_add',
+  'PUT /api/v1/admin/studio/catalogue/variants/:id/availability/:city':
+    'catalogue.availability_set',
   // BF-131 (DS-058): rate cards; each action is read back in plan-estimates.e2e.test.ts.
   'POST /api/v1/admin/studio/rate-cards': 'rate_card.create',
   'POST /api/v1/admin/studio/rate-cards/:id/publish': 'rate_card.publish',

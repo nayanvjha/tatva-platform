@@ -1719,6 +1719,15 @@ export const M27_CATALOGUE_TABLES = [
   'catalogue_availability',
   'catalogue_finish_maps',
 ] as const;
+/** EC-004 (0059): supplier organisations, sources with permission records, history, images, 3D slots. */
+export const M30_CATALOGUE_SUPPLY_TABLES = [
+  'catalogue_suppliers',
+  'catalogue_sources',
+  'catalogue_source_permissions',
+  'catalogue_product_events',
+  'catalogue_product_images',
+  'catalogue_variant_assets',
+] as const;
 /** EC-012 stage 1 = DS-037 (0052): a plan room opened in the room designer. */
 export const M28_PLAN_ROOM_LINK_TABLES = ['plan_room_links'] as const;
 /** 0056 rate cards and vendor quote links (BF-131 / DS-058); declared at the end. */
@@ -1769,6 +1778,7 @@ export const ALL_TABLES = [
   ...M27_PLAN_SHARING_TABLES,
   ...M29_PLAN_REVIEW_TABLES,
   ...M28_ESTIMATE_TABLES,
+  ...M30_CATALOGUE_SUPPLY_TABLES,
 ] as const;
 
 // ---------------------------------------------------------------------------------------------
@@ -2634,6 +2644,22 @@ export const catalogueProducts = pgTable('catalogue_products', {
     .default(sql`'{}'`),
   status: text('status').notNull().default('active'),
   createdByStaff: uuid('created_by_staff').references(() => staff.id, { onDelete: 'set null' }),
+  // EC-004 (0059): source, supplier, review and history.
+  sourceId: uuid('source_id').references((): AnyPgColumn => catalogueSources.id, {
+    onDelete: 'restrict',
+  }),
+  supplierId: uuid('supplier_id').references((): AnyPgColumn => catalogueSuppliers.id, {
+    onDelete: 'restrict',
+  }),
+  description: text('description'),
+  reviewState: text('review_state').notNull().default('in_review'),
+  reviewNote: text('review_note'),
+  reviewedAt: tstz('reviewed_at'),
+  reviewedByStaff: uuid('reviewed_by_staff').references(() => staff.id, { onDelete: 'set null' }),
+  version: integer('version').notNull().default(1),
+  mergedIntoId: uuid('merged_into_id').references((): AnyPgColumn => catalogueProducts.id, {
+    onDelete: 'set null',
+  }),
   createdAt: tstz('created_at').notNull().defaultNow(),
   updatedAt: tstz('updated_at').notNull().defaultNow(),
 });
@@ -2654,6 +2680,8 @@ export const catalogueVariants = pgTable('catalogue_variants', {
   sizeEvidenceRef: text('size_evidence_ref'),
   legacyLibraryId: text('legacy_library_id').unique(),
   sourceNote: text('source_note'),
+  makerSku: text('maker_sku'),
+  gtin: text('gtin'),
   status: text('status').notNull().default('active'),
   createdAt: tstz('created_at').notNull().defaultNow(),
   updatedAt: tstz('updated_at').notNull().defaultNow(),
@@ -2726,6 +2754,9 @@ export const cataloguePrices = pgTable('catalogue_prices', {
   importRunId: uuid('import_run_id').references(() => catalogueImportRuns.id, {
     onDelete: 'set null',
   }),
+  sourceId: uuid('source_id').references((): AnyPgColumn => catalogueSources.id, {
+    onDelete: 'restrict',
+  }),
   createdAt: tstz('created_at').notNull().defaultNow(),
 });
 
@@ -2764,6 +2795,120 @@ export const catalogueFinishMaps = pgTable(
     createdAt: tstz('created_at').notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.finishId, t.map] })],
+);
+
+// EC-004 (0059): supplier organisations, sources, permission records, history, images, 3D slots.
+
+/** A supplier organisation, onboarded by staff (D-EC-06); contact columns are staff data. */
+export const catalogueSuppliers = pgTable('catalogue_suppliers', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  slug: text('slug').notNull().unique(),
+  name: text('name').notNull(),
+  legalName: text('legal_name'),
+  city: text('city'),
+  contactName: text('contact_name'),
+  contactPhone: text('contact_phone'),
+  contactEmail: text('contact_email'),
+  status: text('status').notNull().default('onboarding'),
+  verifiedAt: tstz('verified_at'),
+  verifiedByStaff: uuid('verified_by_staff').references(() => staff.id, { onDelete: 'set null' }),
+  notes: text('notes'),
+  createdByStaff: uuid('created_by_staff').references(() => staff.id, { onDelete: 'set null' }),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
+/** Where a product record comes from (D-EC-05). */
+export const catalogueSources = pgTable('catalogue_sources', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  kind: text('kind').notNull(),
+  name: text('name').notNull(),
+  supplierId: uuid('supplier_id').references(() => catalogueSuppliers.id, {
+    onDelete: 'restrict',
+  }),
+  makerId: uuid('maker_id').references(() => catalogueMakers.id, { onDelete: 'restrict' }),
+  status: text('status').notNull().default('active'),
+  notes: text('notes'),
+  createdByStaff: uuid('created_by_staff').references(() => staff.id, { onDelete: 'set null' }),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
+/** The written-permission record of a source; revoked, never edited or deleted. */
+export const catalogueSourcePermissions = pgTable('catalogue_source_permissions', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  sourceId: uuid('source_id')
+    .notNull()
+    .references(() => catalogueSources.id, { onDelete: 'restrict' }),
+  grantedByName: text('granted_by_name').notNull(),
+  grantedByRole: text('granted_by_role'),
+  grantedOn: date('granted_on').notNull(),
+  evidenceRef: text('evidence_ref').notNull(),
+  evidenceFileId: uuid('evidence_file_id').references(() => files.id, { onDelete: 'restrict' }),
+  allowDisplay: boolean('allow_display').notNull(),
+  allowDownload: boolean('allow_download').notNull(),
+  allowTransform: boolean('allow_transform').notNull(),
+  allowCommercial: boolean('allow_commercial').notNull(),
+  allowAiTraining: boolean('allow_ai_training').notNull().default(false),
+  attributionText: text('attribution_text'),
+  expiresOn: date('expires_on'),
+  removalTerms: text('removal_terms'),
+  recordedByStaff: uuid('recorded_by_staff').references(() => staff.id, { onDelete: 'set null' }),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  revokedAt: tstz('revoked_at'),
+  revokedByStaff: uuid('revoked_by_staff').references(() => staff.id, { onDelete: 'set null' }),
+  revokedReason: text('revoked_reason'),
+});
+
+/** A product's history: every change, review, merge, retire and restore (append-only). */
+export const catalogueProductEvents = pgTable('catalogue_product_events', {
+  id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+  productId: uuid('product_id')
+    .notNull()
+    .references(() => catalogueProducts.id, { onDelete: 'cascade' }),
+  version: integer('version').notNull(),
+  kind: text('kind').notNull(),
+  staffId: uuid('staff_id').references(() => staff.id, { onDelete: 'set null' }),
+  reason: text('reason'),
+  changes: jsonb('changes').notNull().default({}),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+});
+
+/** A product image under its source's permission. */
+export const catalogueProductImages = pgTable('catalogue_product_images', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  productId: uuid('product_id')
+    .notNull()
+    .references(() => catalogueProducts.id, { onDelete: 'cascade' }),
+  fileId: uuid('file_id')
+    .notNull()
+    .references(() => files.id, { onDelete: 'restrict' }),
+  permissionId: uuid('permission_id')
+    .notNull()
+    .references(() => catalogueSourcePermissions.id, { onDelete: 'restrict' }),
+  altText: text('alt_text').notNull(),
+  position: smallint('position').notNull().default(0),
+  createdByStaff: uuid('created_by_staff').references(() => staff.id, { onDelete: 'set null' }),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+});
+
+/** A filled 3D or plan-symbol slot of a variant. */
+export const catalogueVariantAssets = pgTable(
+  'catalogue_variant_assets',
+  {
+    variantId: uuid('variant_id')
+      .notNull()
+      .references(() => catalogueVariants.id, { onDelete: 'cascade' }),
+    kind: text('kind').notNull(),
+    fileId: uuid('file_id')
+      .notNull()
+      .references(() => files.id, { onDelete: 'restrict' }),
+    permissionId: uuid('permission_id')
+      .notNull()
+      .references(() => catalogueSourcePermissions.id, { onDelete: 'restrict' }),
+    createdAt: tstz('created_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.variantId, t.kind] })],
 );
 
 /** EC-012 stage 1 = DS-037 (0052): a plan room opened in the room designer; nothing syncs. */

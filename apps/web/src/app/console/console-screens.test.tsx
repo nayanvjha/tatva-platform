@@ -109,6 +109,7 @@ describe('Console shell', () => {
       'Catalogue',
       'Rate cards',
       'Feature status',
+      'Suppliers',
     ]);
     const today = navFor('ops')[0]!.items[0]!;
     expect(isCurrent(today, '/')).toBe(true);
