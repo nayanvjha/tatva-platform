@@ -1038,6 +1038,71 @@ function operationsRoute(
   return false;
 }
 
+// EC-021 (D-EC-2102): stand-in answers for the guest reads behind the home design ecosystem pages
+// (products, the products search and a category). They mirror staging on 21 Nov 2026, where the
+// catalogue is on and empty: no supplier has a written permission on file yet, so no product is
+// listed. A product, a supplier page or a shared room link the stub does not know answers 404,
+// as the API does for every cause. The real routes are covered by apps/api/test.
+const ecSend = (res: ServerResponse, status: number, body: unknown) => {
+  res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+  res.end(JSON.stringify(body));
+};
+
+/** `GET /app/features` as the web reads it: catalogue and text search on, photo search not. */
+export const EC_FEATURES = {
+  flags: {
+    catalogue: { state: 'on', missing: [] },
+    product_search: { state: 'on', missing: [] },
+    inspiration_feed: { state: 'on', missing: [] },
+    sharing: { state: 'on', missing: [] },
+    web_sign_in: { state: 'on', missing: [] },
+    ai_redesign: { state: 'not_set_up', missing: ['ai_key'] },
+    cost_estimation: { state: 'not_set_up', missing: ['rate_source'] },
+  },
+};
+
+export const EC_CATEGORIES = {
+  categories: [
+    { category: 'bed', label: 'Beds', count: 0 },
+    { category: 'wardrobe', label: 'Wardrobes', count: 0 },
+    { category: 'sofa', label: 'Sofas', count: 0 },
+  ],
+  total: 0,
+  text_search: true,
+  visual_search: 'not_set_up',
+  price_display: 'not_shown',
+};
+
+const EMPTY_BROWSE = (sort: string) => ({
+  data: [],
+  page: 1,
+  total: 0,
+  sort,
+  facets: { brands: [], materials: [], colours: [], styles: [], categories: [] },
+  price_display: 'not_shown',
+});
+
+/** Answers the EC guest reads; false when the path is not one of them. */
+export function ecPublicRoute(path: string, res: ServerResponse): boolean {
+  const url = new URL(path, 'http://stub');
+  if (url.pathname === '/api/v1/app/features') return (ecSend(res, 200, EC_FEATURES), true);
+  if (url.pathname === '/api/v1/catalogue/categories')
+    return (ecSend(res, 200, EC_CATEGORIES), true);
+  if (url.pathname === '/api/v1/catalogue/browse') {
+    const sort = url.searchParams.get('sort') ?? (url.searchParams.get('q') ? 'relevance' : 'name');
+    return (ecSend(res, 200, EMPTY_BROWSE(sort)), true);
+  }
+  // A product or supplier the stub does not know: 404 NOT_FOUND, as the API answers every cause.
+  if (/^\/api\/v1\/catalogue\/(items|suppliers)\/[^/]+$/.test(url.pathname))
+    return (
+      ecSend(res, 404, {
+        error: { code: 'NOT_FOUND', message: 'Not found.', details: {}, request_id: 'e2e' },
+      }),
+      true
+    );
+  return false;
+}
+
 // A stand-in for signed storage links: the brand share image, served from here.
 const SIGNED_IMAGE = readFileSync(new URL('../public/brand/tatva-share.png', import.meta.url));
 
@@ -1051,6 +1116,7 @@ createServer((req, res) => {
   if (req.method === 'GET') {
     const inm = req.headers['if-none-match'];
     if (publicRoute(req.url ?? '', res, typeof inm === 'string' ? inm : undefined)) return;
+    if (ecPublicRoute(req.url ?? '', res)) return;
   }
   const cookie = /__Host-tatva_admin=([^;]+)/.exec(req.headers.cookie ?? '')?.[1] ?? '';
   if (cookie.startsWith('e2e-expired-')) {

@@ -8,7 +8,7 @@ export default function SiteNotFound() {
       code="NOT_FOUND"
       action={<Link href="/">Go to Tatva</Link>}
     >
-      The link may be old, or the profile may no longer be public.
+      The link may be old, or the page may have been removed or no longer be public.
     </NotAvailable>
   );
 }
