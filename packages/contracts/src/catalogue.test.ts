@@ -13,7 +13,9 @@ import {
   colourSpaceFor,
   CreateCatalogueFinish,
 } from './catalogue';
+import { StartCatalogueFeedIngest, StartCatalogueSheetIngest } from './catalogue-ingest';
 import {
+  CatalogueFetchBaseUrl,
   CatalogueVariantInput,
   CreateCatalogueSource,
   RecordCataloguePermission,
@@ -308,5 +310,65 @@ describe('furniture by words takes a catalogue id (DS-035, BF-092)', () => {
       locked: false,
     };
     expect(PlanFurniture.safeParse(f).success).toBe(true);
+  });
+});
+
+describe('catalogue ingestion contracts (EC-005, D-EC-05)', () => {
+  it('keeps the fetch address to a public https host with a path ending in "/"', () => {
+    for (const ok of ['https://feeds.example.in/', 'https://feeds.example.in/tatva/'])
+      expect(CatalogueFetchBaseUrl.safeParse(ok).success).toBe(true);
+    for (const bad of [
+      'http://feeds.example.in/',
+      'https://feeds.example.in',
+      'https://192.168.1.4/',
+      'https://localhost/',
+      'https://intranet.corp/',
+      'https://www.pinterest.com/',
+      'https://user@feeds.example.in/',
+    ])
+      expect(CatalogueFetchBaseUrl.safeParse(bad).success, bad).toBe(false);
+  });
+
+  it('defaults the server-fetch use to off on a new permission record', () => {
+    const p = RecordCataloguePermission.parse({
+      granted_by_name: 'TEST owner',
+      granted_on: '2026-11-01',
+      evidence_ref: 'TEST letter',
+      allow_display: true,
+      allow_download: false,
+      allow_transform: false,
+      allow_commercial: true,
+      allow_ai_training: false,
+    });
+    expect(p.allow_server_fetch).toBe(false);
+  });
+
+  it('writes unless dry_run is set, takes only known fields in a mapping and an https feed', () => {
+    const s = StartCatalogueSheetIngest.parse({
+      source_id: '00000000-0000-4000-8000-000000000001',
+      file_name: 'sheet.csv',
+      content_base64: 'QnJhbmQ=',
+      mapping: { brand: 'Brand' },
+    });
+    expect(s.dry_run).toBe(false);
+    expect(
+      StartCatalogueSheetIngest.safeParse({ ...s, mapping: { colour: 'Colour' } }).success,
+    ).toBe(false);
+    expect(
+      StartCatalogueFeedIngest.safeParse({
+        source_id: s.source_id,
+        feed_url: 'http://feeds.example.in/a.csv',
+      }).success,
+    ).toBe(false);
+  });
+
+  it('never counts a supplier-stated size as Verified', () => {
+    expect(
+      catalogueDataState({
+        status: 'active',
+        review_state: 'approved',
+        variants: [{ size_provenance: 'supplier_stated' }],
+      }),
+    ).toBe('indicative');
   });
 });

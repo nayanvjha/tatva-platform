@@ -166,6 +166,8 @@ export const CataloguePermission = z
     allow_transform: z.boolean(),
     allow_commercial: z.boolean(),
     allow_ai_training: z.boolean(),
+    /** EC-005: Tatva's server may fetch the supplier's feed and photos from `fetch_base_url`. */
+    allow_server_fetch: z.boolean(),
     attribution_text: z.string().nullable(),
     expires_on: isoDate.nullable(),
     removal_terms: z.string().nullable(),
@@ -188,6 +190,10 @@ export const AdminCatalogueSource = z
     maker_name: z.string().nullable(),
     status: CatalogueSourceStatus,
     notes: z.string().nullable(),
+    /** EC-005: the only web address the server may fetch from for this source, or null. */
+    fetch_base_url: z.string().nullable(),
+    /** EC-005: server fetches allowed per hour for this source. */
+    fetch_per_hour: z.number().int().min(1).max(3600),
     /** Tatva's own source needs none; every other kind needs a current permission with display. */
     permission_on_file: z.boolean(),
     permissions: z.array(CataloguePermission).max(50),
@@ -222,11 +228,38 @@ export const CreateCatalogueSource = z
   });
 export type CreateCatalogueSource = z.infer<typeof CreateCatalogueSource>;
 
+/**
+ * EC-005: the fetch address of a source. https only, a host and a path ending in "/", no user,
+ * query or fragment, never a social or pin site (the database checks the same).
+ */
+export const CatalogueFetchBaseUrl = z
+  .string()
+  .trim()
+  .max(300)
+  .regex(/^https:\/\/[a-z0-9.-]+(:[0-9]{2,5})?\/([A-Za-z0-9._~%/-]*\/)?$/, {
+    message: 'Use an https address that ends in "/", for example https://feeds.example.in/tatva/.',
+  })
+  .refine((v) => !/(pinterest|instagram|houzz)/i.test(v), {
+    message: 'Social and pin sites are never a catalogue source.',
+  })
+  .refine((v) => isPublicFetchUrl(v), {
+    message: "Use the supplier's public web address (a named host, not a number or a local name).",
+  });
+
+/** A named public host: not an IP number, not localhost, and not a local or internal name. */
+export function isPublicFetchUrl(url: string): boolean {
+  const host = /^https:\/\/([a-z0-9.-]+)/.exec(url)?.[1] ?? '';
+  if (!host.includes('.') || /^[0-9.]+$/.test(host)) return false;
+  return !/(^|\.)(localhost|local|internal|intranet|lan|home|corp)$/.test(host);
+}
+
 export const UpdateCatalogueSource = z
   .object({
     name: name.optional(),
     status: CatalogueSourceStatus.optional(),
     notes: note(2000).nullable().optional(),
+    fetch_base_url: CatalogueFetchBaseUrl.nullable().optional(),
+    fetch_per_hour: z.number().int().min(1).max(3600).optional(),
   })
   .strict()
   .refine((v) => Object.keys(v).length > 0, { message: 'Change at least one field.' });
@@ -248,6 +281,8 @@ export const RecordCataloguePermission = z
     allow_transform: z.boolean(),
     allow_commercial: z.boolean(),
     allow_ai_training: z.boolean(),
+    /** EC-005: off unless the letter says Tatva's server may fetch from the supplier's address. */
+    allow_server_fetch: z.boolean().default(false),
     attribution_text: note(300).optional(),
     expires_on: isoDate.optional(),
     removal_terms: note(1000).optional(),
@@ -425,6 +460,33 @@ export const CatalogueDuplicate = z
   .strict();
 export type CatalogueDuplicate = z.infer<typeof CatalogueDuplicate>;
 
+/** EC-005: how an imported field was read. */
+export const CatalogueFieldHow = z.enum([
+  'as_written',
+  'parsed',
+  'guessed',
+  'default',
+  'generated',
+]);
+export type CatalogueFieldHow = z.infer<typeof CatalogueFieldHow>;
+
+/** EC-005: the provenance of one field of a product (or of one of its sizes). */
+export const CatalogueFieldSource = z
+  .object({
+    field: z.string().min(2).max(40),
+    variant_id: z.uuid().nullable(),
+    source_id: z.uuid(),
+    source_name: z.string(),
+    job_id: z.uuid().nullable(),
+    row: z.number().int().min(1).nullable(),
+    column: z.string().nullable(),
+    raw_value: z.string().nullable(),
+    how: CatalogueFieldHow,
+    recorded_at: isoInstant,
+  })
+  .strict();
+export type CatalogueFieldSource = z.infer<typeof CatalogueFieldSource>;
+
 /** EC-A-03: the product with the source of every field, history, duplicates and slots. */
 export const AdminCatalogueProductDetail = z
   .object({
@@ -439,6 +501,8 @@ export const AdminCatalogueProductDetail = z
     asset_slots: z.array(CatalogueAssetSlot).max(120),
     events: z.array(CatalogueProductEvent).max(200),
     duplicates: z.array(CatalogueDuplicate).max(20),
+    /** EC-005: where each field came from (empty for products entered by hand before 005). */
+    field_sources: z.array(CatalogueFieldSource).max(400),
   })
   .strict();
 export type AdminCatalogueProductDetail = z.infer<typeof AdminCatalogueProductDetail>;

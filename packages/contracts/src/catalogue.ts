@@ -54,9 +54,22 @@ export const CatalogueCategory = z.enum([
 ]);
 export type CatalogueCategory = z.infer<typeof CatalogueCategory>;
 
-/** Where a variant's size came from (`LibraryVerification` without `professional_verified`). */
-export const SizeProvenance = z.enum(['demo_template', 'manufacturer_confirmed']);
+/**
+ * Where a variant's size came from (`LibraryVerification` without `professional_verified`).
+ * EC-005 (0.107.0) adds `supplier_stated`: the size a supplier's sheet states, with the sheet,
+ * import and row as its evidence. It is never "Verified" (D-EC-0402); only a maker's confirmed
+ * size is.
+ */
+export const SizeProvenance = z.enum([
+  'demo_template',
+  'manufacturer_confirmed',
+  'supplier_stated',
+]);
 export type SizeProvenance = z.infer<typeof SizeProvenance>;
+
+/** Where a finish's look came from (the finish table keeps the two original values). */
+export const FinishProvenance = z.enum(['demo_template', 'manufacturer_confirmed']);
+export type FinishProvenance = z.infer<typeof FinishProvenance>;
 
 export const CatalogueStatus = z.enum(['active', 'retired']);
 export type CatalogueStatus = z.infer<typeof CatalogueStatus>;
@@ -486,7 +499,7 @@ const tilePair = (f: { tile_width_mm: number | null; tile_height_mm: number | nu
 export const CatalogueFinish = z
   .object({
     ...finishFields,
-    verification: SizeProvenance,
+    verification: FinishProvenance,
     textured: z.boolean(),
     attribution: z.string().max(300).nullable(),
   })
@@ -520,7 +533,7 @@ export const AdminCatalogueFinish = z
   .object({
     id: z.uuid(),
     ...finishFields,
-    verification: SizeProvenance,
+    verification: FinishProvenance,
     maps: z.array(AdminFinishMap).max(5),
   })
   .strict();

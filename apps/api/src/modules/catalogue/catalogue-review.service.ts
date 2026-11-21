@@ -13,6 +13,7 @@ import {
   type MergeCatalogueProduct,
   type RejectCatalogueProduct,
   type SetCatalogueAvailability,
+  type CatalogueFieldSource,
 } from '@tatva/contracts';
 import type { DbHandle } from '@tatva/db';
 import { sql, type SQL } from 'drizzle-orm';
@@ -282,7 +283,22 @@ export class CatalogueReviewService {
         created_at: iso(e.created_at),
       })),
       duplicates: await this.duplicates(id),
+      field_sources: await this.fieldSources(id),
     };
+  }
+
+  /** EC-005: where each field came from (source, import, row, column, how it was read). */
+  private async fieldSources(id: string): Promise<CatalogueFieldSource[]> {
+    const rows = (await this.db.execute(sql`
+      SELECT f.field, f.variant_id, f.source_id, s.name AS source_name, f.job_id, f.row_no AS row,
+             f.source_column AS column, f.raw_value, f.how, f.recorded_at
+        FROM catalogue_field_provenance f JOIN catalogue_sources s ON s.id = f.source_id
+       WHERE f.product_id = ${id}
+       ORDER BY f.variant_id NULLS FIRST, f.field LIMIT 400`)) as unknown as (Omit<
+      CatalogueFieldSource,
+      'recorded_at'
+    > & { recorded_at: Instant })[];
+    return rows.map((r) => ({ ...r, recorded_at: iso(r.recorded_at) }));
   }
 
   /** Possible duplicates: the same GTIN, the same maker SKU, or a very similar name and category. */

@@ -214,3 +214,80 @@ describe('EC-004 catalogue review screens', () => {
     expect(navFor('ops').flatMap((g) => g.items.map((i) => i.href))).toContain('/suppliers');
   });
 });
+
+const { IngestForm, fileBase64 } = await import('./(app)/studio/catalogue/imports/IngestForm');
+const { ingestRefusal } = await import('./(app)/studio/catalogue/CatalogueWrite');
+const { ingestCounts, ingestErrorCsv, INGEST_TEMPLATE_CSV, PROVENANCE_LABEL } =
+  await import('@/lib/catalogue-model');
+
+describe('catalogue imports (EC-005, EC-A-04)', () => {
+  const sources = [
+    { id: 's1', name: 'TEST sheet', permission_on_file: true, fetch_base_url: null },
+    { id: 's2', name: 'TEST no letter', permission_on_file: false, fetch_base_url: null },
+  ];
+
+  it('renders the start form with the source choice, the template and the reason gate', () => {
+    const html = renderToStaticMarkup(<IngestForm canAct sources={sources} />);
+    expect(html).toContain('Choose a source');
+    expect(html).toContain('TEST no letter (no written permission on file)');
+    expect(html).toContain('Download the sheet template');
+    expect(html).toContain('Nothing is copied from a website');
+    expect(html).toMatch(/<button[^>]*disabled[^>]*>Start the check<\/button>/);
+    expect(html).toContain('Choose a source first');
+  });
+
+  it('says "not set up yet" when no source has a permission, and support only reads', () => {
+    expect(renderToStaticMarkup(<IngestForm canAct sources={[sources[1]!]} />)).toContain(
+      'Not set up yet: no source has a written permission on file',
+    );
+    expect(renderToStaticMarkup(<IngestForm canAct={false} sources={sources} />)).toContain(
+      'Operations and Super admins start imports',
+    );
+  });
+
+  it('words every refusal of D-EC-05 plainly', () => {
+    expect(ingestRefusal('no_permission')).toContain('no written permission in force');
+    expect(ingestRefusal('no_fetch_use')).toContain('does not allow');
+    expect(ingestRefusal('outside_fetch_address')).toContain('not under');
+    expect(ingestRefusal('something')).toBe('This import is not allowed for this source.');
+  });
+
+  it('counts rows in words and writes a spreadsheet-safe error report', () => {
+    expect(
+      ingestCounts({
+        rows_total: 4,
+        rows_ok: 1,
+        rows_warned: 1,
+        rows_failed: 1,
+        rows_duplicate: 1,
+      }),
+    ).toBe('4 rows: 1 OK, 1 with notes, 1 not imported, 1 already in the catalogue');
+    expect(
+      ingestCounts({
+        rows_total: 0,
+        rows_ok: 0,
+        rows_warned: 0,
+        rows_failed: 0,
+        rows_duplicate: 0,
+      }),
+    ).toBe('No rows read yet');
+    const csv = ingestErrorCsv([
+      {
+        row: 3,
+        outcome: 'error',
+        messages: [
+          { field: 'brand', code: 'FORMULA', severity: 'error', message: '=HYPERLINK("x")' },
+        ],
+      },
+    ]);
+    expect(csv.split('\n')[1]).toBe('"3","error","brand","error","FORMULA","\'=HYPERLINK(""x"")"');
+    expect(INGEST_TEMPLATE_CSV.startsWith('Brand,Product Name,Category')).toBe(true);
+    expect(PROVENANCE_LABEL.supplier_stated).toContain('not confirmed by the maker');
+  });
+
+  it('reads a file as base64 in the browser', async () => {
+    expect(await fileBase64(new Blob(['Brand,Name\n']))).toBe(
+      Buffer.from('Brand,Name\n').toString('base64'),
+    );
+  });
+});

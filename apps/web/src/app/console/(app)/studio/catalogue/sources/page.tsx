@@ -41,6 +41,12 @@ const PERMISSION_FIELDS: readonly WriteField[] = [
   { name: 'allow_transform', label: 'May edit or crop photos', kind: 'checkbox' },
   { name: 'allow_commercial', label: 'May use commercially', kind: 'checkbox', initial: true },
   { name: 'allow_ai_training', label: 'May use to train AI', kind: 'checkbox' },
+  {
+    name: 'allow_server_fetch',
+    label: "May let Tatva's server fetch their feed and photos from their web address",
+    kind: 'checkbox',
+    helper: 'Only when the letter says so. Photos also need "May let people download photos".',
+  },
   { name: 'attribution_text', label: 'Credit line they asked for', kind: 'text' },
   { name: 'expires_on', label: 'Ends on', kind: 'date' },
   { name: 'removal_terms', label: 'Removal terms', kind: 'textarea' },
@@ -130,6 +136,13 @@ export default async function CatalogueSourcesPage() {
                 : 'No written permission on file.'}
           </p>
           {s.kind !== 'tatva_own' ? (
+            <p className={styles.help}>
+              {s.fetch_base_url
+                ? `Fetch address: ${s.fetch_base_url}, at most ${s.fetch_per_hour} fetches an hour.`
+                : 'No fetch address: imports come from uploaded sheets only.'}
+            </p>
+          ) : null}
+          {s.kind !== 'tatva_own' ? (
             <div className={styles.actions}>
               <CatalogueWrite
                 canAct={canAct}
@@ -140,6 +153,33 @@ export default async function CatalogueSourcesPage() {
                 path={`/studio/catalogue/sources/${s.id}/permissions`}
                 response="source"
                 fields={PERMISSION_FIELDS}
+              />
+              <CatalogueWrite
+                canAct={canAct}
+                label="Set the fetch address"
+                title={`Fetch address for ${s.name}`}
+                body="The only web address Tatva's server may fetch this supplier's feed and photos from, and only while a permission allows it. Leave it empty to remove it."
+                method="PATCH"
+                path={`/studio/catalogue/sources/${s.id}`}
+                response="source"
+                fields={[
+                  {
+                    name: 'fetch_base_url',
+                    label: 'Fetch address',
+                    kind: 'text',
+                    nullable: true,
+                    initial: s.fetch_base_url ?? '',
+                    helper:
+                      'https only, ending in "/", for example https://feeds.example.in/tatva/',
+                  },
+                  {
+                    name: 'fetch_per_hour',
+                    label: 'Fetches an hour at most',
+                    kind: 'number',
+                    required: true,
+                    initial: String(s.fetch_per_hour),
+                  },
+                ]}
               />
               <CatalogueWrite
                 canAct={canAct}

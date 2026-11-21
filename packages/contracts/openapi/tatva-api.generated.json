@@ -240,7 +240,10 @@
                   "CATALOGUE_VERSION_STALE",
                   "CATALOGUE_SLUG_TAKEN",
                   "CATALOGUE_DUPLICATE",
-                  "CATALOGUE_MERGE_REFUSED"
+                  "CATALOGUE_MERGE_REFUSED",
+                  "CATALOGUE_INGEST_NOT_PERMITTED",
+                  "CATALOGUE_INGEST_FILE",
+                  "CATALOGUE_INGEST_STATE"
                 ]
               },
               "message": {
@@ -34886,7 +34889,8 @@
                         "type": "string",
                         "enum": [
                           "demo_template",
-                          "manufacturer_confirmed"
+                          "manufacturer_confirmed",
+                          "supplier_stated"
                         ]
                       },
                       "legacy_library_id": {
@@ -35088,7 +35092,8 @@
                   "type": "string",
                   "enum": [
                     "demo_template",
-                    "manufacturer_confirmed"
+                    "manufacturer_confirmed",
+                    "supplier_stated"
                   ]
                 },
                 "legacy_library_id": {
@@ -35488,7 +35493,8 @@
                         "type": "string",
                         "enum": [
                           "demo_template",
-                          "manufacturer_confirmed"
+                          "manufacturer_confirmed",
+                          "supplier_stated"
                         ]
                       },
                       "legacy_library_id": {
@@ -35863,7 +35869,8 @@
                   "type": "string",
                   "enum": [
                     "demo_template",
-                    "manufacturer_confirmed"
+                    "manufacturer_confirmed",
+                    "supplier_stated"
                   ]
                 },
                 "legacy_library_id": {
@@ -37034,6 +37041,17 @@
               "null"
             ]
           },
+          "fetch_base_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fetch_per_hour": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 3600
+          },
           "permission_on_file": {
             "type": "boolean"
           },
@@ -37082,6 +37100,9 @@
                   "type": "boolean"
                 },
                 "allow_ai_training": {
+                  "type": "boolean"
+                },
+                "allow_server_fetch": {
                   "type": "boolean"
                 },
                 "attribution_text": {
@@ -37142,6 +37163,7 @@
                 "allow_transform",
                 "allow_commercial",
                 "allow_ai_training",
+                "allow_server_fetch",
                 "attribution_text",
                 "expires_on",
                 "removal_terms",
@@ -37173,6 +37195,8 @@
           "maker_name",
           "status",
           "notes",
+          "fetch_base_url",
+          "fetch_per_hour",
           "permission_on_file",
           "permissions",
           "product_count",
@@ -37244,6 +37268,17 @@
                     "null"
                   ]
                 },
+                "fetch_base_url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "fetch_per_hour": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 3600
+                },
                 "permission_on_file": {
                   "type": "boolean"
                 },
@@ -37292,6 +37327,9 @@
                         "type": "boolean"
                       },
                       "allow_ai_training": {
+                        "type": "boolean"
+                      },
+                      "allow_server_fetch": {
                         "type": "boolean"
                       },
                       "attribution_text": {
@@ -37352,6 +37390,7 @@
                       "allow_transform",
                       "allow_commercial",
                       "allow_ai_training",
+                      "allow_server_fetch",
                       "attribution_text",
                       "expires_on",
                       "removal_terms",
@@ -37383,6 +37422,8 @@
                 "maker_name",
                 "status",
                 "notes",
+                "fetch_base_url",
+                "fetch_per_hour",
                 "permission_on_file",
                 "permissions",
                 "product_count",
@@ -37521,7 +37562,8 @@
                   "type": "string",
                   "enum": [
                     "demo_template",
-                    "manufacturer_confirmed"
+                    "manufacturer_confirmed",
+                    "supplier_stated"
                   ]
                 },
                 "legacy_library_id": {
@@ -37976,6 +38018,87 @@
               "additionalProperties": false
             },
             "maxItems": 20
+          },
+          "field_sources": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "field": {
+                  "type": "string",
+                  "minLength": 2,
+                  "maxLength": 40
+                },
+                "variant_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "source_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "source_name": {
+                  "type": "string"
+                },
+                "job_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "row": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 1
+                },
+                "column": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "raw_value": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "how": {
+                  "type": "string",
+                  "enum": [
+                    "as_written",
+                    "parsed",
+                    "guessed",
+                    "default",
+                    "generated"
+                  ]
+                },
+                "recorded_at": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "field",
+                "variant_id",
+                "source_id",
+                "source_name",
+                "job_id",
+                "row",
+                "column",
+                "raw_value",
+                "how",
+                "recorded_at"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 400
           }
         },
         "required": [
@@ -38007,7 +38130,1511 @@
           "images",
           "asset_slots",
           "events",
-          "duplicates"
+          "duplicates",
+          "field_sources"
+        ],
+        "additionalProperties": false
+      },
+      "CatalogueSheetPreview": {
+        "type": "object",
+        "properties": {
+          "format": {
+            "type": "string",
+            "enum": [
+              "csv",
+              "xlsx",
+              "json"
+            ]
+          },
+          "headers": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "maxItems": 80
+          },
+          "sample": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 200
+              },
+              "maxItems": 80
+            },
+            "maxItems": 5
+          },
+          "rows_total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "suggested_mapping": {
+            "type": "object",
+            "properties": {
+              "brand": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "product_name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "category": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "styles": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "description": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "maker_sku": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "variant_label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "dimensions": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "width": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "depth": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "height": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "size_unit": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "gtin": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "front_access": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "price": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "price_city": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "price_date": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "price_type": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "image_urls": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              }
+            }
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 10
+          }
+        },
+        "required": [
+          "format",
+          "headers",
+          "sample",
+          "rows_total",
+          "suggested_mapping",
+          "missing"
+        ],
+        "additionalProperties": false
+      },
+      "AdminCatalogueIngestJob": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "sheet",
+              "feed"
+            ]
+          },
+          "source_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "source_name": {
+            "type": "string"
+          },
+          "supplier_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "waiting_rate_limit",
+              "completed",
+              "failed",
+              "cancelled"
+            ]
+          },
+          "format": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "csv",
+              "xlsx",
+              "json",
+              null
+            ]
+          },
+          "file_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "feed_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "content_sha256": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "dry_run": {
+            "type": "boolean"
+          },
+          "mapping": {
+            "type": "object",
+            "properties": {
+              "brand": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "product_name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "category": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "styles": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "description": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "maker_sku": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "variant_label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "dimensions": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "width": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "depth": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "height": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "size_unit": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "gtin": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "front_access": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "price": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "price_city": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "price_date": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "price_type": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "image_urls": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              }
+            }
+          },
+          "headers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 80
+          },
+          "price_city": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "price_observed_on": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "attempts": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "rows_total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "rows_ok": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "rows_warned": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "rows_failed": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "rows_duplicate": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "products_created": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "variants_created": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "prices_added": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "images_stored": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "images_pending": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "images_refused": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "images_failed": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "error_code": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "MAPPING_INCOMPLETE",
+              "FILE_UNREADABLE",
+              "FILE_EMPTY",
+              "TOO_MANY_ROWS",
+              "PERMISSION_MISSING",
+              "SOURCE_NOT_ACTIVE",
+              "FETCH_NOT_ALLOWED",
+              "FETCH_FAILED",
+              "WORKER_ERROR",
+              null
+            ]
+          },
+          "error_detail": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "can_retry": {
+            "type": "boolean"
+          },
+          "can_cancel": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "started_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "finished_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "source_id",
+          "source_name",
+          "supplier_name",
+          "status",
+          "format",
+          "file_name",
+          "feed_url",
+          "content_sha256",
+          "dry_run",
+          "mapping",
+          "headers",
+          "price_city",
+          "price_observed_on",
+          "attempts",
+          "rows_total",
+          "rows_ok",
+          "rows_warned",
+          "rows_failed",
+          "rows_duplicate",
+          "products_created",
+          "variants_created",
+          "prices_added",
+          "images_stored",
+          "images_pending",
+          "images_refused",
+          "images_failed",
+          "error_code",
+          "error_detail",
+          "can_retry",
+          "can_cancel",
+          "reason",
+          "created_at",
+          "started_at",
+          "finished_at"
+        ],
+        "additionalProperties": false
+      },
+      "AdminCatalogueIngestJobList": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "sheet",
+                    "feed"
+                  ]
+                },
+                "source_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "source_name": {
+                  "type": "string"
+                },
+                "supplier_name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "queued",
+                    "running",
+                    "waiting_rate_limit",
+                    "completed",
+                    "failed",
+                    "cancelled"
+                  ]
+                },
+                "format": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "csv",
+                    "xlsx",
+                    "json",
+                    null
+                  ]
+                },
+                "file_name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "feed_url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "content_sha256": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "dry_run": {
+                  "type": "boolean"
+                },
+                "mapping": {
+                  "type": "object",
+                  "properties": {
+                    "brand": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120
+                    },
+                    "product_name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120
+                    },
+                    "category": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120
+                    },
+                    "styles": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120
+                    },
+                    "description": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120
+                    },
+                    "maker_sku": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120
+                    },
+                    "variant_label": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120
+                    },
+                    "dimensions": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120
+                    },
+                    "width": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120
+                    },
+                    "depth": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120
+                    },
+                    "height": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120
+                    },
+                    "size_unit": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120
+                    },
+                    "gtin": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120
+                    },
+                    "front_access": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120
+                    },
+                    "price": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120
+                    },
+                    "price_city": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120
+                    },
+                    "price_date": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120
+                    },
+                    "price_type": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120
+                    },
+                    "image_urls": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120
+                    }
+                  }
+                },
+                "headers": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "maxItems": 80
+                },
+                "price_city": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "price_observed_on": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date"
+                },
+                "attempts": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "rows_total": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "rows_ok": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "rows_warned": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "rows_failed": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "rows_duplicate": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "products_created": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "variants_created": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "prices_added": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "images_stored": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "images_pending": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "images_refused": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "images_failed": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "error_code": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "MAPPING_INCOMPLETE",
+                    "FILE_UNREADABLE",
+                    "FILE_EMPTY",
+                    "TOO_MANY_ROWS",
+                    "PERMISSION_MISSING",
+                    "SOURCE_NOT_ACTIVE",
+                    "FETCH_NOT_ALLOWED",
+                    "FETCH_FAILED",
+                    "WORKER_ERROR",
+                    null
+                  ]
+                },
+                "error_detail": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "can_retry": {
+                  "type": "boolean"
+                },
+                "can_cancel": {
+                  "type": "boolean"
+                },
+                "reason": {
+                  "type": "string"
+                },
+                "created_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "started_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                },
+                "finished_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "id",
+                "kind",
+                "source_id",
+                "source_name",
+                "supplier_name",
+                "status",
+                "format",
+                "file_name",
+                "feed_url",
+                "content_sha256",
+                "dry_run",
+                "mapping",
+                "headers",
+                "price_city",
+                "price_observed_on",
+                "attempts",
+                "rows_total",
+                "rows_ok",
+                "rows_warned",
+                "rows_failed",
+                "rows_duplicate",
+                "products_created",
+                "variants_created",
+                "prices_added",
+                "images_stored",
+                "images_pending",
+                "images_refused",
+                "images_failed",
+                "error_code",
+                "error_detail",
+                "can_retry",
+                "can_cancel",
+                "reason",
+                "created_at",
+                "started_at",
+                "finished_at"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 100
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "AdminCatalogueIngestReport": {
+        "type": "object",
+        "properties": {
+          "job": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "sheet",
+                  "feed"
+                ]
+              },
+              "source_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "source_name": {
+                "type": "string"
+              },
+              "supplier_name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "queued",
+                  "running",
+                  "waiting_rate_limit",
+                  "completed",
+                  "failed",
+                  "cancelled"
+                ]
+              },
+              "format": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "csv",
+                  "xlsx",
+                  "json",
+                  null
+                ]
+              },
+              "file_name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "feed_url": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "content_sha256": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "dry_run": {
+                "type": "boolean"
+              },
+              "mapping": {
+                "type": "object",
+                "properties": {
+                  "brand": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "product_name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "category": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "styles": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "description": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "maker_sku": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "variant_label": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "dimensions": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "width": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "depth": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "height": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "size_unit": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "gtin": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "front_access": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "price": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "price_city": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "price_date": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "price_type": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "image_urls": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  }
+                }
+              },
+              "headers": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 80
+              },
+              "price_city": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "price_observed_on": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date"
+              },
+              "attempts": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "rows_total": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "rows_ok": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "rows_warned": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "rows_failed": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "rows_duplicate": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "products_created": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "variants_created": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "prices_added": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "images_stored": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "images_pending": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "images_refused": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "images_failed": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "error_code": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "MAPPING_INCOMPLETE",
+                  "FILE_UNREADABLE",
+                  "FILE_EMPTY",
+                  "TOO_MANY_ROWS",
+                  "PERMISSION_MISSING",
+                  "SOURCE_NOT_ACTIVE",
+                  "FETCH_NOT_ALLOWED",
+                  "FETCH_FAILED",
+                  "WORKER_ERROR",
+                  null
+                ]
+              },
+              "error_detail": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "can_retry": {
+                "type": "boolean"
+              },
+              "can_cancel": {
+                "type": "boolean"
+              },
+              "reason": {
+                "type": "string"
+              },
+              "created_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "started_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              },
+              "finished_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "id",
+              "kind",
+              "source_id",
+              "source_name",
+              "supplier_name",
+              "status",
+              "format",
+              "file_name",
+              "feed_url",
+              "content_sha256",
+              "dry_run",
+              "mapping",
+              "headers",
+              "price_city",
+              "price_observed_on",
+              "attempts",
+              "rows_total",
+              "rows_ok",
+              "rows_warned",
+              "rows_failed",
+              "rows_duplicate",
+              "products_created",
+              "variants_created",
+              "prices_added",
+              "images_stored",
+              "images_pending",
+              "images_refused",
+              "images_failed",
+              "error_code",
+              "error_detail",
+              "can_retry",
+              "can_cancel",
+              "reason",
+              "created_at",
+              "started_at",
+              "finished_at"
+            ],
+            "additionalProperties": false
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "row": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "outcome": {
+                  "type": "string",
+                  "enum": [
+                    "ok",
+                    "warning",
+                    "error",
+                    "duplicate"
+                  ]
+                },
+                "product_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "matched_product_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "product_name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "messages": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "field": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 40
+                      },
+                      "code": {
+                        "type": "string",
+                        "enum": [
+                          "REQUIRED",
+                          "TOO_LONG",
+                          "FORMULA",
+                          "UNKNOWN_CATEGORY",
+                          "CATEGORY_GUESSED",
+                          "SIZE_MISSING",
+                          "SIZE_UNREADABLE",
+                          "SIZE_RANGE",
+                          "SIZE_ORDER_ASSUMED",
+                          "UNIT_ASSUMED",
+                          "GTIN_INVALID",
+                          "FRONT_ACCESS_DEFAULT",
+                          "PRICE_UNREADABLE",
+                          "PRICE_CURRENCY",
+                          "PRICE_SOURCE_MISSING",
+                          "PRICE_FUTURE_DATE",
+                          "PRICE_UNKNOWN_CITY",
+                          "PRICE_TYPE_DEFAULT",
+                          "IMAGE_URL_INVALID",
+                          "IMAGE_LIMIT",
+                          "IMAGE_NOT_LICENSED",
+                          "DUPLICATE_IN_FILE",
+                          "CONFLICT_IN_FILE",
+                          "ALREADY_IN_CATALOGUE",
+                          "POSSIBLE_DUPLICATE",
+                          "STYLE_INVALID"
+                        ]
+                      },
+                      "severity": {
+                        "type": "string",
+                        "enum": [
+                          "error",
+                          "warning"
+                        ]
+                      },
+                      "message": {
+                        "type": "string",
+                        "maxLength": 240
+                      }
+                    },
+                    "required": [
+                      "field",
+                      "code",
+                      "severity",
+                      "message"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "maxItems": 40
+                }
+              },
+              "required": [
+                "row",
+                "outcome",
+                "product_id",
+                "matched_product_id",
+                "product_name",
+                "messages"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 5000
+          },
+          "images": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "row": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "product_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "url": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "pending",
+                    "stored",
+                    "duplicate",
+                    "refused",
+                    "failed",
+                    "skipped"
+                  ]
+                },
+                "reason": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "NOT_LICENSED",
+                    "HOST_NOT_ALLOWED",
+                    "NO_FETCH_ADDRESS",
+                    "PERMISSION_ENDED",
+                    "NOT_AN_IMAGE",
+                    "TOO_LARGE",
+                    "TIMEOUT",
+                    "REDIRECT_REFUSED",
+                    "HTTP_ERROR",
+                    "NETWORK",
+                    "PRODUCT_IMAGE_LIMIT",
+                    "DRY_RUN",
+                    "CANCELLED",
+                    null
+                  ]
+                },
+                "file_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                }
+              },
+              "required": [
+                "id",
+                "row",
+                "product_id",
+                "url",
+                "status",
+                "reason",
+                "file_id"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 2000
+          }
+        },
+        "required": [
+          "job",
+          "rows",
+          "images"
+        ],
+        "additionalProperties": false
+      },
+      "AdminCatalogueRights": {
+        "type": "object",
+        "properties": {
+          "expiring_within_days": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "permission_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "source_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "source_name": {
+                  "type": "string"
+                },
+                "supplier_name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "current",
+                    "expiring",
+                    "not_started",
+                    "expired",
+                    "revoked"
+                  ]
+                },
+                "granted_on": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "expires_on": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date"
+                },
+                "days_left": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "revoked_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                },
+                "removal_terms": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "allow_server_fetch": {
+                  "type": "boolean"
+                },
+                "products": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "approved_products": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "images": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "permission_id",
+                "source_id",
+                "source_name",
+                "supplier_name",
+                "state",
+                "granted_on",
+                "expires_on",
+                "days_left",
+                "revoked_at",
+                "removal_terms",
+                "allow_server_fetch",
+                "products",
+                "approved_products",
+                "images"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 500
+          }
+        },
+        "required": [
+          "expiring_within_days",
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "CatalogueImagesRemoved": {
+        "type": "object",
+        "properties": {
+          "permission_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "removed": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "permission_id",
+          "removed"
         ],
         "additionalProperties": false
       },
@@ -73256,7 +74883,8 @@
                           "type": "string",
                           "enum": [
                             "demo_template",
-                            "manufacturer_confirmed"
+                            "manufacturer_confirmed",
+                            "supplier_stated"
                           ]
                         },
                         "size_evidence_ref": {
@@ -76230,6 +77858,19 @@
                     ],
                     "minLength": 1,
                     "maxLength": 2000
+                  },
+                  "fetch_base_url": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 300,
+                    "pattern": "^https:\\/\\/[a-z0-9.-]+(:[0-9]{2,5})?\\/([A-Za-z0-9._~%/-]*\\/)?$"
+                  },
+                  "fetch_per_hour": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 3600
                   }
                 },
                 "additionalProperties": false
@@ -76424,6 +78065,10 @@
                   },
                   "allow_ai_training": {
                     "type": "boolean"
+                  },
+                  "allow_server_fetch": {
+                    "type": "boolean",
+                    "default": false
                   },
                   "attribution_text": {
                     "type": "string",
@@ -78290,6 +79935,2649 @@
           },
           "404": {
             "description": "NOT_FOUND",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/studio/catalogue/ingest/preview": {
+      "post": {
+        "operationId": "previewCatalogueSheet",
+        "summary": "Read the columns and first rows of a sheet and suggest a field mapping",
+        "tags": [
+          "Admin Studio"
+        ],
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "x-action-reason",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file_name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "content_base64": {
+                    "type": "string",
+                    "minLength": 4,
+                    "maxLength": 11200000,
+                    "pattern": "^[A-Za-z0-9+/]+=*$"
+                  }
+                },
+                "required": [
+                  "file_name",
+                  "content_base64"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Read the columns and first rows of a sheet and suggest a field mapping",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogueSheetPreview"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED (also a missing X-Action-Reason)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No staff session, or it ended",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "STAFF_ROLE_REQUIRED or CSRF_REJECTED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "FILE_TOO_LARGE",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "CATALOGUE_INGEST_FILE (details.reason)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/studio/catalogue/ingest/sheet": {
+      "post": {
+        "operationId": "startCatalogueSheetIngest",
+        "summary": "Import a supplier's sheet (CSV or Excel) as a job; products land in review",
+        "tags": [
+          "Admin Studio"
+        ],
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "x-action-reason",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "source_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "mapping": {
+                    "type": "object",
+                    "properties": {
+                      "brand": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "product_name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "category": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "styles": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "description": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "maker_sku": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "variant_label": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "dimensions": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "width": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "depth": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "height": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "size_unit": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "gtin": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "front_access": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "price": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "price_city": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "price_date": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "price_type": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "image_urls": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      }
+                    }
+                  },
+                  "price_city": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 60,
+                    "pattern": "^[a-z0-9][a-z0-9-]*$"
+                  },
+                  "price_observed_on": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "dry_run": {
+                    "type": "boolean",
+                    "default": false
+                  },
+                  "file_name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "content_base64": {
+                    "type": "string",
+                    "minLength": 4,
+                    "maxLength": 11200000,
+                    "pattern": "^[A-Za-z0-9+/]+=*$"
+                  }
+                },
+                "required": [
+                  "source_id",
+                  "file_name",
+                  "content_base64"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Import a supplier's sheet (CSV or Excel) as a job; products land in review",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminCatalogueIngestJob"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED (also a missing X-Action-Reason)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No staff session, or it ended",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "STAFF_ROLE_REQUIRED or CSRF_REJECTED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "CATALOGUE_INGEST_NOT_PERMITTED (details.reason)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "FILE_TOO_LARGE",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "CATALOGUE_INGEST_FILE (details.reason)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/studio/catalogue/ingest/feed": {
+      "post": {
+        "operationId": "startCatalogueFeedIngest",
+        "summary": "Import a feed under the source's fetch address, with its permission to fetch",
+        "tags": [
+          "Admin Studio"
+        ],
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "x-action-reason",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "source_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "mapping": {
+                    "type": "object",
+                    "properties": {
+                      "brand": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "product_name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "category": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "styles": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "description": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "maker_sku": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "variant_label": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "dimensions": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "width": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "depth": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "height": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "size_unit": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "gtin": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "front_access": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "price": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "price_city": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "price_date": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "price_type": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "image_urls": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      }
+                    }
+                  },
+                  "price_city": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 60,
+                    "pattern": "^[a-z0-9][a-z0-9-]*$"
+                  },
+                  "price_observed_on": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "dry_run": {
+                    "type": "boolean",
+                    "default": false
+                  },
+                  "feed_url": {
+                    "type": "string",
+                    "maxLength": 500,
+                    "pattern": "^https:\\/\\/[^\\s@]+$"
+                  }
+                },
+                "required": [
+                  "source_id",
+                  "feed_url"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Import a feed under the source's fetch address, with its permission to fetch",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "sheet",
+                        "feed"
+                      ]
+                    },
+                    "source_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "source_name": {
+                      "type": "string"
+                    },
+                    "supplier_name": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "queued",
+                        "running",
+                        "waiting_rate_limit",
+                        "completed",
+                        "failed",
+                        "cancelled"
+                      ]
+                    },
+                    "format": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "csv",
+                        "xlsx",
+                        "json",
+                        null
+                      ]
+                    },
+                    "file_name": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "feed_url": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "content_sha256": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "dry_run": {
+                      "type": "boolean"
+                    },
+                    "mapping": {
+                      "type": "object",
+                      "properties": {
+                        "brand": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        },
+                        "product_name": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        },
+                        "category": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        },
+                        "styles": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        },
+                        "description": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        },
+                        "maker_sku": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        },
+                        "variant_label": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        },
+                        "dimensions": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        },
+                        "width": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        },
+                        "depth": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        },
+                        "height": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        },
+                        "size_unit": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        },
+                        "gtin": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        },
+                        "front_access": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        },
+                        "price": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        },
+                        "price_city": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        },
+                        "price_date": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        },
+                        "price_type": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        },
+                        "image_urls": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        }
+                      }
+                    },
+                    "headers": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "maxItems": 80
+                    },
+                    "price_city": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "price_observed_on": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date"
+                    },
+                    "attempts": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "rows_total": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "rows_ok": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "rows_warned": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "rows_failed": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "rows_duplicate": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "products_created": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "variants_created": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "prices_added": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "images_stored": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "images_pending": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "images_refused": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "images_failed": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "error_code": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "MAPPING_INCOMPLETE",
+                        "FILE_UNREADABLE",
+                        "FILE_EMPTY",
+                        "TOO_MANY_ROWS",
+                        "PERMISSION_MISSING",
+                        "SOURCE_NOT_ACTIVE",
+                        "FETCH_NOT_ALLOWED",
+                        "FETCH_FAILED",
+                        "WORKER_ERROR",
+                        null
+                      ]
+                    },
+                    "error_detail": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "can_retry": {
+                      "type": "boolean"
+                    },
+                    "can_cancel": {
+                      "type": "boolean"
+                    },
+                    "reason": {
+                      "type": "string"
+                    },
+                    "created_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "started_at": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
+                    "finished_at": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "kind",
+                    "source_id",
+                    "source_name",
+                    "supplier_name",
+                    "status",
+                    "format",
+                    "file_name",
+                    "feed_url",
+                    "content_sha256",
+                    "dry_run",
+                    "mapping",
+                    "headers",
+                    "price_city",
+                    "price_observed_on",
+                    "attempts",
+                    "rows_total",
+                    "rows_ok",
+                    "rows_warned",
+                    "rows_failed",
+                    "rows_duplicate",
+                    "products_created",
+                    "variants_created",
+                    "prices_added",
+                    "images_stored",
+                    "images_pending",
+                    "images_refused",
+                    "images_failed",
+                    "error_code",
+                    "error_detail",
+                    "can_retry",
+                    "can_cancel",
+                    "reason",
+                    "created_at",
+                    "started_at",
+                    "finished_at"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED (also a missing X-Action-Reason)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No staff session, or it ended",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "STAFF_ROLE_REQUIRED or CSRF_REJECTED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "CATALOGUE_INGEST_NOT_PERMITTED (details.reason)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/studio/catalogue/ingest": {
+      "get": {
+        "operationId": "adminListCatalogueIngestJobs",
+        "summary": "The last 100 imports with their state and counts (EC-A-04)",
+        "tags": [
+          "Admin Studio"
+        ],
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The last 100 imports with their state and counts (EC-A-04)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminCatalogueIngestJobList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No staff session, or it ended",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/studio/catalogue/ingest/{id}": {
+      "get": {
+        "operationId": "adminGetCatalogueIngestReport",
+        "summary": "One import with every row and photo and what happened to it",
+        "tags": [
+          "Admin Studio"
+        ],
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One import with every row and photo and what happened to it",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminCatalogueIngestReport"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No staff session, or it ended",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/studio/catalogue/ingest/{id}/retry": {
+      "post": {
+        "operationId": "retryCatalogueIngest",
+        "summary": "Run a failed, cancelled or checked import again (optionally with a new mapping)",
+        "tags": [
+          "Admin Studio"
+        ],
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "x-action-reason",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "mapping": {
+                    "type": "object",
+                    "properties": {
+                      "brand": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "product_name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "category": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "styles": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "description": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "maker_sku": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "variant_label": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "dimensions": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "width": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "depth": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "height": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "size_unit": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "gtin": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "front_access": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "price": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "price_city": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "price_date": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "price_type": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "image_urls": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      }
+                    }
+                  },
+                  "dry_run": {
+                    "type": "boolean"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Run a failed, cancelled or checked import again (optionally with a new mapping)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "sheet",
+                        "feed"
+                      ]
+                    },
+                    "source_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "source_name": {
+                      "type": "string"
+                    },
+                    "supplier_name": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "queued",
+                        "running",
+                        "waiting_rate_limit",
+                        "completed",
+                        "failed",
+                        "cancelled"
+                      ]
+                    },
+                    "format": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "csv",
+                        "xlsx",
+                        "json",
+                        null
+                      ]
+                    },
+                    "file_name": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "feed_url": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "content_sha256": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "dry_run": {
+                      "type": "boolean"
+                    },
+                    "mapping": {
+                      "type": "object",
+                      "properties": {
+                        "brand": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        },
+                        "product_name": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        },
+                        "category": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        },
+                        "styles": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        },
+                        "description": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        },
+                        "maker_sku": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        },
+                        "variant_label": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        },
+                        "dimensions": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        },
+                        "width": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        },
+                        "depth": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        },
+                        "height": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        },
+                        "size_unit": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        },
+                        "gtin": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        },
+                        "front_access": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        },
+                        "price": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        },
+                        "price_city": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        },
+                        "price_date": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        },
+                        "price_type": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        },
+                        "image_urls": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        }
+                      }
+                    },
+                    "headers": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "maxItems": 80
+                    },
+                    "price_city": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "price_observed_on": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date"
+                    },
+                    "attempts": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "rows_total": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "rows_ok": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "rows_warned": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "rows_failed": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "rows_duplicate": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "products_created": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "variants_created": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "prices_added": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "images_stored": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "images_pending": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "images_refused": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "images_failed": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "error_code": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "MAPPING_INCOMPLETE",
+                        "FILE_UNREADABLE",
+                        "FILE_EMPTY",
+                        "TOO_MANY_ROWS",
+                        "PERMISSION_MISSING",
+                        "SOURCE_NOT_ACTIVE",
+                        "FETCH_NOT_ALLOWED",
+                        "FETCH_FAILED",
+                        "WORKER_ERROR",
+                        null
+                      ]
+                    },
+                    "error_detail": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "can_retry": {
+                      "type": "boolean"
+                    },
+                    "can_cancel": {
+                      "type": "boolean"
+                    },
+                    "reason": {
+                      "type": "string"
+                    },
+                    "created_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "started_at": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
+                    "finished_at": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "kind",
+                    "source_id",
+                    "source_name",
+                    "supplier_name",
+                    "status",
+                    "format",
+                    "file_name",
+                    "feed_url",
+                    "content_sha256",
+                    "dry_run",
+                    "mapping",
+                    "headers",
+                    "price_city",
+                    "price_observed_on",
+                    "attempts",
+                    "rows_total",
+                    "rows_ok",
+                    "rows_warned",
+                    "rows_failed",
+                    "rows_duplicate",
+                    "products_created",
+                    "variants_created",
+                    "prices_added",
+                    "images_stored",
+                    "images_pending",
+                    "images_refused",
+                    "images_failed",
+                    "error_code",
+                    "error_detail",
+                    "can_retry",
+                    "can_cancel",
+                    "reason",
+                    "created_at",
+                    "started_at",
+                    "finished_at"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED (also a missing X-Action-Reason)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No staff session, or it ended",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "STAFF_ROLE_REQUIRED or CSRF_REJECTED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "CATALOGUE_INGEST_STATE, CATALOGUE_INGEST_NOT_PERMITTED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/studio/catalogue/ingest/{id}/cancel": {
+      "post": {
+        "operationId": "cancelCatalogueIngest",
+        "summary": "Stop an import that is waiting or running; rows already written stay in review",
+        "tags": [
+          "Admin Studio"
+        ],
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "x-action-reason",
+            "in": "header"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Stop an import that is waiting or running; rows already written stay in review",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "sheet",
+                        "feed"
+                      ]
+                    },
+                    "source_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "source_name": {
+                      "type": "string"
+                    },
+                    "supplier_name": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "queued",
+                        "running",
+                        "waiting_rate_limit",
+                        "completed",
+                        "failed",
+                        "cancelled"
+                      ]
+                    },
+                    "format": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "csv",
+                        "xlsx",
+                        "json",
+                        null
+                      ]
+                    },
+                    "file_name": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "feed_url": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "content_sha256": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "dry_run": {
+                      "type": "boolean"
+                    },
+                    "mapping": {
+                      "type": "object",
+                      "properties": {
+                        "brand": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        },
+                        "product_name": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        },
+                        "category": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        },
+                        "styles": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        },
+                        "description": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        },
+                        "maker_sku": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        },
+                        "variant_label": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        },
+                        "dimensions": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        },
+                        "width": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        },
+                        "depth": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        },
+                        "height": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        },
+                        "size_unit": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        },
+                        "gtin": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        },
+                        "front_access": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        },
+                        "price": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        },
+                        "price_city": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        },
+                        "price_date": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        },
+                        "price_type": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        },
+                        "image_urls": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        }
+                      }
+                    },
+                    "headers": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "maxItems": 80
+                    },
+                    "price_city": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "price_observed_on": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date"
+                    },
+                    "attempts": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "rows_total": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "rows_ok": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "rows_warned": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "rows_failed": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "rows_duplicate": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "products_created": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "variants_created": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "prices_added": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "images_stored": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "images_pending": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "images_refused": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "images_failed": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "error_code": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "MAPPING_INCOMPLETE",
+                        "FILE_UNREADABLE",
+                        "FILE_EMPTY",
+                        "TOO_MANY_ROWS",
+                        "PERMISSION_MISSING",
+                        "SOURCE_NOT_ACTIVE",
+                        "FETCH_NOT_ALLOWED",
+                        "FETCH_FAILED",
+                        "WORKER_ERROR",
+                        null
+                      ]
+                    },
+                    "error_detail": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "can_retry": {
+                      "type": "boolean"
+                    },
+                    "can_cancel": {
+                      "type": "boolean"
+                    },
+                    "reason": {
+                      "type": "string"
+                    },
+                    "created_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "started_at": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
+                    "finished_at": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "kind",
+                    "source_id",
+                    "source_name",
+                    "supplier_name",
+                    "status",
+                    "format",
+                    "file_name",
+                    "feed_url",
+                    "content_sha256",
+                    "dry_run",
+                    "mapping",
+                    "headers",
+                    "price_city",
+                    "price_observed_on",
+                    "attempts",
+                    "rows_total",
+                    "rows_ok",
+                    "rows_warned",
+                    "rows_failed",
+                    "rows_duplicate",
+                    "products_created",
+                    "variants_created",
+                    "prices_added",
+                    "images_stored",
+                    "images_pending",
+                    "images_refused",
+                    "images_failed",
+                    "error_code",
+                    "error_detail",
+                    "can_retry",
+                    "can_cancel",
+                    "reason",
+                    "created_at",
+                    "started_at",
+                    "finished_at"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED (also a missing X-Action-Reason)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No staff session, or it ended",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "STAFF_ROLE_REQUIRED or CSRF_REJECTED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "CATALOGUE_INGEST_STATE",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/studio/catalogue/rights": {
+      "get": {
+        "operationId": "adminCatalogueRights",
+        "summary": "Written permissions with their end dates and what depends on them (EC-A-05)",
+        "tags": [
+          "Admin Studio"
+        ],
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Written permissions with their end dates and what depends on them (EC-A-05)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminCatalogueRights"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No staff session, or it ended",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/studio/catalogue/permissions/{id}/remove-images": {
+      "post": {
+        "operationId": "removeCatalogueImagesForPermission",
+        "summary": "Remove the product photos held under a revoked or ended permission",
+        "tags": [
+          "Admin Studio"
+        ],
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "x-action-reason",
+            "in": "header"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Remove the product photos held under a revoked or ended permission",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogueImagesRemoved"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED (also a missing X-Action-Reason)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No staff session, or it ended",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "STAFF_ROLE_REQUIRED or CSRF_REJECTED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "INVALID_STATE (the permission is still in force)",
             "headers": {
               "X-Request-Id": {
                 "schema": {

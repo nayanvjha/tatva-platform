@@ -55,3 +55,4 @@ export * from './redesign-versions';
 export * from './plan-room-links';
 export * from './catalogue';
 export * from './catalogue-supply';
+export * from './catalogue-ingest';

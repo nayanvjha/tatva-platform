@@ -1298,3 +1298,20 @@ at merge. No existing response shape changes (D-FO-06).
 - `feature-flags.ts`: `catalogue` is built and backed by `features.plan_catalogue`; `web_sign_in`
   is built (BF DS-008, checked by 003a) and backed by `features.web_member_signin` with
   `testingDefault: false`, so the stored switch decides everywhere.
+
+## 0.107.0 (21 November 2026, EC-005 catalogue ingestion; TATVA-DOCS/36 Prompt 005)
+
+- New `catalogue-ingest.ts`: `CATALOGUE_INGEST_FIELDS` and the field mapping, sheet preview,
+  sheet and feed import starts, retry, the job, row and photo report shapes (EC-A-04), the rights
+  page (EC-A-05) and the photo removal result.
+- `catalogue.ts`: `SizeProvenance` gains `supplier_stated` (a supplier sheet's size, with the
+  sheet, import and row as evidence; never "Verified"). Finishes keep two values as the new
+  `FinishProvenance`.
+- `catalogue-supply.ts`: `CataloguePermission` and `RecordCataloguePermission` gain
+  `allow_server_fetch` (default false); `AdminCatalogueSource` gains `fetch_base_url` and
+  `fetch_per_hour`, settable through `UpdateCatalogueSource` (`CatalogueFetchBaseUrl`);
+  `AdminCatalogueProductDetail` gains `field_sources` (`CatalogueFieldSource`).
+- Errors: `CATALOGUE_INGEST_NOT_PERMITTED` (409), `CATALOGUE_INGEST_FILE` (422),
+  `CATALOGUE_INGEST_STATE` (409).
+- Member shapes are unchanged except that a size may read `supplier_stated` once such a product is
+  approved.

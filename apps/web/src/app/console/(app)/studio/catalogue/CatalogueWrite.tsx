@@ -1,11 +1,13 @@
 'use client';
 
 import {
+  AdminCatalogueIngestJob,
   AdminCatalogueMaker,
   AdminCatalogueProduct,
   AdminCatalogueProductDetail,
   AdminCatalogueSource,
   AdminCatalogueSupplier,
+  CatalogueImagesRemoved,
 } from '@tatva/contracts';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
@@ -35,6 +37,8 @@ const RESPONSE = {
   supplier: AdminCatalogueSupplier,
   source: AdminCatalogueSource,
   maker: AdminCatalogueMaker,
+  ingestJob: AdminCatalogueIngestJob,
+  imagesRemoved: CatalogueImagesRemoved,
 } as const satisfies Record<string, ZodType>;
 
 /** Plain words for the EC-004 refusals; anything else uses the console's usual line. */
@@ -53,11 +57,39 @@ function refusal(err: unknown): string {
         return err.details.reason === 'variant_code_clash'
           ? 'Both products have a size with the same code. Rename one first.'
           : 'These two products cannot be merged.';
+      case 'CATALOGUE_INGEST_NOT_PERMITTED':
+        return ingestRefusal(err.details.reason);
+      case 'CATALOGUE_INGEST_STATE':
+        return 'This import cannot do that now. Reload the page to see where it stands.';
+      case 'INVALID_STATE':
+        return err.details.reason === 'permission_in_force'
+          ? 'The permission is still in force. Revoke it first.'
+          : writeError(err);
       default:
         break;
     }
   }
   return writeError(err);
+}
+
+/** EC-005: why an import may not start, in words (D-EC-05). */
+export function ingestRefusal(reason: unknown): string {
+  switch (reason) {
+    case 'no_permission':
+      return 'The source has no written permission in force. Record it on the Sources page first.';
+    case 'tatva_own':
+      return "Tatva's own records are entered by hand, not imported.";
+    case 'source_not_active':
+      return 'The source or its supplier is paused or ended.';
+    case 'no_fetch_use':
+      return "The written permission does not allow Tatva's server to fetch from the supplier.";
+    case 'no_fetch_address':
+      return 'The source has no fetch address. Set it on the Sources page first.';
+    case 'outside_fetch_address':
+      return "The address is not under the source's fetch address.";
+    default:
+      return 'This import is not allowed for this source.';
+  }
 }
 
 /** Turns the typed values into the request body (`shape: 'product'` nests one size). */

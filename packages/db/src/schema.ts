@@ -1728,6 +1728,14 @@ export const M30_CATALOGUE_SUPPLY_TABLES = [
   'catalogue_product_images',
   'catalogue_variant_assets',
 ] as const;
+/** EC-005 (0060): catalogue imports, their row and photo reports, fetches and field provenance. */
+export const M31_CATALOGUE_INGEST_TABLES = [
+  'catalogue_ingest_jobs',
+  'catalogue_ingest_rows',
+  'catalogue_ingest_images',
+  'catalogue_source_fetches',
+  'catalogue_field_provenance',
+] as const;
 /** EC-012 stage 1 = DS-037 (0052): a plan room opened in the room designer. */
 export const M28_PLAN_ROOM_LINK_TABLES = ['plan_room_links'] as const;
 /** 0056 rate cards and vendor quote links (BF-131 / DS-058); declared at the end. */
@@ -1779,6 +1787,7 @@ export const ALL_TABLES = [
   ...M29_PLAN_REVIEW_TABLES,
   ...M28_ESTIMATE_TABLES,
   ...M30_CATALOGUE_SUPPLY_TABLES,
+  ...M31_CATALOGUE_INGEST_TABLES,
 ] as const;
 
 // ---------------------------------------------------------------------------------------------
@@ -2758,6 +2767,10 @@ export const cataloguePrices = pgTable('catalogue_prices', {
     onDelete: 'restrict',
   }),
   createdAt: tstz('created_at').notNull().defaultNow(),
+  /** EC-005 (0060): the import the price came from. */
+  ingestJobId: uuid('ingest_job_id').references((): AnyPgColumn => catalogueIngestJobs.id, {
+    onDelete: 'set null',
+  }),
 });
 
 export const catalogueAvailability = pgTable(
@@ -2832,6 +2845,9 @@ export const catalogueSources = pgTable('catalogue_sources', {
   createdByStaff: uuid('created_by_staff').references(() => staff.id, { onDelete: 'set null' }),
   createdAt: tstz('created_at').notNull().defaultNow(),
   updatedAt: tstz('updated_at').notNull().defaultNow(),
+  /** EC-005 (0060): the only web address the server may fetch from for this source (https). */
+  fetchBaseUrl: text('fetch_base_url'),
+  fetchPerHour: integer('fetch_per_hour').notNull().default(60),
 });
 
 /** The written-permission record of a source; revoked, never edited or deleted. */
@@ -2850,6 +2866,8 @@ export const catalogueSourcePermissions = pgTable('catalogue_source_permissions'
   allowTransform: boolean('allow_transform').notNull(),
   allowCommercial: boolean('allow_commercial').notNull(),
   allowAiTraining: boolean('allow_ai_training').notNull().default(false),
+  /** EC-005 (0060): the server may fetch the supplier's feed and photos from `fetch_base_url`. */
+  allowServerFetch: boolean('allow_server_fetch').notNull().default(false),
   attributionText: text('attribution_text'),
   expiresOn: date('expires_on'),
   removalTerms: text('removal_terms'),
@@ -2910,6 +2928,114 @@ export const catalogueVariantAssets = pgTable(
   },
   (t) => [primaryKey({ columns: [t.variantId, t.kind] })],
 );
+
+/** EC-005 (0060): one catalogue import (a supplier sheet or a permitted feed). */
+export const catalogueIngestJobs = pgTable('catalogue_ingest_jobs', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  sourceId: uuid('source_id')
+    .notNull()
+    .references(() => catalogueSources.id, { onDelete: 'restrict' }),
+  kind: text('kind').notNull(),
+  format: text('format'),
+  fileName: text('file_name'),
+  feedUrl: text('feed_url'),
+  contentSha256: text('content_sha256'),
+  payload: bytea('payload'),
+  mapping: jsonb('mapping').notNull().default({}),
+  priceCity: text('price_city'),
+  priceObservedOn: date('price_observed_on'),
+  dryRun: boolean('dry_run').notNull().default(false),
+  status: text('status').notNull().default('queued'),
+  attempts: integer('attempts').notNull().default(0),
+  headers: text('headers').array().notNull().default([]),
+  rowsTotal: integer('rows_total').notNull().default(0),
+  rowsOk: integer('rows_ok').notNull().default(0),
+  rowsWarned: integer('rows_warned').notNull().default(0),
+  rowsFailed: integer('rows_failed').notNull().default(0),
+  rowsDuplicate: integer('rows_duplicate').notNull().default(0),
+  productsCreated: integer('products_created').notNull().default(0),
+  variantsCreated: integer('variants_created').notNull().default(0),
+  pricesAdded: integer('prices_added').notNull().default(0),
+  errorCode: text('error_code'),
+  errorDetail: text('error_detail'),
+  createdByStaff: uuid('created_by_staff').references(() => staff.id, { onDelete: 'set null' }),
+  reason: text('reason').notNull(),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  startedAt: tstz('started_at'),
+  finishedAt: tstz('finished_at'),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
+/** EC-005: the per-row report of an import. */
+export const catalogueIngestRows = pgTable(
+  'catalogue_ingest_rows',
+  {
+    jobId: uuid('job_id')
+      .notNull()
+      .references(() => catalogueIngestJobs.id, { onDelete: 'cascade' }),
+    rowNo: integer('row_no').notNull(),
+    outcome: text('outcome').notNull(),
+    productId: uuid('product_id').references(() => catalogueProducts.id, { onDelete: 'set null' }),
+    matchedProductId: uuid('matched_product_id').references(() => catalogueProducts.id, {
+      onDelete: 'set null',
+    }),
+    productName: text('product_name'),
+    messages: jsonb('messages').notNull().default([]),
+    createdAt: tstz('created_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.jobId, t.rowNo] })],
+);
+
+/** EC-005: each product photo address an import found, and what happened to it. */
+export const catalogueIngestImages = pgTable('catalogue_ingest_images', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  jobId: uuid('job_id')
+    .notNull()
+    .references(() => catalogueIngestJobs.id, { onDelete: 'cascade' }),
+  rowNo: integer('row_no').notNull(),
+  productId: uuid('product_id').references(() => catalogueProducts.id, { onDelete: 'cascade' }),
+  url: text('url').notNull(),
+  status: text('status').notNull(),
+  reason: text('reason'),
+  fileId: uuid('file_id').references(() => files.id, { onDelete: 'set null' }),
+  permissionId: uuid('permission_id').references(() => catalogueSourcePermissions.id, {
+    onDelete: 'restrict',
+  }),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
+/** EC-005: one server fetch for a source (the per-hour limit counts these). */
+export const catalogueSourceFetches = pgTable('catalogue_source_fetches', {
+  id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+  sourceId: uuid('source_id')
+    .notNull()
+    .references(() => catalogueSources.id, { onDelete: 'cascade' }),
+  jobId: uuid('job_id').references(() => catalogueIngestJobs.id, { onDelete: 'set null' }),
+  kind: text('kind').notNull(),
+  ok: boolean('ok').notNull(),
+  httpStatus: integer('http_status'),
+  fetchedAt: tstz('fetched_at').notNull().defaultNow(),
+});
+
+/** EC-005: where each field of a product or size came from. */
+export const catalogueFieldProvenance = pgTable('catalogue_field_provenance', {
+  id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+  productId: uuid('product_id')
+    .notNull()
+    .references(() => catalogueProducts.id, { onDelete: 'cascade' }),
+  variantId: uuid('variant_id').references(() => catalogueVariants.id, { onDelete: 'cascade' }),
+  field: text('field').notNull(),
+  sourceId: uuid('source_id')
+    .notNull()
+    .references(() => catalogueSources.id, { onDelete: 'restrict' }),
+  jobId: uuid('job_id').references(() => catalogueIngestJobs.id, { onDelete: 'set null' }),
+  rowNo: integer('row_no'),
+  sourceColumn: text('source_column'),
+  rawValue: text('raw_value'),
+  how: text('how').notNull(),
+  recordedAt: tstz('recorded_at').notNull().defaultNow(),
+});
 
 /** EC-012 stage 1 = DS-037 (0052): a plan room opened in the room designer; nothing syncs. */
 export const planRoomLinks = pgTable('plan_room_links', {

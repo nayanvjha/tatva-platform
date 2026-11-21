@@ -40,3 +40,15 @@ Import rules: `manufacturer_confirmed` needs a size evidence reference and an ac
 agreement (`SIZE_EVIDENCE_MISSING`); prices need city, date and source (`PRICE_SOURCE_MISSING`);
 no future dates; sizes 10 to 20,000 mm; text cells starting with `=`, `+`, `-` or `@` are refused
 (`FORMULA`); the demo maker cannot be imported. The server never fetches a URL found in a cell.
+
+EC-005 (TATVA-DOCS/36 Prompt 005; migration 0060, contracts 0.107.0) adds catalogue ingestion under
+`/admin/studio/catalogue` (Operations and Super admins write with `X-Action-Reason`; every role
+reads): `POST ingest/preview` (columns, first rows, suggested mapping), `POST ingest/sheet` (CSV or
+Excel as base64; 413 `FILE_TOO_LARGE`, 422 `CATALOGUE_INGEST_FILE`), `POST ingest/feed` (under the
+source's `fetch_base_url`), `GET ingest`, `GET ingest/:id` (rows and photos), `POST
+ingest/:id/retry`, `POST ingest/:id/cancel`, `GET rights`, `POST permissions/:id/remove-images`.
+Starts answer 409 `CATALOGUE_INGEST_NOT_PERMITTED` (`details.reason`) without a permission in force,
+for Tatva's own source, or for a feed without the `allow_server_fetch` use or outside the fetch
+address. The work runs in the worker as J-40 (`apps/worker/src/catalogue/ingest.ts`): products land
+in review with `supplier_stated` sizes and field provenance; photos are fetched only under the
+permission and the source's hourly limit. The API itself never fetches anything.

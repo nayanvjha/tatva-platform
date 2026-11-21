@@ -7,6 +7,14 @@ import type {
   CataloguePermissionState,
   CataloguePrice,
   CatalogueImportResult,
+  CatalogueFieldHow,
+  CatalogueIngestErrorCode,
+  CatalogueIngestImageReason,
+  CatalogueIngestImageStatus,
+  CatalogueIngestMessage,
+  CatalogueIngestRowOutcome,
+  CatalogueIngestStatus,
+  CatalogueRightsState,
   CatalogueReviewState,
   CatalogueSourceKind,
   CatalogueSupplierStatus,
@@ -24,6 +32,7 @@ export const CATALOGUE_FINISHES_PATH = `${CATALOGUE_PATH}/finishes`;
 export const PROVENANCE_LABEL: Record<SizeProvenance, string> = {
   manufacturer_confirmed: "Maker's size",
   demo_template: 'Demo size, edit to match your product',
+  supplier_stated: "Supplier's stated size, not confirmed by the maker",
 };
 
 const PRICE_TYPE: Record<CataloguePrice['price_type'], string> = {
@@ -57,7 +66,7 @@ export function priceLine(
 export function productProvenance(p: Pick<AdminCatalogueProduct, 'variants'>): string {
   const kinds = new Set(p.variants.map((v) => v.size_provenance));
   if (kinds.size === 1) return PROVENANCE_LABEL[[...kinds][0]!];
-  return kinds.size === 0 ? 'No sizes' : "Mixed: some maker's sizes, some demo sizes";
+  return kinds.size === 0 ? 'No sizes' : 'Mixed: sizes from more than one kind of source';
 }
 
 /** Honest stages of an import (real stages, no percentages). */
@@ -180,7 +189,8 @@ export function permittedUses(
     | 'allow_transform'
     | 'allow_commercial'
     | 'allow_ai_training'
-  >,
+  > &
+    Partial<Pick<CataloguePermission, 'allow_server_fetch'>>,
 ): string {
   const uses = [
     p.allow_display && 'show',
@@ -188,6 +198,7 @@ export function permittedUses(
     p.allow_transform && 'edit or crop',
     p.allow_commercial && 'use commercially',
     p.allow_ai_training && 'train AI',
+    p.allow_server_fetch && 'fetch from their web address',
   ].filter((x): x is string => !!x);
   if (uses.length === 0) return 'Nothing allowed';
   const line = uses.join(', ');
@@ -206,3 +217,147 @@ export function approveBlock(
     return 'The source has no written permission on file. Record it on the Sources page first.';
   return null;
 }
+
+// ---------------------------------------------------------------------------------------------
+// EC-005 (TATVA-DOCS/36 Prompt 005): imports (EC-A-04), rights and end dates (EC-A-05), and where
+// each field came from. Plain words; real stages from the server, never a moving percentage.
+
+export const CATALOGUE_IMPORTS_PATH = `${CATALOGUE_PATH}/imports`;
+export const CATALOGUE_RIGHTS_PATH = `${CATALOGUE_PATH}/rights`;
+export const importPath = (id: string) => `${CATALOGUE_IMPORTS_PATH}/${encodeURIComponent(id)}`;
+
+export const INGEST_STATUS_LABEL: Record<CatalogueIngestStatus, string> = {
+  queued: 'Waiting to start',
+  running: 'Reading rows and photos',
+  waiting_rate_limit: "Waiting for the supplier's hourly limit",
+  completed: 'Finished',
+  failed: 'Stopped with a problem',
+  cancelled: 'Cancelled',
+};
+
+export const INGEST_ERROR_LABEL: Record<CatalogueIngestErrorCode, string> = {
+  MAPPING_INCOMPLETE: 'Some fields have no column. Choose the columns and run it again.',
+  FILE_UNREADABLE: 'The file could not be read.',
+  FILE_EMPTY: 'The file has no rows under its header.',
+  TOO_MANY_ROWS: 'The file has more rows than one import takes.',
+  PERMISSION_MISSING: 'No written permission in force allows showing this source.',
+  SOURCE_NOT_ACTIVE: 'The source or the supplier is not active.',
+  FETCH_NOT_ALLOWED: 'The permission or the fetch address does not allow this feed.',
+  FETCH_FAILED: 'The feed could not be fetched.',
+  WORKER_ERROR: 'The import stopped unexpectedly. Run it again.',
+};
+
+export const ROW_OUTCOME_LABEL: Record<CatalogueIngestRowOutcome, string> = {
+  ok: 'OK',
+  warning: 'Imported, check the notes',
+  error: 'Not imported',
+  duplicate: 'Already in the catalogue',
+};
+
+export const IMAGE_STATUS_LABEL: Record<CatalogueIngestImageStatus, string> = {
+  pending: 'Waiting',
+  stored: 'Stored, waiting for the safety scan',
+  duplicate: 'Same photo already stored, reused',
+  refused: 'Not fetched',
+  failed: 'Failed',
+  skipped: 'Not fetched in a check',
+};
+
+export const IMAGE_REASON_LABEL: Record<CatalogueIngestImageReason, string> = {
+  NOT_LICENSED: 'The permission does not allow downloading photos',
+  HOST_NOT_ALLOWED: "Not under the supplier's fetch address",
+  NO_FETCH_ADDRESS: 'The source has no fetch address',
+  PERMISSION_ENDED: 'The permission ended during the import',
+  NOT_AN_IMAGE: 'Not a JPEG, PNG or WebP photo',
+  TOO_LARGE: 'Larger than 10 MB',
+  TIMEOUT: 'The supplier did not answer in time',
+  REDIRECT_REFUSED: 'The address sent us elsewhere, which is never followed',
+  HTTP_ERROR: 'The supplier answered with an error',
+  NETWORK: 'Network problem',
+  PRODUCT_IMAGE_LIMIT: 'The product already has 20 photos',
+  DRY_RUN: 'A check does not fetch photos',
+  CANCELLED: 'The import was cancelled',
+};
+
+export const FIELD_LABEL: Record<string, string> = {
+  brand: 'Brand',
+  product_name: 'Product name',
+  category: 'Category',
+  styles: 'Styles',
+  description: 'Description',
+  maker_sku: "Maker's code",
+  variant_label: 'Size name',
+  dimensions: 'Size (width x depth x height)',
+  width: 'Width',
+  depth: 'Depth',
+  height: 'Height',
+  width_mm: 'Width',
+  depth_mm: 'Depth',
+  height_mm: 'Height',
+  size_unit: 'Size unit',
+  gtin: 'Barcode (GTIN)',
+  front_access: 'Front access',
+  price: 'Price',
+  price_city: 'Price city',
+  price_date: 'Price date',
+  price_type: 'Price type',
+  image_urls: 'Photo addresses',
+};
+
+export const HOW_LABEL: Record<CatalogueFieldHow, string> = {
+  as_written: 'As written',
+  parsed: 'Read from the text',
+  guessed: 'Guessed, check it',
+  default: 'Default',
+  generated: 'Made by Tatva from other fields',
+};
+
+export const RIGHTS_STATE_LABEL: Record<CatalogueRightsState, string> = {
+  current: 'In force',
+  expiring: 'Ends soon',
+  not_started: 'Not started yet',
+  expired: 'Ended',
+  revoked: 'Revoked',
+};
+
+/** The import's counts in one line ("12 rows: 9 OK, 2 with notes, 1 not imported"). */
+export function ingestCounts(j: {
+  rows_total: number;
+  rows_ok: number;
+  rows_warned: number;
+  rows_failed: number;
+  rows_duplicate: number;
+}): string {
+  if (j.rows_total === 0) return 'No rows read yet';
+  const parts = [
+    `${j.rows_ok} OK`,
+    j.rows_warned ? `${j.rows_warned} with notes` : null,
+    j.rows_failed ? `${j.rows_failed} not imported` : null,
+    j.rows_duplicate ? `${j.rows_duplicate} already in the catalogue` : null,
+  ].filter(Boolean);
+  return `${j.rows_total} ${j.rows_total === 1 ? 'row' : 'rows'}: ${parts.join(', ')}`;
+}
+
+/** A spreadsheet-safe CSV cell: quoted, and a leading =, +, - or @ neutralised. */
+function csvCell(v: string): string {
+  const safe = /^[=+\-@]/.test(v) ? `'${v}` : v;
+  return `"${safe.replace(/"/g, '""')}"`;
+}
+
+/** The error report as CSV: one line per problem, with the row, field, code and fix. */
+export function ingestErrorCsv(
+  rows: readonly { row: number; outcome: string; messages: readonly CatalogueIngestMessage[] }[],
+): string {
+  const lines = [['row', 'outcome', 'field', 'severity', 'code', 'message'].join(',')];
+  for (const r of rows)
+    for (const m of r.messages)
+      lines.push(
+        [String(r.row), r.outcome, m.field, m.severity, m.code, m.message].map(csvCell).join(','),
+      );
+  return `${lines.join('\n')}\n`;
+}
+
+/** A starter sheet for suppliers (header and one TEST row to replace). */
+export const INGEST_TEMPLATE_CSV =
+  'Brand,Product Name,Category,SKU,Dimensions,Size Unit,GTIN,Front Access,Price,Price City,Price Date,Price Type,Image URLs,Description\n' +
+  'TEST brand,TEST product name,bed,TEST-001,165 x 210 x 90,cm,,none,,,,,,Replace this row with your own products\n';
