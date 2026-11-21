@@ -333,6 +333,14 @@ async function seedEverything(): Promise<void> {
     INSERT INTO redesign_versions (project_id, user_id, number, kind, file_id, original_file_id, made_with_ai)
     VALUES (${project!.id}, ${erased}, 1, 'original', ${sheets!.id}, ${sheets!.id}, false) RETURNING id`;
   await sql`UPDATE design_projects SET current_redesign_version_id = ${version!.id} WHERE id = ${project!.id}`;
+  // EC-011a (0063): a redesign PNG export goes, its file marked deleted for J-15.
+  const [png] = await sql<{ id: string }[]>`
+    INSERT INTO files (owner_user_id, purpose, storage_key, mime, size_bytes, derivation, source_file_id)
+    VALUES (${erased}, 'redesign_export', 'exports/redesigns/diff.png', 'image/png', 2000, 'redesign_export',
+            ${sheets!.id})
+    RETURNING id`;
+  await sql`INSERT INTO redesign_exports (version_id, project_id, requested_by_user_id, status, stage, file_id)
+            VALUES (${version!.id}, ${project!.id}, ${erased}, 'ready', 'ready', ${png!.id})`;
   await sql`INSERT INTO ai_usage (user_id, capability, period_start) VALUES (${erased}, 'design_brief', current_date)`;
 
   await sql`INSERT INTO leads (kind, name, phone, email, message, consent_notice_id, converted_user_id)
@@ -390,6 +398,8 @@ describe('the deletion diff (D-TC-111)', () => {
       { purpose: 'cover', deleted: true },
       { purpose: 'message', deleted: false },
       { purpose: 'plan_export', deleted: true },
+      // EC-011a: a redesign PNG waiting for the sweep goes with the AI files.
+      { purpose: 'redesign_export', deleted: true },
       // BF-141: a wall photo the person took on another member's site visit goes with their files;
       // the measured length stays in that owner's record.
       { purpose: 'site_photo', deleted: true },

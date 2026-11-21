@@ -14,7 +14,7 @@ export const UPLOAD_MIME = ['image/jpeg', 'image/png', 'image/webp'] as const;
 export type UploadMime = (typeof UPLOAD_MIME)[number];
 
 /**
- * `data_export`, `ai_input`, `ai_output`, `board_export`, `library_asset` and `plan_export` are server-only: a client request answers 403
+ * `data_export`, `ai_input`, `ai_output`, `board_export`, `library_asset`, `plan_export` and `redesign_export` are server-only: a client request answers 403
  * `FILE_PURPOSE_NOT_ALLOWED`. `board_photo` (MB-2, own photos on boards) is refused the same way
  * until the own-photo moderation policy exists (OD-12, D-MB2-04).
  */
@@ -36,6 +36,9 @@ export const FilePurpose = z.enum([
   // BF-141 / DS-055 (0058): a photo of a wall taken on a site visit; private, read by the plan's
   // owner and the visitor only, location data removed by J-12 (`exif_stripped`).
   'site_photo',
+  // EC-011a (0063, D-EC-11A02): a redesign PNG with the "Made with AI" mark made by J-41,
+  // server-only, deleted after delivery.
+  'redesign_export',
 ]);
 export type FilePurpose = z.infer<typeof FilePurpose>;
 
@@ -47,6 +50,7 @@ export const SERVER_ONLY_PURPOSES = [
   'board_export',
   'library_asset',
   'plan_export',
+  'redesign_export',
 ] as const;
 
 /**

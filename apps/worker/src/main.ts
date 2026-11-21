@@ -1,4 +1,5 @@
 import * as Sentry from '@sentry/node';
+import { REDESIGN_EXPORT_SWEEP_AFTER_MINUTES } from '@tatva/contracts';
 import { createDb } from '@tatva/db';
 import {
   CATALOGUE_INGEST_JOB,
@@ -26,6 +27,11 @@ import { loadWorkerEnv, type WorkerEnv } from './env';
 import { DELETION_JOB, runDeletion } from './jobs/deletion';
 import { BOARD_EXPORT_SWEEP_JOB, runBoardExport, runBoardExportSweep } from './jobs/board-export';
 import { PLAN_SHEETS_SWEEP_JOB, runPlanSheets, runPlanSheetsSweep } from './jobs/plan-sheets';
+import {
+  REDESIGN_EXPORT_SWEEP_JOB,
+  runRedesignExport,
+  runRedesignExportSweep,
+} from './jobs/redesign-export';
 import { runFirstReplyStats } from './jobs/first-reply';
 import { ANALYTICS_RETENTION_JOB, runAnalyticsRetention } from './jobs/analytics-retention';
 import { runStudioColourFamilies, STUDIO_COLOUR_FAMILIES_JOB } from './jobs/studio-colour-families';
@@ -87,6 +93,8 @@ import {
   EXPORT_QUEUE,
   PLAN_SHEETS_JOB,
   type PlanSheetsData,
+  REDESIGN_EXPORT_JOB,
+  type RedesignExportData,
   type AiRetentionData,
   type BoardExportData,
   type AiRunData,
@@ -174,6 +182,8 @@ async function main(): Promise<void> {
     [BOARD_EXPORT_SWEEP_JOB, SCHEDULE.every15min],
     // DS-063 J-39: drawing sheet PDFs older than `features.plan_sheets.sweep_after_minutes`.
     [PLAN_SHEETS_SWEEP_JOB, SCHEDULE.every15min],
+    // EC-011a J-41: redesign PNGs older than the sweep age (D-EC-11A05).
+    [REDESIGN_EXPORT_SWEEP_JOB, SCHEDULE.every15min],
     [LICENCE_REVIEW_JOB, SCHEDULE.daily],
     // TC3.4 J-35: library expiry hourly, whatever the external switch (D-TC-50).
     [LIBRARY_EXPIRY_JOB, SCHEDULE.hourly],
@@ -371,6 +381,14 @@ async function main(): Promise<void> {
         log.info({ job: job.name, ...result }, 'plan sheets sweep completed');
         return result;
       }
+      if (job.name === REDESIGN_EXPORT_SWEEP_JOB) {
+        const result = await runRedesignExportSweep(
+          { sql: db.sql, storage },
+          REDESIGN_EXPORT_SWEEP_AFTER_MINUTES,
+        );
+        log.info({ job: job.name, ...result }, 'redesign export sweep completed');
+        return result;
+      }
       if (job.name === VERIFICATION_SLA_SWEEP_JOB) {
         const result = await runSlaSweep(db.sql);
         log.info({ job: job.name, ...result }, 'verification sla sweep completed');
@@ -544,7 +562,8 @@ async function main(): Promise<void> {
       .then((dead) => log.error({ job: job?.name, deliveryId: job?.id, dead }, 'push dead letter'));
   });
 
-  // J-25 board PDF exports (A4, D-A4-30) and J-39 plan drawing sheets (DS-063): their own queue,
+  // J-25 board PDF exports (A4, D-A4-30), J-39 plan drawing sheets (DS-063) and J-41 redesign PNGs
+  // (EC-011a): their own queue,
   // routed by job name; one at a time keeps memory flat. Any other name still throws.
   const exportsWorker = new Worker(
     EXPORT_QUEUE,
@@ -562,6 +581,12 @@ async function main(): Promise<void> {
         const { export_id } = job.data as PlanSheetsData;
         const outcome = await runPlanSheets({ sql: db.sql, storage, log }, export_id);
         log.info({ job: job.name, exportId: export_id, outcome }, 'plan sheets');
+        return { outcome };
+      }
+      if (job.name === REDESIGN_EXPORT_JOB) {
+        const { export_id } = job.data as RedesignExportData;
+        const outcome = await runRedesignExport({ sql: db.sql, storage, log }, export_id);
+        log.info({ job: job.name, exportId: export_id, outcome }, 'redesign export');
         return { outcome };
       }
       throw new Error(`unknown job ${job.name}`);

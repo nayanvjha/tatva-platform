@@ -95,6 +95,8 @@ export const ERROR_STATUS = {
   DESIGN_LIMIT_REACHED: 422,
   DESIGN_ROOM_REQUIRED: 422,
   DESIGN_VERSION_CONFLICT: 409,
+  // EC-011a (D-EC-11A01): only a version made with AI is exported with the mark.
+  REDESIGN_EXPORT_NOT_AI: 409,
   // Home projects (BF-081 / DS-009): writes inside an archived project
   PROJECT_ARCHIVED: 409,
   // Scene v2 (TB-8): a v1 save over a scene that uses v2-only parts (D-TB-57), and an override of

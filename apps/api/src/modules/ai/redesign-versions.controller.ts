@@ -1,16 +1,31 @@
-import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
 import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Res,
+} from '@nestjs/common';
+import {
+  CreateRedesignExport,
   DuplicateRedesignVersion,
+  type RedesignExport,
   RestoreRedesignVersion,
   UpdateRedesignVersion,
   type RedesignVersion,
   type RedesignVersionList,
 } from '@tatva/contracts';
+import type { Response } from 'express';
 import { Access } from '../../common/access/access.decorator';
 import { CurrentUser, type UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
 import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
 import { ZodPipe } from '../../common/validation/zod.pipe';
+import { RedesignExportsService } from './redesign-exports.service';
 import { RedesignVersionsService } from './redesign-versions.service';
 
 const uuid = new ParseUUIDPipe({ exceptionFactory: () => new ApiError('NOT_FOUND') });
@@ -38,7 +53,10 @@ const AI_WRITE = {
  */
 @Controller('rooms')
 export class RedesignVersionsController {
-  constructor(private readonly versions: RedesignVersionsService) {}
+  constructor(
+    private readonly versions: RedesignVersionsService,
+    private readonly exports: RedesignExportsService,
+  ) {}
 
   @Get('projects/:projectId/versions')
   @Access(HOMEOWNER)
@@ -83,5 +101,44 @@ export class RedesignVersionsController {
     @Body(new ZodPipe(DuplicateRedesignVersion)) body: DuplicateRedesignVersion,
   ): Promise<RedesignVersionList> {
     return this.versions.duplicate(actor, versionId, body);
+  }
+
+  /**
+   * EC-011a (spec EC-R-11): a PNG of a version made with AI with the "Made with AI" mark, drawn by
+   * J-41. 201 for a new export, 200 for the one of this kind already being made.
+   */
+  @Post('versions/:versionId/exports')
+  @Access(HOMEOWNER)
+  @RateLimit(AI_WRITE)
+  async createExport(
+    @CurrentUser() actor: UserActor,
+    @Param('versionId', uuid) versionId: string,
+    @Body(new ZodPipe(CreateRedesignExport)) body: CreateRedesignExport,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<RedesignExport> {
+    const result = await this.exports.create(actor, versionId, body);
+    res.status(result.status);
+    return result.body;
+  }
+
+  @Get('exports/:exportId')
+  @Access(HOMEOWNER)
+  @RateLimit(AI_READ)
+  getExport(
+    @CurrentUser() actor: UserActor,
+    @Param('exportId', uuid) exportId: string,
+  ): Promise<RedesignExport> {
+    return this.exports.get(actor, exportId);
+  }
+
+  @Delete('exports/:exportId')
+  @Access(HOMEOWNER)
+  @RateLimit(AI_WRITE)
+  @HttpCode(204)
+  async removeExport(
+    @CurrentUser() actor: UserActor,
+    @Param('exportId', uuid) exportId: string,
+  ): Promise<void> {
+    await this.exports.remove(actor, exportId);
   }
 }

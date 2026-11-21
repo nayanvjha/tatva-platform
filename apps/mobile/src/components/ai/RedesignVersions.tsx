@@ -1,10 +1,10 @@
-import type { RedesignVersion, RedesignVersionList } from '@tatva/contracts';
+import type { RedesignExportKind, RedesignVersion, RedesignVersionList } from '@tatva/contracts';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
 import { Tag } from '@/components/Display';
-import { Banner, Skeleton } from '@/components/States';
+import { Banner, Skeleton, useOffline } from '@/components/States';
 import { TaskScreen } from '@/components/TaskScreen';
 import { Text } from '@/components/Text';
 import { TextField } from '@/components/TextField';
@@ -13,7 +13,8 @@ import { versionsApi } from '@/lib/redesign';
 import { color, radius, space } from '@/theme';
 import { BeforeAfter } from './BeforeAfter';
 import { PrivateImage } from './PrivateImage';
-import { REDESIGN, VERSIONS } from './redesign-copy';
+import { RedesignExportSheet } from './RedesignExportSheet';
+import { EXPORT, REDESIGN, VERSIONS } from './redesign-copy';
 
 const label = (v: RedesignVersion) => `${VERSIONS.version(v.number)}, ${VERSIONS.kind[v.kind]}`;
 
@@ -35,6 +36,8 @@ export function RedesignVersions({ projectId }: { projectId: string }) {
   const [note, setNote] = useState('');
   const [notice, setNotice] = useState<{ tone: 'neutral' | 'danger'; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [exporting, setExporting] = useState<{ id: string; kind: RedesignExportKind } | null>(null);
+  const offline = useOffline();
 
   const show = useCallback((next: RedesignVersionList, select?: string | null) => {
     setList(next);
@@ -301,8 +304,32 @@ export function RedesignVersions({ projectId }: { projectId: string }) {
             disabled={busy}
             onPress={() => void duplicate()}
           />
+          {selected.made_with_ai ? (
+            <View style={s.actions}>
+              <Text variant="label">{EXPORT.heading}</Text>
+              <Button
+                label={EXPORT.image}
+                variant="secondary"
+                disabled={offline}
+                reason={offline ? EXPORT.needsConnection : undefined}
+                onPress={() => setExporting({ id: selected.id, kind: 'image' })}
+              />
+              <Button
+                label={EXPORT.pair}
+                variant="secondary"
+                disabled={offline}
+                reason={offline ? EXPORT.needsConnection : undefined}
+                onPress={() => setExporting({ id: selected.id, kind: 'before_after' })}
+              />
+            </View>
+          ) : null}
         </View>
       ) : null}
+      <RedesignExportSheet
+        versionId={exporting?.id ?? null}
+        kind={exporting?.kind ?? 'image'}
+        onClose={() => setExporting(null)}
+      />
     </TaskScreen>
   );
 }
