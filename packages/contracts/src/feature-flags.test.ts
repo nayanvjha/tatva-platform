@@ -172,8 +172,16 @@ describe('feature flag registry (EC-003)', () => {
   });
 
   it('an override cannot switch on a feature that is not built', () => {
-    const r = resolveFeatureFlags(input({ overrides: { product_matching: true } }));
-    expect(r.product_matching).toMatchObject({ on: false, state: 'off', source: 'not_built' });
+    const r = resolveFeatureFlags(input({ overrides: { supplier_onboarding: true } }));
+    expect(r.supplier_onboarding).toMatchObject({ on: false, state: 'off', source: 'not_built' });
+  });
+
+  it('EC-010: product matching is built and needs both the catalogue and the AI redesign', () => {
+    expect(resolveFeatureFlags(input()).product_matching).toMatchObject({ on: true });
+    for (const off of ['catalogue', 'ai_redesign'] as const) {
+      const r = resolveFeatureFlags(input({ overrides: { [off]: false } }));
+      expect(r.product_matching).toMatchObject({ on: false, source: 'requires' });
+    }
   });
 
   it('EC-006: product search is built, follows the catalogue and is on in staging only with it', () => {

@@ -119,3 +119,40 @@ export const VERSIONS = {
   retry: 'Try again',
   empty: 'No versions yet. Keep a design and it will appear here.',
 } as const;
+
+/**
+ * EC-010 copy (spec EC-R-05b shortlist, EC-R-09 products in this design). The four label words and
+ * their notes come from `MATCH_LABEL_TEXT` and `MATCH_LABEL_NOTE` in @tatva/contracts, never from
+ * here. No price, total or score anywhere (D-EC-0601, D-EC-1004).
+ */
+export const PRODUCTS = {
+  section: 'Products to use',
+  sectionSub: (max: number) =>
+    `Real products from Tatva's catalogue. Pick up to ${max}; the AI places them in your room.`,
+  loading: 'Finding products',
+  failed: "Couldn't load products. You can still make the designs without them.",
+  pickRoom: 'Which room is this? Tatva matches products to it.',
+  noCategories:
+    'Nothing to match for this much change. The AI will change paint, fabrics and decor.',
+  none: (label: string) => `No ${label.toLowerCase()} on Tatva yet.`,
+  willDraw: 'The AI will draw one, labelled "AI approximation".',
+  willConcept: 'Made to order, labelled "Custom concept".',
+  use: 'Use',
+  using: 'Using',
+  remove: (name: string) => `Remove ${name}`,
+  add: (name: string) => `Use ${name}`,
+  full: (max: number) => `You've picked ${max}. Remove one to swap it.`,
+  photoOnly: "Its photo can't be changed by AI, so it will show as a similar product.",
+  open: 'Products in this design',
+  title: 'Products in this design',
+  lede: 'Each item says whether it is a real product or drawn by AI.',
+  noTotal: (n: number) =>
+    n === 1
+      ? 'Prices are not shown on Tatva yet, so there is no total. 1 product has no price.'
+      : `Prices are not shown on Tatva yet, so there is no total. ${n} products have no price.`,
+  gone: (n: number) =>
+    n === 1 ? '1 product is no longer listed.' : `${n} products are no longer listed.`,
+  empty: 'No products were matched for this design.',
+  priceLine: 'Price not shown on Tatva yet',
+  by: (brand: string) => `by ${brand}`,
+} as const;

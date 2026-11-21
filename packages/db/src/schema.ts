@@ -1736,6 +1736,11 @@ export const M31_CATALOGUE_INGEST_TABLES = [
   'catalogue_source_fetches',
   'catalogue_field_provenance',
 ] as const;
+/** EC-010 (0062): products matched to a room redesign; declared at the end. */
+export const M32_REDESIGN_PRODUCT_TABLES = [
+  'room_redesign_matches',
+  'room_redesign_products',
+] as const;
 /** EC-012 stage 1 = DS-037 (0052): a plan room opened in the room designer. */
 export const M28_PLAN_ROOM_LINK_TABLES = ['plan_room_links'] as const;
 /** 0056 rate cards and vendor quote links (BF-131 / DS-058); declared at the end. */
@@ -1788,6 +1793,7 @@ export const ALL_TABLES = [
   ...M28_ESTIMATE_TABLES,
   ...M30_CATALOGUE_SUPPLY_TABLES,
   ...M31_CATALOGUE_INGEST_TABLES,
+  ...M32_REDESIGN_PRODUCT_TABLES,
 ] as const;
 
 // ---------------------------------------------------------------------------------------------
@@ -1849,6 +1855,8 @@ export const aiRuns = pgTable('ai_runs', {
   promptVersion: text('prompt_version').notNull(),
   inputHash: text('input_hash').notNull(),
   inputFileIds: uuid('input_file_ids').array().notNull().default([]),
+  /** EC-010 (0062): catalogue product photos sent as references (not the member's files). */
+  referenceFileIds: uuid('reference_file_ids').array().notNull().default([]),
   params: jsonb('params').$type<Record<string, unknown>>().notNull().default({}),
   output: jsonb('output').$type<Record<string, unknown>>(),
   progress: jsonb('progress').$type<Record<string, unknown>>().notNull().default({}),
@@ -3294,3 +3302,38 @@ export const executionApprovals = pgTable('execution_approvals', {
   withdrawnAt: tstz('withdrawn_at'),
   withdrawnBy: uuid('withdrawn_by').references(() => users.id, { onDelete: 'set null' }),
 });
+
+// ---------------------------------------------------------------------------------------------
+// EC-010 (0062) product-aware redesign
+// ---------------------------------------------------------------------------------------------
+
+/** The room and categories products were matched for on one redesign (D-EC-1001). */
+export const roomRedesignMatches = pgTable('room_redesign_matches', {
+  runId: uuid('run_id')
+    .primaryKey()
+    .references(() => roomRedesigns.runId, { onDelete: 'cascade' }),
+  room: text('room'),
+  categories: text('categories').array().notNull().default([]),
+  colour: text('colour'),
+  material: text('material'),
+  maxWidthMm: integer('max_width_mm'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+});
+
+/** A product chosen for a redesign, and the photo of it sent to the model, if any (D-EC-1002). */
+export const roomRedesignProducts = pgTable(
+  'room_redesign_products',
+  {
+    runId: uuid('run_id')
+      .notNull()
+      .references(() => roomRedesigns.runId, { onDelete: 'cascade' }),
+    productId: uuid('product_id')
+      .notNull()
+      .references(() => catalogueProducts.id, { onDelete: 'cascade' }),
+    category: text('category').notNull(),
+    position: smallint('position').notNull(),
+    imageFileId: uuid('image_file_id').references(() => files.id, { onDelete: 'set null' }),
+    createdAt: tstz('created_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.runId, t.productId] })],
+);

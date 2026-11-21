@@ -30,6 +30,13 @@ export interface CreateRunInput {
   capability: AiCapability;
   /** `ai_input` (or other own) file ids the run reads; their sha256s go into the input hash. */
   inputFileIds: string[];
+  /**
+   * EC-010 (D-EC-1002): catalogue product photos sent beside the member's inputs, at most three.
+   * Not the member's files, so never in `inputFileIds`. The caller has checked each against the
+   * catalogue rule (permission in force that allows changes); the worker checks again before the
+   * call. Their sha256s go into the input hash too.
+   */
+  referenceFileIds?: string[];
   /** Structured choices (style, keep list, intensity, answers). PII is stripped before storage. */
   params?: Record<string, unknown>;
   /** Free text the person typed (notes, brief answers). PII is stripped before storage. */
@@ -281,11 +288,25 @@ export class AiGatewayService {
     if (files.length !== new Set(input.inputFileIds).size || files.some((f) => !f.sha256)) {
       throw new ApiError('NOT_FOUND');
     }
+    const refIds = input.referenceFileIds ?? [];
+    if ((await libraryAiRefusals(this.db, refIds, use)).size > 0) {
+      throw new ApiError('AI_INPUT_NOT_ALLOWED', { reason: 'licence' });
+    }
+    const refs = refIds.length
+      ? await this.db.sql<{ id: string; sha256: string | null }[]>`
+          SELECT id, sha256 FROM files
+           WHERE id = ANY (${pgArray(refIds)}::uuid[]) AND deleted_at IS NULL
+             AND scan_status = 'clean'`
+      : [];
+    if (refIds.length > 3 || refs.length !== new Set(refIds).size || refs.some((f) => !f.sha256)) {
+      throw new ApiError('NOT_FOUND');
+    }
+    const refShas = refIds.map((r) => refs.find((f) => f.id === r)!.sha256!);
 
     const params = stripPiiDeep(input.params ?? {});
     const userText = stripPii(input.userText ?? '').text;
     const hash = AiGatewayService.inputHash(
-      files.map((f) => f.sha256!),
+      [...files.map((f) => f.sha256!), ...refShas.map((h) => `ref:${h}`)],
       params,
       userText,
     );
@@ -299,10 +320,11 @@ export class AiGatewayService {
     try {
       const [row] = await this.db.sql<{ id: string }[]>`
         INSERT INTO ai_runs (user_id, capability, parent_run_id, provider, model_id, region, prompt_version,
-                             input_hash, input_file_ids, params, progress, consent_version, data_left_india)
+                             input_hash, input_file_ids, reference_file_ids, params, progress, consent_version,
+                             data_left_india)
         VALUES (${actor.userId}, ${input.capability}::ai_capability, ${input.parentRunId ?? null}, ${route.primary},
                 ${route.model_id}, ${route.region}, ${await this.promptVersion(input.capability)}, ${hash},
-                ${pgArray(input.inputFileIds)}::uuid[], ${JSON.stringify({ ...params, ...(userText ? { user_text: userText } : {}) })}::jsonb,
+                ${pgArray(input.inputFileIds)}::uuid[], ${pgArray(refIds)}::uuid[], ${JSON.stringify({ ...params, ...(userText ? { user_text: userText } : {}) })}::jsonb,
                 ${JSON.stringify({ stage: 'queued' })}::jsonb, ${consentVersion}, ${dataLeavesIndia(route.region)})
         RETURNING id`;
       runId = row!.id;

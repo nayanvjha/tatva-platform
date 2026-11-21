@@ -81,6 +81,7 @@ interface RunRow {
   prompt_version: string;
   model_id: string | null;
   input_file_ids: string[] | string;
+  reference_file_ids: string[] | string | null;
   params: unknown;
   cancel_requested_at: unknown;
   deleted_at: unknown;
@@ -145,8 +146,8 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
   const { sql } = deps;
   const sleep = deps.sleep ?? defaultSleep;
   const [run] = await sql<RunRow[]>`
-    SELECT id, user_id, capability, status, prompt_version, model_id, input_file_ids, params,
-           cancel_requested_at, deleted_at
+    SELECT id, user_id, capability, status, prompt_version, model_id, input_file_ids,
+           reference_file_ids, params, cancel_requested_at, deleted_at
       FROM ai_runs WHERE id = ${runId}`;
   if (!run || run.deleted_at || (AI_TERMINAL_STATUSES as readonly string[]).includes(run.status)) {
     return { status: 'skipped' };
@@ -156,6 +157,7 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
   const op = OPERATION[cap];
   const params = jsonValue<Record<string, unknown>>(run.params) ?? {};
   const inputIds = parseUuidArray(run.input_file_ids);
+  const refIds = run.reference_file_ids ? parseUuidArray(run.reference_file_ids) : [];
 
   const finish = async (fields: {
     status: AiRunStatus;
@@ -281,6 +283,57 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
     );
     // The order asked for, so a room's main view is the first image (EC-008, D-EC-0807).
     images.sort((a, b) => inputIds.indexOf(a.file_id) - inputIds.indexOf(b.file_id));
+  }
+  if (refIds.length) {
+    // EC-010 (D-EC-1002): catalogue product photos, checked again here: the photo's permission is
+    // in force (India's calendar date) and allows changes, and the product is approved and active.
+    // A photo that no longer qualifies fails the run rather than being sent or silently dropped,
+    // so "Exact product" stays true to what the model saw.
+    const rows = await sql<
+      {
+        id: string;
+        mime: string;
+        width: number;
+        height: number;
+        sha256: string;
+        storage_key: string;
+        variants: unknown;
+      }[]
+    >`
+      SELECT f.id, f.mime, f.width, f.height, f.sha256, f.storage_key, f.variants FROM files f
+       WHERE f.id = ANY (${pgArray(refIds)}::uuid[]) AND f.deleted_at IS NULL
+         AND f.scan_status = 'clean'
+         AND EXISTS (
+           SELECT 1 FROM catalogue_product_images i
+             JOIN catalogue_source_permissions cp ON cp.id = i.permission_id
+             JOIN catalogue_products p ON p.id = i.product_id
+            WHERE i.file_id = f.id AND cp.revoked_at IS NULL AND cp.allow_display
+              AND cp.allow_transform
+              AND cp.granted_on <= (now() AT TIME ZONE 'Asia/Kolkata')::date
+              AND (cp.expires_on IS NULL OR cp.expires_on >= (now() AT TIME ZONE 'Asia/Kolkata')::date)
+              AND p.status = 'active' AND p.review_state = 'approved')`;
+    if (rows.length !== refIds.length || rows.some((r) => !r.sha256 || !r.width || !r.height)) {
+      return finish({ status: 'failed', error_code: 'INPUT_UNAVAILABLE' });
+    }
+    const refs = await Promise.all(
+      rows.map(async (r) => {
+        const v = jsonValue<Record<string, string> | null>(r.variants) ?? {};
+        const key = v.display ?? r.storage_key;
+        const { url } = await deps.storage.signedRead(key, 'image/jpeg');
+        return {
+          file_id: r.id,
+          url,
+          mime: (v.display ? 'image/jpeg' : r.mime) as AiFileRef['mime'],
+          width: Number(r.width),
+          height: Number(r.height),
+          sha256: r.sha256,
+        };
+      }),
+    );
+    refs.sort((a, b) => refIds.indexOf(a.file_id) - refIds.indexOf(b.file_id));
+    // The room first, then the products in the order the instruction names them, then the room's
+    // other views while there is space (four images at most).
+    images = [...images.slice(0, 1), ...refs, ...images.slice(1)];
   }
   const test =
     deps.allowTestHooks && params.test && typeof params.test === 'object'

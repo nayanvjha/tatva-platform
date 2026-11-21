@@ -238,6 +238,8 @@ describe('route coverage', () => {
       'GET /api/v1/rooms/readings/:runId session',
       'GET /api/v1/rooms/redesigns session',
       'GET /api/v1/rooms/redesigns/:runId session',
+      'GET /api/v1/rooms/redesigns/:runId/products session',
+      'GET /api/v1/rooms/redesigns/shortlist session',
       'GET /api/v1/seo/sitemap/:kind none',
       'GET /api/v1/shared-boards/by-conversation/:conversationId/:boardId session',
       'GET /api/v1/shared-boards/by-conversation/:conversationId/:boardId/canvas session',

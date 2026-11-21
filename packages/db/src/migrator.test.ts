@@ -18,6 +18,7 @@ import {
   PLAN_EDIT_STEP_JSON_SCHEMA,
   PLAN_EXPLANATION_JSON_SCHEMA,
   PRO_BRIEF_JSON_SCHEMA,
+  RedesignRoom,
   QUOTATION_JSON_SCHEMA,
   ROOM_ANALYSIS_JSON_SCHEMA,
 } from '@tatva/contracts';
@@ -105,6 +106,7 @@ describe('migrations', () => {
       '0059',
       '0060',
       '0061',
+      '0062',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
@@ -4272,6 +4274,39 @@ describe('0061 catalogue search (EC-006, D-EC-0603)', () => {
       'catalogue_products_fts',
       'catalogue_products_materials_gin',
       'catalogue_products_styles_gin',
+    ]);
+  });
+});
+
+describe('0062 product-aware redesign (EC-010, D-EC-1002)', () => {
+  it('starts every run with no reference files and allows at most three', async () => {
+    const [col] = await temp.sql<{ column_default: string; is_nullable: string }[]>`
+      SELECT column_default, is_nullable FROM information_schema.columns
+       WHERE table_name = 'ai_runs' AND column_name = 'reference_file_ids'`;
+    expect(col).toMatchObject({ is_nullable: 'NO' });
+    expect(col!.column_default).toContain("'{}'");
+    const [ck] = await temp.sql<{ def: string }[]>`
+      SELECT pg_get_constraintdef(oid) AS def FROM pg_constraint
+       WHERE conname = 'ai_runs_reference_files_ck'`;
+    expect(ck!.def).toContain('<= 3');
+  });
+
+  it('keeps the match rooms equal to the contracts and cascades with the redesign', async () => {
+    const [room] = await temp.sql<{ def: string }[]>`
+      SELECT pg_get_constraintdef(oid) AS def FROM pg_constraint
+       WHERE conname = 'room_redesign_matches_room_ck'`;
+    expect([...room!.def.matchAll(/'([a-z_]+)'::text/g)].map((m) => m[1]).sort()).toEqual(
+      [...RedesignRoom.options].sort(),
+    );
+    const fks = await temp.sql<{ table_name: string; delete_rule: string }[]>`
+      SELECT tc.table_name, rc.delete_rule FROM information_schema.referential_constraints rc
+        JOIN information_schema.table_constraints tc ON tc.constraint_name = rc.constraint_name
+        JOIN information_schema.constraint_column_usage cu ON cu.constraint_name = rc.constraint_name
+       WHERE tc.table_name IN ('room_redesign_matches', 'room_redesign_products')
+         AND cu.table_name = 'room_redesigns'`;
+    expect(fks.map((f) => `${f.table_name}:${f.delete_rule}`).sort()).toEqual([
+      'room_redesign_matches:CASCADE',
+      'room_redesign_products:CASCADE',
     ]);
   });
 });

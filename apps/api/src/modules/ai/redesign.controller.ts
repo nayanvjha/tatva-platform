@@ -11,9 +11,12 @@ import {
 } from '@nestjs/common';
 import {
   CreateRoomRedesign,
+  RedesignShortlistQuery,
   ReviseRoomRedesign,
   RoomRedesignListQuery,
   SaveRoomRedesign,
+  type RedesignProducts,
+  type RedesignShortlist,
   type RoomRedesign,
   type RoomRedesignList,
 } from '@tatva/contracts';
@@ -76,6 +79,28 @@ export class RoomRedesignController {
     @Query(new ZodPipe(RoomRedesignListQuery)) query: RoomRedesignListQuery,
   ): Promise<RoomRedesignList> {
     return this.redesigns.list(actor, query.project_id);
+  }
+
+  /** EC-010 (EC-R-05b): declared before `:runId` so the word is not read as a run id. */
+  @Get('shortlist')
+  @Access(HOMEOWNER)
+  @RateLimit(AI_READ)
+  shortlist(
+    @CurrentUser() actor: UserActor,
+    @Query(new ZodPipe(RedesignShortlistQuery)) query: RedesignShortlistQuery,
+  ): Promise<RedesignShortlist> {
+    return this.redesigns.shortlist(actor, query);
+  }
+
+  /** EC-010 (EC-R-09): every item of the design with its label; no price or total. */
+  @Get(':runId/products')
+  @Access(HOMEOWNER)
+  @RateLimit(AI_READ)
+  products(
+    @CurrentUser() actor: UserActor,
+    @Param('runId', runUuid) runId: string,
+  ): Promise<RedesignProducts> {
+    return this.redesigns.productsOf(actor, runId);
   }
 
   @Get(':runId')

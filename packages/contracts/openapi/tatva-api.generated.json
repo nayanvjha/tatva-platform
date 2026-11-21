@@ -18631,6 +18631,731 @@
         ],
         "additionalProperties": false
       },
+      "RedesignShortlist": {
+        "type": "object",
+        "properties": {
+          "room": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "living",
+              "bedroom",
+              "dining",
+              "kitchen",
+              "study",
+              "entrance",
+              "bath",
+              null
+            ]
+          },
+          "room_needed": {
+            "type": "boolean"
+          },
+          "categories": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "category": {
+                  "type": "string",
+                  "enum": [
+                    "bed",
+                    "wardrobe",
+                    "side_table",
+                    "desk",
+                    "chair",
+                    "dresser",
+                    "bench",
+                    "sofa",
+                    "coffee_table",
+                    "tv_unit",
+                    "rug",
+                    "other",
+                    "cot",
+                    "bookshelf",
+                    "console_table",
+                    "dining_set",
+                    "cabinet",
+                    "kitchen_base",
+                    "appliance",
+                    "pooja_unit",
+                    "shoe_rack",
+                    "dining_table",
+                    "dining_chair",
+                    "kitchen_wall",
+                    "vanity"
+                  ]
+                },
+                "label": {
+                  "type": "string"
+                },
+                "products": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "card": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "brand": {
+                            "type": "string"
+                          },
+                          "brand_slug": {
+                            "type": "string",
+                            "minLength": 2,
+                            "maxLength": 60,
+                            "pattern": "^[a-z0-9][a-z0-9-]*$"
+                          },
+                          "category": {
+                            "type": "string",
+                            "enum": [
+                              "bed",
+                              "wardrobe",
+                              "side_table",
+                              "desk",
+                              "chair",
+                              "dresser",
+                              "bench",
+                              "sofa",
+                              "coffee_table",
+                              "tv_unit",
+                              "rug",
+                              "other",
+                              "cot",
+                              "bookshelf",
+                              "console_table",
+                              "dining_set",
+                              "cabinet",
+                              "kitchen_base",
+                              "appliance",
+                              "pooja_unit",
+                              "shoe_rack",
+                              "dining_table",
+                              "dining_chair",
+                              "kitchen_wall",
+                              "vanity"
+                            ]
+                          },
+                          "styles": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            },
+                            "maxItems": 20
+                          },
+                          "materials": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "enum": [
+                                "solid_wood",
+                                "engineered_wood",
+                                "plywood",
+                                "mdf",
+                                "laminate",
+                                "veneer",
+                                "cane_rattan",
+                                "bamboo",
+                                "metal",
+                                "glass",
+                                "marble",
+                                "stone",
+                                "ceramic",
+                                "fabric",
+                                "leather",
+                                "faux_leather",
+                                "jute",
+                                "cotton",
+                                "wool",
+                                "plastic"
+                              ]
+                            },
+                            "maxItems": 12
+                          },
+                          "colours": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "enum": [
+                                "white",
+                                "off_white",
+                                "cream",
+                                "beige",
+                                "grey",
+                                "black",
+                                "brown",
+                                "natural_wood",
+                                "walnut",
+                                "teak",
+                                "red",
+                                "orange",
+                                "yellow",
+                                "green",
+                                "olive",
+                                "blue",
+                                "navy",
+                                "pink",
+                                "gold",
+                                "silver",
+                                "multicolour"
+                              ]
+                            },
+                            "maxItems": 12
+                          },
+                          "cover": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "image": {
+                                "type": "object",
+                                "properties": {
+                                  "file_id": {
+                                    "type": "string",
+                                    "format": "uuid"
+                                  },
+                                  "url": {
+                                    "type": "string",
+                                    "minLength": 1
+                                  },
+                                  "width": {
+                                    "type": [
+                                      "integer",
+                                      "null"
+                                    ],
+                                    "exclusiveMinimum": 0
+                                  },
+                                  "height": {
+                                    "type": [
+                                      "integer",
+                                      "null"
+                                    ],
+                                    "exclusiveMinimum": 0
+                                  },
+                                  "alt": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "file_id",
+                                  "url",
+                                  "width",
+                                  "height",
+                                  "alt"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "credit": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "maxLength": 300
+                              }
+                            },
+                            "required": [
+                              "image",
+                              "credit"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "data_state": {
+                            "type": "string",
+                            "enum": [
+                              "verified",
+                              "indicative",
+                              "unverified",
+                              "unavailable",
+                              "discontinued"
+                            ]
+                          },
+                          "size": {
+                            "type": "object",
+                            "properties": {
+                              "min_width_mm": {
+                                "type": "integer"
+                              },
+                              "max_width_mm": {
+                                "type": "integer"
+                              },
+                              "min_depth_mm": {
+                                "type": "integer"
+                              },
+                              "max_depth_mm": {
+                                "type": "integer"
+                              },
+                              "min_height_mm": {
+                                "type": "integer"
+                              },
+                              "max_height_mm": {
+                                "type": "integer"
+                              }
+                            },
+                            "required": [
+                              "min_width_mm",
+                              "max_width_mm",
+                              "min_depth_mm",
+                              "max_depth_mm",
+                              "min_height_mm",
+                              "max_height_mm"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "size_count": {
+                            "type": "integer",
+                            "minimum": 1
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "brand",
+                          "brand_slug",
+                          "category",
+                          "styles",
+                          "materials",
+                          "colours",
+                          "cover",
+                          "data_state",
+                          "size",
+                          "size_count"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "reasons": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "style",
+                            "colour",
+                            "material",
+                            "fits_width"
+                          ]
+                        },
+                        "maxItems": 4
+                      },
+                      "usable_in_image": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "card",
+                      "reasons",
+                      "usable_in_image"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "maxItems": 4
+                },
+                "without_product": {
+                  "type": "string",
+                  "enum": [
+                    "approximation",
+                    "concept"
+                  ]
+                }
+              },
+              "required": [
+                "category",
+                "label",
+                "products",
+                "without_product"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "max_products": {
+            "type": "number",
+            "enum": [
+              3
+            ]
+          },
+          "price_display": {
+            "type": "string",
+            "enum": [
+              "not_shown"
+            ]
+          }
+        },
+        "required": [
+          "room",
+          "room_needed",
+          "categories",
+          "max_products",
+          "price_display"
+        ],
+        "additionalProperties": false
+      },
+      "RedesignProducts": {
+        "type": "object",
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "room": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "living",
+              "bedroom",
+              "dining",
+              "kitchen",
+              "study",
+              "entrance",
+              "bath",
+              null
+            ]
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "type": "string",
+                  "enum": [
+                    "exact",
+                    "similar",
+                    "approximation",
+                    "concept"
+                  ]
+                },
+                "category": {
+                  "type": "string",
+                  "enum": [
+                    "bed",
+                    "wardrobe",
+                    "side_table",
+                    "desk",
+                    "chair",
+                    "dresser",
+                    "bench",
+                    "sofa",
+                    "coffee_table",
+                    "tv_unit",
+                    "rug",
+                    "other",
+                    "cot",
+                    "bookshelf",
+                    "console_table",
+                    "dining_set",
+                    "cabinet",
+                    "kitchen_base",
+                    "appliance",
+                    "pooja_unit",
+                    "shoe_rack",
+                    "dining_table",
+                    "dining_chair",
+                    "kitchen_wall",
+                    "vanity"
+                  ]
+                },
+                "category_label": {
+                  "type": "string"
+                },
+                "product": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "brand": {
+                      "type": "string"
+                    },
+                    "brand_slug": {
+                      "type": "string",
+                      "minLength": 2,
+                      "maxLength": 60,
+                      "pattern": "^[a-z0-9][a-z0-9-]*$"
+                    },
+                    "category": {
+                      "type": "string",
+                      "enum": [
+                        "bed",
+                        "wardrobe",
+                        "side_table",
+                        "desk",
+                        "chair",
+                        "dresser",
+                        "bench",
+                        "sofa",
+                        "coffee_table",
+                        "tv_unit",
+                        "rug",
+                        "other",
+                        "cot",
+                        "bookshelf",
+                        "console_table",
+                        "dining_set",
+                        "cabinet",
+                        "kitchen_base",
+                        "appliance",
+                        "pooja_unit",
+                        "shoe_rack",
+                        "dining_table",
+                        "dining_chair",
+                        "kitchen_wall",
+                        "vanity"
+                      ]
+                    },
+                    "styles": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "maxItems": 20
+                    },
+                    "materials": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "solid_wood",
+                          "engineered_wood",
+                          "plywood",
+                          "mdf",
+                          "laminate",
+                          "veneer",
+                          "cane_rattan",
+                          "bamboo",
+                          "metal",
+                          "glass",
+                          "marble",
+                          "stone",
+                          "ceramic",
+                          "fabric",
+                          "leather",
+                          "faux_leather",
+                          "jute",
+                          "cotton",
+                          "wool",
+                          "plastic"
+                        ]
+                      },
+                      "maxItems": 12
+                    },
+                    "colours": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "white",
+                          "off_white",
+                          "cream",
+                          "beige",
+                          "grey",
+                          "black",
+                          "brown",
+                          "natural_wood",
+                          "walnut",
+                          "teak",
+                          "red",
+                          "orange",
+                          "yellow",
+                          "green",
+                          "olive",
+                          "blue",
+                          "navy",
+                          "pink",
+                          "gold",
+                          "silver",
+                          "multicolour"
+                        ]
+                      },
+                      "maxItems": 12
+                    },
+                    "cover": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "image": {
+                          "type": "object",
+                          "properties": {
+                            "file_id": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "url": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "width": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ],
+                              "exclusiveMinimum": 0
+                            },
+                            "height": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ],
+                              "exclusiveMinimum": 0
+                            },
+                            "alt": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "file_id",
+                            "url",
+                            "width",
+                            "height",
+                            "alt"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "credit": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "maxLength": 300
+                        }
+                      },
+                      "required": [
+                        "image",
+                        "credit"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "data_state": {
+                      "type": "string",
+                      "enum": [
+                        "verified",
+                        "indicative",
+                        "unverified",
+                        "unavailable",
+                        "discontinued"
+                      ]
+                    },
+                    "size": {
+                      "type": "object",
+                      "properties": {
+                        "min_width_mm": {
+                          "type": "integer"
+                        },
+                        "max_width_mm": {
+                          "type": "integer"
+                        },
+                        "min_depth_mm": {
+                          "type": "integer"
+                        },
+                        "max_depth_mm": {
+                          "type": "integer"
+                        },
+                        "min_height_mm": {
+                          "type": "integer"
+                        },
+                        "max_height_mm": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "min_width_mm",
+                        "max_width_mm",
+                        "min_depth_mm",
+                        "max_depth_mm",
+                        "min_height_mm",
+                        "max_height_mm"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "size_count": {
+                      "type": "integer",
+                      "minimum": 1
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "brand",
+                    "brand_slug",
+                    "category",
+                    "styles",
+                    "materials",
+                    "colours",
+                    "cover",
+                    "data_state",
+                    "size",
+                    "size_count"
+                  ],
+                  "additionalProperties": false
+                },
+                "note": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "label",
+                "category",
+                "category_label",
+                "product",
+                "note"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "priced_lines": {
+            "type": "number",
+            "enum": [
+              0
+            ]
+          },
+          "unpriced_lines": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "total": {
+            "type": "null"
+          },
+          "price_display": {
+            "type": "string",
+            "enum": [
+              "not_shown"
+            ]
+          },
+          "no_longer_listed": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "run_id",
+          "room",
+          "lines",
+          "priced_lines",
+          "unpriced_lines",
+          "total",
+          "price_display",
+          "no_longer_listed"
+        ],
+        "additionalProperties": false
+      },
       "RedesignVersion": {
         "type": "object",
         "properties": {
@@ -60574,6 +61299,83 @@
                   "project_id": {
                     "type": "string",
                     "format": "uuid"
+                  },
+                  "product_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "maxItems": 3,
+                    "default": []
+                  },
+                  "room": {
+                    "type": "string",
+                    "enum": [
+                      "living",
+                      "bedroom",
+                      "dining",
+                      "kitchen",
+                      "study",
+                      "entrance",
+                      "bath"
+                    ]
+                  },
+                  "colour": {
+                    "type": "string",
+                    "enum": [
+                      "white",
+                      "off_white",
+                      "cream",
+                      "beige",
+                      "grey",
+                      "black",
+                      "brown",
+                      "natural_wood",
+                      "walnut",
+                      "teak",
+                      "red",
+                      "orange",
+                      "yellow",
+                      "green",
+                      "olive",
+                      "blue",
+                      "navy",
+                      "pink",
+                      "gold",
+                      "silver",
+                      "multicolour"
+                    ]
+                  },
+                  "material": {
+                    "type": "string",
+                    "enum": [
+                      "solid_wood",
+                      "engineered_wood",
+                      "plywood",
+                      "mdf",
+                      "laminate",
+                      "veneer",
+                      "cane_rattan",
+                      "bamboo",
+                      "metal",
+                      "glass",
+                      "marble",
+                      "stone",
+                      "ceramic",
+                      "fabric",
+                      "leather",
+                      "faux_leather",
+                      "jute",
+                      "cotton",
+                      "wool",
+                      "plastic"
+                    ]
+                  },
+                  "max_width_mm": {
+                    "type": "integer",
+                    "minimum": 300,
+                    "maximum": 20000
                   }
                 },
                 "required": [
@@ -60829,6 +61631,362 @@
         }
       }
     },
+    "/rooms/redesigns/shortlist": {
+      "get": {
+        "operationId": "getRedesignShortlist",
+        "summary": "Real catalogue products for a saved room before a redesign is made (EC-010, EC-R-05b)",
+        "tags": [
+          "Rooms"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "set_id",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "living",
+                "bedroom",
+                "dining",
+                "kitchen",
+                "study",
+                "entrance",
+                "bath"
+              ]
+            },
+            "required": false,
+            "name": "room",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": false,
+            "name": "style_id",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "refresh",
+                "moderate",
+                "makeover"
+              ]
+            },
+            "required": false,
+            "name": "budget",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "required": false,
+            "name": "keep_furniture",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "white",
+                "off_white",
+                "cream",
+                "beige",
+                "grey",
+                "black",
+                "brown",
+                "natural_wood",
+                "walnut",
+                "teak",
+                "red",
+                "orange",
+                "yellow",
+                "green",
+                "olive",
+                "blue",
+                "navy",
+                "pink",
+                "gold",
+                "silver",
+                "multicolour"
+              ]
+            },
+            "required": false,
+            "name": "colour",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "solid_wood",
+                "engineered_wood",
+                "plywood",
+                "mdf",
+                "laminate",
+                "veneer",
+                "cane_rattan",
+                "bamboo",
+                "metal",
+                "glass",
+                "marble",
+                "stone",
+                "ceramic",
+                "fabric",
+                "leather",
+                "faux_leather",
+                "jute",
+                "cotton",
+                "wool",
+                "plastic"
+              ]
+            },
+            "required": false,
+            "name": "material",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 300,
+              "maximum": 20000
+            },
+            "required": false,
+            "name": "max_width_mm",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Up to 4 approved, permitted products with a photo per category; no price",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RedesignShortlist"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED (unknown style)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a homeowner)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (not your saved room, or product matching is off)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rooms/redesigns/{runId}/products": {
+      "get": {
+        "operationId": "getRedesignProducts",
+        "summary": "Products in a redesign, each labelled exact, similar, AI approximation or concept (EC-010)",
+        "tags": [
+          "Rooms"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "runId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The lines; exact only when the product photo was an input to this run; no price or total",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RedesignProducts"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "AI_RUN_NOT_FOUND, NOT_FOUND (no products were matched, or matching is off)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/rooms/redesigns/{runId}": {
       "get": {
         "operationId": "getRoomRedesign",
@@ -61013,6 +62171,14 @@
                     "minimum": 1,
                     "maximum": 4,
                     "default": 1
+                  },
+                  "product_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "maxItems": 3
                   }
                 },
                 "required": [

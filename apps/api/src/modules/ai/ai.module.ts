@@ -6,6 +6,7 @@ import { SafetyModule } from '../safety/safety.module';
 import { AdminAiController } from './admin-ai.controller';
 import { AiController } from './ai.controller';
 import { BoardsModule } from '../boards/boards.module';
+import { CatalogueModule } from '../catalogue/catalogue.module';
 import { ConversationsModule } from '../conversations/conversations.module';
 import { DesignBriefService } from './capabilities/design-brief';
 import { MoodboardService } from './capabilities/moodboard';
@@ -14,6 +15,7 @@ import { AiContextService } from './context.service';
 import { AiGatewayService } from './gateway.service';
 import { AI_REGISTRY, AiIntakeService } from './intake';
 import { AiRunsService } from './runs.service';
+import { RedesignProductsService } from './redesign-products.service';
 import { RedesignVersionsController } from './redesign-versions.controller';
 import { RedesignVersionsService } from './redesign-versions.service';
 import { RoomRedesignController } from './redesign.controller';
@@ -29,7 +31,7 @@ import { RoomPhotosService } from './rooms.service';
  * runs through the gateway. Fake only (D-MB8-01), and only in local and test (D-EC-02).
  */
 @Module({
-  imports: [MeModule, SafetyModule, BoardsModule, ConversationsModule],
+  imports: [MeModule, SafetyModule, BoardsModule, ConversationsModule, CatalogueModule],
   controllers: [
     AiController,
     AdminAiController,
@@ -45,6 +47,7 @@ import { RoomPhotosService } from './rooms.service';
     RoomAnalysisService,
     RoomPhotosService,
     RoomRedesignService,
+    RedesignProductsService,
     RedesignVersionsService,
     DesignBriefService,
     MoodboardService,

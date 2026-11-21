@@ -9,6 +9,9 @@ import {
   type CreateRoomRedesign,
   type RedesignArea,
   type ReviseRoomRedesign,
+  type RedesignProducts,
+  type RedesignShortlist,
+  type RedesignShortlistQuery,
   type RoomRedesign,
   type RoomRedesignList,
 } from '@tatva/contracts';
@@ -20,6 +23,7 @@ import { ApiError } from '../../common/errors/api-error';
 import { DB } from '../../infra/infra.module';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { AiGatewayService } from './gateway.service';
+import { RedesignProductsService, type PreparedProducts } from './redesign-products.service';
 import { RedesignVersionsService } from './redesign-versions.service';
 import { AiRunsService } from './runs.service';
 
@@ -77,6 +81,7 @@ export class RoomRedesignService {
     private readonly gateway: AiGatewayService,
     private readonly runs: AiRunsService,
     private readonly versions: RedesignVersionsService,
+    private readonly products: RedesignProductsService,
   ) {}
 
   async create(
@@ -88,6 +93,19 @@ export class RoomRedesignService {
     await this.gateway.preflight(actor, 'room_redesign');
     const set = await this.ownSet(actor.userId, body.set_id);
     const choices = await this.choices(body, null);
+    // EC-010: the chosen catalogue products, checked before anything is written.
+    const products = await this.products.prepare({
+      productIds: body.product_ids ?? [],
+      match: this.products.settingsFor({
+        roomType: set.roomType === 'other' ? null : set.roomType,
+        room: body.room,
+        budget: choices.budget,
+        keep: choices.keep,
+        colour: body.colour,
+        material: body.material,
+        maxWidthMm: body.max_width_mm,
+      }),
+    });
     const project = await this.project(actor.userId, body.project_id, set.roomType);
     return this.start(actor, {
       choices,
@@ -95,7 +113,31 @@ export class RoomRedesignService {
       setId: set.id,
       project,
       parentRunId: null,
+      products,
     });
+  }
+
+  /** EC-010 `GET /rooms/redesigns/shortlist`: products for a saved room before generating. */
+  async shortlist(actor: UserActor, q: RedesignShortlistQuery): Promise<RedesignShortlist> {
+    await this.features.assertOn('ai_redesign');
+    const set = await this.ownSet(actor.userId, q.set_id);
+    return this.products.shortlist({
+      roomType: set.roomType === 'other' ? null : set.roomType,
+      room: q.room,
+      styleId: q.style_id,
+      budget: q.budget,
+      keepFurniture: q.keep_furniture,
+      colour: q.colour,
+      material: q.material,
+      maxWidthMm: q.max_width_mm,
+    });
+  }
+
+  /** EC-010 `GET /rooms/redesigns/{runId}/products` (EC-R-09), for the member's own redesign. */
+  async productsOf(actor: UserActor, runId: string): Promise<RedesignProducts> {
+    await this.features.assertOn('ai_redesign');
+    await this.row(actor.userId, runId);
+    return this.products.products(runId);
   }
 
   async revise(
@@ -113,6 +155,22 @@ export class RoomRedesignService {
       });
     }
     const choices = await this.choices(body, body.area ?? null);
+    // EC-010: the earlier redesign's products carry over unless new ones are given.
+    const earlier = await this.products.ofRun(runId);
+    const products =
+      earlier || body.product_ids !== undefined
+        ? await this.products.prepare({
+            productIds: body.product_ids ?? earlier?.productIds ?? [],
+            asked: body.product_ids !== undefined,
+            match:
+              earlier?.match ??
+              this.products.settingsFor({
+                roomType: null,
+                budget: choices.budget,
+                keep: choices.keep,
+              }),
+          })
+        : null;
     const [project] = await this.db.sql<{ id: string; current_version: number }[]>`
       SELECT id, current_version FROM design_projects
        WHERE id = ${parent.project_id} AND owner_user_id = ${actor.userId} AND deleted_at IS NULL`;
@@ -123,6 +181,7 @@ export class RoomRedesignService {
       setId: parent.set_id,
       project: { id: project.id, version: Number(project.current_version), created: false },
       parentRunId: runId,
+      products,
     });
   }
 
@@ -192,19 +251,27 @@ export class RoomRedesignService {
       setId: string | null;
       project: { id: string; version: number; created: boolean };
       parentRunId: string | null;
+      products: PreparedProducts | null;
     },
   ): Promise<{ redesign: RoomRedesign; replayed: boolean }> {
-    const { choices, project } = input;
+    const { choices, project, products } = input;
     const request = RoomRedesignRequest.parse(choices);
+    const refs = products?.referenceFileIds ?? [];
+    // Four images at most: the room's main view, the product photos, then other views (D-EC-1003).
+    const inputFileIds = input.inputFileIds.slice(0, Math.max(1, 4 - refs.length));
     let created: { runId: string; replayed: boolean };
     try {
       created = await this.gateway.createRun(actor, {
         capability: 'room_redesign',
-        inputFileIds: input.inputFileIds,
+        inputFileIds,
+        ...(refs.length ? { referenceFileIds: refs } : {}),
         parentRunId: input.parentRunId ?? undefined,
         params: {
           concepts: choices.variations,
-          instruction: redesignInstruction(choices),
+          instruction: redesignInstruction({
+            ...choices,
+            products: products?.referenceCategories ?? [],
+          }),
           project_id: project.id,
         },
       });
@@ -215,14 +282,15 @@ export class RoomRedesignService {
     const inserted = await this.db.sql<{ run_id: string }[]>`
       INSERT INTO room_redesigns (run_id, user_id, project_id, base_version, set_id, source_file_id, request)
       VALUES (${created.runId}, ${actor.userId}, ${project.id}, ${project.version}, ${input.setId},
-              ${input.inputFileIds[0]!}, ${JSON.stringify(request)}::jsonb)
+              ${inputFileIds[0]!}, ${JSON.stringify(request)}::jsonb)
       ON CONFLICT (run_id) DO NOTHING
       RETURNING run_id`;
     // A replayed run already has its redesign row (and project); a project made for it goes.
     if (inserted.length === 0 && project.created) await this.dropProject(project.id);
+    if (products) await this.products.record(created.runId, products);
     // EC-011: the person's own photo is kept as the first version (D-EC-1101).
     if (inserted.length > 0 && !input.parentRunId) {
-      const photo = input.inputFileIds[0]!;
+      const photo = inputFileIds[0]!;
       await this.db.sql.begin((tx) =>
         this.versions.add(tx, {
           projectId: project.id,

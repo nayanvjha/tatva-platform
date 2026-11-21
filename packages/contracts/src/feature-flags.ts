@@ -193,9 +193,10 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     title: 'Products matched to a design',
     area: 'Products',
     brief: true,
-    built: false,
+    built: true,
     backing: [],
-    note: 'Not built. Prompt 010.',
+    requires: ['catalogue', 'ai_redesign'],
+    note: 'Real catalogue products picked for a room redesign before it is made (shortlist with keep, swap and remove), their photos sent as references when the permission allows changes, and the four labels on every item after (Prompt 010). Works without a key up to "Make designs"; the design itself needs an image AI key (ai_redesign). No prices (D-EC-0601).',
   },
   {
     id: 'inspiration_feed',
