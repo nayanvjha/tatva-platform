@@ -109,6 +109,7 @@ describe('migrations', () => {
       '0062',
       '0063',
       '0064',
+      '0065',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
@@ -1521,6 +1522,8 @@ describe('0015 and 0016 boards (MB-3)', () => {
       'project_event',
       // BF-140 (0054, DS-061).
       'plan',
+      // EC-018 (0065, D-EC-1804).
+      'redesign',
     ]);
     const brief = { type: 'brief', run_id: id(), version: 1, title: 'Living room brief' };
     await expect(msg('brief', null, null, id())).rejects.toThrow(/messages_brief_ck/);
@@ -4224,7 +4227,8 @@ describe('0060 catalogue ingestion (EC-005, D-EC-05)', () => {
              has_table_privilege('tatva_worker', 'catalogue_ingest_rows', 'INSERT') AS worker_rows,
              has_table_privilege('tatva_worker', 'catalogue_products', 'INSERT') AS worker_products`;
     expect(g).toEqual({
-      app_jobs: false,
+      // 0064 (EC-017, D-EC-1704) lets the API read a supplier member's own upload jobs.
+      app_jobs: true,
       app_prov: false,
       admin_fetch_delete: false,
       worker_rows: true,
@@ -4479,5 +4483,80 @@ describe('0064 supplier portal (EC-017, D-EC-1702 to D-EC-1707)', () => {
     ).rejects.toThrow(/catalogue_supplier_enquiry_messages_sender_ck/);
     await temp.sql`UPDATE catalogue_supplier_enquiries SET status = 'closed', closed_at = now() WHERE id = ${e!.id}`;
     await ask();
+  });
+});
+
+describe('0065 sharing and projects (EC-018, D-EC-1802 to D-EC-1808)', () => {
+  async function versionFor(phone: string) {
+    const [user] = await temp.sql<{ id: string }[]>`
+      INSERT INTO users (phone) VALUES (${phone}) RETURNING id`;
+    const [project] = await temp.sql<{ id: string }[]>`
+      INSERT INTO design_projects (owner_user_id, title, room_type)
+      VALUES (${user!.id}, 'Bedroom', 'bedroom') RETURNING id`;
+    const [file] = await temp.sql<{ id: string }[]>`
+      INSERT INTO files (owner_user_id, purpose, storage_key, mime, size_bytes)
+      VALUES (${user!.id}, 'cover', ${`files/${crypto.randomUUID()}`}, 'image/jpeg', 10) RETURNING id`;
+    const [version] = await temp.sql<{ id: string }[]>`
+      INSERT INTO redesign_versions (project_id, user_id, number, kind, file_id, original_file_id, made_with_ai)
+      VALUES (${project!.id}, ${user!.id}, 1, 'original', ${file!.id}, ${file!.id}, false) RETURNING id`;
+    return { user: user!.id, project: project!.id, version: version!.id };
+  }
+  const hash = () => crypto.randomUUID().replace(/-/g, '').repeat(2);
+
+  it('adds the redesign message kind', async () => {
+    const rows = await temp.sql<{ v: string }[]>`
+      SELECT unnest(enum_range(NULL::message_kind))::text AS v`;
+    expect(rows.map((r) => r.v)).toContain('redesign');
+  });
+
+  it('needs a token and an end date for a link, and a conversation for a conversation share', async () => {
+    const v = await versionFor('+919000018001');
+    const link = (token: string | null, expires: string | null) => temp.sql`
+      INSERT INTO redesign_shares (project_id, version_id, kind, token_hash, expires_at, created_by)
+      VALUES (${v.project}, ${v.version}, 'link', ${token}, ${expires}, ${v.user})`;
+    await expect(link(null, '2030-01-01T00:00:00Z')).rejects.toThrow(/redesign_shares_kind_ck/);
+    await expect(link(hash(), null)).rejects.toThrow(/redesign_shares_kind_ck/);
+    await expect(link('not-a-hash', '2030-01-01T00:00:00Z')).rejects.toThrow(
+      /redesign_shares_token_ck/,
+    );
+    const token = hash();
+    await link(token, '2030-01-01T00:00:00Z');
+    await expect(link(token, '2030-01-01T00:00:00Z')).rejects.toThrow(/redesign_shares_token_uq/);
+    await expect(
+      temp.sql`INSERT INTO redesign_shares (project_id, version_id, kind, created_by)
+               VALUES (${v.project}, ${v.version}, 'conversation', ${v.user})`,
+    ).rejects.toThrow(/redesign_shares_kind_ck/);
+  });
+
+  it('records an approval only with the person and the time', async () => {
+    const v = await versionFor('+919000018002');
+    await expect(
+      temp.sql`UPDATE design_projects SET approved_redesign_version_id = ${v.version} WHERE id = ${v.project}`,
+    ).rejects.toThrow(/design_projects_approval_ck/);
+    await expect(
+      temp.sql`UPDATE design_projects SET approved_redesign_version_id = ${v.version}, approved_at = now()
+                WHERE id = ${v.project}`,
+    ).rejects.toThrow(/design_projects_approval_ck/);
+    await temp.sql`
+      UPDATE design_projects SET approved_redesign_version_id = ${v.version}, approved_at = now(),
+                                 approved_by_user_id = ${v.user}
+       WHERE id = ${v.project}`;
+  });
+
+  it('keeps checklist steps short, and done only with a time', async () => {
+    const [user] = await temp.sql<{ id: string }[]>`
+      INSERT INTO users (phone) VALUES ('+919000018003') RETURNING id`;
+    const [p] = await temp.sql<{ id: string }[]>`
+      INSERT INTO home_projects (owner_user_id, name) VALUES (${user!.id}, 'Our home') RETURNING id`;
+    await expect(
+      temp.sql`INSERT INTO home_project_steps (project_id, position, title, created_by)
+               VALUES (${p!.id}, 0, '', ${user!.id})`,
+    ).rejects.toThrow(/home_project_steps_title_check/);
+    await expect(
+      temp.sql`INSERT INTO home_project_steps (project_id, position, title, done_by, created_by)
+               VALUES (${p!.id}, 0, 'Soil test', ${user!.id}, ${user!.id})`,
+    ).rejects.toThrow(/home_project_steps_done_ck/);
+    await temp.sql`INSERT INTO home_project_steps (project_id, position, title, who, due_on, created_by)
+                   VALUES (${p!.id}, 0, 'Soil test', 'Engineer', '2027-01-15', ${user!.id})`;
   });
 });

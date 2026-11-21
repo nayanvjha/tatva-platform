@@ -342,6 +342,15 @@ async function seedEverything(): Promise<void> {
   await sql`INSERT INTO redesign_exports (version_id, project_id, requested_by_user_id, status, stage, file_id)
             VALUES (${version!.id}, ${project!.id}, ${erased}, 'ready', 'ready', ${png!.id})`;
   await sql`INSERT INTO ai_usage (user_id, capability, period_start) VALUES (${erased}, 'design_brief', current_date)`;
+  // EC-018 (0065): their redesign links and named approval go with the project; the checklist steps
+  // they wrote or ticked go with their home project.
+  await sql`INSERT INTO redesign_shares (project_id, version_id, kind, token_hash, expires_at, created_by)
+            VALUES (${project!.id}, ${version!.id}, 'link', ${hex64()}, now() + interval '7 days', ${erased})`;
+  await sql`UPDATE design_projects SET approved_redesign_version_id = ${version!.id}, approved_at = now(),
+                                       approved_by_user_id = ${erased}
+             WHERE id = ${project!.id}`;
+  await sql`INSERT INTO home_project_steps (project_id, position, title, done_at, done_by, created_by)
+            VALUES (${homeProject!.id}, 0, 'Soil test', now(), ${erased}, ${erased})`;
 
   // EC-017 (0064): their supplier membership ends with the phone cleared, their enquiries go (the
   // messages cascade), a reply they wrote for the supplier keeps its text with no person named, and

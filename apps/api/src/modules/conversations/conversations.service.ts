@@ -617,15 +617,66 @@ export class ConversationsService {
     note: string | undefined,
     key: string | undefined,
   ): Promise<{ status: number; body: Message; replayed: boolean }> {
+    return this.shareCard(
+      actor,
+      conversationId,
+      { kind: 'plan', scope: 'POST /plans/:id/send', subject: { plan: planId } },
+      make,
+      note,
+      key,
+    );
+  }
+
+  /**
+   * EC-018 (D-EC-1804): a homeowner sends one room redesign version into a conversation, as a plan
+   * (`sharePlan`): the same refusals, limits, read marker and notice. The `redesign` message keeps
+   * the snapshot in `card` and the plain line in `body`; every app shows the line for now.
+   */
+  async shareRedesign(
+    actor: UserActor,
+    conversationId: string,
+    versionId: string,
+    make: (
+      tx: Tx,
+      info: { conversationId: string; senderFirstName: string },
+    ) => Promise<{ card: Record<string, unknown>; fallback: string }>,
+    note: string | undefined,
+    key: string | undefined,
+  ): Promise<{ status: number; body: Message; replayed: boolean }> {
+    return this.shareCard(
+      actor,
+      conversationId,
+      {
+        kind: 'redesign',
+        scope: 'POST /rooms/versions/:versionId/send',
+        subject: { version: versionId },
+      },
+      make,
+      note,
+      key,
+    );
+  }
+
+  private async shareCard(
+    actor: UserActor,
+    conversationId: string,
+    what: { kind: 'plan' | 'redesign'; scope: string; subject: Record<string, string> },
+    make: (
+      tx: Tx,
+      info: { conversationId: string; senderFirstName: string },
+    ) => Promise<{ card: Record<string, unknown>; fallback: string }>,
+    note: string | undefined,
+    key: string | undefined,
+  ): Promise<{ status: number; body: Message; replayed: boolean }> {
     const me = actor.userId;
     return this.db.db.transaction((tx) =>
       this.idempotency.run(
         tx,
         {
           userId: me,
-          scope: 'POST /plans/:id/send',
+          scope: what.scope,
           key,
-          body: { plan: planId, conversation_id: conversationId, note: note ?? null },
+          body: { ...what.subject, conversation_id: conversationId, note: note ?? null },
         },
         async () => {
           const { row, side } = await this.shareTarget(tx, actor, conversationId);
@@ -641,8 +692,8 @@ export class ConversationsService {
           });
           const [inserted] = (await tx.execute(sql`
             INSERT INTO messages (conversation_id, sender_user_id, kind, body, card, client_msg_id, created_at)
-            VALUES (${row.id}, ${me}, 'plan', ${fallback}, ${JSON.stringify(card)}::jsonb, ${randomUUID()},
-                    clock_timestamp())
+            VALUES (${row.id}, ${me}, ${what.kind}::message_kind, ${fallback}, ${JSON.stringify(card)}::jsonb,
+                    ${randomUUID()}, clock_timestamp())
             RETURNING id`)) as unknown as { id: string }[];
           const messageId = inserted!.id;
           const last = note ? await this.insertText(tx, row.id, me, note, randomUUID()) : messageId;

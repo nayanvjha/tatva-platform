@@ -13,6 +13,7 @@ import { registerRedesignVersions } from './redesign-versions';
 import { registerRooms } from './rooms';
 import { registerIdeas } from './ideas';
 import { registerStudio } from './studio';
+import { registerSharing } from './sharing';
 import { registerSupplier } from './supplier';
 import { registerCanvasFeed } from './canvas-feed';
 import { registerStudioAdmin } from './studio-admin';
@@ -177,6 +178,7 @@ export function buildOpenApiDocument(version = '0.1.0') {
   registerRooms(registry, { error, requestIdHeader });
   registerRoomRedesign(registry, { error, requestIdHeader });
   registerRedesignVersions(registry, { error, requestIdHeader });
+  registerSharing(registry, { error, requestIdHeader });
   registerAdminOps(registry, { error, requestIdHeader });
   registerStudio(registry, { error, requestIdHeader });
   registerCanvasFeed(registry, { error, requestIdHeader });

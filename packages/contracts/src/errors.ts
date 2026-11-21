@@ -281,6 +281,10 @@ export const ERROR_STATUS = {
   SUPPLIER_MEMBER_TAKEN: 409,
   SUPPLIER_ENQUIRY_CLOSED: 409,
   SUPPLIER_NOT_ENQUIRABLE: 409,
+  // EC-018 (0.114.0, TATVA-DOCS/36 Prompt 018): a project has the most live redesign links it can
+  // have (D-EC-1803); a redesign cannot go into that conversation (closed, blocked, not yours).
+  REDESIGN_SHARE_LIMIT_REACHED: 429,
+  REDESIGN_SEND_TARGET_INVALID: 422,
 } as const;
 
 export type ErrorCode = keyof typeof ERROR_STATUS;

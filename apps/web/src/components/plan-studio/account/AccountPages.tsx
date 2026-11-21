@@ -44,13 +44,22 @@ const date = (iso: string | null) =>
     : 'Not yet';
 
 /** DS-008 task 12: the sign-in screen; after sign-in, back to `next` (always under /studio/plan). */
-export function SignInPage({ next }: { next: string }) {
+export function SignInPage({
+  next,
+  title = SIGN_IN_COPY.title,
+  back = { href: '/studio/plan', label: 'Continue on this device' },
+}: {
+  next: string;
+  title?: string;
+  /** EC-018: the general `/sign-in` page goes back to the page that sent the person. */
+  back?: { href: string; label: string };
+}) {
   const router = useRouter();
   return (
     <main className={styles.accountPage}>
-      <h1 className={styles.display}>{SIGN_IN_COPY.title}</h1>
+      <h1 className={styles.display}>{title}</h1>
       <SignInForm onSignedIn={() => router.push(next)} />
-      <a href="/studio/plan">Continue on this device</a>
+      <a href={back.href}>{back.label}</a>
     </main>
   );
 }

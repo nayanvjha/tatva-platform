@@ -12,17 +12,22 @@ import {
 } from '@nestjs/common';
 import {
   CreateHomeProject,
+  CreateHomeProjectStep,
   DuplicateHomeProject,
   HomeProjectListQuery,
   UpdateHomeProject,
+  UpdateHomeProjectStep,
   type HomeProjectDetail,
   type HomeProjectList,
+  type HomeProjectPeople,
+  type HomeProjectSteps,
 } from '@tatva/contracts';
 import { Access, WebSession } from '../../common/access/access.decorator';
 import { CurrentUser, type UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
 import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
 import { ZodPipe } from '../../common/validation/zod.pipe';
+import { HomeProjectTeamService } from './home-project-team.service';
 import { HomeProjectsService } from './home-projects.service';
 
 const uuid = new ParseUUIDPipe({ exceptionFactory: () => new ApiError('NOT_FOUND') });
@@ -49,7 +54,10 @@ const L_PLAN = {
 @Controller('home-projects')
 @WebSession()
 export class HomeProjectsController {
-  constructor(private readonly projects: HomeProjectsService) {}
+  constructor(
+    private readonly projects: HomeProjectsService,
+    private readonly team: HomeProjectTeamService,
+  ) {}
 
   @Get()
   @Access(READ)
@@ -126,5 +134,57 @@ export class HomeProjectsController {
   @HttpCode(204)
   async remove(@CurrentUser() actor: UserActor, @Param('id', uuid) id: string): Promise<void> {
     await this.projects.remove(actor, id);
+  }
+  // EC-018 (spec EC-J-01, EC-J-06, 12.11 rule 1): the people on the project and its checklist.
+
+  @Get(':id/people')
+  @Access(READ)
+  people(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+  ): Promise<HomeProjectPeople> {
+    return this.team.people(actor, id);
+  }
+
+  @Get(':id/steps')
+  @Access(READ)
+  steps(@CurrentUser() actor: UserActor, @Param('id', uuid) id: string): Promise<HomeProjectSteps> {
+    return this.team.steps(actor, id);
+  }
+
+  @Post(':id/steps')
+  @Access(WRITE)
+  @RateLimit(L_PLAN)
+  @HttpCode(201)
+  addStep(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Body(new ZodPipe(CreateHomeProjectStep)) body: CreateHomeProjectStep,
+  ): Promise<HomeProjectSteps> {
+    return this.team.addStep(actor, id, body);
+  }
+
+  @Patch(':id/steps/:stepId')
+  @Access(WRITE)
+  @RateLimit(L_PLAN)
+  updateStep(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Param('stepId', uuid) stepId: string,
+    @Body(new ZodPipe(UpdateHomeProjectStep)) body: UpdateHomeProjectStep,
+  ): Promise<HomeProjectSteps> {
+    return this.team.updateStep(actor, id, stepId, body);
+  }
+
+  @Delete(':id/steps/:stepId')
+  @Access(WRITE)
+  @RateLimit(L_PLAN)
+  @HttpCode(204)
+  async removeStep(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Param('stepId', uuid) stepId: string,
+  ): Promise<void> {
+    await this.team.removeStep(actor, id, stepId);
   }
 }

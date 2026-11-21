@@ -14,7 +14,8 @@ import { color, radius, space } from '@/theme';
 import { BeforeAfter } from './BeforeAfter';
 import { PrivateImage } from './PrivateImage';
 import { RedesignExportSheet } from './RedesignExportSheet';
-import { EXPORT, REDESIGN, VERSIONS } from './redesign-copy';
+import { RedesignShareSheet } from './RedesignShareSheet';
+import { EXPORT, REDESIGN, SHARE, VERSIONS } from './redesign-copy';
 
 const label = (v: RedesignVersion) => `${VERSIONS.version(v.number)}, ${VERSIONS.kind[v.kind]}`;
 
@@ -37,6 +38,8 @@ export function RedesignVersions({ projectId }: { projectId: string }) {
   const [notice, setNotice] = useState<{ tone: 'neutral' | 'danger'; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [exporting, setExporting] = useState<{ id: string; kind: RedesignExportKind } | null>(null);
+  // EC-018 (EC-J-04, EC-J-07, EC-M-03): the version whose share sheet is open.
+  const [sharingVersion, setSharingVersion] = useState<RedesignVersion | null>(null);
   const offline = useOffline();
 
   const show = useCallback((next: RedesignVersionList, select?: string | null) => {
@@ -304,6 +307,16 @@ export function RedesignVersions({ projectId }: { projectId: string }) {
             disabled={busy}
             onPress={() => void duplicate()}
           />
+          <View style={s.actions}>
+            <Text variant="label">{SHARE.heading}</Text>
+            <Button
+              label={SHARE.open}
+              variant="secondary"
+              disabled={offline}
+              reason={offline ? EXPORT.needsConnection : undefined}
+              onPress={() => setSharingVersion(selected)}
+            />
+          </View>
           {selected.made_with_ai ? (
             <View style={s.actions}>
               <Text variant="label">{EXPORT.heading}</Text>
@@ -325,6 +338,12 @@ export function RedesignVersions({ projectId }: { projectId: string }) {
           ) : null}
         </View>
       ) : null}
+      <RedesignShareSheet
+        projectId={list.project_id}
+        projectTitle={list.project_title}
+        version={sharingVersion}
+        onClose={() => setSharingVersion(null)}
+      />
       <RedesignExportSheet
         versionId={exporting?.id ?? null}
         kind={exporting?.kind ?? 'image'}

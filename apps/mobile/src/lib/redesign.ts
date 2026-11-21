@@ -1,4 +1,7 @@
 import {
+  Message,
+  RedesignShareCreated,
+  RedesignSharing,
   RedesignExport,
   RedesignProducts,
   RedesignShortlist,
@@ -8,6 +11,7 @@ import {
   RoomRedesignList,
   type CreateRoomRedesign,
   type RedesignExportKind,
+  type RedesignShareExpiry,
   type ReviseRoomRedesign,
 } from '@tatva/contracts';
 import { IdempotencyKeys } from '@tatva/core';
@@ -151,4 +155,55 @@ export const redesignExportApi = {
       schema: NoContent,
       screenId: 'EC-R-11',
     }),
+};
+
+/**
+ * EC-018 (spec EC-J-04, EC-J-07, EC-M-03): one version shared as a view-only link that always ends,
+ * sent to a professional in a conversation, and the owner's approval by name. 404 while
+ * `ai_redesign` or `sharing` is off.
+ */
+export const redesignShareApi = {
+  sharing: (projectId: string) =>
+    api.request(`/rooms/projects/${enc(projectId)}/sharing`, {
+      schema: RedesignSharing,
+      screenId: 'EC-J-04',
+    }),
+  createLink: (versionId: string, expiry: RedesignShareExpiry) =>
+    api.request(`/rooms/versions/${enc(versionId)}/shares`, {
+      method: 'POST',
+      body: { expiry },
+      schema: RedesignShareCreated,
+      screenId: 'EC-J-04',
+    }),
+  revoke: (versionId: string, shareId: string) =>
+    api.request(`/rooms/versions/${enc(versionId)}/shares/${enc(shareId)}`, {
+      method: 'DELETE',
+      schema: NoContent,
+      screenId: 'EC-J-04',
+    }),
+  approve: (versionId: string) =>
+    api.request(`/rooms/versions/${enc(versionId)}/approve`, {
+      method: 'POST',
+      body: { confirm: true },
+      schema: RedesignSharing,
+      screenId: 'EC-J-07',
+    }),
+  withdraw: (projectId: string) =>
+    api.request(`/rooms/projects/${enc(projectId)}/approval/withdraw`, {
+      method: 'POST',
+      schema: RedesignSharing,
+      screenId: 'EC-J-07',
+    }),
+  send: async (versionId: string, conversationId: string, note: string | undefined) => {
+    const action = `send:${versionId}:${conversationId}:${note ?? ''}`;
+    const r = await api.request(`/rooms/versions/${enc(versionId)}/send`, {
+      method: 'POST',
+      body: note ? { conversation_id: conversationId, note } : { conversation_id: conversationId },
+      schema: Message,
+      idempotencyKey: keys.keyFor(action),
+      screenId: 'EC-M-03',
+    });
+    keys.release(action);
+    return r;
+  },
 };
