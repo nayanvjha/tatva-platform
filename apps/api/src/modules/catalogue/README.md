@@ -52,3 +52,13 @@ for Tatva's own source, or for a feed without the `allow_server_fetch` use or ou
 address. The work runs in the worker as J-40 (`apps/worker/src/catalogue/ingest.ts`): products land
 in review with `supplier_stated` sizes and field provenance; photos are fetched only under the
 permission and the source's hourly limit. The API itself never fetches anything.
+
+EC-006 (TATVA-DOCS/36 Prompt 006; migration 0061, contracts 0.108.0) adds homeowner browse and
+search, sign-in optional, web session accepted, 120 reads a minute per address, 404 while the
+`catalogue` flag is off: `GET /catalogue/categories` (counts, `text_search`, `visual_search:
+not_set_up`), `GET /catalogue/browse` (filters `category`, `brand`, `material`, `colour`, `style`,
+width and depth range, `in_city`, `verified_only`; sort `relevance`, `name`, `newest`, `width`;
+facets; `q` needs `product_search`) and `GET /catalogue/items/:id` (gallery under a permission in
+force with its credit line, sizes, availability, the supplier's public fields, similar and related
+rails). `catalogue-browse.service.ts`. Demo templates never appear; no price (D-EC-0601). Products
+gain `materials` and `colours` tags from fixed lists (staff create and correct).
