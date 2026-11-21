@@ -25,6 +25,17 @@ the rest) and SD-07 as option A (CC0 and Tatva-made textures), both delegated on
 | `POST /admin/studio/catalogue/finishes`, `PATCH .../:id` | staff `ops`, `super_admin`; reason | 409 `FINISH_SLUG_TAKEN` |
 | `POST /admin/studio/catalogue/finishes/:id/maps/:map`, `DELETE` | staff `ops`, `super_admin`; reason | attach a scanned library file under an existing licence; 409 `FINISH_MAP_LICENCE_REFUSED` |
 
+EC-004 (TATVA-DOCS/36 Prompt 004; migration 0059, contracts 0.106.0) adds, under
+`/admin/studio/catalogue`, all staff with `X-Action-Reason` on writes (Operations and Super admins
+write, every role reads): `makers` (brands), `suppliers` (D-EC-06; `status: active` is the
+verification), `sources` and `sources/:id/permissions` (D-EC-05 written permission, each use
+separate; `permissions/:id/revoke`), `POST products` (lands in review), `GET/PATCH products/:id`
+(correct with `expected_version`), `products/:id/approve` (needs a permission on file),
+`/reject`, `/merge`, `/images`, `variants/:id/prices`, `PUT variants/:id/availability/:city`.
+Members see a product only when approved, from an active source with a permission in force (or
+Tatva's own) and an active supplier (`catalogue-rules.ts`). Every change is a numbered history
+entry (`catalogue_product_events`) and one audit row.
+
 Import rules: `manufacturer_confirmed` needs a size evidence reference and an active maker
 agreement (`SIZE_EVIDENCE_MISSING`); prices need city, date and source (`PRICE_SOURCE_MISSING`);
 no future dates; sizes 10 to 20,000 mm; text cells starting with `=`, `+`, `-` or `@` are refused
