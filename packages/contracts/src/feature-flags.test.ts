@@ -172,11 +172,17 @@ describe('feature flag registry (EC-003)', () => {
   });
 
   it('an override cannot switch on a feature that is not built', () => {
-    const r = resolveFeatureFlags(
-      input({ overrides: { product_matching: true, product_search: true } }),
-    );
+    const r = resolveFeatureFlags(input({ overrides: { product_matching: true } }));
     expect(r.product_matching).toMatchObject({ on: false, state: 'off', source: 'not_built' });
-    expect(r.product_search).toMatchObject({ on: false, state: 'off', source: 'not_built' });
+  });
+
+  it('EC-006: product search is built, follows the catalogue and is on in staging only with it', () => {
+    const r = resolveFeatureFlags(input());
+    expect(r.product_search).toMatchObject({ on: true, state: 'on' });
+    const off = resolveFeatureFlags(input({ overrides: { catalogue: false } }));
+    expect(off.product_search).toMatchObject({ on: false, source: 'requires' });
+    const prod = resolveFeatureFlags(input({ appEnv: 'production' }));
+    expect(prod.product_search.on).toBe(false);
   });
 
   it('D-EC-02: ON without a provider key is not_set_up and names what is missing', () => {

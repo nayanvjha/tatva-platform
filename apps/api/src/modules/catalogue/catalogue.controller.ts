@@ -1,7 +1,11 @@
 import { Controller, Get, Param, ParseUUIDPipe, Query } from '@nestjs/common';
 import {
+  CatalogueBrowseQuery,
   CatalogueFinishesQuery,
   CatalogueProductsQuery,
+  type CatalogueBrowseResult,
+  type CatalogueCategoryList,
+  type CatalogueItemPage,
   type CatalogueFinishList,
   type CatalogueProductDetail,
   type CatalogueProductList,
@@ -10,6 +14,7 @@ import { Access, WebSession } from '../../common/access/access.decorator';
 import { ApiError } from '../../common/errors/api-error';
 import { RateLimit, type RateLimitPolicy } from '../../common/rate-limit/rate-limit.decorator';
 import { ZodPipe } from '../../common/validation/zod.pipe';
+import { CatalogueBrowseService } from './catalogue-browse.service';
 import { CatalogueFinishesService } from './catalogue-finishes.service';
 import { CatalogueService } from './catalogue.service';
 
@@ -25,7 +30,7 @@ const L_CATALOGUE: RateLimitPolicy = {
 const productId = new ParseUUIDPipe({ exceptionFactory: () => new ApiError('NOT_FOUND') });
 
 /**
- * The catalogue as the Plan Studio reads it (DS-032, DS-033; BF-092). Sign-in is optional
+ * The catalogue as the Plan Studio reads it (DS-032, DS-033; BF-092), and the homeowner product pages (EC-006). Sign-in is optional
  * (D-DS-311: SD-06 option C limits nothing to members, and the Studio works signed out), the web
  * session is accepted, and every route answers 404 while `features.plan_catalogue` is off. No
  * answer carries a price, rate or currency before SD-12 (D-BF-0920).
@@ -36,6 +41,7 @@ export class CatalogueController {
   constructor(
     private readonly catalogue: CatalogueService,
     private readonly finishes: CatalogueFinishesService,
+    private readonly browseService: CatalogueBrowseService,
   ) {}
 
   @Get('products')
@@ -61,5 +67,31 @@ export class CatalogueController {
     @Query(new ZodPipe(CatalogueFinishesQuery)) query: CatalogueFinishesQuery,
   ): Promise<CatalogueFinishList> {
     return this.finishes.list(query);
+  }
+
+  /** EC-006 EC-P-01: categories with counts, and whether text and photo search are set up. */
+  @Get('categories')
+  @Access({ realm: 'app', auth: 'optional' })
+  @RateLimit(L_CATALOGUE)
+  categories(): Promise<CatalogueCategoryList> {
+    return this.browseService.categories();
+  }
+
+  /** EC-006 EC-P-02 and EC-P-03: browse with filters and sort; `q` needs `product_search`. */
+  @Get('browse')
+  @Access({ realm: 'app', auth: 'optional' })
+  @RateLimit(L_CATALOGUE)
+  browse(
+    @Query(new ZodPipe(CatalogueBrowseQuery)) query: CatalogueBrowseQuery,
+  ): Promise<CatalogueBrowseResult> {
+    return this.browseService.browse(query);
+  }
+
+  /** EC-006 EC-P-04 and EC-P-05: the product page with its gallery and the two rails. */
+  @Get('items/:id')
+  @Access({ realm: 'app', auth: 'optional' })
+  @RateLimit(L_CATALOGUE)
+  item(@Param('id', productId) id: string): Promise<CatalogueItemPage> {
+    return this.browseService.item(id);
   }
 }

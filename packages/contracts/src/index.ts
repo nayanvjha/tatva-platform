@@ -56,3 +56,4 @@ export * from './plan-room-links';
 export * from './catalogue';
 export * from './catalogue-supply';
 export * from './catalogue-ingest';
+export * from './catalogue-browse';

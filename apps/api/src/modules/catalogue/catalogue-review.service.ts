@@ -1,5 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
+  type CatalogueColour,
+  type CatalogueMaterial,
   CatalogueAssetKind,
   type AddCataloguePrice,
   type AdminCatalogueProduct,
@@ -179,10 +181,12 @@ export class CatalogueReviewService {
         throw new ApiError('VALIDATION_FAILED', { field: 'variants', reason: 'code_repeated' });
       await this.checkIdentifiers(tx, body.maker_id, body.variants);
       const [p] = (await tx.execute(sql`
-        INSERT INTO catalogue_products (maker_id, slug, name, category, styles, description,
-                                        source_id, supplier_id, created_by_staff)
+        INSERT INTO catalogue_products (maker_id, slug, name, category, styles, materials,
+                                        colours, description, source_id, supplier_id,
+                                        created_by_staff)
         VALUES (${body.maker_id}, ${body.slug}, ${body.name}, ${body.category},
-                ${pgArray(body.styles ?? [], 'text')}, ${body.description ?? null},
+                ${pgArray(body.styles ?? [], 'text')}, ${pgArray(body.materials ?? [], 'text')},
+                ${pgArray(body.colours ?? [], 'text')}, ${body.description ?? null},
                 ${body.source_id}, ${body.supplier_id ?? null}, ${staff.staffId})
         RETURNING id`)) as unknown as { id: string }[];
       for (const v of body.variants)
@@ -225,9 +229,11 @@ export class CatalogueReviewService {
     if (!row) throw new ApiError('NOT_FOUND');
     const [base] = await this.catalogue.adminProducts([row]);
     const [extra] = (await this.db.execute(sql`
-      SELECT description, review_note, reviewed_at, merged_into_id, supplier_id
+      SELECT description, review_note, reviewed_at, merged_into_id, supplier_id, materials, colours
         FROM catalogue_products WHERE id = ${id}`)) as unknown as {
       description: string | null;
+      materials: CatalogueMaterial[];
+      colours: CatalogueColour[];
       review_note: string | null;
       reviewed_at: Instant | null;
       merged_into_id: string | null;
@@ -264,6 +270,8 @@ export class CatalogueReviewService {
     return {
       ...base!,
       description: extra!.description,
+      materials: extra!.materials,
+      colours: extra!.colours,
       review_note: extra!.review_note,
       reviewed_at: isoOrNull(extra!.reviewed_at),
       merged_into_id: extra!.merged_into_id,
@@ -356,10 +364,11 @@ export class CatalogueReviewService {
           sets.push(sql`${sql.identifier(f)} = ${body[f]}`);
           changes[f] = body[f];
         }
-      if (body.styles !== undefined) {
-        sets.push(sql`styles = ${pgArray(body.styles, 'text')}`);
-        changes.styles = body.styles;
-      }
+      for (const f of ['styles', 'materials', 'colours'] as const)
+        if (body[f] !== undefined) {
+          sets.push(sql`${sql.identifier(f)} = ${pgArray(body[f], 'text')}`);
+          changes[f] = body[f];
+        }
       // A new source must be reviewed again: its permission is what members rely on.
       const backToReview =
         h.review_state === 'approved' &&

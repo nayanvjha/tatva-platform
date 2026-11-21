@@ -183,9 +183,10 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     title: 'Product search',
     area: 'Products',
     brief: true,
-    built: false,
+    built: true,
     backing: [],
-    note: 'Not built. Prompt 006.',
+    requires: ['catalogue'],
+    note: 'Text search, filters, sort, product pages and the similar and related rails (Prompt 006, web /products). Sub-switch of the catalogue. Search by photo is not set up (needs D-VD-01 vector store and D-VD-02 image model). No prices to homeowners yet (D-EC-0601).',
   },
   {
     id: 'product_matching',

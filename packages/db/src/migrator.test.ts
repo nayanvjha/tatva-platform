@@ -7,6 +7,8 @@ import {
   AiCapabilitiesSetting,
   AiCapability,
   AiLimitsSetting,
+  CatalogueColour,
+  CatalogueMaterial,
   CLIENT_UPDATE_JSON_SCHEMA,
   DESIGN_BRIEF_JSON_SCHEMA,
   MOODBOARD_JSON_SCHEMA,
@@ -102,6 +104,7 @@ describe('migrations', () => {
       '0058',
       '0059',
       '0060',
+      '0061',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
@@ -4223,5 +4226,52 @@ describe('0060 catalogue ingestion (EC-005, D-EC-05)', () => {
       worker_rows: true,
       worker_products: true,
     });
+  });
+});
+
+describe('0061 catalogue search (EC-006, D-EC-0603)', () => {
+  const checkValues = async (name: string) => {
+    const [row] = await temp.sql<{ def: string }[]>`
+      SELECT pg_get_constraintdef(oid) AS def FROM pg_constraint WHERE conname = ${name}`;
+    return [...row!.def.matchAll(/'([a-z_]+)'::text/g)].map((m) => m[1]).sort();
+  };
+
+  it('keeps the material and colour lists equal to the contracts', async () => {
+    expect(await checkValues('catalogue_products_materials_ck')).toEqual(
+      [...CatalogueMaterial.options].sort(),
+    );
+    expect(await checkValues('catalogue_products_colours_ck')).toEqual(
+      [...CatalogueColour.options].sort(),
+    );
+  });
+
+  it('starts every product untagged and refuses a tag outside the lists', async () => {
+    const [p] = await temp.sql<{ id: string; materials: string[]; colours: string[] }[]>`
+      SELECT p.id, p.materials, p.colours FROM catalogue_products p
+        JOIN catalogue_makers m ON m.id = p.maker_id WHERE m.slug = 'tatva-demo' LIMIT 1`;
+    expect(p!.materials).toEqual([]);
+    expect(p!.colours).toEqual([]);
+    await temp.sql`UPDATE catalogue_products SET materials = '{solid_wood,fabric}',
+                     colours = '{walnut}' WHERE id = ${p!.id}`;
+    await expect(
+      temp.sql`UPDATE catalogue_products SET materials = '{unobtainium}' WHERE id = ${p!.id}`,
+    ).rejects.toThrow(/catalogue_products_materials_ck/);
+    await expect(
+      temp.sql`UPDATE catalogue_products SET colours = '{chartreuse}' WHERE id = ${p!.id}`,
+    ).rejects.toThrow(/catalogue_products_colours_ck/);
+    await temp.sql`UPDATE catalogue_products SET materials = '{}', colours = '{}' WHERE id = ${p!.id}`;
+  });
+
+  it('indexes the name and description for full-text search', async () => {
+    const rows = await temp.sql<{ indexname: string }[]>`
+      SELECT indexname FROM pg_indexes WHERE tablename = 'catalogue_products'
+         AND indexname IN ('catalogue_products_fts', 'catalogue_products_materials_gin',
+                           'catalogue_products_colours_gin', 'catalogue_products_styles_gin')`;
+    expect(rows.map((r) => r.indexname).sort()).toEqual([
+      'catalogue_products_colours_gin',
+      'catalogue_products_fts',
+      'catalogue_products_materials_gin',
+      'catalogue_products_styles_gin',
+    ]);
   });
 });
