@@ -14,6 +14,7 @@ import {
   CATALOGUE_SOURCES_PATH,
   SUPPLIER_STATUS_LABEL,
   SUPPLIERS_PATH,
+  supplierAdminPath,
 } from '@/lib/catalogue-model';
 
 export const metadata: Metadata = { title: 'Suppliers' };
@@ -21,7 +22,8 @@ export const metadata: Metadata = { title: 'Suppliers' };
 /**
  * EC-A-06 (EC-004, D-EC-06): supplier organisations, onboarded by staff. A supplier starts in
  * onboarding; listing it ("Verify and list") is the staff verification. Contact details are staff
- * data and never reach members. Supplier sign-in and their own area are Prompt 017.
+ * data and never reach members. EC-017: each supplier's page holds its members (who sign in at
+ * /supplier), the profile change waiting to publish and the supplier's own website.
  */
 export default async function SuppliersPage() {
   const me = await requireStaff();
@@ -35,8 +37,13 @@ export default async function SuppliersPage() {
       wrap: true,
       render: (s) => (
         <>
-          {s.name}
+          <Link href={supplierAdminPath(s.id)}>{s.name}</Link>
           {s.legal_name ? <span className={styles.help}> ({s.legal_name})</span> : null}
+          <span className={styles.help}>
+            {' '}
+            {s.member_count === 1 ? '1 member' : `${s.member_count} members`}
+            {s.profile_waiting ? ', profile change waiting' : ''}
+          </span>
         </>
       ),
     },

@@ -66,3 +66,14 @@ export async function recordEvent(
             ${e.reason ? e.reason.slice(0, 500) : null}, ${JSON.stringify(e.changes ?? {})}::jsonb)`);
   return row!.version;
 }
+
+/**
+ * EC-017 (D-EC-1707): whether the supplier aliased `su` can take "Ask the supplier" enquiries now:
+ * active, with at least one live member who has signed in (someone can answer).
+ */
+export function takesEnquiriesSql(su: string): SQL {
+  const s = sql.raw(su);
+  return sql`(${s}.status = 'active' AND EXISTS (
+                SELECT 1 FROM catalogue_supplier_members tm
+                 WHERE tm.supplier_id = ${s}.id AND tm.status = 'active'))`;
+}

@@ -59,9 +59,16 @@ export function proxy(request: NextRequest) {
   return response;
 }
 
-/** BF-140: paths that are `noindex, nofollow` in every environment (shared plans, the Studio). */
+/** BF-140: paths that are `noindex, nofollow` in every environment (shared plans, the Studio, EC-017's supplier area). */
 export function isNeverIndexed(pathname: string): boolean {
-  return pathname === '/studio/plan' || pathname.startsWith('/studio/plan/');
+  return (
+    pathname === '/studio/plan' ||
+    pathname.startsWith('/studio/plan/') ||
+    // EC-017: the supplier area and the member's enquiries are private pages.
+    pathname === '/supplier' ||
+    pathname.startsWith('/supplier/') ||
+    pathname.startsWith('/products/enquiries')
+  );
 }
 
 // Every page request, including router prefetches, must pass through the host rewrite:

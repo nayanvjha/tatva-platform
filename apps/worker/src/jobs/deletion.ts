@@ -361,6 +361,17 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
   await tx`DELETE FROM room_photo_sets WHERE user_id = ${userId}`;
   await tx`DELETE FROM ai_runs WHERE user_id = ${userId}`;
   await tx`DELETE FROM ai_usage WHERE user_id = ${userId}`;
+  // EC-017 (D-EC-1710): the person's "Ask the supplier" enquiries go whole (messages cascade). A
+  // supplier membership ends with its phone number cleared; replies they wrote for a supplier keep
+  // their text with no person named.
+  await tx`DELETE FROM catalogue_supplier_enquiries WHERE user_id = ${userId}`;
+  await tx`
+    UPDATE catalogue_supplier_members
+       SET status = 'removed', removed_at = coalesce(removed_at, now()), phone = NULL, user_id = NULL,
+           removed_reason = coalesce(removed_reason, 'Account deleted')
+     WHERE user_id = ${userId}`;
+  await tx`UPDATE catalogue_supplier_enquiry_messages SET sender_user_id = NULL WHERE sender_user_id = ${userId}`;
+  await tx`UPDATE catalogue_suppliers SET profile_draft_by = NULL WHERE profile_draft_by = ${userId}`;
 
   // Step 5: access and transient rows.
   await tx`DELETE FROM devices WHERE user_id = ${userId}`; // P11: no push reaches an erased person

@@ -177,6 +177,13 @@ const TRACK_C_STAFF_WRITES: Record<string, string> = {
   'POST /api/v1/admin/studio/catalogue/ingest/:id/cancel': 'catalogue.ingest_cancel',
   'POST /api/v1/admin/studio/catalogue/permissions/:id/remove-images':
     'catalogue.permission_images_remove',
+  // EC-017 (D-EC-1702, D-EC-1705): supplier members and profile changes; each action is read back
+  // in supplier-portal.e2e.test.ts.
+  'POST /api/v1/admin/studio/catalogue/suppliers/:id/members': 'supplier.member_add',
+  'POST /api/v1/admin/studio/catalogue/supplier-members/:id/remove': 'supplier.member_remove',
+  'POST /api/v1/admin/studio/catalogue/suppliers/:id/profile/publish': 'supplier.profile_publish',
+  'POST /api/v1/admin/studio/catalogue/suppliers/:id/profile/send-back':
+    'supplier.profile_send_back',
   // BF-131 (DS-058): rate cards; each action is read back in plan-estimates.e2e.test.ts.
   'POST /api/v1/admin/studio/rate-cards': 'rate_card.create',
   'POST /api/v1/admin/studio/rate-cards/:id/publish': 'rate_card.publish',

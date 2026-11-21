@@ -18,6 +18,7 @@ import {
   type CatalogueFacetValue,
   type CatalogueImage,
   type CatalogueItemPage,
+  type CatalogueSupplierPage,
   type CatalogueVariant,
   type FrontAccess,
   type RedesignMatchReason,
@@ -31,7 +32,7 @@ import { ApiError } from '../../common/errors/api-error';
 import { DB, STORAGE } from '../../infra/infra.module';
 import { publicImage } from '../discovery/images';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
-import { memberVisible, permissionCurrent } from './catalogue-rules';
+import { memberVisible, permissionCurrent, takesEnquiriesSql } from './catalogue-rules';
 import { DEMO_MAKER } from './catalogue-import.service';
 import { pgArray } from './sql-array';
 
@@ -352,11 +353,16 @@ export class CatalogueBrowseService {
     const supplier = row.supplier_id
       ? (
           (await this.db.execute(sql`
-          SELECT name, city, verified_at FROM catalogue_suppliers
-           WHERE id = ${row.supplier_id} AND status = 'active'`)) as unknown as {
+          SELECT su.slug, su.name, su.city, su.verified_at, su.public_url,
+                 ${takesEnquiriesSql('su')} AS takes_enquiries
+            FROM catalogue_suppliers su
+           WHERE su.id = ${row.supplier_id} AND su.status = 'active'`)) as unknown as {
+            slug: string;
             name: string;
             city: string | null;
             verified_at: string | Date | null;
+            public_url: string | null;
+            takes_enquiries: boolean;
           }[]
         )[0]
       : undefined;
@@ -397,11 +403,65 @@ export class CatalogueBrowseService {
             name: supplier.name,
             city: supplier.city,
             verified_on: supplier.verified_at ? day(supplier.verified_at) : null,
+            slug: supplier.slug,
+            public_url: supplier.public_url,
+            takes_enquiries: supplier.takes_enquiries,
           }
         : null,
       similar,
       related,
       price_display: 'not_shown',
+    };
+  }
+
+  /**
+   * EC-017 EC-P-07: the public page of an active supplier: the published profile, the brands and
+   * the first 48 listed products. No contact details, reviews, ratings or prices (D-EC-0406,
+   * D-EC-10, D-EC-0601). A supplier that is not active is 404, the same as one that does not exist.
+   */
+  async supplierPage(slug: string): Promise<CatalogueSupplierPage> {
+    await this.assertOn(false);
+    const [su] = (await this.db.execute(sql`
+      SELECT su.id, su.slug, su.name, su.city, su.verified_at, su.about, su.service_areas,
+             su.delivery_notes, su.public_url, ${takesEnquiriesSql('su')} AS takes_enquiries
+        FROM catalogue_suppliers su
+       WHERE su.slug = ${slug} AND su.status = 'active'`)) as unknown as {
+      id: string;
+      slug: string;
+      name: string;
+      city: string | null;
+      verified_at: string | Date | null;
+      about: string | null;
+      service_areas: string[];
+      delivery_notes: string | null;
+      public_url: string | null;
+      takes_enquiries: boolean;
+    }[];
+    if (!su) throw new ApiError('NOT_FOUND');
+    const where = sql`${this.visible()} AND p.supplier_id = ${su.id}`;
+    const rows = (await this.db.execute(sql`
+      SELECT p.id, p.name, p.category, p.styles, p.materials, p.colours, p.description,
+             p.supplier_id, m.name AS brand, m.slug AS brand_slug, count(*) OVER ()::int AS total
+        FROM catalogue_products p JOIN catalogue_makers m ON m.id = p.maker_id
+       WHERE ${where}
+       ORDER BY lower(p.name), p.id
+       LIMIT 48`)) as unknown as CardRow[];
+    const brands = (await this.db.execute(sql`
+      SELECT DISTINCT m.name FROM catalogue_products p JOIN catalogue_makers m ON m.id = p.maker_id
+       WHERE ${where} ORDER BY m.name LIMIT 50`)) as unknown as { name: string }[];
+    return {
+      slug: su.slug,
+      name: su.name,
+      city: su.city,
+      verified_on: su.verified_at ? day(su.verified_at) : null,
+      about: su.about,
+      service_areas: su.service_areas,
+      delivery_notes: su.delivery_notes,
+      public_url: su.public_url,
+      brands: brands.map((b) => b.name),
+      products: await this.cards(rows),
+      product_total: rows[0]?.total ?? 0,
+      takes_enquiries: su.takes_enquiries,
     };
   }
 

@@ -121,6 +121,8 @@ export const CATALOGUE_REVIEW_PATH = `${CATALOGUE_PATH}/review`;
 export const CATALOGUE_SOURCES_PATH = `${CATALOGUE_PATH}/sources`;
 export const CATALOGUE_BRANDS_PATH = `${CATALOGUE_PATH}/brands`;
 export const SUPPLIERS_PATH = '/suppliers';
+/** EC-017: one supplier's members and profile change (EC-A-06). */
+export const supplierAdminPath = (id: string) => `${SUPPLIERS_PATH}/${encodeURIComponent(id)}`;
 export const productPath = (id: string) => `${CATALOGUE_PATH}/products/${encodeURIComponent(id)}`;
 
 export const REVIEW_LABEL: Record<CatalogueReviewState, string> = {

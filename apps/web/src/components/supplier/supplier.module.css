@@ -1,0 +1,123 @@
+/* EC-017 supplier area and enquiries: the public shell's tokens only (no new colours). */
+.page {
+  max-width: 64rem;
+  margin: 0 auto;
+  padding: var(--tv-space-32) var(--tv-space-16) var(--tv-space-48);
+  display: grid;
+  gap: var(--tv-space-24);
+}
+.header {
+  display: grid;
+  gap: var(--tv-space-8);
+  max-width: 44rem;
+}
+.lede,
+.help,
+.meta {
+  color: var(--tv-text-secondary);
+}
+.help,
+.meta {
+  font-size: var(--tv-type-small-size);
+  line-height: var(--tv-type-small-line);
+}
+.nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tv-space-8) var(--tv-space-16);
+  padding-bottom: var(--tv-space-12);
+  border-bottom: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+}
+.nav a {
+  min-height: var(--tv-target-min);
+  display: inline-flex;
+  align-items: center;
+  color: inherit;
+}
+.nav a[aria-current='page'] {
+  font-weight: 600;
+}
+.section {
+  display: grid;
+  gap: var(--tv-space-12);
+}
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--tv-space-8);
+}
+.row {
+  display: grid;
+  gap: var(--tv-space-4);
+  padding: var(--tv-space-16);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  border-radius: var(--tv-radius-tile);
+  background: var(--tv-surface-card);
+  overflow-wrap: anywhere;
+}
+.rowLink {
+  color: inherit;
+  text-decoration: none;
+}
+.rowTop {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--tv-space-8);
+}
+.badge {
+  font-size: var(--tv-type-small-size);
+  font-weight: 600;
+}
+.form {
+  display: grid;
+  gap: var(--tv-space-16);
+  max-width: 40rem;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tv-space-12);
+  align-items: center;
+}
+.thread {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--tv-space-12);
+}
+.message {
+  display: grid;
+  gap: var(--tv-space-4);
+  max-width: 36rem;
+  padding: var(--tv-space-12) var(--tv-space-16);
+  border-radius: var(--tv-radius-tile);
+  background: var(--tv-surface-card);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.mine {
+  justify-self: end;
+}
+.ask {
+  display: grid;
+  gap: var(--tv-space-12);
+  padding: var(--tv-space-16);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  border-radius: var(--tv-radius-tile);
+}
+.facts {
+  display: grid;
+  gap: var(--tv-space-12);
+  margin: 0;
+}
+.facts dt {
+  font-weight: 600;
+}
+.facts dd {
+  margin: 0;
+}

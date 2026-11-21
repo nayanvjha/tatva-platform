@@ -381,6 +381,10 @@ describe('product page (EC-P-04, EC-P-05)', () => {
       name: 'TEST FIXTURE supplier',
       city: 'gurugram',
       verified_on: '2026-11-02',
+      // EC-017: no member to answer yet and no supplier page address on file.
+      slug: 'test-browse-supplier',
+      public_url: null,
+      takes_enquiries: false,
     });
     const text = JSON.stringify(res.body);
     for (const secret of ['+919000000001', 'test-contact@tatva.test', 'TEST Contact'])

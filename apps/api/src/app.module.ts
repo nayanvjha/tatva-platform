@@ -20,6 +20,7 @@ import { StudioModule } from './modules/studio/studio.module';
 import { CommunityModule } from './modules/community/community.module';
 import { LibraryModule } from './modules/library/library.module';
 import { CatalogueModule } from './modules/catalogue/catalogue.module';
+import { SupplierModule } from './modules/supplier/supplier.module';
 import { CanvasModule } from './modules/canvas/canvas.module';
 import { DesignModule } from './modules/design/design.module';
 import { ProToolsModule } from './modules/pro-tools/pro-tools.module';
@@ -85,6 +86,7 @@ export const FEATURE_MODULES: Type[] = [
   LibraryModule,
   ProjectRecordModule,
   CatalogueModule,
+  SupplierModule,
   PlanEstimatesModule,
 ];
 

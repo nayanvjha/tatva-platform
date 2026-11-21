@@ -67,8 +67,8 @@ describe('admin RBAC matrix (P14.7-1)', () => {
     // plus the read-only Feature status of EC-003, plus the 10 staff catalogue and finish routes of
     // BF-092 (DS-032, DS-033), plus the 5 rate card routes of BF-131 (DS-058), plus the 21
     // catalogue supply and review routes of EC-004, plus the 9 ingestion and rights routes of
-    // EC-005.
-    expect(staffRoutes().length).toBe(133);
+    // EC-005, plus the 6 supplier member and profile routes of EC-017.
+    expect(staffRoutes().length).toBe(139);
   });
 
   it('answers 401 with no session, and 401 for a member app session, on every staff route', async () => {
@@ -165,7 +165,10 @@ describe('ADMIN-020 prohibited capabilities', () => {
     const editing = staffRoutes().filter(
       (r) =>
         r.method !== 'GET' &&
-        /portfolio-projects|\/profile|\/boards|\/ideas(?!-exclusion)|\/messages/.test(r.path),
+        /portfolio-projects|\/profile|\/boards|\/ideas(?!-exclusion)|\/messages/.test(r.path) &&
+        // EC-017 (D-EC-1705): staff publish or send back a change a supplier organisation proposed
+        // to its own listing; publishing copies the supplier's words unchanged, so staff never edit it.
+        !/\/catalogue\/suppliers\/:id\/profile\/(publish|send-back)$/.test(r.path),
     );
     expect(editing.map((r) => `${r.method} ${r.path}`)).toEqual([]);
   });

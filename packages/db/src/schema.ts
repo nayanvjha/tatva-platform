@@ -1745,6 +1745,12 @@ export const M32_REDESIGN_PRODUCT_TABLES = [
 ] as const;
 /** EC-011a (0063): PNG downloads of a redesign version with the "Made with AI" mark; declared at the end. */
 export const M33_REDESIGN_EXPORT_TABLES = ['redesign_exports'] as const;
+/** EC-017 (0064): supplier members and "Ask the supplier" enquiries; declared at the end. */
+export const M34_SUPPLIER_PORTAL_TABLES = [
+  'catalogue_supplier_members',
+  'catalogue_supplier_enquiries',
+  'catalogue_supplier_enquiry_messages',
+] as const;
 /** EC-012 stage 1 = DS-037 (0052): a plan room opened in the room designer. */
 export const M28_PLAN_ROOM_LINK_TABLES = ['plan_room_links'] as const;
 /** 0056 rate cards and vendor quote links (BF-131 / DS-058); declared at the end. */
@@ -1799,6 +1805,7 @@ export const ALL_TABLES = [
   ...M31_CATALOGUE_INGEST_TABLES,
   ...M32_REDESIGN_PRODUCT_TABLES,
   ...M33_REDESIGN_EXPORT_TABLES,
+  ...M34_SUPPLIER_PORTAL_TABLES,
 ] as const;
 
 // ---------------------------------------------------------------------------------------------
@@ -2851,6 +2858,20 @@ export const catalogueSuppliers = pgTable('catalogue_suppliers', {
   createdByStaff: uuid('created_by_staff').references(() => staff.id, { onDelete: 'set null' }),
   createdAt: tstz('created_at').notNull().defaultNow(),
   updatedAt: tstz('updated_at').notNull().defaultNow(),
+  // EC-017 (0064): the public profile, a proposed change waiting for staff, the supplier's own page.
+  about: text('about'),
+  serviceAreas: text('service_areas').array().notNull().default([]),
+  deliveryNotes: text('delivery_notes'),
+  publicUrl: text('public_url'),
+  publicUrlSetAt: tstz('public_url_set_at'),
+  publicUrlSetByStaff: uuid('public_url_set_by_staff').references(() => staff.id, {
+    onDelete: 'set null',
+  }),
+  profileDraft: jsonb('profile_draft'),
+  profileDraftAt: tstz('profile_draft_at'),
+  profileDraftBy: uuid('profile_draft_by').references(() => users.id, { onDelete: 'set null' }),
+  profileNote: text('profile_note'),
+  profilePublishedAt: tstz('profile_published_at'),
 });
 
 /** Where a product record comes from (D-EC-05). */
@@ -2983,6 +3004,10 @@ export const catalogueIngestJobs = pgTable('catalogue_ingest_jobs', {
   createdByStaff: uuid('created_by_staff').references(() => staff.id, { onDelete: 'set null' }),
   reason: text('reason').notNull(),
   createdAt: tstz('created_at').notNull().defaultNow(),
+  // EC-017 (0064): a sheet a supplier member uploaded (D-EC-1704).
+  createdByMember: uuid('created_by_member').references(() => catalogueSupplierMembers.id, {
+    onDelete: 'set null',
+  }),
   startedAt: tstz('started_at'),
   finishedAt: tstz('finished_at'),
   updatedAt: tstz('updated_at').notNull().defaultNow(),
@@ -3369,4 +3394,61 @@ export const redesignExports = pgTable('redesign_exports', {
   failureReason: text('failure_reason'),
   createdAt: tstz('created_at').notNull().defaultNow(),
   updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
+// ---------------------------------------------------------------------------------------------
+// EC-017 (0064) supplier portal
+// ---------------------------------------------------------------------------------------------
+
+/** A person of a supplier organisation, added by staff by phone number (D-EC-1702). */
+export const catalogueSupplierMembers = pgTable('catalogue_supplier_members', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  supplierId: uuid('supplier_id')
+    .notNull()
+    .references(() => catalogueSuppliers.id, { onDelete: 'restrict' }),
+  phone: text('phone'),
+  userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
+  role: text('role').notNull().default('member'),
+  status: text('status').notNull().default('invited'),
+  addedByStaff: uuid('added_by_staff').references(() => staff.id, { onDelete: 'set null' }),
+  linkedAt: tstz('linked_at'),
+  removedAt: tstz('removed_at'),
+  removedByStaff: uuid('removed_by_staff').references(() => staff.id, { onDelete: 'set null' }),
+  removedReason: text('removed_reason'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
+/** "Ask the supplier": a member's question about a product, with their consent (D-EC-1707). */
+export const catalogueSupplierEnquiries = pgTable('catalogue_supplier_enquiries', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  supplierId: uuid('supplier_id')
+    .notNull()
+    .references(() => catalogueSuppliers.id, { onDelete: 'restrict' }),
+  productId: uuid('product_id').references(() => catalogueProducts.id, { onDelete: 'set null' }),
+  productNameSnapshot: text('product_name_snapshot').notNull(),
+  userId: uuid('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  status: text('status').notNull().default('open'),
+  consentAt: tstz('consent_at').notNull(),
+  consentVersion: text('consent_version').notNull(),
+  memberLastReadAt: tstz('member_last_read_at'),
+  supplierLastReadAt: tstz('supplier_last_read_at'),
+  lastMessageAt: tstz('last_message_at').notNull().defaultNow(),
+  closedAt: tstz('closed_at'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
+export const catalogueSupplierEnquiryMessages = pgTable('catalogue_supplier_enquiry_messages', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  enquiryId: uuid('enquiry_id')
+    .notNull()
+    .references(() => catalogueSupplierEnquiries.id, { onDelete: 'cascade' }),
+  sender: text('sender').notNull(),
+  senderUserId: uuid('sender_user_id').references(() => users.id, { onDelete: 'set null' }),
+  body: text('body').notNull(),
+  clientMsgId: uuid('client_msg_id').notNull(),
+  createdAt: tstz('created_at').notNull().defaultNow(),
 });

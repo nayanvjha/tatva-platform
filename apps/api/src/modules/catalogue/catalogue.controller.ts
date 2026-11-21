@@ -9,6 +9,7 @@ import {
   type CatalogueFinishList,
   type CatalogueProductDetail,
   type CatalogueProductList,
+  type CatalogueSupplierPage,
 } from '@tatva/contracts';
 import { Access, WebSession } from '../../common/access/access.decorator';
 import { ApiError } from '../../common/errors/api-error';
@@ -28,6 +29,14 @@ const L_CATALOGUE: RateLimitPolicy = {
 };
 
 const productId = new ParseUUIDPipe({ exceptionFactory: () => new ApiError('NOT_FOUND') });
+/** A supplier's short name; anything else is 404 without a query. */
+const supplierSlug = {
+  transform(v: unknown): string {
+    if (typeof v !== 'string' || !/^[a-z0-9][a-z0-9-]{1,59}$/.test(v))
+      throw new ApiError('NOT_FOUND');
+    return v;
+  },
+};
 
 /**
  * The catalogue as the Plan Studio reads it (DS-032, DS-033; BF-092), and the homeowner product pages (EC-006). Sign-in is optional
@@ -93,5 +102,13 @@ export class CatalogueController {
   @RateLimit(L_CATALOGUE)
   item(@Param('id', productId) id: string): Promise<CatalogueItemPage> {
     return this.browseService.item(id);
+  }
+
+  /** EC-017 EC-P-07: an active supplier's public page; no contact details, reviews or prices. */
+  @Get('suppliers/:slug')
+  @Access({ realm: 'app', auth: 'optional' })
+  @RateLimit(L_CATALOGUE)
+  supplier(@Param('slug', supplierSlug) slug: string): Promise<CatalogueSupplierPage> {
+    return this.browseService.supplierPage(slug);
   }
 }

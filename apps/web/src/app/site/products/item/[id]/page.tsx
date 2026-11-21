@@ -19,6 +19,9 @@ import {
 import { ProductsOff } from '@/components/products/ProductsOff';
 import { RememberViewed } from '@/components/products/RecentlyViewed';
 import styles from '@/components/products/products.module.css';
+import { AskSupplier } from '@/components/supplier/AskSupplier';
+import { ASK_COPY } from '@/components/supplier/copy';
+import { supplierPagePath } from '@/components/supplier/paths';
 import { DataStateLabel } from '@/components/ui/DataStateLabel';
 import { PROVENANCE_LABEL } from '@/lib/catalogue-model';
 import { productsOn, readItem } from '@/lib/web-products';
@@ -55,8 +58,10 @@ function sizeOf(v: CatalogueItemPage['variants'][number]) {
 /**
  * EC-P-04 and EC-P-05 web product page (EC-006): gallery with credits, each size with where it
  * came from, availability by city with its date and source, the supplier's public details, and
- * the Similar and Goes well with rails. No price (D-EC-0601), no cart (D-EC-12), and no
- * "Ask the supplier" or "Visit supplier's page" until supplier accounts and permitted links exist.
+ * the Similar and Goes well with rails. No price (D-EC-0601), no cart (D-EC-12). EC-017 adds the
+ * supplier's page on Tatva, "Ask the supplier" when the supplier can take questions (D-EC-1707), and
+ * "Visit supplier's page" only when staff recorded the address from the written permission
+ * (D-EC-1706).
  */
 export default async function ProductPage({ params }: { params: Promise<{ id: string }> }) {
   const on = await productsOn();
@@ -166,12 +171,24 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
               <dd>
                 {p.supplier ? (
                   <>
-                    {p.supplier.name}
+                    <Link href={supplierPagePath(p.supplier.slug)}>{p.supplier.name}</Link>
                     {p.supplier.city ? `, ${cityName(p.supplier.city)}` : ''}.{' '}
                     {p.supplier.verified_on ? (
                       <span className={styles.meta}>
                         {C.supplierVerified(shortDay(p.supplier.verified_on))}
                       </span>
+                    ) : null}
+                    {p.supplier.public_url ? (
+                      <>
+                        {' '}
+                        <a
+                          href={p.supplier.public_url}
+                          rel="noopener noreferrer nofollow"
+                          target="_blank"
+                        >
+                          {ASK_COPY.visit}
+                        </a>
+                      </>
                     ) : null}
                   </>
                 ) : (
@@ -180,6 +197,9 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
               </dd>
             </div>
           </dl>
+          {p.supplier?.takes_enquiries ? (
+            <AskSupplier productId={c.id} supplierName={p.supplier.name} />
+          ) : null}
         </section>
       </div>
       <section aria-labelledby="similar" className={styles.section}>

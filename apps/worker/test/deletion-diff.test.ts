@@ -343,6 +343,25 @@ async function seedEverything(): Promise<void> {
             VALUES (${version!.id}, ${project!.id}, ${erased}, 'ready', 'ready', ${png!.id})`;
   await sql`INSERT INTO ai_usage (user_id, capability, period_start) VALUES (${erased}, 'design_brief', current_date)`;
 
+  // EC-017 (0064): their supplier membership ends with the phone cleared, their enquiries go (the
+  // messages cascade), a reply they wrote for the supplier keeps its text with no person named, and
+  // a profile change they proposed no longer names them.
+  const [sup] = await sql<{ id: string }[]>`
+    INSERT INTO catalogue_suppliers (slug, name, profile_draft, profile_draft_at, profile_draft_by)
+    VALUES ('diff-supplier', 'Diff Supplier', '{}'::jsonb, now(), ${erased}) RETURNING id`;
+  await sql`INSERT INTO catalogue_supplier_members (supplier_id, phone, user_id, status, linked_at)
+            VALUES (${sup!.id}, '+919800000041', ${erased}, 'active', now())`;
+  const [enq] = await sql<{ id: string }[]>`
+    INSERT INTO catalogue_supplier_enquiries (supplier_id, product_name_snapshot, user_id, consent_at, consent_version)
+    VALUES (${sup!.id}, 'Diff bed', ${erased}, now(), 'ec017-1') RETURNING id`;
+  await sql`INSERT INTO catalogue_supplier_enquiry_messages (enquiry_id, sender, sender_user_id, body, client_msg_id)
+            VALUES (${enq!.id}, 'member', ${erased}, 'Asha asks about teak', ${randomUUID()})`;
+  const [otherEnq] = await sql<{ id: string }[]>`
+    INSERT INTO catalogue_supplier_enquiries (supplier_id, product_name_snapshot, user_id, consent_at, consent_version)
+    VALUES (${sup!.id}, 'Diff bed', ${other}, now(), 'ec017-1') RETURNING id`;
+  await sql`INSERT INTO catalogue_supplier_enquiry_messages (enquiry_id, sender, sender_user_id, body, client_msg_id)
+            VALUES (${otherEnq!.id}, 'supplier', ${erased}, 'Yes, in teak', ${randomUUID()})`;
+
   await sql`INSERT INTO leads (kind, name, phone, email, message, consent_notice_id, converted_user_id)
             VALUES ('homeowner_interest', 'Asha Rao', '+919800000031', 'asha@example.test',
                     'Kitchen in Sector 56', ${notice!.id}, ${erased})`;

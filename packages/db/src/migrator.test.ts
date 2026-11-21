@@ -108,6 +108,7 @@ describe('migrations', () => {
       '0061',
       '0062',
       '0063',
+      '0064',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
@@ -4377,5 +4378,106 @@ describe('0063 redesign exports (EC-011a, D-EC-11A01)', () => {
     expect(
       await temp.sql`SELECT 1 FROM redesign_exports WHERE project_id = ${project}`,
     ).toHaveLength(0);
+  });
+});
+
+describe('0064 supplier portal (EC-017, D-EC-1702 to D-EC-1707)', () => {
+  const supplier = async (slug: string) => {
+    const [row] = await temp.sql<{ id: string }[]>`
+      INSERT INTO catalogue_suppliers (slug, name) VALUES (${slug}, 'Fixture Supplier') RETURNING id`;
+    return row!.id;
+  };
+  const user = async (phone: string) => {
+    const [row] = await temp.sql<{ id: string }[]>`
+      INSERT INTO users (phone) VALUES (${phone}) RETURNING id`;
+    return row!.id;
+  };
+
+  it('keeps one live membership per phone number and account', async () => {
+    const a = await supplier('ec017-sup-a');
+    const b = await supplier('ec017-sup-b');
+    const [m] = await temp.sql<{ id: string; status: string; role: string }[]>`
+      INSERT INTO catalogue_supplier_members (supplier_id, phone) VALUES (${a}, '+919000017001')
+      RETURNING id, status, role`;
+    expect(m).toMatchObject({ status: 'invited', role: 'member' });
+    await expect(
+      temp.sql`INSERT INTO catalogue_supplier_members (supplier_id, phone) VALUES (${b}, '+919000017001')`,
+    ).rejects.toThrow(/catalogue_supplier_members_phone_uq/);
+    await expect(
+      temp.sql`UPDATE catalogue_supplier_members SET status = 'active' WHERE id = ${m!.id}`,
+    ).rejects.toThrow(/catalogue_supplier_members_active_ck/);
+    await expect(
+      temp.sql`UPDATE catalogue_supplier_members SET status = 'removed' WHERE id = ${m!.id}`,
+    ).rejects.toThrow(/catalogue_supplier_members_removed_ck/);
+    await expect(
+      temp.sql`INSERT INTO catalogue_supplier_members (supplier_id, phone) VALUES (${a}, '9000017002')`,
+    ).rejects.toThrow(/catalogue_supplier_members_phone_ck/);
+    await temp.sql`
+      UPDATE catalogue_supplier_members SET status = 'removed', removed_at = now(), phone = NULL
+       WHERE id = ${m!.id}`;
+    // A removed membership frees the number.
+    await temp.sql`INSERT INTO catalogue_supplier_members (supplier_id, phone) VALUES (${b}, '+919000017001')`;
+    const u = await user('+919000017003');
+    await temp.sql`
+      INSERT INTO catalogue_supplier_members (supplier_id, phone, user_id, status, linked_at)
+      VALUES (${a}, '+919000017003', ${u}, 'active', now())`;
+    await expect(
+      temp.sql`INSERT INTO catalogue_supplier_members (supplier_id, phone, user_id, status, linked_at)
+               VALUES (${b}, '+919000017004', ${u}, 'active', now())`,
+    ).rejects.toThrow(/catalogue_supplier_members_user_uq/);
+  });
+
+  it('checks the profile, the proposed change and the supplier page address', async () => {
+    const s = await supplier('ec017-sup-c');
+    await expect(
+      temp.sql`UPDATE catalogue_suppliers SET public_url = 'https://example.test/' WHERE id = ${s}`,
+    ).rejects.toThrow(/catalogue_suppliers_url_set_ck/);
+    for (const bad of [
+      'http://example.test/',
+      'https://www.instagram.com/x',
+      'javascript:alert(1)',
+    ])
+      await expect(
+        temp.sql`UPDATE catalogue_suppliers SET public_url = ${bad}, public_url_set_at = now() WHERE id = ${s}`,
+      ).rejects.toThrow(/catalogue_suppliers_url_ck/);
+    await temp.sql`
+      UPDATE catalogue_suppliers SET public_url = 'https://example.test/about', public_url_set_at = now()
+       WHERE id = ${s}`;
+    await expect(
+      temp.sql`UPDATE catalogue_suppliers SET profile_draft = '{}'::jsonb WHERE id = ${s}`,
+    ).rejects.toThrow(/catalogue_suppliers_draft_ck/);
+    await expect(
+      temp.sql`UPDATE catalogue_suppliers SET service_areas = ${temp.sql.array(
+        Array.from({ length: 21 }, (_, i) => `city-${i}`),
+      )} WHERE id = ${s}`,
+    ).rejects.toThrow(/catalogue_suppliers_areas_ck/);
+  });
+
+  it('keeps one open enquiry per member, supplier and product; messages are idempotent', async () => {
+    const s = await supplier('ec017-sup-d');
+    const u = await user('+919000017010');
+    const ask = () => temp.sql<{ id: string }[]>`
+      INSERT INTO catalogue_supplier_enquiries (supplier_id, product_name_snapshot, user_id, consent_at,
+                                                consent_version)
+      VALUES (${s}, 'Fixture bed', ${u}, now(), 'ec017-1') RETURNING id`;
+    const [e] = await ask();
+    await expect(ask()).rejects.toThrow(/catalogue_supplier_enquiries_open_uq/);
+    await expect(
+      temp.sql`UPDATE catalogue_supplier_enquiries SET status = 'closed' WHERE id = ${e!.id}`,
+    ).rejects.toThrow(/catalogue_supplier_enquiries_closed_ck/);
+    const client = crypto.randomUUID();
+    await temp.sql`
+      INSERT INTO catalogue_supplier_enquiry_messages (enquiry_id, sender, sender_user_id, body, client_msg_id)
+      VALUES (${e!.id}, 'member', ${u}, 'Is it made in teak?', ${client})`;
+    await expect(
+      temp.sql`INSERT INTO catalogue_supplier_enquiry_messages (enquiry_id, sender, body, client_msg_id)
+               VALUES (${e!.id}, 'member', 'Again', ${client})`,
+    ).rejects.toThrow(/catalogue_supplier_enquiry_messages_client_uq/);
+    await expect(
+      temp.sql`INSERT INTO catalogue_supplier_enquiry_messages (enquiry_id, sender, body, client_msg_id)
+               VALUES (${e!.id}, 'staff', 'Hello', ${crypto.randomUUID()})`,
+    ).rejects.toThrow(/catalogue_supplier_enquiry_messages_sender_ck/);
+    await temp.sql`UPDATE catalogue_supplier_enquiries SET status = 'closed', closed_at = now() WHERE id = ${e!.id}`;
+    await ask();
   });
 });

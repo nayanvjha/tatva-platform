@@ -1343,3 +1343,25 @@ at merge. No existing response shape changes (D-FO-06).
   a published rate card exists (D-EC-1605).
 - `plan-estimate.ts`: doc comment only; uncovered lines read "No rate yet. Ask for quotes."
   (`@tatva/design` `BAND_COPY.not_covered`, D-EC-1602).
+
+## 0.113.0 (21 November 2026, EC-017 supplier marketplace, first stage; TATVA-DOCS/36 Prompt 017)
+
+- New `supplier-portal.ts`: the supplier area (`SupplierMe`, `SupplierHome` with counts from stored
+  records and `usage_counts: 'not_counted_yet'`, `SupplierProfile` with the published profile and the
+  change waiting for staff, `ProposeSupplierProfile`, `SupplierProductList`, `SupplierSourceList`,
+  `SupplierTeam`, `StartSupplierImport` with `rights_confirmed` and `SUPPLIER_RIGHTS_STATEMENT`);
+  enquiries (`AskSupplier` with `consent` and `SUPPLIER_ENQUIRY_CONSENT_VERSION`,
+  `SupplierEnquirySummary`, `SupplierEnquiryList`, `SupplierEnquiryThread`, `ReplySupplierEnquiry`);
+  the public page `CatalogueSupplierPage`; staff `AdminSupplierMember`, `AddSupplierMember`,
+  `RemoveSupplierMember`, `AdminSupplierProfile`, `SendBackSupplierProfile`. No review, rating or
+  price field anywhere (D-EC-10, D-EC-0601).
+- Routes: `/supplier/*` (16, member realm, web session; D-EC-14 web only),
+  `POST /catalogue/items/{id}/enquiries`, `GET /me/supplier-enquiries`, `GET` and
+  `POST .../{id}/replies`, `GET /catalogue/suppliers/{slug}`, and six staff routes under
+  `/admin/studio/catalogue` (members, profile publish and send back).
+- `CatalogueItemSupplier` gains `slug`, `public_url` and `takes_enquiries` (shape change; no phone
+  screen reads it yet). `AdminCatalogueSupplier` gains `member_count`, `profile_waiting`,
+  `public_url`; `UpdateCatalogueSupplier` gains `public_url` (https, never a social site).
+- Errors `SUPPLIER_NOT_MEMBER` (403), `SUPPLIER_MEMBER_TAKEN`, `SUPPLIER_ENQUIRY_CLOSED`,
+  `SUPPLIER_NOT_ENQUIRABLE` (409).
+- `feature-flags.ts`: `supplier_onboarding` is built, requires `catalogue` and `web_sign_in`.

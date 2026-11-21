@@ -15,7 +15,8 @@ import { CatalogueService } from './catalogue.service';
  * The product catalogue (DS-032 schema, staff import and reads; DS-033 finishes; BF-092). The
  * plans module reads `CatalogueService.verifiedVariants` to check a saved plan's maker sizes
  * (DS-035 task 6); the AI module reads `CatalogueBrowseService` to match products to a room
- * redesign (EC-010). No other module queries the catalogue tables.
+ * redesign (EC-010); the supplier module (EC-017) reads `CatalogueIngestService` for supplier uploads
+ * and keeps its own member, profile and enquiry tables.
  */
 @Module({
   controllers: [
@@ -33,6 +34,6 @@ import { CatalogueService } from './catalogue.service';
     CatalogueIngestService,
     CatalogueBrowseService,
   ],
-  exports: [CatalogueService, CatalogueBrowseService],
+  exports: [CatalogueService, CatalogueBrowseService, CatalogueIngestService],
 })
 export class CatalogueModule {}

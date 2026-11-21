@@ -373,7 +373,16 @@ export type CatalogueCategoryList = z.infer<typeof CatalogueCategoryList>;
 
 /** The supplier as members see it: public columns only (never contact details, D-EC-0406). */
 export const CatalogueItemSupplier = z
-  .object({ name: z.string(), city: slug.nullable(), verified_on: z.iso.date().nullable() })
+  .object({
+    name: z.string(),
+    city: slug.nullable(),
+    verified_on: z.iso.date().nullable(),
+    // EC-017 (0.113.0): the supplier's page on Tatva, their own page (only with permission,
+    // D-EC-1706) and whether "Ask the supplier" is offered (an active member can answer, D-EC-1707).
+    slug,
+    public_url: z.string().nullable(),
+    takes_enquiries: z.boolean(),
+  })
   .strict();
 export type CatalogueItemSupplier = z.infer<typeof CatalogueItemSupplier>;
 
