@@ -1,0 +1,171 @@
+/* SI-002: the read-only Spatial Intelligence index panel. Tatva's palette: ivory, charcoal,
+   bronze; editorial and spacious. */
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px;
+  background: var(--color-bg-elevated, #fbf8f3);
+  border: 1px solid var(--color-border, #e6ddcf);
+  border-radius: 12px;
+  color: var(--color-text, #2b2722);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.overall {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+}
+
+.score {
+  font-size: 40px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--color-accent, #9a6a3a);
+}
+
+.outOf {
+  font-size: 16px;
+  color: var(--color-text-muted, #7a7066);
+}
+
+.band {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.caveat {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: var(--color-text-muted, #7a7066);
+}
+
+.pillars {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.pillar {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.pillarTop {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.pillarName {
+  font-weight: 500;
+}
+
+.pillarValue {
+  font-variant-numeric: tabular-nums;
+  color: var(--color-accent, #9a6a3a);
+  font-weight: 600;
+}
+
+.bar {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--color-border, #e6ddcf);
+  overflow: hidden;
+}
+
+.barFill {
+  height: 100%;
+  background: var(--color-accent, #9a6a3a);
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.chip {
+  font-size: 12px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--color-bg-subtle, #f1eadf);
+  color: var(--color-text-muted, #7a7066);
+}
+
+.chip[data-method='estimated'] {
+  color: #8a5a2a;
+}
+
+.review {
+  font-size: 12px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #fbeaea;
+  color: #9a3a3a;
+}
+
+.reason {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: var(--color-text-muted, #5f574e);
+}
+
+.pending {
+  border-top: 1px solid var(--color-border, #e6ddcf);
+  padding-top: 12px;
+}
+
+.pendingHead {
+  margin: 0 0 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text-muted, #7a7066);
+}
+
+.pending ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.pendingItem {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+  color: var(--color-text-muted, #7a7066);
+}
+
+.pendingReason {
+  text-align: right;
+  flex: 1;
+  opacity: 0.8;
+}
+
+.notes {
+  list-style: disc;
+  margin: 0;
+  padding-left: 18px;
+  font-size: 12px;
+  color: var(--color-text-muted, #7a7066);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}

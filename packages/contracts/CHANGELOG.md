@@ -2,6 +2,16 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## 0.116.0 (23 November 2026, SI-002 Spatial Intelligence index)
+
+- `spatial-index.ts` (additive): `SpatialIndex` `spatial-index-1`, the ten `SpatialPillarKey`
+  dimensions, `SpatialMethod`, `SpatialConfidence`, `SpatialBand` and thresholds, `SpatialPillar`,
+  `SpatialRoomRollup`, `SpatialFloorRollup`, `SpatialWeightsSetting` (settings `spatial.weights`),
+  default weights and labels. The index is read-only and uncalibrated: `uncalibrated` is always
+  true and `assessmentWordingAllowed` always false until SI-008 architect calibration.
+- `feature-flags.ts`: `spatial_index` flag added (not built, off everywhere).
+- No change to any existing shape.
+
 ## 0.1.0 (1 October 2026, P1 Foundation)
 
 - Error envelope and the complete ErrorCode catalogue (08 §1.8, §1.9).

@@ -17,8 +17,11 @@ import {
   type PlanStatusStep,
   type PlanRole,
   type SavePlan,
+  type SpatialIndex,
+  SPATIAL_DEFAULT_WEIGHTS,
 } from '@tatva/contracts';
 import {
+  assembleSpatialIndex,
   boqCsv,
   buildValidationReport,
   catalogueVariantRefs,
@@ -41,6 +44,7 @@ import { DB } from '../../infra/infra.module';
 import type { Runner } from '../conversations/conversation-views';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
+import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { planEngineDefault } from './plan-engine-default';
 import { insertVersionRow, preparePlan, readStoredPlan } from './plan-store';
 import { HomeProjectsService } from '../home-projects/home-projects.service';
@@ -91,6 +95,7 @@ export class PlansService {
     @Inject(ENV) private readonly env: Env,
     private readonly projects: HomeProjectsService,
     private readonly catalogue: CatalogueService,
+    private readonly flags: FeatureFlagsService,
   ) {}
 
   private get db() {
@@ -281,6 +286,37 @@ export class PlansService {
   ): Promise<{ csv: string; filename: string }> {
     const { boq, filename } = await this.boq(actor, id, query);
     return { csv: boqCsv(boq), filename };
+  }
+
+  /**
+   * SI-002: the read-only Spatial Intelligence index for a plan, behind `features.spatial_index`
+   * (404 when off). Everything is derived here from the stored scene; nothing a client sent is used,
+   * and nothing is stored. The index is uncalibrated and never presented as a professional
+   * assessment (the assembler sets `assessmentWordingAllowed` false). The city comes from the plan's
+   * home project requirements (for the solar estimate); the pillar weights come from settings
+   * (`spatial.weights`, D-SI-04), defaulting to the Report 4 weights.
+   */
+  async spatialIndex(actor: UserActor, id: string): Promise<SpatialIndex> {
+    await this.flags.assertOn('spatial_index', () => new ApiError('NOT_FOUND'));
+    const { plan } = await this.access(this.db, actor.userId, id, 'read');
+    const rows = (await this.db.execute(sql`
+      SELECT v.scene, hp.requirements ->> 'city' AS city
+        FROM home_plans p
+        JOIN home_plan_versions v ON v.plan_id = p.id AND v.version = p.current_version
+        LEFT JOIN home_projects hp ON hp.id = p.project_id
+       WHERE p.id = ${plan.id} AND p.deleted_at IS NULL`)) as unknown as {
+      scene: unknown;
+      city: string | null;
+    }[];
+    const row = rows[0];
+    if (!row) throw new ApiError('NOT_FOUND');
+    const scene = PlansService.readStored(plan.id, row.scene);
+    const stored = await this.settings.getOptional(
+      SETTING.spatialWeights.key,
+      SETTING.spatialWeights.schema,
+    );
+    const weights = { ...SPATIAL_DEFAULT_WEIGHTS, ...(stored?.weights ?? {}) };
+    return assembleSpatialIndex(scene, { city: row.city, weights });
   }
 
   /** `<safe-title>-v<version>-boq.csv`: only A-Z, a-z, 0-9, `-` and `_` from the title, at most

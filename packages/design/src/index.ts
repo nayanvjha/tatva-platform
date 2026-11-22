@@ -39,3 +39,5 @@ export * from './benchmark/index';
 export * from './plan';
 // SI-001: deterministic solar module (sun position and per-room sun estimate).
 export * from './solar';
+// SI-002: the surfaced, explainable Spatial Intelligence index assembler.
+export * from './spatial';

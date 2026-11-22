@@ -36,6 +36,7 @@ import {
   type PlanList,
   PlanListQuery,
   type PlanStatus,
+  type SpatialIndex,
 } from '@tatva/contracts';
 import type { Response } from 'express';
 import { Access, WebSession } from '../../common/access/access.decorator';
@@ -197,6 +198,19 @@ export class PlansController {
     @Query(new ZodPipe(PlanBoqQuery)) query: PlanBoqQuery,
   ): Promise<PlanBoq> {
     return (await this.plans.boq(actor, id, query)).boq;
+  }
+
+  /**
+   * SI-002: the read-only Spatial Intelligence index of the current version, behind
+   * `features.spatial_index` (404 when off). Uncalibrated and never a professional assessment.
+   */
+  @Get(':id/spatial-index')
+  @Access(READ)
+  spatialIndex(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+  ): Promise<SpatialIndex> {
+    return this.plans.spatialIndex(actor, id);
   }
 
   /** DS-053 (BF-141): the validation report of the current version (or `?version=n`). */

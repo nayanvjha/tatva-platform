@@ -14,6 +14,8 @@ import {
 export const WEB_FLAG_VARS = {
   plan_generation: 'PLAN_STUDIO',
   plan_generator_v2: 'PLAN_GENERATOR_V2',
+  // SI-002: the read-only, uncalibrated Spatial Intelligence index view.
+  spatial_index: 'SPATIAL_INDEX',
 } as const satisfies Partial<Record<FeatureFlagId, string>>;
 
 export type WebFlag = keyof typeof WEB_FLAG_VARS;

@@ -60,6 +60,7 @@ import {
   FeatureFlagsSetting,
   IdeasTrendingSetting,
   RoomPhotoSetsSetting,
+  SpatialWeightsSetting,
 } from '@tatva/contracts';
 import { z } from 'zod';
 
@@ -269,4 +270,8 @@ export const SETTING = {
   ideasTrending: { key: 'ideas.trending', schema: IdeasTrendingSetting },
   /** EC-008 (seed 041): most photos per room and the low-resolution long edge. PROPOSED. */
   roomPhotoSets: { key: 'rooms.photo_sets', schema: RoomPhotoSetsSetting },
+  /** SI-002 (seed 053): the read-only Spatial Intelligence index switch; off until the founder asks. */
+  spatialIndexFeatures: { key: 'features.spatial_index', schema: FeatureSwitchSetting },
+  /** SI-002 (seed 053, Report 4; PROPOSED): the configurable index pillar weights (D-SI-04). */
+  spatialWeights: { key: 'spatial.weights', schema: SpatialWeightsSetting },
 } as const;

@@ -48,6 +48,7 @@ export * from './library';
 export * from './project-record';
 export * from './feature-flags';
 export * from './ecosystem-help';
+export * from './spatial-index';
 export * from './inspiration';
 export * from './room-photos';
 export * from './room-redesign';

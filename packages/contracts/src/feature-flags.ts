@@ -62,6 +62,8 @@ export const FeatureFlagId = z.enum([
   'portfolio_pairing',
   // BF-151 (0.104.0, D-BF-1512): the phone app's read-only plan viewer and conversation sheet.
   'plan_app_viewer',
+  // SI-002 (0.116.0): the read-only, uncalibrated Spatial Intelligence index.
+  'spatial_index',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -509,6 +511,15 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     requires: ['plan_generation'],
     testingDefault: false,
     note: 'Read-only plan viewer and the "Ask about this plan" sheet in the phone app (features.plan_app_viewer, seed 051). Editing stays on the web. Stays off in staging until the founder asks for the phone walk.',
+  },
+  {
+    id: 'spatial_index',
+    title: 'Spatial Intelligence index',
+    area: 'House plans',
+    brief: false,
+    built: true,
+    backing: [feature('spatial_index')],
+    note: 'SI-002: the read-only, uncalibrated 0 to 10 Spatial Intelligence index with per-pillar reasons, confidence and method (TATVA-DOCS/39-SPATIAL-INTELLIGENCE). On in local and staging, off in production (seed 053) until the founder signs. Never shown as a professional assessment until architect calibration (SI-008).',
   },
 ];
 
