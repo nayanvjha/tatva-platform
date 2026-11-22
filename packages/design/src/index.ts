@@ -37,3 +37,5 @@ export { furnitureBlocks, furnitureBlockName, type DxfFurnitureItem } from './dx
 export * from './export-gltf';
 export * from './benchmark/index';
 export * from './plan';
+// SI-001: deterministic solar module (sun position and per-room sun estimate).
+export * from './solar';
