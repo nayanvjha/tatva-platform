@@ -67,6 +67,9 @@ export function isNeverIndexed(pathname: string): boolean {
     // Web AI helpers: a member's own room photos, briefs and moodboards.
     pathname === '/studio/ai' ||
     pathname.startsWith('/studio/ai/') ||
+    // Wall Studio: a member's own wall photos and designs.
+    pathname === '/studio/wall' ||
+    pathname.startsWith('/studio/wall/') ||
     // EC-017: the supplier area and the member's enquiries are private pages.
     pathname === '/supplier' ||
     pathname.startsWith('/supplier/') ||
