@@ -43,6 +43,17 @@ interface SourceRow {
  * params, D-TB-33). A swap is a child run that replaces one item and counts as a use (D-TB-27). "Save
  * as board" goes through the boards service under its limits (D-TB-28).
  */
+/**
+ * The vocabulary the output hook accepts, written into the request: a real model can only pick
+ * from slugs it has been shown (the hook ends a run `blocked_policy` on any other slug).
+ */
+export function allowedLines(allowed: { material: string[]; furniture: string[] }): string {
+  return [
+    `Allowed materials (use only these slugs): ${JSON.stringify(allowed.material)}`,
+    `Allowed furniture directions (use only these slugs): ${JSON.stringify(allowed.furniture)}`,
+  ].join('\n');
+}
+
 @Injectable()
 export class MoodboardService {
   constructor(
@@ -137,11 +148,12 @@ export class MoodboardService {
       ].join('\n');
       source = { analysis_run_id: reading.id };
     }
+    const allowed = await this.allowedSlugs();
     const { runId, replayed } = await this.gateway.createRun(actor, {
       capability: 'moodboard',
       inputFileIds: [],
-      userText: text,
-      params: { ...source, room_type: roomType, allowed_slugs: await this.allowedSlugs() },
+      userText: [text, allowedLines(allowed)].join('\n'),
+      params: { ...source, room_type: roomType, allowed_slugs: allowed },
     });
     return { run: await this.runs.get(actor, runId), replayed };
   }
@@ -159,6 +171,7 @@ export class MoodboardService {
     if (body.index >= list.length) {
       throw new ApiError('VALIDATION_FAILED', { field: 'index', rule: 'out_of_range' });
     }
+    const allowed = await this.allowedSlugs();
     const { runId: childId, replayed } = await this.gateway.createRun(actor, {
       capability: 'moodboard',
       inputFileIds: [],
@@ -167,11 +180,12 @@ export class MoodboardService {
         'Replace one item and keep every other item as it is.',
         `Current moodboard: ${JSON.stringify(current)}`,
         `Swap: ${body.facet} ${body.index}`,
+        allowedLines(allowed),
       ].join('\n'),
       params: {
         swap: body,
         room_type: parent.params.room_type ?? null,
-        allowed_slugs: await this.allowedSlugs(),
+        allowed_slugs: allowed,
       },
     });
     return { run: await this.runs.get(actor, childId), replayed };
