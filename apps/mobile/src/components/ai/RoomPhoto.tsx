@@ -157,7 +157,8 @@ function Shot({ phase }: { phase: PhotoPhase }) {
  * once. Offline, a chosen photo waits on the phone and uploads when the connection returns.
  * The "Camera with overlay" frame waits for the next native build (D-TB-18).
  */
-export function RoomPhoto() {
+/** Wall Studio: `intent: 'redesign'` (from "Design your wall") goes straight to the redesign setup once the room is saved. */
+export function RoomPhoto({ intent }: { intent?: 'redesign' } = {}) {
   const { state: auth } = useAuth();
   const me = auth.kind === 'signed_in' ? auth.me : null;
   const offline = useIsOffline();
@@ -191,6 +192,14 @@ export function RoomPhoto() {
   // are off on the server (404), when the one-photo flow (TB-2) carries on unchanged.
   const [room, setRoom] = useState<{ setId: string; lowResolution: boolean } | null>(null);
   const [views, setViews] = useState<ExtraView[]>([]);
+  // Wall Studio: from "Design your wall", the saved room opens the redesign setup without a stop.
+  const jumped = useRef(false);
+  useEffect(() => {
+    if (intent !== 'redesign' || !redesignOn || jumped.current) return;
+    if (phase.k !== 'saved' || !room) return;
+    jumped.current = true;
+    router.replace({ pathname: '/ai/redesign/[id]', params: { id: 'new', set: room.setId } });
+  }, [intent, redesignOn, phase.k, room]);
   const abort = useRef<AbortController | null>(null);
   const created = useRef<string | null>(null);
   const alive = useRef(true);

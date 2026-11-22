@@ -1,6 +1,6 @@
 import { featureState, useFeatures } from '@/lib/features';
 import { router } from 'expo-router';
-import { FileText, History } from 'lucide-react-native';
+import { FileText, History, Sparkles } from 'lucide-react-native';
 import { useEffect, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
@@ -14,6 +14,7 @@ import { useIsOffline } from '@/lib/connection';
 import { space } from '@/theme';
 import { AIConsentSheet } from './AIConsentSheet';
 import { AIStatePanel } from './AIStatePanel';
+import { WALL_START } from './redesign-copy';
 import { BRIEF_START } from './brief-copy';
 import { HUB, type AiStateAction, type AiStateName } from './copy';
 import { START } from './room-copy';
@@ -106,6 +107,13 @@ export function AiHub() {
     if (needsConsent) consent.openFirstUse();
     else router.push('/ai/brief/new');
   }
+  // Wall Studio: "Design your wall" opens the photo step and goes straight to the redesign setup.
+  const showWall =
+    role === 'homeowner' && !suspended && (!!live?.enabled || (!!status?.paused && !!live));
+  function onWall() {
+    if (needsConsent) consent.openFirstUse();
+    else router.push({ pathname: '/ai/room-photo', params: { intent: 'redesign' } });
+  }
   const designsTitle = role === 'professional' ? HUB.myDesignsPro : HUB.myDesigns;
 
   return (
@@ -140,6 +148,16 @@ export function AiHub() {
       ) : null}
       {panel ? <AIStatePanel state={panel} role={role} onAction={onAction} /> : null}
 
+      {showWall ? (
+        <RoomStartCard
+          onPress={onWall}
+          disabledReason={startReason}
+          title={WALL_START.title}
+          sub={WALL_START.sub}
+          icon={Sparkles}
+          testID="ai-start-wall"
+        />
+      ) : null}
       {showStart ? <RoomStartCard onPress={onStart} disabledReason={startReason} /> : null}
       {showBrief ? (
         <RoomStartCard
