@@ -125,8 +125,14 @@ export class FeatureFlagsService {
       setUp: (need, id) => {
         if (need !== 'ai_key') return sources[need];
         const def = FEATURE_FLAGS.find((f) => f.id === id)!;
+        // A flag backed by several capabilities counts as set up when every capability switched on
+        // in `ai.capabilities` is runnable here. A capability switched off (for example plan_render
+        // with no image provider) does not hold back the ones that can run; its own route still
+        // refuses with "not set up" if called.
         const caps = capabilitiesOf(def);
-        return caps.length > 0 && caps.every(runnable);
+        const on = caps.filter((c) => stored.get(`ai.capabilities#${c}`) === true);
+        const check = on.length > 0 ? on : caps;
+        return check.length > 0 && check.every(runnable);
       },
     });
   }

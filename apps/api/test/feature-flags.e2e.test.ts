@@ -87,6 +87,20 @@ describe('GET /app/features (EC-003)', () => {
     const f = await features();
     expect(f.room_upload?.state).toBe('on');
     expect(f.photo_analysis).toEqual({ state: 'on', missing: [] });
+    // Plan AI: a capability switched off (render, no image provider) does not hold back the text
+    // ones; switched on while its route cannot run, the flag is "not set up".
+    await remember('ai.routes');
+    await overrides({ plan_generation: true });
+    await h.db.sql`UPDATE settings SET value = value
+      || '{"plan_brief":true,"plan_edit":true,"plan_explain":true,"plan_render":false}'
+      WHERE key = 'ai.capabilities'`;
+    await h.db.sql`UPDATE settings SET value = value
+      || '{"plan_render":{"primary":"gemini","model_id":"x","region":"global"}}'
+      WHERE key = 'ai.routes'`;
+    expect((await features()).plan_ai).toEqual({ state: 'on', missing: [] });
+    await h.db
+      .sql`UPDATE settings SET value = value || '{"plan_render":true}' WHERE key = 'ai.capabilities'`;
+    expect((await features()).plan_ai).toEqual({ state: 'not_set_up', missing: ['ai_key'] });
     // Not built stays off whatever an override says.
     await overrides({ editor_3d: true });
     const g = await features();
