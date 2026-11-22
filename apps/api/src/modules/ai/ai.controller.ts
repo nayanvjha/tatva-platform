@@ -35,7 +35,7 @@ import {
   type RoomPhotoCheck,
 } from '@tatva/contracts';
 import type { Response } from 'express';
-import { Access } from '../../common/access/access.decorator';
+import { Access, WebSession } from '../../common/access/access.decorator';
 import { CurrentUser, type UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
 import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
@@ -75,8 +75,13 @@ const AI_WRITE = {
  * false` while `features.ai` is off); every other route answers 503 `AI_DISABLED` while it is off.
  * Runs are created only by the capability routes below (batch A25), through
  * `AiGatewayService.createRun()`.
+ *
+ * Web AI helpers (branch web-ai-helpers): every route here also accepts the web member cookie
+ * (DS-008 `@WebSession()`) while `features.web_member_signin` is on, so a signed-in member can use
+ * the same helpers on the web. Cookie writes pass the CSRF check; bearer callers see no change.
  */
 @Controller('ai')
+@WebSession()
 export class AiController {
   constructor(
     private readonly gateway: AiGatewayService,

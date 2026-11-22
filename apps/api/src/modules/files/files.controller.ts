@@ -18,7 +18,7 @@ import {
   type FileStatus,
 } from '@tatva/contracts';
 import type { Response } from 'express';
-import { Access } from '../../common/access/access.decorator';
+import { Access, WebSession } from '../../common/access/access.decorator';
 import type { ActorRequest } from '../../common/access/access.guard';
 import { CurrentUser, type UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
@@ -29,7 +29,10 @@ import { FilesService } from './files.service';
 const uuid = new ParseUUIDPipe({ exceptionFactory: () => new ApiError('NOT_FOUND') });
 const WRITE = { realm: 'app', auth: 'session', states: ['active'], role: 'any' } as const;
 
-/** A7 Files (08 §2.7). */
+/**
+ * A7 Files (08 §2.7). Create, complete, status and delete also accept the web member cookie
+ * (`@WebSession()`, web AI helpers: room photos uploaded from the browser); reading a file does not.
+ */
 @Controller('files')
 export class FilesController {
   constructor(private readonly files: FilesService) {}
@@ -37,6 +40,7 @@ export class FilesController {
   @Post()
   @HttpCode(201)
   @Access(WRITE)
+  @WebSession()
   @RateLimit({ id: 'L-16', limit: 100, windowS: 3_600, key: 'user' })
   create(
     @CurrentUser() actor: UserActor,
@@ -48,6 +52,7 @@ export class FilesController {
   @Post(':id/complete')
   @HttpCode(202)
   @Access(WRITE)
+  @WebSession()
   complete(@CurrentUser() actor: UserActor, @Param('id', uuid) id: string): Promise<FileStatus> {
     return this.files.complete(actor.userId, id);
   }
@@ -59,6 +64,7 @@ export class FilesController {
     states: ['active', 'suspended', 'deletion_pending'],
     role: 'any',
   })
+  @WebSession()
   status(@CurrentUser() actor: UserActor, @Param('id', uuid) id: string): Promise<FileStatus> {
     return this.files.status(actor.userId, id);
   }
@@ -81,6 +87,7 @@ export class FilesController {
   @Delete(':id')
   @HttpCode(204)
   @Access(WRITE)
+  @WebSession()
   remove(@CurrentUser() actor: UserActor, @Param('id', uuid) id: string): Promise<void> {
     return this.files.remove(actor.userId, id);
   }

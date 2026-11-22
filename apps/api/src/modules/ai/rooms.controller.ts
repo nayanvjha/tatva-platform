@@ -22,7 +22,7 @@ import {
   type RoomReadingFindings,
 } from '@tatva/contracts';
 import type { Response } from 'express';
-import { Access } from '../../common/access/access.decorator';
+import { Access, WebSession } from '../../common/access/access.decorator';
 import { CurrentUser, type UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
 import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
@@ -53,9 +53,11 @@ const AI_WRITE = {
 /**
  * EC-008 room photos (home design ecosystem Prompt 008). Saving a room needs only `room_upload`
  * (404 while off) and no AI; the reading goes through the gateway and answers 503 `AI_DISABLED`
- * `not_set_up` without a provider key, while the photos stay saved (spec 12.4 item 1).
+ * `not_set_up` without a provider key, while the photos stay saved (spec 12.4 item 1). The routes
+ * also accept the web member cookie (`@WebSession()`, web AI helpers), with the CSRF check on writes.
  */
 @Controller('rooms')
+@WebSession()
 export class RoomsController {
   constructor(private readonly rooms: RoomPhotosService) {}
 
