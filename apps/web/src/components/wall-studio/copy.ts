@@ -48,9 +48,9 @@ export const START = {
 } as const;
 
 export const SAMPLES = [
-  { file: 'living-wide-limewash.jpg', label: 'Living room wall' },
+  { file: 'living-evening-window.jpg', label: 'Living room wall' },
   { file: 'bedroom-panelled-headboard.jpg', label: 'Bedroom wall' },
-  { file: 'textured-wall-stone.jpg', label: 'Textured wall' },
+  { file: 'living-panelled-cove.jpg', label: 'Panelled wall' },
   { file: 'living-arch-serene.jpg', label: 'Arched living wall' },
 ] as const;
 
