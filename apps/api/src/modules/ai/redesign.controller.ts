@@ -21,7 +21,7 @@ import {
   type RoomRedesignList,
 } from '@tatva/contracts';
 import type { Response } from 'express';
-import { Access } from '../../common/access/access.decorator';
+import { Access, WebSession } from '../../common/access/access.decorator';
 import { CurrentUser, type UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
 import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
@@ -51,6 +51,7 @@ const AI_WRITE = {
 /**
  * EC-009 AI room redesign (home design ecosystem Prompt 009). 404 while `ai_redesign` is off; 503
  * `AI_DISABLED` `not_set_up` without a provider key (D-EC-02), before anything is written.
+ * Wall Studio (22 Nov 2026): also reachable with the web member cookie (CSRF on writes).
  */
 @Controller('rooms/redesigns')
 export class RoomRedesignController {
@@ -58,6 +59,7 @@ export class RoomRedesignController {
 
   @Post()
   @Access(HOMEOWNER)
+  @WebSession()
   @RateLimit(AI_WRITE)
   @HttpCode(202)
   async create(
@@ -73,6 +75,7 @@ export class RoomRedesignController {
 
   @Get()
   @Access(HOMEOWNER)
+  @WebSession()
   @RateLimit(AI_READ)
   list(
     @CurrentUser() actor: UserActor,
@@ -84,6 +87,7 @@ export class RoomRedesignController {
   /** EC-010 (EC-R-05b): declared before `:runId` so the word is not read as a run id. */
   @Get('shortlist')
   @Access(HOMEOWNER)
+  @WebSession()
   @RateLimit(AI_READ)
   shortlist(
     @CurrentUser() actor: UserActor,
@@ -95,6 +99,7 @@ export class RoomRedesignController {
   /** EC-010 (EC-R-09): every item of the design with its label; no price or total. */
   @Get(':runId/products')
   @Access(HOMEOWNER)
+  @WebSession()
   @RateLimit(AI_READ)
   products(
     @CurrentUser() actor: UserActor,
@@ -105,6 +110,7 @@ export class RoomRedesignController {
 
   @Get(':runId')
   @Access(HOMEOWNER)
+  @WebSession()
   @RateLimit(AI_READ)
   get(
     @CurrentUser() actor: UserActor,
@@ -115,6 +121,7 @@ export class RoomRedesignController {
 
   @Post(':runId/revise')
   @Access(HOMEOWNER)
+  @WebSession()
   @RateLimit(AI_WRITE)
   @HttpCode(202)
   async revise(
@@ -131,6 +138,7 @@ export class RoomRedesignController {
 
   @Post(':runId/save')
   @Access(HOMEOWNER)
+  @WebSession()
   @RateLimit(AI_WRITE)
   @HttpCode(200)
   save(

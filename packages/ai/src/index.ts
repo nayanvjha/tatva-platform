@@ -15,3 +15,4 @@ export * from './fake-pro';
 export * from './pro-tools';
 export * from './adapters';
 export * from './anthropic';
+export * from './gemini';

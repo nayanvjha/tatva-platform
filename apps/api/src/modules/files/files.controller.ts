@@ -31,7 +31,7 @@ const WRITE = { realm: 'app', auth: 'session', states: ['active'], role: 'any' }
 
 /**
  * A7 Files (08 §2.7). Create, complete, status and delete also accept the web member cookie
- * (`@WebSession()`, web AI helpers: room photos uploaded from the browser); reading a file does not.
+ * (`@WebSession()`, web AI helpers: room photos uploaded from the browser); reading a file too (Wall Studio: the web shows the member's own photos and designs).
  */
 @Controller('files')
 export class FilesController {
@@ -72,6 +72,7 @@ export class FilesController {
   /** 302 to a 5-minute signed link. The Location header is never logged (logger allow-list). */
   @Get(':id')
   @Access({ realm: 'app', auth: 'optional' })
+  @WebSession()
   async read(
     @Req() req: ActorRequest,
     @Res() res: Response,

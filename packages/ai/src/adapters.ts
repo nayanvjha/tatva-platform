@@ -1,6 +1,7 @@
 import { AiProviderError, FAKE_AI_ENVS, type AiProvider, type FlagEnv } from '@tatva/contracts';
 import { AnthropicAdapter, ANTHROPIC_ADAPTER } from './anthropic';
 import { FakeAdapter } from './fake';
+import { GeminiAdapter, GEMINI_ADAPTER } from './gemini';
 import { AiRegistry } from './registry';
 
 /**
@@ -11,16 +12,21 @@ import { AiRegistry } from './registry';
  */
 export const FAKE_ADAPTER = 'fake';
 
-/** Real adapters built so far (EC-009a: Claude). Each runs only where its key is set. */
-export const REAL_ADAPTERS: readonly string[] = [ANTHROPIC_ADAPTER];
+/** Real adapters built so far (EC-009a: Claude; Wall Studio: Gemini images). Each runs only where its key is set. */
+export const REAL_ADAPTERS: readonly string[] = [ANTHROPIC_ADAPTER, GEMINI_ADAPTER];
 
 /** Provider keys from the environment (Railway variables). Only presence is ever reported. */
 export interface AiKeys {
   ANTHROPIC_API_KEY?: string | undefined;
+  /** Wall Studio: Gemini image edits (room_redesign, plan_render). */
+  GEMINI_API_KEY?: string | undefined;
 }
 
 function realAdapterNames(keys: AiKeys): string[] {
-  return keys.ANTHROPIC_API_KEY ? [ANTHROPIC_ADAPTER] : [];
+  return [
+    ...(keys.ANTHROPIC_API_KEY ? [ANTHROPIC_ADAPTER] : []),
+    ...(keys.GEMINI_API_KEY ? [GEMINI_ADAPTER] : []),
+  ];
 }
 
 /** Throws unless the fake adapter may run in `appEnv` (the guard behind every registry). */
@@ -32,9 +38,10 @@ export function assertFakeAllowed(appEnv: FlagEnv): void {
 
 /** The adapters this environment may run. */
 export function aiAdapters(appEnv: FlagEnv, keys: AiKeys = {}): AiProvider[] {
-  const real: AiProvider[] = keys.ANTHROPIC_API_KEY
-    ? [new AnthropicAdapter(keys.ANTHROPIC_API_KEY)]
-    : [];
+  const real: AiProvider[] = [
+    ...(keys.ANTHROPIC_API_KEY ? [new AnthropicAdapter(keys.ANTHROPIC_API_KEY)] : []),
+    ...(keys.GEMINI_API_KEY ? [new GeminiAdapter(keys.GEMINI_API_KEY)] : []),
+  ];
   return FAKE_AI_ENVS.has(appEnv) ? [new FakeAdapter(), ...real] : real;
 }
 
