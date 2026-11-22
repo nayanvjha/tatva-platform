@@ -235,3 +235,9 @@ export const SHARE = {
   retry: 'Try again',
   done: 'Done',
 } as const;
+
+/** Wall Studio: the AI hub card that goes from a photo straight to the redesign setup. */
+export const WALL_START = {
+  title: 'Design your wall',
+  sub: 'Take a photo of a wall, say what you would like, and see it redesigned.',
+};

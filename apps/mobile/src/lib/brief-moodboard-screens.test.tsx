@@ -58,7 +58,7 @@ const status = (caps: Partial<Record<string, boolean>> = {}): AiStatus => ({
   capabilities: {
     room_analysis: { enabled: caps.room_analysis ?? true },
     design_brief: { enabled: caps.design_brief ?? true },
-    room_redesign: { enabled: false },
+    room_redesign: { enabled: caps.room_redesign ?? false },
     moodboard: { enabled: caps.moodboard ?? true },
   },
   data_processing_regions: ['local'],
@@ -185,6 +185,24 @@ describe('AI-01 Start from a brief', () => {
     await flush();
     fireEvent.press(screen.getByTestId('ai-start-brief'));
     expect(mockPush).toHaveBeenCalledWith('/ai/brief/new');
+  });
+});
+
+describe('AI-01 Design your wall (Wall Studio)', () => {
+  it('shows only while room_redesign is enabled and opens the photo step for a redesign', async () => {
+    serve();
+    const first = show(<AiHub />);
+    await flush();
+    expect(screen.queryByTestId('ai-start-wall')).toBeNull();
+    first.unmount();
+    serve({}, status({ room_redesign: true }));
+    show(<AiHub />);
+    await flush();
+    fireEvent.press(screen.getByTestId('ai-start-wall'));
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: '/ai/room-photo',
+      params: { intent: 'redesign' },
+    });
   });
 });
 
