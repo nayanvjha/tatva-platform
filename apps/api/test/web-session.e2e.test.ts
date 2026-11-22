@@ -187,6 +187,39 @@ describe('session list and sign-out', () => {
     const res = await request(server()).get('/api/v1/admin/me').set('Cookie', m.cookie);
     expect(res.status).toBe(401);
   });
+
+  it('web AI helpers: AI, room and file routes take the cookie, and writes need the CSRF value', async () => {
+    const m = await webSignIn(h, phone());
+    const status = await webGet(h, m, '/api/v1/ai/status').expect(200);
+    expect(typeof status.body.enabled).toBe('boolean');
+    expect((await webGet(h, m, '/api/v1/rooms/photo-sets')).status).not.toBe(401);
+    const brief = {
+      room_type: 'living',
+      style_ids: [],
+      needs: 'More storage',
+      must_keep: '',
+    };
+    await request(server())
+      .post('/api/v1/ai/briefs')
+      .set('Cookie', m.cookie)
+      .set('Origin', WEB_ORIGIN)
+      .send(brief)
+      .expect(403)
+      .expect((r) => expect(r.body.error.code).toBe('CSRF_REJECTED'));
+    const written = await webWrite(h, m, 'post', '/api/v1/ai/briefs').send(brief);
+    expect(written.status).not.toBe(401);
+    expect(written.body?.error?.code).not.toBe('CSRF_REJECTED');
+    const file = await webWrite(h, m, 'post', '/api/v1/files').send({
+      purpose: 'ai_input',
+      mime: 'image/jpeg',
+      size_bytes: 1000,
+      sha256: 'a'.repeat(64),
+    });
+    expect(file.status).not.toBe(401);
+    expect(file.body?.error?.code).not.toBe('CSRF_REJECTED');
+    // Reading a file and the phone-only routes still ignore the cookie.
+    await webGet(h, m, '/api/v1/me/devices').expect(401);
+  });
 });
 
 describe('csrf comparison', () => {

@@ -1,7 +1,7 @@
 /**
  * Per-request Content-Security-Policy with a nonce (Next.js 16 CSP guide). No third-party
  * origins except `imageOrigins`: the object storage host that serves short-lived signed image
- * links (D-RW-03), from `IMAGE_ORIGINS`. `unsafe-eval` only in development (React uses eval for
+ * links (D-RW-03), from `IMAGE_ORIGINS`, also allowed for uploads to it (web AI helpers). `unsafe-eval` only in development (React uses eval for
  * debugging stacks).
  */
 export function buildCsp(
@@ -18,7 +18,9 @@ export function buildCsp(
     "style-src-attr 'unsafe-inline'",
     `img-src 'self' blob: data:${images}`,
     "font-src 'self'",
-    "connect-src 'self'",
+    // Web AI helpers: room photos go from the browser straight to the bucket (presigned POST),
+    // the same storage host that serves the signed image links.
+    `connect-src 'self'${images}`,
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
