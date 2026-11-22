@@ -182,6 +182,22 @@ describe('session list and sign-out', () => {
     await request(server()).get('/api/v1/me').set(bearer(app.token)).expect(401);
   });
 
+  it('wall studio: redesign routes take the cookie, and writes need the CSRF value', async () => {
+    const m = await webSignIn(h, phone());
+    expect((await webGet(h, m, '/api/v1/rooms/redesigns')).status).not.toBe(401);
+    const body = { set_id: '00000000-0000-4000-8000-000000000001', budget: 'refresh' };
+    await request(server())
+      .post('/api/v1/rooms/redesigns')
+      .set('Cookie', m.cookie)
+      .set('Origin', WEB_ORIGIN)
+      .send(body)
+      .expect(403)
+      .expect((r) => expect(r.body.error.code).toBe('CSRF_REJECTED'));
+    const written = await webWrite(h, m, 'post', '/api/v1/rooms/redesigns').send(body);
+    expect(written.status).not.toBe(401);
+    expect(written.body?.error?.code).not.toBe('CSRF_REJECTED');
+  });
+
   it('admin routes ignore the member cookie', async () => {
     const m = await webSignIn(h, phone());
     const res = await request(server()).get('/api/v1/admin/me').set('Cookie', m.cookie);

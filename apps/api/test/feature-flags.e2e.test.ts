@@ -221,8 +221,8 @@ describe('GET /admin/features (EC-A-01, EC-A-10)', () => {
     expect(status.providers.find((p) => p.name === 'gemini')).toEqual({
       name: 'gemini',
       key_configured: true,
-      adapter_built: false,
-      allowed_here: false,
+      adapter_built: true,
+      allowed_here: true,
       enabled_in_settings: false,
       used_by: [],
     });
@@ -231,7 +231,8 @@ describe('GET /admin/features (EC-A-01, EC-A-10)', () => {
       key_configured: null,
       allowed_here: true,
     });
-    expect(status.needs).toEqual({ ai_key: false, rate_source: false, vastu_source: true });
+    // The test env sets GEMINI_API_KEY and the Gemini adapter is built (Wall Studio).
+    expect(status.needs).toEqual({ ai_key: true, rate_source: false, vastu_source: true });
   });
 
   it('EC-016: the rate source is met only with both estimate switches on and a published card', async () => {
