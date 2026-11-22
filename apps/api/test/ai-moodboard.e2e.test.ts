@@ -166,6 +166,10 @@ describe('POST /ai/moodboards (MB-9 T13, 22/10:337)', () => {
     const allowed = row!.params.allowed_slugs as { material: string[]; furniture: string[] };
     expect(allowed.material).toContain('oak');
     expect(allowed.furniture).toContain('sofa');
+    // A real model is shown the same vocabulary the output hook checks.
+    expect(row!.params.user_text).toContain('Allowed materials (use only these slugs): [');
+    expect(row!.params.user_text).toContain('"oak"');
+    expect(row!.params.user_text).toContain('"sofa"');
     const again = await postJson('/ai/moodboards', ho.token, {
       from: { brief_run_id: briefId },
     }).expect(202);
