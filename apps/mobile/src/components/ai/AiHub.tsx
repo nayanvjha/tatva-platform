@@ -1,6 +1,6 @@
-import { featureState, useFeatures } from '@/lib/features';
+import { featureOn, featureState, useFeatures } from '@/lib/features';
 import { router } from 'expo-router';
-import { FileText, History, Sparkles } from 'lucide-react-native';
+import { FileText, History, Sparkles, Wand } from 'lucide-react-native';
 import { useEffect, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
@@ -14,7 +14,7 @@ import { useIsOffline } from '@/lib/connection';
 import { space } from '@/theme';
 import { AIConsentSheet } from './AIConsentSheet';
 import { AIStatePanel } from './AIStatePanel';
-import { WALL_START } from './redesign-copy';
+import { WALL_START, WORKSPACE_START } from './redesign-copy';
 import { BRIEF_START } from './brief-copy';
 import { HUB, type AiStateAction, type AiStateName } from './copy';
 import { START } from './room-copy';
@@ -114,6 +114,9 @@ export function AiHub() {
     if (needsConsent) consent.openFirstUse();
     else router.push({ pathname: '/ai/room-photo', params: { intent: 'redesign' } });
   }
+  // ARD 04B: the AI Redesign workspace (D-ARD-01), shown while `ai_workspace` is not off. It opens
+  // the projects list; consent is asked at the photo or at Generate, where something is sent.
+  const showWorkspace = role === 'homeowner' && !suspended && featureOn(features, 'ai_workspace');
   const designsTitle = role === 'professional' ? HUB.myDesignsPro : HUB.myDesigns;
 
   return (
@@ -148,6 +151,15 @@ export function AiHub() {
       ) : null}
       {panel ? <AIStatePanel state={panel} role={role} onAction={onAction} /> : null}
 
+      {showWorkspace ? (
+        <RoomStartCard
+          onPress={() => router.push('/ai/workspace')}
+          title={WORKSPACE_START.title}
+          sub={WORKSPACE_START.sub}
+          icon={Wand}
+          testID="ai-start-workspace"
+        />
+      ) : null}
       {showWall ? (
         <RoomStartCard
           onPress={onWall}

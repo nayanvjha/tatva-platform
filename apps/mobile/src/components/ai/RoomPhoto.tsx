@@ -24,13 +24,14 @@ import { Banner } from '@/components/States';
 import { TaskScreen } from '@/components/TaskScreen';
 import { Text } from '@/components/Text';
 import { aiApi, useAiStatus } from '@/lib/ai';
-import { ApiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useIsOffline } from '@/lib/connection';
 import { featureState, useFeatures } from '@/lib/features';
-import { cameraAccess, deviceCheck, photosDenied, pickRoomPhoto } from '@/lib/room-photo';
+import { intakePhoto, intakeStart, STILL_CHECKING_RETRY_MS } from '@/lib/photo-intake';
+import { workspaceApi } from '@/lib/workspace';
+import { cameraAccess, photosDenied, pickRoomPhoto } from '@/lib/room-photo';
 import { roomsApi } from '@/lib/rooms';
-import { uploadFile, UploadFailed, type PickedImage } from '@/lib/upload';
+import type { PickedImage } from '@/lib/upload';
 import { color, radius, size, space } from '@/theme';
 import { AIConsentSheet } from './AIConsentSheet';
 import { RoomExtraViews, type ExtraView } from './RoomExtraViews';
@@ -43,8 +44,8 @@ import { useAiConsent } from './useAiConsent';
 export const READ_POLL_MS = 2_000;
 /** "Long reading" after this long (the sheet's {n} seconds; PROPOSED 20 s, D-TB-25). */
 export const LONG_READING_MS = 20_000;
-/** A photo still being scanned is checked once more after 5 s (D-TB-22). */
-export const STILL_CHECKING_RETRY_MS = 5_000;
+/** A photo still being scanned is checked once more after 5 s (D-TB-22; now in `photo-intake`). */
+export { STILL_CHECKING_RETRY_MS };
 
 type Source = 'camera' | 'library';
 type Denied = 'camera' | 'photos' | 'both';
@@ -81,6 +82,14 @@ const ICON: Record<PhotoResult, LucideIcon> = {
 };
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const REFUSALS: readonly PhotoResult[] = [
+  'person',
+  'document',
+  'not_a_room',
+  'wrong_file',
+  'too_large',
+];
+const isRefusal = (r: PhotoResult) => REFUSALS.includes(r);
 
 /** Stages under the photo while it uploads and is read (sheet `stages`). */
 function Stages({ upTo }: { upTo: 'uploading' | 'reading' }) {
@@ -172,7 +181,9 @@ export function RoomPhoto({ intent }: { intent?: 'redesign' } = {}) {
   const toast = useToast();
   const { status, reload } = useAiStatus();
   // EC-009: the redesign starts from the saved room; it shows "Not set up yet" there without a key.
-  const redesignOn = featureState(useFeatures(), 'ai_redesign') !== 'off';
+  const features = useFeatures();
+  const redesignOn = featureState(features, 'ai_redesign') !== 'off';
+  const workspaceOn = featureState(features, 'ai_workspace') !== 'off';
   // The start the person tapped before agreeing goes on after "Agree and continue" (and only then).
   const pending = useRef<Source | null>(null);
   const proceedRef = useRef<((s: Source) => Promise<void>) | null>(null);
@@ -201,12 +212,34 @@ export function RoomPhoto({ intent }: { intent?: 'redesign' } = {}) {
   const [views, setViews] = useState<ExtraView[]>([]);
   // Wall Studio: from "Design your wall", the saved room opens the redesign setup without a stop.
   const jumped = useRef(false);
+  // A photo with a warning goes on to the workspace only after "Use it anyway".
+  const [acceptedWarning, setAcceptedWarning] = useState(false);
+  const toWorkspace = intent === 'redesign' && workspaceOn;
   useEffect(() => {
-    if (intent !== 'redesign' || !redesignOn || jumped.current) return;
-    if (phase.k !== 'saved' || !room) return;
+    if (intent !== 'redesign' || jumped.current || !room) return;
+    // ARD 04B: with AI Redesign on, the saved room becomes a workspace project and opens there
+    // (also after a passed photo check, which the workspace needs no reading for).
+    const passed =
+      phase.k === 'result' &&
+      !isRefusal(phase.result) &&
+      (phase.result === 'good' || acceptedWarning);
+    if (workspaceOn && (phase.k === 'saved' || passed)) {
+      jumped.current = true;
+      void workspaceApi.create({ source_photo_set_id: room.setId }).then((r) => {
+        if (r.ok)
+          router.replace({
+            pathname: '/ai/workspace/[projectId]',
+            params: { projectId: r.data.id },
+          });
+        else if (redesignOn)
+          router.replace({ pathname: '/ai/redesign/[id]', params: { id: 'new', set: room.setId } });
+      });
+      return;
+    }
+    if (!redesignOn || phase.k !== 'saved') return;
     jumped.current = true;
     router.replace({ pathname: '/ai/redesign/[id]', params: { id: 'new', set: room.setId } });
-  }, [intent, redesignOn, phase.k, room]);
+  }, [intent, redesignOn, workspaceOn, phase, room, acceptedWarning]);
   const abort = useRef<AbortController | null>(null);
   const created = useRef<string | null>(null);
   const alive = useRef(true);
@@ -230,96 +263,45 @@ export function RoomPhoto({ intent }: { intent?: 'redesign' } = {}) {
     openFirstUse();
   }, [status, needsConsent, offline, me, openFirstUse]);
 
-  /** Saves the room with its main photo; any failure keeps the one-photo flow. */
-  const saveRoom = useCallback(async (fileId: string) => {
-    setViews([]);
-    try {
-      const saved = await roomsApi.createSet([fileId]);
-      const main = saved.photos[0];
-      setRoom({ setId: saved.id, lowResolution: !!main?.warnings.includes('low_resolution') });
-      return true;
-    } catch {
-      setRoom(null);
-      return false;
-    }
-  }, []);
-
   const upload = useCallback(
     async (picked: PickedImage) => {
       const controller = new AbortController();
       abort.current = controller;
       created.current = null;
+      setViews([]);
       set({ k: 'uploading', picked, progress: 0 });
-      let progress = 0;
-      let fileId: string;
-      try {
-        const up = await uploadFile(picked, 'ai_input', {
-          signal: controller.signal,
-          onCreated: (id) => {
-            created.current = id;
-          },
-          onProgress: (p) => {
-            progress = p;
-            if (!controller.signal.aborted) set({ k: 'uploading', picked, progress: p });
-          },
-        });
-        fileId = up.fileId;
-      } catch (err) {
-        if (controller.signal.aborted) return;
-        if (err instanceof UploadFailed && err.kind === 'too_large')
-          return set({ k: 'refused', reason: 'too_large' });
-        return set({ k: 'upload_failed', picked, progress });
+      // ARD 04B: the steps live in `lib/photo-intake.ts`, shared with the AI Redesign workspace.
+      const out = await intakePhoto(picked, {
+        signal: controller.signal,
+        onCreated: (id) => {
+          created.current = id;
+        },
+        onProgress: (p) => {
+          if (!controller.signal.aborted) set({ k: 'uploading', picked, progress: p });
+        },
+      });
+      if (controller.signal.aborted || out.kind === 'aborted') return;
+      switch (out.kind) {
+        case 'refused':
+          return set({ k: 'refused', reason: out.reason });
+        case 'failed':
+          return set({ k: 'upload_failed', picked, progress: out.progress });
+        case 'saved':
+          setRoom(out.room);
+          return set({ k: 'saved', picked, fileId: out.fileId });
+        case 'checked':
+          setRoom(out.room);
+          return set({ k: 'result', picked, fileId: out.fileId, result: out.result });
       }
-      for (let attempt = 0; attempt < 2; attempt += 1) {
-        try {
-          const check = await aiApi.checkRoomPhoto(fileId);
-          if (controller.signal.aborted) return;
-          await saveRoom(fileId);
-          if (controller.signal.aborted) return;
-          return set({
-            k: 'result',
-            picked,
-            fileId,
-            result: check.result === 'ok' ? 'good' : (check.reasons[0] ?? 'good'),
-          });
-        } catch (err) {
-          if (controller.signal.aborted) return;
-          if (err instanceof ApiError && err.code === 'AI_PHOTO_REFUSED') {
-            const reason = (err.details.reason as PhotoResult | undefined) ?? 'wrong_file';
-            return set({ k: 'refused', reason });
-          }
-          // EC-008 (spec 12.4 item 1, D-EC-02): no provider key yet. The photo is kept in a room.
-          if (
-            err instanceof ApiError &&
-            err.code === 'AI_DISABLED' &&
-            err.details.reason === 'not_set_up' &&
-            (await saveRoom(fileId))
-          ) {
-            if (controller.signal.aborted) return;
-            return set({ k: 'saved', picked, fileId });
-          }
-          if (
-            err instanceof ApiError &&
-            err.code === 'AI_PHOTO_UNCLEAR' &&
-            err.details.reason === 'still_checking' &&
-            attempt === 0
-          ) {
-            await wait(STILL_CHECKING_RETRY_MS);
-            continue;
-          }
-          return set({ k: 'upload_failed', picked, progress });
-        }
-      }
-      set({ k: 'upload_failed', picked, progress });
     },
-    [set, saveRoom],
+    [set],
   );
 
   const afterPick = useCallback(
     (picked: PickedImage) => {
-      const refused = deviceCheck(picked);
-      if (refused) return set({ k: 'refused', reason: refused });
-      if (offline) return set({ k: 'queued', picked });
+      const next = intakeStart(picked, offline);
+      if (next.kind === 'refused') return set({ k: 'refused', reason: next.reason });
+      if (next.kind === 'queued') return set({ k: 'queued', picked });
       void upload(picked);
     },
     [offline, set, upload],
@@ -546,7 +528,11 @@ export function RoomPhoto({ intent }: { intent?: 'redesign' } = {}) {
             <Button
               label={PHOTO.useAnyway}
               variant="tertiary"
-              onPress={() => void read(phase.picked, phase.fileId, true)}
+              onPress={() =>
+                toWorkspace && room
+                  ? setAcceptedWarning(true)
+                  : void read(phase.picked, phase.fileId, true)
+              }
             />
           </>
         );

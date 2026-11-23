@@ -31,13 +31,15 @@ export class ApiError extends Error {
   }
 }
 
-/** No response reached the app (offline, DNS, refused, timed out). */
+/** No response reached the app (offline, DNS, refused, timed out, or the caller aborted). */
 export class NetworkError extends Error {
   constructor(
     readonly requestId: string,
     readonly timedOut: boolean,
+    /** ARD 04B: the caller's own `signal` stopped the request (a screen left or moved on). */
+    readonly aborted = false,
   ) {
-    super(timedOut ? 'Request timed out' : 'Network request failed');
+    super(aborted ? 'Request aborted' : timedOut ? 'Request timed out' : 'Network request failed');
     this.name = 'NetworkError';
   }
 }
@@ -60,21 +62,36 @@ export interface RequestOptions<T> {
   idempotencyKey?: string;
   /** The screen that made the request (`X-Tatva-Screen-Id`, server events' `source_screen_id`). */
   screenId?: string;
+  /**
+   * ARD 04B: the caller's abort. It is linked to the client's own timeout controller, so aborting
+   * it stops the fetch and the request throws a `NetworkError` with `aborted` set (never retried).
+   */
+  signal?: AbortSignal;
 }
 
 export function createApiClient(options: ApiClientOptions) {
   const fetchImpl = options.fetchImpl ?? fetch;
   const timeoutMs = options.timeoutMs ?? 12_000;
 
-  async function once(path: string, init: RequestInit, requestId: string): Promise<Response> {
+  async function once(
+    path: string,
+    init: RequestInit,
+    requestId: string,
+    outer?: AbortSignal,
+  ): Promise<Response> {
+    if (outer?.aborted) throw new NetworkError(requestId, false, true);
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
+    const stop = () => controller.abort();
+    outer?.addEventListener('abort', stop);
     try {
       return await fetchImpl(`${options.baseUrl}${path}`, { ...init, signal: controller.signal });
     } catch {
+      if (outer?.aborted) throw new NetworkError(requestId, false, true);
       throw new NetworkError(requestId, controller.signal.aborted);
     } finally {
       clearTimeout(timer);
+      outer?.removeEventListener('abort', stop);
     }
   }
 
@@ -106,11 +123,12 @@ export function createApiClient(options: ApiClientOptions) {
 
     let res: Response;
     try {
-      res = await once(path, init, requestId);
+      res = await once(path, init, requestId, req.signal);
     } catch (err) {
-      const retryable = method === 'GET' && err instanceof NetworkError && !err.timedOut;
+      const retryable =
+        method === 'GET' && err instanceof NetworkError && !err.timedOut && !err.aborted;
       if (!retryable) throw err;
-      res = await once(path, init, requestId);
+      res = await once(path, init, requestId, req.signal);
     }
 
     const payload: unknown =

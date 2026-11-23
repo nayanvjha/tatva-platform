@@ -1,0 +1,97 @@
+/*
+ * 02-SCREEN-SPECS.md section 4.8 "Version history" on the phone: the strip under the canvas with the
+ * newest kept versions first and the current one marked, and "All versions" opening the full
+ * history screen. Thumbnails use the `thumb` variant. Empty until a design is kept
+ * (`ws.versions.empty`).
+ */
+
+import type { RedesignVersion } from '@tatva/contracts';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { PrivateImage } from '@/components/ai/PrivateImage';
+import { radius, size, space } from '@/theme';
+import { workspaceColor as c } from '@/theme/workspace';
+import { t } from './workspace-copy';
+import { versionName, versionsNewestFirst } from './workspace-model';
+import { WsButton, WsText } from './ws-kit';
+
+export function VersionList({
+  versions,
+  currentId,
+  selectedId,
+  onView,
+  onAll,
+}: {
+  versions: readonly RedesignVersion[];
+  currentId: string | null;
+  selectedId: string | null;
+  onView: (v: RedesignVersion) => void;
+  onAll: () => void;
+}) {
+  const list = versionsNewestFirst(versions);
+  return (
+    <View style={s.wrap} testID="ws-versions">
+      {list.length === 0 ? (
+        <WsText variant="caption" tone="secondary">
+          {t('ws.versions.empty')}
+        </WsText>
+      ) : (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          accessibilityLabel={t('ws.versions.strip_label')}
+          contentContainerStyle={s.row}
+        >
+          {list.map((v) => {
+            const current = v.id === currentId;
+            const on = v.id === selectedId;
+            const name = [versionName(v), current ? t('ws.versions.current') : null]
+              .filter(Boolean)
+              .join(', ');
+            return (
+              <Pressable
+                key={v.id}
+                testID={`ws-version-${v.id}`}
+                accessibilityRole="button"
+                accessibilityLabel={name}
+                accessibilityState={{ selected: on }}
+                onPress={() => onView(v)}
+                style={[s.item, on && s.itemOn]}
+              >
+                <PrivateImage fileId={v.file_id} variant="thumb" style={s.thumb} label={name} />
+                {current ? (
+                  <View style={s.badge}>
+                    <WsText variant="caption">{t('ws.versions.current')}</WsText>
+                  </View>
+                ) : null}
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      )}
+      {list.length > 0 ? (
+        <WsButton label={t('ws.versions.all')} variant="tertiary" small onPress={onAll} />
+      ) : null}
+    </View>
+  );
+}
+
+const s = StyleSheet.create({
+  wrap: { flexDirection: 'row', alignItems: 'center', gap: space[8], minHeight: size.target },
+  row: { gap: space[8] },
+  item: { borderRadius: radius.img, borderWidth: 2, borderColor: c.bgPage },
+  itemOn: { borderColor: c.borderSelected },
+  thumb: {
+    width: space[64],
+    height: space[48],
+    borderRadius: radius.img,
+    backgroundColor: c.bgSunken,
+  },
+  badge: {
+    position: 'absolute',
+    bottom: space[2],
+    left: space[2],
+    paddingHorizontal: space[4],
+    borderRadius: radius.xs,
+    backgroundColor: c.selectedBg,
+  },
+});

@@ -63,9 +63,12 @@ function statusLine(run: AiRunSummary): string {
 
 /**
  * TB-3: a finished brief, moodboard or room reading opens its own screen from AI-10 (AI-05, AI-06,
- * AI-03); other designs have no single screen yet.
+ * AI-03). ARD 04B: a finished or partial room redesign opens `/ai/redesign/<runId>`, which hands off
+ * into the AI Redesign workspace while `ai_workspace` is on, or shows the old run view while off.
  */
-function openHref(run: AiRunSummary): string | null {
+export function openHref(run: AiRunSummary): string | null {
+  if (run.capability === 'room_redesign' && (run.status === 'done' || run.status === 'partial'))
+    return `/ai/redesign/${run.id}`;
   if (run.status !== 'done') return null;
   if (run.capability === 'design_brief') return `/ai/brief/${run.id}`;
   if (run.capability === 'moodboard') return `/ai/moodboard/${run.id}`;
