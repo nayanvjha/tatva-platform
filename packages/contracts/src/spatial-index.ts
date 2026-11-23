@@ -309,6 +309,44 @@ export type SpatialRescore = z.infer<typeof SpatialRescore>;
 export const SPATIAL_LIMITATIONS_NOTE =
   'This is an estimate from the plan, not a professional assessment or a site survey. Sunlight and ventilation are modelled, not measured. It cannot see build quality, services, ground conditions, the neighbours, or anything not on the plan. Any structural change needs a qualified professional.';
 
+/**
+ * SI-008 (contracts 0.122.0, additive): the calibration record. The index is uncalibrated until
+ * qualified architects rate a spread of plans and the weights/thresholds are tuned to match, and the
+ * "professional assessment" wording appears only after that AND a founder sign-off (not an
+ * engineering decision). Stored in `settings` under `spatial.calibration`.
+ */
+export const SpatialCalibrationSetting = z
+  .object({
+    /** Architects have rated a spread of plans and the weights are tuned to match. */
+    calibrated: z.boolean(),
+    /** The founder has signed off on calling the index a professional assessment. */
+    founderApproved: z.boolean(),
+    /** How many architects rated the calibration set. */
+    architectCount: z.number().int().min(0).max(1000),
+    /** Agreement with the architects' ratings, 0 to 1, or null before calibration. */
+    agreement: z.number().min(0).max(1).nullable(),
+    note: z.string().max(400).nullable(),
+  })
+  .strict();
+export type SpatialCalibrationSetting = z.infer<typeof SpatialCalibrationSetting>;
+
+export const SPATIAL_CALIBRATION_DEFAULT: SpatialCalibrationSetting = {
+  calibrated: false,
+  founderApproved: false,
+  architectCount: 0,
+  agreement: null,
+  note: null,
+};
+
+/**
+ * Whether the "professional assessment" wording may appear. True only when the index is calibrated
+ * AND the founder has signed off. Until both, the index is shown as an estimate, never an
+ * assessment. SI-008 keeps this false; promotion is a founder decision.
+ */
+export function calibrationAllowsAssessment(setting: SpatialCalibrationSetting): boolean {
+  return setting.calibrated && setting.founderApproved;
+}
+
 export const SpatialSnapshotReport = z
   .object({
     schema: z.literal('spatial-snapshot-1'),

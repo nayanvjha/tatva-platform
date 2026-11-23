@@ -74,6 +74,8 @@ export const FeatureFlagId = z.enum([
   'spatial_report',
   // SI-007 (0.121.0): environmental simulation and circulation heatmap (engine cores done; overlays not built).
   'spatial_simulation',
+  // SI-008 (0.122.0): assistive AI explanations and architect calibration (guardrails done; AI/UI not built).
+  'spatial_ai',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -575,6 +577,16 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     built: false,
     backing: [],
     note: 'SI-007: the 24-hour sun-path overlay, the geometric cross-ventilation estimate and the circulation heatmap. The engine cores are in @tatva/design (sunPathSeries, roomSunByHour, ventilationEstimate, circulationHeatmap); the interactive overlays are not built yet, so the flag is off everywhere.',
+  },
+  {
+    id: 'spatial_ai',
+    title: 'Spatial AI and calibration',
+    area: 'House plans',
+    brief: false,
+    built: false,
+    needs: ['ai_key'],
+    backing: [],
+    note: 'SI-008: plain-language explanations of the index findings through the AI gateway (the model never sets a number, score or verdict), and architect calibration before the index may be called a professional assessment (a founder sign-off). The guardrails and calibration gate are in @tatva/design and @tatva/contracts; the gateway wiring (reuses plan_explain) and the calibration surface are not built yet, so the flag is off everywhere.',
   },
 ];
 

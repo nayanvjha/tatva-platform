@@ -61,6 +61,7 @@ import {
   IdeasTrendingSetting,
   RoomPhotoSetsSetting,
   SpatialWeightsSetting,
+  SpatialCalibrationSetting,
 } from '@tatva/contracts';
 import { z } from 'zod';
 
@@ -274,4 +275,7 @@ export const SETTING = {
   spatialIndexFeatures: { key: 'features.spatial_index', schema: FeatureSwitchSetting },
   /** SI-002 (seed 053, Report 4; PROPOSED): the configurable index pillar weights (D-SI-04). */
   spatialWeights: { key: 'spatial.weights', schema: SpatialWeightsSetting },
+  /** SI-008 (seed 054): architect calibration state and founder sign-off for the index. */
+  spatialAiFeatures: { key: 'features.spatial_ai', schema: FeatureSwitchSetting },
+  spatialCalibration: { key: 'spatial.calibration', schema: SpatialCalibrationSetting },
 } as const;

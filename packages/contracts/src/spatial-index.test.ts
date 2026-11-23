@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   SPATIAL_BAND_THRESHOLDS,
+  SPATIAL_CALIBRATION_DEFAULT,
   SPATIAL_DEFAULT_WEIGHTS,
   SpatialIndex,
   SpatialPillarKey,
   SpatialWeightsSetting,
+  calibrationAllowsAssessment,
   spatialBandFor,
 } from './spatial-index';
 
@@ -65,5 +67,13 @@ describe('spatial index contract', () => {
     expect(SpatialWeightsSetting.safeParse({ weights: { light_solar: 20, vastu: 0 } }).success).toBe(
       true,
     );
+  });
+
+  it('assessment wording needs both calibration and founder sign-off (SI-008)', () => {
+    expect(calibrationAllowsAssessment(SPATIAL_CALIBRATION_DEFAULT)).toBe(false);
+    expect(calibrationAllowsAssessment({ ...SPATIAL_CALIBRATION_DEFAULT, calibrated: true })).toBe(false);
+    expect(
+      calibrationAllowsAssessment({ ...SPATIAL_CALIBRATION_DEFAULT, calibrated: true, founderApproved: true, architectCount: 5, agreement: 0.8 }),
+    ).toBe(true);
   });
 });

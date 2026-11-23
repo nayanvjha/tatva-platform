@@ -2,6 +2,15 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## 0.122.0 (23 November 2026, SI-008 assistive AI and calibration)
+
+- `spatial-index.ts` (additive): `SpatialCalibrationSetting`, `SPATIAL_CALIBRATION_DEFAULT`,
+  `calibrationAllowsAssessment` (true only when calibrated AND founder-approved). The AI guardrails
+  (the model never sets a number, candidate-suggestion gate, India region guard) are in
+  `@tatva/design`.
+- `feature-flags.ts`: `spatial_ai` flag (not built, off; needs an AI key).
+- No change to any existing shape; the index stays uncalibrated and not an assessment.
+
 ## 0.121.0 (23 November 2026, SI-007 environmental simulation)
 
 - `feature-flags.ts`: `spatial_simulation` flag (not built, off). The engine cores (sun-path series,

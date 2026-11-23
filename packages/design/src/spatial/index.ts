@@ -8,3 +8,4 @@ export * from './recommendations';
 export * from './report';
 export * from './ventilation';
 export * from './circulation';
+export * from './explanations';
