@@ -1,0 +1,150 @@
+import {
+  RedesignExport,
+  RedesignShareCreated,
+  RedesignSharing,
+  RedesignVersion,
+  RedesignVersionList,
+  WorkspaceProject,
+  WorkspaceProjectList,
+  WorkspaceRoomTypeList,
+  WorkspaceRun,
+  WorkspaceStyleList,
+  type CreateWorkspaceProject,
+  type GenerateConceptsRequest,
+  type RedesignShareExpiry,
+  type UpdateWorkspaceSettings,
+} from '@tatva/contracts';
+import { memberFetch } from '@/lib/member-api';
+
+/**
+ * AI Redesign workspace: the browser side of the workspace routes (ARD 03C) and the existing
+ * versions, shares and exports routes, with the web session cookie and the CSRF value on writes
+ * (`memberFetch`). Every answer is checked against its contracts schema and comes back as a typed
+ * result, never a throw. Creates carry an Idempotency-Key made once per press by the caller.
+ */
+type Fetcher = typeof fetch;
+type Opts = { signal?: AbortSignal; f?: Fetcher };
+
+const enc = encodeURIComponent;
+export const newKey = () => crypto.randomUUID();
+
+export const listProjects = (before?: string | null, o: Opts = {}) =>
+  memberFetch(
+    `/workspace/projects${before ? `?before=${enc(before)}` : ''}`,
+    WorkspaceProjectList,
+    { signal: o.signal },
+    o.f,
+  );
+
+export const createProject = (body: CreateWorkspaceProject, key = newKey(), o: Opts = {}) =>
+  memberFetch(
+    '/workspace/projects',
+    WorkspaceProject,
+    { method: 'POST', body, headers: { 'Idempotency-Key': key }, signal: o.signal },
+    o.f,
+  );
+
+export const readProject = (id: string, o: Opts = {}) =>
+  memberFetch(`/workspace/projects/${enc(id)}`, WorkspaceProject, { signal: o.signal }, o.f);
+
+export const updateProject = (id: string, body: UpdateWorkspaceSettings, o: Opts = {}) =>
+  memberFetch(
+    `/workspace/projects/${enc(id)}`,
+    WorkspaceProject,
+    { method: 'PATCH', body, signal: o.signal },
+    o.f,
+  );
+
+export const deleteProject = (id: string, o: Opts = {}) =>
+  memberFetch(`/workspace/projects/${enc(id)}`, null, { method: 'DELETE', signal: o.signal }, o.f);
+
+export const startGeneration = (
+  id: string,
+  body: GenerateConceptsRequest,
+  key: string,
+  o: Opts = {},
+) =>
+  memberFetch(
+    `/workspace/projects/${enc(id)}/generations`,
+    WorkspaceRun,
+    { method: 'POST', body, headers: { 'Idempotency-Key': key }, signal: o.signal },
+    o.f,
+  );
+
+export const keepConcept = (id: string, outputId: string, o: Opts = {}) =>
+  memberFetch(
+    `/workspace/projects/${enc(id)}/versions/${enc(outputId)}/keep`,
+    WorkspaceProject,
+    { method: 'POST', signal: o.signal },
+    o.f,
+  );
+
+/** Public (D-ARD-14): a guest reads these too. */
+export const readStyles = (o: Opts = {}) =>
+  memberFetch('/workspace/styles', WorkspaceStyleList, { signal: o.signal }, o.f);
+export const readRoomTypes = (o: Opts = {}) =>
+  memberFetch('/workspace/room-types', WorkspaceRoomTypeList, { signal: o.signal }, o.f);
+
+// ---- versions (EC-011, web cookie since ARD 03C) -----------------------------------------------
+
+export const restoreVersion = (versionId: string, expected: string | null, o: Opts = {}) =>
+  memberFetch(
+    `/rooms/versions/${enc(versionId)}/restore`,
+    RedesignVersionList,
+    { method: 'POST', body: { expected_current_version_id: expected }, signal: o.signal },
+    o.f,
+  );
+
+export const duplicateVersion = (versionId: string, o: Opts = {}) =>
+  memberFetch(
+    `/rooms/versions/${enc(versionId)}/duplicate`,
+    RedesignVersionList,
+    { method: 'POST', body: {}, headers: { 'Idempotency-Key': newKey() }, signal: o.signal },
+    o.f,
+  );
+
+/** P10 switches this to `label` when it extends the route; until then the name is the note. */
+export const renameVersion = (versionId: string, note: string, o: Opts = {}) =>
+  memberFetch(
+    `/rooms/versions/${enc(versionId)}`,
+    RedesignVersion,
+    { method: 'PATCH', body: { note }, signal: o.signal },
+    o.f,
+  );
+
+// ---- shares (EC-018) and exports (EC-011a) -------------------------------------------------------
+
+export const readSharing = (projectId: string, o: Opts = {}) =>
+  memberFetch(
+    `/rooms/projects/${enc(projectId)}/sharing`,
+    RedesignSharing,
+    { signal: o.signal },
+    o.f,
+  );
+
+export const createShare = (versionId: string, expiry: RedesignShareExpiry, o: Opts = {}) =>
+  memberFetch(
+    `/rooms/versions/${enc(versionId)}/shares`,
+    RedesignShareCreated,
+    { method: 'POST', body: { expiry }, signal: o.signal },
+    o.f,
+  );
+
+export const revokeShare = (versionId: string, shareId: string, o: Opts = {}) =>
+  memberFetch(
+    `/rooms/versions/${enc(versionId)}/shares/${enc(shareId)}`,
+    null,
+    { method: 'DELETE', signal: o.signal },
+    o.f,
+  );
+
+export const createExport = (versionId: string, o: Opts = {}) =>
+  memberFetch(
+    `/rooms/versions/${enc(versionId)}/exports`,
+    RedesignExport,
+    { method: 'POST', body: { kind: 'image' }, signal: o.signal },
+    o.f,
+  );
+
+export const readExport = (exportId: string, o: Opts = {}) =>
+  memberFetch(`/rooms/exports/${enc(exportId)}`, RedesignExport, { signal: o.signal }, o.f);

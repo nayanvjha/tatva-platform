@@ -84,5 +84,8 @@ export function isNeverIndexed(pathname: string): boolean {
 // Every page request, including router prefetches, must pass through the host rewrite:
 // a prefetch that skipped it would miss the surface segment and 404.
 export const config = {
-  matcher: ['/((?!api/|_next/static|_next/image|fonts/|brand/|favicon.ico|healthz).*)'],
+  // ARD 04A: the Tatva-owned sample room photos (public/wall-samples) are static files too.
+  matcher: [
+    '/((?!api/|_next/static|_next/image|fonts/|brand/|wall-samples/|favicon.ico|healthz).*)',
+  ],
 };

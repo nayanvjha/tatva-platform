@@ -10,13 +10,16 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useId, useState } from 'react';
 import type { AiContext } from '@/components/ai-helpers/AiFrame';
+import { featureState } from '@/components/ai-helpers/ai-model';
 import { AiTag } from '@/components/ai-helpers/parts';
+import { workspacePath } from '@/components/ai-workspace/paths';
+import { createProject } from '@/components/ai-workspace/workspace-client';
 import { itemPath } from '@/components/products/paths';
 import { ProductImage } from '@/components/products/ProductCard';
 import { Button } from '@/components/ui/Button';
 import { Banner } from '@/components/ui/Status';
 import { CompareSlider } from './CompareSlider';
-import { RESULT, STAGES } from './copy';
+import { CONTINUE_WORKSPACE, RESULT, STAGES } from './copy';
 import { WALL_START_PATH, fileSrc, wallDesignPath, wallResultPath } from './paths';
 import { WallFrame } from './WallFrame';
 import { readRedesign, readRedesignProducts, reviseRedesign, saveRedesign } from './wall-client';
@@ -74,7 +77,7 @@ export function useRedesign(runId: string) {
  * the photo with a compare slider, the other designs as thumbnails, "Keep this one", Refine, and
  * the pieces in the look with their match labels. Only what the API returns is shown; no price.
  */
-export function WallResult({ ctx: _ctx, runId }: { ctx: AiContext; runId: string }) {
+export function WallResult({ ctx, runId }: { ctx: AiContext; runId: string }) {
   const { load, reload, setRedesign } = useRedesign(runId);
 
   if (load.k === 'loading') return <p role="status">{RESULT.loading}</p>;
@@ -134,7 +137,46 @@ export function WallResult({ ctx: _ctx, runId }: { ctx: AiContext; runId: string
         }
       />
     );
-  return <Done redesign={r} onSaved={setRedesign} />;
+  return (
+    <>
+      {featureState(ctx.features, 'ai_workspace') === 'on' ? (
+        <ContinueInWorkspace runId={r.run.id} />
+      ) : null}
+      <Done redesign={r} onSaved={setRedesign} />
+    </>
+  );
+}
+
+/**
+ * ARD 04A: "Continue in AI Redesign" makes (or, the second time, reopens) a workspace project from
+ * this run (`POST /workspace/projects { from_redesign_run_id }`) and opens it.
+ */
+export function ContinueInWorkspace({ runId }: { runId: string }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  async function go() {
+    setBusy(true);
+    setFailed(false);
+    const r = await createProject({ from_redesign_run_id: runId });
+    if (r.ok) return router.push(workspacePath(r.data.id));
+    setBusy(false);
+    setFailed(true);
+  }
+  return (
+    <div className={styles.actions} data-continue="workspace">
+      <Button
+        variant="secondary"
+        size="sm"
+        loading={busy}
+        loadingLabel={CONTINUE_WORKSPACE.opening}
+        onClick={() => void go()}
+      >
+        {CONTINUE_WORKSPACE.label}
+      </Button>
+      {failed ? <p role="alert">{CONTINUE_WORKSPACE.failed}</p> : null}
+    </div>
+  );
 }
 
 function Waiting({ redesign }: { redesign: RoomRedesign }) {

@@ -14,11 +14,16 @@ export function CompareSlider({
   after,
   afterAlt,
   onImageError,
+  labels = { before: RESULT.before, after: RESULT.after, slider: RESULT.compare },
+  help = RESULT.compareHelp,
 }: {
   before: string;
   after: string;
   afterAlt: string;
   onImageError?: () => void;
+  /** ARD 04A: the workspace passes its own words ("Before", "After"); Wall Studio keeps its own. */
+  labels?: { before: string; after: string; slider: string; beforeAlt?: string };
+  help?: string | null;
 }) {
   const id = useId();
   const frame = useRef<HTMLDivElement>(null);
@@ -50,7 +55,7 @@ export function CompareSlider({
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={before}
-          alt={RESULT.before}
+          alt={labels.beforeAlt ?? labels.before}
           className={styles.compareImage}
           onError={onImageError}
         />
@@ -65,14 +70,14 @@ export function CompareSlider({
         />
         <span className={styles.compareDivider} style={{ left: `${pos}%` }} aria-hidden="true" />
         <span className={`${styles.compareTag} ${styles.compareTagLeft}`} aria-hidden="true">
-          {RESULT.before}
+          {labels.before}
         </span>
         <span className={`${styles.compareTag} ${styles.compareTagRight}`} aria-hidden="true">
-          {RESULT.after}
+          {labels.after}
         </span>
       </div>
       <label htmlFor={id} className="visually-hidden">
-        {RESULT.compare}
+        {labels.slider}
       </label>
       <input
         id={id}
@@ -81,11 +86,11 @@ export function CompareSlider({
         max={100}
         step={1}
         value={pos}
-        aria-valuetext={`${RESULT.before} ${pos}%, ${RESULT.after} ${100 - pos}%`}
+        aria-valuetext={`${labels.before} ${pos}%, ${labels.after} ${100 - pos}%`}
         className={styles.range}
         onChange={(e) => setPos(Number(e.target.value))}
       />
-      <p className={styles.meta}>{RESULT.compareHelp}</p>
+      {help ? <p className={styles.meta}>{help}</p> : null}
     </div>
   );
 }

@@ -188,7 +188,7 @@
   min-height: var(--tv-target-min);
   padding: 0 var(--tv-chip-padding-x);
   border: var(--tv-border-width-hairline) solid var(--tv-action-secondary-border);
-  border-radius: 999px;
+  border-radius: var(--tv-radius-ctl);
   background: var(--tv-surface-card);
   color: var(--tv-text-primary);
   font: inherit;
@@ -204,8 +204,8 @@
 .segment input {
   position: absolute;
   opacity: 0;
-  width: 1px;
-  height: 1px;
+  width: var(--tv-border-width-hairline);
+  height: var(--tv-border-width-hairline);
 }
 .segmented {
   display: grid;

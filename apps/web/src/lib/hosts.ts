@@ -52,11 +52,29 @@ export function internalPath(surface: Surface, pathname: string): string {
 }
 
 /**
+ * ARD 04A (debt 13): pages whose next path segment is a share token. Tokens are
+ * `randomBytes(32).toString('base64url')`, so their capitals matter; only the prefix is lower-cased.
+ * A token-shaped segment anywhere else is still lower-cased.
+ */
+export const TOKEN_PATH_PREFIXES = ['/shared/room/', '/studio/plan/shared/'] as const;
+
+/**
  * The canonical form of a public path (SEO-005, D-P8-44): lower case, no trailing slash. The
- * admin host only drops the trailing slash. Null when the path is already canonical.
+ * admin host only drops the trailing slash. A share token after one of `TOKEN_PATH_PREFIXES`
+ * keeps its case (ARD 04A). Null when the path is already canonical.
  */
 export function canonicalPath(pathname: string, lower = true): string | null {
-  let next = lower ? pathname.toLowerCase() : pathname;
+  let next = lower ? lowerKeepingToken(pathname) : pathname;
   if (next.length > 1) next = next.replace(/\/+$/, '') || '/';
   return next === pathname ? null : next;
+}
+
+function lowerKeepingToken(pathname: string): string {
+  const lowered = pathname.toLowerCase();
+  const prefix = TOKEN_PATH_PREFIXES.find((p) => lowered.startsWith(p));
+  if (!prefix) return lowered;
+  const rest = pathname.slice(prefix.length);
+  const slash = rest.indexOf('/');
+  if (slash === -1) return prefix + rest;
+  return prefix + rest.slice(0, slash) + rest.slice(slash).toLowerCase();
 }
