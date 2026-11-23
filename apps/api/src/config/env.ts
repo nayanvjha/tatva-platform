@@ -71,7 +71,10 @@ export const EnvSchema = z
     GEMINI_API_KEY: z.string().min(1).optional(),
     /** EC-009a: the Claude key; with it the `anthropic` adapter registers (text and image understanding). */
     ANTHROPIC_API_KEY: z.string().min(1).optional(),
+    /** ARD 03B: the `openai-image` adapter (mask edits, image fallback). */
     OPENAI_API_KEY: z.string().min(1).optional(),
+    /** ARD 03B: the `fal` SAM 3 segmentation adapter. Only presence is ever reported. */
+    FAL_KEY: z.string().min(1).optional(),
     /** HMAC key for phone hashes and OTP code hashes (07 principle 10). 32+ characters, from Secrets Manager. */
     OTP_HMAC_KEY: z.string().min(32),
     /**

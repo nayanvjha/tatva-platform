@@ -56,7 +56,7 @@ async function runCase(c: EvalCase) {
       model_id: 'fake-image',
       prompt_version: 'eval/0',
       instruction: sent,
-      images: [IMAGE],
+      images: [{ ...IMAGE, role: 'room' }],
       concepts: c.concepts ?? 1,
     });
     return { sent, outcome: 'ok' as const, rules: [] as string[], concepts: res.concepts.length };

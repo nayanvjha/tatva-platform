@@ -8,6 +8,7 @@ import {
   type AiRunErrorCode,
   type AiRunStatus,
   type ImageEditRequest,
+  type ImageRole,
   type StructuredRequest,
   type StructuredResult,
   ROOM_PHOTOS_MAX,
@@ -25,6 +26,7 @@ import {
 import type { Storage } from '@tatva/storage';
 import type { Sql } from 'postgres';
 import { storeAiOutput } from '../media/ai-output';
+import { FitRefusal, fitImageRequest } from './fit-request';
 import {
   aiSettings,
   DEFAULT_CONCURRENCY,
@@ -124,7 +126,7 @@ interface FileRow {
   master_sha256: string | null;
 }
 
-class RunFailure extends Error {
+export class RunFailure extends Error {
   constructor(
     readonly code: AiRunErrorCode,
     readonly status: AiRunStatus = 'failed',
@@ -149,7 +151,21 @@ function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
   return Promise.race([p, t]).finally(() => clearTimeout(timer));
 }
 
-function mapError(err: unknown): RunFailure {
+/**
+ * ARD 03B (E3): `refused` messages that mean the capability is not set up here: registry and setup
+ * refusals, the provider-terms rule, and a provider's 401 or 403 (the key is not allowed). They end
+ * the run `NO_ADAPTER` ("not set up"); every other refusal ends it `PROVIDER_BAD_REQUEST`.
+ */
+export const SETUP_REFUSALS: ReadonlySet<string> = new Set([
+  'no_route',
+  'no_adapter',
+  'unsupported_operation',
+  'provider_terms',
+  'provider_401',
+  'provider_403',
+]);
+
+export function mapError(err: unknown): RunFailure {
   if (err instanceof RunFailure) return err;
   if (err instanceof AiProviderError) {
     switch (err.kind) {
@@ -161,8 +177,17 @@ function mapError(err: unknown): RunFailure {
         return new RunFailure('PROVIDER_RATE_LIMITED');
       case 'unavailable':
         return new RunFailure('PROVIDER_UNAVAILABLE');
+      // ARD 03B (debt 6): neither new kind is retried or failed over (the ladder retries only
+      // rate_limited and unavailable).
+      case 'bad_request':
+        return new RunFailure('PROVIDER_BAD_REQUEST');
+      case 'input_rejected':
+        return new RunFailure('INPUT_REJECTED');
       case 'refused':
-        return new RunFailure('NO_ADAPTER');
+        // Only a registry or setup refusal means "not set up"; any other refusal is a bad request.
+        return new RunFailure(
+          SETUP_REFUSALS.has(err.message) ? 'NO_ADAPTER' : 'PROVIDER_BAD_REQUEST',
+        );
       default:
         return new RunFailure('EMPTY_OUTPUT');
     }
@@ -445,10 +470,19 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
         ? (params.test as StructuredRequest['test'])
         : undefined;
 
-    /** One adapter call through the retry ladder; the fallback only after the ladder, on 429 and 5xx. */
+    /** ARD 03B: the model id for a provider (the fallback uses `fallback_model_id` when set). */
+    const modelFor = (p: AiProvider) =>
+      p === route.fallback ? (route.fallbackModelId ?? route.modelId) : route.modelId;
+
+    /**
+     * One adapter call through the retry ladder; the fallback only after the ladder, on 429 and 5xx.
+     * `detail` (ARD 03B) is read after each call for the event row: provider, model, notes, seed and
+     * the role list (ids and roles only).
+     */
     const attempt = async <T>(
       step: string,
       call: (p: AiProvider) => Promise<T>,
+      detail: () => Record<string, unknown> | undefined = () => undefined,
     ): Promise<{ result: T; provider: AiProvider }> => {
       const providersInOrder = [route.primary, ...(route.fallback ? [route.fallback] : [])];
       let last: unknown;
@@ -458,12 +492,17 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
           const at = Date.now();
           try {
             const result = await withTimeout(call(p), callTimeout());
-            await event(step, at, 'ok', { provider: p.name });
+            const d = detail();
+            await event(step, at, 'ok', { provider: p.name, ...(d ? { detail: d } : {}) });
             return { result, provider: p };
           } catch (err) {
             last = err;
+            const d = detail();
             await event(step, at, err instanceof AiProviderError ? err.kind : mapError(err).code, {
               provider: p.name,
+              ...(d || err instanceof FitRefusal
+                ? { detail: { ...d, ...(err instanceof FitRefusal ? { reason: err.note } : {}) } }
+                : {}),
             });
             const retryable =
               err instanceof AiProviderError &&
@@ -481,11 +520,22 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
 
     if (op === 'editImage') {
       const n = Math.min(4, Math.max(1, Number(params.concepts ?? 3) || 3));
-      if (resolved.length === 0) return await finish({ status: 'failed', error_code: 'INPUT_UNAVAILABLE' });
+      if (resolved.length === 0)
+        return await finish({ status: 'failed', error_code: 'INPUT_UNAVAILABLE' });
       let stored = 0;
       let used: AiProvider = route.primary;
       let tokensIn = 0;
       let cost = 0;
+      // ARD 03B: notes and seeds per concept, written to `ai_runs.output` when the run ends.
+      const runNotes: string[] = [];
+      const seeds: (number | null)[] = [];
+      const output = () => ({ notes: [...new Set(runNotes)], seed_used: seeds });
+      // Roles (D-ARD-08): the first input is the room photo, catalogue images are products, and any
+      // other views of the same room are layout references.
+      const roleOf = (fileId: string, index: number): ImageRole =>
+        index === 0 ? 'room' : refIds.includes(fileId) ? 'product' : 'reference_layout';
+      const seed =
+        typeof params.seed === 'number' && Number.isInteger(params.seed) ? params.seed : undefined;
       for (let i = 0; i < n; i++) {
         const [c] = await sql<
           { cancel_requested_at: unknown }[]
@@ -494,8 +544,9 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
           return await finish({
             status: 'cancelled',
             error_code: 'CANCELLED',
+            output: output(),
             provider: used.name,
-            model: route.modelId,
+            model: modelFor(used),
             region: route.region,
             tokensIn,
             imagesOut: stored,
@@ -503,27 +554,44 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
           });
         }
         await progress({ stage: 'concept', concept: i + 1, of: n });
-        const request = (images: AiFileRef[]): ImageEditRequest => ({
+        const request = (images: AiFileRef[], modelId: string): ImageEditRequest => ({
           capability: cap,
-          model_id: route.modelId,
+          model_id: modelId,
           prompt_version: run.prompt_version,
           instruction:
             `${prompt?.template ?? ''} ${typeof params.instruction === 'string' ? params.instruction : ''}`
               .trim()
               .slice(0, 4000),
-          images,
+          images: images.map((img, k) => ({ ...img, role: roleOf(img.file_id, k) })),
           concepts: 1,
+          ...(seed !== undefined ? { seed } : {}),
           ...(test ? { test } : {}),
         });
         try {
-          let req = request([]);
-          const { result, provider } = await attempt(`provider_concept_${i + 1}`, async (p) => {
-            req = request(await resolveImages(4));
-            return p.editImage(req);
-          });
+          let req = request([], route.modelId);
+          let callDetail: Record<string, unknown> | undefined;
+          const { result, provider } = await attempt(
+            `provider_concept_${i + 1}`,
+            async (p) => {
+              const raw = request(await resolveImages(4), modelFor(p));
+              const roles = raw.images.map((img) => ({ file_id: img.file_id, role: img.role }));
+              callDetail = { model: raw.model_id, roles };
+              // Refuse or degrade explicitly before the call (ARD 03B, E2).
+              const fitted = fitImageRequest(raw, p.features);
+              req = fitted.req;
+              callDetail = { model: req.model_id, roles, notes: fitted.notes };
+              const out = await p.editImage(req);
+              const notes = [...fitted.notes, ...out.notes];
+              callDetail = { model: out.model_id, roles, notes, seed_used: out.seed_used };
+              return { ...out, notes };
+            },
+            () => callDetail,
+          );
           used = provider;
           tokensIn += result.usage.tokens_in;
           cost += provider.estimate('editImage', req).paise;
+          runNotes.push(...result.notes);
+          seeds.push(result.seed_used);
           const concept = result.concepts[0];
           if (!concept) throw new RunFailure('EMPTY_OUTPUT');
           await progress({ stage: 'storing', concept: i + 1, of: n });
@@ -537,17 +605,23 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
             provider: provider.name,
             model: result.model_id,
           });
+          if (result.seed_used !== null) {
+            await sql`UPDATE ai_run_outputs SET seed_used = ${result.seed_used}
+                       WHERE run_id = ${runId} AND variant_index = ${i}`;
+          }
           await event(`store_concept_${i + 1}`, storeAt, 'ok');
           stored += 1;
           if (stored < n) await sql`UPDATE ai_runs SET status = 'partial' WHERE id = ${runId}`;
         } catch (err) {
           const f = mapError(err);
           // Finished concepts are kept whatever ends the run (21/04 section 6.2).
+          if (err instanceof FitRefusal) runNotes.push(err.note);
           return await finish({
             status: f.status,
             error_code: f.code,
+            output: output(),
             provider: used.name,
-            model: route.modelId,
+            model: modelFor(used),
             region: route.region,
             tokensIn,
             imagesOut: stored,
@@ -557,8 +631,9 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
       }
       return await finish({
         status: 'done',
+        output: output(),
         provider: used.name,
-        model: route.modelId,
+        model: modelFor(used),
         region: route.region,
         tokensIn,
         imagesOut: stored,
@@ -583,7 +658,7 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
     };
     const call = (req: StructuredRequest) =>
       attempt<StructuredResult>('provider_text', async (p) => {
-        const signed = { ...req, images: await resolveImages(maxImages) };
+        const signed = { ...req, model_id: modelFor(p), images: await resolveImages(maxImages) };
         return op === 'analyseImage' ? p.analyseImage(signed) : p.generateText(signed);
       });
 

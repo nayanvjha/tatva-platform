@@ -16,3 +16,5 @@ export * from './pro-tools';
 export * from './adapters';
 export * from './anthropic';
 export * from './gemini';
+export * from './openai-image';
+export * from './fal';

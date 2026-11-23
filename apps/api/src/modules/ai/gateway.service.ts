@@ -9,7 +9,14 @@ import {
   type AiRoute,
   type AiStatus,
 } from '@tatva/contracts';
-import { aiAdapterNames, dataLeavesIndia, stripPii, stripPiiDeep, type AiUse } from '@tatva/ai';
+import {
+  adapterAllowedFor,
+  aiAdapterNames,
+  dataLeavesIndia,
+  stripPii,
+  stripPiiDeep,
+  type AiUse,
+} from '@tatva/ai';
 import { type DbHandle } from '@tatva/db';
 import { AI_RUN_JOB, type AiRunData } from '@tatva/storage';
 import type { Queue } from 'bullmq';
@@ -93,8 +100,13 @@ export class AiGatewayService {
    * local and test only, so on staging and production a capability that is ON but has no real
    * provider answers `AI_DISABLED` with reason `not_set_up`, and the app shows "Not set up yet".
    */
-  setUp(route: AiRoute | undefined): boolean {
-    return !!route && aiAdapterNames(this.env.APP_ENV, this.env).includes(route.primary);
+  setUp(route: AiRoute | undefined, capability?: AiCapability): boolean {
+    return (
+      !!route &&
+      aiAdapterNames(this.env.APP_ENV, this.env).includes(route.primary) &&
+      // ARD 03B (D-ARD-09): an adapter that may train on inputs is never set up for member photos.
+      (capability === undefined || adapterAllowedFor(route.primary, capability))
+    );
   }
 
   /** 503 `AI_DISABLED` unless `features.ai` is on; used by every member AI route. */
@@ -130,7 +142,7 @@ export class AiGatewayService {
     const route = routes[capability];
     if (!route || !providers[route.primary]?.enabled)
       throw new ApiError('AI_DISABLED', { reason: 'no_adapter' });
-    if (!this.setUp(route)) throw new ApiError('AI_DISABLED', { reason: 'not_set_up' });
+    if (!this.setUp(route, capability)) throw new ApiError('AI_DISABLED', { reason: 'not_set_up' });
     const consent = await this.consent(actor.userId);
     if (!consent.current || !consent.noticeVersion) throw new ApiError('AI_CONSENT_REQUIRED');
     return { route, consentVersion: consent.noticeVersion };
@@ -207,7 +219,8 @@ export class AiGatewayService {
     const capabilities: AiStatus['capabilities'] = {};
     for (const c of AiCapabilityLive.options) {
       const entry: AiStatus['capabilities'][typeof c] = {
-        enabled: flag.enabled && Boolean(caps?.[c]) && !paused.includes(c) && this.setUp(routes[c]),
+        enabled:
+          flag.enabled && Boolean(caps?.[c]) && !paused.includes(c) && this.setUp(routes[c], c),
       };
       const limit = limits?.[c];
       if (limit) {
@@ -218,7 +231,11 @@ export class AiGatewayService {
       }
       capabilities[c] = entry;
     }
-    const regions = [...new Set(Object.values(routes).map((r) => r.region))].sort();
+    // ARD 03B: regions of the member capabilities only; engine routes seeded ahead of their screens
+    // (seed 055) are not shown until their capability is live.
+    const regions = [
+      ...new Set(AiCapabilityLive.options.flatMap((c) => (routes[c] ? [routes[c].region] : []))),
+    ].sort();
     return {
       enabled: flag.enabled,
       paused: kill || (await this.envelopeReached(envelope)),
@@ -327,8 +344,10 @@ export class AiGatewayService {
     await this.assertWithinLimits(actor.userId, input.capability, now);
 
     const maxActive =
-      (await this.settings.getOptional(SETTING.aiMaxActiveRuns.key, SETTING.aiMaxActiveRuns.schema)) ??
-      DEFAULT_MAX_ACTIVE_RUNS;
+      (await this.settings.getOptional(
+        SETTING.aiMaxActiveRuns.key,
+        SETTING.aiMaxActiveRuns.schema,
+      )) ?? DEFAULT_MAX_ACTIVE_RUNS;
     const promptVersion = await this.promptVersion(input.capability);
     let runId: string;
     try {

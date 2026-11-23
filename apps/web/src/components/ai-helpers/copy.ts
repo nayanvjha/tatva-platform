@@ -1,4 +1,6 @@
 import {
+  INPUT_REJECTED_TEXT,
+  PROVIDER_BAD_REQUEST_TEXT,
   STALE_RUN_TEXT,
   type RoomPhotoRefusal,
   type RoomPhotoWarning,
@@ -100,6 +102,10 @@ export type AiStateName =
   | 'timed_out'
   /** ARD 03A: J-42 stopped a run that stopped moving (`STALE_RUN`); its use was returned. */
   | 'stale_run'
+  /** ARD 03B: the image service could not take the request (`PROVIDER_BAD_REQUEST`). */
+  | 'bad_request'
+  /** ARD 03B: the image service could not use the photo (`INPUT_REJECTED`). */
+  | 'input_rejected'
   | 'validation_removed'
   | 'empty_output'
   | 'content_policy';
@@ -161,6 +167,10 @@ export function stateCopy(
       };
     case 'stale_run':
       return { title: "That didn't work", body: STALE_RUN_TEXT, tone: 'danger' };
+    case 'bad_request':
+      return { title: "That didn't work", body: PROVIDER_BAD_REQUEST_TEXT, tone: 'danger' };
+    case 'input_rejected':
+      return { title: "That photo didn't work", body: INPUT_REJECTED_TEXT, tone: 'warning' };
     case 'validation_removed':
       return {
         title: 'We removed part of the result',

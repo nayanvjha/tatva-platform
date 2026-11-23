@@ -42,6 +42,7 @@ const image = (sha: string, width = 1200, height = 800) => ({
   width,
   height,
   sha256: sha.repeat(64),
+  role: 'room' as const,
 });
 const render = (over: Partial<ImageEditRequest> = {}): ImageEditRequest => ({
   capability: 'plan_render',

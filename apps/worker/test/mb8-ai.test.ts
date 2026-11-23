@@ -55,6 +55,7 @@ const sleep = (ms: number) => {
 class DownAdapter implements AiProvider {
   readonly name = 'down';
   readonly safety = new FakeAdapter().safety;
+  readonly features = new FakeAdapter().features;
   analyseImage(): Promise<StructuredResult> {
     return Promise.reject(new AiProviderError('unavailable'));
   }

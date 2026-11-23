@@ -6,11 +6,13 @@ import {
   type CostEstimate,
   type ImageEditRequest,
   type ImageResult,
+  type ProviderFeatures,
   type ProviderSafety,
+  type SegmentRequest,
   type StructuredRequest,
   type StructuredResult,
 } from '@tatva/contracts';
-import { safeFetch, type FetchLike } from './http';
+import { safeFetch, statusError, type FetchLike } from './http';
 
 /**
  * EC-009a (Claude): the first real adapter. Text and image understanding through the Anthropic
@@ -34,6 +36,25 @@ export const ANTHROPIC_SAFETY: ProviderSafety = {
   timeoutMs: 120_000,
   allowLoopbackHttp: false,
   redaction: 'ids_tokens_cost_latency_only',
+};
+
+/**
+ * ARD 03B (D-ARD-08): text and image understanding only. Up to 4 images per request (the
+ * `StructuredRequest` maximum). Anthropic's Commercial Terms, read 23 Nov 2026: "Anthropic may not
+ * train models on Customer Content from Services."
+ */
+export const ANTHROPIC_FEATURES: ProviderFeatures = {
+  ops: ['analyseImage', 'generateText'],
+  mask: 'none',
+  seed: false,
+  max_refs: 4,
+  aspects: [],
+  max_long_edge: 0,
+  n_per_call: 1,
+  trains_on_inputs: false,
+  terms_source:
+    'https://www.anthropic.com/legal/commercial-terms (section B: no training on Customer Content)',
+  terms_read: '2026-11-23',
 };
 
 /**
@@ -86,10 +107,13 @@ export function toProviderError(err: unknown): AiProviderError {
     return new AiProviderError('rate_limited', 'provider_429');
   if (err instanceof Anthropic.APIError) {
     const status: number = typeof err.status === 'number' ? err.status : 0;
-    if (status === 413) return new AiProviderError('oversize', 'provider_413');
     if (status === 529 || status >= 500)
       return new AiProviderError('unavailable', `provider_${status}`);
-    return new AiProviderError('refused', `provider_${status}`);
+    // ARD 03B (debt 6): 400 about the image is input_rejected, other 400, 404 and 422 bad_request,
+    // 401 and 403 refused, 402 unavailable, 413 oversize. The SDK's message is matched, never kept.
+    return (
+      statusError(status, err.message) ?? new AiProviderError('bad_request', `provider_${status}`)
+    );
   }
   if (err instanceof Anthropic.APIConnectionError)
     return new AiProviderError('unavailable', 'network');
@@ -129,6 +153,7 @@ function userContent(req: StructuredRequest): Block[] {
 export class AnthropicAdapter implements AiProvider {
   readonly name = ANTHROPIC_ADAPTER;
   readonly safety = ANTHROPIC_SAFETY;
+  readonly features = ANTHROPIC_FEATURES;
   private readonly client: Anthropic;
 
   constructor(apiKey: string, fetchImpl: FetchLike = fetch) {
@@ -189,8 +214,12 @@ export class AnthropicAdapter implements AiProvider {
     };
   }
 
-  estimate(op: AiOperation, req: StructuredRequest | ImageEditRequest): CostEstimate {
-    if (op === 'editImage') return { paise: 0, basis: 'anthropic: image editing not offered' };
+  estimate(
+    op: AiOperation,
+    req: StructuredRequest | ImageEditRequest | SegmentRequest,
+  ): CostEstimate {
+    if (op === 'editImage' || op === 'segment')
+      return { paise: 0, basis: 'anthropic: image editing and segmentation not offered' };
     const r = req as StructuredRequest;
     const price = PRICES[r.model_id] ?? PRICES[ANTHROPIC_DEFAULT_MODEL]!;
     // About 4 characters a token for text; an image costs about width x height / 750 tokens.
