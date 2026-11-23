@@ -7,9 +7,12 @@ import {
   WorkspaceProject,
   WorkspaceProjectList,
   WorkspaceProjectListQuery,
+  StartWorkspaceReading,
+  WorkspaceReading,
   WorkspaceRun,
   WorkspaceStyleList,
 } from '../workspace';
+import { PatchWorkspaceReading } from '../room-photos';
 import { z } from '../zod';
 
 interface Helpers {
@@ -126,6 +129,39 @@ export function registerWorkspace(registry: OpenAPIRegistry, { error, requestIdH
     security: member,
     request: { params: z.object({ id: z.uuid(), versionId: z.uuid() }) },
     responses: { 200: ok('The project', project), ...common },
+  });
+  const reading = registry.register('WorkspaceReading', WorkspaceReading);
+  registry.registerPath({
+    method: 'post',
+    path: '/workspace/projects/{id}/reading',
+    operationId: 'startWorkspaceReading',
+    summary: 'Start the room reading, or read again with a new nonce (ARD 05)',
+    tags: ['Workspace'],
+    security: member,
+    request: { params: projectId, body: json(StartWorkspaceReading) },
+    responses: {
+      202: ok('The reading; Idempotent-Replayed on a repeat with the same nonce', reading),
+      400: error('VALIDATION_FAILED'),
+      409: error('AI_RUN_IN_PROGRESS while reading; INVALID_STATE when it cannot be read again'),
+      422: error('FILE_NOT_READY, or AI_PHOTO_UNCLEAR warnings_not_accepted'),
+      503: error('AI_DISABLED (not_set_up, capability_off, paused)'),
+      ...common,
+    },
+  });
+  registry.registerPath({
+    method: 'patch',
+    path: '/workspace/projects/{id}/reading',
+    operationId: 'editWorkspaceReading',
+    summary: "The person's corrections to the room reading (ARD 05)",
+    tags: ['Workspace'],
+    security: member,
+    request: { params: projectId, body: json(PatchWorkspaceReading) },
+    responses: {
+      200: ok('The reading with the corrections and the new summary', reading),
+      400: error('VALIDATION_FAILED'),
+      409: error('INVALID_STATE (no finished v3 reading)'),
+      ...common,
+    },
   });
   registry.registerPath({
     method: 'get',

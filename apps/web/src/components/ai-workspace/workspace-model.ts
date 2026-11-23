@@ -415,3 +415,16 @@ export function runSignature(run: WorkspaceRun | null): string {
   if (!run) return '';
   return `${run.run_id}|${run.status}|${run.stage}|${run.concept ?? ''}|${madeConcepts(run).length}`;
 }
+
+/** ARD 05: the reading is still being read (the one poller keeps reading the project meanwhile). */
+export const readingActive = (p: Pick<WorkspaceProject, 'reading'>) =>
+  !!p.reading && ['queued', 'running', 'partial'].includes(p.reading.status);
+
+/** What the poller watches: the active run and the reading, so either change resets the backoff. */
+export function pollSignature(p: WorkspaceProject): string {
+  const r = p.reading;
+  return `${runSignature(activeRunOf(p))}|${r ? `${r.run_id}|${r.status}` : ''}`;
+}
+
+/** The poller runs while a design run or the room reading is active. */
+export const pollBusy = (p: WorkspaceProject) => !!activeRunOf(p) || readingActive(p);

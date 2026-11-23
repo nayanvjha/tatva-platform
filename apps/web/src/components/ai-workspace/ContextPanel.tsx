@@ -1,13 +1,14 @@
 'use client';
 
 /*
- * Context panel (02-SCREEN-SPECS 4.2): tabs Versions and Details. Chat (flag `ai_workspace_chat`)
+ * Context panel (02-SCREEN-SPECS 4.2): "Your room" (the room reading, ARD 05) above the tabs
+ * Versions and Details. Chat (flag `ai_workspace_chat`)
  * is added by P10 and is not rendered here. Details shows the selection's name and kind and the
  * plain maturity words; "Why this design" waits for P06 to send `why`, so it is not shown.
  */
 
 import type { RedesignVersion } from '@tatva/contracts';
-import { useId, useState } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { Tabs, tabId, tabPanelId } from '@/components/ui/Tabs';
 import { VersionList, type VersionActions } from './VersionList';
 import { t } from './workspace-copy';
@@ -27,6 +28,7 @@ export function ContextPanel({
   readOnly,
   actions,
   details,
+  reading,
 }: {
   versions: readonly RedesignVersion[];
   currentId: string | null;
@@ -35,11 +37,14 @@ export function ContextPanel({
   readOnly: boolean;
   actions: VersionActions;
   details: SelectionDetails | null;
+  /** ARD 05: "Your room" (the room reading), above the tabs. */
+  reading?: ReactNode;
 }) {
   const prefix = useId();
   const [tab, setTab] = useState<'versions' | 'details'>('versions');
   return (
     <div>
+      {reading}
       <Tabs
         label={t('ws.shell.context')}
         idPrefix={prefix}

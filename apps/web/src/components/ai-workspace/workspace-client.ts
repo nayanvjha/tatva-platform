@@ -6,11 +6,14 @@ import {
   RedesignVersionList,
   WorkspaceProject,
   WorkspaceProjectList,
+  WorkspaceReading,
   WorkspaceRoomTypeList,
   WorkspaceRun,
   WorkspaceStyleList,
   type CreateWorkspaceProject,
   type GenerateConceptsRequest,
+  type PatchWorkspaceReading,
+  type StartWorkspaceReading,
   type RedesignShareExpiry,
   type UpdateWorkspaceSettings,
 } from '@tatva/contracts';
@@ -70,6 +73,28 @@ export const startGeneration = (
     { method: 'POST', body, headers: { 'Idempotency-Key': key }, signal: o.signal },
     o.f,
   );
+
+/** ARD 05: start the room reading, or read again with a new nonce. */
+export const startReading = (id: string, body: StartWorkspaceReading, o: Opts = {}) =>
+  memberFetch(
+    `/workspace/projects/${enc(id)}/reading`,
+    WorkspaceReading,
+    { method: 'POST', body, signal: o.signal },
+    o.f,
+  );
+
+/** ARD 05: the person's corrections to the reading. */
+export const editReading = (id: string, body: PatchWorkspaceReading, o: Opts = {}) =>
+  memberFetch(
+    `/workspace/projects/${enc(id)}/reading`,
+    WorkspaceReading,
+    { method: 'PATCH', body, signal: o.signal },
+    o.f,
+  );
+
+/** ARD 05: Cancel while the room is being read (the existing AI run route). */
+export const cancelRun = (runId: string, o: Opts = {}) =>
+  memberFetch(`/ai/runs/${enc(runId)}/cancel`, null, { method: 'POST', signal: o.signal }, o.f);
 
 export const keepConcept = (id: string, outputId: string, o: Opts = {}) =>
   memberFetch(

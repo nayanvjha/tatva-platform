@@ -2,6 +2,22 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## 0.127.0 (23 November 2026, ARD 05 room reading v3)
+
+- `room-photos.ts` (additive): `ReadingConfidence` (word plus an internal 0 to 1 score; band refine:
+  high 0.7 and up, medium 0.4 to under 0.7, low under 0.4; screens show the word only), `NormBox`
+  (four numbers 0 to 1, `x1 < x2`, `y1 < y2`), `RoomReadingV3` and its parts (`WallV3`, `OpeningV3`,
+  `CeilingV3`, `FloorV3`, `FeatureV3`, `FurnitureV3`, `MaterialV3`, `LightingV3`, `CameraV3`,
+  `OcclusionV3`, `RelationV3`, `FieldConfidence`, `ReadingExtensions` with `segmentation` and
+  `depth` reserved as null), `RoomAnalysisV3`, `ROOM_ANALYSIS_V3_JSON_SCHEMA`, `deriveRoomFindings`,
+  `RoomReadingV3Edits`, `PatchWorkspaceReading`, `mergeReadingEdits`, `applyReadingEdits`,
+  `summariseRoomReading`, `readingChips`, `readingPartlyRead`, word maps (`READING_*`,
+  `readingWord`, `countWord`). `RoomFindingEdits` gains optional `v3` (left out of
+  `GET /rooms/readings/{runId}` so installed builds keep parsing it).
+- `workspace.ts` (additive): `WorkspaceReading`, `StartWorkspaceReading`, `workspaceReadingState`,
+  `READING_CONFIDENCE_KEYS`; `WorkspaceProject.reading` (nullable).
+- Routes: `POST` and `PATCH /workspace/projects/{id}/reading`.
+
 ## 0.126.0 (23 November 2026, SI-UI Spatial surfaces mounted)
 
 - `feature-flags.ts`: `spatial_findings`, `spatial_recommendations`, `spatial_report` flipped to

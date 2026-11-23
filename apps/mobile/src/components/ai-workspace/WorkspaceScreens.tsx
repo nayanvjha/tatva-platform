@@ -41,6 +41,7 @@ import {
   workspaceApi,
   type Selection,
 } from '@/lib/workspace';
+import { useReadingControls } from '@/lib/workspace-reading';
 import { radius, size, space, typography } from '@/theme';
 import { workspaceColor as c } from '@/theme/workspace';
 import { ConceptStrip } from './ConceptStrip';
@@ -48,6 +49,7 @@ import { DesignCanvas, type CanvasImage } from './DesignCanvas';
 import { GenerateBar } from './GenerateBar';
 import { IntakeStatus, PhotoIntake, SampleRooms, usePhotoIntake } from './PhotoIntake';
 import { WORKSPACE_SAMPLES } from './samples';
+import { ReadingPanel } from './ReadingPanel';
 import { SettingsPanel } from './SettingsPanel';
 import { StageIndicator } from './StageIndicator';
 import { VersionList } from './VersionList';
@@ -495,6 +497,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
   const features = useFeatures();
   const ai = useWorkspaceAi();
   const ws = useWorkspaceProject(projectId);
+  const reading = useReadingControls(ws, features, offline);
   const { roomTypes, styleLoad } = useWorkspaceData();
   const [refusal, setRefusal] = useState<Refusal | null>(null);
   const [sending, setSending] = useState(false);
@@ -828,40 +831,55 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
           </>
         }
         settings={({ openFull }) => (
-          <SettingsPanel
-            draft={ws.draft}
-            onChange={(next) => {
-              setTitleSaved(false);
-              if (refusal?.kind === 'message') setRefusal(null);
-              ws.saveDraft(next);
-            }}
-            roomTypes={roomTypes}
-            styleLoad={styleLoad}
-            cap={cap}
-            promptMax={p.limits.prompt_max_chars}
-            seedShown={p.seed_supported}
-            disabled={readOnly}
-            onPromptFocus={openFull}
-            photo={
-              p.source_file_id ? (
-                <View style={st.photoRow}>
-                  <PrivateImage
-                    fileId={p.source_file_id}
-                    variant="thumb"
-                    style={st.thumb}
-                    label={t('ws.photo.alt')}
-                  />
-                  <WsText variant="caption" tone="secondary">
-                    {t('ws.photo.ready')}
+          <>
+            <ReadingPanel
+              reading={p.reading}
+              hasPhoto={!!p.source_photo_set_id || !!p.source_file_id}
+              notSetUp={reading.notSetUp}
+              offline={readOnly}
+              busy={reading.busy}
+              onRetry={reading.retry}
+              onCancel={reading.cancel}
+              onEdit={reading.edit}
+              onChooseAnother={() =>
+                router.push({ pathname: '/ai/workspace', params: { new: '1' } })
+              }
+            />
+            <SettingsPanel
+              draft={ws.draft}
+              onChange={(next) => {
+                setTitleSaved(false);
+                if (refusal?.kind === 'message') setRefusal(null);
+                ws.saveDraft(next);
+              }}
+              roomTypes={roomTypes}
+              styleLoad={styleLoad}
+              cap={cap}
+              promptMax={p.limits.prompt_max_chars}
+              seedShown={p.seed_supported}
+              disabled={readOnly}
+              onPromptFocus={openFull}
+              photo={
+                p.source_file_id ? (
+                  <View style={st.photoRow}>
+                    <PrivateImage
+                      fileId={p.source_file_id}
+                      variant="thumb"
+                      style={st.thumb}
+                      label={t('ws.photo.alt')}
+                    />
+                    <WsText variant="caption" tone="secondary">
+                      {t('ws.photo.ready')}
+                    </WsText>
+                  </View>
+                ) : (
+                  <WsText variant="small" tone="secondary">
+                    {t('ws.gen.need_photo')}
                   </WsText>
-                </View>
-              ) : (
-                <WsText variant="small" tone="secondary">
-                  {t('ws.gen.need_photo')}
-                </WsText>
-              )
-            }
-          />
+                )
+              }
+            />
+          </>
         )}
         generate={<GenerateBar state={gen} onPress={press} />}
       />

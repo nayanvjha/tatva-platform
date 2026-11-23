@@ -3,12 +3,15 @@ import {
   RedesignVersionList,
   WorkspaceProject,
   WorkspaceProjectList,
+  WorkspaceReading,
   WorkspaceRoomTypeList,
   WorkspaceRun,
   WorkspaceStyleList,
   workspaceRoomTypeList,
   type CreateWorkspaceProject,
   type GenerateConceptsRequest,
+  type PatchWorkspaceReading,
+  type StartWorkspaceReading,
   type UpdateWorkspaceSettings,
   type WorkspaceRoomTypeItem,
   type WorkspaceSettings,
@@ -21,9 +24,9 @@ import { z } from 'zod';
 import {
   POLL_MAX_FAILURES,
   POLL_STALL_MS,
-  activeRunOf,
   nextPollDelay,
-  runSignature,
+  pollBusy,
+  pollSignature,
   sameDraft,
 } from '@/components/ai-workspace/workspace-model';
 import { api, ApiError, NetworkError } from './api';
@@ -131,6 +134,32 @@ export const workspaceApi = {
     if (r.ok) keys.release(action);
     return r;
   },
+  /** ARD 05: start the room reading, or read again with a new nonce. */
+  startReading: (id: string, body: StartWorkspaceReading, o: Opts = {}) =>
+    call(`/workspace/projects/${enc(id)}/reading`, {
+      method: 'POST',
+      body,
+      schema: WorkspaceReading,
+      screenId: WS_SCREEN.project,
+      signal: o.signal,
+    }),
+  /** ARD 05: the person's corrections to the reading. */
+  editReading: (id: string, body: PatchWorkspaceReading, o: Opts = {}) =>
+    call(`/workspace/projects/${enc(id)}/reading`, {
+      method: 'PATCH',
+      body,
+      schema: WorkspaceReading,
+      screenId: WS_SCREEN.project,
+      signal: o.signal,
+    }),
+  /** ARD 05: Cancel while the room is being read (the existing AI run route). */
+  cancelRun: (runId: string, o: Opts = {}) =>
+    call(`/ai/runs/${enc(runId)}/cancel`, {
+      method: 'POST',
+      schema: NoContent,
+      screenId: WS_SCREEN.project,
+      signal: o.signal,
+    }),
   keep: (id: string, outputId: string, o: Opts = {}) =>
     call(`/workspace/projects/${enc(id)}/versions/${enc(outputId)}/keep`, {
       method: 'POST',
@@ -337,6 +366,12 @@ export interface WorkspaceProjectHook {
   restore: (versionId: string) => Promise<WsResult<RedesignVersionList>>;
   duplicate: (versionId: string) => Promise<WsResult<RedesignVersionList>>;
   rename: (versionId: string, note: string) => Promise<WsResult<RedesignVersion>>;
+  /** ARD 05: start the room reading, or read again (a new nonce). */
+  startReading: (body: StartWorkspaceReading) => Promise<WsResult<WorkspaceReading>>;
+  /** ARD 05: the person's correction to the reading. */
+  editReading: (body: PatchWorkspaceReading) => Promise<WsResult<WorkspaceReading>>;
+  /** ARD 05: Cancel while the room is being read. */
+  cancelReading: () => Promise<WsResult<undefined>>;
 }
 
 const transient = (r: WsFailure) => r.status === 0 || r.status >= 500;
@@ -403,7 +438,8 @@ export function useWorkspaceProject(projectId: string): WorkspaceProjectHook {
   const schedule = useCallback(() => {
     clearTimer();
     const p = projectRef.current;
-    const active = p ? activeRunOf(p) : null;
+    // ARD 05: the reading keeps the same poller alive until it is terminal.
+    const active = p ? pollBusy(p) : false;
     if (!active && failures.current === 0) {
       delay.current = null;
       setRefreshBoth('idle');
@@ -427,7 +463,7 @@ export function useWorkspaceProject(projectId: string): WorkspaceProjectHook {
       draftLoaded.current = true;
       setDraft(p.settings);
     }
-    const sig = runSignature(activeRunOf(p));
+    const sig = pollSignature(p);
     if (sig !== signature.current) {
       signature.current = sig;
       signatureSince.current = Date.now();
@@ -696,6 +732,46 @@ export function useWorkspaceProject(projectId: string): WorkspaceProjectHook {
     [write],
   );
 
+  const withReading = useCallback(
+    (reading: WorkspaceReading) => {
+      const p = projectRef.current;
+      if (p) apply({ ...p, reading });
+    },
+    [apply],
+  );
+
+  const startReading = useCallback(
+    async (body: StartWorkspaceReading) => {
+      const r = await write((signal) => workspaceApi.startReading(projectId, body, { signal }));
+      if (r.ok && alive.current) {
+        withReading(r.data);
+        failures.current = 0;
+        delay.current = null;
+        signatureSince.current = Date.now();
+        schedule();
+      }
+      return r;
+    },
+    [projectId, write, withReading, schedule],
+  );
+
+  const editReading = useCallback(
+    async (body: PatchWorkspaceReading) => {
+      const r = await write((signal) => workspaceApi.editReading(projectId, body, { signal }));
+      if (r.ok && alive.current) withReading(r.data);
+      return r;
+    },
+    [projectId, write, withReading],
+  );
+
+  const cancelReading = useCallback(async (): Promise<WsResult<undefined>> => {
+    const runId = projectRef.current?.reading?.run_id;
+    if (!runId) return { ok: false, status: 0, code: 'NOT_FOUND', details: {} };
+    const r = await write((signal) => workspaceApi.cancelRun(runId, { signal }));
+    if (alive.current) reload();
+    return r;
+  }, [write, reload]);
+
   return {
     status,
     project,
@@ -713,5 +789,8 @@ export function useWorkspaceProject(projectId: string): WorkspaceProjectHook {
     restore,
     duplicate,
     rename,
+    startReading,
+    editReading,
+    cancelReading,
   };
 }

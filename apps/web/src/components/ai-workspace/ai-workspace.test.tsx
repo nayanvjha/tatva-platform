@@ -123,6 +123,7 @@ const project = (over: Partial<WorkspaceProject> = {}): WorkspaceProject => ({
   uses: { remaining: 4, limit: 5, reset_at: '2026-11-30T00:00:00.000Z', period_days: 7 },
   limits: { max_concepts: 4, prompt_max_chars: 1000, max_references: 3 },
   seed_supported: false,
+  reading: null,
   ...over,
 });
 
@@ -693,5 +694,65 @@ describe('accessibility (axe-core, no serious or critical findings)', () => {
     );
     await flush();
     expect(await seriousViolations(host)).toEqual([]);
+  });
+});
+
+describe('ARD 05: the room reading on the project page', () => {
+  const READING_ON = features({
+    ai: 'on',
+    room_upload: 'on',
+    ai_redesign: 'on',
+    ai_workspace: 'on',
+    photo_analysis: 'on',
+  });
+  const queued = {
+    run_id: ID(20),
+    status: 'queued',
+    version: 3,
+    prompt_version: 'p3',
+    v3: null,
+    findings: null,
+    edits: {},
+    summary: [],
+    provenance: null,
+    refusal: null,
+    error_code: null,
+    use_returned: false,
+    can_retry: false,
+  };
+
+  it('starts the reading once by itself and shows "Reading your room" in Your room', async () => {
+    const f = await open(project({ source_photo_set_id: ID(30) }), {
+      features: READING_ON,
+      extra: (url, init) =>
+        url === `/api/v1/workspace/projects/${PROJECT}/reading` && init?.method === 'POST'
+          ? json(202, queued)
+          : null,
+    });
+    const posts = f.mock.calls.filter((c) => String(c[0]).endsWith('/reading'));
+    expect(posts).toHaveLength(1);
+    expect(bodyOf(posts[0]!)).toEqual({ accept_warnings: true });
+    expect(text()).toContain(WS['ws.reading.title']);
+    expect(text()).toContain(WS['ws.reading.reading']);
+  });
+
+  it('does not start while room reading is not set up, and says so', async () => {
+    const f = await open(project({ source_photo_set_id: ID(30) }), {
+      features: {
+        ...READING_ON,
+        flags: { ...READING_ON.flags, photo_analysis: { state: 'not_set_up', missing: [] } },
+      },
+    });
+    expect(f.mock.calls.filter((c) => String(c[0]).endsWith('/reading'))).toHaveLength(0);
+    expect(text()).toContain(WS['ws.reading.not_set_up']);
+  });
+
+  it('a 503 from the start route shows not set up', async () => {
+    await open(project({ source_photo_set_id: ID(30) }), {
+      features: READING_ON,
+      extra: (url) =>
+        url.endsWith('/reading') ? fail(503, 'AI_DISABLED', { reason: 'not_set_up' }) : null,
+    });
+    expect(text()).toContain(WS['ws.reading.not_set_up']);
   });
 });

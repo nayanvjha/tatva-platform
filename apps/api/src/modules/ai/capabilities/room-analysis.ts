@@ -53,6 +53,7 @@ export class RoomAnalysisService {
     actor: UserActor,
     fileIds: readonly string[],
     acceptWarnings: boolean,
+    opts: { nonce?: string } = {},
   ): Promise<{ run: AiRun; replayed: boolean }> {
     await this.gateway.preflight(actor, 'room_analysis');
     const files = await this.db.sql<{ id: string }[]>`
@@ -79,6 +80,9 @@ export class RoomAnalysisService {
       capability: 'room_analysis',
       inputFileIds: [...fileIds],
       params: warnings.size > 0 ? { accepted_warnings: [...warnings] } : {},
+      // ARD 05: the workspace "Read again" nonce joins the hashed params, so a retry is a new run
+      // and a double press with the same nonce replays (backend audit 7.4).
+      ...(opts.nonce ? { nonce: opts.nonce } : {}),
     });
     return { run: await this.runs.get(actor, runId), replayed };
   }

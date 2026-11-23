@@ -2,27 +2,33 @@
 
 import type {
   GenerateConceptsRequest,
+  PatchWorkspaceReading,
   RedesignVersionList,
+  StartWorkspaceReading,
   WorkspaceProject,
+  WorkspaceReading,
   WorkspaceSettings,
 } from '@tatva/contracts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { MemberResult } from '@/lib/member-api';
 import {
+  cancelRun,
   duplicateVersion,
+  editReading as patchReading,
   keepConcept,
   readProject,
   renameVersion as patchVersionNote,
   restoreVersion,
   startGeneration,
+  startReading as postReading,
   updateProject,
 } from './workspace-client';
 import {
   POLL_MAX_FAILURES,
   POLL_STALL_MS,
-  activeRunOf,
   nextPollDelay,
-  runSignature,
+  pollBusy,
+  pollSignature,
   sameDraft,
 } from './workspace-model';
 
@@ -72,6 +78,12 @@ export interface WorkspaceProjectHook {
   restore: (versionId: string) => Promise<MemberResult<RedesignVersionList>>;
   duplicate: (versionId: string) => Promise<MemberResult<RedesignVersionList>>;
   rename: (versionId: string, note: string) => Promise<MemberResult<unknown>>;
+  /** ARD 05: start the room reading, or read again (a new nonce). */
+  startReading: (body: StartWorkspaceReading) => Promise<MemberResult<WorkspaceReading>>;
+  /** ARD 05: the person's correction to the reading. */
+  editReading: (body: PatchWorkspaceReading) => Promise<MemberResult<WorkspaceReading>>;
+  /** ARD 05: Cancel while the room is being read. */
+  cancelReading: () => Promise<MemberResult<unknown>>;
 }
 
 const transient = (r: Failed) => r.status === 0 || r.status >= 500;
@@ -123,7 +135,8 @@ export function useWorkspaceProject(
   const schedule = useCallback(() => {
     clearTimer();
     const p = projectRef.current;
-    const active = p ? activeRunOf(p) : null;
+    // ARD 05: the reading keeps the same poller alive until it is terminal.
+    const active = p ? pollBusy(p) : false;
     if (!active && failures.current === 0) {
       delay.current = null;
       setRefreshBoth('idle');
@@ -147,7 +160,7 @@ export function useWorkspaceProject(
       draftLoaded.current = true;
       setDraft(p.settings);
     }
-    const sig = runSignature(activeRunOf(p));
+    const sig = pollSignature(p);
     if (sig !== signature.current) {
       signature.current = sig;
       signatureSince.current = Date.now();
@@ -391,6 +404,47 @@ export function useWorkspaceProject(
     [f, write],
   );
 
+  const withReading = useCallback(
+    (reading: WorkspaceReading) => {
+      const p = projectRef.current;
+      if (!p) return;
+      apply({ ...p, reading });
+    },
+    [apply],
+  );
+
+  const startReading = useCallback(
+    async (body: StartWorkspaceReading) => {
+      const r = await write((signal) => postReading(projectId, body, { signal, f }));
+      if (r.ok && alive.current) {
+        withReading(r.data);
+        failures.current = 0;
+        delay.current = null;
+        signatureSince.current = Date.now();
+        schedule();
+      }
+      return r;
+    },
+    [projectId, f, write, withReading, schedule],
+  );
+
+  const editReading = useCallback(
+    async (body: PatchWorkspaceReading) => {
+      const r = await write((signal) => patchReading(projectId, body, { signal, f }));
+      if (r.ok && alive.current) withReading(r.data);
+      return r;
+    },
+    [projectId, f, write, withReading],
+  );
+
+  const cancelReading = useCallback(async () => {
+    const runId = projectRef.current?.reading?.run_id;
+    if (!runId) return { ok: false as const, status: 0, code: 'NOT_FOUND', details: {} };
+    const r = await write((signal) => cancelRun(runId, { signal, f }));
+    if (alive.current) reload();
+    return r;
+  }, [f, write, reload]);
+
   return {
     status,
     project,
@@ -407,5 +461,8 @@ export function useWorkspaceProject(
     restore,
     duplicate,
     rename,
+    startReading,
+    editReading,
+    cancelReading,
   };
 }

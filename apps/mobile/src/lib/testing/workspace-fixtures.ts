@@ -65,5 +65,6 @@ export const wsProject = (over: Partial<WorkspaceProject> = {}): WorkspaceProjec
   uses: { remaining: 5, limit: 5, reset_at: '2026-11-26T00:00:00.000Z', period_days: 7 },
   limits: { max_concepts: 4, prompt_max_chars: 1000, max_references: 3 },
   seed_supported: false,
+  reading: null,
   ...over,
 });
