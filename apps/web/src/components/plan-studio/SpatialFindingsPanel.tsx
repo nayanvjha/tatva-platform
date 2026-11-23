@@ -40,17 +40,34 @@ function Icon({ name, colour }: { name: string; colour: SpatialFindingColour }) 
 export function SpatialFindingsPanel({
   findings,
   onShowOnPlan,
+  showOnPlan,
+  onToggleShowOnPlan,
 }: {
   findings: readonly SpatialFinding[];
   /** Highlights the finding's room on the drawing. When absent, no "Show on plan" button is shown. */
   onShowOnPlan?: (roomId: string, levelId: string | null) => void;
+  /** SI-004: whether all findings are currently drawn on the plan. */
+  showOnPlan?: boolean;
+  /** SI-004: toggle drawing every room-scoped finding on the plan at once. */
+  onToggleShowOnPlan?: () => void;
 }) {
+  const hasRoomFindings = findings.some((f) => f.roomId);
   return (
     <section className={styles.section} aria-label="Spatial findings">
       <div>
         <h3 className={styles.sectionTitle}>What stands out</h3>
         <p className={styles.lead}>Estimated from the plan. Not a professional assessment.</p>
       </div>
+      {onToggleShowOnPlan && hasRoomFindings && (
+        <button
+          type="button"
+          className={styles.showBtn}
+          aria-pressed={showOnPlan ? true : false}
+          onClick={onToggleShowOnPlan}
+        >
+          {showOnPlan ? 'Hide findings on the plan' : 'Show findings on the plan'}
+        </button>
+      )}
       {findings.length === 0 ? (
         <p className={styles.empty}>Nothing stands out on this plan yet.</p>
       ) : (

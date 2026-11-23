@@ -35,12 +35,18 @@ export function SpatialSection({
   flags,
   planTitle,
   onShowOnPlan,
+  showOnPlan,
+  onToggleShowOnPlan,
 }: {
   scene: PlanScene;
   city?: string | null;
   flags: SpatialFlags;
   planTitle: string;
   onShowOnPlan?: (roomId: string, levelId: string | null) => void;
+  /** SI-004: whether the findings overlay is currently drawn on the plan. */
+  showOnPlan?: boolean;
+  /** SI-004: toggle the findings overlay on the plan (all room-scoped findings at once). */
+  onToggleShowOnPlan?: () => void;
 }) {
   // Captured once, so the report's generatedAt is stable across re-renders (the engine is pure).
   const [generatedAt] = useState(() => new Date().toISOString());
@@ -64,7 +70,12 @@ export function SpatialSection({
     <div className={styles.section} data-testid="spatial-section">
       {flags.index && <SpatialIndexPanel index={index} />}
       {flags.findings && (
-        <SpatialFindingsPanel findings={findings} onShowOnPlan={onShowOnPlan} />
+        <SpatialFindingsPanel
+          findings={findings}
+          onShowOnPlan={onShowOnPlan}
+          showOnPlan={showOnPlan}
+          onToggleShowOnPlan={onToggleShowOnPlan}
+        />
       )}
       {flags.recommendations && (
         <SpatialRecommendationsPanel recommendations={recommendations} />

@@ -118,12 +118,46 @@ describe('SpatialFindingsPanel (SI-004)', () => {
     const el = render(
       <SpatialFindingsPanel findings={[roomFinding]} onShowOnPlan={onShow} />,
     );
-    const btn = el.querySelector('button');
-    expect(btn?.textContent).toContain('Show on plan');
+    const btn = [...el.querySelectorAll('button')].find((b) =>
+      b.textContent?.includes('Show on plan'),
+    );
+    expect(btn).toBeTruthy();
     act(() => {
       btn?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     });
     expect(onShow).toHaveBeenCalledWith('room-1', 'l1');
+  });
+
+  it('offers a findings-on-plan toggle when there are room findings (SI-004 overlay)', () => {
+    const roomFinding = { ...findings[0]!, roomId: 'room-1', roomName: 'Kitchen', levelId: 'l1' };
+    const onToggle = vi.fn();
+    const el = render(
+      <SpatialFindingsPanel
+        findings={[roomFinding]}
+        showOnPlan={false}
+        onToggleShowOnPlan={onToggle}
+      />,
+    );
+    const toggle = [...el.querySelectorAll('button')].find((b) =>
+      b.textContent?.includes('Show findings on the plan'),
+    );
+    expect(toggle).toBeTruthy();
+    act(() => {
+      toggle?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    expect(onToggle).toHaveBeenCalled();
+  });
+
+  it('hides the overlay toggle when no finding has a room', () => {
+    const planFinding = { ...findings[0]!, roomId: null, scope: 'plan' as const };
+    const el = render(
+      <SpatialFindingsPanel findings={[planFinding]} onToggleShowOnPlan={() => {}} />,
+    );
+    expect(
+      [...el.querySelectorAll('button')].some((b) =>
+        b.textContent?.includes('Show findings on the plan'),
+      ),
+    ).toBe(false);
   });
 });
 

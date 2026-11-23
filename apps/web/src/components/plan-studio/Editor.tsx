@@ -13,6 +13,8 @@ import {
   pointAtLengthAndAngle,
   tracedSource,
   analysePlan,
+  assembleSpatialIndex,
+  selectFindings,
   hittable,
   layerState,
   lockedMessage,
@@ -137,6 +139,7 @@ import { simpleUnits } from './units-display';
 import { readPlanLocks, readPlanRequirements } from './conversation/draft-store';
 import { SimpleWorkspace } from './SimpleWorkspace';
 import { type SpatialFlags, SpatialSection } from './SpatialSection';
+import { spatialFindingsDrawing } from './spatial-overlay';
 import { VastuSection } from './VastuSection';
 import { VastuSettings } from './VastuSettings';
 import { useConversationLayout } from './conversation/Conversation';
@@ -338,6 +341,9 @@ export function Editor({
   const [showSite, setShowSite] = useState(true);
   // DS-052: the "Wet areas" overlay and the kitchen layout card previewed on the canvas.
   const [wetOn, setWetOn] = useState(false);
+  // SI-004: the findings overlay on the plan, and the room a finding's "Show on plan" focuses.
+  const [spatialOnPlan, setSpatialOnPlan] = useState(false);
+  const [spatialFocusRoom, setSpatialFocusRoom] = useState<string | null>(null);
   const [kitchenPick, setKitchenPick] = useState<KitchenPick | null>(null);
   const [snapBack, setSnapBackState] = useState(() => readFlag(SNAP_BACK_KEY));
   // DS-029: the measure tool's points, and automatic room sizes (on this device, D-DS-085).
@@ -417,6 +423,13 @@ export function Editor({
   }, []);
 
   const analysis = useMemo(() => analysePlan(plan), [plan]);
+  // SI-004: the findings overlay for the active level. Computed on the deterministic engine only
+  // when the person turns it on and the flag is on; the same findings the panel shows.
+  const spatialOverlay = useMemo(() => {
+    if (!spatialOnPlan || !spatial.findings) return null;
+    const index = assembleSpatialIndex(doc, { city: requirements?.city ?? null });
+    return spatialFindingsDrawing(analysis, selectFindings(index), spatialFocusRoom);
+  }, [spatialOnPlan, spatial.findings, doc, requirements?.city, analysis, spatialFocusRoom]);
   // BF-100 (D-BF-1000): the 3D presets from the same plan and analysis as 2D. The front is the way
   // the person said the house faces, else the plan's own facing, else the main door's side.
   const facing3d = requirements?.facing ?? doc.facing;
@@ -1459,11 +1472,13 @@ export function Editor({
           snapBack={snapBack}
           showSite={showSite}
           wetDrawing={wetDrawing(plan, analysis, wetOn, kitchenPick)}
+          spatialOverlay={spatialOverlay}
           onSelect={(s) => {
             setSelection(s);
             setPart(null);
             setHighlight(null);
             setZoneFocus(null);
+            setSpatialFocusRoom(null);
             if (s.items.length) setRightOpen(true);
           }}
           highlight={highlight}
@@ -1916,7 +1931,16 @@ export function Editor({
               city={requirements?.city ?? null}
               flags={spatial}
               planTitle="Your plan"
-              onShowOnPlan={(roomId, levelId) => show([roomId], levelId)}
+              showOnPlan={spatialOnPlan}
+              onToggleShowOnPlan={() => {
+                setSpatialOnPlan((on) => !on);
+                setSpatialFocusRoom(null);
+              }}
+              onShowOnPlan={(roomId, levelId) => {
+                setSpatialOnPlan(true);
+                setSpatialFocusRoom(roomId);
+                show([roomId], levelId);
+              }}
             />
           </>
         )}
