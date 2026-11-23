@@ -78,9 +78,10 @@ describe('feature flag registry (EC-003)', () => {
       }
     // The 17 features.* switches 001 found, EC-012 stage 3's `features.editor_2d`, BF-151's
     // `features.plan_app_viewer`, EC-004's `features.plan_catalogue`, 003a's
-    // `features.web_member_signin`, SI-002's `features.spatial_index` and the 12 AI capabilities
-    // all have an owner.
-    expect([...owners.keys()].filter((k) => k.startsWith('features.')).length).toBe(22);
+    // `features.web_member_signin`, SI-002's `features.spatial_index`, SI-004/005/006's
+    // `features.spatial_findings`, `features.spatial_recommendations` and `features.spatial_report`,
+    // and the 12 AI capabilities all have an owner.
+    expect([...owners.keys()].filter((k) => k.startsWith('features.')).length).toBe(25);
     expect([...owners.keys()].filter((k) => k.startsWith('ai.capabilities')).length).toBe(12);
   });
 

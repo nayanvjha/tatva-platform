@@ -7,6 +7,7 @@ import { AccountFlag } from './account/account-flag';
 import { FurnitureFlag } from './furniture-flag';
 import { PlanInterpretersProvider } from './model-path';
 import { Plan3dTestHook } from './plan3d-test-hook';
+import type { SpatialFlags } from './SpatialSection';
 import styles from './studio.module.css';
 import { TimingReadout } from './TimingReadout';
 
@@ -34,6 +35,7 @@ export function PlanStudio({
   account = false,
   openAccountPlanId = null,
   modelPath = false,
+  spatial,
 }: {
   fixture?: PlanFixtureId | null;
   /** DS-019: generator v2 as the wizard's default engine. */
@@ -54,6 +56,8 @@ export function PlanStudio({
   openAccountPlanId?: string | null;
   /** BF-110 (D-BF-1105): `PLAN_STUDIO_MODEL_PATH=on`, read on the server (off unless set). */
   modelPath?: boolean;
+  /** SI-002/004/005/006: which read-only Spatial Intelligence panels show, worked out on the server. */
+  spatial?: SpatialFlags;
 }) {
   if (fixture)
     return (
@@ -75,6 +79,7 @@ export function PlanStudio({
               simpleAvailable={simple}
               openPlanId={openPlanId}
               vastuEngine={vastuEngine}
+              {...(spatial ? { spatial } : {})}
             />
             {/* BF-150: the hidden timing readout (`?timing=1` only), for the Simple journey. */}
             {simple ? <TimingReadout /> : null}

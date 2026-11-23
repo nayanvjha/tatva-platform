@@ -273,6 +273,13 @@ export const SETTING = {
   roomPhotoSets: { key: 'rooms.photo_sets', schema: RoomPhotoSetsSetting },
   /** SI-002 (seed 053): the read-only Spatial Intelligence index switch; off until the founder asks. */
   spatialIndexFeatures: { key: 'features.spatial_index', schema: FeatureSwitchSetting },
+  /** SI-004/005/006 (seed 055): the read-only findings, recommendations and Snapshot report switches. */
+  spatialFindingsFeatures: { key: 'features.spatial_findings', schema: FeatureSwitchSetting },
+  spatialRecommendationsFeatures: {
+    key: 'features.spatial_recommendations',
+    schema: FeatureSwitchSetting,
+  },
+  spatialReportFeatures: { key: 'features.spatial_report', schema: FeatureSwitchSetting },
   /** SI-002 (seed 053, Report 4; PROPOSED): the configurable index pillar weights (D-SI-04). */
   spatialWeights: { key: 'spatial.weights', schema: SpatialWeightsSetting },
   /** SI-008 (seed 054): architect calibration state and founder sign-off for the index. */

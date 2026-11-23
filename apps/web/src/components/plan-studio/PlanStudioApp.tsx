@@ -23,6 +23,7 @@ import {
 import { noLayoutsText, startDesigns } from './conversation/generate-from-requirements';
 import { Editor } from './Editor';
 import { HOME_COPY, HomeAsk } from './HomeAsk';
+import type { SpatialFlags } from './SpatialSection';
 import { download, safeFileName } from './format';
 import { Modal } from './Modal';
 import { type PlanMode, readMode, writeMode } from './prefs';
@@ -74,17 +75,27 @@ type Start = null | 'choose' | 'generate' | 'upload' | 'blank' | 'import';
 export const CHOOSE_NOT_SAVED =
   'This design could not be saved, so it was not opened. Try again, or choose another design.';
 
+const SPATIAL_OFF: SpatialFlags = {
+  index: false,
+  findings: false,
+  recommendations: false,
+  report: false,
+};
+
 export default function PlanStudioApp({
   generatorV2 = false,
   simpleAvailable = false,
   openPlanId = null,
   vastuEngine = 'v1',
+  spatial = SPATIAL_OFF,
 }: {
   generatorV2?: boolean;
   simpleAvailable?: boolean;
   openPlanId?: string | null;
   /** BF-191: which Vastu engine the editor's checks read (`PLAN_VASTU_ENGINE`, default v1). */
   vastuEngine?: VastuEngineVersion;
+  /** SI-002/004/005/006: which read-only Spatial Intelligence panels the editor shows (per flag). */
+  spatial?: SpatialFlags;
 }) {
   // BF-110: the conversation's reader from the chosen interpreter (the rule reader while off).
   const conversationInterpret = interpretFrom(usePlanInterpretersContext().brief);
@@ -248,6 +259,7 @@ export default function PlanStudioApp({
         underlayUrl={screen.underlayUrl}
         simpleAvailable={simpleAvailable}
         vastuEngine={vastuEngine}
+        spatial={spatial}
         mode={mode}
         onModeChange={changeMode}
         privateMode={problem === 'private'}

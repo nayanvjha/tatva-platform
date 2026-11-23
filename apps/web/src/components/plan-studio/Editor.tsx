@@ -136,6 +136,7 @@ import { findWalls } from './upload';
 import { simpleUnits } from './units-display';
 import { readPlanLocks, readPlanRequirements } from './conversation/draft-store';
 import { SimpleWorkspace } from './SimpleWorkspace';
+import { type SpatialFlags, SpatialSection } from './SpatialSection';
 import { VastuSection } from './VastuSection';
 import { VastuSettings } from './VastuSettings';
 import { useConversationLayout } from './conversation/Conversation';
@@ -187,6 +188,13 @@ const TOOLS: { id: Tool; shortcut: string; icon: typeof Square; more?: string }[
   },
 ];
 
+const SPATIAL_OFF: SpatialFlags = {
+  index: false,
+  findings: false,
+  recommendations: false,
+  report: false,
+};
+
 export function Editor({
   planId,
   initial,
@@ -196,6 +204,7 @@ export function Editor({
   mode = 'advanced',
   onModeChange,
   vastuEngine = 'v1',
+  spatial = SPATIAL_OFF,
   privateMode = false,
   onOpenProject,
   notes = [],
@@ -211,6 +220,8 @@ export function Editor({
   onModeChange?: (mode: PlanMode) => void;
   /** BF-191 (D-BF-1917): `PLAN_VASTU_ENGINE`; v1 (today's findings) unless set to v2. */
   vastuEngine?: VastuEngineVersion;
+  /** SI-002/004/005/006: which read-only Spatial Intelligence panels to show (per feature flag). */
+  spatial?: SpatialFlags;
   /** BF-080 item 14: IndexedDB would not open (private window); designs are not kept. */
   privateMode?: boolean;
   /** BF-080 item 10: a project file opened from the Export dialog, as a new design. */
@@ -1884,18 +1895,30 @@ export function Editor({
         onView={(v) => (v === '2d' ? setView('2d') : open3d())}
         checks={checks}
         vastu={(show, say) => (
-          <VastuSection
-            view={vastuView}
-            onTurnOn={doc.brief || requirements ? () => setVastu({ vastu: true }) : undefined}
-            onShowOnPlan={(card) => {
-              setZoneFocus(card.zone);
-              show(card.element_ids, card.level_id);
-            }}
-            onSetNorth={setNorth}
-            northError={northError}
-            outline={vastuOutline}
-            {...(say ? { onAlternative: say } : {})}
-          />
+          <>
+            <VastuSection
+              view={vastuView}
+              onTurnOn={doc.brief || requirements ? () => setVastu({ vastu: true }) : undefined}
+              onShowOnPlan={(card) => {
+                setZoneFocus(card.zone);
+                show(card.element_ids, card.level_id);
+              }}
+              onSetNorth={setNorth}
+              northError={northError}
+              outline={vastuOutline}
+              {...(say ? { onAlternative: say } : {})}
+            />
+            {/* SI-002/004/005/006: the read-only Spatial Intelligence panels, each per feature flag.
+                Computed in the browser on the deterministic @tatva/design engine; no server, no
+                model. Shown here in the checks column alongside Vastu. */}
+            <SpatialSection
+              scene={doc}
+              city={requirements?.city ?? null}
+              flags={spatial}
+              planTitle="Your plan"
+              onShowOnPlan={(roomId, levelId) => show([roomId], levelId)}
+            />
+          </>
         )}
         // BF-194: Vastu edits in words read the same settings, north and facing as the checks.
         vastuSettings={vastuEditSettings}

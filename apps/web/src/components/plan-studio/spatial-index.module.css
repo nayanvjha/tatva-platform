@@ -169,3 +169,192 @@
   flex-direction: column;
   gap: 2px;
 }
+
+/* SI-004/005/006: the findings, recommendations and Snapshot report panels. Same palette as the
+   index panel, so the whole Spatial section reads as one. */
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.sectionTitle {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--color-text, #2b2722);
+}
+
+.lead {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: var(--color-text-muted, #7a7066);
+}
+
+.empty {
+  margin: 0;
+  font-size: 13px;
+  color: var(--color-text-muted, #7a7066);
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  border: 1px solid var(--color-border, #e6ddcf);
+  border-radius: 10px;
+  background: var(--color-bg-elevated, #fbf8f3);
+}
+
+.itemHead {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.dot {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+}
+
+.dot[data-colour='red'] {
+  background: #fbeaea;
+  color: #9a3a3a;
+}
+
+.dot[data-colour='amber'] {
+  background: #fbf1e3;
+  color: #8a5a2a;
+}
+
+.dot[data-colour='green'] {
+  background: #e8f3e8;
+  color: #3a6a3a;
+}
+
+.dot[data-colour='blue'] {
+  background: #e7eef6;
+  color: #3a5a8a;
+}
+
+.statement {
+  margin: 0;
+  font-weight: 500;
+  font-size: 14px;
+}
+
+.severity {
+  font-size: 12px;
+  text-transform: capitalize;
+  color: var(--color-text-muted, #7a7066);
+}
+
+.where {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--color-text-muted, #7a7066);
+}
+
+.showBtn {
+  align-self: flex-start;
+  margin-top: 2px;
+  padding: 2px 10px;
+  font-size: 12px;
+  border: 1px solid var(--color-border, #e6ddcf);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--color-accent, #9a6a3a);
+  cursor: pointer;
+}
+
+.showBtn:hover {
+  background: var(--color-bg-subtle, #f1eadf);
+}
+
+.impact {
+  font-variant-numeric: tabular-nums;
+  color: var(--color-accent, #9a6a3a);
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.structuralGroup {
+  border-top: 1px solid var(--color-border, #e6ddcf);
+  padding-top: 12px;
+}
+
+.groupNote {
+  margin: 0 0 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-muted, #7a7066);
+}
+
+.reportHead {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.reportTitle {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.reportMeta {
+  margin: 0;
+  font-size: 12px;
+  color: var(--color-text-muted, #7a7066);
+}
+
+.compactPillars {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.compactPillar {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+}
+
+.limitations {
+  margin: 0;
+  padding: 12px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--color-text-muted, #5f574e);
+  background: var(--color-bg-subtle, #f1eadf);
+  border-radius: 10px;
+}
+
+.pdfNote {
+  margin: 0;
+  font-size: 12px;
+  color: var(--color-text-muted, #7a7066);
+  font-style: italic;
+}

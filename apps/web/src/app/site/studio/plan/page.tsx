@@ -81,11 +81,21 @@ export default async function PlanStudioPage({
   // the person is signed in and the capability is on. Off unless set; never set on staging by
   // BF-110 (MVP-D-003). Read here on the server; the browser cannot switch it on by itself.
   const modelPath = process.env.PLAN_STUDIO_MODEL_PATH === 'on';
+  // SI-002/004/005/006: which read-only Spatial Intelligence panels the editor shows. Each is a
+  // built feature: on in local and staging, off in production until the founder turns it on
+  // (web-features flagDefault; EC-003). Read on the server so the browser cannot switch them on.
+  const spatial = {
+    index: webFlagOn('spatial_index', process.env),
+    findings: webFlagOn('spatial_findings', process.env),
+    recommendations: webFlagOn('spatial_recommendations', process.env),
+    report: webFlagOn('spatial_report', process.env),
+  };
   return (
     <PlanStudio
       fixture={fixture}
       generatorV2={webFlagOn('plan_generator_v2', process.env)}
       vastuEngine={planVastuEngine({ PLAN_VASTU_ENGINE: process.env.PLAN_VASTU_ENGINE })}
+      spatial={spatial}
       simple={simple}
       openPlanId={simple && open.success ? open.data : null}
       furniture={furniture}
