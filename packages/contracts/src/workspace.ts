@@ -1,0 +1,578 @@
+import { z } from './zod';
+import { AiRunErrorCode, AiRunStatus, type AiStage } from './ai';
+import { RedesignVersion } from './redesign-versions';
+import { WorkspaceRoomType } from './room-types';
+
+/**
+ * ARD 03C: the AI Redesign workspace (code name `workspace`, D-ARD-01). A workspace project is a
+ * `design_projects` row with `kind = 'workspace'` (D-ARD-02). Names are the canonical list in
+ * `TATVA-DOCS/AI-ROOM-DESIGN-ENGINE/05-ARCHITECTURE/03-CANONICAL-NAMES.md`; option values come from
+ * `04-PRODUCT-SPEC/02-SCREEN-SPECS.md` section 3 (prompt 02 wins where it fixed a list).
+ *
+ * The settings draft (`WorkspaceSettings`) is what the screens edit; the `GenerationSpec` is the
+ * frozen, fully resolved request a generation stores in `workspace_specs`. The describe box is
+ * `settings.prompt` and `spec.prompt_text` (decision register note, prompt 02).
+ */
+
+const id = z.uuid();
+const isoInstant = z.iso.datetime({ offset: false });
+
+/** `ai.workspace.prompt_max_chars` default (seed 053); the server applies the stored value. */
+export const WORKSPACE_PROMPT_MAX = 1000;
+/** `ai.workspace.max_concepts` default (seed 053). */
+export const WORKSPACE_MAX_CONCEPTS = 4;
+/** `ai.workspace.max_references` default (seed 053). */
+export const WORKSPACE_MAX_REFERENCES = 3;
+/** A seed is a whole number of up to 15 digits (`ws.fine.seed.invalid`). */
+export const WORKSPACE_SEED_MAX = 999_999_999_999_999;
+export const GENERATION_SPEC_VERSION = 1;
+
+// ---- closed vocabularies -----------------------------------------------------------------------
+
+/** D-ARD-13: what stays. Strict is the default (decision register note, prompt 02). */
+export const PreservationMode = z.enum(['strict', 'flexible', 'conceptual']);
+export type PreservationMode = z.infer<typeof PreservationMode>;
+
+export const TimeOfDay = z.enum(['auto', 'morning', 'daylight', 'golden_hour', 'evening', 'night']);
+export type TimeOfDay = z.infer<typeof TimeOfDay>;
+export const LightFixtures = z.enum(['auto', 'off', 'warm', 'mixed']);
+export type LightFixtures = z.infer<typeof LightFixtures>;
+
+/** R-05: the two prompt 02 rows `lighting.time_of_day` and `lighting.fixtures`. */
+export const LightingChoice = z
+  .object({ time_of_day: TimeOfDay, fixtures: LightFixtures })
+  .strict();
+export type LightingChoice = z.infer<typeof LightingChoice>;
+
+/** R-05: the Colour mood row (P07 preferences use the same words). */
+export const ColourMood = z.enum([
+  'auto',
+  'warm_neutrals',
+  'cool_neutrals',
+  'earthy',
+  'light_airy',
+  'deep_moody',
+  'bold_accents',
+]);
+export type ColourMood = z.infer<typeof ColourMood>;
+
+export const FurnishingLevel = z.enum(['auto', 'empty', 'minimal', 'moderate', 'full']);
+export type FurnishingLevel = z.infer<typeof FurnishingLevel>;
+export const PlantsLevel = z.enum(['auto', 'none', 'some', 'lush']);
+export type PlantsLevel = z.infer<typeof PlantsLevel>;
+/** The "Decor" row. */
+export const AccessoriesLevel = z.enum(['auto', 'none', 'styled']);
+export type AccessoriesLevel = z.infer<typeof AccessoriesLevel>;
+
+/** Floor row; null means Auto. */
+export const FloorMaterial = z.enum([
+  'keep',
+  'vitrified_tile',
+  'marble',
+  'wood',
+  'terrazzo',
+  'stone',
+  'polished_concrete',
+]);
+export type FloorMaterial = z.infer<typeof FloorMaterial>;
+/** Walls row; null means Auto. */
+export const WallFinish = z.enum([
+  'keep',
+  'paint',
+  'wallpaper',
+  'wood_panelling',
+  'textured_plaster',
+  'stone_cladding',
+]);
+export type WallFinish = z.infer<typeof WallFinish>;
+
+export const MaterialsChoice = z
+  .object({ floor: FloorMaterial.nullable(), walls: WallFinish.nullable() })
+  .strict();
+export type MaterialsChoice = z.infer<typeof MaterialsChoice>;
+
+export const CameraDirection = z.enum([
+  'front',
+  'corner_left',
+  'corner_right',
+  'left',
+  'right',
+  'back',
+]);
+export type CameraDirection = z.infer<typeof CameraDirection>;
+export const CameraHeight = z.enum(['low', 'eye', 'high', 'top']);
+export type CameraHeight = z.infer<typeof CameraHeight>;
+export const CameraLens = z.enum(['wide', 'normal', 'close']);
+export type CameraLens = z.infer<typeof CameraLens>;
+
+export const CameraChoice = z.discriminatedUnion('mode', [
+  z.object({ mode: z.literal('auto') }).strict(),
+  z
+    .object({
+      mode: z.literal('manual'),
+      direction: CameraDirection,
+      height: CameraHeight,
+      lens: CameraLens,
+    })
+    .strict(),
+]);
+export type CameraChoice = z.infer<typeof CameraChoice>;
+
+export const ReferenceRole = z.enum([
+  'style',
+  'colour',
+  'material',
+  'furniture',
+  'lighting',
+  'layout',
+]);
+export type ReferenceRole = z.infer<typeof ReferenceRole>;
+
+/** R-06: a named concept direction. P06 adds the design fields as optional additions. */
+export const ConceptDirection = z
+  .object({
+    index: z.number().int().min(1).max(4),
+    label: z.string().trim().min(2).max(32),
+    emphasis: z.string().trim().max(200).optional(),
+  })
+  .strict();
+export type ConceptDirection = z.infer<typeof ConceptDirection>;
+
+const PromptText = z
+  .string()
+  .trim()
+  .max(WORKSPACE_PROMPT_MAX)
+  .refine((s) => !/[<>]/.test(s), { message: 'no_markup' });
+
+const Seed = z.number().int().min(0).max(WORKSPACE_SEED_MAX).nullable();
+const Concepts = z.number().int().min(1).max(WORKSPACE_MAX_CONCEPTS);
+
+export const SpecReference = z.object({ reference_id: id, role: ReferenceRole }).strict();
+export type SpecReference = z.infer<typeof SpecReference>;
+
+// ---- the generation spec ---------------------------------------------------------------------------
+
+/**
+ * `GenerationSpec` v1: the fifteen content fields of one generation, fully resolved (no field is
+ * missing; Auto is an explicit value). Stored whole in `workspace_specs.spec`. The server makes the
+ * `nonce`; `directions` stay empty until P06 fills them; `references` stay empty until P08.
+ */
+export const GenerationSpec = z
+  .object({
+    spec_version: z.literal(GENERATION_SPEC_VERSION),
+    room_type: WorkspaceRoomType,
+    style_id: id.nullable(),
+    preservation: PreservationMode,
+    prompt_text: PromptText,
+    lighting: LightingChoice,
+    colour_mood: ColourMood,
+    furnishing: FurnishingLevel,
+    plants: PlantsLevel,
+    accessories: AccessoriesLevel,
+    materials: MaterialsChoice,
+    camera: CameraChoice,
+    references: z.array(SpecReference).max(WORKSPACE_MAX_REFERENCES),
+    concepts: Concepts,
+    directions: z.array(ConceptDirection).max(WORKSPACE_MAX_CONCEPTS),
+    seed: Seed,
+    nonce: z.string().min(16).max(64),
+    /**
+     * Not a content field: the server records whether the words look like an attempt to steer the
+     * model (`INJECTION_RE`); stored, never acted on.
+     */
+    flags: z.object({ injection_suspected: z.boolean() }).strict().optional(),
+  })
+  .strict();
+export type GenerationSpec = z.infer<typeof GenerationSpec>;
+
+/**
+ * The settings draft the screens edit: the same controls without `nonce` and `directions`, every
+ * field optional (absent means Auto, or the default for What stays, Concepts and Seed). Replaced
+ * whole by `PATCH /workspace/projects/:id`.
+ */
+export const WorkspaceSettings = z
+  .object({
+    room_type: WorkspaceRoomType.optional(),
+    style_id: id.nullable().optional(),
+    prompt: PromptText.optional(),
+    preservation: PreservationMode.optional(),
+    lighting: z
+      .object({ time_of_day: TimeOfDay.optional(), fixtures: LightFixtures.optional() })
+      .strict()
+      .optional(),
+    colour_mood: ColourMood.optional(),
+    furnishing: FurnishingLevel.optional(),
+    plants: PlantsLevel.optional(),
+    accessories: AccessoriesLevel.optional(),
+    materials: z
+      .object({
+        floor: FloorMaterial.nullable().optional(),
+        walls: WallFinish.nullable().optional(),
+      })
+      .strict()
+      .optional(),
+    camera: CameraChoice.optional(),
+    references: z.array(SpecReference).max(WORKSPACE_MAX_REFERENCES).optional(),
+    concepts: Concepts.optional(),
+    seed: Seed.optional(),
+  })
+  .strict();
+export type WorkspaceSettings = z.infer<typeof WorkspaceSettings>;
+
+/** The settings with every default filled in (Auto, Strict, 3 concepts, no seed). */
+export type ResolvedWorkspaceSettings = Omit<
+  GenerationSpec,
+  'spec_version' | 'nonce' | 'directions' | 'flags'
+>;
+
+export const WORKSPACE_DEFAULT_CONCEPTS = 3;
+
+/** Fills every absent control with its default (screen specs section 3: Auto first; Strict; 3). */
+export function resolveWorkspaceSettings(s: WorkspaceSettings): ResolvedWorkspaceSettings {
+  return {
+    room_type: s.room_type ?? 'auto',
+    style_id: s.style_id ?? null,
+    preservation: s.preservation ?? 'strict',
+    prompt_text: s.prompt ?? '',
+    lighting: {
+      time_of_day: s.lighting?.time_of_day ?? 'auto',
+      fixtures: s.lighting?.fixtures ?? 'auto',
+    },
+    colour_mood: s.colour_mood ?? 'auto',
+    furnishing: s.furnishing ?? 'auto',
+    plants: s.plants ?? 'auto',
+    accessories: s.accessories ?? 'auto',
+    materials: { floor: s.materials?.floor ?? null, walls: s.materials?.walls ?? null },
+    camera: s.camera ?? { mode: 'auto' },
+    references: s.references ?? [],
+    concepts: s.concepts ?? WORKSPACE_DEFAULT_CONCEPTS,
+    seed: s.seed ?? null,
+  };
+}
+
+// ---- runs ------------------------------------------------------------------------------------------
+
+/**
+ * The stage the clients show, mapped from the run status and `AiProgress.stage`.
+ * `preparing_brief` is emitted only once P06 adds the brief step and `checking` once P06 or P12
+ * add checks; 03C never emits them.
+ */
+export const WorkspaceRunStage = z.enum([
+  'queued',
+  'preparing_brief',
+  'generating',
+  'checking',
+  'saving',
+  'done',
+  'partial',
+  'failed',
+  'cancelled',
+]);
+export type WorkspaceRunStage = z.infer<typeof WorkspaceRunStage>;
+
+/**
+ * Status and progress stage to the workspace stage. A run that ended without finishing every
+ * concept but kept some (`failed` with outputs) is `partial`; the status says it is final.
+ */
+export function workspaceRunStage(
+  status: AiRunStatus,
+  stage: AiStage | undefined,
+  conceptCount: number,
+): WorkspaceRunStage {
+  switch (status) {
+    case 'queued':
+      return 'queued';
+    case 'running':
+      return stage === 'validating' || stage === 'storing' ? 'saving' : 'generating';
+    case 'partial':
+      return 'partial';
+    case 'done':
+      return 'done';
+    case 'cancelled':
+      return conceptCount > 0 ? 'partial' : 'cancelled';
+    default:
+      return conceptCount > 0 ? 'partial' : 'failed';
+  }
+}
+
+/** Canonical amendment 14: one concept of a run. `output_id` is the "version id" keep takes. */
+export const WorkspaceConcept = z
+  .object({
+    output_id: id,
+    file_id: id.nullable(),
+    concept_label: z.string().max(64).nullable(),
+    kept: z.boolean(),
+  })
+  .strict();
+export type WorkspaceConcept = z.infer<typeof WorkspaceConcept>;
+
+/** Canonical amendment 14: one generation run of the project. */
+export const WorkspaceRun = z
+  .object({
+    run_id: id,
+    status: AiRunStatus,
+    stage: WorkspaceRunStage,
+    /** The concept being made and how many were asked (from the run progress), else null. */
+    concept: z.number().int().min(1).nullable(),
+    of: z.number().int().min(1).nullable(),
+    error_code: AiRunErrorCode.nullable(),
+    /** D-ARD-12: the run ended with nothing made and its use was given back (never assumed). */
+    use_returned: z.boolean(),
+    concepts: z.array(WorkspaceConcept),
+    spec_id: id.nullable(),
+    /** The seed asked for, and whether the image service applies seeds (null: no seed asked). */
+    seed: z.number().int().min(0).nullable(),
+    seed_applied: z.boolean().nullable(),
+    created_at: isoInstant,
+  })
+  .strict();
+export type WorkspaceRun = z.infer<typeof WorkspaceRun>;
+
+// ---- placeholders for later prompts (types only, no routes in 03C) ---------------------------------
+
+/** P08 replaces this placeholder with the full reference analysis schema. */
+export const ReferenceAnalysis = z.record(z.string(), z.unknown());
+export type ReferenceAnalysis = z.infer<typeof ReferenceAnalysis>;
+
+/** Read from `workspace_references` (routes added by P08). */
+export const WorkspaceReference = z
+  .object({
+    id,
+    file_id: id,
+    role: ReferenceRole,
+    status: z.enum(['pending', 'analysing', 'ready', 'refused', 'failed']),
+    analysis: ReferenceAnalysis.nullable(),
+    created_at: isoInstant,
+  })
+  .strict();
+export type WorkspaceReference = z.infer<typeof WorkspaceReference>;
+
+/** P09 adds the edit routes. */
+export const EditKind = z.enum(['material', 'colour', 'replace', 'remove', 'add', 'lighting']);
+export type EditKind = z.infer<typeof EditKind>;
+/** P09 adds the edit routes. */
+export const EditScope = z.enum(['local', 'whole']);
+export type EditScope = z.infer<typeof EditScope>;
+
+const Point = z.tuple([z.number().min(0).max(1), z.number().min(0).max(1)]);
+const MaskMode = z.enum(['paint', 'erase']);
+
+/**
+ * Canonical amendment 17: the five selection kinds, in normalised image coordinates (0 to 1).
+ * Placeholder shapes; P09 gives every kind its full shape and limits.
+ */
+const MaskPart = z.discriminatedUnion('kind', [
+  z
+    .object({
+      kind: z.literal('brush'),
+      strokes: z
+        .array(
+          z
+            .object({
+              mode: MaskMode,
+              width: z.number().min(0.002).max(0.2),
+              points: z.array(Point).min(2).max(2000),
+            })
+            .strict(),
+        )
+        .max(200),
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal('box'),
+      x: z.number().min(0).max(1),
+      y: z.number().min(0).max(1),
+      w: z.number().min(0).max(1),
+      h: z.number().min(0).max(1),
+      mode: MaskMode,
+    })
+    .strict(),
+  z
+    .object({ kind: z.literal('lasso'), points: z.array(Point).min(3).max(500), mode: MaskMode })
+    .strict(),
+  z
+    .object({
+      kind: z.literal('segment'),
+      segment_run_id: id,
+      label: z.string().max(60).nullable(),
+    })
+    .strict(),
+]);
+export const MaskSelection = z.union([
+  MaskPart,
+  z.object({ kind: z.literal('composite'), parts: z.array(MaskPart).min(1).max(20) }).strict(),
+]);
+export type MaskSelection = z.infer<typeof MaskSelection>;
+
+/** P09 adds `POST /workspace/projects/:id/edits`. */
+export const EditRegionRequest = z
+  .object({
+    base_version_id: id,
+    kind: EditKind,
+    instruction: z.string().trim().min(1).max(WORKSPACE_PROMPT_MAX),
+    selection: MaskSelection.optional(),
+    mask_file_id: id.optional(),
+    reference_ids: z.array(id).max(1).optional(),
+    nonce: z.string().min(16).max(64),
+  })
+  .strict();
+export type EditRegionRequest = z.infer<typeof EditRegionRequest>;
+
+/** Read from `workspace_edits` (routes added by P09). */
+export const WorkspaceEdit = z
+  .object({
+    id,
+    base_version_id: id,
+    kind: EditKind,
+    scope: EditScope,
+    instruction: z.string().max(WORKSPACE_PROMPT_MAX),
+    status: z.enum(['queued', 'running', 'done', 'failed', 'refused', 'cancelled']),
+    run_id: id.nullable(),
+    result_version_id: id.nullable(),
+    failure_code: z.string().max(64).nullable(),
+    created_at: isoInstant,
+  })
+  .strict();
+export type WorkspaceEdit = z.infer<typeof WorkspaceEdit>;
+
+/** P10 replaces this placeholder with the full intent union (discriminated on `kind`). */
+export const TurnIntent = z
+  .object({ kind: z.enum(['generate', 'edit', 'set_controls', 'explain', 'ask']) })
+  .catchall(z.unknown());
+export type TurnIntent = z.infer<typeof TurnIntent>;
+
+/** Read from `workspace_turns` (routes added by P10). */
+export const WorkspaceTurn = z
+  .object({
+    id,
+    role: z.enum(['member', 'assistant']),
+    text: z.string().max(2000),
+    intent: TurnIntent.nullable(),
+    planned_changes: z.array(z.string().max(120)).nullable(),
+    status: z.enum(['planned', 'queued', 'done', 'failed', 'blocked']),
+    run_id: id.nullable(),
+    created_at: isoInstant,
+  })
+  .strict();
+export type WorkspaceTurn = z.infer<typeof WorkspaceTurn>;
+
+/** P11 replaces this placeholder and adds `POST /workspace/projects/:id/scene`. */
+export const ApproximateSceneRequest = z
+  .object({
+    source_version_id: id,
+    name: z.string().trim().min(1).max(80),
+  })
+  .catchall(z.unknown());
+export type ApproximateSceneRequest = z.infer<typeof ApproximateSceneRequest>;
+
+// ---- projects --------------------------------------------------------------------------------------
+
+export const WorkspaceProjectSummary = z
+  .object({
+    id,
+    title: z.string().min(1).max(80),
+    room_type: WorkspaceRoomType,
+    thumbnail_file_id: id.nullable(),
+    current_version_id: id.nullable(),
+    updated_at: isoInstant,
+    last_opened_at: isoInstant.nullable(),
+    active_run: z.boolean(),
+  })
+  .strict();
+export type WorkspaceProjectSummary = z.infer<typeof WorkspaceProjectSummary>;
+
+export const WorkspaceProjectList = z
+  .object({ items: z.array(WorkspaceProjectSummary), next: z.string().nullable() })
+  .strict();
+export type WorkspaceProjectList = z.infer<typeof WorkspaceProjectList>;
+
+export const WorkspaceProjectListQuery = z
+  .object({ before: z.string().max(512).optional() })
+  .strict();
+export type WorkspaceProjectListQuery = z.infer<typeof WorkspaceProjectListQuery>;
+
+/** D-ARD-12: uses left for `room_redesign`. Fields are omitted when `ai.limits` has no row. */
+export const WorkspaceUses = z
+  .object({
+    remaining: z.number().int().min(0).optional(),
+    limit: z.number().int().min(0).optional(),
+    reset_at: isoInstant.optional(),
+    period_days: z.number().int().min(1).optional(),
+  })
+  .strict();
+export type WorkspaceUses = z.infer<typeof WorkspaceUses>;
+
+/** The stored limits the screens count against (`ai.workspace`, seed 053). */
+export const WorkspaceLimits = z
+  .object({
+    max_concepts: z.number().int().min(1).max(WORKSPACE_MAX_CONCEPTS),
+    prompt_max_chars: z.number().int().min(1),
+    max_references: z.number().int().min(0),
+  })
+  .strict();
+export type WorkspaceLimits = z.infer<typeof WorkspaceLimits>;
+
+/** `GET /workspace/projects/:id`: the one payload web and phone render from. */
+export const WorkspaceProject = WorkspaceProjectSummary.extend({
+  settings: WorkspaceSettings,
+  source_photo_set_id: id.nullable(),
+  source_file_id: id.nullable(),
+  versions: z.array(RedesignVersion),
+  runs: z.array(WorkspaceRun),
+  references: z.array(WorkspaceReference),
+  turns: z.array(WorkspaceTurn),
+  uses: WorkspaceUses,
+  limits: WorkspaceLimits,
+  /** Whether the image service on the route applies a seed (the Seed row shows only when true). */
+  seed_supported: z.boolean(),
+}).strict();
+export type WorkspaceProject = z.infer<typeof WorkspaceProject>;
+
+/** `POST /workspace/projects`: exactly one source. */
+export const CreateWorkspaceProject = z
+  .object({
+    source_photo_set_id: id.optional(),
+    source_file_id: id.optional(),
+    from_redesign_run_id: id.optional(),
+    title: z.string().trim().min(1).max(80).optional(),
+  })
+  .strict()
+  .refine(
+    (b) =>
+      [b.source_photo_set_id, b.source_file_id, b.from_redesign_run_id].filter(
+        (v) => v !== undefined,
+      ).length === 1,
+    { message: 'exactly_one_source' },
+  );
+export type CreateWorkspaceProject = z.infer<typeof CreateWorkspaceProject>;
+
+/** `PATCH /workspace/projects/:id`: at least one key. */
+export const UpdateWorkspaceSettings = z
+  .object({
+    title: z.string().trim().min(1).max(80).optional(),
+    settings: WorkspaceSettings.optional(),
+  })
+  .strict()
+  .refine((b) => b.title !== undefined || b.settings !== undefined, {
+    message: 'nothing_to_change',
+  });
+export type UpdateWorkspaceSettings = z.infer<typeof UpdateWorkspaceSettings>;
+
+/** `POST /workspace/projects/:id/generations`: the server makes the nonce. */
+export const GenerateConceptsRequest = z
+  .object({
+    settings: WorkspaceSettings,
+    concepts: Concepts,
+    regenerate: z.boolean().default(false),
+  })
+  .strict();
+export type GenerateConceptsRequest = z.infer<typeof GenerateConceptsRequest>;
+
+/** `GET /workspace/styles` (public): the active styles until P07 adds specs. */
+export const WorkspaceStyle = z
+  .object({ id, name: z.string().max(120), slug: z.string().max(80) })
+  .strict();
+export type WorkspaceStyle = z.infer<typeof WorkspaceStyle>;
+export const WorkspaceStyleList = z.object({ items: z.array(WorkspaceStyle) }).strict();
+export type WorkspaceStyleList = z.infer<typeof WorkspaceStyleList>;

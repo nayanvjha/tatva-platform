@@ -1,4 +1,5 @@
 import {
+  AI_ACTIVE_STATUSES,
   AI_TERMINAL_STATUSES,
   AiProviderError,
   type AiCapability,
@@ -8,6 +9,7 @@ import {
   type AiRunErrorCode,
   type AiRunStatus,
   type ImageEditRequest,
+  type ImageRole,
   type StructuredRequest,
   type StructuredResult,
   ROOM_PHOTOS_MAX,
@@ -25,12 +27,15 @@ import {
 import type { Storage } from '@tatva/storage';
 import type { Sql } from 'postgres';
 import { storeAiOutput } from '../media/ai-output';
+import { FitRefusal, fitImageRequest } from './fit-request';
 import {
   aiSettings,
+  DEFAULT_CONCURRENCY,
   DEFAULT_TIMEOUT_MS,
   jsonValue,
   PER_CALL_TIMEOUT_MS,
   pgArray,
+  usagePeriodStart,
 } from './settings';
 
 /** Retry ladder inside a run on 429 and 5xx (21/04 section 6.2): three attempts after the first. */
@@ -65,13 +70,22 @@ export interface RunDeps {
   sleep?: (ms: number) => Promise<void>;
   /** Test hooks (`params.test`) reach the fake adapter only when this is true (local and test). */
   allowTestHooks?: boolean;
+  /**
+   * ARD 03A (debt 10): called when the capability already has `ai.concurrency[capability]` runs
+   * running. The worker moves the BullMQ job to delayed and throws BullMQ's `DelayedError`; the run
+   * row is not touched (it stays `queued`). Without it the job returns `delayed` (tests).
+   */
+  delay?: (ms: number) => Promise<never>;
 }
 
 export interface RunOutcome {
-  status: AiRunStatus | 'skipped';
+  status: AiRunStatus | 'skipped' | 'delayed';
   error_code?: AiRunErrorCode;
   concepts?: number;
 }
+
+/** ARD 03A: how long a job waits before it tries again when its capability is full. */
+export const CONCURRENCY_RETRY_MS = 3_000;
 
 interface RunRow {
   id: string;
@@ -85,9 +99,35 @@ interface RunRow {
   params: unknown;
   cancel_requested_at: unknown;
   deleted_at: unknown;
+  started_at: unknown;
 }
 
-class RunFailure extends Error {
+/** One input or reference file as stored; signed again for every provider attempt (debt 9). */
+interface ResolvedImage {
+  file_id: string;
+  key: string;
+  mime: AiFileRef['mime'];
+  width: number;
+  height: number;
+  sha256: string;
+}
+
+interface FileRow {
+  id: string;
+  mime: string;
+  width: number;
+  height: number;
+  sha256: string;
+  storage_key: string;
+  variants: unknown;
+  master_key: string | null;
+  master_mime: string | null;
+  master_width: number | null;
+  master_height: number | null;
+  master_sha256: string | null;
+}
+
+export class RunFailure extends Error {
   constructor(
     readonly code: AiRunErrorCode,
     readonly status: AiRunStatus = 'failed',
@@ -112,7 +152,21 @@ function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
   return Promise.race([p, t]).finally(() => clearTimeout(timer));
 }
 
-function mapError(err: unknown): RunFailure {
+/**
+ * ARD 03B (E3): `refused` messages that mean the capability is not set up here: registry and setup
+ * refusals, the provider-terms rule, and a provider's 401 or 403 (the key is not allowed). They end
+ * the run `NO_ADAPTER` ("not set up"); every other refusal ends it `PROVIDER_BAD_REQUEST`.
+ */
+export const SETUP_REFUSALS: ReadonlySet<string> = new Set([
+  'no_route',
+  'no_adapter',
+  'unsupported_operation',
+  'provider_terms',
+  'provider_401',
+  'provider_403',
+]);
+
+export function mapError(err: unknown): RunFailure {
   if (err instanceof RunFailure) return err;
   if (err instanceof AiProviderError) {
     switch (err.kind) {
@@ -124,13 +178,45 @@ function mapError(err: unknown): RunFailure {
         return new RunFailure('PROVIDER_RATE_LIMITED');
       case 'unavailable':
         return new RunFailure('PROVIDER_UNAVAILABLE');
+      // ARD 03B (debt 6): neither new kind is retried or failed over (the ladder retries only
+      // rate_limited and unavailable).
+      case 'bad_request':
+        return new RunFailure('PROVIDER_BAD_REQUEST');
+      case 'input_rejected':
+        return new RunFailure('INPUT_REJECTED');
       case 'refused':
-        return new RunFailure('NO_ADAPTER');
+        // Only a registry or setup refusal means "not set up"; any other refusal is a bad request.
+        return new RunFailure(
+          SETUP_REFUSALS.has(err.message) ? 'NO_ADAPTER' : 'PROVIDER_BAD_REQUEST',
+        );
       default:
         return new RunFailure('EMPTY_OUTPUT');
     }
   }
   return new RunFailure('INTERNAL');
+}
+
+/** The stored file a provider reads: an output's untagged master when it has one (D-ARD-07). */
+function toResolved(r: FileRow): ResolvedImage {
+  if (r.master_key) {
+    return {
+      file_id: r.id,
+      key: r.master_key,
+      mime: (r.master_mime ?? 'image/png') as AiFileRef['mime'],
+      width: Number(r.master_width ?? r.width),
+      height: Number(r.master_height ?? r.height),
+      sha256: r.master_sha256 ?? r.sha256,
+    };
+  }
+  const v = jsonValue<Record<string, string> | null>(r.variants) ?? {};
+  return {
+    file_id: r.id,
+    key: v.display ?? r.storage_key,
+    mime: (v.display ? 'image/jpeg' : r.mime) as AiFileRef['mime'],
+    width: Number(r.width),
+    height: Number(r.height),
+    sha256: r.sha256,
+  };
 }
 
 /**
@@ -141,13 +227,40 @@ function mapError(err: unknown): RunFailure {
  * kept), respects per-call and total timeouts, records the provider actually used, and hands images
  * to `media/ai-output.ts`. A capability output hook (`OUTPUT_HOOKS`, D-TB-14) blocks after the
  * generic checks. Logs carry ids, tokens, cost, latency and codes only.
+ *
+ * ARD 03A (D-ARD-05, debts 3, 9, 10):
+ * - Per-capability concurrency: before the run is marked `running`, one transaction takes
+ *   `pg_advisory_xact_lock(hashtext('ai_cap:' || capability))` and counts the capability's running
+ *   runs; at `ai.concurrency[capability]` (default 2) the job is delayed (`deps.delay`) and the run
+ *   stays `queued`. Otherwise the same transaction marks it `running` and counts the use.
+ * - The use is counted only when the run had never started (`started_at IS NULL` when read), so a
+ *   stalled BullMQ re-run does not count twice; a re-run records `progress.restarted = true`.
+ * - Route, prompt and input resolution sit inside the guarded region: any throw ends the run
+ *   `failed` with `INPUT_UNAVAILABLE` (a missing file or a storage error) or `INTERNAL`, never
+ *   leaving it `running`.
+ * - Input links are signed again for every provider attempt (5-minute links, `signedRead`), so a
+ *   long retry ladder never sends an expired link. An `ai_output` input with a master is signed
+ *   from the master (re-edits never compound the tag); owner and clean checks stay on the id the
+ *   gateway saw. No URL is ever logged.
+ * - One `ai_run_events` row per step (inputs, each provider call, each store) with latency and outcome.
  */
+/**
+ * ARD 03C (D-ARD-12): statuses that give the use back when nothing was stored. A time-out ends
+ * `failed` with `TIMED_OUT`, so it is covered.
+ */
+export const USE_RETURN_STATUSES: ReadonlySet<string> = new Set([
+  'failed',
+  'blocked_policy',
+  'unclear_photo',
+  'cancelled',
+]);
+
 export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome> {
   const { sql } = deps;
   const sleep = deps.sleep ?? defaultSleep;
   const [run] = await sql<RunRow[]>`
     SELECT id, user_id, capability, status, prompt_version, model_id, input_file_ids,
-           reference_file_ids, params, cancel_requested_at, deleted_at
+           reference_file_ids, params, cancel_requested_at, deleted_at, started_at
       FROM ai_runs WHERE id = ${runId}`;
   if (!run || run.deleted_at || (AI_TERMINAL_STATUSES as readonly string[]).includes(run.status)) {
     return { status: 'skipped' };
@@ -158,6 +271,7 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
   const params = jsonValue<Record<string, unknown>>(run.params) ?? {};
   const inputIds = parseUuidArray(run.input_file_ids);
   const refIds = run.reference_file_ids ? parseUuidArray(run.reference_file_ids) : [];
+  const firstStart = run.started_at === null || run.started_at === undefined;
 
   const finish = async (fields: {
     status: AiRunStatus;
@@ -171,21 +285,70 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
     imagesOut?: number;
     cost?: number;
   }) => {
-    await sql`
-      UPDATE ai_runs SET status = ${fields.status}::ai_run_status,
-             error_code = ${fields.error_code ?? null},
-             output = ${fields.output === undefined ? null : JSON.stringify(fields.output)}::jsonb,
-             provider = coalesce(${fields.provider ?? null}, provider),
-             model_id = coalesce(${fields.model ?? null}, model_id),
-             region = coalesce(${fields.region ?? null}, region),
-             tokens_in = tokens_in + ${fields.tokensIn ?? 0},
-             tokens_out = tokens_out + ${fields.tokensOut ?? 0},
-             images_out = images_out + ${fields.imagesOut ?? 0},
-             cost_paise = cost_paise + ${fields.cost ?? 0},
-             latency_ms = ${Date.now() - started},
-             progress = ${JSON.stringify({ stage: 'storing' })}::jsonb,
-             finished_at = now()
-       WHERE id = ${runId}`;
+    // ARD 03C (D-ARD-12, debt 5): one transaction ends the run, releases its envelope reservation
+    // and, when it ended failed, blocked, unclear or cancelled with nothing stored, gives its use
+    // back. The use is returned only on the move from an active status (J-42 may have ended it
+    // first) and only once (`output.usage_returned`, the 03A marker); `progress.use_returned` tells
+    // the member "Nothing was used up".
+    let useReturned = false;
+    const returnPeriodDays = USE_RETURN_STATUSES.has(fields.status)
+      ? ((await aiSettings.limits(sql))?.[cap]?.period_days ?? 30)
+      : 30;
+    await sql.begin(async (tx) => {
+      const [prev] = await tx<
+        {
+          status: string;
+          started_at: Date | string | null;
+          returned: string | null;
+          stored: number;
+        }[]
+      >`
+        SELECT status::text AS status, started_at, output->>'usage_returned' AS returned,
+               (SELECT count(*)::int FROM ai_run_outputs o WHERE o.run_id = ai_runs.id) AS stored
+          FROM ai_runs WHERE id = ${runId} FOR UPDATE`;
+      const wasActive = !!prev && (AI_ACTIVE_STATUSES as readonly string[]).includes(prev.status);
+      const nothingMade = USE_RETURN_STATUSES.has(fields.status) && Number(prev?.stored ?? 0) === 0;
+      const alreadyReturned = prev?.returned != null;
+      const giveBack = wasActive && nothingMade && !alreadyReturned && !!prev?.started_at;
+      if (giveBack) {
+        await tx`
+          UPDATE ai_usage SET count = greatest(count - 1, 0)
+           WHERE user_id = ${run.user_id} AND capability = ${cap}::ai_capability
+             AND period_start = ${usagePeriodStart(new Date(prev.started_at!), returnPeriodDays)}::date`;
+      }
+      // A run that never started was never counted: nothing was used up either.
+      useReturned = (wasActive || alreadyReturned) && nothingMade;
+      const baseOutput =
+        fields.output === undefined ? null : (fields.output as Record<string, unknown> | null);
+      const markedOutput =
+        giveBack || alreadyReturned
+          ? {
+              ...(baseOutput && typeof baseOutput === 'object' ? baseOutput : {}),
+              usage_returned: true,
+            }
+          : baseOutput;
+      const progressValue = {
+        stage: 'storing',
+        ...(firstStart ? {} : { restarted: true }),
+        ...(useReturned ? { use_returned: true } : {}),
+      };
+      await tx`
+        UPDATE ai_runs SET status = ${fields.status}::ai_run_status,
+               error_code = ${fields.error_code ?? null},
+               output = ${markedOutput === null ? null : JSON.stringify(markedOutput)}::jsonb,
+               provider = coalesce(${fields.provider ?? null}, provider),
+               model_id = coalesce(${fields.model ?? null}, model_id),
+               region = coalesce(${fields.region ?? null}, region),
+               tokens_in = tokens_in + ${fields.tokensIn ?? 0},
+               tokens_out = tokens_out + ${fields.tokensOut ?? 0},
+               images_out = images_out + ${fields.imagesOut ?? 0},
+               cost_paise = cost_paise + ${fields.cost ?? 0},
+               reserved_paise = 0,
+               latency_ms = ${Date.now() - started},
+               progress = ${JSON.stringify(progressValue)}::jsonb,
+               finished_at = now()
+         WHERE id = ${runId}`;
+    });
     deps.log.info(
       redactForLog({
         run_id: runId,
@@ -196,6 +359,7 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
         cost_paise: fields.cost,
         latency_ms: Date.now() - started,
         error_code: fields.error_code ?? undefined,
+        use_returned: useReturned || undefined,
       }),
       'ai run finished',
     );
@@ -205,186 +369,246 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
     };
   };
 
+  /** One `ai_run_events` row (P13 reads them); a failed write never fails the run. */
+  const event = async (
+    step: string,
+    at: number,
+    outcome: string,
+    extra: { provider?: string; detail?: Record<string, unknown> } = {},
+  ) => {
+    try {
+      await sql`
+        INSERT INTO ai_run_events (run_id, step, started_at, finished_at, outcome, provider, latency_ms, detail)
+        VALUES (${runId}, ${step}, ${new Date(at).toISOString()}::timestamptz, now(), ${outcome},
+                ${extra.provider ?? null}, ${Math.max(0, Date.now() - at)}, ${JSON.stringify(extra.detail ?? {})}::jsonb)`;
+    } catch {
+      deps.log.warn({ run_id: runId, step }, 'ai run event not recorded');
+    }
+  };
+
   if (run.cancel_requested_at) return finish({ status: 'cancelled', error_code: 'CANCELLED' });
   if (!op) return finish({ status: 'failed', error_code: 'NO_ADAPTER' });
 
+  // A stalled BullMQ re-run keeps `restarted: true` in every progress write (D-ARD-05).
   const progress = (p: Record<string, unknown>) =>
-    sql`UPDATE ai_runs SET progress = ${JSON.stringify(p)}::jsonb WHERE id = ${runId}`;
-  await sql`
-    UPDATE ai_runs SET status = 'running', started_at = coalesce(started_at, now()),
-           progress = ${JSON.stringify({ stage: op === 'analyseImage' ? 'checking_photo' : 'generating' })}::jsonb
-     WHERE id = ${runId}`;
+    sql`UPDATE ai_runs SET progress = ${JSON.stringify(firstStart ? p : { ...p, restarted: true })}::jsonb
+         WHERE id = ${runId}`;
 
-  // Usage counts when generation starts, never on a refusal (prompt 68 section 68.6).
-  const limits = await aiSettings.limits(sql);
-  const periodDays = limits?.[cap]?.period_days ?? 30;
-  const periodMs = periodDays * 86_400_000;
-  const periodStart = new Date(Math.floor(Date.now() / periodMs) * periodMs)
-    .toISOString()
-    .slice(0, 10);
-  await sql`
-    INSERT INTO ai_usage (user_id, capability, period_start, count)
-    VALUES (${run.user_id}, ${cap}::ai_capability, ${periodStart}::date, 1)
-    ON CONFLICT (user_id, capability, period_start) DO UPDATE SET count = ai_usage.count + 1`;
-
-  const [routes, providers, timeouts] = await Promise.all([
-    aiSettings.routes(sql),
-    aiSettings.providers(sql),
-    aiSettings.timeouts(sql),
+  // Per-capability concurrency, the `running` mark and the use count in one transaction.
+  const [limits, concurrency] = await Promise.all([
+    aiSettings.limits(sql),
+    aiSettings.concurrency(sql),
   ]);
-  let route;
+  const limit = concurrency[cap] ?? DEFAULT_CONCURRENCY;
+  const periodDays = limits?.[cap]?.period_days ?? 30;
+  const firstStage = op === 'analyseImage' ? 'checking_photo' : 'generating';
+  const gate = await sql.begin(async (tx) => {
+    await tx`SELECT pg_advisory_xact_lock(hashtext(${`ai_cap:${cap}`}::text))`;
+    const [busy] = await tx<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM ai_runs
+       WHERE capability = ${cap}::ai_capability AND status IN ('running', 'partial') AND id <> ${runId}`;
+    if ((busy?.n ?? 0) >= limit) return 'full' as const;
+    const p = firstStart ? { stage: firstStage } : { stage: firstStage, restarted: true };
+    await tx`
+      UPDATE ai_runs SET status = 'running', started_at = coalesce(started_at, now()),
+             progress = ${JSON.stringify(p)}::jsonb
+       WHERE id = ${runId}`;
+    // Usage counts when generation starts, never on a refusal (prompt 68 section 68.6), and once.
+    if (firstStart) {
+      await tx`
+        INSERT INTO ai_usage (user_id, capability, period_start, count)
+        VALUES (${run.user_id}, ${cap}::ai_capability, ${usagePeriodStart(new Date(), periodDays)}::date, 1)
+        ON CONFLICT (user_id, capability, period_start) DO UPDATE SET count = ai_usage.count + 1`;
+    }
+    return 'started' as const;
+  });
+  if (gate === 'full') {
+    if (deps.delay) return deps.delay(CONCURRENCY_RETRY_MS);
+    return { status: 'delayed' };
+  }
+
   try {
-    route = deps.registry.resolve(cap, routes, providers);
-  } catch {
-    return finish({ status: 'failed', error_code: 'NO_ADAPTER' });
-  }
-  const deadline = started + (timeouts[cap] ?? DEFAULT_TIMEOUT_MS[cap]);
-  const callTimeout = () => Math.max(1, Math.min(PER_CALL_TIMEOUT_MS, deadline - Date.now()));
-
-  const [prompt] = await sql<{ system: string; template: string; schema: unknown }[]>`
-    SELECT system, template, schema FROM ai_prompts
-     WHERE capability = ${cap}::ai_capability AND (active OR version = ${run.prompt_version})
-     ORDER BY active DESC, created_at DESC LIMIT 1`;
-  const schema = jsonValue<JsonSchema>(prompt?.schema) ?? {};
-
-  let images: AiFileRef[] = [];
-  if (inputIds.length) {
-    const rows = await sql<
-      {
-        id: string;
-        mime: string;
-        width: number;
-        height: number;
-        sha256: string;
-        storage_key: string;
-        variants: unknown;
-      }[]
-    >`
-      SELECT id, mime, width, height, sha256, storage_key, variants FROM files
-       WHERE id = ANY (${pgArray(inputIds)}::uuid[]) AND owner_user_id = ${run.user_id}
-         AND deleted_at IS NULL AND scan_status = 'clean'`;
-    if (rows.length !== inputIds.length || rows.some((r) => !r.sha256 || !r.width || !r.height)) {
-      return finish({ status: 'failed', error_code: 'INPUT_UNAVAILABLE' });
+    const [routes, providers, timeouts] = await Promise.all([
+      aiSettings.routes(sql),
+      aiSettings.providers(sql),
+      aiSettings.timeouts(sql),
+    ]);
+    let route;
+    try {
+      route = deps.registry.resolve(cap, routes, providers);
+    } catch {
+      return await finish({ status: 'failed', error_code: 'NO_ADAPTER' });
     }
-    images = await Promise.all(
-      rows.map(async (r) => {
-        const v = jsonValue<Record<string, string> | null>(r.variants) ?? {};
-        const key = v.display ?? r.storage_key;
-        const { url } = await deps.storage.signedRead(key, 'image/jpeg');
-        return {
-          file_id: r.id,
-          url,
-          mime: (v.display ? 'image/jpeg' : r.mime) as AiFileRef['mime'],
-          width: Number(r.width),
-          height: Number(r.height),
-          sha256: r.sha256,
-        };
-      }),
-    );
-    // The order asked for, so a room's main view is the first image (EC-008, D-EC-0807).
-    images.sort((a, b) => inputIds.indexOf(a.file_id) - inputIds.indexOf(b.file_id));
-  }
-  if (refIds.length) {
-    // EC-010 (D-EC-1002): catalogue product photos, checked again here: the photo's permission is
-    // in force (India's calendar date) and allows changes, and the product is approved and active.
-    // A photo that no longer qualifies fails the run rather than being sent or silently dropped,
-    // so "Exact product" stays true to what the model saw.
-    const rows = await sql<
-      {
-        id: string;
-        mime: string;
-        width: number;
-        height: number;
-        sha256: string;
-        storage_key: string;
-        variants: unknown;
-      }[]
-    >`
-      SELECT f.id, f.mime, f.width, f.height, f.sha256, f.storage_key, f.variants FROM files f
-       WHERE f.id = ANY (${pgArray(refIds)}::uuid[]) AND f.deleted_at IS NULL
-         AND f.scan_status = 'clean'
-         AND EXISTS (
-           SELECT 1 FROM catalogue_product_images i
-             JOIN catalogue_source_permissions cp ON cp.id = i.permission_id
-             JOIN catalogue_products p ON p.id = i.product_id
-            WHERE i.file_id = f.id AND cp.revoked_at IS NULL AND cp.allow_display
-              AND cp.allow_transform
-              AND cp.granted_on <= (now() AT TIME ZONE 'Asia/Kolkata')::date
-              AND (cp.expires_on IS NULL OR cp.expires_on >= (now() AT TIME ZONE 'Asia/Kolkata')::date)
-              AND p.status = 'active' AND p.review_state = 'approved')`;
-    if (rows.length !== refIds.length || rows.some((r) => !r.sha256 || !r.width || !r.height)) {
-      return finish({ status: 'failed', error_code: 'INPUT_UNAVAILABLE' });
-    }
-    const refs = await Promise.all(
-      rows.map(async (r) => {
-        const v = jsonValue<Record<string, string> | null>(r.variants) ?? {};
-        const key = v.display ?? r.storage_key;
-        const { url } = await deps.storage.signedRead(key, 'image/jpeg');
-        return {
-          file_id: r.id,
-          url,
-          mime: (v.display ? 'image/jpeg' : r.mime) as AiFileRef['mime'],
-          width: Number(r.width),
-          height: Number(r.height),
-          sha256: r.sha256,
-        };
-      }),
-    );
-    refs.sort((a, b) => refIds.indexOf(a.file_id) - refIds.indexOf(b.file_id));
-    // The room first, then the products in the order the instruction names them, then the room's
-    // other views while there is space (four images at most).
-    images = [...images.slice(0, 1), ...refs, ...images.slice(1)];
-  }
-  const test =
-    deps.allowTestHooks && params.test && typeof params.test === 'object'
-      ? (params.test as StructuredRequest['test'])
-      : undefined;
+    const deadline = started + (timeouts[cap] ?? DEFAULT_TIMEOUT_MS[cap]);
+    const callTimeout = () => Math.max(1, Math.min(PER_CALL_TIMEOUT_MS, deadline - Date.now()));
 
-  /** One adapter call through the retry ladder; the fallback only after the ladder, on 429 and 5xx. */
-  const attempt = async <T>(
-    call: (p: AiProvider) => Promise<T>,
-  ): Promise<{ result: T; provider: AiProvider }> => {
-    const providersInOrder = [route.primary, ...(route.fallback ? [route.fallback] : [])];
-    let last: unknown;
-    for (const p of providersInOrder) {
-      for (let i = 0; i <= BACKOFF_MS.length; i++) {
-        await sql`UPDATE ai_runs SET attempt = least(attempt + 1, 10) WHERE id = ${runId}`;
-        try {
-          return { result: await withTimeout(call(p), callTimeout()), provider: p };
-        } catch (err) {
-          last = err;
-          const retryable =
-            err instanceof AiProviderError &&
-            (err.kind === 'rate_limited' || err.kind === 'unavailable');
-          if (!retryable) throw err;
-          if (i < BACKOFF_MS.length) {
-            if (Date.now() + BACKOFF_MS[i]! > deadline) throw new RunFailure('TIMED_OUT');
-            await sleep(BACKOFF_MS[i]!);
+    const [prompt] = await sql<{ system: string; template: string; schema: unknown }[]>`
+      SELECT system, template, schema FROM ai_prompts
+       WHERE capability = ${cap}::ai_capability AND (active OR version = ${run.prompt_version})
+       ORDER BY active DESC, created_at DESC LIMIT 1`;
+    const schema = jsonValue<JsonSchema>(prompt?.schema) ?? {};
+
+    // Inputs: checked once here (owner, clean, present), signed for every provider attempt below.
+    const resolveAt = Date.now();
+    let resolved: ResolvedImage[] = [];
+    if (inputIds.length) {
+      const rows = await sql<FileRow[]>`
+        SELECT f.id, f.mime, f.width, f.height, f.sha256, f.storage_key, f.variants,
+               m.storage_key AS master_key, m.mime AS master_mime, m.width AS master_width,
+               m.height AS master_height, m.sha256 AS master_sha256
+          FROM files f
+          LEFT JOIN LATERAL (
+            SELECT mf.storage_key, mf.mime, mf.width, mf.height, mf.sha256
+              FROM ai_run_outputs o JOIN files mf ON mf.id = o.master_file_id
+             WHERE f.purpose = 'ai_output' AND o.file_id = f.id AND mf.deleted_at IS NULL
+               AND mf.purpose = 'ai_master'
+             ORDER BY o.created_at DESC LIMIT 1) m ON true
+         WHERE f.id = ANY (${pgArray(inputIds)}::uuid[]) AND f.owner_user_id = ${run.user_id}
+           AND f.deleted_at IS NULL AND f.scan_status = 'clean'`;
+      if (rows.length !== inputIds.length || rows.some((r) => !r.sha256 || !r.width || !r.height)) {
+        await event('resolve_inputs', resolveAt, 'INPUT_UNAVAILABLE');
+        return await finish({ status: 'failed', error_code: 'INPUT_UNAVAILABLE' });
+      }
+      resolved = rows.map(toResolved);
+      // The order asked for, so a room's main view is the first image (EC-008, D-EC-0807).
+      resolved.sort((a, b) => inputIds.indexOf(a.file_id) - inputIds.indexOf(b.file_id));
+    }
+    if (refIds.length) {
+      // EC-010 (D-EC-1002): catalogue product photos, checked again here: the photo's permission is
+      // in force (India's calendar date) and allows changes, and the product is approved and active.
+      // A photo that no longer qualifies fails the run rather than being sent or silently dropped,
+      // so "Exact product" stays true to what the model saw.
+      const rows = await sql<FileRow[]>`
+        SELECT f.id, f.mime, f.width, f.height, f.sha256, f.storage_key, f.variants,
+               NULL::text AS master_key, NULL::text AS master_mime, NULL::int AS master_width,
+               NULL::int AS master_height, NULL::text AS master_sha256
+          FROM files f
+         WHERE f.id = ANY (${pgArray(refIds)}::uuid[]) AND f.deleted_at IS NULL
+           AND f.scan_status = 'clean'
+           AND EXISTS (
+             SELECT 1 FROM catalogue_product_images i
+               JOIN catalogue_source_permissions cp ON cp.id = i.permission_id
+               JOIN catalogue_products p ON p.id = i.product_id
+              WHERE i.file_id = f.id AND cp.revoked_at IS NULL AND cp.allow_display
+                AND cp.allow_transform
+                AND cp.granted_on <= (now() AT TIME ZONE 'Asia/Kolkata')::date
+                AND (cp.expires_on IS NULL OR cp.expires_on >= (now() AT TIME ZONE 'Asia/Kolkata')::date)
+                AND p.status = 'active' AND p.review_state = 'approved')`;
+      if (rows.length !== refIds.length || rows.some((r) => !r.sha256 || !r.width || !r.height)) {
+        await event('resolve_inputs', resolveAt, 'INPUT_UNAVAILABLE');
+        return await finish({ status: 'failed', error_code: 'INPUT_UNAVAILABLE' });
+      }
+      const refs = rows.map(toResolved);
+      refs.sort((a, b) => refIds.indexOf(a.file_id) - refIds.indexOf(b.file_id));
+      // The room first, then the products in the order the instruction names them, then the room's
+      // other views while there is space (four images at most).
+      resolved = [...resolved.slice(0, 1), ...refs, ...resolved.slice(1)];
+    }
+    await event('resolve_inputs', resolveAt, 'ok', { detail: { images: resolved.length } });
+
+    /** Fresh 5-minute links for one provider attempt; a storage error is `INPUT_UNAVAILABLE`. */
+    const resolveImages = async (max: number): Promise<AiFileRef[]> => {
+      try {
+        return await Promise.all(
+          resolved.slice(0, max).map(async (r) => {
+            const { url } = await deps.storage.signedRead(r.key, r.mime);
+            return {
+              file_id: r.file_id,
+              url,
+              mime: r.mime,
+              width: r.width,
+              height: r.height,
+              sha256: r.sha256,
+            };
+          }),
+        );
+      } catch {
+        throw new RunFailure('INPUT_UNAVAILABLE');
+      }
+    };
+
+    const test =
+      deps.allowTestHooks && params.test && typeof params.test === 'object'
+        ? (params.test as StructuredRequest['test'])
+        : undefined;
+
+    /** ARD 03B: the model id for a provider (the fallback uses `fallback_model_id` when set). */
+    const modelFor = (p: AiProvider) =>
+      p === route.fallback ? (route.fallbackModelId ?? route.modelId) : route.modelId;
+
+    /**
+     * One adapter call through the retry ladder; the fallback only after the ladder, on 429 and 5xx.
+     * `detail` (ARD 03B) is read after each call for the event row: provider, model, notes, seed and
+     * the role list (ids and roles only).
+     */
+    const attempt = async <T>(
+      step: string,
+      call: (p: AiProvider) => Promise<T>,
+      detail: () => Record<string, unknown> | undefined = () => undefined,
+    ): Promise<{ result: T; provider: AiProvider }> => {
+      const providersInOrder = [route.primary, ...(route.fallback ? [route.fallback] : [])];
+      let last: unknown;
+      for (const p of providersInOrder) {
+        for (let i = 0; i <= BACKOFF_MS.length; i++) {
+          await sql`UPDATE ai_runs SET attempt = least(attempt + 1, 10) WHERE id = ${runId}`;
+          const at = Date.now();
+          try {
+            const result = await withTimeout(call(p), callTimeout());
+            const d = detail();
+            await event(step, at, 'ok', { provider: p.name, ...(d ? { detail: d } : {}) });
+            return { result, provider: p };
+          } catch (err) {
+            last = err;
+            const d = detail();
+            await event(step, at, err instanceof AiProviderError ? err.kind : mapError(err).code, {
+              provider: p.name,
+              ...(d || err instanceof FitRefusal
+                ? { detail: { ...d, ...(err instanceof FitRefusal ? { reason: err.note } : {}) } }
+                : {}),
+            });
+            const retryable =
+              err instanceof AiProviderError &&
+              (err.kind === 'rate_limited' || err.kind === 'unavailable');
+            if (!retryable) throw err;
+            if (i < BACKOFF_MS.length) {
+              if (Date.now() + BACKOFF_MS[i]! > deadline) throw new RunFailure('TIMED_OUT');
+              await sleep(BACKOFF_MS[i]!);
+            }
           }
         }
       }
-    }
-    throw last;
-  };
+      throw last;
+    };
 
-  try {
     if (op === 'editImage') {
       const n = Math.min(4, Math.max(1, Number(params.concepts ?? 3) || 3));
-      if (images.length === 0) return finish({ status: 'failed', error_code: 'INPUT_UNAVAILABLE' });
+      if (resolved.length === 0)
+        return await finish({ status: 'failed', error_code: 'INPUT_UNAVAILABLE' });
       let stored = 0;
       let used: AiProvider = route.primary;
       let tokensIn = 0;
       let cost = 0;
+      // ARD 03B: notes and seeds per concept, written to `ai_runs.output` when the run ends.
+      const runNotes: string[] = [];
+      const seeds: (number | null)[] = [];
+      const output = () => ({ notes: [...new Set(runNotes)], seed_used: seeds });
+      // Roles (D-ARD-08): the first input is the room photo, catalogue images are products, and any
+      // other views of the same room are layout references.
+      const roleOf = (fileId: string, index: number): ImageRole =>
+        index === 0 ? 'room' : refIds.includes(fileId) ? 'product' : 'reference_layout';
+      const seed =
+        typeof params.seed === 'number' && Number.isInteger(params.seed) ? params.seed : undefined;
       for (let i = 0; i < n; i++) {
         const [c] = await sql<
           { cancel_requested_at: unknown }[]
         >`SELECT cancel_requested_at FROM ai_runs WHERE id = ${runId}`;
         if (c?.cancel_requested_at) {
-          return finish({
+          return await finish({
             status: 'cancelled',
             error_code: 'CANCELLED',
+            output: output(),
             provider: used.name,
-            model: route.modelId,
+            model: modelFor(used),
             region: route.region,
             tokensIn,
             imagesOut: stored,
@@ -392,45 +616,74 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
           });
         }
         await progress({ stage: 'concept', concept: i + 1, of: n });
-        const req: ImageEditRequest = {
+        const request = (images: AiFileRef[], modelId: string): ImageEditRequest => ({
           capability: cap,
-          model_id: route.modelId,
+          model_id: modelId,
           prompt_version: run.prompt_version,
           instruction:
             `${prompt?.template ?? ''} ${typeof params.instruction === 'string' ? params.instruction : ''}`
               .trim()
               .slice(0, 4000),
-          images: images.slice(0, 4),
+          images: images.map((img, k) => ({ ...img, role: roleOf(img.file_id, k) })),
           concepts: 1,
+          ...(seed !== undefined ? { seed } : {}),
           ...(test ? { test } : {}),
-        };
+        });
         try {
-          const { result, provider } = await attempt((p) => p.editImage(req));
+          let req = request([], route.modelId);
+          let callDetail: Record<string, unknown> | undefined;
+          const { result, provider } = await attempt(
+            `provider_concept_${i + 1}`,
+            async (p) => {
+              const raw = request(await resolveImages(4), modelFor(p));
+              const roles = raw.images.map((img) => ({ file_id: img.file_id, role: img.role }));
+              callDetail = { model: raw.model_id, roles };
+              // Refuse or degrade explicitly before the call (ARD 03B, E2).
+              const fitted = fitImageRequest(raw, p.features);
+              req = fitted.req;
+              callDetail = { model: req.model_id, roles, notes: fitted.notes };
+              const out = await p.editImage(req);
+              const notes = [...fitted.notes, ...out.notes];
+              callDetail = { model: out.model_id, roles, notes, seed_used: out.seed_used };
+              return { ...out, notes };
+            },
+            () => callDetail,
+          );
           used = provider;
           tokensIn += result.usage.tokens_in;
           cost += provider.estimate('editImage', req).paise;
+          runNotes.push(...result.notes);
+          seeds.push(result.seed_used);
           const concept = result.concepts[0];
           if (!concept) throw new RunFailure('EMPTY_OUTPUT');
           await progress({ stage: 'storing', concept: i + 1, of: n });
+          const storeAt = Date.now();
           await storeAiOutput(deps, {
             runId,
             ownerUserId: run.user_id,
             variantIndex: i,
             concept,
-            sourceFileId: images[0]!.file_id,
+            sourceFileId: resolved[0]!.file_id,
             provider: provider.name,
             model: result.model_id,
           });
+          if (result.seed_used !== null) {
+            await sql`UPDATE ai_run_outputs SET seed_used = ${result.seed_used}
+                       WHERE run_id = ${runId} AND variant_index = ${i}`;
+          }
+          await event(`store_concept_${i + 1}`, storeAt, 'ok');
           stored += 1;
           if (stored < n) await sql`UPDATE ai_runs SET status = 'partial' WHERE id = ${runId}`;
         } catch (err) {
           const f = mapError(err);
           // Finished concepts are kept whatever ends the run (21/04 section 6.2).
-          return finish({
+          if (err instanceof FitRefusal) runNotes.push(err.note);
+          return await finish({
             status: f.status,
             error_code: f.code,
+            output: output(),
             provider: used.name,
-            model: route.modelId,
+            model: modelFor(used),
             region: route.region,
             tokensIn,
             imagesOut: stored,
@@ -438,10 +691,11 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
           });
         }
       }
-      return finish({
+      return await finish({
         status: 'done',
+        output: output(),
         provider: used.name,
-        model: route.modelId,
+        model: modelFor(used),
         region: route.region,
         tokensIn,
         imagesOut: stored,
@@ -449,6 +703,7 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
       });
     }
 
+    const maxImages = cap === 'room_analysis' ? ROOM_PHOTOS_MAX : 4;
     const base: StructuredRequest = {
       capability: cap,
       model_id: route.modelId,
@@ -458,19 +713,31 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
         `${prompt?.template ?? ''}\n${typeof params.user_text === 'string' ? params.user_text : ''}`
           .trim()
           .slice(0, 8000),
-      images: images.slice(0, cap === 'room_analysis' ? ROOM_PHOTOS_MAX : 4),
+      images: [],
       schema: schema,
       max_output_tokens: 1200,
       ...(test ? { test } : {}),
     };
     const call = (req: StructuredRequest) =>
-      attempt<StructuredResult>((p) =>
-        op === 'analyseImage' ? p.analyseImage(req) : p.generateText(req),
-      );
+      attempt<StructuredResult>('provider_text', async (p) => {
+        const signed = { ...req, model_id: modelFor(p), images: await resolveImages(maxImages) };
+        return op === 'analyseImage' ? p.analyseImage(signed) : p.generateText(signed);
+      });
 
     await progress({ stage: 'generating' });
     let { result, provider } = await call(base);
-    let cost = provider.estimate(op, base).paise;
+    const withImages = (req: StructuredRequest) => ({
+      ...req,
+      images: resolved.slice(0, maxImages).map((r) => ({
+        file_id: r.file_id,
+        url: '',
+        mime: r.mime,
+        width: r.width,
+        height: r.height,
+        sha256: r.sha256,
+      })),
+    });
+    let cost = provider.estimate(op, withImages(base)).paise;
     let tokensIn = result.usage.tokens_in;
     let tokensOut = result.usage.tokens_out;
     await progress({ stage: 'validating' });
@@ -497,18 +764,18 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
         cost,
       });
     let verdict = validateOutput(copied(result.output), schema);
-    if (hookBlocks(copied(result.output), verdict)) return blocked();
+    if (hookBlocks(copied(result.output), verdict)) return await blocked();
     if (!verdict.ok) {
       const stricter = { ...base, system: `${base.system}${STRICTER}` };
       ({ result, provider } = await call(stricter));
-      cost += provider.estimate(op, stricter).paise;
+      cost += provider.estimate(op, withImages(stricter)).paise;
       tokensIn += result.usage.tokens_in;
       tokensOut += result.usage.tokens_out;
       verdict = validateOutput(copied(result.output), schema);
-      if (hookBlocks(copied(result.output), verdict)) return blocked();
+      if (hookBlocks(copied(result.output), verdict)) return await blocked();
     }
     if (!verdict.ok) {
-      return finish({
+      return await finish({
         status: 'failed',
         error_code: verdict.error_code,
         provider: provider.name,
@@ -528,7 +795,7 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
     if (findings) {
       const provenance = {
         source: 'photos',
-        photo_count: Math.min(Math.max(images.length, 1), ROOM_PHOTOS_MAX),
+        photo_count: Math.min(Math.max(resolved.length, 1), ROOM_PHOTOS_MAX),
         calibrated: false,
         measurements: 'none',
       };
@@ -538,7 +805,7 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
         ON CONFLICT (run_id) DO UPDATE SET details = EXCLUDED.details,
                provenance = EXCLUDED.provenance, updated_at = now()`;
     }
-    return finish({
+    return await finish({
       status: 'done',
       output,
       provider: provider.name,

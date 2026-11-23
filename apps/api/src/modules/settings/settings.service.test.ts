@@ -87,6 +87,28 @@ describe('AI gateway set-up check (D-EC-02)', () => {
     expect(gateway('staging').setUp({ ...fakeRoute, primary: 'gemini' })).toBe(false);
     expect(gateway('test').setUp(undefined)).toBe(false);
   });
+
+  it('ARD 03B: a keyed adapter is set up with its key, except fal for photo capabilities (trains on inputs)', () => {
+    const keyed = (keys: Partial<Env>) =>
+      new AiGatewayService(
+        {} as never,
+        {} as never,
+        {} as never,
+        {} as never,
+        {
+          APP_ENV: 'staging',
+          ...keys,
+        } as Env,
+      );
+    const openai = { primary: 'openai-image', model_id: 'gpt-image-2', region: 'global' };
+    const fal = { primary: 'fal', model_id: 'fal-ai/sam-3/image', region: 'global' };
+    expect(keyed({}).setUp(openai, 'room_edit')).toBe(false);
+    expect(keyed({ OPENAI_API_KEY: 'k' }).setUp(openai, 'room_edit')).toBe(true);
+    expect(keyed({}).setUp(fal, 'room_segment')).toBe(false);
+    expect(keyed({ FAL_KEY: 'k' }).setUp(fal)).toBe(true);
+    expect(keyed({ FAL_KEY: 'k' }).setUp(fal, 'room_segment')).toBe(false);
+    expect(keyed({ FAL_KEY: 'k' }).setUp(fal, 'room_redesign')).toBe(false);
+  });
 });
 
 const anySchema = { parse: (v: unknown) => v } as never;

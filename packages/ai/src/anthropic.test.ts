@@ -136,11 +136,22 @@ describe('AnthropicAdapter (EC-009a)', () => {
     expect(await kindOf(new AnthropicAdapter(KEY, stub(529, err)).generateText(req))).toBe(
       'unavailable',
     );
+    // ARD 03B (debt 6): a 400 is a bad request, not "not set up"; 401 and 403 stay refused.
     expect(await kindOf(new AnthropicAdapter(KEY, stub(400, err)).generateText(req))).toBe(
-      'refused',
+      'bad_request',
+    );
+    expect(await kindOf(new AnthropicAdapter(KEY, stub(404, err)).generateText(req))).toBe(
+      'bad_request',
     );
     expect(await kindOf(new AnthropicAdapter(KEY, stub(401, err)).generateText(req))).toBe(
       'refused',
+    );
+    expect(await kindOf(new AnthropicAdapter(KEY, stub(403, err)).generateText(req))).toBe(
+      'refused',
+    );
+    const image = { type: 'error', error: { type: 'x', message: 'Could not process image' } };
+    expect(await kindOf(new AnthropicAdapter(KEY, stub(400, image)).generateText(req))).toBe(
+      'input_rejected',
     );
   });
 
@@ -162,7 +173,7 @@ describe('AnthropicAdapter (EC-009a)', () => {
           model_id: 'claude-opus-5-5',
           prompt_version: 'v1',
           instruction: 'x',
-          images: req.images,
+          images: req.images.map((i) => ({ ...i, role: 'room' as const })),
           concepts: 1,
         }),
       ),

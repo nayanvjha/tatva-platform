@@ -62,20 +62,27 @@ export const FeatureFlagId = z.enum([
   'portfolio_pairing',
   // BF-151 (0.104.0, D-BF-1512): the phone app's read-only plan viewer and conversation sheet.
   'plan_app_viewer',
-  // SI-002 (0.116.0): the read-only, uncalibrated Spatial Intelligence index.
+  // SI-002 (0.119.0): the read-only, uncalibrated Spatial Intelligence index.
   'spatial_index',
-  // SI-003 (0.117.0): plan upload and the confirm-geometry step (engine core only so far).
+  // SI-003 (0.120.0): plan upload and the confirm-geometry step (engine core only so far).
   'spatial_capture',
-  // SI-004 (0.118.0): findings drawn on the plan (selector engine done; overlay UI not built).
+  // SI-004 (0.121.0): findings drawn on the plan (selector engine done; list UI done, overlay not built).
   'spatial_findings',
-  // SI-005 (0.119.0): recommendations and the Canvas rescore loop (engine core done; UI not built).
+  // SI-005 (0.122.0): recommendations and the Canvas rescore loop (engine + list UI done; loop not built).
   'spatial_recommendations',
-  // SI-006 (0.120.0): the Snapshot PDF report (data assembly done; render/export UI not built).
+  // SI-006 (0.123.0): the Snapshot report (data assembly + on-screen view done; PDF render not built).
   'spatial_report',
-  // SI-007 (0.121.0): environmental simulation and circulation heatmap (engine cores done; overlays not built).
+  // SI-007 (0.124.0): environmental simulation and circulation heatmap (engine cores done; overlays not built).
   'spatial_simulation',
-  // SI-008 (0.122.0): assistive AI explanations and architect calibration (guardrails done; AI/UI not built).
+  // SI-008 (0.125.0): assistive AI explanations and architect calibration (guardrails done; AI/UI not built).
   'spatial_ai',
+  // ARD 03C (canonical names): the AI Redesign workspace and its five sub-flags.
+  'ai_workspace',
+  'ai_workspace_references',
+  'ai_workspace_edits',
+  'ai_workspace_chat',
+  'ai_workspace_segmentation',
+  'ai_workspace_scene',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -531,7 +538,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     brief: false,
     built: true,
     backing: [feature('spatial_index')],
-    note: 'SI-002: the read-only, uncalibrated 0 to 10 Spatial Intelligence index with per-pillar reasons, confidence and method (TATVA-DOCS/39-SPATIAL-INTELLIGENCE). On in local and staging, off in production (seed 053) until the founder signs. Never shown as a professional assessment until architect calibration (SI-008).',
+    note: 'SI-002: the read-only, uncalibrated 0 to 10 Spatial Intelligence index with per-pillar reasons, confidence and method (TATVA-DOCS/39-SPATIAL-INTELLIGENCE). On in local and staging, off in production (seed 056) until the founder signs. Never shown as a professional assessment until architect calibration (SI-008).',
   },
   {
     id: 'spatial_capture',
@@ -549,7 +556,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     brief: false,
     built: true,
     backing: [feature('spatial_findings')],
-    note: 'SI-004: the read-only findings list from the index, each with colour, icon, a severity word and reasoning (selectFindings in @tatva/design, rendered by SpatialFindingsPanel). On in local and staging, off in production (seed 055) until the founder turns it on. The drawn on-plan overlay (highlighting the room on the drawing) is a later step.',
+    note: 'SI-004: the read-only findings list from the index, each with colour, icon, a severity word and reasoning (selectFindings in @tatva/design, rendered by SpatialFindingsPanel). On in local and staging, off in production (seed 058) until the founder turns it on. The drawn on-plan overlay (highlighting the room on the drawing) is a later step.',
   },
   {
     id: 'spatial_recommendations',
@@ -558,7 +565,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     brief: false,
     built: true,
     backing: [feature('spatial_recommendations')],
-    note: 'SI-005: the read-only recommendations list, non-structural first, with estimated gains (recommendationsForIndex in @tatva/design, rendered by SpatialRecommendationsPanel). On in local and staging, off in production (seed 055). The Canvas deep-link and the before/after rescore on save are a later step.',
+    note: 'SI-005: the read-only recommendations list, non-structural first, with estimated gains (recommendationsForIndex in @tatva/design, rendered by SpatialRecommendationsPanel). On in local and staging, off in production (seed 058). The Canvas deep-link and the before/after rescore on save are a later step.',
   },
   {
     id: 'spatial_report',
@@ -567,7 +574,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     brief: false,
     built: true,
     backing: [feature('spatial_report')],
-    note: 'SI-006: the on-screen one-page Snapshot of the index, findings and one correction with the honest limitations note (assembleSnapshotReport in @tatva/design, rendered by SpatialReportView). On in local and staging, off in production (seed 055). The downloadable PDF reuses the export pipeline and is a later step.',
+    note: 'SI-006: the on-screen one-page Snapshot of the index, findings and one correction with the honest limitations note (assembleSnapshotReport in @tatva/design, rendered by SpatialReportView). On in local and staging, off in production (seed 058). The downloadable PDF reuses the export pipeline and is a later step.',
   },
   {
     id: 'spatial_simulation',
@@ -587,6 +594,69 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     needs: ['ai_key'],
     backing: [],
     note: 'SI-008: plain-language explanations of the index findings through the AI gateway (the model never sets a number, score or verdict), and architect calibration before the index may be called a professional assessment (a founder sign-off). The guardrails and calibration gate are in @tatva/design and @tatva/contracts; the gateway wiring (reuses plan_explain) and the calibration surface are not built yet, so the flag is off everywhere.',
+  },
+  // ARD 03C: the AI Redesign workspace (D-ARD-01). Projects, settings and versions work without a
+  // key; Generate reads the room_redesign state (ai_redesign) and answers "not set up" without one.
+  {
+    id: 'ai_workspace',
+    title: 'AI Redesign workspace',
+    area: 'Room photo and AI',
+    brief: false,
+    built: true,
+    backing: [],
+    requires: ['ai', 'room_upload'],
+    note: 'Workspace projects, settings draft, generate, keep and versions (ARD 03C API; web screens 04A, phone 04B). Generate uses ai.capabilities.room_redesign and needs an image AI key.',
+  },
+  {
+    id: 'ai_workspace_references',
+    title: 'Workspace reference pictures',
+    area: 'Room photo and AI',
+    brief: false,
+    built: false,
+    backing: [],
+    requires: ['ai_workspace'],
+    note: 'Up to 3 reference pictures with a role each. Built by ARD prompt 08 (P08).',
+  },
+  {
+    id: 'ai_workspace_edits',
+    title: 'Workspace change one part',
+    area: 'Room photo and AI',
+    brief: false,
+    built: false,
+    backing: [],
+    requires: ['ai_workspace'],
+    note: 'Brush, box and lasso region edits composited onto the previous version. Built by ARD prompt 09 (P09).',
+  },
+  {
+    id: 'ai_workspace_chat',
+    title: 'Workspace chat',
+    area: 'Room photo and AI',
+    brief: false,
+    built: false,
+    backing: [],
+    requires: ['ai_workspace'],
+    note: 'Ask for a change in your own words; the plan is shown before an image step runs. Built by ARD prompt 10 (P10).',
+  },
+  {
+    id: 'ai_workspace_segmentation',
+    title: 'Workspace tap to select',
+    area: 'Room photo and AI',
+    brief: false,
+    built: false,
+    backing: [],
+    requires: ['ai_workspace_edits'],
+    needs: ['ai_key'],
+    note: 'Tap an object to select it (segmentation). Built by ARD prompt 09 (P09); needs FAL_KEY and written no-training terms.',
+  },
+  {
+    id: 'ai_workspace_scene',
+    title: 'Workspace approximate room',
+    area: 'Room photo and AI',
+    brief: false,
+    built: false,
+    backing: [],
+    requires: ['ai_workspace', 'design_canvas'],
+    note: 'Make an approximate room in the room designer from a photo and typed sizes. Built by ARD prompt 11 (P11).',
   },
 ];
 

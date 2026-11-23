@@ -14,7 +14,8 @@ export const UPLOAD_MIME = ['image/jpeg', 'image/png', 'image/webp'] as const;
 export type UploadMime = (typeof UPLOAD_MIME)[number];
 
 /**
- * `data_export`, `ai_input`, `ai_output`, `board_export`, `library_asset`, `plan_export` and `redesign_export` are server-only: a client request answers 403
+ * `data_export`, `ai_input`, `ai_output`, `board_export`, `library_asset`, `plan_export`, `redesign_export`,
+ * `ai_master`, `ai_mask` and `ai_reference` are server-only: a client request answers 403
  * `FILE_PURPOSE_NOT_ALLOWED`. `board_photo` (MB-2, own photos on boards) is refused the same way
  * until the own-photo moderation policy exists (OD-12, D-MB2-04).
  */
@@ -39,6 +40,13 @@ export const FilePurpose = z.enum([
   // EC-011a (0063, D-EC-11A02): a redesign PNG with the "Made with AI" mark made by J-41,
   // server-only, deleted after delivery.
   'redesign_export',
+  // ARD 03A (0066, D-ARD-07): the untagged private master of an AI image, made by J-30; never served
+  // (`GET /files/{id}` answers 404). Re-edits send it to the provider instead of the tagged display.
+  'ai_master',
+  // ARD 03A (0066): region masks (opened for upload by P09) and member reference pictures (opened
+  // by P08); server-only until then (R-12).
+  'ai_mask',
+  'ai_reference',
 ]);
 export type FilePurpose = z.infer<typeof FilePurpose>;
 
@@ -51,7 +59,13 @@ export const SERVER_ONLY_PURPOSES = [
   'library_asset',
   'plan_export',
   'redesign_export',
+  'ai_master',
+  'ai_mask',
+  'ai_reference',
 ] as const;
+
+/** ARD 03A (D-ARD-07): purposes `GET /files/{id}` never serves, whoever asks. */
+export const NEVER_SERVED_PURPOSES = ['ai_master'] as const;
 
 /**
  * Stored derivatives (MB-2, 21/04 section 3.3): the three JPEG rungs from P5 and the two WebP

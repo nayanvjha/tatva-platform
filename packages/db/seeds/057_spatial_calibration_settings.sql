@@ -1,4 +1,4 @@
--- Seed 054 (SI-008). `features.spatial_ai` is off in every environment until the founder turns it
+-- Seed 057 (SI-008). `features.spatial_ai` is off in every environment until the founder turns it
 -- on and an AI provider key is set. `spatial.calibration` records the architect-calibration state;
 -- it starts uncalibrated and not founder-approved, so the index is shown as an estimate, never a
 -- professional assessment, until both are true (calibrationAllowsAssessment). Idempotent.

@@ -4,8 +4,9 @@
 // with fixed rows. The real endpoints are covered by apps/api/test. The cookie value picks the
 // staff role; an "expired" value answers 401 SESSION_EXPIRED with its reason, anything else 401.
 // Browser-side writes are intercepted per test with page.route (see the specs).
+import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { createServer, type ServerResponse } from 'node:http';
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 
 export const STUB_PORT = 4100;
 export const E2E_SESSION = 'e2e-staff-session';
@@ -1103,11 +1104,671 @@ export function ecPublicRoute(path: string, res: ServerResponse): boolean {
   return false;
 }
 
+// ---- ARD 04A: AI Redesign workspace ----------------------------------------------------------
+// ARD 04A: a stateful stand-in for the AI Redesign workspace routes in the web smoke (stub-api.ts).
+// A test picks a scenario with the cookie `e2e_ws=<scenario>.<test id>`; each cookie value keeps
+// its own state, so tests run in parallel. A run moves one stage per project read. Every project,
+// run and image here is a TEST FIXTURE: the "concepts" are the brand share image served by the
+// stub, never real AI output, and nothing here reaches a real API.
+
+export type WsScenario = 'guest' | 'member' | 'notsetup' | 'limit' | 'consent' | 'fail';
+
+const NOW = () => new Date().toISOString();
+const RESET_AT = '2026-11-30T00:00:00.000Z';
+
+interface Concept {
+  output_id: string;
+  file_id: string | null;
+  concept_label: string | null;
+  kept: boolean;
+}
+interface Run {
+  run_id: string;
+  status: string;
+  stage: string;
+  concept: number | null;
+  of: number | null;
+  error_code: string | null;
+  use_returned: boolean;
+  concepts: Concept[];
+  spec_id: string | null;
+  seed: number | null;
+  seed_applied: boolean | null;
+  created_at: string;
+}
+interface Version {
+  id: string;
+  project_id: string;
+  number: number;
+  kind: 'original' | 'ai_redesign' | 'copy';
+  file_id: string;
+  original_file_id: string;
+  made_with_ai: boolean;
+  run_id: string | null;
+  source_version_id: string | null;
+  note: string | null;
+  is_current: boolean;
+  created_at: string;
+}
+interface Project {
+  id: string;
+  title: string;
+  settings: Record<string, unknown>;
+  source_file_id: string;
+  source_photo_set_id: string;
+  runs: Run[];
+  versions: Version[];
+  updated_at: string;
+  last_opened_at: string | null;
+  deleted: boolean;
+}
+interface Share {
+  id: string;
+  version_id: string;
+  version_number: number;
+  created_at: string;
+  expires_at: string;
+}
+interface State {
+  scenario: WsScenario;
+  signedIn: boolean;
+  consentGiven: boolean;
+  remaining: number;
+  projects: Map<string, Project>;
+  shares: Share[];
+  exports: Map<string, number>;
+  /** Every request body the browser sent, for the specs to assert on. */
+  calls: { method: string; path: string; body: unknown }[];
+}
+
+const states = new Map<string, State>();
+
+function stateFor(cookie: string): State | null {
+  const m = /(?:^|;\s*)e2e_ws=([a-z]+)\.([\w-]+)/.exec(cookie);
+  if (!m) return null;
+  const key = `${m[1]}.${m[2]}`;
+  let s = states.get(key);
+  if (!s) {
+    const scenario = m[1] as WsScenario;
+    s = {
+      scenario,
+      signedIn: scenario !== 'guest',
+      consentGiven: scenario !== 'consent',
+      remaining: scenario === 'limit' ? 0 : 5,
+      projects: new Map(),
+      shares: [],
+      exports: new Map(),
+      calls: [],
+    };
+    states.set(key, s);
+  }
+  return s;
+}
+
+const err = (code: string, details: Record<string, unknown> = {}) => ({
+  error: { code, message: code, details, request_id: 'e2e' },
+});
+
+function wsMe() {
+  return {
+    id: '00000000-0000-4000-8000-00000000e2e1',
+    name: null,
+    phone_last2: '04',
+    email: null,
+    email_verified: false,
+    email_pending: false,
+    locale: 'en-IN',
+    roles: ['homeowner'],
+    active_role: 'homeowner',
+    status: 'active',
+    push_quiet_hours: false,
+    contact_warning_seen: false,
+    consent: { required: false, reason: null, notice_ids: [] },
+    onboarding: {
+      name_done: true,
+      role_done: true,
+      homeowner_done: true,
+      professional_step: null,
+      professional_done: null,
+    },
+    suspension: null,
+    deletion: null,
+    professional: null,
+    created_at: '2026-11-01T00:00:00.000Z',
+  };
+}
+
+function features(s: State) {
+  const on = { state: 'on', missing: [] };
+  const off = { state: 'off', missing: [] };
+  const redesign = s.scenario === 'notsetup' ? { state: 'not_set_up', missing: ['ai_key'] } : on;
+  return {
+    flags: {
+      ai: on,
+      room_upload: on,
+      photo_analysis: on,
+      ai_redesign: redesign,
+      redesign_variations: on,
+      sharing: on,
+      design_exports: on,
+      ai_workspace: on,
+      ai_workspace_references: off,
+      ai_workspace_edits: off,
+      ai_workspace_chat: off,
+      ai_workspace_segmentation: off,
+      ai_workspace_scene: off,
+    },
+  };
+}
+
+function aiStatus(s: State) {
+  return {
+    enabled: true,
+    paused: false,
+    consent: {
+      required: !s.consentGiven,
+      given_at: s.consentGiven ? '2026-11-20T10:00:00.000Z' : null,
+      notice_id: '00000000-0000-4000-8000-00000000e2e9',
+      notice_version: '1',
+    },
+    active_run_id: null,
+    capabilities: { room_redesign: { enabled: true, remaining: s.remaining, reset_at: RESET_AT } },
+    data_processing_regions: ['global'],
+  };
+}
+
+const STYLES = {
+  items: [
+    { id: '00000000-0000-4000-8000-00000000e301', name: 'Japandi', slug: 'japandi' },
+    { id: '00000000-0000-4000-8000-00000000e302', name: 'Modern Indian', slug: 'modern-indian' },
+    { id: '00000000-0000-4000-8000-00000000e303', name: 'Minimal', slug: 'minimal' },
+  ],
+};
+
+const ROOM_TYPES = {
+  items: [
+    ['auto', 'Auto'],
+    ['living', 'Living room'],
+    ['bedroom_master', 'Master bedroom'],
+    ['bedroom_kids', 'Kids bedroom'],
+    ['bedroom_guest', 'Guest bedroom'],
+    ['kitchen_modular', 'Modular kitchen'],
+    ['dining', 'Dining'],
+    ['pooja', 'Pooja room or corner'],
+    ['study_home_office', 'Study or home office'],
+    ['balcony', 'Balcony'],
+    ['utility', 'Utility'],
+    ['bathroom', 'Bathroom'],
+    ['foyer', 'Foyer'],
+    ['multi_purpose', 'Multi-purpose room'],
+  ].map(([value, label], order) => ({ value, label, order })),
+};
+
+const isActive = (r: Run) => ['queued', 'running', 'partial'].includes(r.status);
+
+function payload(s: State, p: Project) {
+  const runs = [...p.runs].sort((a, b) => b.created_at.localeCompare(a.created_at));
+  const current = p.versions.find((v) => v.is_current) ?? null;
+  return {
+    id: p.id,
+    title: p.title,
+    room_type: (p.settings.room_type as string | undefined) ?? 'auto',
+    thumbnail_file_id: current?.file_id ?? p.source_file_id,
+    current_version_id: current?.id ?? null,
+    updated_at: p.updated_at,
+    last_opened_at: p.last_opened_at,
+    active_run: runs.some(isActive),
+    settings: p.settings,
+    source_photo_set_id: p.source_photo_set_id,
+    source_file_id: p.source_file_id,
+    versions: p.versions,
+    runs,
+    references: [],
+    turns: [],
+    uses: { remaining: s.remaining, limit: 5, reset_at: RESET_AT, period_days: 7 },
+    limits: { max_concepts: 4, prompt_max_chars: 1000, max_references: 3 },
+    seed_supported: false,
+  };
+}
+
+/** One stage per read: queued, then concept 1..N, then saving, then done (or failed). */
+function advance(s: State, p: Project) {
+  for (const r of p.runs) {
+    if (!isActive(r)) continue;
+    const of = r.of ?? 1;
+    if (r.status === 'queued') {
+      Object.assign(r, { status: 'running', stage: 'generating', concept: 1 });
+    } else if (s.scenario === 'fail') {
+      Object.assign(r, {
+        status: 'failed',
+        stage: 'failed',
+        error_code: 'PROVIDER_UNAVAILABLE',
+        use_returned: true,
+        concept: null,
+      });
+      s.remaining += 1;
+    } else if (r.stage === 'generating') {
+      r.concepts.push({
+        output_id: randomUUID(),
+        file_id: randomUUID(),
+        concept_label: null,
+        kept: false,
+      });
+      if ((r.concept ?? 1) < of) r.concept = (r.concept ?? 1) + 1;
+      else Object.assign(r, { stage: 'saving' });
+    } else if (r.stage === 'saving') {
+      Object.assign(r, { status: 'done', stage: 'done' });
+    }
+  }
+}
+
+function newProject(s: State, setId: string, fileId: string): Project {
+  const id = randomUUID();
+  const original: Version = {
+    id: randomUUID(),
+    project_id: id,
+    number: 1,
+    kind: 'original',
+    file_id: fileId,
+    original_file_id: fileId,
+    made_with_ai: false,
+    run_id: null,
+    source_version_id: null,
+    note: null,
+    is_current: true,
+    created_at: NOW(),
+  };
+  const p: Project = {
+    id,
+    title: 'Room redesign',
+    settings: {},
+    source_file_id: fileId,
+    source_photo_set_id: setId,
+    runs: [],
+    versions: [original],
+    updated_at: NOW(),
+    last_opened_at: null,
+    deleted: false,
+  };
+  s.projects.set(id, p);
+  return p;
+}
+
+const versionList = (p: Project) => ({
+  project_id: p.id,
+  project_title: p.title,
+  current_version_id: p.versions.find((v) => v.is_current)?.id ?? null,
+  items: p.versions,
+});
+
+function findVersion(s: State, versionId: string): [Project, Version] | null {
+  for (const p of s.projects.values()) {
+    const v = p.versions.find((x) => x.id === versionId);
+    if (v) return [p, v];
+  }
+  return null;
+}
+
+const photoSets = new Map<string, string>();
+
+/** A mixed-case base64url token of 43 characters, as the API makes them. */
+function token(): string {
+  const raw = randomUUID().replace(/-/g, '') + randomUUID().replace(/-/g, '');
+  return `AbC${raw}`.slice(0, 43).replace(/[0-9a-f]{2}/, 'Zx');
+}
+
+type Reply = { status: number; body?: unknown };
+
+function route(
+  s: State,
+  method: string,
+  path: string,
+  query: URLSearchParams,
+  body: unknown,
+): Reply | null {
+  const signedOut = (): Reply => ({ status: 401, body: err('UNAUTHENTICATED') });
+  if (path === '/auth/web/status') return { status: 200, body: { enabled: true } };
+  if (path === '/app/features') return { status: 200, body: features(s) };
+  if (path === '/workspace/styles') return { status: 200, body: STYLES };
+  if (path === '/workspace/room-types') return { status: 200, body: ROOM_TYPES };
+  if (path === '/auth/otp/request' && method === 'POST')
+    return { status: 202, body: { resend_after_s: 30, expires_in_s: 300 } };
+  if (path === '/auth/web/verify' && method === 'POST') {
+    s.signedIn = true;
+    return {
+      status: 200,
+      body: { user: wsMe(), is_new: false, next: 'home', session: { expires_at: RESET_AT } },
+    };
+  }
+  if (path === '/me') return s.signedIn ? { status: 200, body: wsMe() } : signedOut();
+  if (!s.signedIn) return signedOut();
+  if (path === '/ai/status') return { status: 200, body: aiStatus(s) };
+  if (path === '/me/consents' && method === 'POST') {
+    s.consentGiven = true;
+    return { status: 200, body: { consents: [], me: wsMe(), next: null } };
+  }
+  // ---- photo intake ----
+  if (path === '/files' && method === 'POST')
+    return {
+      status: 201,
+      body: {
+        file_id: randomUUID(),
+        upload: {
+          url: 'http://127.0.0.1:4100/upload',
+          fields: { key: 'incoming/e2e' },
+          expires_at: RESET_AT,
+        },
+      },
+    };
+  const complete = /^\/files\/([\w-]+)\/complete$/.exec(path);
+  if (complete && method === 'POST')
+    return {
+      status: 200,
+      body: {
+        file_id: complete[1],
+        purpose: 'ai_input',
+        scan_status: 'clean',
+        moderation_status: 'not_applicable',
+        exif_stripped: true,
+        ready: true,
+        width: 1600,
+        height: 1200,
+      },
+    };
+  if (path === '/ai/room-photos' && method === 'POST') {
+    const fileId = (body as { file_id: string }).file_id;
+    return { status: 200, body: { file_id: fileId, result: 'ok', reasons: [] } };
+  }
+  if (path === '/rooms/photo-sets' && method === 'POST') {
+    const fileId = (body as { file_ids: string[] }).file_ids[0]!;
+    const id = randomUUID();
+    photoSets.set(id, fileId);
+    return {
+      status: 201,
+      body: {
+        id,
+        photos: [
+          { file_id: fileId, position: 0, is_main: true, width: 1600, height: 1200, warnings: [] },
+        ],
+        reading_run_id: null,
+        created_at: NOW(),
+      },
+    };
+  }
+  // ---- workspace projects ----
+  if (path === '/workspace/projects' && method === 'GET') {
+    const items = [...s.projects.values()]
+      .filter((p) => !p.deleted)
+      .map((p) => {
+        const full = payload(s, p);
+        return {
+          id: full.id,
+          title: full.title,
+          room_type: full.room_type,
+          thumbnail_file_id: full.thumbnail_file_id,
+          current_version_id: full.current_version_id,
+          updated_at: full.updated_at,
+          last_opened_at: full.last_opened_at,
+          active_run: full.active_run,
+        };
+      });
+    void query;
+    return { status: 200, body: { items, next: null } };
+  }
+  if (path === '/workspace/projects' && method === 'POST') {
+    const b = body as { source_photo_set_id?: string };
+    const setId = b.source_photo_set_id ?? randomUUID();
+    const p = newProject(s, setId, photoSets.get(setId) ?? randomUUID());
+    return { status: 201, body: payload(s, p) };
+  }
+  const one = /^\/workspace\/projects\/([\w-]+)$/.exec(path);
+  if (one) {
+    const p = s.projects.get(one[1]!);
+    if (!p || p.deleted) return { status: 404, body: err('NOT_FOUND') };
+    if (method === 'GET') {
+      advance(s, p);
+      p.last_opened_at = NOW();
+      return { status: 200, body: payload(s, p) };
+    }
+    if (method === 'PATCH') {
+      const b = body as { title?: string; settings?: Record<string, unknown> };
+      if (b.title) p.title = b.title;
+      if (b.settings) p.settings = b.settings;
+      p.updated_at = NOW();
+      return { status: 200, body: payload(s, p) };
+    }
+    if (method === 'DELETE') {
+      p.deleted = true;
+      return { status: 204 };
+    }
+  }
+  const gen = /^\/workspace\/projects\/([\w-]+)\/generations$/.exec(path);
+  if (gen && method === 'POST') {
+    const p = s.projects.get(gen[1]!);
+    if (!p) return { status: 404, body: err('NOT_FOUND') };
+    if (s.scenario === 'notsetup')
+      return { status: 503, body: err('AI_DISABLED', { reason: 'not_set_up' }) };
+    if (s.remaining <= 0)
+      return { status: 429, body: err('AI_LIMIT_REACHED', { reset_at: RESET_AT }) };
+    if (!s.consentGiven) return { status: 403, body: err('AI_CONSENT_REQUIRED') };
+    if (p.runs.some(isActive))
+      return { status: 409, body: err('AI_RUN_IN_PROGRESS', { capability: 'room_redesign' }) };
+    const b = body as { settings: Record<string, unknown>; concepts: number };
+    p.settings = b.settings;
+    s.remaining -= 1;
+    const run: Run = {
+      run_id: randomUUID(),
+      status: 'queued',
+      stage: 'queued',
+      concept: null,
+      of: b.concepts,
+      error_code: null,
+      use_returned: false,
+      concepts: [],
+      spec_id: randomUUID(),
+      seed: null,
+      seed_applied: null,
+      created_at: NOW(),
+    };
+    p.runs.push(run);
+    return { status: 202, body: run };
+  }
+  const keep = /^\/workspace\/projects\/([\w-]+)\/versions\/([\w-]+)\/keep$/.exec(path);
+  if (keep && method === 'POST') {
+    const p = s.projects.get(keep[1]!);
+    const c = p?.runs
+      .flatMap((r) => r.concepts.map((x) => [r, x] as const))
+      .find(([, x]) => x.output_id === keep[2]);
+    if (!p || !c) return { status: 404, body: err('NOT_FOUND') };
+    const [run, concept] = c;
+    concept.kept = true;
+    for (const v of p.versions) v.is_current = false;
+    p.versions.push({
+      id: randomUUID(),
+      project_id: p.id,
+      number: p.versions.length + 1,
+      kind: 'ai_redesign',
+      file_id: concept.file_id!,
+      original_file_id: p.source_file_id,
+      made_with_ai: true,
+      run_id: run.run_id,
+      source_version_id: null,
+      note: null,
+      is_current: true,
+      created_at: NOW(),
+    });
+    return { status: 200, body: payload(s, p) };
+  }
+  // ---- versions ----
+  const restore = /^\/rooms\/versions\/([\w-]+)\/restore$/.exec(path);
+  if (restore && method === 'POST') {
+    const found = findVersion(s, restore[1]!);
+    if (!found) return { status: 404, body: err('NOT_FOUND') };
+    const [p, v] = found;
+    for (const x of p.versions) x.is_current = x.id === v.id;
+    return { status: 200, body: versionList(p) };
+  }
+  const dup = /^\/rooms\/versions\/([\w-]+)\/duplicate$/.exec(path);
+  if (dup && method === 'POST') {
+    const found = findVersion(s, dup[1]!);
+    if (!found) return { status: 404, body: err('NOT_FOUND') };
+    const [p, v] = found;
+    const copy = newProject(s, p.source_photo_set_id, p.source_file_id);
+    copy.title = `${p.title} copy`;
+    copy.settings = { ...p.settings };
+    copy.versions[0]!.is_current = false;
+    copy.versions.push({
+      ...v,
+      id: randomUUID(),
+      project_id: copy.id,
+      number: 2,
+      kind: 'copy',
+      is_current: true,
+    });
+    return { status: 201, body: versionList(copy) };
+  }
+  const note = /^\/rooms\/versions\/([\w-]+)$/.exec(path);
+  if (note && method === 'PATCH') {
+    const found = findVersion(s, note[1]!);
+    if (!found) return { status: 404, body: err('NOT_FOUND') };
+    found[1].note = (body as { note: string }).note || null;
+    return { status: 200, body: found[1] };
+  }
+  // ---- shares and exports ----
+  const sharing = /^\/rooms\/projects\/([\w-]+)\/sharing$/.exec(path);
+  if (sharing && method === 'GET') {
+    const p = s.projects.get(sharing[1]!);
+    const ids = new Set(p?.versions.map((v) => v.id));
+    return {
+      status: 200,
+      body: {
+        project_id: sharing[1],
+        approval: null,
+        links: s.shares.filter((x) => ids.has(x.version_id)),
+        conversations: [],
+        limits: { links_per_project: 10 },
+      },
+    };
+  }
+  const share = /^\/rooms\/versions\/([\w-]+)\/shares$/.exec(path);
+  if (share && method === 'POST') {
+    const found = findVersion(s, share[1]!);
+    if (!found) return { status: 404, body: err('NOT_FOUND') };
+    const tok = token();
+    const row: Share = {
+      id: randomUUID(),
+      version_id: found[1].id,
+      version_number: found[1].number,
+      created_at: NOW(),
+      expires_at: RESET_AT,
+    };
+    s.shares.push(row);
+    return {
+      status: 201,
+      body: {
+        id: row.id,
+        version_id: row.version_id,
+        token: tok,
+        path: `/shared/room/${tok}`,
+        expires_at: RESET_AT,
+      },
+    };
+  }
+  const revoke = /^\/rooms\/versions\/([\w-]+)\/shares\/([\w-]+)$/.exec(path);
+  if (revoke && method === 'DELETE') {
+    s.shares = s.shares.filter((x) => x.id !== revoke[2]);
+    return { status: 204 };
+  }
+  const exp = /^\/rooms\/versions\/([\w-]+)\/exports$/.exec(path);
+  if (exp && method === 'POST') {
+    const found = findVersion(s, exp[1]!);
+    if (!found) return { status: 404, body: err('NOT_FOUND') };
+    const id = randomUUID();
+    s.exports.set(id, 0);
+    return { status: 201, body: exportBody(id, found[0].id, found[1].id, false) };
+  }
+  const expGet = /^\/rooms\/exports\/([\w-]+)$/.exec(path);
+  if (expGet && method === 'GET') {
+    return { status: 200, body: exportBody(expGet[1]!, randomUUID(), randomUUID(), true) };
+  }
+  return null;
+}
+
+function exportBody(id: string, projectId: string, versionId: string, ready: boolean) {
+  return {
+    id,
+    version_id: versionId,
+    project_id: projectId,
+    kind: 'image',
+    status: ready ? 'ready' : 'preparing',
+    stage: ready ? 'ready' : 'adding_mark',
+    width: ready ? 1600 : null,
+    height: ready ? 1200 : null,
+    byte_size: ready ? 1234 : null,
+    file_name: 'tatva-design-made-with-ai.png',
+    url: ready ? 'http://127.0.0.1:4100/img/export.png' : null,
+    url_expires_at: ready ? RESET_AT : null,
+    failure_reason: null,
+    created_at: NOW(),
+  };
+}
+
+/**
+ * Handles a request when it carries the `e2e_ws` cookie (or is the storage upload). Returns true
+ * when it answered. `image` is the stand-in picture for `/api/v1/files/:id`.
+ */
+export function workspaceRoute(req: IncomingMessage, res: ServerResponse, image: Buffer): boolean {
+  const url = new URL(req.url ?? '/', 'http://stub');
+  if (url.pathname === '/e2e/ws-calls') {
+    // The requests one test's cookie made, for specs that assert a body.
+    const calls = states.get(url.searchParams.get('key') ?? '')?.calls ?? [];
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.end(JSON.stringify(calls));
+    return true;
+  }
+  if (url.pathname === '/upload') {
+    // The presigned storage POST (XMLHttpRequest from the page): accept and drain it.
+    req.resume();
+    req.on('end', () => res.writeHead(204, { 'access-control-allow-origin': '*' }).end());
+    return true;
+  }
+  const s = stateFor(req.headers.cookie ?? '');
+  if (!s || !url.pathname.startsWith('/api/v1/')) return false;
+  const path = url.pathname.slice('/api/v1'.length);
+  if (/^\/files\/[\w-]+$/.test(path) && req.method === 'GET') {
+    res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'no-store' });
+    res.end(image);
+    return true;
+  }
+  const chunks: Buffer[] = [];
+  req.on('data', (c: Buffer) => chunks.push(c));
+  req.on('end', () => {
+    const text = Buffer.concat(chunks).toString('utf8');
+    let body: unknown = undefined;
+    try {
+      body = text ? JSON.parse(text) : undefined;
+    } catch {
+      body = undefined;
+    }
+    s.calls.push({ method: req.method ?? 'GET', path, body });
+    const reply = route(s, req.method ?? 'GET', path, url.searchParams, body) ?? {
+      status: 404,
+      body: err('NOT_FOUND'),
+    };
+    if (reply.status === 204) return res.writeHead(204).end();
+    res.writeHead(reply.status, { 'content-type': 'application/json' });
+    res.end(JSON.stringify(reply.body));
+  });
+  return true;
+}
+
 // A stand-in for signed storage links: the brand share image, served from here.
 const SIGNED_IMAGE = readFileSync(new URL('../public/brand/tatva-share.png', import.meta.url));
 
 createServer((req, res) => {
   if (req.url === '/healthz') return res.writeHead(200).end('ok');
+  // ARD 04A: the workspace routes for a test that set the `e2e_ws` cookie, and the storage upload.
+  if (workspaceRoute(req, res, SIGNED_IMAGE)) return;
   if (req.url?.startsWith('/img/')) {
     res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'no-store' });
     return res.end(SIGNED_IMAGE);

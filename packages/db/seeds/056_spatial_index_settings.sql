@@ -1,4 +1,4 @@
--- Seed 053 (SI-002, D-SI-04). `features.spatial_index` is off in every environment until the
+-- Seed 056 (SI-002, D-SI-04). `features.spatial_index` is off in every environment until the
 -- founder turns it on (the registry makes a built feature ON in local and staging; this stored
 -- switch decides production and test, seeded off). `spatial.weights` holds the configurable pillar
 -- weights (Report 4 section 2, sum 100); architect calibration (SI-008) changes this data, not code.

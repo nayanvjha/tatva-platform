@@ -70,7 +70,7 @@ describe('fake adapter (MB-8 T05)', () => {
       model_id: 'fake-image-1',
       prompt_version: 'p1',
       instruction: 'warm',
-      images: [img],
+      images: [{ ...img, role: 'room' as const }],
       concepts: 3,
     });
     expect(r.concepts).toHaveLength(3);

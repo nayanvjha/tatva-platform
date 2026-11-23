@@ -26,6 +26,11 @@ const planModelPath = planStudio && process.env.PLAN_STUDIO_SIMPLE_E2E === 'on';
 // BF-180 (D-BF-1800): PLAN_E2E_BASE_URL runs the beginner journeys against a deployed host (staging
 // only), so no local test server is started.
 const remoteBase = process.env.PLAN_E2E_BASE_URL;
+// ARD 04A: AI_WORKSPACE_E2E=on turns web sign-in on in the test server (the AI pages exist only with
+// it) and adds the AI Redesign workspace projects at 1440 by 900, 768 by 1024 and a Pixel 7. The
+// browser's API calls are forwarded per test to the stateful workspace stub in e2e/stub-api.ts.
+const aiWorkspace = process.env.AI_WORKSPACE_E2E === 'on';
+const AI_WORKSPACE_SPECS = /ai-workspace.*\.spec\.ts$/;
 
 /**
  * Web smoke (spec §21: Playwright for admin and the public web). Runs against a production
@@ -65,7 +70,7 @@ export default defineConfig({
             // BF-081 (DS-008): web sign-in on in the test server whenever the plan specs run. With no
             // API behind /api the studio reads it as unavailable and nothing about accounts appears;
             // plan-account-save stubs the API in the browser.
-            ...(planStudio ? { WEB_MEMBER_SIGNIN: 'on' } : {}),
+            ...(planStudio || aiWorkspace ? { WEB_MEMBER_SIGNIN: 'on' } : {}),
           },
         },
         ...(planModelPath
@@ -92,10 +97,33 @@ export default defineConfig({
   projects: [
     {
       name: 'desktop',
-      testIgnore: PLAN_SPECS,
+      testIgnore: [...PLAN_SPECS, AI_WORKSPACE_SPECS],
       use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
     },
-    { name: 'mobile', testIgnore: PLAN_SPECS, use: { ...devices['Pixel 7'] } },
+    {
+      name: 'mobile',
+      testIgnore: [...PLAN_SPECS, AI_WORKSPACE_SPECS],
+      use: { ...devices['Pixel 7'] },
+    },
+    ...(aiWorkspace
+      ? [
+          {
+            name: 'ai-workspace-desktop',
+            testMatch: AI_WORKSPACE_SPECS,
+            use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
+          },
+          {
+            name: 'ai-workspace-tablet',
+            testMatch: AI_WORKSPACE_SPECS,
+            use: { ...devices['Desktop Chrome'], viewport: { width: 768, height: 1024 } },
+          },
+          {
+            name: 'ai-workspace-phone',
+            testMatch: AI_WORKSPACE_SPECS,
+            use: { ...devices['Pixel 7'] },
+          },
+        ]
+      : []),
     ...(planStudio
       ? [
           {

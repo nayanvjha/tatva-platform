@@ -6,7 +6,11 @@ import {
   type CostEstimate,
   type ImageEditRequest,
   type ImageResult,
+  type ProviderFeatures,
   type ProviderSafety,
+  type SegmentMask,
+  type SegmentRequest,
+  type SegmentResult,
   type StructuredRequest,
   type StructuredResult,
 } from '@tatva/contracts';
@@ -21,7 +25,7 @@ import {
 } from './fake-plan';
 import { fakeClientUpdate, fakeProBrief, fakeQuotation } from './fake-pro';
 import { intakeFixture } from './intake-fixtures';
-import { solidPng } from './png';
+import { decodePng, encodePng, solidPng } from './png';
 
 /**
  * The deterministic fake adapter (prompt 09 T05). The only adapter in MB-8 (OD-02 and OD-03 unsigned,
@@ -93,21 +97,20 @@ export const FAKE_OUTPUTS: Record<string, Record<string, unknown>> = {
 
 const failures = new Map<string, number>();
 
-function key(
-  req: { capability: string; images: { sha256: string }[] } & Record<string, unknown>,
-): string {
+function key(req: { capability: string } & Record<string, unknown>): string {
+  const images = (req.images ?? (req.image ? [req.image] : [])) as { sha256: string }[];
   return createHash('sha256')
     .update(
       JSON.stringify({
         c: req.capability,
-        i: req.images.map((i) => i.sha256),
-        u: req.user_text ?? req.instruction,
+        i: images.map((i) => i.sha256),
+        u: req.user_text ?? req.instruction ?? req.labels,
       }),
     )
     .digest('hex');
 }
 
-async function inject(req: StructuredRequest | ImageEditRequest): Promise<void> {
+async function inject(req: StructuredRequest | ImageEditRequest | SegmentRequest): Promise<void> {
   if ('tools' in (req as object)) throw new AiProviderError('refused', 'tools_not_allowed');
   const t = req.test;
   if (t?.latency_ms) await new Promise((r) => setTimeout(r, t.latency_ms));
@@ -123,6 +126,8 @@ async function inject(req: StructuredRequest | ImageEditRequest): Promise<void> 
     policy: 'policy',
     malformed: 'malformed',
     oversize: 'oversize',
+    bad_request: 'bad_request',
+    input_rejected: 'input_rejected',
   } as const;
   throw new AiProviderError(kind[t.fail], `fake_${t.fail}`);
 }
@@ -262,9 +267,50 @@ function safeParse(text: string): unknown {
   }
 }
 
+/**
+ * ARD 03B: the fixed "leak" colour the fake paints outside a mask. P09 tests prove the composite
+ * restores the outside by checking that no pixel of this colour survives.
+ */
+export const FAKE_LEAK_RGB: readonly [number, number, number] = [255, 0, 255];
+
+/**
+ * ARD 03B (D-ARD-08): the fake does everything, exactly (local and test only, D-EC-02).
+ */
+export const FAKE_FEATURES: ProviderFeatures = {
+  ops: ['analyseImage', 'generateText', 'editImage', 'segment'],
+  mask: 'exact',
+  seed: true,
+  max_refs: 7,
+  aspects: ['auto', '1:1', '4:3', '3:4', '3:2', '2:3', '16:9', '9:16'],
+  max_long_edge: 2048,
+  n_per_call: 4,
+  trains_on_inputs: false,
+  terms_source: 'none: deterministic local adapter, no provider (local and test only)',
+  terms_read: '2026-11-23',
+  options: ['quality', 'input_fidelity', 'moderation'],
+};
+
+/** Reads a signed input link (tests pass an in-memory reader). */
+export type FakeInputReader = (url: string) => Promise<Uint8Array>;
+
+/** A colour derived from the request and seed, never equal to the leak colour. */
+function conceptColour(digest: Buffer, i: number): [number, number, number] {
+  const c: [number, number, number] = [
+    digest[i % 32]!,
+    digest[(i + 7) % 32]!,
+    digest[(i + 13) % 32]!,
+  ];
+  if (c[0] === FAKE_LEAK_RGB[0] && c[1] === FAKE_LEAK_RGB[1] && c[2] === FAKE_LEAK_RGB[2]) c[1] = 1;
+  return c;
+}
+
 export class FakeAdapter implements AiProvider {
   readonly name = 'fake';
   readonly safety = FAKE_SAFETY;
+  readonly features = FAKE_FEATURES;
+
+  /** `readInput` lets the fake honour a mask pixel by pixel (ARD 03B); without it the output is solid. */
+  constructor(private readonly readInput?: FakeInputReader) {}
 
   async analyseImage(req: StructuredRequest): Promise<StructuredResult> {
     const started = Date.now();
@@ -281,16 +327,23 @@ export class FakeAdapter implements AiProvider {
   async editImage(req: ImageEditRequest): Promise<ImageResult> {
     const started = Date.now();
     await inject(req);
-    const seed = createHash('sha256').update(key(req)).digest();
-    const concepts =
-      req.capability === 'plan_render'
-        ? fakePlanRenderConcepts(req)
-        : Array.from({ length: req.concepts }, (_, i) => ({
-            bytes: solidPng(320, 240, [seed[i % 32]!, seed[(i + 7) % 32]!, seed[(i + 13) % 32]!]),
-            mime: 'image/png' as const,
-            width: 320,
-            height: 240,
-          }));
+    // The seed joins the hash only when one is given, so requests without a seed keep their bytes.
+    const digest = createHash('sha256')
+      .update(req.seed === undefined ? key(req) : `${key(req)}:seed:${req.seed}`)
+      .digest();
+    let concepts;
+    if (req.mask) {
+      concepts = await this.masked(req, digest);
+    } else if (req.capability === 'plan_render') {
+      concepts = fakePlanRenderConcepts(req);
+    } else {
+      concepts = Array.from({ length: req.concepts }, (_, i) => ({
+        bytes: solidPng(320, 240, conceptColour(digest, i)),
+        mime: 'image/png' as const,
+        width: 320,
+        height: 240,
+      }));
+    }
     return {
       concepts,
       usage: { tokens_in: 1120 * req.images.length, tokens_out: 0, images_out: req.concepts },
@@ -298,11 +351,121 @@ export class FakeAdapter implements AiProvider {
       model_id: req.model_id,
       region: 'local',
       latency_ms: Date.now() - started,
+      notes: [],
+      seed_used: req.seed ?? null,
+    };
+  }
+
+  /**
+   * A masked edit at the mask's size: where the port mask's alpha is 0 (edit) the pixel takes the
+   * concept colour, everywhere else the leak colour. Without a reader, a solid concept-coloured image.
+   */
+  private async masked(req: ImageEditRequest, digest: Buffer) {
+    const mask = req.mask!;
+    const width = mask.width;
+    const height = mask.height;
+    let alpha: Uint8Array | null = null;
+    if (this.readInput) {
+      const decoded = decodePng(await this.readInput(mask.url));
+      if (decoded.width !== width || decoded.height !== height) {
+        throw new AiProviderError('bad_request', 'mask_size_mismatch');
+      }
+      alpha = new Uint8Array(width * height);
+      for (let p = 0; p < width * height; p++) alpha[p] = decoded.rgba[p * 4 + 3]!;
+    }
+    return Array.from({ length: req.concepts }, (_, i) => {
+      const colour = conceptColour(digest, i);
+      if (!alpha) {
+        return {
+          bytes: solidPng(width, height, colour),
+          mime: 'image/png' as const,
+          width,
+          height,
+        };
+      }
+      const rgb = new Uint8Array(width * height * 3);
+      for (let p = 0; p < width * height; p++)
+        rgb.set(alpha[p] === 0 ? colour : FAKE_LEAK_RGB, p * 3);
+      return { bytes: encodePng(width, height, 3, rgb), mime: 'image/png' as const, width, height };
+    });
+  }
+
+  /**
+   * ARD 03B: one deterministic rectangle per label (position from the label's hash), one per box
+   * (the box itself) and, for points only, one around the positive points. Masks are grey PNGs at
+   * the image's declared size, white 255 = object, black 0 = background; scores 0.9.
+   */
+  async segment(req: SegmentRequest): Promise<SegmentResult> {
+    const started = Date.now();
+    await inject(req);
+    const { width, height } = req.image;
+    const rects: { label: string | null; x0: number; y0: number; x1: number; y1: number }[] = [];
+    for (const label of req.labels) {
+      const h = createHash('sha256').update(label).digest();
+      const x0 = (h[0]! / 255) * 0.5;
+      const y0 = (h[1]! / 255) * 0.5;
+      rects.push({
+        label,
+        x0,
+        y0,
+        x1: x0 + 0.25 + (h[2]! / 255) * 0.25,
+        y1: y0 + 0.25 + (h[3]! / 255) * 0.25,
+      });
+    }
+    for (const b of req.boxes) {
+      rects.push({
+        label: null,
+        x0: Math.min(b.x0, b.x1),
+        y0: Math.min(b.y0, b.y1),
+        x1: Math.max(b.x0, b.x1),
+        y1: Math.max(b.y0, b.y1),
+      });
+    }
+    const positive = req.points.filter((p) => p.positive);
+    if (rects.length === 0 && positive.length > 0) {
+      const xs = positive.map((p) => p.x);
+      const ys = positive.map((p) => p.y);
+      rects.push({
+        label: null,
+        x0: Math.max(0, Math.min(...xs) - 0.05),
+        y0: Math.max(0, Math.min(...ys) - 0.05),
+        x1: Math.min(1, Math.max(...xs) + 0.05),
+        y1: Math.min(1, Math.max(...ys) + 0.05),
+      });
+    }
+    const masks: SegmentMask[] = rects.slice(0, req.max_masks).map((r) => {
+      const grey = new Uint8Array(width * height);
+      const px0 = Math.floor(r.x0 * width);
+      const px1 = Math.ceil(r.x1 * width);
+      const py0 = Math.floor(r.y0 * height);
+      const py1 = Math.ceil(r.y1 * height);
+      for (let y = py0; y < Math.min(py1, height); y++)
+        grey.fill(255, y * width + px0, y * width + Math.min(px1, width));
+      return {
+        label: r.label,
+        score: 0.9,
+        bytes: encodePng(width, height, 1, grey),
+        width,
+        height,
+        box: { x0: r.x0, y0: r.y0, x1: Math.min(1, r.x1), y1: Math.min(1, r.y1) },
+      };
+    });
+    return {
+      masks,
+      usage: { tokens_in: 0, tokens_out: 0, images_out: masks.length },
+      provider: 'fake',
+      model_id: req.model_id,
+      region: 'local',
+      latency_ms: Date.now() - started,
+      notes: [],
     };
   }
 
   /** The fake costs nothing; the basis says so, so a cost report never shows an invented price. */
-  estimate(_op: AiOperation, _req: StructuredRequest | ImageEditRequest): CostEstimate {
+  estimate(
+    _op: AiOperation,
+    _req: StructuredRequest | ImageEditRequest | SegmentRequest,
+  ): CostEstimate {
     return { paise: 0, basis: 'fake adapter: no provider price' };
   }
 

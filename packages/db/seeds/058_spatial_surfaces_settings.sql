@@ -1,4 +1,4 @@
--- Seed 055 (SI-004/005/006). The read-only findings, recommendations and Snapshot report surfaces.
+-- Seed 058 (SI-004/005/006). The read-only findings, recommendations and Snapshot report surfaces.
 -- Each is a built feature: the registry makes it ON in local and staging; these stored switches
 -- decide production and test, seeded off until the founder turns them on. The surfaces are
 -- read-only and uncalibrated, computed by the deterministic @tatva/design engine, and are never

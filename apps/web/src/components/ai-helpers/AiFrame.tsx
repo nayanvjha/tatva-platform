@@ -38,6 +38,8 @@ type Load =
   | { kind: 'unavailable' }
   | { kind: 'signed_out' }
   | { kind: 'failed' }
+  /** ARD 04A: a signed-out visitor on a page that allows a guest preview (D-ARD-14). */
+  | { kind: 'guest'; features: AppFeatures }
   | { kind: 'ready'; me: Me; features: AppFeatures };
 
 /**
@@ -51,14 +53,27 @@ export function AiFrame({
   title,
   here,
   back = true,
+  bare = false,
+  guest,
   children,
 }: {
   title: string;
   /** This page's address, for sign-in to come back to. */
   here: string;
   back?: boolean;
+  /**
+   * ARD 04A: the page draws its own frame (the AI Redesign workspace); the title, privacy line and
+   * status banner are left to it (the context still says `statusFailed`).
+   */
+  bare?: boolean;
+  /**
+   * ARD 04A (D-ARD-14): a signed-out visitor sees this instead of the sign-in prompt, with the
+   * public flags (`GET /app/features`). Only public routes may be called from it.
+   */
+  guest?: (features: AppFeatures) => ReactNode;
   children: (ctx: AiContext) => ReactNode;
 }) {
+  const allowGuest = guest !== undefined;
   const [load, setLoad] = useState<Load>({ kind: 'loading' });
   const [attempt, setAttempt] = useState(0);
   const [status, setStatus] = useState<AiStatus | null>(null);
@@ -78,8 +93,13 @@ export function AiFrame({
       if (!live) return;
       if (member.kind === 'loading' || member.kind === 'unavailable')
         return setLoad({ kind: 'unavailable' });
-      if (member.kind === 'signed_out') return setLoad({ kind: 'signed_out' });
+      if (member.kind === 'signed_out' && !allowGuest) return setLoad({ kind: 'signed_out' });
       const features = await readFeatures();
+      if (!live) return;
+      if (member.kind === 'signed_out')
+        return setLoad(
+          features.ok ? { kind: 'guest', features: features.data } : { kind: 'failed' },
+        );
       if (!live) return;
       if (!features.ok) return setLoad({ kind: 'failed' });
       setLoad({ kind: 'ready', me: member.me, features: features.data });
@@ -87,7 +107,7 @@ export function AiFrame({
     return () => {
       live = false;
     };
-  }, [attempt]);
+  }, [attempt, allowGuest]);
 
   const ready = load.kind === 'ready';
   useEffect(() => {
@@ -191,6 +211,18 @@ export function AiFrame({
         </div>
       </div>,
     );
+  if (load.kind === 'guest')
+    return featureState(load.features, 'ai') === 'off'
+      ? shell(
+          <NotAvailable
+            title={NOT_AVAILABLE_COPY.title}
+            code={NOT_AVAILABLE_COPY.code}
+            action={<Link href="/">{NOT_AVAILABLE_COPY.action}</Link>}
+          >
+            {NOT_AVAILABLE_COPY.body}
+          </NotAvailable>,
+        )
+      : guest!(load.features);
   if (featureState(load.features, 'ai') === 'off')
     return shell(
       <NotAvailable
@@ -215,6 +247,30 @@ export function AiFrame({
     openConsent: () => withConsent(() => undefined),
   };
 
+  const consentDialog = (
+    <Dialog
+      open={consentOpen}
+      title={CONSENT.title}
+      confirmLabel={CONSENT.agree}
+      confirmLoadingLabel={CONSENT.agreeing}
+      submitting={busy}
+      error={error}
+      onConfirm={() => void agree()}
+      onClose={notNow}
+      footnote={CONSENT.cancelIsNotNow}
+    >
+      <ConsentBody />
+    </Dialog>
+  );
+
+  if (bare)
+    return (
+      <>
+        {children(ctx)}
+        {consentDialog}
+      </>
+    );
+
   return shell(
     <>
       <header className={styles.header}>
@@ -235,19 +291,7 @@ export function AiFrame({
         />
       ) : null}
       {children(ctx)}
-      <Dialog
-        open={consentOpen}
-        title={CONSENT.title}
-        confirmLabel={CONSENT.agree}
-        confirmLoadingLabel={CONSENT.agreeing}
-        submitting={busy}
-        error={error}
-        onConfirm={() => void agree()}
-        onClose={notNow}
-        footnote={CONSENT.cancelIsNotNow}
-      >
-        <ConsentBody />
-      </Dialog>
+      {consentDialog}
     </>,
   );
 }

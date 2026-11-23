@@ -1,4 +1,10 @@
-import type { RedesignBudget, RedesignKeep } from '@tatva/contracts';
+import {
+  INPUT_REJECTED_TEXT,
+  PROVIDER_BAD_REQUEST_TEXT,
+  STALE_RUN_TEXT,
+  type RedesignBudget,
+  type RedesignKeep,
+} from '@tatva/contracts';
 
 /**
  * Wall Studio (web "Design your wall") copy. Tatva's own words, written for this flow; the pattern
@@ -129,6 +135,11 @@ export const RESULT = {
   piecesFailed: "We couldn't load the pieces right now.",
   failedTitle: "We couldn't make your designs",
   failedBody: 'Something went wrong while making them. Try again in a moment.',
+  // ARD 03A: a run J-42 stopped because it stopped moving (`STALE_RUN`, contracts `STALE_RUN_TEXT`).
+  staleBody: STALE_RUN_TEXT,
+  // ARD 03B: the image service could not take the request, or could not use the photo.
+  badRequestBody: PROVIDER_BAD_REQUEST_TEXT,
+  inputRejectedBody: INPUT_REJECTED_TEXT,
   blockedTitle: "We can't work with this photo",
   blockedBody: 'Try a different photo of a wall, or different words.',
   emptyTitle: 'No designs came back',
@@ -157,4 +168,11 @@ export const WALL_HUB_CARD = {
   sub: 'A photo of one wall and a few words. See it redesigned with AI.',
   notOn: 'Not switched on yet',
   ready: 'Ready',
+} as const;
+
+/** ARD 04A: the hand-off from an old result page into the AI Redesign workspace. */
+export const CONTINUE_WORKSPACE = {
+  label: 'Continue in AI Redesign',
+  opening: 'Opening AI Redesign',
+  failed: "We couldn't open AI Redesign. Try again.",
 } as const;

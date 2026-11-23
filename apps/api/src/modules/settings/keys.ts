@@ -22,6 +22,10 @@ import {
   AiRunHistorySetting,
   AiTaggingSetting,
   AiCapabilitiesSetting,
+  AiChecksSetting,
+  AiMaxActiveRunsSetting,
+  AiReaperSetting,
+  AiWorkspaceSettings,
   AiTimeoutsSetting,
   AppVersionsSetting,
   BoardsLimitsSetting,
@@ -219,6 +223,14 @@ export const SETTING = {
   aiTagging: { key: 'ai.tagging', schema: AiTaggingSetting },
   /** TB-2 (D-TB-10, seed 020): per-capability switches, all false. */
   aiCapabilities: { key: 'ai.capabilities', schema: AiCapabilitiesSetting },
+  /** ARD 03A (seed 053, D-ARD-06): active runs a member may hold across capabilities. */
+  aiMaxActiveRuns: { key: 'ai.max_active_runs_per_user', schema: AiMaxActiveRunsSetting },
+  /** ARD 03A (seed 053, D-ARD-05): J-42 stale-run window (read by the worker). */
+  aiReaper: { key: 'ai.reaper', schema: AiReaperSetting },
+  /** ARD 03A (seed 053): AI Redesign workspace limits (read by P03C and later). */
+  aiWorkspace: { key: 'ai.workspace', schema: AiWorkspaceSettings },
+  /** ARD 03A (seed 053, R-11): J-43 output quality checks, off until P12. */
+  aiChecks: { key: 'ai.checks', schema: AiChecksSetting },
   /** MB-7: a filtered first page below this widens to the whole feed (seed 013, D-MB7-04). */
   ideasPrefsMinFirstPage: {
     key: 'ideas.prefs_min_first_page',
@@ -271,18 +283,18 @@ export const SETTING = {
   ideasTrending: { key: 'ideas.trending', schema: IdeasTrendingSetting },
   /** EC-008 (seed 041): most photos per room and the low-resolution long edge. PROPOSED. */
   roomPhotoSets: { key: 'rooms.photo_sets', schema: RoomPhotoSetsSetting },
-  /** SI-002 (seed 053): the read-only Spatial Intelligence index switch; off until the founder asks. */
+  /** SI-002 (seed 056): the read-only Spatial Intelligence index switch; off until the founder asks. */
   spatialIndexFeatures: { key: 'features.spatial_index', schema: FeatureSwitchSetting },
-  /** SI-004/005/006 (seed 055): the read-only findings, recommendations and Snapshot report switches. */
+  /** SI-004/005/006 (seed 058): the read-only findings, recommendations and Snapshot report switches. */
   spatialFindingsFeatures: { key: 'features.spatial_findings', schema: FeatureSwitchSetting },
   spatialRecommendationsFeatures: {
     key: 'features.spatial_recommendations',
     schema: FeatureSwitchSetting,
   },
   spatialReportFeatures: { key: 'features.spatial_report', schema: FeatureSwitchSetting },
-  /** SI-002 (seed 053, Report 4; PROPOSED): the configurable index pillar weights (D-SI-04). */
+  /** SI-002 (seed 056, Report 4; PROPOSED): the configurable index pillar weights (D-SI-04). */
   spatialWeights: { key: 'spatial.weights', schema: SpatialWeightsSetting },
-  /** SI-008 (seed 054): architect calibration state and founder sign-off for the index. */
+  /** SI-008 (seed 057): architect calibration state and founder sign-off for the index. */
   spatialAiFeatures: { key: 'features.spatial_ai', schema: FeatureSwitchSetting },
   spatialCalibration: { key: 'spatial.calibration', schema: SpatialCalibrationSetting },
 } as const;

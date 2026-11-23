@@ -31,6 +31,7 @@ import { useIsOffline } from '@/lib/connection';
 import { featureState, useFeatures } from '@/lib/features';
 import { readCache, writeCache } from '@/lib/offline-cache';
 import { color, radius, size, space } from '@/theme';
+import { runErrorText } from './copy';
 import { REDESIGN } from './redesign-copy';
 import { RoomFindings } from './RoomFindings';
 import { AITag } from './AITag';
@@ -514,7 +515,7 @@ export function RoomReading({ id, fileId, uri }: { id: string; fileId?: string; 
         tone="danger"
         icon={CircleAlert}
         title={READING.readingFailedTitle}
-        message={READING.readingFailedMessage}
+        message={runErrorText(run?.error_code) ?? READING.readingFailedMessage}
         action={
           <Button
             label={READING.tellUs}

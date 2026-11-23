@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import {
   AI_ACTIVE_STATUSES,
   AiCapabilityLive,
@@ -8,8 +8,17 @@ import {
   type AiCapability,
   type AiRoute,
   type AiStatus,
+  type ImageEditRequest,
 } from '@tatva/contracts';
-import { aiAdapterNames, dataLeavesIndia, stripPii, stripPiiDeep, type AiUse } from '@tatva/ai';
+import {
+  type AiRegistry,
+  adapterAllowedFor,
+  aiAdapterNames,
+  dataLeavesIndia,
+  stripPii,
+  stripPiiDeep,
+  type AiUse,
+} from '@tatva/ai';
 import { type DbHandle } from '@tatva/db';
 import { AI_RUN_JOB, type AiRunData } from '@tatva/storage';
 import type { Queue } from 'bullmq';
@@ -21,10 +30,14 @@ import { LegalNoticesService } from '../me/legal-notices.service';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
 import { libraryAiRefusals } from './library-guard';
+import { AI_REGISTRY } from './registry.token';
 import { iso, pgArray } from './sql-values';
 
 /** Dedupe window: the same user, capability and inputs within 10 minutes replays the run (21/04 section 6.2). */
 export const DEDUPE_WINDOW_MS = 10 * 60 * 1000;
+
+/** ARD 03A (D-ARD-06): the cross-capability cap when `ai.max_active_runs_per_user` is absent. */
+export const DEFAULT_MAX_ACTIVE_RUNS = 3;
 
 export interface CreateRunInput {
   capability: AiCapability;
@@ -48,7 +61,28 @@ export interface CreateRunInput {
    * capability; `training` is refused always (no training pipeline exists).
    */
   use?: AiUse;
+  /**
+   * ARD 03C (debt 4): a nonce the caller makes. It joins the hashed params, so a new nonce is a new
+   * run inside the dedupe window; it is stored in `ai_runs.nonce`. Callers without one keep the
+   * 10 minute replay.
+   */
+  nonce?: string;
+  /** ARD 03C: the requested seed, stored in `ai_runs.seed` (J-30 reads `params.seed`). */
+  seed?: number | null;
+  /**
+   * ARD 03C: the `workspace_specs` row this run was compiled from. Stored in `ai_runs.spec_id` and
+   * `params.spec_id` but kept out of the input hash, so the same settings still dedupe.
+   */
+  specId?: string;
+  /** ARD 03C: sha256 of the compiled instruction (`ai_runs.instruction_hash`). */
+  instructionHash?: string;
 }
+
+/** ARD 03C (debt 5): capabilities whose runs are image edits, priced before the insert. */
+const IMAGE_CAPABILITIES: ReadonlySet<AiCapability> = new Set<AiCapability>([
+  'room_redesign',
+  'room_edit',
+]);
 
 export interface CreateRunResult {
   runId: string;
@@ -64,9 +98,16 @@ interface ConsentHolding {
 
 /**
  * The one door for every AI run (MB-8 T08, prompt 09 section 7). Owns consent, the flag, the kill
- * switch, paused capabilities, one active run, quota, dedupe, PII strip, `data_left_india`, the
+ * switch, paused capabilities, the active-run rule, quota, dedupe, PII strip, `data_left_india`, the
  * cost estimate and the J-30 enqueue. Adapters never see any of this. MB-9's capability endpoints
  * call `createRun()`; MB-8 exposes no route that creates a run.
+ *
+ * Active-run rule (ARD 03A, D-ARD-06): one active run per member per capability (the database index
+ * `ai_runs_one_active_per_cap_uq`, a 23505 here answers `AI_RUN_IN_PROGRESS` with
+ * `reason: 'same_capability'`), and at most `ai.max_active_runs_per_user` active runs across
+ * capabilities (default 3, `reason: 'max_active'`), counted under a per-member advisory lock in the
+ * insert transaction so two requests cannot both pass the count. A reading and a redesign may now
+ * run at the same time.
  */
 @Injectable()
 export class AiGatewayService {
@@ -76,6 +117,7 @@ export class AiGatewayService {
     private readonly settings: SettingsService,
     private readonly notices: LegalNoticesService,
     @Inject(ENV) private readonly env: Env,
+    @Optional() @Inject(AI_REGISTRY) private readonly registry?: AiRegistry,
   ) {}
 
   /**
@@ -83,8 +125,13 @@ export class AiGatewayService {
    * local and test only, so on staging and production a capability that is ON but has no real
    * provider answers `AI_DISABLED` with reason `not_set_up`, and the app shows "Not set up yet".
    */
-  setUp(route: AiRoute | undefined): boolean {
-    return !!route && aiAdapterNames(this.env.APP_ENV, this.env).includes(route.primary);
+  setUp(route: AiRoute | undefined, capability?: AiCapability): boolean {
+    return (
+      !!route &&
+      aiAdapterNames(this.env.APP_ENV, this.env).includes(route.primary) &&
+      // ARD 03B (D-ARD-09): an adapter that may train on inputs is never set up for member photos.
+      (capability === undefined || adapterAllowedFor(route.primary, capability))
+    );
   }
 
   /** 503 `AI_DISABLED` unless `features.ai` is on; used by every member AI route. */
@@ -120,7 +167,7 @@ export class AiGatewayService {
     const route = routes[capability];
     if (!route || !providers[route.primary]?.enabled)
       throw new ApiError('AI_DISABLED', { reason: 'no_adapter' });
-    if (!this.setUp(route)) throw new ApiError('AI_DISABLED', { reason: 'not_set_up' });
+    if (!this.setUp(route, capability)) throw new ApiError('AI_DISABLED', { reason: 'not_set_up' });
     const consent = await this.consent(actor.userId);
     if (!consent.current || !consent.noticeVersion) throw new ApiError('AI_CONSENT_REQUIRED');
     return { route, consentVersion: consent.noticeVersion };
@@ -197,7 +244,8 @@ export class AiGatewayService {
     const capabilities: AiStatus['capabilities'] = {};
     for (const c of AiCapabilityLive.options) {
       const entry: AiStatus['capabilities'][typeof c] = {
-        enabled: flag.enabled && Boolean(caps?.[c]) && !paused.includes(c) && this.setUp(routes[c]),
+        enabled:
+          flag.enabled && Boolean(caps?.[c]) && !paused.includes(c) && this.setUp(routes[c], c),
       };
       const limit = limits?.[c];
       if (limit) {
@@ -208,7 +256,11 @@ export class AiGatewayService {
       }
       capabilities[c] = entry;
     }
-    const regions = [...new Set(Object.values(routes).map((r) => r.region))].sort();
+    // ARD 03B: regions of the member capabilities only; engine routes seeded ahead of their screens
+    // (seed 055) are not shown until their capability is live.
+    const regions = [
+      ...new Set(AiCapabilityLive.options.flatMap((c) => (routes[c] ? [routes[c].region] : []))),
+    ].sort();
     return {
       enabled: flag.enabled,
       paused: kill || (await this.envelopeReached(envelope)),
@@ -305,9 +357,10 @@ export class AiGatewayService {
 
     const params = stripPiiDeep(input.params ?? {});
     const userText = stripPii(input.userText ?? '').text;
+    // ARD 03C (debt 4): the nonce joins the hashed params; the spec id never does.
     const hash = AiGatewayService.inputHash(
       [...files.map((f) => f.sha256!), ...refShas.map((h) => `ref:${h}`)],
-      params,
+      input.nonce ? { ...params, nonce: input.nonce } : params,
       userText,
     );
 
@@ -315,21 +368,45 @@ export class AiGatewayService {
     if (recent) return { runId: recent.id, replayed: true };
 
     await this.assertWithinLimits(actor.userId, input.capability, now);
+    // ARD 03C (debt 5): price the run before it exists and hold that much of the envelope.
+    const reserved = await this.reserve(input, now);
 
+    const maxActive =
+      (await this.settings.getOptional(
+        SETTING.aiMaxActiveRuns.key,
+        SETTING.aiMaxActiveRuns.schema,
+      )) ?? DEFAULT_MAX_ACTIVE_RUNS;
+    const promptVersion = await this.promptVersion(input.capability);
     let runId: string;
     try {
-      const [row] = await this.db.sql<{ id: string }[]>`
+      runId = await this.db.sql.begin(async (tx) => {
+        await tx`SELECT pg_advisory_xact_lock(hashtext(${`ai_active:${actor.userId}`}))`;
+        const [active] = await tx<{ n: number }[]>`
+          SELECT count(*)::int AS n FROM ai_runs
+           WHERE user_id = ${actor.userId} AND status IN ('queued', 'running', 'partial')`;
+        if ((active?.n ?? 0) >= maxActive) {
+          throw new ApiError('AI_RUN_IN_PROGRESS', { reason: 'max_active', limit: maxActive });
+        }
+        const [row] = await tx<{ id: string }[]>`
         INSERT INTO ai_runs (user_id, capability, parent_run_id, provider, model_id, region, prompt_version,
                              input_hash, input_file_ids, reference_file_ids, params, progress, consent_version,
-                             data_left_india)
+                             data_left_india, nonce, seed, spec_id, instruction_hash, reserved_paise)
         VALUES (${actor.userId}, ${input.capability}::ai_capability, ${input.parentRunId ?? null}, ${route.primary},
-                ${route.model_id}, ${route.region}, ${await this.promptVersion(input.capability)}, ${hash},
-                ${pgArray(input.inputFileIds)}::uuid[], ${pgArray(refIds)}::uuid[], ${JSON.stringify({ ...params, ...(userText ? { user_text: userText } : {}) })}::jsonb,
-                ${JSON.stringify({ stage: 'queued' })}::jsonb, ${consentVersion}, ${dataLeavesIndia(route.region)})
+                ${route.model_id}, ${route.region}, ${promptVersion}, ${hash},
+                ${pgArray(input.inputFileIds)}::uuid[], ${pgArray(refIds)}::uuid[], ${JSON.stringify({ ...params, ...(input.specId ? { spec_id: input.specId } : {}), ...(userText ? { user_text: userText } : {}) })}::jsonb,
+                ${JSON.stringify({ stage: 'queued' })}::jsonb, ${consentVersion}, ${dataLeavesIndia(route.region)},
+                ${input.nonce ?? null}, ${input.seed ?? null}, ${input.specId ?? null},
+                ${input.instructionHash ?? null}, ${reserved})
         RETURNING id`;
-      runId = row!.id;
+        return row!.id;
+      });
     } catch (err) {
-      if ((err as { code?: string }).code === '23505') throw new ApiError('AI_RUN_IN_PROGRESS');
+      if ((err as { code?: string }).code === '23505') {
+        throw new ApiError('AI_RUN_IN_PROGRESS', {
+          reason: 'same_capability',
+          capability: input.capability,
+        });
+      }
       throw err;
     }
     await this.queue.add(AI_RUN_JOB, { runId } satisfies AiRunData, {
@@ -386,12 +463,58 @@ export class AiGatewayService {
     return rows[0]?.version ?? '0.0.0-skeleton';
   }
 
-  /** The month's spend in paise over `created_at` (21/04 section 9). */
+  /**
+   * The month's spend in paise over `created_at` (21/04 section 9), plus what runs still in flight
+   * have reserved (ARD 03C, debt 5): J-30 and J-42 set `reserved_paise` to 0 when a run ends.
+   */
   async monthSpend(now = new Date()): Promise<number> {
     const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
-    const rows = await this.db.sql<{ s: string | null }[]>`
-      SELECT sum(cost_paise)::text AS s FROM ai_runs WHERE created_at >= ${start.toISOString()}::timestamptz`;
-    return Number(rows[0]?.s ?? 0);
+    const rows = await this.db.sql<{ s: string | null; r: string | null }[]>`
+      SELECT (SELECT sum(cost_paise) FROM ai_runs WHERE created_at >= ${start.toISOString()}::timestamptz)::text AS s,
+             (SELECT sum(reserved_paise) FROM ai_runs
+               WHERE status = ANY (${pgArray([...AI_ACTIVE_STATUSES])}::ai_run_status[]))::text AS r`;
+    return Number(rows[0]?.s ?? 0) + Number(rows[0]?.r ?? 0);
+  }
+
+  /**
+   * ARD 03C (debt 5): the estimate of an image run from the adapter the route resolves to, with the
+   * real concept count and input count, refused with 503 `AI_DISABLED` `paused` when the month's
+   * spend, the reservations in flight and this estimate pass `ai.envelope_paise_month`. Returns the
+   * paise to reserve (0 for other capabilities, or when no adapter or envelope applies).
+   */
+  async reserve(input: CreateRunInput, now = new Date()): Promise<number> {
+    if (!IMAGE_CAPABILITIES.has(input.capability) || !this.registry) return 0;
+    const [routes, providers, envelope] = await Promise.all([
+      this.settings.get(SETTING.aiRoutes.key, SETTING.aiRoutes.schema),
+      this.settings.get(SETTING.aiProviders.key, SETTING.aiProviders.schema),
+      this.settings.getOptional(SETTING.aiEnvelope.key, SETTING.aiEnvelope.schema),
+    ]);
+    let estimate = 0;
+    try {
+      const resolved = this.registry.resolve(input.capability, routes, providers);
+      const params = input.params ?? {};
+      const concepts = Number(params.concepts ?? 1);
+      const images = [...input.inputFileIds, ...(input.referenceFileIds ?? [])];
+      // A representative request: only the counts, the model and the instruction length are priced.
+      const req = {
+        model_id: resolved.modelId,
+        prompt_version: 'estimate',
+        instruction: typeof params.instruction === 'string' ? params.instruction : '',
+        images: images.map((fileId, i) => ({
+          file_id: fileId,
+          role: i === 0 ? 'room' : 'reference_layout',
+        })),
+        concepts: Number.isInteger(concepts) && concepts > 0 ? concepts : 1,
+      } as unknown as ImageEditRequest;
+      estimate = Math.max(0, resolved.primary.estimate('editImage', req).paise);
+    } catch {
+      // No adapter here: preflight has already answered "not set up" for a member route.
+      return 0;
+    }
+    if (envelope !== undefined && (await this.monthSpend(now)) + estimate > envelope) {
+      throw new ApiError('AI_DISABLED', { reason: 'paused' });
+    }
+    return estimate;
   }
 
   /**

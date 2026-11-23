@@ -128,6 +128,11 @@ export type UploadResult =
 export async function uploadRoomPhoto(
   file: File,
   fetcher: Fetcher = fetch.bind(globalThis),
+  opts: {
+    /** ARD 04A: real upload percentages; the storage post then goes by XMLHttpRequest. */
+    onProgress?: (percent: number) => void;
+    signal?: AbortSignal;
+  } = {},
 ): Promise<UploadResult> {
   const created = await memberFetch(
     '/files',
@@ -148,11 +153,37 @@ export async function uploadRoomPhoto(
   const form = new FormData();
   for (const [k, v] of Object.entries(created.data.upload.fields)) form.append(k, v);
   form.append('file', file);
-  try {
-    const sent = await fetcher(created.data.upload.url, { method: 'POST', body: form });
-    if (!sent.ok) return { ok: false, code: 'UPLOAD_FAILED', details: {}, fileId };
-  } catch {
-    return { ok: false, code: 'UPLOAD_FAILED', details: {}, fileId };
+  if (opts.signal?.aborted) return { ok: false, code: 'CANCELLED', details: {}, fileId };
+  if (opts.onProgress && typeof XMLHttpRequest !== 'undefined') {
+    const sent = await postWithProgress(
+      created.data.upload.url,
+      form,
+      opts.onProgress,
+      opts.signal,
+    );
+    if (sent !== 'ok')
+      return {
+        ok: false,
+        code: sent === 'cancelled' ? 'CANCELLED' : 'UPLOAD_FAILED',
+        details: {},
+        fileId,
+      };
+  } else {
+    try {
+      const sent = await fetcher(created.data.upload.url, {
+        method: 'POST',
+        body: form,
+        signal: opts.signal,
+      });
+      if (!sent.ok) return { ok: false, code: 'UPLOAD_FAILED', details: {}, fileId };
+    } catch {
+      return {
+        ok: false,
+        code: opts.signal?.aborted ? 'CANCELLED' : 'UPLOAD_FAILED',
+        details: {},
+        fileId,
+      };
+    }
   }
   const done = await memberFetch(
     `/files/${encodeURIComponent(fileId)}/complete`,
@@ -162,4 +193,35 @@ export async function uploadRoomPhoto(
   );
   if (!done.ok) return { ok: false, code: done.code, details: done.details, fileId };
   return { ok: true, fileId };
+}
+
+/**
+ * ARD 04A: the presigned storage POST with real progress events (`fetch` has none). Resolves
+ * "ok" on a 2xx answer, "cancelled" when the signal aborts it, otherwise "failed". The percentage
+ * is the browser's own count of bytes sent; nothing is estimated.
+ */
+export function postWithProgress(
+  url: string,
+  form: FormData,
+  onProgress: (percent: number) => void,
+  signal?: AbortSignal,
+): Promise<'ok' | 'cancelled' | 'failed'> {
+  return new Promise((resolve) => {
+    const xhr = new XMLHttpRequest();
+    const abort = () => xhr.abort();
+    signal?.addEventListener('abort', abort, { once: true });
+    const done = (r: 'ok' | 'cancelled' | 'failed') => {
+      signal?.removeEventListener('abort', abort);
+      resolve(r);
+    };
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable && e.total > 0)
+        onProgress(Math.min(100, Math.round((e.loaded / e.total) * 100)));
+    };
+    xhr.onload = () => done(xhr.status >= 200 && xhr.status < 300 ? 'ok' : 'failed');
+    xhr.onerror = () => done('failed');
+    xhr.onabort = () => done('cancelled');
+    xhr.open('POST', url);
+    xhr.send(form);
+  });
 }

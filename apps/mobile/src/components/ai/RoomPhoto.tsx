@@ -34,6 +34,7 @@ import { uploadFile, UploadFailed, type PickedImage } from '@/lib/upload';
 import { color, radius, size, space } from '@/theme';
 import { AIConsentSheet } from './AIConsentSheet';
 import { RoomExtraViews, type ExtraView } from './RoomExtraViews';
+import { runErrorText } from './copy';
 import { REDESIGN } from './redesign-copy';
 import { GONE, PHOTO, RESULT, VIEWS, type PhotoResult } from './room-copy';
 import { useAiConsent } from './useAiConsent';
@@ -57,7 +58,13 @@ export type PhotoPhase =
   | { k: 'upload_failed'; picked: PickedImage; progress: number }
   | { k: 'result'; picked: PickedImage; fileId: string; result: PhotoResult }
   | { k: 'reading'; picked: PickedImage; fileId: string; long: boolean }
-  | { k: 'reading_failed'; picked: PickedImage; fileId: string; accept: boolean }
+  | {
+      k: 'reading_failed';
+      picked: PickedImage;
+      fileId: string;
+      accept: boolean;
+      errorText?: string | null;
+    }
   /** EC-008: reading is not set up (no provider key); the photo is saved in a room. */
   | { k: 'saved'; picked: PickedImage; fileId: string };
 
@@ -393,7 +400,14 @@ export function RoomPhoto({ intent }: { intent?: 'redesign' } = {}) {
           run = await aiApi.run(run.id);
         }
         if (run.status === 'failed' || run.status === 'cancelled')
-          return set({ k: 'reading_failed', picked, fileId, accept });
+          return set({
+            k: 'reading_failed',
+            picked,
+            fileId,
+            accept,
+            // ARD 03A and 03B: a stopped run, a bad request or a rejected photo has its own words.
+            errorText: runErrorText(run.error_code),
+          });
         router.replace({
           pathname: '/ai/room/[id]',
           params: { id: run.id, file: fileId, uri: picked.uri },
@@ -644,7 +658,7 @@ export function RoomPhoto({ intent }: { intent?: 'redesign' } = {}) {
         <Banner
           tone="danger"
           title={PHOTO.readingFailedTitle}
-          message={PHOTO.readingFailedMessage}
+          message={phase.errorText ?? PHOTO.readingFailedMessage}
         />
       );
       footer = (

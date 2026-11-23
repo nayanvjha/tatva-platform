@@ -2,7 +2,14 @@
 
 Records every contract change with date and reason (08 §1.18).
 
-## 0.122.0 (23 November 2026, SI-008 assistive AI and calibration)
+## 0.126.0 (23 November 2026, SI-UI Spatial surfaces mounted)
+
+- `feature-flags.ts`: `spatial_findings`, `spatial_recommendations`, `spatial_report` flipped to
+  built with backing features; the read-only index, findings, recommendations and Snapshot report
+  panels are mounted in the live Plan Studio (web). On in local and staging, off in production
+  (seed 058). No contract shape change.
+
+## 0.125.0 (23 November 2026, SI-008 assistive AI and calibration)
 
 - `spatial-index.ts` (additive): `SpatialCalibrationSetting`, `SPATIAL_CALIBRATION_DEFAULT`,
   `calibrationAllowsAssessment` (true only when calibrated AND founder-approved). The AI guardrails
@@ -11,20 +18,20 @@ Records every contract change with date and reason (08 §1.18).
 - `feature-flags.ts`: `spatial_ai` flag (not built, off; needs an AI key).
 - No change to any existing shape; the index stays uncalibrated and not an assessment.
 
-## 0.121.0 (23 November 2026, SI-007 environmental simulation)
+## 0.124.0 (23 November 2026, SI-007 environmental simulation)
 
 - `feature-flags.ts`: `spatial_simulation` flag (not built, off). The engine cores (sun-path series,
   per-room sun by hour, geometric cross-ventilation, circulation heatmap) ship in `@tatva/design`;
   the interactive overlays are not built yet.
 - No contract shape change.
 
-## 0.120.0 (23 November 2026, SI-006 Snapshot report)
+## 0.123.0 (23 November 2026, SI-006 Snapshot report)
 
 - `spatial-index.ts` (additive): `SpatialSnapshotReport`, `SPATIAL_LIMITATIONS_NOTE`. The report
   data assembly (`assembleSnapshotReport`) is in `@tatva/design`.
 - `feature-flags.ts`: `spatial_report` flag (not built, off; PDF render/export UI not built yet).
 - No change to any existing shape.
-## 0.119.0 (23 November 2026, SI-005 recommendations and rescore)
+## 0.122.0 (23 November 2026, SI-005 recommendations and rescore)
 
 - `spatial-index.ts` (additive): `SpatialRecommendation`, `SpatialRecommendationKind`,
   `SpatialFeasibility`, `SpatialRescore`, `SpatialPillarDelta`. The ranking and rescore engine
@@ -33,7 +40,7 @@ Records every contract change with date and reason (08 §1.18).
 - No change to any existing shape.
 
 
-## 0.118.0 (23 November 2026, SI-004 findings)
+## 0.121.0 (23 November 2026, SI-004 findings)
 
 - `spatial-index.ts` (additive): `SpatialFinding`, `SpatialSeverity`, `SpatialFindingColour`,
   `SpatialFindingScope`, `SPATIAL_SEVERITY_COLOUR`. The finding selector (`selectFindings`) is in
@@ -41,13 +48,13 @@ Records every contract change with date and reason (08 §1.18).
 - `feature-flags.ts`: `spatial_findings` flag (not built, off; overlay UI not built yet).
 - No change to any existing shape.
 
-## 0.117.0 (23 November 2026, SI-003 plan capture)
+## 0.120.0 (23 November 2026, SI-003 plan capture)
 
 - `feature-flags.ts`: `spatial_capture` flag added (not built, off everywhere). The SI-003 engine
   core (scale maths and the confirm-geometry gate) ships in `@tatva/design`; the upload and confirm
   UI are not built yet. No other change.
 
-## 0.116.0 (23 November 2026, SI-002 Spatial Intelligence index)
+## 0.119.0 (23 November 2026, SI-002 Spatial Intelligence index)
 
 - `spatial-index.ts` (additive): `SpatialIndex` `spatial-index-1`, the ten `SpatialPillarKey`
   dimensions, `SpatialMethod`, `SpatialConfidence`, `SpatialBand` and thresholds, `SpatialPillar`,
@@ -1447,3 +1454,62 @@ at merge. No existing response shape changes (D-FO-06).
   sent to an outside AI service and may be processed outside India." (spec 12.4.5), shown on the web
   help page and the phone help screen. `feature-flags.ts`: the `editor_3d` note now says the phone 3D
   room editor is not built and that web Plan Studio 3D (EC-013) does not use this switch.
+
+## 0.116.0 (23 November 2026, ARD 03A data retention, runs and the engine schema)
+
+TATVA-DOCS/AI-ROOM-DESIGN-ENGINE prompt 03A (D-ARD-04 to D-ARD-07, D-ARD-23, D-ARD-24; migrations 0066 and
+0067, seed 053).
+
+- `AiCapability` gains `reference_analysis`, `design_spec`, `room_edit`, `room_segment`, `design_turn`,
+  `room_check` (all off; not in `AiCapabilityLive`). `AiCapabilitiesSetting` accepts them as optional switches.
+- `AiRunErrorCode` gains `STALE_RUN` (J-42 stopped a run that stopped moving; its use is returned) and
+  `STALE_RUN_TEXT`, the member copy "This took too long, so we stopped it. You can try again."
+- Settings schemas `AiMaxActiveRunsSetting` (`ai.max_active_runs_per_user`, 1 to 10), `AiReaperSetting`
+  (`ai.reaper.stale_minutes`, 5 to 120), `AiWorkspaceSettings` (`ai.workspace`: `max_concepts`,
+  `max_references`, `prompt_max_chars`, `edit_feather_px`), `AiChecksSetting` (`ai.checks.enabled`).
+- `FilePurpose` gains `ai_master`, `ai_mask`, `ai_reference`, all server-only; `NEVER_SERVED_PURPOSES`
+  (`ai_master`): `GET /files/{id}` answers 404 for it.
+- `AiProgress` gains optional `restarted` (J-30 picked a run up again after its worker stalled).
+- Behaviour: `AI_RUN_IN_PROGRESS` (409) now carries `details.reason`: `same_capability` (with
+  `capability`) when the member already has an active run of that capability, or `max_active` (with
+  `limit`) at the cross-capability cap. A reading and a redesign can now be active at the same time.
+
+## 0.117.0 (23 November 2026, ARD 03B provider port v2 and adapters)
+
+TATVA-DOCS/AI-ROOM-DESIGN-ENGINE prompt 03B (D-ARD-08, D-ARD-09, D-ARD-20, D-ARD-24; seed 055; no migration).
+
+- Provider port v2: `ImageRole`, `AiImageInput` (`AiFileRef` plus `role`), `ImageAspect`, `ImageOutput`,
+  `ImageOptions`. `ImageEditRequest` takes 1 to 8 role-tagged images (exactly one `room` or `base`, first),
+  an optional `mask` (PNG, the first image's size; port convention RGBA, alpha 0 = edit), `seed`
+  (0 to 2147483647), `output` (`aspect`, `long_edge` 512 to 4096, `format`) and a closed `options` list
+  (`quality`, `input_fidelity`, `moderation`). `ImageResult` gains `notes` and `seed_used`.
+- `ProviderFeatures` (`ops`, `mask`, `seed`, `max_refs`, `aspects`, `max_long_edge`, `n_per_call`,
+  `trains_on_inputs`, `terms_source`, `terms_read`, optional `options`); `AiProvider.features` and optional
+  `segment()`; `AiOperation` adds `segment`; `SegmentRequest`, `SegmentMask`, `SegmentResult`.
+- `AiRoute.fallback_model_id` (optional; the fallback adapter's model).
+- `AiProviderErrorKind` adds `bad_request`, `input_rejected`; `AiRunErrorCode` adds `PROVIDER_BAD_REQUEST`
+  and `INPUT_REJECTED` with member copy `PROVIDER_BAD_REQUEST_TEXT` and `INPUT_REJECTED_TEXT`. Test hooks
+  accept `fail: 'bad_request' | 'input_rejected'`.
+
+## 0.118.0 (23 November 2026, ARD 03C workspace API and contracts)
+
+TATVA-DOCS/AI-ROOM-DESIGN-ENGINE prompt 03C (D-ARD-01, D-ARD-02, D-ARD-11, D-ARD-12, D-ARD-14, D-ARD-19; no
+migration, no seed).
+
+- New `room-types.ts`: `WorkspaceRoomType` (14 values, Indian rooms first), `WORKSPACE_ROOM_TYPE_LABELS`,
+  `toRoomType()`, `fromRoomType()`, `WorkspaceRoomTypeItem`, `WorkspaceRoomTypeList`.
+- New `workspace.ts`: `PreservationMode`, `LightingChoice` (`time_of_day`, `fixtures`), `ColourMood`,
+  `FurnishingLevel`, `PlantsLevel`, `AccessoriesLevel`, `FloorMaterial`, `WallFinish`, `MaterialsChoice`,
+  `CameraChoice`, `ReferenceRole`, `ConceptDirection`, `GenerationSpec` v1 (`GENERATION_SPEC_VERSION`),
+  `WorkspaceSettings` (the draft; the describe box is `prompt`) and `resolveWorkspaceSettings()`,
+  `WorkspaceRunStage` and `workspaceRunStage()`, `WorkspaceRun`, `WorkspaceConcept`, `WorkspaceProjectSummary`,
+  `WorkspaceProjectList`, `WorkspaceProject` (with `uses`, `limits`, `seed_supported`),
+  `CreateWorkspaceProject` (exactly one source), `UpdateWorkspaceSettings`, `GenerateConceptsRequest`,
+  `WorkspaceStyleList`; placeholders for later prompts `WorkspaceReference`, `ReferenceAnalysis`,
+  `EditKind`, `EditScope`, `MaskSelection`, `EditRegionRequest`, `WorkspaceEdit`, `TurnIntent`,
+  `WorkspaceTurn`, `ApproximateSceneRequest`.
+- `AiProgress` gains optional `use_returned` (a failed run with nothing stored gave its use back).
+- Feature flags `ai_workspace` (built) and `ai_workspace_references`, `ai_workspace_edits`,
+  `ai_workspace_chat`, `ai_workspace_segmentation`, `ai_workspace_scene` (not built).
+- OpenAPI: `/workspace/projects`, `/workspace/projects/{id}`, `/workspace/projects/{id}/generations`,
+  `/workspace/projects/{id}/versions/{versionId}/keep`, `/workspace/styles`, `/workspace/room-types`.

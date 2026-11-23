@@ -191,12 +191,19 @@ export function runOutcome(run: AiRun): RunOutcome {
   switch (run.error_code) {
     case 'TIMED_OUT':
       return 'timed_out';
+    case 'STALE_RUN':
+      return 'stale_run';
     case 'EMPTY_OUTPUT':
       return 'empty_output';
     case 'POLICY_BLOCKED':
       return 'blocked';
     case 'NO_ADAPTER':
       return 'not_set_up';
+    // ARD 03B (debt 6): a bad request or a rejected photo is not "not set up".
+    case 'PROVIDER_BAD_REQUEST':
+      return 'bad_request';
+    case 'INPUT_REJECTED':
+      return 'input_rejected';
     default:
       return 'failed';
   }

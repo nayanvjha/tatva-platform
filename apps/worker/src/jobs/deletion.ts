@@ -294,6 +294,13 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
     UPDATE design_projects SET approved_redesign_version_id = NULL, approved_by_user_id = NULL,
                                approved_at = NULL
      WHERE approved_by_user_id = ${userId}`;
+  // ARD 03A: the person's AI Redesign workspace rows go first (they also cascade with the projects
+  // just below); an edit names the version it started from (RESTRICT), so edits go before versions.
+  // Their run step events go with the runs further down (ON DELETE CASCADE).
+  await tx`DELETE FROM workspace_turns WHERE user_id = ${userId}`;
+  await tx`DELETE FROM workspace_edits WHERE user_id = ${userId}`;
+  await tx`DELETE FROM workspace_references WHERE user_id = ${userId}`;
+  await tx`DELETE FROM workspace_specs WHERE user_id = ${userId}`;
   // AI design slice (26-AI-DESIGN-PLATFORM): the person's room projects go whole, versions cascading.
   await tx`DELETE FROM design_projects WHERE owner_user_id = ${userId}`;
   // DS-063 (D-DS-252): drawing sheet exports the person asked for go (their PDFs are marked deleted
@@ -366,7 +373,9 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
   // above, so no board item of theirs still points at an output (board_items FK is SET NULL).
   await tx`
     UPDATE files SET deleted_at = coalesce(deleted_at, now())
-     WHERE owner_user_id = ${userId} AND purpose IN ('ai_input', 'ai_output', 'board_export', 'plan_export', 'redesign_export')`;
+     WHERE owner_user_id = ${userId}
+       AND purpose IN ('ai_input', 'ai_output', 'board_export', 'plan_export', 'redesign_export',
+                       'ai_master', 'ai_mask', 'ai_reference')`;
   // EC-008: the person's saved rooms go (their photos were marked deleted just above); room
   // findings cascade with the runs.
   await tx`DELETE FROM room_photo_sets WHERE user_id = ${userId}`;

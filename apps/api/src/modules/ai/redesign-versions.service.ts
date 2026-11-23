@@ -86,12 +86,29 @@ export class RedesignVersionsService {
     await this.features.assertOn('ai_redesign');
     const version = await this.own(actor.userId, versionId);
     const projectId = await this.db.sql.begin(async (tx) => {
-      const [source] = await tx<{ title: string; room_type: string }[]>`
-        SELECT title, room_type FROM design_projects WHERE id = ${version.project_id}`;
-      const title = (body.title ?? `Copy of ${source!.title}`).slice(0, 120);
+      const [source] = await tx<
+        {
+          title: string;
+          room_type: string;
+          kind: string;
+          workspace_settings: unknown;
+          source_photo_set_id: string | null;
+          source_file_id: string | null;
+        }[]
+      >`
+        SELECT title, room_type, kind, workspace_settings, source_photo_set_id, source_file_id
+          FROM design_projects WHERE id = ${version.project_id}`;
+      const title = (body.title ?? `Copy of ${source!.title}`).slice(0, 80);
+      // ARD 03C: a copy of a workspace project is a workspace project with the same photo and
+      // settings draft, so it opens in the workspace and can generate.
+      const workspace = source!.kind === 'workspace';
       const [p] = await tx<{ id: string }[]>`
-        INSERT INTO design_projects (owner_user_id, title, room_type)
-        VALUES (${actor.userId}, ${title}, ${source!.room_type}::room_type)
+        INSERT INTO design_projects (owner_user_id, title, room_type, kind, workspace_settings,
+                                     source_photo_set_id, source_file_id, last_opened_at)
+        VALUES (${actor.userId}, ${title}, ${source!.room_type}::room_type, ${source!.kind},
+                ${JSON.stringify(workspace ? (source!.workspace_settings ?? {}) : {})}::jsonb,
+                ${workspace ? source!.source_photo_set_id : null},
+                ${workspace ? source!.source_file_id : null}, ${workspace ? new Date().toISOString() : null})
         RETURNING id`;
       await this.add(tx, {
         projectId: p!.id,
@@ -108,6 +125,14 @@ export class RedesignVersionsService {
       return p!.id;
     });
     return this.timeline(actor.userId, projectId);
+  }
+
+  /**
+   * ARD 03C: the timeline for the workspace payload, which checks `ai_workspace` itself (the
+   * versions routes keep checking `ai_redesign`).
+   */
+  async listFor(userId: string, projectId: string): Promise<RedesignVersionList> {
+    return this.timeline(userId, projectId);
   }
 
   // ---- used by the redesign service ---------------------------------------------------------

@@ -20,7 +20,7 @@ import {
   type RedesignVersionList,
 } from '@tatva/contracts';
 import type { Response } from 'express';
-import { Access } from '../../common/access/access.decorator';
+import { Access, WebSession } from '../../common/access/access.decorator';
 import { CurrentUser, type UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
 import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
@@ -50,8 +50,11 @@ const AI_WRITE = {
 /**
  * EC-011 versions of a room redesign (home design ecosystem Prompt 011, spec EC-R-10). 404 while
  * `ai_redesign` is off. Nothing here calls a provider, so it works without a key.
+ * ARD 03C (web parity): every route also accepts the web member cookie; writes then pass the CSRF
+ * check (`@WebSession()` at class level, as `RedesignSharesController`).
  */
 @Controller('rooms')
+@WebSession()
 export class RedesignVersionsController {
   constructor(
     private readonly versions: RedesignVersionsService,

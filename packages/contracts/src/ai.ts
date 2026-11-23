@@ -36,6 +36,18 @@ export const AiCapability = z.enum([
   'plan_edit',
   'plan_explain',
   'plan_render',
+  /**
+   * ARD 03A (0066, TATVA-DOCS/AI-ROOM-DESIGN-ENGINE): the AI Room Design Engine steps. Each stays off
+   * in `ai.capabilities` (seed 053) until the prompt that builds it: reference_analysis (P08),
+   * design_spec (P06), room_edit and room_segment (P09), design_turn (P10), room_check (P12). Never in
+   * `AiCapabilityLive` yet.
+   */
+  'reference_analysis',
+  'design_spec',
+  'room_edit',
+  'room_segment',
+  'design_turn',
+  'room_check',
 ]);
 export type AiCapability = z.infer<typeof AiCapability>;
 
@@ -108,8 +120,33 @@ export const AiRunErrorCode = z.enum([
   'INPUT_UNAVAILABLE',
   'NO_ADAPTER',
   'INTERNAL',
+  /**
+   * ARD 03A (D-ARD-05): J-42 ended a run that stopped moving for `ai.reaper.stale_minutes`; its use
+   * is returned. Client copy: "This took too long, so we stopped it. You can try again."
+   */
+  'STALE_RUN',
+  /**
+   * ARD 03B (debt 6): the provider could not take the request (a 400 that is not about the image, an
+   * unknown model, a 422, or a field the adapter cannot honour). Not retried, not failed over.
+   */
+  'PROVIDER_BAD_REQUEST',
+  /** ARD 03B (debt 6): the provider said the photo itself is unusable (corrupt, too small, content). */
+  'INPUT_REJECTED',
 ]);
 export type AiRunErrorCode = z.infer<typeof AiRunErrorCode>;
+
+/** ARD 03A: the member-facing words for `STALE_RUN`, the same on web and phone. */
+export const STALE_RUN_TEXT = 'This took too long, so we stopped it. You can try again.';
+
+/**
+ * ARD 03B: the member-facing words for `PROVIDER_BAD_REQUEST`. Uses are not returned for this code
+ * until 03C, so the copy does not promise that nothing was used up.
+ */
+export const PROVIDER_BAD_REQUEST_TEXT =
+  'Something in this request did not work. Please try again.';
+
+/** ARD 03B: the member-facing words for `INPUT_REJECTED`, the same on web and phone. */
+export const INPUT_REJECTED_TEXT = 'The image service could not use this photo. Try another photo.';
 
 // ---------------------------------------------------------------------------------------------
 // Member API (Batch A24)
@@ -120,6 +157,13 @@ export const AiProgress = z
     stage: AiStage,
     concept: z.number().int().min(1).optional(),
     of: z.number().int().min(1).optional(),
+    /** ARD 03A (D-ARD-05): J-30 picked the run up again after its worker stalled; counted once. */
+    restarted: z.boolean().optional(),
+    /**
+     * ARD 03C (D-ARD-12): the run ended `failed`, `blocked_policy`, `unclear_photo` or `cancelled`
+     * with nothing stored, and its use was given back (or was never counted).
+     */
+    use_returned: z.boolean().optional(),
   })
   .strict();
 export type AiProgress = z.infer<typeof AiProgress>;
@@ -342,7 +386,19 @@ export const StructuredRequest = z
     /** Test mode only (the fake adapter): injected failure and latency. Ignored by real adapters. */
     test: z
       .object({
-        fail: z.enum(['429', '5xx', 'timeout', 'policy', 'malformed', 'oversize']).optional(),
+        fail: z
+          .enum([
+            '429',
+            '5xx',
+            'timeout',
+            'policy',
+            'malformed',
+            'oversize',
+            // ARD 03B: the two new error kinds.
+            'bad_request',
+            'input_rejected',
+          ])
+          .optional(),
         fail_times: z.number().int().min(1).max(10).optional(),
         latency_ms: z.number().int().min(0).max(10000).optional(),
       })
@@ -373,17 +429,100 @@ export const StructuredResult = z
   .strict();
 export type StructuredResult = z.infer<typeof StructuredResult>;
 
+/**
+ * ARD 03B (D-ARD-08): what each image in an edit request is for. `room` is the member's photo,
+ * `base` the version being edited; exactly one of them is sent, first. References carry their role
+ * so the adapter can tell the provider what to take from each. `guide` images (for example a line
+ * overlay) are never sent to a provider that cannot use them.
+ */
+export const ImageRole = z.enum([
+  'room',
+  'base',
+  'reference_style',
+  'reference_colour',
+  'reference_material',
+  'reference_furniture',
+  'reference_lighting',
+  'reference_layout',
+  'product',
+  'guide',
+]);
+export type ImageRole = z.infer<typeof ImageRole>;
+
+/** One image in an edit request: a stored file plus its role (`AiFileRef` itself is unchanged). */
+export const AiImageInput = AiFileRef.extend({ role: ImageRole }).strict();
+export type AiImageInput = z.infer<typeof AiImageInput>;
+
+export const ImageAspect = z.enum(['auto', '1:1', '4:3', '3:4', '3:2', '2:3', '16:9', '9:16']);
+export type ImageAspect = z.infer<typeof ImageAspect>;
+
+/** ARD 03B: the output the caller asks for; an adapter degrades what it cannot do, with a note. */
+export const ImageOutput = z
+  .object({
+    aspect: ImageAspect.optional(),
+    long_edge: z.number().int().min(512).max(4096).optional(),
+    format: z.enum(['png', 'jpeg', 'webp']).optional(),
+  })
+  .strict();
+export type ImageOutput = z.infer<typeof ImageOutput>;
+
+/** ARD 03B: the closed list of provider options; no free-form pass-through. */
+export const ImageOptions = z
+  .object({
+    quality: z.enum(['low', 'medium', 'high', 'auto']).optional(),
+    input_fidelity: z.enum(['low', 'high']).optional(),
+    moderation: z.enum(['auto', 'low']).optional(),
+  })
+  .strict();
+export type ImageOptions = z.infer<typeof ImageOptions>;
+
+const BASE_ROLES = new Set<ImageRole>(['room', 'base']);
+
+/**
+ * The image edit request (port v2, ARD 03B, D-ARD-08).
+ *
+ * Mask convention at the port (what adapters receive, R-07): an RGBA PNG with the same width and
+ * height as the first image, where alpha 0 marks the region to change and alpha 255 is kept. This
+ * is not the stored mask: the canonical `ai_mask` file (P09) is single-channel, white 255 = edit,
+ * black 0 = keep, and the worker converts it with sharp before the call (`packages/ai` has no
+ * image library, so adapters never convert).
+ */
 export const ImageEditRequest = z
   .object({
     capability: AiCapability,
     model_id: z.string().min(1).max(120),
     prompt_version: z.string().min(1).max(60),
     instruction: z.string().max(4000),
-    images: z.array(AiFileRef).min(1).max(4),
+    images: z.array(AiImageInput).min(1).max(8),
     concepts: z.number().int().min(1).max(4),
+    mask: AiFileRef.optional(),
+    seed: z.number().int().min(0).max(2147483647).optional(),
+    output: ImageOutput.optional(),
+    options: ImageOptions.optional(),
     test: StructuredRequest.shape.test,
   })
-  .strict();
+  .strict()
+  .superRefine((req, ctx) => {
+    const first = req.images[0];
+    if (first && !BASE_ROLES.has(first.role)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['images', 0, 'role'],
+        message: 'first_image_room_or_base',
+      });
+    }
+    if (req.images.filter((i) => BASE_ROLES.has(i.role)).length !== 1) {
+      ctx.addIssue({ code: 'custom', path: ['images'], message: 'exactly_one_room_or_base' });
+    }
+    if (req.mask) {
+      if (req.mask.mime !== 'image/png') {
+        ctx.addIssue({ code: 'custom', path: ['mask', 'mime'], message: 'mask_png_only' });
+      }
+      if (first && (req.mask.width !== first.width || req.mask.height !== first.height)) {
+        ctx.addIssue({ code: 'custom', path: ['mask'], message: 'mask_size_mismatch' });
+      }
+    }
+  });
 export type ImageEditRequest = z.infer<typeof ImageEditRequest>;
 
 /** Adapter output for one concept: bytes in memory, handed to the media pipeline, never stored by the adapter. */
@@ -401,6 +540,87 @@ export interface ImageResult {
   model_id: string;
   region: string;
   latency_ms: number;
+  /**
+   * ARD 03B: machine codes for anything the adapter or the worker changed or noticed (for example
+   * `guide_dropped`, `aspect_degraded:16:9:3:2`). Never provider text.
+   */
+  notes: string[];
+  /** The seed the provider used, or null where seeds are not supported. */
+  seed_used: number | null;
+}
+
+/**
+ * ARD 03B (D-ARD-08): what an adapter can do, published on every adapter. The worker's
+ * `fitImageRequest` reads it before every call and refuses or degrades with a note, never silently.
+ * `trains_on_inputs: true` means the provider's terms allow training on what it is sent; such an
+ * adapter never receives a member photo.
+ */
+export const ProviderFeatures = z
+  .object({
+    ops: z.array(z.enum(['analyseImage', 'generateText', 'editImage', 'segment'])),
+    mask: z.enum(['exact', 'guidance', 'none']),
+    seed: z.boolean(),
+    max_refs: z.number().int().min(0),
+    aspects: z.array(z.string()),
+    max_long_edge: z.number().int().min(0),
+    n_per_call: z.number().int().min(1),
+    trains_on_inputs: z.boolean(),
+    terms_source: z.string().min(1).max(300),
+    terms_read: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    /**
+     * ARD 03B: the `ImageEditRequest.options` fields this adapter uses; the worker drops the rest
+     * with `option_ignored:<name>` (decision register note, 23 Nov 2026). Absent means none.
+     */
+    options: z.array(z.enum(['quality', 'input_fidelity', 'moderation'])).optional(),
+  })
+  .strict();
+export type ProviderFeatures = z.infer<typeof ProviderFeatures>;
+
+const unit = z.number().min(0).max(1);
+
+/** ARD 03B: a segmentation request (tap-to-select, P09). Points and boxes are normalised 0 to 1. */
+export const SegmentRequest = z
+  .object({
+    capability: AiCapability,
+    model_id: z.string().min(1).max(120),
+    image: AiFileRef,
+    labels: z.array(z.string().min(1).max(40)).max(8).default([]),
+    points: z
+      .array(z.object({ x: unit, y: unit, positive: z.boolean() }).strict())
+      .max(16)
+      .default([]),
+    boxes: z
+      .array(z.object({ x0: unit, y0: unit, x1: unit, y1: unit }).strict())
+      .max(8)
+      .default([]),
+    max_masks: z.number().int().min(1).max(32).default(8),
+    test: StructuredRequest.shape.test,
+  })
+  .strict()
+  .refine((r) => r.labels.length + r.points.length + r.boxes.length > 0, {
+    message: 'labels_points_or_boxes_required',
+  });
+export type SegmentRequest = z.infer<typeof SegmentRequest>;
+
+/** One mask from a segmentation call: PNG bytes as the provider returned them (converted by the worker). */
+export interface SegmentMask {
+  label: string | null;
+  score: number;
+  bytes: Uint8Array;
+  width: number;
+  height: number;
+  /** Normalised 0 to 1, or null when the provider gave none. */
+  box: { x0: number; y0: number; x1: number; y1: number } | null;
+}
+
+export interface SegmentResult {
+  masks: SegmentMask[];
+  usage: AiUsage;
+  provider: string;
+  model_id: string;
+  region: string;
+  latency_ms: number;
+  notes: string[];
 }
 
 export const CostEstimate = z
@@ -412,14 +632,24 @@ export const CostEstimate = z
   .strict();
 export type CostEstimate = z.infer<typeof CostEstimate>;
 
-export type AiOperation = 'analyseImage' | 'generateText' | 'editImage';
+export type AiOperation = 'analyseImage' | 'generateText' | 'editImage' | 'segment';
 
 /**
  * Adapter failure. `kind` drives the J-30 retry and failover rules: only `rate_limited` and
  * `unavailable` are retried and may fail over; `policy` never retries (21/04 section 6.2).
  */
 export type AiProviderErrorKind =
-  'rate_limited' | 'unavailable' | 'timeout' | 'policy' | 'malformed' | 'oversize' | 'refused';
+  | 'rate_limited'
+  | 'unavailable'
+  | 'timeout'
+  | 'policy'
+  | 'malformed'
+  | 'oversize'
+  | 'refused'
+  /** ARD 03B: the provider could not take the request (not retried, not failed over). */
+  | 'bad_request'
+  /** ARD 03B: the provider rejected the image itself (not retried, not failed over). */
+  | 'input_rejected';
 
 export class AiProviderError extends Error {
   override name = 'AiProviderError';
@@ -449,10 +679,17 @@ export interface ProviderSafety {
 export interface AiProvider {
   readonly name: string;
   readonly safety: ProviderSafety;
+  /** ARD 03B (D-ARD-08): what this adapter can do; read before every call. */
+  readonly features: ProviderFeatures;
   analyseImage(req: StructuredRequest): Promise<StructuredResult>;
   generateText(req: StructuredRequest): Promise<StructuredResult>;
   editImage(req: ImageEditRequest): Promise<ImageResult>;
-  estimate(op: AiOperation, req: StructuredRequest | ImageEditRequest): CostEstimate;
+  /** ARD 03B: segmentation (masks from labels, points or boxes); only adapters with `segment` in `features.ops`. */
+  segment?(req: SegmentRequest): Promise<SegmentResult>;
+  estimate(
+    op: AiOperation,
+    req: StructuredRequest | ImageEditRequest | SegmentRequest,
+  ): CostEstimate;
   health(): Promise<{ ok: boolean; latency_ms: number }>;
 }
 
@@ -466,6 +703,11 @@ export const AiRoute = z
     fallback: z.string().min(1).max(40).optional(),
     model_id: z.string().min(1).max(120),
     region: z.string().min(1).max(40),
+    /**
+     * ARD 03B (canonical amendment 6, R-08): the model the fallback adapter uses. Without it the
+     * fallback is called with `model_id` (routes written before 03B keep working).
+     */
+    fallback_model_id: z.string().min(1).max(120).optional(),
   })
   .strict();
 export type AiRoute = z.infer<typeof AiRoute>;
@@ -509,6 +751,36 @@ export type AiTimeoutsSetting = z.infer<typeof AiTimeoutsSetting>;
 export const AiConcurrencySetting = z.partialRecord(AiCapability, z.number().int().min(1).max(32));
 export type AiConcurrencySetting = z.infer<typeof AiConcurrencySetting>;
 
+/**
+ * ARD 03A (D-ARD-06): active runs a member may hold at once across capabilities; the database keeps
+ * one per capability (`ai_runs_one_active_per_cap_uq`). Seed 053: 3.
+ */
+export const AiMaxActiveRunsSetting = z.number().int().min(1).max(10);
+
+/** ARD 03A (D-ARD-05): J-42 ends queued, running or partial runs older than this (`ai.reaper`). */
+export const AiReaperSetting = z
+  .object({ stale_minutes: z.number().int().min(5).max(120) })
+  .strict();
+export type AiReaperSetting = z.infer<typeof AiReaperSetting>;
+
+/**
+ * ARD 03A: AI Redesign workspace limits (`ai.workspace`). Later prompts add their own optional
+ * keys (`output_checks`, `reference_copy_hamming`, `chat_context_turns`).
+ */
+export const AiWorkspaceSettings = z
+  .object({
+    max_concepts: z.number().int().min(1).max(4),
+    max_references: z.number().int().min(0).max(6),
+    prompt_max_chars: z.number().int().min(100).max(4000),
+    edit_feather_px: z.number().int().min(0).max(64),
+  })
+  .strict();
+export type AiWorkspaceSettings = z.infer<typeof AiWorkspaceSettings>;
+
+/** ARD 03A: J-43 output quality checks (`ai.checks`), informational, off until P12 (R-11). */
+export const AiChecksSetting = z.object({ enabled: z.boolean() }).strict();
+export type AiChecksSetting = z.infer<typeof AiChecksSetting>;
+
 export const AiIntakeSetting = z
   .object({
     max_bytes: z.number().int().min(1024),
@@ -548,6 +820,13 @@ export const AiCapabilitiesSetting = z
     plan_edit: z.boolean().optional(),
     plan_explain: z.boolean().optional(),
     plan_render: z.boolean().optional(),
+    /** ARD 03A (seed 053): the engine steps, optional as above; missing reads as off. */
+    reference_analysis: z.boolean().optional(),
+    design_spec: z.boolean().optional(),
+    room_edit: z.boolean().optional(),
+    room_segment: z.boolean().optional(),
+    design_turn: z.boolean().optional(),
+    room_check: z.boolean().optional(),
   })
   .strict();
 export type AiCapabilitiesSetting = z.infer<typeof AiCapabilitiesSetting>;

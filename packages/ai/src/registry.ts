@@ -15,7 +15,29 @@ export interface ResolvedRoute {
   primary: AiProvider;
   fallback?: AiProvider;
   modelId: string;
+  /** ARD 03B: the fallback's model (`AiRoute.fallback_model_id`, else `model_id`). */
+  fallbackModelId?: string;
   region: string;
+}
+
+/**
+ * ARD 03B (D-ARD-09): capabilities that send member photos. An adapter whose terms allow training
+ * on inputs (`features.trains_on_inputs`) is never resolved for these.
+ */
+export const PHOTO_CAPABILITIES: ReadonlySet<AiCapability> = new Set<AiCapability>([
+  'room_redesign',
+  'room_edit',
+  'room_segment',
+  'room_analysis',
+  'reference_analysis',
+]);
+
+/** Whether an adapter with these features may serve a capability (member photos never go to training). */
+export function featuresAllow(
+  features: { trains_on_inputs: boolean } | undefined,
+  capability: AiCapability,
+): boolean {
+  return !(features?.trains_on_inputs && PHOTO_CAPABILITIES.has(capability));
 }
 
 export class AiRegistry {
@@ -40,14 +62,16 @@ export class AiRegistry {
     const pick = (name: string | undefined): AiProvider | undefined => {
       if (!name) return undefined;
       if (!providers[name]?.enabled) return undefined;
-      return this.adapters.get(name);
+      const a = this.adapters.get(name);
+      // ARD 03B: an adapter that may train on inputs never receives member photos.
+      return a && featuresAllow(a.features, capability) ? a : undefined;
     };
     const primary = pick(route.primary);
     if (!primary) throw new AiProviderError('refused', 'no_adapter');
     const fallback = pick(route.fallback);
     return {
       primary,
-      ...(fallback ? { fallback } : {}),
+      ...(fallback ? { fallback, fallbackModelId: route.fallback_model_id ?? route.model_id } : {}),
       modelId: route.model_id,
       region: route.region,
     };

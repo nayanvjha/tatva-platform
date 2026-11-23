@@ -1,0 +1,244 @@
+// @vitest-environment jsdom
+import type { WorkspaceProject, WorkspaceRun } from '@tatva/contracts';
+import { act, createElement, useEffect } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { useWorkspaceProject, type WorkspaceProjectHook } from './useWorkspaceProject';
+
+/**
+ * ARD 04A E.State: the one poller per project. Every payload is a TEST FIXTURE shaped like
+ * `GET /workspace/projects/:id`; no real API or AI is called.
+ */
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const ID = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const PROJECT = ID(1);
+
+const run = (over: Partial<WorkspaceRun> = {}): WorkspaceRun => ({
+  run_id: ID(2),
+  status: 'running',
+  stage: 'generating',
+  concept: 1,
+  of: 3,
+  error_code: null,
+  use_returned: false,
+  concepts: [],
+  spec_id: null,
+  seed: null,
+  seed_applied: null,
+  created_at: '2026-11-23T10:00:00.000Z',
+  ...over,
+});
+
+const project = (runs: WorkspaceRun[]): WorkspaceProject => ({
+  id: PROJECT,
+  title: 'TEST FIXTURE room',
+  room_type: 'auto',
+  thumbnail_file_id: null,
+  current_version_id: null,
+  updated_at: '2026-11-23T10:00:00.000Z',
+  last_opened_at: null,
+  active_run: runs.some((r) => r.status === 'running' || r.status === 'queued'),
+  settings: {},
+  source_photo_set_id: ID(3),
+  source_file_id: ID(4),
+  versions: [],
+  runs,
+  references: [],
+  turns: [],
+  uses: {},
+  limits: { max_concepts: 4, prompt_max_chars: 1000, max_references: 3 },
+  seed_supported: false,
+});
+
+const json = (status: number, body: unknown) =>
+  Promise.resolve(
+    new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } }),
+  );
+
+let host: HTMLDivElement;
+let root: Root;
+const seen: { hook: WorkspaceProjectHook | null } = { hook: null };
+
+function Probe({ fetcher }: { fetcher: typeof fetch }) {
+  const h = useWorkspaceProject(PROJECT, { fetcher });
+  useEffect(() => {
+    seen.hook = h;
+  });
+  return null;
+}
+
+const flush = async (n = 8) => {
+  for (let i = 0; i < n; i += 1) await act(() => Promise.resolve());
+};
+const advance = async (ms: number) => {
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(ms);
+  });
+  await flush();
+};
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  host = document.createElement('div');
+  document.body.appendChild(host);
+  root = createRoot(host);
+});
+afterEach(() => {
+  act(() => root.unmount());
+  host.remove();
+  vi.useRealTimers();
+});
+
+const reads = (f: ReturnType<typeof vi.fn>) =>
+  f.mock.calls.filter(
+    (c) => !(c[1] as RequestInit | undefined)?.method || (c[1] as RequestInit).method === 'GET',
+  ).length;
+
+describe('useWorkspaceProject', () => {
+  it('polls an active run at 2, 4, 8, 15, 15 s and stops when no run is active', async () => {
+    let done = false;
+    const fetcher = vi.fn(() =>
+      json(200, project([done ? run({ status: 'done', stage: 'done' }) : run()])),
+    );
+    act(() => root.render(createElement(Probe, { fetcher: fetcher })));
+    await flush();
+    expect(reads(fetcher)).toBe(1);
+    expect(seen.hook!.refresh).toBe('live');
+    for (const [ms, total] of [
+      [2000, 2],
+      [4000, 3],
+      [8000, 4],
+      [15000, 5],
+      [15000, 6],
+    ] as const) {
+      await advance(ms - 1);
+      expect(reads(fetcher)).toBe(total - 1);
+      await advance(1);
+      expect(reads(fetcher)).toBe(total);
+    }
+    done = true;
+    await advance(15000);
+    expect(seen.hook!.refresh).toBe('idle');
+    const n = reads(fetcher);
+    await advance(60000);
+    expect(reads(fetcher)).toBe(n);
+  });
+
+  it('goes back to 2 s when the stage or concept count changes', async () => {
+    let concept = 1;
+    const fetcher = vi.fn(() => json(200, project([run({ concept })])));
+    act(() => root.render(createElement(Probe, { fetcher: fetcher })));
+    await flush();
+    await advance(2000);
+    await advance(4000);
+    expect(reads(fetcher)).toBe(3);
+    concept = 2;
+    await advance(8000);
+    expect(reads(fetcher)).toBe(4);
+    await advance(2000);
+    expect(reads(fetcher)).toBe(5);
+  });
+
+  it('pauses while hidden and reads at once when visible again', async () => {
+    const fetcher = vi.fn(() => json(200, project([run()])));
+    act(() => root.render(createElement(Probe, { fetcher: fetcher })));
+    await flush();
+    let state: DocumentVisibilityState = 'hidden';
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state });
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await advance(60000);
+    expect(reads(fetcher)).toBe(1);
+    state = 'visible';
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await flush();
+    expect(reads(fetcher)).toBe(2);
+    await advance(2000);
+    expect(reads(fetcher)).toBe(3);
+  });
+
+  it('aborts on unmount and sets no state afterwards', async () => {
+    let signal: AbortSignal | undefined;
+    const fetcher = vi.fn((_u: string, init?: RequestInit) => {
+      signal = init?.signal ?? undefined;
+      return new Promise<Response>(() => undefined);
+    });
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    act(() => root.render(createElement(Probe, { fetcher: fetcher as never })));
+    await flush();
+    act(() => root.unmount());
+    expect(signal?.aborted).toBe(true);
+    await advance(60000);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(spy).not.toHaveBeenCalled();
+    spy.mockRestore();
+    root = createRoot(host);
+  });
+
+  it('after 5 failed reads in a row it stops; Retry reads again; a 404 is not found', async () => {
+    let fail = false;
+    let gone = false;
+    const fetcher = vi.fn(() =>
+      gone
+        ? json(404, { error: { code: 'NOT_FOUND', message: 'x', details: {}, request_id: 'r' } })
+        : fail
+          ? json(503, {
+              error: { code: 'UNAVAILABLE', message: 'x', details: {}, request_id: 'r' },
+            })
+          : json(200, project([run()])),
+    );
+    act(() => root.render(createElement(Probe, { fetcher: fetcher })));
+    await flush();
+    fail = true;
+    for (const ms of [2000, 4000, 8000, 15000, 15000]) await advance(ms);
+    expect(seen.hook!.refresh).toBe('stopped');
+    const n = reads(fetcher);
+    await advance(60000);
+    expect(reads(fetcher)).toBe(n);
+    expect(seen.hook!.project).not.toBeNull();
+    fail = false;
+    act(() => seen.hook!.reload());
+    await flush();
+    expect(seen.hook!.refresh).toBe('live');
+    gone = true;
+    await advance(2000);
+    expect(seen.hook!.status).toBe('not_found');
+  });
+
+  it('stops after 10 minutes of one run without a stage change (no fake completion)', async () => {
+    const fetcher = vi.fn(() => json(200, project([run()])));
+    act(() => root.render(createElement(Probe, { fetcher: fetcher })));
+    await flush();
+    await advance(10 * 60 * 1000 + 15000);
+    expect(seen.hook!.refresh).toBe('stalled');
+    expect(seen.hook!.project?.runs[0]?.status).toBe('running');
+  });
+
+  it('saves the draft 800 ms after the last change; a newer change cancels the waiting one', async () => {
+    const fetcher = vi.fn((_u: string, init?: RequestInit) =>
+      init?.method === 'PATCH'
+        ? json(200, { ...project([]), settings: JSON.parse(init.body as string).settings })
+        : json(200, project([])),
+    );
+    act(() => root.render(createElement(Probe, { fetcher: fetcher as never })));
+    await flush();
+    act(() => seen.hook!.saveDraft({ plants: 'some' }));
+    await advance(500);
+    act(() => seen.hook!.saveDraft({ plants: 'lush' }));
+    expect(seen.hook!.save).toBe('pending');
+    await advance(799);
+    const patches = () => fetcher.mock.calls.filter((c) => c[1]?.method === 'PATCH');
+    expect(patches()).toHaveLength(0);
+    await advance(1);
+    expect(patches()).toHaveLength(1);
+    expect(JSON.parse((patches()[0]![1] as RequestInit).body as string)).toEqual({
+      settings: { plants: 'lush' },
+    });
+    expect(seen.hook!.save).toBe('saved');
+  });
+});

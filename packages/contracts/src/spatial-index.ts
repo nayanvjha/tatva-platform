@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 /**
- * SI-002 (contracts 0.116.0): the surfaced, explainable Spatial Intelligence index. The deterministic
+ * SI-002 (contracts 0.119.0): the surfaced, explainable Spatial Intelligence index. The deterministic
  * geometry scorer (`@tatva/design` `generate-v2/score.ts`), the SI-001 solar estimate and the Vastu
  * reading are assembled into an overall 0 to 10 index with a band and per-pillar sub-scores, each
  * carrying its method, confidence, one plain reason and its provenance (the blueprint's
@@ -195,7 +195,7 @@ export const SPATIAL_BAND_LABELS: Readonly<Record<SpatialBand, string>> = {
 };
 
 /**
- * SI-004 (contracts 0.118.0, additive): a finding drawn on the plan, selected from the index. Each
+ * SI-004 (contracts 0.121.0, additive): a finding drawn on the plan, selected from the index. Each
  * finding names where it is, how serious it is, one plain statement, the pillar it comes from, and
  * whether it is structural (needs professional review). Colour is never the only signal (D-SI-08):
  * a word and an icon carry it too.
@@ -245,7 +245,7 @@ export const SPATIAL_SEVERITY_COLOUR: Readonly<Record<SpatialSeverity, SpatialFi
 };
 
 /**
- * SI-005 (contracts 0.119.0, additive): a concrete correction for a finding. Non-structural first
+ * SI-005 (contracts 0.122.0, additive): a concrete correction for a finding. Non-structural first
  * (D-SI-09): a recommendation says whether furniture alone fixes it, whether it is a layout change,
  * or whether a professional is needed for a structural change. Nothing auto-applies (`autoApply` is
  * always false): the person makes the change in Canvas and the index is recomputed on save.
@@ -300,7 +300,7 @@ export const SpatialRescore = z
 export type SpatialRescore = z.infer<typeof SpatialRescore>;
 
 /**
- * SI-006 (contracts 0.120.0, additive): the data for the one-page Snapshot report. The PDF render
+ * SI-006 (contracts 0.123.0, additive): the data for the one-page Snapshot report. The PDF render
  * reuses the existing export pipeline; this is the assembled content. The report never presents an
  * estimated figure as measured, nor a score as a professional assessment until calibration
  * (`uncalibrated` true, `assessmentWordingAllowed` false), and it always carries the honest
@@ -310,7 +310,7 @@ export const SPATIAL_LIMITATIONS_NOTE =
   'This is an estimate from the plan, not a professional assessment or a site survey. Sunlight and ventilation are modelled, not measured. It cannot see build quality, services, ground conditions, the neighbours, or anything not on the plan. Any structural change needs a qualified professional.';
 
 /**
- * SI-008 (contracts 0.122.0, additive): the calibration record. The index is uncalibrated until
+ * SI-008 (contracts 0.125.0, additive): the calibration record. The index is uncalibrated until
  * qualified architects rate a spread of plans and the weights/thresholds are tuned to match, and the
  * "professional assessment" wording appears only after that AND a founder sign-off (not an
  * engineering decision). Stored in `settings` under `spatial.calibration`.

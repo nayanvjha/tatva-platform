@@ -1,7 +1,7 @@
-import { AiProviderError, type ImageEditRequest } from '@tatva/contracts';
+import { AiProviderError, ProviderFeatures, type ImageEditRequest } from '@tatva/contracts';
 import { describe, expect, it } from 'vitest';
 import { aiAdapterNames, aiAdapters } from './adapters';
-import { GeminiAdapter, imageSize } from './gemini';
+import { GEMINI_DEFAULT_IMAGE_MODEL, GeminiAdapter, imageSize, sizeLine } from './gemini';
 import type { FetchLike } from './http';
 import { solidPng } from './png';
 
@@ -22,6 +22,7 @@ const req: ImageEditRequest = {
       width: 40,
       height: 30,
       sha256: 'a'.repeat(64),
+      role: 'room',
     },
   ],
   concepts: 1,
@@ -151,7 +152,7 @@ describe('GeminiAdapter', () => {
     // USD 0.039 per image at 95.71 INR/USD is about 373 paise, plus a little input.
     expect(e.paise).toBeGreaterThanOrEqual(374);
     expect(e.paise).toBeLessThan(400);
-    expect(e.basis).toContain('read 22 Nov 2026');
+    expect(e.basis).toContain('read 23 Nov 2026');
   });
 
   it('reads PNG and JPEG sizes', () => {
@@ -162,5 +163,134 @@ describe('GeminiAdapter', () => {
     ]);
     expect(imageSize(jpeg)).toEqual({ width: 800, height: 600 });
     expect(imageSize(new Uint8Array([1, 2, 3]))).toBeNull();
+  });
+
+  // ARD 03B (debt 16, debt 6) -------------------------------------------------------------------
+
+  const ref = (n: number, role: ImageEditRequest['images'][number]['role']) => ({
+    ...req.images[0]!,
+    file_id: `00000000-0000-4000-8000-00000000000${n}`,
+    url: `https://files.example/ref-${n}.png?sig=1`,
+    role,
+  });
+
+  it('defaults to the verified recommended model, not the deprecated one', () => {
+    expect(GEMINI_DEFAULT_IMAGE_MODEL).toBe('gemini-nano-banana-2.1');
+    expect(GEMINI_DEFAULT_IMAGE_MODEL).not.toBe('gemini-2.5-flash-image');
+  });
+
+  it('orders parts by role: room, references with a role line, products, then the instruction; guides dropped', async () => {
+    const seen: Seen[] = [];
+    const out = await new GeminiAdapter(KEY, stub(imageReply, 200, seen)).editImage({
+      ...req,
+      model_id: 'gemini-nano-banana-2.1',
+      images: [req.images[0]!, ref(2, 'product'), ref(3, 'reference_colour'), ref(4, 'guide')],
+    });
+    const call = seen.find((s) => s.url.includes('generativelanguage'))!;
+    const parts = (call.body!.contents as { parts: Record<string, unknown>[] }[])[0]!.parts;
+    expect(parts.map((p) => ('text' in p ? p.text : 'image'))).toEqual([
+      'image',
+      'Reference for colour only:',
+      'image',
+      'Product to place:',
+      'image',
+      req.instruction,
+    ]);
+    expect(seen.some((s) => s.url.includes('ref-4'))).toBe(false);
+    expect(out.notes).toEqual(['guide_dropped']);
+    expect(out.seed_used).toBeNull();
+  });
+
+  it('sends imageConfig only when an aspect or size is asked, and no size for the legacy model', async () => {
+    const seen: Seen[] = [];
+    await new GeminiAdapter(KEY, stub(imageReply, 200, seen)).editImage({
+      ...req,
+      model_id: 'gemini-nano-banana-2.1',
+      output: { aspect: '4:3', long_edge: 2048 },
+    });
+    expect(seen[1]!.body!.generationConfig).toEqual({
+      responseModalities: ['IMAGE'],
+      imageConfig: { aspectRatio: '4:3', imageSize: '2K' },
+    });
+    const legacy: Seen[] = [];
+    await new GeminiAdapter(KEY, stub(imageReply, 200, legacy)).editImage({
+      ...req,
+      output: { aspect: 'auto', long_edge: 1024 },
+    });
+    expect(legacy[1]!.body!.generationConfig).toEqual({ responseModalities: ['IMAGE'] });
+  });
+
+  it('refuses fields it cannot honour as bad_request', async () => {
+    const a = new GeminiAdapter(KEY, stub(imageReply));
+    const mask = { ...req.images[0]!, role: undefined } as never;
+    await expect(a.editImage({ ...req, mask })).rejects.toMatchObject({
+      kind: 'bad_request',
+      message: 'mask_unsupported',
+    });
+    await expect(a.editImage({ ...req, seed: 4 })).rejects.toMatchObject({
+      message: 'seed_unsupported',
+    });
+    await expect(a.editImage({ ...req, options: { quality: 'high' } })).rejects.toMatchObject({
+      message: 'options_unsupported',
+    });
+    await expect(a.editImage({ ...req, output: { long_edge: 4096 } })).rejects.toMatchObject({
+      message: 'long_edge_unsupported',
+    });
+  });
+
+  it('maps 400 image, 400 other, 404, 401, 403, 402 and 413 without provider text', async () => {
+    const cases: [number, string, string][] = [
+      [400, 'Unable to process input image. Please retry.', 'input_rejected'],
+      [400, 'Invalid value at generation_config secret', 'bad_request'],
+      [404, 'models/x is not found secret', 'bad_request'],
+      [422, 'secret', 'bad_request'],
+      [401, 'API key not valid secret', 'refused'],
+      [403, 'secret', 'refused'],
+      [402, 'secret', 'unavailable'],
+      [413, 'secret', 'oversize'],
+    ];
+    for (const [status, message, kind] of cases) {
+      const p = new GeminiAdapter(KEY, stub({ error: { message } }, status)).editImage(req);
+      await expect(p).rejects.toMatchObject({ kind });
+      await expect(p).rejects.not.toHaveProperty('message', expect.stringContaining('secret'));
+      await expect(p).rejects.not.toHaveProperty('message', expect.stringContaining('Unable'));
+    }
+    await expect(new GeminiAdapter(KEY, stub({}, 402)).editImage(req)).rejects.toMatchObject({
+      message: 'provider_402',
+    });
+  });
+
+  it('estimates by model and size line', () => {
+    const a = new GeminiAdapter(KEY);
+    expect(sizeLine(undefined)).toBe('1K');
+    expect(sizeLine(1024)).toBe('1K');
+    expect(sizeLine(1500)).toBe('2K');
+    expect(sizeLine(3000)).toBe('4K');
+    const k1 = a.estimate('editImage', { ...req, model_id: 'gemini-nano-banana-2.1' });
+    const k2 = a.estimate('editImage', {
+      ...req,
+      model_id: 'gemini-nano-banana-2.1',
+      output: { long_edge: 2048 },
+    });
+    // USD 0.0336 x 95.71 = 321.6 paise, USD 0.0504 x 95.71 = 482.4 paise, each plus about 19 paise of input.
+    expect(k1.paise).toBeGreaterThanOrEqual(322);
+    expect(k1.paise).toBeLessThan(345);
+    expect(k2.paise).toBeGreaterThanOrEqual(483);
+    expect(k2.paise).toBeLessThan(505);
+    expect(k2.basis).toContain('2K');
+  });
+
+  it('publishes its features', () => {
+    const f = ProviderFeatures.parse(new GeminiAdapter(KEY).features);
+    expect(f).toMatchObject({
+      ops: ['editImage'],
+      mask: 'none',
+      seed: false,
+      max_refs: 10,
+      max_long_edge: 2048,
+      n_per_call: 1,
+      trains_on_inputs: false,
+    });
+    expect(f.aspects).toContain('16:9');
   });
 });

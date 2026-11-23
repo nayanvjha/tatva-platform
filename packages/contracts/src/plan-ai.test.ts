@@ -50,7 +50,7 @@ const emptyDraft = {
 describe('Studio AI capabilities (DS-042)', () => {
   it('adds the four Studio values to AiCapability and leaves AiCapabilityLive unchanged', () => {
     for (const c of PlanAiCapability.options) expect(AiCapability.options).toContain(c);
-    expect(AiCapability.options).toHaveLength(12);
+    expect(AiCapability.options).toHaveLength(18); // ARD 03A adds the six engine steps (0066).
     expect(AiCapabilityLive.options).toEqual([
       'room_analysis',
       'room_redesign',

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import {
   MAX_UPLOAD_BYTES,
+  NEVER_SERVED_PURPOSES,
   SERVER_ONLY_PURPOSES,
   UPLOAD_MIME,
   type CreateFile,
@@ -66,7 +67,7 @@ export class FilesService {
 
   async create(userId: string, body: CreateFile): Promise<CreateFileResult> {
     // A room photo for AI (TB-2, D-TB-11): homeowners only, and only while `features.ai` and
-    // `ai.capabilities.room_analysis` are on; size and types from `ai.intake`. Private, moderation
+    // `ai.capabilities.room_analysis` or `room_redesign` (ARD 03C) are on; size and types from `ai.intake`. Private, moderation
     // left pending by J-12 (D-MB2-11), deleted by J-31 after `ai.retention_days.input_days`.
     if (body.purpose === 'ai_input') return this.createAiInput(userId, body);
     // Server-only purposes (data_export, ai_input, ai_output), and board_photo until the own-photo
@@ -111,9 +112,11 @@ export class FilesService {
       this.settings.get(SETTING.aiIntake.key, SETTING.aiIntake.schema),
     ]);
     // EC-003: `room_upload` is the sub-switch for AI photo uploads, under `features.ai`.
+    // ARD 03C (debt 11): a redesign needs a photo too, so either photo capability opens uploads;
+    // a room reading switched off no longer blocks the workspace and Wall Studio.
     if (
       !flag.enabled ||
-      !capabilities?.room_analysis ||
+      !(capabilities?.room_analysis || capabilities?.room_redesign) ||
       !(await this.features.isOn('room_upload'))
     ) {
       throw new ApiError('FILE_PURPOSE_NOT_ALLOWED', { purpose: body.purpose });
@@ -222,7 +225,8 @@ export class FilesService {
   /**
    * 302 target for `GET /files/{id}` (10 §3.3, §6.3). Only clean, metadata-free files are ever
    * served. Today the only entitled reader is the owner: public copies arrive with publishing
-   * (P6) and verification (P7), message participants with messaging (P9).
+   * (P6) and verification (P7), message participants with messaging (P9). `ai_master` files are
+   * never served (ARD 03A).
    */
   async signedUrl(
     userId: string | null,
@@ -234,6 +238,11 @@ export class FilesService {
       .from(schema.files)
       .where(and(eq(schema.files.id, id), isNull(schema.files.deletedAt)));
     if (!file) throw new ApiError('NOT_FOUND');
+    // ARD 03A (D-ARD-07): an AI image's untagged master is never served, whoever asks; the tagged
+    // display, thumbnail and exports are what members see.
+    if ((NEVER_SERVED_PURPOSES as readonly string[]).includes(file.purpose)) {
+      throw new ApiError('NOT_FOUND');
+    }
     if (file.purpose === 'data_export') throw new ApiError('STEP_UP_REQUIRED');
     const owner = userId !== null && file.ownerUserId === userId;
     if (!owner) throw new ApiError('NOT_FOUND');

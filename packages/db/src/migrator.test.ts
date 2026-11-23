@@ -110,6 +110,8 @@ describe('migrations', () => {
       '0063',
       '0064',
       '0065',
+      '0066',
+      '0067',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
@@ -183,7 +185,9 @@ describe('seeds', () => {
     // `plan_site_visit.eligibility`, `limits.plan_site_visit` (seed 050, DS-055).
     // BF-151 adds `features.plan_app_viewer` (seed 051).
     // EC-020 adds `ai.envelope_paise_month` (seed 052, D-EC-2004).
-    expect(settingsCount?.n).toBe(103);
+    // ARD 03A adds `ai.max_active_runs_per_user`, `ai.reaper`, `ai.workspace` and `ai.checks` (seed 053);
+    // its other rows merge into existing `ai.*` keys.
+    expect(settingsCount?.n).toBe(107);
     expect(noticeCount?.n).toBe(3);
     const [categories] = await temp.sql<{ active: number; total: number }[]>`
       SELECT count(*) FILTER (WHERE status = 'active')::int AS active, count(*)::int AS total FROM categories`;
@@ -1936,6 +1940,13 @@ describe('ai platform migration (0020, MB-8)', () => {
       'plan_edit',
       'plan_explain',
       'plan_render',
+      // ARD 03A (0066): the AI Room Design Engine steps.
+      'reference_analysis',
+      'design_spec',
+      'room_edit',
+      'room_segment',
+      'design_turn',
+      'room_check',
     ]);
     expect(caps.map((r) => r.v)).not.toContain('measurement');
     const kinds = await temp.sql<{ v: string }[]>`
@@ -1946,7 +1957,8 @@ describe('ai platform migration (0020, MB-8)', () => {
     expect(targets.map((r) => r.v)).toContain('ai_output');
   });
 
-  it('allows one active run per user and checks the input hash and cost', async () => {
+  // ARD 03A (0067, D-ARD-06): one active run per user per capability (was one per user).
+  it('allows one active run per user per capability and checks the input hash and cost', async () => {
     const [u] = await temp.sql<{ id: string }[]>`
       INSERT INTO users (phone) VALUES ('+919800002001') RETURNING id`;
     const hash = 'a'.repeat(64);
@@ -1954,7 +1966,7 @@ describe('ai platform migration (0020, MB-8)', () => {
       INSERT INTO ai_runs (user_id, capability, status, prompt_version, input_hash, consent_version, data_left_india)
       VALUES (${u!.id}, 'room_analysis', ${status}::ai_run_status, 'p1', ${hash}, 'ai-processing-0', false)`;
     await insert('queued');
-    await expect(insert('running')).rejects.toThrow(/ai_runs_one_active_uq/);
+    await expect(insert('running')).rejects.toThrow(/ai_runs_one_active_per_cap_uq/);
     await insert('done');
     await expect(temp.sql`
       INSERT INTO ai_runs (user_id, capability, prompt_version, input_hash, consent_version, data_left_india)
@@ -1976,13 +1988,75 @@ describe('ai platform migration (0020, MB-8)', () => {
     expect(flag!.value).toEqual({ enabled: false });
     const [routes] = await temp.sql<{ value: Record<string, { primary: string }> }[]>`
       SELECT value FROM settings WHERE key = 'ai.routes'`;
-    expect(Object.values(routes!.value).every((r) => r.primary === 'fake')).toBe(true);
+    // ARD 03B (seed 055): the engine routes name their real adapters, which register only with a key
+    // (no key here, so they answer "not set up"); every earlier route is still the fake.
+    const engine = new Set([
+      'room_edit',
+      'room_segment',
+      'reference_analysis',
+      'design_spec',
+      'design_turn',
+    ]);
+    const earlier = Object.entries(routes!.value).filter(([cap]) => !engine.has(cap));
+    expect(earlier.length).toBeGreaterThan(0);
+    expect(earlier.every(([, r]) => r.primary === 'fake')).toBe(true);
+    expect(routes!.value.room_edit).toEqual({
+      primary: 'openai-image',
+      model_id: 'gpt-image-2',
+      fallback: 'gemini',
+      fallback_model_id: 'gemini-nano-banana-2.1',
+      region: 'global',
+    });
+    expect(routes!.value.room_segment).toMatchObject({
+      primary: 'fal',
+      model_id: 'fal-ai/sam-3/image',
+    });
+    // The local room_redesign route is the fake, so the conditional model update leaves it alone.
+    expect(routes!.value.room_redesign).toMatchObject({
+      primary: 'fake',
+      model_id: 'fake-image-1',
+    });
     const notices = await temp.sql<{ version: string; purposes: string[] }[]>`
       SELECT version, purposes FROM legal_notices WHERE kind = 'ai_processing'`;
     expect(notices).toEqual([{ version: 'ai-processing-0', purposes: ['ai_processing'] }]);
     const prompts = await temp.sql<{ n: string }[]>`
       SELECT count(*)::text AS n FROM ai_prompts WHERE active = false AND version = '0.0.0-skeleton'`;
     expect(prompts[0]!.n).toBe('4');
+  });
+
+  it('moves room_redesign off the deprecated Gemini model only when it is still set (ARD 03B, seed 055)', async () => {
+    const route = async () => {
+      const [r] = await temp.sql<{ value: Record<string, Record<string, string>> }[]>`
+        SELECT value FROM settings WHERE key = 'ai.routes'`;
+      return r!.value.room_redesign;
+    };
+    const set = async (v: Record<string, string>) => {
+      await temp.sql`UPDATE settings SET value = jsonb_set(value, '{room_redesign}', ${JSON.stringify(v)}::jsonb)
+                      WHERE key = 'ai.routes'`;
+    };
+    const before = await route();
+    await set({ primary: 'gemini', model_id: 'gemini-2.5-flash-image', region: 'global' });
+    await seed(temp.sql);
+    expect(await route()).toEqual({
+      primary: 'gemini',
+      model_id: 'gemini-nano-banana-2.1',
+      fallback: 'openai-image',
+      fallback_model_id: 'gpt-image-2',
+      region: 'global',
+    });
+    // A value set by hand is kept.
+    await set({ primary: 'gemini', model_id: 'gemini-3-pro-image', region: 'global' });
+    await seed(temp.sql);
+    expect(await route()).toEqual({
+      primary: 'gemini',
+      model_id: 'gemini-3-pro-image',
+      region: 'global',
+    });
+    const [providers] = await temp.sql<{ value: Record<string, { enabled: boolean }> }[]>`
+      SELECT value FROM settings WHERE key = 'ai.providers'`;
+    expect(providers!.value['openai-image']).toEqual({ enabled: true });
+    expect(providers!.value.fal).toEqual({ enabled: true });
+    await set(before!);
   });
 
   it('grants tatva_ai UPDATE on mutable ai_runs columns only (D-MB8-03)', async () => {
@@ -3524,7 +3598,12 @@ describe('DS-042 Studio AI capabilities (migration 0042, seed 034, D-DS-200 to D
     expect(by['ai.concurrency']!.plan_render).toBe(2);
     const [providers] = await temp.sql<{ value: unknown }[]>`
       SELECT value FROM settings WHERE key = 'ai.providers'`;
-    expect(providers!.value).toEqual({ fake: { enabled: true } });
+    // ARD 03B (seed 055) adds `openai-image` and `fal`; they register only with a key.
+    expect(providers!.value).toEqual({
+      fake: { enabled: true },
+      'openai-image': { enabled: true },
+      fal: { enabled: true },
+    });
   });
 
   it('a second seed run changes nothing, and a stored value wins', async () => {

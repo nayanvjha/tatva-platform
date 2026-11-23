@@ -1,4 +1,11 @@
-import type { RoomPhotoRefusal, RoomPhotoWarning, RoomType } from '@tatva/contracts';
+import {
+  INPUT_REJECTED_TEXT,
+  PROVIDER_BAD_REQUEST_TEXT,
+  STALE_RUN_TEXT,
+  type RoomPhotoRefusal,
+  type RoomPhotoWarning,
+  type RoomType,
+} from '@tatva/contracts';
 
 /**
  * Web AI helpers copy. Word for word from the phone app's AI copy (`apps/mobile/src/components/ai/
@@ -93,6 +100,12 @@ export type AiStateName =
   | 'consent_withdrawn'
   | 'failed'
   | 'timed_out'
+  /** ARD 03A: J-42 stopped a run that stopped moving (`STALE_RUN`); its use was returned. */
+  | 'stale_run'
+  /** ARD 03B: the image service could not take the request (`PROVIDER_BAD_REQUEST`). */
+  | 'bad_request'
+  /** ARD 03B: the image service could not use the photo (`INPUT_REJECTED`). */
+  | 'input_rejected'
   | 'validation_removed'
   | 'empty_output'
   | 'content_policy';
@@ -152,6 +165,12 @@ export function stateCopy(
         body: 'Your choices are kept. Try again in a few minutes.',
         tone: 'danger',
       };
+    case 'stale_run':
+      return { title: "That didn't work", body: STALE_RUN_TEXT, tone: 'danger' };
+    case 'bad_request':
+      return { title: "That didn't work", body: PROVIDER_BAD_REQUEST_TEXT, tone: 'danger' };
+    case 'input_rejected':
+      return { title: "That photo didn't work", body: INPUT_REJECTED_TEXT, tone: 'warning' };
     case 'validation_removed':
       return {
         title: 'We removed part of the result',
@@ -511,4 +530,15 @@ export const ERRORS = {
   FILE_TOO_LARGE: 'That photo is over 12 MB.',
   FILE_TYPE_NOT_ALLOWED: "That file isn't a photo Tatva can read.",
   UNKNOWN: 'Something went wrong. Try again in a moment.',
+} as const;
+
+/**
+ * ARD 04A: the hub row for the AI Redesign workspace (D-ARD-01). The subtitle is `ws.home.subtitle`
+ * from 04-COPY; the badges are the Wall Studio row's words, so both rows read the same.
+ */
+export const WORKSPACE_HUB_CARD = {
+  title: 'AI Redesign',
+  sub: 'Turn a photo of your room into designs you can refine and keep.',
+  notOn: 'Not switched on yet',
+  ready: 'Ready',
 } as const;

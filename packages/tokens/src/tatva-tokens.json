@@ -206,6 +206,41 @@
       "$value": "#E5786A",
       "$type": "color",
       "$description": "tatva-website/src/styles/base.css (branch v6) @theme --color-ember-err"
+    },
+    "ws-green": {
+      "$value": "#1A3830",
+      "$type": "color",
+      "$description": "ADDED for the AI Redesign workspace (D-ARD-03). Forest green. Workspace primary action, text on light, dark panels. Ivory on it 10.56:1"
+    },
+    "ws-green-hover": {
+      "$value": "#24463C",
+      "$type": "color",
+      "$description": "ADDED for the AI Redesign workspace (D-ARD-03). Workspace primary action hover. Ivory on it 8.65:1"
+    },
+    "ws-ivory": {
+      "$value": "#F0EAD6",
+      "$type": "color",
+      "$description": "ADDED for the AI Redesign workspace (D-ARD-03). Warm ivory. Workspace page, canvas and panels. ws-green on it 10.56:1"
+    },
+    "ws-ivory-2": {
+      "$value": "#E6DFC8",
+      "$type": "color",
+      "$description": "ADDED for the AI Redesign workspace (D-ARD-03). Workspace sunken areas and image placeholders. On ws-green 9.53:1"
+    },
+    "ws-gold": {
+      "$value": "#C9A87A",
+      "$type": "color",
+      "$description": "ADDED for the AI Redesign workspace (D-ARD-03). Antique gold. Accents, lines and selected states on ws-green only (5.67:1). Never text on light (1.86:1 on ivory), never white text on gold (2.24:1)"
+    },
+    "ws-gold-deep": {
+      "$value": "#9C7B4C",
+      "$type": "color",
+      "$description": "ADDED for the AI Redesign workspace (D-ARD-03). Selected borders and focus on ws-ivory, 3.26:1. Non-text UI only (WCAG 1.4.11, 3:1)"
+    },
+    "ws-ink-2": {
+      "$value": "#4E5F57",
+      "$type": "color",
+      "$description": "ADDED for the AI Redesign workspace (D-ARD-03). Workspace secondary text. On ws-ivory 5.63:1"
     }
   },
   "semantic": {
@@ -534,6 +569,338 @@
         "$value": "linear-gradient(to top, rgba(30, 29, 26, 0.72) 0%, rgba(30, 29, 26, 0.35) 55%, rgba(30, 29, 26, 0) 100%)",
         "$type": "gradient",
         "$description": "tatva-website/src/styles/base.css (branch v6) .on-image. Text over photographs"
+      }
+    }
+  },
+  "theme": {
+    "$description": "Scoped themes. Each theme mirrors the semantic group leaf for leaf. generate.mjs writes css/tatva-<name>.css scoped under [data-tatva-theme=\"<name>\"]; the phone reads tokens.theme.<name>. ADDED for the AI Redesign workspace (D-ARD-03, prompt 02).",
+    "workspace": {
+      "bg": {
+        "page": {
+          "$value": "{color.ws-ivory}",
+          "$type": "color",
+          "$description": "Workspace value for semantic.bg.page"
+        },
+        "subtle": {
+          "$value": "{color.chalk-1}",
+          "$type": "color",
+          "$description": "Workspace value for semantic.bg.subtle"
+        },
+        "sunken": {
+          "$value": "{color.ws-ivory-2}",
+          "$type": "color",
+          "$description": "Workspace value for semantic.bg.sunken"
+        }
+      },
+      "surface": {
+        "card": {
+          "$value": "{color.surface}",
+          "$type": "color",
+          "$description": "Workspace value for semantic.surface.card"
+        },
+        "raised": {
+          "$value": "{color.white}",
+          "$type": "color",
+          "$description": "Workspace value for semantic.surface.raised"
+        },
+        "selected": {
+          "$value": "{color.ws-ivory-2}",
+          "$type": "color",
+          "$description": "Workspace value for semantic.surface.selected"
+        },
+        "inverse": {
+          "$value": "{color.ws-green}",
+          "$type": "color",
+          "$description": "Workspace value for semantic.surface.inverse"
+        }
+      },
+      "text": {
+        "primary": {
+          "$value": "{color.ws-green}",
+          "$type": "color",
+          "$description": "Workspace value for semantic.text.primary"
+        },
+        "secondary": {
+          "$value": "{color.ws-ink-2}",
+          "$type": "color",
+          "$description": "Workspace value for semantic.text.secondary"
+        },
+        "tertiary": {
+          "$value": "{color.ink-3}",
+          "$type": "color",
+          "$description": "Workspace value for semantic.text.tertiary"
+        },
+        "placeholder": {
+          "$value": "{color.ink-3}",
+          "$type": "color",
+          "$description": "Workspace value for semantic.text.placeholder"
+        },
+        "disabled": {
+          "$value": "{color.n3}",
+          "$type": "color",
+          "$description": "No workspace opinion: same as semantic.text.disabled"
+        },
+        "link": {
+          "$value": "{color.ws-green}",
+          "$type": "color",
+          "$description": "Workspace value for semantic.text.link"
+        },
+        "on-action": {
+          "$value": "{color.ws-ivory}",
+          "$type": "color",
+          "$description": "Workspace value for semantic.text.on-action"
+        },
+        "on-inverse": {
+          "$value": "{color.ws-ivory}",
+          "$type": "color",
+          "$description": "Workspace value for semantic.text.on-inverse"
+        },
+        "on-image": {
+          "$value": "{color.white}",
+          "$type": "color",
+          "$description": "No workspace opinion: same as semantic.text.on-image"
+        }
+      },
+      "border": {
+        "subtle": {
+          "$value": "{color.n1}",
+          "$type": "color",
+          "$description": "No workspace opinion: same as semantic.border.subtle"
+        },
+        "default": {
+          "$value": "{color.n2}",
+          "$type": "color",
+          "$description": "No workspace opinion: same as semantic.border.default"
+        },
+        "control": {
+          "$value": "{color.n4}",
+          "$type": "color",
+          "$description": "Workspace value for semantic.border.control"
+        },
+        "strong": {
+          "$value": "{color.ws-green}",
+          "$type": "color",
+          "$description": "Workspace value for semantic.border.strong"
+        },
+        "selected": {
+          "$value": "{color.ws-gold-deep}",
+          "$type": "color",
+          "$description": "Workspace value for semantic.border.selected"
+        },
+        "error": {
+          "$value": "{color.err}",
+          "$type": "color",
+          "$description": "No workspace opinion: same as semantic.border.error"
+        }
+      },
+      "action": {
+        "primary": {
+          "bg": {
+            "$value": "{color.ws-green}",
+            "$type": "color",
+            "$description": "Workspace value for semantic.action.primary.bg"
+          },
+          "bg-hover": {
+            "$value": "{color.ws-green-hover}",
+            "$type": "color",
+            "$description": "Workspace value for semantic.action.primary.bg-hover"
+          },
+          "bg-pressed": {
+            "$value": "{color.ws-green}",
+            "$type": "color",
+            "$description": "Workspace value for semantic.action.primary.bg-pressed"
+          },
+          "text": {
+            "$value": "{color.ws-ivory}",
+            "$type": "color",
+            "$description": "Workspace value for semantic.action.primary.text"
+          }
+        },
+        "secondary": {
+          "text": {
+            "$value": "{color.ws-green}",
+            "$type": "color",
+            "$description": "Workspace value for semantic.action.secondary.text"
+          },
+          "border": {
+            "$value": "{color.ws-gold-deep}",
+            "$type": "color",
+            "$description": "Workspace value for semantic.action.secondary.border"
+          },
+          "bg-hover": {
+            "$value": "{color.chalk-1}",
+            "$type": "color",
+            "$description": "Workspace value for semantic.action.secondary.bg-hover"
+          }
+        },
+        "tertiary": {
+          "text": {
+            "$value": "{color.ws-green}",
+            "$type": "color",
+            "$description": "Workspace value for semantic.action.tertiary.text"
+          },
+          "bg-hover": {
+            "$value": "{color.ws-ivory-2}",
+            "$type": "color",
+            "$description": "Workspace value for semantic.action.tertiary.bg-hover"
+          }
+        },
+        "destructive": {
+          "text": {
+            "$value": "{color.err}",
+            "$type": "color",
+            "$description": "No workspace opinion: same as semantic.action.destructive.text"
+          },
+          "bg": {
+            "$value": "{color.err}",
+            "$type": "color",
+            "$description": "No workspace opinion: same as semantic.action.destructive.bg"
+          },
+          "bg-soft": {
+            "$value": "{color.err-soft}",
+            "$type": "color",
+            "$description": "No workspace opinion: same as semantic.action.destructive.bg-soft"
+          }
+        },
+        "selected": {
+          "bg": {
+            "$value": "{color.ws-green}",
+            "$type": "color",
+            "$description": "Workspace value for semantic.action.selected.bg"
+          },
+          "text": {
+            "$value": "{color.ws-ivory}",
+            "$type": "color",
+            "$description": "Workspace value for semantic.action.selected.text"
+          }
+        }
+      },
+      "focus": {
+        "ring": {
+          "$value": "{color.ws-gold-deep}",
+          "$type": "color",
+          "$description": "Workspace value for semantic.focus.ring"
+        },
+        "halo": {
+          "$value": "{color.ws-ivory-2}",
+          "$type": "color",
+          "$description": "Workspace value for semantic.focus.halo"
+        }
+      },
+      "status": {
+        "success": {
+          "text": {
+            "$value": "{color.ok}",
+            "$type": "color",
+            "$description": "No workspace opinion: same as semantic.status.success.text"
+          },
+          "bg": {
+            "$value": "{color.ok-soft}",
+            "$type": "color",
+            "$description": "No workspace opinion: same as semantic.status.success.bg"
+          }
+        },
+        "warning": {
+          "text": {
+            "$value": "{color.warn}",
+            "$type": "color",
+            "$description": "No workspace opinion: same as semantic.status.warning.text"
+          },
+          "bg": {
+            "$value": "{color.warn-soft}",
+            "$type": "color",
+            "$description": "No workspace opinion: same as semantic.status.warning.bg"
+          }
+        },
+        "danger": {
+          "text": {
+            "$value": "{color.err}",
+            "$type": "color",
+            "$description": "No workspace opinion: same as semantic.status.danger.text"
+          },
+          "bg": {
+            "$value": "{color.err-soft}",
+            "$type": "color",
+            "$description": "No workspace opinion: same as semantic.status.danger.bg"
+          }
+        },
+        "info": {
+          "text": {
+            "$value": "{color.info}",
+            "$type": "color",
+            "$description": "No workspace opinion: same as semantic.status.info.text"
+          },
+          "bg": {
+            "$value": "{color.info-soft}",
+            "$type": "color",
+            "$description": "No workspace opinion: same as semantic.status.info.bg"
+          }
+        },
+        "neutral": {
+          "text": {
+            "$value": "{color.ws-ink-2}",
+            "$type": "color",
+            "$description": "Workspace value for semantic.status.neutral.text"
+          },
+          "bg": {
+            "$value": "{color.ws-ivory-2}",
+            "$type": "color",
+            "$description": "Workspace value for semantic.status.neutral.bg"
+          }
+        }
+      },
+      "verified": {
+        "icon": {
+          "$value": "{color.ws-gold-deep}",
+          "$type": "color",
+          "$description": "Workspace value for semantic.verified.icon"
+        },
+        "text": {
+          "$value": "{color.ws-green}",
+          "$type": "color",
+          "$description": "Workspace value for semantic.verified.text"
+        },
+        "bg": {
+          "$value": "{color.ws-ivory-2}",
+          "$type": "color",
+          "$description": "Workspace value for semantic.verified.bg"
+        }
+      },
+      "viewer": {
+        "bg": {
+          "$value": "{color.ember-bg}",
+          "$type": "color",
+          "$description": "No workspace opinion: same as semantic.viewer.bg"
+        },
+        "text": {
+          "$value": "{color.ember-text}",
+          "$type": "color",
+          "$description": "No workspace opinion: same as semantic.viewer.text"
+        },
+        "text-secondary": {
+          "$value": "{color.ember-text2}",
+          "$type": "color",
+          "$description": "No workspace opinion: same as semantic.viewer.text-secondary"
+        }
+      },
+      "selection": {
+        "bg": {
+          "$value": "{color.ws-ivory-2}",
+          "$type": "color",
+          "$description": "Workspace value for semantic.selection.bg"
+        }
+      },
+      "overlay": {
+        "scrim": {
+          "$value": "rgba(26, 56, 48, 0.55)",
+          "$type": "color",
+          "$description": "Workspace value for semantic.overlay.scrim"
+        },
+        "image": {
+          "$value": "linear-gradient(to top, rgba(30, 29, 26, 0.72) 0%, rgba(30, 29, 26, 0.35) 55%, rgba(30, 29, 26, 0) 100%)",
+          "$type": "gradient",
+          "$description": "No workspace opinion: same as semantic.overlay.image"
+        }
       }
     }
   },

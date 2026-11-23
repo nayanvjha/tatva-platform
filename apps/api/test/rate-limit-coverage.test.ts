@@ -34,6 +34,8 @@ const TRACK_C = [
   '/api/v1/me/canvas-preferences',
   '/api/v1/me/homeowner-profile',
   '/api/v1/admin/studio',
+  // ARD 03C: the AI Redesign workspace (L-40 reads, L-41 writes, per-IP public data reads).
+  '/api/v1/workspace',
 ];
 
 /** Write routes that keep the guard's default on purpose (D-TC-109), each with its reason. */
