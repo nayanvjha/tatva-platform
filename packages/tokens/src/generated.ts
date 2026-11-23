@@ -42,7 +42,14 @@ export const tokens = {
     "ember-brand": "#C9A46B",
     "ember-on-brand": "#1E1D1A",
     "ember-ok": "#57B487",
-    "ember-err": "#E5786A"
+    "ember-err": "#E5786A",
+    "ws-green": "#1A3830",
+    "ws-green-hover": "#24463C",
+    "ws-ivory": "#F0EAD6",
+    "ws-ivory-2": "#E6DFC8",
+    "ws-gold": "#C9A87A",
+    "ws-gold-deep": "#9C7B4C",
+    "ws-ink-2": "#4E5F57"
   },
   "semantic": {
     "bg": {
@@ -143,6 +150,109 @@ export const tokens = {
     "overlay": {
       "scrim": "rgba(30, 29, 26, 0.55)",
       "image": "linear-gradient(to top, rgba(30, 29, 26, 0.72) 0%, rgba(30, 29, 26, 0.35) 55%, rgba(30, 29, 26, 0) 100%)"
+    }
+  },
+  "theme": {
+    "workspace": {
+      "bg": {
+        "page": "#F0EAD6",
+        "subtle": "#F9F6EE",
+        "sunken": "#E6DFC8"
+      },
+      "surface": {
+        "card": "#FCFAF7",
+        "raised": "#FFFFFF",
+        "selected": "#E6DFC8",
+        "inverse": "#1A3830"
+      },
+      "text": {
+        "primary": "#1A3830",
+        "secondary": "#4E5F57",
+        "tertiary": "#6B675F",
+        "placeholder": "#6B675F",
+        "disabled": "#A69C90",
+        "link": "#1A3830",
+        "on-action": "#F0EAD6",
+        "on-inverse": "#F0EAD6",
+        "on-image": "#FFFFFF"
+      },
+      "border": {
+        "subtle": "#E3DCD0",
+        "default": "#CFC6B8",
+        "control": "#7C7466",
+        "strong": "#1A3830",
+        "selected": "#9C7B4C",
+        "error": "#8E1B33"
+      },
+      "action": {
+        "primary": {
+          "bg": "#1A3830",
+          "bg-hover": "#24463C",
+          "bg-pressed": "#1A3830",
+          "text": "#F0EAD6"
+        },
+        "secondary": {
+          "text": "#1A3830",
+          "border": "#9C7B4C",
+          "bg-hover": "#F9F6EE"
+        },
+        "tertiary": {
+          "text": "#1A3830",
+          "bg-hover": "#E6DFC8"
+        },
+        "destructive": {
+          "text": "#8E1B33",
+          "bg": "#8E1B33",
+          "bg-soft": "#F5DBD4"
+        },
+        "selected": {
+          "bg": "#1A3830",
+          "text": "#F0EAD6"
+        }
+      },
+      "focus": {
+        "ring": "#9C7B4C",
+        "halo": "#E6DFC8"
+      },
+      "status": {
+        "success": {
+          "text": "#2E7256",
+          "bg": "#DBEDE3"
+        },
+        "warning": {
+          "text": "#8A5A10",
+          "bg": "#F6E3D2"
+        },
+        "danger": {
+          "text": "#8E1B33",
+          "bg": "#F5DBD4"
+        },
+        "info": {
+          "text": "#2F5D7C",
+          "bg": "#DCE7EF"
+        },
+        "neutral": {
+          "text": "#4E5F57",
+          "bg": "#E6DFC8"
+        }
+      },
+      "verified": {
+        "icon": "#9C7B4C",
+        "text": "#1A3830",
+        "bg": "#E6DFC8"
+      },
+      "viewer": {
+        "bg": "#1E1D1A",
+        "text": "#F3EEE7",
+        "text-secondary": "#BEB4A9"
+      },
+      "selection": {
+        "bg": "#E6DFC8"
+      },
+      "overlay": {
+        "scrim": "rgba(26, 56, 48, 0.55)",
+        "image": "linear-gradient(to top, rgba(30, 29, 26, 0.72) 0%, rgba(30, 29, 26, 0.35) 55%, rgba(30, 29, 26, 0) 100%)"
+      }
     }
   },
   "font": {
