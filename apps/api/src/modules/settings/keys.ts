@@ -292,6 +292,8 @@ export const SETTING = {
     schema: FeatureSwitchSetting,
   },
   spatialReportFeatures: { key: 'features.spatial_report', schema: FeatureSwitchSetting },
+  /** SI-007 (seed 059): the sun-path / heatmap / ventilation overlays on the plan. */
+  spatialSimulationFeatures: { key: 'features.spatial_simulation', schema: FeatureSwitchSetting },
   /** SI-002 (seed 056, Report 4; PROPOSED): the configurable index pillar weights (D-SI-04). */
   spatialWeights: { key: 'spatial.weights', schema: SpatialWeightsSetting },
   /** SI-008 (seed 057): architect calibration state and founder sign-off for the index. */

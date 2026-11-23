@@ -15,6 +15,12 @@ import {
   analysePlan,
   assembleSpatialIndex,
   selectFindings,
+  circulationHeatmap,
+  cityGeo,
+  DEFAULT_SAMPLES,
+  DEFAULT_SUNPATH,
+  roomSunByHour,
+  ventilationEstimate,
   hittable,
   layerState,
   lockedMessage,
@@ -139,7 +145,13 @@ import { simpleUnits } from './units-display';
 import { readPlanLocks, readPlanRequirements } from './conversation/draft-store';
 import { SimpleWorkspace } from './SimpleWorkspace';
 import { type SpatialFlags, SpatialSection } from './SpatialSection';
-import { spatialFindingsDrawing } from './spatial-overlay';
+import {
+  circulationDrawing,
+  spatialFindingsDrawing,
+  sunShadingDrawing,
+  ventilationDrawing,
+} from './spatial-overlay';
+import type { SpatialSimLayer } from './SpatialSimulationPanel';
 import { VastuSection } from './VastuSection';
 import { VastuSettings } from './VastuSettings';
 import { useConversationLayout } from './conversation/Conversation';
@@ -196,6 +208,7 @@ const SPATIAL_OFF: SpatialFlags = {
   findings: false,
   recommendations: false,
   report: false,
+  simulation: false,
 };
 
 export function Editor({
@@ -346,6 +359,9 @@ export function Editor({
   const [spatialFocusRoom, setSpatialFocusRoom] = useState<string | null>(null);
   // SI-005: bumped on each saved version, to roll the before/after rescore baseline (D-SI-10).
   const [committedVersion, setCommittedVersion] = useState(0);
+  // SI-007: the active simulation layer and the sun hour (an index into the day's sampled hours).
+  const [spatialSimLayer, setSpatialSimLayer] = useState<SpatialSimLayer>('off');
+  const [spatialSimHour, setSpatialSimHour] = useState(0);
   const [kitchenPick, setKitchenPick] = useState<KitchenPick | null>(null);
   const [snapBack, setSnapBackState] = useState(() => readFlag(SNAP_BACK_KEY));
   // DS-029: the measure tool's points, and automatic room sizes (on this device, D-DS-085).
@@ -432,6 +448,36 @@ export function Editor({
     const index = assembleSpatialIndex(doc, { city: requirements?.city ?? null });
     return spatialFindingsDrawing(analysis, selectFindings(index), spatialFocusRoom);
   }, [spatialOnPlan, spatial.findings, doc, requirements?.city, analysis, spatialFocusRoom]);
+  // SI-007: the simulation overlays. Labels for the sun slider match roomSunByHour's hours exactly.
+  const sunHourLabels = useMemo(() => {
+    const labels: string[] = [];
+    const { startHour, endHour, stepMinutes } = DEFAULT_SUNPATH;
+    for (let h = startHour; h <= endHour; h++) {
+      for (let m = 0; m < 60; m += stepMinutes) {
+        if (h === endHour && m > 0) break;
+        labels.push(`${h}:${m === 0 ? '00' : String(m).padStart(2, '0')}`);
+      }
+    }
+    return labels;
+  }, []);
+  const spatialNorth = useMemo(() => resolveNorth(doc), [doc]);
+  const spatialGeo = useMemo(() => cityGeo(requirements?.city ?? null), [requirements?.city]);
+  const spatialSunAvailable = Boolean(spatialGeo && spatialNorth);
+  const spatialSun = useMemo(() => {
+    if (!spatial.simulation || spatialSimLayer !== 'sun' || !spatialGeo || !spatialNorth) return null;
+    const equinox =
+      DEFAULT_SAMPLES.dates.find((d) => d.season === 'equinox') ?? DEFAULT_SAMPLES.dates[0]!;
+    return roomSunByHour(doc, spatialGeo, spatialNorth.bearing_deg, equinox);
+  }, [spatial.simulation, spatialSimLayer, spatialGeo, spatialNorth, doc]);
+  const spatialSimOverlay = useMemo(() => {
+    if (!spatial.simulation || spatialSimLayer === 'off') return null;
+    if (spatialSimLayer === 'sun')
+      return spatialSun ? sunShadingDrawing(analysis, spatialSun, spatialSimHour) : null;
+    if (spatialSimLayer === 'heatmap') return circulationDrawing(analysis, circulationHeatmap(doc));
+    if (spatialSimLayer === 'ventilation')
+      return ventilationDrawing(analysis, ventilationEstimate(doc));
+    return null;
+  }, [spatial.simulation, spatialSimLayer, spatialSun, spatialSimHour, analysis, doc]);
   // BF-100 (D-BF-1000): the 3D presets from the same plan and analysis as 2D. The front is the way
   // the person said the house faces, else the plan's own facing, else the main door's side.
   const facing3d = requirements?.facing ?? doc.facing;
@@ -1479,6 +1525,7 @@ export function Editor({
           showSite={showSite}
           wetDrawing={wetDrawing(plan, analysis, wetOn, kitchenPick)}
           spatialOverlay={spatialOverlay}
+          spatialSimOverlay={spatialSimOverlay}
           onSelect={(s) => {
             setSelection(s);
             setPart(null);
@@ -1938,6 +1985,14 @@ export function Editor({
               flags={spatial}
               planTitle="Your plan"
               committedVersion={committedVersion}
+              sim={{
+                layer: spatialSimLayer,
+                onLayer: setSpatialSimLayer,
+                hour: spatialSimHour,
+                onHour: setSpatialSimHour,
+                hourLabels: sunHourLabels,
+                sunAvailable: spatialSunAvailable,
+              }}
               showOnPlan={spatialOnPlan}
               onToggleShowOnPlan={() => {
                 setSpatialOnPlan((on) => !on);

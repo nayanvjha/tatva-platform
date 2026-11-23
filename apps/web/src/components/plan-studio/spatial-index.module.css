@@ -358,3 +358,43 @@
   color: var(--color-text-muted, #7a7066);
   font-style: italic;
 }
+
+/* SI-007: the simulation layer switch and the sun-time slider. */
+.simSwitch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.simBtn {
+  padding: 4px 12px;
+  font-size: 13px;
+  border: 1px solid var(--color-border, #e6ddcf);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--color-text, #2b2722);
+  cursor: pointer;
+}
+
+.simBtn[aria-pressed='true'] {
+  background: var(--color-accent, #9a6a3a);
+  border-color: var(--color-accent, #9a6a3a);
+  color: #fff;
+}
+
+.simBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.simSlider {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--color-text-muted, #5f574e);
+}
+
+.simSlider input[type='range'] {
+  width: 100%;
+}

@@ -80,6 +80,7 @@ const SPATIAL_OFF: SpatialFlags = {
   findings: false,
   recommendations: false,
   report: false,
+  simulation: false,
 };
 
 export default function PlanStudioApp({

@@ -14,6 +14,7 @@ import { SpatialIndexPanel } from './SpatialIndexPanel';
 import { SpatialReportView } from './SpatialReportView';
 import { SpatialRecommendationsPanel } from './SpatialRecommendationsPanel';
 import { SpatialRescorePanel } from './SpatialRescorePanel';
+import { type SpatialSimLayer, SpatialSimulationPanel } from './SpatialSimulationPanel';
 import styles from './spatial-index.module.css';
 
 /**
@@ -29,6 +30,17 @@ export interface SpatialFlags {
   findings: boolean;
   recommendations: boolean;
   report: boolean;
+  simulation: boolean;
+}
+
+/** SI-007: the simulation controls, held by the editor (it owns the overlay the canvas draws). */
+export interface SpatialSimControls {
+  layer: SpatialSimLayer;
+  onLayer: (l: SpatialSimLayer) => void;
+  hour: number;
+  onHour: (h: number) => void;
+  hourLabels: readonly string[];
+  sunAvailable: boolean;
 }
 
 export function SpatialSection({
@@ -40,6 +52,7 @@ export function SpatialSection({
   showOnPlan,
   onToggleShowOnPlan,
   committedVersion,
+  sim,
 }: {
   scene: PlanScene;
   city?: string | null;
@@ -52,6 +65,8 @@ export function SpatialSection({
   onToggleShowOnPlan?: () => void;
   /** SI-005: bumps when a new version is saved; rolls the before/after rescore baseline (D-SI-10). */
   committedVersion?: number;
+  /** SI-007: the simulation layer controls (the editor owns the overlay drawn on the canvas). */
+  sim?: SpatialSimControls;
 }) {
   // Captured once, so the report's generatedAt is stable across re-renders (the engine is pure).
   const [generatedAt] = useState(() => new Date().toISOString());
@@ -82,7 +97,14 @@ export function SpatialSection({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [committedVersion, flags.recommendations]);
 
-  if (!flags.index && !flags.findings && !flags.recommendations && !flags.report) return null;
+  if (
+    !flags.index &&
+    !flags.findings &&
+    !flags.recommendations &&
+    !flags.report &&
+    !flags.simulation
+  )
+    return null;
 
   return (
     <div className={styles.section} data-testid="spatial-section">
@@ -100,6 +122,16 @@ export function SpatialSection({
       )}
       {flags.recommendations && (
         <SpatialRecommendationsPanel recommendations={recommendations} />
+      )}
+      {flags.simulation && sim && (
+        <SpatialSimulationPanel
+          layer={sim.layer}
+          onLayer={sim.onLayer}
+          hour={sim.hour}
+          onHour={sim.onHour}
+          hourLabels={sim.hourLabels}
+          sunAvailable={sim.sunAvailable}
+        />
       )}
       {flags.report && report && <SpatialReportView report={report} />}
     </div>

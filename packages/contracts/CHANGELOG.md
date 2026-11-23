@@ -2,6 +2,12 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## 0.127.0 (23 November 2026, SI-007 UI simulation overlays)
+
+- `feature-flags.ts`: `spatial_simulation` flipped to built with backing `features.spatial_simulation`
+  (seed 059). The sun-path shading, circulation heatmap and cross-ventilation overlays are drawn on
+  the Plan Studio canvas from the deterministic engine. No contract shape change.
+
 ## 0.126.0 (23 November 2026, SI-UI Spatial surfaces mounted)
 
 - `feature-flags.ts`: `spatial_findings`, `spatial_recommendations`, `spatial_report` flipped to

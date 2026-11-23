@@ -14,6 +14,7 @@ import { SpatialRecommendationsPanel } from './SpatialRecommendationsPanel';
 import { SpatialReportView } from './SpatialReportView';
 import { SpatialRescorePanel } from './SpatialRescorePanel';
 import { SpatialSection } from './SpatialSection';
+import { SpatialSimulationPanel } from './SpatialSimulationPanel';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -222,6 +223,46 @@ describe('SpatialRescorePanel (SI-005)', () => {
   });
 });
 
+describe('SpatialSimulationPanel (SI-007)', () => {
+  it('switches layers and disables sun when it cannot be estimated', () => {
+    const onLayer = vi.fn();
+    const el = render(
+      <SpatialSimulationPanel
+        layer="off"
+        onLayer={onLayer}
+        hour={0}
+        onHour={() => {}}
+        hourLabels={['5:00', '5:30']}
+        sunAvailable={false}
+      />,
+    );
+    const sun = [...el.querySelectorAll('button')].find((b) => b.textContent === 'Sunlight')!;
+    expect(sun.disabled).toBe(true);
+    const routes = [...el.querySelectorAll('button')].find((b) => b.textContent === 'Routes')!;
+    act(() => {
+      routes.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    expect(onLayer).toHaveBeenCalledWith('heatmap');
+  });
+
+  it('shows the sun slider only on the sun layer when available', () => {
+    const onHour = vi.fn();
+    const el = render(
+      <SpatialSimulationPanel
+        layer="sun"
+        onLayer={() => {}}
+        hour={0}
+        onHour={onHour}
+        hourLabels={['5:00', '5:30', '6:00']}
+        sunAvailable={true}
+      />,
+    );
+    const slider = el.querySelector<HTMLInputElement>('input[type="range"]');
+    expect(slider).not.toBeNull();
+    expect(el.textContent).toContain('5:00');
+  });
+});
+
 describe('SpatialSection gating', () => {
   const scene = createBlankPlan('Test');
 
@@ -229,7 +270,7 @@ describe('SpatialSection gating', () => {
     const el = render(
       <SpatialSection
         scene={scene}
-        flags={{ index: false, findings: false, recommendations: false, report: false }}
+        flags={{ index: false, findings: false, recommendations: false, report: false, simulation: false }}
         planTitle="Test"
       />,
     );
@@ -240,7 +281,7 @@ describe('SpatialSection gating', () => {
     const el = render(
       <SpatialSection
         scene={scene}
-        flags={{ index: true, findings: false, recommendations: false, report: false }}
+        flags={{ index: true, findings: false, recommendations: false, report: false, simulation: false }}
         planTitle="Test"
       />,
     );

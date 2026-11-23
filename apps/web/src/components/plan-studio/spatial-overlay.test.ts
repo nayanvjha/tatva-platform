@@ -1,7 +1,12 @@
 import type { SpatialFinding } from '@tatva/contracts';
-import type { PlanAnalysis } from '@tatva/design';
+import type { CirculationHeatmap, PlanAnalysis, RoomSunByHour, RoomVentilation } from '@tatva/design';
 import { describe, expect, it } from 'vitest';
-import { spatialFindingsDrawing } from './spatial-overlay';
+import {
+  circulationDrawing,
+  spatialFindingsDrawing,
+  sunShadingDrawing,
+  ventilationDrawing,
+} from './spatial-overlay';
 
 /**
  * SI-004: the findings overlay builder joins room-scoped findings to the active level's room
@@ -86,5 +91,63 @@ describe('spatialFindingsDrawing (SI-004)', () => {
   it('returns null when nothing is drawable', () => {
     expect(spatialFindingsDrawing(analysis, [])).toBeNull();
     expect(spatialFindingsDrawing(analysis, [finding({ roomId: null })])).toBeNull();
+  });
+});
+
+describe('simulation overlays (SI-007)', () => {
+  it('sun shading lights rooms lit at the chosen hour', () => {
+    const sun: RoomSunByHour[] = [
+      {
+        roomId: 'room-1',
+        roomName: 'A',
+        levelId: 'l',
+        hours: [
+          { localHour: 8, lit: false },
+          { localHour: 12, lit: true },
+        ],
+      },
+      {
+        roomId: 'room-2',
+        roomName: 'B',
+        levelId: 'l',
+        hours: [
+          { localHour: 8, lit: true },
+          { localHour: 12, lit: false },
+        ],
+      },
+    ];
+    const noon = sunShadingDrawing(analysis, sun, 1);
+    expect(noon?.kind).toBe('sun');
+    expect(noon!.rooms.find((r) => r.id === 'room-1')!.level).toBe(3);
+    expect(noon!.rooms.find((r) => r.id === 'room-2')!.level).toBe(0);
+  });
+
+  it('circulation ramps traffic to four levels and marks dead ends', () => {
+    const heatmap = {
+      rooms: [
+        { roomId: 'room-1', roomName: 'A', levelId: 'l', degree: 3, traffic: 90, deadEnd: false, unreachable: false, entry: true },
+        { roomId: 'room-2', roomName: 'B', levelId: 'l', degree: 1, traffic: 0, deadEnd: true, unreachable: false, entry: false },
+      ],
+      entryRoomIds: ['room-1'],
+      deadEndRoomIds: ['room-2'],
+      unreachableRoomIds: [],
+    } as CirculationHeatmap;
+    const out = circulationDrawing(analysis, heatmap);
+    expect(out?.kind).toBe('heatmap');
+    expect(out!.rooms.find((r) => r.id === 'room-1')!.level).toBe(3);
+    const r2 = out!.rooms.find((r) => r.id === 'room-2')!;
+    expect(r2.level).toBe(0);
+    expect(r2.label).toBe('dead end');
+  });
+
+  it('ventilation maps the cross-ventilation band to a level', () => {
+    const vent: RoomVentilation[] = [
+      { roomId: 'room-1', roomName: 'A', levelId: 'l', windowWalls: 2, maxSeparationDeg: 180, crossVentilation: 'good', score: 100, method: 'estimated' },
+      { roomId: 'room-2', roomName: 'B', levelId: 'l', windowWalls: 0, maxSeparationDeg: 0, crossVentilation: 'none', score: 0, method: 'estimated' },
+    ];
+    const out = ventilationDrawing(analysis, vent);
+    expect(out?.kind).toBe('ventilation');
+    expect(out!.rooms.find((r) => r.id === 'room-1')!.level).toBe(3);
+    expect(out!.rooms.find((r) => r.id === 'room-2')!.level).toBe(0);
   });
 });

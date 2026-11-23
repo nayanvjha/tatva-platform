@@ -72,7 +72,7 @@ export const FeatureFlagId = z.enum([
   'spatial_recommendations',
   // SI-006 (0.123.0): the Snapshot report (data assembly + on-screen view done; PDF render not built).
   'spatial_report',
-  // SI-007 (0.124.0): environmental simulation and circulation heatmap (engine cores done; overlays not built).
+  // SI-007 (0.124.0): sun-path / heatmap / ventilation overlays on the plan (engine + overlays done).
   'spatial_simulation',
   // SI-008 (0.125.0): assistive AI explanations and architect calibration (guardrails done; AI/UI not built).
   'spatial_ai',
@@ -581,9 +581,9 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     title: 'Sun-path and heatmaps',
     area: 'House plans',
     brief: false,
-    built: false,
-    backing: [],
-    note: 'SI-007: the 24-hour sun-path overlay, the geometric cross-ventilation estimate and the circulation heatmap. The engine cores are in @tatva/design (sunPathSeries, roomSunByHour, ventilationEstimate, circulationHeatmap); the interactive overlays are not built yet, so the flag is off everywhere.',
+    built: true,
+    backing: [feature('spatial_simulation')],
+    note: 'SI-007: the 24-hour sun-path shading, the circulation heatmap and the cross-ventilation overlay on the plan (sunPathSeries, roomSunByHour, circulationHeatmap, ventilationEstimate in @tatva/design, drawn by the Plan Studio canvas). On in local and staging, off in production (seed 059) until the founder turns it on.',
   },
   {
     id: 'spatial_ai',
