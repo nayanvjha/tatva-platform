@@ -74,7 +74,7 @@ export const FeatureFlagId = z.enum([
   'spatial_report',
   // SI-007 (0.124.0): sun-path / heatmap / ventilation overlays on the plan (engine + overlays done).
   'spatial_simulation',
-  // SI-008 (0.125.0): assistive AI explanations and architect calibration (guardrails done; AI/UI not built).
+  // SI-008 (0.125.0; wired 0.132.0): AI explanations through the gateway (spatial_explain).
   'spatial_ai',
   // ARD 03C (canonical names): the AI Redesign workspace and its five sub-flags.
   'ai_workspace',
@@ -587,13 +587,14 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
   },
   {
     id: 'spatial_ai',
-    title: 'Spatial AI and calibration',
+    title: 'Spatial AI explanations',
     area: 'House plans',
     brief: false,
-    built: false,
+    built: true,
+    backing: [capability('spatial_explain')],
+    requires: ['ai', 'spatial_findings'],
     needs: ['ai_key'],
-    backing: [],
-    note: 'SI-008: plain-language explanations of the index findings through the AI gateway (the model never sets a number, score or verdict), and architect calibration before the index may be called a professional assessment (a founder sign-off). The guardrails and calibration gate are in @tatva/design and @tatva/contracts; the gateway wiring (reuses plan_explain) and the calibration surface are not built yet, so the flag is off everywhere.',
+    note: 'SI-008: a model rewords the engine explanation of a Spatial finding in plain words (ai.capabilities.spatial_explain, POST /plans/:id/spatial-explain). The model never sets a number, score, severity or verdict; without the capability, consent or a key the engine template answers. Calibration and the "professional assessment" wording stay a separate founder sign-off (/admin/spatial/calibration).',
   },
   // ARD 03C: the AI Redesign workspace (D-ARD-01). Projects, settings and versions work without a
   // key; Generate reads the room_redesign state (ai_redesign) and answers "not set up" without one.

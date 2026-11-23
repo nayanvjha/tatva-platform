@@ -52,6 +52,7 @@ import { ZodPipe } from '../../common/validation/zod.pipe';
 import { PlanAiService } from './plan-ai.service';
 import { PlanAssistantService } from './plan-assistant.service';
 import { PlanExplainService } from './plan-explain.service';
+import { SpatialExplainService } from './spatial-explain.service';
 import { PlanBriefService } from './plan-brief.service';
 import { PlanInterpretService } from './plan-interpret.service';
 import { PlanExportsService } from './plan-exports.service';
@@ -100,6 +101,7 @@ export class PlansController {
     private readonly assistant: PlanAssistantService,
     private readonly exports: PlanExportsService,
     private readonly explainer: PlanExplainService,
+    private readonly spatialExplainer: SpatialExplainService,
     private readonly interpreter: PlanInterpretService,
   ) {}
 
@@ -232,7 +234,7 @@ export class PlansController {
     @Param('id', uuid) id: string,
     @Body(new ZodPipe(SpatialExplainRequest)) body: SpatialExplainRequest,
   ): Promise<SpatialExplainResult> {
-    return this.plans.spatialExplain(actor, id, body);
+    return this.spatialExplainer.explain(actor, id, body);
   }
 
   /** SI-003: the confirm-geometry record of an uploaded plan (`spatial_capture`; 404 when off). */

@@ -4,6 +4,7 @@ import {
   PlanBriefDraft,
   PlanEditStep,
   PlanExplanationOutput,
+  SpatialExplanationOutput,
   type DesignContext,
   type HomeRequirements,
   type Lock,
@@ -186,6 +187,7 @@ const OUTPUT = {
   plan_brief: PlanBriefDraft,
   plan_edit: PlanEditStep,
   plan_explain: PlanExplanationOutput,
+  spatial_explain: SpatialExplanationOutput,
 } as const;
 
 const PLANTED = '[[fake:output]]';

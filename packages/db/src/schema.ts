@@ -1874,6 +1874,8 @@ export const aiCapability = pgEnum('ai_capability', [
   'room_segment',
   'design_turn',
   'room_check',
+  // 0070 (SI-008): Spatial explanations; the model only rewords the engine's text.
+  'spatial_explain',
 ]);
 export const aiRunStatus = pgEnum('ai_run_status', [
   'queued',

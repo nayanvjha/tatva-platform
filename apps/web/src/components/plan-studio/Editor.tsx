@@ -154,6 +154,7 @@ import {
 import type { SpatialSimLayer } from './SpatialSimulationPanel';
 import { initialCaptureState, planNeedsCapture } from './spatial-capture';
 import { useServerCapture } from './spatial-capture-client';
+import { explainSpatialFindingRemote } from './spatial-explain-client';
 import { VastuSection } from './VastuSection';
 import { VastuSettings } from './VastuSettings';
 import { useConversationLayout } from './conversation/Conversation';
@@ -2007,6 +2008,13 @@ export function Editor({
                 hourLabels: sunHourLabels,
                 sunAvailable: spatialSunAvailable,
               }}
+              // SI-008: plain-words explanations need the stored plan, so account plans only.
+              {...(account.accountPlanId
+                ? {
+                    onExplain: (findingId: string) =>
+                      explainSpatialFindingRemote(account.accountPlanId!, findingId),
+                  }
+                : {})}
               capture={{
                 needs: planNeedsCapture(doc),
                 state: captureState,

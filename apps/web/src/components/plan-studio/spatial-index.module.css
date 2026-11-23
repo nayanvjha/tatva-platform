@@ -398,3 +398,14 @@
 .simSlider input[type='range'] {
   width: 100%;
 }
+
+/* SI-008: a finding explained in plain words. */
+.explained {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border-left: 3px solid var(--color-accent, #9a6a3a);
+  background: var(--color-bg-subtle, #f1eadf);
+  border-radius: 6px;
+}

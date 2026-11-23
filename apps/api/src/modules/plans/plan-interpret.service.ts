@@ -4,6 +4,7 @@ import {
   PlanBriefDraft,
   PlanEditStep,
   type InterpretResult,
+  type PlanAiCapability,
   type PlanAiInlineCapability,
   type PlanInterpretFallback,
   type PlanInterpretRequest,
@@ -26,7 +27,10 @@ import {
 } from './plan-interpret';
 
 /** The capability each purpose uses (seed 034: all three false). */
-export const INTERPRET_CAPABILITY: Record<PlanInterpretRequest['purpose'], PlanAiInlineCapability> =
+/** The plan capabilities that run inline (SI-008's `spatial_explain` is inline but not a Studio one). */
+type InterpretCapability = Extract<PlanAiInlineCapability, PlanAiCapability>;
+
+export const INTERPRET_CAPABILITY: Record<PlanInterpretRequest['purpose'], InterpretCapability> =
   {
     brief: 'plan_brief',
     edit: 'plan_edit',

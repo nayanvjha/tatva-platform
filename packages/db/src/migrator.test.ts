@@ -21,6 +21,7 @@ import {
   RedesignRoom,
   QUOTATION_JSON_SCHEMA,
   ROOM_ANALYSIS_JSON_SCHEMA,
+  SPATIAL_EXPLANATION_JSON_SCHEMA,
 } from '@tatva/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { blockedBetweenSql } from './blocks';
@@ -114,6 +115,7 @@ describe('migrations', () => {
       '0067',
       '0068',
       '0069',
+      '0070',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
@@ -1949,6 +1951,8 @@ describe('ai platform migration (0020, MB-8)', () => {
       'room_segment',
       'design_turn',
       'room_check',
+      // SI-008 (0070): Spatial explanations.
+      'spatial_explain',
     ]);
     expect(caps.map((r) => r.v)).not.toContain('measurement');
     const kinds = await temp.sql<{ v: string }[]>`
@@ -3639,6 +3643,18 @@ describe('DS-042 Studio AI capabilities (migration 0042, seed 034, D-DS-200 to D
     expect(by.plan_explain!.schema).toEqual(PLAN_EXPLANATION_JSON_SCHEMA);
     expect(by.plan_render!.schema).toEqual({});
     for (const r of rows) expect(r.system).toContain('never write a coordinate, a size');
+  });
+
+  it('SI-008 (seed 061): seeds spatial_explain off, with an inactive p1 prompt equal to the contract', async () => {
+    const [caps] = await temp.sql<{ value: Record<string, unknown> }[]>`
+      SELECT value FROM settings WHERE key = 'ai.capabilities'`;
+    expect(caps!.value.spatial_explain).toBe(false);
+    const [row] = await temp.sql<{ schema: unknown; active: boolean; system: string }[]>`
+      SELECT schema, active, system FROM ai_prompts
+       WHERE capability = 'spatial_explain' AND version = 'p1'`;
+    expect(row!.active).toBe(false);
+    expect(row!.schema).toEqual(SPATIAL_EXPLANATION_JSON_SCHEMA);
+    expect(row!.system).toContain('never add, change or round a number');
   });
 });
 

@@ -15,6 +15,7 @@ import { PlanSendService } from './plan-send.service';
 import { PlanInvitesController, PlanSharesController } from './plan-shares.controller';
 import { PlanSharesService } from './plan-shares.service';
 import { PlanExplainService } from './plan-explain.service';
+import { SpatialExplainService } from './spatial-explain.service';
 import { PlanExportsService } from './plan-exports.service';
 import { PlanInterpretService } from './plan-interpret.service';
 import { PlansController } from './plans.controller';
@@ -65,6 +66,7 @@ import { RoomLinksService } from './room-links.service';
     PlanExportsService,
     PlanAssistantService,
     PlanExplainService,
+    SpatialExplainService,
     RoomLinksService,
     PlanInterpretService,
     PlanSharesService,

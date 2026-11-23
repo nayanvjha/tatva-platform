@@ -39,6 +39,7 @@ export const CAPABILITY_LABEL: Readonly<Record<AiCapability, string>> = {
   room_segment: 'Room selection',
   design_turn: 'Redesign chat',
   room_check: 'Output check',
+  spatial_explain: 'Spatial explanations',
 };
 
 /** Run status pills: tone, icon and label, never colour alone. */

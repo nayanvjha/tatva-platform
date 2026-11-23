@@ -82,7 +82,8 @@ describe('feature flag registry (EC-003)', () => {
     // `features.spatial_capture`, `.spatial_findings`, `.spatial_recommendations`, `.spatial_report`
     // and `.spatial_simulation`, and the 12 AI capabilities all have an owner.
     expect([...owners.keys()].filter((k) => k.startsWith('features.')).length).toBe(27);
-    expect([...owners.keys()].filter((k) => k.startsWith('ai.capabilities')).length).toBe(12);
+    // SI-008 adds `ai.capabilities.spatial_explain` (13).
+    expect([...owners.keys()].filter((k) => k.startsWith('ai.capabilities')).length).toBe(13);
   });
 
   it('a following flag has no switch of its own and follows a built flag', () => {

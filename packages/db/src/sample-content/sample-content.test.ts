@@ -311,6 +311,7 @@ describe('STAGING_FEATURES (D-FO-05)', () => {
         room_segment: false,
         design_turn: false,
         room_check: false,
+        spatial_explain: false,
       },
     });
 
@@ -340,6 +341,7 @@ describe('STAGING_FEATURES (D-FO-05)', () => {
         room_segment: false,
         design_turn: false,
         room_check: false,
+        spatial_explain: false,
       },
     });
     const audits = await temp.sql<{ key: string }[]>`

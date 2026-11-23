@@ -48,6 +48,12 @@ export const AiCapability = z.enum([
   'room_segment',
   'design_turn',
   'room_check',
+  /**
+   * SI-008 (0070): Spatial Intelligence explanations. A model may only reword the engine's own
+   * explanation of a finding as prose; it never sets a number, score, severity or verdict (the hook
+   * and `explainSpatialFinding` enforce it). Off in every seed (seed 061). Never in `AiCapabilityLive`.
+   */
+  'spatial_explain',
 ]);
 export type AiCapability = z.infer<typeof AiCapability>;
 
@@ -827,6 +833,8 @@ export const AiCapabilitiesSetting = z
     room_segment: z.boolean().optional(),
     design_turn: z.boolean().optional(),
     room_check: z.boolean().optional(),
+    /** SI-008 (seed 061): Spatial explanations, optional as above; missing reads as off. */
+    spatial_explain: z.boolean().optional(),
   })
   .strict();
 export type AiCapabilitiesSetting = z.infer<typeof AiCapabilitiesSetting>;

@@ -364,8 +364,15 @@ export type SpatialExplainRequest = z.infer<typeof SpatialExplainRequest>;
 export const SpatialExplainReader = z.enum(['rules', 'model']);
 export type SpatialExplainReader = z.infer<typeof SpatialExplainReader>;
 
-/** Why the engine's template answered instead of a model wording. */
-export const SpatialExplainFallback = z.enum(['ai_off', 'not_set_up', 'model_failed']);
+/** Why the engine's template answered instead of a model wording. SI-008 wiring (0.132.0) adds
+ * `consent_required` (the member has not agreed to AI) and `limit_reached` (their AI cap). */
+export const SpatialExplainFallback = z.enum([
+  'ai_off',
+  'not_set_up',
+  'model_failed',
+  'consent_required',
+  'limit_reached',
+]);
 export type SpatialExplainFallback = z.infer<typeof SpatialExplainFallback>;
 
 export const SpatialExplainResult = z
@@ -380,6 +387,32 @@ export const SpatialExplainResult = z
   })
   .strict();
 export type SpatialExplainResult = z.infer<typeof SpatialExplainResult>;
+
+/**
+ * SI-008 (0.132.0): the `spatial_explain` model output. One plain-words rewording per finding it was
+ * given (`finding_id` must be one of them); prose only, no number the engine's text does not hold,
+ * no advice and no "assessment" wording (the `@tatva/ai` hook refuses those). The finding itself,
+ * with every number, severity and verdict, always comes from the engine.
+ */
+export const SpatialExplanationOutput = z
+  .object({
+    explanations: z
+      .array(
+        z
+          .object({
+            finding_id: z.string().min(1).max(60),
+            text: z.string().trim().min(1).max(400),
+          })
+          .strict(),
+      )
+      .max(10),
+    flags: z.object({ injection_suspected: z.boolean() }).strict(),
+  })
+  .strict();
+export type SpatialExplanationOutput = z.infer<typeof SpatialExplanationOutput>;
+
+/** The `spatial_explain` p1 prompt row's schema (seed 061; a test keeps them equal). */
+export const SPATIAL_EXPLANATION_JSON_SCHEMA = z.toJSONSchema(SpatialExplanationOutput);
 
 /**
  * SI-003 (contracts 0.131.0, additive): the confirm-geometry record of an uploaded plan, kept on the

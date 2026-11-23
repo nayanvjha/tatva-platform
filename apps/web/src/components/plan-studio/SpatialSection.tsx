@@ -1,6 +1,11 @@
 'use client';
 
-import type { PlanScene, SpatialIndex, SpatialRescore } from '@tatva/contracts';
+import type {
+  PlanScene,
+  SpatialExplainResult,
+  SpatialIndex,
+  SpatialRescore,
+} from '@tatva/contracts';
 import {
   assembleSnapshotReport,
   assembleSpatialIndex,
@@ -58,6 +63,7 @@ export function SpatialSection({
   committedVersion,
   sim,
   capture,
+  onExplain,
 }: {
   scene: PlanScene;
   city?: string | null;
@@ -74,6 +80,8 @@ export function SpatialSection({
   sim?: SpatialSimControls;
   /** SI-003: the confirm-geometry gate for an uploaded plan. Absent for a Studio plan (confirmed). */
   capture?: { needs: boolean; state: CaptureState; onChange: (next: CaptureState) => void };
+  /** SI-008: explain a finding in plain words (account plans only). */
+  onExplain?: (findingId: string) => Promise<SpatialExplainResult | null>;
 }) {
   // Captured once, so the report's generatedAt is stable across re-renders (the engine is pure).
   const [generatedAt] = useState(() => new Date().toISOString());
@@ -132,6 +140,7 @@ export function SpatialSection({
           onShowOnPlan={onShowOnPlan}
           showOnPlan={showOnPlan}
           onToggleShowOnPlan={onToggleShowOnPlan}
+          onExplain={onExplain}
         />
       )}
       {flags.recommendations && rescoreResult && (

@@ -113,6 +113,14 @@ export function spatialExplainTemplate(finding: SpatialFinding): string {
 }
 
 /**
+ * SI-008: the `spatial_explain` request text: one `Finding <id>: <engine explanation>` line per
+ * finding, so a model rewords only the engine's own words (and the fake adapter can echo them).
+ */
+export function spatialExplainUserText(findings: readonly SpatialFinding[]): string {
+  return findings.map((f) => `Finding ${f.id}: ${spatialExplainTemplate(f)}`).join('\n');
+}
+
+/**
  * SI-008: explain one finding. Without a model text the engine's template answers (`reader:
  * 'rules'`). With one, the text is attached as prose only (`mergeExplanation`): the returned
  * `finding` is always the engine's own, so a model can never set a number, score, severity or

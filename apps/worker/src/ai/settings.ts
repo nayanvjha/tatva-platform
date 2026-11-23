@@ -85,6 +85,8 @@ export const DEFAULT_TIMEOUT_MS: Record<AiCapability, number> = {
   room_segment: 120_000,
   design_turn: 120_000,
   room_check: 120_000,
+  // SI-008: runs inline in the API; listed for the record only.
+  spatial_explain: 90_000,
 };
 
 /** One provider call never waits longer than this (prompt 09 section 7). */

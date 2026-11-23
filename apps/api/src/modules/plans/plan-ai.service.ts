@@ -16,6 +16,7 @@ import {
   PlanBriefDraft,
   PlanEditStep,
   PlanExplanationOutput,
+  SpatialExplanationOutput,
   type AiRunErrorCode,
   type AiRunStatus,
   type PlanAiStatus,
@@ -39,6 +40,8 @@ export const PLAN_AI_MAX_OUTPUT_TOKENS: Record<PlanAiInlineCapability, number> =
   plan_brief: 600,
   plan_edit: 400,
   plan_explain: 800,
+  // SI-008 (ESTIMATE): a few short rewordings of the engine's own text.
+  spatial_explain: 600,
 };
 /** One model call never waits longer than this (ESTIMATE, the room assistant's 20 s). */
 export const PLAN_AI_CALL_TIMEOUT_MS = 20_000;
@@ -47,13 +50,16 @@ const OUTPUT = {
   plan_brief: PlanBriefDraft,
   plan_edit: PlanEditStep,
   plan_explain: PlanExplanationOutput,
+  spatial_explain: SpatialExplanationOutput,
 } as const;
 
 type OutputOf<C extends PlanAiInlineCapability> = C extends 'plan_brief'
   ? PlanBriefDraft
   : C extends 'plan_edit'
     ? PlanEditStep
-    : PlanExplanationOutput;
+    : C extends 'plan_explain'
+      ? PlanExplanationOutput
+      : SpatialExplanationOutput;
 
 export interface PlanAiCallInput {
   /** What the person typed. PII is stripped before storage and before the model call. */
@@ -89,6 +95,8 @@ export const PLAN_AI_DRAFT_PROMPT: Record<PlanAiInlineCapability, string> = {
   plan_brief: 'p2',
   plan_edit: 'p2',
   plan_explain: 'p1',
+  // SI-008: seed 061's inactive p1 row.
+  spatial_explain: 'p1',
 };
 
 /** The fake adapter's planted-output marker (test harness only); never part of the person's words. */
@@ -141,10 +149,15 @@ export class PlanAiService {
     return { capabilities: Object.fromEntries(entries) as PlanAiStatus['capabilities'] };
   }
 
+  /** SI-008: the preflight's refusal for one inline capability (`on` when a call would pass it). */
+  async reasonFor(actor: UserActor, capability: PlanAiInlineCapability): Promise<PlanAiStatusReason> {
+    return this.reason(actor, capability);
+  }
+
   /** The preflight's refusal mapped to a reason; `on` when a call would pass it. */
   private async reason(
     actor: UserActor,
-    capability: PlanAiCapability,
+    capability: PlanAiCapability | PlanAiInlineCapability,
   ): Promise<PlanAiStatusReason> {
     try {
       await this.gateway.preflight(actor, capability);
@@ -270,6 +283,8 @@ export class PlanAiService {
       const hookParams = {
         user_text: input.said ?? userText.split(PLANTED)[0]!,
         ...(ruleIds ? { rule_ids: ruleIds } : {}),
+        // SI-008: the finding ids a `spatial_explain` answer may cite.
+        ...(Array.isArray(params.finding_ids) ? { finding_ids: params.finding_ids } : {}),
         ...(input.inputsText !== undefined ? { inputs_text: input.inputsText } : {}),
       };
       const copy = OUTPUT_COPIES[capability];

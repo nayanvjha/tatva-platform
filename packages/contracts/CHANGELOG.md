@@ -2,6 +2,18 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## 0.132.0 (24 November 2026, SI-008 spatial_explain wired)
+
+- `ai.ts` (additive): `AiCapability` gains `spatial_explain` (migration 0070 adds the enum value);
+  `AiCapabilitiesSetting` gains the optional `spatial_explain` switch (seed 061 leaves it false).
+- `plan-ai.ts`: `PlanAiInlineCapability` gains `spatial_explain` (it runs through the inline gateway).
+- `spatial-index.ts` (additive): `SpatialExplanationOutput` and `SPATIAL_EXPLANATION_JSON_SCHEMA`
+  (the model's prose rewording per finding id); `SpatialExplainFallback` gains `consent_required`
+  and `limit_reached`.
+- `feature-flags.ts`: `spatial_ai` is built, backed by `ai.capabilities.spatial_explain`, requires
+  `ai` and `spatial_findings`, needs an AI key.
+- No change to any existing shape.
+
 ## 0.131.0 (23 November 2026, SI-003 server upload and capture record)
 
 - `files.ts` (additive): `FilePurpose` gains `plan_input` (a member's uploaded plan image; private,
