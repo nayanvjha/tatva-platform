@@ -17,8 +17,10 @@ import { groupPlans, planUnits, roomRows } from '@/lib/plan-view-model';
 import { PlanTooNewError, plansApi, rememberedPlan, rememberPlan } from '@/lib/plans';
 import { space } from '@/theme';
 import { ConversationSheet } from './ConversationSheet';
+import { featureOn, useFeatures } from '@/lib/features';
 import { PLAN_APP, STEP_WORDS } from './copy';
 import { PlanChecks } from './PlanChecks';
+import { SpatialPanel } from './SpatialPanel';
 import { PlanEstimate } from './PlanEstimate';
 import { PlanIso } from './PlanIso';
 import { PlanView2D } from './PlanView2D';
@@ -85,7 +87,7 @@ export function PlanListScreen() {
   );
 }
 
-type Tab = 'plan' | 'rooms' | 'iso' | 'checks' | 'estimate';
+type Tab = 'plan' | 'rooms' | 'iso' | 'checks' | 'estimate' | 'spatial';
 
 /** DS-041 items 5 to 13 and BF-151 section 7: the read-only viewer and the conversation sheet. */
 export function PlanViewerScreen({
@@ -164,6 +166,9 @@ function PlanViewer({
 }) {
   const plan = detail.scene;
   const units = planUnits(plan);
+  // SI (mobile): the Spatial tab shows only when the index feature is on (server gates the data too).
+  const features = useFeatures();
+  const spatialOn = featureOn(features, 'spatial_index');
   const [tab, setTab] = useState<Tab>('plan');
   const [sheet, setSheet] = useState(ask);
   const [selected, setSelected] = useState<string | null>(null);
@@ -200,6 +205,7 @@ function PlanViewer({
           { key: 'checks', label: PLAN_APP.tabs.checks },
           // EC-019 (EC-C-01): the plan's quantities, and ranges once rate data is approved.
           { key: 'estimate', label: PLAN_APP.tabs.estimate },
+          ...(spatialOn ? [{ key: 'spatial' as const, label: PLAN_APP.tabs.spatial }] : []),
         ]}
         value={tab}
         onChange={setTab}
@@ -232,6 +238,7 @@ function PlanViewer({
       {tab === 'iso' ? <PlanIso plan={plan} levelId={levelId} /> : null}
       {tab === 'checks' ? <PlanChecks plan={plan} findings={detail.findings} /> : null}
       {tab === 'estimate' ? <PlanEstimate plan={plan} /> : null}
+      {tab === 'spatial' ? <SpatialPanel planId={detail.id} /> : null}
       <ConversationSheet
         visible={sheet}
         onClose={() => setSheet(false)}

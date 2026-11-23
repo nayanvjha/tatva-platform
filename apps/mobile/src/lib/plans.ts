@@ -3,6 +3,7 @@ import {
   PlanDetail,
   PlanList,
   PlanRoomLinkList,
+  SpatialIndex,
   type PlanFinding,
   type PlanScene,
 } from '@tatva/contracts';
@@ -50,6 +51,10 @@ export const plansApi = {
   },
   roomLinks: (id: string) =>
     api.request(`/plans/${enc(id)}/room-links`, { schema: PlanRoomLinkList }),
+  // SI-002: the server-computed Spatial Intelligence index (with the project's city). 404 when the
+  // feature is off; the caller gates on `spatial_index` before fetching.
+  spatialIndex: (id: string) =>
+    api.request(`/plans/${enc(id)}/spatial-index`, { schema: SpatialIndex }),
 };
 
 /** The phone viewer's switch (`plan_app_viewer`, which requires `plan_generation`). Null until the
