@@ -159,6 +159,11 @@ export const AiProgress = z
     of: z.number().int().min(1).optional(),
     /** ARD 03A (D-ARD-05): J-30 picked the run up again after its worker stalled; counted once. */
     restarted: z.boolean().optional(),
+    /**
+     * ARD 03C (D-ARD-12): the run ended `failed`, `blocked_policy`, `unclear_photo` or `cancelled`
+     * with nothing stored, and its use was given back (or was never counted).
+     */
+    use_returned: z.boolean().optional(),
   })
   .strict();
 export type AiProgress = z.infer<typeof AiProgress>;

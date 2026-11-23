@@ -16,9 +16,10 @@ import { DB, STORAGE } from '../../infra/infra.module';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
 import { AiGatewayService } from './gateway.service';
+import { AI_REGISTRY } from './registry.token';
 
 /** The adapters the API may call synchronously (the intake check only). Fake only (D-MB8-01). */
-export const AI_REGISTRY = Symbol('AI_REGISTRY');
+export { AI_REGISTRY };
 
 /** The model's intake answer, read leniently: a real adapter returns the reduced schema below. */
 const IntakeVerdict = z.object({

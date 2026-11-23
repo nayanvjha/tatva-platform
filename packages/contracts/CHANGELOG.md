@@ -1428,3 +1428,26 @@ TATVA-DOCS/AI-ROOM-DESIGN-ENGINE prompt 03B (D-ARD-08, D-ARD-09, D-ARD-20, D-ARD
 - `AiProviderErrorKind` adds `bad_request`, `input_rejected`; `AiRunErrorCode` adds `PROVIDER_BAD_REQUEST`
   and `INPUT_REJECTED` with member copy `PROVIDER_BAD_REQUEST_TEXT` and `INPUT_REJECTED_TEXT`. Test hooks
   accept `fail: 'bad_request' | 'input_rejected'`.
+
+## 0.118.0 (23 November 2026, ARD 03C workspace API and contracts)
+
+TATVA-DOCS/AI-ROOM-DESIGN-ENGINE prompt 03C (D-ARD-01, D-ARD-02, D-ARD-11, D-ARD-12, D-ARD-14, D-ARD-19; no
+migration, no seed).
+
+- New `room-types.ts`: `WorkspaceRoomType` (14 values, Indian rooms first), `WORKSPACE_ROOM_TYPE_LABELS`,
+  `toRoomType()`, `fromRoomType()`, `WorkspaceRoomTypeItem`, `WorkspaceRoomTypeList`.
+- New `workspace.ts`: `PreservationMode`, `LightingChoice` (`time_of_day`, `fixtures`), `ColourMood`,
+  `FurnishingLevel`, `PlantsLevel`, `AccessoriesLevel`, `FloorMaterial`, `WallFinish`, `MaterialsChoice`,
+  `CameraChoice`, `ReferenceRole`, `ConceptDirection`, `GenerationSpec` v1 (`GENERATION_SPEC_VERSION`),
+  `WorkspaceSettings` (the draft; the describe box is `prompt`) and `resolveWorkspaceSettings()`,
+  `WorkspaceRunStage` and `workspaceRunStage()`, `WorkspaceRun`, `WorkspaceConcept`, `WorkspaceProjectSummary`,
+  `WorkspaceProjectList`, `WorkspaceProject` (with `uses`, `limits`, `seed_supported`),
+  `CreateWorkspaceProject` (exactly one source), `UpdateWorkspaceSettings`, `GenerateConceptsRequest`,
+  `WorkspaceStyleList`; placeholders for later prompts `WorkspaceReference`, `ReferenceAnalysis`,
+  `EditKind`, `EditScope`, `MaskSelection`, `EditRegionRequest`, `WorkspaceEdit`, `TurnIntent`,
+  `WorkspaceTurn`, `ApproximateSceneRequest`.
+- `AiProgress` gains optional `use_returned` (a failed run with nothing stored gave its use back).
+- Feature flags `ai_workspace` (built) and `ai_workspace_references`, `ai_workspace_edits`,
+  `ai_workspace_chat`, `ai_workspace_segmentation`, `ai_workspace_scene` (not built).
+- OpenAPI: `/workspace/projects`, `/workspace/projects/{id}`, `/workspace/projects/{id}/generations`,
+  `/workspace/projects/{id}/versions/{versionId}/keep`, `/workspace/styles`, `/workspace/room-types`.

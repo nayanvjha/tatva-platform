@@ -212,6 +212,15 @@ export class RoomRedesignService {
    */
   async save(actor: UserActor, runId: string, fileId: string): Promise<RoomRedesign> {
     await this.features.assertOn('ai_redesign');
+    await this.keep(actor, runId, fileId);
+    return this.get(actor, runId);
+  }
+
+  /**
+   * ARD 03C: the keep step itself (no flag check), shared by `save` and the workspace's
+   * `POST /workspace/projects/:id/versions/:versionId/keep`, which checks `ai_workspace` instead.
+   */
+  async keep(actor: UserActor, runId: string, fileId: string): Promise<void> {
     const row = await this.row(actor.userId, runId);
     const run = await this.runs.get(actor, runId);
     const output = run.outputs.find((o) => o.file_id === fileId);
@@ -238,7 +247,61 @@ export class RoomRedesignService {
         makeCurrent: true,
       });
     });
-    return this.get(actor, runId);
+  }
+
+  /**
+   * ARD 03C: a workspace generation. The same path as `create` (the gateway run, the
+   * `room_redesigns` row, the `original` version, no products), with the instruction already built
+   * by the workspace bridge (compiler version 1) and the run's nonce, seed and spec. The public
+   * `CreateRoomRedesign` contract is unchanged. The member's saved room is checked here as in
+   * `create`.
+   */
+  async startForWorkspace(
+    actor: UserActor,
+    input: {
+      projectId: string;
+      setId: string;
+      instruction: string;
+      choices: {
+        description: string;
+        style_id: string | null;
+        style_name: string | null;
+        budget: RedesignBudget | null;
+        keep: RedesignKeep[];
+      };
+      concepts: number;
+      specId: string;
+      nonce: string;
+      seed: number | null;
+      instructionHash: string;
+    },
+  ): Promise<{ redesign: RoomRedesign; replayed: boolean }> {
+    const set = await this.ownSet(actor.userId, input.setId);
+    const [project] = await this.db.sql<{ id: string; current_version: number }[]>`
+      SELECT id, current_version FROM design_projects
+       WHERE id = ${input.projectId} AND owner_user_id = ${actor.userId} AND deleted_at IS NULL`;
+    if (!project) throw new ApiError('NOT_FOUND');
+    return this.start(actor, {
+      choices: {
+        ...input.choices,
+        // The stored request is for display (500 characters); the full text is in the spec.
+        description: input.choices.description.slice(0, 500),
+        area: null,
+        variations: input.concepts,
+      },
+      inputFileIds: set.fileIds,
+      setId: set.id,
+      project: { id: project.id, version: Number(project.current_version), created: false },
+      parentRunId: null,
+      products: null,
+      prebuilt: {
+        instruction: input.instruction,
+        specId: input.specId,
+        nonce: input.nonce,
+        seed: input.seed,
+        instructionHash: input.instructionHash,
+      },
+    });
   }
 
   // -------------------------------------------------------------------------------------------
@@ -252,9 +315,17 @@ export class RoomRedesignService {
       project: { id: string; version: number; created: boolean };
       parentRunId: string | null;
       products: PreparedProducts | null;
+      /** ARD 03C: a workspace generation brings its instruction and run fields. */
+      prebuilt?: {
+        instruction: string;
+        specId: string;
+        nonce: string;
+        seed: number | null;
+        instructionHash: string;
+      };
     },
   ): Promise<{ redesign: RoomRedesign; replayed: boolean }> {
-    const { choices, project, products } = input;
+    const { choices, project, products, prebuilt } = input;
     const request = RoomRedesignRequest.parse(choices);
     const refs = products?.referenceFileIds ?? [];
     // Four images at most: the room's main view, the product photos, then other views (D-EC-1003).
@@ -268,12 +339,26 @@ export class RoomRedesignService {
         parentRunId: input.parentRunId ?? undefined,
         params: {
           concepts: choices.variations,
-          instruction: redesignInstruction({
-            ...choices,
-            products: products?.referenceCategories ?? [],
-          }),
+          instruction:
+            prebuilt?.instruction ??
+            redesignInstruction({
+              ...choices,
+              products: products?.referenceCategories ?? [],
+            }),
           project_id: project.id,
+          // J-30 passes `params.seed` to the adapter (dropped with a note where unsupported, 03B).
+          // The port takes 0 to 2^31 - 1; a longer workspace seed (up to 15 digits) is folded into
+          // that range the same way every time, and `ai_runs.seed` keeps the number as typed.
+          ...(prebuilt && prebuilt.seed !== null ? { seed: prebuilt.seed % 2_147_483_648 } : {}),
         },
+        ...(prebuilt
+          ? {
+              nonce: prebuilt.nonce,
+              seed: prebuilt.seed,
+              specId: prebuilt.specId,
+              instructionHash: prebuilt.instructionHash,
+            }
+          : {}),
       });
     } catch (err) {
       if (project.created) await this.dropProject(project.id);

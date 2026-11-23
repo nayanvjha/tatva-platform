@@ -271,3 +271,44 @@ describe('cover image (PATCH /professionals/me cover_file_id)', () => {
     expect(cleared).toMatchObject({ cover_file_id: null, cover_image_url: null });
   });
 });
+
+describe('ai_input upload gate (ARD 03C, debt 11)', () => {
+  const setting = (key: string, value: unknown) =>
+    h.db
+      .sql`INSERT INTO settings (key, value, description) VALUES (${key}, ${JSON.stringify(value)}::jsonb, 'test')
+             ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`;
+
+  it('allows a room photo with room_analysis off and room_redesign on; refuses with both off', async () => {
+    const ho = await member('Lata Menon', 'homeowner');
+    await setting('features.ai', { enabled: true });
+    const photo = {
+      purpose: 'ai_input',
+      mime: 'image/jpeg',
+      size_bytes: 1024,
+      sha256: 'b'.repeat(64),
+    };
+    await setting('ai.capabilities', {
+      room_analysis: false,
+      design_brief: false,
+      room_redesign: true,
+      moodboard: false,
+    });
+    await createFile(ho.token, photo).expect(201);
+    await setting('ai.capabilities', {
+      room_analysis: false,
+      design_brief: false,
+      room_redesign: false,
+      moodboard: false,
+    });
+    expect(errorCode((await createFile(ho.token, photo).expect(403)).body)).toBe(
+      'FILE_PURPOSE_NOT_ALLOWED',
+    );
+    await setting('ai.capabilities', {
+      room_analysis: true,
+      design_brief: false,
+      room_redesign: false,
+      moodboard: false,
+    });
+    await createFile(ho.token, photo).expect(201);
+  });
+});

@@ -84,10 +84,9 @@ export async function runAiReaper(
       continue;
     }
     const outcome = await sql.begin(async (tx) => {
-      const [ended] = await tx<
-        { started_at: Date | null; returned: string | null }[]
-      >`
+      const [ended] = await tx<{ started_at: Date | null; returned: string | null }[]>`
         UPDATE ai_runs SET status = 'failed', error_code = 'STALE_RUN', finished_at = now(),
+               reserved_paise = 0,
                progress = ${JSON.stringify({ stage: 'storing' })}::jsonb
          WHERE id = ${run.id} AND status IN ('queued', 'running', 'partial')
         RETURNING started_at, output->>'usage_returned' AS returned`;

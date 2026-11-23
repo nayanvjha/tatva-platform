@@ -1,0 +1,16 @@
+import { Module } from '@nestjs/common';
+import { AiModule } from '../ai/ai.module';
+import { TaxonomyModule } from '../taxonomy/taxonomy.module';
+import { WorkspaceController } from './workspace.controller';
+import { WorkspaceService } from './workspace.service';
+
+/**
+ * ARD 03C: the AI Redesign workspace API (D-ARD-01, D-ARD-02). Reuses the redesign, versions and
+ * saved-room services and the gateway from `AiModule`; it calls no provider itself.
+ */
+@Module({
+  imports: [AiModule, TaxonomyModule],
+  controllers: [WorkspaceController],
+  providers: [WorkspaceService],
+})
+export class WorkspaceModule {}

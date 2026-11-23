@@ -27,6 +27,7 @@ import { registerCatalogue } from './catalogue';
 import { registerPlanEstimate } from './plan-estimate';
 import { registerProTools } from './pro-tools';
 import { registerProjectRecord } from './project-record';
+import { registerWorkspace } from './workspace';
 
 /**
  * The OpenAPI 3.1 document is generated from the same zod schemas the API validates with
@@ -191,6 +192,7 @@ export function buildOpenApiDocument(version = '0.1.0') {
   registerPlanEstimate(registry, { error, requestIdHeader });
   registerProTools(registry, { error, requestIdHeader });
   registerProjectRecord(registry, { error, requestIdHeader });
+  registerWorkspace(registry, { error, requestIdHeader });
 
   return new OpenApiGeneratorV31(registry.definitions).generateDocument({
     openapi: '3.1.0',

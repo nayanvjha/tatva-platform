@@ -1,4 +1,5 @@
 import {
+  AI_ACTIVE_STATUSES,
   AI_TERMINAL_STATUSES,
   AiProviderError,
   type AiCapability,
@@ -243,6 +244,17 @@ function toResolved(r: FileRow): ResolvedImage {
  *   gateway saw. No URL is ever logged.
  * - One `ai_run_events` row per step (inputs, each provider call, each store) with latency and outcome.
  */
+/**
+ * ARD 03C (D-ARD-12): statuses that give the use back when nothing was stored. A time-out ends
+ * `failed` with `TIMED_OUT`, so it is covered.
+ */
+export const USE_RETURN_STATUSES: ReadonlySet<string> = new Set([
+  'failed',
+  'blocked_policy',
+  'unclear_photo',
+  'cancelled',
+]);
+
 export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome> {
   const { sql } = deps;
   const sleep = deps.sleep ?? defaultSleep;
@@ -273,21 +285,70 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
     imagesOut?: number;
     cost?: number;
   }) => {
-    await sql`
-      UPDATE ai_runs SET status = ${fields.status}::ai_run_status,
-             error_code = ${fields.error_code ?? null},
-             output = ${fields.output === undefined ? null : JSON.stringify(fields.output)}::jsonb,
-             provider = coalesce(${fields.provider ?? null}, provider),
-             model_id = coalesce(${fields.model ?? null}, model_id),
-             region = coalesce(${fields.region ?? null}, region),
-             tokens_in = tokens_in + ${fields.tokensIn ?? 0},
-             tokens_out = tokens_out + ${fields.tokensOut ?? 0},
-             images_out = images_out + ${fields.imagesOut ?? 0},
-             cost_paise = cost_paise + ${fields.cost ?? 0},
-             latency_ms = ${Date.now() - started},
-             progress = ${JSON.stringify(firstStart ? { stage: 'storing' } : { stage: 'storing', restarted: true })}::jsonb,
-             finished_at = now()
-       WHERE id = ${runId}`;
+    // ARD 03C (D-ARD-12, debt 5): one transaction ends the run, releases its envelope reservation
+    // and, when it ended failed, blocked, unclear or cancelled with nothing stored, gives its use
+    // back. The use is returned only on the move from an active status (J-42 may have ended it
+    // first) and only once (`output.usage_returned`, the 03A marker); `progress.use_returned` tells
+    // the member "Nothing was used up".
+    let useReturned = false;
+    const returnPeriodDays = USE_RETURN_STATUSES.has(fields.status)
+      ? ((await aiSettings.limits(sql))?.[cap]?.period_days ?? 30)
+      : 30;
+    await sql.begin(async (tx) => {
+      const [prev] = await tx<
+        {
+          status: string;
+          started_at: Date | string | null;
+          returned: string | null;
+          stored: number;
+        }[]
+      >`
+        SELECT status::text AS status, started_at, output->>'usage_returned' AS returned,
+               (SELECT count(*)::int FROM ai_run_outputs o WHERE o.run_id = ai_runs.id) AS stored
+          FROM ai_runs WHERE id = ${runId} FOR UPDATE`;
+      const wasActive = !!prev && (AI_ACTIVE_STATUSES as readonly string[]).includes(prev.status);
+      const nothingMade = USE_RETURN_STATUSES.has(fields.status) && Number(prev?.stored ?? 0) === 0;
+      const alreadyReturned = prev?.returned != null;
+      const giveBack = wasActive && nothingMade && !alreadyReturned && !!prev?.started_at;
+      if (giveBack) {
+        await tx`
+          UPDATE ai_usage SET count = greatest(count - 1, 0)
+           WHERE user_id = ${run.user_id} AND capability = ${cap}::ai_capability
+             AND period_start = ${usagePeriodStart(new Date(prev.started_at!), returnPeriodDays)}::date`;
+      }
+      // A run that never started was never counted: nothing was used up either.
+      useReturned = (wasActive || alreadyReturned) && nothingMade;
+      const baseOutput =
+        fields.output === undefined ? null : (fields.output as Record<string, unknown> | null);
+      const markedOutput =
+        giveBack || alreadyReturned
+          ? {
+              ...(baseOutput && typeof baseOutput === 'object' ? baseOutput : {}),
+              usage_returned: true,
+            }
+          : baseOutput;
+      const progressValue = {
+        stage: 'storing',
+        ...(firstStart ? {} : { restarted: true }),
+        ...(useReturned ? { use_returned: true } : {}),
+      };
+      await tx`
+        UPDATE ai_runs SET status = ${fields.status}::ai_run_status,
+               error_code = ${fields.error_code ?? null},
+               output = ${markedOutput === null ? null : JSON.stringify(markedOutput)}::jsonb,
+               provider = coalesce(${fields.provider ?? null}, provider),
+               model_id = coalesce(${fields.model ?? null}, model_id),
+               region = coalesce(${fields.region ?? null}, region),
+               tokens_in = tokens_in + ${fields.tokensIn ?? 0},
+               tokens_out = tokens_out + ${fields.tokensOut ?? 0},
+               images_out = images_out + ${fields.imagesOut ?? 0},
+               cost_paise = cost_paise + ${fields.cost ?? 0},
+               reserved_paise = 0,
+               latency_ms = ${Date.now() - started},
+               progress = ${JSON.stringify(progressValue)}::jsonb,
+               finished_at = now()
+         WHERE id = ${runId}`;
+    });
     deps.log.info(
       redactForLog({
         run_id: runId,
@@ -298,6 +359,7 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
         cost_paise: fields.cost,
         latency_ms: Date.now() - started,
         error_code: fields.error_code ?? undefined,
+        use_returned: useReturned || undefined,
       }),
       'ai run finished',
     );
