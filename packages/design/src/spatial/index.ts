@@ -3,3 +3,4 @@
  * estimate and the Vastu reading into the surfaced, explainable, read-only `SpatialIndex`.
  */
 export * from './index-score';
+export * from './findings';

@@ -193,3 +193,53 @@ export const SPATIAL_BAND_LABELS: Readonly<Record<SpatialBand, string>> = {
   strong: 'Strong',
   exceptional: 'Exceptional',
 };
+
+/**
+ * SI-004 (contracts 0.118.0, additive): a finding drawn on the plan, selected from the index. Each
+ * finding names where it is, how serious it is, one plain statement, the pillar it comes from, and
+ * whether it is structural (needs professional review). Colour is never the only signal (D-SI-08):
+ * a word and an icon carry it too.
+ */
+export const SpatialSeverity = z.enum(['critical', 'improvement', 'resolved', 'environmental']);
+export type SpatialSeverity = z.infer<typeof SpatialSeverity>;
+
+/** D-SI-08 colours (proposed): red critical, amber improvement, green well-resolved, blue
+ * environmental/lighting. */
+export const SpatialFindingColour = z.enum(['red', 'amber', 'green', 'blue']);
+export type SpatialFindingColour = z.infer<typeof SpatialFindingColour>;
+
+export const SpatialFindingScope = z.enum(['plan', 'room', 'floor']);
+export type SpatialFindingScope = z.infer<typeof SpatialFindingScope>;
+
+export const SpatialFinding = z
+  .object({
+    id: z.string().min(1).max(60),
+    pillar: SpatialPillarKey,
+    severity: SpatialSeverity,
+    colour: SpatialFindingColour,
+    /** A short label and an icon name, so colour is not the only signal (accessibility). */
+    icon: z.string().min(1).max(40),
+    scope: SpatialFindingScope,
+    roomId: z.string().nullable(),
+    roomName: z.string().nullable(),
+    levelId: z.string().nullable(),
+    /** One plain statement a homeowner reads. */
+    statement: z.string().min(1).max(200),
+    /** The method and confidence behind it (reused from the pillar). */
+    method: SpatialMethod,
+    confidence: SpatialConfidence,
+    /** The inputs/reason, for the "why" panel. */
+    reason: z.string().min(1).max(240),
+    needsProfessionalReview: z.boolean(),
+    /** Ranking weight (higher is worse): gap-from-ideal times the pillar weight. */
+    priority: z.number().min(0),
+  })
+  .strict();
+export type SpatialFinding = z.infer<typeof SpatialFinding>;
+
+export const SPATIAL_SEVERITY_COLOUR: Readonly<Record<SpatialSeverity, SpatialFindingColour>> = {
+  critical: 'red',
+  improvement: 'amber',
+  resolved: 'green',
+  environmental: 'blue',
+};

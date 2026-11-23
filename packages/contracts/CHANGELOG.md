@@ -2,6 +2,14 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## 0.118.0 (23 November 2026, SI-004 findings)
+
+- `spatial-index.ts` (additive): `SpatialFinding`, `SpatialSeverity`, `SpatialFindingColour`,
+  `SpatialFindingScope`, `SPATIAL_SEVERITY_COLOUR`. The finding selector (`selectFindings`) is in
+  `@tatva/design`.
+- `feature-flags.ts`: `spatial_findings` flag (not built, off; overlay UI not built yet).
+- No change to any existing shape.
+
 ## 0.117.0 (23 November 2026, SI-003 plan capture)
 
 - `feature-flags.ts`: `spatial_capture` flag added (not built, off everywhere). The SI-003 engine

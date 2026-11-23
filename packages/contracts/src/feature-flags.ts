@@ -66,6 +66,8 @@ export const FeatureFlagId = z.enum([
   'spatial_index',
   // SI-003 (0.117.0): plan upload and the confirm-geometry step (engine core only so far).
   'spatial_capture',
+  // SI-004 (0.118.0): findings drawn on the plan (selector engine done; overlay UI not built).
+  'spatial_findings',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -531,6 +533,15 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     built: false,
     backing: [],
     note: 'SI-003: upload a plan photo or PDF and confirm scale, boundaries, north, entrance and room types before scoring. Engine core (scale maths and the confirm gate) is in @tatva/design; the upload and confirm UI are not built yet, so the flag is off everywhere.',
+  },
+  {
+    id: 'spatial_findings',
+    title: 'Findings on the plan',
+    area: 'House plans',
+    brief: false,
+    built: false,
+    backing: [],
+    note: 'SI-004: the index findings drawn on the plan with colour, icon and reasoning. The finding selector is in @tatva/design (selectFindings); the overlay UI is not built yet, so the flag is off everywhere.',
   },
 ];
 
