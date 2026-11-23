@@ -138,4 +138,48 @@ describe('api client', () => {
     ).rejects.toBeInstanceOf(NetworkError);
     expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
+
+  // ARD 04B: the caller's own abort, linked to the client's timeout controller.
+  it('stops the fetch when the outer signal aborts, as a NetworkError marked aborted (no retry)', async () => {
+    let seen: AbortSignal | undefined;
+    const fetchImpl = jest.fn((_url: string, init: RequestInit) => {
+      seen = init.signal ?? undefined;
+      return new Promise<Response>((_resolve, reject) => {
+        init.signal?.addEventListener('abort', () => reject(new Error('aborted')));
+      });
+    });
+    const outer = new AbortController();
+    const pending = client(fetchImpl as unknown as jest.Mock).request('/app/status', {
+      schema: AppStatus,
+      signal: outer.signal,
+    });
+    // Abort while the fetch is in flight (after the token read).
+    while (fetchImpl.mock.calls.length === 0) await Promise.resolve();
+    outer.abort();
+    const err = await pending.catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(NetworkError);
+    expect((err as NetworkError).aborted).toBe(true);
+    expect((err as NetworkError).timedOut).toBe(false);
+    expect(seen?.aborted).toBe(true);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not call fetch at all when the signal is already aborted', async () => {
+    const fetchImpl = jest.fn();
+    const outer = new AbortController();
+    outer.abort();
+    const err = await client(fetchImpl)
+      .request('/app/status', { schema: AppStatus, signal: outer.signal })
+      .catch((e: unknown) => e);
+    expect((err as NetworkError).aborted).toBe(true);
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it('keeps the old behaviour for callers without a signal (aborted stays false)', async () => {
+    const fetchImpl = jest.fn().mockRejectedValue(new TypeError('Network request failed'));
+    const err = await client(fetchImpl)
+      .request('/x', { method: 'POST', body: {}, schema: AppStatus })
+      .catch((e: unknown) => e);
+    expect((err as NetworkError).aborted).toBe(false);
+  });
 });

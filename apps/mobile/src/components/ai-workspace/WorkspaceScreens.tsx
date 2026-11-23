@@ -1,0 +1,1011 @@
+/*
+ * 02-SCREEN-SPECS.md sections 1 "Workspace home" and 2 "Workspace (project)" on the phone, with
+ * every state of 03-FLOWS-AND-STATES.md that applies to the app driven by a real API answer: the
+ * project payload, its runs and stages, the features, the AI status and the refusals of the
+ * generate route. Nothing is shown as a result that the server did not send ("Not set up yet" when
+ * there is no image key). Mirrors the web pages (04A `WorkspacePages.tsx`) with native pieces.
+ */
+
+import {
+  type AiCapabilityStatus,
+  type AiStatus,
+  type RedesignVersion,
+  type WorkspaceProject,
+  type WorkspaceProjectSummary,
+  type WorkspaceSettings,
+  type WorkspaceUses,
+} from '@tatva/contracts';
+import { uuidV4 } from '@tatva/core';
+import * as Haptics from 'expo-haptics';
+import { router } from 'expo-router';
+import { MoreHorizontal } from 'lucide-react-native';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { FlatList, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AIConsentSheet } from '@/components/ai/AIConsentSheet';
+import { PrivateImage } from '@/components/ai/PrivateImage';
+import { RedesignExportSheet } from '@/components/ai/RedesignExportSheet';
+import { RedesignShareSheet } from '@/components/ai/RedesignShareSheet';
+import { useAiConsent } from '@/components/ai/useAiConsent';
+import { NotSetUp } from '@/components/NotSetUp';
+import { BottomSheet, Dialog, useToast } from '@/components/Overlays';
+import { Skeleton } from '@/components/States';
+import { useAiStatus } from '@/lib/ai';
+import { useIsOffline } from '@/lib/connection';
+import { featureState, useFeatures, type Features } from '@/lib/features';
+import {
+  isUuid,
+  useWorkspaceData,
+  useWorkspaceProject,
+  useWorkspaceProjects,
+  workspaceApi,
+  type Selection,
+} from '@/lib/workspace';
+import { radius, size, space, typography } from '@/theme';
+import { workspaceColor as c } from '@/theme/workspace';
+import { ConceptStrip } from './ConceptStrip';
+import { DesignCanvas, type CanvasImage } from './DesignCanvas';
+import { GenerateBar } from './GenerateBar';
+import { IntakeStatus, PhotoIntake, SampleRooms, usePhotoIntake } from './PhotoIntake';
+import { WORKSPACE_SAMPLES } from './samples';
+import { SettingsPanel } from './SettingsPanel';
+import { StageIndicator } from './StageIndicator';
+import { VersionList } from './VersionList';
+import { WorkspaceShell, WorkspaceTopBar } from './WorkspaceShell';
+import { t } from './workspace-copy';
+import {
+  activeRunOf,
+  conceptCap,
+  generateRequest,
+  generateState,
+  isActiveRun,
+  madeConcepts,
+  newestRunOf,
+  refusalOf,
+  runErrorLine,
+  runView,
+  shortDate,
+  versionName,
+  type Refusal,
+} from './workspace-model';
+import { WsButton, WsNote, WsText } from './ws-kit';
+
+export const workspaceHref = (id: string) =>
+  ({ pathname: '/ai/workspace/[projectId]', params: { projectId: id } }) as const;
+
+function leave() {
+  if (router.canGoBack()) router.back();
+  else router.replace('/ai');
+}
+
+export const needsConsent = (s: AiStatus | null) =>
+  s !== null && (s.consent.required || !s.consent.given_at);
+
+/** `GET /ai/status` uses for room redesign, in the payload's shape (omitted fields stay omitted). */
+function usesFromStatus(s: AiCapabilityStatus | null | undefined): WorkspaceUses | null {
+  if (!s || s.remaining === undefined || s.remaining === null) return null;
+  return { remaining: s.remaining, ...(s.reset_at ? { reset_at: s.reset_at } : {}) };
+}
+
+const notSetUpFlag = (f: Features) =>
+  featureState(f, 'ai_workspace') === 'not_set_up' ||
+  featureState(f, 'ai_redesign') === 'not_set_up';
+
+/**
+ * AI consent for a workspace screen: `withConsent(run)` runs at once when consent is given, else
+ * opens the consent sheet and runs after "Agree and continue" (and only then).
+ */
+function useWorkspaceAi() {
+  const { status, reload } = useAiStatus();
+  const pending = useRef<(() => void) | null>(null);
+  const consent = useAiConsent({
+    status,
+    role: 'homeowner',
+    onChanged: () => {
+      reload();
+      const run = pending.current;
+      pending.current = null;
+      run?.();
+    },
+    onSettled: () => {
+      pending.current = null;
+    },
+  });
+  const withConsent = useCallback(
+    (run: () => void) => {
+      if (status === null || needsConsent(status)) {
+        pending.current = run;
+        consent.openFirstUse();
+        return;
+      }
+      run();
+    },
+    [status, consent],
+  );
+  return { status, reload, withConsent, sheet: consent.sheet };
+}
+
+function WsScreen({ children, testID }: { children: ReactNode; testID?: string }) {
+  const insets = useSafeAreaInsets();
+  return (
+    <View
+      style={[st.screen, { paddingTop: insets.top, paddingBottom: insets.bottom }]}
+      testID={testID}
+    >
+      {children}
+    </View>
+  );
+}
+
+// ---- home -------------------------------------------------------------------------------------
+
+/** Screen 1: the member's designs, "New design" and the sample rooms. */
+export function WorkspaceHome() {
+  const offline = useIsOffline();
+  const toast = useToast();
+  const list = useWorkspaceProjects();
+  const [menu, setMenu] = useState<WorkspaceProjectSummary | null>(null);
+  const [renaming, setRenaming] = useState<WorkspaceProjectSummary | null>(null);
+  const [name, setName] = useState('');
+  const [deleting, setDeleting] = useState<WorkspaceProjectSummary | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  const readOnly = offline || list.cachedAt !== null;
+
+  const header = (
+    <View style={st.homeHead}>
+      <WsText variant="display" header>
+        {t('ws.home.title')}
+      </WsText>
+      <WsText variant="body" tone="secondary">
+        {t('ws.home.subtitle')}
+      </WsText>
+      {offline ? <WsNote title={t('ws.state.offline')} /> : null}
+      {note ? <WsNote tone="danger" title={note} /> : null}
+      <SampleRooms
+        disabled={readOnly}
+        onPick={(s) => router.push({ pathname: '/ai/workspace', params: { sample: s.file } })}
+      />
+      <WsText variant="eyebrow" tone="secondary" header>
+        {t('ws.home.recent')}
+      </WsText>
+      {list.status === 'loading' ? <Skeleton lines={3} /> : null}
+      {list.status === 'failed' ? (
+        <WsNote
+          tone="danger"
+          title={t('ws.home.load_error')}
+          action={
+            <WsButton
+              label={t('ws.state.refresh_resume')}
+              variant="secondary"
+              small
+              onPress={() => void list.reload()}
+            />
+          }
+        />
+      ) : null}
+      {list.status === 'ready' && list.items.length === 0 ? (
+        <View style={st.emptyHome} testID="ws-home-empty">
+          <WsText variant="title2">{t('ws.home.empty_title')}</WsText>
+          <WsText variant="body" tone="secondary">
+            {t('ws.home.empty_body')}
+          </WsText>
+        </View>
+      ) : null}
+    </View>
+  );
+
+  return (
+    <WsScreen testID="ws-home">
+      <WorkspaceTopBar
+        title={<WsText variant="title3">{t('ws.home.title')}</WsText>}
+        onBack={leave}
+      />
+      <FlatList
+        data={list.status === 'ready' ? list.items : []}
+        keyExtractor={(p) => p.id}
+        ListHeaderComponent={header}
+        contentContainerStyle={st.homeList}
+        renderItem={({ item }) => (
+          <View style={st.projectRow}>
+            <Pressable
+              testID={`ws-project-${item.id}`}
+              accessibilityRole="button"
+              accessibilityLabel={[
+                item.title,
+                t('ws.home.edited', { date: shortDate(item.updated_at) }),
+                item.active_run ? t('ws.home.running') : null,
+              ]
+                .filter(Boolean)
+                .join(', ')}
+              onPress={() => router.push(workspaceHref(item.id))}
+              style={st.projectMain}
+            >
+              {item.thumbnail_file_id ? (
+                <PrivateImage
+                  fileId={item.thumbnail_file_id}
+                  variant="thumb"
+                  style={st.thumb}
+                  label={t('ws.home.thumb_alt', { name: item.title })}
+                />
+              ) : (
+                <View style={st.thumb} />
+              )}
+              <View style={st.projectText}>
+                <WsText variant="label" numberOfLines={1}>
+                  {item.title}
+                </WsText>
+                <WsText variant="caption" tone="secondary">
+                  {t('ws.home.edited', { date: shortDate(item.updated_at) })}
+                </WsText>
+                {item.active_run ? (
+                  <WsText variant="caption" tone="secondary">
+                    {t('ws.home.running')}
+                  </WsText>
+                ) : null}
+              </View>
+            </Pressable>
+            {readOnly ? null : (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`${t('ws.home.rename')}, ${t('ws.home.delete')}: ${item.title}`}
+                onPress={() => setMenu(item)}
+                style={st.more}
+              >
+                <MoreHorizontal size={size.iconMd} color={c.textSecondary} />
+              </Pressable>
+            )}
+          </View>
+        )}
+        ListFooterComponent={
+          list.next ? (
+            <WsButton
+              label={t('ws.home.more')}
+              variant="tertiary"
+              busy={list.more}
+              onPress={() => void list.loadMore()}
+            />
+          ) : null
+        }
+      />
+      <View style={st.homeFooter}>
+        <WsButton
+          testID="ws-new"
+          label={t('ws.home.new')}
+          disabled={readOnly}
+          hint={readOnly ? t('ws.gen.disabled_offline') : undefined}
+          onPress={() => router.push({ pathname: '/ai/workspace', params: { new: '1' } })}
+        />
+        {readOnly ? (
+          <WsText variant="caption" tone="secondary">
+            {t('ws.gen.disabled_offline')}
+          </WsText>
+        ) : null}
+      </View>
+
+      <BottomSheet visible={menu !== null} onClose={() => setMenu(null)} title={menu?.title ?? ''}>
+        <WsButton
+          label={t('ws.home.rename')}
+          variant="secondary"
+          onPress={() => {
+            setName(menu?.title ?? '');
+            setRenaming(menu);
+            setMenu(null);
+          }}
+        />
+        {menu && !menu.active_run ? (
+          <WsButton
+            label={t('ws.home.delete')}
+            variant="tertiary"
+            onPress={() => {
+              setDeleting(menu);
+              setMenu(null);
+            }}
+          />
+        ) : null}
+      </BottomSheet>
+      <Dialog
+        visible={renaming !== null}
+        title={t('ws.home.rename')}
+        confirmLabel={t('ws.home.rename')}
+        submitting={busy}
+        onCancel={() => setRenaming(null)}
+        onConfirm={() => {
+          const next = name.trim();
+          if (!renaming || !next || next.length > 80 || /[<>]/.test(next)) return setRenaming(null);
+          setBusy(true);
+          void list.rename(renaming.id, next).then((r) => {
+            setBusy(false);
+            setRenaming(null);
+            setNote(r.ok ? null : refusalOf(r).text);
+          });
+        }}
+      >
+        <TextInput
+          accessibilityLabel={t('ws.shell.title_label')}
+          value={name}
+          maxLength={80}
+          onChangeText={setName}
+          style={st.field}
+        />
+      </Dialog>
+      <Dialog
+        visible={deleting !== null}
+        title={t('ws.home.delete_title')}
+        body={t('ws.home.delete_body')}
+        confirmLabel={t('ws.home.delete_yes')}
+        cancelLabel={t('ws.home.delete_no')}
+        destructive
+        submitting={busy}
+        onCancel={() => setDeleting(null)}
+        onConfirm={() => {
+          if (!deleting) return;
+          setBusy(true);
+          void list.remove(deleting.id).then((r) => {
+            setBusy(false);
+            setDeleting(null);
+            if (r.ok) toast(t('ws.home.deleted'));
+            else setNote(refusalOf(r).text);
+          });
+        }}
+      />
+    </WsScreen>
+  );
+}
+
+// ---- a new design, before the project exists ---------------------------------------------------
+
+/** "New design" or a sample: the empty canvas, the settings held here until the project exists. */
+export function WorkspaceStart({ sample }: { sample: string | null }) {
+  const offline = useIsOffline();
+  const features = useFeatures();
+  const ai = useWorkspaceAi();
+  const { roomTypes, styleLoad } = useWorkspaceData();
+  const [draft, setDraft] = useState<WorkspaceSettings>({});
+  const draftRef = useRef(draft);
+  useEffect(() => {
+    draftRef.current = draft;
+  }, [draft]);
+
+  const intake = usePhotoIntake(async (setId) => {
+    const created = await workspaceApi.create({ source_photo_set_id: setId });
+    if (!created.ok) return refusalOf(created).text;
+    const settings = draftRef.current;
+    if (Object.keys(settings).length > 0) await workspaceApi.patch(created.data.id, { settings });
+    router.replace(workspaceHref(created.data.id));
+  });
+
+  // A sample chosen on home goes in at once (consent first).
+  const started = useRef(false);
+  useEffect(() => {
+    if (started.current || !sample || ai.status === null) return;
+    const s = WORKSPACE_SAMPLES.find((x) => x.file === sample);
+    if (!s) return;
+    started.current = true;
+    ai.withConsent(() => void intake.sample(s));
+  }, [sample, ai, intake]);
+
+  const cap = conceptCap(null, features);
+  const busy = ['uploading', 'checking', 'saving', 'queued'].includes(intake.state.k);
+  const gen = {
+    ...generateState({
+      guest: false,
+      hasPhoto: false,
+      online: !offline,
+      running: false,
+      sending: false,
+      notSetUp: notSetUpFlag(features),
+      paused: !!ai.status && (ai.status.paused || !ai.status.enabled),
+      runElsewhere: false,
+      limit: null,
+      consentNeeded: needsConsent(ai.status),
+      lastFailed: false,
+      uses: usesFromStatus(ai.status?.capabilities.room_redesign),
+    }),
+    ...(busy
+      ? {
+          line:
+            intake.state.k === 'uploading' ? t('ws.photo.uploading_plain') : t('ws.photo.checking'),
+        }
+      : {}),
+  };
+  return (
+    <>
+      <WorkspaceShell
+        topBar={
+          <WorkspaceTopBar
+            title={<WsText variant="title3">{t('ws.home.untitled')}</WsText>}
+            onBack={leave}
+          />
+        }
+        canvas={
+          <DesignCanvas
+            image={null}
+            beforeFileId={null}
+            compare={false}
+            empty={<PhotoIntake intake={intake} disabled={offline} withConsent={ai.withConsent} />}
+          />
+        }
+        notes={
+          <>
+            {offline ? <WsNote title={t('ws.state.offline')} /> : null}
+            {notSetUpFlag(features) ? <NotSetUp need="ai_key" /> : null}
+          </>
+        }
+        settings={({ openFull }) => (
+          <SettingsPanel
+            draft={draft}
+            onChange={setDraft}
+            roomTypes={roomTypes}
+            styleLoad={styleLoad}
+            cap={cap}
+            promptMax={1000}
+            seedShown={false}
+            disabled={offline}
+            onPromptFocus={openFull}
+            photo={
+              busy ? (
+                <IntakeStatus intake={intake} />
+              ) : (
+                <WsText variant="small" tone="secondary">
+                  {t('ws.gen.need_photo')}
+                </WsText>
+              )
+            }
+          />
+        )}
+        generate={<GenerateBar state={gen} onPress={() => undefined} />}
+      />
+      <AIConsentSheet {...ai.sheet} />
+    </>
+  );
+}
+
+// ---- one project -------------------------------------------------------------------------------
+
+export function WorkspaceNotFound() {
+  return (
+    <WsScreen testID="ws-not-found">
+      <WorkspaceTopBar title={null} onBack={() => router.replace('/ai/workspace')} />
+      <View style={st.missing}>
+        <WsText variant="title2" header>
+          {t('ws.shell.not_found_title')}
+        </WsText>
+        <WsText variant="body" tone="secondary">
+          {t('ws.shell.not_found_body')}
+        </WsText>
+        <WsButton
+          label={t('ws.shell.back')}
+          variant="secondary"
+          onPress={() => router.replace('/ai/workspace')}
+        />
+      </View>
+    </WsScreen>
+  );
+}
+
+/** Screen 2 for one project id (a non-uuid id is the not-found state without a request). */
+export function WorkspaceProjectRoute({ projectId }: { projectId: string | undefined }) {
+  if (!isUuid(projectId)) return <WorkspaceNotFound />;
+  return <WorkspaceProjectScreen key={projectId} projectId={projectId} />;
+}
+
+export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
+  const offline = useIsOffline();
+  const features = useFeatures();
+  const ai = useWorkspaceAi();
+  const ws = useWorkspaceProject(projectId);
+  const { roomTypes, styleLoad } = useWorkspaceData();
+  const [refusal, setRefusal] = useState<Refusal | null>(null);
+  const [sending, setSending] = useState(false);
+  const [compare, setCompare] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  const [sharing, setSharing] = useState<RedesignVersion | null>(null);
+  const [exporting, setExporting] = useState<string | null>(null);
+  const [title, setTitle] = useState<string | null>(null);
+  const [titleSaved, setTitleSaved] = useState(false);
+  const [watched, setWatched] = useState<string[]>([]);
+  const [openedRunning, setOpenedRunning] = useState<string | null | undefined>(undefined);
+
+  const p = ws.project;
+  const active = p ? activeRunOf(p) : null;
+  const newest = p ? newestRunOf(p) : null;
+  if (active && !watched.includes(active.run_id)) setWatched([...watched, active.run_id]);
+  if (p && openedRunning === undefined) setOpenedRunning(active?.run_id ?? null);
+  if (p && title === null) setTitle(p.title);
+
+  if (ws.status === 'loading')
+    return (
+      <WsScreen testID="ws-loading">
+        <WorkspaceTopBar
+          title={<WsText variant="title3">{t('ws.home.untitled')}</WsText>}
+          onBack={leave}
+        />
+        <View style={st.missing}>
+          <Skeleton lines={4} />
+        </View>
+      </WsScreen>
+    );
+  if (ws.status === 'not_found') return <WorkspaceNotFound />;
+  if (ws.status === 'failed' && !p)
+    return (
+      <WsScreen testID="ws-load-failed">
+        <WorkspaceTopBar title={null} onBack={leave} />
+        <View style={st.missing}>
+          <WsNote
+            tone="danger"
+            title={t('ws.err.network')}
+            action={
+              <WsButton
+                label={t('ws.state.refresh_resume')}
+                variant="secondary"
+                small
+                onPress={ws.reload}
+              />
+            }
+          />
+        </View>
+      </WsScreen>
+    );
+  if (!p) return null;
+
+  const readOnly = offline || ws.cachedAt !== null;
+  const cap = conceptCap(p, features);
+  const notSetUp = notSetUpFlag(features) || refusal?.kind === 'not_set_up';
+  const paused =
+    (!!ai.status && (ai.status.paused || !ai.status.enabled)) || refusal?.kind === 'paused';
+  const limitRefusal = refusal?.kind === 'limit' ? { resetAt: refusal.resetAt } : null;
+  const lastFailed = !!newest && !isActiveRun(newest) && runView(newest) === 'failure';
+  const gen = generateState({
+    guest: false,
+    hasPhoto: p.source_file_id !== null,
+    online: !readOnly,
+    running: active !== null,
+    sending,
+    notSetUp,
+    paused,
+    runElsewhere: refusal?.kind === 'run_in_progress',
+    limit: limitRefusal,
+    consentNeeded: needsConsent(ai.status) || refusal?.kind === 'consent',
+    lastFailed,
+    uses: p.uses,
+  });
+
+  async function doGenerate(regenerate: boolean) {
+    if (!p || sending) return;
+    setSending(true);
+    setRefusal(null);
+    const body = generateRequest(ws.draft, { cap, seedSupported: p.seed_supported, regenerate });
+    const r = await ws.generate(body, uuidV4());
+    setSending(false);
+    if (r.ok) {
+      setCompare(false);
+      return;
+    }
+    if (r.aborted) return;
+    const why = refusalOf(r);
+    setRefusal(why);
+    if (why.kind === 'consent') ai.reload();
+  }
+
+  const press = () => {
+    if (gen.action === 'consent') {
+      setRefusal(null);
+      return ai.withConsent(() => void doGenerate(false));
+    }
+    if (gen.action === 'retry') return void doGenerate(true);
+    if (gen.action === 'generate') return ai.withConsent(() => void doGenerate(false));
+  };
+
+  const sel = resolveSelection(p, ws.selected);
+  const sharingOn = featureState(features, 'sharing') === 'on';
+  const exportsOn = featureState(features, 'design_exports') === 'on';
+  const conceptSelected = sel.kind === 'concept' ? sel : null;
+  const shownVersion = sel.kind === 'version' ? sel.version : null;
+
+  const failedPanel =
+    newest && lastFailed && ws.selected === null ? (
+      <View style={st.panel} accessibilityRole="alert" testID="ws-failure">
+        <WsText variant="body">{t('ws.state.failure')}</WsText>
+        <WsText variant="small" tone="secondary">
+          {runErrorLine(newest)}
+        </WsText>
+        {newest.use_returned ? (
+          <WsText variant="small" tone="secondary">
+            {t('ws.state.failure_returned')}
+          </WsText>
+        ) : null}
+      </View>
+    ) : null;
+  const finishedHere =
+    newest &&
+    !isActiveRun(newest) &&
+    watched.includes(newest.run_id) &&
+    runView(newest) !== 'failure';
+  const overlay = active ? (
+    <StageIndicator
+      run={active}
+      note={openedRunning === active.run_id ? t('ws.state.reopened_running') : null}
+    />
+  ) : failedPanel ? (
+    failedPanel
+  ) : finishedHere && newest ? (
+    <StageIndicator run={newest} />
+  ) : notSetUp && !sel.image?.ai ? (
+    <NotSetUp need="ai_key" />
+  ) : null;
+
+  const limitAt =
+    limitRefusal?.resetAt ?? (p.uses.remaining === 0 ? (p.uses.reset_at ?? null) : undefined);
+
+  async function keep() {
+    if (!conceptSelected) return;
+    const r = await ws.keep(conceptSelected.outputId);
+    if (r.ok) void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setNote(r.ok ? null : refusalOf(r).text);
+  }
+
+  const savedLine = titleSaved
+    ? t('ws.shell.title_saved')
+    : ws.save === 'pending' || ws.save === 'saving'
+      ? t('ws.shell.saving')
+      : ws.save === 'saved'
+        ? t('ws.shell.saved')
+        : ws.save === 'failed'
+          ? t('ws.shell.save_failed')
+          : null;
+
+  const saveTitle = async () => {
+    const next = (title ?? '').trim();
+    if (!next || next === p.title || next.length > 80 || /[<>]/.test(next)) {
+      setTitle(p.title);
+      return;
+    }
+    const r = await ws.setTitle(next);
+    if (r.ok) setTitleSaved(true);
+    else setTitle(p.title);
+  };
+
+  const resultBar = (
+    <View style={st.resultBar}>
+      {conceptSelected ? (
+        conceptSelected.kept ? (
+          <WsText variant="caption">{t('ws.canvas.kept')}</WsText>
+        ) : (
+          <WsButton
+            testID="ws-keep"
+            label={t('ws.canvas.keep')}
+            small
+            disabled={readOnly}
+            onPress={() => void keep()}
+          />
+        )
+      ) : null}
+      {sel.image?.ai && p.source_file_id ? (
+        <WsButton
+          testID="ws-compare"
+          label={compare ? t('ws.compare.close') : t('ws.canvas.compare')}
+          variant="secondary"
+          small
+          onPress={() => setCompare((v) => !v)}
+        />
+      ) : null}
+      {shownVersion && sharingOn && shownVersion.kind !== 'original' ? (
+        <WsButton
+          testID="ws-share"
+          label={t('ws.canvas.share')}
+          variant="secondary"
+          small
+          disabled={readOnly}
+          onPress={() => setSharing(shownVersion)}
+        />
+      ) : null}
+      {shownVersion && exportsOn && shownVersion.made_with_ai ? (
+        <WsButton
+          testID="ws-export"
+          label={t('ws.canvas.export')}
+          variant="secondary"
+          small
+          disabled={readOnly}
+          onPress={() => setExporting(shownVersion.id)}
+        />
+      ) : null}
+    </View>
+  );
+
+  return (
+    <>
+      <WorkspaceShell
+        topBar={
+          <WorkspaceTopBar
+            onBack={() => (router.canGoBack() ? router.back() : router.replace('/ai/workspace'))}
+            saved={savedLine}
+            title={
+              <TextInput
+                testID="ws-title"
+                accessibilityLabel={t('ws.shell.title_label')}
+                value={title ?? p.title}
+                maxLength={80}
+                editable={!readOnly}
+                onChangeText={(v) => {
+                  setTitleSaved(false);
+                  setTitle(v);
+                }}
+                onEndEditing={() => void saveTitle()}
+                style={st.titleInput}
+              />
+            }
+          />
+        }
+        canvas={
+          <DesignCanvas
+            image={sel.image}
+            beforeFileId={p.source_file_id}
+            compare={compare}
+            overlay={overlay}
+            empty={
+              <WsText variant="small" tone="secondary">
+                {t('ws.canvas.empty_body')}
+              </WsText>
+            }
+            below={
+              <ConceptStrip
+                project={p}
+                selectedOutputId={conceptSelected?.outputId ?? null}
+                onSelect={(item) => {
+                  setCompare(false);
+                  if (item.outputId)
+                    ws.select({ kind: 'concept', runId: item.run.run_id, outputId: item.outputId });
+                }}
+              />
+            }
+          />
+        }
+        strip={
+          <VersionList
+            versions={p.versions}
+            currentId={p.current_version_id}
+            selectedId={shownVersion?.id ?? null}
+            onView={(v) => {
+              setCompare(false);
+              ws.select(
+                v.kind === 'original' ? { kind: 'original' } : { kind: 'version', versionId: v.id },
+              );
+            }}
+            onAll={() =>
+              router.push({
+                pathname: '/ai/workspace/history/[projectId]',
+                params: { projectId: p.id },
+              })
+            }
+          />
+        }
+        notes={
+          <>
+            {resultBar}
+            {readOnly ? <WsNote title={t('ws.state.offline')} testID="ws-offline" /> : null}
+            {ws.refresh === 'stopped' || ws.refresh === 'stalled' ? (
+              <WsNote
+                testID="ws-refresh-stopped"
+                title={t('ws.state.refresh_stopped')}
+                action={
+                  <WsButton
+                    label={t('ws.state.refresh_resume')}
+                    variant="secondary"
+                    small
+                    onPress={ws.reload}
+                  />
+                }
+              />
+            ) : null}
+            {paused && !active ? (
+              <WsNote
+                title={t('ws.state.paused')}
+                body={t('ws.state.paused_body')}
+                testID="ws-paused"
+              />
+            ) : null}
+            {limitAt !== undefined && !active ? (
+              <WsNote
+                testID="ws-limit"
+                title={
+                  limitAt
+                    ? t('ws.state.limit', { date: shortDate(limitAt) })
+                    : t('ws.err.ai_limit_reached_no_date')
+                }
+                body={t('ws.state.limit_body')}
+              />
+            ) : null}
+            {refusal?.kind === 'run_in_progress' ? (
+              <WsNote
+                testID="ws-run-elsewhere"
+                title={t('ws.state.run_in_progress')}
+                body={t('ws.state.run_in_progress_body')}
+              />
+            ) : null}
+            {refusal?.kind === 'message' ? <WsNote tone="danger" title={refusal.text} /> : null}
+            {note ? <WsNote title={note} /> : null}
+          </>
+        }
+        settings={({ openFull }) => (
+          <SettingsPanel
+            draft={ws.draft}
+            onChange={(next) => {
+              setTitleSaved(false);
+              if (refusal?.kind === 'message') setRefusal(null);
+              ws.saveDraft(next);
+            }}
+            roomTypes={roomTypes}
+            styleLoad={styleLoad}
+            cap={cap}
+            promptMax={p.limits.prompt_max_chars}
+            seedShown={p.seed_supported}
+            disabled={readOnly}
+            onPromptFocus={openFull}
+            photo={
+              p.source_file_id ? (
+                <View style={st.photoRow}>
+                  <PrivateImage
+                    fileId={p.source_file_id}
+                    variant="thumb"
+                    style={st.thumb}
+                    label={t('ws.photo.alt')}
+                  />
+                  <WsText variant="caption" tone="secondary">
+                    {t('ws.photo.ready')}
+                  </WsText>
+                </View>
+              ) : (
+                <WsText variant="small" tone="secondary">
+                  {t('ws.gen.need_photo')}
+                </WsText>
+              )
+            }
+          />
+        )}
+        generate={<GenerateBar state={gen} onPress={press} />}
+      />
+      {sharingOn ? (
+        <RedesignShareSheet
+          projectId={p.id}
+          projectTitle={p.title}
+          version={sharing}
+          onClose={() => setSharing(null)}
+        />
+      ) : null}
+      {exportsOn ? (
+        <RedesignExportSheet
+          versionId={exporting}
+          kind="image"
+          onClose={() => setExporting(null)}
+        />
+      ) : null}
+      <AIConsentSheet {...ai.sheet} />
+    </>
+  );
+}
+
+// ---- selection -----------------------------------------------------------------------------------
+
+type Resolved =
+  | { kind: 'concept'; image: CanvasImage; outputId: string; kept: boolean; label: string }
+  | { kind: 'version'; image: CanvasImage; version: RedesignVersion }
+  | { kind: 'original'; image: CanvasImage | null };
+
+/** What the canvas shows: the explicit choice if it still exists, else the newest result, else the photo. */
+export function resolveSelection(p: WorkspaceProject, s: Selection | null): Resolved {
+  const original: Resolved = {
+    kind: 'original',
+    image: p.source_file_id
+      ? { fileId: p.source_file_id, label: t('ws.canvas.original'), ai: false }
+      : null,
+  };
+  const concept = (runId: string | null, outputId: string | null): Resolved | null => {
+    for (const run of p.runs) {
+      if (runId && run.run_id !== runId) continue;
+      const made = madeConcepts(run);
+      const cpt = outputId ? made.find((x) => x.output_id === outputId) : made[0];
+      if (cpt?.file_id) {
+        const n = run.concepts.indexOf(cpt) + 1;
+        const label = cpt.concept_label
+          ? t('ws.concepts.item_named', { n, name: cpt.concept_label })
+          : t('ws.concepts.item', { n });
+        return {
+          kind: 'concept',
+          image: { fileId: cpt.file_id, label: `${label}. ${t('ws.canvas.ai_mark')}`, ai: true },
+          outputId: cpt.output_id,
+          kept: cpt.kept,
+          label,
+        };
+      }
+      if (runId) return null;
+    }
+    return null;
+  };
+  const version = (v: RedesignVersion | undefined): Resolved | null =>
+    v
+      ? {
+          kind: 'version',
+          version: v,
+          image: {
+            fileId: v.file_id,
+            label: v.made_with_ai ? `${versionName(v)}. ${t('ws.canvas.ai_mark')}` : versionName(v),
+            ai: v.made_with_ai,
+          },
+        }
+      : null;
+  if (s?.kind === 'concept') {
+    const r = concept(s.runId, s.outputId);
+    if (r) return r;
+  }
+  if (s?.kind === 'version') {
+    const r = version(p.versions.find((v) => v.id === s.versionId));
+    if (r) return r;
+  }
+  if (s?.kind === 'original') return original;
+  const newest = newestRunOf(p);
+  if (newest && madeConcepts(newest).length > 0) {
+    const r = concept(newest.run_id, null);
+    if (r) return r;
+  }
+  const current = p.versions.find((v) => v.id === p.current_version_id);
+  if (current && current.kind !== 'original') return version(current)!;
+  return original;
+}
+
+const st = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: c.bgPage },
+  homeHead: { gap: space[12], paddingBottom: space[12] },
+  homeList: { paddingHorizontal: space[16], paddingBottom: space[24], gap: space[8] },
+  emptyHome: { gap: space[8], paddingVertical: space[16] },
+  projectRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: size.row,
+    borderBottomWidth: size.hairline,
+    borderColor: c.borderSubtle,
+  },
+  projectMain: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[12],
+    paddingVertical: space[8],
+  },
+  projectText: { flex: 1, gap: space[2] },
+  thumb: {
+    width: space[64],
+    height: space[48],
+    borderRadius: radius.img,
+    backgroundColor: c.bgSunken,
+  },
+  more: { width: size.target, height: size.target, alignItems: 'center', justifyContent: 'center' },
+  homeFooter: {
+    gap: space[4],
+    padding: space[16],
+    borderTopWidth: size.hairline,
+    borderColor: c.borderSubtle,
+    backgroundColor: c.bgSubtle,
+  },
+  field: {
+    ...typography.body,
+    color: c.textPrimary,
+    minHeight: size.field,
+    paddingHorizontal: space[12],
+    borderRadius: radius.field,
+    borderWidth: size.hairline,
+    borderColor: c.borderControl,
+  },
+  missing: { flex: 1, padding: space[16], gap: space[12] },
+  panel: {
+    gap: space[4],
+    padding: space[12],
+    borderRadius: radius.tile,
+    backgroundColor: c.surfaceCard,
+    borderWidth: size.hairline,
+    borderColor: c.borderSubtle,
+  },
+  resultBar: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },
+  titleInput: { ...typography.title3, color: c.textPrimary, paddingVertical: space[4] },
+  photoRow: { flexDirection: 'row', alignItems: 'center', gap: space[12] },
+});

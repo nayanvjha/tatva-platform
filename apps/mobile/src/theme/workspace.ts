@@ -62,3 +62,12 @@ export const workspaceColor = {
   viewerText: s.viewer.text,
   viewerTextSecondary: s.viewer['text-secondary'],
 } as const satisfies Record<keyof typeof color, string>;
+
+/**
+ * ARD 04B: the antique gold primitive, for the three places 05-DESIGN-SYSTEM.md allows it (section
+ * 10 rule 1), all on the green ground: the camera picker lines and points, and the selected style
+ * tile ring. Never text and never on a light ground (gold rules 1 and 2).
+ */
+export const workspaceAccent = {
+  gold: tokens.color['ws-gold'],
+} as const;

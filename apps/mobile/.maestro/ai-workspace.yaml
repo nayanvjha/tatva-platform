@@ -1,0 +1,69 @@
+# ARD 04B (04B-PHASE-3B-APP-WORKSPACE section I.7): the AI Redesign workspace on the phone. A
+# homeowner opens Design with AI, taps "AI Redesign", starts a new design from a sample room, opens
+# the settings sheet, changes Style and "What stays", presses Generate, sees a stage line, keeps a
+# concept and opens "All versions". Written, not run: the app is never run on the laptop (founder
+# rule, 24 Oct 2026); the founder walks it on the iPhone (TestFlight, preview channel) and the
+# Android phone.
+#
+# Run (on a machine with a simulator, against an API with `ai_workspace` on, AI consent given for
+# this member, and the fake image adapter, so Generate makes concepts; on staging without an image
+# key the run stops at "Not set up yet"):
+#   maestro test -e PHONE=9000000004 -e CODE=<the test code, never committed> \
+#     apps/mobile/.maestro/ai-workspace.yaml
+appId: in.tatva.app.development
+env:
+  METRO: http%3A%2F%2F127.0.0.1%3A8081
+---
+- runFlow: subflows/launch-dev-client.yaml
+- tapOn: 'Get started'
+- tapOn: 'Mobile number'
+- inputText: '${PHONE}'
+- tapOn: 'Send code'
+- inputText: '${CODE}'
+- extendedWaitUntil:
+    visible: 'Discover'
+    timeout: 20000
+- tapOn: 'Home'
+- scrollUntilVisible:
+    element: 'Design with AI'
+    direction: DOWN
+- tapOn: 'Design with AI'
+- extendedWaitUntil:
+    visible:
+      id: 'ai-start-workspace'
+    timeout: 10000
+- tapOn:
+    id: 'ai-start-workspace'
+- extendedWaitUntil:
+    visible: 'Redesign your room'
+    timeout: 10000
+- tapOn: 'New design'
+- tapOn: 'Living room wall'
+- extendedWaitUntil:
+    visible:
+      id: 'ws-shell'
+    timeout: 30000
+- tapOn: 'Show more settings'
+- tapOn: 'Show more settings'
+- scrollUntilVisible:
+    element: 'Flexible'
+    direction: DOWN
+- tapOn: 'Flexible'
+- tapOn: 'Show fewer settings'
+- tapOn:
+    id: 'ws-generate'
+- extendedWaitUntil:
+    visible:
+      id: 'ws-stage-line'
+    timeout: 30000
+- extendedWaitUntil:
+    visible:
+      id: 'ws-keep'
+    timeout: 120000
+- tapOn:
+    id: 'ws-keep'
+- extendedWaitUntil:
+    visible: 'All versions'
+    timeout: 10000
+- tapOn: 'All versions'
+- assertVisible: 'Versions'

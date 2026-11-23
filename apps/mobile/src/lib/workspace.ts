@@ -1,0 +1,717 @@
+import {
+  RedesignVersion,
+  RedesignVersionList,
+  WorkspaceProject,
+  WorkspaceProjectList,
+  WorkspaceRoomTypeList,
+  WorkspaceRun,
+  WorkspaceStyleList,
+  workspaceRoomTypeList,
+  type CreateWorkspaceProject,
+  type GenerateConceptsRequest,
+  type UpdateWorkspaceSettings,
+  type WorkspaceRoomTypeItem,
+  type WorkspaceSettings,
+  type WorkspaceStyle,
+} from '@tatva/contracts';
+import { IdempotencyKeys } from '@tatva/core';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AppState, type AppStateStatus } from 'react-native';
+import { z } from 'zod';
+import {
+  POLL_MAX_FAILURES,
+  POLL_STALL_MS,
+  activeRunOf,
+  nextPollDelay,
+  runSignature,
+  sameDraft,
+} from '@/components/ai-workspace/workspace-model';
+import { api, ApiError, NetworkError } from './api';
+import type { RequestOptions } from './api/client';
+import { useIsOffline } from './connection';
+import { readCache, writeCache } from './offline-cache';
+
+/**
+ * ARD 04B: the AI Redesign workspace on the phone (code name `workspace`, D-ARD-01). The routes are
+ * the ones 03C built (`/workspace/projects[...]`, `/workspace/styles`, `/workspace/room-types`) plus
+ * the existing versions routes. Every call answers a typed result instead of throwing, as the web
+ * client does, so the screens read one shape: `{ ok: true, data }` or `{ ok: false, status, code }`.
+ * Screen ids are the section numbers of `04-PRODUCT-SPEC/02-SCREEN-SPECS.md`.
+ */
+
+const enc = encodeURIComponent;
+const NoContent = z.undefined();
+const keys = new IdempotencyKeys();
+
+export const WS_SCREEN = { home: 'WS-1', project: 'WS-2', settings: 'WS-3', versions: 'WS-4.8' };
+
+export type WsFailure = {
+  ok: false;
+  /** 0 when no answer reached the phone. */
+  status: number;
+  code: string;
+  details: Record<string, unknown>;
+  aborted?: boolean;
+};
+export type WsResult<T> = { ok: true; data: T } | WsFailure;
+
+/** The failure shape of anything a request threw. */
+export function failureOf(err: unknown): WsFailure {
+  if (err instanceof ApiError)
+    return { ok: false, status: err.status, code: err.code, details: err.details };
+  if (err instanceof NetworkError)
+    return { ok: false, status: 0, code: 'NETWORK', details: {}, aborted: err.aborted };
+  return { ok: false, status: 0, code: 'UNKNOWN', details: {} };
+}
+
+async function call<T>(path: string, req: RequestOptions<T>): Promise<WsResult<T>> {
+  try {
+    return { ok: true, data: await api.request(path, req) };
+  } catch (err) {
+    return failureOf(err);
+  }
+}
+
+type Opts = { signal?: AbortSignal };
+
+export const workspaceApi = {
+  list: (before?: string | null, o: Opts = {}) =>
+    call(`/workspace/projects${before ? `?before=${enc(before)}` : ''}`, {
+      schema: WorkspaceProjectList,
+      screenId: WS_SCREEN.home,
+      signal: o.signal,
+    }),
+  /** One key per new design; released after success so the next press is a new design. */
+  create: async (body: CreateWorkspaceProject) => {
+    const action = `ws-create:${JSON.stringify(body)}`;
+    const r = await call('/workspace/projects', {
+      method: 'POST',
+      body,
+      schema: WorkspaceProject,
+      idempotencyKey: keys.keyFor(action),
+      screenId: WS_SCREEN.home,
+    });
+    if (r.ok) keys.release(action);
+    return r;
+  },
+  get: (id: string, o: Opts = {}) =>
+    call(`/workspace/projects/${enc(id)}`, {
+      schema: WorkspaceProject,
+      screenId: WS_SCREEN.project,
+      signal: o.signal,
+    }),
+  patch: (id: string, body: UpdateWorkspaceSettings, o: Opts = {}) =>
+    call(`/workspace/projects/${enc(id)}`, {
+      method: 'PATCH',
+      body,
+      schema: WorkspaceProject,
+      screenId: WS_SCREEN.settings,
+      signal: o.signal,
+    }),
+  remove: (id: string) =>
+    call(`/workspace/projects/${enc(id)}`, {
+      method: 'DELETE',
+      schema: NoContent,
+      screenId: WS_SCREEN.home,
+    }),
+  /**
+   * One idempotency key per press (`IdempotencyKeys`, as `lib/redesign.ts`): a retry of the same
+   * press after a lost answer reuses it; it is released only after success.
+   */
+  generate: async (id: string, body: GenerateConceptsRequest, pressId: string, o: Opts = {}) => {
+    const action = `ws-generate:${id}:${pressId}`;
+    const r = await call(`/workspace/projects/${enc(id)}/generations`, {
+      method: 'POST',
+      body,
+      schema: WorkspaceRun,
+      idempotencyKey: keys.keyFor(action),
+      screenId: WS_SCREEN.project,
+      signal: o.signal,
+    });
+    if (r.ok) keys.release(action);
+    return r;
+  },
+  keep: (id: string, outputId: string, o: Opts = {}) =>
+    call(`/workspace/projects/${enc(id)}/versions/${enc(outputId)}/keep`, {
+      method: 'POST',
+      schema: WorkspaceProject,
+      screenId: WS_SCREEN.project,
+      signal: o.signal,
+    }),
+  /** Public routes (D-ARD-14); still 404 while `ai_workspace` is off. */
+  styles: (o: Opts = {}) =>
+    call('/workspace/styles', {
+      schema: WorkspaceStyleList,
+      screenId: WS_SCREEN.settings,
+      signal: o.signal,
+    }),
+  roomTypes: (o: Opts = {}) =>
+    call('/workspace/room-types', {
+      schema: WorkspaceRoomTypeList,
+      screenId: WS_SCREEN.settings,
+      signal: o.signal,
+    }),
+  // ---- versions (EC-011 routes) ----
+  restore: async (versionId: string, expected: string | null, o: Opts = {}) => {
+    const action = `ws-restore:${versionId}:${expected ?? ''}`;
+    const r = await call(`/rooms/versions/${enc(versionId)}/restore`, {
+      method: 'POST',
+      body: { expected_current_version_id: expected },
+      schema: RedesignVersionList,
+      idempotencyKey: keys.keyFor(action),
+      screenId: WS_SCREEN.versions,
+      signal: o.signal,
+    });
+    if (r.ok) keys.release(action);
+    return r;
+  },
+  duplicate: async (versionId: string, o: Opts = {}) => {
+    const action = `ws-duplicate:${versionId}`;
+    const r = await call(`/rooms/versions/${enc(versionId)}/duplicate`, {
+      method: 'POST',
+      body: {},
+      schema: RedesignVersionList,
+      idempotencyKey: keys.keyFor(action),
+      screenId: WS_SCREEN.versions,
+      signal: o.signal,
+    });
+    if (r.ok) keys.release(action);
+    return r;
+  },
+  /** P10 switches this to `label`; until then the name is the version note. */
+  rename: (versionId: string, note: string, o: Opts = {}) =>
+    call(`/rooms/versions/${enc(versionId)}`, {
+      method: 'PATCH',
+      body: { note },
+      schema: RedesignVersion,
+      screenId: WS_SCREEN.versions,
+      signal: o.signal,
+    }),
+};
+
+/** The 24 h read-only copy of one project (`lib/offline-cache.ts`). */
+export const projectCacheKey = (id: string) => `ws:project:${id}`;
+export const LIST_CACHE_KEY = 'ws:projects';
+
+/** A uuid as the routes take it; anything else is the not-found state without a request. */
+export const isUuid = (v: string | undefined | null): v is string =>
+  !!v && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+
+// ---- the two public lists ------------------------------------------------------------------------
+
+export type StyleLoad = { state: 'loading' | 'ready' | 'failed'; items: WorkspaceStyle[] };
+
+/**
+ * Room types (`GET /workspace/room-types`; the same fixed list from contracts if it fails) and
+ * styles (`GET /workspace/styles`; only Auto with `ws.style.load_error` if it fails), as the web.
+ */
+export function useWorkspaceData(): { roomTypes: WorkspaceRoomTypeItem[]; styleLoad: StyleLoad } {
+  const [roomTypes, setRoomTypes] = useState<WorkspaceRoomTypeItem[]>(
+    () => workspaceRoomTypeList().items,
+  );
+  const [styleLoad, setStyleLoad] = useState<StyleLoad>({ state: 'loading', items: [] });
+  useEffect(() => {
+    const ctrl = new AbortController();
+    void workspaceApi.roomTypes({ signal: ctrl.signal }).then((r) => {
+      if (!ctrl.signal.aborted && r.ok) setRoomTypes(r.data.items);
+    });
+    void workspaceApi.styles({ signal: ctrl.signal }).then((r) => {
+      if (ctrl.signal.aborted) return;
+      setStyleLoad(r.ok ? { state: 'ready', items: r.data.items } : { state: 'failed', items: [] });
+    });
+    return () => ctrl.abort();
+  }, []);
+  return { roomTypes, styleLoad };
+}
+
+// ---- the projects list (home) --------------------------------------------------------------------
+
+export type ListStatus = 'loading' | 'ready' | 'failed';
+
+export function useWorkspaceProjects() {
+  const [status, setStatus] = useState<ListStatus>('loading');
+  const [items, setItems] = useState<WorkspaceProjectList['items']>([]);
+  const [next, setNext] = useState<string | null>(null);
+  const [cachedAt, setCachedAt] = useState<string | null>(null);
+  const [more, setMore] = useState(false);
+  const alive = useRef(true);
+
+  const handle = useCallback(async (r: WsResult<WorkspaceProjectList>) => {
+    if (!alive.current) return;
+    if (r.ok) {
+      setItems(r.data.items);
+      setNext(r.data.next);
+      setCachedAt(null);
+      setStatus('ready');
+      writeCache(LIST_CACHE_KEY, r.data);
+      return;
+    }
+    if (r.status === 0) {
+      const cached = await readCache(LIST_CACHE_KEY, WorkspaceProjectList);
+      if (!alive.current) return;
+      if (cached) {
+        setItems(cached.value.items);
+        setNext(null);
+        setCachedAt(cached.savedAt);
+        setStatus('ready');
+        return;
+      }
+    }
+    setStatus('failed');
+  }, []);
+
+  const loadMore = useCallback(async () => {
+    if (!next || more) return;
+    setMore(true);
+    const r = await workspaceApi.list(next);
+    if (!alive.current) return;
+    setMore(false);
+    if (r.ok) {
+      setItems((list) => [
+        ...list,
+        ...r.data.items.filter((x) => !list.some((y) => y.id === x.id)),
+      ]);
+      setNext(r.data.next);
+    }
+  }, [next, more]);
+
+  const remove = useCallback(async (id: string) => {
+    const r = await workspaceApi.remove(id);
+    if (r.ok && alive.current) setItems((list) => list.filter((x) => x.id !== id));
+    return r;
+  }, []);
+
+  const rename = useCallback(async (id: string, title: string) => {
+    const r = await workspaceApi.patch(id, { title });
+    if (r.ok && alive.current)
+      setItems((list) => list.map((x) => (x.id === id ? { ...x, title: r.data.title } : x)));
+    return r;
+  }, []);
+
+  const load = useCallback(() => workspaceApi.list().then((r) => handle(r)), [handle]);
+
+  useEffect(() => {
+    alive.current = true;
+    void workspaceApi.list().then((r) => handle(r));
+    return () => {
+      alive.current = false;
+    };
+  }, [handle]);
+
+  const reload = useCallback(() => {
+    setStatus('loading');
+    void load();
+  }, [load]);
+
+  return { status, items, next, more, cachedAt, reload, loadMore, remove, rename };
+}
+
+// ---- one open project: the only poller on the screen ---------------------------------------------
+
+export type LoadStatus = 'loading' | 'ready' | 'not_found' | 'failed';
+export type RefreshStatus = 'idle' | 'live' | 'stopped' | 'stalled';
+export type SaveStatus = 'idle' | 'pending' | 'saving' | 'saved' | 'failed';
+
+export const DRAFT_DEBOUNCE_MS = 800;
+
+export type Selection =
+  | { kind: 'concept'; runId: string; outputId: string }
+  | { kind: 'version'; versionId: string }
+  | { kind: 'original' };
+
+export interface WorkspaceProjectHook {
+  status: LoadStatus;
+  project: WorkspaceProject | null;
+  /** When the project on screen is the offline copy: when it was saved (read-only). */
+  cachedAt: string | null;
+  draft: WorkspaceSettings;
+  refresh: RefreshStatus;
+  save: SaveStatus;
+  selected: Selection | null;
+  select: (s: Selection | null) => void;
+  reload: () => void;
+  saveDraft: (next: WorkspaceSettings) => void;
+  setTitle: (title: string) => Promise<WsResult<WorkspaceProject>>;
+  generate: (body: GenerateConceptsRequest, pressId: string) => Promise<WsResult<WorkspaceRun>>;
+  keep: (outputId: string) => Promise<WsResult<WorkspaceProject>>;
+  restore: (versionId: string) => Promise<WsResult<RedesignVersionList>>;
+  duplicate: (versionId: string) => Promise<WsResult<RedesignVersionList>>;
+  rename: (versionId: string, note: string) => Promise<WsResult<RedesignVersion>>;
+}
+
+const transient = (r: WsFailure) => r.status === 0 || r.status >= 500;
+const asleep = (s: AppStateStatus) => s === 'background' || s === 'inactive';
+
+/**
+ * One open AI Redesign project (04B E.State), the same contract as the web hook (04A):
+ * - Reads `GET /workspace/projects/:id`; polls only while a run is active: 2 s, then doubling to
+ *   15 s; back to 2 s when the run's stage or concept count changes; stops when no run is active.
+ * - Sleeps while the app is in the background or inactive (`AppState`) and while the phone is
+ *   offline (NetInfo); on `active` or back online it reads at once and resumes.
+ * - Every request has an AbortController and a sequence number (a newer read wins); unmount and a
+ *   project change abort everything and clear every timer, so no state is set afterwards.
+ * - 5 failed reads in a row stop it ("refresh stopped", Retry); one active run without a change for
+ *   10 minutes stops it ("stalled", Refresh); a 404 is the not-found state.
+ * - The last payload is cached for 24 h; offline, the cached copy shows read-only.
+ * - The settings draft is saved with `PATCH` 800 ms after the last change.
+ */
+export function useWorkspaceProject(projectId: string): WorkspaceProjectHook {
+  const offline = useIsOffline();
+  const [status, setStatus] = useState<LoadStatus>('loading');
+  const [project, setProject] = useState<WorkspaceProject | null>(null);
+  const [cachedAt, setCachedAt] = useState<string | null>(null);
+  const [draft, setDraft] = useState<WorkspaceSettings>({});
+  const [refresh, setRefresh] = useState<RefreshStatus>('idle');
+  const [save, setSave] = useState<SaveStatus>('idle');
+  const [selected, select] = useState<Selection | null>(null);
+
+  const alive = useRef(true);
+  const seq = useRef(0);
+  const readCtrl = useRef<AbortController | null>(null);
+  const writes = useRef(new Set<AbortController>());
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const delay = useRef<number | null>(null);
+  const failures = useRef(0);
+  const signature = useRef('');
+  const signatureSince = useRef(0);
+  const refreshRef = useRef<RefreshStatus>('idle');
+  const projectRef = useRef<WorkspaceProject | null>(null);
+  const draftLoaded = useRef(false);
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const saveCtrl = useRef<AbortController | null>(null);
+  const saveDelay = useRef<number | null>(null);
+  const pendingDraft = useRef<WorkspaceSettings | null>(null);
+  const appState = useRef<AppStateStatus>('active');
+  const offlineRef = useRef(offline);
+  useEffect(() => {
+    offlineRef.current = offline;
+  }, [offline]);
+
+  const sleeping = () => asleep(appState.current) || offlineRef.current;
+  const setRefreshBoth = (r: RefreshStatus) => {
+    refreshRef.current = r;
+    setRefresh(r);
+  };
+  const clearTimer = () => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+  };
+
+  const readRef = useRef<() => void>(() => undefined);
+  const sendRef = useRef<() => void>(() => undefined);
+
+  const schedule = useCallback(() => {
+    clearTimer();
+    const p = projectRef.current;
+    const active = p ? activeRunOf(p) : null;
+    if (!active && failures.current === 0) {
+      delay.current = null;
+      setRefreshBoth('idle');
+      return;
+    }
+    if (active && failures.current === 0 && Date.now() - signatureSince.current >= POLL_STALL_MS) {
+      setRefreshBoth('stalled');
+      return;
+    }
+    setRefreshBoth('live');
+    if (sleeping()) return; // resumed by the AppState or connection listener
+    delay.current = nextPollDelay(delay.current);
+    timer.current = setTimeout(() => readRef.current(), delay.current);
+  }, []);
+
+  const apply = useCallback((p: WorkspaceProject) => {
+    projectRef.current = p;
+    setProject(p);
+    setStatus('ready');
+    if (!draftLoaded.current) {
+      draftLoaded.current = true;
+      setDraft(p.settings);
+    }
+    const sig = runSignature(activeRunOf(p));
+    if (sig !== signature.current) {
+      signature.current = sig;
+      signatureSince.current = Date.now();
+      delay.current = null;
+    }
+  }, []);
+
+  const read = useCallback(async () => {
+    clearTimer();
+    readCtrl.current?.abort();
+    const ctrl = new AbortController();
+    readCtrl.current = ctrl;
+    const mine = ++seq.current;
+    const r = await workspaceApi.get(projectId, { signal: ctrl.signal });
+    if (!alive.current || ctrl.signal.aborted || mine !== seq.current) return;
+    readCtrl.current = null;
+    if (r.ok) {
+      failures.current = 0;
+      setCachedAt(null);
+      apply(r.data);
+      writeCache(projectCacheKey(projectId), r.data);
+      schedule();
+      return;
+    }
+    if (r.status === 404) {
+      projectRef.current = null;
+      setProject(null);
+      setStatus('not_found');
+      setRefreshBoth('idle');
+      return;
+    }
+    if (transient(r)) {
+      // Offline at open: the last copy, read-only.
+      if (!projectRef.current && r.status === 0) {
+        const cached = await readCache(projectCacheKey(projectId), WorkspaceProject);
+        if (!alive.current || mine !== seq.current) return;
+        if (cached) {
+          apply(cached.value);
+          setCachedAt(cached.savedAt);
+        }
+      }
+      failures.current += 1;
+      if (failures.current >= POLL_MAX_FAILURES) {
+        if (!projectRef.current) setStatus('failed');
+        setRefreshBoth('stopped');
+        return;
+      }
+      schedule();
+      return;
+    }
+    if (!projectRef.current) setStatus('failed');
+    setRefreshBoth('stopped');
+  }, [projectId, apply, schedule]);
+  useEffect(() => {
+    readRef.current = () => void read();
+  }, [read]);
+
+  const reload = useCallback(() => {
+    failures.current = 0;
+    delay.current = null;
+    signatureSince.current = Date.now();
+    void read();
+  }, [read]);
+
+  // Load on open; a project change or unmount drops everything in flight.
+  useEffect(() => {
+    alive.current = true;
+    const live = writes.current;
+    draftLoaded.current = false;
+    projectRef.current = null;
+    readRef.current();
+    return () => {
+      alive.current = false;
+      clearTimer();
+      readCtrl.current?.abort();
+      saveCtrl.current?.abort();
+      if (saveTimer.current) clearTimeout(saveTimer.current);
+      for (const c of live) c.abort();
+      live.clear();
+    };
+  }, [read]);
+
+  // Background or inactive: no timers and no read in flight. Active again: read at once.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (next) => {
+      const was = appState.current;
+      appState.current = next;
+      if (asleep(next)) {
+        clearTimer();
+        readCtrl.current?.abort();
+        readCtrl.current = null;
+        return;
+      }
+      if (next === 'active' && asleep(was) && projectRef.current && !offlineRef.current) {
+        failures.current = 0;
+        delay.current = null;
+        void read();
+      }
+    });
+    return () => sub.remove();
+  }, [read]);
+
+  // Offline: no timers. Back online: read at once and resume.
+  const wasOffline = useRef(offline);
+  useEffect(() => {
+    if (offline) {
+      clearTimer();
+    } else if (wasOffline.current && !asleep(appState.current)) {
+      failures.current = 0;
+      delay.current = null;
+      void read();
+    }
+    wasOffline.current = offline;
+  }, [offline, read]);
+
+  /** One write with its own controller, aborted on unmount. */
+  const write = useCallback(
+    async <T>(run: (signal: AbortSignal) => Promise<WsResult<T>>): Promise<WsResult<T>> => {
+      const ctrl = new AbortController();
+      writes.current.add(ctrl);
+      try {
+        return await run(ctrl.signal);
+      } finally {
+        writes.current.delete(ctrl);
+      }
+    },
+    [],
+  );
+
+  const sendDraft = useCallback(async () => {
+    const next = pendingDraft.current;
+    if (!next) return;
+    saveCtrl.current?.abort();
+    const ctrl = new AbortController();
+    saveCtrl.current = ctrl;
+    setSave('saving');
+    const r = await workspaceApi.patch(projectId, { settings: next }, { signal: ctrl.signal });
+    if (!alive.current || ctrl.signal.aborted) return;
+    saveCtrl.current = null;
+    if (r.ok) {
+      if (pendingDraft.current === next) pendingDraft.current = null;
+      saveDelay.current = null;
+      setSave(pendingDraft.current ? 'pending' : 'saved');
+      const merged = projectRef.current
+        ? { ...projectRef.current, settings: r.data.settings, updated_at: r.data.updated_at }
+        : r.data;
+      projectRef.current = merged;
+      setProject(merged);
+      return;
+    }
+    setSave('failed');
+    if (r.status === 0 || r.status >= 500 || r.status === 429) {
+      saveDelay.current = nextPollDelay(saveDelay.current);
+      saveTimer.current = setTimeout(() => sendRef.current(), saveDelay.current);
+    }
+  }, [projectId]);
+  useEffect(() => {
+    sendRef.current = () => void sendDraft();
+  }, [sendDraft]);
+
+  const saveDraft = useCallback((next: WorkspaceSettings) => {
+    setDraft(next);
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    saveCtrl.current?.abort();
+    const server = projectRef.current?.settings;
+    if (server && sameDraft(server, next)) {
+      pendingDraft.current = null;
+      setSave((s) => (s === 'idle' ? 'idle' : 'saved'));
+      return;
+    }
+    pendingDraft.current = next;
+    setSave('pending');
+    saveDelay.current = null;
+    saveTimer.current = setTimeout(() => sendRef.current(), DRAFT_DEBOUNCE_MS);
+  }, []);
+
+  const setTitle = useCallback(
+    async (title: string) => {
+      const r = await write((signal) => workspaceApi.patch(projectId, { title }, { signal }));
+      if (r.ok && alive.current && projectRef.current) {
+        const merged = {
+          ...projectRef.current,
+          title: r.data.title,
+          updated_at: r.data.updated_at,
+        };
+        projectRef.current = merged;
+        setProject(merged);
+      }
+      return r;
+    },
+    [projectId, write],
+  );
+
+  const generate = useCallback(
+    async (body: GenerateConceptsRequest, pressId: string) => {
+      const r = await write((signal) =>
+        workspaceApi.generate(projectId, body, pressId, { signal }),
+      );
+      if (!r.ok || !alive.current) return r;
+      // The server saved the draft with the run: nothing is waiting any more.
+      if (saveTimer.current) clearTimeout(saveTimer.current);
+      pendingDraft.current = null;
+      const p = projectRef.current;
+      if (p) {
+        const runs = [r.data, ...p.runs.filter((x) => x.run_id !== r.data.run_id)];
+        apply({ ...p, settings: body.settings, runs });
+      }
+      select(null);
+      failures.current = 0;
+      delay.current = null;
+      signatureSince.current = Date.now();
+      schedule();
+      return r;
+    },
+    [projectId, write, apply, schedule],
+  );
+
+  const keep = useCallback(
+    async (outputId: string) => {
+      const r = await write((signal) => workspaceApi.keep(projectId, outputId, { signal }));
+      if (r.ok && alive.current) {
+        apply(r.data);
+        setSave('saved');
+      }
+      return r;
+    },
+    [projectId, write, apply],
+  );
+
+  const withVersions = useCallback((list: RedesignVersionList) => {
+    const p = projectRef.current;
+    if (!p) return;
+    const merged = { ...p, versions: list.items, current_version_id: list.current_version_id };
+    projectRef.current = merged;
+    setProject(merged);
+  }, []);
+
+  const restore = useCallback(
+    async (versionId: string) => {
+      const expected = projectRef.current?.current_version_id ?? null;
+      const r = await write((signal) => workspaceApi.restore(versionId, expected, { signal }));
+      if (!alive.current) return r;
+      if (r.ok) withVersions(r.data);
+      else if (r.code === 'DESIGN_VERSION_CONFLICT') reload();
+      return r;
+    },
+    [write, withVersions, reload],
+  );
+
+  const duplicate = useCallback(
+    (versionId: string) => write((signal) => workspaceApi.duplicate(versionId, { signal })),
+    [write],
+  );
+
+  const rename = useCallback(
+    async (versionId: string, note: string) => {
+      const r = await write((signal) => workspaceApi.rename(versionId, note, { signal }));
+      const p = projectRef.current;
+      if (r.ok && alive.current && p) {
+        const merged = { ...p, versions: p.versions.map((v) => (v.id === r.data.id ? r.data : v)) };
+        projectRef.current = merged;
+        setProject(merged);
+      }
+      return r;
+    },
+    [write],
+  );
+
+  return {
+    status,
+    project,
+    cachedAt,
+    draft,
+    refresh,
+    save,
+    selected,
+    select,
+    reload,
+    saveDraft,
+    setTitle,
+    generate,
+    keep,
+    restore,
+    duplicate,
+    rename,
+  };
+}

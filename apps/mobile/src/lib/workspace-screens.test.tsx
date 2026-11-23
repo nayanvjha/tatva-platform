@@ -1,0 +1,853 @@
+import { act, fireEvent, screen } from '@testing-library/react-native';
+import {
+  workspaceRoomTypeList,
+  type AiRunSummary,
+  type AiStatus,
+  type Me,
+  type WorkspaceProject,
+} from '@tatva/contracts';
+import type * as Zod from 'zod';
+import RedesignRoute from '@/app/ai/redesign/[id]';
+import VersionsRoute from '@/app/ai/versions/[projectId]';
+import HistoryRoute from '@/app/ai/workspace/history/[projectId]';
+import WorkspaceIndexRoute from '@/app/ai/workspace/index';
+import WorkspaceProjectRoute from '@/app/ai/workspace/[projectId]';
+import { openHref } from '@/components/ai/AiHistory';
+import { AiHub } from '@/components/ai/AiHub';
+import { NOT_SET_UP } from '@/components/NotSetUp';
+import { RoomRedesign } from '@/components/ai/RoomRedesign';
+import type * as ApiModule from '@/lib/api';
+import { ApiError, NetworkError } from '@/lib/api';
+import { resetFeatures } from '@/lib/features';
+import { emitConnection, show } from '@/lib/testing/fixtures';
+import {
+  WS_PROJECT,
+  wsConcept,
+  wsId,
+  wsProject,
+  wsRun,
+  wsVersion,
+} from '@/lib/testing/workspace-fixtures';
+
+// ARD 04B: the phone AI Redesign workspace screens, each state rendered from a stubbed API answer
+// in the real contracts shape. Every project, run and picture id is a TEST FIXTURE, not AI output.
+// Tests live outside src/app so expo-router never treats them as routes.
+
+type RequestOpts = {
+  method?: string;
+  body?: unknown;
+  idempotencyKey?: string;
+  signal?: AbortSignal;
+};
+const mockRequest = jest.fn<Promise<unknown>, [string, RequestOpts?]>();
+jest.mock('@/lib/api', () => {
+  const actual = jest.requireActual<typeof ApiModule>('@/lib/api');
+  return {
+    ...actual,
+    api: { request: (path: string, opts?: RequestOpts) => mockRequest(path, opts) },
+  };
+});
+const mockPush = jest.fn<void, unknown[]>();
+const mockReplace = jest.fn<void, unknown[]>();
+let mockParams: Record<string, string | undefined> = {};
+jest.mock('expo-router', () => ({
+  router: {
+    push: (...a: unknown[]) => mockPush(...a),
+    replace: (...a: unknown[]) => mockReplace(...a),
+    back: jest.fn(),
+    canGoBack: () => true,
+  },
+  useLocalSearchParams: () => mockParams,
+}));
+jest.mock('@/lib/session/store', () => ({ sessionStore: { get: () => Promise.resolve('token') } }));
+const mockAuth = {
+  state: {
+    kind: 'signed_in',
+    me: { active_role: 'homeowner', status: 'active', suspension: null } as unknown as Me,
+  },
+  setMe: jest.fn(),
+};
+jest.mock('@/lib/auth', () => {
+  const { z } = jest.requireActual<typeof Zod>('zod');
+  return { useAuth: () => mockAuth, NoContent: z.undefined() };
+});
+const mockCache = new Map<string, unknown>();
+jest.mock('@/lib/offline-cache', () => ({
+  readCache: (key: string) =>
+    Promise.resolve(
+      mockCache.has(key)
+        ? { value: mockCache.get(key), savedAt: '2026-11-23T09:00:00.000Z' }
+        : null,
+    ),
+  writeCache: (key: string, value: unknown) => mockCache.set(key, value),
+  dropCache: (key: string) => mockCache.delete(key),
+}));
+type IntakeOpts = { onProgress: (p: number) => void };
+const mockIntake = jest.fn<Promise<unknown>, [unknown, IntakeOpts]>();
+const mockSample = jest.fn<Promise<unknown>, unknown[]>();
+jest.mock('@/lib/photo-intake', () => ({
+  STILL_CHECKING_RETRY_MS: 5000,
+  intakeStart: () => ({ kind: 'upload' }),
+  intakePhoto: (p: unknown, o: IntakeOpts) => mockIntake(p, o),
+  sampleAsPicked: (...a: unknown[]) => mockSample(...a),
+}));
+
+type Flags = Record<string, 'on' | 'off' | 'not_set_up'>;
+const status = (over: Partial<AiStatus> = {}): AiStatus => ({
+  enabled: true,
+  paused: false,
+  consent: {
+    required: false,
+    given_at: '2026-11-01T00:00:00.000Z',
+    notice_id: wsId(99),
+    notice_version: '1',
+  },
+  active_run_id: null,
+  capabilities: {
+    room_redesign: { enabled: true, remaining: 5, reset_at: '2026-11-26T00:00:00.000Z' },
+  },
+  data_processing_regions: [],
+  ...over,
+});
+
+type Handler = (opts?: RequestOpts) => Promise<unknown>;
+function serve(
+  {
+    flags = {
+      ai: 'on',
+      ai_workspace: 'on',
+      ai_redesign: 'on',
+      sharing: 'on',
+      design_exports: 'on',
+    },
+    project = wsProject(),
+    ai = status(),
+  }: { flags?: Flags; project?: WorkspaceProject | (() => WorkspaceProject); ai?: AiStatus } = {},
+  over: Record<string, Handler> = {},
+) {
+  mockRequest.mockImplementation((path, opts) => {
+    const key = `${opts?.method ?? 'GET'} ${path}`;
+    const hit = Object.keys(over).find((k) => key === k || key.startsWith(k));
+    if (hit) return over[hit]!(opts);
+    if (key === 'GET /app/features')
+      return Promise.resolve({
+        flags: Object.fromEntries(
+          Object.entries(flags).map(([k, s]) => [k, { state: s, missing: [] }]),
+        ),
+      });
+    if (key === 'GET /ai/status') return Promise.resolve(ai);
+    if (key === 'GET /workspace/styles') return Promise.resolve({ items: [] });
+    if (key === 'GET /workspace/room-types') return Promise.resolve(workspaceRoomTypeList());
+    if (key === `GET /workspace/projects/${WS_PROJECT}`)
+      return Promise.resolve(typeof project === 'function' ? project() : project);
+    if (key === `PATCH /workspace/projects/${WS_PROJECT}`) {
+      const body = opts?.body as { settings?: object; title?: string };
+      const p = typeof project === 'function' ? project() : project;
+      return Promise.resolve({
+        ...p,
+        ...(body.settings ? { settings: body.settings } : {}),
+        ...(body.title ? { title: body.title } : {}),
+      });
+    }
+    return Promise.reject(new Error(`unexpected ${key}`));
+  });
+}
+const isDisabled = (el: { props: unknown }) =>
+  (el.props as { accessibilityState: { disabled?: boolean } }).accessibilityState.disabled;
+const calls = (method: string, prefix: string) =>
+  mockRequest.mock.calls.filter(
+    ([p, o]) => (o?.method ?? 'GET') === method && p.startsWith(prefix),
+  );
+const flush = async (n = 12) => {
+  await act(async () => {
+    for (let i = 0; i < n; i += 1) await Promise.resolve();
+  });
+};
+const press = async (el: Parameters<typeof fireEvent.press>[0]) => {
+  await act(async () => {
+    fireEvent.press(el);
+    await Promise.resolve();
+  });
+  await flush();
+};
+const openProject = async () => {
+  mockParams = { projectId: WS_PROJECT };
+  show(<WorkspaceProjectRoute />);
+  await flush();
+};
+const generateLine = () =>
+  screen.queryByTestId('ws-generate-line')?.props.children as string | undefined;
+
+beforeEach(() => {
+  mockRequest.mockReset();
+  mockPush.mockReset();
+  mockReplace.mockReset();
+  mockIntake.mockReset();
+  mockSample.mockReset();
+  mockCache.clear();
+  mockParams = {};
+  resetFeatures();
+  emitConnection(true, true);
+});
+
+describe('workspace home (02-SCREEN-SPECS 1)', () => {
+  it('empty: no designs yet, the four samples and New design', async () => {
+    serve({}, { 'GET /workspace/projects': () => Promise.resolve({ items: [], next: null }) });
+    show(<WorkspaceIndexRoute />);
+    await flush();
+    expect(screen.getByTestId('ws-home-empty')).toBeTruthy();
+    expect(screen.getByText('No designs yet')).toBeTruthy();
+    for (const label of ['Living room wall', 'Bedroom wall', 'Panelled wall', 'Arched living wall'])
+      expect(screen.getByRole('button', { name: label })).toBeTruthy();
+    await press(screen.getByTestId('ws-new'));
+    expect(mockPush).toHaveBeenCalledWith({ pathname: '/ai/workspace', params: { new: '1' } });
+  });
+
+  it('lists projects with the running note and opens one', async () => {
+    serve(
+      {},
+      {
+        'GET /workspace/projects': () =>
+          Promise.resolve({
+            items: [
+              {
+                id: WS_PROJECT,
+                title: 'Living room redesign',
+                room_type: 'living',
+                thumbnail_file_id: null,
+                current_version_id: null,
+                updated_at: '2026-11-23T10:00:00.000Z',
+                last_opened_at: null,
+                active_run: true,
+              },
+            ],
+            next: null,
+          }),
+      },
+    );
+    show(<WorkspaceIndexRoute />);
+    await flush();
+    const row = screen.getByTestId(`ws-project-${WS_PROJECT}`);
+    expect(row.props.accessibilityLabel).toContain('Working on a design');
+    await press(row);
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: '/ai/workspace/[projectId]',
+      params: { projectId: WS_PROJECT },
+    });
+  });
+
+  it('is not available while ai_workspace is off', async () => {
+    serve({ flags: { ai: 'on', ai_workspace: 'off' } });
+    show(<WorkspaceIndexRoute />);
+    await flush();
+    expect(screen.getByText("This part of Tatva isn't available yet.")).toBeTruthy();
+  });
+});
+
+describe('new design and samples (02-SCREEN-SPECS 3.1)', () => {
+  it('a sample uploads as the member photo through the shared intake, then the project opens', async () => {
+    mockParams = { sample: 'living-evening-window.jpg' };
+    mockSample.mockResolvedValue({
+      uri: 'file:///sample.jpg',
+      width: 1400,
+      height: 1053,
+      mimeType: 'image/jpeg',
+    });
+    mockIntake.mockImplementation((_picked, o: IntakeOpts) => {
+      o.onProgress(0.42);
+      return Promise.resolve({
+        kind: 'checked',
+        fileId: wsId(3),
+        result: 'good',
+        room: { setId: wsId(2), lowResolution: false },
+      });
+    });
+    serve({}, { 'POST /workspace/projects': () => Promise.resolve(wsProject()) });
+    show(<WorkspaceIndexRoute />);
+    await flush(20);
+    expect(mockSample).toHaveBeenCalledWith(expect.anything(), 'living-evening-window.jpg', null);
+    expect(mockIntake).toHaveBeenCalledTimes(1);
+    const create = calls('POST', '/workspace/projects')[0]!;
+    expect(create[1]!.body).toEqual({ source_photo_set_id: wsId(2) });
+    expect(mockReplace).toHaveBeenCalledWith({
+      pathname: '/ai/workspace/[projectId]',
+      params: { projectId: WS_PROJECT },
+    });
+  });
+
+  it('uploading shows the real percentage and Cancel', async () => {
+    mockParams = { new: '1' };
+    serve();
+    mockSample.mockResolvedValue({ uri: 'file:///s.jpg', width: 10, height: 10 });
+    mockIntake.mockImplementation((_p, o: IntakeOpts) => {
+      o.onProgress(0.37);
+      return new Promise(() => undefined);
+    });
+    show(<WorkspaceIndexRoute />);
+    await flush();
+    await press(screen.getByRole('button', { name: 'Bedroom wall' }));
+    expect(screen.getAllByText('Uploading 37%').length).toBeGreaterThan(0);
+    expect(screen.getAllByRole('button', { name: 'Cancel upload' }).length).toBeGreaterThan(0);
+  });
+
+  it('a refused photo says why and nothing is created', async () => {
+    mockParams = { new: '1' };
+    serve();
+    mockSample.mockResolvedValue({ uri: 'file:///s.jpg', width: 10, height: 10 });
+    mockIntake.mockResolvedValue({ kind: 'refused', reason: 'person' });
+    show(<WorkspaceIndexRoute />);
+    await flush();
+    await press(screen.getByRole('button', { name: 'Panelled wall' }));
+    expect(
+      screen.getByText('This photo shows a person. Use a photo of the room only.'),
+    ).toBeTruthy();
+    expect(calls('POST', '/workspace/projects')).toHaveLength(0);
+  });
+
+  it('a photo with a warning asks "Use it anyway" before the project is made', async () => {
+    mockParams = { new: '1' };
+    serve({}, { 'POST /workspace/projects': () => Promise.resolve(wsProject()) });
+    mockSample.mockResolvedValue({ uri: 'file:///s.jpg', width: 10, height: 10 });
+    mockIntake.mockResolvedValue({
+      kind: 'checked',
+      fileId: wsId(3),
+      result: 'too_dark',
+      room: { setId: wsId(2), lowResolution: false },
+    });
+    show(<WorkspaceIndexRoute />);
+    await flush();
+    await press(screen.getByRole('button', { name: 'Arched living wall' }));
+    expect(screen.getByTestId('ws-intake-warn')).toBeTruthy();
+    expect(calls('POST', '/workspace/projects')).toHaveLength(0);
+    await press(screen.getByRole('button', { name: 'Use it anyway' }));
+    expect(calls('POST', '/workspace/projects')).toHaveLength(1);
+  });
+
+  it('consent comes before any picker or sample upload', async () => {
+    mockParams = { new: '1' };
+    serve({
+      ai: status({
+        consent: { required: true, given_at: null, notice_id: wsId(99), notice_version: '1' },
+      }),
+    });
+    show(<WorkspaceIndexRoute />);
+    await flush();
+    await press(screen.getByRole('button', { name: 'Living room wall' }));
+    expect(screen.getByText('Before we use AI')).toBeTruthy();
+    expect(mockSample).not.toHaveBeenCalled();
+  });
+});
+
+describe('project states (03-FLOWS-AND-STATES)', () => {
+  it('configuring: the photo, the uses line and Generate', async () => {
+    serve();
+    await openProject();
+    expect(screen.getByTestId('ws-shell')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Generate' })).toBeTruthy();
+    expect(generateLine()).toMatch(/^Uses 1 of 5 left until/);
+  });
+
+  it('a non-uuid id is not found without a request', async () => {
+    serve();
+    mockParams = { projectId: 'nope' };
+    show(<WorkspaceProjectRoute />);
+    await flush();
+    expect(screen.getByText('We could not find this design')).toBeTruthy();
+    expect(calls('GET', '/workspace/projects/')).toHaveLength(0);
+  });
+
+  it('not found: a 404 project', async () => {
+    serve(
+      {},
+      {
+        [`GET /workspace/projects/${WS_PROJECT}`]: () =>
+          Promise.reject(new ApiError('NOT_FOUND', 404, 'r')),
+      },
+    );
+    await openProject();
+    expect(screen.getByText('We could not find this design')).toBeTruthy();
+  });
+
+  it('generating: the stage line from the run and waiting concepts, and the reopened note', async () => {
+    serve({ project: wsProject({ runs: [wsRun({ concept: 2, of: 3 })] }) });
+    await openProject();
+    expect(screen.getByTestId('ws-stage-line').props.children).toBe('Making concept 2 of 3');
+    expect(screen.getByText('A design you started is still being made.')).toBeTruthy();
+    expect(screen.getAllByText('Concept 1 is on its way').length).toBeGreaterThan(0);
+    expect(screen.getByRole('button', { name: 'Generating' })).toBeTruthy();
+  });
+
+  it('saving: the stage says Saving', async () => {
+    serve({ project: wsProject({ runs: [wsRun({ stage: 'saving', concepts: [wsConcept(1)] })] }) });
+    await openProject();
+    expect(screen.getByTestId('ws-stage-line').props.children).toBe('Saving');
+  });
+
+  it('success: the concept on the canvas with the AI chip, and keep calls the keep route', async () => {
+    const done = wsRun({
+      status: 'done',
+      stage: 'done',
+      concept: 3,
+      of: 3,
+      concepts: [wsConcept(1), wsConcept(2), wsConcept(3)],
+    });
+    serve(
+      { project: wsProject({ runs: [done] }) },
+      {
+        [`POST /workspace/projects/${WS_PROJECT}/versions/`]: () =>
+          Promise.resolve(
+            wsProject({
+              runs: [{ ...done, concepts: [wsConcept(1, true), wsConcept(2), wsConcept(3)] }],
+            }),
+          ),
+      },
+    );
+    await openProject();
+    expect(screen.getByText('AI image')).toBeTruthy();
+    await press(screen.getByTestId('ws-keep'));
+    const keep = calls('POST', `/workspace/projects/${WS_PROJECT}/versions/`)[0]!;
+    expect(keep[0]).toBe(
+      `/workspace/projects/${WS_PROJECT}/versions/${wsConcept(1).output_id}/keep`,
+    );
+    expect(screen.getAllByText('Kept').length).toBeGreaterThan(0);
+  });
+
+  it('partial: what arrived, and what could not be made', async () => {
+    serve({
+      project: wsProject({
+        runs: [wsRun({ status: 'done', stage: 'done', of: 3, concepts: [wsConcept(1)] })],
+      }),
+    });
+    await openProject();
+    expect(screen.getAllByText('Concept 2 could not be made').length).toBeGreaterThan(0);
+  });
+
+  it('failure: the error line, and "Nothing was used up" only when the run says so; Try again regenerates', async () => {
+    const failed = wsRun({
+      status: 'failed',
+      stage: 'failed',
+      error_code: 'PROVIDER_UNAVAILABLE',
+      use_returned: true,
+    });
+    serve(
+      { project: wsProject({ runs: [failed] }) },
+      {
+        [`POST /workspace/projects/${WS_PROJECT}/generations`]: () =>
+          Promise.resolve(wsRun({ run_id: wsId(21), status: 'queued', stage: 'queued' })),
+      },
+    );
+    await openProject();
+    expect(screen.getByTestId('ws-failure')).toBeTruthy();
+    expect(screen.getByText('Nothing was used up.')).toBeTruthy();
+    await press(screen.getByRole('button', { name: 'Try again' }));
+    const body = calls('POST', `/workspace/projects/${WS_PROJECT}/generations`)[0]![1]!.body as {
+      regenerate: boolean;
+    };
+    expect(body.regenerate).toBe(true);
+  });
+
+  it('failure without use_returned does not claim the use came back', async () => {
+    serve({
+      project: wsProject({
+        runs: [wsRun({ status: 'failed', stage: 'failed', error_code: 'TIMED_OUT' })],
+      }),
+    });
+    await openProject();
+    expect(screen.getByText('This took too long and was stopped.')).toBeTruthy();
+    expect(screen.queryByText('Nothing was used up.')).toBeNull();
+  });
+
+  it('not set up (feature): the not-set-up note in the canvas, Generate off, settings still work', async () => {
+    serve({ flags: { ai: 'on', ai_workspace: 'on', ai_redesign: 'not_set_up' } });
+    await openProject();
+    expect(screen.getByText(NOT_SET_UP.body.ai_key)).toBeTruthy();
+    expect(generateLine()).toBe('Not set up yet');
+    expect(isDisabled(screen.getByRole('button', { name: 'Generate' }))).toBe(true);
+    expect(isDisabled(screen.getByRole('radio', { name: 'Flexible' }))).toBe(false);
+  });
+
+  it('not set up (503 from Generate, as staging answers today)', async () => {
+    serve(
+      {},
+      {
+        [`POST /workspace/projects/${WS_PROJECT}/generations`]: () =>
+          Promise.reject(new ApiError('AI_DISABLED', 503, 'r', { reason: 'not_set_up' })),
+      },
+    );
+    await openProject();
+    await press(screen.getByRole('button', { name: 'Generate' }));
+    expect(screen.getByText(NOT_SET_UP.body.ai_key)).toBeTruthy();
+    expect(generateLine()).toBe('Not set up yet');
+  });
+
+  it('limit reached: uses 0 with the reset date, and a 429 with its date', async () => {
+    serve({
+      project: wsProject({
+        uses: { remaining: 0, limit: 5, reset_at: '2026-11-26T00:00:00.000Z', period_days: 7 },
+      }),
+    });
+    await openProject();
+    expect(screen.getByTestId('ws-limit')).toBeTruthy();
+    expect(generateLine()).toMatch(/^No uses left until/);
+  });
+
+  it('limit reached from a 429', async () => {
+    serve(
+      {},
+      {
+        [`POST /workspace/projects/${WS_PROJECT}/generations`]: () =>
+          Promise.reject(
+            new ApiError('AI_LIMIT_REACHED', 429, 'r', { reset_at: '2026-11-26T00:00:00.000Z' }),
+          ),
+      },
+    );
+    await openProject();
+    await press(screen.getByRole('button', { name: 'Generate' }));
+    expect(screen.getByTestId('ws-limit')).toBeTruthy();
+  });
+
+  it('consent needed: the button asks and opens the consent sheet', async () => {
+    serve({
+      ai: status({
+        consent: { required: true, given_at: null, notice_id: wsId(99), notice_version: '1' },
+      }),
+    });
+    await openProject();
+    await press(screen.getByRole('button', { name: 'Allow AI to generate' }));
+    expect(screen.getByText('Before we use AI')).toBeTruthy();
+    expect(calls('POST', `/workspace/projects/${WS_PROJECT}/generations`)).toHaveLength(0);
+  });
+
+  it('run in progress (409) and paused (status)', async () => {
+    serve(
+      {},
+      {
+        [`POST /workspace/projects/${WS_PROJECT}/generations`]: () =>
+          Promise.reject(
+            new ApiError('AI_RUN_IN_PROGRESS', 409, 'r', { capability: 'room_redesign' }),
+          ),
+      },
+    );
+    await openProject();
+    await press(screen.getByRole('button', { name: 'Generate' }));
+    expect(screen.getByTestId('ws-run-elsewhere')).toBeTruthy();
+  });
+
+  it('paused: the kill switch shows its note and turns Generate off', async () => {
+    serve({ ai: status({ paused: true }) });
+    await openProject();
+    expect(screen.getByTestId('ws-paused')).toBeTruthy();
+    expect(generateLine()).toBe('Paused for now');
+  });
+
+  it('offline: the cached project read-only, Generate off', async () => {
+    mockCache.set(`ws:project:${WS_PROJECT}`, wsProject({ title: 'Cached room' }));
+    serve(
+      {},
+      {
+        [`GET /workspace/projects/${WS_PROJECT}`]: () =>
+          Promise.reject(new NetworkError('r', false)),
+      },
+    );
+    await openProject();
+    expect(screen.getByTestId('ws-offline')).toBeTruthy();
+    expect(screen.getByTestId('ws-title').props.value).toBe('Cached room');
+    expect(generateLine()).toBe('You are offline');
+  });
+
+  it('generate sends the settings, the capped concepts and one idempotency key per press', async () => {
+    serve(
+      { project: wsProject({ settings: { room_type: 'pooja', concepts: 3 } }) },
+      {
+        [`POST /workspace/projects/${WS_PROJECT}/generations`]: () =>
+          Promise.resolve(wsRun({ run_id: wsId(21), status: 'queued', stage: 'queued' })),
+      },
+    );
+    await openProject();
+    await press(screen.getByRole('button', { name: 'Generate' }));
+    const [, opts] = calls('POST', `/workspace/projects/${WS_PROJECT}/generations`)[0]!;
+    expect(opts!.body).toEqual({
+      settings: { room_type: 'pooja', concepts: 1 },
+      concepts: 1,
+      regenerate: false,
+    });
+    expect(opts!.idempotencyKey).toMatch(/^[0-9a-f-]{36}$/);
+    expect(screen.getByTestId('ws-stage-line').props.children).toBe('Waiting to start');
+  });
+
+  it('compare, share and export open from a kept version', async () => {
+    const v = wsVersion(1, { is_current: true });
+    serve(
+      { project: wsProject({ versions: [v], current_version_id: v.id }) },
+      {
+        [`GET /rooms/projects/${WS_PROJECT}/sharing`]: () => new Promise(() => undefined),
+        'GET /conversations': () => new Promise(() => undefined),
+        [`POST /rooms/versions/${v.id}/exports`]: () => new Promise(() => undefined),
+      },
+    );
+    await openProject();
+    await press(screen.getByTestId('ws-compare'));
+    expect(screen.getByRole('adjustable', { name: 'Before and after divider' })).toBeTruthy();
+    await press(screen.getByTestId('ws-share'));
+    await press(screen.getByTestId('ws-export'));
+    expect(calls('POST', `/rooms/versions/${v.id}/exports`)).toHaveLength(1);
+  });
+
+  it('share and export are not rendered while their switches are off', async () => {
+    const v = wsVersion(1, { is_current: true });
+    serve({
+      flags: { ai: 'on', ai_workspace: 'on', ai_redesign: 'on' },
+      project: wsProject({ versions: [v], current_version_id: v.id }),
+    });
+    await openProject();
+    expect(screen.queryByTestId('ws-share')).toBeNull();
+    expect(screen.queryByTestId('ws-export')).toBeNull();
+  });
+
+  it('"All versions" opens the history route', async () => {
+    const v = wsVersion(1, { is_current: true });
+    serve({ project: wsProject({ versions: [v], current_version_id: v.id }) });
+    await openProject();
+    await press(screen.getByRole('button', { name: 'All versions' }));
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: '/ai/workspace/history/[projectId]',
+      params: { projectId: WS_PROJECT },
+    });
+  });
+
+  it('refresh stopped: 5 failed reads show Check again', async () => {
+    jest.useFakeTimers();
+    let n = 0;
+    serve(
+      {},
+      {
+        [`GET /workspace/projects/${WS_PROJECT}`]: () =>
+          n++ === 0
+            ? Promise.resolve(wsProject({ runs: [wsRun()] }))
+            : Promise.reject(new NetworkError('r', false)),
+      },
+    );
+    await openProject();
+    for (const ms of [2000, 4000, 8000, 15000, 15000]) {
+      act(() => {
+        jest.advanceTimersByTime(ms);
+      });
+      await flush();
+    }
+    expect(screen.getByTestId('ws-refresh-stopped')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Check again' })).toBeTruthy();
+    jest.useRealTimers();
+  });
+});
+
+describe('history (02-SCREEN-SPECS 4.8)', () => {
+  it('duplicate opens the copy in the workspace', async () => {
+    const v = wsVersion(1, { is_current: true });
+    serve(
+      {},
+      {
+        [`GET /rooms/projects/${WS_PROJECT}/versions`]: () =>
+          Promise.resolve({
+            project_id: WS_PROJECT,
+            project_title: 'Living',
+            current_version_id: v.id,
+            items: [v],
+          }),
+        [`POST /rooms/versions/${v.id}/duplicate`]: () =>
+          Promise.resolve({
+            project_id: wsId(7),
+            project_title: 'Copy',
+            current_version_id: null,
+            items: [],
+          }),
+      },
+    );
+    mockParams = { projectId: WS_PROJECT };
+    show(<HistoryRoute />);
+    await flush();
+    await press(screen.getByRole('button', { name: 'Copy to a new project' }));
+    expect(mockReplace).toHaveBeenCalledWith({
+      pathname: '/ai/workspace/[projectId]',
+      params: { projectId: wsId(7) },
+    });
+  });
+});
+
+describe('entry points and redirects (04B)', () => {
+  it('redesign new?set= hands off into a workspace project while ai_workspace is on', async () => {
+    serve({}, { 'POST /workspace/projects': () => Promise.resolve(wsProject()) });
+    mockParams = { id: 'new', set: wsId(2) };
+    show(<RedesignRoute />);
+    await flush();
+    expect(calls('POST', '/workspace/projects')[0]![1]!.body).toEqual({
+      source_photo_set_id: wsId(2),
+    });
+    expect(mockReplace).toHaveBeenCalledWith({
+      pathname: '/ai/workspace/[projectId]',
+      params: { projectId: WS_PROJECT },
+    });
+  });
+
+  it('a redesign run id hands off with from_redesign_run_id', async () => {
+    serve({}, { 'POST /workspace/projects': () => Promise.resolve(wsProject()) });
+    mockParams = { id: wsId(20) };
+    show(<RedesignRoute />);
+    await flush();
+    expect(calls('POST', '/workspace/projects')[0]![1]!.body).toEqual({
+      from_redesign_run_id: wsId(20),
+    });
+  });
+
+  it('with ai_workspace off the old redesign screen renders and nothing is created', async () => {
+    serve(
+      { flags: { ai: 'on', ai_workspace: 'off', ai_redesign: 'on' } },
+      {
+        'GET /taxonomy/styles': () => Promise.resolve({ data: [] }),
+      },
+    );
+    mockParams = { id: 'new', set: wsId(2) };
+    show(<RedesignRoute />);
+    await flush();
+    expect(calls('POST', '/workspace/projects')).toHaveLength(0);
+    expect(mockReplace).not.toHaveBeenCalled();
+  });
+
+  it('versions with a redesign run hand off; without a run the old screen stays', async () => {
+    serve(
+      {},
+      {
+        [`GET /rooms/redesigns?project_id=${WS_PROJECT}`]: () =>
+          Promise.resolve({ items: [{ run: { id: wsId(20) } }] }),
+        'POST /workspace/projects': () => Promise.resolve(wsProject()),
+      },
+    );
+    mockParams = { projectId: WS_PROJECT };
+    show(<VersionsRoute />);
+    await flush();
+    expect(calls('POST', '/workspace/projects')[0]![1]!.body).toEqual({
+      from_redesign_run_id: wsId(20),
+    });
+  });
+
+  it('versions with no run keep the current screen', async () => {
+    serve(
+      {},
+      {
+        [`GET /rooms/redesigns?project_id=${WS_PROJECT}`]: () => Promise.resolve({ items: [] }),
+        [`GET /rooms/projects/${WS_PROJECT}/versions`]: () => new Promise(() => undefined),
+      },
+    );
+    mockParams = { projectId: WS_PROJECT };
+    show(<VersionsRoute />);
+    await flush();
+    expect(calls('POST', '/workspace/projects')).toHaveLength(0);
+    expect(calls('GET', `/rooms/projects/${WS_PROJECT}/versions`)).toHaveLength(1);
+  });
+
+  it('versions with ai_workspace off never ask for runs', async () => {
+    serve(
+      { flags: { ai: 'on', ai_workspace: 'off' } },
+      {
+        [`GET /rooms/projects/${WS_PROJECT}/versions`]: () => new Promise(() => undefined),
+      },
+    );
+    mockParams = { projectId: WS_PROJECT };
+    show(<VersionsRoute />);
+    await flush();
+    expect(calls('GET', '/rooms/redesigns')).toHaveLength(0);
+  });
+
+  it('AI history opens a finished or partial room redesign at /ai/redesign/<runId>', () => {
+    const row = (over: Partial<AiRunSummary>) =>
+      ({ id: wsId(20), capability: 'room_redesign', status: 'done', ...over }) as AiRunSummary;
+    expect(openHref(row({}))).toBe(`/ai/redesign/${wsId(20)}`);
+    expect(openHref(row({ status: 'partial' }))).toBe(`/ai/redesign/${wsId(20)}`);
+    expect(openHref(row({ status: 'failed' }))).toBeNull();
+  });
+
+  it('the AI hub shows the AI Redesign card while ai_workspace is not off', async () => {
+    serve();
+    show(<AiHub />);
+    await flush();
+    await press(screen.getByTestId('ai-start-workspace'));
+    expect(mockPush).toHaveBeenCalledWith('/ai/workspace');
+  });
+
+  it('the AI hub hides the card while ai_workspace is off', async () => {
+    serve({ flags: { ai: 'on', ai_workspace: 'off' } });
+    show(<AiHub />);
+    await flush();
+    expect(screen.queryByTestId('ai-start-workspace')).toBeNull();
+  });
+});
+
+describe('RoomRedesign poll fix (front-end audit 8.1)', () => {
+  it('a failed read is retried 3 times on 2, 4, 8 s, then shows Try again, which recovers', async () => {
+    jest.useFakeTimers();
+    let fail = true;
+    const runId = wsId(20);
+    serve(
+      { flags: { ai: 'on', ai_redesign: 'on' } },
+      {
+        [`GET /rooms/redesigns/${runId}`]: () =>
+          fail
+            ? Promise.reject(new NetworkError('r', false))
+            : Promise.resolve({
+                run: {
+                  id: runId,
+                  capability: 'room_redesign',
+                  status: 'running',
+                  created_at: '2026-11-23T10:00:00.000Z',
+                  kept_count: 0,
+                  cover_output_id: null,
+                  progress: { stage: 'queued' },
+                  output: null,
+                  outputs: [],
+                  provenance: null,
+                  error_code: null,
+                  finished_at: null,
+                },
+                project_id: WS_PROJECT,
+                project_title: 'Room redesign',
+                base_version: 0,
+                set_id: wsId(2),
+                source_file_id: wsId(3),
+                parent_run_id: null,
+                request: {
+                  description: '',
+                  style_id: null,
+                  style_name: null,
+                  budget: 'refresh',
+                  keep: [],
+                  area: null,
+                  variations: 1,
+                },
+                saved_file_id: null,
+                saved_at: null,
+                created_at: '2026-11-23T10:00:00.000Z',
+              }),
+      },
+    );
+    show(<RoomRedesign runId={runId} />);
+    await flush();
+    const reads = () => calls('GET', `/rooms/redesigns/${runId}`).length;
+    expect(reads()).toBe(1);
+    for (const [ms, n] of [
+      [2000, 2],
+      [4000, 3],
+      [8000, 4],
+    ] as const) {
+      act(() => {
+        jest.advanceTimersByTime(ms);
+      });
+      await flush();
+      expect(reads()).toBe(n);
+    }
+    const retry = screen.getByRole('button', { name: /try again/i });
+    fail = false;
+    await press(retry);
+    expect(reads()).toBe(5);
+    expect(screen.queryByRole('button', { name: /try again/i })).toBeNull();
+    jest.useRealTimers();
+  });
+});

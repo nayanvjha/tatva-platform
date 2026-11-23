@@ -26,7 +26,14 @@ const label = (v: RedesignVersion) => `${VERSIONS.version(v.number)}, ${VERSIONS
  * copy into a new project. Nothing is ever deleted or overwritten (D-EC-1101): restore only moves
  * the current pointer, and if another device moved it first the latest is shown instead (409).
  */
-export function RedesignVersions({ projectId }: { projectId: string }) {
+export function RedesignVersions({
+  projectId,
+  onDuplicated,
+}: {
+  projectId: string;
+  /** ARD 04B: where a copy opens (the workspace history opens it in the workspace). */
+  onDuplicated?: (projectId: string) => void;
+}) {
   const [list, setList] = useState<RedesignVersionList | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -149,7 +156,8 @@ export function RedesignVersions({ projectId }: { projectId: string }) {
     setNotice(null);
     try {
       const copy = await versionsApi.duplicate(selected.id);
-      router.push(`/ai/versions/${copy.project_id}`);
+      if (onDuplicated) onDuplicated(copy.project_id);
+      else router.push(`/ai/versions/${copy.project_id}`);
     } catch {
       setNotice({ tone: 'danger', text: VERSIONS.actionFailed });
     } finally {
