@@ -1,6 +1,7 @@
+import { randomBytes } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { buildCsp } from './csp';
-import { hostConfigFrom, internalPath, surfaceFor } from './hosts';
+import { canonicalPath, hostConfigFrom, internalPath, surfaceFor } from './hosts';
 
 const config = hostConfigFrom({
   PUBLIC_HOST: 'tatva.test, www.tatva.test',
@@ -42,5 +43,36 @@ describe('content security policy', () => {
     expect(buildCsp('abc', { dev: false, https: false })).not.toContain(
       'upgrade-insecure-requests',
     );
+  });
+});
+
+describe('share token paths keep their case (ARD 04A, debt 13)', () => {
+  // A real token as the API makes it (redesign-shares.service.ts: 32 random bytes, base64url).
+  const realToken = () => {
+    for (;;) {
+      const token = randomBytes(32).toString('base64url');
+      if (/[A-Z]/.test(token)) return token;
+    }
+  };
+
+  it('a mixed-case room or plan token is already canonical', () => {
+    const token = realToken();
+    expect(canonicalPath(`/shared/room/${token}`)).toBeNull();
+    expect(canonicalPath(`/studio/plan/shared/${token}`)).toBeNull();
+  });
+
+  it('only the prefix is lower-cased; the trailing slash still goes', () => {
+    const token = realToken();
+    expect(canonicalPath(`/Shared/Room/${token}`)).toBe(`/shared/room/${token}`);
+    expect(canonicalPath(`/Studio/Plan/Shared/${token}`)).toBe(`/studio/plan/shared/${token}`);
+    expect(canonicalPath(`/shared/room/${token}/`)).toBe(`/shared/room/${token}`);
+    expect(canonicalPath(`/shared/room/${token}/Extra`)).toBe(`/shared/room/${token}/extra`);
+  });
+
+  it('a token-shaped segment elsewhere is still lower-cased', () => {
+    const token = realToken();
+    expect(canonicalPath('/Professionals/X')).toBe('/professionals/x');
+    expect(canonicalPath(`/professionals/${token}`)).toBe(`/professionals/${token.toLowerCase()}`);
+    expect(canonicalPath(`/shared/${token}`)).toBe(`/shared/${token.toLowerCase()}`);
   });
 });

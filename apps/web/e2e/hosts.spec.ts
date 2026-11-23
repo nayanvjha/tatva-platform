@@ -108,3 +108,16 @@ test.describe('admin console shell', () => {
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
   });
 });
+
+test.describe('share links keep their case (ARD 04A)', () => {
+  test('a mixed-case token address answers without a 301', async ({ request }) => {
+    const token = 'AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-AbCdE';
+    for (const path of [`/shared/room/${token}`, `/studio/plan/shared/${token}`]) {
+      const res = await request.get(`${PUBLIC}${path}`, { maxRedirects: 0 });
+      expect(res.status()).not.toBe(301);
+    }
+    const upper = await request.get(`${PUBLIC}/Shared/Room/${token}`, { maxRedirects: 0 });
+    expect(upper.status()).toBe(301);
+    expect(upper.headers()['location']).toContain(`/shared/room/${token}`);
+  });
+});

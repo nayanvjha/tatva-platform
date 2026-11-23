@@ -169,3 +169,10 @@ export const WALL_HUB_CARD = {
   notOn: 'Not switched on yet',
   ready: 'Ready',
 } as const;
+
+/** ARD 04A: the hand-off from an old result page into the AI Redesign workspace. */
+export const CONTINUE_WORKSPACE = {
+  label: 'Continue in AI Redesign',
+  opening: 'Opening AI Redesign',
+  failed: "We couldn't open AI Redesign. Try again.",
+} as const;

@@ -531,3 +531,14 @@ export const ERRORS = {
   FILE_TYPE_NOT_ALLOWED: "That file isn't a photo Tatva can read.",
   UNKNOWN: 'Something went wrong. Try again in a moment.',
 } as const;
+
+/**
+ * ARD 04A: the hub row for the AI Redesign workspace (D-ARD-01). The subtitle is `ws.home.subtitle`
+ * from 04-COPY; the badges are the Wall Studio row's words, so both rows read the same.
+ */
+export const WORKSPACE_HUB_CARD = {
+  title: 'AI Redesign',
+  sub: 'Turn a photo of your room into designs you can refine and keep.',
+  notOn: 'Not switched on yet',
+  ready: 'Ready',
+} as const;

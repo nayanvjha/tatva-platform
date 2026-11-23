@@ -4,11 +4,12 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/Button';
 import { featureState, helperCards, hubPanel, needsConsent, type HelperCard } from './ai-model';
-import { CONSENT, FRAME, HELPER, HUB } from './copy';
+import { CONSENT, FRAME, HELPER, HUB, WORKSPACE_HUB_CARD } from './copy';
 import { AiFrame, type AiContext } from './AiFrame';
 import { StatePanel, UsageLine } from './parts';
 import { WALL_HUB_CARD } from '@/components/wall-studio/copy';
 import { WALL_PATH } from '@/components/wall-studio/paths';
+import { WORKSPACE_PATH } from '@/components/ai-workspace/paths';
 import { AI_HUB_PATH } from './paths';
 import styles from './ai.module.css';
 
@@ -39,6 +40,11 @@ export function HubBody({ ctx }: { ctx: AiContext }) {
   // Wall Studio (web "Design your wall"): homeowners only, while room redesign is not off.
   const wallState = featureState(ctx.features, 'ai_redesign');
   const showWall = !ctx.suspended && ctx.role === 'homeowner' && wallState !== 'off';
+  // ARD 04A: "AI Redesign" while the workspace flag is not off; "not on yet" while image AI is not set up.
+  const showWorkspace =
+    !ctx.suspended &&
+    ctx.role === 'homeowner' &&
+    featureState(ctx.features, 'ai_workspace') !== 'off';
   return (
     <>
       <div className={styles.header}>
@@ -77,6 +83,7 @@ export function HubBody({ ctx }: { ctx: AiContext }) {
           {HUB.helpers}
         </h2>
         <ul className={styles.list}>
+          {showWorkspace ? <WorkspaceRow on={wallState === 'on'} /> : null}
           {showWall ? <WallRow on={wallState === 'on'} /> : null}
           {cards.map((c) => (
             <HelperRow key={c.id} card={c} ctx={ctx} />
@@ -97,6 +104,21 @@ function WallRow({ on }: { on: boolean }) {
         <span className={styles.badge}>{on ? WALL_HUB_CARD.ready : WALL_HUB_CARD.notOn}</span>
       </div>
       <span className={styles.meta}>{WALL_HUB_CARD.sub}</span>
+    </li>
+  );
+}
+
+/** The "AI Redesign" row: it opens the workspace, which explains its own state (guest preview too). */
+function WorkspaceRow({ on }: { on: boolean }) {
+  return (
+    <li className={styles.row} data-helper="workspace" data-state={on ? 'ready' : 'not_set_up'}>
+      <div className={styles.rowTop}>
+        <Link href={WORKSPACE_PATH}>{WORKSPACE_HUB_CARD.title}</Link>
+        <span className={styles.badge}>
+          {on ? WORKSPACE_HUB_CARD.ready : WORKSPACE_HUB_CARD.notOn}
+        </span>
+      </div>
+      <span className={styles.meta}>{WORKSPACE_HUB_CARD.sub}</span>
     </li>
   );
 }

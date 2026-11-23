@@ -2,9 +2,11 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { checkRoomPhoto, createPhotoSet, uploadRoomPhoto } from '@/components/ai-helpers/ai-client';
 import type { AiContext } from '@/components/ai-helpers/AiFrame';
-import { featureState, isRefusal, photoResultFrom } from '@/components/ai-helpers/ai-model';
+import { featureState } from '@/components/ai-helpers/ai-model';
+import { runPhotoIntake, sampleAsFile } from '@/components/ai-helpers/photo-intake';
+import { createProject } from '@/components/ai-workspace/workspace-client';
+import { workspacePath } from '@/components/ai-workspace/paths';
 import { RESULT as PHOTO_RESULT } from '@/components/ai-helpers/copy';
 import { StatePanel } from '@/components/ai-helpers/parts';
 import { Button } from '@/components/ui/Button';
@@ -15,10 +17,8 @@ import { WallFrame } from './WallFrame';
 import { WALL_MIME, imageSize, isSmallPhoto, wallError, wallFileProblem } from './wall-model';
 import styles from './wall.module.css';
 
-/** A photo still being scanned is checked once more after this long (as the room photos page). */
-export const STILL_CHECKING_RETRY_MS = 5_000;
-
-const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/** Moved to the shared photo intake (ARD 04A); re-exported for older imports. */
+export { STILL_CHECKING_RETRY_MS } from '@/components/ai-helpers/photo-intake';
 
 export function WallStartPage() {
   return (
@@ -87,11 +87,7 @@ export function WallStart({ ctx }: { ctx: AiContext }) {
     setRefusal(null);
     const src = wallSampleSrc(file);
     try {
-      const res = await fetch(src);
-      if (!res.ok) throw new Error('sample');
-      const blob = await res.blob();
-      const type = blob.type && blob.type !== 'application/octet-stream' ? blob.type : 'image/jpeg';
-      choose(new File([await blob.arrayBuffer()], file, { type }), src);
+      choose(await sampleAsFile(src, file), src);
     } catch {
       setError(START.sampleFailed);
     }
@@ -108,42 +104,30 @@ export function WallStart({ ctx }: { ctx: AiContext }) {
     if (!chosen) return;
     setError(null);
     setRefusal(null);
-    setPhase('uploading');
-    const up = await uploadRoomPhoto(chosen.file);
+    // The shared intake (ARD 04A): upload, the photo check with one retry, then a saved room.
+    const r = await runPhotoIntake(chosen.file, { onPhase: setPhase });
     if (!alive.current) return;
-    if (!up.ok) {
+    if (!r.ok) {
       setPhase('idle');
-      return setError(up.code === 'UPLOAD_FAILED' ? START.uploadFailed : wallError(up));
-    }
-    setPhase('checking');
-    for (let attempt = 0; attempt < 2; attempt += 1) {
-      const c = await checkRoomPhoto(up.fileId);
-      if (!alive.current) return;
-      const r = photoResultFrom(c.ok ? c.data : null, c.ok ? null : c);
-      if (r === 'still_checking' && attempt === 0) {
-        await wait(STILL_CHECKING_RETRY_MS);
-        continue;
-      }
-      if (r === 'still_checking' || r === 'failed') {
-        setPhase('idle');
-        return setError(START.checkFailed);
-      }
-      if (r !== 'not_set_up' && isRefusal(r)) {
+      if (r.kind === 'upload_failed')
+        return setError(r.code === 'UPLOAD_FAILED' ? START.uploadFailed : wallError(r));
+      if (r.kind === 'refused') {
         // A refused photo is deleted by the server in the same request.
-        setPhase('idle');
         setChosen(null);
-        return setRefusal(PHOTO_RESULT[r]);
+        return setRefusal(PHOTO_RESULT[r.result]);
       }
-      break;
+      if (r.kind === 'set_failed') return setError(wallError(r));
+      return setError(START.checkFailed);
     }
-    setPhase('saving');
-    const set = await createPhotoSet([up.fileId]);
-    if (!alive.current) return;
-    if (!set.ok) {
+    // ARD 04A: with the AI Redesign workspace on, the saved room opens as a workspace project.
+    if (featureState(ctx.features, 'ai_workspace') === 'on') {
+      const project = await createProject({ source_photo_set_id: r.setId });
+      if (!alive.current) return;
+      if (project.ok) return router.push(workspacePath(project.data.id));
       setPhase('idle');
-      return setError(wallError(set));
+      return setError(wallError(project));
     }
-    router.push(wallDesignPath(set.data.id));
+    router.push(wallDesignPath(r.setId));
   }
 
   const busy = phase !== 'idle';
