@@ -344,6 +344,8 @@ export function Editor({
   // SI-004: the findings overlay on the plan, and the room a finding's "Show on plan" focuses.
   const [spatialOnPlan, setSpatialOnPlan] = useState(false);
   const [spatialFocusRoom, setSpatialFocusRoom] = useState<string | null>(null);
+  // SI-005: bumped on each saved version, to roll the before/after rescore baseline (D-SI-10).
+  const [committedVersion, setCommittedVersion] = useState(0);
   const [kitchenPick, setKitchenPick] = useState<KitchenPick | null>(null);
   const [snapBack, setSnapBackState] = useState(() => readFlag(SNAP_BACK_KEY));
   // DS-029: the measure tool's points, and automatic room sizes (on this device, D-DS-085).
@@ -762,7 +764,11 @@ export function Editor({
     }
     if (savedNow.current === present) return;
     setSaved('Saving');
-    const t = setTimeout(() => void saveDesign(present), 500);
+    const t = setTimeout(() => {
+      void saveDesign(present);
+      // SI-005: a new saved version; roll the rescore baseline so the panel shows before/after.
+      setCommittedVersion((v) => v + 1);
+    }, 500);
     return () => clearTimeout(t);
   }, [present, planId, queue, report, saveDesign]);
   /** "Retry" after a failed save: the queue writes the latest state again. */
@@ -1931,6 +1937,7 @@ export function Editor({
               city={requirements?.city ?? null}
               flags={spatial}
               planTitle="Your plan"
+              committedVersion={committedVersion}
               showOnPlan={spatialOnPlan}
               onToggleShowOnPlan={() => {
                 setSpatialOnPlan((on) => !on);

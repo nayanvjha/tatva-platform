@@ -1,17 +1,19 @@
 'use client';
 
-import type { PlanScene } from '@tatva/contracts';
+import type { PlanScene, SpatialIndex, SpatialRescore } from '@tatva/contracts';
 import {
   assembleSnapshotReport,
   assembleSpatialIndex,
   recommendationsForIndex,
+  rescore,
   selectFindings,
 } from '@tatva/design';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { SpatialFindingsPanel } from './SpatialFindingsPanel';
 import { SpatialIndexPanel } from './SpatialIndexPanel';
 import { SpatialReportView } from './SpatialReportView';
 import { SpatialRecommendationsPanel } from './SpatialRecommendationsPanel';
+import { SpatialRescorePanel } from './SpatialRescorePanel';
 import styles from './spatial-index.module.css';
 
 /**
@@ -37,6 +39,7 @@ export function SpatialSection({
   onShowOnPlan,
   showOnPlan,
   onToggleShowOnPlan,
+  committedVersion,
 }: {
   scene: PlanScene;
   city?: string | null;
@@ -47,6 +50,8 @@ export function SpatialSection({
   showOnPlan?: boolean;
   /** SI-004: toggle the findings overlay on the plan (all room-scoped findings at once). */
   onToggleShowOnPlan?: () => void;
+  /** SI-005: bumps when a new version is saved; rolls the before/after rescore baseline (D-SI-10). */
+  committedVersion?: number;
 }) {
   // Captured once, so the report's generatedAt is stable across re-renders (the engine is pure).
   const [generatedAt] = useState(() => new Date().toISOString());
@@ -64,6 +69,19 @@ export function SpatialSection({
     [index, flags.report, planTitle, generatedAt],
   );
 
+  // SI-005: on each saved version (committedVersion bump) roll the baseline and compare against the
+  // previous saved snapshot. The first saved version has no prior, so no before/after is shown.
+  const [rescoreResult, setRescoreResult] = useState<SpatialRescore | null>(null);
+  const baselineRef = useRef<SpatialIndex | null>(null);
+  useEffect(() => {
+    if (!flags.recommendations || committedVersion === undefined) return;
+    const prev = baselineRef.current;
+    baselineRef.current = index;
+    setRescoreResult(prev ? rescore(prev, index) : null);
+    // Roll the baseline only on a new saved version, never on every index recompute (D-SI-10).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [committedVersion, flags.recommendations]);
+
   if (!flags.index && !flags.findings && !flags.recommendations && !flags.report) return null;
 
   return (
@@ -76,6 +94,9 @@ export function SpatialSection({
           showOnPlan={showOnPlan}
           onToggleShowOnPlan={onToggleShowOnPlan}
         />
+      )}
+      {flags.recommendations && rescoreResult && (
+        <SpatialRescorePanel rescore={rescoreResult} />
       )}
       {flags.recommendations && (
         <SpatialRecommendationsPanel recommendations={recommendations} />

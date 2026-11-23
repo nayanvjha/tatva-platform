@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { SpatialIndex } from '@tatva/contracts';
+import type { SpatialIndex, SpatialRescore } from '@tatva/contracts';
 import {
   assembleSnapshotReport,
   createBlankPlan,
@@ -12,6 +12,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SpatialFindingsPanel } from './SpatialFindingsPanel';
 import { SpatialRecommendationsPanel } from './SpatialRecommendationsPanel';
 import { SpatialReportView } from './SpatialReportView';
+import { SpatialRescorePanel } from './SpatialRescorePanel';
 import { SpatialSection } from './SpatialSection';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -183,6 +184,41 @@ describe('SpatialReportView (SI-006)', () => {
     expect(el.querySelector('[data-testid="si-report-overall"]')?.textContent).toBe('4.2');
     expect(el.textContent).toContain('not a professional assessment');
     expect(el.textContent).toContain('PDF of this Snapshot is coming soon');
+  });
+});
+
+describe('SpatialRescorePanel (SI-005)', () => {
+  const rescore: SpatialRescore = {
+    overallBefore: 4.2,
+    overallAfter: 5.1,
+    overallDelta: 0.9,
+    bandBefore: 'compromised',
+    bandAfter: 'workable',
+    pillars: [
+      { key: 'light_solar', before: 3, after: 4.2, delta: 1.2 },
+      { key: 'circulation_access', before: 3.5, after: 3.5, delta: 0 },
+      { key: 'furniture_storage', before: null, after: null, delta: null },
+    ],
+  };
+
+  it('shows the new overall, the signed delta and only the pillars that moved', () => {
+    const el = render(<SpatialRescorePanel rescore={rescore} />);
+    expect(el.querySelector('[data-testid="si-rescore-overall"]')?.textContent).toBe('5.1');
+    expect(el.textContent).toContain('+0.9 overall');
+    const pillars = el.querySelectorAll('[data-testid="si-rescore-pillar"]');
+    expect(pillars).toHaveLength(1);
+    expect(pillars[0]?.textContent).toContain('Light and solar');
+    expect(pillars[0]?.textContent).toContain('+1.2');
+  });
+
+  it('says so when nothing moved', () => {
+    const flat: SpatialRescore = {
+      ...rescore,
+      overallDelta: 0,
+      pillars: [{ key: 'light_solar', before: 4, after: 4, delta: 0 }],
+    };
+    const el = render(<SpatialRescorePanel rescore={flat} />);
+    expect(el.textContent).toContain('No change to the scored pillars');
   });
 });
 
