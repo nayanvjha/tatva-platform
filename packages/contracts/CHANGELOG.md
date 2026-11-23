@@ -1,6 +1,14 @@
 # @tatva/contracts changelog
 
 Records every contract change with date and reason (08 §1.18).
+## 0.119.0 (23 November 2026, SI-005 recommendations and rescore)
+
+- `spatial-index.ts` (additive): `SpatialRecommendation`, `SpatialRecommendationKind`,
+  `SpatialFeasibility`, `SpatialRescore`, `SpatialPillarDelta`. The ranking and rescore engine
+  (`recommendationsForIndex`, `rescore`) is in `@tatva/design`.
+- `feature-flags.ts`: `spatial_recommendations` flag (not built, off; Canvas loop UI not built yet).
+- No change to any existing shape.
+
 
 ## 0.118.0 (23 November 2026, SI-004 findings)
 

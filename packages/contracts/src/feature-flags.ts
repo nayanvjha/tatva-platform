@@ -68,6 +68,8 @@ export const FeatureFlagId = z.enum([
   'spatial_capture',
   // SI-004 (0.118.0): findings drawn on the plan (selector engine done; overlay UI not built).
   'spatial_findings',
+  // SI-005 (0.119.0): recommendations and the Canvas rescore loop (engine core done; UI not built).
+  'spatial_recommendations',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -542,6 +544,15 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     built: false,
     backing: [],
     note: 'SI-004: the index findings drawn on the plan with colour, icon and reasoning. The finding selector is in @tatva/design (selectFindings); the overlay UI is not built yet, so the flag is off everywhere.',
+  },
+  {
+    id: 'spatial_recommendations',
+    title: 'Recommendations and rescore',
+    area: 'House plans',
+    brief: false,
+    built: false,
+    backing: [],
+    note: 'SI-005: each finding becomes a ranked, non-structural-first correction, opened in Canvas, with a before/after rescore on save. The ranking and rescore engine is in @tatva/design (recommendationsForIndex, rescore); the Canvas deep-link and version loop are not built yet, so the flag is off everywhere.',
   },
 ];
 

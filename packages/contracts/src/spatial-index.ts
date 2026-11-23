@@ -243,3 +243,58 @@ export const SPATIAL_SEVERITY_COLOUR: Readonly<Record<SpatialSeverity, SpatialFi
   resolved: 'green',
   environmental: 'blue',
 };
+
+/**
+ * SI-005 (contracts 0.119.0, additive): a concrete correction for a finding. Non-structural first
+ * (D-SI-09): a recommendation says whether furniture alone fixes it, whether it is a layout change,
+ * or whether a professional is needed for a structural change. Nothing auto-applies (`autoApply` is
+ * always false): the person makes the change in Canvas and the index is recomputed on save.
+ */
+export const SpatialRecommendationKind = z.enum(['furniture', 'layout', 'structural']);
+export type SpatialRecommendationKind = z.infer<typeof SpatialRecommendationKind>;
+
+export const SpatialFeasibility = z.enum(['easy', 'moderate', 'professional']);
+export type SpatialFeasibility = z.infer<typeof SpatialFeasibility>;
+
+export const SpatialRecommendation = z
+  .object({
+    id: z.string().min(1).max(60),
+    findingId: z.string().min(1).max(60),
+    pillar: SpatialPillarKey,
+    kind: SpatialRecommendationKind,
+    feasibility: SpatialFeasibility,
+    title: z.string().min(1).max(120),
+    detail: z.string().min(1).max(300),
+    /** Estimated gain in the pillar's 0 to 10 sub-score if done (Tatva estimate, never a promise). */
+    estimatedImpact: z.number().min(0).max(10),
+    needsProfessionalReview: z.boolean(),
+    /** Never true in this phase: the engine never auto-applies a change (D-SI-09). */
+    autoApply: z.literal(false),
+    /** Ranking: impact x feasibility (higher first); structural items are pushed below. */
+    rank: z.number(),
+  })
+  .strict();
+export type SpatialRecommendation = z.infer<typeof SpatialRecommendation>;
+
+/** SI-005: a before/after comparison of the index after an edit is saved (reuses the index shape). */
+export const SpatialPillarDelta = z
+  .object({
+    key: SpatialPillarKey,
+    before: z.number().min(0).max(10).nullable(),
+    after: z.number().min(0).max(10).nullable(),
+    delta: z.number().nullable(),
+  })
+  .strict();
+export type SpatialPillarDelta = z.infer<typeof SpatialPillarDelta>;
+
+export const SpatialRescore = z
+  .object({
+    overallBefore: z.number().min(0).max(10).nullable(),
+    overallAfter: z.number().min(0).max(10).nullable(),
+    overallDelta: z.number().nullable(),
+    bandBefore: SpatialBand.nullable(),
+    bandAfter: SpatialBand.nullable(),
+    pillars: z.array(SpatialPillarDelta).max(20),
+  })
+  .strict();
+export type SpatialRescore = z.infer<typeof SpatialRescore>;
