@@ -15,6 +15,7 @@ import {
 import {
   CreatePlan,
   CreatePlanSheets,
+  CreateSpatialSnapshot,
   GeneratePlanRequest,
   PlanBoqQuery,
   PlanReportQuery,
@@ -305,6 +306,22 @@ export class PlansController {
     @Res({ passthrough: true }) res: Response,
   ): Promise<PlanExport> {
     const result = await this.exports.create(actor, id, body);
+    res.status(result.status);
+    return result.body;
+  }
+
+  /** SI-006: the one-page Spatial Snapshot PDF made on the server (owner only; read and remove it
+   * with the export routes below). 201 for a new export, 200 for the active one. */
+  @Post(':id/exports/spatial-snapshot')
+  @Access(WRITE)
+  @RateLimit(L_PLAN)
+  async createSpatialSnapshot(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Body(new ZodPipe(CreateSpatialSnapshot)) body: CreateSpatialSnapshot,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<PlanExport> {
+    const result = await this.exports.createSpatialSnapshot(actor, id, body);
     res.status(result.status);
     return result.body;
   }

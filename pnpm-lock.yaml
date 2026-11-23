@@ -380,6 +380,9 @@ importers:
       '@tatva/design':
         specifier: workspace:*
         version: link:../../packages/design
+      '@tatva/pdf':
+        specifier: workspace:*
+        version: link:../../packages/pdf
       '@tatva/storage':
         specifier: workspace:*
         version: link:../../packages/storage

@@ -2,6 +2,12 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## 0.130.0 (23 November 2026, SI-006 server Snapshot export)
+
+- `plan-export.ts` (additive): `PlanExportKind` gains `spatial_snapshot`; `CreateSpatialSnapshot`
+  for `POST /plans/:id/exports/spatial-snapshot`. Read and removed with the existing export routes.
+  Migration 0068 widens `plan_exports_kind_ck`. No other shape change.
+
 ## 0.129.0 (23 November 2026, SI-008 explain endpoint and calibration admin)
 
 - `spatial-index.ts` (additive): `SPATIAL_EXPLAIN_CAVEAT`, `SpatialExplainRequest`,
