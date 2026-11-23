@@ -41,3 +41,5 @@ export * from './plan';
 export * from './solar';
 // SI-002: the surfaced, explainable Spatial Intelligence index assembler.
 export * from './spatial';
+// SI-003: plan capture (scale maths and the confirm-geometry gate).
+export * from './capture';

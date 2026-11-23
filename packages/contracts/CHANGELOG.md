@@ -2,6 +2,12 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## 0.117.0 (23 November 2026, SI-003 plan capture)
+
+- `feature-flags.ts`: `spatial_capture` flag added (not built, off everywhere). The SI-003 engine
+  core (scale maths and the confirm-geometry gate) ships in `@tatva/design`; the upload and confirm
+  UI are not built yet. No other change.
+
 ## 0.116.0 (23 November 2026, SI-002 Spatial Intelligence index)
 
 - `spatial-index.ts` (additive): `SpatialIndex` `spatial-index-1`, the ten `SpatialPillarKey`

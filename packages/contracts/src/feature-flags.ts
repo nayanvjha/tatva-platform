@@ -64,6 +64,8 @@ export const FeatureFlagId = z.enum([
   'plan_app_viewer',
   // SI-002 (0.116.0): the read-only, uncalibrated Spatial Intelligence index.
   'spatial_index',
+  // SI-003 (0.117.0): plan upload and the confirm-geometry step (engine core only so far).
+  'spatial_capture',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -520,6 +522,15 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     built: true,
     backing: [feature('spatial_index')],
     note: 'SI-002: the read-only, uncalibrated 0 to 10 Spatial Intelligence index with per-pillar reasons, confidence and method (TATVA-DOCS/39-SPATIAL-INTELLIGENCE). On in local and staging, off in production (seed 053) until the founder signs. Never shown as a professional assessment until architect calibration (SI-008).',
+  },
+  {
+    id: 'spatial_capture',
+    title: 'Plan upload and confirm',
+    area: 'House plans',
+    brief: false,
+    built: false,
+    backing: [],
+    note: 'SI-003: upload a plan photo or PDF and confirm scale, boundaries, north, entrance and room types before scoring. Engine core (scale maths and the confirm gate) is in @tatva/design; the upload and confirm UI are not built yet, so the flag is off everywhere.',
   },
 ];
 
