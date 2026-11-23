@@ -120,7 +120,11 @@ export function WallResult({ ctx: _ctx, runId }: { ctx: AiContext; runId: string
             ? RESULT.emptyBody
             : r.run.error_code === 'STALE_RUN'
               ? RESULT.staleBody
-              : RESULT.failedBody
+              : r.run.error_code === 'PROVIDER_BAD_REQUEST'
+                ? RESULT.badRequestBody
+                : r.run.error_code === 'INPUT_REJECTED'
+                  ? RESULT.inputRejectedBody
+                  : RESULT.failedBody
         }
         action={
           <div className={styles.actions}>

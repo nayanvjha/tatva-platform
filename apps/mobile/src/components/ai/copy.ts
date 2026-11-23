@@ -1,4 +1,20 @@
-import { STALE_RUN_TEXT, type AiCapability } from '@tatva/contracts';
+import {
+  INPUT_REJECTED_TEXT,
+  PROVIDER_BAD_REQUEST_TEXT,
+  STALE_RUN_TEXT,
+  type AiCapability,
+} from '@tatva/contracts';
+
+/**
+ * ARD 03A and 03B: the specific words for run error codes that have their own member copy (the same
+ * on web); null means the screen's general failure message.
+ */
+export function runErrorText(code: string | null | undefined): string | null {
+  if (code === 'STALE_RUN') return STALE_RUN_TEXT;
+  if (code === 'PROVIDER_BAD_REQUEST') return PROVIDER_BAD_REQUEST_TEXT;
+  if (code === 'INPUT_REJECTED') return INPUT_REJECTED_TEXT;
+  return null;
+}
 
 /**
  * AI surface copy (MB-8 T17). Sources: `DESIGN/01-DESIGN-PROMPTS/21-AI/68-AI-SYSTEM-PATTERNS-PROMPTS.md`

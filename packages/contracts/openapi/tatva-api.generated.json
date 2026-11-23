@@ -18445,6 +18445,8 @@
                   "NO_ADAPTER",
                   "INTERNAL",
                   "STALE_RUN",
+                  "PROVIDER_BAD_REQUEST",
+                  "INPUT_REJECTED",
                   null
                 ]
               },
@@ -18835,6 +18837,8 @@
                         "NO_ADAPTER",
                         "INTERNAL",
                         "STALE_RUN",
+                        "PROVIDER_BAD_REQUEST",
+                        "INPUT_REJECTED",
                         null
                       ]
                     },
@@ -46075,6 +46079,8 @@
               "NO_ADAPTER",
               "INTERNAL",
               "STALE_RUN",
+              "PROVIDER_BAD_REQUEST",
+              "INPUT_REJECTED",
               null
             ]
           },

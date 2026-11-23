@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { aiAdapterNames, FAKE_ADAPTER, REAL_ADAPTERS } from '@tatva/ai';
+import { adapterAllowedFor, aiAdapterNames, FAKE_ADAPTER, REAL_ADAPTERS } from '@tatva/ai';
 import {
   AiProvidersSetting,
   AiRoutesSetting,
@@ -39,14 +39,23 @@ type SourceNeed = Exclude<FeatureNeed, 'ai_key'>;
  */
 const SWITCH_ON = (v: unknown): boolean => (v as { enabled?: unknown } | null)?.enabled === true;
 
-/** Providers named by D-EC-03 and the variable each reads; the value is never read out. */
-const KEYED_PROVIDERS: readonly {
+/**
+ * Providers named by D-EC-03 and the variable each reads; the value is never read out. ARD 03B
+ * (canonical amendment 23): the adapters `openai-image` (OPENAI_API_KEY) and `fal` (FAL_KEY) are
+ * added; the older `openai` row stays (it reports the key for a name with no adapter, as before).
+ * The engine flags (P03C) need: `ai_workspace` room_redesign (gemini, fallback openai-image),
+ * `ai_workspace_edits` room_edit (openai-image, fallback gemini), `ai_workspace_segmentation`
+ * room_segment (fal, which stays "not set up" while its terms allow training on inputs).
+ */
+export const KEYED_PROVIDERS: readonly {
   name: string;
-  key: 'GEMINI_API_KEY' | 'OPENAI_API_KEY' | 'ANTHROPIC_API_KEY';
+  key: 'GEMINI_API_KEY' | 'OPENAI_API_KEY' | 'ANTHROPIC_API_KEY' | 'FAL_KEY';
 }[] = [
   { name: 'anthropic', key: 'ANTHROPIC_API_KEY' },
   { name: 'gemini', key: 'GEMINI_API_KEY' },
   { name: 'openai', key: 'OPENAI_API_KEY' },
+  { name: 'openai-image', key: 'OPENAI_API_KEY' },
+  { name: 'fal', key: 'FAL_KEY' },
 ];
 
 /** The capabilities a flag owns (`ai.capabilities` fields). */
@@ -91,7 +100,13 @@ export class FeatureFlagsService {
     const here = new Set(aiAdapterNames(this.env.APP_ENV, this.env));
     return (cap) => {
       const name = routes[cap]?.primary;
-      return !!name && here.has(name) && providers[name]?.enabled === true;
+      // ARD 03B: an adapter whose terms allow training on inputs never serves a photo capability.
+      return (
+        !!name &&
+        here.has(name) &&
+        providers[name]?.enabled === true &&
+        adapterAllowedFor(name, cap)
+      );
     };
   }
 

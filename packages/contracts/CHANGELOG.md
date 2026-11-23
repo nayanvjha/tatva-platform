@@ -1411,3 +1411,20 @@ TATVA-DOCS/AI-ROOM-DESIGN-ENGINE prompt 03A (D-ARD-04 to D-ARD-07, D-ARD-23, D-A
 - Behaviour: `AI_RUN_IN_PROGRESS` (409) now carries `details.reason`: `same_capability` (with
   `capability`) when the member already has an active run of that capability, or `max_active` (with
   `limit`) at the cross-capability cap. A reading and a redesign can now be active at the same time.
+
+## 0.117.0 (23 November 2026, ARD 03B provider port v2 and adapters)
+
+TATVA-DOCS/AI-ROOM-DESIGN-ENGINE prompt 03B (D-ARD-08, D-ARD-09, D-ARD-20, D-ARD-24; seed 055; no migration).
+
+- Provider port v2: `ImageRole`, `AiImageInput` (`AiFileRef` plus `role`), `ImageAspect`, `ImageOutput`,
+  `ImageOptions`. `ImageEditRequest` takes 1 to 8 role-tagged images (exactly one `room` or `base`, first),
+  an optional `mask` (PNG, the first image's size; port convention RGBA, alpha 0 = edit), `seed`
+  (0 to 2147483647), `output` (`aspect`, `long_edge` 512 to 4096, `format`) and a closed `options` list
+  (`quality`, `input_fidelity`, `moderation`). `ImageResult` gains `notes` and `seed_used`.
+- `ProviderFeatures` (`ops`, `mask`, `seed`, `max_refs`, `aspects`, `max_long_edge`, `n_per_call`,
+  `trains_on_inputs`, `terms_source`, `terms_read`, optional `options`); `AiProvider.features` and optional
+  `segment()`; `AiOperation` adds `segment`; `SegmentRequest`, `SegmentMask`, `SegmentResult`.
+- `AiRoute.fallback_model_id` (optional; the fallback adapter's model).
+- `AiProviderErrorKind` adds `bad_request`, `input_rejected`; `AiRunErrorCode` adds `PROVIDER_BAD_REQUEST`
+  and `INPUT_REJECTED` with member copy `PROVIDER_BAD_REQUEST_TEXT` and `INPUT_REJECTED_TEXT`. Test hooks
+  accept `fail: 'bad_request' | 'input_rejected'`.

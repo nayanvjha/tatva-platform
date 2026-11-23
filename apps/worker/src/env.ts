@@ -15,6 +15,16 @@ export const WorkerEnv = z
     ANTHROPIC_API_KEY: z.string().min(1).optional(),
     /** Wall Studio: the Gemini key (Railway variable); with it the `gemini` image adapter registers. */
     GEMINI_API_KEY: z.string().min(1).optional(),
+    /**
+     * ARD 03B: the OpenAI key (Railway variable); with it the `openai-image` adapter registers (mask
+     * edits, image fallback). GPT Image may also need OpenAI Organization Verification first.
+     */
+    OPENAI_API_KEY: z.string().min(1).optional(),
+    /**
+     * ARD 03B: the fal key (Railway variable); with it the `fal` SAM 3 segmentation adapter registers.
+     * Member photos still never go to it while its terms allow training on inputs.
+     */
+    FAL_KEY: z.string().min(1).optional(),
     VALKEY_URL: z.string().url(),
     /**
      * Public website origin for live profile links in board PDFs (A4, D-A4-48). The production

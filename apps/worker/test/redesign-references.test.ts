@@ -42,6 +42,7 @@ const sent: ImageEditRequest[] = [];
 class RecordingAdapter implements AiProvider {
   readonly name = 'fake';
   readonly safety = new FakeAdapter().safety;
+  readonly features = new FakeAdapter().features;
   analyseImage(): Promise<StructuredResult> {
     return Promise.reject(new AiProviderError('refused'));
   }

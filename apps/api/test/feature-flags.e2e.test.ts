@@ -224,9 +224,27 @@ describe('GET /admin/features (EC-A-01, EC-A-10)', () => {
       adapter_built: true,
       allowed_here: true,
       enabled_in_settings: false,
-      used_by: [],
+      // ARD 03B (seed 055): gemini is the fallback of the room_edit route.
+      used_by: ['room_edit'],
     });
     expect(status.providers.find((p) => p.name === 'openai')?.key_configured).toBe(false);
+    // ARD 03B: the new adapters' rows, with no key in the test env.
+    expect(status.providers.find((p) => p.name === 'openai-image')).toEqual({
+      name: 'openai-image',
+      key_configured: false,
+      adapter_built: true,
+      allowed_here: false,
+      enabled_in_settings: true,
+      used_by: ['room_edit'],
+    });
+    expect(status.providers.find((p) => p.name === 'fal')).toEqual({
+      name: 'fal',
+      key_configured: false,
+      adapter_built: true,
+      allowed_here: false,
+      enabled_in_settings: true,
+      used_by: ['room_segment'],
+    });
     expect(status.providers.find((p) => p.name === 'fake')).toMatchObject({
       key_configured: null,
       allowed_here: true,
