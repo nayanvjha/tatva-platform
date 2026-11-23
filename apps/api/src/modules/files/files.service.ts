@@ -28,7 +28,9 @@ type FileRow = typeof schema.files.$inferSelect;
 // attached to a measurement only for a visit that professional is recording (site visits service).
 const PROFESSIONAL_PURPOSES = new Set(['cover', 'portfolio', 'verification', 'site_photo']);
 /** Never sent to Rekognition: they never become public (10 §6.2 step 7). */
-const NOT_MODERATED = new Set(['verification', 'message', 'data_export', 'site_photo']);
+// SI-003: an uploaded plan image is private to its owner and never shown to anyone else, so it is
+// not moderated (as `site_photo`).
+const NOT_MODERATED = new Set(['verification', 'message', 'data_export', 'site_photo', 'plan_input']);
 
 export function isReady(f: Pick<FileRow, 'scanStatus' | 'exifStripped' | 'moderationStatus'>) {
   return (
@@ -86,6 +88,13 @@ export class FilesService {
       );
       if (!visits.enabled)
         throw new ApiError('FILE_PURPOSE_NOT_ALLOWED', { purpose: body.purpose });
+    }
+    // SI-003: an uploaded plan image only while the confirm-geometry step is switched on.
+    if (body.purpose === 'plan_input') {
+      await this.features.assertOn(
+        'spatial_capture',
+        () => new ApiError('FILE_PURPOSE_NOT_ALLOWED', { purpose: body.purpose }),
+      );
     }
     if (PROFESSIONAL_PURPOSES.has(body.purpose)) {
       const held = await this.db.db

@@ -47,6 +47,9 @@ export const FilePurpose = z.enum([
   // by P08); server-only until then (R-12).
   'ai_mask',
   'ai_reference',
+  // SI-003 (0069, D-SI-05): a member's uploaded plan image (a PDF's first page is rasterised in the
+  // browser first). Private to the owner, not moderated, only while `spatial_capture` is on.
+  'plan_input',
 ]);
 export type FilePurpose = z.infer<typeof FilePurpose>;
 

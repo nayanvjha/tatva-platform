@@ -153,6 +153,7 @@ import {
 } from './spatial-overlay';
 import type { SpatialSimLayer } from './SpatialSimulationPanel';
 import { initialCaptureState, planNeedsCapture } from './spatial-capture';
+import { useServerCapture } from './spatial-capture-client';
 import { VastuSection } from './VastuSection';
 import { VastuSettings } from './VastuSettings';
 import { useConversationLayout } from './conversation/Conversation';
@@ -839,6 +840,15 @@ export function Editor({
     requirements,
     savedOnDevice: !saveFailed && saved !== 'Saving',
     onReplaceScene: (scene) => setHistory((h) => pushDesign(h, scene, h.present.locks)),
+  });
+  // SI-003 server path: an uploaded account plan keeps its confirmations and image on the server.
+  useServerCapture({
+    accountPlanId: account.accountPlanId,
+    enabled: spatial.capture,
+    needs: planNeedsCapture(doc),
+    state: captureState,
+    setState: setCaptureState,
+    underlayUrl,
   });
   // BF-140: comments open only to the people on an account plan (the menu shows the new count).
   const commentCount = useCommentCount(account.accountPlanId, commentsTick);

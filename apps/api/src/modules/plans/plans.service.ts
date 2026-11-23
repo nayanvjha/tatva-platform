@@ -17,6 +17,9 @@ import {
   type PlanStatusStep,
   type PlanRole,
   type SavePlan,
+  type PutSpatialCapture,
+  SpatialCaptureState,
+  type SpatialCaptureRecord,
   type SpatialExplainRequest,
   type SpatialExplainResult,
   type SpatialIndex,
@@ -341,6 +344,82 @@ export class PlansService {
     const finding = selectFindings(index).find((f) => f.id === body.findingId);
     if (!finding) throw new ApiError('NOT_FOUND');
     return explainSpatialFinding(finding, null, 'ai_off');
+  }
+
+  /**
+   * SI-003: the confirm-geometry record of the plan (an uploaded plan's four confirmations and its
+   * stored upload), so they follow an account plan to every device. Anyone who may read the plan may
+   * read it; `stored` is false (all unconfirmed) before anything is recorded. Gated by
+   * `spatial_capture` (404 when off).
+   */
+  async getSpatialCapture(actor: UserActor, id: string): Promise<SpatialCaptureRecord> {
+    await this.flags.assertOn('spatial_capture', () => new ApiError('NOT_FOUND'));
+    const { plan } = await this.access(this.db, actor.userId, id, 'read');
+    return this.readSpatialCapture(plan.id);
+  }
+
+  /**
+   * SI-003: record the confirmations (and, optionally, the stored `plan_input` upload). Only someone
+   * who may change the plan may record them; a file must be the caller's own live `plan_input` upload
+   * (404 otherwise). The engine gate still decides whether the plan is scored.
+   */
+  async putSpatialCapture(
+    actor: UserActor,
+    id: string,
+    body: PutSpatialCapture,
+  ): Promise<SpatialCaptureRecord> {
+    await this.flags.assertOn('spatial_capture', () => new ApiError('NOT_FOUND'));
+    const { plan } = await this.access(this.db, actor.userId, id, 'write');
+    if (body.file_id) {
+      const owned = (await this.db.execute(sql`
+        SELECT 1 AS ok FROM files
+         WHERE id = ${body.file_id} AND owner_user_id = ${actor.userId}
+           AND purpose::text = 'plan_input' AND deleted_at IS NULL`)) as unknown as { ok: number }[];
+      if (!owned[0]) throw new ApiError('NOT_FOUND');
+    }
+    const state = JSON.stringify(body.state);
+    if (body.file_id === undefined) {
+      await this.db.execute(sql`
+        INSERT INTO spatial_captures (plan_id, state, updated_by_user_id)
+        VALUES (${plan.id}, ${state}::jsonb, ${actor.userId})
+        ON CONFLICT (plan_id) DO UPDATE
+          SET state = EXCLUDED.state, updated_by_user_id = EXCLUDED.updated_by_user_id`);
+    } else {
+      await this.db.execute(sql`
+        INSERT INTO spatial_captures (plan_id, state, file_id, updated_by_user_id)
+        VALUES (${plan.id}, ${state}::jsonb, ${body.file_id}, ${actor.userId})
+        ON CONFLICT (plan_id) DO UPDATE
+          SET state = EXCLUDED.state, file_id = EXCLUDED.file_id,
+              updated_by_user_id = EXCLUDED.updated_by_user_id`);
+    }
+    return this.readSpatialCapture(plan.id);
+  }
+
+  private async readSpatialCapture(planId: string): Promise<SpatialCaptureRecord> {
+    const rows = (await this.db.execute(sql`
+      SELECT state, file_id,
+             to_char(updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS updated_at
+        FROM spatial_captures WHERE plan_id = ${planId}`)) as unknown as {
+      state: unknown;
+      file_id: string | null;
+      updated_at: string;
+    }[];
+    const row = rows[0];
+    const parsed = row ? SpatialCaptureState.safeParse(row.state) : null;
+    return {
+      plan_id: planId,
+      stored: Boolean(row),
+      state: parsed?.success
+        ? parsed.data
+        : {
+            scaleSet: false,
+            boundariesConfirmed: false,
+            roomTypesConfirmed: false,
+            entranceConfirmed: false,
+          },
+      file_id: row?.file_id ?? null,
+      updated_at: row?.updated_at ?? null,
+    };
   }
 
   /** `<safe-title>-v<version>-boq.csv`: only A-Z, a-z, 0-9, `-` and `_` from the title, at most

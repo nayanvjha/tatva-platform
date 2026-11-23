@@ -381,6 +381,44 @@ export const SpatialExplainResult = z
   .strict();
 export type SpatialExplainResult = z.infer<typeof SpatialExplainResult>;
 
+/**
+ * SI-003 (contracts 0.131.0, additive): the confirm-geometry record of an uploaded plan, kept on the
+ * server for an account plan so the confirmations follow it to every device. `state` mirrors the
+ * engine's `CaptureState`; `file_id` is the stored `plan_input` upload, when there is one. The engine
+ * gate (`isConfirmedForScoring`) still decides whether the plan is scored.
+ */
+export const SpatialCaptureState = z
+  .object({
+    scaleSet: z.boolean(),
+    boundariesConfirmed: z.boolean(),
+    roomTypesConfirmed: z.boolean(),
+    entranceConfirmed: z.boolean(),
+  })
+  .strict();
+export type SpatialCaptureState = z.infer<typeof SpatialCaptureState>;
+
+/** `PUT /plans/:id/spatial-capture`. `file_id` absent keeps the stored upload; null clears it. */
+export const PutSpatialCapture = z
+  .object({
+    state: SpatialCaptureState,
+    file_id: z.uuid().nullable().optional(),
+  })
+  .strict();
+export type PutSpatialCapture = z.infer<typeof PutSpatialCapture>;
+
+/** `GET`/`PUT /plans/:id/spatial-capture`. `stored` is false (and `state` all unconfirmed) when
+ * nothing has been recorded for the plan yet. */
+export const SpatialCaptureRecord = z
+  .object({
+    plan_id: z.uuid(),
+    stored: z.boolean(),
+    state: SpatialCaptureState,
+    file_id: z.uuid().nullable(),
+    updated_at: z.iso.datetime({ offset: false }).nullable(),
+  })
+  .strict();
+export type SpatialCaptureRecord = z.infer<typeof SpatialCaptureRecord>;
+
 export const SpatialSnapshotReport = z
   .object({
     schema: z.literal('spatial-snapshot-1'),

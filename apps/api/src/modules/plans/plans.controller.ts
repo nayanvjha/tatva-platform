@@ -37,6 +37,8 @@ import {
   type PlanList,
   PlanListQuery,
   type PlanStatus,
+  PutSpatialCapture,
+  type SpatialCaptureRecord,
   SpatialExplainRequest,
   type SpatialExplainResult,
   type SpatialIndex,
@@ -231,6 +233,28 @@ export class PlansController {
     @Body(new ZodPipe(SpatialExplainRequest)) body: SpatialExplainRequest,
   ): Promise<SpatialExplainResult> {
     return this.plans.spatialExplain(actor, id, body);
+  }
+
+  /** SI-003: the confirm-geometry record of an uploaded plan (`spatial_capture`; 404 when off). */
+  @Get(':id/spatial-capture')
+  @Access(READ)
+  getSpatialCapture(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+  ): Promise<SpatialCaptureRecord> {
+    return this.plans.getSpatialCapture(actor, id);
+  }
+
+  /** SI-003: record the confirmations and the stored upload; needs the right to change the plan. */
+  @Put(':id/spatial-capture')
+  @Access(WRITE)
+  @RateLimit(L_PLAN)
+  putSpatialCapture(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Body(new ZodPipe(PutSpatialCapture)) body: PutSpatialCapture,
+  ): Promise<SpatialCaptureRecord> {
+    return this.plans.putSpatialCapture(actor, id, body);
   }
 
   /** DS-053 (BF-141): the validation report of the current version (or `?version=n`). */

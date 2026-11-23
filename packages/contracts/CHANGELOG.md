@@ -2,6 +2,14 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## 0.131.0 (23 November 2026, SI-003 server upload and capture record)
+
+- `files.ts` (additive): `FilePurpose` gains `plan_input` (a member's uploaded plan image; private,
+  not moderated, only while `spatial_capture` is on). Migration 0069 adds the enum value.
+- `spatial-index.ts` (additive): `SpatialCaptureState`, `PutSpatialCapture`, `SpatialCaptureRecord`
+  for `GET`/`PUT /plans/:id/spatial-capture` (table `spatial_captures`, migration 0069).
+- No change to any existing shape.
+
 ## 0.130.0 (23 November 2026, SI-006 server Snapshot export)
 
 - `plan-export.ts` (additive): `PlanExportKind` gains `spatial_snapshot`; `CreateSpatialSnapshot`
