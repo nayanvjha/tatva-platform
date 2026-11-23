@@ -298,3 +298,39 @@ export const SpatialRescore = z
   })
   .strict();
 export type SpatialRescore = z.infer<typeof SpatialRescore>;
+
+/**
+ * SI-006 (contracts 0.120.0, additive): the data for the one-page Snapshot report. The PDF render
+ * reuses the existing export pipeline; this is the assembled content. The report never presents an
+ * estimated figure as measured, nor a score as a professional assessment until calibration
+ * (`uncalibrated` true, `assessmentWordingAllowed` false), and it always carries the honest
+ * limitations note of what a desk review cannot see.
+ */
+export const SPATIAL_LIMITATIONS_NOTE =
+  'This is an estimate from the plan, not a professional assessment or a site survey. Sunlight and ventilation are modelled, not measured. It cannot see build quality, services, ground conditions, the neighbours, or anything not on the plan. Any structural change needs a qualified professional.';
+
+export const SpatialSnapshotReport = z
+  .object({
+    schema: z.literal('spatial-snapshot-1'),
+    planTitle: z.string().min(1).max(120),
+    /** ISO timestamp, passed in (never read from a clock here, so the data is deterministic). */
+    generatedAt: z.string().min(1).max(40),
+    overall: z.number().min(0).max(10).nullable(),
+    band: SpatialBand.nullable(),
+    /** The assessed pillars shown on the one-pager (value, method, confidence, reason). */
+    pillars: z.array(SpatialPillar).max(20),
+    pendingPillars: z.array(SpatialPillarKey).max(20),
+    /** The top findings drawn on the plan. */
+    findings: z.array(SpatialFinding).max(6),
+    /** One non-structural correction, when one is available. */
+    correction: SpatialRecommendation.nullable(),
+    /** Present when a revision exists (before/after). */
+    rescore: SpatialRescore.nullable(),
+    /** True when any finding needs professional review. */
+    professionalReviewNeeded: z.boolean(),
+    limitationsNote: z.string().min(1).max(600),
+    uncalibrated: z.literal(true),
+    assessmentWordingAllowed: z.literal(false),
+  })
+  .strict();
+export type SpatialSnapshotReport = z.infer<typeof SpatialSnapshotReport>;

@@ -5,3 +5,4 @@
 export * from './index-score';
 export * from './findings';
 export * from './recommendations';
+export * from './report';

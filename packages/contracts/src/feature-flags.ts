@@ -70,6 +70,8 @@ export const FeatureFlagId = z.enum([
   'spatial_findings',
   // SI-005 (0.119.0): recommendations and the Canvas rescore loop (engine core done; UI not built).
   'spatial_recommendations',
+  // SI-006 (0.120.0): the Snapshot PDF report (data assembly done; render/export UI not built).
+  'spatial_report',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -553,6 +555,15 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     built: false,
     backing: [],
     note: 'SI-005: each finding becomes a ranked, non-structural-first correction, opened in Canvas, with a before/after rescore on save. The ranking and rescore engine is in @tatva/design (recommendationsForIndex, rescore); the Canvas deep-link and version loop are not built yet, so the flag is off everywhere.',
+  },
+  {
+    id: 'spatial_report',
+    title: 'Spatial Snapshot report',
+    area: 'House plans',
+    brief: false,
+    built: false,
+    backing: [],
+    note: 'SI-006: a one-page Snapshot PDF of the index, findings and one correction with the honest limitations note. The report data assembly is in @tatva/design (assembleSnapshotReport); the PDF render and export control reuse the export pipeline and are not built yet, so the flag is off everywhere.',
   },
 ];
 

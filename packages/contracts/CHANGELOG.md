@@ -1,6 +1,13 @@
 # @tatva/contracts changelog
 
 Records every contract change with date and reason (08 §1.18).
+
+## 0.120.0 (23 November 2026, SI-006 Snapshot report)
+
+- `spatial-index.ts` (additive): `SpatialSnapshotReport`, `SPATIAL_LIMITATIONS_NOTE`. The report
+  data assembly (`assembleSnapshotReport`) is in `@tatva/design`.
+- `feature-flags.ts`: `spatial_report` flag (not built, off; PDF render/export UI not built yet).
+- No change to any existing shape.
 ## 0.119.0 (23 November 2026, SI-005 recommendations and rescore)
 
 - `spatial-index.ts` (additive): `SpatialRecommendation`, `SpatialRecommendationKind`,
