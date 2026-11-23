@@ -2,6 +2,9 @@
 
 import type { SpatialSnapshotReport } from '@tatva/contracts';
 import { SPATIAL_BAND_LABELS, SPATIAL_PILLAR_LABELS } from '@tatva/contracts';
+import { renderSpatialSnapshotPdf } from '@tatva/pdf';
+import { useState } from 'react';
+import { download, safeFileName } from './format';
 import styles from './spatial-index.module.css';
 
 /**
@@ -14,6 +17,19 @@ import styles from './spatial-index.module.css';
  */
 
 export function SpatialReportView({ report }: { report: SpatialSnapshotReport }) {
+  const [busy, setBusy] = useState(false);
+  const onDownload = async () => {
+    setBusy(true);
+    try {
+      const bytes = await renderSpatialSnapshotPdf(report);
+      // Copy into a plain ArrayBuffer so it is a valid BlobPart regardless of the backing buffer.
+      const buf = new ArrayBuffer(bytes.byteLength);
+      new Uint8Array(buf).set(bytes);
+      download(`${safeFileName(report.planTitle)}-spatial-snapshot.pdf`, 'application/pdf', buf);
+    } finally {
+      setBusy(false);
+    }
+  };
   return (
     <section className={styles.section} aria-label="Spatial Snapshot report">
       <div className={styles.reportHead}>
@@ -66,7 +82,9 @@ export function SpatialReportView({ report }: { report: SpatialSnapshotReport })
       )}
 
       <p className={styles.limitations}>{report.limitationsNote}</p>
-      <p className={styles.pdfNote}>A downloadable PDF of this Snapshot is coming soon.</p>
+      <button type="button" className={styles.showBtn} disabled={busy} onClick={() => void onDownload()}>
+        {busy ? 'Preparing PDF…' : 'Download PDF'}
+      </button>
     </section>
   );
 }

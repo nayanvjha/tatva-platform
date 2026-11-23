@@ -1,0 +1,24 @@
+{
+  "name": "@tatva/pdf",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Deterministic PDF renderers shared by the web (in-browser download) and the worker (export jobs). Pure: takes data and returns bytes, no I/O.",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@tatva/contracts": "workspace:*",
+    "pdf-lib": "1.17.1"
+  },
+  "devDependencies": {
+    "vitest": "^3.2.4"
+  }
+}

@@ -180,11 +180,13 @@ describe('SpatialRecommendationsPanel (SI-005)', () => {
 });
 
 describe('SpatialReportView (SI-006)', () => {
-  it('shows the overall, the limitations note, and that the PDF is not ready', () => {
+  it('shows the overall, the limitations note, and a Download PDF button', () => {
     const el = render(<SpatialReportView report={report} />);
     expect(el.querySelector('[data-testid="si-report-overall"]')?.textContent).toBe('4.2');
     expect(el.textContent).toContain('not a professional assessment');
-    expect(el.textContent).toContain('PDF of this Snapshot is coming soon');
+    expect(
+      [...el.querySelectorAll('button')].some((b) => b.textContent?.includes('Download PDF')),
+    ).toBe(true);
   });
 });
 
