@@ -66,6 +66,15 @@ import { RoomPhotosService } from './rooms.service';
     },
   ],
   // AI_REGISTRY: the design assistant runs its turns inline through the same registry (TB-9, D-TB-70).
-  exports: [AiGatewayService, AiContextService, AiRunsService, AI_REGISTRY],
+  // ARD 03C: the workspace module reuses the redesign, versions and saved-room services.
+  exports: [
+    AiGatewayService,
+    AiContextService,
+    AiRunsService,
+    AI_REGISTRY,
+    RoomRedesignService,
+    RedesignVersionsService,
+    RoomPhotosService,
+  ],
 })
 export class AiModule {}

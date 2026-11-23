@@ -347,6 +347,12 @@ describe('openapi', () => {
       '/taxonomy/styles',
       '/taxonomy/tags',
       '/verification/requirements',
+      '/workspace/projects',
+      '/workspace/projects/{id}',
+      '/workspace/projects/{id}/generations',
+      '/workspace/projects/{id}/versions/{versionId}/keep',
+      '/workspace/room-types',
+      '/workspace/styles',
     ]);
     expect(doc.components?.schemas?.AppStatus).toBeDefined();
   });

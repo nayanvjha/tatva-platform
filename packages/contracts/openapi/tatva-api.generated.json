@@ -1471,6 +1471,174 @@
                   "state",
                   "missing"
                 ]
+              },
+              "ai_workspace": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
+              "ai_workspace_references": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
+              "ai_workspace_edits": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
+              "ai_workspace_chat": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
+              "ai_workspace_segmentation": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
+              "ai_workspace_scene": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
               }
             }
           }
@@ -1536,7 +1704,13 @@
                     "studio_facets",
                     "community",
                     "portfolio_pairing",
-                    "plan_app_viewer"
+                    "plan_app_viewer",
+                    "ai_workspace",
+                    "ai_workspace_references",
+                    "ai_workspace_edits",
+                    "ai_workspace_chat",
+                    "ai_workspace_segmentation",
+                    "ai_workspace_scene"
                   ]
                 },
                 "title": {
@@ -1604,6 +1778,12 @@
                     "community",
                     "portfolio_pairing",
                     "plan_app_viewer",
+                    "ai_workspace",
+                    "ai_workspace_references",
+                    "ai_workspace_edits",
+                    "ai_workspace_chat",
+                    "ai_workspace_segmentation",
+                    "ai_workspace_scene",
                     null
                   ]
                 },
@@ -1649,7 +1829,13 @@
                       "studio_facets",
                       "community",
                       "portfolio_pairing",
-                      "plan_app_viewer"
+                      "plan_app_viewer",
+                      "ai_workspace",
+                      "ai_workspace_references",
+                      "ai_workspace_edits",
+                      "ai_workspace_chat",
+                      "ai_workspace_segmentation",
+                      "ai_workspace_scene"
                     ]
                   }
                 },
@@ -18319,6 +18505,9 @@
                   },
                   "restarted": {
                     "type": "boolean"
+                  },
+                  "use_returned": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -18710,6 +18899,9 @@
                           "minimum": 1
                         },
                         "restarted": {
+                          "type": "boolean"
+                        },
+                        "use_returned": {
                           "type": "boolean"
                         }
                       },
@@ -45953,6 +46145,9 @@
               },
               "restarted": {
                 "type": "boolean"
+              },
+              "use_returned": {
+                "type": "boolean"
               }
             },
             "required": [
@@ -49294,6 +49489,1026 @@
         },
         "required": [
           "data"
+        ],
+        "additionalProperties": false
+      },
+      "WorkspaceProject": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "room_type": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "living",
+              "bedroom_master",
+              "bedroom_kids",
+              "bedroom_guest",
+              "kitchen_modular",
+              "dining",
+              "pooja",
+              "study_home_office",
+              "balcony",
+              "utility",
+              "bathroom",
+              "foyer",
+              "multi_purpose"
+            ]
+          },
+          "thumbnail_file_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "current_version_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "last_opened_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "active_run": {
+            "type": "boolean"
+          },
+          "settings": {
+            "type": "object",
+            "properties": {
+              "room_type": {
+                "type": "string",
+                "enum": [
+                  "auto",
+                  "living",
+                  "bedroom_master",
+                  "bedroom_kids",
+                  "bedroom_guest",
+                  "kitchen_modular",
+                  "dining",
+                  "pooja",
+                  "study_home_office",
+                  "balcony",
+                  "utility",
+                  "bathroom",
+                  "foyer",
+                  "multi_purpose"
+                ]
+              },
+              "style_id": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uuid"
+              },
+              "prompt": {
+                "type": "string",
+                "maxLength": 1000
+              },
+              "preservation": {
+                "type": "string",
+                "enum": [
+                  "strict",
+                  "flexible",
+                  "conceptual"
+                ]
+              },
+              "lighting": {
+                "type": "object",
+                "properties": {
+                  "time_of_day": {
+                    "type": "string",
+                    "enum": [
+                      "auto",
+                      "morning",
+                      "daylight",
+                      "golden_hour",
+                      "evening",
+                      "night"
+                    ]
+                  },
+                  "fixtures": {
+                    "type": "string",
+                    "enum": [
+                      "auto",
+                      "off",
+                      "warm",
+                      "mixed"
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              },
+              "colour_mood": {
+                "type": "string",
+                "enum": [
+                  "auto",
+                  "warm_neutrals",
+                  "cool_neutrals",
+                  "earthy",
+                  "light_airy",
+                  "deep_moody",
+                  "bold_accents"
+                ]
+              },
+              "furnishing": {
+                "type": "string",
+                "enum": [
+                  "auto",
+                  "empty",
+                  "minimal",
+                  "moderate",
+                  "full"
+                ]
+              },
+              "plants": {
+                "type": "string",
+                "enum": [
+                  "auto",
+                  "none",
+                  "some",
+                  "lush"
+                ]
+              },
+              "accessories": {
+                "type": "string",
+                "enum": [
+                  "auto",
+                  "none",
+                  "styled"
+                ]
+              },
+              "materials": {
+                "type": "object",
+                "properties": {
+                  "floor": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "keep",
+                      "vitrified_tile",
+                      "marble",
+                      "wood",
+                      "terrazzo",
+                      "stone",
+                      "polished_concrete",
+                      null
+                    ]
+                  },
+                  "walls": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "keep",
+                      "paint",
+                      "wallpaper",
+                      "wood_panelling",
+                      "textured_plaster",
+                      "stone_cladding",
+                      null
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              },
+              "camera": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "mode": {
+                        "type": "string",
+                        "enum": [
+                          "auto"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "mode"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "mode": {
+                        "type": "string",
+                        "enum": [
+                          "manual"
+                        ]
+                      },
+                      "direction": {
+                        "type": "string",
+                        "enum": [
+                          "front",
+                          "corner_left",
+                          "corner_right",
+                          "left",
+                          "right",
+                          "back"
+                        ]
+                      },
+                      "height": {
+                        "type": "string",
+                        "enum": [
+                          "low",
+                          "eye",
+                          "high",
+                          "top"
+                        ]
+                      },
+                      "lens": {
+                        "type": "string",
+                        "enum": [
+                          "wide",
+                          "normal",
+                          "close"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "mode",
+                      "direction",
+                      "height",
+                      "lens"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              "references": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "reference_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "role": {
+                      "type": "string",
+                      "enum": [
+                        "style",
+                        "colour",
+                        "material",
+                        "furniture",
+                        "lighting",
+                        "layout"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "reference_id",
+                    "role"
+                  ],
+                  "additionalProperties": false
+                },
+                "maxItems": 3
+              },
+              "concepts": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 4
+              },
+              "seed": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0,
+                "maximum": 999999999999999
+              }
+            },
+            "additionalProperties": false
+          },
+          "source_photo_set_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "source_file_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "versions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "project_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "number": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "original",
+                    "ai_redesign",
+                    "copy"
+                  ]
+                },
+                "file_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "original_file_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "made_with_ai": {
+                  "type": "boolean"
+                },
+                "run_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "source_version_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 500
+                },
+                "is_current": {
+                  "type": "boolean"
+                },
+                "created_at": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "id",
+                "project_id",
+                "number",
+                "kind",
+                "file_id",
+                "original_file_id",
+                "made_with_ai",
+                "run_id",
+                "source_version_id",
+                "note",
+                "is_current",
+                "created_at"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "runs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "run_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "queued",
+                    "running",
+                    "partial",
+                    "done",
+                    "failed",
+                    "cancelled",
+                    "blocked_policy",
+                    "unclear_photo"
+                  ]
+                },
+                "stage": {
+                  "type": "string",
+                  "enum": [
+                    "queued",
+                    "preparing_brief",
+                    "generating",
+                    "checking",
+                    "saving",
+                    "done",
+                    "partial",
+                    "failed",
+                    "cancelled"
+                  ]
+                },
+                "concept": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 1
+                },
+                "of": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 1
+                },
+                "error_code": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "PROVIDER_UNAVAILABLE",
+                    "PROVIDER_RATE_LIMITED",
+                    "TIMED_OUT",
+                    "EMPTY_OUTPUT",
+                    "VALIDATION_REMOVED_CONTENT",
+                    "POLICY_BLOCKED",
+                    "UNCLEAR_PHOTO",
+                    "CANCELLED",
+                    "INPUT_UNAVAILABLE",
+                    "NO_ADAPTER",
+                    "INTERNAL",
+                    "STALE_RUN",
+                    "PROVIDER_BAD_REQUEST",
+                    "INPUT_REJECTED",
+                    null
+                  ]
+                },
+                "use_returned": {
+                  "type": "boolean"
+                },
+                "concepts": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "output_id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "file_id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "format": "uuid"
+                      },
+                      "concept_label": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "maxLength": 64
+                      },
+                      "kept": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "output_id",
+                      "file_id",
+                      "concept_label",
+                      "kept"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "spec_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "seed": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0
+                },
+                "seed_applied": {
+                  "type": [
+                    "boolean",
+                    "null"
+                  ]
+                },
+                "created_at": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "run_id",
+                "status",
+                "stage",
+                "concept",
+                "of",
+                "error_code",
+                "use_returned",
+                "concepts",
+                "spec_id",
+                "seed",
+                "seed_applied",
+                "created_at"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "references": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "file_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "role": {
+                  "type": "string",
+                  "enum": [
+                    "style",
+                    "colour",
+                    "material",
+                    "furniture",
+                    "lighting",
+                    "layout"
+                  ]
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "pending",
+                    "analysing",
+                    "ready",
+                    "refused",
+                    "failed"
+                  ]
+                },
+                "analysis": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "additionalProperties": {}
+                },
+                "created_at": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "id",
+                "file_id",
+                "role",
+                "status",
+                "analysis",
+                "created_at"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "turns": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "role": {
+                  "type": "string",
+                  "enum": [
+                    "member",
+                    "assistant"
+                  ]
+                },
+                "text": {
+                  "type": "string",
+                  "maxLength": 2000
+                },
+                "intent": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "generate",
+                        "edit",
+                        "set_controls",
+                        "explain",
+                        "ask"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ],
+                  "additionalProperties": {}
+                },
+                "planned_changes": {
+                  "type": [
+                    "array",
+                    "null"
+                  ],
+                  "items": {
+                    "type": "string",
+                    "maxLength": 120
+                  }
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "planned",
+                    "queued",
+                    "done",
+                    "failed",
+                    "blocked"
+                  ]
+                },
+                "run_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "created_at": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "id",
+                "role",
+                "text",
+                "intent",
+                "planned_changes",
+                "status",
+                "run_id",
+                "created_at"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "uses": {
+            "type": "object",
+            "properties": {
+              "remaining": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "limit": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "reset_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "period_days": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "additionalProperties": false
+          },
+          "limits": {
+            "type": "object",
+            "properties": {
+              "max_concepts": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 4
+              },
+              "prompt_max_chars": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "max_references": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "max_concepts",
+              "prompt_max_chars",
+              "max_references"
+            ],
+            "additionalProperties": false
+          },
+          "seed_supported": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "room_type",
+          "thumbnail_file_id",
+          "current_version_id",
+          "updated_at",
+          "last_opened_at",
+          "active_run",
+          "settings",
+          "source_photo_set_id",
+          "source_file_id",
+          "versions",
+          "runs",
+          "references",
+          "turns",
+          "uses",
+          "limits",
+          "seed_supported"
+        ],
+        "additionalProperties": false
+      },
+      "WorkspaceProjectList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "title": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                },
+                "room_type": {
+                  "type": "string",
+                  "enum": [
+                    "auto",
+                    "living",
+                    "bedroom_master",
+                    "bedroom_kids",
+                    "bedroom_guest",
+                    "kitchen_modular",
+                    "dining",
+                    "pooja",
+                    "study_home_office",
+                    "balcony",
+                    "utility",
+                    "bathroom",
+                    "foyer",
+                    "multi_purpose"
+                  ]
+                },
+                "thumbnail_file_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "current_version_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "updated_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "last_opened_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                },
+                "active_run": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "title",
+                "room_type",
+                "thumbnail_file_id",
+                "current_version_id",
+                "updated_at",
+                "last_opened_at",
+                "active_run"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "next": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "next"
+        ],
+        "additionalProperties": false
+      },
+      "WorkspaceRun": {
+        "type": "object",
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "partial",
+              "done",
+              "failed",
+              "cancelled",
+              "blocked_policy",
+              "unclear_photo"
+            ]
+          },
+          "stage": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "preparing_brief",
+              "generating",
+              "checking",
+              "saving",
+              "done",
+              "partial",
+              "failed",
+              "cancelled"
+            ]
+          },
+          "concept": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          },
+          "of": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          },
+          "error_code": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "PROVIDER_UNAVAILABLE",
+              "PROVIDER_RATE_LIMITED",
+              "TIMED_OUT",
+              "EMPTY_OUTPUT",
+              "VALIDATION_REMOVED_CONTENT",
+              "POLICY_BLOCKED",
+              "UNCLEAR_PHOTO",
+              "CANCELLED",
+              "INPUT_UNAVAILABLE",
+              "NO_ADAPTER",
+              "INTERNAL",
+              "STALE_RUN",
+              "PROVIDER_BAD_REQUEST",
+              "INPUT_REJECTED",
+              null
+            ]
+          },
+          "use_returned": {
+            "type": "boolean"
+          },
+          "concepts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "output_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "file_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "concept_label": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 64
+                },
+                "kept": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "output_id",
+                "file_id",
+                "concept_label",
+                "kept"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "spec_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "seed": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "seed_applied": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "run_id",
+          "status",
+          "stage",
+          "concept",
+          "of",
+          "error_code",
+          "use_returned",
+          "concepts",
+          "spec_id",
+          "seed",
+          "seed_applied",
+          "created_at"
         ],
         "additionalProperties": false
       }
@@ -100526,6 +101741,1660 @@
           },
           "429": {
             "description": "Rate limited",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspace/projects": {
+      "get": {
+        "operationId": "listWorkspaceProjects",
+        "summary": "Your AI Redesign projects, last opened first (ARD 03C)",
+        "tags": [
+          "Workspace"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 512
+            },
+            "required": false,
+            "name": "before",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "At most 50 projects and the next cursor",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceProjectList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a homeowner), or CSRF_REJECTED on a cookie write",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (not yours, or the workspace is off)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createWorkspaceProject",
+        "summary": "A new project from a saved room, one photo, or an earlier redesign (ARD 03C)",
+        "tags": [
+          "Workspace"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "source_photo_set_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "source_file_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "from_redesign_run_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The project an earlier redesign was already handed into",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceProject"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "The new project",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceProject"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED, or IDEMPOTENCY_KEY_REQUIRED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a homeowner), or CSRF_REJECTED on a cookie write",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (not yours, or the workspace is off)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspace/projects/{id}": {
+      "get": {
+        "operationId": "getWorkspaceProject",
+        "summary": "The full project: settings, versions, runs, references, turns and uses (ARD 03C)",
+        "tags": [
+          "Workspace"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The project",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceProject"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a homeowner), or CSRF_REJECTED on a cookie write",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (not yours, or the workspace is off)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "updateWorkspaceProject",
+        "summary": "Rename the project or replace its settings draft (ARD 03C)",
+        "tags": [
+          "Workspace"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  },
+                  "settings": {
+                    "type": "object",
+                    "properties": {
+                      "room_type": {
+                        "type": "string",
+                        "enum": [
+                          "auto",
+                          "living",
+                          "bedroom_master",
+                          "bedroom_kids",
+                          "bedroom_guest",
+                          "kitchen_modular",
+                          "dining",
+                          "pooja",
+                          "study_home_office",
+                          "balcony",
+                          "utility",
+                          "bathroom",
+                          "foyer",
+                          "multi_purpose"
+                        ]
+                      },
+                      "style_id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "format": "uuid"
+                      },
+                      "prompt": {
+                        "type": "string",
+                        "maxLength": 1000
+                      },
+                      "preservation": {
+                        "type": "string",
+                        "enum": [
+                          "strict",
+                          "flexible",
+                          "conceptual"
+                        ]
+                      },
+                      "lighting": {
+                        "type": "object",
+                        "properties": {
+                          "time_of_day": {
+                            "type": "string",
+                            "enum": [
+                              "auto",
+                              "morning",
+                              "daylight",
+                              "golden_hour",
+                              "evening",
+                              "night"
+                            ]
+                          },
+                          "fixtures": {
+                            "type": "string",
+                            "enum": [
+                              "auto",
+                              "off",
+                              "warm",
+                              "mixed"
+                            ]
+                          }
+                        },
+                        "additionalProperties": false
+                      },
+                      "colour_mood": {
+                        "type": "string",
+                        "enum": [
+                          "auto",
+                          "warm_neutrals",
+                          "cool_neutrals",
+                          "earthy",
+                          "light_airy",
+                          "deep_moody",
+                          "bold_accents"
+                        ]
+                      },
+                      "furnishing": {
+                        "type": "string",
+                        "enum": [
+                          "auto",
+                          "empty",
+                          "minimal",
+                          "moderate",
+                          "full"
+                        ]
+                      },
+                      "plants": {
+                        "type": "string",
+                        "enum": [
+                          "auto",
+                          "none",
+                          "some",
+                          "lush"
+                        ]
+                      },
+                      "accessories": {
+                        "type": "string",
+                        "enum": [
+                          "auto",
+                          "none",
+                          "styled"
+                        ]
+                      },
+                      "materials": {
+                        "type": "object",
+                        "properties": {
+                          "floor": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "enum": [
+                              "keep",
+                              "vitrified_tile",
+                              "marble",
+                              "wood",
+                              "terrazzo",
+                              "stone",
+                              "polished_concrete",
+                              null
+                            ]
+                          },
+                          "walls": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "enum": [
+                              "keep",
+                              "paint",
+                              "wallpaper",
+                              "wood_panelling",
+                              "textured_plaster",
+                              "stone_cladding",
+                              null
+                            ]
+                          }
+                        },
+                        "additionalProperties": false
+                      },
+                      "camera": {
+                        "oneOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "mode": {
+                                "type": "string",
+                                "enum": [
+                                  "auto"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "mode"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "mode": {
+                                "type": "string",
+                                "enum": [
+                                  "manual"
+                                ]
+                              },
+                              "direction": {
+                                "type": "string",
+                                "enum": [
+                                  "front",
+                                  "corner_left",
+                                  "corner_right",
+                                  "left",
+                                  "right",
+                                  "back"
+                                ]
+                              },
+                              "height": {
+                                "type": "string",
+                                "enum": [
+                                  "low",
+                                  "eye",
+                                  "high",
+                                  "top"
+                                ]
+                              },
+                              "lens": {
+                                "type": "string",
+                                "enum": [
+                                  "wide",
+                                  "normal",
+                                  "close"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "mode",
+                              "direction",
+                              "height",
+                              "lens"
+                            ],
+                            "additionalProperties": false
+                          }
+                        ]
+                      },
+                      "references": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "reference_id": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "role": {
+                              "type": "string",
+                              "enum": [
+                                "style",
+                                "colour",
+                                "material",
+                                "furniture",
+                                "lighting",
+                                "layout"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "reference_id",
+                            "role"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "maxItems": 3
+                      },
+                      "concepts": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 4
+                      },
+                      "seed": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "minimum": 0,
+                        "maximum": 999999999999999
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The project",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceProject"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a homeowner), or CSRF_REJECTED on a cookie write",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (not yours, or the workspace is off)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteWorkspaceProject",
+        "summary": "Delete the project (soft delete; files follow the retention rules) (ARD 03C)",
+        "tags": [
+          "Workspace"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a homeowner), or CSRF_REJECTED on a cookie write",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (not yours, or the workspace is off)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspace/projects/{id}/generations": {
+      "post": {
+        "operationId": "generateWorkspaceConcepts",
+        "summary": "Generate 1 to 4 concepts from the settings; one use per run (ARD 03C)",
+        "tags": [
+          "Workspace"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "settings": {
+                    "type": "object",
+                    "properties": {
+                      "room_type": {
+                        "type": "string",
+                        "enum": [
+                          "auto",
+                          "living",
+                          "bedroom_master",
+                          "bedroom_kids",
+                          "bedroom_guest",
+                          "kitchen_modular",
+                          "dining",
+                          "pooja",
+                          "study_home_office",
+                          "balcony",
+                          "utility",
+                          "bathroom",
+                          "foyer",
+                          "multi_purpose"
+                        ]
+                      },
+                      "style_id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "format": "uuid"
+                      },
+                      "prompt": {
+                        "type": "string",
+                        "maxLength": 1000
+                      },
+                      "preservation": {
+                        "type": "string",
+                        "enum": [
+                          "strict",
+                          "flexible",
+                          "conceptual"
+                        ]
+                      },
+                      "lighting": {
+                        "type": "object",
+                        "properties": {
+                          "time_of_day": {
+                            "type": "string",
+                            "enum": [
+                              "auto",
+                              "morning",
+                              "daylight",
+                              "golden_hour",
+                              "evening",
+                              "night"
+                            ]
+                          },
+                          "fixtures": {
+                            "type": "string",
+                            "enum": [
+                              "auto",
+                              "off",
+                              "warm",
+                              "mixed"
+                            ]
+                          }
+                        },
+                        "additionalProperties": false
+                      },
+                      "colour_mood": {
+                        "type": "string",
+                        "enum": [
+                          "auto",
+                          "warm_neutrals",
+                          "cool_neutrals",
+                          "earthy",
+                          "light_airy",
+                          "deep_moody",
+                          "bold_accents"
+                        ]
+                      },
+                      "furnishing": {
+                        "type": "string",
+                        "enum": [
+                          "auto",
+                          "empty",
+                          "minimal",
+                          "moderate",
+                          "full"
+                        ]
+                      },
+                      "plants": {
+                        "type": "string",
+                        "enum": [
+                          "auto",
+                          "none",
+                          "some",
+                          "lush"
+                        ]
+                      },
+                      "accessories": {
+                        "type": "string",
+                        "enum": [
+                          "auto",
+                          "none",
+                          "styled"
+                        ]
+                      },
+                      "materials": {
+                        "type": "object",
+                        "properties": {
+                          "floor": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "enum": [
+                              "keep",
+                              "vitrified_tile",
+                              "marble",
+                              "wood",
+                              "terrazzo",
+                              "stone",
+                              "polished_concrete",
+                              null
+                            ]
+                          },
+                          "walls": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "enum": [
+                              "keep",
+                              "paint",
+                              "wallpaper",
+                              "wood_panelling",
+                              "textured_plaster",
+                              "stone_cladding",
+                              null
+                            ]
+                          }
+                        },
+                        "additionalProperties": false
+                      },
+                      "camera": {
+                        "oneOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "mode": {
+                                "type": "string",
+                                "enum": [
+                                  "auto"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "mode"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "mode": {
+                                "type": "string",
+                                "enum": [
+                                  "manual"
+                                ]
+                              },
+                              "direction": {
+                                "type": "string",
+                                "enum": [
+                                  "front",
+                                  "corner_left",
+                                  "corner_right",
+                                  "left",
+                                  "right",
+                                  "back"
+                                ]
+                              },
+                              "height": {
+                                "type": "string",
+                                "enum": [
+                                  "low",
+                                  "eye",
+                                  "high",
+                                  "top"
+                                ]
+                              },
+                              "lens": {
+                                "type": "string",
+                                "enum": [
+                                  "wide",
+                                  "normal",
+                                  "close"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "mode",
+                              "direction",
+                              "height",
+                              "lens"
+                            ],
+                            "additionalProperties": false
+                          }
+                        ]
+                      },
+                      "references": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "reference_id": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "role": {
+                              "type": "string",
+                              "enum": [
+                                "style",
+                                "colour",
+                                "material",
+                                "furniture",
+                                "lighting",
+                                "layout"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "reference_id",
+                            "role"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "maxItems": 3
+                      },
+                      "concepts": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 4
+                      },
+                      "seed": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "minimum": 0,
+                        "maximum": 999999999999999
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "concepts": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 4
+                  },
+                  "regenerate": {
+                    "type": "boolean",
+                    "default": false
+                  }
+                },
+                "required": [
+                  "settings",
+                  "concepts"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "The run (Idempotent-Replayed when the same settings ran in the last 10 minutes)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceRun"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AI_CONSENT_REQUIRED, FORBIDDEN or CSRF_REJECTED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (not yours, or the workspace is off)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "AI_RUN_IN_PROGRESS (details.capability or details.limit)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "AI_LIMIT_REACHED (details.reset_at) or RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "AI_DISABLED (details.reason: capability_off, paused, not_set_up, no_adapter)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspace/projects/{id}/versions/{versionId}/keep": {
+      "post": {
+        "operationId": "keepWorkspaceConcept",
+        "summary": "Keep one concept (its output id) as the current version (ARD 03C)",
+        "tags": [
+          "Workspace"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "versionId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The project",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceProject"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a homeowner), or CSRF_REJECTED on a cookie write",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (not yours, or the workspace is off)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspace/styles": {
+      "get": {
+        "operationId": "listWorkspaceStyles",
+        "summary": "Active styles for the Style row; public (ARD 03C, D-ARD-14)",
+        "tags": [
+          "Workspace"
+        ],
+        "responses": {
+          "200": {
+            "description": "Styles (id, name, slug)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "name": {
+                            "type": "string",
+                            "maxLength": 120
+                          },
+                          "slug": {
+                            "type": "string",
+                            "maxLength": 80
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "slug"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspace/room-types": {
+      "get": {
+        "operationId": "listWorkspaceRoomTypes",
+        "summary": "Room types, Indian rooms first; public (ARD 03C, D-ARD-19)",
+        "tags": [
+          "Workspace"
+        ],
+        "responses": {
+          "200": {
+            "description": "Room types with labels in order",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "value": {
+                            "type": "string",
+                            "enum": [
+                              "auto",
+                              "living",
+                              "bedroom_master",
+                              "bedroom_kids",
+                              "bedroom_guest",
+                              "kitchen_modular",
+                              "dining",
+                              "pooja",
+                              "study_home_office",
+                              "balcony",
+                              "utility",
+                              "bathroom",
+                              "foyer",
+                              "multi_purpose"
+                            ]
+                          },
+                          "label": {
+                            "type": "string",
+                            "maxLength": 60
+                          },
+                          "order": {
+                            "type": "integer",
+                            "minimum": 0
+                          }
+                        },
+                        "required": [
+                          "value",
+                          "label",
+                          "order"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
             "headers": {
               "X-Request-Id": {
                 "schema": {
