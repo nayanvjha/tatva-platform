@@ -10,7 +10,13 @@
  * the AI package while still enforcing the rule. Pure and deterministic.
  */
 
-import type { SpatialFinding, SpatialRecommendation } from '@tatva/contracts';
+import {
+  SPATIAL_EXPLAIN_CAVEAT,
+  type SpatialExplainFallback,
+  type SpatialExplainResult,
+  type SpatialFinding,
+  type SpatialRecommendation,
+} from '@tatva/contracts';
 
 /** The fixed instruction for the model: phrase the engine's findings, never set a number. */
 export const SPATIAL_EXPLAIN_SYSTEM =
@@ -88,6 +94,46 @@ export function assertDataStaysInIndia(
 ): void {
   if (dataLeavesIndia(region))
     throw new Error(`Spatial explanations must stay in India; region "${region}" does not.`);
+}
+
+/**
+ * SI-008: the engine's own plain explanation of one finding, built only from the finding's fields
+ * (statement, reason, method, confidence, professional-review flag). Deterministic: this is what a
+ * homeowner reads when no model is on, and the text a model would be asked to reword.
+ */
+export function spatialExplainTemplate(finding: SpatialFinding): string {
+  const parts = [
+    finding.statement,
+    finding.reason,
+    `This is ${finding.method}, with ${finding.confidence} confidence.`,
+  ];
+  if (finding.needsProfessionalReview)
+    parts.push('Any structural change here needs a qualified professional.');
+  return sanitiseText(parts.join(' '));
+}
+
+/**
+ * SI-008: explain one finding. Without a model text the engine's template answers (`reader:
+ * 'rules'`). With one, the text is attached as prose only (`mergeExplanation`): the returned
+ * `finding` is always the engine's own, so a model can never set a number, score, severity or
+ * verdict. An empty or blank model text falls back to the template.
+ */
+export function explainSpatialFinding(
+  finding: SpatialFinding,
+  modelText: string | null,
+  fallbackReason: SpatialExplainFallback = 'ai_off',
+): SpatialExplainResult {
+  const worded = modelText ? mergeExplanation(finding, modelText).plainExplanation : '';
+  const useModel = worded.length > 0;
+  return {
+    finding,
+    explanation: useModel ? worded : spatialExplainTemplate(finding),
+    reader: useModel ? 'model' : 'rules',
+    fallbackReason: useModel ? null : fallbackReason,
+    caveat: SPATIAL_EXPLAIN_CAVEAT,
+    uncalibrated: true,
+    assessmentWordingAllowed: false,
+  };
 }
 
 /** Trim the model's text and drop control characters; prose only, never markup or code. */

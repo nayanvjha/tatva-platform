@@ -8,6 +8,7 @@ import { MaintenanceAdminService } from './maintenance-admin.service';
 import { ModerationService } from './moderation.service';
 import { PeopleService } from './people.service';
 import { ReportsAdminService } from './reports-admin.service';
+import { SpatialCalibrationAdminService } from './spatial-calibration-admin.service';
 
 /** A16 Admin operations (08 §4.3, §4.5, §4.6, §4.12; P14, Part 7). */
 @Module({
@@ -20,6 +21,7 @@ import { ReportsAdminService } from './reports-admin.service';
     ModerationService,
     ReportsAdminService,
     MaintenanceAdminService,
+    SpatialCalibrationAdminService,
   ],
   exports: [AccountActionsService],
 })

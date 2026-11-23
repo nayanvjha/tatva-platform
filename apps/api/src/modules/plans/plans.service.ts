@@ -17,11 +17,15 @@ import {
   type PlanStatusStep,
   type PlanRole,
   type SavePlan,
+  type SpatialExplainRequest,
+  type SpatialExplainResult,
   type SpatialIndex,
   SPATIAL_DEFAULT_WEIGHTS,
 } from '@tatva/contracts';
 import {
   assembleSpatialIndex,
+  explainSpatialFinding,
+  selectFindings,
   boqCsv,
   buildValidationReport,
   catalogueVariantRefs,
@@ -317,6 +321,26 @@ export class PlansService {
     );
     const weights = { ...SPATIAL_DEFAULT_WEIGHTS, ...(stored?.weights ?? {}) };
     return assembleSpatialIndex(scene, { city: row.city, weights });
+  }
+
+  /**
+   * SI-008: explain one finding of the member's own plan in plain words. The index and the findings
+   * are recomputed from the stored current version (a finding id the engine does not raise there is a
+   * 404); nothing a client sends is trusted. The engine's template answers. A model may only reword it
+   * as prose once a `spatial_explain` capability, its prompt and an AI key exist (`spatial_ai`, off
+   * everywhere today), so this answers `reader: 'rules'` with `fallbackReason: 'ai_off'`. The finding
+   * returned is always the engine's: a model never sets a number, score, severity or verdict.
+   */
+  async spatialExplain(
+    actor: UserActor,
+    id: string,
+    body: SpatialExplainRequest,
+  ): Promise<SpatialExplainResult> {
+    await this.flags.assertOn('spatial_findings', () => new ApiError('NOT_FOUND'));
+    const index = await this.spatialIndex(actor, id);
+    const finding = selectFindings(index).find((f) => f.id === body.findingId);
+    if (!finding) throw new ApiError('NOT_FOUND');
+    return explainSpatialFinding(finding, null, 'ai_off');
   }
 
   /** `<safe-title>-v<version>-boq.csv`: only A-Z, a-z, 0-9, `-` and `_` from the title, at most

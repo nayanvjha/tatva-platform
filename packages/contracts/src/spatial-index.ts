@@ -347,6 +347,40 @@ export function calibrationAllowsAssessment(setting: SpatialCalibrationSetting):
   return setting.calibrated && setting.founderApproved;
 }
 
+/**
+ * SI-008 (contracts 0.129.0, additive): one finding explained in plain words. The server recomputes
+ * the finding from the stored plan (nothing a client sends is trusted) and answers with the engine's
+ * own template; a model may only reword that template as prose (`reader: 'model'`) and never sets a
+ * number, score, severity or verdict: `finding` is always the engine's. Until calibration the
+ * explanation carries the fixed caveat and is never a professional assessment.
+ */
+export const SPATIAL_EXPLAIN_CAVEAT = 'Estimated from the plan. Not a professional assessment.';
+
+export const SpatialExplainRequest = z
+  .object({ findingId: z.string().min(1).max(60) })
+  .strict();
+export type SpatialExplainRequest = z.infer<typeof SpatialExplainRequest>;
+
+export const SpatialExplainReader = z.enum(['rules', 'model']);
+export type SpatialExplainReader = z.infer<typeof SpatialExplainReader>;
+
+/** Why the engine's template answered instead of a model wording. */
+export const SpatialExplainFallback = z.enum(['ai_off', 'not_set_up', 'model_failed']);
+export type SpatialExplainFallback = z.infer<typeof SpatialExplainFallback>;
+
+export const SpatialExplainResult = z
+  .object({
+    finding: SpatialFinding,
+    explanation: z.string().min(1).max(600),
+    reader: SpatialExplainReader,
+    fallbackReason: SpatialExplainFallback.nullable(),
+    caveat: z.literal(SPATIAL_EXPLAIN_CAVEAT),
+    uncalibrated: z.literal(true),
+    assessmentWordingAllowed: z.literal(false),
+  })
+  .strict();
+export type SpatialExplainResult = z.infer<typeof SpatialExplainResult>;
+
 export const SpatialSnapshotReport = z
   .object({
     schema: z.literal('spatial-snapshot-1'),

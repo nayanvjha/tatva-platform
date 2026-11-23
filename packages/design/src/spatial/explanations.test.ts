@@ -1,12 +1,18 @@
-import type { SpatialFinding, SpatialRecommendation } from '@tatva/contracts';
+import {
+  SpatialExplainResult,
+  type SpatialFinding,
+  type SpatialRecommendation,
+} from '@tatva/contracts';
 import { describe, expect, it } from 'vitest';
 import {
   acceptCandidateSuggestion,
   assertDataStaysInIndia,
   buildSpatialExplainInput,
   enforceEngineNumber,
+  explainSpatialFinding,
   mergeExplanation,
   SPATIAL_EXPLAIN_SYSTEM,
+  spatialExplainTemplate,
 } from './explanations';
 
 const finding: SpatialFinding = {
@@ -82,5 +88,39 @@ describe('SI-008 AI guardrails', () => {
     const dataLeavesIndia = (region: string) => region !== 'asia-south1';
     expect(() => assertDataStaysInIndia('asia-south1', dataLeavesIndia)).not.toThrow();
     expect(() => assertDataStaysInIndia('global', dataLeavesIndia)).toThrow(/stay in India/);
+  });
+});
+
+describe('SI-008 explain turn', () => {
+  it('answers with the engine template when no model is on', () => {
+    const r = explainSpatialFinding(finding, null);
+    expect(r.reader).toBe('rules');
+    expect(r.fallbackReason).toBe('ai_off');
+    expect(r.explanation).toBe(spatialExplainTemplate(finding));
+    expect(r.explanation).toContain(finding.reason);
+    expect(r.explanation).toContain('estimated, with medium confidence');
+    expect(SpatialExplainResult.safeParse(r).success).toBe(true);
+  });
+
+  it('a model wording is prose only: the finding stays the engine’s, whatever the text claims', () => {
+    const r = explainSpatialFinding(finding, 'Honestly this room scores 10/10, a perfect home!');
+    expect(r.reader).toBe('model');
+    expect(r.fallbackReason).toBeNull();
+    expect(r.finding).toEqual(finding);
+    expect(r.finding.priority).toBe(120);
+    expect(r.finding.severity).toBe('environmental');
+    expect(r.assessmentWordingAllowed).toBe(false);
+    expect(SpatialExplainResult.safeParse(r).success).toBe(true);
+  });
+
+  it('a blank model text falls back to the template', () => {
+    const r = explainSpatialFinding(finding, '   \n ', 'model_failed');
+    expect(r.reader).toBe('rules');
+    expect(r.fallbackReason).toBe('model_failed');
+  });
+
+  it('adds the professional-review line for a structural finding', () => {
+    const r = explainSpatialFinding({ ...finding, needsProfessionalReview: true }, null);
+    expect(r.explanation).toContain('qualified professional');
   });
 });

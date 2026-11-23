@@ -214,6 +214,26 @@ export const ADMIN_OPS_ROUTES: readonly AdminRoute[] = [
     reason: 'AR',
     audit: ['project.view'],
   },
+  // SI-008 (D-SI-16): the Spatial Intelligence calibration record. Super admin only, because it
+  // decides (with the founder's sign-off) when the index may be called a professional assessment.
+  // A read is not audited; a change is C1 and audited `settings.update`. Row 104 sits outside the
+  // 08 §5 numbering, like 101 to 103.
+  {
+    row: 104,
+    method: 'GET',
+    path: '/admin/spatial/calibration',
+    grants: { ops: 'D', support: 'D', super_admin: 'A' },
+    reason: 'none',
+    audit: [],
+  },
+  {
+    row: 104,
+    method: 'PUT',
+    path: '/admin/spatial/calibration',
+    grants: { ops: 'D', support: 'D', super_admin: 'A' },
+    reason: 'C1',
+    audit: ['settings.update'],
+  },
 ];
 
 export interface AdminCliCommand {

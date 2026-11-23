@@ -36,6 +36,8 @@ import {
   type PlanList,
   PlanListQuery,
   type PlanStatus,
+  SpatialExplainRequest,
+  type SpatialExplainResult,
   type SpatialIndex,
 } from '@tatva/contracts';
 import type { Response } from 'express';
@@ -211,6 +213,23 @@ export class PlansController {
     @Param('id', uuid) id: string,
   ): Promise<SpatialIndex> {
     return this.plans.spatialIndex(actor, id);
+  }
+
+  /**
+   * SI-008: one Spatial finding explained in plain words, recomputed from the stored plan. The
+   * engine's template answers; a model may only reword it as prose (never a number). `spatial_findings`
+   * gates it (404 when off).
+   */
+  @Post(':id/spatial-explain')
+  @Access(WRITE)
+  @RateLimit(AI_WRITE)
+  @HttpCode(200)
+  spatialExplain(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Body(new ZodPipe(SpatialExplainRequest)) body: SpatialExplainRequest,
+  ): Promise<SpatialExplainResult> {
+    return this.plans.spatialExplain(actor, id, body);
   }
 
   /** DS-053 (BF-141): the validation report of the current version (or `?version=n`). */

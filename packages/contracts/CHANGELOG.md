@@ -2,6 +2,15 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## 0.129.0 (23 November 2026, SI-008 explain endpoint and calibration admin)
+
+- `spatial-index.ts` (additive): `SPATIAL_EXPLAIN_CAVEAT`, `SpatialExplainRequest`,
+  `SpatialExplainReader`, `SpatialExplainFallback`, `SpatialExplainResult` for
+  `POST /plans/:id/spatial-explain` (the engine's template answers; a model may only reword it as
+  prose, and `finding` is always the engine's). The calibration admin reads and writes the existing
+  `SpatialCalibrationSetting` at `GET`/`PUT /admin/spatial/calibration` (Super admin, C1, audited).
+- No change to any existing shape.
+
 ## 0.128.0 (23 November 2026, SI-003 UI confirm-geometry gate)
 
 - `feature-flags.ts`: `spatial_capture` flipped to built with backing `features.spatial_capture`
