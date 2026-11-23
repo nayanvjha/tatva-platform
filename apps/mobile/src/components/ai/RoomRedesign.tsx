@@ -12,13 +12,13 @@ import {
 } from '@tatva/contracts';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { AppState, Pressable, StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
 import { ChoiceCard } from '@/components/Choice';
 import { FilterChip, Tag } from '@/components/Display';
 import { NotSetUp } from '@/components/NotSetUp';
 import { BottomSheet } from '@/components/Overlays';
-import { Banner, Skeleton } from '@/components/States';
+import { Banner, ErrorState, Skeleton } from '@/components/States';
 import { Stepper } from '@/components/Stepper';
 import { TaskScreen } from '@/components/TaskScreen';
 import { Text } from '@/components/Text';
@@ -41,6 +41,10 @@ import {
   PRODUCTS,
   VERSIONS,
 } from './redesign-copy';
+
+/** ARD 04B: the automatic retries of a failed read (2, 4 and 8 s), then "Try again". */
+export const READ_RETRIES_MS = [2_000, 4_000, 8_000] as const;
+const REDESIGN_READ_FAILED = 'Check your connection, then try again. Your design is safe.';
 
 const ended = (s: AiRunStatus) => (AI_TERMINAL_STATUSES as readonly AiRunStatus[]).includes(s);
 const toggle = <T,>(list: T[], v: T) =>
@@ -269,31 +273,69 @@ function RedesignRun({ runId, onNewRun }: { runId: string; onNewRun: (id: string
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // ARD 04B (front-end audit 8.1): one failed read no longer ends the screen for good. A failed
+  // read is tried again automatically up to 3 times (after 2, 4 and 8 s), then "Try again" shows.
+  // The poll sleeps while the app is in the background and reads at once on return.
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let active = true;
-    void (async () => {
+    let sleeping = AppState.currentState === 'background' || AppState.currentState === 'inactive';
+    let busyRead = false;
+    let misses = 0;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const later = (ms: number) => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => void tick(), ms);
+    };
+    const tick = async () => {
+      timer = null;
+      if (!active || sleeping || busyRead) return;
+      busyRead = true;
       try {
-        let next = await redesignApi.get(runId);
-        while (active && !ended(next.run.status)) {
-          setR(next);
-          await new Promise((res) => setTimeout(res, RUN_POLL_MS));
-          if (!active) return;
-          next = await redesignApi.get(runId);
-        }
-        if (active) setR(next);
+        const next = await redesignApi.get(runId);
+        busyRead = false;
+        if (!active) return;
+        misses = 0;
+        setR(next);
+        if (!ended(next.run.status) && !sleeping) later(RUN_POLL_MS);
       } catch {
-        if (active) setFailed(true);
+        busyRead = false;
+        if (!active) return;
+        misses += 1;
+        if (misses > READ_RETRIES_MS.length) return setFailed(true);
+        if (!sleeping) later(READ_RETRIES_MS[misses - 1]!);
       }
-    })();
+    };
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        if (!sleeping) return;
+        sleeping = false;
+        void tick();
+      } else if (state === 'background' || state === 'inactive') {
+        sleeping = true;
+        if (timer) clearTimeout(timer);
+        timer = null;
+      }
+    });
+    void tick();
     return () => {
       active = false;
+      if (timer) clearTimeout(timer);
+      sub.remove();
     };
-  }, [runId]);
+  }, [runId, attempt]);
 
   if (failed) {
     return (
       <TaskScreen title={REDESIGN.appBar}>
-        <Banner tone="danger" title={REDESIGN.startFailed} />
+        <ErrorState
+          title={REDESIGN.startFailed}
+          message={REDESIGN_READ_FAILED}
+          onRetry={() => {
+            setFailed(false);
+            setAttempt((a) => a + 1);
+          }}
+        />
       </TaskScreen>
     );
   }

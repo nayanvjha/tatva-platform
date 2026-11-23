@@ -241,3 +241,12 @@ export const WALL_START = {
   title: 'Design your wall',
   sub: 'Take a photo of a wall, say what you would like, and see it redesigned.',
 };
+
+/**
+ * ARD 04B: the AI hub card for the AI Redesign workspace (D-ARD-01). The subtitle is
+ * `ws.home.subtitle` from 04-COPY, the same words as the web hub row (04A `WORKSPACE_HUB_CARD`).
+ */
+export const WORKSPACE_START = {
+  title: 'AI Redesign',
+  sub: 'Turn a photo of your room into designs you can refine and keep.',
+};
