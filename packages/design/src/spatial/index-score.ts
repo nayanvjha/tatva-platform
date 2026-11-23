@@ -39,6 +39,7 @@ import {
 } from '../plan/generate-v2/score';
 import { vastuReading } from '../plan/generate-v2/vastu-score';
 import { roomSolarEstimatesForPlan, type PlanSolar } from '../solar';
+import { planVentilationScore } from './ventilation';
 import type { NorthHints } from '../plan/vastu/north';
 
 export const SPATIAL_INDEX_MODEL_VERSION = 'si-002-index-1';
@@ -50,6 +51,8 @@ export interface SpatialIndexOptions {
   northHints?: NorthHints;
   /** Pillar weights (from settings, D-SI-04); defaults to the Report 4 weights. */
   weights?: Partial<Record<SpatialPillarKey, number>>;
+  /** SI-007: assess ventilation from the geometric cross-ventilation estimate (else pending). */
+  assessVentilation?: boolean;
 }
 
 /** Round to one decimal. */
@@ -175,7 +178,7 @@ export function assembleSpatialIndex(
     },
     pending('furniture_storage', 'Furniture and storage balance is assessed once furniture is placed (a later phase).'),
     pending('privacy_acoustic', 'Privacy and acoustic zoning is a later phase (SI-007).'),
-    pending('ventilation_comfort', 'Cross-ventilation is a later phase (SI-007).'),
+    ventilationPillar(scene, options.assessVentilation ?? false),
     sattva(lightVal, geom),
     {
       key: 'vastu',
@@ -255,6 +258,22 @@ function safeVastu(scene: PlanScene) {
   } catch {
     return null;
   }
+}
+
+/** SI-007: the ventilation pillar from the geometric cross-ventilation estimate, or pending. */
+function ventilationPillar(scene: PlanScene, assess: boolean): PillarInput {
+  if (!assess) return pending('ventilation_comfort', 'Cross-ventilation is assessed in the environmental step (SI-007).');
+  const score = planVentilationScore(scene);
+  if (score === null)
+    return pending('ventilation_comfort', 'Not assessed: no exterior walls to read cross-ventilation.');
+  return {
+    key: 'ventilation_comfort',
+    value: score,
+    method: 'estimated',
+    confidence: 'medium',
+    provenance: 'tatva_assumption',
+    reason: 'Estimated cross-ventilation from windows on opposite or adjacent walls.',
+  };
 }
 
 function pending(key: SpatialPillarKey, reason: string): PillarInput {

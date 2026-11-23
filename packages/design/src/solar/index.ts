@@ -20,6 +20,7 @@ export * from './position';
 export * from './geo';
 export * from './exposure';
 export * from './cache';
+export * from './sunpath';
 
 /** Why a plan has no solar estimate: the city is not in the table, or north is unknown. */
 export type SolarUnavailable = 'unknown_city' | 'unknown_north';

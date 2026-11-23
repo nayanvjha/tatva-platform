@@ -72,6 +72,8 @@ export const FeatureFlagId = z.enum([
   'spatial_recommendations',
   // SI-006 (0.120.0): the Snapshot PDF report (data assembly done; render/export UI not built).
   'spatial_report',
+  // SI-007 (0.121.0): environmental simulation and circulation heatmap (engine cores done; overlays not built).
+  'spatial_simulation',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -564,6 +566,15 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     built: false,
     backing: [],
     note: 'SI-006: a one-page Snapshot PDF of the index, findings and one correction with the honest limitations note. The report data assembly is in @tatva/design (assembleSnapshotReport); the PDF render and export control reuse the export pipeline and are not built yet, so the flag is off everywhere.',
+  },
+  {
+    id: 'spatial_simulation',
+    title: 'Sun-path and heatmaps',
+    area: 'House plans',
+    brief: false,
+    built: false,
+    backing: [],
+    note: 'SI-007: the 24-hour sun-path overlay, the geometric cross-ventilation estimate and the circulation heatmap. The engine cores are in @tatva/design (sunPathSeries, roomSunByHour, ventilationEstimate, circulationHeatmap); the interactive overlays are not built yet, so the flag is off everywhere.',
   },
 ];
 

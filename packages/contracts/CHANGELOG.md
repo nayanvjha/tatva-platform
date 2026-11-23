@@ -2,6 +2,13 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## 0.121.0 (23 November 2026, SI-007 environmental simulation)
+
+- `feature-flags.ts`: `spatial_simulation` flag (not built, off). The engine cores (sun-path series,
+  per-room sun by hour, geometric cross-ventilation, circulation heatmap) ship in `@tatva/design`;
+  the interactive overlays are not built yet.
+- No contract shape change.
+
 ## 0.120.0 (23 November 2026, SI-006 Snapshot report)
 
 - `spatial-index.ts` (additive): `SpatialSnapshotReport`, `SPATIAL_LIMITATIONS_NOTE`. The report

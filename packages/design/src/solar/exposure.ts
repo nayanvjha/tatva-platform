@@ -126,7 +126,7 @@ export function istToUtc(date: SampleDate, hour: number, minute: number): Date {
  * into a compass azimuth using the plan's true north, grouped into facing buckets and marked when a
  * window opens on it. Walls with no room on one side are the exterior.
  */
-function roomFacings(
+export function roomExteriorFacings(
   scene: PlanScene,
   levelId: string,
   northBearingDeg: number,
@@ -225,7 +225,7 @@ export function roomSolarEstimates(
   const estimates: RoomSolarEstimate[] = [];
 
   for (const level of scene.levels) {
-    const facingsByRoom = roomFacings(scene, level.id, northBearingDeg);
+    const facingsByRoom = roomExteriorFacings(scene, level.id, northBearingDeg);
 
     for (const [roomId, { name, facings }] of facingsByRoom) {
       const windowFacings = facings.filter((f) => f.hasWindow);
