@@ -2,6 +2,7 @@ import {
   AiConcurrencySetting,
   AiLimitsSetting,
   AiProvidersSetting,
+  AiReaperSetting,
   AiRetentionSetting,
   AiRoutesSetting,
   AiRunHistorySetting,
@@ -43,7 +44,22 @@ export const aiSettings = {
     readSetting(sql, 'ai.tagging', AiTaggingSetting).then(
       (v) => v ?? { enabled: false, confidence_floor: 0.7 },
     ),
+  /** ARD 03A (D-ARD-05, seed 053): J-42's stale window; 15 minutes when absent. */
+  reaper: (sql: Sql) =>
+    readSetting(sql, 'ai.reaper', AiReaperSetting).then((v) => v ?? { stale_minutes: 15 }),
 };
+
+/** ARD 03A (debt 10): J-30 jobs running at once per capability when `ai.concurrency` has no row. */
+export const DEFAULT_CONCURRENCY = 2;
+
+/**
+ * The `ai_usage.period_start` a use counted at `at` falls in (fixed windows of `periodDays` from
+ * the epoch, as J-30 has always counted). J-42 uses the run's `started_at` to return the use.
+ */
+export function usagePeriodStart(at: Date, periodDays: number): string {
+  const periodMs = periodDays * 86_400_000;
+  return new Date(Math.floor(at.getTime() / periodMs) * periodMs).toISOString().slice(0, 10);
+}
 
 /** Default total timeouts per capability (prompt 09 section 7, PROPOSED). */
 export const DEFAULT_TIMEOUT_MS: Record<AiCapability, number> = {
@@ -62,6 +78,13 @@ export const DEFAULT_TIMEOUT_MS: Record<AiCapability, number> = {
   plan_edit: 90_000,
   plan_explain: 90_000,
   plan_render: 300_000,
+  // ARD 03A (seed 053, estimates): the engine steps; room_edit is an image step like room_redesign.
+  reference_analysis: 120_000,
+  design_spec: 120_000,
+  room_edit: 300_000,
+  room_segment: 120_000,
+  design_turn: 120_000,
+  room_check: 120_000,
 };
 
 /** One provider call never waits longer than this (prompt 09 section 7). */

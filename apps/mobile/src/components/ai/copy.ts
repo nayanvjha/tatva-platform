@@ -1,4 +1,4 @@
-import type { AiCapability } from '@tatva/contracts';
+import { STALE_RUN_TEXT, type AiCapability } from '@tatva/contracts';
 
 /**
  * AI surface copy (MB-8 T17). Sources: `DESIGN/01-DESIGN-PROMPTS/21-AI/68-AI-SYSTEM-PATTERNS-PROMPTS.md`
@@ -31,6 +31,8 @@ export type AiStateName =
   | 'cancelled'
   | 'failed'
   | 'timed_out'
+  /** ARD 03A: J-42 stopped a run that stopped moving (`STALE_RUN`); its use was returned. */
+  | 'stale_run'
   | 'content_policy'
   | 'validation_removed'
   | 'limit_low'
@@ -183,6 +185,7 @@ export const AI_STATE_NAMES: readonly AiStateName[] = [
   'cancelled',
   'failed',
   'timed_out',
+  'stale_run',
   'content_policy',
   'validation_removed',
   'limit_low',
@@ -326,6 +329,15 @@ export function aiStateCopy(
         tone: 'danger',
         title: 'No response from the AI service',
         body: 'Your choices are kept. Try again in a few minutes.',
+        actions: ['try_again'],
+      };
+    case 'stale_run':
+      return {
+        trigger: 'Stopped after it stopped moving',
+        icon: 'clock',
+        tone: 'danger',
+        title: "That didn't work",
+        body: STALE_RUN_TEXT,
         actions: ['try_again'],
       };
     case 'content_policy': {
@@ -588,6 +600,14 @@ export const CAPABILITY_NAME: Record<AiCapability, { title: string; noun: string
   plan_edit: { title: 'Plan assistant', noun: 'conversation' },
   plan_explain: { title: 'Plan explanations', noun: 'explanation' },
   plan_render: { title: 'Plan render', noun: 'render' },
+  // ARD 03A (0066): the AI Redesign engine steps, named only because the map covers every
+  // capability; all switched off and no phone screen lists them yet.
+  reference_analysis: { title: 'Reference picture', noun: 'reference reading' },
+  design_spec: { title: 'Design brief', noun: 'design brief' },
+  room_edit: { title: 'Room edit', noun: 'edit' },
+  room_segment: { title: 'Room selection', noun: 'selection' },
+  design_turn: { title: 'Redesign chat', noun: 'message' },
+  room_check: { title: 'Design check', noun: 'check' },
 };
 
 export const ACCOUNT_ROWS = {

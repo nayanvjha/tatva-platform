@@ -22,6 +22,10 @@ import {
   AiRunHistorySetting,
   AiTaggingSetting,
   AiCapabilitiesSetting,
+  AiChecksSetting,
+  AiMaxActiveRunsSetting,
+  AiReaperSetting,
+  AiWorkspaceSettings,
   AiTimeoutsSetting,
   AppVersionsSetting,
   BoardsLimitsSetting,
@@ -217,6 +221,14 @@ export const SETTING = {
   aiTagging: { key: 'ai.tagging', schema: AiTaggingSetting },
   /** TB-2 (D-TB-10, seed 020): per-capability switches, all false. */
   aiCapabilities: { key: 'ai.capabilities', schema: AiCapabilitiesSetting },
+  /** ARD 03A (seed 053, D-ARD-06): active runs a member may hold across capabilities. */
+  aiMaxActiveRuns: { key: 'ai.max_active_runs_per_user', schema: AiMaxActiveRunsSetting },
+  /** ARD 03A (seed 053, D-ARD-05): J-42 stale-run window (read by the worker). */
+  aiReaper: { key: 'ai.reaper', schema: AiReaperSetting },
+  /** ARD 03A (seed 053): AI Redesign workspace limits (read by P03C and later). */
+  aiWorkspace: { key: 'ai.workspace', schema: AiWorkspaceSettings },
+  /** ARD 03A (seed 053, R-11): J-43 output quality checks, off until P12. */
+  aiChecks: { key: 'ai.checks', schema: AiChecksSetting },
   /** MB-7: a filtered first page below this widens to the whole feed (seed 013, D-MB7-04). */
   ideasPrefsMinFirstPage: {
     key: 'ideas.prefs_min_first_page',

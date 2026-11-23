@@ -115,7 +115,13 @@ export function WallResult({ ctx: _ctx, runId }: { ctx: AiContext; runId: string
       <Banner
         tone="danger"
         title={outcome === 'failed' ? RESULT.failedTitle : RESULT.emptyTitle}
-        message={outcome === 'failed' ? RESULT.failedBody : RESULT.emptyBody}
+        message={
+          outcome === 'empty'
+            ? RESULT.emptyBody
+            : r.run.error_code === 'STALE_RUN'
+              ? RESULT.staleBody
+              : RESULT.failedBody
+        }
         action={
           <div className={styles.actions}>
             <Link href={again}>{RESULT.tryAgain}</Link>

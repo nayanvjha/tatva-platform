@@ -1,4 +1,9 @@
-import type { RoomPhotoRefusal, RoomPhotoWarning, RoomType } from '@tatva/contracts';
+import {
+  STALE_RUN_TEXT,
+  type RoomPhotoRefusal,
+  type RoomPhotoWarning,
+  type RoomType,
+} from '@tatva/contracts';
 
 /**
  * Web AI helpers copy. Word for word from the phone app's AI copy (`apps/mobile/src/components/ai/
@@ -93,6 +98,8 @@ export type AiStateName =
   | 'consent_withdrawn'
   | 'failed'
   | 'timed_out'
+  /** ARD 03A: J-42 stopped a run that stopped moving (`STALE_RUN`); its use was returned. */
+  | 'stale_run'
   | 'validation_removed'
   | 'empty_output'
   | 'content_policy';
@@ -152,6 +159,8 @@ export function stateCopy(
         body: 'Your choices are kept. Try again in a few minutes.',
         tone: 'danger',
       };
+    case 'stale_run':
+      return { title: "That didn't work", body: STALE_RUN_TEXT, tone: 'danger' };
     case 'validation_removed':
       return {
         title: 'We removed part of the result',

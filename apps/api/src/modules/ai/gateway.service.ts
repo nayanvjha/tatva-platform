@@ -26,6 +26,9 @@ import { iso, pgArray } from './sql-values';
 /** Dedupe window: the same user, capability and inputs within 10 minutes replays the run (21/04 section 6.2). */
 export const DEDUPE_WINDOW_MS = 10 * 60 * 1000;
 
+/** ARD 03A (D-ARD-06): the cross-capability cap when `ai.max_active_runs_per_user` is absent. */
+export const DEFAULT_MAX_ACTIVE_RUNS = 3;
+
 export interface CreateRunInput {
   capability: AiCapability;
   /** `ai_input` (or other own) file ids the run reads; their sha256s go into the input hash. */
@@ -64,9 +67,16 @@ interface ConsentHolding {
 
 /**
  * The one door for every AI run (MB-8 T08, prompt 09 section 7). Owns consent, the flag, the kill
- * switch, paused capabilities, one active run, quota, dedupe, PII strip, `data_left_india`, the
+ * switch, paused capabilities, the active-run rule, quota, dedupe, PII strip, `data_left_india`, the
  * cost estimate and the J-30 enqueue. Adapters never see any of this. MB-9's capability endpoints
  * call `createRun()`; MB-8 exposes no route that creates a run.
+ *
+ * Active-run rule (ARD 03A, D-ARD-06): one active run per member per capability (the database index
+ * `ai_runs_one_active_per_cap_uq`, a 23505 here answers `AI_RUN_IN_PROGRESS` with
+ * `reason: 'same_capability'`), and at most `ai.max_active_runs_per_user` active runs across
+ * capabilities (default 3, `reason: 'max_active'`), counted under a per-member advisory lock in the
+ * insert transaction so two requests cannot both pass the count. A reading and a redesign may now
+ * run at the same time.
  */
 @Injectable()
 export class AiGatewayService {
@@ -316,20 +326,38 @@ export class AiGatewayService {
 
     await this.assertWithinLimits(actor.userId, input.capability, now);
 
+    const maxActive =
+      (await this.settings.getOptional(SETTING.aiMaxActiveRuns.key, SETTING.aiMaxActiveRuns.schema)) ??
+      DEFAULT_MAX_ACTIVE_RUNS;
+    const promptVersion = await this.promptVersion(input.capability);
     let runId: string;
     try {
-      const [row] = await this.db.sql<{ id: string }[]>`
+      runId = await this.db.sql.begin(async (tx) => {
+        await tx`SELECT pg_advisory_xact_lock(hashtext(${`ai_active:${actor.userId}`}))`;
+        const [active] = await tx<{ n: number }[]>`
+          SELECT count(*)::int AS n FROM ai_runs
+           WHERE user_id = ${actor.userId} AND status IN ('queued', 'running', 'partial')`;
+        if ((active?.n ?? 0) >= maxActive) {
+          throw new ApiError('AI_RUN_IN_PROGRESS', { reason: 'max_active', limit: maxActive });
+        }
+        const [row] = await tx<{ id: string }[]>`
         INSERT INTO ai_runs (user_id, capability, parent_run_id, provider, model_id, region, prompt_version,
                              input_hash, input_file_ids, reference_file_ids, params, progress, consent_version,
                              data_left_india)
         VALUES (${actor.userId}, ${input.capability}::ai_capability, ${input.parentRunId ?? null}, ${route.primary},
-                ${route.model_id}, ${route.region}, ${await this.promptVersion(input.capability)}, ${hash},
+                ${route.model_id}, ${route.region}, ${promptVersion}, ${hash},
                 ${pgArray(input.inputFileIds)}::uuid[], ${pgArray(refIds)}::uuid[], ${JSON.stringify({ ...params, ...(userText ? { user_text: userText } : {}) })}::jsonb,
                 ${JSON.stringify({ stage: 'queued' })}::jsonb, ${consentVersion}, ${dataLeavesIndia(route.region)})
         RETURNING id`;
-      runId = row!.id;
+        return row!.id;
+      });
     } catch (err) {
-      if ((err as { code?: string }).code === '23505') throw new ApiError('AI_RUN_IN_PROGRESS');
+      if ((err as { code?: string }).code === '23505') {
+        throw new ApiError('AI_RUN_IN_PROGRESS', {
+          reason: 'same_capability',
+          capability: input.capability,
+        });
+      }
       throw err;
     }
     await this.queue.add(AI_RUN_JOB, { runId } satisfies AiRunData, {

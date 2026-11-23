@@ -351,6 +351,18 @@ async function seedEverything(): Promise<void> {
              WHERE id = ${project!.id}`;
   await sql`INSERT INTO home_project_steps (project_id, position, title, done_at, done_by, created_by)
             VALUES (${homeProject!.id}, 0, 'Soil test', now(), ${erased}, ${erased})`;
+  // ARD 03A (0067): the AI Redesign workspace rows go with the person (spec, reference, edit, turn);
+  // the edit names the version it started from.
+  await sql`UPDATE design_projects SET kind = 'workspace', source_file_id = ${sheets!.id} WHERE id = ${project!.id}`;
+  await sql`INSERT INTO workspace_specs (project_id, user_id, spec, compiler_version, prompt_version)
+            VALUES (${project!.id}, ${erased}, '{}'::jsonb, 'c1', 'p1')`;
+  await sql`INSERT INTO workspace_references (project_id, user_id, file_id, role)
+            VALUES (${project!.id}, ${erased}, ${sheets!.id}, 'style')`;
+  await sql`INSERT INTO workspace_edits (project_id, user_id, base_version_id, kind, scope, instruction)
+            VALUES (${project!.id}, ${erased}, ${version!.id}, 'colour', 'whole', 'Warmer walls')`;
+  await sql`INSERT INTO workspace_turns (project_id, user_id, role, text)
+            VALUES (${project!.id}, ${erased}, 'member', 'Make it warmer')`;
+  await sql`INSERT INTO ai_run_events (run_id, step, started_at) VALUES (${aiRun!.id}, 'resolve_inputs', now())`;
 
   // EC-017 (0064): their supplier membership ends with the phone cleared, their enquiries go (the
   // messages cascade), a reply they wrote for the supplier keeps its text with no person named, and

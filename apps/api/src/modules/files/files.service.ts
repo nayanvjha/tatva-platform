@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import {
   MAX_UPLOAD_BYTES,
+  NEVER_SERVED_PURPOSES,
   SERVER_ONLY_PURPOSES,
   UPLOAD_MIME,
   type CreateFile,
@@ -222,7 +223,8 @@ export class FilesService {
   /**
    * 302 target for `GET /files/{id}` (10 §3.3, §6.3). Only clean, metadata-free files are ever
    * served. Today the only entitled reader is the owner: public copies arrive with publishing
-   * (P6) and verification (P7), message participants with messaging (P9).
+   * (P6) and verification (P7), message participants with messaging (P9). `ai_master` files are
+   * never served (ARD 03A).
    */
   async signedUrl(
     userId: string | null,
@@ -234,6 +236,11 @@ export class FilesService {
       .from(schema.files)
       .where(and(eq(schema.files.id, id), isNull(schema.files.deletedAt)));
     if (!file) throw new ApiError('NOT_FOUND');
+    // ARD 03A (D-ARD-07): an AI image's untagged master is never served, whoever asks; the tagged
+    // display, thumbnail and exports are what members see.
+    if ((NEVER_SERVED_PURPOSES as readonly string[]).includes(file.purpose)) {
+      throw new ApiError('NOT_FOUND');
+    }
     if (file.purpose === 'data_export') throw new ApiError('STEP_UP_REQUIRED');
     const owner = userId !== null && file.ownerUserId === userId;
     if (!owner) throw new ApiError('NOT_FOUND');

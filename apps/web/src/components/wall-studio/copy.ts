@@ -1,4 +1,4 @@
-import type { RedesignBudget, RedesignKeep } from '@tatva/contracts';
+import { STALE_RUN_TEXT, type RedesignBudget, type RedesignKeep } from '@tatva/contracts';
 
 /**
  * Wall Studio (web "Design your wall") copy. Tatva's own words, written for this flow; the pattern
@@ -129,6 +129,8 @@ export const RESULT = {
   piecesFailed: "We couldn't load the pieces right now.",
   failedTitle: "We couldn't make your designs",
   failedBody: 'Something went wrong while making them. Try again in a moment.',
+  // ARD 03A: a run J-42 stopped because it stopped moving (`STALE_RUN`, contracts `STALE_RUN_TEXT`).
+  staleBody: STALE_RUN_TEXT,
   blockedTitle: "We can't work with this photo",
   blockedBody: 'Try a different photo of a wall, or different words.',
   emptyTitle: 'No designs came back',

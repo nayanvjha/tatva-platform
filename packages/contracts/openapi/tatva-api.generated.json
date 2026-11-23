@@ -7991,7 +7991,13 @@
                             "plan_brief",
                             "plan_edit",
                             "plan_explain",
-                            "plan_render"
+                            "plan_render",
+                            "reference_analysis",
+                            "design_spec",
+                            "room_edit",
+                            "room_segment",
+                            "design_turn",
+                            "room_check"
                           ]
                         },
                         "status": {
@@ -15599,6 +15605,358 @@
         ],
         "additionalProperties": false
       },
+      "BoardProducts": {
+        "type": "object",
+        "properties": {
+          "board_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "product_items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "board_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "product"
+                  ]
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "ok",
+                    "unavailable"
+                  ]
+                },
+                "sort_order": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "product_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "product": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "brand": {
+                      "type": "string"
+                    },
+                    "brand_slug": {
+                      "type": "string",
+                      "minLength": 2,
+                      "maxLength": 60,
+                      "pattern": "^[a-z0-9][a-z0-9-]*$"
+                    },
+                    "category": {
+                      "type": "string",
+                      "enum": [
+                        "bed",
+                        "wardrobe",
+                        "side_table",
+                        "desk",
+                        "chair",
+                        "dresser",
+                        "bench",
+                        "sofa",
+                        "coffee_table",
+                        "tv_unit",
+                        "rug",
+                        "other",
+                        "cot",
+                        "bookshelf",
+                        "console_table",
+                        "dining_set",
+                        "cabinet",
+                        "kitchen_base",
+                        "appliance",
+                        "pooja_unit",
+                        "shoe_rack",
+                        "dining_table",
+                        "dining_chair",
+                        "kitchen_wall",
+                        "vanity"
+                      ]
+                    },
+                    "styles": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "maxItems": 20
+                    },
+                    "materials": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "solid_wood",
+                          "engineered_wood",
+                          "plywood",
+                          "mdf",
+                          "laminate",
+                          "veneer",
+                          "cane_rattan",
+                          "bamboo",
+                          "metal",
+                          "glass",
+                          "marble",
+                          "stone",
+                          "ceramic",
+                          "fabric",
+                          "leather",
+                          "faux_leather",
+                          "jute",
+                          "cotton",
+                          "wool",
+                          "plastic"
+                        ]
+                      },
+                      "maxItems": 12
+                    },
+                    "colours": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "white",
+                          "off_white",
+                          "cream",
+                          "beige",
+                          "grey",
+                          "black",
+                          "brown",
+                          "natural_wood",
+                          "walnut",
+                          "teak",
+                          "red",
+                          "orange",
+                          "yellow",
+                          "green",
+                          "olive",
+                          "blue",
+                          "navy",
+                          "pink",
+                          "gold",
+                          "silver",
+                          "multicolour"
+                        ]
+                      },
+                      "maxItems": 12
+                    },
+                    "cover": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "image": {
+                          "type": "object",
+                          "properties": {
+                            "file_id": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "url": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "width": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ],
+                              "exclusiveMinimum": 0
+                            },
+                            "height": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ],
+                              "exclusiveMinimum": 0
+                            },
+                            "alt": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "file_id",
+                            "url",
+                            "width",
+                            "height",
+                            "alt"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "credit": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "maxLength": 300
+                        }
+                      },
+                      "required": [
+                        "image",
+                        "credit"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "data_state": {
+                      "type": "string",
+                      "enum": [
+                        "verified",
+                        "indicative",
+                        "unverified",
+                        "unavailable",
+                        "discontinued"
+                      ]
+                    },
+                    "size": {
+                      "type": "object",
+                      "properties": {
+                        "min_width_mm": {
+                          "type": "integer"
+                        },
+                        "max_width_mm": {
+                          "type": "integer"
+                        },
+                        "min_depth_mm": {
+                          "type": "integer"
+                        },
+                        "max_depth_mm": {
+                          "type": "integer"
+                        },
+                        "min_height_mm": {
+                          "type": "integer"
+                        },
+                        "max_height_mm": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "min_width_mm",
+                        "max_width_mm",
+                        "min_depth_mm",
+                        "max_depth_mm",
+                        "min_height_mm",
+                        "max_height_mm"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "size_count": {
+                      "type": "integer",
+                      "minimum": 1
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "brand",
+                    "brand_slug",
+                    "category",
+                    "styles",
+                    "materials",
+                    "colours",
+                    "cover",
+                    "data_state",
+                    "size",
+                    "size_count"
+                  ],
+                  "additionalProperties": false
+                },
+                "snapshot": {
+                  "type": "object",
+                  "properties": {
+                    "title": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "maxLength": 80
+                    },
+                    "professional_name": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "maxLength": 80
+                    },
+                    "placeholder_hash": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "w": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "h": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "title",
+                    "professional_name",
+                    "placeholder_hash",
+                    "w",
+                    "h"
+                  ],
+                  "additionalProperties": false
+                },
+                "created_at": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "id",
+                "board_id",
+                "kind",
+                "state",
+                "sort_order",
+                "product_id",
+                "product",
+                "snapshot",
+                "created_at"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 500
+          }
+        },
+        "required": [
+          "board_id",
+          "product_items"
+        ],
+        "additionalProperties": false
+      },
       "IdeaList": {
         "type": "object",
         "properties": {
@@ -17900,7 +18258,13 @@
                   "plan_brief",
                   "plan_edit",
                   "plan_explain",
-                  "plan_render"
+                  "plan_render",
+                  "reference_analysis",
+                  "design_spec",
+                  "room_edit",
+                  "room_segment",
+                  "design_turn",
+                  "room_check"
                 ]
               },
               "status": {
@@ -17952,6 +18316,9 @@
                   "of": {
                     "type": "integer",
                     "minimum": 1
+                  },
+                  "restarted": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -18077,6 +18444,7 @@
                   "INPUT_UNAVAILABLE",
                   "NO_ADAPTER",
                   "INTERNAL",
+                  "STALE_RUN",
                   null
                 ]
               },
@@ -18280,7 +18648,13 @@
                         "plan_brief",
                         "plan_edit",
                         "plan_explain",
-                        "plan_render"
+                        "plan_render",
+                        "reference_analysis",
+                        "design_spec",
+                        "room_edit",
+                        "room_segment",
+                        "design_turn",
+                        "room_check"
                       ]
                     },
                     "status": {
@@ -18332,6 +18706,9 @@
                         "of": {
                           "type": "integer",
                           "minimum": 1
+                        },
+                        "restarted": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -18457,6 +18834,7 @@
                         "INPUT_UNAVAILABLE",
                         "NO_ADAPTER",
                         "INTERNAL",
+                        "STALE_RUN",
                         null
                       ]
                     },
@@ -45510,7 +45888,13 @@
               "plan_brief",
               "plan_edit",
               "plan_explain",
-              "plan_render"
+              "plan_render",
+              "reference_analysis",
+              "design_spec",
+              "room_edit",
+              "room_segment",
+              "design_turn",
+              "room_check"
             ]
           },
           "status": {
@@ -45562,6 +45946,9 @@
               "of": {
                 "type": "integer",
                 "minimum": 1
+              },
+              "restarted": {
+                "type": "boolean"
               }
             },
             "required": [
@@ -45687,6 +46074,7 @@
               "INPUT_UNAVAILABLE",
               "NO_ADAPTER",
               "INTERNAL",
+              "STALE_RUN",
               null
             ]
           },
@@ -57386,6 +57774,15 @@
             "required": false,
             "name": "library_design_id",
             "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": false,
+            "name": "product_id",
+            "in": "query"
           }
         ],
         "responses": {
@@ -58042,12 +58439,17 @@
                         "enum": [
                           "product"
                         ]
+                      },
+                      "product_id": {
+                        "type": "string",
+                        "format": "uuid"
                       }
                     },
                     "required": [
-                      "kind"
+                      "kind",
+                      "product_id"
                     ],
-                    "additionalProperties": {}
+                    "additionalProperties": false
                   },
                   {
                     "type": "object",
@@ -60636,6 +61038,105 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/BoardExtras"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Boards off, or not the caller's board",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/boards/{id}/products": {
+      "get": {
+        "operationId": "getBoardProducts",
+        "summary": "The catalogue products saved to the board, owner only (B-02); never a price",
+        "tags": [
+          "Boards"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Products on the board",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoardProducts"
                 }
               }
             }

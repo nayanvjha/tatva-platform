@@ -16,7 +16,12 @@ import {
 } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, Linking, StyleSheet, View } from 'react-native';
-import { AI_TERMINAL_STATUSES, ROOM_PHOTOS_MAX, type AiRunStatus } from '@tatva/contracts';
+import {
+  AI_TERMINAL_STATUSES,
+  ROOM_PHOTOS_MAX,
+  STALE_RUN_TEXT,
+  type AiRunStatus,
+} from '@tatva/contracts';
 import { Button } from '@/components/Button';
 import { ListRow } from '@/components/Display';
 import { BottomSheet, Dialog, useToast } from '@/components/Overlays';
@@ -57,7 +62,7 @@ export type PhotoPhase =
   | { k: 'upload_failed'; picked: PickedImage; progress: number }
   | { k: 'result'; picked: PickedImage; fileId: string; result: PhotoResult }
   | { k: 'reading'; picked: PickedImage; fileId: string; long: boolean }
-  | { k: 'reading_failed'; picked: PickedImage; fileId: string; accept: boolean }
+  | { k: 'reading_failed'; picked: PickedImage; fileId: string; accept: boolean; stale?: boolean }
   /** EC-008: reading is not set up (no provider key); the photo is saved in a room. */
   | { k: 'saved'; picked: PickedImage; fileId: string };
 
@@ -393,7 +398,14 @@ export function RoomPhoto({ intent }: { intent?: 'redesign' } = {}) {
           run = await aiApi.run(run.id);
         }
         if (run.status === 'failed' || run.status === 'cancelled')
-          return set({ k: 'reading_failed', picked, fileId, accept });
+          return set({
+            k: 'reading_failed',
+            picked,
+            fileId,
+            accept,
+            // ARD 03A: J-42 stopped a reading that stopped moving.
+            stale: run.error_code === 'STALE_RUN',
+          });
         router.replace({
           pathname: '/ai/room/[id]',
           params: { id: run.id, file: fileId, uri: picked.uri },
@@ -644,7 +656,7 @@ export function RoomPhoto({ intent }: { intent?: 'redesign' } = {}) {
         <Banner
           tone="danger"
           title={PHOTO.readingFailedTitle}
-          message={PHOTO.readingFailedMessage}
+          message={phase.stale ? STALE_RUN_TEXT : PHOTO.readingFailedMessage}
         />
       );
       footer = (

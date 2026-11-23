@@ -32,6 +32,13 @@ export const CAPABILITY_LABEL: Readonly<Record<AiCapability, string>> = {
   plan_edit: 'Plan assistant',
   plan_explain: 'Plan explanations',
   plan_render: 'Plan render',
+  // ARD 03A (0066): the AI Room Design Engine steps, all switched off until their prompts.
+  reference_analysis: 'Reference analysis',
+  design_spec: 'Design spec',
+  room_edit: 'Room edit',
+  room_segment: 'Room selection',
+  design_turn: 'Redesign chat',
+  room_check: 'Output check',
 };
 
 /** Run status pills: tone, icon and label, never colour alone. */

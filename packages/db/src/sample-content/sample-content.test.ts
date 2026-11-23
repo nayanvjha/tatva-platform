@@ -304,6 +304,13 @@ describe('STAGING_FEATURES (D-FO-05)', () => {
         plan_edit: false,
         plan_explain: false,
         plan_render: false,
+        // ARD 03A (seed 053): the six engine switches, always off.
+        reference_analysis: false,
+        design_spec: false,
+        room_edit: false,
+        room_segment: false,
+        design_turn: false,
+        room_check: false,
       },
     });
 
@@ -326,6 +333,13 @@ describe('STAGING_FEATURES (D-FO-05)', () => {
         plan_edit: false,
         plan_explain: false,
         plan_render: false,
+        // ARD 03A (seed 053): the six engine switches, always off.
+        reference_analysis: false,
+        design_spec: false,
+        room_edit: false,
+        room_segment: false,
+        design_turn: false,
+        room_check: false,
       },
     });
     const audits = await temp.sql<{ key: string }[]>`

@@ -3,6 +3,7 @@ import {
   AiRun,
   RoomAnalysis,
   RoomAnalysisEdits,
+  STALE_RUN_TEXT,
   type AiRunStatus,
   type PatchRoomAnalysis,
   type RoomType,
@@ -514,7 +515,9 @@ export function RoomReading({ id, fileId, uri }: { id: string; fileId?: string; 
         tone="danger"
         icon={CircleAlert}
         title={READING.readingFailedTitle}
-        message={READING.readingFailedMessage}
+        message={
+          run?.error_code === 'STALE_RUN' ? STALE_RUN_TEXT : READING.readingFailedMessage
+        }
         action={
           <Button
             label={READING.tellUs}
