@@ -20,7 +20,7 @@ import {
   type ProcessFileData,
   type VerificationSlaData,
 } from '@tatva/storage';
-import { Queue, Worker } from 'bullmq';
+import { DelayedError, Queue, Worker } from 'bullmq';
 import { Redis } from 'ioredis';
 import pino from 'pino';
 import { loadWorkerEnv, type WorkerEnv } from './env';
@@ -104,6 +104,7 @@ import {
   type AiRunData,
   type AiTagSuggestData,
 } from '@tatva/storage';
+import { AI_REAPER_JOB, AI_REAPER_PATTERN, runAiReaper } from './ai/reaper';
 import { runAiJob } from './ai/run';
 import { runAiRetention } from './ai/retention';
 import { aiSettings } from './ai/settings';
@@ -215,6 +216,22 @@ async function main(): Promise<void> {
     { every: feedOrder.refresh_seconds * 1000 },
     { name: IDEAS_FEED_ORDER_JOB, opts: { removeOnComplete: 100, removeOnFail: 500 } },
   );
+  // ARD 03A J-42 (D-ARD-05): the stuck-run reaper every 5 minutes, on the maintenance queue so a
+  // full AI queue (four stuck jobs) cannot hold it up. It reads the `ai` queue for each run's job.
+  await maintenance.upsertJobScheduler(
+    AI_REAPER_JOB,
+    { pattern: AI_REAPER_PATTERN, tz: 'UTC' },
+    { name: AI_REAPER_JOB, opts: { removeOnComplete: 100, removeOnFail: 500 } },
+  );
+  log.info({ job: AI_REAPER_JOB, pattern: AI_REAPER_PATTERN }, 'j42 ai reaper scheduled');
+  const aiJobsForReaper = new Queue(AI_QUEUE, { connection });
+  // An active job's lock key carries a TTL its worker keeps renewing; no TTL left means no worker.
+  const aiLockFresh = async (jobId: string) => {
+    const client = (await aiJobsForReaper.client) as unknown as {
+      pttl(key: string): Promise<number>;
+    };
+    return (await client.pttl(aiJobsForReaper.toKey(`${jobId}:lock`))) > 0;
+  };
   // Fill the sitemap cache once at start, so the first crawl after a deploy needs no rebuild.
   await maintenance.add(SITEMAP_REFRESH_JOB, {}, { removeOnComplete: 100, removeOnFail: 500 });
 
@@ -239,8 +256,16 @@ async function main(): Promise<void> {
         log.info({ job: job.name, ...result }, 'purge completed');
         return result;
       }
+      if (job.name === AI_REAPER_JOB) {
+        const result = await runAiReaper(db.sql, aiJobsForReaper, {
+          lockFresh: aiLockFresh,
+          log,
+        });
+        log.info({ job: job.name, ...result }, 'ai reaper completed');
+        return result;
+      }
       if (job.name === FILE_PURGE_JOB) {
-        const result = await runFilePurge(db.sql, storage);
+        const result = await runFilePurge(db.sql, storage, 200, log);
         log.info({ job: job.name, ...result }, 'file purge completed');
         return result;
       }
@@ -437,10 +462,15 @@ async function main(): Promise<void> {
   const allowTestHooks = env.APP_ENV === 'local' || env.APP_ENV === 'test';
   const ai = new Worker<AiRunData | AiRetentionData | AiTagSuggestData>(
     AI_QUEUE,
-    async (job) => {
+    async (job, token) => {
       if (job.name === AI_RUN_JOB) {
         const { runId } = job.data as AiRunData;
-        return runAiJob({ sql: aiDb.sql, storage, registry, log, allowTestHooks }, runId);
+        // ARD 03A (debt 10): a full capability moves the job to delayed; the run stays queued.
+        const delay = async (ms: number): Promise<never> => {
+          await job.moveToDelayed(Date.now() + ms, token);
+          throw new DelayedError();
+        };
+        return runAiJob({ sql: aiDb.sql, storage, registry, log, allowTestHooks, delay }, runId);
       }
       if (job.name === AI_RETENTION_JOB) {
         const result = await runAiRetention(db.sql, job.data as AiRetentionData);
@@ -458,7 +488,8 @@ async function main(): Promise<void> {
       }
       throw new Error(`unknown job ${job.name}`);
     },
-    // Total in flight; per-capability limits in `ai.concurrency` are recorded for MB-9 (D-MB8-12).
+    // Total AI jobs in flight on this worker. Per-capability limits (`ai.concurrency`, seed 014 and
+    // 053) are enforced inside J-30 since ARD 03A: a full capability delays its job (D-MB8-12 closed).
     { connection, concurrency: 4 },
   );
   ai.on('failed', (job, err) => {

@@ -191,6 +191,8 @@ export function runOutcome(run: AiRun): RunOutcome {
   switch (run.error_code) {
     case 'TIMED_OUT':
       return 'timed_out';
+    case 'STALE_RUN':
+      return 'stale_run';
     case 'EMPTY_OUTPUT':
       return 'empty_output';
     case 'POLICY_BLOCKED':

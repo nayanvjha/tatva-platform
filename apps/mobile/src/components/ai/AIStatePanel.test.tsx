@@ -85,6 +85,13 @@ const EXPECTED: Record<
     actions: ['Try again'],
     tone: 'danger',
   },
+  // ARD 03A: J-42 stopped a run that stopped moving.
+  stale_run: {
+    title: "That didn't work",
+    body: 'This took too long, so we stopped it. You can try again.',
+    actions: ['Try again'],
+    tone: 'danger',
+  },
   content_policy: {
     title: null,
     body: "We can't work with this. Try a different photo or description.",
@@ -154,9 +161,9 @@ const EXPECTED: Record<
 };
 
 describe('AI-11 AIStatePanel (prompt 68.2)', () => {
-  it('names all 23 states in the table order, then not_set_up (EC-003)', () => {
-    expect(AI_STATE_NAMES).toHaveLength(24);
-    expect(new Set(AI_STATE_NAMES).size).toBe(24);
+  it('names all 23 states in the table order plus stale_run (ARD 03A), then not_set_up (EC-003)', () => {
+    expect(AI_STATE_NAMES).toHaveLength(25);
+    expect(new Set(AI_STATE_NAMES).size).toBe(25);
     expect(AI_STATE_NAMES.at(-1)).toBe('not_set_up');
     expect(Object.keys(EXPECTED).sort()).toEqual([...AI_STATE_NAMES].sort());
   });

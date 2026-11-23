@@ -1392,3 +1392,22 @@ at merge. No existing response shape changes (D-FO-06).
   sent to an outside AI service and may be processed outside India." (spec 12.4.5), shown on the web
   help page and the phone help screen. `feature-flags.ts`: the `editor_3d` note now says the phone 3D
   room editor is not built and that web Plan Studio 3D (EC-013) does not use this switch.
+
+## 0.116.0 (23 November 2026, ARD 03A data retention, runs and the engine schema)
+
+TATVA-DOCS/AI-ROOM-DESIGN-ENGINE prompt 03A (D-ARD-04 to D-ARD-07, D-ARD-23, D-ARD-24; migrations 0066 and
+0067, seed 053).
+
+- `AiCapability` gains `reference_analysis`, `design_spec`, `room_edit`, `room_segment`, `design_turn`,
+  `room_check` (all off; not in `AiCapabilityLive`). `AiCapabilitiesSetting` accepts them as optional switches.
+- `AiRunErrorCode` gains `STALE_RUN` (J-42 stopped a run that stopped moving; its use is returned) and
+  `STALE_RUN_TEXT`, the member copy "This took too long, so we stopped it. You can try again."
+- Settings schemas `AiMaxActiveRunsSetting` (`ai.max_active_runs_per_user`, 1 to 10), `AiReaperSetting`
+  (`ai.reaper.stale_minutes`, 5 to 120), `AiWorkspaceSettings` (`ai.workspace`: `max_concepts`,
+  `max_references`, `prompt_max_chars`, `edit_feather_px`), `AiChecksSetting` (`ai.checks.enabled`).
+- `FilePurpose` gains `ai_master`, `ai_mask`, `ai_reference`, all server-only; `NEVER_SERVED_PURPOSES`
+  (`ai_master`): `GET /files/{id}` answers 404 for it.
+- `AiProgress` gains optional `restarted` (J-30 picked a run up again after its worker stalled).
+- Behaviour: `AI_RUN_IN_PROGRESS` (409) now carries `details.reason`: `same_capability` (with
+  `capability`) when the member already has an active run of that capability, or `max_active` (with
+  `limit`) at the cross-capability cap. A reading and a redesign can now be active at the same time.

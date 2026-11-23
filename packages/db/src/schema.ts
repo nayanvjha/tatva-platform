@@ -627,6 +627,10 @@ export const filePurpose = pgEnum('file_purpose', [
   'site_photo',
   // 0063 (EC-011a): PNGs of a redesign with the "Made with AI" mark, made by J-41, deleted after delivery.
   'redesign_export',
+  // 0066 (ARD 03A): untagged private masters (never served), region masks and reference pictures.
+  'ai_master',
+  'ai_mask',
+  'ai_reference',
 ]);
 export const fileVisibility = pgEnum('file_visibility', ['public', 'private']);
 export const scanStatus = pgEnum('scan_status', ['pending', 'clean', 'blocked']);
@@ -1491,6 +1495,9 @@ export const styles = pgTable('styles', {
   retiredIn: integer('retired_in').references(() => taxonomyVersions.version),
   createdAt: tstz('created_at').notNull().defaultNow(),
   updatedAt: tstz('updated_at').notNull().defaultNow(),
+  /** ARD 03A (0067): the workspace style record (P07); the workspace lists styles with a spec. */
+  spec: jsonb('spec').$type<Record<string, unknown>>(),
+  roomTypes: text('room_types').array().notNull().default([]),
 });
 
 export const portfolioProjectStyles = pgTable(
@@ -1664,6 +1671,18 @@ export const designProjects = pgTable('design_projects', {
     onDelete: 'set null',
   }),
   approvedAt: tstz('approved_at'),
+  /** ARD 03A (0067, D-ARD-02): an AI Redesign workspace project is a `kind = 'workspace'` row. */
+  kind: text('kind').notNull().default('design'),
+  workspaceSettings: jsonb('workspace_settings').$type<Record<string, unknown>>().notNull().default({}),
+  sourcePhotoSetId: uuid('source_photo_set_id').references(() => roomPhotoSets.id, {
+    onDelete: 'set null',
+  }),
+  sourceFileId: uuid('source_file_id').references(() => files.id, { onDelete: 'restrict' }),
+  lastOpenedAt: tstz('last_opened_at'),
+  sourceWorkspaceProjectId: uuid('source_workspace_project_id').references(
+    (): AnyPgColumn => designProjects.id,
+    { onDelete: 'set null' },
+  ),
 });
 
 /** One saved scene graph with the server's validation report (migration 0026). */
@@ -1771,6 +1790,15 @@ export const M28_ESTIMATE_TABLES = [
   'plan_quotes',
   'plan_quote_acceptances',
 ] as const;
+/** ARD 03A (0067): the AI Room Design Engine tables. */
+export const M36_AI_ENGINE_TABLES = [
+  'workspace_specs',
+  'workspace_references',
+  'workspace_edits',
+  'workspace_turns',
+  'ai_eval_ratings',
+  'ai_run_events',
+] as const;
 
 export const ALL_TABLES = [
   ...M1_TABLES,
@@ -1818,6 +1846,7 @@ export const ALL_TABLES = [
   ...M33_REDESIGN_EXPORT_TABLES,
   ...M34_SUPPLIER_PORTAL_TABLES,
   ...M35_SHARING_TABLES,
+  ...M36_AI_ENGINE_TABLES,
 ] as const;
 
 // ---------------------------------------------------------------------------------------------
@@ -1833,6 +1862,13 @@ export const aiCapability = pgEnum('ai_capability', [
   'boq_draft',
   'client_update',
   'design_assistant',
+  // 0066 (ARD 03A): the AI Room Design Engine steps.
+  'reference_analysis',
+  'design_spec',
+  'room_edit',
+  'room_segment',
+  'design_turn',
+  'room_check',
 ]);
 export const aiRunStatus = pgEnum('ai_run_status', [
   'queued',
@@ -1900,6 +1936,13 @@ export const aiRuns = pgTable('ai_runs', {
   createdAt: tstz('created_at').notNull().defaultNow(),
   updatedAt: tstz('updated_at').notNull().defaultNow(),
   deletedAt: tstz('deleted_at'),
+  /** ARD 03A (0067): filled by P03C and P06. */
+  nonce: text('nonce'),
+  seed: bigint('seed', { mode: 'number' }),
+  specId: uuid('spec_id'),
+  instructionHash: text('instruction_hash'),
+  baseVersionId: uuid('base_version_id'),
+  reservedPaise: integer('reserved_paise').notNull().default(0),
 });
 
 export const aiRunOutputs = pgTable('ai_run_outputs', {
@@ -1914,6 +1957,11 @@ export const aiRunOutputs = pgTable('ai_run_outputs', {
   feedback: aiFeedback('feedback'),
   feedbackText: text('feedback_text'),
   createdAt: tstz('created_at').notNull().defaultNow(),
+  /** ARD 03A (0067, D-ARD-07): the untagged private master; never served. */
+  masterFileId: uuid('master_file_id').references(() => files.id, { onDelete: 'set null' }),
+  conceptLabel: text('concept_label'),
+  seedUsed: bigint('seed_used', { mode: 'number' }),
+  checks: jsonb('checks'),
 });
 
 export const aiUsage = pgTable('ai_usage', {
@@ -2586,7 +2634,7 @@ export const roomPhotoSetFiles = pgTable(
       .references(() => roomPhotoSets.id, { onDelete: 'cascade' }),
     fileId: uuid('file_id')
       .notNull()
-      .references(() => files.id, { onDelete: 'cascade' }),
+      .references(() => files.id, { onDelete: 'restrict' }),
     position: smallint('position').notNull(),
     isMain: boolean('is_main').notNull().default(false),
     checks: jsonb('checks').notNull().default({}),
@@ -2605,6 +2653,9 @@ export const roomFindings = pgTable('room_findings', {
   provenance: jsonb('provenance').notNull(),
   createdAt: tstz('created_at').notNull().defaultNow(),
   updatedAt: tstz('updated_at').notNull().defaultNow(),
+  /** ARD 03A (0067): room reading v3, filled by P05. */
+  analysis: jsonb('analysis'),
+  analysisVersion: smallint('analysis_version'),
 });
 
 /** One AI room redesign run, its design project and version, and the kept variation (0046, D-EC-0901). */
@@ -2622,7 +2673,7 @@ export const roomRedesigns = pgTable('room_redesigns', {
   setId: uuid('set_id').references(() => roomPhotoSets.id, { onDelete: 'set null' }),
   sourceFileId: uuid('source_file_id')
     .notNull()
-    .references(() => files.id, { onDelete: 'cascade' }),
+    .references(() => files.id, { onDelete: 'restrict' }),
   request: jsonb('request').notNull(),
   savedFileId: uuid('saved_file_id').references(() => files.id, { onDelete: 'set null' }),
   savedAt: tstz('saved_at'),
@@ -2642,10 +2693,10 @@ export const redesignVersions = pgTable('redesign_versions', {
   kind: text('kind').notNull(),
   fileId: uuid('file_id')
     .notNull()
-    .references(() => files.id, { onDelete: 'cascade' }),
+    .references(() => files.id, { onDelete: 'restrict' }),
   originalFileId: uuid('original_file_id')
     .notNull()
-    .references(() => files.id, { onDelete: 'cascade' }),
+    .references(() => files.id, { onDelete: 'restrict' }),
   madeWithAi: boolean('made_with_ai').notNull(),
   runId: uuid('run_id').references(() => aiRuns.id, { onDelete: 'set null' }),
   sourceVersionId: uuid('source_version_id').references((): AnyPgColumn => redesignVersions.id, {
@@ -2654,6 +2705,10 @@ export const redesignVersions = pgTable('redesign_versions', {
   note: text('note'),
   createdAt: tstz('created_at').notNull().defaultNow(),
   noteUpdatedAt: tstz('note_updated_at'),
+  /** ARD 03A (0067): the edit that made an `ai_edit` version, the spec, and the member's name for it. */
+  editId: uuid('edit_id'),
+  specId: uuid('spec_id'),
+  label: text('label'),
 });
 
 /** EC-018 (0065): one redesign version shared as an expiring link or into one conversation. */
@@ -3503,5 +3558,126 @@ export const catalogueSupplierEnquiryMessages = pgTable('catalogue_supplier_enqu
   senderUserId: uuid('sender_user_id').references(() => users.id, { onDelete: 'set null' }),
   body: text('body').notNull(),
   clientMsgId: uuid('client_msg_id').notNull(),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+});
+
+// ---------------------------------------------------------------------------------------------
+// 0067 AI Room Design Engine (ARD prompt 03A, TATVA-DOCS/AI-ROOM-DESIGN-ENGINE)
+// ---------------------------------------------------------------------------------------------
+
+/** The structured design spec a generation was compiled from (P06). */
+export const workspaceSpecs = pgTable('workspace_specs', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  projectId: uuid('project_id')
+    .notNull()
+    .references(() => designProjects.id, { onDelete: 'cascade' }),
+  userId: uuid('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  spec: jsonb('spec').notNull(),
+  compilerVersion: text('compiler_version').notNull(),
+  promptVersion: text('prompt_version').notNull(),
+  instructionHash: text('instruction_hash'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+});
+
+/** A member's reference picture with its role (P08). */
+export const workspaceReferences = pgTable('workspace_references', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  projectId: uuid('project_id')
+    .notNull()
+    .references(() => designProjects.id, { onDelete: 'cascade' }),
+  userId: uuid('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  fileId: uuid('file_id')
+    .notNull()
+    .references(() => files.id, { onDelete: 'restrict' }),
+  role: text('role').notNull(),
+  analysisRunId: uuid('analysis_run_id').references(() => aiRuns.id, { onDelete: 'set null' }),
+  analysis: jsonb('analysis'),
+  analysisStatus: text('analysis_status').notNull().default('pending'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  deletedAt: tstz('deleted_at'),
+});
+
+/** One region or whole-image edit of a version (P09). */
+export const workspaceEdits = pgTable('workspace_edits', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  projectId: uuid('project_id')
+    .notNull()
+    .references(() => designProjects.id, { onDelete: 'cascade' }),
+  userId: uuid('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  baseVersionId: uuid('base_version_id')
+    .notNull()
+    .references(() => redesignVersions.id, { onDelete: 'restrict' }),
+  maskFileId: uuid('mask_file_id').references(() => files.id, { onDelete: 'restrict' }),
+  selection: jsonb('selection').notNull().default({}),
+  kind: text('kind').notNull(),
+  scope: text('scope').notNull(),
+  failureCode: text('failure_code'),
+  instruction: text('instruction').notNull(),
+  runId: uuid('run_id').references(() => aiRuns.id, { onDelete: 'set null' }),
+  resultVersionId: uuid('result_version_id').references(() => redesignVersions.id, {
+    onDelete: 'set null',
+  }),
+  status: text('status').notNull().default('queued'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
+/** One chat turn in a workspace project (P10). */
+export const workspaceTurns = pgTable('workspace_turns', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  projectId: uuid('project_id')
+    .notNull()
+    .references(() => designProjects.id, { onDelete: 'cascade' }),
+  userId: uuid('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  role: text('role').notNull(),
+  text: text('text').notNull(),
+  intent: jsonb('intent'),
+  plannedChanges: jsonb('planned_changes'),
+  action: jsonb('action'),
+  status: text('status').notNull().default('planned'),
+  runId: uuid('run_id').references(() => aiRuns.id, { onDelete: 'set null' }),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+});
+
+/** A staff rating of one pair in an image evaluation run (P12). */
+export const aiEvalRatings = pgTable('ai_eval_ratings', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  evalRunId: uuid('eval_run_id')
+    .notNull()
+    .references(() => aiEvalRuns.id, { onDelete: 'cascade' }),
+  caseId: text('case_id').notNull(),
+  pairKey: text('pair_key').notNull(),
+  leftRef: text('left_ref').notNull(),
+  rightRef: text('right_ref').notNull(),
+  raterStaffId: uuid('rater_staff_id')
+    .notNull()
+    .references(() => staff.id),
+  choice: text('choice').notNull(),
+  scores: jsonb('scores').notNull().default({}),
+  failures: text('failures').array().notNull().default([]),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+});
+
+/** One step of a J-30 run with its latency and outcome (P13 builds the staff view). */
+export const aiRunEvents = pgTable('ai_run_events', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  runId: uuid('run_id')
+    .notNull()
+    .references(() => aiRuns.id, { onDelete: 'cascade' }),
+  step: text('step').notNull(),
+  startedAt: tstz('started_at').notNull(),
+  finishedAt: tstz('finished_at'),
+  outcome: text('outcome'),
+  provider: text('provider'),
+  latencyMs: integer('latency_ms'),
+  detail: jsonb('detail').notNull().default({}),
   createdAt: tstz('created_at').notNull().defaultNow(),
 });

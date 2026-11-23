@@ -110,6 +110,8 @@ describe('migrations', () => {
       '0063',
       '0064',
       '0065',
+      '0066',
+      '0067',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
@@ -183,7 +185,9 @@ describe('seeds', () => {
     // `plan_site_visit.eligibility`, `limits.plan_site_visit` (seed 050, DS-055).
     // BF-151 adds `features.plan_app_viewer` (seed 051).
     // EC-020 adds `ai.envelope_paise_month` (seed 052, D-EC-2004).
-    expect(settingsCount?.n).toBe(103);
+    // ARD 03A adds `ai.max_active_runs_per_user`, `ai.reaper`, `ai.workspace` and `ai.checks` (seed 053);
+    // its other rows merge into existing `ai.*` keys.
+    expect(settingsCount?.n).toBe(107);
     expect(noticeCount?.n).toBe(3);
     const [categories] = await temp.sql<{ active: number; total: number }[]>`
       SELECT count(*) FILTER (WHERE status = 'active')::int AS active, count(*)::int AS total FROM categories`;
@@ -1936,6 +1940,13 @@ describe('ai platform migration (0020, MB-8)', () => {
       'plan_edit',
       'plan_explain',
       'plan_render',
+      // ARD 03A (0066): the AI Room Design Engine steps.
+      'reference_analysis',
+      'design_spec',
+      'room_edit',
+      'room_segment',
+      'design_turn',
+      'room_check',
     ]);
     expect(caps.map((r) => r.v)).not.toContain('measurement');
     const kinds = await temp.sql<{ v: string }[]>`
@@ -1946,7 +1957,8 @@ describe('ai platform migration (0020, MB-8)', () => {
     expect(targets.map((r) => r.v)).toContain('ai_output');
   });
 
-  it('allows one active run per user and checks the input hash and cost', async () => {
+  // ARD 03A (0067, D-ARD-06): one active run per user per capability (was one per user).
+  it('allows one active run per user per capability and checks the input hash and cost', async () => {
     const [u] = await temp.sql<{ id: string }[]>`
       INSERT INTO users (phone) VALUES ('+919800002001') RETURNING id`;
     const hash = 'a'.repeat(64);
@@ -1954,7 +1966,7 @@ describe('ai platform migration (0020, MB-8)', () => {
       INSERT INTO ai_runs (user_id, capability, status, prompt_version, input_hash, consent_version, data_left_india)
       VALUES (${u!.id}, 'room_analysis', ${status}::ai_run_status, 'p1', ${hash}, 'ai-processing-0', false)`;
     await insert('queued');
-    await expect(insert('running')).rejects.toThrow(/ai_runs_one_active_uq/);
+    await expect(insert('running')).rejects.toThrow(/ai_runs_one_active_per_cap_uq/);
     await insert('done');
     await expect(temp.sql`
       INSERT INTO ai_runs (user_id, capability, prompt_version, input_hash, consent_version, data_left_india)

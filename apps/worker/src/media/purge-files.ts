@@ -16,12 +16,18 @@ export const FILE_PURGE_JOB = 'j15-file-purge';
  * "Finish later" draft lives on the phone for 24 hours) are marked deleted the same way. A
  * deleted file that a document still names is purged too; the document keeps its row and the
  * reference becomes null (ON DELETE SET NULL), which ADM-24 shows as no longer available.
+ *
+ * ARD 03A (D-ARD-04): before any object is removed, a file a saved room, redesign, version or
+ * workspace row still owns (`ai_file_is_owned_by_project`) gets `deleted_at` cleared and is
+ * skipped, with one log line of ids and the reason; its bytes are never removed. (The four saved
+ * file FKs are RESTRICT since 0067, so a purge that got past this check would fail, not cascade.)
  */
 export async function runFilePurge(
   sql: Sql,
   storage: Storage,
   batch = 200,
-): Promise<{ abandoned: number; deleted: number; unattached: number }> {
+  log?: { warn: (o: object, m: string) => void },
+): Promise<{ abandoned: number; deleted: number; unattached: number; kept: number }> {
   const unattached =
     (await markUnattachedPortfolio(sql, batch)) + (await markUnusedVerification(sql, batch));
   const rows = await sql<
@@ -36,7 +42,16 @@ export async function runFilePurge(
     LIMIT ${batch}`;
   let abandoned = 0;
   let deleted = 0;
+  let kept = 0;
   for (const row of rows) {
+    const [still] = await sql<{ owned: boolean }[]>`
+      SELECT ai_file_is_owned_by_project(${row.id}) AS owned`;
+    if (still?.owned) {
+      await sql`UPDATE files SET deleted_at = NULL WHERE id = ${row.id}`;
+      log?.warn({ fileId: row.id, reason: 'still_referenced' }, 'file purge skipped');
+      kept += 1;
+      continue;
+    }
     // MB-2: the WebP tile rungs go with the file too.
     const variantKeys = (['original', 'display', 'thumb', 'w400', 'w800'] as Variant[]).map((v) =>
       keys.variant(row.id, v),
@@ -58,7 +73,7 @@ export async function runFilePurge(
     if (row.deleted) deleted += 1;
     else abandoned += 1;
   }
-  return { abandoned, deleted, unattached };
+  return { abandoned, deleted, unattached, kept };
 }
 
 /**

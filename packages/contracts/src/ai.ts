@@ -36,6 +36,18 @@ export const AiCapability = z.enum([
   'plan_edit',
   'plan_explain',
   'plan_render',
+  /**
+   * ARD 03A (0066, TATVA-DOCS/AI-ROOM-DESIGN-ENGINE): the AI Room Design Engine steps. Each stays off
+   * in `ai.capabilities` (seed 053) until the prompt that builds it: reference_analysis (P08),
+   * design_spec (P06), room_edit and room_segment (P09), design_turn (P10), room_check (P12). Never in
+   * `AiCapabilityLive` yet.
+   */
+  'reference_analysis',
+  'design_spec',
+  'room_edit',
+  'room_segment',
+  'design_turn',
+  'room_check',
 ]);
 export type AiCapability = z.infer<typeof AiCapability>;
 
@@ -108,8 +120,16 @@ export const AiRunErrorCode = z.enum([
   'INPUT_UNAVAILABLE',
   'NO_ADAPTER',
   'INTERNAL',
+  /**
+   * ARD 03A (D-ARD-05): J-42 ended a run that stopped moving for `ai.reaper.stale_minutes`; its use
+   * is returned. Client copy: "This took too long, so we stopped it. You can try again."
+   */
+  'STALE_RUN',
 ]);
 export type AiRunErrorCode = z.infer<typeof AiRunErrorCode>;
+
+/** ARD 03A: the member-facing words for `STALE_RUN`, the same on web and phone. */
+export const STALE_RUN_TEXT = 'This took too long, so we stopped it. You can try again.';
 
 // ---------------------------------------------------------------------------------------------
 // Member API (Batch A24)
@@ -120,6 +140,8 @@ export const AiProgress = z
     stage: AiStage,
     concept: z.number().int().min(1).optional(),
     of: z.number().int().min(1).optional(),
+    /** ARD 03A (D-ARD-05): J-30 picked the run up again after its worker stalled; counted once. */
+    restarted: z.boolean().optional(),
   })
   .strict();
 export type AiProgress = z.infer<typeof AiProgress>;
@@ -509,6 +531,36 @@ export type AiTimeoutsSetting = z.infer<typeof AiTimeoutsSetting>;
 export const AiConcurrencySetting = z.partialRecord(AiCapability, z.number().int().min(1).max(32));
 export type AiConcurrencySetting = z.infer<typeof AiConcurrencySetting>;
 
+/**
+ * ARD 03A (D-ARD-06): active runs a member may hold at once across capabilities; the database keeps
+ * one per capability (`ai_runs_one_active_per_cap_uq`). Seed 053: 3.
+ */
+export const AiMaxActiveRunsSetting = z.number().int().min(1).max(10);
+
+/** ARD 03A (D-ARD-05): J-42 ends queued, running or partial runs older than this (`ai.reaper`). */
+export const AiReaperSetting = z
+  .object({ stale_minutes: z.number().int().min(5).max(120) })
+  .strict();
+export type AiReaperSetting = z.infer<typeof AiReaperSetting>;
+
+/**
+ * ARD 03A: AI Redesign workspace limits (`ai.workspace`). Later prompts add their own optional
+ * keys (`output_checks`, `reference_copy_hamming`, `chat_context_turns`).
+ */
+export const AiWorkspaceSettings = z
+  .object({
+    max_concepts: z.number().int().min(1).max(4),
+    max_references: z.number().int().min(0).max(6),
+    prompt_max_chars: z.number().int().min(100).max(4000),
+    edit_feather_px: z.number().int().min(0).max(64),
+  })
+  .strict();
+export type AiWorkspaceSettings = z.infer<typeof AiWorkspaceSettings>;
+
+/** ARD 03A: J-43 output quality checks (`ai.checks`), informational, off until P12 (R-11). */
+export const AiChecksSetting = z.object({ enabled: z.boolean() }).strict();
+export type AiChecksSetting = z.infer<typeof AiChecksSetting>;
+
 export const AiIntakeSetting = z
   .object({
     max_bytes: z.number().int().min(1024),
@@ -548,6 +600,13 @@ export const AiCapabilitiesSetting = z
     plan_edit: z.boolean().optional(),
     plan_explain: z.boolean().optional(),
     plan_render: z.boolean().optional(),
+    /** ARD 03A (seed 053): the engine steps, optional as above; missing reads as off. */
+    reference_analysis: z.boolean().optional(),
+    design_spec: z.boolean().optional(),
+    room_edit: z.boolean().optional(),
+    room_segment: z.boolean().optional(),
+    design_turn: z.boolean().optional(),
+    room_check: z.boolean().optional(),
   })
   .strict();
 export type AiCapabilitiesSetting = z.infer<typeof AiCapabilitiesSetting>;
