@@ -152,6 +152,7 @@ import {
   ventilationDrawing,
 } from './spatial-overlay';
 import type { SpatialSimLayer } from './SpatialSimulationPanel';
+import { initialCaptureState, planNeedsCapture } from './spatial-capture';
 import { VastuSection } from './VastuSection';
 import { VastuSettings } from './VastuSettings';
 import { useConversationLayout } from './conversation/Conversation';
@@ -209,6 +210,7 @@ const SPATIAL_OFF: SpatialFlags = {
   recommendations: false,
   report: false,
   simulation: false,
+  capture: false,
 };
 
 export function Editor({
@@ -362,6 +364,8 @@ export function Editor({
   // SI-007: the active simulation layer and the sun hour (an index into the day's sampled hours).
   const [spatialSimLayer, setSpatialSimLayer] = useState<SpatialSimLayer>('off');
   const [spatialSimHour, setSpatialSimHour] = useState(0);
+  // SI-003: the confirm-geometry flags for an uploaded plan (a Studio plan starts confirmed).
+  const [captureState, setCaptureState] = useState(() => initialCaptureState(initial));
   const [kitchenPick, setKitchenPick] = useState<KitchenPick | null>(null);
   const [snapBack, setSnapBackState] = useState(() => readFlag(SNAP_BACK_KEY));
   // DS-029: the measure tool's points, and automatic room sizes (on this device, D-DS-085).
@@ -1992,6 +1996,11 @@ export function Editor({
                 onHour: setSpatialSimHour,
                 hourLabels: sunHourLabels,
                 sunAvailable: spatialSunAvailable,
+              }}
+              capture={{
+                needs: planNeedsCapture(doc),
+                state: captureState,
+                onChange: setCaptureState,
               }}
               showOnPlan={spatialOnPlan}
               onToggleShowOnPlan={() => {

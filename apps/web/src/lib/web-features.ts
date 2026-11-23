@@ -22,6 +22,8 @@ export const WEB_FLAG_VARS = {
   spatial_report: 'SPATIAL_REPORT',
   // SI-007: the interactive sun-path, circulation heatmap and ventilation overlays.
   spatial_simulation: 'SPATIAL_SIMULATION',
+  // SI-003: the confirm-geometry gate for an uploaded plan.
+  spatial_capture: 'SPATIAL_CAPTURE',
 } as const satisfies Partial<Record<FeatureFlagId, string>>;
 
 export type WebFlag = keyof typeof WEB_FLAG_VARS;

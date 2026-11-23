@@ -4,11 +4,14 @@ import type { PlanScene, SpatialIndex, SpatialRescore } from '@tatva/contracts';
 import {
   assembleSnapshotReport,
   assembleSpatialIndex,
+  type CaptureState,
+  isConfirmedForScoring,
   recommendationsForIndex,
   rescore,
   selectFindings,
 } from '@tatva/design';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { SpatialCaptureConfirm } from './SpatialCaptureConfirm';
 import { SpatialFindingsPanel } from './SpatialFindingsPanel';
 import { SpatialIndexPanel } from './SpatialIndexPanel';
 import { SpatialReportView } from './SpatialReportView';
@@ -31,6 +34,7 @@ export interface SpatialFlags {
   recommendations: boolean;
   report: boolean;
   simulation: boolean;
+  capture: boolean;
 }
 
 /** SI-007: the simulation controls, held by the editor (it owns the overlay the canvas draws). */
@@ -53,6 +57,7 @@ export function SpatialSection({
   onToggleShowOnPlan,
   committedVersion,
   sim,
+  capture,
 }: {
   scene: PlanScene;
   city?: string | null;
@@ -67,6 +72,8 @@ export function SpatialSection({
   committedVersion?: number;
   /** SI-007: the simulation layer controls (the editor owns the overlay drawn on the canvas). */
   sim?: SpatialSimControls;
+  /** SI-003: the confirm-geometry gate for an uploaded plan. Absent for a Studio plan (confirmed). */
+  capture?: { needs: boolean; state: CaptureState; onChange: (next: CaptureState) => void };
 }) {
   // Captured once, so the report's generatedAt is stable across re-renders (the engine is pure).
   const [generatedAt] = useState(() => new Date().toISOString());
@@ -105,6 +112,16 @@ export function SpatialSection({
     !flags.simulation
   )
     return null;
+
+  // SI-003: an uploaded plan is not scored until it is confirmed (D-SI-05). Show the checklist, not
+  // a guessed score. Gated behind the capture flag; Studio plans never reach this branch.
+  if (flags.capture && capture?.needs && !isConfirmedForScoring(scene, capture.state)) {
+    return (
+      <div className={styles.section} data-testid="spatial-section">
+        <SpatialCaptureConfirm scene={scene} state={capture.state} onChange={capture.onChange} />
+      </div>
+    );
+  }
 
   return (
     <div className={styles.section} data-testid="spatial-section">

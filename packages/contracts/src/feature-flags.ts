@@ -64,7 +64,7 @@ export const FeatureFlagId = z.enum([
   'plan_app_viewer',
   // SI-002 (0.119.0): the read-only, uncalibrated Spatial Intelligence index.
   'spatial_index',
-  // SI-003 (0.120.0): plan upload and the confirm-geometry step (engine core only so far).
+  // SI-003 (0.120.0): uploaded-plan confirm-geometry gate (engine + confirm checklist done).
   'spatial_capture',
   // SI-004 (0.121.0): findings drawn on the plan (selector engine done; list UI done, overlay not built).
   'spatial_findings',
@@ -545,9 +545,9 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     title: 'Plan upload and confirm',
     area: 'House plans',
     brief: false,
-    built: false,
-    backing: [],
-    note: 'SI-003: upload a plan photo or PDF and confirm scale, boundaries, north, entrance and room types before scoring. Engine core (scale maths and the confirm gate) is in @tatva/design; the upload and confirm UI are not built yet, so the flag is off everywhere.',
+    built: true,
+    backing: [feature('spatial_capture')],
+    note: 'SI-003: an uploaded plan (read by the wall finder) is confirmed before scoring: scale, boundaries, room types and the entrance (captureRequirements / isConfirmedForScoring in @tatva/design, the checklist in SpatialCaptureConfirm). On in local and staging, off in production (seed 060). The server upload pipeline is a separate step.',
   },
   {
     id: 'spatial_findings',

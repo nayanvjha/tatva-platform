@@ -270,7 +270,7 @@ describe('SpatialSection gating', () => {
     const el = render(
       <SpatialSection
         scene={scene}
-        flags={{ index: false, findings: false, recommendations: false, report: false, simulation: false }}
+        flags={{ index: false, findings: false, recommendations: false, report: false, simulation: false, capture: false }}
         planTitle="Test"
       />,
     );
@@ -281,7 +281,7 @@ describe('SpatialSection gating', () => {
     const el = render(
       <SpatialSection
         scene={scene}
-        flags={{ index: true, findings: false, recommendations: false, report: false, simulation: false }}
+        flags={{ index: true, findings: false, recommendations: false, report: false, simulation: false, capture: false }}
         planTitle="Test"
       />,
     );

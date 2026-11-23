@@ -2,6 +2,12 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## 0.128.0 (23 November 2026, SI-003 UI confirm-geometry gate)
+
+- `feature-flags.ts`: `spatial_capture` flipped to built with backing `features.spatial_capture`
+  (seed 060). An uploaded plan is confirmed (scale, boundaries, room types, entrance) before the
+  Spatial section scores it. No contract shape change (the engine gate already existed).
+
 ## 0.127.0 (23 November 2026, SI-007 UI simulation overlays)
 
 - `feature-flags.ts`: `spatial_simulation` flipped to built with backing `features.spatial_simulation`
