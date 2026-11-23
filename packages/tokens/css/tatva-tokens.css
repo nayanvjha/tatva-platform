@@ -58,6 +58,13 @@
   --tv-color-ember-on-brand: #1E1D1A;
   --tv-color-ember-ok: #57B487;
   --tv-color-ember-err: #E5786A;
+  --tv-color-ws-green: #1A3830;  /* ADDED for the AI Redesign workspace (D-ARD-03) */
+  --tv-color-ws-green-hover: #24463C;  /* ADDED for the AI Redesign workspace (D-ARD-03) */
+  --tv-color-ws-ivory: #F0EAD6;  /* ADDED for the AI Redesign workspace (D-ARD-03) */
+  --tv-color-ws-ivory-2: #E6DFC8;  /* ADDED for the AI Redesign workspace (D-ARD-03) */
+  --tv-color-ws-gold: #C9A87A;  /* ADDED for the AI Redesign workspace (D-ARD-03) */
+  --tv-color-ws-gold-deep: #9C7B4C;  /* ADDED for the AI Redesign workspace (D-ARD-03) */
+  --tv-color-ws-ink-2: #4E5F57;  /* ADDED for the AI Redesign workspace (D-ARD-03) */
 
   /* 2. Semantic colours (tier 2). Screen code uses these. */
   --tv-bg-page: var(--tv-color-chalk-1);

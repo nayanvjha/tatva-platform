@@ -1,4 +1,5 @@
 export { tokens, type Tokens } from './generated';
+export { contrastRatio, relativeLuminance } from './contrast';
 
 /**
  * Converts a token letter-spacing such as "-0.02em" into points for a given font size.
