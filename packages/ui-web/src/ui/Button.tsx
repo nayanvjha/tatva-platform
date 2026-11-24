@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import type { ButtonHTMLAttributes, ReactNode, Ref } from 'react';
-import { buttonClass, type ButtonVariant } from './button-class';
+import { buttonClass, type ButtonSize, type ButtonVariant } from './button-class';
 import styles from './ui.module.css';
 
 type Variant = ButtonVariant;
@@ -28,7 +28,7 @@ export function Button({
   ...rest
 }: ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: Variant;
-  size?: 'sm' | 'md';
+  size?: ButtonSize;
   /** Full width of its column (sign-in panel, dialogs below 480). */
   full?: boolean;
   /** An icon element, e.g. <ShieldCheck size={20} strokeWidth={1.5} aria-hidden />. */
@@ -79,7 +79,7 @@ export function ButtonLink({
 }: {
   href: string;
   variant?: Variant;
-  size?: 'sm' | 'md';
+  size?: ButtonSize;
   icon?: ReactNode;
   disabled?: boolean;
   /** Full width of its column (the case's "Next report"). */

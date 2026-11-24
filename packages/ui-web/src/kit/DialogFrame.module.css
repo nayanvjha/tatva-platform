@@ -1,0 +1,43 @@
+/* DialogFrame (G-01): the generic native <dialog> shell under Dialog and Plan Studio's Modal. */
+.dialog {
+  width: min(100vw - var(--tv-space-32), var(--tv-dialog-max-width));
+  padding: 0;
+  border: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  border-radius: var(--tv-radius-float);
+  background: var(--tv-surface-raised);
+  color: var(--tv-text-primary);
+  box-shadow: var(--tv-shadow-lift);
+}
+.dialog::backdrop {
+  background: var(--tv-overlay-scrim);
+}
+.body {
+  display: grid;
+  gap: var(--tv-space-16);
+  padding: var(--tv-space-24);
+}
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--tv-space-12);
+}
+.title {
+  margin: 0;
+  font-family: var(--tv-type-title-2-family);
+  font-size: var(--tv-type-title-2-size);
+  line-height: var(--tv-type-title-2-line);
+  font-weight: var(--tv-type-title-2-weight);
+}
+.close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--tv-target-min);
+  min-height: var(--tv-target-min);
+  border: 0;
+  border-radius: var(--tv-radius-control);
+  background: transparent;
+  color: var(--tv-text-primary);
+  cursor: pointer;
+}

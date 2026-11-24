@@ -16,8 +16,28 @@
     background-color var(--tv-motion-duration-colour) var(--tv-motion-easing-micro),
     transform var(--tv-motion-duration-press) var(--tv-motion-easing-micro);
 }
-.button:active:not([aria-disabled='true']) {
+/* Pressed (G-01): the web had no pressed state beyond a scale; each fill now steps to its pressed
+   tone while held, as the phone does. Reduced motion removes the scale (globals). */
+.pressable:active:not([aria-disabled='true']) {
   transform: scale(0.98);
+}
+.primary.pressable:active:not([aria-disabled='true']) {
+  background: var(--tv-action-primary-bg-pressed);
+}
+.secondary.pressable:active:not([aria-disabled='true']),
+.onImage.pressable:active:not([aria-disabled='true']) {
+  background: var(--tv-bg-subtle);
+}
+.tertiary.pressable:active:not([aria-disabled='true']) {
+  background: var(--tv-surface-selected);
+}
+.destructive.pressable:active:not([aria-disabled='true']) {
+  background: var(--tv-action-destructive-bg-soft);
+}
+@media (prefers-reduced-motion: reduce) {
+  .pressable:active:not([aria-disabled='true']) {
+    transform: none;
+  }
 }
 .sm {
   min-height: var(--tv-button-height-sm);
@@ -29,9 +49,25 @@
   padding: 0 var(--tv-button-padding-x-md);
   font-size: var(--tv-type-label-size);
 }
+.lg {
+  min-height: var(--tv-button-height-lg);
+  padding: 0 var(--tv-button-padding-x-lg);
+  font-size: var(--tv-type-label-size);
+}
+.xl {
+  min-height: var(--tv-button-height-xl);
+  padding: 0 var(--tv-button-padding-x-xl);
+  font-size: var(--tv-type-label-size);
+}
 .primary {
   background: var(--tv-action-primary-bg);
   color: var(--tv-action-primary-text);
+}
+/* On a photograph (G-01, phone parity): solid raised fill with ink label, never glass. */
+.onImage {
+  background: var(--tv-surface-raised);
+  color: var(--tv-text-primary);
+  box-shadow: var(--tv-shadow-soft);
 }
 .secondary {
   background: transparent;

@@ -1,0 +1,32 @@
+/* Tooltip (G-01, 04_DESIGN_SYSTEM.md section 11). Web only. No fade: it appears at once. */
+.anchor {
+  position: relative;
+  display: inline-flex;
+}
+.tip {
+  position: absolute;
+  bottom: calc(100% + var(--tv-tooltip-offset));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: var(--tv-z-toast);
+  width: max-content;
+  max-width: var(--tv-tooltip-max-width);
+  padding: var(--tv-space-4) var(--tv-space-8);
+  border-radius: var(--tv-radius-float);
+  background: var(--tv-surface-inverse);
+  color: var(--tv-text-on-inverse);
+  font-family: var(--tv-font-family-text);
+  font-size: var(--tv-type-small-size);
+  line-height: var(--tv-type-small-line);
+  pointer-events: none;
+  white-space: normal;
+}
+.below {
+  top: calc(100% + var(--tv-tooltip-offset));
+  bottom: auto;
+}
+.shortcut {
+  margin-inline-start: var(--tv-space-8);
+  color: var(--tv-text-on-inverse);
+  font-variant-numeric: var(--tv-type-numeric);
+}

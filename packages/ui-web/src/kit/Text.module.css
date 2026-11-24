@@ -1,0 +1,112 @@
+/* Text (G-01): one class per type role, on --tv-type-* tokens. The web keeps the .t-* classes in
+   globals.css for existing screens; new code uses <Text role>. */
+.text { margin: 0; }
+.displayXl {
+  font-family: var(--tv-type-display-xl-family);
+  font-weight: var(--tv-type-display-xl-weight);
+  font-size: var(--tv-type-display-xl-size);
+  line-height: var(--tv-type-display-xl-line);
+  letter-spacing: var(--tv-type-display-xl-tracking);
+}
+.displayL {
+  font-family: var(--tv-type-display-l-family);
+  font-weight: var(--tv-type-display-l-weight);
+  font-size: var(--tv-type-display-l-size);
+  line-height: var(--tv-type-display-l-line);
+  letter-spacing: var(--tv-type-display-l-tracking);
+}
+.display {
+  font-family: var(--tv-type-display-family);
+  font-weight: var(--tv-type-display-weight);
+  font-size: var(--tv-type-display-size);
+  line-height: var(--tv-type-display-line);
+  letter-spacing: var(--tv-type-display-tracking);
+}
+.title1 {
+  font-family: var(--tv-type-title-1-family);
+  font-weight: var(--tv-type-title-1-weight);
+  font-size: var(--tv-type-title-1-size);
+  line-height: var(--tv-type-title-1-line);
+  letter-spacing: var(--tv-type-title-1-tracking);
+}
+.title2 {
+  font-family: var(--tv-type-title-2-family);
+  font-weight: var(--tv-type-title-2-weight);
+  font-size: var(--tv-type-title-2-size);
+  line-height: var(--tv-type-title-2-line);
+  letter-spacing: var(--tv-type-title-2-tracking);
+}
+.title3 {
+  font-family: var(--tv-type-title-3-family);
+  font-weight: var(--tv-type-title-3-weight);
+  font-size: var(--tv-type-title-3-size);
+  line-height: var(--tv-type-title-3-line);
+  letter-spacing: var(--tv-type-title-3-tracking);
+}
+.pullQuote {
+  font-family: var(--tv-type-pull-quote-family);
+  font-weight: var(--tv-type-pull-quote-weight);
+  font-size: var(--tv-type-pull-quote-size);
+  line-height: var(--tv-type-pull-quote-line);
+  letter-spacing: var(--tv-type-pull-quote-tracking);
+}
+.bodyLg {
+  font-family: var(--tv-type-body-lg-family);
+  font-weight: var(--tv-type-body-lg-weight);
+  font-size: var(--tv-type-body-lg-size);
+  line-height: var(--tv-type-body-lg-line);
+  letter-spacing: var(--tv-type-body-lg-tracking);
+}
+.body {
+  font-family: var(--tv-type-body-family);
+  font-weight: var(--tv-type-body-weight);
+  font-size: var(--tv-type-body-size);
+  line-height: var(--tv-type-body-line);
+  letter-spacing: var(--tv-type-body-tracking);
+}
+.small {
+  font-family: var(--tv-type-small-family);
+  font-weight: var(--tv-type-small-weight);
+  font-size: var(--tv-type-small-size);
+  line-height: var(--tv-type-small-line);
+  letter-spacing: var(--tv-type-small-tracking);
+}
+.caption {
+  font-family: var(--tv-type-caption-family);
+  font-weight: var(--tv-type-caption-weight);
+  font-size: var(--tv-type-caption-size);
+  line-height: var(--tv-type-caption-line);
+  letter-spacing: var(--tv-type-caption-tracking);
+}
+.credit {
+  font-family: var(--tv-type-credit-family);
+  font-weight: var(--tv-type-credit-weight);
+  font-size: var(--tv-type-credit-size);
+  line-height: var(--tv-type-credit-line);
+  letter-spacing: var(--tv-type-credit-tracking);
+}
+.label {
+  font-family: var(--tv-type-label-family);
+  font-weight: var(--tv-type-label-weight);
+  font-size: var(--tv-type-label-size);
+  line-height: var(--tv-type-label-line);
+  letter-spacing: var(--tv-type-label-tracking);
+}
+.eyebrow {
+  font-family: var(--tv-type-eyebrow-family);
+  font-weight: var(--tv-type-eyebrow-weight);
+  font-size: var(--tv-type-eyebrow-size);
+  line-height: var(--tv-type-eyebrow-line);
+  letter-spacing: var(--tv-type-eyebrow-tracking);
+}
+.eyebrow { text-transform: uppercase; }
+.credit { color: var(--tv-text-tertiary); }
+.displayXl, .displayL, .display, .title1, .title2 { text-wrap: balance; }
+.bodyLg, .body { text-wrap: pretty; }
+.numeric { font-variant-numeric: var(--tv-type-numeric); }
+.tonePrimary { color: var(--tv-text-primary); }
+.toneSecondary { color: var(--tv-text-secondary); }
+.toneTertiary { color: var(--tv-text-tertiary); }
+.toneLink { color: var(--tv-text-link); }
+.toneDanger { color: var(--tv-status-danger-text); }
+.toneSuccess { color: var(--tv-status-success-text); }
