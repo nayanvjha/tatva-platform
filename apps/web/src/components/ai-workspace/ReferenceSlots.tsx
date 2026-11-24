@@ -148,15 +148,12 @@ export function ReferenceSlots({
   const input = useRef<HTMLInputElement | null>(null);
   const [uploads, setUploads] = useState<Uploading[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const [noteSeen, setNoteSeen] = useState(true);
+  // The project page renders on the client only (after its data loads), so storage is read here.
+  const [noteSeen, setNoteSeen] = useState(readNoteSeen);
   const [busy, setBusy] = useState<string[]>([]);
   const alive = useRef(true);
   const live = useRef<Set<AbortController>>(new Set());
 
-  // Read after mount so the first render matches the server's (no storage on the server).
-  useEffect(() => {
-    setNoteSeen(readNoteSeen());
-  }, []);
   useEffect(() => {
     alive.current = true;
     const controllers = live.current;
@@ -194,8 +191,7 @@ export function ReferenceSlots({
       live.current.add(ctrl);
       setUploads((u) => [...u, { key, percent: null, ctrl }]);
       const setPercent = (percent: number) =>
-        alive.current &&
-        setUploads((u) => u.map((x) => (x.key === key ? { ...x, percent } : x)));
+        alive.current && setUploads((u) => u.map((x) => (x.key === key ? { ...x, percent } : x)));
       const drop = () => {
         live.current.delete(ctrl);
         if (alive.current) setUploads((u) => u.filter((x) => x.key !== key));

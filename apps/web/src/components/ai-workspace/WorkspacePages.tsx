@@ -801,9 +801,7 @@ export function ProjectWorkspace({
             }
           />
         }
-        generate={
-          <GenerateBar state={gen} onPress={press} wordsOnly={referencesAsWords(p)} />
-        }
+        generate={<GenerateBar state={gen} onPress={press} wordsOnly={referencesAsWords(p)} />}
         banner={
           <Notes
             items={[
