@@ -2382,6 +2382,9 @@ describe('TB-2 seed 020 (room analysis on the fake adapter)', () => {
         'plan_edit',
         'plan_explain',
         'plan_render',
+        // SI-008 (seed 061) and ARD 06 (seed 063, the brief step).
+        'spatial_explain',
+        'design_spec',
       ].sort(),
     );
     expect(p1.every((r) => !r.active)).toBe(true);

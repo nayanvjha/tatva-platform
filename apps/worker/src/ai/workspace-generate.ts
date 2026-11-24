@@ -265,7 +265,8 @@ async function briefStep(
     { system: string; template: string; schema: unknown; version: string }[]
   >`
     SELECT system, template, schema, version FROM ai_prompts
-     WHERE capability = 'design_spec' AND active ORDER BY created_at DESC LIMIT 1`;
+     WHERE capability = 'design_spec' AND (active OR version = 'p1')
+     ORDER BY active DESC, created_at DESC LIMIT 1`;
   if (!prompt) return fallback('no_prompt');
   await ctx.progress({ stage: 'preparing_brief' });
   const schema = jsonValue<JsonSchema>(prompt.schema) ?? {};
