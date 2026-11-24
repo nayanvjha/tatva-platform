@@ -9,9 +9,11 @@ import {
   WorkspaceRun,
   WorkspaceStyleList,
   workspaceRoomTypeList,
+  type AddWorkspaceReference,
   type CreateWorkspaceProject,
   type GenerateConceptsRequest,
   type PatchWorkspaceReading,
+  type PatchWorkspaceReference,
   type PromptAssistRequest,
   type StartWorkspaceReading,
   type UpdateWorkspaceSettings,
@@ -173,6 +175,32 @@ export const workspaceApi = {
       method: 'POST',
       body,
       schema: PromptAssistResponse,
+      screenId: WS_SCREEN.settings,
+      signal: o.signal,
+    }),
+  /** ARD 08: attach an uploaded `ai_reference` picture; answers the whole project. */
+  addReference: (id: string, body: AddWorkspaceReference, o: Opts = {}) =>
+    call(`/workspace/projects/${enc(id)}/references`, {
+      method: 'POST',
+      body,
+      schema: WorkspaceProject,
+      screenId: WS_SCREEN.settings,
+      signal: o.signal,
+    }),
+  /** ARD 08: change a reference's role (no new reading), or `{ retry: true }` to read it again. */
+  patchReference: (id: string, refId: string, body: PatchWorkspaceReference, o: Opts = {}) =>
+    call(`/workspace/projects/${enc(id)}/references/${enc(refId)}`, {
+      method: 'PATCH',
+      body,
+      schema: WorkspaceProject,
+      screenId: WS_SCREEN.settings,
+      signal: o.signal,
+    }),
+  /** ARD 08: remove a reference (the server deletes its picture too). */
+  removeReference: (id: string, refId: string, o: Opts = {}) =>
+    call(`/workspace/projects/${enc(id)}/references/${enc(refId)}`, {
+      method: 'DELETE',
+      schema: NoContent,
       screenId: WS_SCREEN.settings,
       signal: o.signal,
     }),
@@ -419,6 +447,15 @@ export interface WorkspaceProjectHook {
    * sends `settings.preferences`; every routine save and Generate leaves it out.
    */
   setPreferences: (prefs: WorkspacePreferences) => Promise<WsResult<WorkspaceProject>>;
+  /** ARD 08: attach an uploaded inspiration picture; the poller then follows its reading. */
+  addReference: (body: AddWorkspaceReference) => Promise<WsResult<WorkspaceProject>>;
+  /** ARD 08: change a reference's role, or read it again (`{ retry: true }`). */
+  patchReference: (
+    refId: string,
+    body: PatchWorkspaceReference,
+  ) => Promise<WsResult<WorkspaceProject>>;
+  /** ARD 08: remove a reference and its picture. */
+  removeReference: (refId: string) => Promise<WsResult<undefined>>;
 }
 
 const transient = (r: WsFailure) => r.status === 0 || r.status >= 500;
@@ -882,7 +919,68 @@ export function useWorkspaceProject(projectId: string): WorkspaceProjectHook {
     [projectId, write, takeSaved],
   );
 
+  /**
+   * ARD 08: a reference answer carries the whole project; its references are taken and the poller
+   * restarts from 2 s while one is being read. Runs keep the poller's copy (as `takeSaved`).
+   */
+  const takeReferences = useCallback(
+    (saved: WorkspaceProject) => {
+      const p = projectRef.current;
+      apply(
+        p
+          ? {
+              ...p,
+              references: saved.references,
+              references_state: saved.references_state,
+              updated_at: saved.updated_at,
+            }
+          : saved,
+      );
+      failures.current = 0;
+      delay.current = null;
+      signatureSince.current = Date.now();
+      schedule();
+    },
+    [apply, schedule],
+  );
+
+  const addReference = useCallback(
+    async (body: AddWorkspaceReference) => {
+      const r = await write((signal) => workspaceApi.addReference(projectId, body, { signal }));
+      if (r.ok && alive.current) takeReferences(r.data);
+      return r;
+    },
+    [projectId, write, takeReferences],
+  );
+
+  const patchReference = useCallback(
+    async (refId: string, body: PatchWorkspaceReference) => {
+      const r = await write((signal) =>
+        workspaceApi.patchReference(projectId, refId, body, { signal }),
+      );
+      if (r.ok && alive.current) takeReferences(r.data);
+      return r;
+    },
+    [projectId, write, takeReferences],
+  );
+
+  const removeReference = useCallback(
+    async (refId: string) => {
+      const r = await write((signal) => workspaceApi.removeReference(projectId, refId, { signal }));
+      const p = projectRef.current;
+      if (r.ok && alive.current && p) {
+        apply({ ...p, references: p.references.filter((x) => x.id !== refId) });
+        schedule();
+      }
+      return r;
+    },
+    [projectId, write, apply, schedule],
+  );
+
   return {
+    addReference,
+    patchReference,
+    removeReference,
     setPreferences,
     status,
     project,

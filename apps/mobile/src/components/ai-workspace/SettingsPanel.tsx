@@ -10,7 +10,8 @@
  * `prompt_assist` and the device is online), with one level of Undo. ARD 07: the style cards
  * (`StylePicker`) and the wrapping room type list (`RoomTypePicker`), and in Fine-tune "What Tatva
  * remembers for this room" (when the host passes `memory`) and the optional Vastu switch and panel.
- * Not rendered: reference slots (P08). No control without an effect.
+ * ARD 08: the reference slots after Fine-tune when the host passes `references` (the project's
+ * `references_state` is not `off`). No control without an effect.
  */
 
 import type {
@@ -180,6 +181,7 @@ export function SettingsPanel({
   readingDone = false,
   memory,
   vastu,
+  references,
 }: {
   draft: WorkspaceSettings;
   onChange: (next: WorkspaceSettings) => void;
@@ -207,6 +209,11 @@ export function SettingsPanel({
   };
   /** ARD 07: `project.vastu`, the panel shown while the switch is on (omitted: switch only). */
   vastu?: WorkspaceVastu | null;
+  /**
+   * ARD 08: the "Inspiration (optional)" section (`ReferenceSlots`), placed after Fine-tune where
+   * prompt 02 reserved it; omitted while `references_state` is `off` (not rendered).
+   */
+  references?: ReactNode;
 }) {
   const [fineOpen, setFineOpen] = useState(false);
   const [prompt, setPrompt] = useState(draft.prompt ?? '');
@@ -572,6 +579,7 @@ export function SettingsPanel({
           </View>
         ) : null}
       </View>
+      {references ?? null}
     </View>
   );
 }

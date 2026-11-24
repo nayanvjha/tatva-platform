@@ -1202,3 +1202,112 @@ describe('ARD 07 design intelligence on the phone', () => {
     expect(screen.queryByTestId('ws-vastu-panel')).toBeNull();
   });
 });
+
+describe('ARD 08 inspiration pictures on the phone', () => {
+  const GET = `/workspace/projects/${WS_PROJECT}`;
+  const REF = {
+    id: wsId(201),
+    file_id: wsId(221),
+    role: 'style' as const,
+    status: 'analysing' as const,
+    analysis: null,
+    created_at: '2026-11-24T10:00:00.000Z',
+  };
+  const tick = async (ms: number) => {
+    act(() => {
+      jest.advanceTimersByTime(ms);
+    });
+    await flush();
+  };
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it('off: the Inspiration section is not rendered', async () => {
+    serve({ project: wsProject({ references_state: 'off' }) });
+    await openProject();
+    expect(screen.queryByTestId('ws-refs')).toBeNull();
+  });
+
+  it('the one poller follows a reference being read and stops once it is ready', async () => {
+    jest.useFakeTimers();
+    let reads = 0;
+    serve({
+      project: () => {
+        reads += 1;
+        return wsProject({
+          references_state: 'on',
+          references: [reads < 3 ? REF : { ...REF, status: 'failed' as const }],
+        });
+      },
+    });
+    await openProject();
+    expect(screen.getByText('Inspiration (optional)')).toBeTruthy();
+    expect(screen.getByText('Reading this picture')).toBeTruthy();
+    await tick(2_000);
+    expect(calls('GET', GET).filter(([p]) => p === GET)).toHaveLength(2);
+    await tick(4_000);
+    expect(calls('GET', GET).filter(([p]) => p === GET)).toHaveLength(3);
+    expect(screen.getByText('We could not read this picture.')).toBeTruthy();
+    await tick(60_000);
+    expect(calls('GET', GET).filter(([p]) => p === GET)).toHaveLength(3);
+  });
+
+  it('Try again sends { retry: true } and the poller starts again', async () => {
+    jest.useFakeTimers();
+    const failed = wsProject({
+      references_state: 'on',
+      references: [{ ...REF, status: 'failed' }],
+    });
+    serve(
+      { project: failed },
+      {
+        [`PATCH ${GET}/references/${REF.id}`]: () =>
+          Promise.resolve(wsProject({ references_state: 'on', references: [REF] })),
+      },
+    );
+    await openProject();
+    await press(screen.getByRole('button', { name: 'Try again' }));
+    const patch = calls('PATCH', `${GET}/references/`);
+    expect(patch).toHaveLength(1);
+    expect(patch[0]![1]!.body).toEqual({ retry: true });
+    expect(screen.getByText('Reading this picture')).toBeTruthy();
+    await tick(2_000);
+    expect(calls('GET', GET).filter(([p]) => p === GET)).toHaveLength(2);
+  });
+
+  it('Remove sends DELETE and the slot goes', async () => {
+    const ready = wsProject({
+      references_state: 'on',
+      references: [{ ...REF, status: 'failed' }],
+    });
+    serve({ project: ready }, { [`DELETE ${GET}/references/${REF.id}`]: () => Promise.resolve() });
+    await openProject();
+    await press(screen.getByRole('button', { name: 'Remove reference 1' }));
+    expect(calls('DELETE', `${GET}/references/`)).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: 'Remove reference 1' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Add an inspiration photo' })).toBeTruthy();
+  });
+
+  it('the latest run used 2 references as words only: the line under Generate', async () => {
+    serve({
+      project: wsProject({
+        runs: [
+          wsRun({ status: 'done', stage: 'done', references_as_words: 2 }),
+          wsRun({
+            run_id: wsId(21),
+            status: 'done',
+            stage: 'done',
+            references_as_words: 0,
+            created_at: '2026-11-22T10:00:00.000Z',
+          }),
+        ],
+      }),
+    });
+    await openProject();
+    expect(screen.getByTestId('ws-generate-words-only').props.children).toBe(
+      '2 references were used as words only',
+    );
+  });
+});

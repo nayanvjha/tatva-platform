@@ -32,6 +32,7 @@ export const wsRun = (over: Partial<WorkspaceRun> = {}): WorkspaceRun => ({
   seed_applied: null,
   brief_source: null,
   description_dropped: false,
+  references_as_words: 0,
   created_at: '2026-11-23T10:00:00.000Z',
   ...over,
 });
@@ -92,6 +93,7 @@ export const wsProject = (over: Partial<WorkspaceProject> = {}): WorkspaceProjec
   reading: null,
   prompt_assist: false,
   vastu: null,
+  references_state: 'off',
   ...over,
 });
 
