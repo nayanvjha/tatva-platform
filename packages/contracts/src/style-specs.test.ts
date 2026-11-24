@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { colourName, deltaE76, swatchLabel } from './colour-names';
 import {
@@ -141,6 +143,25 @@ describe('room types (03C values unchanged) and room logic', () => {
         STYLE_SPECS.some((s) => (s.best_room_types as string[]).includes(v)),
         v,
       ).toBe(true);
+    }
+  });
+});
+
+describe('seed 064 equals STYLE_SPECS', () => {
+  it('every styles row stores exactly the spec and its best room types', () => {
+    const sql = readFileSync(
+      join(__dirname, '..', '..', 'db', 'seeds', '064_ard_design_intelligence.sql'),
+      'utf8',
+    );
+    const rows = [
+      ...sql.matchAll(/^ {2}\('([a-z-]+)', .*?'(\{"slug".*?\})'::jsonb, ARRAY\[(.*?)\]::text\[\]\)/gm),
+    ];
+    expect(rows).toHaveLength(15);
+    const stored = rows.map((m) => JSON.parse(m[2]!.replace(/''/g, "'")) as unknown);
+    expect(stored).toEqual(STYLE_SPECS);
+    for (const m of rows) {
+      const spec = STYLE_SPECS.find((s) => s.slug === m[1])!;
+      expect(m[3]!.split(', ').map((x) => x.replace(/'/g, ''))).toEqual(spec.best_room_types);
     }
   });
 });
