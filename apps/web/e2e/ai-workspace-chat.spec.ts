@@ -72,22 +72,19 @@ test('send a message, see the plan and the action line, answer an ask, rename an
 
   // History: rename version 2 inline, then compare versions 1 and 2.
   await openTab(page, 'Versions');
-  const rows = context(page).locator('li[data-version]');
-  const v2 = rows.filter({ has: page.getByText('Version 2', { exact: true }) }).first();
-  await v2.getByRole('button', { name: 'Rename', exact: true }).first().click();
-  await v2.getByLabel('Version name').fill('Light oak floor');
-  await v2.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(context(page).getByText('Light oak floor', { exact: true })).toBeVisible();
+  // A row by its own name (a row holds its branches, so match the name of the row itself).
+  const own = (name: string) =>
+    context(page)
+      .locator(`li[data-version]:has(> div p[data-version-name]:text-is("${name}"))`)
+      .locator(':scope > div');
+  await own('Version 2').getByRole('button', { name: 'Rename', exact: true }).click();
+  await own('Version 2').getByLabel('Version name').fill('Light oak floor');
+  await own('Version 2').getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(own('Light oak floor')).toBeVisible();
   await expect(context(page).getByText('Name saved')).toBeVisible();
 
-  const compareIn = (name: string) =>
-    rows
-      .filter({ has: page.getByText(name, { exact: true }) })
-      .last()
-      .getByRole('button', { name: 'Compare', exact: true })
-      .first();
-  await compareIn('Version 1').click();
-  await compareIn('Light oak floor').click();
+  await own('Version 1').getByRole('button', { name: 'Compare', exact: true }).click();
+  await own('Light oak floor').getByRole('button', { name: 'Compare', exact: true }).click();
   await expect(context(page).getByText('Compare Version 1 with Light oak floor')).toBeVisible();
   await closeVersions(page);
   await expect(page.locator('[data-view="compare-two"]')).toBeVisible();
