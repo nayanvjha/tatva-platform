@@ -30,6 +30,7 @@ import type { Storage } from '@tatva/storage';
 import type { Sql } from 'postgres';
 import { storeAiOutput } from '../media/ai-output';
 import { FitRefusal, fitImageRequest } from './fit-request';
+import { JSON_ONLY, malformedReason, runWorkspaceGeneration } from './workspace-generate';
 import {
   aiSettings,
   DEFAULT_CONCURRENCY,
@@ -547,8 +548,13 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
       step: string,
       call: (p: AiProvider) => Promise<T>,
       detail: () => Record<string, unknown> | undefined = () => undefined,
+      // ARD 06: the brief step calls the `design_spec` route through the same ladder.
+      useRoute: typeof route = route,
     ): Promise<{ result: T; provider: AiProvider }> => {
-      const providersInOrder = [route.primary, ...(route.fallback ? [route.fallback] : [])];
+      const providersInOrder = [
+        useRoute.primary,
+        ...(useRoute.fallback ? [useRoute.fallback] : []),
+      ];
       let last: unknown;
       for (const p of providersInOrder) {
         for (let i = 0; i <= BACKOFF_MS.length; i++) {
@@ -562,10 +568,18 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
           } catch (err) {
             last = err;
             const d = detail();
+            // ARD 06: a malformed answer records why (truncated, no_json or invalid_json).
+            const malformed = malformedReason(err);
             await event(step, at, err instanceof AiProviderError ? err.kind : mapError(err).code, {
               provider: p.name,
-              ...(d || err instanceof FitRefusal
-                ? { detail: { ...d, ...(err instanceof FitRefusal ? { reason: err.note } : {}) } }
+              ...(d || err instanceof FitRefusal || malformed
+                ? {
+                    detail: {
+                      ...d,
+                      ...(err instanceof FitRefusal ? { reason: err.note } : {}),
+                      ...(malformed ? { malformed } : {}),
+                    },
+                  }
                 : {}),
             });
             const retryable =
@@ -581,6 +595,29 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
       }
       throw last;
     };
+
+    // ARD 06: a workspace generation (compiler 2) runs the brief step, the concept fan-out, the
+    // output checks and the versions in workspace-generate.ts, and ends through `finish` below.
+    if (op === 'editImage' && params.compiler_version === 2) {
+      return await runWorkspaceGeneration({
+        deps,
+        runId,
+        userId: run.user_id,
+        promptVersion: run.prompt_version,
+        params,
+        route,
+        resolved,
+        refIds,
+        test,
+        finish,
+        event,
+        progress,
+        attempt,
+        resolveImages,
+        mapError,
+        allowTestHooks: deps.allowTestHooks === true,
+      });
+    }
 
     if (op === 'editImage') {
       const n = Math.min(4, Math.max(1, Number(params.concepts ?? 3) || 3));
@@ -728,7 +765,27 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
       });
 
     await progress({ stage: 'generating' });
-    let { result, provider } = await call(base);
+    // ARD 06 (carried from 05): one retry on a malformed answer with a stricter "JSON only"
+    // reminder; the sub-reason is in the provider_text event. The use and the envelope hold are
+    // untouched (counted once at start); the failed answer is priced as an upper estimate.
+    let malformedCost = 0;
+    let first: { result: StructuredResult; provider: AiProvider };
+    try {
+      first = await call(base);
+    } catch (err) {
+      const reason = malformedReason(err);
+      if (!reason) throw err;
+      malformedCost = route.primary.estimate(op, base).paise;
+      first = await call({
+        ...base,
+        system: `${base.system}${JSON_ONLY}`,
+        max_output_tokens:
+          reason === 'truncated'
+            ? Math.min(8192, base.max_output_tokens * 2)
+            : base.max_output_tokens,
+      });
+    }
+    let { result, provider } = first;
     const withImages = (req: StructuredRequest) => ({
       ...req,
       images: resolved.slice(0, maxImages).map((r) => ({
@@ -740,7 +797,7 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
         sha256: r.sha256,
       })),
     });
-    let cost = provider.estimate(op, withImages(base)).paise;
+    let cost = provider.estimate(op, withImages(base)).paise + malformedCost;
     let tokensIn = result.usage.tokens_in;
     let tokensOut = result.usage.tokens_out;
     await progress({ stage: 'validating' });
@@ -772,7 +829,15 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
       await event('validate', validateAt, 'POLICY_BLOCKED');
       return await blocked();
     }
-    await event('validate', validateAt, verdict.ok ? 'ok' : verdict.error_code);
+    // ARD 06: a valid JSON answer that misses the schema is the `schema` malformed case.
+    const schemaMiss = (v: ValidationOutcome) =>
+      !v.ok && v.error_code === 'EMPTY_OUTPUT' ? { detail: { malformed: 'schema' } } : {};
+    await event(
+      'validate',
+      validateAt,
+      verdict.ok ? 'ok' : verdict.error_code,
+      schemaMiss(verdict),
+    );
     if (!verdict.ok) {
       const stricter = { ...base, system: `${base.system}${STRICTER}` };
       ({ result, provider } = await call(stricter));
@@ -786,7 +851,7 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
         return await blocked();
       }
       await event('validate', revalidateAt, verdict.ok ? 'ok' : verdict.error_code, {
-        detail: { stricter: true },
+        detail: { stricter: true, ...(schemaMiss(verdict).detail ?? {}) },
       });
     }
     if (!verdict.ok) {

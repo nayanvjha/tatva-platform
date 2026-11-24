@@ -19,6 +19,12 @@ export class MemoryStorage {
     return Promise.resolve();
   }
 
+  /** ARD 06: reads an object back (the output checks read the input display). */
+  read(key: string): Promise<Buffer> {
+    const v = this.objects.get(key);
+    return v ? Promise.resolve(Buffer.from(v)) : Promise.reject(new Error('not found'));
+  }
+
   remove(key: string): Promise<void> {
     this.removed.push(key);
     this.objects.delete(key);
@@ -108,6 +114,8 @@ export async function setting(sql: Sql, key: string, value: unknown): Promise<vo
 }
 
 export async function fileDeleted(sql: Sql, id: string): Promise<boolean> {
-  const [f] = await sql<{ d: boolean }[]>`SELECT deleted_at IS NOT NULL AS d FROM files WHERE id = ${id}`;
+  const [f] = await sql<
+    { d: boolean }[]
+  >`SELECT deleted_at IS NOT NULL AS d FROM files WHERE id = ${id}`;
   return f!.d;
 }
