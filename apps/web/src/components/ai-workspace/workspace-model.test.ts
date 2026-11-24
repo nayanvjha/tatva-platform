@@ -62,6 +62,7 @@ const run = (over: Partial<WorkspaceRun> = {}): WorkspaceRun => ({
   seed_applied: null,
   brief_source: null,
   description_dropped: false,
+  references_as_words: 0,
   created_at: '2026-11-23T10:00:00.000Z',
   ...over,
 });
