@@ -1,7 +1,6 @@
 'use client';
 
 import { AdminFileLink, type AdminVerificationCase } from '@tatva/contracts';
-import { CircleCheck, CircleX, Clock, MinusCircle, RotateCcw } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Banner, StatusPill } from '@/components/ui/Status';
@@ -40,15 +39,15 @@ export function CaseStatusPill({
 }) {
   switch (status) {
     case 'pending':
-      return <StatusPill tone="info" icon={Clock} label="Pending" />;
+      return <StatusPill tone="info" icon="status-pending" label="Pending" />;
     case 'needs_more':
-      return <StatusPill tone="warning" icon={RotateCcw} label="Needs more" />;
+      return <StatusPill tone="warning" icon="rotate-left" label="Needs more" />;
     case 'verified':
-      return <StatusPill tone="success" icon={CircleCheck} label="Verified" />;
+      return <StatusPill tone="success" icon="status-success" label="Verified" />;
     case 'rejected':
-      return <StatusPill tone="danger" icon={CircleX} label="Rejected" />;
+      return <StatusPill tone="danger" icon="status-danger" label="Rejected" />;
     case 'withdrawn':
-      return <StatusPill tone="neutral" icon={MinusCircle} label="Withdrawn" />;
+      return <StatusPill tone="neutral" icon="status-cancelled" label="Withdrawn" />;
   }
 }
 
@@ -60,13 +59,13 @@ export function DocumentPill({
 }) {
   switch (status) {
     case 'accepted':
-      return <StatusPill tone="success" icon={CircleCheck} label="Accepted" />;
+      return <StatusPill tone="success" icon="status-success" label="Accepted" />;
     case 'needs_more':
-      return <StatusPill tone="warning" icon={RotateCcw} label="Needs a new copy" />;
+      return <StatusPill tone="warning" icon="rotate-left" label="Needs a new copy" />;
     case 'rejected':
-      return <StatusPill tone="danger" icon={CircleX} label="Not accepted" />;
+      return <StatusPill tone="danger" icon="status-danger" label="Not accepted" />;
     default:
-      return <StatusPill tone="info" icon={Clock} label="Pending" />;
+      return <StatusPill tone="info" icon="status-pending" label="Pending" />;
   }
 }
 

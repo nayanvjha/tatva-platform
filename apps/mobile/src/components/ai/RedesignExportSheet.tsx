@@ -1,7 +1,7 @@
 import type { RedesignExport, RedesignExportKind } from '@tatva/contracts';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
-import { CircleAlert, ImageDown } from 'lucide-react-native';
+import { Icon } from '@tatva/icons/native';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { redesignExportApi } from '@/lib/redesign';
@@ -128,7 +128,7 @@ export function RedesignExportSheet({
           </>
         ) : state.kind === 'ready' ? (
           <>
-            <ImageDown size={size.iconLg} color={color.textPrimary} />
+            <Icon name="image-download" size={size.iconLg} color={color.textPrimary} />
             <Text variant="title3">{EXPORT.ready}</Text>
             <Text variant="small" tone="secondary">
               {state.exp.file_name}
@@ -143,7 +143,7 @@ export function RedesignExportSheet({
           </>
         ) : (
           <>
-            <CircleAlert size={size.iconLg} color={color.dangerText} />
+            <Icon name="status-attention" size={size.iconLg} color={color.dangerText} />
             <Text variant="body">{EXPORT.failed}</Text>
             {versionId ? <Button label={EXPORT.retry} onPress={() => start(versionId)} /> : null}
             <Button label={EXPORT.done} variant="tertiary" onPress={close} />

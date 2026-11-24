@@ -6,7 +6,7 @@ import {
   type CreateCategory,
   type UpdateCategory,
 } from '@tatva/contracts';
-import { ChevronDown, Copy, Info, Lock } from 'lucide-react';
+import { Icon } from '@tatva/icons/web';
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { ReasonDialog, type ReasonLevel } from '@/components/admin/ReasonDialog';
@@ -333,7 +333,7 @@ export function CategoryEditor({
 
   let actions = null;
   if (role === 'support') {
-    actions = <Banner tone="neutral" icon={Lock} title={SUPPORT_LINE} />;
+    actions = <Banner tone="neutral" icon="locked" title={SUPPORT_LINE} />;
   } else if (isNew) {
     actions = <div className={styles.actions}>{B('Save draft', 'saveDraft', 'primary')}</div>;
   } else if (status === 'draft') {
@@ -396,7 +396,7 @@ export function CategoryEditor({
           />
           <details className={`${styles.region} ${styles.unsaved}`}>
             <summary>
-              <ChevronDown size={16} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
+              <Icon name="chevron-down" size={16} />
               Your unsaved reason
             </summary>
             <p className={styles.unsavedText}>{conflict.reason}</p>
@@ -405,7 +405,7 @@ export function CategoryEditor({
               className={styles.linkButton}
               onClick={() => void navigator.clipboard?.writeText(conflict.reason)}
             >
-              <Copy size={16} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
+              <Icon name="duplicate" size={16} />
               &nbsp;Copy
             </button>
           </details>
@@ -474,7 +474,7 @@ export function CategoryEditor({
                 <option value="coa">Council of Architecture</option>
               </SelectField>
             </div>
-            {coa ? <Banner tone="info" icon={Info} title={COA_LINE} /> : null}
+            {coa ? <Banner tone="info" icon="status-info" title={COA_LINE} /> : null}
             {rights.showTarget ? (
               <Field
                 label="Internal target"

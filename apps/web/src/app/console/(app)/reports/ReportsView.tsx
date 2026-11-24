@@ -5,7 +5,7 @@ import {
   type AdminModerationQueueItem,
   type ReportsFilter,
 } from '@tatva/contracts';
-import { CircleCheck, CircleMinus, TriangleAlert } from 'lucide-react';
+import { Icon } from '@tatva/icons/web';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
@@ -70,7 +70,7 @@ function Severity({ value }: { value: QueueReport['severity'] }) {
   if (value !== 'high') return <>{value === 'low' ? 'Low' : 'Normal'}</>;
   return (
     <span className={styles.inline}>
-      <TriangleAlert size={16} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
+      <Icon name="status-warning" size={16} />
       High
     </span>
   );
@@ -218,9 +218,9 @@ export function ReportsView({
             label: <span className="visually-hidden">Status</span>,
             render: (i: Item) =>
               i.kind === 'report' && i.status === 'dismissed' ? (
-                <StatusPill tone="neutral" icon={CircleMinus} label="Dismissed" />
+                <StatusPill tone="neutral" icon="status-cancelled" label="Dismissed" />
               ) : (
-                <StatusPill tone="success" icon={CircleCheck} label="Actioned" />
+                <StatusPill tone="success" icon="status-success" label="Actioned" />
               ),
           },
         ]

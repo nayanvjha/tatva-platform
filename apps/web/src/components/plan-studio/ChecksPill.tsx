@@ -1,7 +1,7 @@
 'use client';
 
+import { Icon } from '@tatva/icons/web';
 import { CHECKS_SCREENING_LINE, type CheckStatus, type ChecksView } from '@tatva/design';
-import { CircleCheck, CircleDashed, OctagonAlert, TriangleAlert } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import styles from './studio.module.css';
 
@@ -29,10 +29,10 @@ export const CHECKS_COPY = {
 
 /** Each status as a word, an icon and a colour, never colour alone (copy deck `status.*`). */
 export const STATUS_ICON = {
-  looks_good: CircleCheck,
-  needs_attention: TriangleAlert,
-  important_issue: OctagonAlert,
-  not_checked: CircleDashed,
+  looks_good: 'status-success',
+  needs_attention: 'status-warning',
+  important_issue: 'status-critical',
+  not_checked: 'status-not-started',
 } as const;
 
 export const STATUS_TONE: Record<CheckStatus, string> = {
@@ -78,7 +78,7 @@ export function ChecksPill({
 }) {
   const text = pillText(view);
   const status: CheckStatus = view.empty ? 'not_checked' : view.overall;
-  const Icon = STATUS_ICON[status];
+  const icon = STATUS_ICON[status];
   const descId = useId();
   // Said only when the words change after the first render (not on load).
   const [said, setSaid] = useState('');
@@ -101,7 +101,7 @@ export function ChecksPill({
         data-testid="checks-pill"
         onClick={onOpen}
       >
-        <Icon size={16} aria-hidden="true" />
+        <Icon name={icon} size={16} />
         {text}
       </button>
       <span id={descId} className={styles.srOnly}>

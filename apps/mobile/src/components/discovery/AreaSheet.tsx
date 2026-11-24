@@ -1,5 +1,5 @@
 import type { LocalityRef } from '@tatva/contracts';
-import { Check } from 'lucide-react-native';
+import { Icon } from '@tatva/icons/native';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { color, size, space } from '@/theme';
@@ -122,14 +122,7 @@ function AreaRow({ name, on, onPress }: { name: string; on: boolean; onPress: ()
       <Text variant="body" style={[styles.flex, on && styles.on]}>
         {name}
       </Text>
-      {on ? (
-        <Check
-          size={size.iconMd}
-          strokeWidth={size.iconStroke}
-          absoluteStrokeWidth
-          color={color.actionPrimary}
-        />
-      ) : null}
+      {on ? <Icon name="check" size={size.iconMd} color={color.actionPrimary} /> : null}
     </Pressable>
   );
 }

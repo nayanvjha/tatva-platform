@@ -1,6 +1,6 @@
 'use client';
 
-import { ChevronDown } from 'lucide-react';
+import { Icon } from '@tatva/icons/web';
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from 'react';
 import styles from './studio.module.css';
 
@@ -99,7 +99,7 @@ export function ProjectMenu({
         onKeyDown={onButtonKey}
       >
         {label}
-        <ChevronDown size={16} aria-hidden="true" />
+        <Icon name="chevron-down" size={16} />
       </button>
       {open ? (
         <ul

@@ -1,5 +1,4 @@
 import type { VerificationDocType } from '@tatva/contracts';
-import { CameraOff, Upload } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 import { color, radius, size, space } from '@/theme';
@@ -74,7 +73,7 @@ export function SlotUploadButton({
       label={label}
       variant="secondary"
       size="sm"
-      icon={Upload}
+      icon="upload"
       fullWidth={false}
       disabled={disabled}
       onPress={onPress}
@@ -215,7 +214,7 @@ export function CameraOffNotice({
   return (
     <Banner
       tone="neutral"
-      icon={CameraOff}
+      icon="camera-off"
       title={C.cameraOffTitle}
       message={C.cameraOffBody}
       action={

@@ -5,29 +5,7 @@ import {
   type Category,
 } from '@tatva/contracts';
 import { router, useLocalSearchParams } from 'expo-router';
-import {
-  Armchair,
-  BrickWall,
-  ChevronDown,
-  CircleAlert,
-  Clock,
-  DraftingCompass,
-  FileText,
-  Grid2x2,
-  Hammer,
-  HardHat,
-  HouseWifi,
-  LampCeiling,
-  LayoutPanelLeft,
-  PaintRoller,
-  PanelTop,
-  Shapes,
-  Sofa,
-  UserRound,
-  Wrench,
-  Zap,
-  type LucideIcon,
-} from 'lucide-react-native';
+import type { IconName } from '@tatva/icons/native';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
@@ -73,21 +51,21 @@ const COA_HELP =
 const COA_ERROR = 'Enter your Council of Architecture registration number to continue.';
 
 /** Lucide icons per category (pro-onboarding sheet); tiles without a fitting icon are text only. */
-const ICON: Record<string, LucideIcon> = {
-  'interior-designers': Sofa,
-  contractors: HardHat,
-  carpenters: Hammer,
-  architects: DraftingCompass,
-  electricians: Zap,
-  furniture: Armchair,
-  plumbers: Wrench,
-  painters: PaintRoller,
-  modular: LayoutPanelLeft,
-  lighting: LampCeiling,
-  flooring: Grid2x2,
-  'false-ceiling': PanelTop,
-  'civil-site': BrickWall,
-  'home-automation': HouseWifi,
+const ICON: Record<string, IconName> = {
+  'interior-designers': 'room-living',
+  contractors: 'trade-contractor',
+  carpenters: 'trade-carpentry',
+  architects: 'drafting',
+  electricians: 'trade-electrical',
+  furniture: 'furniture-seating',
+  plumbers: 'trade-plumbing',
+  painters: 'trade-painting',
+  modular: 'layout-sidebar',
+  lighting: 'cat-lighting',
+  flooring: 'view-grid',
+  'false-ceiling': 'panel-top',
+  'civil-site': 'material-masonry',
+  'home-automation': 'cat-smart-home',
 };
 
 /**
@@ -343,7 +321,7 @@ export default function CategoryStep() {
       <ProScreen {...frame}>
         {head}
         <EmptyState
-          icon={Shapes}
+          icon="shape"
           title="Categories aren't available right now"
           body="Try again in a few minutes."
           action={
@@ -459,7 +437,7 @@ export default function CategoryStep() {
             </Row>
             {limitHit && additional.length >= MAX_ADDITIONAL ? (
               <ToneLine
-                icon={CircleAlert}
+                icon="status-attention"
                 text="You can add up to 3 more categories. Remove one to choose another."
               />
             ) : (
@@ -497,7 +475,7 @@ export default function CategoryStep() {
             ) : (
               <LinkAction
                 label="Add other categories"
-                icon={ChevronDown}
+                icon="chevron-down"
                 onPress={() => setOthersOpen(true)}
               />
             )}
@@ -577,17 +555,17 @@ export default function CategoryStep() {
         </Text>
         <View>
           <ListRow
-            icon={FileText}
+            icon="document"
             title="What we check"
             supporting="Your registration number and the name on the Council's register."
           />
           <ListRow
-            icon={Clock}
+            icon="status-pending"
             title="When"
             supporting="During verification, by a member of Tatva's team."
           />
           <ListRow
-            icon={UserRound}
+            icon="account"
             title="What homeowners see"
             supporting="The Architect title after the check. Your number is never shown."
           />

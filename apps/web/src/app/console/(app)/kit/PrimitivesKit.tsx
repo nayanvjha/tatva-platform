@@ -14,7 +14,7 @@ import {
   type MenuItemDef,
   type RatioName,
 } from '@tatva/ui-web';
-import { Bell, Copy, Grid3x3, ImageOff, MoreHorizontal, Redo2, Trash2, Undo2 } from 'lucide-react';
+import { Icon } from '@tatva/icons/web';
 import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import styles from './kit.module.css';
@@ -40,7 +40,7 @@ export function PrimitivesKit() {
       id: 'copy',
       label: 'Copy',
       hint: 'Ctrl+C',
-      icon: <Copy size={16} />,
+      icon: <Icon name="duplicate" size={16} />,
       onSelect: () => setLog('Copy chosen.'),
     },
     { id: 'rename', label: 'Rename', hint: 'F2', onSelect: () => setLog('Rename chosen.') },
@@ -50,7 +50,7 @@ export function PrimitivesKit() {
       label: 'Delete',
       destructive: true,
       separatorBefore: true,
-      icon: <Trash2 size={16} />,
+      icon: <Icon name="delete" size={16} />,
       onSelect: () => setLog('Delete chosen.'),
     },
   ];
@@ -89,48 +89,48 @@ export function PrimitivesKit() {
           <IconButton
             label="Undo"
             shortcut="Ctrl+Z"
-            icon={<Undo2 size={20} />}
+            icon={<Icon name="undo" size={20} />}
             onClick={() => setLog('Undo pressed.')}
           />
           <IconButton
             label="Redo"
             size={32}
-            icon={<Redo2 size={16} />}
+            icon={<Icon name="redo" size={16} />}
             onClick={() => setLog('Redo pressed.')}
           />
           <IconButton
             label="Copy"
             size={24}
-            icon={<Copy size={16} />}
+            icon={<Icon name="duplicate" size={16} />}
             onClick={() => setLog('Copy pressed.')}
           />
           <IconButton
             label="Grid"
             variant="outline"
             selected={grid}
-            icon={<Grid3x3 size={20} />}
+            icon={<Icon name="view-grid" size={20} />}
             onClick={() => setGrid((g) => !g)}
           />
           <IconButton
             label="Notifications"
             variant="filled"
             badge={12}
-            icon={<Bell size={20} />}
+            icon={<Icon name="notifications" size={20} />}
             onClick={() => setLog('Notifications pressed.')}
           />
           <IconButton
             label="More"
             variant="on-image"
-            icon={<MoreHorizontal size={20} />}
+            icon={<Icon name="more" size={20} />}
             onClick={() => setLog('More pressed.')}
           />
           <IconButton
             label="Delete"
             disabled
             disabledReason="Choose something to delete first"
-            icon={<Trash2 size={20} />}
+            icon={<Icon name="delete" size={20} />}
           />
-          <IconButton label="Uploading" loading icon={<Copy size={20} />} />
+          <IconButton label="Uploading" loading icon={<Icon name="duplicate" size={20} />} />
           <Tooltip content="Opens the shortcut list" placement="below">
             <Button variant="secondary" size="sm" onClick={() => setLog('Shortcuts pressed.')}>
               Shortcuts
@@ -221,7 +221,7 @@ export function PrimitivesKit() {
             src="/wall-samples/does-not-exist.jpg"
             alt="Kitchen render could not load"
             ratio="landscape"
-            missingIcon={<ImageOff size={20} />}
+            missingIcon={<Icon name="image-missing" size={20} />}
             caption="Missing image state"
           />
           <ImageFrame

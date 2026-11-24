@@ -10,7 +10,7 @@ import {
   type NotCheckedItem,
   VERIFIED_WORDS,
 } from '@tatva/design';
-import { MapPin } from 'lucide-react';
+import { Icon } from '@tatva/icons/web';
 import { useId } from 'react';
 import { STATUS_ICON } from './ChecksPill';
 import { HONESTY_LABELS } from './honesty';
@@ -35,10 +35,10 @@ const STATUS_CLASS: Record<CheckStatus, string> = {
 
 /** The status as a word, an icon and a colour. */
 export function StatusWord({ status }: { status: CheckStatus }) {
-  const Icon = STATUS_ICON[status];
+  const icon = STATUS_ICON[status];
   return (
     <span className={`${styles.statusWord} ${STATUS_CLASS[status]}`}>
-      <Icon size={16} aria-hidden="true" />
+      <Icon name={icon} size={16} />
       {CHECK_STATUS_WORDS[status]}
     </span>
   );
@@ -84,7 +84,7 @@ export function FindingCard({
                   className={styles.showOnPlan}
                   onClick={() => onShowOnPlan!(card.element_ids, card.level_id)}
                 >
-                  <MapPin size={16} aria-hidden="true" /> {CARD_COPY['common.show_on_plan']}
+                  <Icon name="location" size={16} /> {CARD_COPY['common.show_on_plan']}
                 </button>
               ) : null}
             </dd>

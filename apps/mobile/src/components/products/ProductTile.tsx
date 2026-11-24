@@ -1,5 +1,5 @@
 import { CATALOGUE_DATA_STATE_LABEL, type CatalogueCard } from '@tatva/contracts';
-import { ImageOff } from 'lucide-react-native';
+import { Icon } from '@tatva/icons/native';
 import { memo } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { color, radius, size, space } from '@/theme';
@@ -50,7 +50,7 @@ export const ProductTile = memo(function ProductTile({
         />
       ) : (
         <View style={[styles.photo, styles.noPhoto, photo]}>
-          <ImageOff size={size.iconMd} color={color.textTertiary} />
+          <Icon name="image-missing" size={size.iconMd} color={color.textTertiary} />
           <Text variant="caption" tone="tertiary">
             {PRODUCTS_APP.noPhoto}
           </Text>

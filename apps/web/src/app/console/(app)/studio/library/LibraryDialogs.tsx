@@ -16,7 +16,7 @@ import {
   type RoomType,
 } from '@tatva/contracts';
 import { ROOM_LABEL } from '@tatva/core';
-import { Plus } from 'lucide-react';
+import { Icon } from '@tatva/icons/web';
 import { useRouter } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
 import { ReasonDialog, type ReasonLevel } from '@/components/admin/ReasonDialog';
@@ -164,7 +164,7 @@ export function AddAsset({
   if (!canAct) return <Locked label="Add asset" />;
   const forSource = licences.filter((l) => l.source_id === sourceId);
   const ready = mode === 'research_reference' ? true : sourceId !== '' && licenceId !== '';
-  const icon = <Plus size={16} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />;
+  const icon = <Icon name="add" size={16} />;
   return (
     <>
       <Button size="sm" icon={icon} disabled={!w.online} onClick={w.show}>

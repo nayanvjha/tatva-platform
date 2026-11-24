@@ -1,7 +1,7 @@
 import type { BoardCard as BoardCardData } from '@tatva/contracts';
 import { IdempotencyKeys } from '@tatva/core';
 import { router } from 'expo-router';
-import { Check, LayoutDashboard } from 'lucide-react-native';
+import { Icon } from '@tatva/icons/native';
 import { useEffect, useRef, useState } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 import {
@@ -225,12 +225,7 @@ function BoardRow({
         {cover ? (
           <Image source={{ uri: cover }} style={styles.fill} accessibilityIgnoresInvertColors />
         ) : (
-          <LayoutDashboard
-            size={size.iconMd}
-            strokeWidth={size.iconStroke}
-            absoluteStrokeWidth
-            color={color.textTertiary}
-          />
+          <Icon name="dashboard" size={size.iconMd} color={color.textTertiary} />
         )}
       </View>
       <View style={styles.rowText}>
@@ -243,12 +238,7 @@ function BoardRow({
       </View>
       {selected ? (
         <View style={styles.check}>
-          <Check
-            size={size.iconSm}
-            strokeWidth={size.iconStroke}
-            absoluteStrokeWidth
-            color={color.selectedText}
-          />
+          <Icon name="check" size={size.iconSm} color={color.selectedText} />
         </View>
       ) : null}
     </Pressable>

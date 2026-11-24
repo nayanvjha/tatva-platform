@@ -1,6 +1,5 @@
 import type { CategoryRef, LocalityRef } from '@tatva/contracts';
 import { router, useLocalSearchParams } from 'expo-router';
-import { SlidersHorizontal } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useRootBar } from '@/components/AccountAvatar';
@@ -276,7 +275,7 @@ export default function DiscoverScreen() {
             />
           </View>
           <IconButton
-            icon={SlidersHorizontal}
+            icon="filters"
             label={DISCOVER.filters}
             disabled={locked}
             onPress={openFilters}

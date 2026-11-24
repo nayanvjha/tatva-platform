@@ -1,5 +1,5 @@
 import type { AiProgress } from '@tatva/contracts';
-import { Check, Circle } from 'lucide-react-native';
+import { Icon } from '@tatva/icons/native';
 import { StyleSheet, View } from 'react-native';
 import { color, radius, size, space } from '@/theme';
 import { Button } from '../Button';
@@ -110,17 +110,11 @@ export function GenerationProgress({
             return (
               <View key={s.id} style={styles.step} accessible accessibilityLabel={name}>
                 {done ? (
-                  <Check
-                    size={size.iconSm}
-                    strokeWidth={size.iconStroke}
-                    absoluteStrokeWidth
-                    color={color.successText}
-                  />
+                  <Icon name="check" size={size.iconSm} color={color.successText} />
                 ) : (
-                  <Circle
+                  <Icon
+                    name="shape-ellipse"
                     size={size.iconSm}
-                    strokeWidth={size.iconStroke}
-                    absoluteStrokeWidth
                     color={now ? color.textPrimary : color.textDisabled}
                   />
                 )}

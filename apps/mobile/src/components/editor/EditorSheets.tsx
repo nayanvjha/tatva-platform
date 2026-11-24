@@ -1,17 +1,5 @@
 import type { AlignEdge, ArrangeAction, CanvasBackground, CanvasOrientation } from '@tatva/core';
-import {
-  AlignCenterHorizontal,
-  AlignCenterVertical,
-  AlignEndHorizontal,
-  AlignEndVertical,
-  AlignStartHorizontal,
-  AlignStartVertical,
-  BringToFront,
-  ChevronDown,
-  ChevronUp,
-  SendToBack,
-  type LucideIcon,
-} from 'lucide-react-native';
+import type { IconName } from '@tatva/icons/native';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Circle, Line, Path, Rect } from 'react-native-svg';
 import { canvasColor, color, space } from '@/theme';
@@ -35,17 +23,17 @@ export function ArrangeSheet({
   onArrange: (a: ArrangeAction) => void;
   onClose: () => void;
 }) {
-  const row = (title: string, a: ArrangeAction, icon: LucideIcon, disabled: boolean) => (
+  const row = (title: string, a: ArrangeAction, icon: IconName, disabled: boolean) => (
     <ListRow key={a} title={title} icon={icon} disabled={disabled} onPress={() => onArrange(a)} />
   );
   const top = layer >= of;
   const bottom = layer <= 1;
   return (
     <BottomSheet visible={visible} onClose={onClose} title={EDITOR.arrange}>
-      {row(EDITOR.bringToFront, 'front', BringToFront, top)}
-      {row(EDITOR.bringForward, 'forward', ChevronUp, top)}
-      {row(EDITOR.sendBackward, 'backward', ChevronDown, bottom)}
-      {row(EDITOR.sendToBack, 'back', SendToBack, bottom)}
+      {row(EDITOR.bringToFront, 'front', 'bring-to-front', top)}
+      {row(EDITOR.bringForward, 'forward', 'chevron-up', top)}
+      {row(EDITOR.sendBackward, 'backward', 'chevron-down', bottom)}
+      {row(EDITOR.sendToBack, 'back', 'send-to-back', bottom)}
       <Text variant="caption" tone="tertiary" style={styles.caption}>
         {EDITOR.layerCaption(layer, of)}
       </Text>
@@ -53,13 +41,13 @@ export function ArrangeSheet({
   );
 }
 
-const ALIGNS: { edge: AlignEdge; label: string; icon: LucideIcon }[] = [
-  { edge: 'left', label: EDITOR.alignLeft, icon: AlignStartVertical },
-  { edge: 'centre', label: EDITOR.alignCentre, icon: AlignCenterVertical },
-  { edge: 'right', label: EDITOR.alignRight, icon: AlignEndVertical },
-  { edge: 'top', label: EDITOR.alignTop, icon: AlignStartHorizontal },
-  { edge: 'middle', label: EDITOR.alignMiddle, icon: AlignCenterHorizontal },
-  { edge: 'bottom', label: EDITOR.alignBottom, icon: AlignEndHorizontal },
+const ALIGNS: { edge: AlignEdge; label: string; icon: IconName }[] = [
+  { edge: 'left', label: EDITOR.alignLeft, icon: 'align-start-vertical' },
+  { edge: 'centre', label: EDITOR.alignCentre, icon: 'align-centre-vertical' },
+  { edge: 'right', label: EDITOR.alignRight, icon: 'align-end-vertical' },
+  { edge: 'top', label: EDITOR.alignTop, icon: 'align-start-horizontal' },
+  { edge: 'middle', label: EDITOR.alignMiddle, icon: 'align-centre-horizontal' },
+  { edge: 'bottom', label: EDITOR.alignBottom, icon: 'align-end-horizontal' },
 ];
 
 /**

@@ -6,7 +6,7 @@ import type {
 } from '@tatva/contracts';
 import { isAiGenerating, orderContinueRows, ROOM_LABEL, type ContinueRow } from '@tatva/core';
 import { router } from 'expo-router';
-import { Wand } from 'lucide-react-native';
+import { Icon } from '@tatva/icons/native';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
 import { Divider } from '@/components/Display';
@@ -91,12 +91,7 @@ function AiDesignRow({ run }: { run: AiRunSummary }) {
       style={({ pressed }) => [styles.aiRow, pressed && styles.pressed]}
     >
       <View style={styles.aiThumb}>
-        <Wand
-          size={size.iconMd}
-          strokeWidth={size.iconStroke}
-          absoluteStrokeWidth
-          color={color.textTertiary}
-        />
+        <Icon name="ai" size={size.iconMd} color={color.textTertiary} />
       </View>
       <View style={styles.aiText}>
         <View style={styles.aiTitle}>

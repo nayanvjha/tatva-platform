@@ -2,7 +2,7 @@
 
 import type { HomeRequirements, PlanScene, PlanStatusStep } from '@tatva/contracts';
 import { planLevel, planSvg, type SimpleUnits, type VastuEngineVersion } from '@tatva/design';
-import { FileArchive, FileStack, Printer } from 'lucide-react';
+import { Icon } from '@tatva/icons/web';
 import { useId, useRef, useState } from 'react';
 import type { SheetsAccount } from './DrawingSheetsCard';
 import { download, STEP_LABEL } from './format';
@@ -162,7 +162,7 @@ export function GetDrawingsDialog({
             aria-describedby={helpId}
             data-testid="pack-download"
           >
-            <FileArchive size={18} aria-hidden="true" />
+            <Icon name="file-archive" px={18} />
             {C['pack.button']}
           </button>
           <p id={helpId} className={styles.caption}>
@@ -193,13 +193,13 @@ export function GetDrawingsDialog({
         </p>
         <button type="button" className={styles.card} onClick={print} disabled={busy || empty}>
           <span className={styles.cardTitle}>
-            <Printer size={16} aria-hidden="true" /> {C['pack.print']}
+            <Icon name="print" size={16} /> {C['pack.print']}
           </span>
           <span className={styles.caption}>{C['pack.print_help']}</span>
         </button>
         <button type="button" className={styles.card} onClick={onMore} disabled={busy}>
           <span className={styles.cardTitle}>
-            <FileStack size={16} aria-hidden="true" /> {C['pack.more']}
+            <Icon name="drawing-set" size={16} /> {C['pack.more']}
           </span>
           <span className={styles.caption}>{C['pack.more_help']}</span>
         </button>

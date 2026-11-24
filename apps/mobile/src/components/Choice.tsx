@@ -1,4 +1,4 @@
-import { Check, Lock, Minus } from 'lucide-react-native';
+import { Icon } from '@tatva/icons/native';
 import type { ReactNode } from 'react';
 import {
   ActivityIndicator,
@@ -60,9 +60,9 @@ export function Checkbox({
         <View style={[styles.box, on && styles.boxOn, disabled && styles.controlOff]}>
           {on && !disabled ? (
             checked === 'mixed' ? (
-              <Minus size={size.iconSm} strokeWidth={2} color={color.textOnAction} />
+              <Icon name="minus" size={size.iconSm} color={color.textOnAction} />
             ) : (
-              <Check size={size.iconSm} strokeWidth={2} color={color.textOnAction} />
+              <Icon name="check" size={size.iconSm} color={color.textOnAction} />
             )
           ) : null}
         </View>
@@ -283,12 +283,7 @@ export function Switch({
           </Text>
           {locked ? (
             <View style={styles.lockedRow}>
-              <Lock
-                size={size.iconSm}
-                strokeWidth={size.iconStroke}
-                absoluteStrokeWidth
-                color={color.textTertiary}
-              />
+              <Icon name="locked" size={size.iconSm} color={color.textTertiary} />
               <Text variant="small" tone="tertiary">
                 {lockedReason}
               </Text>

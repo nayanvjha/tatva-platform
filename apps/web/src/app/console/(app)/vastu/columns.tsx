@@ -1,5 +1,4 @@
 import { VASTU_GUIDANCE_LINE, VASTU_RULE_SETS, type VastuCatalogueEntry } from '@tatva/design';
-import { CircleCheck, CircleDashed } from 'lucide-react';
 import type { Column } from '@/components/ui/DataTable';
 import { StatusPill } from '@/components/ui/Status';
 
@@ -55,9 +54,9 @@ export function vastuRuleColumns(): Column<VastuCatalogueEntry>[] {
       label: 'Status',
       render: (r) =>
         r.status === 'active' ? (
-          <StatusPill tone="success" icon={CircleCheck} label={VASTU_RULES_COPY.inUse} />
+          <StatusPill tone="success" icon="status-success" label={VASTU_RULES_COPY.inUse} />
         ) : (
-          <StatusPill tone="neutral" icon={CircleDashed} label={VASTU_RULES_COPY.proposed} />
+          <StatusPill tone="neutral" icon="status-not-started" label={VASTU_RULES_COPY.proposed} />
         ),
     },
     { key: 'room', label: 'Room or element', render: (r) => r.element },

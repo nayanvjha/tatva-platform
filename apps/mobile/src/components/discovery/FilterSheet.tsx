@@ -1,5 +1,5 @@
 import type { CategoryRef, LocalityRef } from '@tatva/contracts';
-import { AlertTriangle } from 'lucide-react-native';
+import { Icon } from '@tatva/icons/native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { color, size, space } from '@/theme';
@@ -130,12 +130,7 @@ export function FilterSheet({
       <Group title={FILTERS.area}>
         <View style={styles.limit}>
           {atLimit ? (
-            <AlertTriangle
-              size={size.iconSm}
-              strokeWidth={size.iconStroke}
-              absoluteStrokeWidth
-              color={color.warningText}
-            />
+            <Icon name="status-warning" size={size.iconSm} color={color.warningText} />
           ) : null}
           <Text
             variant="caption"

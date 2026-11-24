@@ -10,7 +10,7 @@ import { track } from '@/lib/analytics';
 import { ROOM_LABEL } from '@tatva/core';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { CircleAlert, WifiOff, X } from 'lucide-react-native';
+import { Icon } from '@tatva/icons/native';
 import { Button } from '@/components/Button';
 import { Switch } from '@/components/Choice';
 import { IconButton } from '@/components/IconButton';
@@ -188,7 +188,7 @@ export function FilterSheet({
       title={IDEAS.filterTitle}
       header={
         <View style={s.head}>
-          <IconButton icon={X} label={IDEAS.closeFilters} onPress={onClose} />
+          <IconButton icon="close" label={IDEAS.closeFilters} onPress={onClose} />
           <Text variant="title3" accessibilityRole="header" style={s.title} numberOfLines={1}>
             {IDEAS.filterTitle}
           </Text>
@@ -217,7 +217,7 @@ export function FilterSheet({
     >
       {offline ? (
         <>
-          <Banner tone="neutral" icon={WifiOff} title={IDEAS.offlineTitle} />
+          <Banner tone="neutral" icon="offline" title={IDEAS.offlineTitle} />
           <Text variant="caption" tone="tertiary">
             {IDEAS.searchOfflineShort}
           </Text>
@@ -324,12 +324,7 @@ function Group({
       </Text>
       {hint && warn ? (
         <View style={s.warn} accessibilityRole="alert" accessibilityLiveRegion="polite">
-          <CircleAlert
-            size={size.iconSm}
-            strokeWidth={size.iconStroke}
-            absoluteStrokeWidth
-            color={color.warningText}
-          />
+          <Icon name="status-attention" size={size.iconSm} color={color.warningText} />
           <Text variant="caption" style={s.warnText}>
             {hint}
           </Text>

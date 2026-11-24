@@ -1,3 +1,4 @@
+import { BrandMark } from '@tatva/icons/web';
 import { buttonClass } from '../ui/button-class';
 import { ACTION } from './copy';
 import { CopyLink } from './CopyLink';
@@ -12,14 +13,7 @@ import { StoreBadges, type StoreLinks } from './StoreBadges';
 export function ActionBar({ href, firstName }: { href: string; firstName: string }) {
   return (
     <aside className={styles.bar} aria-label={ACTION.open}>
-      {/* eslint-disable-next-line @next/next/no-img-element -- fixed-size brand PNG */}
-      <img
-        className={styles.barMark}
-        src="/brand/tatva-symbol-ink.png"
-        alt=""
-        width={32}
-        height={32}
-      />
+      <BrandMark kind="symbol" height={32} decorative className={styles.barMark} />
       <span className={styles.barText}>
         <span className={styles.barBrand}>{ACTION.brand}</span>
         <span className={`t-caption ${styles.barCaption}`}>{ACTION.barCaption(firstName)}</span>

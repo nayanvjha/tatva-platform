@@ -1,6 +1,5 @@
 'use client';
 
-import { CircleAlert, Info, Lock, WifiOff } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Banner } from '@/components/ui/Status';
 import type { SessionEnd } from '@/lib/admin-paths';
@@ -18,7 +17,7 @@ export function MaintenanceNotice() {
   return (
     <Banner
       tone="info"
-      icon={Info}
+      icon="status-info"
       title="The member app is in maintenance"
       message="Members see the maintenance screen. The admin console is working as usual."
     />
@@ -26,16 +25,16 @@ export function MaintenanceNotice() {
 }
 
 export function EndedNotice({ ended }: { ended: SessionEnd }) {
-  return <Banner tone="info" icon={Info} title={ENDED_COPY[ended]} urgent />;
+  return <Banner tone="info" icon="status-info" title={ENDED_COPY[ended]} urgent />;
 }
 
 /** A danger notice above the heading, announced at once (assertive on ADM-01 and ADM-23). */
 export function ErrorNotice({ text }: { text: string }) {
-  return <Banner tone="danger" icon={CircleAlert} title={text} urgent />;
+  return <Banner tone="danger" icon="status-attention" title={text} urgent />;
 }
 
 export function OfflineNotice({ text }: { text: string }) {
-  return <Banner tone="warning" icon={WifiOff} title={text} urgent />;
+  return <Banner tone="warning" icon="offline" title={text} urgent />;
 }
 
 /** Seconds left until `until` (ms), ticking each second; 0 once it has passed. */
@@ -59,7 +58,7 @@ export function LockNotice({ seconds }: { seconds: number }) {
     <>
       <Banner
         tone="danger"
-        icon={Lock}
+        icon="locked"
         live={false}
         title={`This account is locked after 5 failed attempts. Try again in ${clock(seconds)}.`}
       />

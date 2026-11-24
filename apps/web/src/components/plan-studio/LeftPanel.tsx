@@ -19,7 +19,7 @@ import {
   vastuNote,
   isWaterAndAirRule,
 } from '@tatva/design';
-import { Check, Lock } from 'lucide-react';
+import { Icon } from '@tatva/icons/web';
 import { type KeyboardEvent, type ReactNode, useEffect, useId, useMemo, useState } from 'react';
 import { AssistantPanel } from './AssistantPanel';
 import { askFrom, usePlanInterpretersContext } from './model-path';
@@ -448,9 +448,9 @@ function Status({ ladder }: { ladder: LadderStep[] }) {
             className={`${styles.rung} ${s.reached ? styles.rungReached : styles.rungLocked}`}
           >
             {s.reached ? (
-              <Check size={16} aria-label="Reached" />
+              <Icon name="check" size={16} label="Reached" />
             ) : (
-              <Lock size={16} aria-label="Not reached" />
+              <Icon name="locked" size={16} label="Not reached" />
             )}
             <span>
               <strong>{STEP_LABEL[s.step]}</strong>

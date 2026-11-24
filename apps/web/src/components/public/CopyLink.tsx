@@ -1,6 +1,6 @@
 'use client';
 
-import { Link2 } from 'lucide-react';
+import { Icon } from '@tatva/icons/web';
 import { useState, useSyncExternalStore } from 'react';
 import { buttonClass } from '../ui/button-class';
 import { ACTION } from './copy';
@@ -29,7 +29,7 @@ export function CopyLink({ url }: { url: string }) {
           void navigator.clipboard.writeText(url).then(() => setCopied(true));
         }}
       >
-        <Link2 size={20} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
+        <Icon name="link" size={20} />
         {ACTION.copyLink}
       </button>
       <span role="status" className="visually-hidden">

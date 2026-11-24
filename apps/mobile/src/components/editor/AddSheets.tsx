@@ -1,6 +1,6 @@
 import type { BoardItem, Swatch } from '@tatva/contracts';
 import type { LabelPlacement } from '@tatva/core';
-import { Check, LayoutDashboard } from 'lucide-react-native';
+import { Icon } from '@tatva/icons/native';
 import { useMemo, useState } from 'react';
 import { Image, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { canvasColor, color, FONT, NAMED_COLOURS, radius, size, space } from '@/theme';
@@ -67,7 +67,7 @@ export function AddTray({
       {tab === 'items' ? (
         items.length === 0 ? (
           <EmptyState
-            icon={LayoutDashboard}
+            icon="dashboard"
             title={EDITOR.noItemsTitle}
             body={EDITOR.noItemsBody}
             action={
@@ -146,7 +146,7 @@ function TrayTile({
         ) : null}
         {onPage ? (
           <View style={styles.badge}>
-            <Check size={size.iconSm} color={color.textOnAction} strokeWidth={2} />
+            <Icon name="check" size={size.iconSm} color={color.textOnAction} />
           </View>
         ) : null}
       </View>

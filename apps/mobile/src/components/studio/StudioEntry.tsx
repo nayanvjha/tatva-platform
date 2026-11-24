@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { ChevronRight } from 'lucide-react-native';
+import { Icon } from '@tatva/icons/native';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { track } from '@/lib/analytics';
 import { useStudioEnabled } from '@/lib/studio';
@@ -39,12 +39,7 @@ export function StudioEntry({ screen = 'C-01' }: { screen?: 'C-01' | 'B-01' } = 
           {STUDIO.entryBody}
         </Text>
       </View>
-      <ChevronRight
-        size={size.iconMd}
-        strokeWidth={size.iconStroke}
-        absoluteStrokeWidth
-        color={color.textSecondary}
-      />
+      <Icon name="chevron-right" size={size.iconMd} color={color.textSecondary} />
     </Pressable>
   );
 }

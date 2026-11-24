@@ -1,5 +1,5 @@
 import { Me, PersonName } from '@tatva/contracts';
-import { CircleCheck } from 'lucide-react-native';
+import { Icon } from '@tatva/icons/native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
@@ -91,12 +91,7 @@ export default function YourDetailsScreen() {
       />
       {done && !changed ? (
         <View style={styles.saved} accessibilityRole="text" accessibilityLiveRegion="polite">
-          <CircleCheck
-            size={size.iconSm}
-            strokeWidth={size.iconStroke}
-            absoluteStrokeWidth
-            color={color.successText}
-          />
+          <Icon name="status-success" size={size.iconSm} color={color.successText} />
           <Text variant="small" style={styles.savedText}>
             Saved
           </Text>

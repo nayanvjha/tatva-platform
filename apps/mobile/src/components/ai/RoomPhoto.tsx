@@ -1,19 +1,5 @@
 import { router } from 'expo-router';
-import {
-  Camera,
-  CameraOff,
-  CircleCheck,
-  CircleDashed,
-  CircleHelp,
-  DoorOpen,
-  FileX,
-  ImageOff,
-  Images,
-  Sun,
-  UserX,
-  Users,
-  type LucideIcon,
-} from 'lucide-react-native';
+import { Icon, type IconName } from '@tatva/icons/native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, Linking, StyleSheet, View } from 'react-native';
 import { AI_TERMINAL_STATUSES, ROOM_PHOTOS_MAX, type AiRunStatus } from '@tatva/contracts';
@@ -69,16 +55,16 @@ export type PhotoPhase =
   /** EC-008: reading is not set up (no provider key); the photo is saved in a room. */
   | { k: 'saved'; picked: PickedImage; fileId: string };
 
-const ICON: Record<PhotoResult, LucideIcon> = {
-  good: CircleCheck,
-  too_dark: Sun,
-  blurred: Sun,
-  too_close: Sun,
-  person: UserX,
-  document: FileX,
-  not_a_room: ImageOff,
-  wrong_file: FileX,
-  too_large: FileX,
+const ICON: Record<PhotoResult, IconName> = {
+  good: 'status-success',
+  too_dark: 'sun',
+  blurred: 'sun',
+  too_close: 'sun',
+  person: 'account-removed',
+  document: 'file-missing',
+  not_a_room: 'image-missing',
+  wrong_file: 'file-missing',
+  too_large: 'file-missing',
 };
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -103,11 +89,11 @@ function Stages({ upTo }: { upTo: 'uploading' | 'reading' }) {
       {items.map(([t, s]) => (
         <View key={t} style={styles.stage} accessibilityLabel={s === 'done' ? `${t}, done` : t}>
           {s === 'done' ? (
-            <CircleCheck size={20} color={color.successText} />
+            <Icon name="status-success" size={20} color={color.successText} />
           ) : s === 'run' ? (
             <ActivityIndicator size="small" color={color.textSecondary} />
           ) : (
-            <CircleDashed size={20} color={color.textTertiary} />
+            <Icon name="status-not-started" size={20} color={color.textTertiary} />
           )}
           <Text variant="small" tone={s === 'todo' ? 'tertiary' : 'primary'}>
             {t}
@@ -127,11 +113,15 @@ function Shot({ phase }: { phase: PhotoPhase }) {
             phase.which
           ]
         : (GONE[phase.reason] ?? '');
-    const Icon =
-      phase.k === 'denied' ? (phase.which === 'photos' ? ImageOff : CameraOff) : ICON[phase.reason];
+    const icon =
+      phase.k === 'denied'
+        ? phase.which === 'photos'
+          ? 'image-missing'
+          : 'camera-off'
+        : ICON[phase.reason];
     return (
       <View testID="ai-photo-shot-message" accessible accessibilityLabel={msg} style={styles.shot}>
-        <Icon size={24} color={color.textSecondary} />
+        <Icon name={icon} size={24} color={color.textSecondary} />
         <Text variant="small" tone="secondary" style={styles.center}>
           {msg}
         </Text>
@@ -417,12 +407,12 @@ export function RoomPhoto({ intent }: { intent?: 'redesign' } = {}) {
   }
 
   const takePhoto = (
-    <Button label={PHOTO.takePhoto} icon={Camera} onPress={() => void start('camera')} />
+    <Button label={PHOTO.takePhoto} icon="camera" onPress={() => void start('camera')} />
   );
   const choosePhoto = (variant: 'primary' | 'secondary' = 'secondary') => (
     <Button
       label={PHOTO.choosePhoto}
-      icon={Images}
+      icon="gallery"
       variant={variant}
       size={variant === 'primary' ? 'lg' : 'md'}
       onPress={() => void start('library')}
@@ -524,7 +514,7 @@ export function RoomPhoto({ intent }: { intent?: 'redesign' } = {}) {
           />
         ) : (
           <>
-            <Button label={PHOTO.takeAgain} icon={Camera} onPress={() => void start('camera')} />
+            <Button label={PHOTO.takeAgain} icon="camera" onPress={() => void start('camera')} />
             <Button
               label={PHOTO.useAnyway}
               variant="tertiary"
@@ -546,7 +536,7 @@ export function RoomPhoto({ intent }: { intent?: 'redesign' } = {}) {
               tone="neutral"
               title={VIEWS.savedTitle}
               message={VIEWS.savedMessage}
-              icon={CircleCheck}
+              icon="status-success"
             />
           </View>
           {room ? (
@@ -669,7 +659,7 @@ export function RoomPhoto({ intent }: { intent?: 'redesign' } = {}) {
       lede={PHOTO.lede}
       progress={{ step: 1, total: 3, label: PHOTO.step }}
       onBack={onBack}
-      appBarActions={[{ icon: CircleHelp, label: PHOTO.help, onPress: () => setHelp(true) }]}
+      appBarActions={[{ icon: 'help', label: PHOTO.help, onPress: () => setHelp(true) }]}
       banner={banner}
       footerEdge
       footer={
@@ -683,9 +673,9 @@ export function RoomPhoto({ intent }: { intent?: 'redesign' } = {}) {
       {after}
       {tips ? (
         <View>
-          <ListRow title={PHOTO.tips[0]} icon={DoorOpen} />
-          <ListRow title={PHOTO.tips[1]} icon={Sun} />
-          <ListRow title={PHOTO.tips[2]} icon={Users} />
+          <ListRow title={PHOTO.tips[0]} icon="door" />
+          <ListRow title={PHOTO.tips[1]} icon="sun" />
+          <ListRow title={PHOTO.tips[2]} icon="people" />
         </View>
       ) : null}
 

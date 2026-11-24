@@ -1,4 +1,3 @@
-import { Share2 } from 'lucide-react-native';
 import { track } from '@/lib/analytics';
 import { useCommunityStatus } from '@/lib/community';
 import { publicUrl, shareLink } from '@/lib/share';
@@ -45,7 +44,7 @@ export function ShareSheet({
   return (
     <Button
       label={STUDIO.share}
-      icon={Share2}
+      icon="share"
       variant="secondary"
       fullWidth={false}
       onPress={onShare}

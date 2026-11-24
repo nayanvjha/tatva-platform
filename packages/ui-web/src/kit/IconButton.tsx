@@ -1,7 +1,8 @@
 'use client';
 
-import { useId, type MouseEventHandler, type ReactNode, type Ref } from 'react';
+import { useId, type MouseEventHandler, type Ref } from 'react';
 import type { IconButtonProps } from '../types';
+import { renderIconSlot, type IconSlot } from './icon-slot';
 import styles from './IconButton.module.css';
 import { Tooltip } from './Tooltip';
 
@@ -39,7 +40,8 @@ export function IconButton({
   ref,
   ...rest
 }: IconButtonProps & {
-  icon: ReactNode;
+  /** A registry name (G-02), drawn at 20 (16 in the 32 and 24 sizes), or a node. */
+  icon: IconSlot;
   onClick?: MouseEventHandler<HTMLButtonElement>;
   className?: string;
   ref?: Ref<HTMLButtonElement>;
@@ -71,7 +73,11 @@ export function IconButton({
       ].join(' ')}
       onClick={inactive ? (e) => e.preventDefault() : onClick}
     >
-      {loading ? <span className={styles.spinner} aria-hidden="true" /> : icon}
+      {loading ? (
+        <span className={styles.spinner} aria-hidden="true" />
+      ) : (
+        renderIconSlot(icon, size === 44 ? 20 : 16)
+      )}
       {count ? (
         <span className={styles.badge} aria-hidden="true">
           {count}

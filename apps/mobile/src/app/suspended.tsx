@@ -1,6 +1,5 @@
 import { Me } from '@tatva/contracts';
 import { router } from 'expo-router';
-import { Ban, Clock, MessageCircle, Trash2 } from 'lucide-react-native';
 import { useCallback, useEffect, useState } from 'react';
 import { Linking, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -101,14 +100,14 @@ export default function SuspendedScreen() {
       <AppBar variant="root" />
       <ScrollView contentContainerStyle={styles.scroll}>
         <View style={styles.column}>
-          <StatusPill tone="danger" icon={Ban} label="Suspended" />
+          <StatusPill tone="danger" icon="status-blocked" label="Suspended" />
           <Text variant="title1" accessibilityRole="header">
             Your account is on hold
           </Text>
           {deletionAt ? (
             <Banner
               tone="warning"
-              icon={Clock}
+              icon="status-pending"
               title="Deletion scheduled"
               message={`Your account will be deleted on ${formatDay(deletionAt)}.`}
             />
@@ -147,7 +146,7 @@ export default function SuspendedScreen() {
               <>
                 <ListRow
                   title={INBOX.readMessages}
-                  icon={MessageCircle}
+                  icon="messages"
                   onPress={() => router.push('/messages/on-hold')}
                 />
                 <Divider />
@@ -155,7 +154,7 @@ export default function SuspendedScreen() {
             ) : null}
             <ListRow
               title="Delete my account"
-              icon={Trash2}
+              icon="delete"
               destructive={!offline}
               disabled={offline}
               disabledReason={OFFLINE_REASON}

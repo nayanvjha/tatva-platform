@@ -1,19 +1,5 @@
 import type { ImageCrop, ImageStage } from '@tatva/contracts';
-import {
-  CircleAlert,
-  CircleX,
-  Clock,
-  Ellipsis,
-  FileText,
-  Image as ImageIcon,
-  ImageOff,
-  Pause,
-  Plus,
-  RotateCw,
-  Trash2,
-  X,
-  type LucideIcon,
-} from 'lucide-react-native';
+import { Icon, type IconName } from '@tatva/icons/native';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
@@ -153,28 +139,43 @@ const TONE_INK: Record<Tone, string> = {
 /** Strip words, icon and the name's words per state (media-upload 23.3 in-tile form). */
 const TILE: Record<
   Exclude<TilePhase, 'ready'>,
-  { line: string; spoken: string; icon: LucideIcon | 'spin' | null; tone: Tone }
+  { line: string; spoken: string; icon: IconName | 'spin' | null; tone: Tone }
 > = {
-  queued: { line: 'Queued', spoken: 'queued', icon: Clock, tone: 'neutral' },
+  queued: { line: 'Queued', spoken: 'queued', icon: 'status-pending', tone: 'neutral' },
   preparing: { line: 'Preparing', spoken: 'preparing', icon: null, tone: 'neutral' },
   uploading: { line: 'Uploading', spoken: 'uploading', icon: null, tone: 'neutral' },
   checking: { line: 'Checking photo', spoken: 'checking photo', icon: 'spin', tone: 'neutral' },
-  failed: { line: 'Upload failed', spoken: 'upload failed', icon: CircleAlert, tone: 'danger' },
-  stopped: { line: 'Upload stopped', spoken: 'upload stopped', icon: Pause, tone: 'neutral' },
+  failed: {
+    line: 'Upload failed',
+    spoken: 'upload failed',
+    icon: 'status-attention',
+    tone: 'danger',
+  },
+  stopped: { line: 'Upload stopped', spoken: 'upload stopped', icon: 'pause', tone: 'neutral' },
   too_large: {
     line: `This file is larger than ${UPLOAD_LIMIT_MB} MB.`,
     spoken: `too large. This file is larger than ${UPLOAD_LIMIT_MB} MB.`,
-    icon: CircleAlert,
+    icon: 'status-attention',
     tone: 'danger',
   },
   wrong_type: {
     line: "This file type can't be used. Choose a JPEG, PNG, HEIC or WebP photo.",
     spoken: "wrong type. This file type can't be used. Choose a JPEG, PNG, HEIC or WebP photo.",
-    icon: CircleAlert,
+    icon: 'status-attention',
     tone: 'danger',
   },
-  held: { line: 'Held for review', spoken: 'held for review', icon: Clock, tone: 'warning' },
-  removed: { line: 'Removed by Tatva', spoken: 'removed by Tatva', icon: CircleX, tone: 'danger' },
+  held: {
+    line: 'Held for review',
+    spoken: 'held for review',
+    icon: 'status-pending',
+    tone: 'warning',
+  },
+  removed: {
+    line: 'Removed by Tatva',
+    spoken: 'removed by Tatva',
+    icon: 'status-danger',
+    tone: 'danger',
+  },
 };
 
 export const SLOW_CAPTION = 'Slow connection. Still uploading.';
@@ -190,7 +191,11 @@ const ACTIONS: Record<Exclude<TilePhase, 'ready' | 'checking' | 'held'>, TileAct
   wrong_type: ['remove'],
   removed: ['remove'],
 };
-const ACTION_ICON: Record<TileAction, LucideIcon> = { cancel: X, retry: RotateCw, remove: Trash2 };
+const ACTION_ICON: Record<TileAction, IconName> = {
+  cancel: 'close',
+  retry: 'rotate-right',
+  remove: 'delete',
+};
 const actionName = (a: TileAction, n: number) =>
   a === 'cancel'
     ? `Cancel, photo ${n}`
@@ -199,20 +204,20 @@ const actionName = (a: TileAction, n: number) =>
       : `Remove photo ${n}`;
 
 /** Photos that were never sent or are gone have no thumbnail (pro-portfolio x-panel, A11Y-09). */
-const NO_IMAGE: Partial<Record<TilePhase, LucideIcon>> = {
-  too_large: ImageIcon,
-  wrong_type: FileText,
-  removed: ImageOff,
+const NO_IMAGE: Partial<Record<TilePhase, IconName>> = {
+  too_large: 'image',
+  wrong_type: 'document',
+  removed: 'image-missing',
 };
 
 /** A 44 hit area at the tile corner with a white circle drawn inside (A11Y-10, A11Y-11). */
 function CornerButton({
-  icon: Icon,
+  icon,
   label,
   onPress,
   small = false,
 }: {
-  icon: LucideIcon;
+  icon: IconName;
   label: string;
   onPress: () => void;
   small?: boolean;
@@ -226,12 +231,7 @@ function CornerButton({
     >
       {({ pressed }) => (
         <View style={[small ? styles.circleSm : styles.circle, pressed && styles.circlePressed]}>
-          <Icon
-            size={size.iconSm}
-            strokeWidth={size.iconStroke}
-            absoluteStrokeWidth
-            color={color.textPrimary}
-          />
+          <Icon name={icon} size={size.iconSm} color={color.textPrimary} />
         </View>
       )}
     </Pressable>
@@ -292,20 +292,15 @@ export function UploadTile({
     name = `Photo ${position} of ${total}, ${spoken}${slow ? `. ${SLOW_CAPTION}` : ''}`;
     actions = phase === 'checking' || phase === 'held' ? [] : ACTIONS[phase];
     const ink = TONE_INK[t.tone];
-    const Icon = t.icon && t.icon !== 'spin' ? t.icon : null;
+    const glyph = t.icon && t.icon !== 'spin' ? t.icon : null;
     strip = (
       <View style={styles.strip}>
         <View style={styles.line}>
           {t.icon === 'spin' ? (
             <ActivityIndicator size="small" color={color.textSecondary} style={styles.spin} />
-          ) : Icon ? (
+          ) : glyph ? (
             <View style={styles.lineIcon}>
-              <Icon
-                size={size.iconSm}
-                strokeWidth={size.iconStroke}
-                absoluteStrokeWidth
-                color={ink}
-              />
+              <Icon name={glyph} size={size.iconSm} color={ink} />
             </View>
           ) : null}
           <Text variant="caption" style={styles.lineText}>
@@ -333,7 +328,7 @@ export function UploadTile({
     remove: onRemove,
   };
   const ground = !showImage ? styles.noImage : null;
-  const GroundIcon = NoImage ?? ImageIcon;
+  const GroundIcon = NoImage ?? 'image';
   return (
     <View style={[styles.tile, ground]}>
       <View
@@ -352,12 +347,7 @@ export function UploadTile({
           />
         ) : (
           <View style={styles.groundIcon}>
-            <GroundIcon
-              size={size.iconLg}
-              strokeWidth={size.iconStroke}
-              absoluteStrokeWidth
-              color={color.textSecondary}
-            />
+            <Icon name={GroundIcon} size={size.iconLg} color={color.textSecondary} />
           </View>
         )}
         {phase === 'ready' && photo.cover ? (
@@ -386,7 +376,7 @@ export function UploadTile({
         <View style={styles.actions}>
           <CornerButton
             small
-            icon={Ellipsis}
+            icon="more"
             label={`More options for photo ${position}`}
             onPress={() => onMore(photo.key)}
           />
@@ -411,10 +401,9 @@ function AddTile({ onPress, disabled }: { onPress: () => void; disabled: boolean
         pressed && styles.addPressed,
       ]}
     >
-      <Plus
+      <Icon
+        name="add"
         size={size.iconLg}
-        strokeWidth={size.iconStroke}
-        absoluteStrokeWidth
         color={disabled ? color.textDisabled : color.textPrimary}
       />
       <Text variant="caption" style={[styles.addText, disabled && styles.addTextOff]}>

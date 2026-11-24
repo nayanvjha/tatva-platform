@@ -20,7 +20,7 @@ import {
 import { uuidV4 } from '@tatva/core';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
-import { MoreHorizontal } from 'lucide-react-native';
+import { Icon } from '@tatva/icons/native';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { FlatList, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -272,7 +272,7 @@ export function WorkspaceHome() {
                 onPress={() => setMenu(item)}
                 style={st.more}
               >
-                <MoreHorizontal size={size.iconMd} color={c.textSecondary} />
+                <Icon name="more" size={size.iconMd} color={c.textSecondary} />
               </Pressable>
             )}
           </View>

@@ -22,6 +22,7 @@
     "@tatva/contracts": "workspace:*",
     "@tatva/core": "workspace:*",
     "@tatva/design": "workspace:*",
+    "@tatva/icons": "workspace:*",
     "@tatva/tokens": "workspace:*",
     "expo": "~57.0.26",
     "expo-application": "~57.0.3",

@@ -1,4 +1,4 @@
-import { CircleAlert } from 'lucide-react';
+import { Icon } from '@tatva/icons/web';
 import {
   useId,
   type InputHTMLAttributes,
@@ -37,7 +37,7 @@ export function Field({
       />
       {error ? (
         <p id={`${id}-error`} className={styles.error} role="alert">
-          <CircleAlert size={16} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
+          <Icon name="status-attention" size={16} />
           {error}
         </p>
       ) : helper ? (
@@ -52,7 +52,7 @@ export function Field({
 function Below({ id, error, helper }: { id: string; error?: string | null; helper?: ReactNode }) {
   return error ? (
     <p id={`${id}-error`} className={styles.error} role="alert">
-      <CircleAlert size={16} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
+      <Icon name="status-attention" size={16} />
       {error}
     </p>
   ) : helper ? (

@@ -1,4 +1,3 @@
-import { X } from 'lucide-react-native';
 import {
   createContext,
   useCallback,
@@ -104,7 +103,7 @@ export function BottomSheet({
               <Text variant="title3" accessibilityRole="header" style={styles.flex}>
                 {title}
               </Text>
-              <IconButton icon={X} label="Close" onPress={onClose} disabled={!dismissible} />
+              <IconButton icon="close" label="Close" onPress={onClose} disabled={!dismissible} />
             </View>
           )}
           <ScrollView contentContainerStyle={styles.sheetBody} keyboardShouldPersistTaps="handled">

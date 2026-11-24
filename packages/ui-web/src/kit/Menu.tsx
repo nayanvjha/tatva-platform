@@ -4,6 +4,7 @@ import { useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObjec
 import type { MenuItemProps } from '../types';
 import styles from './Menu.module.css';
 import { isEditable, placeAt, placeUnder, restoreFocus } from './place';
+import { renderIconSlot } from './icon-slot';
 
 export type MenuItemDef = MenuItemProps;
 
@@ -133,7 +134,7 @@ export function MenuSurface({
           >
             {it.icon ? (
               <span className={styles.icon} aria-hidden="true">
-                {it.icon}
+                {renderIconSlot(it.icon, 16)}
               </span>
             ) : null}
             <span className={styles.label}>{it.label}</span>

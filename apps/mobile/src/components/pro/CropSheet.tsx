@@ -1,5 +1,5 @@
 import type { ImageCrop } from '@tatva/contracts';
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp } from 'lucide-react-native';
+import type { IconName } from '@tatva/icons/native';
 import { useEffect, useState } from 'react';
 import { Image, StyleSheet, View, type DimensionValue } from 'react-native';
 import { color, radius, space } from '@/theme';
@@ -51,11 +51,11 @@ export function canNudge(c: ImageCrop, dir: Nudge): boolean {
   return c.y + c.h < 1 - 1e-6;
 }
 
-const NUDGES: { dir: Nudge; label: string; icon: typeof ArrowUp }[] = [
-  { dir: 'left', label: 'Move crop left', icon: ArrowLeft },
-  { dir: 'up', label: 'Move crop up', icon: ArrowUp },
-  { dir: 'down', label: 'Move crop down', icon: ArrowDown },
-  { dir: 'right', label: 'Move crop right', icon: ArrowRight },
+const NUDGES: { dir: Nudge; label: string; icon: IconName }[] = [
+  { dir: 'left', label: 'Move crop left', icon: 'arrow-left' },
+  { dir: 'up', label: 'Move crop up', icon: 'arrow-up' },
+  { dir: 'down', label: 'Move crop down', icon: 'arrow-down' },
+  { dir: 'right', label: 'Move crop right', icon: 'arrow-right' },
 ];
 
 const pct = (n: number) => `${n * 100}%` as DimensionValue;

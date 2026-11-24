@@ -1,17 +1,5 @@
 import type { IdNumberRule, VerificationDocType } from '@tatva/contracts';
-import {
-  Ban,
-  CircleAlert,
-  CircleCheck,
-  CircleDashed,
-  CircleX,
-  Clock,
-  LoaderCircle,
-  ShieldAlert,
-  ShieldCheck,
-  Upload,
-  type LucideIcon,
-} from 'lucide-react-native';
+import type { IconName } from '@tatva/icons/native';
 import type { Tone } from '@/theme';
 
 /**
@@ -147,7 +135,7 @@ export const VERIFICATION_COPY = {
 
 export interface PillSpec {
   tone: Tone;
-  icon: LucideIcon;
+  icon: IconName;
   label: string;
 }
 
@@ -156,15 +144,15 @@ export interface PillSpec {
  * decisions after it. "Uploading" carries its percent.
  */
 export const SLOT_PILL = {
-  not_added: { tone: 'neutral', icon: CircleDashed, label: 'Not added' },
-  uploading: { tone: 'info', icon: Upload, label: 'Uploading' },
-  checking: { tone: 'info', icon: LoaderCircle, label: 'Checking file' },
-  ready: { tone: 'success', icon: CircleCheck, label: 'Ready' },
-  system_refused: { tone: 'danger', icon: ShieldAlert, label: 'Not accepted' },
-  in_review: { tone: 'info', icon: Clock, label: 'In review' },
-  accepted: { tone: 'success', icon: CircleCheck, label: 'Accepted' },
-  needs_new_copy: { tone: 'warning', icon: CircleAlert, label: 'Needs a new copy' },
-  not_accepted: { tone: 'danger', icon: CircleX, label: 'Not accepted' },
+  not_added: { tone: 'neutral', icon: 'status-not-started', label: 'Not added' },
+  uploading: { tone: 'info', icon: 'upload', label: 'Uploading' },
+  checking: { tone: 'info', icon: 'loading', label: 'Checking file' },
+  ready: { tone: 'success', icon: 'status-success', label: 'Ready' },
+  system_refused: { tone: 'danger', icon: 'status-scan-blocked', label: 'Not accepted' },
+  in_review: { tone: 'info', icon: 'status-pending', label: 'In review' },
+  accepted: { tone: 'success', icon: 'status-success', label: 'Accepted' },
+  needs_new_copy: { tone: 'warning', icon: 'status-attention', label: 'Needs a new copy' },
+  not_accepted: { tone: 'danger', icon: 'status-danger', label: 'Not accepted' },
 } as const satisfies Record<string, PillSpec>;
 export type SlotPillKey = keyof typeof SLOT_PILL;
 
@@ -177,11 +165,11 @@ export function slotPill(key: SlotPillKey, percent?: number): PillSpec {
 
 /** The owner state labels (06 §3.6, D-P7-21) for the chip, banner and P-11. */
 export const OWNER_STATE = {
-  not_started: { tone: 'neutral', icon: CircleDashed, label: 'Not started' },
-  pending: { tone: 'info', icon: Clock, label: 'In review' },
-  needs_more: { tone: 'warning', icon: CircleAlert, label: 'Needs more from you' },
-  verified: { tone: 'success', icon: ShieldCheck, label: 'Verified' },
-  rejected: { tone: 'danger', icon: CircleX, label: 'Not approved' },
-  suspended: { tone: 'danger', icon: Ban, label: 'Suspended' },
+  not_started: { tone: 'neutral', icon: 'status-not-started', label: 'Not started' },
+  pending: { tone: 'info', icon: 'status-pending', label: 'In review' },
+  needs_more: { tone: 'warning', icon: 'status-attention', label: 'Needs more from you' },
+  verified: { tone: 'success', icon: 'verified', label: 'Verified' },
+  rejected: { tone: 'danger', icon: 'status-danger', label: 'Not approved' },
+  suspended: { tone: 'danger', icon: 'status-blocked', label: 'Suspended' },
 } as const satisfies Record<string, PillSpec>;
 export type OwnerState = keyof typeof OWNER_STATE;

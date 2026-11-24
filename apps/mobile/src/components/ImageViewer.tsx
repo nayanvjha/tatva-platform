@@ -1,12 +1,4 @@
-import {
-  Bookmark,
-  BookmarkCheck,
-  ChevronLeft,
-  ChevronRight,
-  Flag,
-  X,
-  type LucideIcon,
-} from 'lucide-react-native';
+import { Icon, type IconName } from '@tatva/icons/native';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import {
   AccessibilityInfo,
@@ -53,11 +45,11 @@ export const SAVED_PHOTO = 'Saved. Change board';
 const MAX_ZOOM = 3;
 
 function RoundButton({
-  icon: Icon,
+  icon,
   label,
   onPress,
 }: {
-  icon: LucideIcon;
+  icon: IconName;
   label: string;
   onPress: () => void;
 }) {
@@ -68,12 +60,7 @@ function RoundButton({
       onPress={onPress}
       style={({ pressed }) => [styles.round, pressed && styles.roundPressed]}
     >
-      <Icon
-        size={size.iconMd}
-        strokeWidth={size.iconStroke}
-        absoluteStrokeWidth
-        color={color.textPrimary}
-      />
+      <Icon name={icon} size={size.iconMd} color={color.textPrimary} />
     </Pressable>
   );
 }
@@ -188,7 +175,7 @@ export function ImageViewer({
         accessibilityViewIsModal
       >
         <View style={styles.top}>
-          <RoundButton icon={X} label="Close" onPress={onClose} />
+          <RoundButton icon="close" label="Close" onPress={onClose} />
           {count > 1 ? (
             <Text
               variant="caption"
@@ -202,13 +189,13 @@ export function ImageViewer({
           <View style={styles.spacer} />
           {onSave ? (
             <RoundButton
-              icon={isSaved?.(current) ? BookmarkCheck : Bookmark}
+              icon={isSaved?.(current) ? 'saved' : 'save'}
               label={isSaved?.(current) ? SAVED_PHOTO : SAVE_PHOTO}
               onPress={() => onSave(current)}
             />
           ) : null}
           {onReport ? (
-            <RoundButton icon={Flag} label={REPORT_PHOTO} onPress={() => onReport(current)} />
+            <RoundButton icon="report" label={REPORT_PHOTO} onPress={() => onReport(current)} />
           ) : null}
         </View>
         <View style={styles.stage}>
@@ -284,7 +271,7 @@ export function ImageViewer({
           {count > 1 && current > 0 ? (
             <View style={[styles.nav, styles.prev]}>
               <RoundButton
-                icon={ChevronLeft}
+                icon="chevron-left"
                 label="Previous photo"
                 onPress={() => go(current - 1)}
               />
@@ -292,7 +279,11 @@ export function ImageViewer({
           ) : null}
           {count > 1 && current < count - 1 ? (
             <View style={[styles.nav, styles.next]}>
-              <RoundButton icon={ChevronRight} label="Next photo" onPress={() => go(current + 1)} />
+              <RoundButton
+                icon="chevron-right"
+                label="Next photo"
+                onPress={() => go(current + 1)}
+              />
             </View>
           ) : null}
         </View>

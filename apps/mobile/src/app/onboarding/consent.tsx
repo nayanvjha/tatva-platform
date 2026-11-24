@@ -1,7 +1,7 @@
+import { Icon } from '@tatva/icons/native';
 import { ConsentResult, LegalNoticeList, type LegalNotice } from '@tatva/contracts';
 import { IdempotencyKeys } from '@tatva/core';
 import { router } from 'expo-router';
-import { ChevronDown, ChevronUp } from 'lucide-react-native';
 import { useCallback, useEffect, useState } from 'react';
 import { BackHandler, Linking, Pressable, StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
@@ -88,7 +88,7 @@ function NoticeRow({
   onToggle: () => void;
   text: string | null;
 }) {
-  const Chevron = open ? ChevronUp : ChevronDown;
+  const Chevron = open ? 'chevron-up' : 'chevron-down';
   return (
     <View>
       <Pressable
@@ -101,12 +101,7 @@ function NoticeRow({
         <Text variant="body" style={styles.rowTitle}>
           {title}
         </Text>
-        <Chevron
-          size={size.iconMd}
-          strokeWidth={size.iconStroke}
-          absoluteStrokeWidth
-          color={color.textTertiary}
-        />
+        <Icon name={Chevron} size={size.iconMd} color={color.textTertiary} />
       </Pressable>
       {open ? (
         text ? (

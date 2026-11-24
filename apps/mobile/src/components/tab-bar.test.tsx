@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { Compass, House, MessageCircle } from 'lucide-react-native';
+import type { IconName } from '@tatva/icons/native';
 import { FloatingTabBar, TabIcon, tabBarHeight } from './TabBar';
 
 function setup(index = 0) {
@@ -9,16 +9,16 @@ function setup(index = 0) {
     { key: 'account-1', name: 'account' },
     { key: 'messages-1', name: 'messages' },
   ];
-  const icon = (i: typeof House) =>
+  const icon = (i: IconName) =>
     function Icon({ focused }: { focused: boolean }) {
       return <TabIcon icon={i} focused={focused} />;
     };
   const descriptors = {
-    'home-1': { options: { title: 'Home', tabBarIcon: icon(House) } },
-    'index-1': { options: { title: 'Discover', tabBarIcon: icon(Compass) } },
+    'home-1': { options: { title: 'Home', tabBarIcon: icon('home') } },
+    'index-1': { options: { title: 'Discover', tabBarIcon: icon('discover') } },
     // expo-router's `href: null`
     'account-1': { options: { title: 'Account', tabBarItemStyle: { display: 'none' } } },
-    'messages-1': { options: { title: 'Messages', tabBarIcon: icon(MessageCircle) } },
+    'messages-1': { options: { title: 'Messages', tabBarIcon: icon('messages') } },
   };
   const emit = jest.fn(() => ({ defaultPrevented: false }));
   const navigate = jest.fn();

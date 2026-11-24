@@ -10,7 +10,7 @@ import {
   type ViewPresets,
   viewPresets,
 } from '@tatva/design';
-import { ArrowLeft } from 'lucide-react';
+import { Icon } from '@tatva/icons/web';
 import { Component, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { HONESTY_LABELS } from '../honesty';
 import { type LinkedCamera, View3D, type View3DPreset } from '../View3D';
@@ -221,7 +221,7 @@ export function Compare3D({
           {C['compare3d.open']}
         </h2>
         <button type="button" className={`${styles.btn} ${styles.btnGhost}`} onClick={onBack}>
-          <ArrowLeft size={16} aria-hidden="true" />
+          <Icon name="back" size={16} />
           {C['compare3d.back']}
         </button>
       </div>

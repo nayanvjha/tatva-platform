@@ -1,6 +1,6 @@
 import type { ProfessionalProfile } from '@tatva/contracts';
 import { verifiedLine } from '@tatva/core';
-import { ShieldCheck } from 'lucide-react';
+import { Icon } from '@tatva/icons/web';
 import { Avatar } from '../ui/Avatar';
 import { PROFILE } from './copy';
 import styles from './public.module.css';
@@ -9,7 +9,7 @@ import styles from './public.module.css';
 export function VerifiedPill() {
   return (
     <span className={styles.verified}>
-      <ShieldCheck size={16} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
+      <Icon name="verified" size={16} />
       {PROFILE.verified}
     </span>
   );

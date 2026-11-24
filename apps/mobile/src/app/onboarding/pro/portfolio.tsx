@@ -7,7 +7,6 @@ import {
 import { uuidV4 } from '@tatva/core';
 import * as ImagePicker from 'expo-image-picker';
 import { router, useNavigation } from 'expo-router';
-import { CameraOff, Clock, ImageOff } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Linking, StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
@@ -518,7 +517,7 @@ export default function PortfolioStep() {
       {cameraDenied ? (
         <Banner
           tone="neutral"
-          icon={CameraOff}
+          icon="camera-off"
           title={P05_COPY.cameraTitle}
           message={P05_COPY.cameraBody}
           action={
@@ -545,7 +544,7 @@ export default function PortfolioStep() {
       {libraryOff ? (
         <Banner
           tone="neutral"
-          icon={ImageOff}
+          icon="image-missing"
           title={P05_COPY.libraryTitle}
           message={P05_COPY.libraryBody}
           action={
@@ -596,7 +595,7 @@ export default function PortfolioStep() {
       {held ? (
         <Banner
           tone="warning"
-          icon={Clock}
+          icon="status-pending"
           title={P05_COPY.heldTitle}
           message={P05_COPY.heldBody}
         />

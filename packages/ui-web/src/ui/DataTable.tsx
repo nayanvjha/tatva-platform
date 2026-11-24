@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, ArrowUpDown, CircleAlert, CircleCheck, Search } from 'lucide-react';
+import { Icon } from '@tatva/icons/web';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { ButtonLink } from './Button';
@@ -32,10 +32,10 @@ export interface TableMessage {
 }
 
 const MESSAGE_ICON = {
-  cleared: CircleCheck,
-  filtered: CircleAlert,
-  search: Search,
-  error: CircleAlert,
+  cleared: 'status-success',
+  filtered: 'status-attention',
+  search: 'search',
+  error: 'status-attention',
 } as const;
 
 /** The region error every console list uses (QA-05: its "Try again" is secondary). */
@@ -107,7 +107,7 @@ export function DataTable<Row>({
 }) {
   const [first, ...rest] = columns;
   const message = state === 'error' ? error : state === 'ready' && rows.length === 0 ? empty : null;
-  const Icon = message ? MESSAGE_ICON[message.kind] : null;
+  const icon = message ? MESSAGE_ICON[message.kind] : null;
   const colClass = (c: Column<Row>) =>
     [c.align === 'end' ? styles.end : '', c.wide ? styles.wide : '', c.wrap ? styles.wrapCell : '']
       .filter(Boolean)
@@ -138,18 +138,13 @@ export function DataTable<Row>({
                     ? 'none'
                     : undefined;
                 const nextDir = active && sort.dir === 'asc' ? 'desc' : 'asc';
-                const SortIcon = active ? (sort.dir === 'asc' ? ArrowUp : ArrowDown) : ArrowUpDown;
+                const SortIcon = active ? (sort.dir === 'asc' ? 'arrow-up' : 'arrow-down') : 'sort';
                 return (
                   <th key={c.key} scope="col" aria-sort={ariaSort} className={colClass(c)}>
                     {c.sortable && sortHref ? (
                       <Link className={styles.sortLink} href={sortHref(c.key, nextDir)}>
                         {c.label}
-                        <SortIcon
-                          size={16}
-                          strokeWidth={1.5}
-                          absoluteStrokeWidth
-                          aria-hidden="true"
-                        />
+                        <Icon name={SortIcon} size={16} />
                       </Link>
                     ) : (
                       c.label
@@ -170,12 +165,12 @@ export function DataTable<Row>({
                   ))}
                 </tr>
               ))
-            ) : message && Icon ? (
+            ) : message && icon ? (
               <tr>
                 <td colSpan={columns.length} className={styles.emptyCell}>
                   <div role={message.kind === 'error' ? 'alert' : undefined}>
                     <span className={styles.emptyIcon} data-kind={message.kind} aria-hidden="true">
-                      <Icon size={24} strokeWidth={1.5} absoluteStrokeWidth />
+                      <Icon name={icon} size={24} />
                     </span>
                     <p className="t-title-3">{message.title}</p>
                     {message.line ? <p className={styles.emptyLine}>{message.line}</p> : null}

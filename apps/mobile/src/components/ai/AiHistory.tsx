@@ -1,6 +1,6 @@
 import type { AiCapability, AiRunSummary } from '@tatva/contracts';
 import { router } from 'expo-router';
-import { Eye, FileText, Trash2, Wand } from 'lucide-react-native';
+import { Icon } from '@tatva/icons/native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
@@ -119,22 +119,12 @@ function HistoryRow({
       >
         {image ? (
           <View style={styles.thumb}>
-            <Wand
-              size={size.iconMd}
-              strokeWidth={size.iconStroke}
-              absoluteStrokeWidth
-              color={color.textTertiary}
-            />
+            <Icon name="ai" size={size.iconMd} color={color.textTertiary} />
             <AITagCorner variant="icon" />
           </View>
         ) : (
           <View style={styles.docIcon}>
-            <FileText
-              size={size.iconMd}
-              strokeWidth={size.iconStroke}
-              absoluteStrokeWidth
-              color={color.textSecondary}
-            />
+            <Icon name="document" size={size.iconMd} color={color.textSecondary} />
           </View>
         )}
         <View style={styles.rowText}>
@@ -145,7 +135,7 @@ function HistoryRow({
             {date}
           </Text>
           {review ? (
-            <StatusPill tone="neutral" icon={Eye} label={HISTORY.underReview} />
+            <StatusPill tone="neutral" icon="show" label={HISTORY.underReview} />
           ) : (
             <Text variant="caption" tone="secondary">
               {kept ? HISTORY.kept : HISTORY.notKept}
@@ -155,7 +145,7 @@ function HistoryRow({
       </Pressable>
       {kept ? (
         <IconButton
-          icon={Trash2}
+          icon="delete"
           label={`${HISTORY.delete} ${what}`}
           disabled={offline || busy}
           onPress={onDelete}
@@ -365,7 +355,7 @@ export function AiHistory({ focus }: { focus?: string } = {}) {
     const pro = role === 'professional';
     body = (
       <EmptyState
-        icon={Wand}
+        icon="ai"
         title={HISTORY.emptyTitle}
         body={pro ? HISTORY.emptyProfessional : HISTORY.emptyHomeowner}
         action={

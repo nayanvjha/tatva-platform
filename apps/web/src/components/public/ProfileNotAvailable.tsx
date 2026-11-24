@@ -1,3 +1,4 @@
+import { BrandMark } from '@tatva/icons/web';
 import { buttonClass } from '../ui/button-class';
 import { ACTION, UNAVAILABLE } from './copy';
 import styles from './public.module.css';
@@ -22,14 +23,7 @@ export function ProfileNotAvailable({
   const hasStores = !!(stores.appStore || stores.googlePlay);
   return (
     <section className={styles.unavailable} aria-labelledby="unavailable-title">
-      {/* eslint-disable-next-line @next/next/no-img-element -- fixed-size brand PNG */}
-      <img
-        className={styles.symbol}
-        src="/brand/tatva-symbol-ink.png"
-        alt=""
-        width={56}
-        height={56}
-      />
+      <BrandMark kind="symbol" height={56} decorative className={styles.symbol} />
       <h1 id="unavailable-title" className="t-title-1">
         {title}
       </h1>

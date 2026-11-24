@@ -11,7 +11,7 @@ import {
 } from '@tatva/contracts';
 import { screenText } from '@tatva/core';
 import { router, type Href } from 'expo-router';
-import { Box, Ellipsis, FileText, ListPlus, Plus, Send } from 'lucide-react-native';
+import { Icon } from '@tatva/icons/native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -420,7 +420,7 @@ export function EstimateEditorScreen({ id }: { id: string }) {
         variant="back"
         title={EDITOR.title}
         onBack={back}
-        actions={[{ icon: Ellipsis, label: EDITOR.more, onPress: () => setMenu(true) }]}
+        actions={[{ icon: 'more', label: EDITOR.more, onPress: () => setMenu(true) }]}
       />
       <ScrollView
         contentContainerStyle={styles.scroll}
@@ -440,7 +440,7 @@ export function EstimateEditorScreen({ id }: { id: string }) {
           }
         />
         {draft.lines.length === 0 ? (
-          <EmptyState icon={ListPlus} title={EDITOR.emptyTitle} body={EDITOR.emptyBody(first)} />
+          <EmptyState icon="add-to-list" title={EDITOR.emptyTitle} body={EDITOR.emptyBody(first)} />
         ) : (
           <RoomGroups
             lines={draft.lines}
@@ -455,7 +455,7 @@ export function EstimateEditorScreen({ id }: { id: string }) {
           style={({ pressed }) => [styles.addLine, pressed && styles.pressed]}
           testID="add-line"
         >
-          <Plus size={size.iconMd} strokeWidth={size.iconStroke} color={color.textLink} />
+          <Icon name="add" size={size.iconMd} color={color.textLink} />
           <Text variant="label" style={styles.link}>
             {EDITOR.addLine}
           </Text>
@@ -466,7 +466,7 @@ export function EstimateEditorScreen({ id }: { id: string }) {
               label={EDITOR.fillDesign}
               variant="secondary"
               size="md"
-              icon={Box}
+              icon="view-3d"
               disabled={!p.design || offline || busy}
               onPress={() => setSheet({ kind: 'design' })}
               testID="fill-design"
@@ -478,7 +478,7 @@ export function EstimateEditorScreen({ id }: { id: string }) {
                 label={EDITOR.fillQuotation}
                 variant="secondary"
                 size="md"
-                icon={FileText}
+                icon="document"
                 disabled={offline || busy}
                 onPress={() => {
                   setPick(quotes[0]!.id);
@@ -547,7 +547,7 @@ export function EstimateEditorScreen({ id }: { id: string }) {
         ) : null}
         <Button
           label={change ? EDITOR.sendChanges : EDITOR.send}
-          icon={Send}
+          icon="send"
           disabled={draft.lines.length === 0 || offline || busy || !!termsError}
           onPress={trySend}
           testID="send"
@@ -651,7 +651,7 @@ export function EstimateEditorScreen({ id }: { id: string }) {
           <View style={styles.sheetBody}>
             <Button
               label={change ? EDITOR.sendChanges : EDITOR.send}
-              icon={Send}
+              icon="send"
               loading={busy}
               loadingLabel={EDITOR.sending}
               onPress={() => void send()}

@@ -10,7 +10,6 @@ import {
   type CropInsets,
   type Placement,
 } from '@tatva/core';
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Ellipsis } from 'lucide-react-native';
 import { useState } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
 import { space } from '@/theme';
@@ -73,11 +72,7 @@ export function ListView({
             supporting={`${EDITOR.layer} ${layer}${f.isAi ? ' · Made with AI' : ''}`}
             onPress={() => onRow(p)}
             trailing={
-              <IconButton
-                icon={Ellipsis}
-                label={EDITOR.actionsFor(name)}
-                onPress={() => onRow(p)}
-              />
+              <IconButton icon="more" label={EDITOR.actionsFor(name)} onPress={() => onRow(p)} />
             }
           />
         );
@@ -289,27 +284,27 @@ function MoveSheet({
       {head}
       <View style={styles.pad}>
         <IconButton
-          icon={ArrowUp}
+          icon="arrow-up"
           variant="outline"
           label={EDITOR.moveUp}
           onPress={() => onMove(0, -step)}
         />
         <View style={styles.padRow}>
           <IconButton
-            icon={ArrowLeft}
+            icon="arrow-left"
             variant="outline"
             label={EDITOR.moveLeft}
             onPress={() => onMove(-step, 0)}
           />
           <IconButton
-            icon={ArrowRight}
+            icon="arrow-right"
             variant="outline"
             label={EDITOR.moveRight}
             onPress={() => onMove(step, 0)}
           />
         </View>
         <IconButton
-          icon={ArrowDown}
+          icon="arrow-down"
           variant="outline"
           label={EDITOR.moveDown}
           onPress={() => onMove(0, step)}

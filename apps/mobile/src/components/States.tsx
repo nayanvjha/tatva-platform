@@ -1,16 +1,4 @@
-import {
-  CircleAlert,
-  CircleCheck,
-  CircleDashed,
-  CircleX,
-  ExternalLink,
-  Info,
-  RefreshCw,
-  Wifi,
-  WifiOff,
-  X,
-  type LucideIcon,
-} from 'lucide-react-native';
+import { Icon, type IconName } from '@tatva/icons/native';
 import { useEffect, useState, type ReactNode } from 'react';
 import { StyleSheet, View, type DimensionValue } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -25,12 +13,12 @@ import { Text } from './Text';
 const elevationLift = elevation.lift;
 
 /** Banner icons per tone (kit K.banner). */
-const TONE_ICON: Record<Tone, LucideIcon> = {
-  success: CircleCheck,
-  warning: CircleAlert,
-  danger: CircleX,
-  info: Info,
-  neutral: CircleDashed,
+const TONE_ICON: Record<Tone, IconName> = {
+  success: 'status-success',
+  warning: 'status-attention',
+  danger: 'status-danger',
+  info: 'status-info',
+  neutral: 'status-not-started',
 };
 
 /**
@@ -53,13 +41,13 @@ export function Banner({
   title: string;
   message?: string;
   action?: ReactNode;
-  icon?: LucideIcon;
+  icon?: IconName;
   global?: boolean;
   urgent?: boolean;
   onDismiss?: () => void;
 }) {
   const c = toneColor[tone];
-  const Icon = icon ?? TONE_ICON[tone];
+  const glyph = icon ?? TONE_ICON[tone];
   return (
     <View
       accessibilityRole={urgent ? 'alert' : 'summary'}
@@ -68,9 +56,8 @@ export function Banner({
     >
       <View style={styles.bannerIcon}>
         <Icon
+          name={glyph}
           size={size.iconMd}
-          strokeWidth={size.iconStroke}
-          absoluteStrokeWidth
           color={tone === 'neutral' ? color.textSecondary : c.text}
         />
       </View>
@@ -85,7 +72,7 @@ export function Banner({
       </View>
       {onDismiss ? (
         <View style={styles.dismiss}>
-          <IconButton icon={X} label="Dismiss" iconSize={size.iconMd} onPress={onDismiss} />
+          <IconButton icon="close" label="Dismiss" iconSize={size.iconMd} onPress={onDismiss} />
         </View>
       ) : null}
     </View>
@@ -220,12 +207,7 @@ export function ErrorState({
   return (
     <View accessibilityRole="alert" style={[styles.error, variant === 'page' && styles.errorPage]}>
       <View style={styles.errorIcon}>
-        <CircleAlert
-          size={size.iconLg}
-          strokeWidth={size.iconStroke}
-          absoluteStrokeWidth
-          color={color.dangerText}
-        />
+        <Icon name="status-attention" size={size.iconLg} color={color.dangerText} />
       </View>
       <Text variant="title2" accessibilityRole="header">
         {title}
@@ -322,14 +304,14 @@ export function OfflineBanner() {
         <Banner
           global
           tone="neutral"
-          icon={WifiOff}
+          icon="offline"
           title="You are offline"
           message="You can read what is already loaded. Changes are not saved until you reconnect."
         />
       ) : connection === 'reconnecting' ? (
-        <Banner global tone="neutral" icon={RefreshCw} title="Reconnecting" />
+        <Banner global tone="neutral" icon="refresh" title="Reconnecting" />
       ) : (
-        <Banner global tone="neutral" icon={Wifi} title="Back online" />
+        <Banner global tone="neutral" icon="online" title="Back online" />
       )}
     </View>
   );
@@ -382,7 +364,7 @@ export function ForceUpdateScreen({ onUpdate }: { onUpdate?: () => void }) {
           <Button
             label="Update Tatva"
             accessibilityLabel="Update Tatva, opens the store"
-            trailingIcon={ExternalLink}
+            trailingIcon="external-link"
             onPress={onUpdate}
           />
         ) : undefined

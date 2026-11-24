@@ -1,7 +1,6 @@
 import { uuidV4 } from '@tatva/core';
 import type { SupplierEnquiryList, SupplierEnquiryThread } from '@tatva/contracts';
 import { router } from 'expo-router';
-import { MessageSquareText } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { ApiError } from '@/lib/api';
@@ -40,7 +39,7 @@ export function EnquiryListScreen() {
       ) : null}
       {!data && !error ? <Skeleton preset="row" /> : null}
       {data && data.data.length === 0 ? (
-        <EmptyState icon={MessageSquareText} title={A.mineEmpty} body={A.mineEmptyLine} />
+        <EmptyState icon="comment" title={A.mineEmpty} body={A.mineEmptyLine} />
       ) : null}
       {data?.data.map((e) => (
         <ListRow

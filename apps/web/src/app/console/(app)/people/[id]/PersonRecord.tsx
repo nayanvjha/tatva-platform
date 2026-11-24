@@ -1,7 +1,7 @@
 'use client';
 
 import { AdminPersonRecord, AdminRevealResult } from '@tatva/contracts';
-import { Ban, CircleDashed, Clock, Copy } from 'lucide-react';
+import { Icon } from '@tatva/icons/web';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
@@ -240,9 +240,11 @@ export function PersonRecord({
           {crumbs}
           <h1 className="t-title-1">{name}</h1>
           <div className={styles.inline}>
-            {suspended ? <StatusPill tone="danger" icon={Ban} label="Suspended" /> : null}
+            {suspended ? (
+              <StatusPill tone="danger" icon="status-blocked" label="Suspended" />
+            ) : null}
             {deleting ? (
-              <StatusPill tone="warning" icon={Clock} label="Deletion scheduled" />
+              <StatusPill tone="warning" icon="status-pending" label="Deletion scheduled" />
             ) : null}
             <span className={styles.small}>
               {deleted ? '' : `${rolesText(a.roles) || 'No role'} · `}account ID {shortId(a.id)}
@@ -255,7 +257,7 @@ export function PersonRecord({
                 void navigator.clipboard?.writeText(a.id).then(() => toast('Account ID copied.'));
               }}
             >
-              <Copy size={16} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
+              <Icon name="duplicate" size={16} />
             </button>
             <span className={styles.small}>joined {longDate(a.created_at)}</span>
             {!deleted && a.phone_masked ? (
@@ -323,7 +325,7 @@ export function PersonRecord({
         {deleted ? (
           <Banner
             tone="neutral"
-            icon={CircleDashed}
+            icon="status-not-started"
             title={RECORD_COPY.deleted(a.deleted_at ? longDate(a.deleted_at) : 'an earlier date')}
           />
         ) : null}

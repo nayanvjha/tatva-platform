@@ -1,5 +1,4 @@
 import { render } from '@testing-library/react-native';
-import { LogIn, UserRound } from 'lucide-react-native';
 import type { ReactElement, ReactNode } from 'react';
 import TabsLayout from '@/app/(tabs)/_layout';
 
@@ -93,8 +92,8 @@ describe('bottom bars per role (70.4)', () => {
     const guest = visible().find((s) => s.name === 'account')!;
     mock.state = member('homeowner');
     const homeowner = visible().find((s) => s.name === 'account')!;
-    expect(propsOf(guest).icon).toBe(LogIn);
-    expect(propsOf(homeowner).icon).toBe(UserRound);
+    expect(propsOf(guest).icon).toBe('sign-in');
+    expect(propsOf(homeowner).icon).toBe('account');
   });
 
   it('homeowner: Home, Discover, Messages, Account; Canvas joins after Discover', () => {

@@ -1,7 +1,7 @@
 'use client';
 
 import { DialogFrame } from '@tatva/ui-web/kit/DialogFrame';
-import { X } from 'lucide-react';
+import { Icon } from '@tatva/icons/web';
 import type { ReactNode } from 'react';
 import styles from './studio.module.css';
 
@@ -31,7 +31,7 @@ export function Modal({
       open={open}
       title={title}
       onClose={onClose}
-      closeIcon={<X size={16} aria-hidden="true" />}
+      closeIcon={<Icon name="close" size={16} />}
       classNames={{
         dialog: `${styles.dialog} ${wide ? styles.dialogWide : ''} ${sheet ? styles.dialogSheet : ''}`,
         body: styles.dialogBody,

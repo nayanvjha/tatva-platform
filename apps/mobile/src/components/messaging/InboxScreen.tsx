@@ -1,6 +1,5 @@
 import type { ConversationSummary } from '@tatva/contracts';
 import { router, useLocalSearchParams } from 'expo-router';
-import { CircleCheck, MessageCircle, WifiOff } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useAuth } from '@/lib/auth';
@@ -107,7 +106,7 @@ export function InboxScreen({ onHold = false }: { onHold?: boolean }) {
     body =
       offline || inbox.offline ? (
         <EmptyState
-          icon={WifiOff}
+          icon="offline"
           title={INBOX.offlineTitle}
           body={INBOX.offlineBody}
           action={<RetryButton label={INBOX.tryAgain} onPress={inbox.refresh} />}
@@ -190,7 +189,7 @@ function Empty({
   if (!pro) {
     return (
       <EmptyState
-        icon={MessageCircle}
+        icon="messages"
         title={INBOX.emptyHomeTitle}
         body={INBOX.emptyHomeBody}
         action={<Button label={INBOX.discover} onPress={() => router.navigate('/')} />}
@@ -221,7 +220,7 @@ function ProEmpty() {
   const verified = pro?.verification_status === 'verified';
   return verified ? (
     <EmptyState
-      icon={MessageCircle}
+      icon="messages"
       title={INBOX.emptyProTitle}
       body={INBOX.emptyProVerified}
       action={
@@ -230,7 +229,7 @@ function ProEmpty() {
     />
   ) : (
     <EmptyState
-      icon={CircleCheck}
+      icon="status-success"
       title={INBOX.emptyProTitle}
       body={INBOX.emptyProUnverified}
       action={

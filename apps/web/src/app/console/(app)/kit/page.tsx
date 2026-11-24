@@ -1,4 +1,4 @@
-import { CircleAlert, Clock, ShieldCheck } from 'lucide-react';
+import { Icon } from '@tatva/icons/web';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { FilterTabs } from '@/components/admin/FilterTabs';
@@ -14,6 +14,7 @@ import { ToastView } from '@/components/ui/Toast';
 import { DialogDemo } from './DialogDemo';
 import { KitDemos } from './KitDemos';
 import { OperationsKit } from './OperationsKit';
+import { IconGallery } from './IconGallery';
 import { PrimitivesKit } from './PrimitivesKit';
 import { PublicKit } from './PublicKit';
 import { VerificationKit } from './VerificationKit';
@@ -72,9 +73,9 @@ export default function KitPage() {
       label: 'Status',
       render: (r: SampleCase) =>
         r.status === 'pending' ? (
-          <StatusPill tone="info" icon={Clock} label="Pending" />
+          <StatusPill tone="info" icon="status-pending" label="Pending" />
         ) : (
-          <StatusPill tone="warning" icon={CircleAlert} label="Needs more" />
+          <StatusPill tone="warning" icon="status-attention" label="Needs more" />
         ),
     },
   ];
@@ -104,6 +105,7 @@ export default function KitPage() {
         />
         <KitDemos />
         <PrimitivesKit />
+        <IconGallery />
         <section className={styles.row} aria-label="Avatars">
           <Avatar name="Priya Nair" size={24} />
           <Avatar name="Priya Nair" size={32} />
@@ -128,12 +130,7 @@ export default function KitPage() {
         <section className={styles.row}>
           <Button>Verify professional</Button>
           <Button variant="secondary">Ask for more</Button>
-          <Button
-            variant="tertiary"
-            icon={
-              <ShieldCheck size={20} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
-            }
-          >
+          <Button variant="tertiary" icon={<Icon name="verified" size={20} />}>
             See documents
           </Button>
           <Button disabled>Verify professional</Button>

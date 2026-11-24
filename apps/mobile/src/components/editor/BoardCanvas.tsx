@@ -8,7 +8,7 @@ import {
   type LabelPlacement,
   type Placement,
 } from '@tatva/core';
-import { ImageOff } from 'lucide-react-native';
+import { Icon } from '@tatva/icons/native';
 import type { ReactNode } from 'react';
 import {
   Image,
@@ -281,7 +281,7 @@ function Face({
         testID={info.gone ? 'face-gone' : 'face-failed'}
         style={[styles.placeholder, { width: w, height: h }]}
       >
-        <ImageOff size={size.iconMd} strokeWidth={size.iconStroke} color={color.textTertiary} />
+        <Icon name="image-missing" size={size.iconMd} color={color.textTertiary} />
         {w > AI_TAG_FULL_MIN ? (
           <Text variant="caption" tone="tertiary" numberOfLines={2} style={styles.centre}>
             {info.gone ? EDITOR.noLongerAvailable : EDITOR.imageDidNotLoad}

@@ -7,7 +7,7 @@ import {
   RemovalTargetKind,
   type CreateRemovalRequest,
 } from '@tatva/contracts';
-import { Plus } from 'lucide-react';
+import { Icon } from '@tatva/icons/web';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { ReasonDialog } from '@/components/admin/ReasonDialog';
@@ -48,7 +48,7 @@ export function LogRemoval({ canAdd }: { canAdd: boolean }) {
   const [shown, setShown] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const icon = <Plus size={16} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />;
+  const icon = <Icon name="add" size={16} />;
 
   if (!canAdd) {
     return (

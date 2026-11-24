@@ -7,7 +7,7 @@ import {
   type RoomType,
 } from '@tatva/contracts';
 import { ROOM_LABEL } from '@tatva/core';
-import { Plus } from 'lucide-react';
+import { Icon } from '@tatva/icons/web';
 import { useRouter } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
 import { ReasonDialog } from '@/components/admin/ReasonDialog';
@@ -468,7 +468,7 @@ export function AddCategory({ canAdd }: { canAdd: boolean }) {
   const [error, setError] = useState<string | null>(null);
   const [slugError, setSlugError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const icon = <Plus size={16} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />;
+  const icon = <Icon name="add" size={16} />;
 
   if (!canAdd) {
     return (

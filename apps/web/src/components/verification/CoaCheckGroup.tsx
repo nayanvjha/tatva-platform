@@ -1,7 +1,7 @@
 'use client';
 
 import type { CoaCheck, CoaCheckResult } from '@tatva/contracts';
-import { ExternalLink } from 'lucide-react';
+import { Icon } from '@tatva/icons/web';
 import { useState } from 'react';
 import { longDate } from '@/lib/admin-list';
 import { Button } from '../ui/Button';
@@ -76,7 +76,7 @@ export function CoaCheckGroup({
         aria-label="Open COA register, opens in a new tab"
       >
         Open COA register
-        <ExternalLink size={16} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
+        <Icon name="external-link" size={16} />
       </a>
       {saved ? (
         <span className={styles.small}>{coaSavedLine(saved.result, saved.checked_on)}</span>

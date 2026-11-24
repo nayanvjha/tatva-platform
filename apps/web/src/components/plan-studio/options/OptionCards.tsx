@@ -2,7 +2,7 @@
 
 import type { HomeRequirements, PlanDisplayUnits } from '@tatva/contracts';
 import { optionFacts, optionStrengths } from '@tatva/design';
-import { ChevronLeft, ChevronRight, Columns3 } from 'lucide-react';
+import { Icon } from '@tatva/icons/web';
 import { useEffect, useRef, useState } from 'react';
 import { HONESTY_LABELS } from '../honesty';
 import { Modal } from '../Modal';
@@ -134,7 +134,7 @@ export function OptionCards({
               onCompare?.(true);
             }}
           >
-            <Columns3 size={16} aria-hidden="true" />
+            <Icon name="view-columns" size={16} />
             {C['options.compare']}
           </button>
         ) : null}
@@ -187,7 +187,7 @@ export function OptionCards({
             onClick={() => go(at - 1)}
             disabled={at <= 0}
           >
-            <ChevronLeft size={16} aria-hidden="true" />
+            <Icon name="chevron-left" size={16} />
             {C['options.prev']}
           </button>
           <span className={styles.dots} aria-live="polite">
@@ -209,7 +209,7 @@ export function OptionCards({
             disabled={at >= slides.length - 1}
           >
             {C['options.next']}
-            <ChevronRight size={16} aria-hidden="true" />
+            <Icon name="chevron-right" size={16} />
           </button>
         </div>
       ) : null}

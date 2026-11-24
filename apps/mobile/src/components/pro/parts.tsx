@@ -1,4 +1,4 @@
-import { Check, CircleDashed, X, type LucideIcon } from 'lucide-react-native';
+import { Icon, type IconName } from '@tatva/icons/native';
 import { useEffect, useState, type ReactNode } from 'react';
 import {
   Pressable,
@@ -19,14 +19,14 @@ import { Text } from '../Text';
  */
 export function CategoryTile({
   label,
-  icon: Icon,
+  icon,
   selected,
   multi = false,
   disabled = false,
   onPress,
 }: {
   label: string;
-  icon?: LucideIcon;
+  icon?: IconName;
   selected: boolean;
   multi?: boolean;
   disabled?: boolean;
@@ -41,20 +41,13 @@ export function CategoryTile({
       onPress={onPress}
       style={({ pressed }) => [styles.tile, selected && styles.tileOn, pressed && styles.pressed]}
     >
-      {Icon ? (
-        <Icon
-          size={size.iconMd}
-          strokeWidth={size.iconStroke}
-          absoluteStrokeWidth
-          color={color.textSecondary}
-        />
-      ) : null}
+      {icon ? <Icon name={icon} size={size.iconMd} color={color.textSecondary} /> : null}
       <Text variant="body" style={[styles.flex, selected && styles.medium]}>
         {label}
       </Text>
       {selected ? (
         <View style={styles.tick}>
-          <Check size={size.iconSm} strokeWidth={2} color={color.actionPrimary} />
+          <Icon name="check" size={size.iconSm} color={color.actionPrimary} />
         </View>
       ) : null}
     </Pressable>
@@ -119,7 +112,7 @@ export function ServiceChip({
       onPress={onPress}
       style={({ pressed }) => [styles.chip, selected && styles.chipOn, pressed && styles.pressed]}
     >
-      {selected ? <Check size={size.iconSm} strokeWidth={2} color={color.actionPrimary} /> : null}
+      {selected ? <Icon name="check" size={size.iconSm} color={color.actionPrimary} /> : null}
       <Text variant="label" numberOfLines={2} style={styles.chipText}>
         {label}
       </Text>
@@ -152,7 +145,7 @@ export function SelectedChip({
       <Text variant="label" numberOfLines={2} style={styles.chipText}>
         {label}
       </Text>
-      <X size={size.iconSm} strokeWidth={size.iconStroke} color={color.textSecondary} />
+      <Icon name="close" size={size.iconSm} color={color.textSecondary} />
     </Pressable>
   );
 }
@@ -185,7 +178,7 @@ export function CheckRow({
         {label}
       </Text>
       <View style={[styles.box, checked && styles.boxOn]}>
-        {checked ? <Check size={size.iconSm} strokeWidth={2} color={color.textOnAction} /> : null}
+        {checked ? <Icon name="check" size={size.iconSm} color={color.textOnAction} /> : null}
       </View>
     </Pressable>
   );
@@ -197,13 +190,13 @@ export function LinkAction({
   onPress,
   disabled = false,
   accessibilityLabel,
-  icon: Icon,
+  icon,
 }: {
   label: string;
   onPress: () => void;
   disabled?: boolean;
   accessibilityLabel?: string;
-  icon?: LucideIcon;
+  icon?: IconName;
 }) {
   return (
     <Pressable
@@ -217,10 +210,10 @@ export function LinkAction({
       <Text variant="label" style={{ color: disabled ? color.textDisabled : color.textLink }}>
         {label}
       </Text>
-      {Icon ? (
+      {icon ? (
         <Icon
+          name={icon}
           size={size.iconSm}
-          strokeWidth={size.iconStroke}
           color={disabled ? color.textDisabled : color.textLink}
         />
       ) : null}
@@ -230,11 +223,11 @@ export function LinkAction({
 
 /** A message line with an icon in a status tone (pro-onboarding x-msg). */
 export function ToneLine({
-  icon: Icon,
+  icon,
   text,
   tone = 'warning',
 }: {
-  icon: LucideIcon;
+  icon: IconName;
   text: string;
   tone?: 'warning' | 'danger' | 'neutral';
 }) {
@@ -247,7 +240,7 @@ export function ToneLine({
   return (
     <View style={styles.toneLine} accessibilityLiveRegion="polite" accessibilityRole="text">
       <View style={styles.toneIcon}>
-        <Icon size={size.iconSm} strokeWidth={size.iconStroke} color={ink} />
+        <Icon name={icon} size={size.iconSm} color={ink} />
       </View>
       <Text variant="caption" style={[styles.flex, { color: ink }]}>
         {text}
@@ -330,7 +323,7 @@ export function FinishList({
         <ListRow
           key={i.label}
           dense
-          icon={CircleDashed}
+          icon="status-not-started"
           title={i.label}
           supporting={i.later}
           onPress={i.onPress}

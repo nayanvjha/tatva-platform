@@ -8,7 +8,7 @@ import {
   type AdminReportCase,
   type ReportDecisionAction,
 } from '@tatva/contracts';
-import { Info } from 'lucide-react';
+import { Icon } from '@tatva/icons/web';
 import { useState } from 'react';
 import { WhatHappens } from '@/components/admin/Operations';
 import { REASON_GUIDE, ReasonDialog } from '@/components/admin/ReasonDialog';
@@ -342,7 +342,7 @@ export function DecisionPanel({
         </SelectField>
         {info ? (
           <p className={styles.notice}>
-            <Info size={16} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
+            <Icon name="status-info" size={16} />
             <span>{info}</span>
           </p>
         ) : null}

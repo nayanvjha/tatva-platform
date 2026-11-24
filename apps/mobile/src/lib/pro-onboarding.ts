@@ -1,6 +1,6 @@
 import { Me, VerificationRequirements, type ProfessionalSelf } from '@tatva/contracts';
 import * as SecureStore from 'expo-secure-store';
-import { FileText, IdCard, Image as ImageIcon, Users, type LucideIcon } from 'lucide-react-native';
+import type { IconName } from '@tatva/icons/native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, ApiError, NetworkError } from './api';
 import { useAuth } from './auth';
@@ -22,7 +22,7 @@ export const OFFLINE_SAVE = 'Connect to the internet to save.';
 
 /** One requirement row on P-01: an icon and the words. */
 export interface RequirementRow {
-  icon: LucideIcon;
+  icon: IconName;
   label: string;
 }
 
@@ -43,16 +43,16 @@ export function requirementRows(req: VerificationRequirements): RequirementRow[]
   const rows: RequirementRow[] = [];
   for (const doc of req.documents) {
     if (doc.doc_type === 'government_photo_id') {
-      rows.push({ icon: IdCard, label: 'A government photo ID' });
+      rows.push({ icon: 'id-document', label: 'A government photo ID' });
     } else if (doc.doc_type === 'business_proof') {
       const names = (doc.one_of ?? []).map((k) => PROOF_NAME[k]).filter(Boolean) as string[];
       rows.push({
-        icon: FileText,
+        icon: 'document',
         label: names.length ? `Business proof: ${listOf(names)}` : 'Business proof',
       });
     } else if (doc.doc_type === 'coa_registration') {
       rows.push({
-        icon: FileText,
+        icon: 'document',
         label: 'Council of Architecture registration number, for architects only',
       });
     }
@@ -61,7 +61,7 @@ export function requirementRows(req: VerificationRequirements): RequirementRow[]
   if (refs > 0) {
     const word = NUMBER_WORD[refs] ?? String(refs);
     rows.push({
-      icon: Users,
+      icon: 'people',
       label:
         refs === 1
           ? `${word} reference who has worked with you`
@@ -70,7 +70,7 @@ export function requirementRows(req: VerificationRequirements): RequirementRow[]
   }
   if (req.min_portfolio_images > 0) {
     rows.push({
-      icon: ImageIcon,
+      icon: 'image',
       label: `At least ${req.min_portfolio_images} photos of your work`,
     });
   }

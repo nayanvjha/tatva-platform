@@ -1,18 +1,16 @@
 import { router } from 'expo-router';
-import { ChevronLeft, X, type LucideIcon } from 'lucide-react-native';
+import { BrandMark, type IconName } from '@tatva/icons/native';
 import type { ReactNode } from 'react';
-import { ActivityIndicator, Image, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { color, size, space } from '@/theme';
 import { IconButton } from './IconButton';
 import { Text } from './Text';
-import wordmark from '../../assets/wordmark-ink.png';
 
-const WORDMARK_RATIO = 687 / 180;
 const WORDMARK_HEIGHT = space[16] + space[2];
 
 /** A trailing icon action. Put any count in the label too: "Notifications, 3 unread". */
 export interface AppBarAction {
-  icon: LucideIcon;
+  icon: IconName;
   label: string;
   onPress: () => void;
   badge?: number;
@@ -91,12 +89,10 @@ export function AppBar({
 }: AppBarProps) {
   const icons = actions.slice(0, 2);
   const mark = (
-    <Image
-      source={wordmark}
-      accessibilityLabel="Tatva"
-      accessibilityRole="image"
+    <BrandMark
+      kind="wordmark"
+      height={WORDMARK_HEIGHT}
       style={[styles.wordmark, avatar ? styles.wordmarkAfter : null]}
-      resizeMode="contain"
     />
   );
   const leading =
@@ -110,9 +106,9 @@ export function AppBar({
         mark
       )
     ) : variant === 'modal' ? (
-      <IconButton icon={X} label="Close" onPress={onClose} />
+      <IconButton icon="close" label="Close" onPress={onClose} />
     ) : back ? (
-      <IconButton icon={ChevronLeft} label="Back" onPress={onBack} />
+      <IconButton icon="back" label="Back" onPress={onBack} />
     ) : null;
   return (
     <View style={[styles.bar, scrolled && styles.scrolled]}>
@@ -173,11 +169,7 @@ const styles = StyleSheet.create({
     backgroundColor: color.bgPage,
   },
   scrolled: { borderBottomWidth: size.hairline, borderBottomColor: color.borderSubtle },
-  wordmark: {
-    height: WORDMARK_HEIGHT,
-    width: WORDMARK_HEIGHT * WORDMARK_RATIO,
-    marginLeft: space[12],
-  },
+  wordmark: { marginLeft: space[12] },
   wordmarkAfter: { marginLeft: space[8] },
   lead: { flexDirection: 'row', alignItems: 'center', gap: space[4] },
   title: { flex: 1, minWidth: 0, paddingLeft: space[4], justifyContent: 'center' },

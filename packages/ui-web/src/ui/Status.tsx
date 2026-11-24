@@ -1,11 +1,4 @@
-import {
-  CircleAlert,
-  CircleCheck,
-  CircleDashed,
-  CircleX,
-  Info,
-  type LucideIcon,
-} from 'lucide-react';
+import { Icon, type IconName } from '@tatva/icons/web';
 import type { ReactNode } from 'react';
 import styles from './ui.module.css';
 
@@ -19,27 +12,19 @@ const TONE: Record<Tone, string | undefined> = {
   neutral: styles.neutral,
 };
 /** Banner icons per tone (kit K.banner). */
-const TONE_ICON: Record<Tone, LucideIcon> = {
-  success: CircleCheck,
-  warning: CircleAlert,
-  danger: CircleX,
-  info: Info,
-  neutral: CircleDashed,
+const TONE_ICON: Record<Tone, IconName> = {
+  success: 'status-success',
+  warning: 'status-attention',
+  danger: 'status-danger',
+  info: 'status-info',
+  neutral: 'status-not-started',
 };
 
 /** StatusPill (06 §12.22, kit): colour, icon 16, gap 8 and a 500 label; never colour alone. */
-export function StatusPill({
-  tone,
-  icon: Icon,
-  label,
-}: {
-  tone: Tone;
-  icon: LucideIcon;
-  label: string;
-}) {
+export function StatusPill({ tone, icon, label }: { tone: Tone; icon: IconName; label: string }) {
   return (
     <span className={`${styles.pill} ${TONE[tone]}`}>
-      <Icon size={16} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
+      <Icon name={icon} size={16} />
       {label}
     </span>
   );
@@ -65,18 +50,18 @@ export function Banner({
   message?: ReactNode;
   action?: ReactNode;
   urgent?: boolean;
-  icon?: LucideIcon;
+  icon?: IconName;
   global?: boolean;
   /** False for text that changes every second (a countdown announces itself separately). */
   live?: boolean;
 }) {
-  const Icon = icon ?? TONE_ICON[tone];
+  const glyph = icon ?? TONE_ICON[tone];
   return (
     <div
       className={`${styles.banner} ${TONE[tone]} ${global ? styles.bannerGlobal : ''}`}
       role={live ? (urgent ? 'alert' : 'status') : undefined}
     >
-      <Icon size={20} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
+      <Icon name={glyph} size={20} />
       <div className={styles.bannerText}>
         <span className={styles.bannerTitle}>{title}</span>
         {message ? <span className={styles.bannerMessage}>{message}</span> : null}

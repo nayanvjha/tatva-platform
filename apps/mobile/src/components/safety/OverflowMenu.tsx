@@ -1,5 +1,4 @@
-import type { LucideIcon } from 'lucide-react-native';
-import { EllipsisVertical } from 'lucide-react-native';
+import type { IconName } from '@tatva/icons/native';
 import { View } from 'react-native';
 import { ListRow } from '../Display';
 import { IconButton } from '../IconButton';
@@ -8,7 +7,7 @@ import { MENU } from './copy';
 
 export interface MenuItem {
   label: string;
-  icon?: LucideIcon;
+  icon?: IconName;
   destructive?: boolean;
   /** Drawn but not usable, with the reason in the supporting line (B-02 "This board is full."). */
   disabled?: boolean;
@@ -63,5 +62,5 @@ export function OverflowButton({
   onPress: () => void;
   label?: string;
 }) {
-  return <IconButton icon={EllipsisVertical} label={label} onPress={onPress} />;
+  return <IconButton icon="more-vertical" label={label} onPress={onPress} />;
 }

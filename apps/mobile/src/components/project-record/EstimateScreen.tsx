@@ -1,6 +1,5 @@
 import type { Estimate, Project } from '@tatva/contracts';
 import { router, type Href } from 'expo-router';
-import { Ellipsis } from 'lucide-react-native';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -276,7 +275,7 @@ export function EstimateScreen({ id, version }: { id: string; version: number })
         title={ESTIMATE.title}
         onBack={back}
         actions={
-          canAct ? [{ icon: Ellipsis, label: HOME_SCREEN.more, onPress: () => setMenu(true) }] : []
+          canAct ? [{ icon: 'more', label: HOME_SCREEN.more, onPress: () => setMenu(true) }] : []
         }
       />
       <ScrollView contentContainerStyle={styles.scroll} testID="estimate-scroll">

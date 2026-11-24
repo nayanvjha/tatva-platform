@@ -2,7 +2,7 @@
 
 import type { PlanFinding, PlanScene, PlanValidationReport } from '@tatva/contracts';
 import { CHECKS_SCREENING_LINE, checksView, planElementNames, REVIEW_COPY } from '@tatva/design';
-import { Printer } from 'lucide-react';
+import { Icon } from '@tatva/icons/web';
 import { useMemo } from 'react';
 import { ChecksList } from '../ChecksList';
 import styles from '../studio.module.css';
@@ -72,7 +72,7 @@ export function ValidationReport({
           onClick={() => window.print()}
           data-testid="report-download"
         >
-          <Printer size={16} aria-hidden="true" /> {REVIEW_COPY.downloadReport}
+          <Icon name="print" size={16} /> {REVIEW_COPY.downloadReport}
         </button>
       </header>
       <ul className={styles.reportSummary} aria-label="Summary">

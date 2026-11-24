@@ -24,7 +24,7 @@ import type {
   WorkspaceSettings,
   WorkspaceVastu,
 } from '@tatva/contracts';
-import { ChevronDown, ChevronUp, Minus, Plus } from 'lucide-react-native';
+import { Icon } from '@tatva/icons/native';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import Svg, { Circle, Line, Path, Rect } from 'react-native-svg';
@@ -387,9 +387,9 @@ export function SettingsPanel({
               : t('ws.fine.title')}
           </WsText>
           {fineOpen ? (
-            <ChevronUp size={size.iconMd} color={c.textSecondary} strokeWidth={size.iconStroke} />
+            <Icon name="chevron-up" size={size.iconMd} color={c.textSecondary} />
           ) : (
-            <ChevronDown size={size.iconMd} color={c.textSecondary} strokeWidth={size.iconStroke} />
+            <Icon name="chevron-down" size={size.iconMd} color={c.textSecondary} />
           )}
         </Pressable>
         {fineOpen ? (
@@ -600,7 +600,7 @@ function ConceptsStepper({
         onPress={lessOff ? undefined : () => onChange(value - 1)}
         style={k.stepButton}
       >
-        <Minus size={size.iconMd} color={lessOff ? c.textDisabled : c.textPrimary} />
+        <Icon name="minus" size={size.iconMd} color={lessOff ? c.textDisabled : c.textPrimary} />
       </Pressable>
       <WsText variant="label" live>
         {text}
@@ -612,7 +612,7 @@ function ConceptsStepper({
         onPress={moreOff ? undefined : () => onChange(value + 1)}
         style={k.stepButton}
       >
-        <Plus size={size.iconMd} color={moreOff ? c.textDisabled : c.textPrimary} />
+        <Icon name="add" size={size.iconMd} color={moreOff ? c.textDisabled : c.textPrimary} />
       </Pressable>
     </View>
   );

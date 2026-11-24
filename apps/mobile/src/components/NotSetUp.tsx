@@ -1,5 +1,4 @@
 import type { FeatureNeed } from '@tatva/contracts';
-import { CircleDashed } from 'lucide-react-native';
 import { Banner } from './States';
 
 /**
@@ -22,7 +21,7 @@ export function NotSetUp({ need }: { need: FeatureNeed }) {
   return (
     <Banner
       tone="neutral"
-      icon={CircleDashed}
+      icon="status-not-started"
       title={NOT_SET_UP.title}
       message={NOT_SET_UP.body[need]}
     />

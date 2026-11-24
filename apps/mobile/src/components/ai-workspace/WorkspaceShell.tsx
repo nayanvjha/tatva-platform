@@ -6,7 +6,7 @@
  * components and no sheet. Light only, on the workspace theme.
  */
 
-import { ChevronLeft } from 'lucide-react-native';
+import { Icon } from '@tatva/icons/native';
 import { useCallback, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -44,7 +44,7 @@ export function WorkspaceTopBar({
         style={s.back}
         testID="ws-back"
       >
-        <ChevronLeft size={size.iconMd} color={c.textPrimary} strokeWidth={size.iconStroke} />
+        <Icon name="back" size={size.iconMd} color={c.textPrimary} />
       </Pressable>
       <View style={s.titleBox}>{title}</View>
       {saved ? (

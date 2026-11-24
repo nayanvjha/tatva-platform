@@ -1,7 +1,6 @@
 'use client';
 
 import { AdminChallenge } from '@tatva/contracts';
-import { CircleAlert } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Button, ButtonLink } from '@/components/ui/Button';
@@ -94,7 +93,7 @@ function PasswordStep({ token, onDone }: { token: string; onDone: () => void }) 
   return (
     <>
       {!online ? <OfflineNotice text="You're offline. Connect to continue." /> : null}
-      {error ? <Banner tone="danger" icon={CircleAlert} urgent title={error} /> : null}
+      {error ? <Banner tone="danger" icon="status-attention" urgent title={error} /> : null}
       <div className={styles.titled}>
         <h1 className={`t-title-1 ${styles.title}`}>Set your password</h1>
         <p className={styles.body}>Then you&apos;ll set up two-step verification.</p>
