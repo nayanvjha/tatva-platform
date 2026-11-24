@@ -20,7 +20,10 @@ export function placeUnder(el: HTMLElement, anchor: Element, gap = 4): void {
 export function isEditable(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
   if (target.isContentEditable) return true;
-  return target.closest('input, textarea, select, [contenteditable="true"], [contenteditable=""]') !== null;
+  return (
+    target.closest('input, textarea, select, [contenteditable="true"], [contenteditable=""]') !==
+    null
+  );
 }
 
 /** Elements that can take focus inside a container, in tab order. */

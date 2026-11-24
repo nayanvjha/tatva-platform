@@ -231,7 +231,9 @@ export function ContextMenu({
       }}
     >
       {children}
-      {at ? <MenuSurface label={label} items={items} x={at.x} y={at.y} onClose={() => setAt(null)} /> : null}
+      {at ? (
+        <MenuSurface label={label} items={items} x={at.x} y={at.y} onClose={() => setAt(null)} />
+      ) : null}
     </div>
   );
 }

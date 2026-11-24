@@ -12,24 +12,54 @@
   background-size: cover;
   background-position: center;
 }
-.portrait { aspect-ratio: var(--tv-ratio-portrait); }
-.landscape { aspect-ratio: var(--tv-ratio-landscape); }
-.wide { aspect-ratio: var(--tv-ratio-wide); }
-.square { aspect-ratio: var(--tv-ratio-square); }
-.panorama { aspect-ratio: var(--tv-ratio-panorama); }
+.portrait {
+  aspect-ratio: var(--tv-ratio-portrait);
+}
+.landscape {
+  aspect-ratio: var(--tv-ratio-landscape);
+}
+.wide {
+  aspect-ratio: var(--tv-ratio-wide);
+}
+.square {
+  aspect-ratio: var(--tv-ratio-square);
+}
+.panorama {
+  aspect-ratio: var(--tv-ratio-panorama);
+}
 @media (min-width: 768px) {
-  .mdPortrait { aspect-ratio: var(--tv-ratio-portrait); }
-  .mdLandscape { aspect-ratio: var(--tv-ratio-landscape); }
-  .mdWide { aspect-ratio: var(--tv-ratio-wide); }
-  .mdSquare { aspect-ratio: var(--tv-ratio-square); }
-  .mdPanorama { aspect-ratio: var(--tv-ratio-panorama); }
+  .mdPortrait {
+    aspect-ratio: var(--tv-ratio-portrait);
+  }
+  .mdLandscape {
+    aspect-ratio: var(--tv-ratio-landscape);
+  }
+  .mdWide {
+    aspect-ratio: var(--tv-ratio-wide);
+  }
+  .mdSquare {
+    aspect-ratio: var(--tv-ratio-square);
+  }
+  .mdPanorama {
+    aspect-ratio: var(--tv-ratio-panorama);
+  }
 }
 @media (min-width: 1024px) {
-  .lgPortrait { aspect-ratio: var(--tv-ratio-portrait); }
-  .lgLandscape { aspect-ratio: var(--tv-ratio-landscape); }
-  .lgWide { aspect-ratio: var(--tv-ratio-wide); }
-  .lgSquare { aspect-ratio: var(--tv-ratio-square); }
-  .lgPanorama { aspect-ratio: var(--tv-ratio-panorama); }
+  .lgPortrait {
+    aspect-ratio: var(--tv-ratio-portrait);
+  }
+  .lgLandscape {
+    aspect-ratio: var(--tv-ratio-landscape);
+  }
+  .lgWide {
+    aspect-ratio: var(--tv-ratio-wide);
+  }
+  .lgSquare {
+    aspect-ratio: var(--tv-ratio-square);
+  }
+  .lgPanorama {
+    aspect-ratio: var(--tv-ratio-panorama);
+  }
 }
 .img {
   position: absolute;

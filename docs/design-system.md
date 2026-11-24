@@ -1,5 +1,7 @@
 # Design system (foundation)
 
+> **Read `docs/04_DESIGN_SYSTEM.md` first (G-01, 24 Nov 2026).** It is the current design system plan; this page is kept for the shipped history it records and is partly outdated (workspace theme, Spatial panels and Wall Studio are not covered here). Tokens: `packages/tokens` (the CSS is generated from the JSON since G-01). Web kit: `packages/ui-web`. Migration list: `docs/design-system/MIGRATION_LIST.md`.
+
 ## Sources and authority
 
 | Source | Role here |

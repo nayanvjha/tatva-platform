@@ -72,7 +72,8 @@ describe('declared pairs', () => {
         }
         const r = round(contrastRatio(fg, bg));
         rows.push(`${theme} ${p.kind} ${p.fg} ${fg} on ${p.bg} ${bg} = ${r}`);
-        if (r < THRESHOLD[p.kind]) failures.push(`${p.fg} on ${p.bg} = ${r} (needs ${THRESHOLD[p.kind]})`);
+        if (r < THRESHOLD[p.kind])
+          failures.push(`${p.fg} on ${p.bg} = ${r} (needs ${THRESHOLD[p.kind]})`);
       }
       process.stdout.write(`${rows.join('\n')}\n`);
       expect(failures).toEqual([]);

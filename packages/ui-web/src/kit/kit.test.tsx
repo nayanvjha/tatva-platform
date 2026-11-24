@@ -84,7 +84,15 @@ describe('IconButton', () => {
 
   it('keeps a disabled button focusable with its reason, and ignores presses', () => {
     const onClick = vi.fn();
-    render(<IconButton label="Delete" icon={<svg />} disabled disabledReason="Nothing chosen" onClick={onClick} />);
+    render(
+      <IconButton
+        label="Delete"
+        icon={<svg />}
+        disabled
+        disabledReason="Nothing chosen"
+        onClick={onClick}
+      />,
+    );
     const b = host.querySelector('button')!;
     click(b);
     expect(onClick).not.toHaveBeenCalled();
@@ -110,7 +118,9 @@ describe('Tooltip', () => {
     act(() => b.focus());
     expect(tip.hidden).toBe(false);
     // The name is already the label: only the shortcut is linked as a description.
-    expect(document.getElementById(b.getAttribute('aria-describedby')!)?.textContent).toBe('Ctrl+Z');
+    expect(document.getElementById(b.getAttribute('aria-describedby')!)?.textContent).toBe(
+      'Ctrl+Z',
+    );
     key(b, 'Escape');
     expect(tip.hidden).toBe(true);
     act(() => b.blur());
@@ -198,7 +208,14 @@ describe('ContextMenu', () => {
     expect(document.querySelector('[role="menu"]')).toBeNull();
 
     act(() => {
-      room.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 10, clientY: 20 }));
+      room.dispatchEvent(
+        new MouseEvent('contextmenu', {
+          bubbles: true,
+          cancelable: true,
+          clientX: 10,
+          clientY: 20,
+        }),
+      );
     });
     expect(document.querySelector('[role="menu"]')).not.toBeNull();
   });
@@ -244,7 +261,15 @@ describe('ImageFrame', () => {
   it('maps the focal point to object-position and reserves the ratio', () => {
     expect(focalPosition({ x: 0.25, y: 1.4 })).toBe('25% 100%');
     expect(focalPosition()).toBe('50% 50%');
-    render(<ImageFrame src="/a.jpg" alt="Living room" ratio="portrait" ratioLg="panorama" focal={{ x: 0.3, y: 0.6 }} />);
+    render(
+      <ImageFrame
+        src="/a.jpg"
+        alt="Living room"
+        ratio="portrait"
+        ratioLg="panorama"
+        focal={{ x: 0.3, y: 0.6 }}
+      />,
+    );
     const img = host.querySelector('img')!;
     expect(img.style.objectPosition).toBe('30% 60%');
     expect(host.querySelector('figure')!.dataset.ratio).toBe('portrait');
@@ -254,16 +279,28 @@ describe('ImageFrame', () => {
   });
 
   it('shows the thumbhash placeholder, or bg-sunken when there is none', () => {
-    render(<ImageFrame src="/a.jpg" alt="" ratio="square" placeholder="data:image/png;base64,AAAA" />);
+    render(
+      <ImageFrame src="/a.jpg" alt="" ratio="square" placeholder="data:image/png;base64,AAAA" />,
+    );
     const box = host.querySelector('[data-placeholder]') as HTMLElement;
     expect(box.dataset.placeholder).toBe('thumbhash');
     expect(box.style.backgroundImage).toContain('data:image/png');
     render(<ImageFrame src="/a.jpg" alt="" ratio="square" />);
-    expect((host.querySelector('[data-placeholder]') as HTMLElement).dataset.placeholder).toBe('sunken');
+    expect((host.querySelector('[data-placeholder]') as HTMLElement).dataset.placeholder).toBe(
+      'sunken',
+    );
   });
 
   it('shows the missing state with the alt text as caption when the image fails', () => {
-    render(<ImageFrame src="/broken.jpg" alt="Kitchen render" ratio="landscape" caption="Kitchen" credit="Render: Tatva AI" />);
+    render(
+      <ImageFrame
+        src="/broken.jpg"
+        alt="Kitchen render"
+        ratio="landscape"
+        caption="Kitchen"
+        credit="Render: Tatva AI"
+      />,
+    );
     act(() => {
       host.querySelector('img')!.dispatchEvent(new Event('error'));
     });
@@ -322,7 +359,15 @@ describe('Text and ActionToast', () => {
     vi.useFakeTimers();
     const onAction = vi.fn();
     const onDone = vi.fn();
-    render(<ActionToast message="Changed: wall." messageKey={1} actionLabel="Undo" onAction={onAction} onDone={onDone} />);
+    render(
+      <ActionToast
+        message="Changed: wall."
+        messageKey={1}
+        actionLabel="Undo"
+        onAction={onAction}
+        onDone={onDone}
+      />,
+    );
     const undo = host.querySelector('button')!;
     act(() => undo.focus());
     act(() => {

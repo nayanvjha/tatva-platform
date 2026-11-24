@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { ImageFrameProps, RatioName } from '../types';
 import styles from './ImageFrame.module.css';
 
@@ -44,6 +44,13 @@ export function ImageFrame({
   className?: string;
 }) {
   const [failed, setFailed] = useState(false);
+  const img = useRef<HTMLImageElement>(null);
+  // A server-rendered image can fail before React attaches onError (hydration race): check once
+  // on mount, so a broken link still shows the missing state.
+  useEffect(() => {
+    const el = img.current;
+    if (el && el.complete && el.naturalWidth === 0) setFailed(true);
+  }, [src]);
   const missing = !src || failed;
   const boxClass = [
     styles.box,
@@ -76,6 +83,7 @@ export function ImageFrame({
             loading={priority ? 'eager' : 'lazy'}
             decoding="async"
             ref={(el) => {
+              img.current = el;
               if (el) el.style.setProperty('object-position', focalPosition(focal));
             }}
             onError={() => setFailed(true)}

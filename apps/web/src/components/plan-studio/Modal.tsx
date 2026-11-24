@@ -1,10 +1,15 @@
 'use client';
 
+import { DialogFrame } from '@tatva/ui-web/kit/DialogFrame';
 import { X } from 'lucide-react';
-import { type ReactNode, useEffect, useId, useRef } from 'react';
+import type { ReactNode } from 'react';
 import styles from './studio.module.css';
 
-/** A native <dialog> (focus trap, Esc to close, focus returns to the opener). */
+/**
+ * Plan Studio's dialog. G-01: a thin wrapper over the kit `DialogFrame` (native <dialog>, focus
+ * trap, Escape to close, focus returns to the opener, including the plan canvas). It keeps the
+ * Studio's own classes so no screen changes; call sites are unchanged.
+ */
 export function Modal({
   open,
   title,
@@ -21,45 +26,21 @@ export function Modal({
   sheet?: boolean;
   children: ReactNode;
 }) {
-  const ref = useRef<HTMLDialogElement>(null);
-  const opener = useRef<Element | null>(null);
-  const titleId = useId();
-  useEffect(() => {
-    const d = ref.current;
-    if (!d) return;
-    if (open && !d.open) {
-      opener.current = document.activeElement;
-      d.showModal();
-    } else if (!open && d.open) {
-      d.close();
-      // DS-030: the opener may be the plan canvas, an SVG element.
-      if (opener.current instanceof HTMLElement || opener.current instanceof SVGElement)
-        opener.current.focus();
-    }
-  }, [open]);
   return (
-    <dialog
-      ref={ref}
-      className={`${styles.dialog} ${wide ? styles.dialogWide : ''} ${sheet ? styles.dialogSheet : ''}`}
-      aria-labelledby={titleId}
-      onCancel={(e) => {
-        e.preventDefault();
-        onClose();
+    <DialogFrame
+      open={open}
+      title={title}
+      onClose={onClose}
+      closeIcon={<X size={16} aria-hidden="true" />}
+      classNames={{
+        dialog: `${styles.dialog} ${wide ? styles.dialogWide : ''} ${sheet ? styles.dialogSheet : ''}`,
+        body: styles.dialogBody,
+        header: styles.between,
+        title: styles.h2,
+        close: styles.iconBtn,
       }}
     >
-      {open ? (
-        <div className={styles.dialogBody}>
-          <div className={styles.between}>
-            <h2 id={titleId} className={styles.h2}>
-              {title}
-            </h2>
-            <button type="button" className={styles.iconBtn} aria-label="Close" onClick={onClose}>
-              <X size={16} aria-hidden="true" />
-            </button>
-          </div>
-          {children}
-        </div>
-      ) : null}
-    </dialog>
+      {children}
+    </DialogFrame>
   );
 }

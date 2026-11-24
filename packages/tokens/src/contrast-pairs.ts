@@ -45,12 +45,34 @@ export const PAIRS: readonly ContrastPair[] = [
   { fg: 'text.primary', bg: 'surface.selected', kind: 'text' },
   { fg: 'text.primary', bg: 'selection.bg', kind: 'text' },
   { fg: 'text.on-inverse', bg: 'surface.inverse', kind: 'text' },
-  { fg: 'text.on-image', bg: 'viewer.bg', kind: 'text', why: 'over overlay.image, whose darkest stop is viewer.bg ink' },
-  ...on(['text.on-action'], ['action.primary.bg', 'action.primary.bg-hover', 'action.primary.bg-pressed', 'action.destructive.bg'], 'text'),
-  ...on(['action.primary.text'], ['action.primary.bg', 'action.primary.bg-hover', 'action.primary.bg-pressed'], 'text'),
+  {
+    fg: 'text.on-image',
+    bg: 'viewer.bg',
+    kind: 'text',
+    why: 'over overlay.image, whose darkest stop is viewer.bg ink',
+  },
+  ...on(
+    ['text.on-action'],
+    [
+      'action.primary.bg',
+      'action.primary.bg-hover',
+      'action.primary.bg-pressed',
+      'action.destructive.bg',
+    ],
+    'text',
+  ),
+  ...on(
+    ['action.primary.text'],
+    ['action.primary.bg', 'action.primary.bg-hover', 'action.primary.bg-pressed'],
+    'text',
+  ),
   ...on(['action.secondary.text'], ['bg.page', 'action.secondary.bg-hover'], 'text'),
   ...on(['action.tertiary.text'], ['bg.page', 'action.tertiary.bg-hover'], 'text'),
-  ...on(['action.destructive.text'], ['bg.page', 'surface.raised', 'action.destructive.bg-soft'], 'text'),
+  ...on(
+    ['action.destructive.text'],
+    ['bg.page', 'surface.raised', 'action.destructive.bg-soft'],
+    'text',
+  ),
   { fg: 'action.selected.text', bg: 'action.selected.bg', kind: 'text' },
   ...on(['action.forest.text'], ['action.forest.bg', 'action.forest.bg-hover'], 'text'),
   ...statuses.flatMap((s) => [
@@ -61,15 +83,49 @@ export const PAIRS: readonly ContrastPair[] = [
   { fg: 'verified.icon', bg: 'verified.bg', kind: 'non-text' },
   { fg: 'viewer.text', bg: 'viewer.bg', kind: 'text' },
   { fg: 'viewer.text-secondary', bg: 'viewer.bg', kind: 'text' },
-  ...on(['border.control', 'focus.ring', 'border.selected', 'border.strong'], ['bg.page', 'surface.raised'], 'non-text'),
+  ...on(
+    ['border.control', 'focus.ring', 'border.selected', 'border.strong'],
+    ['bg.page', 'surface.raised'],
+    'non-text',
+  ),
   { fg: 'border.error', bg: 'surface.raised', kind: 'non-text' },
-  { fg: 'text.disabled', bg: 'bg.page', kind: 'disabled', why: 'inactive control; the screen shows a reason line' },
-  { fg: 'border.subtle', bg: 'bg.page', kind: 'decorative', why: 'hairline; never the only edge of a control' },
-  { fg: 'border.default', bg: 'bg.page', kind: 'decorative', why: 'chip and secondary outline; the label carries identity' },
-  { fg: 'action.secondary.border', bg: 'bg.page', kind: 'decorative', why: 'the label carries identity' },
-  { fg: 'focus.halo', bg: 'bg.page', kind: 'decorative', why: 'halo sits outside the focus ring, which is tested' },
+  {
+    fg: 'text.disabled',
+    bg: 'bg.page',
+    kind: 'disabled',
+    why: 'inactive control; the screen shows a reason line',
+  },
+  {
+    fg: 'border.subtle',
+    bg: 'bg.page',
+    kind: 'decorative',
+    why: 'hairline; never the only edge of a control',
+  },
+  {
+    fg: 'border.default',
+    bg: 'bg.page',
+    kind: 'decorative',
+    why: 'chip and secondary outline; the label carries identity',
+  },
+  {
+    fg: 'action.secondary.border',
+    bg: 'bg.page',
+    kind: 'decorative',
+    why: 'the label carries identity',
+  },
+  {
+    fg: 'focus.halo',
+    bg: 'bg.page',
+    kind: 'decorative',
+    why: 'halo sits outside the focus ring, which is tested',
+  },
   { fg: 'overlay.scrim', bg: 'bg.page', kind: 'decorative', why: 'translucent; not a colour pair' },
-  { fg: 'overlay.image', bg: 'viewer.bg', kind: 'decorative', why: 'gradient under text.on-image; tested through viewer.bg' },
+  {
+    fg: 'overlay.image',
+    bg: 'viewer.bg',
+    kind: 'decorative',
+    why: 'gradient under text.on-image; tested through viewer.bg',
+  },
 ];
 
 /**
@@ -77,8 +133,16 @@ export const PAIRS: readonly ContrastPair[] = [
  * Values are primitive names (`color.*`), because the rule is about the palette.
  */
 export const FORBIDDEN: readonly { fg: string; bg: string; rule: string }[] = [
-  { fg: 'gold-deep', bg: 'chalk-1', rule: 'gold-deep is a non-text mark on ivory, never text (3.63:1)' },
-  { fg: 'gold-deep', bg: 'ivory-ws', rule: 'gold-deep is never text on the workspace ivory (3.26:1)' },
+  {
+    fg: 'gold-deep',
+    bg: 'chalk-1',
+    rule: 'gold-deep is a non-text mark on ivory, never text (3.63:1)',
+  },
+  {
+    fg: 'gold-deep',
+    bg: 'ivory-ws',
+    rule: 'gold-deep is never text on the workspace ivory (3.26:1)',
+  },
   { fg: 'gold', bg: 'ivory-ws', rule: 'gold reads only on forest; on ivory it fails even 3:1' },
   { fg: 'white', bg: 'gold', rule: 'no white text on gold' },
 ];
