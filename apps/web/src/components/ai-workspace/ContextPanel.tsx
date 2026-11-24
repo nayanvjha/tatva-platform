@@ -128,7 +128,7 @@ export function WhyThisDesign({ why }: { why: ConceptWhy }) {
             <li key={`${hex}-${i}`}>
               <span
                 role="img"
-                aria-label={t('ws.canvas.palette_item', { n: i + 1, of: n })}
+                aria-label={t('ws.canvas.palette_chip', { n: i + 1, of: n })}
                 className={styles.paletteChip}
                 style={{ backgroundColor: hex }}
               />

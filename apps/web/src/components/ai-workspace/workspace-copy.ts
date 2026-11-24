@@ -279,7 +279,7 @@ export const WS = {
   'ws.canvas.not_kept': 'Not kept',
   'ws.canvas.why': 'Why this design',
   'ws.canvas.why_from_choices': 'Brief made from your choices',
-  'ws.canvas.palette_item': 'Colour {n} of {of}',
+  'ws.canvas.palette_chip': 'Colour {n} of {of}',
   'ws.canvas.compare': 'Compare',
   'ws.canvas.edit_region': 'Change one part',
   'ws.canvas.share': 'Share',
