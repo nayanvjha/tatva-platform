@@ -342,3 +342,18 @@ export const EDIT_KINDS: readonly EditKind[] = [
 
 /** A fresh nonce for one press (16 to 64 characters); a resend after a network error reuses it. */
 export const newNonce = () => crypto.randomUUID().replace(/-/g, '');
+
+// ---- ARD 09: the edit's stage line ---------------------------------------------------------------
+
+const EDIT_STAGE_KEYS = {
+  queued: 'ws.edit.stage.queued',
+  preparing_mask: 'ws.edit.stage.preparing_mask',
+  calling_provider: 'ws.edit.stage.calling_provider',
+  compositing: 'ws.edit.stage.compositing',
+  checking: 'ws.edit.stage.checking',
+  saving: 'ws.edit.stage.saving',
+} as const;
+
+export function editStageLine(stage: string): string {
+  return t(EDIT_STAGE_KEYS[stage as keyof typeof EDIT_STAGE_KEYS] ?? 'ws.edit.stage.queued');
+}

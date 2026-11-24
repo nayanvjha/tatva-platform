@@ -578,21 +578,34 @@ describe('versions and concepts call the right routes', () => {
       runs: [run()],
     });
 
-  it('keep, restore, duplicate, rename', async () => {
+  it('keep, restore, branch, rename (label)', async () => {
     const list = {
       project_id: PROJECT,
       project_title: 'x',
       current_version_id: V_ORIG,
       items: both().versions,
     };
+    const BRANCH = ID(31);
+    const branched = {
+      ...list,
+      current_version_id: BRANCH,
+      items: [
+        ...both().versions.map((v) => ({ ...v, is_current: false })),
+        {
+          ...version(BRANCH, 3, 'ai_redesign', true),
+          kind: 'copy' as const,
+          file_id: ID(32),
+          source_version_id: V_AI,
+        },
+      ],
+    };
     const f = await open(both(), {
       extra: (u, init) => {
         if (u.endsWith(`/versions/${OUT1}/keep`)) return json(200, both());
         if (u.endsWith(`/rooms/versions/${V_ORIG}/restore`)) return json(200, list);
-        if (u.endsWith(`/rooms/versions/${V_AI}/duplicate`))
-          return json(201, { ...list, project_id: ID(30) });
+        if (u.endsWith(`/rooms/versions/${V_AI}/duplicate`)) return json(201, branched);
         if (u.endsWith(`/rooms/versions/${V_AI}`) && init?.method === 'PATCH')
-          return json(200, { ...version(V_AI, 2, 'ai_redesign', true), note: 'Warm one' });
+          return json(200, { ...version(V_AI, 2, 'ai_redesign', true), label: 'Warm one' });
         return null;
       },
     });
@@ -600,26 +613,27 @@ describe('versions and concepts call the right routes', () => {
     await flush();
     click(button(WS['ws.versions.restore']));
     await flush();
-    const row = host.querySelector(`[data-version="${V_AI}"]`)!;
-    click(
-      [...row.querySelectorAll('button')].find(
-        (b) => b.textContent === WS['ws.versions.duplicate'],
-      ),
-    );
+    const row = () => host.querySelector(`[data-version="${V_AI}"]`)!;
+    const inRow = (label: string) =>
+      [...row().querySelectorAll(':scope > div button')].find((b) => b.textContent === label);
+    click(inRow(WS['ws.versions.branch']));
     await flush();
-    expect(nav.push).toHaveBeenCalledWith(`/studio/ai/workspace/${ID(30)}`);
-    click(
-      [...row.querySelectorAll('button')].find((b) => b.textContent === WS['ws.versions.rename']),
-    );
-    const input = row.querySelector('input')!;
+    expect(nav.push).not.toHaveBeenCalled();
+    // The branch sits under the version it came from and is shown on the canvas.
+    expect(row().querySelector(`[data-version="${BRANCH}"]`)).not.toBeNull();
+    expect(host.querySelector(`img[src="/api/v1/files/${ID(32)}?variant=display"]`)).not.toBeNull();
+    // The "Branch made" toast waits behind the restore toast (one at a time).
+    click(inRow(WS['ws.versions.rename']));
+    const input = row().querySelector('input')!;
     // eslint-disable-next-line @typescript-eslint/unbound-method
     const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
     act(() => {
       set.call(input, 'Warm one');
       input.dispatchEvent(new Event('input', { bubbles: true }));
     });
-    act(() => row.querySelector('form')!.requestSubmit());
+    act(() => row().querySelector('form')!.requestSubmit());
     await flush();
+    expect(row().querySelector('[data-version-name]')?.textContent).toBe('Warm one');
     const urls = f.mock.calls.map((c) => `${c[1]?.method ?? 'GET'} ${String(c[0])}`);
     expect(urls).toContain(`POST /api/v1/workspace/projects/${PROJECT}/versions/${OUT1}/keep`);
     expect(urls).toContain(`POST /api/v1/rooms/versions/${V_ORIG}/restore`);
@@ -627,6 +641,53 @@ describe('versions and concepts call the right routes', () => {
     expect(urls).toContain(`PATCH /api/v1/rooms/versions/${V_AI}`);
     const restore = f.mock.calls.find((c) => String(c[0]).endsWith('/restore'))!;
     expect(bodyOf(restore as unknown[])).toEqual({ expected_current_version_id: V_AI });
+    const dup = f.mock.calls.find((c) => String(c[0]).endsWith('/duplicate'))!;
+    expect(bodyOf(dup as unknown[])).toEqual({ same_project: true });
+    const patch = f.mock.calls.find(
+      (c) => c[1]?.method === 'PATCH' && String(c[0]).includes('/rooms/versions/'),
+    )!;
+    expect(bodyOf(patch as unknown[])).toEqual({ label: 'Warm one' });
+  });
+
+  it('restore offers Undo for 10 seconds; Undo restores the previous version from this one', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const list = (current: string) => ({
+      project_id: PROJECT,
+      project_title: 'x',
+      current_version_id: current,
+      items: both().versions.map((v) => ({ ...v, is_current: v.id === current })),
+    });
+    const f = await open(both(), {
+      extra: (u) => {
+        if (u.endsWith(`/rooms/versions/${V_ORIG}/restore`)) return json(200, list(V_ORIG));
+        if (u.endsWith(`/rooms/versions/${V_AI}/restore`)) return json(200, list(V_AI));
+        return null;
+      },
+    });
+    click(button(WS['ws.versions.restore']));
+    await flush();
+    expect(text()).toContain(WS['ws.versions.restored']);
+    // Still there after the usual 4 seconds.
+    await act(async () => {
+      vi.advanceTimersByTime(6_000);
+      await Promise.resolve();
+    });
+    click(button(WS['ws.versions.undo_restore']));
+    await flush();
+    const undo = f.mock.calls.find((c) =>
+      String(c[0]).endsWith(`/rooms/versions/${V_AI}/restore`),
+    )!;
+    expect(bodyOf(undo as unknown[])).toEqual({ expected_current_version_id: V_ORIG });
+    // A second restore's Undo goes away after 10 seconds.
+    click(button(WS['ws.versions.restore']));
+    await flush();
+    expect(button(WS['ws.versions.undo_restore'])).toBeDefined();
+    await act(async () => {
+      vi.advanceTimersByTime(10_500);
+      await Promise.resolve();
+    });
+    await flush();
+    expect(button(WS['ws.versions.undo_restore'])).toBeUndefined();
   });
 
   it('a restore conflict reloads and says so', async () => {
@@ -652,7 +713,8 @@ describe('versions and concepts call the right routes', () => {
       );
     }
     expect(host.querySelector('[data-view="compare-two"]')).not.toBeNull();
-    expect(text()).toContain('Left: Original photo');
+    expect(text()).toContain('Left: Version 1');
+    expect(text()).toContain('Compare Version 1 with Version 2');
   });
 });
 

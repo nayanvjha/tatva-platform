@@ -2,6 +2,9 @@
 
 import type {
   AddWorkspaceReference,
+  CreateTurnRequest,
+  CreateTurnResponse,
+  WorkspaceTurnList,
   EditRegionRequest,
   StartEditResponse,
   StartSegmentsRequest,
@@ -27,7 +30,9 @@ import {
   keepConcept,
   patchReference as sendReferencePatch,
   readProject,
-  renameVersion as patchVersionNote,
+  listTurns,
+  renameVersion as patchVersionLabel,
+  sendTurn as postTurn,
   restoreVersion,
   startGeneration,
   startReading as postReading,
@@ -97,9 +102,22 @@ export interface WorkspaceProjectHook {
   setTitle: (title: string) => Promise<MemberResult<WorkspaceProject>>;
   generate: (body: GenerateConceptsRequest, key: string) => Promise<MemberResult<unknown>>;
   keep: (outputId: string) => Promise<MemberResult<WorkspaceProject>>;
-  restore: (versionId: string) => Promise<MemberResult<RedesignVersionList>>;
-  duplicate: (versionId: string) => Promise<MemberResult<RedesignVersionList>>;
-  rename: (versionId: string, note: string) => Promise<MemberResult<unknown>>;
+  /** `expected` overrides the current version the caller thinks it moves from (Undo). */
+  restore: (
+    versionId: string,
+    expected?: string | null,
+  ) => Promise<MemberResult<RedesignVersionList>>;
+  /** ARD 10: `sameProject` is Branch (the copy joins this project and becomes current). */
+  duplicate: (
+    versionId: string,
+    sameProject?: boolean,
+  ) => Promise<MemberResult<RedesignVersionList>>;
+  /** ARD 10: the version's name (`label`). */
+  rename: (versionId: string, label: string) => Promise<MemberResult<unknown>>;
+  /** ARD 10: send a chat message; the two turns join the project and it is read again at once. */
+  sendTurn: (body: CreateTurnRequest) => Promise<MemberResult<CreateTurnResponse>>;
+  /** ARD 10: a page of older messages ("Show earlier messages"). */
+  earlierTurns: (before: string | null) => Promise<MemberResult<WorkspaceTurnList>>;
   /** ARD 05: start the room reading, or read again (a new nonce). */
   startReading: (body: StartWorkspaceReading) => Promise<MemberResult<WorkspaceReading>>;
   /** ARD 05: the person's correction to the reading. */
@@ -427,8 +445,11 @@ export function useWorkspaceProject(
   }, []);
 
   const restore = useCallback(
-    async (versionId: string) => {
-      const expected = projectRef.current?.current_version_id ?? null;
+    async (versionId: string, expectedOverride?: string | null) => {
+      const expected =
+        expectedOverride !== undefined
+          ? expectedOverride
+          : (projectRef.current?.current_version_id ?? null);
       const r = await write((signal) => restoreVersion(versionId, expected, { signal, f }));
       if (!alive.current) return r;
       if (r.ok) withVersions(r.data);
@@ -439,13 +460,19 @@ export function useWorkspaceProject(
   );
 
   const duplicate = useCallback(
-    (versionId: string) => write((signal) => duplicateVersion(versionId, { signal, f })),
-    [f, write],
+    async (versionId: string, sameProject = false) => {
+      const r = await write((signal) => duplicateVersion(versionId, sameProject, { signal, f }));
+      // A branch stays in this project: its answer is this project's versions.
+      if (r.ok && sameProject && alive.current && r.data.project_id === projectRef.current?.id)
+        withVersions(r.data);
+      return r;
+    },
+    [f, write, withVersions],
   );
 
   const rename = useCallback(
-    async (versionId: string, note: string) => {
-      const r = await write((signal) => patchVersionNote(versionId, note, { signal, f }));
+    async (versionId: string, label: string) => {
+      const r = await write((signal) => patchVersionLabel(versionId, label, { signal, f }));
       const p = projectRef.current;
       if (r.ok && alive.current && p) {
         const merged = { ...p, versions: p.versions.map((v) => (v.id === r.data.id ? r.data : v)) };
@@ -455,6 +482,28 @@ export function useWorkspaceProject(
       return r;
     },
     [f, write],
+  );
+
+  const sendTurn = useCallback(
+    async (body: CreateTurnRequest) => {
+      const r = await write((signal) => postTurn(projectId, body, { signal, f }));
+      const p = projectRef.current;
+      if (r.ok && alive.current && p) {
+        // Shown at once; the read that follows brings the run or edit the reply started.
+        const fresh = [r.data.member_turn, r.data.assistant_turn];
+        const ids = new Set(fresh.map((x) => x.id));
+        apply({ ...p, turns: [...(p.turns ?? []).filter((x) => !ids.has(x.id)), ...fresh] });
+        reload();
+      }
+      return r;
+    },
+    [projectId, f, write, apply, reload],
+  );
+
+  const earlierTurns = useCallback(
+    (before: string | null) =>
+      write((signal) => listTurns(projectId, { before, limit: 50 }, { signal, f })),
+    [projectId, f, write],
   );
 
   const withReading = useCallback(
@@ -592,6 +641,8 @@ export function useWorkspaceProject(
   );
 
   return {
+    sendTurn,
+    earlierTurns,
     startEdit,
     startSegments,
     addReference,

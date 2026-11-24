@@ -972,6 +972,14 @@
   background: var(--tv-surface-card);
 }
 
+/* ARD 10: a branch or an edit sits under the version it came from. */
+.versions[data-branch] {
+  margin-block-start: var(--tv-space-8);
+  margin-inline-start: var(--tv-space-12);
+  padding-inline-start: var(--tv-space-8);
+  border-inline-start: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+}
+
 .version[data-picked='true'] {
   border-color: var(--tv-border-strong);
 }
@@ -1720,4 +1728,53 @@ span.readingChip {
 
 .editPanel p {
   margin: 0;
+}
+
+/* ---------- ARD 10: chat ---------- */
+
+.chat {
+  display: grid;
+  gap: var(--tv-space-12);
+}
+
+.chatList {
+  display: grid;
+  gap: var(--tv-space-12);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chatTurn {
+  display: grid;
+  gap: var(--tv-space-4);
+  padding: var(--tv-space-8) var(--tv-space-12);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  border-radius: var(--tv-radius-tile);
+  background: var(--tv-surface-card);
+}
+
+.chatTurn[data-turn-role='member'] {
+  background: var(--tv-bg-sunken);
+}
+
+.chatTurn > *,
+.chatTurn p {
+  margin: 0;
+}
+
+.chatText {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.chatPoints {
+  margin: 0;
+  padding-inline-start: var(--tv-space-20);
+}
+
+.chat .chips {
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
