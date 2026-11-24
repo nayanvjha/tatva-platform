@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { supplierPagesEnabled } from '@/components/supplier/enabled';
 import { SupplierEnquiriesPage } from '@/components/supplier/pages';
+import { memberSignInOn } from '@/lib/web-features';
 
 /** EC-017 (D-EC-14): web only, never indexed. */
 export const metadata: Metadata = {
@@ -11,6 +11,6 @@ export const metadata: Metadata = {
 export const dynamic = 'force-dynamic';
 
 export default function Page() {
-  if (!supplierPagesEnabled(process.env)) notFound();
+  if (!memberSignInOn(process.env)) notFound();
   return <SupplierEnquiriesPage />;
 }

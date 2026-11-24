@@ -56,7 +56,21 @@ export function internalPath(surface: Surface, pathname: string): string {
  * `randomBytes(32).toString('base64url')`, so their capitals matter; only the prefix is lower-cased.
  * A token-shaped segment anywhere else is still lower-cased.
  */
-export const TOKEN_PATH_PREFIXES = ['/shared/room/', '/studio/plan/shared/'] as const;
+export const TOKEN_PATH_PREFIXES = [
+  '/shared/room/',
+  '/studio/plan/shared/',
+  // G-03: a design project shared as a view-only link (`GET /design/shared/:token`).
+  '/shared/design/',
+] as const;
+
+/** G-03: the kind of share a path opens, or null. Used for `Referrer-Policy` and analytics. */
+export function shareKindOf(pathname: string): 'plan' | 'room' | 'design' | null {
+  const p = pathname.toLowerCase();
+  if (p.startsWith('/studio/plan/shared/')) return 'plan';
+  if (p.startsWith('/shared/room/')) return 'room';
+  if (p.startsWith('/shared/design/')) return 'design';
+  return null;
+}
 
 /**
  * The canonical form of a public path (SEO-005, D-P8-44): lower case, no trailing slash. The

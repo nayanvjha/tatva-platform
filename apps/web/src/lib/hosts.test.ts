@@ -1,7 +1,14 @@
 import { randomBytes } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { buildCsp } from './csp';
-import { canonicalPath, hostConfigFrom, internalPath, surfaceFor } from './hosts';
+import {
+  canonicalPath,
+  hostConfigFrom,
+  internalPath,
+  shareKindOf,
+  surfaceFor,
+  TOKEN_PATH_PREFIXES,
+} from './hosts';
 
 const config = hostConfigFrom({
   PUBLIC_HOST: 'tatva.test, www.tatva.test',
@@ -74,5 +81,46 @@ describe('share token paths keep their case (ARD 04A, debt 13)', () => {
     expect(canonicalPath('/Professionals/X')).toBe('/professionals/x');
     expect(canonicalPath(`/professionals/${token}`)).toBe(`/professionals/${token.toLowerCase()}`);
     expect(canonicalPath(`/shared/${token}`)).toBe(`/shared/${token.toLowerCase()}`);
+  });
+});
+
+describe('G-03: every share prefix keeps its token (plan, room, design)', () => {
+  const tokenWith = (re: RegExp) => {
+    for (;;) {
+      const t = randomBytes(32).toString('base64url');
+      if (re.test(t)) return t;
+    }
+  };
+
+  it.each(TOKEN_PATH_PREFIXES)('%s keeps a mixed-case token with - and _ exactly', (prefix) => {
+    const token = tokenWith(/[A-Z].*[-_]|[-_].*[A-Z]/);
+    expect(canonicalPath(`${prefix}${token}`)).toBeNull();
+    const upperPrefix = prefix.toUpperCase();
+    expect(canonicalPath(`${upperPrefix}${token}`)).toBe(`${prefix}${token}`);
+  });
+
+  it('lists the design share prefix and names each kind', () => {
+    expect(TOKEN_PATH_PREFIXES).toContain('/shared/design/');
+    expect(shareKindOf('/studio/plan/shared/x')).toBe('plan');
+    expect(shareKindOf('/shared/room/x')).toBe('room');
+    expect(shareKindOf('/Shared/Design/x')).toBe('design');
+    expect(shareKindOf('/shared/other/x')).toBeNull();
+  });
+
+  it('an upper-case path that is not a share still answers 301 to lower case', () => {
+    expect(canonicalPath('/Help')).toBe('/help');
+    expect(canonicalPath('/Products/Bed')).toBe('/products/bed');
+  });
+});
+
+describe('G-03: connect-src gains the error-reporting host only when a DSN is set', () => {
+  it('adds the Sentry origin to connect-src and nowhere else', () => {
+    const csp = buildCsp('n', { dev: false, https: true, reportOrigin: 'https://o1.ingest.sentry.io' });
+    const parts = csp.split('; ');
+    expect(parts.find((p) => p.startsWith('connect-src'))).toBe(
+      "connect-src 'self' https://o1.ingest.sentry.io",
+    );
+    expect(parts.filter((p) => p.includes('sentry'))).toHaveLength(1);
+    expect(buildCsp('n', { dev: false, https: true })).not.toContain('sentry');
   });
 });

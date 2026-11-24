@@ -97,6 +97,8 @@ export const RAW_SVG_EXEMPT = new Set([
   'apps/web/src/components/plan-studio/SelectedThingCard.tsx',
   'apps/web/src/components/plan-studio/canvas/SiteLayer.tsx',
   'apps/web/src/components/plan-studio/conversation/pictures.tsx',
+  // G-03: the top view of a shared room design (a plan drawing).
+  'apps/web/src/components/sharing/DesignPlanDrawing.tsx',
   'apps/mobile/src/components/ai-workspace/SettingsPanel.tsx',
   // Same mask layer on the phone: the user's strokes over the picture, not an icon.
   'apps/mobile/src/components/ai-workspace/MaskEditor.tsx',

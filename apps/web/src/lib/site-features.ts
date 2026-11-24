@@ -1,0 +1,49 @@
+import { AppFeatures } from '@tatva/contracts';
+import { cache } from 'react';
+import { publicRead } from './public-api';
+import { memberSignInOn, webFlagOn } from './web-features';
+
+/**
+ * G-03: what the public navigation may link to, read once per request. The API's flags come from
+ * the one flags route (`GET /app/features`, EC-003), so web and app agree; the web-only switches
+ * (`PLAN_STUDIO`, `WEB_MEMBER_SIGNIN`) come from this server's environment. Any failure to read
+ * the flags reads every flagged feature as off: a link is never shown to a page that may not work.
+ */
+export interface SiteFeatures {
+  ideas: boolean;
+  products: boolean;
+  productSearch: boolean;
+  plan: boolean;
+  /** The AI Redesign workspace (web sign-in and `ai_workspace`). */
+  redesign: boolean;
+  signIn: boolean;
+  /** The member shell: `web_member_shell` and web sign-in. */
+  memberShell: boolean;
+}
+
+export const readAppFeatures = cache(async (): Promise<AppFeatures | null> => {
+  if (!process.env.API_INTERNAL_URL) return null;
+  const res = await publicRead('/app/features', AppFeatures);
+  return res.kind === 'ok' ? res.data : null;
+});
+
+export function siteFeaturesFrom(
+  flags: AppFeatures | null,
+  env: Record<string, string | undefined>,
+): SiteFeatures {
+  const on = (id: keyof AppFeatures['flags']) => (flags?.flags[id]?.state ?? 'off') !== 'off';
+  const signIn = memberSignInOn(env);
+  return {
+    ideas: on('inspiration_feed'),
+    products: on('catalogue'),
+    productSearch: on('catalogue') && on('product_search'),
+    plan: webFlagOn('plan_generation', env),
+    redesign: signIn && on('ai_workspace'),
+    signIn,
+    memberShell: signIn && (flags?.flags.web_member_shell?.state ?? 'off') === 'on',
+  };
+}
+
+export async function siteFeatures(): Promise<SiteFeatures> {
+  return siteFeaturesFrom(await readAppFeatures(), process.env);
+}

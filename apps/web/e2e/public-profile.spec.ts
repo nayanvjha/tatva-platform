@@ -247,11 +247,14 @@ test.describe('images, robots and sitemaps', () => {
     expect((await request.get(`${BASE}/sitemap-everything.xml`)).status()).toBe(404);
   });
 
-  test('the public root keeps its holding statement', async ({ page }) => {
+  test('the public root asks the first question and offers Find a professional (G-03)', async ({
+    page,
+  }) => {
     await page.goto(BASE);
     await expect(
-      page.getByRole('heading', { level: 1, name: 'Verified home professionals in Gurugram.' }),
+      page.getByRole('heading', { level: 1, name: 'What would you like to design today?' }),
     ).toBeVisible();
+    await expect(page.getByRole('link', { name: /Find a professional/ })).toBeVisible();
   });
 });
 

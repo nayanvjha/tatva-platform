@@ -32,10 +32,13 @@ describe('the shared plan routes', () => {
 
   it('render the shared view while PLAN_STUDIO is on', async () => {
     process.env.PLAN_STUDIO = 'on';
+    // G-03: the page asks the API first; with no API to ask (unknown) it still renders the view,
+    // inside a fragment beside the share-opened beacon.
     const el = (await SharedPlanRoute({
       params: Promise.resolve({ token: 'A'.repeat(43) }),
-    })) as unknown as { props: { source: unknown } };
-    expect(el.props.source).toEqual({ kind: 'token', token: 'A'.repeat(43) });
+    })) as unknown as { props: { children: { props: { source?: unknown } }[] } };
+    const view = el.props.children.find((c) => c && c.props.source);
+    expect(view?.props.source).toEqual({ kind: 'token', token: 'A'.repeat(43) });
   });
 
   it('are never indexed', () => {

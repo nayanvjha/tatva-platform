@@ -7,7 +7,7 @@ import { planFixtureFromQuery } from '@/components/plan-studio/fixture';
 import { PlanStudio } from '@/components/plan-studio/PlanStudioClient';
 import { planVastuEngine } from '@/components/plan-studio/vastu-engine';
 import { NotAvailable } from '@/components/states/NotAvailable';
-import { NOT_AVAILABLE_COPY, webFlagOn } from '@/lib/web-features';
+import { NOT_AVAILABLE_COPY, webFlagOn, memberSignInOn } from '@/lib/web-features';
 
 /**
  * Plan Studio (PS-1, TATVA-DOCS/32-AI-DESIGN-STUDIO/03). Behind the `plan_generation` flag (EC-003):
@@ -75,7 +75,7 @@ export default async function PlanStudioPage({
   const furniture = process.env.PLAN_STUDIO_FURNITURE === 'on';
   // BF-081 (DS-008, SD-01 option B): account saving only with WEB_MEMBER_SIGNIN=on (off unless
   // set; the API's `features.web_member_signin` must be on too). `?plan=<id>` opens an account plan.
-  const account = process.env.WEB_MEMBER_SIGNIN === 'on';
+  const account = memberSignInOn(process.env);
   const accountPlan = z.uuid().safeParse(query.plan);
   // BF-110 (D-BF-1105): PLAN_STUDIO_MODEL_PATH=on lets the screens ask the API to read words when
   // the person is signed in and the capability is on. Off unless set; never set on staging by

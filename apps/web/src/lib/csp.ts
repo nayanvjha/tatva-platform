@@ -6,7 +6,13 @@
  */
 export function buildCsp(
   nonce: string,
-  options: { dev: boolean; https: boolean; imageOrigins?: readonly string[] },
+  options: {
+    dev: boolean;
+    https: boolean;
+    imageOrigins?: readonly string[];
+    /** G-03: the error-reporting ingest origin (Sentry), added to connect-src only. */
+    reportOrigin?: string | null;
+  },
 ): string {
   const images = (options.imageOrigins ?? []).map((o) => ` ${o}`).join('');
   return [
@@ -20,7 +26,7 @@ export function buildCsp(
     "font-src 'self'",
     // Web AI helpers: room photos go from the browser straight to the bucket (presigned POST),
     // the same storage host that serves the signed image links.
-    `connect-src 'self'${images}`,
+    `connect-src 'self'${images}${options.reportOrigin ? ` ${options.reportOrigin}` : ''}`,
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",

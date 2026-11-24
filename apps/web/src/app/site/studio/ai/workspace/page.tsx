@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { aiPagesEnabled } from '@/components/ai-helpers/enabled';
 import { WorkspaceHomePage } from '@/components/ai-workspace/WorkspacePages';
+import { memberSignInOn } from '@/lib/web-features';
 
 /**
  * AI Redesign workspace home (D-ARD-01, screen 1): a member's designs; `?new=1` a new design;
@@ -19,7 +19,7 @@ export default async function Page({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  if (!aiPagesEnabled(process.env)) notFound();
+  if (!memberSignInOn(process.env)) notFound();
   const q = await searchParams;
   const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? null;
   return <WorkspaceHomePage sample={one(q.sample)} fresh={one(q.new) === '1'} />;

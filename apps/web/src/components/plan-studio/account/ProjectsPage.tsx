@@ -117,7 +117,7 @@ export function ProjectsPage() {
         <div className={styles.row}>
           <a
             className={`${styles.btn} ${styles.btnPrimary}`}
-            href="/studio/plan/sign-in?next=/studio/plan/projects"
+            href="/sign-in?next=/studio/plan/projects"
           >
             {PROJECTS_COPY.sign_in}
           </a>

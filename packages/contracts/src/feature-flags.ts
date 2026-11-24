@@ -85,6 +85,8 @@ export const FeatureFlagId = z.enum([
   'ai_workspace_scene',
   // G-01 (0.142.0): web dark theme tokens, built and shipped off (D-G-09).
   'dark_theme',
+  // G-03 (0.137.0): the signed-in web member shell (rail, /home, /projects, /library, /account).
+  'web_member_shell',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -672,6 +674,18 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('dark_theme')],
     testingDefault: false,
     note: 'G-01: the dark colour tokens (@tatva/tokens css/tatva-dark.css) apply on the web only when this switch is on and the founder records D-G-09 as on. Off means the web sets data-theme="light" on every page, so nothing renders dark. Photos are never inverted or dimmed. Off in every environment (seed 078). The phone has no dark theme yet.',
+  },
+  // G-03: the web member shell. Built and shipped off in every environment (seed 066): it also
+  // needs WEB_MEMBER_SIGNIN=on on the web host, so the stored switch decides even on staging.
+  {
+    id: 'web_member_shell',
+    title: 'Member area on the web',
+    area: 'Web',
+    brief: false,
+    built: true,
+    backing: [feature('web_member_shell')],
+    testingDefault: false,
+    note: 'G-03: the signed-in web shell (left rail, /home, /projects, /library, /notifications, /account). Shown only when this switch is on and the web host has WEB_MEMBER_SIGNIN=on. Off in every environment (seed 066) until the founder turns it on. Full-screen tools keep their own layouts.',
   },
 ];
 
