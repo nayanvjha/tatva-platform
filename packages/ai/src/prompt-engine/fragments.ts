@@ -1,3 +1,5 @@
+import { ROOM_FRAGMENTS, ROOM_LOGIC_FRAGMENTS, type RoomLogicKey } from '@tatva/contracts';
+
 /**
  * ARD 06 (D-ARD-11): the fixed text pieces the compiler joins. The defaults below are also stored
  * in `ai_prompts ('room_redesign','c2').schema.fragments` (seed 063); a test keeps them equal, and no
@@ -38,15 +40,77 @@ export const DEFAULT_FRAGMENTS: CompilerFragments = {
   'format.fake': 'The first image is the room photo to redesign.',
 };
 
+/**
+ * ARD 07: the compiler v3 fragment keys (`ai_prompts ('room_redesign','c3')`): every c2 key plus
+ * the room logic lines and one line per room type. Words only, never a measurement.
+ */
+export const FRAGMENT_KEYS_V3 = [
+  ...FRAGMENT_KEYS,
+  ...ROOM_LOGIC_FRAGMENTS,
+  ...ROOM_FRAGMENTS,
+] as const;
+export type CompilerFragmentsV3 = CompilerFragments & Record<RoomLogicKey, string>;
+
+export const ROOM_LOGIC_TEXT: Record<RoomLogicKey, string> = {
+  'logic.circulation':
+    'Keep a clear walking path from the door to the window and between the seating; never block a door or a window.',
+  'logic.storage':
+    'Prefer built-in and vertical storage, and lofts or under-bed storage where they already exist.',
+  'logic.ventilation':
+    'Never block windows, ventilators or balcony doors; keep the paths for cross-ventilation open.',
+  'logic.compact':
+    'The room is compact: use lighter colours, fewer and lighter pieces, and wall-mounted or multi-use furniture.',
+  'room.living':
+    'This is a living room for family time and guests: comfortable seating around a clear centre, with a focal wall.',
+  'room.bedroom_master':
+    'This is a calm master bedroom: the bed is the focus, the wardrobes stay, and bedside light is soft.',
+  'room.bedroom_kids':
+    'This is a kids bedroom: durable, easy-clean finishes, rounded edges, and space to study and play.',
+  'room.bedroom_guest':
+    'This is a guest bedroom: a simple, welcoming bed, a little storage and nothing personal on display.',
+  'room.kitchen_modular':
+    'This is a modular kitchen: base and wall units with tall storage, the chimney above the hob stays, surfaces are easy to clean, and the counter follows the work order of storing, washing and cooking.',
+  'room.dining':
+    'This is a dining area: the table is the centre, with light above it and room to pull out the chairs.',
+  'room.pooja':
+    'This is a pooja room or corner: a dignified pooja unit in natural materials such as wood, marble or brass, soft warm light, no clutter, and the unit stays where it is.',
+  'room.study_home_office':
+    'This is a study or home office: a desk near daylight, a supportive chair and closed storage for papers.',
+  'room.balcony':
+    'This is a balcony: weather-tolerant materials, plants and compact seating; the railings and grilles stay.',
+  'room.utility':
+    'This is a utility area: a place to wash and dry clothes, water-tolerant floor and wall finishes, and closed storage for cleaning supplies.',
+  'room.bathroom':
+    'This is a bathroom: water-tolerant surfaces, good light at the mirror, and the fittings stay where they are.',
+  'room.foyer':
+    'This is a foyer: a clear entry with a place for shoes and keys and one welcoming focal point.',
+  'room.multi_purpose':
+    'This is a multi-purpose room: furniture that converts, such as a sofa-bed or a fold-down desk, with zones marked by rugs and light.',
+};
+
+export const DEFAULT_FRAGMENTS_V3: CompilerFragmentsV3 = {
+  ...DEFAULT_FRAGMENTS,
+  ...ROOM_LOGIC_TEXT,
+};
+
 /** The fragment map from a stored prompt row's schema, or null when it is not a full map. */
 export function fragmentsFromSchema(schema: unknown): CompilerFragments | null {
+  return readFragments(schema, FRAGMENT_KEYS) as CompilerFragments | null;
+}
+
+/** ARD 07: the c3 fragment map (every c2 key plus the room logic keys), or null. */
+export function fragmentsV3FromSchema(schema: unknown): CompilerFragmentsV3 | null {
+  return readFragments(schema, FRAGMENT_KEYS_V3) as CompilerFragmentsV3 | null;
+}
+
+function readFragments(schema: unknown, keys: readonly string[]): Record<string, string> | null {
   const s = schema as { kind?: unknown; fragments?: Record<string, unknown> } | null;
   if (!s || s.kind !== 'compiler_fragments' || !s.fragments) return null;
-  const out: Partial<CompilerFragments> = {};
-  for (const k of FRAGMENT_KEYS) {
+  const out: Record<string, string> = {};
+  for (const k of keys) {
     const v = s.fragments[k];
     if (typeof v !== 'string' || v.length === 0) return null;
     out[k] = v;
   }
-  return out as CompilerFragments;
+  return out;
 }

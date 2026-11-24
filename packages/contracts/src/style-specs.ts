@@ -103,7 +103,11 @@ export const STYLE_SPECS: readonly StyleSpec[] = [
     ],
     lighting_approach: ['pierced brass pendants casting patterns', 'warm lamps at sitting height'],
     textures: ['woven-cane', 'carved-wood', 'block-print'],
-    avoid: ['all-white rooms with no craft', 'cold chrome finishes', 'mass-produced imitation carving'],
+    avoid: [
+      'all-white rooms with no craft',
+      'cold chrome finishes',
+      'mass-produced imitation carving',
+    ],
     indian_context: [
       'Draws on cane, brass and handloom made across India',
       'Suits festivals and family gatherings with flexible seating',
@@ -139,8 +143,7 @@ export const STYLE_SPECS: readonly StyleSpec[] = [
   {
     slug: 'japandi',
     display_name: 'Japandi',
-    summary:
-      'Calm and low: light wood, paper and linen, very few pieces and soft muted colour.',
+    summary: 'Calm and low: light wood, paper and linen, very few pieces and soft muted colour.',
     palette: ['#e9dfcf', '#b9a184', '#9a6b4b', '#55604a', '#2c2a25'],
     swatch: ['#e9dfcf', '#b9a184', '#55604a', '#2c2a25'],
     materials: ['light-oak', 'ash', 'rice-paper', 'stoneware', 'raw-linen'],
@@ -179,7 +182,13 @@ export const STYLE_SPECS: readonly StyleSpec[] = [
       'Bright, light colours help smaller city flats feel larger',
       'Cotton and wool layers can change with the season',
     ],
-    best_room_types: ['bedroom_kids', 'living', 'multi_purpose', 'study_home_office', 'kitchen_modular'],
+    best_room_types: [
+      'bedroom_kids',
+      'living',
+      'multi_purpose',
+      'study_home_office',
+      'kitchen_modular',
+    ],
   },
   {
     slug: 'minimal',
@@ -318,8 +327,7 @@ export const STYLE_SPECS: readonly StyleSpec[] = [
   {
     slug: 'art-deco',
     display_name: 'Art Deco',
-    summary:
-      'Bold geometry, brass inlay, jewel tones and curved forms, glamorous and graphic.',
+    summary: 'Bold geometry, brass inlay, jewel tones and curved forms, glamorous and graphic.',
     palette: ['#0f3d3a', '#1b1f3b', '#c9a24a', '#f1e7d3', '#7a1f3d', '#111111'],
     swatch: ['#0f3d3a', '#c9a24a', '#7a1f3d', '#111111'],
     materials: ['brass', 'black-lacquer', 'burl-wood', 'onyx'],
@@ -340,8 +348,7 @@ export const STYLE_SPECS: readonly StyleSpec[] = [
   {
     slug: 'rustic',
     display_name: 'Rustic',
-    summary:
-      'Raw timber, stone and handmade textures in earthy colour, simple and relaxed.',
+    summary: 'Raw timber, stone and handmade textures in earthy colour, simple and relaxed.',
     palette: ['#e5d3b3', '#8b6a3e', '#5a3e26', '#6e7a3c', '#a4432a'],
     swatch: ['#e5d3b3', '#8b6a3e', '#6e7a3c', '#a4432a'],
     materials: ['rough-sawn-timber', 'fieldstone', 'clay-brick', 'wool-felt'],

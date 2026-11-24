@@ -124,7 +124,9 @@ describe('ARD 07 additions', () => {
     const d = ConceptDirection.parse({ index: 1, label: 'Warm Teak', why: ['Old line.'] });
     expect(toExplanationLines(d.why)).toEqual([{ text: 'Old line.', cites: ['direction'] }]);
     expect(ExplanationLine.safeParse({ text: 'x', cites: [] }).success).toBe(false);
-    expect(ExplanationLine.safeParse({ text: 'x', cites: ['direction.palette[1]'] }).success).toBe(true);
+    expect(ExplanationLine.safeParse({ text: 'x', cites: ['direction.palette[1]'] }).success).toBe(
+      true,
+    );
     expect(ExplanationLine.safeParse({ text: 'x', cites: ['elsewhere.x'] }).success).toBe(false);
     expect(JSON.stringify(DESIGN_SPEC_OUTPUT_JSON_SCHEMA_P2)).toContain('cites');
     expect(JSON.stringify(DESIGN_SPEC_OUTPUT_JSON_SCHEMA)).not.toContain('cites');
@@ -143,7 +145,8 @@ describe('ARD 07 additions', () => {
     expect(WorkspacePreferences.safeParse(p).success).toBe(true);
     expect(WorkspacePreferences.safeParse({ ...p, colour_mood: 'auto' }).success).toBe(false);
     expect(
-      WorkspacePreferences.safeParse({ ...p, liked_styles: ['a', 'b', 'c', 'd', 'e', 'f'] }).success,
+      WorkspacePreferences.safeParse({ ...p, liked_styles: ['a', 'b', 'c', 'd', 'e', 'f'] })
+        .success,
     ).toBe(false);
   });
 });

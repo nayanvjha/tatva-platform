@@ -123,8 +123,7 @@ export const ROOM_FRAGMENTS = WorkspaceRoomType.options
   .filter((v) => v !== 'auto')
   .map((v) => `room.${v}` as const);
 export type RoomLogicKey =
-  | (typeof ROOM_LOGIC_FRAGMENTS)[number]
-  | `room.${Exclude<WorkspaceRoomType, 'auto'>}`;
+  (typeof ROOM_LOGIC_FRAGMENTS)[number] | `room.${Exclude<WorkspaceRoomType, 'auto'>}`;
 
 /**
  * ARD 07 (prompt 07 section G): the room logic each room type uses, in order. `room.<type>` is the
@@ -157,7 +156,9 @@ export function roomLogicKeys(
   reading: { room_type_guess: RoomType | null; space_impression: string } | null | undefined,
 ): RoomLogicKey[] {
   const effective =
-    roomType === 'auto' && reading?.room_type_guess ? fromRoomType(reading.room_type_guess) : roomType;
+    roomType === 'auto' && reading?.room_type_guess
+      ? fromRoomType(reading.room_type_guess)
+      : roomType;
   const keys = [...ROOM_LOGIC_KEYS[effective]];
   if (reading?.space_impression === 'compact' && !keys.includes('logic.compact'))
     keys.push('logic.compact');

@@ -6,11 +6,18 @@ import {
   WorkspaceRoomType,
   toRoomType,
 } from './room-types';
-import { AUTO_STYLE, STYLE_SLUGS, STYLE_SPECS, StyleSpec, type StyleSpec as Spec } from './style-specs';
+import {
+  AUTO_STYLE,
+  STYLE_SLUGS,
+  STYLE_SPECS,
+  StyleSpec,
+  type StyleSpec as Spec,
+} from './style-specs';
 
 /** ARD 07: the style library rules (prompt 07 section I). */
 
-const MEASUREMENT = /\d+(?:[.,]\d+)?\s*(?:sq|ft|feet|foot|m\b|mm|cm|metre|meter|inch|yard)|\d+\s*(?:x|×|by)\s*\d+/i;
+const MEASUREMENT =
+  /\d+(?:[.,]\d+)?\s*(?:sq|ft|feet|foot|m\b|mm|cm|metre|meter|inch|yard)|\d+\s*(?:x|×|by)\s*\d+/i;
 const MONEY = /₹|\brs\.?\s*\d|\binr\b|\brupees?\b|\blakh|\bcrore|\$|\bprice|\bcost/i;
 
 const texts = (s: Spec): string[] => [
@@ -87,7 +94,8 @@ describe('style specs', () => {
 
   it('swatches have accessible names', () => {
     expect(colourName('#ffffff')).toBe('white');
-    for (const s of STYLE_SPECS) expect(swatchLabel(s.swatch).split(', ')).toHaveLength(s.swatch.length);
+    for (const s of STYLE_SPECS)
+      expect(swatchLabel(s.swatch).split(', ')).toHaveLength(s.swatch.length);
   });
 });
 
@@ -118,7 +126,9 @@ describe('room types (03C values unchanged) and room logic', () => {
       expect(Array.isArray(ROOM_LOGIC_KEYS[v])).toBe(true);
     }
     expect(ROOM_LOGIC_KEYS.pooja).toContain('room.pooja');
-    expect(ROOM_LOGIC_KEYS.balcony).toEqual(expect.arrayContaining(['logic.ventilation', 'room.balcony']));
+    expect(ROOM_LOGIC_KEYS.balcony).toEqual(
+      expect.arrayContaining(['logic.ventilation', 'room.balcony']),
+    );
     expect(ROOM_LOGIC_KEYS.multi_purpose).toEqual(
       expect.arrayContaining(['logic.compact', 'room.multi_purpose']),
     );
@@ -127,7 +137,10 @@ describe('room types (03C values unchanged) and room logic', () => {
 
   it('every best room type is covered by at least one style', () => {
     for (const v of WorkspaceRoomType.options.filter((x) => x !== 'auto')) {
-      expect(STYLE_SPECS.some((s) => (s.best_room_types as string[]).includes(v)), v).toBe(true);
+      expect(
+        STYLE_SPECS.some((s) => (s.best_room_types as string[]).includes(v)),
+        v,
+      ).toBe(true);
     }
   });
 });

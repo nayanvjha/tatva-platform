@@ -460,7 +460,7 @@ function structured(req: StructuredRequest, started: number): StructuredResult {
     (req.capability === 'design_spec'
       ? req.prompt_version === 'a1'
         ? fakePromptAssist(req.user_text)
-        : fakeDesignSpec(req.user_text)
+        : fakeDesignSpec(req.user_text, req.prompt_version)
       : undefined) ??
     FAKE_OUTPUTS[req.capability] ?? { text: 'ok' };
   return {
@@ -528,10 +528,30 @@ const FAKE_DIRECTIONS = [
  * ARD 06: the fake design brief. It reads `Concepts: <n>` from the request (2 to 4) and answers that
  * many distinct directions; clean of measurements, money, brands and people.
  */
-export function fakeDesignSpec(userText: string): Record<string, unknown> {
+export function fakeDesignSpec(userText: string, promptVersion = 'p1'): Record<string, unknown> {
   const n = Math.min(4, Math.max(2, Number(/Concepts:\s*(\d)/.exec(userText)?.[1] ?? 3)));
+  // ARD 07: p2 answers cited why lines and follows the candidate or chosen styles it was given.
+  const slugs = [...userText.matchAll(/^- ([a-z0-9-]+): /gm)].map((m) => m[1]!);
+  const chosen = /Chosen style/.test(userText);
   return {
-    concepts: FAKE_DIRECTIONS.slice(0, n).map((d, i) => ({ index: i + 1, style_slug: null, ...d })),
+    concepts: FAKE_DIRECTIONS.slice(0, n).map((d, i) => {
+      const slug = chosen ? (slugs[0] ?? null) : (slugs[i] ?? null);
+      if (promptVersion === 'p1') return { index: i + 1, style_slug: null, ...d };
+      const [m0, m1] = d.materials;
+      return {
+        index: i + 1,
+        ...d,
+        style_slug: slug,
+        why: [
+          {
+            text: `${m0![0]!.toUpperCase()}${m0!.slice(1).replace(/-/g, ' ')} and ${m1!.replace(/-/g, ' ')} set the mood of this direction.`,
+            cites: ['direction.materials'],
+          },
+          // Deliberately ungrounded (cites a palette entry that does not exist): grounding removes it.
+          { text: d.why[0]!, cites: ['direction.palette[9]'] },
+        ],
+      };
+    }),
     explanation_summary: 'Different directions for the same room, from your choices.',
     flags: { injection_suspected: false },
   };
