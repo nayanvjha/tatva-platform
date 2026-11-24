@@ -54,6 +54,7 @@ import { IntakeStatus, PhotoIntake, SampleRooms, usePhotoIntake } from './PhotoI
 import { WORKSPACE_SAMPLES } from './samples';
 import { ReadingPanel } from './ReadingPanel';
 import { ReferenceSection } from './ReferenceSlots';
+import { useRegionEdit } from './RegionEdit';
 import { SettingsPanel, type ImproveFn } from './SettingsPanel';
 import { StageIndicator } from './StageIndicator';
 import { VersionList } from './VersionList';
@@ -528,6 +529,15 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
   const [titleSaved, setTitleSaved] = useState(false);
   const [watched, setWatched] = useState<string[]>([]);
   const [openedRunning, setOpenedRunning] = useState<string | null | undefined>(undefined);
+  // ARD 09: "Change one part" (region edit mode); its selection lives here, not in the sheet.
+  const edit = useRegionEdit({
+    ws,
+    online: !offline,
+    withConsent: ai.withConsent,
+    askConsent: ai.askConsent,
+    reloadAi: ai.reload,
+    onCompare: () => setCompare(true),
+  });
 
   const p = ws.project;
   const active = p ? activeRunOf(p) : null;
@@ -624,6 +634,16 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
   const exportsOn = featureState(features, 'design_exports') === 'on';
   const conceptSelected = sel.kind === 'concept' ? sel : null;
   const shownVersion = sel.kind === 'version' ? sel.version : null;
+  // ARD 09: the version "Change one part" works on (the original photo is a version too).
+  const editTarget =
+    shownVersion ??
+    (sel.kind === 'original' ? p.versions.find((v) => v.kind === 'original') : null);
+  const editPieces = edit.pieces(p);
+  // ARD 09: an AI edit compares with the version it was made from, else with the photo.
+  const parentVersion =
+    shownVersion?.kind === 'ai_edit' && shownVersion.source_version_id
+      ? (p.versions.find((v) => v.id === shownVersion.source_version_id) ?? null)
+      : null;
 
   const failedPanel =
     newest && lastFailed && ws.selected === null ? (
@@ -728,7 +748,13 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
       {sel.image?.ai && p.source_file_id ? (
         <WsButton
           testID="ws-compare"
-          label={compare ? t('ws.compare.close') : t('ws.canvas.compare')}
+          label={
+            compare
+              ? t('ws.compare.close')
+              : parentVersion
+                ? t('ws.edit.compare_previous')
+                : t('ws.canvas.compare')
+          }
           variant="secondary"
           small
           onPress={() => setCompare((v) => !v)}
@@ -782,28 +808,36 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
           />
         }
         canvas={
-          <DesignCanvas
-            image={sel.image}
-            beforeFileId={p.source_file_id}
-            compare={compare}
-            overlay={overlay}
-            empty={
-              <WsText variant="small" tone="secondary">
-                {t('ws.canvas.empty_body')}
-              </WsText>
-            }
-            below={
-              <ConceptStrip
-                project={p}
-                selectedOutputId={conceptSelected?.outputId ?? null}
-                onSelect={(item) => {
-                  setCompare(false);
-                  if (item.outputId)
-                    ws.select({ kind: 'concept', runId: item.run.run_id, outputId: item.outputId });
-                }}
-              />
-            }
-          />
+          editPieces.open ? (
+            editPieces.canvas
+          ) : (
+            <DesignCanvas
+              image={sel.image}
+              beforeFileId={parentVersion?.file_id ?? p.source_file_id}
+              compare={compare}
+              overlay={editPieces.overlay ?? overlay}
+              empty={
+                <WsText variant="small" tone="secondary">
+                  {t('ws.canvas.empty_body')}
+                </WsText>
+              }
+              below={
+                <ConceptStrip
+                  project={p}
+                  selectedOutputId={conceptSelected?.outputId ?? null}
+                  onSelect={(item) => {
+                    setCompare(false);
+                    if (item.outputId)
+                      ws.select({
+                        kind: 'concept',
+                        runId: item.run.run_id,
+                        outputId: item.outputId,
+                      });
+                  }}
+                />
+              }
+            />
+          )
         }
         strip={
           <VersionList
@@ -811,6 +845,17 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
             runs={p.runs}
             currentId={p.current_version_id}
             selectedId={shownVersion?.id ?? null}
+            edit={
+              editTarget && p.edits_state !== 'off' && !editPieces.open
+                ? {
+                    notSetUp: p.edits_state === 'not_set_up',
+                    onEdit: () => {
+                      setCompare(false);
+                      edit.start(editTarget);
+                    },
+                  }
+                : undefined
+            }
             onView={(v) => {
               setCompare(false);
               ws.select(
@@ -875,84 +920,92 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
             {note ? <WsNote title={note} /> : null}
           </>
         }
-        settings={({ openFull }) => (
-          <>
-            {conceptSelected ? (
-              <ConceptWhy concept={conceptSelected.concept} run={conceptSelected.run} />
-            ) : null}
-            <ReadingPanel
-              reading={p.reading}
-              hasPhoto={!!p.source_photo_set_id || !!p.source_file_id}
-              notSetUp={reading.notSetUp}
-              offline={readOnly}
-              busy={reading.busy}
-              onRetry={reading.retry}
-              onCancel={reading.cancel}
-              onEdit={reading.edit}
-              onChooseAnother={() =>
-                router.push({ pathname: '/ai/workspace', params: { new: '1' } })
-              }
-            />
-            <SettingsPanel
-              draft={ws.draft}
-              onChange={(next) => {
-                setTitleSaved(false);
-                if (refusal?.kind === 'message') setRefusal(null);
-                ws.saveDraft(next);
-              }}
-              roomTypes={roomTypes}
-              styleLoad={styleLoad}
-              cap={cap}
-              promptMax={p.limits.prompt_max_chars}
-              seedShown={p.seed_supported}
-              disabled={readOnly}
-              onPromptFocus={openFull}
-              improve={p.prompt_assist && !readOnly ? improve : undefined}
-              readingDone={p.reading?.status === 'done'}
-              memory={{
-                preferences: p.settings.preferences,
-                onChange: (prefs) =>
-                  void ws.setPreferences(prefs).then((r) => {
-                    setNote(r.ok ? null : refusalOf(r).text);
-                  }),
-              }}
-              vastu={p.vastu}
-              references={
-                p.references_state !== 'off' ? (
-                  <ReferenceSection
-                    project={p}
-                    offline={readOnly}
-                    withConsent={ai.withConsent}
-                    addReference={ws.addReference}
-                    patchReference={ws.patchReference}
-                    removeReference={ws.removeReference}
-                  />
-                ) : undefined
-              }
-              photo={
-                p.source_file_id ? (
-                  <View style={st.photoRow}>
-                    <PrivateImage
-                      fileId={p.source_file_id}
-                      variant="thumb"
-                      style={st.thumb}
-                      label={t('ws.photo.alt')}
+        settings={({ openFull }) =>
+          editPieces.open ? (
+            editPieces.settings(openFull)
+          ) : (
+            <>
+              {conceptSelected ? (
+                <ConceptWhy concept={conceptSelected.concept} run={conceptSelected.run} />
+              ) : null}
+              <ReadingPanel
+                reading={p.reading}
+                hasPhoto={!!p.source_photo_set_id || !!p.source_file_id}
+                notSetUp={reading.notSetUp}
+                offline={readOnly}
+                busy={reading.busy}
+                onRetry={reading.retry}
+                onCancel={reading.cancel}
+                onEdit={reading.edit}
+                onChooseAnother={() =>
+                  router.push({ pathname: '/ai/workspace', params: { new: '1' } })
+                }
+              />
+              <SettingsPanel
+                draft={ws.draft}
+                onChange={(next) => {
+                  setTitleSaved(false);
+                  if (refusal?.kind === 'message') setRefusal(null);
+                  ws.saveDraft(next);
+                }}
+                roomTypes={roomTypes}
+                styleLoad={styleLoad}
+                cap={cap}
+                promptMax={p.limits.prompt_max_chars}
+                seedShown={p.seed_supported}
+                disabled={readOnly}
+                onPromptFocus={openFull}
+                improve={p.prompt_assist && !readOnly ? improve : undefined}
+                readingDone={p.reading?.status === 'done'}
+                memory={{
+                  preferences: p.settings.preferences,
+                  onChange: (prefs) =>
+                    void ws.setPreferences(prefs).then((r) => {
+                      setNote(r.ok ? null : refusalOf(r).text);
+                    }),
+                }}
+                vastu={p.vastu}
+                references={
+                  p.references_state !== 'off' ? (
+                    <ReferenceSection
+                      project={p}
+                      offline={readOnly}
+                      withConsent={ai.withConsent}
+                      addReference={ws.addReference}
+                      patchReference={ws.patchReference}
+                      removeReference={ws.removeReference}
                     />
-                    <WsText variant="caption" tone="secondary">
-                      {t('ws.photo.ready')}
+                  ) : undefined
+                }
+                photo={
+                  p.source_file_id ? (
+                    <View style={st.photoRow}>
+                      <PrivateImage
+                        fileId={p.source_file_id}
+                        variant="thumb"
+                        style={st.thumb}
+                        label={t('ws.photo.alt')}
+                      />
+                      <WsText variant="caption" tone="secondary">
+                        {t('ws.photo.ready')}
+                      </WsText>
+                    </View>
+                  ) : (
+                    <WsText variant="small" tone="secondary">
+                      {t('ws.gen.need_photo')}
                     </WsText>
-                  </View>
-                ) : (
-                  <WsText variant="small" tone="secondary">
-                    {t('ws.gen.need_photo')}
-                  </WsText>
-                )
-              }
-            />
-          </>
-        )}
+                  )
+                }
+              />
+            </>
+          )
+        }
         generate={
-          <GenerateBar state={gen} onPress={press} wordsOnly={newest?.references_as_words} />
+          editPieces.open ? (
+            editPieces.footer
+          ) : (
+            <GenerateBar state={gen} onPress={press} wordsOnly={newest?.references_as_words} />
+          )
         }
       />
       {sharingOn ? (
@@ -1031,6 +1084,7 @@ export function resolveSelection(p: WorkspaceProject, s: Selection | null): Reso
             fileId: v.file_id,
             label: v.made_with_ai ? `${versionName(v)}. ${t('ws.canvas.ai_mark')}` : versionName(v),
             ai: v.made_with_ai,
+            ...(v.kind === 'ai_edit' ? { chip: t('ws.canvas.ai_edit_chip') } : {}),
           },
         }
       : null;

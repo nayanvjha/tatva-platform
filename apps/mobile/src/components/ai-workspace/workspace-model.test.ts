@@ -230,7 +230,9 @@ describe('settings', () => {
   });
   it('the request carries the settings and the capped concept count', () => {
     const cap = conceptCap(
-      { limits: { max_concepts: 4, prompt_max_chars: 1000, max_references: 3 } },
+      {
+        limits: { max_concepts: 4, prompt_max_chars: 1000, max_references: 3, edit_feather_px: 6 },
+      },
       features({ redesign_variations: 'on' }),
     );
     expect(cap).toBe(4);
