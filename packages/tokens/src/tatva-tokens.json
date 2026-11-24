@@ -2041,6 +2041,11 @@
         "$value": "0ms",
         "$type": "duration",
         "$description": "[PROPOSED] G-01 (04_DESIGN_SYSTEM.md 12): direct manipulation follows the pointer with no easing"
+      },
+      "tooltip-delay": {
+        "$value": "400ms",
+        "$type": "duration",
+        "$description": "[PROPOSED] G-01 Tooltip shows after 400 ms of hover, at once on keyboard focus"
       }
     }
   },
@@ -2257,6 +2262,11 @@
           "$value": "56px",
           "$type": "dimension",
           "$description": "website Button lg h-14"
+        },
+        "xl": {
+          "$value": "{component.button.height.lg}",
+          "$type": "dimension",
+          "$description": "G-01: phone size set on the web (sm, md, lg, xl). Alias of lg (56) until the proposed size remap in 04_DESIGN_SYSTEM.md section 11 is decided"
         }
       },
       "padding-x": {
@@ -2274,6 +2284,11 @@
           "$value": "32px",
           "$type": "dimension",
           "$description": "website Button lg px-8"
+        },
+        "xl": {
+          "$value": "{component.button.padding-x.lg}",
+          "$type": "dimension",
+          "$description": "G-01: alias of lg, as button.height.xl"
         }
       },
       "gap": {
@@ -2287,6 +2302,16 @@
         "$value": "44px",
         "$type": "dimension",
         "$description": "website .icon-round 44px"
+      },
+      "size-sm": {
+        "$value": "32px",
+        "$type": "dimension",
+        "$description": "[PROPOSED] G-01 IconButton 32: pointer-only dense toolbars (WCAG 2.5.8 needs 24 with spacing)"
+      },
+      "size-xs": {
+        "$value": "24px",
+        "$type": "dimension",
+        "$description": "[PROPOSED] G-01 IconButton 24: inline in dense rows, pointer only, always with 8 px spacing"
       }
     },
     "field": {
@@ -2411,6 +2436,16 @@
         "$value": "640px",
         "$type": "dimension",
         "$description": "[PROPOSED] sheets become centred panels at md and above"
+      },
+      "side-width": {
+        "$value": "400px",
+        "$type": "dimension",
+        "$description": "[PROPOSED] G-01 web side sheet (inspectors, detail panels)"
+      },
+      "side-width-wide": {
+        "$value": "480px",
+        "$type": "dimension",
+        "$description": "[PROPOSED] G-01 web side sheet, wide"
       }
     },
     "bubble": {
@@ -2489,6 +2524,30 @@
         "$value": "8px",
         "$type": "dimension",
         "$description": "figma/01 s7, doc 44 s4.3"
+      }
+    },
+    "tooltip": {
+      "max-width": {
+        "$value": "240px",
+        "$type": "dimension",
+        "$description": "[PROPOSED] G-01 Tooltip (04 section 11)"
+      },
+      "offset": {
+        "$value": "8px",
+        "$type": "dimension",
+        "$description": "[PROPOSED] G-01 Tooltip gap from its trigger"
+      }
+    },
+    "menu": {
+      "row-height": {
+        "$value": "32px",
+        "$type": "dimension",
+        "$description": "[PROPOSED] G-01 Menu row on pointer devices; 44 (target.min) on touch"
+      },
+      "min-width": {
+        "$value": "200px",
+        "$type": "dimension",
+        "$description": "[PROPOSED] G-01 Menu and Popover minimum width"
       }
     }
   },

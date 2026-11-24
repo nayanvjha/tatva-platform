@@ -864,7 +864,8 @@ export const tokens = {
       "lift": 220,
       "sheet": 240,
       "toast": 4000,
-      "canvas": 0
+      "canvas": 0,
+      "tooltip-delay": 400
     }
   },
   "layout": {
@@ -924,17 +925,21 @@ export const tokens = {
       "height": {
         "sm": 40,
         "md": 48,
-        "lg": 56
+        "lg": 56,
+        "xl": 56
       },
       "padding-x": {
         "sm": 20,
         "md": 24,
-        "lg": 32
+        "lg": 32,
+        "xl": 32
       },
       "gap": 8
     },
     "icon-button": {
-      "size": 44
+      "size": 44,
+      "size-sm": 32,
+      "size-xs": 24
     },
     "field": {
       "height": 52,
@@ -978,7 +983,9 @@ export const tokens = {
       "max-width": 480
     },
     "sheet": {
-      "max-width": 640
+      "max-width": 640,
+      "side-width": 400,
+      "side-width-wide": 480
     },
     "bubble": {
       "max-width": "75%"
@@ -1009,6 +1016,14 @@ export const tokens = {
     "target": {
       "min": 44,
       "gap": 8
+    },
+    "tooltip": {
+      "max-width": 240,
+      "offset": 8
+    },
+    "menu": {
+      "row-height": 32,
+      "min-width": 200
     }
   },
   "ratio": {
