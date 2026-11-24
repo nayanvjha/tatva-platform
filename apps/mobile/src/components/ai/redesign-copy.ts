@@ -96,7 +96,7 @@ export const VERSIONS = {
   title: 'Your versions',
   open: 'See all versions',
   version: (n: number) => `Version ${n}`,
-  kind: { original: 'Your photo', ai_redesign: 'AI design', copy: 'Copy' } as const,
+  kind: { original: 'Your photo', ai_redesign: 'AI design', copy: 'Copy', ai_edit: 'AI edit' } as const,
   current: 'Current',
   selected: 'selected',
   makeCurrent: 'Make this the current version',
