@@ -1,5 +1,15 @@
 // @vitest-environment jsdom
-import type { AiStatus, AppFeatures, Me, WorkspaceProject, WorkspaceRun } from '@tatva/contracts';
+import {
+  AUTO_STYLE_CARD,
+  STYLE_SPECS,
+  swatchLabel,
+  type AiStatus,
+  type AppFeatures,
+  type Me,
+  type WorkspaceProject,
+  type WorkspaceRun,
+  type WorkspaceStyleList,
+} from '@tatva/contracts';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -89,6 +99,7 @@ const run = (over: Partial<WorkspaceRun> = {}): WorkspaceRun => ({
       kept: false,
       version_id: null,
       why: [],
+      style_slug: null,
       palette: [],
       preservation: null,
       checks: null,
@@ -139,8 +150,24 @@ const project = (over: Partial<WorkspaceProject> = {}): WorkspaceProject => ({
   seed_supported: false,
   prompt_assist: false,
   reading: null,
+  vastu: null,
   ...over,
 });
+
+/** ARD 07: the style list as `GET /workspace/styles` sends it (TEST FIXTURE ids; Japandi is STYLE). */
+const STYLE_LIST: WorkspaceStyleList = {
+  items: STYLE_SPECS.map((spec, i) => ({
+    id: spec.slug === 'japandi' ? STYLE : ID(100 + i),
+    slug: spec.slug,
+    display_name: spec.display_name,
+    summary: spec.summary,
+    swatch: [...spec.swatch],
+    swatch_label: swatchLabel(spec.swatch),
+    materials: spec.materials.slice(0, 3),
+    best_room_types: [...spec.best_room_types],
+  })),
+  auto: { ...AUTO_STYLE_CARD },
+};
 
 const json = (status: number, body: unknown) =>
   Promise.resolve(
@@ -156,8 +183,7 @@ function stubApi(p: WorkspaceProject | (() => WorkspaceProject), extra: Handler 
   const f = vi.fn((url: string, init?: RequestInit) => {
     const own = extra(url, init);
     if (own) return own;
-    if (url === '/api/v1/workspace/styles')
-      return json(200, { items: [{ id: STYLE, name: 'Japandi', slug: 'japandi' }] });
+    if (url === '/api/v1/workspace/styles') return json(200, STYLE_LIST);
     if (url === '/api/v1/workspace/room-types')
       return json(200, {
         items: [
@@ -221,6 +247,11 @@ const radio = (group: string, label: string) => {
     (b) => b.textContent === label,
   );
 };
+/** ARD 07: a style card by its name (the card also holds the swatch and material words). */
+const styleCard = (name: string) =>
+  [...host.querySelectorAll<HTMLButtonElement>('[data-style-picker] [role="radio"]')].find(
+    (b) => document.getElementById(b.getAttribute('aria-labelledby') ?? '')?.textContent === name,
+  );
 const click = (el: Element | null | undefined) =>
   act(() => {
     if (!el) throw new Error('element not found');
@@ -404,7 +435,7 @@ describe('every settings control changes the request', () => {
       () => click(radio(WS['ws.room.title'], 'Pooja room or corner')),
       { room_type: 'pooja' },
     ],
-    ['style', () => click(radio(WS['ws.style.title'], 'Japandi')), { style_id: STYLE }],
+    ['style', () => click(styleCard('Japandi')), { style_id: STYLE }],
     [
       'what stays',
       () => click(radio(WS['ws.stays.title'], 'Flexible')),
@@ -785,6 +816,7 @@ const concept = (over: Partial<WorkspaceRun['concepts'][number]> = {}) => ({
   kept: false,
   version_id: null,
   why: [],
+  style_slug: null,
   palette: [],
   preservation: null,
   checks: null,
@@ -799,7 +831,11 @@ const engineRun = (over: Partial<WorkspaceRun> = {}) =>
       concept({
         concept_label: 'Warm teak',
         version_id: V_C1,
-        why: ['TEST FIXTURE: teak warms the north light', 'TEST FIXTURE: brass picks up the lamp'],
+        why: [
+          { text: 'TEST FIXTURE: teak warms the north light', cites: ['direction.palette[0]'] },
+          { text: 'TEST FIXTURE: brass picks up the lamp', cites: ['direction.materials'] },
+        ],
+        style_slug: 'contemporary-indian',
         palette: ['#8b5a2b', '#f2e8dc', '#b08d57'],
         preservation: 'strict',
         checks: { size: true, aspect: true, blank: true, unchanged: true },
@@ -810,7 +846,7 @@ const engineRun = (over: Partial<WorkspaceRun> = {}) =>
         concept_label: 'A very long concept name that keeps going past the limit',
         kept: true,
         version_id: V_C2,
-        why: ['TEST FIXTURE: a second reason'],
+        why: [{ text: 'TEST FIXTURE: a second reason', cites: ['direction'] }],
         palette: ['#202020', '#eeeeee', '#c0392b'],
         preservation: 'conceptual',
         checks: { size: true, aspect: true, blank: true, unchanged: true },
@@ -862,7 +898,7 @@ describe('ARD 06: concepts, why, stages and Improve', () => {
     expect(why.textContent).toContain(WS['ws.canvas.why']);
     expect(why.textContent).toContain('TEST FIXTURE: teak warms the north light');
     expect(why.textContent).toContain('TEST FIXTURE: brass picks up the lamp');
-    const chips = [...why.querySelectorAll('[role="img"]')].map((c) =>
+    const chips = [...why.querySelectorAll('[role="img"]:not([data-why-dot])')].map((c) =>
       c.getAttribute('aria-label'),
     );
     expect(chips).toEqual(['Colour 1 of 3', 'Colour 2 of 3', 'Colour 3 of 3']);

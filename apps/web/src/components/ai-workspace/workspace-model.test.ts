@@ -5,6 +5,8 @@ import {
   POLL_CEILING_MS,
   conceptCap,
   conceptName,
+  citedColours,
+  clearedPreferences,
   conceptWhy,
   descriptionDropped,
   generateRequest,
@@ -21,7 +23,12 @@ import {
   stageLine,
   usesLine,
   versionKept,
+  paletteCite,
+  preferenceChips,
+  slugWords,
   withPreservation,
+  withoutChip,
+  withoutPreferences,
   type GenInput,
 } from './workspace-model';
 
@@ -44,6 +51,7 @@ const run = (over: Partial<WorkspaceRun> = {}): WorkspaceRun => ({
       kept: false,
       version_id: null,
       why: [],
+      style_slug: null,
       palette: [],
       preservation: null,
       checks: null,
@@ -104,6 +112,7 @@ describe('stage line', () => {
       kept: false,
       version_id: null,
       why: [],
+      style_slug: null,
       palette: [],
       preservation: null,
       checks: null,
@@ -272,7 +281,8 @@ describe('ARD 06: concepts, why, stages and the new failure words', () => {
     concept_label: null,
     kept: false,
     version_id: ID(42),
-    why: ['TEST FIXTURE reason'],
+    why: [{ text: 'TEST FIXTURE reason', cites: ['direction.palette[1]'] }],
+    style_slug: 'japandi' as string | null,
     palette: ['#aabbcc', '#112233', '#445566'],
     preservation: 'strict' as const,
     checks: { size: true, aspect: true, blank: true, unchanged: true },
@@ -323,7 +333,7 @@ describe('ARD 06: concepts, why, stages and the new failure words', () => {
   it('why: none for older runs, "from your choices" and conceptual from the run', () => {
     expect(conceptWhy(run(), c({ why: [] }))).toBeNull();
     expect(conceptWhy(run({ brief_source: 'brief' }), c())).toEqual({
-      lines: ['TEST FIXTURE reason'],
+      lines: [{ text: 'TEST FIXTURE reason', cites: ['direction.palette[1]'] }],
       palette: ['#aabbcc', '#112233', '#445566'],
       fromChoices: false,
       conceptual: false,
@@ -357,5 +367,64 @@ describe('ARD 06: concepts, why, stages and the new failure words', () => {
         ],
       }),
     ).toBe(false);
+  });
+});
+
+describe('ARD 07: preferences, why cites and style words', () => {
+  const prefs = {
+    liked_styles: ['japandi'],
+    disliked_styles: ['art-deco'],
+    liked_materials: ['light-oak'],
+    avoid_materials: ['high-gloss-laminate'],
+    colour_mood: 'earthy' as const,
+    updated_at: '2026-11-24T10:00:00.000Z',
+  };
+  const name = (slug: string) => ({ japandi: 'Japandi', 'art-deco': 'Art Deco' })[slug] ?? slug;
+
+  it('a routine draft and a generation never carry preferences', () => {
+    const draft: WorkspaceSettings = { room_type: 'pooja', preferences: prefs };
+    expect(withoutPreferences(draft)).toEqual({ room_type: 'pooja' });
+    const body = generateRequest(draft, { cap: 4, seedSupported: false, regenerate: false });
+    expect('preferences' in body.settings).toBe(false);
+  });
+
+  it('chips in a fixed order with plain words; disliked and avoid are marked', () => {
+    expect(preferenceChips(prefs, name).map((c) => c.label)).toEqual([
+      'Japandi',
+      'light oak',
+      'Avoid: high gloss laminate',
+      'Not for this room: Art Deco',
+      'Earthy',
+    ]);
+    expect(preferenceChips(null, name)).toEqual([]);
+  });
+
+  it('removing one chip keeps the rest; Clear empties every list', () => {
+    const chips = preferenceChips(prefs, name);
+    const next = withoutChip(prefs, chips[1]!);
+    expect(next.liked_materials).toEqual([]);
+    expect(next.liked_styles).toEqual(['japandi']);
+    expect(next.updated_at).toMatch(/^\d{4}-\d{2}-\d{2}T.*Z$/);
+    expect(withoutChip(prefs, chips[4]!).colour_mood).toBeNull();
+    expect(clearedPreferences()).toMatchObject({
+      liked_styles: [],
+      disliked_styles: [],
+      liked_materials: [],
+      avoid_materials: [],
+      colour_mood: null,
+    });
+  });
+
+  it('a palette cite points at the concept palette; other cites and missing colours show nothing', () => {
+    expect(paletteCite('direction.palette[2]')).toBe(2);
+    expect(paletteCite('direction.materials')).toBeNull();
+    const palette = ['#aabbcc', '#112233'];
+    expect(
+      citedColours(
+        { text: 'x', cites: ['direction.palette[1]', 'direction.palette[9]', 'room.storage'] },
+        palette,
+      ),
+    ).toEqual(['#112233']);
+    expect(slugWords('light-oak')).toBe('light oak');
   });
 });
