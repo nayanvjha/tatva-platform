@@ -51,7 +51,7 @@ describe('design tokens', () => {
     );
     const resolveCss = (v: string): string => {
       const alias = /^var\(--tv-color-([a-z0-9-]+)\)$/.exec(v);
-      return alias ? resolveCss(declared.get(alias[1]!)!) : v;
+      return alias ? resolveCss(declared.get(alias[1])!) : v;
     };
     const jsonColours = Object.entries(tokens.color).filter(([, v]) => v.startsWith('#'));
     expect(jsonColours.length).toBeGreaterThan(30);
