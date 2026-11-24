@@ -38,11 +38,17 @@ const NOT_MODERATED = new Set([
   'plan_input',
 ]);
 
-export function isReady(f: Pick<FileRow, 'scanStatus' | 'exifStripped' | 'moderationStatus'>) {
+export function isReady(
+  f: Pick<FileRow, 'scanStatus' | 'exifStripped' | 'moderationStatus'> & { purpose?: string },
+) {
   return (
     f.scanStatus === 'clean' &&
     f.exifStripped &&
-    (f.moderationStatus === 'approved' || f.moderationStatus === 'not_applicable')
+    (f.moderationStatus === 'approved' ||
+      f.moderationStatus === 'not_applicable' ||
+      // ARD 08: an inspiration picture is private and never moderated (J-12 leaves it pending, as
+      // `ai_input`); it is ready for its owner once scanned and stripped.
+      (f.purpose === 'ai_reference' && f.moderationStatus === 'pending'))
   );
 }
 
