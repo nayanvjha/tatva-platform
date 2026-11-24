@@ -18,9 +18,9 @@ function leaves(node: Tree, prefix = ''): Map<string, string> {
 }
 
 const THEMES: Record<string, Map<string, string>> = {
-  default: leaves(tokens.semantic as unknown as Tree),
-  workspace: leaves(tokens.theme.workspace as unknown as Tree),
-  dark: leaves(tokens.theme.dark as unknown as Tree),
+  default: leaves(tokens.semantic),
+  workspace: leaves(tokens.theme.workspace),
+  dark: leaves(tokens.theme.dark),
 };
 const hex = (v: string | undefined) => (v && /^#[0-9a-f]{6}$/i.test(v) ? v : undefined);
 const round = (n: number) => Math.round(n * 100) / 100;
