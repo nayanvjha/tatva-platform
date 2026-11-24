@@ -74,7 +74,11 @@ export const PAIRS: readonly ContrastPair[] = [
     'text',
   ),
   { fg: 'action.selected.text', bg: 'action.selected.bg', kind: 'text' },
-  ...on(['action.forest.text'], ['action.forest.bg', 'action.forest.bg-hover'], 'text'),
+  ...on(
+    ['action.forest.text'],
+    ['action.forest.bg', 'action.forest.bg-hover', 'action.forest.bg-pressed'],
+    'text',
+  ),
   ...statuses.flatMap((s) => [
     { fg: `status.${s}.text`, bg: 'bg.page', kind: 'text' as const },
     { fg: `status.${s}.text`, bg: `status.${s}.bg`, kind: 'text' as const },

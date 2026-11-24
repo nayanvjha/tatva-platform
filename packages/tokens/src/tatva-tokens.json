@@ -557,17 +557,22 @@
         "bg": {
           "$value": "{color.forest}",
           "$type": "color",
-          "$description": "[PROPOSED] D-G-11 candidate action colour. Not used by screens until D-G-11 is recorded; ivory text 11.77:1"
+          "$description": "D-G-11 decided (docs/00_MASTER_PLAN.md section 8.1, founder 24 Nov 2026): the kit action colour, used by @tatva/ui-web fills. Screens outside the kit keep action.primary (bronze) until they move onto the kit"
         },
         "bg-hover": {
           "$value": "{color.forest-hover}",
           "$type": "color",
-          "$description": "[PROPOSED] D-G-11 candidate hover"
+          "$description": "D-G-11 decided (docs/00_MASTER_PLAN.md section 8.1, founder 24 Nov 2026): the kit action colour, used by @tatva/ui-web fills. Screens outside the kit keep action.primary (bronze) until they move onto the kit"
+        },
+        "bg-pressed": {
+          "$value": "{color.forest}",
+          "$type": "color",
+          "$description": "D-G-11 decided (docs/00_MASTER_PLAN.md section 8.1, founder 24 Nov 2026): kit action pressed (ivory text 11.77:1)"
         },
         "text": {
           "$value": "{color.chalk-1}",
           "$type": "color",
-          "$description": "[PROPOSED] D-G-11 candidate label on forest"
+          "$description": "D-G-11 decided (docs/00_MASTER_PLAN.md section 8.1, founder 24 Nov 2026): the kit action colour, used by @tatva/ui-web fills. Screens outside the kit keep action.primary (bronze) until they move onto the kit"
         }
       }
     },
@@ -911,6 +916,11 @@
             "$value": "{color.forest-hover}",
             "$type": "color",
             "$description": "Workspace value for semantic.action.forest.bg-hover"
+          },
+          "bg-pressed": {
+            "$value": "{color.forest}",
+            "$type": "color",
+            "$description": "Workspace value for semantic.action.forest.bg-pressed"
           },
           "text": {
             "$value": "{color.ivory-ws}",
@@ -1257,6 +1267,11 @@
             "$value": "{color.gold-hover}",
             "$type": "color",
             "$description": "[PROPOSED] Dark value for semantic.action.forest.bg-hover"
+          },
+          "bg-pressed": {
+            "$value": "{color.gold-pressed}",
+            "$type": "color",
+            "$description": "[PROPOSED] Dark value for semantic.action.forest.bg-pressed"
           },
           "text": {
             "$value": "{color.ink-1}",
@@ -1882,14 +1897,14 @@
       "$description": "G-01 (04_DESIGN_SYSTEM.md 8): square. Images, panels, side sheets, tables"
     },
     "control": {
-      "$value": "{radius.ctl}",
+      "$value": "4px",
       "$type": "dimension",
-      "$description": "D-G-12 role for small controls (proposed 4px). Alias of the shipped radius.ctl until D-G-12 is recorded: tokens added, values not switched"
+      "$description": "D-G-12 decided (docs/00_MASTER_PLAN.md section 8.1, founder 24 Nov 2026): small controls (buttons, fields, chips, segmented controls, tooltips) in @tatva/ui-web. Shipped names (ctl, field, tile, card, img, xs) keep their values for screens outside the kit"
     },
     "float": {
-      "$value": "{radius.tile}",
+      "$value": "8px",
       "$type": "dimension",
-      "$description": "D-G-12 role for floating surfaces: menus, popovers, tooltips, toasts (proposed 8px). Alias of the shipped radius.tile until D-G-12 is recorded"
+      "$description": "D-G-12 decided (docs/00_MASTER_PLAN.md section 8.1, founder 24 Nov 2026): floating surfaces (dialogs, popovers, menus, toasts)"
     },
     "round": {
       "$value": "9999px",

@@ -132,6 +132,7 @@ export const tokens = {
       "forest": {
         "bg": "#1A3830",
         "bg-hover": "#24463C",
+        "bg-pressed": "#1A3830",
         "text": "#F9F6EE"
       }
     },
@@ -239,6 +240,7 @@ export const tokens = {
         "forest": {
           "bg": "#1A3830",
           "bg-hover": "#24463C",
+          "bg-pressed": "#1A3830",
           "text": "#F0EAD6"
         }
       },
@@ -345,6 +347,7 @@ export const tokens = {
         "forest": {
           "bg": "#C9A87A",
           "bg-hover": "#D4B68C",
+          "bg-pressed": "#B8966A",
           "text": "#1E1D1A"
         }
       },
@@ -788,8 +791,8 @@ export const tokens = {
     "field": 14,
     "xs": 4,
     "none": 0,
-    "control": 9999,
-    "float": 12,
+    "control": 4,
+    "float": 8,
     "round": 9999
   },
   "border": {

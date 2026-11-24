@@ -41,6 +41,7 @@
   --tv-action-selected-text: #1E1D1A;
   --tv-action-forest-bg: #C9A87A;
   --tv-action-forest-bg-hover: #D4B68C;
+  --tv-action-forest-bg-pressed: #B8966A;
   --tv-action-forest-text: #1E1D1A;
   --tv-focus-ring: #C9A87A;
   --tv-focus-halo: #3E3933;
@@ -106,6 +107,7 @@
     --tv-action-selected-text: #1E1D1A;
     --tv-action-forest-bg: #C9A87A;
     --tv-action-forest-bg-hover: #D4B68C;
+    --tv-action-forest-bg-pressed: #B8966A;
     --tv-action-forest-text: #1E1D1A;
     --tv-focus-ring: #C9A87A;
     --tv-focus-halo: #3E3933;
