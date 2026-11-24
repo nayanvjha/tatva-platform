@@ -1803,6 +1803,14 @@ export const M36_AI_ENGINE_TABLES = [
 ] as const;
 /** SI-003 (0069): the confirm-geometry record of an uploaded plan, one row per plan. */
 export const M37_SPATIAL_CAPTURE_TABLES = ['spatial_captures'] as const;
+/** G-05 (0071): the collections data model and browse taxonomy (D-G-02, extend). */
+export const M38_COLLECTION_TABLES = [
+  'taxonomy_nodes',
+  'collection_spec_fields',
+  'collections',
+  'collection_items',
+  'collection_item_nodes',
+] as const;
 
 export const ALL_TABLES = [
   ...M1_TABLES,
@@ -1852,6 +1860,7 @@ export const ALL_TABLES = [
   ...M35_SHARING_TABLES,
   ...M36_AI_ENGINE_TABLES,
   ...M37_SPATIAL_CAPTURE_TABLES,
+  ...M38_COLLECTION_TABLES,
 ] as const;
 
 // ---------------------------------------------------------------------------------------------
@@ -3704,3 +3713,111 @@ export const aiRunEvents = pgTable('ai_run_events', {
   detail: jsonb('detail').notNull().default({}),
   createdAt: tstz('created_at').notNull().defaultNow(),
 });
+
+// ---------------------------------------------------------------------------------------------
+// 0071 collections (G-05, D-G-02): staff-owned, no member data; reads go through the
+// `collection_items_visible` view (one rights rule, library items through their Studio design).
+// ---------------------------------------------------------------------------------------------
+
+/** A browse node: `kind` is the 07 family; bridges to tags, styles and Studio groups are optional. */
+export const taxonomyNodes = pgTable('taxonomy_nodes', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  kind: text('kind').notNull(),
+  slug: text('slug').notNull(),
+  parentId: uuid('parent_id').references((): AnyPgColumn => taxonomyNodes.id, {
+    onDelete: 'restrict',
+  }),
+  title: text('title').notNull(),
+  description: text('description'),
+  seoTitle: text('seo_title'),
+  seoDescription: text('seo_description'),
+  position: smallint('position').notNull().default(0),
+  status: text('status').notNull().default('draft'),
+  replacementId: uuid('replacement_id').references((): AnyPgColumn => taxonomyNodes.id, {
+    onDelete: 'set null',
+  }),
+  tagId: uuid('tag_id').references(() => tags.id, { onDelete: 'set null' }),
+  styleId: uuid('style_id').references(() => styles.id, { onDelete: 'set null' }),
+  studioCategoryId: uuid('studio_category_id').references(() => studioCategories.id, {
+    onDelete: 'set null',
+  }),
+  synonyms: text('synonyms').array().notNull().default(sql`'{}'::text[]`),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
+/** Typed spec fields per node (07 section 8.2). */
+export const collectionSpecFields = pgTable('collection_spec_fields', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  nodeId: uuid('node_id')
+    .notNull()
+    .references(() => taxonomyNodes.id, { onDelete: 'cascade' }),
+  key: text('key').notNull(),
+  label: text('label').notNull(),
+  type: text('type').notNull(),
+  options: jsonb('options').notNull().default(sql`'[]'::jsonb`),
+  position: smallint('position').notNull(),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+});
+
+/** A named list: taxonomy, editorial, seasonal (dated) or smart (rule). */
+export const collections = pgTable('collections', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  slug: text('slug').notNull(),
+  title: text('title').notNull(),
+  dek: text('dek'),
+  kind: text('kind').notNull().default('editorial'),
+  primaryNodeId: uuid('primary_node_id').references(() => taxonomyNodes.id, {
+    onDelete: 'set null',
+  }),
+  coverFileId: uuid('cover_file_id').references(() => files.id, { onDelete: 'restrict' }),
+  rule: jsonb('rule'),
+  status: text('status').notNull().default('draft'),
+  startsAt: tstz('starts_at'),
+  endsAt: tstz('ends_at'),
+  publishedAt: tstz('published_at'),
+  unpublishedAt: tstz('unpublished_at'),
+  createdByStaffId: uuid('created_by_staff_id')
+    .notNull()
+    .references(() => staff.id, { onDelete: 'restrict' }),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
+/** One item: exactly one of a Studio design or a library asset (guarded by a trigger). */
+export const collectionItems = pgTable('collection_items', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  collectionId: uuid('collection_id')
+    .notNull()
+    .references(() => collections.id, { onDelete: 'cascade' }),
+  studioDesignId: uuid('studio_design_id').references(() => studioDesigns.id, {
+    onDelete: 'cascade',
+  }),
+  libraryAssetId: uuid('library_asset_id').references(() => libraryAssets.id, {
+    onDelete: 'cascade',
+  }),
+  position: integer('position').notNull(),
+  spec: jsonb('spec').notNull().default(sql`'{}'::jsonb`),
+  madeWithAi: boolean('made_with_ai').notNull().default(false),
+  pinned: boolean('pinned').notNull().default(false),
+  addedByStaffId: uuid('added_by_staff_id')
+    .notNull()
+    .references(() => staff.id, { onDelete: 'restrict' }),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
+/** The nodes an item is filed under. */
+export const collectionItemNodes = pgTable(
+  'collection_item_nodes',
+  {
+    itemId: uuid('item_id')
+      .notNull()
+      .references(() => collectionItems.id, { onDelete: 'cascade' }),
+    nodeId: uuid('node_id')
+      .notNull()
+      .references(() => taxonomyNodes.id, { onDelete: 'restrict' }),
+  },
+  (t) => [primaryKey({ columns: [t.itemId, t.nodeId] })],
+);
+

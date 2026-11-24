@@ -198,7 +198,9 @@ describe('seeds', () => {
     // nine more rows, so the true total with seed 079 is 118.
     // nine more rows, so the true total with seed 066 is 118.
     // G-04 adds `features.site_editorial` (seed 080).
-    expect(settingsCount?.n).toBe(119);
+    // G-04 adds `features.site_editorial` (seed 067).
+    // G-05 adds `collections.min_live_items`, `collections.page_size`, `features.design_collections` (seed 068).
+    expect(settingsCount?.n).toBe(122);
     expect(noticeCount?.n).toBe(3);
     const [categories] = await temp.sql<{ active: number; total: number }[]>`
       SELECT count(*) FILTER (WHERE status = 'active')::int AS active, count(*)::int AS total FROM categories`;

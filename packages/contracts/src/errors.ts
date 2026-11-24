@@ -290,6 +290,19 @@ export const ERROR_STATUS = {
   // have (D-EC-1803); a redesign cannot go into that conversation (closed, blocked, not yours).
   REDESIGN_SHARE_LIMIT_REACHED: 429,
   REDESIGN_SEND_TARGET_INVALID: 422,
+  // G-05 collections (0.139.0). `FEATURE_OFF`: a feature whose switch is off answers 404 (API_PLAN 1).
+  FEATURE_OFF: 404,
+  COLLECTION_NOT_FOUND: 404,
+  COLLECTION_ITEM_NOT_FOUND: 404,
+  TAXONOMY_NODE_NOT_FOUND: 404,
+  // The write guard on `collection_items` (0071): no displayable licence, a source not published, a
+  // member post, an AI concept without the "Made with AI" mark.
+  LICENCE_NOT_DISPLAYABLE: 422,
+  COLLECTION_ITEM_NOT_PUBLISHED: 422,
+  COLLECTION_ITEM_NOT_ALLOWED: 422,
+  COLLECTION_ITEM_AI_LABEL: 422,
+  // A node still filed against items or collections cannot be removed (retire it instead).
+  TAXONOMY_IN_USE: 409,
 } as const;
 
 export type ErrorCode = keyof typeof ERROR_STATUS;
