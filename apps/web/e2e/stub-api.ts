@@ -1083,9 +1083,43 @@ const EMPTY_BROWSE = (sort: string) => ({
   price_display: 'not_shown',
 });
 
+/**
+ * G-03: the server-side check a share page makes before it renders (`share-check.ts`). A test
+ * registers a token's answer with `POST /__e2e/shares` (`{ path, status, body }`); a well-formed
+ * token the stub was not told about answers 200 so the page loads and the browser read (stubbed per
+ * test with page.route) decides, as before G-03. A malformed token answers 404, as the API does.
+ */
+const SHARES = new Map<string, { status: number; body: unknown }>();
+const SHARE_READ = /^\/api\/v1\/(plans|rooms|design)\/shared\/([^/]+)$/;
+
+export function registerShare(path: string, status: number, body: unknown): void {
+  SHARES.set(path, { status, body });
+}
+
 /** Answers the EC guest reads; false when the path is not one of them. */
 export function ecPublicRoute(path: string, res: ServerResponse): boolean {
   const url = new URL(path, 'http://stub');
+  // G-03: the public professionals list (empty, as staging before launch); cursor `e2e-fail`
+  // answers a server error so the error boundary can be seen.
+  if (url.pathname === '/api/v1/professionals') {
+    if (url.searchParams.get('cursor') === 'e2e-fail')
+      return (ecSend(res, 500, { error: { code: 'INTERNAL_ERROR', message: 'x', details: {}, request_id: 'e2e' } }), true);
+    return (ecSend(res, 200, { data: [], next_cursor: null, meta: null }), true);
+  }
+  const share = SHARE_READ.exec(url.pathname);
+  if (share) {
+    const known = SHARES.get(url.pathname);
+    if (known) return (ecSend(res, known.status, known.body), true);
+    const ok = /^[A-Za-z0-9_-]{43}$/.test(decodeURIComponent(share[2]!));
+    return (
+      ecSend(
+        res,
+        ok ? 200 : 404,
+        ok ? {} : { error: { code: 'NOT_FOUND', message: 'Not found.', details: {}, request_id: 'e2e' } },
+      ),
+      true
+    );
+  }
   if (url.pathname === '/api/v1/app/features') return (ecSend(res, 200, EC_FEATURES), true);
   if (url.pathname === '/api/v1/catalogue/categories')
     return (ecSend(res, 200, EC_CATEGORIES), true);
@@ -1920,6 +1954,17 @@ const SIGNED_IMAGE = readFileSync(new URL('../public/brand/tatva-share.png', imp
 
 createServer((req, res) => {
   if (req.url === '/healthz') return res.writeHead(200).end('ok');
+  // G-03: a test tells the stub how one share token answers (share-links.spec.ts).
+  if (req.method === 'POST' && req.url === '/__e2e/shares') {
+    let raw = '';
+    req.on('data', (c: Buffer) => (raw += c.toString()));
+    req.on('end', () => {
+      const b = JSON.parse(raw) as { path: string; status: number; body: unknown };
+      registerShare(b.path, b.status, b.body);
+      res.writeHead(204).end();
+    });
+    return;
+  }
   // ARD 04A: the workspace routes for a test that set the `e2e_ws` cookie, and the storage upload.
   if (workspaceRoute(req, res, SIGNED_IMAGE)) return;
   if (req.url?.startsWith('/img/')) {

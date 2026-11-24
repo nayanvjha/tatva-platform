@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { aiPagesEnabled } from '@/components/ai-helpers/enabled';
 import { RoomReaderPage } from '@/components/ai-helpers/pages';
+import { memberSignInOn } from '@/lib/web-features';
 
 /** Web AI-02 room photos and reading. */
 export const metadata: Metadata = {
@@ -11,6 +11,6 @@ export const metadata: Metadata = {
 export const dynamic = 'force-dynamic';
 
 export default function Page() {
-  if (!aiPagesEnabled(process.env)) notFound();
+  if (!memberSignInOn(process.env)) notFound();
   return <RoomReaderPage />;
 }

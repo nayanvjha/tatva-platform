@@ -2,6 +2,15 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## 0.137.0 (24 November 2026, Track G prompt G-03 front door)
+
+- `feature-flags.ts` (additive): `FeatureFlagId` gains `web_member_shell`; `FEATURE_FLAGS` gains the
+  `web_member_shell` entry (built, backed by `features.web_member_shell`, `testingDefault: false`)
+  so the signed-in web shell stays off in every environment until the founder turns it on (seed 066).
+- `events.ts` (additive): client events `site_nav_clicked` (which public navigation link, by fixed
+  key, and where it sat) and `share_link_opened` (share kind and whether it showed or was private
+  or expired; never the token).
+
 ## 0.136.0 (24 November 2026, Track G prompt G-01 design system foundation)
 
 - `feature-flags.ts` (additive): `FeatureFlagId` gains `dark_theme`; `FEATURE_FLAGS` gains the

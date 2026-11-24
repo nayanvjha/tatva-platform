@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { SharedPlanPage } from '@/components/plan-studio/share/SharedPlanPage';
+import { ShareOpened } from '@/components/sharing/ShareOpened';
+import { shareState } from '@/components/sharing/share-check';
 import { webFlagOn } from '@/lib/web-features';
 
 /**
@@ -21,5 +23,13 @@ export const dynamic = 'force-dynamic';
 export default async function SharedPlanRoute({ params }: { params: Promise<{ token: string }> }) {
   if (!webFlagOn('plan_generation', process.env)) notFound();
   const { token } = await params;
-  return <SharedPlanPage source={{ kind: 'token', token }} />;
+  // G-03: a link that no longer opens answers 404 with the one "private or expired" page.
+  const state = await shareState('/plans/shared', token);
+  if (state === 'gone') notFound();
+  return (
+    <>
+      {state === 'open' ? <ShareOpened result="shown" /> : null}
+      <SharedPlanPage source={{ kind: 'token', token }} />
+    </>
+  );
 }

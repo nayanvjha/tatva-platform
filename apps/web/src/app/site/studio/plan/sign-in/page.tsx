@@ -1,21 +1,18 @@
-import type { Metadata } from 'next';
-import { notFound } from 'next/navigation';
-import { SignInPage } from '@/components/plan-studio/account/AccountPages';
+import { notFound, redirect } from 'next/navigation';
 import { accountPagesEnabled, safeNext } from '@/components/plan-studio/account/pages-enabled';
-
-/** DS-008 (BF-081): sign in to save designs to a Tatva account. Never indexed. */
-export const metadata: Metadata = {
-  title: { absolute: 'Sign in | Tatva Plan Studio' },
-  robots: { index: false, follow: false },
-};
 
 export const dynamic = 'force-dynamic';
 
+/**
+ * G-03 task 8: one sign-in. The Plan Studio's own sign-in page now sends the person to the general
+ * `/sign-in` (same phone-code form) with the same safe return inside the Plan Studio.
+ */
 export default async function PlanSignInPage({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   if (!accountPagesEnabled(process.env)) notFound();
-  return <SignInPage next={safeNext((await searchParams).next)} />;
+  const next = safeNext((await searchParams).next);
+  redirect(`/sign-in?next=${encodeURIComponent(next)}`);
 }

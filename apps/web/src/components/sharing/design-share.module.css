@@ -1,0 +1,67 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-16);
+  max-width: var(--tv-layout-reading-max);
+}
+
+.banner {
+  margin: 0;
+  padding: var(--tv-space-12) var(--tv-space-16);
+  background: var(--tv-bg-subtle);
+  color: var(--tv-text-secondary);
+}
+
+.meta {
+  margin: 0;
+  color: var(--tv-text-secondary);
+}
+
+.drawing {
+  width: 100%;
+  height: auto;
+  max-height: 70vh;
+  background: var(--tv-bg-page);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+}
+
+.room {
+  fill: var(--tv-bg-subtle);
+  stroke: var(--tv-text-primary);
+  stroke-width: var(--tv-border-width-indicator);
+}
+
+.object {
+  fill: var(--tv-bg-sunken);
+  stroke: var(--tv-text-secondary);
+  stroke-width: var(--tv-border-width-hairline);
+}
+
+.rug {
+  fill: none;
+  stroke: var(--tv-text-tertiary);
+  stroke-width: var(--tv-border-width-hairline);
+  stroke-dasharray: 4 4;
+}
+
+.door {
+  stroke: var(--tv-action-forest-bg);
+  stroke-width: var(--tv-border-width-focus);
+}
+
+.window {
+  stroke: var(--tv-text-link);
+  stroke-width: var(--tv-border-width-focus);
+}
+
+.items {
+  margin: 0;
+  padding-left: var(--tv-space-20);
+}
+
+.note {
+  margin: 0;
+  color: var(--tv-text-tertiary);
+  font-size: var(--tv-type-small-size);
+  line-height: var(--tv-type-small-line);
+}

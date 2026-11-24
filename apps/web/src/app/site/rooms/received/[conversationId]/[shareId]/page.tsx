@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { z } from 'zod';
 import { RoomSharePage } from '@/components/sharing/RoomSharePage';
+import { memberSignInOn } from '@/lib/web-features';
 
 /**
  * EC-018 (spec EC-M-03, 12.10 rule 4; D-EC-1804): the professional's read of the one room design
@@ -21,7 +22,7 @@ export default async function ReceivedRoomRoute({
 }: {
   params: Promise<{ conversationId: string; shareId: string }>;
 }) {
-  if (process.env.WEB_MEMBER_SIGNIN !== 'on') notFound();
+  if (!memberSignInOn(process.env)) notFound();
   const { conversationId, shareId } = await params;
   if (!z.uuid().safeParse(conversationId).success || !z.uuid().safeParse(shareId).success)
     notFound();

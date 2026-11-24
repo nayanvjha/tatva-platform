@@ -337,6 +337,43 @@ export const CLIENT_EVENT_PROPS = {
       ]),
     })
     .strict(),
+  /**
+   * G-03: a click on a public web navigation link (header, menu sheet, footer, the home choices or
+   * the member shell). Which link, by a fixed key, and where it sat; never the address.
+   */
+  site_nav_clicked: z
+    .object({
+      item: z.enum([
+        'home',
+        'ideas',
+        'products',
+        'professionals',
+        'studio_tools',
+        'plan_studio',
+        'redesign',
+        'design_room',
+        'help',
+        'sign_in',
+        'start_designing',
+        'projects',
+        'library',
+        'notifications',
+        'account',
+        'privacy',
+        'terms',
+        'app_store',
+        'google_play',
+      ]),
+      placement: z.enum(['header', 'menu', 'footer', 'home', 'member_rail', 'member_bar']),
+    })
+    .strict(),
+  /** G-03: a share link opened on the web, by kind, and whether it showed or was private/expired. Never the token. */
+  share_link_opened: z
+    .object({
+      kind: z.enum(['plan', 'room', 'design']),
+      result: z.enum(['shown', 'gone']),
+    })
+    .strict(),
 } as const;
 
 export type ClientEventName = keyof typeof CLIENT_EVENT_PROPS;

@@ -36,6 +36,7 @@ jest.mock('@/lib/analytics', () => ({
   useScreenView: () => undefined,
 }));
 const mockPush = jest.fn<void, unknown[]>();
+const mockSegments = { current: ['plans'] as string[] };
 const mockRedirect = jest.fn<void, unknown[]>();
 jest.mock('expo-router', () => {
   const React = jest.requireActual<typeof ReactModule>('react');
@@ -52,6 +53,7 @@ jest.mock('expo-router', () => {
     },
     Stack: () => React.createElement('Text', null, 'plans-stack'),
     useLocalSearchParams: () => ({}),
+    useSegments: () => mockSegments.current,
     useFocusEffect: (cb: () => void | (() => void)) => React.useEffect(cb, [cb]),
   };
 });
@@ -335,6 +337,36 @@ describe('switch and sign-in (BF-151 section 14, SD-27 addendum)', () => {
     });
     show(<PlansLayout />);
     expect(mockRedirect).toHaveBeenCalledWith('/');
+  });
+
+  it('G-03: a site visit (NTF-82) opens with the switch off when signed in', async () => {
+    mockSegments.current = ['plans', 'visit', '[visitId]'];
+    try {
+      serve({}, []);
+      await act(async () => {
+        await refreshFeatures();
+      });
+      show(<PlansLayout />);
+      expect(mockRedirect).not.toHaveBeenCalled();
+      expect(screen.getByText('plans-stack')).toBeTruthy();
+    } finally {
+      mockSegments.current = ['plans'];
+    }
+  });
+
+  it('G-03: a site visit still goes home when signed out', async () => {
+    mockSegments.current = ['plans', 'visit', '[visitId]'];
+    mockAuth.state = { kind: 'signed_out' };
+    try {
+      serve({}, []);
+      await act(async () => {
+        await refreshFeatures();
+      });
+      show(<PlansLayout />);
+      expect(mockRedirect).toHaveBeenCalledWith('/');
+    } finally {
+      mockSegments.current = ['plans'];
+    }
   });
 
   it('the route group goes home when signed out', async () => {
