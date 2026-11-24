@@ -28,9 +28,7 @@ const setting = (key: string, value: unknown) =>
            ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`;
 const api = (method: 'get' | 'post' | 'patch' | 'delete', path: string, token: string) => {
   const agent = request(server());
-  return agent[method](`/api/v1${path}`)
-    .set(bearer(token))
-    .set('Idempotency-Key', randomUUID());
+  return agent[method](`/api/v1${path}`).set(bearer(token)).set('Idempotency-Key', randomUUID());
 };
 
 async function file(
@@ -156,6 +154,22 @@ describe('upload purpose gate (task 8)', () => {
     });
     const res = await create(ho.token);
     if (res.status >= 400) expect(code(res.body).code).not.toBe('FILE_PURPOSE_NOT_ALLOWED');
+  });
+});
+
+describe('file status (task 8)', () => {
+  it('a scanned, stripped inspiration picture reads ready for its owner (moderation stays pending)', async () => {
+    const f = await file(ho.userId);
+    const res = await api('get', `/files/${f}/status`, ho.token).expect(200);
+    expect(res.body).toMatchObject({
+      purpose: 'ai_reference',
+      ready: true,
+      moderation_status: 'pending',
+    });
+    const room = await file(ho.userId, 'ai_input');
+    expect((await api('get', `/files/${room}/status`, ho.token).expect(200)).body.ready).toBe(
+      false,
+    );
   });
 });
 
