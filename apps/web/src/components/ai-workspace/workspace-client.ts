@@ -5,6 +5,8 @@ import {
   RedesignVersion,
   RedesignVersionList,
   PromptAssistResponse,
+  StartEditResponse,
+  StartSegmentsResponse,
   WorkspaceProject,
   WorkspaceProjectList,
   WorkspaceReading,
@@ -13,6 +15,8 @@ import {
   WorkspaceStyleList,
   type AddWorkspaceReference,
   type CreateWorkspaceProject,
+  type EditRegionRequest,
+  type StartSegmentsRequest,
   type GenerateConceptsRequest,
   type PatchWorkspaceReading,
   type PatchWorkspaceReference,
@@ -148,6 +152,29 @@ export const deleteReference = (id: string, refId: string, o: Opts = {}) =>
     `/workspace/projects/${enc(id)}/references/${enc(refId)}`,
     null,
     { method: 'DELETE', signal: o.signal },
+    o.f,
+  );
+
+// ---- ARD 09: change one part ---------------------------------------------------------------------
+
+/**
+ * Start a region edit (202 `{ edit_id, run_id }`). The body's `nonce` is the replay key: one fresh
+ * nonce per press, the same one again when the press is resent after a network error.
+ */
+export const startEdit = (id: string, body: EditRegionRequest, o: Opts = {}) =>
+  memberFetch(
+    `/workspace/projects/${enc(id)}/edits`,
+    StartEditResponse,
+    { method: 'POST', body, signal: o.signal },
+    o.f,
+  );
+
+/** Find the tap-to-select objects of a version (202 `{ run_id }`); progress comes with the project. */
+export const startSegments = (id: string, body: StartSegmentsRequest, o: Opts = {}) =>
+  memberFetch(
+    `/workspace/projects/${enc(id)}/segments`,
+    StartSegmentsResponse,
+    { method: 'POST', body, signal: o.signal },
     o.f,
   );
 

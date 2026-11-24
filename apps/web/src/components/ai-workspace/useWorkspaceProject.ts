@@ -2,6 +2,10 @@
 
 import type {
   AddWorkspaceReference,
+  EditRegionRequest,
+  StartEditResponse,
+  StartSegmentsRequest,
+  StartSegmentsResponse,
   GenerateConceptsRequest,
   PatchWorkspaceReading,
   PatchWorkspaceReference,
@@ -27,6 +31,8 @@ import {
   restoreVersion,
   startGeneration,
   startReading as postReading,
+  startEdit as postEdit,
+  startSegments as postSegments,
   updateProject,
 } from './workspace-client';
 import {
@@ -57,6 +63,9 @@ import {
  * - ARD 08: the inspiration pictures are rows on the server (`references`), never in the draft.
  *   Add, change role, try again and remove each answer with the project (remove with 204); the
  *   same poller keeps reading while a picture is `pending` or `analysing`.
+ * - ARD 09: a region edit and the tap-to-select search answer 202 and nothing else; their progress
+ *   comes with the project (`edits[]`, `segments`), so a started one reads at once and the same
+ *   poller keeps reading while an edit is queued or running or the objects are loading.
  */
 
 type Fetcher = typeof fetch;
@@ -108,6 +117,10 @@ export interface WorkspaceProjectHook {
   ) => Promise<MemberResult<WorkspaceProject>>;
   /** ARD 08: remove a picture (the server deletes the file too). */
   removeReference: (refId: string) => Promise<MemberResult<unknown>>;
+  /** ARD 09: start a region edit (the nonce is in the body). */
+  startEdit: (body: EditRegionRequest) => Promise<MemberResult<StartEditResponse>>;
+  /** ARD 09: find the tap-to-select objects of a version. */
+  startSegments: (body: StartSegmentsRequest) => Promise<MemberResult<StartSegmentsResponse>>;
 }
 
 const transient = (r: Failed) => r.status === 0 || r.status >= 500;
@@ -560,7 +573,27 @@ export function useWorkspaceProject(
     [projectId, f, write, withReferences],
   );
 
+  const startEdit = useCallback(
+    async (body: EditRegionRequest) => {
+      const r = await write((signal) => postEdit(projectId, body, { signal, f }));
+      if (r.ok && alive.current) reload();
+      return r;
+    },
+    [projectId, f, write, reload],
+  );
+
+  const startSegments = useCallback(
+    async (body: StartSegmentsRequest) => {
+      const r = await write((signal) => postSegments(projectId, body, { signal, f }));
+      if (r.ok && alive.current) reload();
+      return r;
+    },
+    [projectId, f, write, reload],
+  );
+
   return {
+    startEdit,
+    startSegments,
     addReference,
     patchReference,
     removeReference,

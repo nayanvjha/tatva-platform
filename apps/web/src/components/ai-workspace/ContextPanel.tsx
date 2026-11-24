@@ -23,6 +23,8 @@ export interface SelectionDetails {
   name: string;
   kind: string;
   ai: boolean;
+  /** ARD 09: a region edit ("One part changed by AI"). */
+  edit?: boolean;
 }
 
 export function ContextPanel({
@@ -36,6 +38,7 @@ export function ContextPanel({
   reading,
   why = null,
   keptOf,
+  editAction = null,
 }: {
   versions: readonly RedesignVersion[];
   currentId: string | null;
@@ -50,6 +53,8 @@ export function ContextPanel({
   why?: ConceptWhy | null;
   /** ARD 06: a version's Kept or Not kept tag (null: no tag). */
   keptOf?: (v: RedesignVersion) => boolean | null;
+  /** ARD 09: "Change one part" on the selected version (null: not offered). */
+  editAction?: ReactNode;
 }) {
   const prefix = useId();
   const [tab, setTab] = useState<'versions' | 'details'>('versions');
@@ -57,6 +62,7 @@ export function ContextPanel({
     <div>
       {reading}
       {why ? <WhyThisDesign why={why} /> : null}
+      {editAction ? <div className={styles.section}>{editAction}</div> : null}
       <Tabs
         label={t('ws.shell.context')}
         idPrefix={prefix}
@@ -87,7 +93,11 @@ export function ContextPanel({
           <div className={styles.dialogFields}>
             <p className={styles.label}>{details.name}</p>
             <p className={styles.meta}>{details.kind}</p>
-            {details.ai ? <p className={styles.help}>{t('ws.level.ai_image_help')}</p> : null}
+            {details.ai ? (
+              <p className={styles.help}>
+                {details.edit ? t('ws.level.ai_edit_help') : t('ws.level.ai_image_help')}
+              </p>
+            ) : null}
           </div>
         ) : (
           <p className={styles.help}>{t('ws.versions.empty')}</p>
