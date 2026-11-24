@@ -198,6 +198,16 @@ export const WebSignInResult = z
   .strict();
 export type WebSignInResult = z.infer<typeof WebSignInResult>;
 
+/**
+ * G-04 (0.138.0): `PATCH /me/roles` answered to the web session cookie. Adding a role rotates the
+ * session; the browser gets the new session as cookies, so the token never reaches script (as
+ * `WebSignInResult`). Bearer callers (the phone) keep `RoleAddResult`.
+ */
+export const WebRoleAddResult = z
+  .object({ user: Me, session: z.object({ expires_at: isoInstant }).strict() })
+  .strict();
+export type WebRoleAddResult = z.infer<typeof WebRoleAddResult>;
+
 /** One live session of the member (GET /auth/sessions). Never the IP or the token. */
 export const MemberSession = z
   .object({

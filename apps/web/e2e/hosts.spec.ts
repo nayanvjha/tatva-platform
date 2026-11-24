@@ -41,6 +41,8 @@ test.describe('public surface', () => {
   test('renders the home page with one h1 and no console errors', async ({ page }) => {
     const errors: string[] = [];
     page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+    // G-04: the home records `site_section_viewed`; the test server has no API behind /api.
+    await page.route('**/api/v1/events', (r) => r.fulfill({ status: 202, body: '' }));
     await page.goto(`${PUBLIC}/`);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(
       // G-03: the interim home with the six choices replaced the one-sentence holding page.

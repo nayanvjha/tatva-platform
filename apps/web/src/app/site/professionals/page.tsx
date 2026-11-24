@@ -6,6 +6,10 @@ import { SIZES } from '@/components/images/site-image';
 import { EmptyState } from '@/components/states/EmptyState';
 import { publicRead } from '@/lib/public-api';
 import { profilePath } from '@/lib/seo';
+import { SiteCta } from '@/components/site/SiteCta';
+import site from '@/components/site/site.module.css';
+import { PROFESSIONALS_COPY as P } from '@/content/site/professionals';
+import { siteFeatures } from '@/lib/site-features';
 import styles from './professionals.module.css';
 
 export const metadata: Metadata = {
@@ -29,11 +33,39 @@ export default async function ProfessionalsPage({
   const cursor = typeof raw === 'string' && raw.length <= 1024 ? raw : null;
   const q = new URLSearchParams({ limit: '24' });
   if (cursor) q.set('cursor', cursor);
-  const res = await publicRead(`/professionals?${q.toString()}`, ProfessionalList);
+  const [res, features] = await Promise.all([
+    publicRead(`/professionals?${q.toString()}`, ProfessionalList),
+    siteFeatures(),
+  ]);
   if (res.kind === 'failed') throw new Error(`professionals list ${res.status}`);
   const list = res.kind === 'ok' ? res.data.data : [];
   const next = res.kind === 'ok' ? res.data.next_cursor : null;
   return (
+    <>
+    {features.editorial && !cursor ? (
+      // G-04 task 4 (05_WEBSITE 4.11): the landing block for professionals, above the list.
+      <section className={site.section} aria-labelledby="for-pros" data-testid="pros-landing">
+        <h2 id="for-pros" className="t-title-1">
+          {P.forPros}
+        </h2>
+        <p className={site.muted}>{P.forProsBody}</p>
+        <ul className={site.choices}>
+          {P.tools.filter((t) => !t.needsPlan || features.plan).map((t) => (
+            <li key={t.title} className={site.step}>
+              <h3 className="t-title-3">{t.title}</h3>
+              <p className={site.muted}>{t.body}</p>
+            </li>
+          ))}
+        </ul>
+        <h3 className="t-title-3">{P.verifiedTitle}</h3>
+        <p className={site.muted}>{P.verifiedBody}</p>
+        {features.signIn ? (
+          <SiteCta page="professionals" cta="create_pro_profile" href="/welcome" className={site.textLink}>
+            {P.create}
+          </SiteCta>
+        ) : null}
+      </section>
+    ) : null}
     <section className={styles.page} aria-labelledby="pros-title">
       <h1 id="pros-title" className="t-title-1">
         Verified professionals in Gurugram
@@ -78,5 +110,6 @@ export default async function ProfessionalsPage({
         </Link>
       ) : null}
     </section>
+    </>
   );
 }

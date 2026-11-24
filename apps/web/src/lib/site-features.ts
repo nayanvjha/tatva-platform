@@ -19,6 +19,12 @@ export interface SiteFeatures {
   signIn: boolean;
   /** The member shell: `web_member_shell` and web sign-in. */
   memberShell: boolean;
+  /** G-04: the editorial website (`site_editorial`). */
+  editorial: boolean;
+  /** G-04: whether the flags could be read at all; feature-dependent sections hide when not. */
+  flagsRead: boolean;
+  /** G-04: the Canvas product page (`canvas_web`, G-13); false until that flag exists. */
+  canvas: boolean;
 }
 
 export const readAppFeatures = cache(async (): Promise<AppFeatures | null> => {
@@ -41,6 +47,12 @@ export function siteFeaturesFrom(
     redesign: signIn && on('ai_workspace'),
     signIn,
     memberShell: signIn && (flags?.flags.web_member_shell?.state ?? 'off') === 'on',
+    editorial: (flags?.flags.site_editorial?.state ?? 'off') === 'on',
+    flagsRead: flags !== null,
+    // G-04: `/canvas` exists only once `features.canvas_web` exists (G-13) and is on. It is not
+    // in the registry yet, so this is false and there is no page and no link.
+    canvas: (flags?.flags as Record<string, { state: string } | undefined> | undefined)?.canvas_web
+      ?.state === 'on',
   };
 }
 

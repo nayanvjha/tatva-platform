@@ -65,7 +65,15 @@ export function proxy(request: NextRequest) {
     surface === 'public' &&
     process.env.PUBLIC_INDEXING === 'on' &&
     !isNeverIndexed(request.nextUrl.pathname);
-  response.headers.set('X-Robots-Tag', indexable ? 'index, follow' : 'noindex, nofollow');
+  // G-04: site search is never indexed but its result links may be followed (05_WEBSITE 4.5).
+  const robots = indexable
+    ? 'index, follow'
+    : surface === 'public' &&
+        process.env.PUBLIC_INDEXING === 'on' &&
+        isFollowOnly(request.nextUrl.pathname)
+      ? 'noindex, follow'
+      : 'noindex, nofollow';
+  response.headers.set('X-Robots-Tag', robots);
   if (surface === 'admin') response.headers.set('Cache-Control', 'no-store');
   if (deployed) {
     response.headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
@@ -93,8 +101,17 @@ export function isNeverIndexed(pathname: string): boolean {
     pathname.startsWith('/shared/') ||
     pathname.startsWith('/rooms/') ||
     // G-03: the signed-in member shell.
-    MEMBER_SHELL_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`))
+    MEMBER_SHELL_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`)) ||
+    // G-04: web onboarding, and site search (`noindex, follow`, see `isFollowOnly`).
+    pathname === '/welcome' ||
+    pathname.startsWith('/welcome/') ||
+    isFollowOnly(pathname)
   );
+}
+
+/** G-04: never indexed, but crawlers may follow the links (site search results). */
+export function isFollowOnly(pathname: string): boolean {
+  return pathname === '/search';
 }
 
 // Every page request, including router prefetches, must pass through the host rewrite:

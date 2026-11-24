@@ -1,10 +1,17 @@
 import { Controller, Get, Header, HttpStatus, Inject, Res } from '@nestjs/common';
-import type { AppFeatures, AppFlags, AppStatus, HealthLive, HealthReady } from '@tatva/contracts';
+import type {
+  AppFeatures,
+  AppFlags,
+  AppLimits,
+  AppStatus,
+  HealthLive,
+  HealthReady,
+} from '@tatva/contracts';
 import type { DbHandle } from '@tatva/db';
 import type { Response } from 'express';
 import type { Redis } from 'ioredis';
 import { MaintenanceExempt, Public } from '../../common/access/access.decorator';
-import { SkipRateLimit } from '../../common/rate-limit/rate-limit.decorator';
+import { RateLimit, SkipRateLimit } from '../../common/rate-limit/rate-limit.decorator';
 import { DB, VALKEY } from '../../infra/infra.module';
 import { SETTING } from '../settings/keys';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
@@ -110,5 +117,21 @@ export class PlatformController {
   @Header('Cache-Control', 'public, max-age=30')
   appFeatures(): Promise<AppFeatures> {
     return this.features.forApp();
+  }
+
+  /**
+   * G-04: the public AI limits the pricing page states ("AI designs have a limit", 05_WEBSITE
+   * 4.12), read from `ai.limits` now so no number is typed into a page. Counts and periods only:
+   * nothing personal, never a price. Cacheable 60 s.
+   */
+  @Get('app/limits')
+  @Public()
+  @RateLimit({ id: 'app.limits', limit: 60, windowS: 60, key: 'ip' })
+  @Header('Cache-Control', 'public, max-age=60')
+  async limits(): Promise<AppLimits> {
+    const all = await this.settings.get(SETTING.aiLimits.key, SETTING.aiLimits.schema);
+    const pick = (row: { count: number; period_days: number } | undefined) =>
+      row ? { count: row.count, period_days: row.period_days } : null;
+    return { ai_designs: pick(all.room_redesign), room_analysis: pick(all.room_analysis) };
   }
 }

@@ -1059,6 +1059,9 @@ export const EC_FEATURES = {
     web_sign_in: { state: 'on', missing: [] },
     ai_redesign: { state: 'not_set_up', missing: ['ai_key'] },
     cost_estimation: { state: 'not_set_up', missing: ['rate_source'] },
+    // G-04: the editorial website on, as on staging.
+    site_editorial: { state: 'on', missing: [] },
+    photo_analysis: { state: 'not_set_up', missing: ['ai_key'] },
   },
 };
 
@@ -1121,6 +1124,30 @@ export function ecPublicRoute(path: string, res: ServerResponse): boolean {
     );
   }
   if (url.pathname === '/api/v1/app/features') return (ecSend(res, 200, EC_FEATURES), true);
+  // G-04: the pricing page's limit (as seed 030 stores it), popular searches and the search posts.
+  if (url.pathname === '/api/v1/app/limits')
+    return (ecSend(res, 200, { ai_designs: { count: 5, period_days: 7 }, room_analysis: null }), true);
+  if (url.pathname === '/api/v1/studio/search/popular')
+    return (
+      ecSend(res, 200, {
+        data: [
+          { kind: 'room', slug: 'pooja-room', label: 'Pooja room', source: 'exact' },
+          { kind: 'style', slug: 'minimal', label: 'Minimal', source: 'exact' },
+        ],
+      }),
+      true
+    );
+  if (url.pathname === '/api/v1/studio/search')
+    return (
+      ecSend(res, 200, {
+        data: [],
+        next_cursor: null,
+        meta: { interpreted: [], residual: '', result_count: 0, truncated: false },
+      }),
+      true
+    );
+  if (url.pathname === '/api/v1/professionals/search')
+    return (ecSend(res, 200, { data: [], next_cursor: null, meta: null }), true);
   if (url.pathname === '/api/v1/catalogue/categories')
     return (ecSend(res, 200, EC_CATEGORIES), true);
   if (url.pathname === '/api/v1/catalogue/browse') {
@@ -1145,7 +1172,7 @@ export function ecPublicRoute(path: string, res: ServerResponse): boolean {
 // run and image here is a TEST FIXTURE: the "concepts" are the brand share image served by the
 // stub, never real AI output, and nothing here reaches a real API.
 
-export type WsScenario = 'guest' | 'member' | 'notsetup' | 'limit' | 'consent' | 'fail';
+export type WsScenario = 'guest' | 'member' | 'notsetup' | 'limit' | 'consent' | 'fail' | 'welcome';
 
 const NOW = () => new Date().toISOString();
 const RESET_AT = '2026-11-30T00:00:00.000Z';
@@ -1221,6 +1248,8 @@ interface State {
   exports: Map<string, number>;
   /** Every request body the browser sent, for the specs to assert on. */
   calls: { method: string; path: string; body: unknown }[];
+  /** G-04 `welcome` scenario: a new member walking web onboarding. */
+  ob?: { consent: boolean; name: string | null; role: 'homeowner' | 'professional' | null; area: boolean };
 }
 
 const states = new Map<string, State>();
@@ -1241,6 +1270,7 @@ function stateFor(cookie: string): State | null {
       shares: [],
       exports: new Map(),
       calls: [],
+      ...(scenario === 'welcome' ? { ob: { consent: false, name: null, role: null, area: false } } : {}),
     };
     states.set(key, s);
   }
@@ -1278,6 +1308,74 @@ function wsMe() {
     professional: null,
     created_at: '2026-11-01T00:00:00.000Z',
   };
+}
+
+const WELCOME_NOTICE = {
+  id: '00000000-0000-4000-8000-0000000000f1',
+  kind: 'privacy',
+  version: '1.0',
+  language: 'en',
+  body_url: 'https://example.test/privacy',
+  summary: {},
+  purposes: ['account'],
+  material_change: false,
+  is_placeholder: false,
+  effective_at: '2026-11-01T00:00:00.000Z',
+};
+const WELCOME_PLACE = { id: '00000000-0000-4000-8000-0000000000f2', slug: 'sector-56', name: 'Sector 56', zone: null, sort_order: 1 };
+
+/** G-04: a new member's `/me` as each onboarding step is saved. */
+function welcomeMe(ob: NonNullable<State['ob']>) {
+  const me = wsMe();
+  return {
+    ...me,
+    name: ob.name,
+    roles: ob.role ? [ob.role] : [],
+    active_role: ob.role,
+    consent: { required: !ob.consent, reason: ob.consent ? null : 'first_consent', notice_ids: [] },
+    onboarding: {
+      name_done: ob.name !== null,
+      role_done: ob.role !== null,
+      homeowner_done: ob.role === 'homeowner' ? ob.area : null,
+      professional_step: null,
+      professional_done: ob.role === 'professional' ? false : null,
+    },
+  };
+}
+
+function welcomeRoute(ob: NonNullable<State['ob']>, method: string, path: string, body: unknown): Reply | null {
+  const b = (body ?? {}) as Record<string, unknown>;
+  if (path === '/me' && method === 'GET') return { status: 200, body: welcomeMe(ob) };
+  if (path === '/legal/notices/current') return { status: 200, body: { data: [WELCOME_NOTICE] } };
+  if (path === '/locations') return { status: 200, body: { data: [WELCOME_PLACE] } };
+  if (path === '/me/consents' && method === 'POST') {
+    ob.consent = true;
+    return { status: 201, body: { consents: [], me: welcomeMe(ob), next: 'name' } };
+  }
+  if (path === '/me' && method === 'PATCH') {
+    ob.name = String(b.name);
+    return { status: 200, body: welcomeMe(ob) };
+  }
+  if (path === '/me/roles' && method === 'PATCH') {
+    ob.role = b.add === 'professional' ? 'professional' : 'homeowner';
+    return { status: 200, body: { user: welcomeMe(ob), session: { expires_at: RESET_AT } } };
+  }
+  if (path === '/me/homeowner-profile' && method === 'PATCH') {
+    ob.area = true;
+    return {
+      status: 200,
+      body: {
+        locality: b.locality_id ? { id: WELCOME_PLACE.id, slug: WELCOME_PLACE.slug, name: WELCOME_PLACE.name } : null,
+        interest_category_ids: [],
+        stage: null,
+        home_type: null,
+        budget_band: null,
+        onboarded_at: RESET_AT,
+        budget_bands_available: false,
+      },
+    };
+  }
+  return null;
 }
 
 function features(s: State) {
@@ -1601,6 +1699,10 @@ function route(
   body: unknown,
 ): Reply | null {
   const signedOut = (): Reply => ({ status: 401, body: err('UNAUTHENTICATED') });
+  if (s.ob) {
+    const w = welcomeRoute(s.ob, method, path, body);
+    if (w) return w;
+  }
   if (path === '/auth/web/status') return { status: 200, body: { enabled: true } };
   if (path === '/app/features') return { status: 200, body: features(s) };
   if (path === '/workspace/styles') return { status: 200, body: STYLES };
@@ -1975,6 +2077,11 @@ createServer((req, res) => {
   if (req.method === 'GET') {
     const inm = req.headers['if-none-match'];
     if (publicRoute(req.url ?? '', res, typeof inm === 'string' ? inm : undefined)) return;
+    if (ecPublicRoute(req.url ?? '', res)) return;
+  }
+  // G-04: the site search posts its text in the body (MVP-D-077); the stub answers empty lists.
+  if (req.method === 'POST' && /^\/api\/v1\/(studio|professionals)\/search$/.test(req.url ?? '')) {
+    req.resume();
     if (ecPublicRoute(req.url ?? '', res)) return;
   }
   const cookie = /__Host-tatva_admin=([^;]+)/.exec(req.headers.cookie ?? '')?.[1] ?? '';

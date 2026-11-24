@@ -4,6 +4,7 @@ Written 24 Nov 2026 for Track G (`docs/00_MASTER_PLAN.md`). Planning only: no co
 
 ## 1. How to use
 
+0. **Change on 25 Nov 2026 (founder, typed in the G-04 session):** "run all the prompts here in this single session, do not just start a new session". From G-04 to G-28 every prompt runs one after another in that one session, still one branch per prompt, each merged into local `main` before the next starts. Rule 1 below no longer applies to Track G.
 1. **One prompt per fresh session.** Open a new Claude session in the prompt's worktree (`/Volumes/Crucial/Tatva/.wt-g-nn`, branch `track-g/g-nn-<slug>`), paste or point at the prompt file `docs/implementation-prompts/G-nn-*.md`, and run only that prompt.
 2. **Order.** Run in the order of the table below unless the master plan section 6 marks a line as parallel (after G-10, the Studio, Canvas, Motion and Plans lines touch different files and may run in separate worktrees, still one prompt per session). Do not start a prompt until every prompt in its "Depends on" column is DONE, or SKIPPED with its blocker written here.
 3. **Read first.** Every prompt names its docs. All prompts also obey the rules in `docs/00_MASTER_PLAN.md` section 3 and the house rules in `/Volumes/Crucial/Tatva/CLAUDE.md`.
