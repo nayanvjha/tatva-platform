@@ -233,7 +233,7 @@ describe('Inspiration section (E.19)', () => {
     const r = ref(1, { status: 'failed', analysis: null });
     const p = slots({ references: [r] });
     await flush();
-    expect(screen.getByText('We could not read this picture.')).toBeTruthy();
+    expect(screen.getByText('We could not read this picture. It will not be used.')).toBeTruthy();
     await press(screen.getByRole('button', { name: 'Try again' }));
     expect(p.onRetry).toHaveBeenCalledWith(r.id);
     await press(screen.getByRole('button', { name: 'Remove reference 1' }));
@@ -287,7 +287,7 @@ describe('Inspiration section (E.19)', () => {
     const add = screen.getByRole('button', { name: 'Add an inspiration photo' });
     expect(isDisabled(add)).toBe(true);
     expect(
-      screen.getByText('You are offline. You can add a photo when you are back online.'),
+      screen.getByText('You are offline. You can add inspiration photos when you are back online.'),
     ).toBeTruthy();
     expect(isDisabled(screen.getByRole('button', { name: 'Remove reference 1' }))).toBe(true);
     fireEvent.press(add);
@@ -443,13 +443,13 @@ describe('uploads (ReferenceSection)', () => {
     await press(screen.getByRole('button', { name: 'Add an inspiration photo' }));
     expect(mockUploadFile).not.toHaveBeenCalled();
     expect(screen.getByTestId('ws-refs-error').props.children).toBe(
-      'This photo is too small. Use one at least 640 pixels on its shorter side.',
+      'This picture is too small. Use one at least 640 pixels on its shorter side.',
     );
   });
 
   it.each([
-    ['duplicate', 'You have already added this photo.'],
-    ['too_small', 'This photo is too small. Use one at least 640 pixels on its shorter side.'],
+    ['duplicate', 'You have already added this picture.'],
+    ['too_small', 'This picture is too small. Use one at least 640 pixels on its shorter side.'],
     ['reference_limit', 'You have added 3 references. Remove one to add another.'],
   ])('422 rule %s: the plain line, and the unattached picture is deleted', async (rule, text) => {
     mockPick.mockResolvedValue(picked());

@@ -1249,7 +1249,7 @@ describe('ARD 08 inspiration pictures on the phone', () => {
     expect(calls('GET', GET).filter(([p]) => p === GET)).toHaveLength(2);
     await tick(4_000);
     expect(calls('GET', GET).filter(([p]) => p === GET)).toHaveLength(3);
-    expect(screen.getByText('We could not read this picture.')).toBeTruthy();
+    expect(screen.getByText('We could not read this picture. It will not be used.')).toBeTruthy();
     await tick(60_000);
     expect(calls('GET', GET).filter(([p]) => p === GET)).toHaveLength(3);
   });

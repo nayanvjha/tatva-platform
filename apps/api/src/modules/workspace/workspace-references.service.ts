@@ -244,11 +244,13 @@ export class WorkspaceReferencesService {
     projectId: string,
     work: (tx: TransactionSql) => Promise<void>,
   ): Promise<void> {
-    return this.db.sql.begin(async (tx) => {
-      await tx`SELECT pg_advisory_xact_lock(hashtext(${referenceLockKey(userId)}))`;
-      await tx`SELECT 1 FROM design_projects WHERE id = ${projectId} FOR UPDATE`;
-      await work(tx);
-    }) as Promise<void>;
+    return this.db.sql
+      .begin(async (tx) => {
+        await tx`SELECT pg_advisory_xact_lock(hashtext(${referenceLockKey(userId)}))`;
+        await tx`SELECT 1 FROM design_projects WHERE id = ${projectId} FOR UPDATE`;
+        await work(tx);
+      })
+      .then(() => undefined);
   }
 
   /**

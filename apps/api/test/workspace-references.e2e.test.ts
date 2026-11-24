@@ -26,11 +26,12 @@ const setting = (key: string, value: unknown) =>
   h.db
     .sql`INSERT INTO settings (key, value, description) VALUES (${key}, ${JSON.stringify(value)}::jsonb, 'test')
            ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`;
-const api = (method: 'get' | 'post' | 'patch' | 'delete', path: string, token: string) =>
-  request(server())
-    [method](`/api/v1${path}`)
+const api = (method: 'get' | 'post' | 'patch' | 'delete', path: string, token: string) => {
+  const agent = request(server());
+  return agent[method](`/api/v1${path}`)
     .set(bearer(token))
     .set('Idempotency-Key', randomUUID());
+};
 
 async function file(
   owner: string,

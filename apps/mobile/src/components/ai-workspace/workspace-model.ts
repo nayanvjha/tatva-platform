@@ -607,8 +607,8 @@ export function referenceErrorLine(
   if (r.code === 'VALIDATION_FAILED') {
     const rule = ruleOf(r.details);
     if (rule === 'reference_limit') return t('ws.refs.full', { max });
-    if (rule === 'duplicate') return t('ws.refs.duplicate');
-    if (rule === 'too_small') return t('ws.refs.too_small');
+    if (rule === 'duplicate') return t('ws.refs.err_duplicate');
+    if (rule === 'too_small') return t('ws.refs.err_too_small');
   }
   return refusalOf(r).text;
 }

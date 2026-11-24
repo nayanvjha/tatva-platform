@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   REFERENCE_ANALYSIS_RUN_JSON_SCHEMA,
-  ReferenceAnalysis,
+  type ReferenceAnalysis,
   ReferenceAnalysisRun,
   type GenerationSpec,
   type PreservationMode,

@@ -531,7 +531,7 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
         });
         return await finish({ status: 'failed', error_code: 'INPUT_UNAVAILABLE' });
       }
-      memberResolved = got.map((r) => toResolved(r as FileRow));
+      memberResolved = got.map((r) => toResolved(r));
       const products = refIds.length;
       resolved = [
         ...resolved.slice(0, 1 + products),

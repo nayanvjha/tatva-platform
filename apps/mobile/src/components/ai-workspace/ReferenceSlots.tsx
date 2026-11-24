@@ -97,7 +97,7 @@ export function useReferenceUploads({
       const refused = deviceCheck(picked);
       if (refused) return setError(t(`ws.err.ai_photo_refused_${refused}` as WsKey));
       if (Math.min(picked.width, picked.height) < REFERENCE_MIN_EDGE)
-        return setError(t('ws.refs.too_small'));
+        return setError(t('ws.refs.err_too_small'));
       seq.current += 1;
       const key = `upload-${seq.current}`;
       const ctrl = new AbortController();
