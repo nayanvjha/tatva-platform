@@ -1121,6 +1121,11 @@ interface Concept {
   file_id: string | null;
   concept_label: string | null;
   kept: boolean;
+  version_id: string | null;
+  why: string[];
+  palette: string[];
+  preservation: 'strict' | 'flexible' | 'conceptual' | null;
+  checks: { size: boolean; aspect: boolean; blank: boolean; unchanged: boolean } | null;
 }
 interface Run {
   run_id: string;
@@ -1134,6 +1139,8 @@ interface Run {
   spec_id: string | null;
   seed: number | null;
   seed_applied: boolean | null;
+  brief_source: 'brief' | 'controls' | null;
+  description_dropped: boolean;
   created_at: string;
 }
 interface Version {
@@ -1329,16 +1336,58 @@ function payload(s: State, p: Project) {
     limits: { max_concepts: 4, prompt_max_chars: 1000, max_references: 3 },
     seed_supported: false,
     reading: null,
+    // ARD 06: Improve can run for a signed-in member (not while AI is not set up).
+    prompt_assist: s.scenario !== 'notsetup',
   };
 }
 
-/** One stage per read: queued, then concept 1..N, then saving, then done (or failed). */
+/** ARD 06: TEST FIXTURE names, reasons and palettes for the stub's concepts (never AI output). */
+const CONCEPT_FIXTURES = [
+  {
+    label: 'Warm teak',
+    why: [
+      'TEST FIXTURE: teak and cream warm the daylight',
+      'TEST FIXTURE: low seating keeps it open',
+    ],
+    palette: ['#8b5a2b', '#f2e8dc', '#b08d57'],
+  },
+  {
+    label: 'Calm stone',
+    why: ['TEST FIXTURE: grey stone cools a sunny room'],
+    palette: ['#7d7d7d', '#e6e2dc', '#3f4a52'],
+  },
+  {
+    label: 'Bold accents',
+    why: ['TEST FIXTURE: one deep red wall gives a focus'],
+    palette: ['#8e2b2b', '#f5efe6', '#2b2b2b', '#c9a227'],
+  },
+  {
+    label: 'Light and airy',
+    why: ['TEST FIXTURE: white and pale oak open the room'],
+    palette: ['#ffffff', '#d9c7a7', '#9fb3a6'],
+  },
+];
+
+/**
+ * One stage per read (ARD 06): queued, preparing the brief, then for each concept "making" and
+ * "checking" (the concept and its unkept version arrive after the check), then saving, then done
+ * (or failed).
+ */
 function advance(s: State, p: Project) {
   for (const r of p.runs) {
     if (!isActive(r)) continue;
     const of = r.of ?? 1;
     if (r.status === 'queued') {
-      Object.assign(r, { status: 'running', stage: 'generating', concept: 1 });
+      Object.assign(r, { status: 'running', stage: 'preparing_brief', concept: null });
+    } else if (r.stage === 'preparing_brief' && s.scenario !== 'fail') {
+      const prompt = typeof p.settings.prompt === 'string' ? p.settings.prompt : '';
+      Object.assign(r, {
+        stage: 'generating',
+        concept: 1,
+        brief_source: prompt ? 'brief' : 'controls',
+        // A description that reads like an instruction to the AI is not used (the API decides).
+        description_dropped: /ignore (all|previous)/i.test(prompt),
+      });
     } else if (s.scenario === 'fail') {
       Object.assign(r, {
         status: 'failed',
@@ -1349,13 +1398,41 @@ function advance(s: State, p: Project) {
       });
       s.remaining += 1;
     } else if (r.stage === 'generating') {
+      r.stage = 'checking';
+    } else if (r.stage === 'checking') {
+      const n = r.concepts.length;
+      const f = CONCEPT_FIXTURES[n % CONCEPT_FIXTURES.length]!;
+      const fileId = randomUUID();
+      const versionId = randomUUID();
+      // ARD 06: a stored concept is an unkept version at once; keep makes it current.
+      p.versions.push({
+        id: versionId,
+        project_id: p.id,
+        number: p.versions.length + 1,
+        kind: 'ai_redesign',
+        file_id: fileId,
+        original_file_id: p.source_file_id,
+        made_with_ai: true,
+        run_id: r.run_id,
+        source_version_id: null,
+        note: null,
+        is_current: false,
+        created_at: NOW(),
+      });
       r.concepts.push({
         output_id: randomUUID(),
-        file_id: randomUUID(),
-        concept_label: null,
+        file_id: fileId,
+        concept_label: f.label,
         kept: false,
+        version_id: versionId,
+        why: f.why,
+        palette: f.palette,
+        preservation:
+          (p.settings.preservation as 'strict' | 'flexible' | 'conceptual' | undefined) ?? 'strict',
+        checks: { size: true, aspect: true, blank: true, unchanged: true },
       });
-      if ((r.concept ?? 1) < of) r.concept = (r.concept ?? 1) + 1;
+      if ((r.concept ?? 1) < of)
+        Object.assign(r, { stage: 'generating', concept: (r.concept ?? 1) + 1 });
       else Object.assign(r, { stage: 'saving' });
     } else if (r.stage === 'saving') {
       Object.assign(r, { status: 'done', stage: 'done' });
@@ -1569,6 +1646,8 @@ function route(
       spec_id: randomUUID(),
       seed: null,
       seed_applied: null,
+      brief_source: null,
+      description_dropped: false,
       created_at: NOW(),
     };
     p.runs.push(run);
@@ -1581,24 +1660,27 @@ function route(
       .flatMap((r) => r.concepts.map((x) => [r, x] as const))
       .find(([, x]) => x.output_id === keep[2]);
     if (!p || !c) return { status: 404, body: err('NOT_FOUND') };
-    const [run, concept] = c;
+    const [, concept] = c;
+    // ARD 06: the concept's version already exists (unkept); keep marks it kept and current.
     concept.kept = true;
-    for (const v of p.versions) v.is_current = false;
-    p.versions.push({
-      id: randomUUID(),
-      project_id: p.id,
-      number: p.versions.length + 1,
-      kind: 'ai_redesign',
-      file_id: concept.file_id!,
-      original_file_id: p.source_file_id,
-      made_with_ai: true,
-      run_id: run.run_id,
-      source_version_id: null,
-      note: null,
-      is_current: true,
-      created_at: NOW(),
-    });
+    for (const v of p.versions) v.is_current = v.id === concept.version_id;
     return { status: 200, body: payload(s, p) };
+  }
+  // ARD 06 (21b): "Improve" rewrites the words. Not a use. TEST FIXTURE wording only.
+  const assist = /^\/workspace\/projects\/([\w-]+)\/prompt-assist$/.exec(path);
+  if (assist && method === 'POST') {
+    const p = s.projects.get(assist[1]!);
+    if (!p) return { status: 404, body: err('NOT_FOUND') };
+    if (s.scenario === 'notsetup')
+      return { status: 503, body: err('AI_DISABLED', { reason: 'not_set_up' }) };
+    if (!s.consentGiven) return { status: 403, body: err('AI_CONSENT_REQUIRED') };
+    const words = String((body as { prompt?: unknown }).prompt ?? '').trim();
+    if (!words) return { status: 400, body: err('VALIDATION_FAILED') };
+    if (/policy test/i.test(words)) return { status: 422, body: err('AI_POLICY_BLOCKED') };
+    return {
+      status: 200,
+      body: { prompt: `A calm room with ${words}, soft daylight and natural textures` },
+    };
   }
   // ---- versions ----
   const restore = /^\/rooms\/versions\/([\w-]+)\/restore$/.exec(path);

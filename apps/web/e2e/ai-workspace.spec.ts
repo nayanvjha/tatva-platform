@@ -36,7 +36,8 @@ test('create from a sample, generate, keep, restore, compare, share and download
   await openVersions(page);
   const context = page.locator('#ws-context');
   await expect(context.getByText('AI image 2')).toBeVisible();
-  await context.getByRole('button', { name: 'Restore' }).click();
+  // ARD 06: every concept is a version (unkept until kept), so restore the original photo's row.
+  await context.locator('li[data-version]').last().getByRole('button', { name: 'Restore' }).click();
   await expect(page.getByText('Restored. This is now the current version.')).toBeVisible();
 
   await openVersions(page);
