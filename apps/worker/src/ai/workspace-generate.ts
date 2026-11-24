@@ -15,7 +15,6 @@ import {
   type AiRunStatus,
   type ConceptChecks,
   type ConceptDesign,
-  type ExplanationLine,
   type ImageConcept,
   type ImageEditRequest,
   type ProviderFeatures,
