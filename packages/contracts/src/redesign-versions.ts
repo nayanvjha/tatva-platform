@@ -11,7 +11,8 @@ const id = z.uuid();
  * makes a new project (D-EC-1103), and a note is the only thing that changes on a version.
  */
 
-export const RedesignVersionKind = z.enum(['original', 'ai_redesign', 'copy']);
+/** ARD 09: `ai_edit` is a region edit of its `source_version_id` (0067 allows it). */
+export const RedesignVersionKind = z.enum(['original', 'ai_redesign', 'copy', 'ai_edit']);
 export type RedesignVersionKind = z.infer<typeof RedesignVersionKind>;
 
 export const REDESIGN_NOTE_MAX = 500;

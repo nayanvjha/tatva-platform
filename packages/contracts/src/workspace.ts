@@ -786,10 +786,10 @@ export const WorkspaceReference = z
   .strict();
 export type WorkspaceReference = z.infer<typeof WorkspaceReference>;
 
-/** P09 adds the edit routes. */
+/** ARD 09: what a region edit changes (prompt 09 H.8 guidance per kind). */
 export const EditKind = z.enum(['material', 'colour', 'replace', 'remove', 'add', 'lighting']);
 export type EditKind = z.infer<typeof EditKind>;
-/** P09 adds the edit routes. */
+/** ARD 09: `local` keeps everything outside the mask (composited back); `whole` changes the picture. */
 export const EditScope = z.enum(['local', 'whole']);
 export type EditScope = z.infer<typeof EditScope>;
 
@@ -797,10 +797,13 @@ const Point = z.tuple([z.number().min(0).max(1), z.number().min(0).max(1)]);
 const MaskMode = z.enum(['paint', 'erase']);
 
 /**
- * Canonical amendment 17: the five selection kinds, in normalised image coordinates (0 to 1).
- * Placeholder shapes; P09 gives every kind its full shape and limits.
+ * Canonical amendment 17, ARD 09: the five selection kinds, in normalised image coordinates (0 to 1
+ * of the base display's width and height). `brush` strokes (paint or erase, width a share of the
+ * short edge, 0.002 to 0.2), `box`, `lasso` (a closed polygon) and `segment` (a mask of a done
+ * `room_segment` run, by label); `composite` combines them in paint order. The geometry helpers
+ * (`selectionToSvg`, `validateSelection`) are in `workspace-mask.ts`.
  */
-const MaskPart = z.discriminatedUnion('kind', [
+export const MaskPart = z.discriminatedUnion('kind', [
   z
     .object({
       kind: z.literal('brush'),
@@ -843,8 +846,14 @@ export const MaskSelection = z.union([
   z.object({ kind: z.literal('composite'), parts: z.array(MaskPart).min(1).max(20) }).strict(),
 ]);
 export type MaskSelection = z.infer<typeof MaskSelection>;
+export type MaskPart = z.infer<typeof MaskPart>;
 
-/** P09 adds `POST /workspace/projects/:id/edits`. */
+/**
+ * ARD 09: `POST /workspace/projects/:id/edits`. At most one of `selection` (vectors, the server
+ * builds the mask) or `mask_file_id` (an uploaded canonical `ai_mask` PNG). Neither is allowed for
+ * `lighting` (whole picture) and, in the API, when the instruction names a label of the current
+ * segment run (scope rules, prompt 09 H.4); otherwise the API answers `selection_required`.
+ */
 export const EditRegionRequest = z
   .object({
     base_version_id: id,
@@ -855,10 +864,83 @@ export const EditRegionRequest = z
     reference_ids: z.array(id).max(1).optional(),
     nonce: z.string().min(16).max(64),
   })
-  .strict();
+  .strict()
+  .refine((b) => !(b.selection !== undefined && b.mask_file_id !== undefined), {
+    message: 'one_mask_source',
+    path: ['mask_file_id'],
+  });
 export type EditRegionRequest = z.infer<typeof EditRegionRequest>;
 
-/** Read from `workspace_edits` (routes added by P09). */
+/** ARD 09: the stage of a region edit (`ai_run_events` steps, mapped from the run). */
+export const EditStage = z.enum([
+  'queued',
+  'preparing_mask',
+  'calling_provider',
+  'compositing',
+  'checking',
+  'saving',
+  'done',
+  'failed',
+  'cancelled',
+]);
+export type EditStage = z.infer<typeof EditStage>;
+
+export const EDIT_STATUSES = ['queued', 'running', 'done', 'failed', 'refused', 'cancelled'] as const;
+
+/** ARD 09: the edit's run status and progress stage as the screens show it. */
+export function editStage(status: AiRunStatus | null, stage: AiStage | undefined): EditStage {
+  switch (status) {
+    case null:
+    case 'queued':
+      return 'queued';
+    case 'running':
+    case 'partial':
+      return stage === 'preparing_mask' ||
+        stage === 'calling_provider' ||
+        stage === 'compositing' ||
+        stage === 'checking' ||
+        stage === 'saving'
+        ? stage
+        : stage === 'storing'
+          ? 'saving'
+          : 'preparing_mask';
+    case 'done':
+      return 'done';
+    case 'cancelled':
+      return 'cancelled';
+    default:
+      return 'failed';
+  }
+}
+
+/** ARD 09 (prompt 09 H.3): what the provider changed outside the mask, and what Tatva kept. */
+export const OutsideMaskChecks = z
+  .object({
+    /** Mean absolute RGB difference between the resized output and the base where the mask is 0. */
+    provider_mad: z.number().min(0).max(255),
+    /** Share of outside pixels the provider changed at all. */
+    provider_changed_ratio: z.number().min(0).max(1),
+    /** Outside pixels that differ after compositing: always 0 (non-zero fails the run). */
+    final_changed_pixels: z.number().int().min(0),
+    mask_coverage: z.number().min(0).max(1),
+    feather_px: z.number().min(0),
+    adapter_mask_mode: z.enum(['exact', 'guidance', 'none']),
+  })
+  .strict();
+export type OutsideMaskChecks = z.infer<typeof OutsideMaskChecks>;
+
+/** ARD 09: `ai_run_outputs.checks` of an edit output. `outside_mask` is null for a whole edit. */
+export const EditChecks = z
+  .object({
+    scope: EditScope,
+    outside_mask: OutsideMaskChecks.nullable(),
+    /** False when the current version had moved, so the edit did not become current. */
+    current_moved: z.boolean(),
+  })
+  .strict();
+export type EditChecks = z.infer<typeof EditChecks>;
+
+/** ARD 09: one region edit of the project (`workspace_edits`, last 20 in the payload). */
 export const WorkspaceEdit = z
   .object({
     id,
@@ -866,14 +948,74 @@ export const WorkspaceEdit = z
     kind: EditKind,
     scope: EditScope,
     instruction: z.string().max(WORKSPACE_PROMPT_MAX),
-    status: z.enum(['queued', 'running', 'done', 'failed', 'refused', 'cancelled']),
+    status: z.enum(EDIT_STATUSES),
+    stage: EditStage,
     run_id: id.nullable(),
     result_version_id: id.nullable(),
     failure_code: z.string().max(64).nullable(),
+    /** D-ARD-12: the edit made nothing and its use was given back ("Nothing was used up"). */
+    use_returned: z.boolean(),
+    /** The edit finished but the current version had moved: "Your edit is ready" with "Show it". */
+    current_moved: z.boolean(),
     created_at: isoInstant,
   })
   .strict();
 export type WorkspaceEdit = z.infer<typeof WorkspaceEdit>;
+
+/** ARD 09: the run-length hit grid of a segment mask (`workspace-mask.ts` reads it). */
+export const SegmentHitGrid = z
+  .object({
+    cols: z.number().int().min(1).max(256),
+    rows: z.number().int().min(1).max(1024),
+    runs: z.array(z.number().int().min(0)).max(96 * 1024),
+  })
+  .strict();
+
+const Unit = z.number().min(0).max(1);
+export const MaskBoundsSchema = z.object({ x0: Unit, y0: Unit, x1: Unit, y1: Unit }).strict();
+
+/** ARD 09: one tap-to-select object of the current version (`room_segment` output). */
+export const WorkspaceSegment = z
+  .object({
+    label: z.string().max(60),
+    file_id: id,
+    score: z.number().min(0).max(1),
+    bounds: MaskBoundsSchema,
+    hit_grid: SegmentHitGrid,
+  })
+  .strict();
+export type WorkspaceSegment = z.infer<typeof WorkspaceSegment>;
+
+/**
+ * ARD 09: tap-to-select for the current version. `off` (flag off: not rendered), `not_set_up` (no
+ * segmentation service: "Tap-to-select is not set up. Draw over the part instead."), `none` (none
+ * asked yet), `loading`, `ready`, `failed`.
+ */
+export const WorkspaceSegments = z
+  .object({
+    state: z.enum(['off', 'not_set_up', 'none', 'loading', 'ready', 'failed']),
+    run_id: id.nullable(),
+    version_id: id.nullable(),
+    items: z.array(WorkspaceSegment).max(32),
+  })
+  .strict();
+export type WorkspaceSegments = z.infer<typeof WorkspaceSegments>;
+
+/** ARD 09: `POST /workspace/projects/:id/segments`. Labels default to the room reading's. */
+export const StartSegmentsRequest = z
+  .object({
+    version_id: id,
+    labels: z.array(z.string().trim().min(1).max(40)).min(1).max(32).optional(),
+  })
+  .strict();
+export type StartSegmentsRequest = z.infer<typeof StartSegmentsRequest>;
+
+/** ARD 09: the 202 answer of `POST .../edits`. */
+export const StartEditResponse = z.object({ edit_id: id, run_id: id }).strict();
+export type StartEditResponse = z.infer<typeof StartEditResponse>;
+/** ARD 09: the 202 answer of `POST .../segments`. */
+export const StartSegmentsResponse = z.object({ run_id: id }).strict();
+export type StartSegmentsResponse = z.infer<typeof StartSegmentsResponse>;
 
 /** P10 replaces this placeholder with the full intent union (discriminated on `kind`). */
 export const TurnIntent = z
@@ -1010,6 +1152,8 @@ export const WorkspaceLimits = z
     max_concepts: z.number().int().min(1).max(WORKSPACE_MAX_CONCEPTS),
     prompt_max_chars: z.number().int().min(1),
     max_references: z.number().int().min(0),
+    /** ARD 09: `ai.workspace.edit_feather_px` (the feather preview uses the same value). */
+    edit_feather_px: z.number().int().min(0).max(64),
   })
   .strict();
 export type WorkspaceLimits = z.infer<typeof WorkspaceLimits>;
@@ -1039,6 +1183,17 @@ export const WorkspaceProject = WorkspaceProjectSummary.extend({
    * disabled; a picture is never used unread), `on`.
    */
   references_state: z.enum(['on', 'not_set_up', 'off']),
+  /**
+   * ARD 09: "Change a part". `off` (flag `ai_workspace_edits` off: no entry), `not_set_up` (no edit
+   * service: the edit bar says so), `on`.
+   */
+  edits_state: z.enum(['on', 'not_set_up', 'off']),
+  /** ARD 09: the last 20 region edits, newest first. */
+  edits: z.array(WorkspaceEdit).max(20),
+  /** ARD 09: uses left in the `room_edit` bucket ("Uses 1 of N left until <date>"). */
+  edit_uses: WorkspaceUses,
+  /** ARD 09: tap-to-select objects of the current version. */
+  segments: WorkspaceSegments,
 }).strict();
 export type WorkspaceProject = z.infer<typeof WorkspaceProject>;
 

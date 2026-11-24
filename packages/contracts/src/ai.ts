@@ -114,6 +114,10 @@ export const AiStage = z.enum([
   'preparing_brief',
   'checking',
   'saving',
+  /** ARD 09: the region edit stages (`EditStage`): mask, provider call, composite. */
+  'preparing_mask',
+  'calling_provider',
+  'compositing',
 ]);
 export type AiStage = z.infer<typeof AiStage>;
 

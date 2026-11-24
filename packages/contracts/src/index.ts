@@ -59,6 +59,7 @@ export * from './room-types';
 export * from './colour-names';
 export * from './style-specs';
 export * from './workspace';
+export * from './workspace-mask';
 export * from './plan-room-links';
 export * from './catalogue';
 export * from './catalogue-supply';

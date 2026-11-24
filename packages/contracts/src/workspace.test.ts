@@ -295,10 +295,11 @@ describe('workspace feature flags (ARD 03C)', () => {
       built: true,
       requires: ['ai_workspace'],
     });
-    for (const id of ['ai_workspace_edits', 'ai_workspace_chat'])
-      expect(flag(id)).toMatchObject({ built: false, requires: ['ai_workspace'] });
+    // ARD 09 built edits and tap-to-select.
+    expect(flag('ai_workspace_edits')).toMatchObject({ built: true, requires: ['ai_workspace'] });
+    expect(flag('ai_workspace_chat')).toMatchObject({ built: false, requires: ['ai_workspace'] });
     expect(flag('ai_workspace_segmentation')).toMatchObject({
-      built: false,
+      built: true,
       requires: ['ai_workspace_edits'],
       needs: ['ai_key'],
     });
