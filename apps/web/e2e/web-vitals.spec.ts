@@ -7,6 +7,8 @@ import { expect, test } from '@playwright/test';
 // numbers, not network-to-API numbers; staging is measured again in phase 3.10.
 const BASE = 'http://localhost:3000';
 const PAGES = [
+  // G-04: the editorial homepage (05_WEBSITE section 8 targets; misses are recorded, not hidden).
+  '/',
   '/professionals/rohit-bansal',
   '/professionals/rohit-bansal/work/00000000-0000-4000-8000-000000009501',
 ];

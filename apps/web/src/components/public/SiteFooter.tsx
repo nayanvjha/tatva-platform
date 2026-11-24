@@ -1,5 +1,5 @@
 import type { SiteFeatures } from '@/lib/site-features';
-import { navItems } from '@/lib/site-nav';
+import { footerItems } from '@/lib/site-nav';
 import { SiteNavLink } from './SiteNavLink';
 import styles from './site-nav.module.css';
 
@@ -22,7 +22,7 @@ export function SiteFooter({
     <footer className={styles.footer} data-testid="site-footer">
       <div className={styles.footerInner}>
         <nav aria-label="Tatva" className={styles.footerGroup}>
-          {navItems(features).map((i) => (
+          {footerItems(features).map((i) => (
             <SiteNavLink
               key={i.key}
               item={i.key}

@@ -196,7 +196,9 @@ describe('seeds', () => {
     // G-03 adds `features.web_member_shell` (seed 079). Counted on a real database on 24 Nov 2026:
     // the earlier figure (108) had not been run since the SI and ARD seeds 053 to 064, which add
     // nine more rows, so the true total with seed 079 is 118.
-    expect(settingsCount?.n).toBe(118);
+    // nine more rows, so the true total with seed 066 is 118.
+    // G-04 adds `features.site_editorial` (seed 067).
+    expect(settingsCount?.n).toBe(119);
     expect(noticeCount?.n).toBe(3);
     const [categories] = await temp.sql<{ active: number; total: number }[]>`
       SELECT count(*) FILTER (WHERE status = 'active')::int AS active, count(*)::int AS total FROM categories`;
