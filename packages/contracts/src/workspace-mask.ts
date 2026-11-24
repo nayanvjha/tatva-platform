@@ -306,7 +306,11 @@ export interface HitGrid {
   runs: number[];
 }
 
-export function encodeHitGrid(bits: ArrayLike<number | boolean>, cols: number, rows: number): HitGrid {
+export function encodeHitGrid(
+  bits: ArrayLike<number | boolean>,
+  cols: number,
+  rows: number,
+): HitGrid {
   const runs: number[] = [];
   let current = false;
   let count = 0;

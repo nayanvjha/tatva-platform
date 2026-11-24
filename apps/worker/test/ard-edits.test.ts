@@ -1,10 +1,5 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import {
-  AiRegistry,
-  FAKE_FEATURES,
-  FakeAdapter,
-  resetFakeFailures,
-} from '@tatva/ai';
+import { AiRegistry, FAKE_FEATURES, FakeAdapter, resetFakeFailures } from '@tatva/ai';
 import type { ImageEditRequest } from '@tatva/contracts';
 import { createTempDatabase } from '@tatva/db/testing';
 import sharp from 'sharp';
@@ -57,7 +52,12 @@ const W = 800;
 const H = 600;
 
 /** A photo version: an `ai_input` with original and display variants, noise pixels. */
-async function photoVersion(): Promise<{ projectId: string; versionId: string; fileId: string; originalKey: string }> {
+async function photoVersion(): Promise<{
+  projectId: string;
+  versionId: string;
+  fileId: string;
+  originalKey: string;
+}> {
   const fileId = randomUUID();
   const originalKey = `files/${fileId}/original.jpg`;
   const displayKey = `files/${fileId}/display.jpg`;
@@ -157,13 +157,30 @@ describe('room_edit success (ARD 09)', () => {
     expect(req.mask).toMatchObject({ width: W, height: H, mime: 'image/png' });
     expect(req.images[0]!.role).toBe('base');
 
-    const [e] = await temp.sql<{ status: string; result_version_id: string; mask_file_id: string }[]>`
+    const [e] = await temp.sql<
+      { status: string; result_version_id: string; mask_file_id: string }[]
+    >`
       SELECT status, result_version_id, mask_file_id FROM workspace_edits WHERE id = ${editId}`;
     expect(e!.status).toBe('done');
     expect(e!.mask_file_id).not.toBeNull();
-    const [v] = await temp.sql<{ kind: string; source_version_id: string; edit_id: string; made_with_ai: boolean; file_id: string; original_file_id: string }[]>`
+    const [v] = await temp.sql<
+      {
+        kind: string;
+        source_version_id: string;
+        edit_id: string;
+        made_with_ai: boolean;
+        file_id: string;
+        original_file_id: string;
+      }[]
+    >`
       SELECT kind, source_version_id, edit_id, made_with_ai, file_id, original_file_id FROM redesign_versions WHERE id = ${e!.result_version_id}`;
-    expect(v).toMatchObject({ kind: 'ai_edit', source_version_id: base.versionId, edit_id: editId, made_with_ai: true, original_file_id: base.fileId });
+    expect(v).toMatchObject({
+      kind: 'ai_edit',
+      source_version_id: base.versionId,
+      edit_id: editId,
+      made_with_ai: true,
+      original_file_id: base.fileId,
+    });
     const [p] = await temp.sql<{ current: string }[]>`
       SELECT current_redesign_version_id AS current FROM design_projects WHERE id = ${base.projectId}`;
     expect(p!.current).toBe(e!.result_version_id);
@@ -179,7 +196,14 @@ describe('room_edit success (ARD 09)', () => {
     expect(checks.scope).toBe('local');
     expect(checks.current_moved).toBe(false);
     expect(Object.keys(checks.outside_mask).sort()).toEqual(
-      ['adapter_mask_mode', 'feather_px', 'final_changed_pixels', 'mask_coverage', 'provider_changed_ratio', 'provider_mad'].sort(),
+      [
+        'adapter_mask_mode',
+        'feather_px',
+        'final_changed_pixels',
+        'mask_coverage',
+        'provider_changed_ratio',
+        'provider_mad',
+      ].sort(),
     );
     expect(checks.outside_mask.final_changed_pixels).toBe(0);
     // The fake painted the leak colour outside the mask: the provider changed the outside...
@@ -187,15 +211,28 @@ describe('room_edit success (ARD 09)', () => {
     // ...and the stored master equals the base outside the mask, byte for byte.
     const master = await rgbOf(storage.objects.get(o!.master)!);
     const b = await rgbOf(storage.objects.get(base.originalKey)!);
-    const [mf] = await temp.sql<{ storage_key: string }[]>`SELECT storage_key FROM files WHERE id = ${e!.mask_file_id}`;
+    const [mf] = await temp.sql<
+      { storage_key: string }[]
+    >`SELECT storage_key FROM files WHERE id = ${e!.mask_file_id}`;
     const m = await maskBits(storage.objects.get(mf!.storage_key)!, W, H);
     let diff = 0;
     for (let px = 0; px < W * H; px++)
-      if (!m[px] && (master.data[px * 3] !== b.data[px * 3] || master.data[px * 3 + 1] !== b.data[px * 3 + 1] || master.data[px * 3 + 2] !== b.data[px * 3 + 2])) diff++;
+      if (
+        !m[px] &&
+        (master.data[px * 3] !== b.data[px * 3] ||
+          master.data[px * 3 + 1] !== b.data[px * 3 + 1] ||
+          master.data[px * 3 + 2] !== b.data[px * 3 + 2])
+      )
+        diff++;
     expect(diff).toBe(0);
 
-    const steps = (await temp.sql<{ step: string }[]>`SELECT step FROM ai_run_events WHERE run_id = ${runId} ORDER BY started_at, id`).map((r) => r.step);
-    for (const s of ['preparing_mask', 'calling_provider', 'compositing', 'checking', 'saving']) expect(steps).toContain(s);
+    const steps = (
+      await temp.sql<
+        { step: string }[]
+      >`SELECT step FROM ai_run_events WHERE run_id = ${runId} ORDER BY started_at, id`
+    ).map((r) => r.step);
+    for (const s of ['preparing_mask', 'calling_provider', 'compositing', 'checking', 'saving'])
+      expect(steps).toContain(s);
     // The port mask is temporary.
     expect([...storage.objects.keys()].some((k) => k.includes('port-mask'))).toBe(false);
   });
@@ -210,7 +247,9 @@ describe('room_edit success (ARD 09)', () => {
     expect(p!.current).toBeNull();
     const [o] = await temp.sql<{ checks: unknown }[]>`
       SELECT o.checks FROM ai_run_outputs o JOIN workspace_edits e ON e.run_id = o.run_id WHERE e.id = ${editId}`;
-    const c = (typeof o!.checks === 'string' ? JSON.parse(o!.checks) : o!.checks) as { current_moved: boolean };
+    const c = (typeof o!.checks === 'string' ? JSON.parse(o!.checks) : o!.checks) as {
+      current_moved: boolean;
+    };
     expect(c.current_moved).toBe(true);
   });
 
@@ -219,8 +258,13 @@ describe('room_edit success (ARD 09)', () => {
     const { runId } = await edit(base, { kind: 'lighting', scope: 'whole' });
     expect((await runAiJob(deps(), runId)).status).toBe('done');
     expect(fake.seen[0]!.mask).toBeUndefined();
-    const [o] = await temp.sql<{ checks: unknown }[]>`SELECT checks FROM ai_run_outputs WHERE run_id = ${runId}`;
-    const c = (typeof o!.checks === 'string' ? JSON.parse(o!.checks) : o!.checks) as { scope: string; outside_mask: unknown };
+    const [o] = await temp.sql<
+      { checks: unknown }[]
+    >`SELECT checks FROM ai_run_outputs WHERE run_id = ${runId}`;
+    const c = (typeof o!.checks === 'string' ? JSON.parse(o!.checks) : o!.checks) as {
+      scope: string;
+      outside_mask: unknown;
+    };
     expect(c).toMatchObject({ scope: 'whole', outside_mask: null });
   });
 
@@ -228,13 +272,20 @@ describe('room_edit success (ARD 09)', () => {
     fake = new NoMaskFake(reader);
     const base = await photoVersion();
     const { runId } = await edit(base, {
-      selection: { kind: 'composite', parts: [BOX, { kind: 'box', x: 0, y: 0.8, w: 0.3, h: 0.2, mode: 'paint' }] },
+      selection: {
+        kind: 'composite',
+        parts: [BOX, { kind: 'box', x: 0, y: 0.8, w: 0.3, h: 0.2, mode: 'paint' }],
+      },
     });
     expect((await runAiJob(deps(), runId)).status).toBe('done');
     expect(fake.seen[0]!.mask).toBeUndefined();
     expect(fake.seen[0]!.instruction).toContain('The area to change is');
-    const [o] = await temp.sql<{ checks: unknown }[]>`SELECT checks FROM ai_run_outputs WHERE run_id = ${runId}`;
-    const c = (typeof o!.checks === 'string' ? JSON.parse(o!.checks) : o!.checks) as { outside_mask: { final_changed_pixels: number; adapter_mask_mode: string } };
+    const [o] = await temp.sql<
+      { checks: unknown }[]
+    >`SELECT checks FROM ai_run_outputs WHERE run_id = ${runId}`;
+    const c = (typeof o!.checks === 'string' ? JSON.parse(o!.checks) : o!.checks) as {
+      outside_mask: { final_changed_pixels: number; adapter_mask_mode: string };
+    };
     expect(c.outside_mask).toMatchObject({ final_changed_pixels: 0, adapter_mask_mode: 'none' });
   });
 });
@@ -249,19 +300,32 @@ describe('room_edit failures leave the base untouched and return the use', () =>
       const out = await runAiJob(deps(), runId);
       expect(out.status).toBe(fail === 'policy' ? 'blocked_policy' : 'failed');
       expect(out.error_code).toBe(
-        fail === 'policy' ? 'POLICY_BLOCKED' : fail === 'timeout' ? 'TIMED_OUT' : 'PROVIDER_UNAVAILABLE',
+        fail === 'policy'
+          ? 'POLICY_BLOCKED'
+          : fail === 'timeout'
+            ? 'TIMED_OUT'
+            : 'PROVIDER_UNAVAILABLE',
       );
       expect(await usage()).toBe(before);
-      const [e] = await temp.sql<{ status: string; failure_code: string; result_version_id: string | null }[]>`
+      const [e] = await temp.sql<
+        { status: string; failure_code: string; result_version_id: string | null }[]
+      >`
         SELECT status, failure_code, result_version_id FROM workspace_edits WHERE id = ${editId}`;
-      expect(e).toMatchObject({ status: 'failed', failure_code: out.error_code, result_version_id: null });
-      const versions = await temp.sql`SELECT id FROM redesign_versions WHERE project_id = ${base.projectId}`;
+      expect(e).toMatchObject({
+        status: 'failed',
+        failure_code: out.error_code,
+        result_version_id: null,
+      });
+      const versions =
+        await temp.sql`SELECT id FROM redesign_versions WHERE project_id = ${base.projectId}`;
       expect(versions).toHaveLength(1);
       const [p] = await temp.sql<{ current: string }[]>`
         SELECT current_redesign_version_id AS current FROM design_projects WHERE id = ${base.projectId}`;
       expect(p!.current).toBe(base.versionId);
       expect(storage.objects.get(base.originalKey)!.equals(baseBytes)).toBe(true);
-      const [r] = await temp.sql<{ progress: { use_returned?: boolean } }[]>`SELECT progress FROM ai_runs WHERE id = ${runId}`;
+      const [r] = await temp.sql<
+        { progress: { use_returned?: boolean } }[]
+      >`SELECT progress FROM ai_runs WHERE id = ${runId}`;
       expect(r!.progress.use_returned).toBe(true);
     });
   }
@@ -270,7 +334,11 @@ describe('room_edit failures leave the base untouched and return the use', () =>
     class SquareFake extends SpyFake {
       override async editImage(req: ImageEditRequest) {
         const r = await super.editImage(req);
-        const bytes = await sharp({ create: { width: 512, height: 512, channels: 3, background: '#808080' } }).png().toBuffer();
+        const bytes = await sharp({
+          create: { width: 512, height: 512, channels: 3, background: '#808080' },
+        })
+          .png()
+          .toBuffer();
         return { ...r, concepts: [{ bytes, mime: 'image/png' as const, width: 512, height: 512 }] };
       }
     }
@@ -279,7 +347,9 @@ describe('room_edit failures leave the base untouched and return the use', () =>
     const { editId, runId } = await edit(base);
     const out = await runAiJob(deps(), runId);
     expect(out.error_code).toBe('CHECK_FAILED');
-    const [e] = await temp.sql<{ status: string }[]>`SELECT status FROM workspace_edits WHERE id = ${editId}`;
+    const [e] = await temp.sql<
+      { status: string }[]
+    >`SELECT status FROM workspace_edits WHERE id = ${editId}`;
     expect(e!.status).toBe('failed');
   });
 });
@@ -289,10 +359,25 @@ describe('room_segment', () => {
     const base = await photoVersion();
     const runId = await newRun(temp.sql, owner, 'room_segment', {
       inputs: [base.fileId],
-      params: { project_id: base.projectId, version_id: base.versionId, labels: ['sofa', 'window'] },
+      params: {
+        project_id: base.projectId,
+        version_id: base.versionId,
+        labels: ['sofa', 'window'],
+      },
     });
     expect((await runAiJob(deps(), runId)).status).toBe('done');
-    const [r] = await temp.sql<{ output: { segments: { label: string; file_id: string; bounds: unknown; hit_grid: { cols: number } }[] } }[]>`
+    const [r] = await temp.sql<
+      {
+        output: {
+          segments: {
+            label: string;
+            file_id: string;
+            bounds: unknown;
+            hit_grid: { cols: number };
+          }[];
+        };
+      }[]
+    >`
       SELECT output FROM ai_runs WHERE id = ${runId}`;
     expect(r!.output.segments.map((s) => s.label)).toEqual(['sofa', 'window']);
     expect(r!.output.segments[0]!.hit_grid.cols).toBe(96);
@@ -305,7 +390,9 @@ describe('room_segment', () => {
       selection: { kind: 'segment', segment_run_id: runId, label: 'sofa' },
     });
     expect((await runAiJob(deps(), er)).status).toBe('done');
-    const [e] = await temp.sql<{ status: string }[]>`SELECT status FROM workspace_edits WHERE id = ${editId}`;
+    const [e] = await temp.sql<
+      { status: string }[]
+    >`SELECT status FROM workspace_edits WHERE id = ${editId}`;
     expect(e!.status).toBe('done');
   });
 });
@@ -315,12 +402,16 @@ describe('J-31 keeps masks (acceptance 10)', () => {
     const base = await photoVersion();
     const { editId, runId } = await edit(base);
     expect((await runAiJob(deps(), runId)).status).toBe('done');
-    const [e] = await temp.sql<{ mask_file_id: string }[]>`SELECT mask_file_id FROM workspace_edits WHERE id = ${editId}`;
+    const [e] = await temp.sql<
+      { mask_file_id: string }[]
+    >`SELECT mask_file_id FROM workspace_edits WHERE id = ${editId}`;
     await temp.sql`UPDATE files SET created_at = now() - interval '60 days' WHERE id = ${e!.mask_file_id}`;
     await setting(temp.sql, 'ai.retention_days', { input_days: 7, unkept_output_days: 30 });
     await runAiRetention(temp.sql);
     await runAiRetention(temp.sql, { runId });
-    const [f] = await temp.sql<{ deleted: boolean }[]>`SELECT deleted_at IS NOT NULL AS deleted FROM files WHERE id = ${e!.mask_file_id}`;
+    const [f] = await temp.sql<
+      { deleted: boolean }[]
+    >`SELECT deleted_at IS NOT NULL AS deleted FROM files WHERE id = ${e!.mask_file_id}`;
     expect(f!.deleted).toBe(false);
   });
 });

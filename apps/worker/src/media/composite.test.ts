@@ -22,7 +22,14 @@ async function noiseBase(): Promise<Buffer> {
     .toBuffer();
 }
 async function solid(w: number, h: number): Promise<Buffer> {
-  return sharp({ create: { width: w, height: h, channels: 3, background: { r: SOLID[0], g: SOLID[1], b: SOLID[2] } } })
+  return sharp({
+    create: {
+      width: w,
+      height: h,
+      channels: 3,
+      background: { r: SOLID[0], g: SOLID[1], b: SOLID[2] },
+    },
+  })
     .png()
     .toBuffer();
 }
@@ -34,7 +41,8 @@ async function maskFrom(svgBody: string): Promise<Buffer> {
 const masks: Record<string, string> = {
   rectangle: '<rect x="100" y="80" width="200" height="150" fill="#fff"/>',
   circle: '<circle cx="300" cy="220" r="90" fill="#fff"/>',
-  two_blobs: '<circle cx="120" cy="120" r="50" fill="#fff"/><rect x="400" y="300" width="120" height="100" fill="#fff"/>',
+  two_blobs:
+    '<circle cx="120" cy="120" r="50" fill="#fff"/><rect x="400" y="300" width="120" height="100" fill="#fff"/>',
   one_pixel_line: '<rect x="50" y="200" width="500" height="1" fill="#fff"/>',
   empty: '',
   full_frame: `<rect width="${DW}" height="${DH}" fill="#fff"/>`,
@@ -66,7 +74,9 @@ describe('compositeEdit', () => {
         const k = p * 3;
         const px = [o.data[k], o.data[k + 1], o.data[k + 2]];
         if (!m[p]) {
-          expect(px[0] === b.data[k] && px[1] === b.data[k + 1] && px[2] === b.data[k + 2]).toBe(true);
+          expect(px[0] === b.data[k] && px[1] === b.data[k + 1] && px[2] === b.data[k + 2]).toBe(
+            true,
+          );
           outsideChecked++;
         } else if (core[p]) {
           expect(px).toEqual(SOLID);

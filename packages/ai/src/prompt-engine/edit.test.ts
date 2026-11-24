@@ -12,7 +12,12 @@ import {
 describe('ARD 09 edit compiler', () => {
   it('gives every kind its own guidance and the local keep rule', () => {
     for (const kind of ['material', 'colour', 'replace', 'remove', 'add', 'lighting'] as const) {
-      const c = compileEdit({ kind, scope: 'local', instruction: 'deep olive', maskMode: 'guidance' });
+      const c = compileEdit({
+        kind,
+        scope: 'local',
+        instruction: 'deep olive',
+        maskMode: 'guidance',
+      });
       expect(c.instruction).toContain(DEFAULT_EDIT_FRAGMENTS[`edit.kind.${kind}`]);
       expect(c.instruction).toContain('Keep everything outside the marked area exactly');
       expect(c.instruction).toContain('"deep olive"');
@@ -20,7 +25,12 @@ describe('ARD 09 edit compiler', () => {
     }
   });
   it('says whole for a whole edit and never claims the rest is kept', () => {
-    const c = compileEdit({ kind: 'lighting', scope: 'whole', instruction: 'warm evening light', maskMode: 'exact' });
+    const c = compileEdit({
+      kind: 'lighting',
+      scope: 'whole',
+      instruction: 'warm evening light',
+      maskMode: 'exact',
+    });
     expect(c.instruction).not.toContain('outside the marked area');
     expect(c.instruction).not.toContain('mask image');
   });
@@ -34,9 +44,13 @@ describe('ARD 09 edit compiler', () => {
       bounds: { x0: 0, y0: 0.7, x1: 0.3, y1: 1 },
     });
     expect(c.region_words).toBe('the sofa in the lower left of the picture');
-    expect(c.instruction).toContain('The area to change is the sofa in the lower left of the picture.');
+    expect(c.instruction).toContain(
+      'The area to change is the sofa in the lower left of the picture.',
+    );
     expect(c.instruction).not.toContain('mask image');
-    expect(regionWords({ x0: 0.4, y0: 0.4, x1: 0.6, y1: 0.6 })).toBe('the part in the centre of the picture');
+    expect(regionWords({ x0: 0.4, y0: 0.4, x1: 0.6, y1: 0.6 })).toBe(
+      'the part in the centre of the picture',
+    );
   });
   it('quotes the words, strips personal details and flags an instruction to the model', () => {
     const c = compileEdit({
@@ -50,7 +64,13 @@ describe('ARD 09 edit compiler', () => {
     expect(c.instruction).not.toContain('<b>');
   });
   it('names an inspiration role', () => {
-    const c = compileEdit({ kind: 'material', scope: 'local', instruction: 'teak', maskMode: 'exact', referenceRole: 'material' });
+    const c = compileEdit({
+      kind: 'material',
+      scope: 'local',
+      instruction: 'teak',
+      maskMode: 'exact',
+      referenceRole: 'material',
+    });
     expect(c.instruction).toContain('inspiration for the material only');
   });
   it('reads stored fragments and seed 066 equals the defaults', () => {

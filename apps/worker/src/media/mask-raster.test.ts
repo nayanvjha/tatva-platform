@@ -19,14 +19,21 @@ const H = 300;
 
 async function values(png: Buffer) {
   const meta = await sharp(png).metadata();
-  const { data } = await sharp(png).toColourspace('b-w').raw().toBuffer({ resolveWithObject: true });
+  const { data } = await sharp(png)
+    .toColourspace('b-w')
+    .raw()
+    .toBuffer({ resolveWithObject: true });
   return { data, info: { width: meta.width, height: meta.height, channels: meta.channels } };
 }
 const at = (data: Buffer, x: number, y: number) => data[y * W + x];
 
 describe('rasterSelection', () => {
   it('writes a single channel of 0 or 255 at the display size', async () => {
-    const m = await rasterSelection({ kind: 'box', x: 0.25, y: 0.25, w: 0.5, h: 0.5, mode: 'paint' }, W, H);
+    const m = await rasterSelection(
+      { kind: 'box', x: 0.25, y: 0.25, w: 0.5, h: 0.5, mode: 'paint' },
+      W,
+      H,
+    );
     const { data, info } = await values(m.png);
     expect(info).toMatchObject({ width: W, height: H, channels: 1 });
     expect(new Set(data)).toEqual(new Set([0, 255]));
@@ -39,8 +46,22 @@ describe('rasterSelection', () => {
     const sel: MaskSelection = {
       kind: 'brush',
       strokes: [
-        { mode: 'paint', width: 0.2, points: [[0.1, 0.5], [0.9, 0.5]] },
-        { mode: 'erase', width: 0.05, points: [[0.5, 0.5], [0.5, 0.5001]] },
+        {
+          mode: 'paint',
+          width: 0.2,
+          points: [
+            [0.1, 0.5],
+            [0.9, 0.5],
+          ],
+        },
+        {
+          mode: 'erase',
+          width: 0.05,
+          points: [
+            [0.5, 0.5],
+            [0.5, 0.5001],
+          ],
+        },
       ],
     };
     const { data } = await values((await rasterSelection(sel, W, H)).png);
@@ -51,7 +72,12 @@ describe('rasterSelection', () => {
   it('fills a lasso and keeps the composite order', async () => {
     const lasso: MaskSelection = {
       kind: 'lasso',
-      points: [[0.1, 0.1], [0.6, 0.1], [0.6, 0.6], [0.1, 0.6]],
+      points: [
+        [0.1, 0.1],
+        [0.6, 0.1],
+        [0.6, 0.6],
+        [0.1, 0.6],
+      ],
       mode: 'paint',
     };
     expect(at((await values((await rasterSelection(lasso, W, H)).png)).data, 100, 100)).toBe(255);
@@ -73,7 +99,11 @@ describe('rasterSelection', () => {
   });
 
   it('draws a segment part from its stored mask', async () => {
-    const seg = await rasterSelection({ kind: 'box', x: 0, y: 0, w: 0.5, h: 1, mode: 'paint' }, W, H);
+    const seg = await rasterSelection(
+      { kind: 'box', x: 0, y: 0, w: 0.5, h: 1, mode: 'paint' },
+      W,
+      H,
+    );
     const href = `data:image/png;base64,${seg.png.toString('base64')}`;
     const m = await rasterSelection(
       { kind: 'segment', segment_run_id: '7d0c4c56-63a4-4a2e-9a39-5e4b6b8d1f10', label: 'sofa' },
@@ -91,7 +121,9 @@ describe('uploads, port mask, bounds and hit grid', () => {
       .png()
       .toBuffer();
     expect((await canonicalFromPng(rgb, W, H)).coverage).toBe(1);
-    await expect(canonicalFromPng(rgb, W + 1, H)).rejects.toMatchObject({ rule: 'mask_size_mismatch' });
+    await expect(canonicalFromPng(rgb, W + 1, H)).rejects.toMatchObject({
+      rule: 'mask_size_mismatch',
+    });
     // J-12 makes a JPEG original of an upload: still read, thresholded back to 0 or 255.
     const jpeg = await sharp(rgb).jpeg().toBuffer();
     expect((await canonicalFromPng(jpeg, W, H)).coverage).toBe(1);
@@ -109,7 +141,11 @@ describe('uploads, port mask, bounds and hit grid', () => {
   });
 
   it('bounds and hit-tests a mask', async () => {
-    const m = await rasterSelection({ kind: 'box', x: 0.5, y: 0.5, w: 0.25, h: 0.25, mode: 'paint' }, W, H);
+    const m = await rasterSelection(
+      { kind: 'box', x: 0.5, y: 0.5, w: 0.25, h: 0.25, mode: 'paint' },
+      W,
+      H,
+    );
     const bits = await maskBits(m.png, W, H);
     const b = bitsBounds(bits, W, H)!;
     expect(b.x0).toBeCloseTo(0.5, 2);

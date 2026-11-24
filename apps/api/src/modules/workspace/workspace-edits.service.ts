@@ -172,7 +172,9 @@ export class WorkspaceEditsService {
     let label: string | null = null;
     let wholeFrame = false;
     if (body.mask_file_id) {
-      const [m] = await this.db.sql<{ width: number | null; height: number | null; mime: string }[]>`
+      const [m] = await this.db.sql<
+        { width: number | null; height: number | null; mime: string }[]
+      >`
         SELECT width, height, mime FROM files
          WHERE id = ${body.mask_file_id} AND owner_user_id = ${actor.userId} AND purpose = 'ai_mask'
            AND scan_status = 'clean' AND deleted_at IS NULL`;
@@ -186,7 +188,8 @@ export class WorkspaceEditsService {
       for (const p of selectionParts(selection)) {
         if (p.kind !== 'segment' || segs.has(p.segment_run_id)) continue;
         const found = await this.segmentRun(actor.userId, p.segment_run_id);
-        if (p.label !== null && !found.some((s) => s.label === p.label)) throw new ApiError('NOT_FOUND');
+        if (p.label !== null && !found.some((s) => s.label === p.label))
+          throw new ApiError('NOT_FOUND');
         segs.set(p.segment_run_id, found);
       }
       const find = (p: { segment_run_id: string; label: string | null }) =>
@@ -199,7 +202,8 @@ export class WorkspaceEditsService {
         },
       };
       const issues = validateSelection(selection, { aspect, lookup });
-      if (issues.length) throw invalid(issues[0]!.rule === 'out_of_range' ? 'mask_empty' : issues[0]!.rule);
+      if (issues.length)
+        throw invalid(issues[0]!.rule === 'out_of_range' ? 'mask_empty' : issues[0]!.rule);
       const parts = selectionParts(selection);
       const seg = parts.length === 1 && parts[0]!.kind === 'segment' ? parts[0] : null;
       label = seg && seg.kind === 'segment' ? seg.label : null;
@@ -248,7 +252,9 @@ export class WorkspaceEditsService {
           ...(body.mask_file_id ? { mask_file_id: body.mask_file_id } : {}),
           ...(label ? { label } : {}),
           ...(wholeFrame ? { whole_frame: true } : {}),
-          ...(reference ? { reference_file_id: reference.file_id, reference_role: reference.role } : {}),
+          ...(reference
+            ? { reference_file_id: reference.file_id, reference_role: reference.role }
+            : {}),
           feather_px: await this.feather(),
         },
         nonce: body.nonce,
@@ -265,7 +271,14 @@ export class WorkspaceEditsService {
     }
     await this.db.sql`UPDATE workspace_edits SET run_id = ${runId} WHERE id = ${editId}`;
     this.logger.log(
-      JSON.stringify({ event: 'workspace.edit', project_id: projectId, edit_id: editId, run_id: runId, kind: body.kind, scope }),
+      JSON.stringify({
+        event: 'workspace.edit',
+        project_id: projectId,
+        edit_id: editId,
+        run_id: runId,
+        kind: body.kind,
+        scope,
+      }),
     );
     return { edit_id: editId, run_id: runId, replayed: false };
   }
@@ -286,7 +299,9 @@ export class WorkspaceEditsService {
     const hit = this.parseSegments(r.output)
       .map((s) => s.label)
       .sort((a, b) => b.length - a.length)
-      .find((l) => words.includes(` ${l.toLowerCase()} `) || words.includes(` ${l.toLowerCase()}s `));
+      .find(
+        (l) => words.includes(` ${l.toLowerCase()} `) || words.includes(` ${l.toLowerCase()}s `),
+      );
     return hit ? { runId: r.id, label: hit } : null;
   }
 
@@ -329,7 +344,9 @@ export class WorkspaceEditsService {
 
   async state(actor: UserActor): Promise<WorkspaceProject['edits_state']> {
     if (!(await this.features.isOn('ai_workspace_edits'))) return 'off';
-    const s = await this.gateway.capabilityStatus(actor, 'room_edit').catch(() => ({ enabled: false }));
+    const s = await this.gateway
+      .capabilityStatus(actor, 'room_edit')
+      .catch(() => ({ enabled: false }));
     return s.enabled ? 'on' : 'not_set_up';
   }
 
@@ -403,7 +420,11 @@ export class WorkspaceEditsService {
 
   async uses(actor: UserActor): Promise<WorkspaceUses> {
     const [status, limits] = await Promise.all([
-      this.gateway.capabilityStatus(actor, 'room_edit').catch(() => ({ enabled: false }) as { enabled: boolean; remaining?: number; reset_at?: string }),
+      this.gateway
+        .capabilityStatus(actor, 'room_edit')
+        .catch((): { enabled: boolean; remaining?: number; reset_at?: string } => ({
+          enabled: false,
+        })),
       this.settings.getOptional(SETTING.aiLimits.key, SETTING.aiLimits.schema),
     ]);
     const limit = limits?.room_edit;
@@ -416,10 +437,7 @@ export class WorkspaceEditsService {
     };
   }
 
-  async segments(
-    actor: UserActor,
-    currentVersionId: string | null,
-  ): Promise<WorkspaceSegments> {
+  async segments(actor: UserActor, currentVersionId: string | null): Promise<WorkspaceSegments> {
     const empty = (state: WorkspaceSegments['state']): WorkspaceSegments => ({
       state,
       run_id: null,

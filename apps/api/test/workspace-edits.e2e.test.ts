@@ -28,10 +28,18 @@ const setting = (key: string, value: unknown) =>
     .sql`INSERT INTO settings (key, value, description) VALUES (${key}, ${JSON.stringify(value)}::jsonb, 'test')
            ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`;
 const api = (method: 'get' | 'post', path: string, token: string) =>
-  request(server())[method](`/api/v1${path}`).set(bearer(token)).set('Idempotency-Key', randomUUID());
+  request(server())
+    [method](`/api/v1${path}`)
+    .set(bearer(token))
+    .set('Idempotency-Key', randomUUID());
 const nonce = () => randomUUID().replace(/-/g, '');
 
-async function file(owner: string, purpose = 'ai_input', size = { width: 1200, height: 900 }, mime = 'image/jpeg') {
+async function file(
+  owner: string,
+  purpose = 'ai_input',
+  size = { width: 1200, height: 900 },
+  mime = 'image/jpeg',
+) {
   const id = randomUUID();
   const key = `files/${id}/display.jpg`;
   await h.db.sql`
@@ -49,15 +57,24 @@ async function file(owner: string, purpose = 'ai_input', size = { width: 1200, h
 async function project(m: { token: string; userId: string }) {
   const photo = await file(m.userId);
   const set = RoomPhotoSet.parse(
-    (await api('post', '/rooms/photo-sets', m.token).send({ file_ids: [photo] }).expect(201)).body,
+    (
+      await api('post', '/rooms/photo-sets', m.token)
+        .send({ file_ids: [photo] })
+        .expect(201)
+    ).body,
   );
   const p = WorkspaceProject.parse(
-    (await api('post', '/workspace/projects', m.token).send({ source_photo_set_id: set.id }).expect(201)).body,
+    (
+      await api('post', '/workspace/projects', m.token)
+        .send({ source_photo_set_id: set.id })
+        .expect(201)
+    ).body,
   );
   const [v] = await h.db.sql<{ id: string }[]>`
     INSERT INTO redesign_versions (project_id, user_id, number, kind, file_id, original_file_id, made_with_ai)
     VALUES (${p.id}, ${m.userId}, 1, 'original', ${photo}, ${photo}, false) RETURNING id`;
-  await h.db.sql`UPDATE design_projects SET current_redesign_version_id = ${v!.id} WHERE id = ${p.id}`;
+  await h.db
+    .sql`UPDATE design_projects SET current_redesign_version_id = ${v!.id} WHERE id = ${p.id}`;
   return { id: p.id, versionId: v!.id };
 }
 
@@ -87,7 +104,9 @@ beforeAll(async () => {
   ho = await member('Kavya Rao', 'homeowner');
   other = await member('Rohan Das', 'homeowner');
   noConsent = await member('Meera Iyer', 'homeowner');
-  const [n] = await h.db.sql<{ id: string }[]>`SELECT id FROM legal_notices WHERE kind = 'ai_processing'`;
+  const [n] = await h.db.sql<
+    { id: string }[]
+  >`SELECT id FROM legal_notices WHERE kind = 'ai_processing'`;
   aiNotice = n!.id;
   await setting('features.ai', { enabled: true });
   for (const m of [ho, other]) await consent(m.token);
@@ -113,14 +132,25 @@ beforeEach(async () => {
   if (rl.length) await h.valkey.del(...rl);
   await setting('features.ai', { enabled: true });
   await setting('features.flags', { overrides: {} });
-  await setting('ai.capabilities', { room_analysis: true, room_redesign: true, room_edit: true, room_segment: true });
+  await setting('ai.capabilities', {
+    room_analysis: true,
+    room_redesign: true,
+    room_edit: true,
+    room_segment: true,
+  });
   await setting('ai.routes', routes);
   await setting('ai.providers', providers);
   await setting('ai.kill_switch', false);
   await setting('ai.paused_capabilities', []);
-  await setting('ai.workspace', { max_concepts: 4, max_references: 3, prompt_max_chars: 1000, edit_feather_px: 8 });
+  await setting('ai.workspace', {
+    max_concepts: 4,
+    max_references: 3,
+    prompt_max_chars: 1000,
+    edit_feather_px: 8,
+  });
   await h.db.sql`DELETE FROM settings WHERE key IN ('ai.limits', 'ai.envelope_paise_month')`;
-  await h.db.sql`UPDATE ai_runs SET status = 'cancelled' WHERE status IN ('queued', 'running', 'partial')`;
+  await h.db
+    .sql`UPDATE ai_runs SET status = 'cancelled' WHERE status IN ('queued', 'running', 'partial')`;
 });
 
 describe('POST /workspace/projects/:id/edits', () => {
@@ -128,13 +158,22 @@ describe('POST /workspace/projects/:id/edits', () => {
     const p = await project(ho);
     const res = await postEdit(ho.token, p.id, editBody(p.versionId)).expect(202);
     const { edit_id, run_id } = StartEditResponse.parse(res.body);
-    const [run] = await h.db.sql<{ capability: string; base_version_id: string; params: Record<string, unknown> }[]>`
+    const [run] = await h.db.sql<
+      { capability: string; base_version_id: string; params: Record<string, unknown> }[]
+    >`
       SELECT capability::text AS capability, base_version_id, params FROM ai_runs WHERE id = ${run_id}`;
     expect(run).toMatchObject({ capability: 'room_edit', base_version_id: p.versionId });
     expect(run!.params).toMatchObject({ edit_id, scope: 'local', kind: 'colour', feather_px: 8 });
-    const payload = WorkspaceProject.parse((await api('get', `/workspace/projects/${p.id}`, ho.token).expect(200)).body);
+    const payload = WorkspaceProject.parse(
+      (await api('get', `/workspace/projects/${p.id}`, ho.token).expect(200)).body,
+    );
     expect(payload.edits_state).toBe('on');
-    expect(payload.edits[0]).toMatchObject({ id: edit_id, status: 'queued', stage: 'queued', scope: 'local' });
+    expect(payload.edits[0]).toMatchObject({
+      id: edit_id,
+      status: 'queued',
+      stage: 'queued',
+      scope: 'local',
+    });
     expect(payload.limits.edit_feather_px).toBe(8);
     expect(payload.segments.state).toBe('none');
   });
@@ -142,16 +181,21 @@ describe('POST /workspace/projects/:id/edits', () => {
   it('answers 404 to another member for the project, a version and a segment run (IDOR)', async () => {
     const mine = await project(ho);
     const theirs = await project(other);
-    expect(err((await postEdit(other.token, mine.id, editBody(mine.versionId)).expect(404)).body).code).toBe('NOT_FOUND');
+    expect(
+      err((await postEdit(other.token, mine.id, editBody(mine.versionId)).expect(404)).body).code,
+    ).toBe('NOT_FOUND');
     await postEdit(other.token, theirs.id, editBody(mine.versionId)).expect(404);
     const seg = await api('post', `/workspace/projects/${mine.id}/segments`, ho.token)
       .send({ version_id: mine.versionId, labels: ['sofa'] })
       .expect(202);
-    await h.db.sql`UPDATE ai_runs SET status = 'done', output = ${JSON.stringify({ segments: [] })}::jsonb WHERE id = ${seg.body.run_id}`;
+    await h.db
+      .sql`UPDATE ai_runs SET status = 'done', output = ${JSON.stringify({ segments: [] })}::jsonb WHERE id = ${seg.body.run_id}`;
     await postEdit(
       other.token,
       theirs.id,
-      editBody(theirs.versionId, { selection: { kind: 'segment', segment_run_id: seg.body.run_id, label: null } }),
+      editBody(theirs.versionId, {
+        selection: { kind: 'segment', segment_run_id: seg.body.run_id, label: null },
+      }),
     ).expect(404);
   });
 
@@ -159,7 +203,9 @@ describe('POST /workspace/projects/:id/edits', () => {
     const p = await project(ho);
     await setting('features.flags', { overrides: { ai_workspace_edits: false } });
     await postEdit(ho.token, p.id, editBody(p.versionId)).expect(404);
-    const payload = WorkspaceProject.parse((await api('get', `/workspace/projects/${p.id}`, ho.token).expect(200)).body);
+    const payload = WorkspaceProject.parse(
+      (await api('get', `/workspace/projects/${p.id}`, ho.token).expect(200)).body,
+    );
     expect(payload.edits_state).toBe('off');
   });
 
@@ -169,13 +215,17 @@ describe('POST /workspace/projects/:id/edits', () => {
     await setting('ai.routes', rest);
     const res = await postEdit(ho.token, p.id, editBody(p.versionId)).expect(503);
     expect(err(res.body).code).toBe('AI_DISABLED');
-    const payload = WorkspaceProject.parse((await api('get', `/workspace/projects/${p.id}`, ho.token).expect(200)).body);
+    const payload = WorkspaceProject.parse(
+      (await api('get', `/workspace/projects/${p.id}`, ho.token).expect(200)).body,
+    );
     expect(payload.edits_state).toBe('not_set_up');
   });
 
   it('answers 403 without consent', async () => {
     const p = await project(noConsent);
-    expect(err((await postEdit(noConsent.token, p.id, editBody(p.versionId)).expect(403)).body).code).toBe('AI_CONSENT_REQUIRED');
+    expect(
+      err((await postEdit(noConsent.token, p.id, editBody(p.versionId)).expect(403)).body).code,
+    ).toBe('AI_CONSENT_REQUIRED');
   });
 
   it('answers 429 with reset_at when the uses are gone, and writes no edit', async () => {
@@ -212,7 +262,11 @@ describe('POST /workspace/projects/:id/edits', () => {
 
   it('refuses a missing selection, an empty mask, a full-frame Remove and a mask of the wrong size', async () => {
     const p = await project(ho);
-    const missing = await postEdit(ho.token, p.id, editBody(p.versionId, { selection: undefined })).expect(400);
+    const missing = await postEdit(
+      ho.token,
+      p.id,
+      editBody(p.versionId, { selection: undefined }),
+    ).expect(400);
     expect(rule(missing.body)).toBe('selection_required');
     const empty = await postEdit(
       ho.token,
@@ -223,26 +277,57 @@ describe('POST /workspace/projects/:id/edits', () => {
     const full = await postEdit(
       ho.token,
       p.id,
-      editBody(p.versionId, { kind: 'remove', selection: { kind: 'box', x: 0, y: 0, w: 1, h: 1, mode: 'paint' } }),
+      editBody(p.versionId, {
+        kind: 'remove',
+        selection: { kind: 'box', x: 0, y: 0, w: 1, h: 1, mode: 'paint' },
+      }),
     ).expect(400);
     expect(rule(full.body)).toBe('mask_too_large_for_local');
     const mask = await file(ho.userId, 'ai_mask', { width: 600, height: 450 }, 'image/png');
-    const wrong = await postEdit(ho.token, p.id, editBody(p.versionId, { selection: undefined, mask_file_id: mask })).expect(400);
+    const wrong = await postEdit(
+      ho.token,
+      p.id,
+      editBody(p.versionId, { selection: undefined, mask_file_id: mask }),
+    ).expect(400);
     expect(rule(wrong.body)).toBe('mask_size_mismatch');
-    const both = await postEdit(ho.token, p.id, editBody(p.versionId, { mask_file_id: mask })).expect(400);
+    const both = await postEdit(
+      ho.token,
+      p.id,
+      editBody(p.versionId, { mask_file_id: mask }),
+    ).expect(400);
     expect(err(both.body).code).toBe('VALIDATION_FAILED');
     const right = await file(ho.userId, 'ai_mask', { width: 1200, height: 900 }, 'image/png');
-    await postEdit(ho.token, p.id, editBody(p.versionId, { selection: undefined, mask_file_id: right })).expect(202);
+    await postEdit(
+      ho.token,
+      p.id,
+      editBody(p.versionId, { selection: undefined, mask_file_id: right }),
+    ).expect(202);
   });
 
   it('makes Lighting without a selection a whole edit, and a full-frame Colour whole too', async () => {
     const p = await project(ho);
-    const a = await postEdit(ho.token, p.id, editBody(p.versionId, { kind: 'lighting', instruction: 'warm evening light', selection: undefined })).expect(202);
-    const [e] = await h.db.sql<{ scope: string }[]>`SELECT scope FROM workspace_edits WHERE id = ${a.body.edit_id}`;
+    const a = await postEdit(
+      ho.token,
+      p.id,
+      editBody(p.versionId, {
+        kind: 'lighting',
+        instruction: 'warm evening light',
+        selection: undefined,
+      }),
+    ).expect(202);
+    const [e] = await h.db.sql<
+      { scope: string }[]
+    >`SELECT scope FROM workspace_edits WHERE id = ${a.body.edit_id}`;
     expect(e!.scope).toBe('whole');
     await h.db.sql`UPDATE ai_runs SET status = 'done' WHERE id = ${a.body.run_id}`;
-    const b = await postEdit(ho.token, p.id, editBody(p.versionId, { selection: { kind: 'box', x: 0, y: 0, w: 1, h: 1, mode: 'paint' } })).expect(202);
-    const [f] = await h.db.sql<{ scope: string }[]>`SELECT scope FROM workspace_edits WHERE id = ${b.body.edit_id}`;
+    const b = await postEdit(
+      ho.token,
+      p.id,
+      editBody(p.versionId, { selection: { kind: 'box', x: 0, y: 0, w: 1, h: 1, mode: 'paint' } }),
+    ).expect(202);
+    const [f] = await h.db.sql<
+      { scope: string }[]
+    >`SELECT scope FROM workspace_edits WHERE id = ${b.body.edit_id}`;
     expect(f!.scope).toBe('whole');
   });
 
@@ -253,13 +338,27 @@ describe('POST /workspace/projects/:id/edits', () => {
       .expect(202);
     const grid = { cols: 96, rows: 72, runs: [96 * 30, 96 * 10, 96 * 32] };
     await h.db.sql`UPDATE ai_runs SET status = 'done', output = ${JSON.stringify({
-      segments: [{ label: 'sofa', file_id: randomUUID(), score: 0.9, bounds: { x0: 0, y0: 0.4, x1: 1, y1: 0.55 }, hit_grid: grid }],
+      segments: [
+        {
+          label: 'sofa',
+          file_id: randomUUID(),
+          score: 0.9,
+          bounds: { x0: 0, y0: 0.4, x1: 1, y1: 0.55 },
+          hit_grid: grid,
+        },
+      ],
     })}::jsonb WHERE id = ${seg.body.run_id}`;
-    const res = await postEdit(ho.token, p.id, editBody(p.versionId, { selection: undefined, instruction: 'make the sofa olive' })).expect(202);
+    const res = await postEdit(
+      ho.token,
+      p.id,
+      editBody(p.versionId, { selection: undefined, instruction: 'make the sofa olive' }),
+    ).expect(202);
     const [e] = await h.db.sql<{ scope: string; selection: { kind: string; label: string } }[]>`
       SELECT scope, selection FROM workspace_edits WHERE id = ${res.body.edit_id}`;
     expect(e).toMatchObject({ scope: 'local', selection: { kind: 'segment', label: 'sofa' } });
-    const payload = WorkspaceProject.parse((await api('get', `/workspace/projects/${p.id}`, ho.token).expect(200)).body);
+    const payload = WorkspaceProject.parse(
+      (await api('get', `/workspace/projects/${p.id}`, ho.token).expect(200)).body,
+    );
     expect(payload.segments).toMatchObject({ state: 'ready', run_id: seg.body.run_id });
     expect(payload.segments.items[0]!.label).toBe('sofa');
   });
@@ -268,25 +367,42 @@ describe('POST /workspace/projects/:id/edits', () => {
 describe('POST /workspace/projects/:id/segments', () => {
   it('starts once per version and labels, and is 404 while tap-to-select is off', async () => {
     const p = await project(ho);
-    const a = await api('post', `/workspace/projects/${p.id}/segments`, ho.token).send({ version_id: p.versionId }).expect(202);
-    const [run] = await h.db.sql<{ params: { labels: string[] } }[]>`SELECT params FROM ai_runs WHERE id = ${a.body.run_id}`;
+    const a = await api('post', `/workspace/projects/${p.id}/segments`, ho.token)
+      .send({ version_id: p.versionId })
+      .expect(202);
+    const [run] = await h.db.sql<
+      { params: { labels: string[] } }[]
+    >`SELECT params FROM ai_runs WHERE id = ${a.body.run_id}`;
     expect(run!.params.labels).toEqual(expect.arrayContaining(['wall', 'floor', 'ceiling']));
-    const b = await api('post', `/workspace/projects/${p.id}/segments`, ho.token).send({ version_id: p.versionId }).expect(202);
+    const b = await api('post', `/workspace/projects/${p.id}/segments`, ho.token)
+      .send({ version_id: p.versionId })
+      .expect(202);
     expect(b.body.run_id).toBe(a.body.run_id);
     expect(b.headers['idempotent-replayed']).toBe('true');
-    const payload = WorkspaceProject.parse((await api('get', `/workspace/projects/${p.id}`, ho.token).expect(200)).body);
+    const payload = WorkspaceProject.parse(
+      (await api('get', `/workspace/projects/${p.id}`, ho.token).expect(200)).body,
+    );
     expect(payload.segments.state).toBe('loading');
     await setting('features.flags', { overrides: { ai_workspace_segmentation: false } });
-    await api('post', `/workspace/projects/${p.id}/segments`, ho.token).send({ version_id: p.versionId }).expect(404);
+    await api('post', `/workspace/projects/${p.id}/segments`, ho.token)
+      .send({ version_id: p.versionId })
+      .expect(404);
   });
 });
 
 describe('ai_mask uploads', () => {
   const create = (token: string, mime = 'image/png', size = 1000) =>
-    api('post', '/files', token).send({ purpose: 'ai_mask', mime, size_bytes: size, sha256: 'a'.repeat(64) });
+    api('post', '/files', token).send({
+      purpose: 'ai_mask',
+      mime,
+      size_bytes: size,
+      sha256: 'a'.repeat(64),
+    });
   it('takes PNG only, at most 2 MiB, only while edits are on', async () => {
     expect(err((await create(ho.token, 'image/jpeg')).body).code).toBe('FILE_TYPE_NOT_ALLOWED');
-    expect(err((await create(ho.token, 'image/png', 3 * 1024 * 1024)).body).code).toBe('FILE_TOO_LARGE');
+    expect(err((await create(ho.token, 'image/png', 3 * 1024 * 1024)).body).code).toBe(
+      'FILE_TOO_LARGE',
+    );
     await setting('features.flags', { overrides: { ai_workspace_edits: false } });
     expect(err((await create(ho.token).expect(403)).body).code).toBe('FILE_PURPOSE_NOT_ALLOWED');
   });

@@ -31,7 +31,11 @@ export interface CanonicalMask {
 }
 
 /** One channel, thresholded at 128 to exactly 0 or 255. */
-async function toCanonical(img: sharp.Sharp, width: number, height: number): Promise<CanonicalMask> {
+async function toCanonical(
+  img: sharp.Sharp,
+  width: number,
+  height: number,
+): Promise<CanonicalMask> {
   const { data, info } = await img
     .removeAlpha()
     .toColourspace('b-w')
@@ -73,11 +77,7 @@ export async function rasterSelection(
   if (pts(selection).some((v) => !(v >= 0 && v <= 1))) throw new MaskError('out_of_range');
   const svg = selectionToSvg(selection, width, height, lookup);
   // Rendered with flattening onto black so a transparent edge never reads as paint.
-  return toCanonical(
-    sharp(Buffer.from(svg)).flatten({ background: '#000000' }),
-    width,
-    height,
-  );
+  return toCanonical(sharp(Buffer.from(svg)).flatten({ background: '#000000' }), width, height);
 }
 
 /**
@@ -107,11 +107,7 @@ export async function canonicalFromPng(
 }
 
 /** The canonical mask at another size, nearest neighbour (so it stays 0 or 255), as raw 0/1. */
-export async function maskBits(
-  png: Buffer,
-  width: number,
-  height: number,
-): Promise<Uint8Array> {
+export async function maskBits(png: Buffer, width: number, height: number): Promise<Uint8Array> {
   const { data, info } = await sharp(png)
     .removeAlpha()
     .toColourspace('b-w')
@@ -131,7 +127,9 @@ export async function toPortMask(png: Buffer, width: number, height: number): Pr
   const bits = await maskBits(png, width, height);
   const rgba = Buffer.alloc(width * height * 4);
   for (let p = 0; p < width * height; p++) rgba[p * 4 + 3] = bits[p] ? 0 : 255;
-  return sharp(rgba, { raw: { width, height, channels: 4 } }).png().toBuffer();
+  return sharp(rgba, { raw: { width, height, channels: 4 } })
+    .png()
+    .toBuffer();
 }
 
 /** Normalised bounds of the white pixels, or null for an empty mask. */
@@ -162,7 +160,8 @@ export async function hitGridOf(png: Buffer, width: number, height: number): Pro
   for (let y = 0; y < height; y++) {
     const r = Math.min(rows - 1, Math.floor((y * rows) / height));
     for (let x = 0; x < width; x++) {
-      if (bits[y * width + x]) cells[r * cols + Math.min(cols - 1, Math.floor((x * cols) / width))] = 1;
+      if (bits[y * width + x])
+        cells[r * cols + Math.min(cols - 1, Math.floor((x * cols) / width))] = 1;
     }
   }
   return encodeHitGrid(cells, cols, rows);

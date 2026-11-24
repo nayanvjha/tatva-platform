@@ -217,7 +217,7 @@ export async function runRoomEdit(ctx: EditRunContext) {
   const { sql } = deps;
   const editId = typeof params.edit_id === 'string' ? params.edit_id : '';
   const kind = params.kind as EditKind;
-  const scope = (params.scope === 'whole' ? 'whole' : 'local') as EditScope;
+  const scope: EditScope = params.scope === 'whole' ? 'whole' : 'local';
   const instruction = typeof params.instruction === 'string' ? params.instruction : '';
   const label = typeof params.label === 'string' ? params.label : null;
   const featherPx = Math.max(0, Number(params.feather_px ?? 8) || 0);
@@ -233,7 +233,10 @@ export async function runRoomEdit(ctx: EditRunContext) {
       UPDATE workspace_edits SET status = 'failed', failure_code = ${code}
        WHERE id = ${editId} AND status IN ('queued', 'running')`;
   };
-  const end = async (status: 'failed' | 'blocked_policy' | 'cancelled', code: RunFailure['code']) => {
+  const end = async (
+    status: 'failed' | 'blocked_policy' | 'cancelled',
+    code: RunFailure['code'],
+  ) => {
     await failEdit(code);
     for (const k of storedKeys) await deps.storage.remove(k).catch(() => undefined);
     return ctx.finish({
@@ -249,7 +252,9 @@ export async function runRoomEdit(ctx: EditRunContext) {
   };
 
   try {
-    const [edit] = await sql<{ id: string; base_version_id: string; mask_file_id: string | null }[]>`
+    const [edit] = await sql<
+      { id: string; base_version_id: string; mask_file_id: string | null }[]
+    >`
       UPDATE workspace_edits SET status = 'running'
        WHERE id = ${editId} AND user_id = ${userId} AND status IN ('queued', 'running')
        RETURNING id, base_version_id, mask_file_id`;
@@ -281,20 +286,24 @@ export async function runRoomEdit(ctx: EditRunContext) {
           mask = await canonicalFromPng(bytes, base.displayWidth, base.displayHeight);
         } else {
           const selection = MaskSelection.parse(params.selection);
-          const segParts = (
-            selection.kind === 'composite' ? selection.parts : [selection]
-          ).filter((p) => p.kind === 'segment');
+          const segParts = (selection.kind === 'composite' ? selection.parts : [selection]).filter(
+            (p) => p.kind === 'segment',
+          );
           const hrefs = new Map<string, string>();
           for (const p of segParts) {
             const segs = await segmentsOf(sql, userId, p.segment_run_id);
-            const s = segs.find((x) => x.label === p.label) ?? (p.label === null ? segs[0] : undefined);
+            const s =
+              segs.find((x) => x.label === p.label) ?? (p.label === null ? segs[0] : undefined);
             const bytes = s ? await readOwnFile(ctx, s.file_id, 'ai_mask') : null;
             if (!bytes) throw new MaskError('mask_empty');
             const sized = await sharp(bytes)
               .resize(base.displayWidth, base.displayHeight, { fit: 'fill', kernel: 'nearest' })
               .png()
               .toBuffer();
-            hrefs.set(`${p.segment_run_id}:${p.label}`, `data:image/png;base64,${sized.toString('base64')}`);
+            hrefs.set(
+              `${p.segment_run_id}:${p.label}`,
+              `data:image/png;base64,${sized.toString('base64')}`,
+            );
           }
           mask = await rasterSelection(selection, base.displayWidth, base.displayHeight, {
             href: (p) => hrefs.get(`${p.segment_run_id}:${p.label}`) ?? null,
@@ -326,12 +335,17 @@ export async function runRoomEdit(ctx: EditRunContext) {
     let portKey: string | null = null;
     if (mask) {
       portKey = `ai-runs/${runId}/port-mask.png`;
-      await deps.storage.write(portKey, await toPortMask(mask.png, base.width, base.height), 'image/png');
+      await deps.storage.write(
+        portKey,
+        await toPortMask(mask.png, base.width, base.height),
+        'image/png',
+      );
       tempKeys.push(portKey);
     }
 
     // An inspiration picture (one, ARD 08 path): the member's own, live and read.
-    const refFileId = typeof params.reference_file_id === 'string' ? params.reference_file_id : null;
+    const refFileId =
+      typeof params.reference_file_id === 'string' ? params.reference_file_id : null;
     const refRole = typeof params.reference_role === 'string' ? params.reference_role : null;
     let reference: ReturnType<typeof toResolved> | null = null;
     if (refFileId) {
@@ -346,7 +360,11 @@ export async function runRoomEdit(ctx: EditRunContext) {
     if (c?.cancel_requested_at) {
       await sql`UPDATE workspace_edits SET status = 'cancelled' WHERE id = ${editId}`;
       for (const k of tempKeys) await deps.storage.remove(k).catch(() => undefined);
-      return await ctx.finish({ status: 'cancelled', error_code: 'CANCELLED', output: { edit_id: editId } });
+      return await ctx.finish({
+        status: 'cancelled',
+        error_code: 'CANCELLED',
+        output: { edit_id: editId },
+      });
     }
     await ctx.progress({ stage: 'calling_provider' });
     const fragments = editFragmentsFrom(ctx.prompt?.schema);
@@ -399,7 +417,7 @@ export async function runRoomEdit(ctx: EditRunContext) {
             width: reference.width,
             height: reference.height,
             sha256: reference.sha256,
-            role: (`reference_${refRole ?? 'style'}` as ImageRole),
+            role: `reference_${refRole ?? 'style'}` as ImageRole,
           });
         }
         // Never a mask to an adapter whose features say `none` (prompt 09 E.AI.3).
@@ -437,7 +455,11 @@ export async function runRoomEdit(ctx: EditRunContext) {
         const out = await p.editImage(fitted.req);
         maskMode = mode;
         callDetail = { ...callDetail, seed_used: out.seed_used };
-        return { ...out, notes: [...fitted.notes, ...out.notes], sentMask: fitted.req.mask !== undefined };
+        return {
+          ...out,
+          notes: [...fitted.notes, ...out.notes],
+          sentMask: fitted.req.mask !== undefined,
+        };
       },
       () => callDetail,
     );
@@ -449,7 +471,15 @@ export async function runRoomEdit(ctx: EditRunContext) {
       prompt_version: ctx.promptVersion,
       instruction: '',
       images: [
-        { file_id: base.fileId, url: '', mime: base.mime, width: base.width, height: base.height, sha256: base.sha256, role: 'base' },
+        {
+          file_id: base.fileId,
+          url: '',
+          mime: base.mime,
+          width: base.width,
+          height: base.height,
+          sha256: base.sha256,
+          role: 'base',
+        },
       ],
       concepts: 1,
     }).paise;
@@ -599,7 +629,7 @@ export async function runRoomEdit(ctx: EditRunContext) {
  * an `ai_mask` file at display size with its bounds and a 96-column hit grid.
  */
 export async function runRoomSegment(ctx: EditRunContext) {
-  const { deps, runId, userId, params } = ctx;
+  const { deps, userId, params } = ctx;
   const versionId = typeof params.version_id === 'string' ? params.version_id : '';
   const labels = Array.isArray(params.labels)
     ? (params.labels as unknown[]).filter((l): l is string => typeof l === 'string').slice(0, 32)
@@ -615,28 +645,31 @@ export async function runRoomSegment(ctx: EditRunContext) {
     // At most eight labels per call (the port's limit).
     for (let i = 0; i < labels.length; i += 8) {
       const chunk = labels.slice(i, i + 8);
-      const { result, provider } = await ctx.attempt<SegmentResult>(`segment_${i / 8 + 1}`, async (p) => {
-        if (!p.segment) throw new RunFailure('NO_ADAPTER');
-        const { url } = await deps.storage.signedRead(base.displayKey, 'image/jpeg');
-        const req: SegmentRequest = {
-          capability: 'room_segment',
-          model_id: ctx.modelFor(p),
-          image: {
-            file_id: base.fileId,
-            url,
-            mime: 'image/jpeg',
-            width: base.displayWidth,
-            height: base.displayHeight,
-            sha256: base.sha256,
-          },
-          labels: chunk,
-          points: [],
-          boxes: [],
-          max_masks: chunk.length,
-          ...(ctx.test ? { test: ctx.test } : {}),
-        };
-        return p.segment(req);
-      });
+      const { result, provider } = await ctx.attempt<SegmentResult>(
+        `segment_${i / 8 + 1}`,
+        async (p) => {
+          if (!p.segment) throw new RunFailure('NO_ADAPTER');
+          const { url } = await deps.storage.signedRead(base.displayKey, 'image/jpeg');
+          const req: SegmentRequest = {
+            capability: 'room_segment',
+            model_id: ctx.modelFor(p),
+            image: {
+              file_id: base.fileId,
+              url,
+              mime: 'image/jpeg',
+              width: base.displayWidth,
+              height: base.displayHeight,
+              sha256: base.sha256,
+            },
+            labels: chunk,
+            points: [],
+            boxes: [],
+            max_masks: chunk.length,
+            ...(ctx.test ? { test: ctx.test } : {}),
+          };
+          return p.segment(req);
+        },
+      );
       used = provider;
       for (const m of result.masks) {
         const sized = await sharp(Buffer.from(m.bytes))
@@ -647,7 +680,13 @@ export async function runRoomSegment(ctx: EditRunContext) {
         if (canonical.coverage === 0) continue;
         const bits = await maskBits(canonical.png, canonical.width, canonical.height);
         const bounds = bitsBounds(bits, canonical.width, canonical.height)!;
-        const fileId = await storeMask(ctx, canonical.png, canonical.width, canonical.height, base.fileId);
+        const fileId = await storeMask(
+          ctx,
+          canonical.png,
+          canonical.width,
+          canonical.height,
+          base.fileId,
+        );
         segments.push({
           label: (m.label ?? chunk[segments.length % chunk.length] ?? 'object').slice(0, 60),
           file_id: fileId,

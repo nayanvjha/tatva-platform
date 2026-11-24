@@ -33,10 +33,27 @@ describe('MaskSelection schema', () => {
       parts: [
         {
           kind: 'brush',
-          strokes: [{ mode: 'paint', width: 0.05, points: [[0.1, 0.1], [0.4, 0.4]] }],
+          strokes: [
+            {
+              mode: 'paint',
+              width: 0.05,
+              points: [
+                [0.1, 0.1],
+                [0.4, 0.4],
+              ],
+            },
+          ],
         },
         box(0.2, 0.2, 0.1, 0.1, 'erase'),
-        { kind: 'lasso', points: [[0.5, 0.5], [0.9, 0.5], [0.7, 0.9]], mode: 'paint' },
+        {
+          kind: 'lasso',
+          points: [
+            [0.5, 0.5],
+            [0.9, 0.5],
+            [0.7, 0.9],
+          ],
+          mode: 'paint',
+        },
         { kind: 'segment', segment_run_id: id, label: 'sofa' },
       ],
     };
@@ -49,14 +66,47 @@ describe('MaskSelection schema', () => {
       kind: 'brush',
       strokes: [{ mode: 'paint', width, points }],
     });
-    expect(MaskSelection.safeParse(stroke(0.001, [[0, 0], [1, 1]])).success).toBe(false);
-    expect(MaskSelection.safeParse(stroke(0.3, [[0, 0], [1, 1]])).success).toBe(false);
-    expect(MaskSelection.safeParse(stroke(0.05, [[-0.1, 0], [1, 1]])).success).toBe(false);
     expect(
-      MaskSelection.safeParse(stroke(0.05, Array.from({ length: 2001 }, () => [0.5, 0.5]))).success,
+      MaskSelection.safeParse(
+        stroke(0.001, [
+          [0, 0],
+          [1, 1],
+        ]),
+      ).success,
     ).toBe(false);
     expect(
-      MaskSelection.safeParse({ kind: 'lasso', points: [[0, 0], [1, 1]], mode: 'paint' }).success,
+      MaskSelection.safeParse(
+        stroke(0.3, [
+          [0, 0],
+          [1, 1],
+        ]),
+      ).success,
+    ).toBe(false);
+    expect(
+      MaskSelection.safeParse(
+        stroke(0.05, [
+          [-0.1, 0],
+          [1, 1],
+        ]),
+      ).success,
+    ).toBe(false);
+    expect(
+      MaskSelection.safeParse(
+        stroke(
+          0.05,
+          Array.from({ length: 2001 }, () => [0.5, 0.5]),
+        ),
+      ).success,
+    ).toBe(false);
+    expect(
+      MaskSelection.safeParse({
+        kind: 'lasso',
+        points: [
+          [0, 0],
+          [1, 1],
+        ],
+        mode: 'paint',
+      }).success,
     ).toBe(false);
   });
 });
@@ -105,7 +155,16 @@ describe('validateSelection', () => {
   it('never calls a fine line empty', () => {
     const line: MaskSelection = {
       kind: 'brush',
-      strokes: [{ mode: 'paint', width: 0.002, points: [[0.1, 0.5], [0.9, 0.5]] }],
+      strokes: [
+        {
+          mode: 'paint',
+          width: 0.002,
+          points: [
+            [0.1, 0.5],
+            [0.9, 0.5],
+          ],
+        },
+      ],
     };
     expect(validateSelection(line)).toEqual([]);
   });
@@ -120,12 +179,34 @@ describe('selectionToSvg', () => {
           {
             kind: 'brush',
             strokes: [
-              { mode: 'paint', width: 0.1, points: [[0.1, 0.1], [0.5, 0.5]] },
-              { mode: 'erase', width: 0.02, points: [[0.3, 0.3], [0.31, 0.31]] },
+              {
+                mode: 'paint',
+                width: 0.1,
+                points: [
+                  [0.1, 0.1],
+                  [0.5, 0.5],
+                ],
+              },
+              {
+                mode: 'erase',
+                width: 0.02,
+                points: [
+                  [0.3, 0.3],
+                  [0.31, 0.31],
+                ],
+              },
             ],
           },
           box(0.6, 0.6, 0.2, 0.2),
-          { kind: 'lasso', points: [[0, 0], [0.1, 0], [0, 0.1]], mode: 'erase' },
+          {
+            kind: 'lasso',
+            points: [
+              [0, 0],
+              [0.1, 0],
+              [0, 0.1],
+            ],
+            mode: 'erase',
+          },
         ],
       },
       400,

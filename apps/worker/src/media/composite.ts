@@ -128,7 +128,11 @@ export function featherForMaster(featherPx: number, masterWidth: number, display
 export async function compositeEdit(input: CompositeInput): Promise<CompositeResult> {
   const b = await rgbOf(input.base);
   const gMeta = await sharp(input.output).metadata();
-  if (!gMeta.width || !gMeta.height || !aspectMatches(b.width, b.height, gMeta.width, gMeta.height)) {
+  if (
+    !gMeta.width ||
+    !gMeta.height ||
+    !aspectMatches(b.width, b.height, gMeta.width, gMeta.height)
+  ) {
     throw new CompositeError('aspect_mismatch');
   }
   const { width: W, height: H } = b;
