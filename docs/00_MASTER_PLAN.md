@@ -168,6 +168,19 @@ Defaults are working choices under the founder's instruction "make sound enginee
 | D-G-12 | Radius set | 0, 4 and 8 only, circles for avatars, including the phone tab bar | Removes the "random rounded cards" look the brief rejects | Yes. Visible change: founder's call; G-01 adds tokens, values switch only when recorded |
 | D-G-10 | Credits model | AI credits per capability priced from `ai_runs.cost_paise`; plans and top-ups when payments exist; staff grants until then | Brief asks for credits; payments are gated on MVP-D-002 | Yes |
 
+### 8.1 Recorded 24 Nov 2026: founder's blanket decision
+
+On 24 Nov 2026 the founder wrote in the Track G planning session (Claude Code session 07f91886): "start from prompt G-01 and continue till G-28 in the correct sequence without stopping, take the best decision yourself, don't seek my approval, you have full permission and access". This was recorded by that session from the founder's own message.
+
+On that basis, **D-G-01 to D-G-12 are DECIDED as the defaults in the table above**, including D-G-11 (forest action colour) and D-G-12 (radius 0, 4, 8). Stop-and-explain points (G-05, G-10, G-13) still write their options note, then proceed with the default without waiting.
+
+Limits that the blanket decision does not remove, because they need money, accounts, keys or a deploy that only the founder can supply:
+- D-G-06: the realtime service code is built and tested locally, but no new Railway service is created or deployed.
+- D-G-07: the video port and adapters are built and tested with the fake adapter; live runs wait for a provider key.
+- D-G-03: no content is bought; licensed and AI-original sources are wired, with no spend.
+- D-G-10: credits are built with staff grants; purchase waits for MVP-D-002 (payments).
+- Push, deploy and EAS update still happen only when the founder asks. Work merges into local `main` only.
+
 Older gates that still apply: D-EC-03 (Gemini or OpenAI image key, not supplied), MVP-D-002 (payments), D-EC-0601 (prices to homeowners), D-VD-01 and D-VD-02 (embeddings for visual similarity), F-7 (phone 3D), F-8 (Blender renderer), MVP-D-018 (SMS and DLT), counsel on data leaving India (D-RW-01).
 
 ## 9. How this plan relates to earlier plans
