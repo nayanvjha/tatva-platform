@@ -54,6 +54,7 @@ const project = (runs: WorkspaceRun[]): WorkspaceProject => ({
   seed_supported: false,
   prompt_assist: false,
   reading: null,
+  vastu: null,
 });
 
 const json = (status: number, body: unknown) =>
