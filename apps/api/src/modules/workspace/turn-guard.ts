@@ -38,7 +38,7 @@ const THREE_D_RE = /\b(?:3d|3-d|three[- ]d(?:imensional)?|3 d)\b/i;
 const SHOPPING_RE =
   /\b(?:price[sd]?|pricing|costs?|rupees?|buy|purchase|for sale|in stock|add to cart|cart|order (?:it|now|this)|shop(?:ping)?|discount|deal)\b/i;
 const PROFESSIONAL_RE =
-  /\b(?:mr|mrs|ms|dr|shri|smt)\.?\s+[A-Z][a-z]+|\b(?:designer|architect|carpenter|contractor|professional|painter)\s+(?:named|called)\b/;
+  /\b(?:[Mm]rs?|[Mm]s|[Dd]r|[Ss]hri|[Ss]mt)\.?\s+[A-Z][a-z]+|\b(?:designer|architect|carpenter|contractor|professional|painter)\s+(?:named|called)\b/;
 const NUMBER_RE = /\d+(?:[.,]\d+)?/g;
 
 export function guardWorkspaceReply(

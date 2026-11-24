@@ -1,15 +1,6 @@
 import { createHash } from 'node:crypto';
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import {
-  INJECTION_RE,
-  WORKSPACE_TURN_CONTEXT_MARKER,
-  WORKSPACE_TURN_MEMBER_END,
-  WORKSPACE_TURN_MEMBER_MARKER,
-  dataLeavesIndia,
-  stripPii,
-  type AiRegistry,
-  type JsonSchema,
-} from '@tatva/ai';
+import { dataLeavesIndia, stripPii, type AiRegistry, type JsonSchema } from '@tatva/ai';
 import {
   AiProviderError,
   CHAT_CONTEXT_TURNS,
@@ -44,6 +35,8 @@ import { SettingsService } from '../settings/settings.service';
 import { WorkspaceEditsService, segmentLabels } from './workspace-edits.service';
 import {
   TURN_STRICTER,
+  turnInjectionSuspected,
+  turnUserText,
   workspaceTurn,
   type CallModel,
   type EditTarget,
@@ -404,7 +397,7 @@ export class WorkspaceTurnsService {
     };
 
     const memberWords = stripPii(body.text).text.trim();
-    const injection = INJECTION_RE.test(memberWords);
+    const injection = turnInjectionSuspected(memberWords);
     const furniture = v3?.furniture ?? [];
     const context = {
       settings: project.settings,
@@ -456,14 +449,7 @@ export class WorkspaceTurnsService {
       edit_uses_left: edits.remaining ?? null,
     };
     // The member's words are quoted between fixed markers, last, as data (security 1).
-    const userText = [
-      promptRow.template,
-      `${WORKSPACE_TURN_CONTEXT_MARKER}${JSON.stringify(context)}`,
-      `${WORKSPACE_TURN_MEMBER_MARKER}${memberWords}${WORKSPACE_TURN_MEMBER_END}`,
-    ]
-      .filter(Boolean)
-      .join('\n')
-      .slice(-12000);
+    const userText = turnUserText(promptRow.template, context, memberWords);
     const schema = (json<JsonSchema>(promptRow.schema) ?? TURN_STEP_JSON_SCHEMA) as JsonSchema;
     const req: StructuredRequest = {
       capability: 'design_turn',

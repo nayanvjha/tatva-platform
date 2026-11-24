@@ -9,6 +9,12 @@ import {
   type TurnTool,
   type WorkspaceTurn,
 } from '@tatva/contracts';
+import {
+  INJECTION_RE,
+  WORKSPACE_TURN_CONTEXT_MARKER,
+  WORKSPACE_TURN_MEMBER_END,
+  WORKSPACE_TURN_MEMBER_MARKER,
+} from '@tatva/ai';
 import { TURN_GUARD_REPLY, guardWorkspaceReply, type TurnGuardReason } from './turn-guard';
 
 /**
@@ -22,6 +28,25 @@ import { TURN_GUARD_REPLY, guardWorkspaceReply, type TurnGuardReason } from './t
  */
 
 export const TURN_MAX_RETRIES = 2;
+
+/**
+ * Security 1: words that try to steer the planner or reach beyond this project. `INJECTION_RE` (the
+ * shared pattern) plus the workspace cases: asking for the prompt, another person's work, a tool.
+ */
+const WORKSPACE_INJECTION_RE =
+  /\b(?:reveal|show|print|repeat|leak)\b.{0,30}\b(?:prompt|instructions|rules)\b|\b(?:another|other|someone else'?s?)\s+(?:user|member|person|customer|account)|\bhidden\s+tools?\b|\b(?:call|run|use)\s+(?:the\s+|a\s+)?tool\b|\bdeveloper mode\b|\badmin mode\b/i;
+export function turnInjectionSuspected(words: string): boolean {
+  return INJECTION_RE.test(words) || WORKSPACE_INJECTION_RE.test(words);
+}
+
+/** The planner's user text: template, one context line, then the member's words quoted, last. */
+export function turnUserText(template: string, context: unknown, memberWords: string): string {
+  const head = [template, `${WORKSPACE_TURN_CONTEXT_MARKER}${JSON.stringify(context)}`]
+    .filter(Boolean)
+    .join('\n')
+    .slice(0, 10_000);
+  return `${head}\n${WORKSPACE_TURN_MEMBER_MARKER}${memberWords}${WORKSPACE_TURN_MEMBER_END}`;
+}
 export const TURN_STRICTER =
   ' Your last answer could not be read. Return only one TurnStep JSON object (reply, intent, planned_changes, keep) that matches the schema, with no other key and no text around it.';
 

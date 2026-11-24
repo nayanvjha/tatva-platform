@@ -215,20 +215,6 @@ export function fakeWorkspaceTurn(userText: string): Json {
       ['Furnishing: minimal'],
     );
 
-  // A whole-room restyle.
-  const style = STYLES.find(([re]) => re.test(t));
-  if (style || /\b(restyle|redesign|whole room|poora room|pura room|kamre ko|room ko)\b/.test(t)) {
-    const direction = (style ? `${style[2]} style` : 'a fresh look').concat(
-      /\bplants?\b|\bpaudhe\b/.test(t) ? ' with more plants' : '',
-    );
-    return step(
-      `I will restyle the whole room in ${direction} and keep the room's walls, windows and layout.`,
-      { kind: 'generate', direction, ...(style ? { style_id: style[1] } : {}) },
-      [`Whole room: ${direction}`],
-      ['walls', 'windows', 'layout'],
-    );
-  }
-
   // Whole-picture light.
   if (
     /\b(warmer|cooler|brighter|softer|evening|morning)\b.*\b(light|lighting)\b|\b(light|lighting)\b.*\b(warmer|cooler|brighter|softer)\b|\bwarm light\b/.test(
@@ -240,6 +226,20 @@ export function fakeWorkspaceTurn(userText: string): Json {
       `I will change the light in the whole picture to ${change} and keep every object.`,
       { kind: 'edit', target: { label: 'room' }, change, edit_kind: 'lighting' },
       [`Light: ${change}`],
+    );
+  }
+
+  // A whole-room restyle.
+  const style = STYLES.find(([re]) => re.test(t));
+  if (style || /\b(restyle|redesign|whole room|poora room|pura room|kamre ko|room ko)\b/.test(t)) {
+    const direction = (style ? `${style[2]} style` : 'a fresh look').concat(
+      /\bplants?\b|\bpaudhe\b/.test(t) ? ' with more plants' : '',
+    );
+    return step(
+      `I will restyle the whole room in ${direction} and keep the room's walls, windows and layout.`,
+      { kind: 'generate', direction, ...(style ? { style_id: style[1] } : {}) },
+      [`Whole room: ${direction}`],
+      ['walls', 'windows', 'layout'],
     );
   }
 
