@@ -190,6 +190,10 @@ export function MaskEditor({
   const frame = useRef<number | null>(null);
   const geometry = useRef({ box, zoom, rect });
   geometry.current = { box, zoom, rect };
+  // The gesture callbacks read the latest props through a ref, so a handler kept from an earlier
+  // render never paints with an old tool or size.
+  const latest = useRef({ tool, brush, segments, onToggleSegment, history });
+  latest.current = { tool, brush, segments, onToggleSegment, history };
 
   const cancelFrame = () => {
     if (frame.current !== null) cancelAnimationFrame(frame.current);
@@ -220,8 +224,10 @@ export function MaskEditor({
 
   const begin = (x: number, y: number) => {
     const p = unit(x, y);
-    if (tool === 'box') boxDrag.current = { from: p, to: p };
-    else stroke.current = { mode: tool === 'eraser' ? 'erase' : 'paint', points: [p] };
+    const now = latest.current.tool;
+    if (now === 'tap') return;
+    if (now === 'box') boxDrag.current = { from: p, to: p };
+    else stroke.current = { mode: now === 'eraser' ? 'erase' : 'paint', points: [p] };
     requestFlush();
   };
   const move = (x: number, y: number) => {
@@ -240,16 +246,17 @@ export function MaskEditor({
     const s = stroke.current;
     const b = boxDrag.current;
     drop();
+    const { history: h, brush: b2 } = latest.current;
     if (s) {
-      history.add({
+      h.add({
         type: 'stroke',
         mode: s.mode,
-        width: BRUSH_SIZES[brush],
+        width: BRUSH_SIZES[b2],
         points: finishStroke(s.points),
       });
     } else if (b) {
       const op = boxFrom(b.from, b.to);
-      if (op.w > 0 && op.h > 0) history.add(op);
+      if (op.w > 0 && op.h > 0) h.add(op);
     }
   };
 
@@ -262,7 +269,6 @@ export function MaskEditor({
   const paint = Gesture.Pan()
     .runOnJS(true)
     .withTestId('ws-mask-paint')
-    .enabled(tool !== 'tap')
     .maxPointers(1)
     .minDistance(0)
     .onStart((e) => begin(e.x, e.y))
@@ -298,12 +304,11 @@ export function MaskEditor({
   const tap = Gesture.Tap()
     .runOnJS(true)
     .withTestId('ws-mask-tap')
-    .enabled(tool === 'tap')
     .onEnd((e, success) => {
-      if (!success) return;
+      if (!success || latest.current.tool !== 'tap') return;
       const [x, y] = unit(e.x, e.y);
-      const hit = segmentAt(segments, x, y);
-      if (hit) onToggleSegment(hit.label);
+      const hit = segmentAt(latest.current.segments, x, y);
+      if (hit) latest.current.onToggleSegment(hit.label);
     });
   const gesture = Gesture.Simultaneous(paint, pan, pinch, tap);
 
