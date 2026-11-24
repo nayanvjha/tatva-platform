@@ -7,8 +7,10 @@
  * with react-native-svg in gold on green, concepts 1 to the stored maximum (fixed at 1 while
  * `redesign_variations` is not on), and Seed only when the payload says the image service applies
  * seeds. ARD 06: "Improve" under the describe box when the host passes `improve` (the project says
- * `prompt_assist` and the device is online), with one level of Undo. Not rendered: reference slots
- * (P08). No control without an effect.
+ * `prompt_assist` and the device is online), with one level of Undo. ARD 07: the style cards
+ * (`StylePicker`) and the wrapping room type list (`RoomTypePicker`), and in Fine-tune "What Tatva
+ * remembers for this room" (when the host passes `memory`) and the optional Vastu switch and panel.
+ * Not rendered: reference slots (P08). No control without an effect.
  */
 
 import type {
@@ -17,24 +19,22 @@ import type {
   CameraHeight,
   CameraLens,
   PreservationMode,
+  WorkspacePreferences,
   WorkspaceRoomTypeItem,
   WorkspaceSettings,
+  WorkspaceVastu,
 } from '@tatva/contracts';
 import { ChevronDown, ChevronUp, Minus, Plus } from 'lucide-react-native';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import {
-  AccessibilityInfo,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  TextInput,
-  View,
-} from 'react-native';
+import { AccessibilityInfo, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import Svg, { Circle, Line, Path, Rect } from 'react-native-svg';
 import type { StyleLoad } from '@/lib/workspace';
 import { radius, size, space, typography } from '@/theme';
 import { workspaceAccent, workspaceColor as c } from '@/theme/workspace';
-import { WS, t, type WsKey } from './workspace-copy';
+import { PreferencesSection, VastuSection } from './DesignMemory';
+import { RoomTypePicker } from './RoomTypePicker';
+import { StylePicker } from './StylePicker';
+import { t, type WsKey } from './workspace-copy';
 import {
   effectiveConcepts,
   overrideCount,
@@ -45,8 +45,6 @@ import {
 } from './workspace-model';
 import { WsButton, WsChips, WsSection, WsSegmented, WsText, type ChipOption } from './ws-kit';
 
-const has = (k: string): k is WsKey => k in WS;
-const label = (k: string, fallback: string) => (has(k) ? t(k) : fallback);
 const AUTO = 'auto';
 const auto = () => t('ws.settings.auto');
 
@@ -114,15 +112,7 @@ const MANUAL_DEFAULT: CameraChoice = {
   lens: 'normal',
 };
 
-/** The room types from the public route (in their order), Auto first. */
-export function roomChoices(items: readonly WorkspaceRoomTypeItem[]): ChipOption<string>[] {
-  const rest = items
-    .slice()
-    .sort((a, b) => a.order - b.order)
-    .filter((i) => i.value !== 'auto')
-    .map((i) => ({ value: String(i.value), label: label(`ws.room.${i.value}`, i.label) }));
-  return [{ value: AUTO, label: auto() }, ...rest];
-}
+export { roomChoices } from './RoomTypePicker';
 
 const stays = (): ChipOption<PreservationMode>[] => [
   { value: 'strict', label: t('ws.stays.strict') },
@@ -187,6 +177,9 @@ export function SettingsPanel({
   photo,
   onPromptFocus,
   improve,
+  readingDone = false,
+  memory,
+  vastu,
 }: {
   draft: WorkspaceSettings;
   onChange: (next: WorkspaceSettings) => void;
@@ -202,6 +195,18 @@ export function SettingsPanel({
   onPromptFocus?: () => void;
   /** ARD 06: "Improve" the describe box words; omitted when it cannot run (hidden). */
   improve?: ImproveFn;
+  /** ARD 07: the room reading is done (Auto's style line says it uses what was seen). */
+  readingDone?: boolean;
+  /**
+   * ARD 07: what Tatva remembers (`project.settings.preferences`, server-owned) and the explicit
+   * edit; omitted before the project exists (the section is hidden).
+   */
+  memory?: {
+    preferences: WorkspacePreferences | null | undefined;
+    onChange: (next: WorkspacePreferences) => void;
+  };
+  /** ARD 07: `project.vastu`, the panel shown while the switch is on (omitted: switch only). */
+  vastu?: WorkspaceVastu | null;
 }) {
   const [fineOpen, setFineOpen] = useState(false);
   const [prompt, setPrompt] = useState(draft.prompt ?? '');
@@ -222,13 +227,8 @@ export function SettingsPanel({
   const seed = parseSeed(seedText);
   const nearLimit = prompt.length >= Math.floor(promptMax * 0.9);
 
-  const styleChoices: { value: string | null; label: string }[] = [
-    { value: null, label: auto() },
-    ...styleLoad.items.map((st) => ({
-      value: st.id,
-      label: label(`ws.style.${st.slug.replace(/-/g, '_')}`, st.name),
-    })),
-  ];
+  const styleName = (slug: string) =>
+    styleLoad.items.find((st) => st.slug === slug)?.display_name ?? slug.replace(/-/g, ' ');
 
   const applyPrompt = (text: string) => {
     const capped = text.slice(0, promptMax);
@@ -273,49 +273,22 @@ export function SettingsPanel({
       <WsSection title={t('ws.photo.title')}>{photo}</WsSection>
 
       <WsSection title={t('ws.room.title')}>
-        <WsChips
-          testID="ws-room"
-          label={t('ws.room.title')}
-          options={roomChoices(roomTypes)}
-          value={draft.room_type ?? AUTO}
-          onChange={(v) => set({ room_type: v as WorkspaceSettings['room_type'] })}
+        <RoomTypePicker
+          roomTypes={roomTypes}
+          value={draft.room_type}
+          onChange={(v) => set({ room_type: v })}
           disabled={disabled}
         />
-        {(draft.room_type ?? AUTO) === AUTO ? <Help>{t('ws.room.auto_help')}</Help> : null}
       </WsSection>
 
       <WsSection title={t('ws.style.title')}>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          accessibilityRole="radiogroup"
-          accessibilityLabel={t('ws.style.title')}
-          contentContainerStyle={k.tiles}
-          testID="ws-style"
-        >
-          {styleChoices.map((o) => {
-            const on = (draft.style_id ?? null) === o.value;
-            return (
-              <Pressable
-                key={o.value ?? AUTO}
-                accessibilityRole="radio"
-                accessibilityLabel={o.label}
-                accessibilityState={{ checked: on, disabled }}
-                onPress={disabled ? undefined : () => set({ style_id: o.value })}
-                style={[k.tile, on && k.tileOn]}
-              >
-                <WsText variant="label" tone={on ? 'onInverse' : 'primary'}>
-                  {o.label}
-                </WsText>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
-        {styleLoad.state === 'failed' ? (
-          <Help>{t('ws.style.load_error')}</Help>
-        ) : (draft.style_id ?? null) === null ? (
-          <Help>{t('ws.style.auto_help')}</Help>
-        ) : null}
+        <StylePicker
+          styleLoad={styleLoad}
+          value={draft.style_id ?? null}
+          onChange={(id) => set({ style_id: id })}
+          disabled={disabled}
+          readingDone={readingDone}
+        />
       </WsSection>
 
       <WsSection title={t('ws.describe.title')}>
@@ -580,6 +553,22 @@ export function SettingsPanel({
                 </WsText>
               </View>
             ) : null}
+
+            {memory ? (
+              <PreferencesSection
+                preferences={memory.preferences}
+                styleName={styleName}
+                onChange={memory.onChange}
+                disabled={disabled}
+              />
+            ) : null}
+
+            <VastuSection
+              on={draft.vastu === 'on'}
+              onToggle={(on) => set({ vastu: on ? 'on' : 'off' })}
+              vastu={vastu}
+              disabled={disabled}
+            />
           </View>
         ) : null}
       </View>
@@ -757,18 +746,6 @@ function CameraManual({
 
 const k = StyleSheet.create({
   improveRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[8] },
-  tiles: { gap: space[8] },
-  tile: {
-    minHeight: size.target + space[16],
-    minWidth: space[80] + space[16],
-    paddingHorizontal: space[12],
-    justifyContent: 'center',
-    borderRadius: radius.tile,
-    borderWidth: size.hairline,
-    borderColor: c.borderSubtle,
-    backgroundColor: c.surfaceCard,
-  },
-  tileOn: { backgroundColor: c.surfaceInverse, borderColor: workspaceAccent.gold, borderWidth: 2 },
   prompt: {
     ...typography.body,
     color: c.textPrimary,

@@ -6,6 +6,7 @@ import {
   type PreservationMode,
   type RedesignVersion,
   type WorkspaceConcept,
+  type WorkspacePreferences,
   type WorkspaceProject,
   type WorkspaceRun,
   type WorkspaceSettings,
@@ -247,6 +248,9 @@ export function resetFineTune(s: WorkspaceSettings): WorkspaceSettings {
   if (s.prompt !== undefined) keep.prompt = s.prompt;
   if (s.preservation !== undefined) keep.preservation = s.preservation;
   if (s.references !== undefined) keep.references = s.references;
+  // ARD 07: the Vastu panel and the learned preferences are not image controls; Reset keeps them.
+  if (s.vastu !== undefined) keep.vastu = s.vastu;
+  if (s.preferences !== undefined) keep.preferences = s.preferences;
   return keep;
 }
 
@@ -270,7 +274,96 @@ export function stableJson(v: unknown): string {
 }
 
 export const sameDraft = (a: WorkspaceSettings, b: WorkspaceSettings) =>
-  stableJson(a) === stableJson(b);
+  stableJson(withoutPreferences(a)) === stableJson(withoutPreferences(b));
+
+// ---- ARD 07: what Tatva remembers (server-owned preferences) -------------------------------------
+
+/**
+ * ARD 07: `settings.preferences` is server-owned. A routine save (`PATCH`) and a Generate leave it
+ * out, so the server keeps what it stored (a keep may have changed it meanwhile); only an explicit
+ * edit (remove a chip, Clear) sends it.
+ */
+export function withoutPreferences(s: WorkspaceSettings): WorkspaceSettings {
+  if (!('preferences' in s)) return s;
+  const { preferences: _dropped, ...rest } = s;
+  return rest;
+}
+
+export type PrefKind =
+  'liked_style' | 'disliked_style' | 'liked_material' | 'avoid_material' | 'mood';
+
+/** One removable "What Tatva remembers" chip. */
+export interface PrefChip {
+  key: string;
+  kind: PrefKind;
+  value: string;
+  text: string;
+}
+
+/** A slug as plain words: `light-oak` reads "light oak". */
+export const slugWords = (slug: string) => slug.replace(/[-_]+/g, ' ').trim();
+
+/** The chips for a project's preferences, in a fixed order; names come from the style list. */
+export function preferenceChips(
+  p: WorkspacePreferences | null | undefined,
+  styleName: (slug: string) => string = slugWords,
+): PrefChip[] {
+  if (!p) return [];
+  const out: PrefChip[] = [];
+  for (const v of p.liked_styles)
+    out.push({ key: `ls:${v}`, kind: 'liked_style', value: v, text: styleName(v) });
+  for (const v of p.liked_materials)
+    out.push({ key: `lm:${v}`, kind: 'liked_material', value: v, text: slugWords(v) });
+  if (p.colour_mood)
+    out.push({
+      key: `mood:${p.colour_mood}`,
+      kind: 'mood',
+      value: p.colour_mood,
+      text: t(`ws.fine.mood.${p.colour_mood}` as WsKey),
+    });
+  for (const v of p.disliked_styles)
+    out.push({
+      key: `ds:${v}`,
+      kind: 'disliked_style',
+      value: v,
+      text: t('ws.prefs.disliked', { style: styleName(v) }),
+    });
+  for (const v of p.avoid_materials)
+    out.push({
+      key: `am:${v}`,
+      kind: 'avoid_material',
+      value: v,
+      text: t('ws.prefs.disliked', { style: slugWords(v) }),
+    });
+  return out;
+}
+
+/** The preferences without one chip (the full object is sent, with a new time stamp). */
+export function withoutChip(
+  p: WorkspacePreferences,
+  chip: Pick<PrefChip, 'kind' | 'value'>,
+  now: string,
+): WorkspacePreferences {
+  const drop = (list: string[]) => list.filter((v) => v !== chip.value);
+  return {
+    liked_styles: chip.kind === 'liked_style' ? drop(p.liked_styles) : p.liked_styles,
+    disliked_styles: chip.kind === 'disliked_style' ? drop(p.disliked_styles) : p.disliked_styles,
+    liked_materials: chip.kind === 'liked_material' ? drop(p.liked_materials) : p.liked_materials,
+    avoid_materials: chip.kind === 'avoid_material' ? drop(p.avoid_materials) : p.avoid_materials,
+    colour_mood: chip.kind === 'mood' ? null : p.colour_mood,
+    updated_at: now,
+  };
+}
+
+/** "Clear": every list empty and no colour mood. */
+export const clearedPreferences = (now: string): WorkspacePreferences => ({
+  liked_styles: [],
+  disliked_styles: [],
+  liked_materials: [],
+  avoid_materials: [],
+  colour_mood: null,
+  updated_at: now,
+});
 
 /** The describe box: over the limit or holding markup (the API refuses `<` and `>`). */
 export function promptProblem(text: string, max: number): 'over' | 'markup' | null {
@@ -294,7 +387,7 @@ export function generateRequest(
   input: { cap: number; seedSupported: boolean; regenerate: boolean },
 ): GenerateConceptsRequest {
   const concepts = effectiveConcepts(s, input.cap);
-  const settings: WorkspaceSettings = { ...s, concepts };
+  const settings: WorkspaceSettings = { ...withoutPreferences(s), concepts };
   if (!input.seedSupported) delete settings.seed;
   return { settings, concepts, regenerate: input.regenerate };
 }

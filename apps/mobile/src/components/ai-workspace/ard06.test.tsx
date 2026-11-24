@@ -66,7 +66,10 @@ describe('concept strip: names and Kept or Not kept', () => {
 
 describe('Why this design', () => {
   const concept = wsConcept(1, false, {
-    why: ['Warm wood because you chose Japandi.', 'Soft light for an evening room.'],
+    why: [
+      { text: 'Warm wood because you chose Japandi.', cites: ['direction.materials'] },
+      { text: 'Soft light for an evening room.', cites: ['direction'] },
+    ],
     palette: ['#f2ede4', '#8a6f4e', '#2f3b33'],
     preservation: 'strict',
   });
@@ -167,7 +170,7 @@ describe('Improve and Undo in the describe box', () => {
           setDraft(next);
         }}
         roomTypes={workspaceRoomTypeList().items}
-        styleLoad={{ state: 'ready', items: [] }}
+        styleLoad={{ state: 'ready', items: [], auto: null }}
         cap={4}
         promptMax={1000}
         seedShown={false}

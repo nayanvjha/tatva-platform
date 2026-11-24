@@ -27,7 +27,14 @@ import {
  * ARD 04A: the workspace rules. Every run below is a TEST FIXTURE, not AI output. */
 
 const ID = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
-const EXTRA = { version_id: null, why: [], palette: [], preservation: null, checks: null };
+const EXTRA = {
+  version_id: null,
+  why: [],
+  style_slug: null,
+  palette: [],
+  preservation: null,
+  checks: null,
+};
 const run = (over: Partial<WorkspaceRun> = {}): WorkspaceRun => ({
   run_id: ID(1),
   status: 'running',
