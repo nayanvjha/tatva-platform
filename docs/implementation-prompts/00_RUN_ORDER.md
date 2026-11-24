@@ -1,0 +1,81 @@
+# Track G run order and status
+
+Written 24 Nov 2026 for Track G (`docs/00_MASTER_PLAN.md`). Planning only: no code changed by this file. This is the one place where the state of every G prompt is kept.
+
+## 1. How to use
+
+1. **One prompt per fresh session.** Open a new Claude session in the prompt's worktree (`/Volumes/Crucial/Tatva/.wt-g-nn`, branch `track-g/g-nn-<slug>`), paste or point at the prompt file `docs/implementation-prompts/G-nn-*.md`, and run only that prompt.
+2. **Order.** Run in the order of the table below unless the master plan section 6 marks a line as parallel (after G-10, the Studio, Canvas, Motion and Plans lines touch different files and may run in separate worktrees, still one prompt per session). Do not start a prompt until every prompt in its "Depends on" column is DONE, or SKIPPED with its blocker written here.
+3. **Read first.** Every prompt names its docs. All prompts also obey the rules in `docs/00_MASTER_PLAN.md` section 3 and the house rules in `/Volumes/Crucial/Tatva/CLAUDE.md`.
+4. **Gates.** A prompt whose gate is a founder decision that is not recorded (section 4 below, and master plan section 8) is **skipped and listed**, not built. A prompt with a gated sub-part builds the rest and lists the part in the Record column. Defaults marked DEFAULT in the master plan apply unless the founder changes them; stop-and-explain points still need the short options note before the irreversible step.
+5. **Numbers.** Take migration, seed and contracts numbers at build time from `TATVA-DOCS/30-DIAGNOSIS-AND-TRACKS/RESERVATIONS.md`, never from a prompt. Record them there when taken.
+6. **Checks.** Only one `pnpm check` at a time across all worktrees. Run the package-scoped commands each prompt names. Record any suite that cannot run (for example while local SeaweedFS is broken, TD-70).
+7. **Phone.** Phone checks happen on the founder's iPhone (TestFlight) and the low-end Android phone, never on a laptop simulator. Each phone-facing prompt carries a walk script.
+8. **Report.** Every prompt ends with the technical report, then "What happened, in plain words" with the headings in `/Volumes/Crucial/Tatva/CLAUDE.md`. Then update the row below.
+9. **Merge into local `main` only.** Never push without the founder's explicit go-ahead in chat: staging deploys automatically from GitHub `main` once CI passes, so a push is a staging deploy (`docs/15_QA_DEPLOYMENT.md` section 2). No EAS build or update unless the founder asks.
+
+Status words: **NOT STARTED**, **IN PROGRESS**, **DONE** (acceptance passed), **DONE WITH GAPS** (acceptance passed except listed items), **SKIPPED** (gate not recorded; reason in Record), **BLOCKED** (reason in Record).
+
+## 2. Status table
+
+| Prompt | Title | Status | Depends on | Gate | Record |
+|---|---|---|---|---|---|
+| G-01 | Design system foundation: tokens, grid, primitives | NOT STARTED | none | none | |
+| G-02 | Tatva icon system and brand marks | NOT STARTED | G-01 | none | |
+| G-03 | Front door: navigation, share links, web errors, images | NOT STARTED | G-01 | none | |
+| G-04 | Website: editorial home, product pages, pricing, onboarding | NOT STARTED | G-01, G-02, G-03 | D-G-01 (default applies) | |
+| G-05 | Collections data model and taxonomy | NOT STARTED | G-03 | D-G-02 (default applies; stop-and-explain) | |
+| G-06 | Collections admin, ingestion and moderation | NOT STARTED | G-05 | D-EC-05 content sources for real imports | |
+| G-07 | Collections discovery on the web | NOT STARTED | G-05, G-06, G-01, G-02 | none | |
+| G-08 | Collections on the phone | NOT STARTED | G-07 | none | |
+| G-09 | Launch content set: licensed and original collections | NOT STARTED | G-06 | D-G-03; image key for AI originals | |
+| G-10 | Project spine and shared asset library | NOT STARTED | G-05 | D-G-04 (default applies; stop-and-explain) | |
+| G-11 | Image engine completion | NOT STARTED | G-10 | D-EC-03 image key for live runs | |
+| G-12 | Studio workspace upgrade (web, then phone) | NOT STARTED | G-10, G-11 | none | |
+| G-13 | Creative Canvas engine (web) | NOT STARTED | G-10, G-01 | D-G-05 (default applies; stop-and-explain) | |
+| G-14 | Canvas interior tools and asset import | NOT STARTED | G-13, G-07, G-12 | none | |
+| G-15 | Canvas export, comments, versions, permissions | NOT STARTED | G-13 | none | |
+| G-16 | Realtime collaboration | NOT STARTED | G-15 | D-G-06 (new always-on service and cost) | |
+| G-17 | Canvas on the phone | NOT STARTED | G-15 | none | |
+| G-18 | Video engine foundation (image-to-video) | NOT STARTED | G-10 | D-G-07 for live runs | |
+| G-19 | Conventional animations: pan, zoom, before/after, day to night | NOT STARTED | G-18 | none (no AI) | |
+| G-20 | 3D camera-path walkthrough rendering | NOT STARTED | G-18, G-22 | none for browser capture; F-8 for Blender | |
+| G-21 | Floor-plan input: PDF, image, sketch, DXF, with confidence | NOT STARTED | G-10 | AI key (Claude present) for the AI reading part | |
+| G-22 | Plan editor and 3D gaps | NOT STARTED | G-21 | F-7 for phone 3D | |
+| G-23 | Professional exports: IFC4, SVG, PDF, DXF, BOQ spreadsheet | NOT STARTED | G-22 | D-G-08 (IFC route) | |
+| G-24 | Credits, plans and usage metering | NOT STARTED | G-11, G-18 | MVP-D-002 for the payment part | |
+| G-25 | Admin workspace | NOT STARTED | G-06, G-11, G-24 | none | |
+| G-26 | Platform hardening | NOT STARTED | all built so far | none | |
+| G-27 | End-to-end journey tests | NOT STARTED | G-26 | none | |
+| G-28 | Release readiness and documentation close-out | NOT STARTED | G-27 | production go-ahead is the founder's | |
+
+Prompt files: `docs/implementation-prompts/G-nn-<SLUG>.md` for G-01 to G-28, plus this file and `00_PROMPT_TEMPLATE.md`. A row without a file is not runnable until its file exists.
+
+## 3. Skipped and listed parts
+
+Add one line per skipped prompt or skipped sub-part: prompt, part, gate, date, what unblocks it.
+
+| Prompt | Part skipped | Gate | Date | Unblocked by |
+|---|---|---|---|---|
+| | | | | |
+
+## 4. Decision register summary
+
+The full register, with defaults, reasons and reversibility, is `docs/00_MASTER_PLAN.md` section 8. This table only shows where each decision bites.
+
+| Id | Topic | Default state | Prompts affected |
+|---|---|---|---|
+| D-G-01 | Website host | DEFAULT: `apps/web` public host | G-04 |
+| D-G-02 | Collections tables | DEFAULT: extend; stop-and-explain | G-05 |
+| D-G-03 | Content budget and sources | DEFAULT | G-09 |
+| D-G-04 | Project spine table | DEFAULT: extend `home_projects`; stop-and-explain | G-10 |
+| D-G-05 | Canvas engine and storage | DEFAULT: own model plus Konva; stop-and-explain | G-13 to G-17 |
+| D-G-06 | Realtime service | Needs founder approval of cost (new always-on service) | G-16 |
+| D-G-07 | Video provider, key, spend cap, data leaving India | Needs bake-off and founder choice | G-18 live runs, G-24 video prices |
+| D-G-08 | IFC4 route | DEFAULT: `web-ifc` in the worker | G-23 |
+| D-G-09 | Dark mode | DEFAULT: tokens shipped off | G-01 |
+| D-G-10 | Credits model | DEFAULT: credits from `ai_runs.cost_paise`; staff grants until payments | G-24, G-25 |
+
+Older gates still in force (master plan section 8): D-EC-03 (image key), MVP-D-002 (payments), D-EC-0601 (prices to homeowners), D-VD-01 and D-VD-02 (embeddings), F-7 (phone 3D), F-8 (Blender), MVP-D-018 (SMS and DLT), D-RW-01 (counsel on data leaving India).
+
+When the founder records or changes a decision, write the date and outcome in the master plan section 8 row, then update the "Default state" cell here.
