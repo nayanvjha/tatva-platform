@@ -557,6 +557,7 @@ export function versionName(v: RedesignVersion): string {
 export function versionKind(v: RedesignVersion): string {
   if (v.kind === 'original') return t('ws.versions.original');
   if (v.kind === 'copy') return t('ws.versions.kind_copy');
+  if (v.kind === 'ai_edit') return t('ws.versions.kind_ai_edit');
   return t('ws.versions.kind_ai_redesign');
 }
 
@@ -595,15 +596,35 @@ export const referencesActive = (p: Pick<WorkspaceProject, 'references'>) =>
  * What the poller watches: the active run, the reading and the inspiration pictures being read,
  * so any change resets the backoff.
  */
+/** ARD 09: a region edit that is still waiting or being made. */
+export const editsActive = (p: Pick<WorkspaceProject, 'edits'>) =>
+  (p.edits ?? []).some((e) => e.status === 'queued' || e.status === 'running');
+
+/** ARD 09: tap-to-select objects being found for the current version. */
+export const segmentsActive = (p: Pick<WorkspaceProject, 'segments'>) =>
+  p.segments?.state === 'loading';
+
 export function pollSignature(p: WorkspaceProject): string {
   const r = p.reading;
   const refs = (p.references ?? []).map((x) => `${x.id}:${x.status}`).join(',');
-  return `${runSignature(activeRunOf(p))}|${r ? `${r.run_id}|${r.status}` : ''}|${refs}`;
+  const edits = (p.edits ?? [])
+    .filter((e) => e.status === 'queued' || e.status === 'running')
+    .map((e) => `${e.id}:${e.status}:${e.stage}`)
+    .join(',');
+  const seg = p.segments ? `${p.segments.state}:${p.segments.run_id ?? ''}` : '';
+  return `${runSignature(activeRunOf(p))}|${r ? `${r.run_id}|${r.status}` : ''}|${refs}|${edits}|${seg}`;
 }
 
-/** The poller runs while a design run, the room reading or a picture reading is active. */
+/**
+ * The poller runs while a design run, the room reading, a picture reading, a region edit (ARD 09)
+ * or the tap-to-select search is active.
+ */
 export const pollBusy = (p: WorkspaceProject) =>
-  !!activeRunOf(p) || readingActive(p) || referencesActive(p);
+  !!activeRunOf(p) ||
+  readingActive(p) ||
+  referencesActive(p) ||
+  editsActive(p) ||
+  segmentsActive(p);
 
 /** ARD 08: references the newest run used as words only (the generate bar says so). */
 export const referencesAsWords = (p: Pick<WorkspaceProject, 'runs'>) =>

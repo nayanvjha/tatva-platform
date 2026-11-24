@@ -1,6 +1,8 @@
 import {
   PromptAssistResponse,
   RedesignVersion,
+  StartEditResponse,
+  StartSegmentsResponse,
   RedesignVersionList,
   WorkspaceProject,
   WorkspaceProjectList,
@@ -11,6 +13,8 @@ import {
   workspaceRoomTypeList,
   type AddWorkspaceReference,
   type CreateWorkspaceProject,
+  type EditRegionRequest,
+  type StartSegmentsRequest,
   type GenerateConceptsRequest,
   type PatchWorkspaceReading,
   type PatchWorkspaceReference,
@@ -51,6 +55,28 @@ import { readCache, writeCache } from './offline-cache';
 const enc = encodeURIComponent;
 const NoContent = z.undefined();
 const keys = new IdempotencyKeys();
+
+/**
+ * ARD 09: the project payload, read tolerantly. A server (or a 24 h offline copy) from before
+ * ARD 09 has no edit fields; they read as "Change one part" off, no edits and no objects, so the
+ * screen still opens instead of failing to parse.
+ */
+export const ProjectPayload = z.preprocess((v) => {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return v;
+  const o = v as Record<string, unknown>;
+  const limits =
+    o.limits && typeof o.limits === 'object'
+      ? { edit_feather_px: 0, ...(o.limits as Record<string, unknown>) }
+      : o.limits;
+  return {
+    edits_state: 'off',
+    edits: [],
+    edit_uses: {},
+    segments: { state: 'off', run_id: null, version_id: null, items: [] },
+    ...o,
+    limits,
+  };
+}, WorkspaceProject) as unknown as z.ZodType<WorkspaceProject>;
 
 export const WS_SCREEN = { home: 'WS-1', project: 'WS-2', settings: 'WS-3', versions: 'WS-4.8' };
 
@@ -96,7 +122,7 @@ export const workspaceApi = {
     const r = await call('/workspace/projects', {
       method: 'POST',
       body,
-      schema: WorkspaceProject,
+      schema: ProjectPayload,
       idempotencyKey: keys.keyFor(action),
       screenId: WS_SCREEN.home,
     });
@@ -105,7 +131,7 @@ export const workspaceApi = {
   },
   get: (id: string, o: Opts = {}) =>
     call(`/workspace/projects/${enc(id)}`, {
-      schema: WorkspaceProject,
+      schema: ProjectPayload,
       screenId: WS_SCREEN.project,
       signal: o.signal,
     }),
@@ -113,7 +139,7 @@ export const workspaceApi = {
     call(`/workspace/projects/${enc(id)}`, {
       method: 'PATCH',
       body,
-      schema: WorkspaceProject,
+      schema: ProjectPayload,
       screenId: WS_SCREEN.settings,
       signal: o.signal,
     }),
@@ -183,7 +209,7 @@ export const workspaceApi = {
     call(`/workspace/projects/${enc(id)}/references`, {
       method: 'POST',
       body,
-      schema: WorkspaceProject,
+      schema: ProjectPayload,
       screenId: WS_SCREEN.settings,
       signal: o.signal,
     }),
@@ -192,7 +218,7 @@ export const workspaceApi = {
     call(`/workspace/projects/${enc(id)}/references/${enc(refId)}`, {
       method: 'PATCH',
       body,
-      schema: WorkspaceProject,
+      schema: ProjectPayload,
       screenId: WS_SCREEN.settings,
       signal: o.signal,
     }),
@@ -204,10 +230,31 @@ export const workspaceApi = {
       screenId: WS_SCREEN.settings,
       signal: o.signal,
     }),
+  /**
+   * ARD 09: one region edit. The body carries its own `nonce` (a fresh one per press; a resend after
+   * a lost answer reuses it), so the server replays the same edit instead of making a second one.
+   */
+  startEdit: (id: string, body: EditRegionRequest, o: Opts = {}) =>
+    call(`/workspace/projects/${enc(id)}/edits`, {
+      method: 'POST',
+      body,
+      schema: StartEditResponse,
+      screenId: WS_SCREEN.project,
+      signal: o.signal,
+    }),
+  /** ARD 09: find the objects of a version for tap-to-select (404 while segmentation is off). */
+  startSegments: (id: string, body: StartSegmentsRequest, o: Opts = {}) =>
+    call(`/workspace/projects/${enc(id)}/segments`, {
+      method: 'POST',
+      body,
+      schema: StartSegmentsResponse,
+      screenId: WS_SCREEN.project,
+      signal: o.signal,
+    }),
   keep: (id: string, outputId: string, o: Opts = {}) =>
     call(`/workspace/projects/${enc(id)}/versions/${enc(outputId)}/keep`, {
       method: 'POST',
-      schema: WorkspaceProject,
+      schema: ProjectPayload,
       screenId: WS_SCREEN.project,
       signal: o.signal,
     }),
@@ -456,6 +503,10 @@ export interface WorkspaceProjectHook {
   ) => Promise<WsResult<WorkspaceProject>>;
   /** ARD 08: remove a reference and its picture. */
   removeReference: (refId: string) => Promise<WsResult<undefined>>;
+  /** ARD 09: start a region edit; the poller then follows its stages. */
+  startEdit: (body: EditRegionRequest) => Promise<WsResult<StartEditResponse>>;
+  /** ARD 09: find the objects of a version for tap-to-select; the poller follows it. */
+  startSegments: (body: StartSegmentsRequest) => Promise<WsResult<StartSegmentsResponse>>;
 }
 
 const transient = (r: WsFailure) => r.status === 0 || r.status >= 500;
@@ -463,6 +514,8 @@ const asleep = (s: AppStateStatus) => s === 'background' || s === 'inactive';
 
 /**
  * One open AI Redesign project (04B E.State), the same contract as the web hook (04A):
+ * - ARD 09: also keeps polling while a region edit is queued or running or objects are being found
+ *   (`pollBusy`), with no second poller.
  * - Reads `GET /workspace/projects/:id`; polls only while a run is active: 2 s, then doubling to
  *   15 s; back to 2 s when the run's stage or concept count changes; stops when no run is active.
  * - Sleeps while the app is in the background or inactive (`AppState`) and while the phone is
@@ -590,7 +643,7 @@ export function useWorkspaceProject(projectId: string): WorkspaceProjectHook {
     if (transient(r)) {
       // Offline at open: the last copy, read-only.
       if (!projectRef.current && r.status === 0) {
-        const cached = await readCache(projectCacheKey(projectId), WorkspaceProject);
+        const cached = await readCache(projectCacheKey(projectId), ProjectPayload);
         if (!alive.current || mine !== seq.current) return;
         if (cached) {
           apply(cached.value);
@@ -977,7 +1030,35 @@ export function useWorkspaceProject(projectId: string): WorkspaceProjectHook {
     [projectId, write, apply, schedule],
   );
 
+  /** ARD 09: after a 202 the poller restarts from 2 s and reads at once to show the first stage. */
+  const followNew = useCallback(() => {
+    failures.current = 0;
+    delay.current = null;
+    signatureSince.current = Date.now();
+    if (!offlineRef.current && !asleep(appState.current)) void read();
+  }, [read]);
+
+  const startEdit = useCallback(
+    async (body: EditRegionRequest) => {
+      const r = await write((signal) => workspaceApi.startEdit(projectId, body, { signal }));
+      if (r.ok && alive.current) followNew();
+      return r;
+    },
+    [projectId, write, followNew],
+  );
+
+  const startSegments = useCallback(
+    async (body: StartSegmentsRequest) => {
+      const r = await write((signal) => workspaceApi.startSegments(projectId, body, { signal }));
+      if (r.ok && alive.current) followNew();
+      return r;
+    },
+    [projectId, write, followNew],
+  );
+
   return {
+    startEdit,
+    startSegments,
     addReference,
     patchReference,
     removeReference,

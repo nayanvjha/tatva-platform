@@ -1,0 +1,13 @@
+-- Seed 066 (ARD 09, AI Room Design Engine prompt 09): localized editing. Idempotent.
+-- * ai_prompts ('room_edit','e1'): the region edit compiler fragments (packages/ai prompt-engine/edit.ts
+--   DEFAULT_EDIT_FRAGMENTS; a test keeps them equal). ACTIVE: the edit runs read the active row; the
+--   capability switch ai.capabilities.room_edit stays false here (seed 053), so nothing runs until a
+--   recorded staging transaction switches it on and an image key is set.
+-- * ai.routes.room_edit and ai.routes.room_segment were seeded by 055 (openai-image with gemini fallback;
+--   fal for segmentation, refused for member photos because its terms allow training): confirmed, not re-seeded.
+-- * ai.workspace.edit_feather_px 8 (seed 053) and ai.limits.room_edit 20 per 7 days (an ESTIMATE, seed 053)
+--   are confirmed, not re-seeded.
+INSERT INTO ai_prompts (capability, version, owner, system, template, schema, active) VALUES
+  ('room_edit', 'e1', 'CTO', 'Region edit of one version of a room photo (ARD 09).', '',
+   '{"kind":"edit_fragments","compiler_version":"e1","fragments":{"edit.rules":"This is a photograph of a room in a home in India. Make one realistic change to it, as a photographer would show it, with the same camera, light direction and perspective.","edit.keep.local":"Change only the marked area. Keep everything outside the marked area exactly as it is: every wall, window, door, object, colour and shadow.","edit.keep.whole":"Keep every object, surface and the camera framing as they are.","edit.kind.material":"Change the surface material only; keep the shape, size and position of the object.","edit.kind.colour":"Change the colour only; keep the material and the texture.","edit.kind.replace":"Replace the object in the marked area with the described one, at the same place and with a similar footprint.","edit.kind.remove":"Remove the object and fill the space with what would plausibly be behind it, such as the wall or the floor; do not add new objects.","edit.kind.add":"Add the described object inside the marked area only, standing on the floor or against the wall in that area.","edit.kind.lighting":"Change the light colour, direction or time of day only; keep every object and surface.","edit.region.mask":"The mask image marks the area to change.","edit.region.words":"The area to change is {region}.","edit.reference":"The extra image is inspiration for the {role} only; do not copy its room or its objects one to one.","edit.negative":"Do not add people, pets, text, letters, logos, brand names, price tags, measurements, captions, borders or watermarks."}}', true)
+ON CONFLICT (capability, version) DO NOTHING;

@@ -52,7 +52,11 @@ const project = (runs: WorkspaceRun[]): WorkspaceProject => ({
   references_state: 'off',
   turns: [],
   uses: {},
-  limits: { max_concepts: 4, prompt_max_chars: 1000, max_references: 3 },
+  limits: { max_concepts: 4, prompt_max_chars: 1000, max_references: 3, edit_feather_px: 8 },
+  edits_state: 'off',
+  edits: [],
+  edit_uses: {},
+  segments: { state: 'off', run_id: null, version_id: null, items: [] },
   seed_supported: false,
   prompt_assist: false,
   reading: null,
@@ -337,5 +341,74 @@ describe('useWorkspaceProject: ARD 08 inspiration pictures', () => {
     expect(seen.hook!.refresh).toBe('idle');
     // The settings draft never carries the pictures.
     expect(seen.hook!.draft).not.toHaveProperty('references');
+  });
+
+  it('ARD 09: an edit and the object search post their routes and keep the poller reading', async () => {
+    const edit = (status: 'running' | 'done') => ({
+      id: ID(80),
+      base_version_id: ID(81),
+      kind: 'colour' as const,
+      scope: 'local' as const,
+      instruction: 'TEST FIXTURE deep olive',
+      status,
+      stage: status === 'done' ? ('done' as const) : ('calling_provider' as const),
+      run_id: ID(82),
+      result_version_id: status === 'done' ? ID(83) : null,
+      failure_code: null,
+      use_returned: false,
+      current_moved: false,
+      created_at: '2026-11-24T10:00:00.000Z',
+    });
+    let current: WorkspaceProject = { ...project([]), edits_state: 'on' };
+    const fetcher = vi.fn((url: string, init?: RequestInit) => {
+      const m = init?.method ?? 'GET';
+      if (m === 'POST' && url.endsWith('/edits')) {
+        current = { ...current, edits: [edit('running')] };
+        return json(202, { edit_id: ID(80), run_id: ID(82) });
+      }
+      if (m === 'POST' && url.endsWith('/segments')) {
+        current = {
+          ...current,
+          segments: { state: 'loading', run_id: ID(84), version_id: ID(81), items: [] },
+        };
+        return json(202, { run_id: ID(84) });
+      }
+      return json(200, current);
+    });
+    act(() => root.render(createElement(Probe, { fetcher: fetcher as unknown as typeof fetch })));
+    await flush();
+    expect(seen.hook!.refresh).toBe('idle');
+
+    const body = {
+      base_version_id: ID(81),
+      kind: 'colour' as const,
+      instruction: 'TEST FIXTURE deep olive',
+      selection: { kind: 'box' as const, x: 0.1, y: 0.1, w: 0.2, h: 0.2, mode: 'paint' as const },
+      nonce: 'TESTFIXTURENONCE0001',
+    };
+    await act(async () => {
+      await seen.hook!.startEdit(body);
+    });
+    await flush();
+    const post = fetcher.mock.calls.find((c) => String(c[0]).endsWith('/edits'))!;
+    expect(post[0]).toBe(`/api/v1/workspace/projects/${PROJECT}/edits`);
+    expect(JSON.parse((post[1] as RequestInit).body as string)).toEqual(body);
+    expect(seen.hook!.project!.edits[0]!.status).toBe('running');
+    expect(seen.hook!.refresh).toBe('live');
+    current = { ...current, edits: [edit('done')] };
+    await advance(2000);
+    expect(seen.hook!.project!.edits[0]!.status).toBe('done');
+    expect(seen.hook!.refresh).toBe('idle');
+
+    await act(async () => {
+      await seen.hook!.startSegments({ version_id: ID(81) });
+    });
+    await flush();
+    const seg = fetcher.mock.calls.find((c) => String(c[0]).endsWith('/segments'))!;
+    expect(JSON.parse((seg[1] as RequestInit).body as string)).toEqual({ version_id: ID(81) });
+    expect(seen.hook!.refresh).toBe('live');
+    current = { ...current, segments: { ...current.segments, state: 'ready' } };
+    await advance(2000);
+    expect(seen.hook!.refresh).toBe('idle');
   });
 });

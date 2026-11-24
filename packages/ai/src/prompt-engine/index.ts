@@ -11,3 +11,4 @@ export { compileV1, type V1Input } from './versions/v1';
 export { compileV2, INSTRUCTION_MAX, type V2Options } from './versions/v2';
 export { compileV3, type SectionIdV3, type V3Options } from './versions/v3';
 export { compileV4, type V4Options } from './versions/v4';
+export * from './edit';

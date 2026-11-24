@@ -32,6 +32,7 @@ import { storeAiOutput } from '../media/ai-output';
 import { FitRefusal, fitImageRequest } from './fit-request';
 import { JSON_ONLY, malformedReason, runWorkspaceGeneration } from './workspace-generate';
 import { resolveMemberReferences, runReferenceAnalysis } from './reference-analysis';
+import { runRoomEdit, runRoomSegment } from './workspace-edit';
 import {
   aiSettings,
   DEFAULT_CONCURRENCY,
@@ -65,6 +66,9 @@ export const OPERATION: Partial<Record<AiCapability, AiOperation>> = {
   // DS-042 (D-DS-202): Studio renders go through J-30 (DS-048). plan_brief, plan_edit and
   // plan_explain run inline in the API (PlanAiService), like the room assistant, so they are not here.
   plan_render: 'editImage',
+  // ARD 09: region edits and tap-to-select, in workspace-edit.ts.
+  room_edit: 'editImage',
+  room_segment: 'segment',
 };
 
 export interface RunDeps {
@@ -407,7 +411,8 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
   ]);
   const limit = concurrency[cap] ?? DEFAULT_CONCURRENCY;
   const periodDays = limits?.[cap]?.period_days ?? 30;
-  const firstStage = op === 'analyseImage' ? 'checking_photo' : 'generating';
+  const firstStage =
+    op === 'analyseImage' ? 'checking_photo' : cap === 'room_edit' ? 'preparing_mask' : 'generating';
   const gate = await sql.begin(async (tx) => {
     await tx`SELECT pg_advisory_xact_lock(hashtext(${`ai_cap:${cap}`}::text))`;
     const [busy] = await tx<{ n: number }[]>`
@@ -650,6 +655,29 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
         modelFor,
         mapError,
       });
+    }
+
+    // ARD 09: a region edit (mask, provider, J-44 composite, checks, ai_edit version) and the
+    // tap-to-select segments, in workspace-edit.ts; both end through `finish`.
+    if (cap === 'room_edit' || cap === 'room_segment') {
+      const ctx = {
+        deps,
+        runId,
+        userId: run.user_id,
+        promptVersion: run.prompt_version,
+        params,
+        route,
+        prompt: prompt ?? null,
+        test,
+        finish,
+        event,
+        progress,
+        attempt,
+        modelFor,
+        mapError,
+        allowTestHooks: deps.allowTestHooks === true,
+      };
+      return await (cap === 'room_edit' ? runRoomEdit(ctx) : runRoomSegment(ctx));
     }
 
     // ARD 06: a workspace generation (compiler 2) runs the brief step, the concept fan-out, the

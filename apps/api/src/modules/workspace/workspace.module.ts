@@ -6,6 +6,7 @@ import { PromptAssistService } from './prompt-assist';
 import { WorkspaceService } from './workspace.service';
 import { WorkspaceStylesService } from './workspace-styles.service';
 import { WorkspaceReferencesService } from './workspace-references.service';
+import { WorkspaceEditsService } from './workspace-edits.service';
 
 /**
  * ARD 03C: the AI Redesign workspace API (D-ARD-01, D-ARD-02). Reuses the redesign, versions and
@@ -19,6 +20,7 @@ import { WorkspaceReferencesService } from './workspace-references.service';
     PromptAssistService,
     WorkspaceStylesService,
     WorkspaceReferencesService,
+    WorkspaceEditsService,
   ],
   exports: [WorkspaceStylesService],
 })

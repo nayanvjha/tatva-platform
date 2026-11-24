@@ -8,6 +8,7 @@ import {
   type ReferenceAnalysis,
   type ReferenceRefusal,
   type WorkspaceConcept,
+  type WorkspaceEdit,
   type WorkspacePreferences,
   type WorkspaceProject,
   type WorkspaceReference,
@@ -491,6 +492,7 @@ export function versionName(v: RedesignVersion): string {
 export function versionKind(v: RedesignVersion): string {
   if (v.kind === 'original') return t('ws.versions.original');
   if (v.kind === 'copy') return t('ws.versions.kind_copy');
+  if (v.kind === 'ai_edit') return t('ws.versions.kind_ai_edit');
   return t('ws.versions.kind_ai_redesign');
 }
 
@@ -547,6 +549,32 @@ export const referenceReading = (r: Pick<WorkspaceReference, 'status'>) =>
 export const referencesActive = (p: Partial<Pick<WorkspaceProject, 'references'>>) =>
   (p.references ?? []).some(referenceReading);
 
+// ---- ARD 09: region edits and tap-to-select objects -------------------------------------------
+
+export const editActive = (e: Pick<WorkspaceEdit, 'status'>) =>
+  e.status === 'queued' || e.status === 'running';
+
+/** Edits newest first (the API sends them so; sorted again so the screen never depends on it). */
+export const editsNewestFirst = (p: Partial<Pick<WorkspaceProject, 'edits'>>) =>
+  [...(p.edits ?? [])].sort((a, b) => b.created_at.localeCompare(a.created_at));
+
+export const activeEditOf = (p: Partial<Pick<WorkspaceProject, 'edits'>>) =>
+  editsNewestFirst(p).find(editActive) ?? null;
+
+/** The poller keeps reading while an edit is queued or running, or objects are being found. */
+export const editsBusy = (p: Partial<Pick<WorkspaceProject, 'edits' | 'segments'>>) =>
+  !!activeEditOf(p) || p.segments?.state === 'loading';
+
+/** ARD 09: what the poller watches for the edits: each edit's stage and the objects state. */
+export function editsSignature(p: Partial<Pick<WorkspaceProject, 'edits' | 'segments'>>): string {
+  const edits = (p.edits ?? [])
+    .filter(editActive)
+    .map((e) => `${e.id}:${e.status}:${e.stage}`)
+    .join(',');
+  const s = p.segments;
+  return `${edits}|${s ? `${s.state}:${s.run_id ?? ''}` : ''}`;
+}
+
 /**
  * What the poller watches: the active run, the reading and (ARD 08) each reference's status, so any
  * change resets the backoff.
@@ -554,12 +582,15 @@ export const referencesActive = (p: Partial<Pick<WorkspaceProject, 'references'>
 export function pollSignature(p: WorkspaceProject): string {
   const r = p.reading;
   const refs = (p.references ?? []).map((x) => `${x.id}:${x.status}`).join(',');
-  return `${runSignature(activeRunOf(p))}|${r ? `${r.run_id}|${r.status}` : ''}|${refs}`;
+  return `${runSignature(activeRunOf(p))}|${r ? `${r.run_id}|${r.status}` : ''}|${refs}|${editsSignature(p)}`;
 }
 
-/** The poller runs while a design run, the room reading or (ARD 08) a reference reading is active. */
+/**
+ * The poller runs while a design run, the room reading, (ARD 08) a reference reading or (ARD 09) a
+ * region edit or an object search is active.
+ */
 export const pollBusy = (p: WorkspaceProject) =>
-  !!activeRunOf(p) || readingActive(p) || referencesActive(p);
+  !!activeRunOf(p) || readingActive(p) || referencesActive(p) || editsBusy(p);
 
 // ---- ARD 08: inspiration pictures ------------------------------------------------------------------
 

@@ -1,0 +1,97 @@
+# ARD 09 (09-PHASE-8-LOCALIZED-EDITING section I.7 and walk step 5): "Change one part" on the
+# phone. A homeowner opens a workspace design that has a kept version, taps "Change one part" on
+# the version strip, paints over a part with a finger, uses the eraser and Undo, chooses Remove,
+# types what should change and presses "Make this change"; the stage line shows, then the new
+# "AI edit" version is selected and can be compared with the version before. Written, not run: the
+# app is never run on the laptop (founder rule, 24 Oct 2026); the founder walks it on the iPhone
+# (TestFlight, preview channel) and the low-end Android phone.
+#
+# Run (on a machine with a simulator, against an API with `ai_workspace` and `ai_workspace_edits`
+# on, AI consent given for this member, a design with at least one version, and an edit adapter;
+# without an image key the run stops at "Changing one part is not set up yet."):
+#   maestro test -e PHONE=9000000004 -e CODE=<the test code, never committed> \
+#     apps/mobile/.maestro/ai-workspace-edit.yaml
+appId: in.tatva.app.development
+env:
+  METRO: http%3A%2F%2F127.0.0.1%3A8081
+---
+- runFlow: subflows/launch-dev-client.yaml
+- tapOn: 'Get started'
+- tapOn: 'Mobile number'
+- inputText: '${PHONE}'
+- tapOn: 'Send code'
+- inputText: '${CODE}'
+- extendedWaitUntil:
+    visible: 'Discover'
+    timeout: 20000
+- tapOn: 'Home'
+- scrollUntilVisible:
+    element: 'Design with AI'
+    direction: DOWN
+- tapOn: 'Design with AI'
+- extendedWaitUntil:
+    visible:
+      id: 'ai-start-workspace'
+    timeout: 10000
+- tapOn:
+    id: 'ai-start-workspace'
+- extendedWaitUntil:
+    visible: 'Your designs'
+    timeout: 10000
+# The newest design opens on its current version, so the strip shows "Change one part".
+- tapOn:
+    id: 'ws-project-.*'
+    index: 0
+- extendedWaitUntil:
+    visible:
+      id: 'ws-edit-region'
+    timeout: 30000
+- tapOn:
+    id: 'ws-edit-region'
+- extendedWaitUntil:
+    visible:
+      id: 'ws-mask-editor'
+    timeout: 10000
+- assertVisible: 'On the web you can also draw a lasso.'
+# Paint across the middle of the picture with one finger, then erase the right end.
+- swipe:
+    start: 30%, 40%
+    end: 70%, 40%
+    duration: 800
+- tapOn:
+    id: 'ws-mask-tool-eraser'
+- swipe:
+    start: 65%, 40%
+    end: 70%, 40%
+    duration: 400
+- tapOn:
+    id: 'ws-mask-undo'
+- tapOn:
+    id: 'ws-mask-tool-brush'
+- tapOn:
+    id: 'ws-mask-size-large'
+- swipe:
+    start: 40%, 45%
+    end: 60%, 45%
+    duration: 600
+- tapOn: 'Show more settings'
+- tapOn: 'Remove'
+- assertVisible: 'Only the selected part changes. The rest stays as it is.'
+- tapOn:
+    id: 'ws-edit-instruction'
+- inputText: 'remove the cushion'
+- hideKeyboard
+- tapOn:
+    id: 'ws-edit-apply'
+- extendedWaitUntil:
+    visible:
+      id: 'ws-edit-stage'
+    timeout: 30000
+- extendedWaitUntil:
+    visible:
+      id: 'ws-edit-done'
+    timeout: 180000
+- assertVisible: 'AI edit'
+- tapOn:
+    id: 'ws-edit-compare'
+- assertVisible: 'Before'

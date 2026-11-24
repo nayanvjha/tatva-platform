@@ -4,7 +4,7 @@ import { AppState, type AppStateStatus } from 'react-native';
 import type * as ApiModule from '@/lib/api';
 import { ApiError, NetworkError } from '@/lib/api';
 import { emitConnection } from '@/lib/testing/fixtures';
-import { WS_PROJECT, wsProject, wsRun } from '@/lib/testing/workspace-fixtures';
+import { WS_PROJECT, wsEdit, wsId, wsProject, wsRun } from '@/lib/testing/workspace-fixtures';
 import { DRAFT_DEBOUNCE_MS, projectCacheKey, useWorkspaceProject } from './workspace';
 
 // ARD 04B: the one poller per open project (04B E.State, the web hook's contract). Every project
@@ -238,5 +238,45 @@ describe('useWorkspaceProject poller (04B)', () => {
     expect(patches()).toHaveLength(1);
     expect(patches()[0]![1]!.body).toEqual({ settings: { room_type: 'pooja' } });
     expect(result.current.save).toBe('saved');
+  });
+
+  it('ARD 09: keeps polling while an edit runs and stops when it is done; a new edit reads at once', async () => {
+    let edits = [wsEdit({ status: 'queued', stage: 'queued' })];
+    mockRequest.mockImplementation((path, opts) => {
+      if (path === `/workspace/projects/${PROJECT}` && !opts?.method)
+        return Promise.resolve(project({ edits_state: 'on', edits }));
+      if (path === `/workspace/projects/${PROJECT}/edits` && opts?.method === 'POST')
+        return Promise.resolve({ edit_id: wsId(200), run_id: wsId(201) });
+      if (path === `/workspace/projects/${PROJECT}/segments` && opts?.method === 'POST')
+        return Promise.resolve({ run_id: wsId(230) });
+      return Promise.reject(new Error(`unexpected ${path}`));
+    });
+    const { result } = renderHook(() => useWorkspaceProject(PROJECT));
+    await flush();
+    expect(result.current.refresh).toBe('live');
+    edits = [wsEdit({ status: 'done', stage: 'done', result_version_id: wsId(82) })];
+    await advance(2000);
+    expect(reads()).toBe(2);
+    expect(result.current.refresh).toBe('idle');
+    await advance(60_000);
+    expect(reads()).toBe(2);
+    edits = [wsEdit({ status: 'running', stage: 'preparing_mask' })];
+    let r: unknown;
+    await act(async () => {
+      r = await result.current.startEdit({
+        base_version_id: wsId(81),
+        kind: 'remove',
+        instruction: 'remove the cushion',
+        nonce: 'n'.repeat(32),
+      });
+    });
+    await flush();
+    expect(r).toEqual({ ok: true, data: { edit_id: wsId(200), run_id: wsId(201) } });
+    expect(reads()).toBe(3);
+    expect(result.current.refresh).toBe('live');
+    await act(async () => {
+      r = await result.current.startSegments({ version_id: wsId(81) });
+    });
+    expect(r).toEqual({ ok: true, data: { run_id: wsId(230) } });
   });
 });

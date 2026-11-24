@@ -73,6 +73,7 @@ import { bridgeInstruction } from './bridge-instruction';
 import { PromptAssistService } from './prompt-assist';
 import { rememberKeep, storedPreferences, vastuPanel } from './preferences';
 import { WorkspaceStylesService } from './workspace-styles.service';
+import { WorkspaceEditsService, segmentLabels } from './workspace-edits.service';
 import { WorkspaceReferencesService, toWorkspaceReference } from './workspace-references.service';
 
 /**
@@ -177,6 +178,7 @@ export class WorkspaceService {
     private readonly assist: PromptAssistService,
     private readonly styleLibrary: WorkspaceStylesService,
     private readonly references: WorkspaceReferencesService,
+    private readonly edits: WorkspaceEditsService,
   ) {}
 
   /** 404 unless `ai_workspace` is on; every route calls it first. */
@@ -521,6 +523,34 @@ export class WorkspaceService {
     await this.references.remove(actor, projectId, refId);
   }
 
+  /**
+   * ARD 09: `POST /workspace/projects/:id/edits`. 202 `{ edit_id, run_id }`; the same nonce answers
+   * the same edit (`replayed`). Flag and owner first (404), then the edits service order.
+   */
+  async startEdit(
+    actor: UserActor,
+    projectId: string,
+    body: unknown,
+  ): Promise<{ edit_id: string; run_id: string; replayed: boolean }> {
+    await this.assertWorkspaceOn();
+    await this.own(actor, projectId);
+    return this.edits.start(actor, projectId, body);
+  }
+
+  /** ARD 09: `POST /workspace/projects/:id/segments`. Labels default to the room reading's. */
+  async startSegments(
+    actor: UserActor,
+    projectId: string,
+    body: unknown,
+  ): Promise<{ run_id: string; replayed: boolean }> {
+    await this.assertWorkspaceOn();
+    const row = await this.own(actor, projectId);
+    return this.edits.startSegments(actor, projectId, body, async () => {
+      const reading = await this.readingOf(actor, row).catch(() => null);
+      return segmentLabels(reading?.v3 ?? null);
+    });
+  }
+
   // ---- helpers ---------------------------------------------------------------------------------
 
   private async limits(): Promise<WorkspaceLimits> {
@@ -532,6 +562,7 @@ export class WorkspaceService {
       max_concepts: stored?.max_concepts ?? WORKSPACE_MAX_CONCEPTS,
       prompt_max_chars: stored?.prompt_max_chars ?? WORKSPACE_PROMPT_MAX,
       max_references: stored?.max_references ?? WORKSPACE_MAX_REFERENCES,
+      edit_feather_px: stored?.edit_feather_px ?? 8,
     };
   }
 
@@ -713,6 +744,10 @@ export class WorkspaceService {
       assist,
       vastu,
       referencesState,
+      editsState,
+      edits,
+      editUses,
+      segments,
     ] = await Promise.all([
       this.versions.listFor(actor.userId, row.id),
       this.runs(row.id),
@@ -728,6 +763,10 @@ export class WorkspaceService {
         .catch(() => false),
       this.vastu(row),
       this.references.state(actor),
+      this.edits.state(actor),
+      this.edits.list(row.id),
+      this.edits.uses(actor),
+      this.edits.segments(actor, row.current_version_id),
     ]);
     return {
       ...this.summary(row),
@@ -759,6 +798,10 @@ export class WorkspaceService {
       prompt_assist: assist,
       vastu,
       references_state: referencesState,
+      edits_state: editsState,
+      edits: editsState === 'off' ? [] : edits,
+      edit_uses: editUses,
+      segments,
     };
   }
 
