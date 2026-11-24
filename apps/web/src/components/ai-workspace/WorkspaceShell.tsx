@@ -51,6 +51,7 @@ export function WorkspaceShell({
   canvas,
   context,
   banner,
+  modeKey,
 }: {
   title: ReactNode;
   saved?: string | null;
@@ -61,6 +62,8 @@ export function WorkspaceShell({
   context: ReactNode | null;
   /** A page-wide note above the canvas (offline, refresh stopped). */
   banner?: ReactNode;
+  /** ARD 09: a new mode (region edit opened or closed) closes the drawers below 1280 px. */
+  modeKey?: string;
 }) {
   const narrow = useMedia(NARROW_QUERY);
   const desktop = useMedia(DESKTOP_QUERY);
@@ -73,11 +76,11 @@ export function WorkspaceShell({
   const opener = useRef<HTMLElement | null>(null);
 
   // The context panel is open on a desktop and closed below 1280 px; drawers close when widened.
-  const [seen, setSeen] = useState({ desktop: false, narrow: false });
-  if (seen.desktop !== desktop || seen.narrow !== narrow) {
-    setSeen({ desktop, narrow });
-    if (seen.desktop !== desktop) setContextOpen(desktop);
-    if (!narrow) setSettingsOpen(false);
+  const [seen, setSeen] = useState({ desktop: false, narrow: false, mode: modeKey });
+  if (seen.desktop !== desktop || seen.narrow !== narrow || seen.mode !== modeKey) {
+    setSeen({ desktop, narrow, mode: modeKey });
+    if (seen.desktop !== desktop || seen.mode !== modeKey) setContextOpen(desktop);
+    if (!narrow || seen.mode !== modeKey) setSettingsOpen(false);
   }
 
   const settingsDrawer = narrow && settingsOpen;
@@ -206,9 +209,11 @@ export function WorkspaceShell({
         {settings}
       </aside>
 
-      <div className={styles.gen} inert={inertBackground}>
-        {generate}
-      </div>
+      {generate !== null ? (
+        <div className={styles.gen} inert={inertBackground}>
+          {generate}
+        </div>
+      ) : null}
 
       <main
         id="ws-canvas"

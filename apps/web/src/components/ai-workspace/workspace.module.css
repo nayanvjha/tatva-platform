@@ -413,7 +413,8 @@
   background: var(--tv-action-tertiary-bg-hover);
 }
 
-.chip[aria-checked='true'] {
+.chip[aria-checked='true'],
+.chip[aria-pressed='true'] {
   border-color: var(--tv-action-selected-bg);
   background: var(--tv-action-selected-bg);
   color: var(--tv-action-selected-text);
@@ -1563,4 +1564,160 @@ span.readingChip {
 
 .refBody > .fineRow {
   gap: var(--tv-space-4);
+}
+
+/* ---------- ARD 09: change one part (region edit mode) ---------- */
+/* In edit mode the canvas rows follow their content: the stage has the picture's shape. */
+.canvas:has([data-edit-stage]) {
+  display: flex;
+  flex-direction: column;
+}
+
+.canvas:has([data-edit-stage]) > * {
+  flex: none;
+}
+
+.editStage {
+  width: 100%;
+  min-height: 12rem;
+  max-height: 70vh;
+  aspect-ratio: 4 / 3;
+}
+
+.maskStage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.maskLayer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: crosshair;
+  user-select: none;
+}
+
+.maskLayer[data-tool='tap'] {
+  cursor: pointer;
+}
+
+.maskTint {
+  fill: var(--tv-overlay-scrim);
+  pointer-events: none;
+}
+
+.maskDraft {
+  fill: none;
+  stroke: var(--tv-focus-ring);
+  stroke-width: 2;
+  stroke-dasharray: 6 4;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
+.editTools {
+  display: grid;
+  gap: var(--tv-space-12);
+}
+
+.editTools > p {
+  margin: 0;
+}
+
+.maskToolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tv-space-4);
+  padding: var(--tv-space-4);
+  border-radius: var(--tv-radius-ctl);
+  background: var(--tv-surface-inverse);
+}
+
+.maskTool {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tv-space-4);
+  min-height: var(--tv-target-min);
+  padding: 0 var(--tv-space-8);
+  border: var(--tv-border-width-hairline) solid transparent;
+  border-radius: var(--tv-radius-ctl);
+  background: transparent;
+  color: var(--tv-text-on-inverse);
+  font: var(--tv-type-label-weight) var(--tv-type-label-size) / var(--tv-type-label-line)
+    var(--tv-font-family-text);
+  cursor: pointer;
+}
+
+.maskTool[aria-pressed='true'] {
+  border-color: var(--tv-color-ws-gold);
+  box-shadow: inset 0 0 0 var(--tv-border-width-focus) var(--tv-color-ws-gold);
+}
+
+.maskTool:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.maskTool:focus-visible,
+.chip:focus-visible {
+  outline: var(--tv-border-width-focus) solid var(--tv-focus-ring);
+  outline-offset: var(--tv-border-focus-offset);
+}
+
+.maskOptions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tv-space-12);
+}
+
+.maskOptions > p {
+  margin: 0;
+}
+
+.maskSize {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tv-space-8);
+}
+
+.segmentChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tv-target-gap);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.editBar {
+  display: grid;
+  gap: var(--tv-space-16);
+}
+
+.editBar p {
+  margin: 0;
+}
+
+.editKinds {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--tv-space-4);
+  padding: var(--tv-space-4);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  border-radius: var(--tv-radius-ctl);
+  background: var(--tv-bg-sunken);
+}
+
+.editPanel {
+  display: grid;
+  gap: var(--tv-space-8);
+}
+
+.editPanel p {
+  margin: 0;
 }

@@ -12,13 +12,15 @@ import {
   workspaceReadingState,
   type AiCapabilityStatus,
   type AppFeatures,
+  type EditKind,
+  type EditRegionRequest,
   type RedesignVersion,
   type WorkspaceProject,
   type WorkspaceSettings,
   type WorkspaceUses,
 } from '@tatva/contracts';
 import { useRouter } from 'next/navigation';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
 import type { AiContext } from '@/components/ai-helpers/AiFrame';
 import { featureState, needsConsent } from '@/components/ai-helpers/ai-model';
 import { signInHref } from '@/components/sharing/return-path';
@@ -33,6 +35,19 @@ import { fileSrc, wallSampleSrc } from '@/components/wall-studio/paths';
 import { ContextPanel, type SelectionDetails } from './ContextPanel';
 import { ConceptStrip } from './ConceptStrip';
 import { DesignCanvas, type CanvasImage } from './DesignCanvas';
+import { EditBar, editBarState } from './EditBar';
+import { MaskEditor } from './MaskEditor';
+import {
+  editActive,
+  editFailureLines,
+  editRefusalOf,
+  emptyHistory,
+  historyReducer,
+  newNonce,
+  opsPaint,
+  opsToSelection,
+  type EditRefusal,
+} from './mask-model';
 import { ExportDialog } from './ExportDialog';
 import { GenerateBar } from './GenerateBar';
 import { IntakeStatus, PhotoInput, PhotoIntake, SampleRooms, useIntake } from './PhotoIntake';
@@ -51,7 +66,7 @@ import {
 import { WORKSPACE_PATH, workspacePath, workspaceSamplePath } from './paths';
 import { WorkspaceFrame, type WorkspaceCtx } from './WorkspaceFrame';
 import { GuestHome, WorkspaceHome } from './WorkspaceHome';
-import { WorkspaceShell } from './WorkspaceShell';
+import { NARROW_QUERY, WorkspaceShell, useMedia } from './WorkspaceShell';
 import { createProject, newKey, promptAssist, updateProject } from './workspace-client';
 import { t } from './workspace-copy';
 import {
@@ -70,6 +85,7 @@ import {
   runErrorLine,
   runView,
   shortDate,
+  stableJson,
   versionKind,
   versionKept,
   versionName,
@@ -431,6 +447,32 @@ export function ProjectWorkspace({
   const [titleSaved, setTitleSaved] = useState(false);
   const [watched, setWatched] = useState<string[]>([]);
   const [openedRunning, setOpenedRunning] = useState<string | null | undefined>(undefined);
+  // ARD 09: change one part. The marks, words and type are kept while the mode is closed, so a
+  // failed edit can be tried again on the same base without drawing again.
+  const narrowScreen = useMedia(NARROW_QUERY);
+  const [editing, setEditing] = useState<{ baseId: string } | null>(null);
+  const [maskBase, setMaskBase] = useState<string | null>(null);
+  const [mask, maskDispatch] = useReducer(historyReducer, undefined, emptyHistory);
+  const [editKind, setEditKind] = useState<EditKind>('material');
+  const [editWords, setEditWords] = useState('');
+  const [editRef, setEditRef] = useState<string | null>(null);
+  const [editSending, setEditSending] = useState(false);
+  const [editRefusal, setEditRefusal] = useState<EditRefusal | null>(null);
+  const [segmentsFailed, setSegmentsFailed] = useState(false);
+  const [watchEdit, setWatchEdit] = useState<string | null>(null);
+  const [shownEdit, setShownEdit] = useState<string | null>(null);
+  const editNonce = useRef<{ key: string; body: string } | null>(null);
+  const watchedEdit = ws.project?.edits?.find((e) => e.id === watchEdit) ?? null;
+  // A finished edit of this visit becomes the shown version, unless the current version moved.
+  if (
+    watchedEdit?.status === 'done' &&
+    watchedEdit.result_version_id &&
+    !watchedEdit.current_moved &&
+    shownEdit !== watchedEdit.id
+  ) {
+    setShownEdit(watchedEdit.id);
+    ws.select({ kind: 'version', versionId: watchedEdit.result_version_id });
+  }
 
   const p = ws.project;
   const active = p ? activeRunOf(p) : null;
@@ -596,6 +638,223 @@ export function ProjectWorkspace({
       : null;
   const shownVersion = sel.kind === 'version' ? sel.version : null;
 
+  // ---- ARD 09: change one part ----
+  const editsOn = p.edits_state !== 'off';
+  const activeEdit = (p.edits ?? []).find(editActive) ?? null;
+  const baseVersion: RedesignVersion | null =
+    shownVersion ??
+    (conceptSelected?.versionId
+      ? (p.versions.find((v) => v.id === conceptSelected.versionId) ?? null)
+      : null) ??
+    (sel.kind === 'original' ? (p.versions.find((v) => v.kind === 'original') ?? null) : null);
+  const editBase = editing ? (p.versions.find((v) => v.id === editing.baseId) ?? null) : null;
+  const segRunId =
+    p.segments?.state === 'ready' && p.segments.version_id === editing?.baseId
+      ? p.segments.run_id
+      : null;
+  const editSelection = opsToSelection(mask.present, segRunId);
+  const hasSelection = editSelection !== null && opsPaint(mask.present);
+  const editLimitAt = editRefusal?.kind === 'limit' ? editRefusal.resetAt : undefined;
+  const editState = editBarState({
+    editsState: p.edits_state === 'not_set_up' ? 'not_set_up' : 'on',
+    online,
+    submitting: editSending,
+    busy: activeEdit !== null,
+    kind: editKind,
+    hasSelection,
+    instruction: editWords,
+    uses: p.edit_uses ?? null,
+    ...(editLimitAt !== undefined ? { limitAt: editLimitAt } : {}),
+  });
+  const readyRefs = p.references.filter((r) => r.status === 'ready');
+
+  const openEdit = (baseId: string) => {
+    if (maskBase !== baseId) {
+      maskDispatch({ type: 'reset' });
+      setMaskBase(baseId);
+      setSegmentsFailed(false);
+    }
+    setEditRefusal(null);
+    setCompare(false);
+    setCompareTwo(false);
+    setEditing({ baseId });
+  };
+
+  async function sendEdit() {
+    if (!editing || editSending) return;
+    const selection = opsToSelection(mask.present, segRunId);
+    const draftBody = {
+      base_version_id: editing.baseId,
+      kind: editKind,
+      instruction: editWords.trim(),
+      ...(selection && hasSelection ? { selection } : {}),
+      ...(editRef && readyRefs.some((r) => r.id === editRef) ? { reference_ids: [editRef] } : {}),
+    };
+    // One nonce per press; the same nonce again only when this same edit is resent after a
+    // network error (the server then answers with the edit it already started).
+    const sig = stableJson(draftBody);
+    if (!editNonce.current || editNonce.current.body !== sig)
+      editNonce.current = { key: newNonce(), body: sig };
+    const body: EditRegionRequest = { ...draftBody, nonce: editNonce.current.key };
+    setEditSending(true);
+    setEditRefusal(null);
+    const r = await ws.startEdit(body);
+    setEditSending(false);
+    if (r.ok) {
+      editNonce.current = null;
+      setWatchEdit(r.data.edit_id);
+      setEditing(null);
+      return;
+    }
+    if (r.status !== 0) editNonce.current = null;
+    const why = editRefusalOf(r);
+    setEditRefusal(why);
+    if (why.kind === 'consent') ai.reloadStatus();
+  }
+  const pressEdit = () => ai.withConsent(() => void sendEdit());
+
+  const findObjects = async () => {
+    if (!editing) return;
+    setSegmentsFailed(false);
+    const r = await ws.startSegments({ version_id: editing.baseId });
+    if (!r.ok) setSegmentsFailed(true);
+  };
+
+  const editBar = editing ? (
+    <EditBar
+      state={editState}
+      kind={editKind}
+      onKind={(k) => {
+        setEditKind(k);
+        if (editRefusal?.kind === 'selection') setEditRefusal(null);
+      }}
+      instruction={editWords}
+      onInstruction={setEditWords}
+      max={p.limits.prompt_max_chars}
+      references={readyRefs}
+      referenceId={editRef}
+      onReference={setEditRef}
+      error={editRefusal && editRefusal.kind !== 'limit' ? editRefusal.text : null}
+      onApply={pressEdit}
+      onCancel={() => {
+        setEditing(null);
+        setEditRefusal(null);
+      }}
+    />
+  ) : null;
+
+  const editStagePanel = activeEdit ? (
+    <div
+      className={styles.stagePanel}
+      role="status"
+      aria-live="polite"
+      data-edit-stage={activeEdit.stage}
+    >
+      <p>{editStageLine(activeEdit.stage)}</p>
+      <p className={styles.meta}>
+        {activeEdit.scope === 'whole' ? t('ws.edit.whole_scope') : t('ws.edit.rest_kept')}
+      </p>
+    </div>
+  ) : null;
+
+  const resultOf = (id: string | null) =>
+    id ? (p.versions.find((v) => v.id === id) ?? null) : null;
+  const editOutcome = (() => {
+    const e = watchedEdit;
+    if (!e || editActive(e) || editing) return null;
+    if (e.status === 'done') {
+      const result = resultOf(e.result_version_id);
+      if (!result) return null;
+      if (e.current_moved && shownEdit !== e.id)
+        return (
+          <Banner
+            key="edit-ready"
+            tone="neutral"
+            title={t('ws.edit.ready_not_current')}
+            action={
+              <div>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    setShownEdit(e.id);
+                    setCompare(false);
+                    setCompareTwo(false);
+                    ws.select({ kind: 'version', versionId: result.id });
+                  }}
+                >
+                  {t('ws.edit.show_it')}
+                </Button>
+              </div>
+            }
+          />
+        );
+      const base = resultOf(result.source_version_id ?? e.base_version_id);
+      return (
+        <Banner
+          key="edit-done"
+          tone="neutral"
+          title={t('ws.edit.done')}
+          action={
+            base ? (
+              <div>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  data-edit-action="compare-edit"
+                  onClick={() => {
+                    setPicked([base.id, result.id]);
+                    setCompareTwo(true);
+                  }}
+                >
+                  {t('ws.edit.compare_previous')}
+                </Button>
+              </div>
+            ) : undefined
+          }
+        />
+      );
+    }
+    if (e.status === 'cancelled') return null;
+    const [first, ...rest] = editFailureLines(e);
+    return (
+      <Banner
+        key="edit-failed"
+        tone="danger"
+        title={first}
+        message={rest.length ? rest.join(' ') : undefined}
+        action={
+          <div>
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={!online}
+              onClick={() => {
+                setWatchEdit(null);
+                openEdit(e.base_version_id);
+              }}
+            >
+              {t('ws.edit.retry')}
+            </Button>
+          </div>
+        }
+      />
+    );
+  })();
+
+  const editAction =
+    editsOn && baseVersion && !editing ? (
+      <button
+        type="button"
+        className={styles.iconButton}
+        data-edit-action="edit-region"
+        disabled={!online}
+        onClick={() => openEdit(baseVersion.id)}
+      >
+        {t('ws.canvas.edit_region')}
+      </button>
+    ) : null;
+
   async function keep() {
     if (!conceptSelected) return;
     const r = await ws.keep(conceptSelected.outputId);
@@ -651,6 +910,7 @@ export function ProjectWorkspace({
         name: versionName(shownVersion),
         kind: versionKind(shownVersion),
         ai: shownVersion.made_with_ai,
+        edit: shownVersion.kind === 'ai_edit',
       }
     : conceptSelected
       ? { name: conceptSelected.label, kind: t('ws.versions.kind_ai_redesign'), ai: true }
@@ -702,7 +962,35 @@ export function ProjectWorkspace({
         image={sel.image}
         before={before}
         compare={compare}
-        overlay={overlay}
+        overlay={editStagePanel ?? overlay}
+        editor={
+          editing && editBase ? (
+            <MaskEditor
+              key={editBase.id}
+              src={fileSrc(editBase.file_id)}
+              alt={versionName(editBase)}
+              history={mask}
+              dispatch={maskDispatch}
+              segments={
+                p.segments && segmentsFailed && p.segments.state !== 'loading'
+                  ? { ...p.segments, state: 'not_set_up', items: [] }
+                  : (p.segments ?? null)
+              }
+              baseVersionId={editBase.id}
+              onFindObjects={online ? () => void findObjects() : null}
+              onWhole={() => {
+                setEditKind('lighting');
+                maskDispatch({ type: 'clear' });
+              }}
+              featherPx={p.limits.edit_feather_px}
+              aiChip={
+                editBase.kind === 'ai_edit' ? 'ai_edit' : editBase.made_with_ai ? 'ai_image' : null
+              }
+              disabled={editSending}
+              note={narrowScreen ? editBar : null}
+            />
+          ) : null
+        }
         empty={<p className={styles.help}>{t('ws.canvas.empty_body')}</p>}
         below={
           <>
@@ -748,60 +1036,73 @@ export function ProjectWorkspace({
           </>
         }
         saved={savedLine}
+        modeKey={editing ? 'edit' : 'design'}
         settings={
-          <SettingsPanel
-            draft={ws.draft}
-            onChange={(next) => {
-              setTitleSaved(false);
-              if (refusal?.kind === 'message') setRefusal(null);
-              ws.saveDraft(next);
-            }}
-            roomTypes={roomTypes}
-            styleLoad={styleLoad}
-            onRetryStyles={retryStyles}
-            readingDone={['done', 'partly_read'].includes(workspaceReadingState(p.reading))}
-            memory={{
-              preferences: p.settings.preferences ?? null,
-              onEdit: async (next) => (await ws.editPreferences(next)).ok,
-            }}
-            vastu={p.vastu}
-            references={
-              p.references_state === 'off'
-                ? null
-                : {
-                    items: p.references,
-                    state: p.references_state,
-                    max: p.limits.max_references,
-                    add: ws.addReference,
-                    patch: ws.patchReference,
-                    remove: ws.removeReference,
-                  }
-            }
-            cap={cap}
-            promptMax={p.limits.prompt_max_chars}
-            seedShown={p.seed_supported}
-            disabled={!online}
-            improve={improve}
-            promptNote={descriptionDropped(p) ? t('ws.describe.not_used') : null}
-            photo={
-              p.source_file_id ? (
-                <div className={styles.row}>
-                  {/* A private image through the API; never next/image. */}
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    className={styles.versionThumb}
-                    src={fileSrc(p.source_file_id, 'thumb')}
-                    alt={t('ws.photo.alt')}
-                  />
-                  <span className={styles.meta}>{t('ws.photo.ready')}</span>
-                </div>
-              ) : (
-                <p className={styles.help}>{t('ws.gen.need_photo')}</p>
-              )
-            }
-          />
+          editing ? (
+            narrowScreen ? (
+              <p className={styles.help}>{t('ws.edit.help')}</p>
+            ) : (
+              editBar
+            )
+          ) : (
+            <SettingsPanel
+              draft={ws.draft}
+              onChange={(next) => {
+                setTitleSaved(false);
+                if (refusal?.kind === 'message') setRefusal(null);
+                ws.saveDraft(next);
+              }}
+              roomTypes={roomTypes}
+              styleLoad={styleLoad}
+              onRetryStyles={retryStyles}
+              readingDone={['done', 'partly_read'].includes(workspaceReadingState(p.reading))}
+              memory={{
+                preferences: p.settings.preferences ?? null,
+                onEdit: async (next) => (await ws.editPreferences(next)).ok,
+              }}
+              vastu={p.vastu}
+              references={
+                p.references_state === 'off'
+                  ? null
+                  : {
+                      items: p.references,
+                      state: p.references_state,
+                      max: p.limits.max_references,
+                      add: ws.addReference,
+                      patch: ws.patchReference,
+                      remove: ws.removeReference,
+                    }
+              }
+              cap={cap}
+              promptMax={p.limits.prompt_max_chars}
+              seedShown={p.seed_supported}
+              disabled={!online}
+              improve={improve}
+              promptNote={descriptionDropped(p) ? t('ws.describe.not_used') : null}
+              photo={
+                p.source_file_id ? (
+                  <div className={styles.row}>
+                    {/* A private image through the API; never next/image. */}
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      className={styles.versionThumb}
+                      src={fileSrc(p.source_file_id, 'thumb')}
+                      alt={t('ws.photo.alt')}
+                    />
+                    <span className={styles.meta}>{t('ws.photo.ready')}</span>
+                  </div>
+                ) : (
+                  <p className={styles.help}>{t('ws.gen.need_photo')}</p>
+                )
+              }
+            />
+          )
         }
-        generate={<GenerateBar state={gen} onPress={press} wordsOnly={referencesAsWords(p)} />}
+        generate={
+          editing ? null : (
+            <GenerateBar state={gen} onPress={press} wordsOnly={referencesAsWords(p)} />
+          )
+        }
         banner={
           <Notes
             items={[
@@ -840,6 +1141,10 @@ export function ProjectWorkspace({
                 <Banner key="refusal" tone="danger" title={refusal.text} />
               ),
               note && <Banner key="note" tone="neutral" title={note} />,
+              editOutcome,
+              editing && editRefusal?.kind === 'limit' && (
+                <Banner key="edit-limit" tone="neutral" title={editRefusal.text} />
+              ),
             ]}
           />
         }
@@ -854,6 +1159,7 @@ export function ProjectWorkspace({
             details={details}
             why={conceptSelected?.why ?? null}
             keptOf={(v) => versionKept(p, v)}
+            editAction={editAction}
             reading={
               <ReadingPanel
                 reading={p.reading}
@@ -982,6 +1288,21 @@ function CompareSliderTwo({
   );
 }
 
+// ---- ARD 09: the edit's stage line ---------------------------------------------------------------
+
+const EDIT_STAGE_KEYS = {
+  queued: 'ws.edit.stage.queued',
+  preparing_mask: 'ws.edit.stage.preparing_mask',
+  calling_provider: 'ws.edit.stage.calling_provider',
+  compositing: 'ws.edit.stage.compositing',
+  checking: 'ws.edit.stage.checking',
+  saving: 'ws.edit.stage.saving',
+} as const;
+
+function editStageLine(stage: string): string {
+  return t(EDIT_STAGE_KEYS[stage as keyof typeof EDIT_STAGE_KEYS] ?? 'ws.edit.stage.queued');
+}
+
 // ---- selection -----------------------------------------------------------------------------------
 
 type Resolved =
@@ -989,6 +1310,8 @@ type Resolved =
       kind: 'concept';
       image: CanvasImage;
       outputId: string;
+      /** The concept's stored (unkept) version: the base of "Change one part". */
+      versionId: string | null;
       kept: boolean;
       label: string;
       why: ConceptWhy | null;
@@ -1020,6 +1343,7 @@ export function resolveSelection(p: WorkspaceProject, s: Selection | null): Reso
             ai: 'ai_image',
           },
           outputId: c.output_id,
+          versionId: c.version_id,
           kept: c.kept,
           label,
           why: conceptWhy(run, c),
@@ -1037,7 +1361,7 @@ export function resolveSelection(p: WorkspaceProject, s: Selection | null): Reso
           image: {
             src: fileSrc(v.file_id),
             alt: v.made_with_ai ? `${versionName(v)}. ${t('ws.canvas.ai_mark')}` : versionName(v),
-            ai: v.made_with_ai ? 'ai_image' : null,
+            ai: v.kind === 'ai_edit' ? 'ai_edit' : v.made_with_ai ? 'ai_image' : null,
           },
         }
       : null;
