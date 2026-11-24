@@ -278,7 +278,9 @@ describe('ReferenceSlots: one row per status', () => {
     expect(row.querySelector('img')!.getAttribute('data-dimmed')).toBe('true');
     expect(row.querySelector('select')).toBeNull();
     expect(row.querySelector('[data-palette]')).toBeNull();
-    expect([...row.querySelectorAll('button')].map((b) => b.dataset.refAction)).toEqual(['remove']);
+    expect([...row.querySelectorAll('button')].map((b) => b.dataset.refAction)).toEqual([
+      'remove',
+    ]);
   });
 
   it('failed: the line, Try again sends retry, Remove sends delete', async () => {
