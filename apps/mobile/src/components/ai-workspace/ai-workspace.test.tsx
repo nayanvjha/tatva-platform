@@ -5,10 +5,12 @@ import { Image } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { PrivateImage } from '@/components/ai/PrivateImage';
 import {
+  WS_AUTO_STYLE,
   WS_PROJECT,
   wsConcept,
   wsProject,
   wsRun,
+  wsStyle,
   wsVersion,
 } from '@/lib/testing/workspace-fixtures';
 import { ConceptStrip } from './ConceptStrip';
@@ -57,7 +59,8 @@ function Panel({
       roomTypes={workspaceRoomTypeList().items}
       styleLoad={{
         state: 'ready',
-        items: [{ id: '00000000-0000-4000-8000-0000000000aa', name: 'Japandi', slug: 'japandi' }],
+        items: [wsStyle(1, { id: '00000000-0000-4000-8000-0000000000aa' })],
+        auto: WS_AUTO_STYLE,
       }}
       cap={cap}
       promptMax={1000}

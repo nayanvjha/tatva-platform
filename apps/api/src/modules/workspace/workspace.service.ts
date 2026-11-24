@@ -32,6 +32,7 @@ import {
   WorkspaceSettings,
   fromRoomType,
   resolveWorkspaceSettings,
+  toExplanationLines,
   toRoomType,
   workspaceRoomTypeList,
   workspaceRunStage,
@@ -45,6 +46,7 @@ import {
   type WorkspaceRoomTypeList,
   type WorkspaceRun,
   type WorkspaceStyleList,
+  type WorkspaceVastu,
   type WorkspaceTurn,
   type WorkspaceUses,
 } from '@tatva/contracts';
@@ -70,9 +72,15 @@ import { SettingsService } from '../settings/settings.service';
 import { TaxonomyService } from '../taxonomy/taxonomy.service';
 import { bridgeInstruction } from './bridge-instruction';
 import { PromptAssistService } from './prompt-assist';
+import { rememberKeep, storedPreferences, vastuPanel } from './preferences';
+import { WorkspaceStylesService } from './workspace-styles.service';
 
-/** ARD 06: compiler 2 workspace runs read the `room_redesign c2` fragments by version. */
-export const WORKSPACE_PROMPT_VERSION = 'c2';
+/**
+ * ARD 07: workspace runs use compiler 3 and read the `room_redesign c3` fragments by version
+ * (06 runs recorded c2 and compiler 2, and re-compile identically).
+ */
+export const WORKSPACE_PROMPT_VERSION = 'c3';
+export const WORKSPACE_COMPILER_VERSION = 3;
 import {
   firstSetRedesign,
   listProjects,
@@ -167,6 +175,7 @@ export class WorkspaceService {
     private readonly idempotency: IdempotencyService,
     @Inject(AI_REGISTRY) private readonly registry: AiRegistry,
     private readonly assist: PromptAssistService,
+    private readonly styleLibrary: WorkspaceStylesService,
   ) {}
 
   /** 404 unless `ai_workspace` is on; every route calls it first. */
@@ -207,10 +216,9 @@ export class WorkspaceService {
     return this.payload(actor, await this.own(actor, projectId));
   }
 
+  /** ARD 07: the fifteen workspace style specs plus Auto (`WorkspaceStylesService`). */
   styles(): Promise<WorkspaceStyleList> {
-    return this.taxonomy.activeStyles().then((list) => ({
-      items: list.data.map((s) => ({ id: s.id, name: s.name, slug: s.slug })),
-    }));
+    return this.styleLibrary.list();
   }
 
   roomTypes(): WorkspaceRoomTypeList {
@@ -379,22 +387,27 @@ export class WorkspaceService {
     // Personal details are stripped before the spec is stored or sent (as the gateway does).
     const promptText = stripPii(resolved.prompt_text).text;
     let styleName: string | null = null;
+    let styleSlug: string | null = null;
     if (resolved.style_id) {
-      const [style] = await this.db.sql<{ name: string }[]>`
-        SELECT name FROM styles WHERE id = ${resolved.style_id} AND status = 'active'`;
+      // ARD 07: workspace styles (spec, not inactive) or an older active style.
+      const style = await this.styleLibrary.resolve(resolved.style_id);
       if (!style) {
         throw new ApiError('VALIDATION_FAILED', {
           issues: [{ path: '$.settings.style_id', rule: 'unknown_style' }],
         });
       }
       styleName = style.name;
+      styleSlug = style.slug;
     }
+    // ARD 07: the stored preferences are frozen into the spec (the draft never carries them in).
     const content = {
       ...resolved,
       prompt_text: promptText,
       concepts: body.concepts,
       // References arrive with P08; until then a draft's references are not sent.
       references: [],
+      style_slug: styleSlug,
+      preferences: storedPreferences(json(project.workspace_settings)),
     };
     // A double press with the same settings dedupes; Try again (`regenerate`) is always new.
     const nonce = body.regenerate
@@ -422,7 +435,7 @@ export class WorkspaceService {
       projectId,
       setId: project.source_photo_set_id,
       workspaceParams: {
-        compiler_version: 2,
+        compiler_version: WORKSPACE_COMPILER_VERSION,
         workspace: true,
         controls: content,
         nonce,
@@ -447,7 +460,7 @@ export class WorkspaceService {
         event: 'workspace.generation',
         project_id: projectId,
         run_id: runId,
-        compiler_version: 2,
+        compiler_version: WORKSPACE_COMPILER_VERSION,
         concepts: content.concepts,
         replayed: started.replayed,
       }),
@@ -463,7 +476,10 @@ export class WorkspaceService {
     await this.own(actor, projectId);
     const output = await projectOutput(this.db.sql, actor.userId, projectId, outputId);
     if (!output?.file_id) throw new ApiError('NOT_FOUND');
-    await this.redesigns.keep(actor, output.run_id, output.file_id);
+    // ARD 07: the preference memory learns in the same transaction as the keep.
+    await this.redesigns.keep(actor, output.run_id, output.file_id, (tx) =>
+      rememberKeep(tx, outputId),
+    );
     return this.payload(actor, await this.own(actor, projectId));
   }
 
@@ -503,11 +519,16 @@ export class WorkspaceService {
     projectId: string,
     settings: WorkspaceSettings,
   ): Promise<void> {
-    // ARD 05: the server-owned reading link survives the whole-draft replace.
+    // ARD 05: the server-owned reading link survives the whole-draft replace. ARD 07: so do the
+    // learned preferences, unless this draft carries them (an explicit edit or Clear).
+    const keepPrefs = settings.preferences === undefined;
     await tx`
       UPDATE design_projects
          SET workspace_settings = ${JSON.stringify(settings)}::jsonb
-               || jsonb_strip_nulls(jsonb_build_object('reading_run_id', workspace_settings->'reading_run_id')),
+               || jsonb_strip_nulls(jsonb_build_object('reading_run_id', workspace_settings->'reading_run_id'))
+               || CASE WHEN ${keepPrefs}::boolean AND workspace_settings ? 'preferences'
+                       THEN jsonb_build_object('preferences', workspace_settings->'preferences')
+                       ELSE '{}'::jsonb END,
              updated_at = now()
        WHERE id = ${projectId}`;
     if (settings.room_type && settings.room_type !== 'auto') {
@@ -597,7 +618,9 @@ export class WorkspaceService {
             concept_label: o.concept_label,
             kept: o.kept,
             version_id: o.version_id,
-            why: (d?.why ?? []).slice(0, 4),
+            // ARD 07: 06 strings read as cited lines (`direction`).
+            why: toExplanationLines(d?.why).slice(0, 4),
+            style_slug: d?.style_slug ?? (spec.success ? (spec.data.style_slug ?? null) : null),
             palette: (d?.palette ?? []).slice(0, 6),
             preservation: spec.success ? spec.data.preservation : null,
             checks: checks.success ? checks.data : null,
@@ -636,7 +659,7 @@ export class WorkspaceService {
   }
 
   private async payload(actor: UserActor, row: ProjectRow): Promise<WorkspaceProject> {
-    const [timeline, runs, references, turns, uses, limits, seedSupported, reading, assist] =
+    const [timeline, runs, references, turns, uses, limits, seedSupported, reading, assist, vastu] =
       await Promise.all([
         this.versions.listFor(actor.userId, row.id),
         this.runs(row.id),
@@ -650,6 +673,7 @@ export class WorkspaceService {
           .capabilityStatus(actor, 'design_spec')
           .then((s) => s.enabled)
           .catch(() => false),
+        this.vastu(row),
       ]);
     return {
       ...this.summary(row),
@@ -686,7 +710,26 @@ export class WorkspaceService {
       seed_supported: seedSupported,
       reading,
       prompt_assist: assist,
+      vastu,
     };
+  }
+
+  /** ARD 07 (task 13): the Vastu panel, only when the draft says `vastu: 'on'`. */
+  private async vastu(row: ProjectRow): Promise<WorkspaceVastu | null> {
+    const draft = this.draft(row);
+    if (draft.vastu !== 'on') return null;
+    const roomType = draft.room_type ?? 'auto';
+    let guess: RoomType | null = null;
+    if (roomType === 'auto') {
+      guess =
+        storedRoomType(
+          row.source_photo_set_id
+            ? await readingRoomType(this.db.sql, row.source_photo_set_id)
+            : null,
+        ) ?? storedRoomType(row.room_type);
+      if (guess === 'other') guess = null;
+    }
+    return vastuPanel(roomType, guess);
   }
 
   /**

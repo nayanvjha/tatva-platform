@@ -204,7 +204,7 @@ export class WorkspaceController {
     return this.workspace.editReading(actor, id, body);
   }
 
-  /** Public (D-ARD-14: the signed-out web preview shows every setting). Active styles only. */
+  /** Public (D-ARD-14: the signed-out web preview shows every setting). ARD 07: the style specs. */
   @Get('styles')
   @Public()
   @RateLimit(L_WORKSPACE_PUBLIC)

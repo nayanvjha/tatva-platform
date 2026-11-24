@@ -1,5 +1,6 @@
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import {
+  AUTO_STYLE_CARD,
   workspaceRoomTypeList,
   type AiRunSummary,
   type AiStatus,
@@ -21,11 +22,13 @@ import { ApiError, NetworkError } from '@/lib/api';
 import { resetFeatures } from '@/lib/features';
 import { emitConnection, show } from '@/lib/testing/fixtures';
 import {
+  WS_AUTO_STYLE,
   WS_PROJECT,
   wsConcept,
   wsId,
   wsProject,
   wsRun,
+  wsStyles,
   wsVersion,
 } from '@/lib/testing/workspace-fixtures';
 
@@ -136,7 +139,8 @@ function serve(
         ),
       });
     if (key === 'GET /ai/status') return Promise.resolve(ai);
-    if (key === 'GET /workspace/styles') return Promise.resolve({ items: [] });
+    if (key === 'GET /workspace/styles')
+      return Promise.resolve({ items: [], auto: { ...AUTO_STYLE_CARD } });
     if (key === 'GET /workspace/room-types') return Promise.resolve(workspaceRoomTypeList());
     if (key === `GET /workspace/projects/${WS_PROJECT}`)
       return Promise.resolve(typeof project === 'function' ? project() : project);
@@ -879,7 +883,7 @@ describe('ARD 06 image-to-image engine on the phone', () => {
     concepts: [
       wsConcept(1, false, {
         concept_label: 'Warm minimal',
-        why: ['Warm wood because you chose Japandi.'],
+        why: [{ text: 'Warm wood because you chose Japandi.', cites: ['direction.materials'] }],
         palette: ['#f2ede4', '#8a6f4e', '#2f3b33'],
         preservation: 'conceptual',
       }),
@@ -1029,5 +1033,172 @@ describe('ARD 06 image-to-image engine on the phone', () => {
       screen.queryByText('We could not improve the text. Your words are unchanged.'),
     ).toBeNull();
     expect(screen.getByRole('button', { name: 'Improve' })).toBeTruthy();
+  });
+});
+
+describe('ARD 07 design intelligence on the phone', () => {
+  const PATCH = `/workspace/projects/${WS_PROJECT}`;
+  const PREFS = {
+    liked_styles: ['japandi'],
+    disliked_styles: [],
+    liked_materials: ['light-oak', 'cane'],
+    avoid_materials: [],
+    colour_mood: null,
+    updated_at: '2026-11-24T08:00:00.000Z',
+  };
+  const FOOTER = 'Guidance only. Follow what suits your home.';
+  const patches = () =>
+    calls('PATCH', PATCH).map(
+      ([, o]) => (o!.body as { settings: Record<string, unknown> }).settings,
+    );
+  const debounce = async () => {
+    act(() => {
+      jest.advanceTimersByTime(900);
+    });
+    await flush();
+  };
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it('style cards come from the styles list; routine saves and Generate leave preferences out', async () => {
+    jest.useFakeTimers();
+    const styles = wsStyles();
+    serve(
+      { project: wsProject({ settings: { room_type: 'living', preferences: PREFS } }) },
+      {
+        'GET /workspace/styles': () => Promise.resolve({ items: styles, auto: WS_AUTO_STYLE }),
+        // As the server: a PATCH without preferences keeps the stored ones.
+        [`PATCH ${PATCH}`]: (opts) => {
+          const settings = (opts!.body as { settings: object }).settings;
+          return Promise.resolve(wsProject({ settings: { preferences: PREFS, ...settings } }));
+        },
+        [`POST /workspace/projects/${WS_PROJECT}/generations`]: () =>
+          Promise.resolve(wsRun({ run_id: wsId(21), status: 'queued', stage: 'queued' })),
+      },
+    );
+    await openProject();
+    const japandi = styles.find((s) => s.slug === 'japandi')!;
+    expect(screen.getByLabelText(japandi.swatch_label)).toBeTruthy();
+    await press(screen.getByRole('radio', { name: japandi.display_name }));
+    await press(screen.getByRole('radio', { name: 'Pooja room or corner' }));
+    await debounce();
+    const saved = patches();
+    expect(saved).toHaveLength(1);
+    expect(saved[0]).toEqual({ room_type: 'pooja', style_id: japandi.id });
+    expect('preferences' in saved[0]!).toBe(false);
+
+    await press(screen.getByRole('button', { name: 'Generate' }));
+    const gen = calls('POST', `/workspace/projects/${WS_PROJECT}/generations`)[0]![1]!.body as {
+      settings: Record<string, unknown>;
+    };
+    expect(gen.settings.style_id).toBe(japandi.id);
+    expect('preferences' in gen.settings).toBe(false);
+    // The kept preferences still show after Generate (the server kept them).
+    await press(screen.getByTestId('ws-fine-toggle'));
+    expect(screen.getByRole('button', { name: 'Remove Japandi' })).toBeTruthy();
+  });
+
+  it('styles that did not load say so; Retry reads the list again', async () => {
+    let n = 0;
+    serve(
+      {},
+      {
+        'GET /workspace/styles': () =>
+          n++ === 0
+            ? Promise.reject(new NetworkError('r', false))
+            : Promise.resolve({ items: wsStyles(), auto: WS_AUTO_STYLE }),
+      },
+    );
+    await openProject();
+    expect(screen.getByText('Styles did not load')).toBeTruthy();
+    expect(screen.getByTestId('ws-style-auto')).toBeTruthy();
+    await press(screen.getByRole('button', { name: 'Retry' }));
+    expect(calls('GET', '/workspace/styles')).toHaveLength(2);
+    expect(screen.queryByText('Styles did not load')).toBeNull();
+    expect(screen.getAllByTestId('ws-style-swatch')).toHaveLength(15);
+  });
+
+  it('removing a chip or Clear is the explicit edit that sends preferences; the answer is used', async () => {
+    let stored: object = PREFS;
+    serve(
+      { project: () => wsProject({ settings: { room_type: 'living', preferences: PREFS } }) },
+      {
+        [`PATCH ${PATCH}`]: (opts) => {
+          const settings = (opts!.body as { settings: { preferences?: object } }).settings;
+          if (settings.preferences) stored = settings.preferences;
+          return Promise.resolve(
+            wsProject({ settings: { ...settings, preferences: stored as typeof PREFS } }),
+          );
+        },
+      },
+    );
+    await openProject();
+    await press(screen.getByTestId('ws-fine-toggle'));
+    await press(screen.getByRole('button', { name: 'Remove light oak' }));
+    const first = patches()[0]!;
+    expect(first.room_type).toBe('living');
+    const sent = first.preferences as typeof PREFS;
+    expect({ ...sent, updated_at: 'x' }).toEqual({
+      ...PREFS,
+      liked_materials: ['cane'],
+      updated_at: 'x',
+    });
+    expect(sent.updated_at).toMatch(/^\d{4}-\d\d-\d\dT/);
+    expect(screen.queryByRole('button', { name: 'Remove light oak' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Remove cane' })).toBeTruthy();
+
+    await press(screen.getByRole('button', { name: 'Clear' }));
+    const cleared = patches()[1]!.preferences as typeof PREFS;
+    expect({ ...cleared, updated_at: 'x' }).toEqual({
+      liked_styles: [],
+      disliked_styles: [],
+      liked_materials: [],
+      avoid_materials: [],
+      colour_mood: null,
+      updated_at: 'x',
+    });
+    expect(screen.getByText('Tatva learns from the concepts you keep')).toBeTruthy();
+  });
+
+  it('Vastu: the switch saves settings.vastu and the panel shows the returned lines and footer', async () => {
+    jest.useFakeTimers();
+    let lines = ['Keep the pooja corner in the north-east.'];
+    serve(
+      { project: wsProject({ room_type: 'pooja', settings: { room_type: 'pooja' } }) },
+      {
+        [`PATCH ${PATCH}`]: (opts) => {
+          const settings = (opts!.body as { settings: { vastu?: 'on' | 'off' } }).settings;
+          return Promise.resolve(
+            wsProject({
+              settings,
+              vastu: settings.vastu === 'on' ? { lines, footer: FOOTER } : null,
+            }),
+          );
+        },
+      },
+    );
+    await openProject();
+    await press(screen.getByTestId('ws-fine-toggle'));
+    const toggle = () => screen.getByRole('switch', { name: 'Show Vastu guidance (optional)' });
+    expect(screen.queryByTestId('ws-vastu-panel')).toBeNull();
+    await press(toggle());
+    await debounce();
+    expect(patches()[0]).toEqual({ room_type: 'pooja', vastu: 'on' });
+    expect(screen.getByLabelText('Vastu guidance')).toBeTruthy();
+    expect(screen.getByText('Keep the pooja corner in the north-east.')).toBeTruthy();
+    expect(screen.getByText(FOOTER)).toBeTruthy();
+
+    // A room type with no common guidance: the empty line, the footer, and Turn off.
+    lines = [];
+    await press(screen.getByRole('radio', { name: 'Balcony' }));
+    await debounce();
+    expect(screen.getByText('No common Vastu guidance for this room type')).toBeTruthy();
+    expect(screen.getByText(FOOTER)).toBeTruthy();
+    await press(screen.getByRole('button', { name: 'Turn off' }));
+    await debounce();
+    expect(patches().at(-1)).toEqual({ room_type: 'balcony', vastu: 'off' });
+    expect(screen.queryByTestId('ws-vastu-panel')).toBeNull();
   });
 });

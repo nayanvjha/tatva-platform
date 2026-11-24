@@ -208,8 +208,9 @@ describe('workspace generate (ARD 06, compiler 2)', () => {
     const first = WorkspaceRun.parse((await generate(ho.token, p.id, body).expect(202)).body);
     const [a] = await h.db.sql<{ prompt_version: string; params: unknown }[]>`
       SELECT prompt_version, params FROM ai_runs WHERE id = ${first.run_id}`;
-    expect(a!.prompt_version).toBe('c2');
-    expect(JSON.stringify(a!.params)).toContain('"compiler_version":2');
+    // ARD 07: workspace runs use compiler 3 and the c3 fragments.
+    expect(a!.prompt_version).toBe('c3');
+    expect(JSON.stringify(a!.params)).toContain('"compiler_version":3');
     const again = await generate(ho.token, p.id, body).expect(202);
     expect(again.headers['idempotent-replayed']).toBe('true');
     expect(WorkspaceRun.parse(again.body).run_id).toBe(first.run_id);
@@ -259,7 +260,10 @@ describe('workspace generate (ARD 06, compiler 2)', () => {
     expect(shown.brief_source).toBe('brief');
     expect(shown.description_dropped).toBe(true);
     expect(shown.concepts.map((c) => c.concept_label)).toEqual(['Warm Teak', 'Calm Stone']);
-    expect(shown.concepts[0]!.why).toEqual(['Reason for Warm Teak.']);
+    // ARD 07: a 06 plain string reads as a cited line.
+    expect(shown.concepts[0]!.why).toEqual([
+      { text: 'Reason for Warm Teak.', cites: ['direction'] },
+    ]);
     expect(shown.concepts[0]!.palette).toHaveLength(3);
     expect(shown.concepts[0]!.preservation).toBe('conceptual');
     expect(shown.concepts[0]!.checks).toEqual({

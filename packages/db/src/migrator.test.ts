@@ -1774,9 +1774,11 @@ describe('0017 ideas (MB-4)', () => {
     const [prow] = await temp.sql<{ project_id: string }[]>`
       SELECT project_id FROM portfolio_images WHERE id = ${id}`;
     const projectId = prow!.project_id;
+    // ARD 07 (seed 064) adds twelve workspace styles with a spec, all draft; the MB-4 five stay first.
     const seeded = await temp.sql<{ slug: string; status: string; descriptor: string | null }[]>`
       SELECT slug, status, descriptor FROM styles ORDER BY sort_order`;
-    expect(seeded.map((s) => s.slug)).toEqual([
+    expect(seeded).toHaveLength(17);
+    expect(seeded.slice(0, 5).map((s) => s.slug)).toEqual([
       'warm-modern',
       'japandi',
       'contemporary',

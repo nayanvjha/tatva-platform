@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { AiRunErrorCode, AiStage, AiWorkspaceSettings } from './ai';
 import {
   ConceptDesign,
+  ConceptDirection,
   DESIGN_SPEC_OUTPUT_JSON_SCHEMA,
+  DESIGN_SPEC_OUTPUT_JSON_SCHEMA_P2,
+  ExplanationLine,
+  WorkspacePreferences,
+  WorkspaceSettings,
+  toExplanationLines,
   DesignSpecOutput,
   PROMPT_ASSIST_OUTPUT_JSON_SCHEMA,
   PromptAssistRequest,
@@ -20,7 +26,7 @@ const warm: ConceptDesign = {
   materials: ['teak', 'cane', 'linen'],
   furniture_language: ['low wooden seating'],
   lighting: ['warm lamps'],
-  why: ['Warm wood suits the light from the left.'],
+  why: [{ text: 'Warm teak suits the light from the left.', cites: ['direction.materials'] }],
 };
 const cool: ConceptDesign = {
   index: 2,
@@ -30,7 +36,7 @@ const cool: ConceptDesign = {
   materials: ['stone', 'oak', 'wool'],
   furniture_language: ['slim metal frames'],
   lighting: ['cool daylight'],
-  why: ['Pale stone keeps the room bright.'],
+  why: [{ text: 'Pale stone keeps the room bright.', cites: ['direction.materials'] }],
 };
 
 const output = (concepts: ConceptDesign[]) => ({
@@ -110,5 +116,37 @@ describe('engine additions (ARD 06)', () => {
     expect(PromptAssistRequest.safeParse({ prompt: '' }).success).toBe(false);
     expect(PromptAssistRequest.safeParse({ prompt: 'warm and calm' }).success).toBe(true);
     expect(PromptAssistRequest.safeParse({ prompt: 'x'.repeat(1001) }).success).toBe(false);
+  });
+});
+
+describe('ARD 07 additions', () => {
+  it('a 06 plain why string is still a valid stored direction and reads as a cited line', () => {
+    const d = ConceptDirection.parse({ index: 1, label: 'Warm Teak', why: ['Old line.'] });
+    expect(toExplanationLines(d.why)).toEqual([{ text: 'Old line.', cites: ['direction'] }]);
+    expect(ExplanationLine.safeParse({ text: 'x', cites: [] }).success).toBe(false);
+    expect(ExplanationLine.safeParse({ text: 'x', cites: ['direction.palette[1]'] }).success).toBe(
+      true,
+    );
+    expect(ExplanationLine.safeParse({ text: 'x', cites: ['elsewhere.x'] }).success).toBe(false);
+    expect(JSON.stringify(DESIGN_SPEC_OUTPUT_JSON_SCHEMA_P2)).toContain('cites');
+    expect(JSON.stringify(DESIGN_SPEC_OUTPUT_JSON_SCHEMA)).not.toContain('cites');
+  });
+
+  it('preferences and vastu are optional settings; preferences use the colour mood words', () => {
+    expect(WorkspaceSettings.safeParse({ vastu: 'on' }).success).toBe(true);
+    const p = {
+      liked_styles: ['japandi'],
+      disliked_styles: [],
+      liked_materials: ['teak'],
+      avoid_materials: [],
+      colour_mood: 'earthy',
+      updated_at: '2026-11-24T10:00:00.000Z',
+    };
+    expect(WorkspacePreferences.safeParse(p).success).toBe(true);
+    expect(WorkspacePreferences.safeParse({ ...p, colour_mood: 'auto' }).success).toBe(false);
+    expect(
+      WorkspacePreferences.safeParse({ ...p, liked_styles: ['a', 'b', 'c', 'd', 'e', 'f'] })
+        .success,
+    ).toBe(false);
   });
 });

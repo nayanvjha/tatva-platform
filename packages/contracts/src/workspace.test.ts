@@ -111,6 +111,9 @@ describe('GenerationSpec v1', () => {
           'reading_run_id',
           'source',
           'explanation_summary',
+          // ARD 07: the style slug and preferences are resolved by the server, not controls.
+          'style_slug',
+          'preferences',
         ].includes(k),
     );
     expect(content.sort()).toEqual(

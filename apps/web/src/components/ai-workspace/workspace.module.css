@@ -1286,3 +1286,217 @@ span.readingChip {
   align-items: center;
   gap: var(--tv-space-8);
 }
+
+/* ---------- ARD 07: style cards, room type grid, what Tatva remembers, Vastu ---------- */
+.styleGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--tv-space-8);
+}
+
+.styleCard {
+  display: grid;
+  align-content: start;
+  gap: var(--tv-space-4);
+  min-height: calc(var(--tv-target-min) + var(--tv-space-24));
+  padding: var(--tv-space-12);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  border-radius: var(--tv-radius-tile);
+  background: var(--tv-surface-card);
+  color: var(--tv-text-primary);
+  text-align: left;
+  cursor: pointer;
+}
+
+.styleCard:hover {
+  background: var(--tv-action-tertiary-bg-hover);
+}
+
+.styleCard:focus-visible {
+  outline: var(--tv-border-width-focus) solid var(--tv-focus-ring);
+  outline-offset: var(--tv-border-focus-offset);
+}
+
+/* Selected: a gold-deep line around the light card (a boundary, never gold text) and a tick. */
+.styleCard[aria-checked='true'] {
+  border-color: var(--tv-color-ws-gold-deep);
+  box-shadow: inset 0 0 0 var(--tv-border-width-focus) var(--tv-color-ws-gold-deep);
+}
+
+.swatchRow {
+  display: flex;
+  gap: var(--tv-space-4);
+}
+
+.swatchDot {
+  display: block;
+  width: var(--tv-space-16);
+  height: var(--tv-space-16);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-control);
+  border-radius: var(--tv-radius-ctl);
+}
+
+.styleName {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--tv-space-4);
+  font: var(--tv-type-label-weight) var(--tv-type-label-size) / var(--tv-type-label-line)
+    var(--tv-font-family-text);
+}
+
+.styleTick {
+  flex: none;
+}
+
+.styleMeta {
+  color: var(--tv-text-secondary);
+  font-size: var(--tv-type-small-size);
+  line-height: var(--tv-type-small-line);
+}
+
+.styleSkeleton {
+  display: grid;
+  align-content: start;
+  gap: var(--tv-space-8);
+  min-height: calc(var(--tv-target-min) + var(--tv-space-24));
+  padding: var(--tv-space-12);
+  border-radius: var(--tv-radius-tile);
+  background: var(--tv-bg-sunken);
+}
+
+.styleSkeletonDots,
+.styleSkeletonLine {
+  display: block;
+  height: var(--tv-space-16);
+  border-radius: var(--tv-radius-xs);
+  background: var(--tv-surface-card);
+}
+
+.styleSkeletonDots {
+  width: var(--tv-space-80);
+}
+
+.styleSkeletonLine {
+  width: 70%;
+}
+
+/* Room types: a compact grid, so the whole fixed list fits the first screen of a phone. */
+.roomGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
+  gap: var(--tv-space-4);
+}
+
+.roomChip {
+  min-height: var(--tv-target-min);
+  padding: var(--tv-space-2) var(--tv-space-8);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-control);
+  border-radius: var(--tv-radius-tile);
+  background: var(--tv-surface-card);
+  color: var(--tv-text-primary);
+  font: var(--tv-type-label-weight) var(--tv-type-small-size) / var(--tv-type-small-line)
+    var(--tv-font-family-text);
+  text-align: center;
+  cursor: pointer;
+}
+
+.roomChip:hover {
+  background: var(--tv-action-tertiary-bg-hover);
+}
+
+.roomChip:focus-visible {
+  outline: var(--tv-border-width-focus) solid var(--tv-focus-ring);
+  outline-offset: var(--tv-border-focus-offset);
+}
+
+.roomChip[aria-checked='true'] {
+  border-color: var(--tv-action-selected-bg);
+  background: var(--tv-action-selected-bg);
+  color: var(--tv-action-selected-text);
+}
+
+.prefChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tv-space-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.prefChip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tv-space-4);
+  min-height: var(--tv-target-min);
+  padding-left: var(--tv-chip-padding-x);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-control);
+  border-radius: var(--tv-radius-ctl);
+  background: var(--tv-surface-card);
+  font-size: var(--tv-type-small-size);
+  line-height: var(--tv-type-small-line);
+}
+
+.prefRemove {
+  display: inline-grid;
+  place-items: center;
+  min-width: var(--tv-target-min);
+  min-height: var(--tv-target-min);
+  border: 0;
+  border-radius: var(--tv-radius-ctl);
+  background: transparent;
+  color: var(--tv-text-primary);
+  cursor: pointer;
+}
+
+.prefRemove:hover {
+  background: var(--tv-action-tertiary-bg-hover);
+}
+
+.prefRemove:focus-visible,
+.switch:focus-visible {
+  outline: var(--tv-border-width-focus) solid var(--tv-focus-ring);
+  outline-offset: var(--tv-border-focus-offset);
+}
+
+.switchRow {
+  display: flex;
+  align-items: center;
+  gap: var(--tv-space-8);
+  min-height: var(--tv-target-min);
+  font: var(--tv-type-label-weight) var(--tv-type-label-size) / var(--tv-type-label-line)
+    var(--tv-font-family-text);
+  cursor: pointer;
+}
+
+.switch {
+  width: var(--tv-space-20);
+  height: var(--tv-space-20);
+  margin: 0;
+  accent-color: var(--tv-action-selected-bg);
+}
+
+.vastuPanel {
+  display: grid;
+  gap: var(--tv-space-8);
+  padding: var(--tv-space-12);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  border-radius: var(--tv-radius-tile);
+  background: var(--tv-bg-sunken);
+}
+
+.whyLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tv-space-4);
+}
+
+.whyDot {
+  display: inline-block;
+  width: var(--tv-space-12);
+  height: var(--tv-space-12);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-control);
+  border-radius: var(--tv-radius-ctl);
+}

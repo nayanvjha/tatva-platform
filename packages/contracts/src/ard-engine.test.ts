@@ -14,14 +14,26 @@ import { FilePurpose, NEVER_SERVED_PURPOSES, SERVER_ONLY_PURPOSES } from './file
 
 /** ARD 03A (contracts 0.116.0): engine capabilities, STALE_RUN, settings and file purposes. */
 describe('ARD 03A contracts', () => {
-  const steps = ['reference_analysis', 'design_spec', 'room_edit', 'room_segment', 'design_turn', 'room_check'];
+  const steps = [
+    'reference_analysis',
+    'design_spec',
+    'room_edit',
+    'room_segment',
+    'design_turn',
+    'room_check',
+  ];
 
   it('adds the six engine steps, none live', () => {
     for (const s of steps) {
       expect(AiCapability.options).toContain(s);
       expect(AiCapabilityLive.options as readonly string[]).not.toContain(s);
     }
-    const stored = { room_analysis: true, design_brief: false, room_redesign: true, moodboard: false };
+    const stored = {
+      room_analysis: true,
+      design_brief: false,
+      room_redesign: true,
+      moodboard: false,
+    };
     expect(AiCapabilitiesSetting.parse(stored).room_edit).toBeUndefined();
     expect(AiCapabilitiesSetting.parse({ ...stored, room_edit: false }).room_edit).toBe(false);
   });

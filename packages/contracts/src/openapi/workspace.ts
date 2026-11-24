@@ -1,5 +1,6 @@
 import type { OpenAPIRegistry, ResponseConfig } from '@asteasolutions/zod-to-openapi';
 import { WorkspaceRoomTypeList } from '../room-types';
+import { WorkspaceStyleList } from '../style-specs';
 import {
   CreateWorkspaceProject,
   GenerateConceptsRequest,
@@ -12,7 +13,6 @@ import {
   StartWorkspaceReading,
   WorkspaceReading,
   WorkspaceRun,
-  WorkspaceStyleList,
 } from '../workspace';
 import { PatchWorkspaceReading } from '../room-photos';
 import { z } from '../zod';

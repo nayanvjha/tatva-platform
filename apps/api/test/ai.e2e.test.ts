@@ -448,8 +448,9 @@ describe('prompt version (TB-2, D-TB-15)', () => {
       SELECT count(*)::int AS n FROM ai_prompts WHERE version = 'p1' AND NOT active`;
     // Seed 020's four rows, seed 028's design_assistant row (TB-9, D-TB-68), seed 029's three
     // professional rows (TB-11, D-TB-100), seed 034's four Studio rows (DS-042, D-DS-200) and
-    // seed 061's spatial_explain row (SI-008). ARD 06's design_spec p1 is active, so not counted.
-    expect(p1[0]!.n).toBe(13);
+    // seed 061's spatial_explain row (SI-008) and seed 063's design_spec p1 (ARD 06, inactive per
+    // D-TB-15; count found stale and fixed by ARD 07, 24 Nov 2026).
+    expect(p1[0]!.n).toBe(14);
     const first = await gateway.createRun(actor(ho.userId), {
       capability: 'moodboard',
       inputFileIds: [],

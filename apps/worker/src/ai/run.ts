@@ -598,7 +598,7 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
 
     // ARD 06: a workspace generation (compiler 2) runs the brief step, the concept fan-out, the
     // output checks and the versions in workspace-generate.ts, and ends through `finish` below.
-    if (op === 'editImage' && params.compiler_version === 2) {
+    if (op === 'editImage' && (params.compiler_version === 2 || params.compiler_version === 3)) {
       return await runWorkspaceGeneration({
         deps,
         runId,

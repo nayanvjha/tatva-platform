@@ -146,6 +146,36 @@ const MaterialSlug = z
 const DesignLine = z.string().trim().min(1).max(60);
 
 /**
+ * ARD 07: a cite path into the concept direction, the style spec, the room logic or the project
+ * preferences, e.g. `direction.palette[1]`, `direction.materials`, `style.indian_context[0]`,
+ * `room.storage`, `preferences.liked_materials`. `direction` alone marks a line written before 07.
+ */
+export const CitePath = z
+  .string()
+  .max(60)
+  .regex(/^(direction|style|room|preferences)(\.[a-z_]+(\[[0-9]\])?)?$/);
+export type CitePath = z.infer<typeof CitePath>;
+
+/** ARD 07: one grounded "Why this design" line and what it cites (1 to 3 paths). */
+export const ExplanationLine = z
+  .object({
+    text: z.string().trim().min(1).max(160),
+    cites: z.array(CitePath).min(1).max(3),
+  })
+  .strict();
+export type ExplanationLine = z.infer<typeof ExplanationLine>;
+
+/** A stored why line: a grounded line, or a 06 plain string (wrapped on read). */
+const WhyLine = z.union([ExplanationLine, z.string().trim().min(1).max(160)]);
+
+/** ARD 07: reads stored why lines; 06 strings become `{ text, cites: ['direction'] }`. */
+export function toExplanationLines(
+  why: readonly (string | ExplanationLine)[] | undefined | null,
+): ExplanationLine[] {
+  return (why ?? []).map((w) => (typeof w === 'string' ? { text: w, cites: ['direction'] } : w));
+}
+
+/**
  * R-06: a named concept direction. ARD 06 adds the design fields as optional additions (03C's
  * fields keep their names); `DesignSpecOutput` requires them.
  */
@@ -160,8 +190,11 @@ export const ConceptDirection = z
     materials: z.array(MaterialSlug).min(2).max(6).optional(),
     furniture_language: z.array(DesignLine).min(1).max(4).optional(),
     lighting: z.array(DesignLine).min(1).max(3).optional(),
-    /** Plain lines that explain the direction from the person's choices (P07 cites them). */
-    why: z.array(z.string().trim().min(1).max(160)).min(1).max(4).optional(),
+    /**
+     * "Why this design" lines. ARD 07: each is an `ExplanationLine` that cites where it comes from;
+     * specs stored by 06 hold plain strings, which readers wrap with `toExplanationLines`.
+     */
+    why: z.array(WhyLine).min(1).max(4).optional(),
   })
   .strict();
 export type ConceptDirection = z.infer<typeof ConceptDirection>;
@@ -177,10 +210,16 @@ export const ConceptDesign = z
     materials: z.array(MaterialSlug).min(2).max(6),
     furniture_language: z.array(DesignLine).min(1).max(4),
     lighting: z.array(DesignLine).min(1).max(3),
-    why: z.array(z.string().trim().min(1).max(160)).min(1).max(4),
+    /** ARD 07: grounded lines (the brief prompt p2 asks for cites). */
+    why: z.array(ExplanationLine).min(1).max(4),
   })
   .strict();
 export type ConceptDesign = z.infer<typeof ConceptDesign>;
+
+/** ARD 06 brief prompt p1: plain why strings (kept so the stored p1 schema stays equal). */
+const ConceptDesignP1 = ConceptDesign.extend({
+  why: z.array(z.string().trim().min(1).max(160)).min(1).max(4),
+}).strict();
 
 const sameSet = (a: readonly string[], b: readonly string[]) =>
   a.length === b.length && a.every((x) => b.includes(x));
@@ -233,7 +272,26 @@ export const DesignSpecOutput = z
 export type DesignSpecOutput = z.infer<typeof DesignSpecOutput>;
 
 /** The JSON schema stored in `ai_prompts ('design_spec','p1').schema` (seed 063; tests keep them equal). */
-export const DESIGN_SPEC_OUTPUT_JSON_SCHEMA = z.toJSONSchema(DesignSpecOutput);
+export const DESIGN_SPEC_OUTPUT_JSON_SCHEMA = z.toJSONSchema(
+  z
+    .object({
+      concepts: z.array(ConceptDesignP1).min(2).max(4),
+      explanation_summary: z.string().trim().max(300),
+      flags: z.object({ injection_suspected: z.boolean() }).strict(),
+    })
+    .strict(),
+);
+
+/** ARD 07: the JSON schema of `ai_prompts ('design_spec','p2').schema` (seed 064; tests keep them equal). */
+export const DESIGN_SPEC_OUTPUT_JSON_SCHEMA_P2 = z.toJSONSchema(
+  z
+    .object({
+      concepts: z.array(ConceptDesign).min(2).max(4),
+      explanation_summary: z.string().trim().max(300),
+      flags: z.object({ injection_suspected: z.boolean() }).strict(),
+    })
+    .strict(),
+);
 
 /** ARD 06 (21b): `POST /workspace/projects/:id/prompt-assist` body. */
 export const PromptAssistRequest = z
@@ -268,6 +326,72 @@ const Concepts = z.number().int().min(1).max(WORKSPACE_MAX_CONCEPTS);
 
 export const SpecReference = z.object({ reference_id: id, role: ReferenceRole }).strict();
 export type SpecReference = z.infer<typeof SpecReference>;
+
+// ---- ARD 07: preferences and Vastu ----------------------------------------------------------
+
+const StyleRef = z
+  .string()
+  .min(1)
+  .max(80)
+  .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/);
+
+/**
+ * ARD 07: what Tatva learned for this project (per project only, never across projects). Keeping a
+ * concept adds its style and top two materials; "Wrong style" feedback adds a disliked style; the
+ * person can remove any chip or clear it all. `colour_mood` uses the Colour mood words, without Auto.
+ */
+export const WorkspacePreferences = z
+  .object({
+    liked_styles: z.array(StyleRef).max(5),
+    disliked_styles: z.array(StyleRef).max(5),
+    liked_materials: z.array(MaterialSlug).max(8),
+    avoid_materials: z.array(MaterialSlug).max(8),
+    colour_mood: ColourMood.exclude(['auto']).nullable(),
+    updated_at: isoInstant,
+  })
+  .strict();
+export type WorkspacePreferences = z.infer<typeof WorkspacePreferences>;
+
+/** The preferences frozen into a generation spec (no time stamp). */
+export const SpecPreferences = WorkspacePreferences.omit({ updated_at: true }).strict();
+export type SpecPreferences = z.infer<typeof SpecPreferences>;
+
+export const EMPTY_PREFERENCES: SpecPreferences = {
+  liked_styles: [],
+  disliked_styles: [],
+  liked_materials: [],
+  avoid_materials: [],
+  colour_mood: null,
+};
+
+/** Whether a project has learned anything. */
+export function preferencesEmpty(p: SpecPreferences | null | undefined): boolean {
+  return (
+    !p ||
+    (p.liked_styles.length === 0 &&
+      p.disliked_styles.length === 0 &&
+      p.liked_materials.length === 0 &&
+      p.avoid_materials.length === 0 &&
+      p.colour_mood === null)
+  );
+}
+
+/** ARD 07: `settings.vastu` (default off). */
+export const VastuSetting = z.enum(['off', 'on']);
+export type VastuSetting = z.infer<typeof VastuSetting>;
+
+/**
+ * ARD 07: the optional Vastu guidance panel, only when `settings.vastu = 'on'`. `lines` may be empty
+ * ("No common Vastu guidance for this room type"); `footer` is always `VASTU_GUIDANCE_LINE`. Never
+ * part of an image instruction.
+ */
+export const WorkspaceVastu = z
+  .object({
+    lines: z.array(z.string().max(200)).max(6),
+    footer: z.string().max(200),
+  })
+  .strict();
+export type WorkspaceVastu = z.infer<typeof WorkspaceVastu>;
 
 // ---- the generation spec ---------------------------------------------------------------------------
 
@@ -306,6 +430,10 @@ export const GenerationSpec = z
     source: z.enum(['brief', 'controls']).optional(),
     /** ARD 06: the brief's one-line summary (empty for a controls spec). */
     explanation_summary: z.string().max(300).optional(),
+    /** ARD 07: the chosen style's slug (null for Auto or a style without a spec). */
+    style_slug: StyleRef.nullable().optional(),
+    /** ARD 07: the project's preferences when the generation started (compiler v3 reads them). */
+    preferences: SpecPreferences.optional(),
   })
   .strict();
 export type GenerationSpec = z.infer<typeof GenerationSpec>;
@@ -340,6 +468,13 @@ export const WorkspaceSettings = z
     references: z.array(SpecReference).max(WORKSPACE_MAX_REFERENCES).optional(),
     concepts: Concepts.optional(),
     seed: Seed.optional(),
+    /**
+     * ARD 07: what Tatva learned. Server-owned like the reading link: a PATCH without it keeps the
+     * stored value; a PATCH with it replaces it (remove a chip, or Clear with empty lists).
+     */
+    preferences: WorkspacePreferences.optional(),
+    /** ARD 07: show the optional Vastu guidance panel (default off). */
+    vastu: VastuSetting.optional(),
   })
   .strict();
 export type WorkspaceSettings = z.infer<typeof WorkspaceSettings>;
@@ -347,7 +482,7 @@ export type WorkspaceSettings = z.infer<typeof WorkspaceSettings>;
 /** The settings with every default filled in (Auto, Strict, 3 concepts, no seed). */
 export type ResolvedWorkspaceSettings = Omit<
   GenerationSpec,
-  'spec_version' | 'nonce' | 'directions' | 'flags'
+  'spec_version' | 'nonce' | 'directions' | 'flags' | 'style_slug' | 'preferences'
 >;
 
 export const WORKSPACE_DEFAULT_CONCEPTS = 3;
@@ -439,8 +574,13 @@ export const WorkspaceConcept = z
     kept: z.boolean(),
     /** ARD 06: the version made for this concept on success (null for runs before 06). */
     version_id: id.nullable(),
-    /** ARD 06: "Why this design" lines and palette chips from the spec direction (empty before 06). */
-    why: z.array(z.string().max(160)).max(4),
+    /**
+     * ARD 06: "Why this design" lines and palette chips from the spec direction (empty before 06).
+     * ARD 07: grounded lines with cites (a cite `direction.palette[i]` shows `palette[i]` as a dot).
+     */
+    why: z.array(ExplanationLine).max(4),
+    /** ARD 07: the concept's style slug (null for Auto controls directions and older runs). */
+    style_slug: z.string().max(80).nullable(),
     palette: z.array(Hex).max(6),
     /** ARD 06: what stayed (from the spec); `conceptual` shows the "Conceptual" chip. */
     preservation: PreservationMode.nullable(),
@@ -742,6 +882,8 @@ export const WorkspaceProject = WorkspaceProjectSummary.extend({
   reading: WorkspaceReading.nullable(),
   /** ARD 06 (21b): whether "Improve" can run here (the `design_spec` step is on and set up). */
   prompt_assist: z.boolean(),
+  /** ARD 07: the Vastu guidance panel; null unless `settings.vastu = 'on'`. */
+  vastu: WorkspaceVastu.nullable(),
 }).strict();
 export type WorkspaceProject = z.infer<typeof WorkspaceProject>;
 
@@ -785,10 +927,4 @@ export const GenerateConceptsRequest = z
   .strict();
 export type GenerateConceptsRequest = z.infer<typeof GenerateConceptsRequest>;
 
-/** `GET /workspace/styles` (public): the active styles until P07 adds specs. */
-export const WorkspaceStyle = z
-  .object({ id, name: z.string().max(120), slug: z.string().max(80) })
-  .strict();
-export type WorkspaceStyle = z.infer<typeof WorkspaceStyle>;
-export const WorkspaceStyleList = z.object({ items: z.array(WorkspaceStyle) }).strict();
-export type WorkspaceStyleList = z.infer<typeof WorkspaceStyleList>;
+// `GET /workspace/styles`: ARD 07 moved the list (`WorkspaceStyleList`) to `style-specs.ts`.

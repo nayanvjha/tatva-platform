@@ -59,21 +59,32 @@ describe('spatial index contract', () => {
     });
     expect(ok.success).toBe(true);
     // assessmentWordingAllowed must be the literal false in this phase.
-    const bad = SpatialIndex.safeParse({ ...(ok.success ? ok.data : {}), assessmentWordingAllowed: true });
+    const bad = SpatialIndex.safeParse({
+      ...(ok.success ? ok.data : {}),
+      assessmentWordingAllowed: true,
+    });
     expect(bad.success).toBe(false);
   });
 
   it('the weights setting accepts a partial record', () => {
-    expect(SpatialWeightsSetting.safeParse({ weights: { light_solar: 20, vastu: 0 } }).success).toBe(
-      true,
-    );
+    expect(
+      SpatialWeightsSetting.safeParse({ weights: { light_solar: 20, vastu: 0 } }).success,
+    ).toBe(true);
   });
 
   it('assessment wording needs both calibration and founder sign-off (SI-008)', () => {
     expect(calibrationAllowsAssessment(SPATIAL_CALIBRATION_DEFAULT)).toBe(false);
-    expect(calibrationAllowsAssessment({ ...SPATIAL_CALIBRATION_DEFAULT, calibrated: true })).toBe(false);
+    expect(calibrationAllowsAssessment({ ...SPATIAL_CALIBRATION_DEFAULT, calibrated: true })).toBe(
+      false,
+    );
     expect(
-      calibrationAllowsAssessment({ ...SPATIAL_CALIBRATION_DEFAULT, calibrated: true, founderApproved: true, architectCount: 5, agreement: 0.8 }),
+      calibrationAllowsAssessment({
+        ...SPATIAL_CALIBRATION_DEFAULT,
+        calibrated: true,
+        founderApproved: true,
+        architectCount: 5,
+        agreement: 0.8,
+      }),
     ).toBe(true);
   });
 });

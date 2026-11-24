@@ -7,16 +7,18 @@ import type {
   ProviderFeatures,
   RoomReadingV3,
 } from '@tatva/contracts';
-import type { CompilerFragments } from './fragments';
+import type { CompilerFragments, CompilerFragmentsV3 } from './fragments';
 import type { SectionId } from './sections';
 import { compileV1, type V1Input } from './versions/v1';
 import { compileV2, type CompileWarning } from './versions/v2';
+import { compileV3, type SectionIdV3 } from './versions/v3';
 
 export type { CompileWarning } from './versions/v2';
 
 export interface CompileOptions {
-  compilerVersion: 1 | 2;
-  fragments: CompilerFragments;
+  compilerVersion: 1 | 2 | 3;
+  /** Version 3 needs the c3 map (`CompilerFragmentsV3`). */
+  fragments: CompilerFragments | CompilerFragmentsV3;
   /** 1-based concept index. */
   concept: number;
   roomFacts?: RoomReadingV3 | null;
@@ -35,9 +37,9 @@ export interface CompileOptions {
 export interface CompileResult {
   instruction: string;
   imageRoles: ImageRole[];
-  sections: { id: SectionId; text: string }[];
+  sections: { id: SectionId | SectionIdV3; text: string }[];
   instruction_hash: string;
-  compiler_version: 1 | 2;
+  compiler_version: 1 | 2 | 3;
   warnings: CompileWarning[];
   /** The output the request asks for (strict and flexible keep the input aspect). */
   output?: ImageOutput;
@@ -106,15 +108,18 @@ export function compile(
       warnings: [],
     };
   }
-  const { sections, warnings } = compileV2(spec, features, {
-    fragments: opts.fragments,
+  const common = {
     concept: opts.concept,
     roomFacts: opts.roomFacts ?? null,
     provider: opts.provider ?? 'fake',
     styleName: opts.styleName ?? null,
     promptMax: opts.promptMax,
     productCount: products,
-  });
+  };
+  const { sections, warnings } =
+    opts.compilerVersion === 3
+      ? compileV3(spec, features, { ...common, fragments: opts.fragments as CompilerFragmentsV3 })
+      : compileV2(spec, features, { ...common, fragments: opts.fragments });
   const instruction = sections
     .map((s) => s.text)
     .filter(Boolean)
@@ -135,7 +140,7 @@ export function compile(
     imageRoles,
     sections,
     instruction_hash: instructionHash(instruction, imageRoles),
-    compiler_version: 2,
+    compiler_version: opts.compilerVersion,
     warnings,
     ...(output ? { output } : {}),
   };

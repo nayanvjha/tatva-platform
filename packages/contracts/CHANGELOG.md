@@ -2,6 +2,22 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## 0.135.0 (24 November 2026, ARD 07 design intelligence)
+
+- `style-specs.ts` (new): `StyleSlug`, `StyleSpec`, `STYLE_SPECS` (fifteen Tatva-written specs in the
+  fixed order), `AUTO_STYLE`, `styleSpec`, `STYLE_SORT_ORDER`, `WorkspaceStyleItem`,
+  `WorkspaceStyleList` (moved from `workspace.ts`; new shape with `auto`), `AUTO_STYLE_CARD`.
+- `colour-names.ts` (new): `COLOUR_NAMES`, `hexToLab`, `deltaE76`, `colourName`, `swatchLabel`.
+- `room-types.ts` (additive, values unchanged): `ROOM_LOGIC_FRAGMENTS`, `ROOM_FRAGMENTS`,
+  `RoomLogicKey`, `ROOM_LOGIC_KEYS`, `roomLogicKeys`.
+- `workspace.ts`: `CitePath`, `ExplanationLine`, `toExplanationLines`; `ConceptDirection.why` accepts
+  cited lines and 06 strings; `ConceptDesign.why` is `ExplanationLine[]` (breaking for model output;
+  `DESIGN_SPEC_OUTPUT_JSON_SCHEMA` stays the p1 schema, `DESIGN_SPEC_OUTPUT_JSON_SCHEMA_P2` is new);
+  `WorkspacePreferences`, `SpecPreferences`, `EMPTY_PREFERENCES`, `preferencesEmpty`, `VastuSetting`,
+  `WorkspaceVastu`; `WorkspaceSettings.preferences` and `.vastu`; `GenerationSpec.style_slug` and
+  `.preferences`; `WorkspaceConcept.why` is `ExplanationLine[]` and gains `style_slug`;
+  `WorkspaceProject.vastu`. The project payload shape changed: phones need the matching EAS update.
+
 ## 0.134.0 (24 November 2026, ARD 06 image-to-image engine)
 
 - `ai.ts` (additive): `AiRunErrorCode` gains `CHECK_FAILED` (a concept failed the inline output

@@ -356,9 +356,7 @@ export function calibrationAllowsAssessment(setting: SpatialCalibrationSetting):
  */
 export const SPATIAL_EXPLAIN_CAVEAT = 'Estimated from the plan. Not a professional assessment.';
 
-export const SpatialExplainRequest = z
-  .object({ findingId: z.string().min(1).max(60) })
-  .strict();
+export const SpatialExplainRequest = z.object({ findingId: z.string().min(1).max(60) }).strict();
 export type SpatialExplainRequest = z.infer<typeof SpatialExplainRequest>;
 
 export const SpatialExplainReader = z.enum(['rules', 'model']);

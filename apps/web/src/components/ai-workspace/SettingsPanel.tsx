@@ -11,19 +11,23 @@
  */
 
 import {
-  workspaceRoomTypeList,
   type CameraChoice,
   type CameraDirection,
   type CameraHeight,
   type CameraLens,
   type PreservationMode,
+  type WorkspacePreferences,
   type WorkspaceRoomTypeItem,
   type WorkspaceSettings,
-  type WorkspaceStyle,
+  type WorkspaceVastu,
 } from '@tatva/contracts';
 import { ChevronDown, ChevronUp, Minus, Plus } from 'lucide-react';
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { WS, t, type WsKey } from './workspace-copy';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { PreferencesSection, VastuSection } from './FineTuneMemory';
+import { RadioGroup, type Choice } from './RadioGroup';
+import { RoomTypePicker } from './RoomTypePicker';
+import { StylePicker, type StyleLoad } from './StylePicker';
+import { t, type WsKey } from './workspace-copy';
 import {
   effectiveConcepts,
   overrideCount,
@@ -34,104 +38,9 @@ import {
 } from './workspace-model';
 import styles from './workspace.module.css';
 
-export interface StyleLoad {
-  state: 'loading' | 'ready' | 'failed';
-  items: WorkspaceStyle[];
-}
-
-const has = (k: string): k is WsKey => k in WS;
-const label = (k: string, fallback: string) => (has(k) ? t(k) : fallback);
-
-// ---- a single-choice group with roving focus and arrow keys --------------------------------------
-
-export interface Choice<T> {
-  value: T;
-  label: string;
-}
-
-export function RadioGroup<T>({
-  label: groupLabel,
-  choices,
-  value,
-  onChange,
-  disabled,
-  kind = 'chip',
-  describedBy,
-}: {
-  label: string;
-  choices: readonly Choice<T>[];
-  value: T;
-  onChange: (v: T) => void;
-  disabled?: boolean;
-  kind?: 'chip' | 'segment' | 'tile' | 'point';
-  describedBy?: string;
-}) {
-  const refs = useRef<(HTMLButtonElement | null)[]>([]);
-  const at = Math.max(
-    0,
-    choices.findIndex((c) => Object.is(c.value, value)),
-  );
-  const move = (e: KeyboardEvent<HTMLButtonElement>, i: number) => {
-    const step =
-      e.key === 'ArrowRight' || e.key === 'ArrowDown'
-        ? 1
-        : e.key === 'ArrowLeft' || e.key === 'ArrowUp'
-          ? -1
-          : 0;
-    const to = e.key === 'Home' ? 0 : e.key === 'End' ? choices.length - 1 : null;
-    if (!step && to === null) return;
-    e.preventDefault();
-    const next = to ?? (i + step + choices.length) % choices.length;
-    refs.current[next]?.focus();
-    if (!disabled) onChange(choices[next]!.value);
-  };
-  const cls =
-    kind === 'segment'
-      ? styles.segment
-      : kind === 'tile'
-        ? styles.tile
-        : kind === 'point'
-          ? styles.point
-          : styles.chip;
-  const wrap =
-    kind === 'segment'
-      ? styles.segmented
-      : kind === 'tile'
-        ? styles.tiles
-        : kind === 'point'
-          ? styles.points
-          : styles.chips;
-  return (
-    <div
-      role="radiogroup"
-      aria-label={groupLabel}
-      aria-describedby={describedBy}
-      aria-disabled={disabled || undefined}
-      className={wrap}
-    >
-      {choices.map((c, i) => {
-        const checked = i === at;
-        return (
-          <button
-            key={String(c.value)}
-            ref={(el) => {
-              refs.current[i] = el;
-            }}
-            type="button"
-            role="radio"
-            aria-checked={checked}
-            tabIndex={checked ? 0 : -1}
-            className={cls}
-            onClick={() => !disabled && onChange(c.value)}
-            onKeyDown={(e) => move(e, i)}
-          >
-            {c.label}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
+export type { StyleLoad } from './StylePicker';
+export { roomChoices } from './RoomTypePicker';
+export { RadioGroup, type Choice };
 
 function Section({ title, children, id }: { title: string; children: ReactNode; id?: string }) {
   return (
@@ -214,19 +123,6 @@ const MANUAL_DEFAULT: CameraChoice = {
   lens: 'normal',
 };
 
-/** The room types from the public route, else the same fixed list from contracts. */
-export function roomChoices(items: WorkspaceRoomTypeItem[] | null): Choice<string>[] {
-  const list = (items && items.length ? items : workspaceRoomTypeList().items)
-    .slice()
-    .sort((a, b) => a.order - b.order);
-  const rest = list
-    .filter((i) => i.value !== 'auto')
-    .map((i) => ({ value: String(i.value), label: label(`ws.room.${i.value}`, i.label) }));
-  return [{ value: 'auto', label: auto }, ...rest];
-}
-
-const STYLE_FIRST = 6;
-
 const STAYS: Choice<PreservationMode>[] = [
   { value: 'strict', label: t('ws.stays.strict') },
   { value: 'flexible', label: t('ws.stays.flexible') },
@@ -234,6 +130,12 @@ const STAYS: Choice<PreservationMode>[] = [
 ];
 
 // ---- the panel -----------------------------------------------------------------------------------
+
+/** ARD 07: the explicit preferences edit (remove one chip, or Clear); true when it was saved. */
+export interface MemoryControl {
+  preferences: WorkspacePreferences | null;
+  onEdit: (next: WorkspacePreferences) => Promise<boolean>;
+}
 
 /** ARD 06: what one Improve call answered. `consent`: the API asked for AI consent first. */
 export type ImproveResult = { ok: true; prompt: string } | { ok: false; consent: boolean };
@@ -257,6 +159,10 @@ export function SettingsPanel({
   photo,
   improve = null,
   promptNote = null,
+  onRetryStyles = () => undefined,
+  readingDone = false,
+  memory = null,
+  vastu,
 }: {
   draft: WorkspaceSettings;
   onChange: (next: WorkspaceSettings) => void;
@@ -272,6 +178,17 @@ export function SettingsPanel({
   improve?: ImproveControl | null;
   /** ARD 06: one line under the describe box ("Part of your description was not used"). */
   promptNote?: string | null;
+  /** ARD 07: fetch the style list again after it failed. */
+  onRetryStyles?: () => void;
+  /** ARD 07: the room reading has finished (Auto's line says it picks from what was seen). */
+  readingDone?: boolean;
+  /** ARD 07: "What Tatva remembers for this room" (null: not shown, as for a guest). */
+  memory?: MemoryControl | null;
+  /**
+   * ARD 07: the project's Vastu panel (`WorkspaceProject.vastu`); undefined leaves the Vastu toggle
+   * out (a guest or a project not made yet), null shows the toggle with no panel from the server yet.
+   */
+  vastu?: WorkspaceVastu | null;
 }) {
   const ids = useId();
   const [improving, setImproving] = useState(false);
@@ -283,7 +200,6 @@ export function SettingsPanel({
     draftRef.current = draft;
   }, [draft]);
   const [fineOpen, setFineOpen] = useState(false);
-  const [allStyles, setAllStyles] = useState(false);
   const [prompt, setPrompt] = useState(draft.prompt ?? '');
   const [seedText, setSeedText] = useState(
     draft.seed === undefined || draft.seed === null ? '' : String(draft.seed),
@@ -295,15 +211,6 @@ export function SettingsPanel({
   const problem = promptProblem(prompt, promptMax);
   const seed = parseSeed(seedText);
   const nearLimit = prompt.length >= Math.floor(promptMax * 0.9);
-
-  const styleChoices: Choice<string | null>[] = [
-    { value: null, label: auto },
-    ...styleLoad.items.map((s) => ({
-      value: s.id,
-      label: label(`ws.style.${s.slug.replace(/-/g, '_')}`, s.name),
-    })),
-  ];
-  const shownStyles = allStyles ? styleChoices : styleChoices.slice(0, STYLE_FIRST + 1);
 
   const onPrompt = (text: string) => {
     const capped = text.slice(0, promptMax);
@@ -354,11 +261,10 @@ export function SettingsPanel({
       </Section>
 
       <Section title={t('ws.room.title')} id={`${ids}-room`}>
-        <RadioGroup
-          label={t('ws.room.title')}
-          choices={roomChoices(roomTypes)}
+        <RoomTypePicker
+          items={roomTypes}
           value={draft.room_type ?? 'auto'}
-          onChange={(v) => set({ room_type: v as WorkspaceSettings['room_type'] })}
+          onChange={(v) => set({ room_type: v })}
           disabled={disabled}
           describedBy={`${ids}-room-help`}
         />
@@ -370,32 +276,14 @@ export function SettingsPanel({
       </Section>
 
       <Section title={t('ws.style.title')} id={`${ids}-style`}>
-        <RadioGroup
-          label={t('ws.style.title')}
-          kind="tile"
-          choices={shownStyles}
+        <StylePicker
+          load={styleLoad}
           value={draft.style_id ?? null}
           onChange={(v) => set({ style_id: v })}
+          onRetry={onRetryStyles}
+          readingDone={readingDone}
           disabled={disabled}
-          describedBy={`${ids}-style-help`}
         />
-        {styleChoices.length > STYLE_FIRST + 1 ? (
-          <button
-            type="button"
-            className={styles.linkButton}
-            aria-expanded={allStyles}
-            onClick={() => setAllStyles((v) => !v)}
-          >
-            {allStyles ? t('ws.style.show_less') : t('ws.style.show_all')}
-          </button>
-        ) : null}
-        {styleLoad.state === 'failed' ? (
-          <p className={styles.help}>{t('ws.style.load_error')}</p>
-        ) : (draft.style_id ?? null) === null ? (
-          <p id={`${ids}-style-help`} className={styles.help}>
-            {t('ws.style.auto_help')}
-          </p>
-        ) : null}
       </Section>
 
       <Section title={t('ws.describe.title')} id={`${ids}-describe`}>
@@ -678,6 +566,24 @@ export function SettingsPanel({
                 {seed === 'invalid' ? t('ws.fine.seed.invalid') : t('ws.fine.seed.help')}
               </p>
             </div>
+          ) : null}
+
+          {memory ? (
+            <PreferencesSection
+              preferences={memory.preferences}
+              styleItems={styleLoad.items}
+              onEdit={memory.onEdit}
+              disabled={disabled}
+            />
+          ) : null}
+
+          {vastu !== undefined ? (
+            <VastuSection
+              on={draft.vastu === 'on'}
+              vastu={vastu}
+              onChange={(on) => set({ vastu: on ? 'on' : 'off' })}
+              disabled={disabled}
+            />
           ) : null}
         </div>
       </section>
