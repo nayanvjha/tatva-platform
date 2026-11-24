@@ -633,10 +633,10 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     title: 'Workspace chat',
     area: 'Room photo and AI',
     brief: false,
-    built: false,
+    built: true,
     backing: [],
     requires: ['ai_workspace'],
-    note: 'Ask for a change in your own words; the plan is shown before an image step runs. Built by ARD prompt 10 (P10).',
+    note: 'Ask for a change in your own words (ARD 10). Claude plans one structured intent inline (ai.capabilities.design_turn); code checks it and runs at most one image step through the same generation or edit flow as the buttons, and the reply lists what will change before anything changes. Image steps need an image AI key.',
   },
   {
     id: 'ai_workspace_segmentation',
