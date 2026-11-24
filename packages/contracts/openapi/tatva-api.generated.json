@@ -1472,6 +1472,202 @@
                   "missing"
                 ]
               },
+              "spatial_index": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
+              "spatial_capture": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
+              "spatial_findings": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
+              "spatial_recommendations": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
+              "spatial_report": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
+              "spatial_simulation": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
+              "spatial_ai": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
               "ai_workspace": {
                 "type": "object",
                 "properties": {
@@ -1705,6 +1901,13 @@
                     "community",
                     "portfolio_pairing",
                     "plan_app_viewer",
+                    "spatial_index",
+                    "spatial_capture",
+                    "spatial_findings",
+                    "spatial_recommendations",
+                    "spatial_report",
+                    "spatial_simulation",
+                    "spatial_ai",
                     "ai_workspace",
                     "ai_workspace_references",
                     "ai_workspace_edits",
@@ -1778,6 +1981,13 @@
                     "community",
                     "portfolio_pairing",
                     "plan_app_viewer",
+                    "spatial_index",
+                    "spatial_capture",
+                    "spatial_findings",
+                    "spatial_recommendations",
+                    "spatial_report",
+                    "spatial_simulation",
+                    "spatial_ai",
                     "ai_workspace",
                     "ai_workspace_references",
                     "ai_workspace_edits",
@@ -1830,6 +2040,13 @@
                       "community",
                       "portfolio_pairing",
                       "plan_app_viewer",
+                      "spatial_index",
+                      "spatial_capture",
+                      "spatial_findings",
+                      "spatial_recommendations",
+                      "spatial_report",
+                      "spatial_simulation",
+                      "spatial_ai",
                       "ai_workspace",
                       "ai_workspace_references",
                       "ai_workspace_edits",
@@ -8183,7 +8400,8 @@
                             "room_edit",
                             "room_segment",
                             "design_turn",
-                            "room_check"
+                            "room_check",
+                            "spatial_explain"
                           ]
                         },
                         "status": {
@@ -18366,6 +18584,160 @@
               "edited_at": {
                 "type": "string",
                 "format": "date-time"
+              },
+              "v3": {
+                "type": "object",
+                "properties": {
+                  "room_type": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "living",
+                      "bedroom",
+                      "master_bedroom",
+                      "kids_bedroom",
+                      "kitchen",
+                      "dining",
+                      "bathroom",
+                      "balcony",
+                      "study",
+                      "pooja",
+                      "foyer",
+                      "utility",
+                      "other",
+                      null
+                    ]
+                  },
+                  "space_impression": {
+                    "type": "string",
+                    "enum": [
+                      "compact",
+                      "medium",
+                      "spacious",
+                      "unclear"
+                    ]
+                  },
+                  "walls": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "side": {
+                          "type": "string",
+                          "enum": [
+                            "left",
+                            "back",
+                            "right",
+                            "front"
+                          ]
+                        },
+                        "finish": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "paint",
+                            "wallpaper",
+                            "wood-panelling",
+                            "textured-plaster",
+                            "stone-cladding",
+                            "tile",
+                            "exposed-brick",
+                            null
+                          ]
+                        }
+                      },
+                      "required": [
+                        "side",
+                        "finish"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "maxItems": 4
+                  },
+                  "floor": {
+                    "type": "object",
+                    "properties": {
+                      "material": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "enum": [
+                          "vitrified-tile",
+                          "ceramic-tile",
+                          "marble",
+                          "granite",
+                          "kota-stone",
+                          "terrazzo",
+                          "wood",
+                          "laminate",
+                          "stone",
+                          "polished-concrete",
+                          "carpet",
+                          null
+                        ]
+                      }
+                    },
+                    "required": [
+                      "material"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "furniture": {
+                    "type": "object",
+                    "properties": {
+                      "add": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 60,
+                          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                        },
+                        "maxItems": 8,
+                        "default": []
+                      },
+                      "remove": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 60,
+                          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                        },
+                        "maxItems": 16,
+                        "default": []
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "camera": {
+                    "type": "object",
+                    "properties": {
+                      "height": {
+                        "type": "string",
+                        "enum": [
+                          "low",
+                          "eye_level",
+                          "high"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "height"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "edited_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                },
+                "additionalProperties": false
               }
             },
             "additionalProperties": false
@@ -18450,7 +18822,8 @@
                   "room_edit",
                   "room_segment",
                   "design_turn",
-                  "room_check"
+                  "room_check",
+                  "spatial_explain"
                 ]
               },
               "status": {
@@ -18845,7 +19218,8 @@
                         "room_edit",
                         "room_segment",
                         "design_turn",
-                        "room_check"
+                        "room_check",
+                        "spatial_explain"
                       ]
                     },
                     "status": {
@@ -46090,7 +46464,8 @@
               "room_edit",
               "room_segment",
               "design_turn",
-              "room_check"
+              "room_check",
+              "spatial_explain"
             ]
           },
           "status": {
@@ -50246,6 +50621,1560 @@
           },
           "seed_supported": {
             "type": "boolean"
+          },
+          "reading": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "run_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "queued",
+                  "running",
+                  "partial",
+                  "done",
+                  "failed",
+                  "cancelled",
+                  "blocked_policy",
+                  "unclear_photo"
+                ]
+              },
+              "version": {
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "enum": [
+                      2
+                    ]
+                  },
+                  {
+                    "type": "number",
+                    "enum": [
+                      3
+                    ]
+                  }
+                ]
+              },
+              "prompt_version": {
+                "type": "string",
+                "maxLength": 40
+              },
+              "v3": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "room_type_guess": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "living",
+                      "bedroom",
+                      "master_bedroom",
+                      "kids_bedroom",
+                      "kitchen",
+                      "dining",
+                      "bathroom",
+                      "balcony",
+                      "study",
+                      "pooja",
+                      "foyer",
+                      "utility",
+                      "other",
+                      null
+                    ]
+                  },
+                  "space_impression": {
+                    "type": "string",
+                    "enum": [
+                      "compact",
+                      "medium",
+                      "spacious",
+                      "unclear"
+                    ]
+                  },
+                  "walls": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "side": {
+                          "type": "string",
+                          "enum": [
+                            "left",
+                            "back",
+                            "right",
+                            "front"
+                          ]
+                        },
+                        "visible": {
+                          "type": "string",
+                          "enum": [
+                            "full",
+                            "partial"
+                          ]
+                        },
+                        "finish": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "minLength": 1,
+                          "maxLength": 60,
+                          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                        },
+                        "colour": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "pattern": "^#[0-9a-f]{6}$"
+                        },
+                        "confidence": {
+                          "type": "object",
+                          "properties": {
+                            "level": {
+                              "type": "string",
+                              "enum": [
+                                "high",
+                                "medium",
+                                "low"
+                              ]
+                            },
+                            "score": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 1
+                            }
+                          },
+                          "required": [
+                            "level",
+                            "score"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "side",
+                        "visible",
+                        "finish",
+                        "colour",
+                        "confidence"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "maxItems": 4
+                  },
+                  "windows": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "door",
+                            "window",
+                            "archway",
+                            "balcony_door",
+                            "ventilator"
+                          ]
+                        },
+                        "wall": {
+                          "type": "string",
+                          "enum": [
+                            "left",
+                            "back",
+                            "right",
+                            "front",
+                            "unclear"
+                          ]
+                        },
+                        "horizontal": {
+                          "type": "string",
+                          "enum": [
+                            "left",
+                            "centre",
+                            "right"
+                          ]
+                        },
+                        "box": {
+                          "type": [
+                            "array",
+                            "null"
+                          ],
+                          "items": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
+                          }
+                        },
+                        "covering": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "minLength": 1,
+                          "maxLength": 60,
+                          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                        },
+                        "confidence": {
+                          "type": "object",
+                          "properties": {
+                            "level": {
+                              "type": "string",
+                              "enum": [
+                                "high",
+                                "medium",
+                                "low"
+                              ]
+                            },
+                            "score": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 1
+                            }
+                          },
+                          "required": [
+                            "level",
+                            "score"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "wall",
+                        "horizontal",
+                        "box",
+                        "covering",
+                        "confidence"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "maxItems": 8
+                  },
+                  "doors": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "door",
+                            "window",
+                            "archway",
+                            "balcony_door",
+                            "ventilator"
+                          ]
+                        },
+                        "wall": {
+                          "type": "string",
+                          "enum": [
+                            "left",
+                            "back",
+                            "right",
+                            "front",
+                            "unclear"
+                          ]
+                        },
+                        "horizontal": {
+                          "type": "string",
+                          "enum": [
+                            "left",
+                            "centre",
+                            "right"
+                          ]
+                        },
+                        "box": {
+                          "type": [
+                            "array",
+                            "null"
+                          ],
+                          "items": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
+                          }
+                        },
+                        "covering": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "minLength": 1,
+                          "maxLength": 60,
+                          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                        },
+                        "confidence": {
+                          "type": "object",
+                          "properties": {
+                            "level": {
+                              "type": "string",
+                              "enum": [
+                                "high",
+                                "medium",
+                                "low"
+                              ]
+                            },
+                            "score": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 1
+                            }
+                          },
+                          "required": [
+                            "level",
+                            "score"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "wall",
+                        "horizontal",
+                        "box",
+                        "covering",
+                        "confidence"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "maxItems": 6
+                  },
+                  "ceiling": {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "enum": [
+                          "flat",
+                          "false_ceiling",
+                          "sloped",
+                          "beamed",
+                          "unclear"
+                        ]
+                      },
+                      "finish": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "minLength": 1,
+                        "maxLength": 60,
+                        "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                      },
+                      "fixtures": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 60,
+                          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                        },
+                        "maxItems": 4
+                      },
+                      "confidence": {
+                        "type": "object",
+                        "properties": {
+                          "level": {
+                            "type": "string",
+                            "enum": [
+                              "high",
+                              "medium",
+                              "low"
+                            ]
+                          },
+                          "score": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
+                          }
+                        },
+                        "required": [
+                          "level",
+                          "score"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "finish",
+                      "fixtures",
+                      "confidence"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "floor": {
+                    "type": "object",
+                    "properties": {
+                      "material": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "minLength": 1,
+                        "maxLength": 60,
+                        "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                      },
+                      "finish": {
+                        "type": "string",
+                        "enum": [
+                          "matte",
+                          "polished",
+                          "unclear"
+                        ]
+                      },
+                      "pattern": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "minLength": 1,
+                        "maxLength": 60,
+                        "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                      },
+                      "confidence": {
+                        "type": "object",
+                        "properties": {
+                          "level": {
+                            "type": "string",
+                            "enum": [
+                              "high",
+                              "medium",
+                              "low"
+                            ]
+                          },
+                          "score": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
+                          }
+                        },
+                        "required": [
+                          "level",
+                          "score"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "material",
+                      "finish",
+                      "pattern",
+                      "confidence"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "features": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "slug": {
+                          "type": "string",
+                          "enum": [
+                            "loft",
+                            "niche",
+                            "column",
+                            "beam",
+                            "grille",
+                            "arch",
+                            "built_in_wardrobe",
+                            "pooja_unit",
+                            "ceiling_fan",
+                            "staircase",
+                            "skylight"
+                          ]
+                        },
+                        "wall": {
+                          "type": "string",
+                          "enum": [
+                            "left",
+                            "back",
+                            "right",
+                            "front",
+                            "unclear"
+                          ]
+                        },
+                        "box": {
+                          "type": [
+                            "array",
+                            "null"
+                          ],
+                          "items": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
+                          }
+                        },
+                        "confidence": {
+                          "type": "object",
+                          "properties": {
+                            "level": {
+                              "type": "string",
+                              "enum": [
+                                "high",
+                                "medium",
+                                "low"
+                              ]
+                            },
+                            "score": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 1
+                            }
+                          },
+                          "required": [
+                            "level",
+                            "score"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "slug",
+                        "wall",
+                        "box",
+                        "confidence"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "maxItems": 8
+                  },
+                  "furniture": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "category": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 60,
+                          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                        },
+                        "material": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "minLength": 1,
+                          "maxLength": 60,
+                          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                        },
+                        "condition": {
+                          "type": "string",
+                          "enum": [
+                            "good",
+                            "worn",
+                            "unclear"
+                          ]
+                        },
+                        "box": {
+                          "type": [
+                            "array",
+                            "null"
+                          ],
+                          "items": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
+                          }
+                        },
+                        "confidence": {
+                          "type": "object",
+                          "properties": {
+                            "level": {
+                              "type": "string",
+                              "enum": [
+                                "high",
+                                "medium",
+                                "low"
+                              ]
+                            },
+                            "score": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 1
+                            }
+                          },
+                          "required": [
+                            "level",
+                            "score"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "category",
+                        "material",
+                        "condition",
+                        "box",
+                        "confidence"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "maxItems": 16
+                  },
+                  "materials": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "surface": {
+                          "type": "string",
+                          "enum": [
+                            "floor",
+                            "wall",
+                            "ceiling",
+                            "countertop",
+                            "furniture"
+                          ]
+                        },
+                        "material": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 60,
+                          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                        },
+                        "confidence": {
+                          "type": "object",
+                          "properties": {
+                            "level": {
+                              "type": "string",
+                              "enum": [
+                                "high",
+                                "medium",
+                                "low"
+                              ]
+                            },
+                            "score": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 1
+                            }
+                          },
+                          "required": [
+                            "level",
+                            "score"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "surface",
+                        "material",
+                        "confidence"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "maxItems": 8
+                  },
+                  "lighting": {
+                    "type": "object",
+                    "properties": {
+                      "sources": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "window",
+                                "ceiling_light",
+                                "pendant",
+                                "lamp",
+                                "cove",
+                                "other"
+                              ]
+                            },
+                            "box": {
+                              "type": [
+                                "array",
+                                "null"
+                              ],
+                              "items": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 1
+                              }
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "box"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "maxItems": 8
+                      },
+                      "natural_light_direction": {
+                        "type": "string",
+                        "enum": [
+                          "from_left",
+                          "from_right",
+                          "from_behind_camera",
+                          "from_ahead",
+                          "mixed",
+                          "none_visible"
+                        ]
+                      },
+                      "time_of_day_guess": {
+                        "type": "string",
+                        "enum": [
+                          "day",
+                          "evening",
+                          "night",
+                          "unclear"
+                        ]
+                      },
+                      "confidence": {
+                        "type": "object",
+                        "properties": {
+                          "level": {
+                            "type": "string",
+                            "enum": [
+                              "high",
+                              "medium",
+                              "low"
+                            ]
+                          },
+                          "score": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
+                          }
+                        },
+                        "required": [
+                          "level",
+                          "score"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "sources",
+                      "natural_light_direction",
+                      "time_of_day_guess",
+                      "confidence"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "camera": {
+                    "type": "object",
+                    "properties": {
+                      "height": {
+                        "type": "string",
+                        "enum": [
+                          "low",
+                          "eye_level",
+                          "high"
+                        ]
+                      },
+                      "lens": {
+                        "type": "string",
+                        "enum": [
+                          "normal",
+                          "wide"
+                        ]
+                      },
+                      "position": {
+                        "type": "string",
+                        "enum": [
+                          "centre",
+                          "corner",
+                          "doorway",
+                          "unclear"
+                        ]
+                      },
+                      "horizon_y": {
+                        "type": [
+                          "number",
+                          "null"
+                        ],
+                        "minimum": 0,
+                        "maximum": 1
+                      },
+                      "confidence": {
+                        "type": "object",
+                        "properties": {
+                          "level": {
+                            "type": "string",
+                            "enum": [
+                              "high",
+                              "medium",
+                              "low"
+                            ]
+                          },
+                          "score": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
+                          }
+                        },
+                        "required": [
+                          "level",
+                          "score"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "height",
+                      "lens",
+                      "position",
+                      "horizon_y",
+                      "confidence"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "occlusions": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "what": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 60,
+                          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                        },
+                        "hides": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 60,
+                          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                        },
+                        "box": {
+                          "type": [
+                            "array",
+                            "null"
+                          ],
+                          "items": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
+                          }
+                        }
+                      },
+                      "required": [
+                        "what",
+                        "hides",
+                        "box"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "maxItems": 6
+                  },
+                  "relationships": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "subject": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 60,
+                          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                        },
+                        "relation": {
+                          "type": "string",
+                          "enum": [
+                            "left_of",
+                            "right_of",
+                            "in_front_of",
+                            "behind",
+                            "under",
+                            "on",
+                            "next_to",
+                            "facing"
+                          ]
+                        },
+                        "object": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 60,
+                          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                        }
+                      },
+                      "required": [
+                        "subject",
+                        "relation",
+                        "object"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "maxItems": 10
+                  },
+                  "field_confidence": {
+                    "type": "object",
+                    "properties": {
+                      "room_type": {
+                        "type": "object",
+                        "properties": {
+                          "level": {
+                            "type": "string",
+                            "enum": [
+                              "high",
+                              "medium",
+                              "low"
+                            ]
+                          },
+                          "score": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
+                          }
+                        },
+                        "required": [
+                          "level",
+                          "score"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "walls": {
+                        "type": "object",
+                        "properties": {
+                          "level": {
+                            "type": "string",
+                            "enum": [
+                              "high",
+                              "medium",
+                              "low"
+                            ]
+                          },
+                          "score": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
+                          }
+                        },
+                        "required": [
+                          "level",
+                          "score"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "openings": {
+                        "type": "object",
+                        "properties": {
+                          "level": {
+                            "type": "string",
+                            "enum": [
+                              "high",
+                              "medium",
+                              "low"
+                            ]
+                          },
+                          "score": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
+                          }
+                        },
+                        "required": [
+                          "level",
+                          "score"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "ceiling": {
+                        "type": "object",
+                        "properties": {
+                          "level": {
+                            "type": "string",
+                            "enum": [
+                              "high",
+                              "medium",
+                              "low"
+                            ]
+                          },
+                          "score": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
+                          }
+                        },
+                        "required": [
+                          "level",
+                          "score"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "floor": {
+                        "type": "object",
+                        "properties": {
+                          "level": {
+                            "type": "string",
+                            "enum": [
+                              "high",
+                              "medium",
+                              "low"
+                            ]
+                          },
+                          "score": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
+                          }
+                        },
+                        "required": [
+                          "level",
+                          "score"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "furniture": {
+                        "type": "object",
+                        "properties": {
+                          "level": {
+                            "type": "string",
+                            "enum": [
+                              "high",
+                              "medium",
+                              "low"
+                            ]
+                          },
+                          "score": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
+                          }
+                        },
+                        "required": [
+                          "level",
+                          "score"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "lighting": {
+                        "type": "object",
+                        "properties": {
+                          "level": {
+                            "type": "string",
+                            "enum": [
+                              "high",
+                              "medium",
+                              "low"
+                            ]
+                          },
+                          "score": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
+                          }
+                        },
+                        "required": [
+                          "level",
+                          "score"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "camera": {
+                        "type": "object",
+                        "properties": {
+                          "level": {
+                            "type": "string",
+                            "enum": [
+                              "high",
+                              "medium",
+                              "low"
+                            ]
+                          },
+                          "score": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
+                          }
+                        },
+                        "required": [
+                          "level",
+                          "score"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "room_type",
+                      "walls",
+                      "openings",
+                      "ceiling",
+                      "floor",
+                      "furniture",
+                      "lighting",
+                      "camera"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "uncertainty_notes": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 140
+                    },
+                    "maxItems": 4
+                  },
+                  "extensions": {
+                    "type": "object",
+                    "properties": {
+                      "segmentation": {
+                        "type": "null"
+                      },
+                      "depth": {
+                        "type": "null"
+                      }
+                    },
+                    "required": [
+                      "segmentation",
+                      "depth"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "room_type_guess",
+                  "space_impression",
+                  "walls",
+                  "windows",
+                  "doors",
+                  "ceiling",
+                  "floor",
+                  "features",
+                  "furniture",
+                  "materials",
+                  "lighting",
+                  "camera",
+                  "occlusions",
+                  "relationships",
+                  "field_confidence",
+                  "uncertainty_notes",
+                  "extensions"
+                ],
+                "additionalProperties": false
+              },
+              "findings": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "walls_visible": {
+                    "type": "string",
+                    "enum": [
+                      "one",
+                      "two",
+                      "three",
+                      "four",
+                      "unclear"
+                    ]
+                  },
+                  "openings": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "door",
+                            "window",
+                            "archway",
+                            "balcony_door",
+                            "ventilator"
+                          ]
+                        },
+                        "confidence": {
+                          "type": "string",
+                          "enum": [
+                            "high",
+                            "medium",
+                            "low"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "confidence"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "maxItems": 10
+                  },
+                  "materials": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "surface": {
+                          "type": "string",
+                          "enum": [
+                            "floor",
+                            "wall",
+                            "ceiling",
+                            "countertop",
+                            "furniture"
+                          ]
+                        },
+                        "material": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 60,
+                          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                        },
+                        "confidence": {
+                          "type": "string",
+                          "enum": [
+                            "high",
+                            "medium",
+                            "low"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "surface",
+                        "material",
+                        "confidence"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "maxItems": 6
+                  },
+                  "furniture": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "slug": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 60,
+                          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                        },
+                        "confidence": {
+                          "type": "string",
+                          "enum": [
+                            "high",
+                            "medium",
+                            "low"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "slug",
+                        "confidence"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "maxItems": 12
+                  },
+                  "lighting": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "slug": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 60,
+                          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                        },
+                        "confidence": {
+                          "type": "string",
+                          "enum": [
+                            "high",
+                            "medium",
+                            "low"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "slug",
+                        "confidence"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "maxItems": 3
+                  }
+                },
+                "required": [
+                  "walls_visible",
+                  "openings",
+                  "materials",
+                  "furniture",
+                  "lighting"
+                ],
+                "additionalProperties": false
+              },
+              "edits": {
+                "type": "object",
+                "properties": {
+                  "room_type": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "living",
+                      "bedroom",
+                      "master_bedroom",
+                      "kids_bedroom",
+                      "kitchen",
+                      "dining",
+                      "bathroom",
+                      "balcony",
+                      "study",
+                      "pooja",
+                      "foyer",
+                      "utility",
+                      "other",
+                      null
+                    ]
+                  },
+                  "space_impression": {
+                    "type": "string",
+                    "enum": [
+                      "compact",
+                      "medium",
+                      "spacious",
+                      "unclear"
+                    ]
+                  },
+                  "walls": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "side": {
+                          "type": "string",
+                          "enum": [
+                            "left",
+                            "back",
+                            "right",
+                            "front"
+                          ]
+                        },
+                        "finish": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "paint",
+                            "wallpaper",
+                            "wood-panelling",
+                            "textured-plaster",
+                            "stone-cladding",
+                            "tile",
+                            "exposed-brick",
+                            null
+                          ]
+                        }
+                      },
+                      "required": [
+                        "side",
+                        "finish"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "maxItems": 4
+                  },
+                  "floor": {
+                    "type": "object",
+                    "properties": {
+                      "material": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "enum": [
+                          "vitrified-tile",
+                          "ceramic-tile",
+                          "marble",
+                          "granite",
+                          "kota-stone",
+                          "terrazzo",
+                          "wood",
+                          "laminate",
+                          "stone",
+                          "polished-concrete",
+                          "carpet",
+                          null
+                        ]
+                      }
+                    },
+                    "required": [
+                      "material"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "furniture": {
+                    "type": "object",
+                    "properties": {
+                      "add": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 60,
+                          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                        },
+                        "maxItems": 8,
+                        "default": []
+                      },
+                      "remove": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 60,
+                          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                        },
+                        "maxItems": 16,
+                        "default": []
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "camera": {
+                    "type": "object",
+                    "properties": {
+                      "height": {
+                        "type": "string",
+                        "enum": [
+                          "low",
+                          "eye_level",
+                          "high"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "height"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "edited_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                },
+                "additionalProperties": false
+              },
+              "summary": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                "maxItems": 4
+              },
+              "provenance": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "source": {
+                    "type": "string",
+                    "enum": [
+                      "photos"
+                    ]
+                  },
+                  "photo_count": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 5
+                  },
+                  "calibrated": {
+                    "type": "boolean",
+                    "enum": [
+                      false
+                    ]
+                  },
+                  "measurements": {
+                    "type": "string",
+                    "enum": [
+                      "none"
+                    ]
+                  }
+                },
+                "required": [
+                  "source",
+                  "photo_count",
+                  "calibrated",
+                  "measurements"
+                ],
+                "additionalProperties": false
+              },
+              "refusal": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "person",
+                  "document",
+                  "not_a_room",
+                  null
+                ]
+              },
+              "error_code": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "PROVIDER_UNAVAILABLE",
+                  "PROVIDER_RATE_LIMITED",
+                  "TIMED_OUT",
+                  "EMPTY_OUTPUT",
+                  "VALIDATION_REMOVED_CONTENT",
+                  "POLICY_BLOCKED",
+                  "UNCLEAR_PHOTO",
+                  "CANCELLED",
+                  "INPUT_UNAVAILABLE",
+                  "NO_ADAPTER",
+                  "INTERNAL",
+                  "STALE_RUN",
+                  "PROVIDER_BAD_REQUEST",
+                  "INPUT_REJECTED",
+                  null
+                ]
+              },
+              "use_returned": {
+                "type": "boolean"
+              },
+              "can_retry": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "run_id",
+              "status",
+              "version",
+              "prompt_version",
+              "v3",
+              "findings",
+              "edits",
+              "summary",
+              "provenance",
+              "refusal",
+              "error_code",
+              "use_returned",
+              "can_retry"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [
@@ -50266,7 +52195,8 @@
           "turns",
           "uses",
           "limits",
-          "seed_supported"
+          "seed_supported",
+          "reading"
         ],
         "additionalProperties": false
       },
@@ -50509,6 +52439,1557 @@
           "seed",
           "seed_applied",
           "created_at"
+        ],
+        "additionalProperties": false
+      },
+      "WorkspaceReading": {
+        "type": "object",
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "partial",
+              "done",
+              "failed",
+              "cancelled",
+              "blocked_policy",
+              "unclear_photo"
+            ]
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "number",
+                "enum": [
+                  2
+                ]
+              },
+              {
+                "type": "number",
+                "enum": [
+                  3
+                ]
+              }
+            ]
+          },
+          "prompt_version": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "v3": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "room_type_guess": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "living",
+                  "bedroom",
+                  "master_bedroom",
+                  "kids_bedroom",
+                  "kitchen",
+                  "dining",
+                  "bathroom",
+                  "balcony",
+                  "study",
+                  "pooja",
+                  "foyer",
+                  "utility",
+                  "other",
+                  null
+                ]
+              },
+              "space_impression": {
+                "type": "string",
+                "enum": [
+                  "compact",
+                  "medium",
+                  "spacious",
+                  "unclear"
+                ]
+              },
+              "walls": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "side": {
+                      "type": "string",
+                      "enum": [
+                        "left",
+                        "back",
+                        "right",
+                        "front"
+                      ]
+                    },
+                    "visible": {
+                      "type": "string",
+                      "enum": [
+                        "full",
+                        "partial"
+                      ]
+                    },
+                    "finish": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "minLength": 1,
+                      "maxLength": 60,
+                      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                    },
+                    "colour": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "pattern": "^#[0-9a-f]{6}$"
+                    },
+                    "confidence": {
+                      "type": "object",
+                      "properties": {
+                        "level": {
+                          "type": "string",
+                          "enum": [
+                            "high",
+                            "medium",
+                            "low"
+                          ]
+                        },
+                        "score": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1
+                        }
+                      },
+                      "required": [
+                        "level",
+                        "score"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "side",
+                    "visible",
+                    "finish",
+                    "colour",
+                    "confidence"
+                  ],
+                  "additionalProperties": false
+                },
+                "maxItems": 4
+              },
+              "windows": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "door",
+                        "window",
+                        "archway",
+                        "balcony_door",
+                        "ventilator"
+                      ]
+                    },
+                    "wall": {
+                      "type": "string",
+                      "enum": [
+                        "left",
+                        "back",
+                        "right",
+                        "front",
+                        "unclear"
+                      ]
+                    },
+                    "horizontal": {
+                      "type": "string",
+                      "enum": [
+                        "left",
+                        "centre",
+                        "right"
+                      ]
+                    },
+                    "box": {
+                      "type": [
+                        "array",
+                        "null"
+                      ],
+                      "items": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      }
+                    },
+                    "covering": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "minLength": 1,
+                      "maxLength": 60,
+                      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                    },
+                    "confidence": {
+                      "type": "object",
+                      "properties": {
+                        "level": {
+                          "type": "string",
+                          "enum": [
+                            "high",
+                            "medium",
+                            "low"
+                          ]
+                        },
+                        "score": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1
+                        }
+                      },
+                      "required": [
+                        "level",
+                        "score"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "wall",
+                    "horizontal",
+                    "box",
+                    "covering",
+                    "confidence"
+                  ],
+                  "additionalProperties": false
+                },
+                "maxItems": 8
+              },
+              "doors": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "door",
+                        "window",
+                        "archway",
+                        "balcony_door",
+                        "ventilator"
+                      ]
+                    },
+                    "wall": {
+                      "type": "string",
+                      "enum": [
+                        "left",
+                        "back",
+                        "right",
+                        "front",
+                        "unclear"
+                      ]
+                    },
+                    "horizontal": {
+                      "type": "string",
+                      "enum": [
+                        "left",
+                        "centre",
+                        "right"
+                      ]
+                    },
+                    "box": {
+                      "type": [
+                        "array",
+                        "null"
+                      ],
+                      "items": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      }
+                    },
+                    "covering": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "minLength": 1,
+                      "maxLength": 60,
+                      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                    },
+                    "confidence": {
+                      "type": "object",
+                      "properties": {
+                        "level": {
+                          "type": "string",
+                          "enum": [
+                            "high",
+                            "medium",
+                            "low"
+                          ]
+                        },
+                        "score": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1
+                        }
+                      },
+                      "required": [
+                        "level",
+                        "score"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "wall",
+                    "horizontal",
+                    "box",
+                    "covering",
+                    "confidence"
+                  ],
+                  "additionalProperties": false
+                },
+                "maxItems": 6
+              },
+              "ceiling": {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "flat",
+                      "false_ceiling",
+                      "sloped",
+                      "beamed",
+                      "unclear"
+                    ]
+                  },
+                  "finish": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "minLength": 1,
+                    "maxLength": 60,
+                    "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                  },
+                  "fixtures": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 60,
+                      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                    },
+                    "maxItems": 4
+                  },
+                  "confidence": {
+                    "type": "object",
+                    "properties": {
+                      "level": {
+                        "type": "string",
+                        "enum": [
+                          "high",
+                          "medium",
+                          "low"
+                        ]
+                      },
+                      "score": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      }
+                    },
+                    "required": [
+                      "level",
+                      "score"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "type",
+                  "finish",
+                  "fixtures",
+                  "confidence"
+                ],
+                "additionalProperties": false
+              },
+              "floor": {
+                "type": "object",
+                "properties": {
+                  "material": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "minLength": 1,
+                    "maxLength": 60,
+                    "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                  },
+                  "finish": {
+                    "type": "string",
+                    "enum": [
+                      "matte",
+                      "polished",
+                      "unclear"
+                    ]
+                  },
+                  "pattern": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "minLength": 1,
+                    "maxLength": 60,
+                    "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                  },
+                  "confidence": {
+                    "type": "object",
+                    "properties": {
+                      "level": {
+                        "type": "string",
+                        "enum": [
+                          "high",
+                          "medium",
+                          "low"
+                        ]
+                      },
+                      "score": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      }
+                    },
+                    "required": [
+                      "level",
+                      "score"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "material",
+                  "finish",
+                  "pattern",
+                  "confidence"
+                ],
+                "additionalProperties": false
+              },
+              "features": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "slug": {
+                      "type": "string",
+                      "enum": [
+                        "loft",
+                        "niche",
+                        "column",
+                        "beam",
+                        "grille",
+                        "arch",
+                        "built_in_wardrobe",
+                        "pooja_unit",
+                        "ceiling_fan",
+                        "staircase",
+                        "skylight"
+                      ]
+                    },
+                    "wall": {
+                      "type": "string",
+                      "enum": [
+                        "left",
+                        "back",
+                        "right",
+                        "front",
+                        "unclear"
+                      ]
+                    },
+                    "box": {
+                      "type": [
+                        "array",
+                        "null"
+                      ],
+                      "items": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      }
+                    },
+                    "confidence": {
+                      "type": "object",
+                      "properties": {
+                        "level": {
+                          "type": "string",
+                          "enum": [
+                            "high",
+                            "medium",
+                            "low"
+                          ]
+                        },
+                        "score": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1
+                        }
+                      },
+                      "required": [
+                        "level",
+                        "score"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "slug",
+                    "wall",
+                    "box",
+                    "confidence"
+                  ],
+                  "additionalProperties": false
+                },
+                "maxItems": 8
+              },
+              "furniture": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "category": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 60,
+                      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                    },
+                    "material": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "minLength": 1,
+                      "maxLength": 60,
+                      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                    },
+                    "condition": {
+                      "type": "string",
+                      "enum": [
+                        "good",
+                        "worn",
+                        "unclear"
+                      ]
+                    },
+                    "box": {
+                      "type": [
+                        "array",
+                        "null"
+                      ],
+                      "items": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      }
+                    },
+                    "confidence": {
+                      "type": "object",
+                      "properties": {
+                        "level": {
+                          "type": "string",
+                          "enum": [
+                            "high",
+                            "medium",
+                            "low"
+                          ]
+                        },
+                        "score": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1
+                        }
+                      },
+                      "required": [
+                        "level",
+                        "score"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "category",
+                    "material",
+                    "condition",
+                    "box",
+                    "confidence"
+                  ],
+                  "additionalProperties": false
+                },
+                "maxItems": 16
+              },
+              "materials": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "surface": {
+                      "type": "string",
+                      "enum": [
+                        "floor",
+                        "wall",
+                        "ceiling",
+                        "countertop",
+                        "furniture"
+                      ]
+                    },
+                    "material": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 60,
+                      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                    },
+                    "confidence": {
+                      "type": "object",
+                      "properties": {
+                        "level": {
+                          "type": "string",
+                          "enum": [
+                            "high",
+                            "medium",
+                            "low"
+                          ]
+                        },
+                        "score": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1
+                        }
+                      },
+                      "required": [
+                        "level",
+                        "score"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "surface",
+                    "material",
+                    "confidence"
+                  ],
+                  "additionalProperties": false
+                },
+                "maxItems": 8
+              },
+              "lighting": {
+                "type": "object",
+                "properties": {
+                  "sources": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "window",
+                            "ceiling_light",
+                            "pendant",
+                            "lamp",
+                            "cove",
+                            "other"
+                          ]
+                        },
+                        "box": {
+                          "type": [
+                            "array",
+                            "null"
+                          ],
+                          "items": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
+                          }
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "box"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "maxItems": 8
+                  },
+                  "natural_light_direction": {
+                    "type": "string",
+                    "enum": [
+                      "from_left",
+                      "from_right",
+                      "from_behind_camera",
+                      "from_ahead",
+                      "mixed",
+                      "none_visible"
+                    ]
+                  },
+                  "time_of_day_guess": {
+                    "type": "string",
+                    "enum": [
+                      "day",
+                      "evening",
+                      "night",
+                      "unclear"
+                    ]
+                  },
+                  "confidence": {
+                    "type": "object",
+                    "properties": {
+                      "level": {
+                        "type": "string",
+                        "enum": [
+                          "high",
+                          "medium",
+                          "low"
+                        ]
+                      },
+                      "score": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      }
+                    },
+                    "required": [
+                      "level",
+                      "score"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "sources",
+                  "natural_light_direction",
+                  "time_of_day_guess",
+                  "confidence"
+                ],
+                "additionalProperties": false
+              },
+              "camera": {
+                "type": "object",
+                "properties": {
+                  "height": {
+                    "type": "string",
+                    "enum": [
+                      "low",
+                      "eye_level",
+                      "high"
+                    ]
+                  },
+                  "lens": {
+                    "type": "string",
+                    "enum": [
+                      "normal",
+                      "wide"
+                    ]
+                  },
+                  "position": {
+                    "type": "string",
+                    "enum": [
+                      "centre",
+                      "corner",
+                      "doorway",
+                      "unclear"
+                    ]
+                  },
+                  "horizon_y": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "confidence": {
+                    "type": "object",
+                    "properties": {
+                      "level": {
+                        "type": "string",
+                        "enum": [
+                          "high",
+                          "medium",
+                          "low"
+                        ]
+                      },
+                      "score": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      }
+                    },
+                    "required": [
+                      "level",
+                      "score"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "height",
+                  "lens",
+                  "position",
+                  "horizon_y",
+                  "confidence"
+                ],
+                "additionalProperties": false
+              },
+              "occlusions": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "what": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 60,
+                      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                    },
+                    "hides": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 60,
+                      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                    },
+                    "box": {
+                      "type": [
+                        "array",
+                        "null"
+                      ],
+                      "items": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      }
+                    }
+                  },
+                  "required": [
+                    "what",
+                    "hides",
+                    "box"
+                  ],
+                  "additionalProperties": false
+                },
+                "maxItems": 6
+              },
+              "relationships": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "subject": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 60,
+                      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                    },
+                    "relation": {
+                      "type": "string",
+                      "enum": [
+                        "left_of",
+                        "right_of",
+                        "in_front_of",
+                        "behind",
+                        "under",
+                        "on",
+                        "next_to",
+                        "facing"
+                      ]
+                    },
+                    "object": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 60,
+                      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                    }
+                  },
+                  "required": [
+                    "subject",
+                    "relation",
+                    "object"
+                  ],
+                  "additionalProperties": false
+                },
+                "maxItems": 10
+              },
+              "field_confidence": {
+                "type": "object",
+                "properties": {
+                  "room_type": {
+                    "type": "object",
+                    "properties": {
+                      "level": {
+                        "type": "string",
+                        "enum": [
+                          "high",
+                          "medium",
+                          "low"
+                        ]
+                      },
+                      "score": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      }
+                    },
+                    "required": [
+                      "level",
+                      "score"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "walls": {
+                    "type": "object",
+                    "properties": {
+                      "level": {
+                        "type": "string",
+                        "enum": [
+                          "high",
+                          "medium",
+                          "low"
+                        ]
+                      },
+                      "score": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      }
+                    },
+                    "required": [
+                      "level",
+                      "score"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "openings": {
+                    "type": "object",
+                    "properties": {
+                      "level": {
+                        "type": "string",
+                        "enum": [
+                          "high",
+                          "medium",
+                          "low"
+                        ]
+                      },
+                      "score": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      }
+                    },
+                    "required": [
+                      "level",
+                      "score"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "ceiling": {
+                    "type": "object",
+                    "properties": {
+                      "level": {
+                        "type": "string",
+                        "enum": [
+                          "high",
+                          "medium",
+                          "low"
+                        ]
+                      },
+                      "score": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      }
+                    },
+                    "required": [
+                      "level",
+                      "score"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "floor": {
+                    "type": "object",
+                    "properties": {
+                      "level": {
+                        "type": "string",
+                        "enum": [
+                          "high",
+                          "medium",
+                          "low"
+                        ]
+                      },
+                      "score": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      }
+                    },
+                    "required": [
+                      "level",
+                      "score"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "furniture": {
+                    "type": "object",
+                    "properties": {
+                      "level": {
+                        "type": "string",
+                        "enum": [
+                          "high",
+                          "medium",
+                          "low"
+                        ]
+                      },
+                      "score": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      }
+                    },
+                    "required": [
+                      "level",
+                      "score"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "lighting": {
+                    "type": "object",
+                    "properties": {
+                      "level": {
+                        "type": "string",
+                        "enum": [
+                          "high",
+                          "medium",
+                          "low"
+                        ]
+                      },
+                      "score": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      }
+                    },
+                    "required": [
+                      "level",
+                      "score"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "camera": {
+                    "type": "object",
+                    "properties": {
+                      "level": {
+                        "type": "string",
+                        "enum": [
+                          "high",
+                          "medium",
+                          "low"
+                        ]
+                      },
+                      "score": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      }
+                    },
+                    "required": [
+                      "level",
+                      "score"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "room_type",
+                  "walls",
+                  "openings",
+                  "ceiling",
+                  "floor",
+                  "furniture",
+                  "lighting",
+                  "camera"
+                ],
+                "additionalProperties": false
+              },
+              "uncertainty_notes": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 140
+                },
+                "maxItems": 4
+              },
+              "extensions": {
+                "type": "object",
+                "properties": {
+                  "segmentation": {
+                    "type": "null"
+                  },
+                  "depth": {
+                    "type": "null"
+                  }
+                },
+                "required": [
+                  "segmentation",
+                  "depth"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "room_type_guess",
+              "space_impression",
+              "walls",
+              "windows",
+              "doors",
+              "ceiling",
+              "floor",
+              "features",
+              "furniture",
+              "materials",
+              "lighting",
+              "camera",
+              "occlusions",
+              "relationships",
+              "field_confidence",
+              "uncertainty_notes",
+              "extensions"
+            ],
+            "additionalProperties": false
+          },
+          "findings": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "walls_visible": {
+                "type": "string",
+                "enum": [
+                  "one",
+                  "two",
+                  "three",
+                  "four",
+                  "unclear"
+                ]
+              },
+              "openings": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "door",
+                        "window",
+                        "archway",
+                        "balcony_door",
+                        "ventilator"
+                      ]
+                    },
+                    "confidence": {
+                      "type": "string",
+                      "enum": [
+                        "high",
+                        "medium",
+                        "low"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "confidence"
+                  ],
+                  "additionalProperties": false
+                },
+                "maxItems": 10
+              },
+              "materials": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "surface": {
+                      "type": "string",
+                      "enum": [
+                        "floor",
+                        "wall",
+                        "ceiling",
+                        "countertop",
+                        "furniture"
+                      ]
+                    },
+                    "material": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 60,
+                      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                    },
+                    "confidence": {
+                      "type": "string",
+                      "enum": [
+                        "high",
+                        "medium",
+                        "low"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "surface",
+                    "material",
+                    "confidence"
+                  ],
+                  "additionalProperties": false
+                },
+                "maxItems": 6
+              },
+              "furniture": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "slug": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 60,
+                      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                    },
+                    "confidence": {
+                      "type": "string",
+                      "enum": [
+                        "high",
+                        "medium",
+                        "low"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "slug",
+                    "confidence"
+                  ],
+                  "additionalProperties": false
+                },
+                "maxItems": 12
+              },
+              "lighting": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "slug": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 60,
+                      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                    },
+                    "confidence": {
+                      "type": "string",
+                      "enum": [
+                        "high",
+                        "medium",
+                        "low"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "slug",
+                    "confidence"
+                  ],
+                  "additionalProperties": false
+                },
+                "maxItems": 3
+              }
+            },
+            "required": [
+              "walls_visible",
+              "openings",
+              "materials",
+              "furniture",
+              "lighting"
+            ],
+            "additionalProperties": false
+          },
+          "edits": {
+            "type": "object",
+            "properties": {
+              "room_type": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "living",
+                  "bedroom",
+                  "master_bedroom",
+                  "kids_bedroom",
+                  "kitchen",
+                  "dining",
+                  "bathroom",
+                  "balcony",
+                  "study",
+                  "pooja",
+                  "foyer",
+                  "utility",
+                  "other",
+                  null
+                ]
+              },
+              "space_impression": {
+                "type": "string",
+                "enum": [
+                  "compact",
+                  "medium",
+                  "spacious",
+                  "unclear"
+                ]
+              },
+              "walls": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "side": {
+                      "type": "string",
+                      "enum": [
+                        "left",
+                        "back",
+                        "right",
+                        "front"
+                      ]
+                    },
+                    "finish": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "paint",
+                        "wallpaper",
+                        "wood-panelling",
+                        "textured-plaster",
+                        "stone-cladding",
+                        "tile",
+                        "exposed-brick",
+                        null
+                      ]
+                    }
+                  },
+                  "required": [
+                    "side",
+                    "finish"
+                  ],
+                  "additionalProperties": false
+                },
+                "maxItems": 4
+              },
+              "floor": {
+                "type": "object",
+                "properties": {
+                  "material": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "vitrified-tile",
+                      "ceramic-tile",
+                      "marble",
+                      "granite",
+                      "kota-stone",
+                      "terrazzo",
+                      "wood",
+                      "laminate",
+                      "stone",
+                      "polished-concrete",
+                      "carpet",
+                      null
+                    ]
+                  }
+                },
+                "required": [
+                  "material"
+                ],
+                "additionalProperties": false
+              },
+              "furniture": {
+                "type": "object",
+                "properties": {
+                  "add": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 60,
+                      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                    },
+                    "maxItems": 8,
+                    "default": []
+                  },
+                  "remove": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 60,
+                      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                    },
+                    "maxItems": 16,
+                    "default": []
+                  }
+                },
+                "additionalProperties": false
+              },
+              "camera": {
+                "type": "object",
+                "properties": {
+                  "height": {
+                    "type": "string",
+                    "enum": [
+                      "low",
+                      "eye_level",
+                      "high"
+                    ]
+                  }
+                },
+                "required": [
+                  "height"
+                ],
+                "additionalProperties": false
+              },
+              "edited_at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "additionalProperties": false
+          },
+          "summary": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "maxItems": 4
+          },
+          "provenance": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "source": {
+                "type": "string",
+                "enum": [
+                  "photos"
+                ]
+              },
+              "photo_count": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 5
+              },
+              "calibrated": {
+                "type": "boolean",
+                "enum": [
+                  false
+                ]
+              },
+              "measurements": {
+                "type": "string",
+                "enum": [
+                  "none"
+                ]
+              }
+            },
+            "required": [
+              "source",
+              "photo_count",
+              "calibrated",
+              "measurements"
+            ],
+            "additionalProperties": false
+          },
+          "refusal": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "person",
+              "document",
+              "not_a_room",
+              null
+            ]
+          },
+          "error_code": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "PROVIDER_UNAVAILABLE",
+              "PROVIDER_RATE_LIMITED",
+              "TIMED_OUT",
+              "EMPTY_OUTPUT",
+              "VALIDATION_REMOVED_CONTENT",
+              "POLICY_BLOCKED",
+              "UNCLEAR_PHOTO",
+              "CANCELLED",
+              "INPUT_UNAVAILABLE",
+              "NO_ADAPTER",
+              "INTERNAL",
+              "STALE_RUN",
+              "PROVIDER_BAD_REQUEST",
+              "INPUT_REJECTED",
+              null
+            ]
+          },
+          "use_returned": {
+            "type": "boolean"
+          },
+          "can_retry": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "run_id",
+          "status",
+          "version",
+          "prompt_version",
+          "v3",
+          "findings",
+          "edits",
+          "summary",
+          "provenance",
+          "refusal",
+          "error_code",
+          "use_returned",
+          "can_retry"
         ],
         "additionalProperties": false
       }
@@ -103204,6 +106685,521 @@
           },
           "404": {
             "description": "NOT_FOUND (not yours, or the workspace is off)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspace/projects/{id}/reading": {
+      "post": {
+        "operationId": "startWorkspaceReading",
+        "summary": "Start the room reading, or read again with a new nonce (ARD 05)",
+        "tags": [
+          "Workspace"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "accept_warnings": {
+                    "type": "boolean"
+                  },
+                  "nonce": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{8,64}$"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "The reading; Idempotent-Replayed on a repeat with the same nonce",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceReading"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a homeowner), or CSRF_REJECTED on a cookie write",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (not yours, or the workspace is off)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "AI_RUN_IN_PROGRESS while reading; INVALID_STATE when it cannot be read again",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "FILE_NOT_READY, or AI_PHOTO_UNCLEAR warnings_not_accepted",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "AI_DISABLED (not_set_up, capability_off, paused)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "editWorkspaceReading",
+        "summary": "The person's corrections to the room reading (ARD 05)",
+        "tags": [
+          "Workspace"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "room_type": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "living",
+                      "bedroom",
+                      "master_bedroom",
+                      "kids_bedroom",
+                      "kitchen",
+                      "dining",
+                      "bathroom",
+                      "balcony",
+                      "study",
+                      "pooja",
+                      "foyer",
+                      "utility",
+                      "other",
+                      null
+                    ]
+                  },
+                  "space_impression": {
+                    "type": "string",
+                    "enum": [
+                      "compact",
+                      "medium",
+                      "spacious",
+                      "unclear"
+                    ]
+                  },
+                  "walls": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "side": {
+                          "type": "string",
+                          "enum": [
+                            "left",
+                            "back",
+                            "right",
+                            "front"
+                          ]
+                        },
+                        "finish": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "paint",
+                            "wallpaper",
+                            "wood-panelling",
+                            "textured-plaster",
+                            "stone-cladding",
+                            "tile",
+                            "exposed-brick",
+                            null
+                          ]
+                        }
+                      },
+                      "required": [
+                        "side",
+                        "finish"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "maxItems": 4
+                  },
+                  "floor": {
+                    "type": "object",
+                    "properties": {
+                      "material": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "enum": [
+                          "vitrified-tile",
+                          "ceramic-tile",
+                          "marble",
+                          "granite",
+                          "kota-stone",
+                          "terrazzo",
+                          "wood",
+                          "laminate",
+                          "stone",
+                          "polished-concrete",
+                          "carpet",
+                          null
+                        ]
+                      }
+                    },
+                    "required": [
+                      "material"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "furniture": {
+                    "type": "object",
+                    "properties": {
+                      "add": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 60,
+                          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                        },
+                        "maxItems": 8,
+                        "default": []
+                      },
+                      "remove": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 60,
+                          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                        },
+                        "maxItems": 16,
+                        "default": []
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "camera": {
+                    "type": "object",
+                    "properties": {
+                      "height": {
+                        "type": "string",
+                        "enum": [
+                          "low",
+                          "eye_level",
+                          "high"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "height"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The reading with the corrections and the new summary",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceReading"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a homeowner), or CSRF_REJECTED on a cookie write",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (not yours, or the workspace is off)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "INVALID_STATE (no finished v3 reading)",
             "headers": {
               "X-Request-Id": {
                 "schema": {

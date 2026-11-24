@@ -1,5 +1,6 @@
 import {
   AssistantStep,
+  confidenceBandMatches,
   PlanBriefDraft,
   PLAN_EDIT_MAX_TOOL_CALLS,
   PlanEditStep,
@@ -406,6 +407,80 @@ export function planExplainIssues(
   return issues;
 }
 
+/** Paths in a v3 reading that may hold a normalised box. */
+const V3_BOX_LISTS = ['windows', 'doors', 'features', 'furniture', 'occlusions'] as const;
+
+function boxIssue(box: unknown, path: string): BusinessViolation[] {
+  if (box === null || box === undefined) return [];
+  if (
+    !Array.isArray(box) ||
+    box.length !== 4 ||
+    box.some((n) => typeof n !== 'number' || !Number.isFinite(n) || n < 0 || n > 1) ||
+    !((box[0] as number) < (box[2] as number) && (box[1] as number) < (box[3] as number))
+  ) {
+    return [{ path, rule: 'box_range' }];
+  }
+  return [];
+}
+
+/** Every `{ level, score }` object under `value` whose word and score disagree. */
+function bandIssues(value: unknown, path: string, out: BusinessViolation[]): BusinessViolation[] {
+  if (Array.isArray(value)) value.forEach((v, i) => bandIssues(v, `${path}[${i}]`, out));
+  else if (value && typeof value === 'object') {
+    const o = value as Record<string, unknown>;
+    if (
+      (o.level === 'high' || o.level === 'medium' || o.level === 'low') &&
+      typeof o.score === 'number'
+    ) {
+      if (!confidenceBandMatches(o.level, o.score)) out.push({ path, rule: 'confidence_band' });
+      return out;
+    }
+    for (const [k, v] of Object.entries(o)) bandIssues(v, `${path}.${k}`, out);
+  }
+  return out;
+}
+
+/**
+ * ARD 05: the room reading v3 hook. No measurement anywhere (strings only, so boxes and scores
+ * pass), plus `box_range` (a box outside 0 to 1 or inverted), `confidence_band` (word and score
+ * disagree), `reserved_filled` (any non-null `extensions` value) and `count_mismatch` (the v2
+ * `details.openings` count differs from the v3 windows plus doors, at most 10).
+ */
+export function roomReadingV3Issues(output: unknown): BusinessViolation[] {
+  const issues = measurementIssues(output);
+  const o = (output ?? {}) as Record<string, unknown>;
+  const v3 = o.v3 as Record<string, unknown> | undefined;
+  if (!v3 || typeof v3 !== 'object') return issues;
+  for (const list of V3_BOX_LISTS) {
+    const items = v3[list];
+    if (!Array.isArray(items)) continue;
+    items.forEach((item, i) =>
+      issues.push(...boxIssue((item as { box?: unknown })?.box, `$.v3.${list}[${i}].box`)),
+    );
+  }
+  const sources = (v3.lighting as { sources?: unknown } | undefined)?.sources;
+  if (Array.isArray(sources)) {
+    sources.forEach((s, i) =>
+      issues.push(...boxIssue((s as { box?: unknown })?.box, `$.v3.lighting.sources[${i}].box`)),
+    );
+  }
+  const horizon = (v3.camera as { horizon_y?: unknown } | undefined)?.horizon_y;
+  if (typeof horizon === 'number' && (horizon < 0 || horizon > 1))
+    issues.push({ path: '$.v3.camera.horizon_y', rule: 'box_range' });
+  issues.push(...bandIssues(v3, '$.v3', []));
+  const ext = v3.extensions as Record<string, unknown> | undefined;
+  if (ext && typeof ext === 'object') {
+    for (const [k, v] of Object.entries(ext))
+      if (v !== null) issues.push({ path: `$.v3.extensions.${k}`, rule: 'reserved_filled' });
+  }
+  const details = o.details as { openings?: unknown } | undefined;
+  const windows = Array.isArray(v3.windows) ? v3.windows.length : 0;
+  const doors = Array.isArray(v3.doors) ? v3.doors.length : 0;
+  if (Array.isArray(details?.openings) && details.openings.length !== Math.min(windows + doors, 10))
+    issues.push({ path: '$.details.openings', rule: 'count_mismatch' });
+  return issues;
+}
+
 /** SI-008: words no Spatial explanation uses until calibration and the founder's sign-off. */
 const SPATIAL_ASSESSMENT_RE =
   /\b(?:professional|expert|official)\s+(?:assessment|opinion|evaluation|verdict|rating)\b/i;
@@ -454,7 +529,11 @@ export function spatialExplainIssues(
 }
 
 export const OUTPUT_HOOKS: Partial<Record<AiCapability, OutputHook>> = {
-  room_analysis: (output) => measurementIssues(output),
+  // ARD 05: a p3 reading (with `v3`) gets the v3 rules; p1 and p2 keep the measurement check.
+  room_analysis: (output) =>
+    output && typeof output === 'object' && 'v3' in output
+      ? roomReadingV3Issues(output)
+      : measurementIssues(output),
   design_brief: briefIssues,
   moodboard: moodboardIssues,
   design_assistant: assistantIssues,

@@ -35,9 +35,11 @@ import { DesignCanvas, type CanvasImage } from './DesignCanvas';
 import { ExportDialog } from './ExportDialog';
 import { GenerateBar } from './GenerateBar';
 import { IntakeStatus, PhotoInput, PhotoIntake, SampleRooms, useIntake } from './PhotoIntake';
+import { ReadingPanel } from './ReadingPanel';
 import { SettingsPanel } from './SettingsPanel';
 import { ShareDialog } from './ShareDialog';
 import { StageIndicator } from './StageIndicator';
+import { useReadingControls } from './useReadingControls';
 import { useWorkspaceProject, type Selection } from './useWorkspaceProject';
 import {
   clearStoredDraft,
@@ -405,6 +407,7 @@ export function ProjectWorkspace({
   const online = useOnline();
   const toast = useToast();
   const ws = useWorkspaceProject(id);
+  const reading = useReadingControls(ws, features, online);
   const { roomTypes, styleLoad } = useWorkspaceData();
   const [refusal, setRefusal] = useState<Refusal | null>(null);
   const [sending, setSending] = useState(false);
@@ -801,6 +804,19 @@ export function ProjectWorkspace({
             busy={versionBusy}
             readOnly={!online}
             details={details}
+            reading={
+              <ReadingPanel
+                reading={p.reading}
+                hasPhoto={!!p.source_photo_set_id || !!p.source_file_id}
+                notSetUp={reading.notSetUp}
+                offline={!online}
+                busy={reading.busy}
+                onRetry={reading.retry}
+                onCancel={reading.cancel}
+                onEdit={reading.edit}
+                onChooseAnother={() => router.push(`${WORKSPACE_PATH}?new=1`)}
+              />
+            }
             actions={{
               onView: (v) => {
                 setCompare(false);

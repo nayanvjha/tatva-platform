@@ -15,6 +15,7 @@ import {
 } from '@nestjs/common';
 import type {
   WorkspaceProject,
+  WorkspaceReading,
   WorkspaceProjectList,
   WorkspaceRoomTypeList,
   WorkspaceRun,
@@ -59,7 +60,8 @@ const L_WORKSPACE_PUBLIC = {
  * ARD 03C: the AI Redesign workspace (D-ARD-01). Every member route is HOMEOWNER, accepts the web
  * member cookie (CSRF on writes) and answers 404 while `ai_workspace` is off. Bodies are checked in
  * the service after the flag and the owner, so a switched-off or foreign project is always 404.
- * Not here yet (added with their engines, no stubs): references (P08), edits and segments (P09),
+ * The room reading routes are ARD 05. Not here yet (added with their engines, no stubs): references
+ * (P08), edits and segments (P09),
  * turns (P10), scene (P11).
  */
 @Controller('workspace')
@@ -147,6 +149,41 @@ export class WorkspaceController {
     @Param('versionId', uuid) versionId: string,
   ): Promise<WorkspaceProject> {
     return this.workspace.keep(actor, id, versionId);
+  }
+
+  /**
+   * ARD 05: start the room reading, or read again (a new `nonce`). 202 with the reading; a repeat with
+   * the same nonce answers the same run with `Idempotent-Replayed`. 409 `AI_RUN_IN_PROGRESS` while one
+   * is reading; 409 `INVALID_STATE` when the current reading cannot be read again.
+   */
+  @Post('projects/:id/reading')
+  @Access(HOMEOWNER)
+  @WebSession()
+  @RateLimit(AI_WRITE)
+  @HttpCode(202)
+  async startReading(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Body() body: unknown,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<WorkspaceReading> {
+    const { reading, replayed } = await this.workspace.startReading(actor, id, body);
+    res.setHeader('Location', `/api/v1/workspace/projects/${id}`);
+    if (replayed) res.setHeader('Idempotent-Replayed', 'true');
+    return reading;
+  }
+
+  /** ARD 05: the person's corrections to the reading (`room_findings.user_edits.v3` only). */
+  @Patch('projects/:id/reading')
+  @Access(HOMEOWNER)
+  @WebSession()
+  @RateLimit(AI_WRITE)
+  editReading(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Body() body: unknown,
+  ): Promise<WorkspaceReading> {
+    return this.workspace.editReading(actor, id, body);
   }
 
   /** Public (D-ARD-14: the signed-out web preview shows every setting). Active styles only. */

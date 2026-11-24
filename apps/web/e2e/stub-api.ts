@@ -1328,6 +1328,7 @@ function payload(s: State, p: Project) {
     uses: { remaining: s.remaining, limit: 5, reset_at: RESET_AT, period_days: 7 },
     limits: { max_concepts: 4, prompt_max_chars: 1000, max_references: 3 },
     seed_supported: false,
+    reading: null,
   };
 }
 

@@ -14,6 +14,8 @@ import {
   type StructuredResult,
   ROOM_PHOTOS_MAX,
   RoomFindingDetails,
+  RoomReadingV3,
+  deriveRoomFindings,
 } from '@tatva/contracts';
 import {
   OUTPUT_COPIES,
@@ -715,7 +717,8 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
           .slice(0, 8000),
       images: [],
       schema: schema,
-      max_output_tokens: 1200,
+      // ARD 05: a v3 room reading answers far more fields than p1 or p2.
+      max_output_tokens: cap === 'room_analysis' && wantsV3(schema) ? 4000 : 1200,
       ...(test ? { test } : {}),
     };
     const call = (req: StructuredRequest) =>
@@ -763,16 +766,28 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
         tokensOut,
         cost,
       });
+    const validateAt = Date.now();
     let verdict = validateOutput(copied(result.output), schema);
-    if (hookBlocks(copied(result.output), verdict)) return await blocked();
+    if (hookBlocks(copied(result.output), verdict)) {
+      await event('validate', validateAt, 'POLICY_BLOCKED');
+      return await blocked();
+    }
+    await event('validate', validateAt, verdict.ok ? 'ok' : verdict.error_code);
     if (!verdict.ok) {
       const stricter = { ...base, system: `${base.system}${STRICTER}` };
       ({ result, provider } = await call(stricter));
       cost += provider.estimate(op, withImages(stricter)).paise;
       tokensIn += result.usage.tokens_in;
       tokensOut += result.usage.tokens_out;
+      const revalidateAt = Date.now();
       verdict = validateOutput(copied(result.output), schema);
-      if (hookBlocks(copied(result.output), verdict)) return await blocked();
+      if (hookBlocks(copied(result.output), verdict)) {
+        await event('validate', revalidateAt, 'POLICY_BLOCKED', { detail: { stricter: true } });
+        return await blocked();
+      }
+      await event('validate', revalidateAt, verdict.ok ? 'ok' : verdict.error_code, {
+        detail: { stricter: true },
+      });
     }
     if (!verdict.ok) {
       return await finish({
@@ -787,12 +802,14 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
       });
     }
     // EC-008 (D-EC-0803): a room reading's `details` go to room_findings; the output keeps the
-    // RoomAnalysis shape installed app builds read.
-    const { output, findings } =
+    // RoomAnalysis shape installed app builds read. ARD 05: a v3 reading also stores `analysis`
+    // (the whole v3) and `analysis_version` 3, and its `details` are derived from v3.
+    const { output, findings, analysis, version } =
       cap === 'room_analysis'
-        ? splitRoomFindings(verdict.output)
-        : { output: verdict.output, findings: null };
+        ? splitRoomReading(verdict.output)
+        : { output: verdict.output, findings: null, analysis: null, version: 2 as const };
     if (findings) {
+      const storeAt = Date.now();
       const provenance = {
         source: 'photos',
         photo_count: Math.min(Math.max(resolved.length, 1), ROOM_PHOTOS_MAX),
@@ -800,10 +817,13 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
         measurements: 'none',
       };
       await sql`
-        INSERT INTO room_findings (run_id, details, provenance)
-        VALUES (${runId}, ${JSON.stringify(findings)}::jsonb, ${JSON.stringify(provenance)}::jsonb)
+        INSERT INTO room_findings (run_id, details, provenance, analysis, analysis_version)
+        VALUES (${runId}, ${JSON.stringify(findings)}::jsonb, ${JSON.stringify(provenance)}::jsonb,
+                ${analysis ? JSON.stringify(analysis) : null}::jsonb, ${version})
         ON CONFLICT (run_id) DO UPDATE SET details = EXCLUDED.details,
-               provenance = EXCLUDED.provenance, updated_at = now()`;
+               provenance = EXCLUDED.provenance, analysis = EXCLUDED.analysis,
+               analysis_version = EXCLUDED.analysis_version, updated_at = now()`;
+      await event('store', storeAt, 'ok', { detail: { table: 'room_findings', version } });
     }
     return await finish({
       status: 'done',
@@ -821,18 +841,54 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
   }
 }
 
+/** Whether a stored prompt schema asks for a v3 reading (`v3` in its properties). */
+export function wantsV3(schema: unknown): boolean {
+  const props = (schema as { properties?: Record<string, unknown> } | null)?.properties;
+  return !!props && 'v3' in props;
+}
+
 /**
- * EC-008: takes `details` off a room reading. Findings that do not match `RoomFindingDetails` are
- * dropped (the reading itself still stands); an output without `details` (p1) has no findings.
+ * EC-008 and ARD 05: takes `details` and `v3` off a room reading so `ai_runs.output` keeps the
+ * `RoomAnalysis` shape installed builds read. A v3 reading derives its v2 findings from v3 (so old
+ * builds keep working) and returns the whole v3 as `analysis` (version 3). Findings that do not match
+ * are dropped (the reading itself still stands); an output without `details` (p1) has no findings.
  */
+export function splitRoomReading(value: unknown): {
+  output: unknown;
+  findings: RoomFindingDetails | null;
+  analysis: RoomReadingV3 | null;
+  version: 2 | 3;
+} {
+  if (!value || typeof value !== 'object') {
+    return { output: value, findings: null, analysis: null, version: 2 };
+  }
+  const { details, v3, ...rest } = value as Record<string, unknown>;
+  if (v3 !== undefined) {
+    const parsed = RoomReadingV3.safeParse(v3);
+    if (parsed.success) {
+      return {
+        output: rest,
+        findings: deriveRoomFindings(parsed.data),
+        analysis: parsed.data,
+        version: 3,
+      };
+    }
+  }
+  if (details === undefined) return { output: rest, findings: null, analysis: null, version: 2 };
+  const parsed = RoomFindingDetails.safeParse(details);
+  return {
+    output: rest,
+    findings: parsed.success ? parsed.data : null,
+    analysis: null,
+    version: 2,
+  };
+}
+
+/** EC-008 name kept for callers and tests: the v2 split (no `analysis`). */
 export function splitRoomFindings(value: unknown): {
   output: unknown;
   findings: RoomFindingDetails | null;
 } {
-  if (!value || typeof value !== 'object' || !('details' in value)) {
-    return { output: value, findings: null };
-  }
-  const { details, ...rest } = value as Record<string, unknown>;
-  const parsed = RoomFindingDetails.safeParse(details);
-  return { output: rest, findings: parsed.success ? parsed.data : null };
+  const { output, findings } = splitRoomReading(value);
+  return { output, findings };
 }

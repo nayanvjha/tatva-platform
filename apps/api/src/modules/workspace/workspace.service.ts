@@ -9,7 +9,15 @@ import {
   GENERATION_SPEC_VERSION,
   GenerateConceptsRequest,
   GenerationSpec,
+  PatchWorkspaceReading,
+  RoomFindingDetails,
+  RoomProvenance,
+  RoomReadingV3,
+  RoomReadingV3Edits,
   RoomRedesignRequest,
+  StartWorkspaceReading,
+  mergeReadingEdits,
+  summariseRoomReading,
   RoomType,
   TurnIntent,
   UpdateWorkspaceSettings,
@@ -28,6 +36,7 @@ import {
   type WorkspaceProject,
   type WorkspaceProjectList,
   type WorkspaceProjectSummary,
+  type WorkspaceReading,
   type WorkspaceReference,
   type WorkspaceRoomType,
   type WorkspaceRoomTypeList,
@@ -47,10 +56,11 @@ import { ZodPipe } from '../../common/validation/zod.pipe';
 import { DB } from '../../infra/infra.module';
 import { AiGatewayService } from '../ai/gateway.service';
 import { RedesignVersionsService } from '../ai/redesign-versions.service';
+import { RoomAnalysisService } from '../ai/capabilities/room-analysis';
 import { RoomRedesignService } from '../ai/redesign.service';
 import { AI_REGISTRY } from '../ai/registry.token';
 import { RoomPhotosService } from '../ai/rooms.service';
-import { iso, isoOrNull } from '../ai/sql-values';
+import { iso, isoOrNull, pgArray } from '../ai/sql-values';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
@@ -145,6 +155,7 @@ export class WorkspaceService {
     private readonly redesigns: RoomRedesignService,
     private readonly versions: RedesignVersionsService,
     private readonly rooms: RoomPhotosService,
+    private readonly roomAnalysis: RoomAnalysisService,
     private readonly taxonomy: TaxonomyService,
     private readonly idempotency: IdempotencyService,
     @Inject(AI_REGISTRY) private readonly registry: AiRegistry,
@@ -487,8 +498,12 @@ export class WorkspaceService {
     projectId: string,
     settings: WorkspaceSettings,
   ): Promise<void> {
+    // ARD 05: the server-owned reading link survives the whole-draft replace.
     await tx`
-      UPDATE design_projects SET workspace_settings = ${JSON.stringify(settings)}::jsonb, updated_at = now()
+      UPDATE design_projects
+         SET workspace_settings = ${JSON.stringify(settings)}::jsonb
+               || jsonb_strip_nulls(jsonb_build_object('reading_run_id', workspace_settings->'reading_run_id')),
+             updated_at = now()
        WHERE id = ${projectId}`;
     if (settings.room_type && settings.room_type !== 'auto') {
       await tx`
@@ -498,7 +513,10 @@ export class WorkspaceService {
   }
 
   private draft(row: ProjectRow): WorkspaceSettings {
-    const parsed = WorkspaceSettings.safeParse(json(row.workspace_settings) ?? {});
+    // ARD 05: `reading_run_id` is the server-owned reading link, never part of the draft.
+    const { reading_run_id: _link, ...stored } =
+      json<Record<string, unknown>>(row.workspace_settings) ?? {};
+    const parsed = WorkspaceSettings.safeParse(stored);
     return parsed.success ? parsed.data : {};
   }
 
@@ -593,15 +611,17 @@ export class WorkspaceService {
   }
 
   private async payload(actor: UserActor, row: ProjectRow): Promise<WorkspaceProject> {
-    const [timeline, runs, references, turns, uses, limits, seedSupported] = await Promise.all([
-      this.versions.listFor(actor.userId, row.id),
-      this.runs(row.id),
-      projectReferences(this.db.sql, row.id),
-      projectTurns(this.db.sql, row.id),
-      this.uses(actor),
-      this.limits(),
-      this.seedSupported(),
-    ]);
+    const [timeline, runs, references, turns, uses, limits, seedSupported, reading] =
+      await Promise.all([
+        this.versions.listFor(actor.userId, row.id),
+        this.runs(row.id),
+        projectReferences(this.db.sql, row.id),
+        projectTurns(this.db.sql, row.id),
+        this.uses(actor),
+        this.limits(),
+        this.seedSupported(),
+        this.readingOf(actor, row),
+      ]);
     return {
       ...this.summary(row),
       settings: this.draft(row),
@@ -635,8 +655,223 @@ export class WorkspaceService {
       uses,
       limits,
       seed_supported: seedSupported,
+      reading,
     };
   }
+
+  // ---- room reading (ARD 05) -------------------------------------------------------------------
+
+  /** The project's reading link: `workspace_settings.reading_run_id`, else the saved room's reading. */
+  private async readingRunId(row: ProjectRow): Promise<string | null> {
+    const link = (json<Record<string, unknown>>(row.workspace_settings) ?? {}).reading_run_id;
+    if (typeof link === 'string' && /^[0-9a-f-]{36}$/i.test(link)) return link;
+    if (!row.source_photo_set_id) return null;
+    const [set] = await this.db.sql<{ reading_run_id: string | null }[]>`
+      SELECT reading_run_id FROM room_photo_sets
+       WHERE id = ${row.source_photo_set_id} AND deleted_at IS NULL`;
+    return set?.reading_run_id ?? null;
+  }
+
+  private async activeReadingPrompt(): Promise<string | null> {
+    const [p] = await this.db.sql<{ version: string }[]>`
+      SELECT version FROM ai_prompts WHERE capability = 'room_analysis' AND active LIMIT 1`;
+    return p?.version ?? null;
+  }
+
+  private async readingRow(actor: UserActor, runId: string): Promise<ReadingRow | undefined> {
+    const [r] = await this.db.sql<ReadingRow[]>`
+      SELECT r.id, r.status::text AS status, r.prompt_version, r.error_code, r.output, r.progress, r.nonce,
+             f.details, f.user_edits, f.provenance, f.analysis, f.analysis_version
+        FROM ai_runs r LEFT JOIN room_findings f ON f.run_id = r.id
+       WHERE r.id = ${runId} AND r.user_id = ${actor.userId} AND r.deleted_at IS NULL
+         AND r.capability = 'room_analysis' AND NOT (r.params @> '{"stage":"intake"}'::jsonb)`;
+    return r;
+  }
+
+  /**
+   * The retry rule (prompt 05 E.18): read again when the last reading failed, the photo was unclear,
+   * it was blocked, or it came from an older prompt than the active one. Never while one is active.
+   */
+  private static canRetry(r: ReadingRow, activePrompt: string | null): boolean {
+    if (ACTIVE_READING.has(r.status)) return false;
+    if (['failed', 'unclear_photo', 'blocked_policy', 'cancelled'].includes(r.status)) return true;
+    return activePrompt !== null && r.prompt_version !== activePrompt;
+  }
+
+  private toReading(r: ReadingRow, activePrompt: string | null): WorkspaceReading {
+    const output = json<Record<string, unknown>>(r.output) ?? {};
+    const progress = json<Record<string, unknown>>(r.progress) ?? {};
+    const analysis = RoomReadingV3.safeParse(json(r.analysis));
+    const v3 = analysis.success ? analysis.data : null;
+    const details = RoomFindingDetails.safeParse(json(r.details));
+    const edits = RoomReadingV3Edits.safeParse(
+      (json<Record<string, unknown>>(r.user_edits) ?? {}).v3 ?? {},
+    );
+    const provenance = RoomProvenance.safeParse(json(r.provenance));
+    const status = AiRunStatus.parse(r.status);
+    const code = AiRunErrorCode.safeParse(r.error_code);
+    const refusal = ['person', 'document', 'not_a_room'].includes(output.refusal as string)
+      ? (output.refusal as WorkspaceReading['refusal'])
+      : null;
+    const savedEdits = edits.success ? edits.data : {};
+    return {
+      run_id: r.id,
+      status,
+      version:
+        r.analysis_version === 3 || (r.analysis_version === null && r.prompt_version === 'p3')
+          ? 3
+          : 2,
+      prompt_version: r.prompt_version.slice(0, 40),
+      v3,
+      findings: details.success ? details.data : null,
+      edits: savedEdits,
+      summary: status === 'done' && v3 && !refusal ? summariseRoomReading(v3, savedEdits) : [],
+      provenance: provenance.success ? provenance.data : null,
+      refusal,
+      error_code: code.success ? code.data : null,
+      use_returned: progress.use_returned === true,
+      can_retry: WorkspaceService.canRetry(r, activePrompt),
+    };
+  }
+
+  private async readingOf(actor: UserActor, row: ProjectRow): Promise<WorkspaceReading | null> {
+    const runId = await this.readingRunId(row);
+    if (!runId) return null;
+    const [r, active] = await Promise.all([
+      this.readingRow(actor, runId),
+      this.activeReadingPrompt(),
+    ]);
+    return r ? this.toReading(r, active) : null;
+  }
+
+  /**
+   * `POST /workspace/projects/:id/reading`. Order: flag (404), owner (404), body (400). With a
+   * reading already linked: the same nonce answers it again (replayed); otherwise an active one is
+   * 409 `AI_RUN_IN_PROGRESS` and a current one that the retry rule does not allow is 409
+   * `INVALID_STATE`. A new reading goes through `RoomAnalysisService.createFor` (gateway refusals,
+   * quota, the per-capability active-run rule) from the saved room, else the project's photo.
+   */
+  async startReading(
+    actor: UserActor,
+    projectId: string,
+    rawBody: unknown,
+  ): Promise<{ reading: WorkspaceReading; replayed: boolean }> {
+    await this.assertWorkspaceOn();
+    const row = await this.own(actor, projectId);
+    const body = parseBody(StartWorkspaceReading, rawBody);
+    const nonce = body.nonce ?? null;
+    const activePrompt = await this.activeReadingPrompt();
+    const linked = await this.readingRunId(row);
+    const last = linked ? await this.readingRow(actor, linked) : undefined;
+    if (last) {
+      const sameNonce = (last.nonce ?? null) === nonce;
+      if (ACTIVE_READING.has(last.status)) {
+        if (sameNonce) return { reading: this.toReading(last, activePrompt), replayed: true };
+        throw new ApiError('AI_RUN_IN_PROGRESS', {
+          reason: 'same_capability',
+          capability: 'room_analysis',
+        });
+      }
+      if (!WorkspaceService.canRetry(last, activePrompt)) {
+        if (sameNonce) return { reading: this.toReading(last, activePrompt), replayed: true };
+        throw new ApiError('INVALID_STATE', { reason: 'reading_current' });
+      }
+    }
+    const acceptWarnings = body.accept_warnings === true;
+    const opts = body.nonce ? { nonce: body.nonce } : {};
+    let started: { run: { id: string }; replayed: boolean };
+    if (row.source_photo_set_id) {
+      started = await this.rooms.startReading(actor, row.source_photo_set_id, acceptWarnings, opts);
+    } else if (row.source_file_id) {
+      started = await this.roomAnalysis.createFor(
+        actor,
+        [row.source_file_id],
+        acceptWarnings,
+        opts,
+      );
+    } else {
+      throw new ApiError('VALIDATION_FAILED', {
+        issues: [{ path: '$.source_photo_set_id', rule: 'no_photo' }],
+      });
+    }
+    await this.db.sql`
+      UPDATE design_projects
+         SET workspace_settings = workspace_settings || jsonb_build_object('reading_run_id', ${started.run.id}::text),
+             updated_at = now()
+       WHERE id = ${projectId}`;
+    const r = await this.readingRow(actor, started.run.id);
+    if (!r) throw new ApiError('AI_RUN_NOT_FOUND');
+    this.logger.log(
+      { project_id: projectId, run_id: r.id, replayed: started.replayed },
+      'workspace reading',
+    );
+    return { reading: this.toReading(r, activePrompt), replayed: started.replayed };
+  }
+
+  /**
+   * `PATCH /workspace/projects/:id/reading`: merges the person's corrections into
+   * `room_findings.user_edits.v3`; the model's `analysis` is never written. Added furniture must be
+   * active vocabulary. 409 `INVALID_STATE` until a v3 reading is done.
+   */
+  async editReading(
+    actor: UserActor,
+    projectId: string,
+    rawBody: unknown,
+  ): Promise<WorkspaceReading> {
+    await this.assertWorkspaceOn();
+    const row = await this.own(actor, projectId);
+    const body = parseBody(PatchWorkspaceReading, rawBody);
+    const runId = await this.readingRunId(row);
+    const r = runId ? await this.readingRow(actor, runId) : undefined;
+    if (!r) throw new ApiError('NOT_FOUND');
+    const analysis = RoomReadingV3.safeParse(json(r.analysis));
+    if (r.status !== 'done' || !analysis.success) throw new ApiError('INVALID_STATE');
+    const add = body.furniture?.add ?? [];
+    if (add.length > 0) {
+      const known = await this.db.sql<{ slug: string }[]>`
+        SELECT slug::text AS slug FROM tags
+         WHERE kind = 'furniture' AND status = 'active' AND slug = ANY (${pgArray(add)}::citext[])`;
+      const have = new Set(known.map((k) => k.slug));
+      const unknown = [...new Set(add)].filter((s) => !have.has(s));
+      if (unknown.length > 0) {
+        throw new ApiError('VALIDATION_FAILED', {
+          issues: unknown.map((s) => ({ path: '$.furniture.add', rule: 'unknown_tag', value: s })),
+        });
+      }
+    }
+    const earlier = RoomReadingV3Edits.safeParse(
+      (json<Record<string, unknown>>(r.user_edits) ?? {}).v3 ?? {},
+    );
+    const next = mergeReadingEdits(
+      earlier.success ? earlier.data : {},
+      body,
+      new Date().toISOString(),
+    );
+    await this.db.sql`
+      UPDATE room_findings
+         SET user_edits = coalesce(user_edits, '{}'::jsonb) || jsonb_build_object('v3', ${JSON.stringify(next)}::jsonb),
+             updated_at = now()
+       WHERE run_id = ${r.id}`;
+    const fresh = await this.readingRow(actor, r.id);
+    return this.toReading(fresh!, await this.activeReadingPrompt());
+  }
+}
+
+const ACTIVE_READING = new Set(['queued', 'running', 'partial']);
+
+interface ReadingRow {
+  id: string;
+  status: string;
+  prompt_version: string;
+  error_code: string | null;
+  output: unknown;
+  progress: unknown;
+  nonce: string | null;
+  details: unknown;
+  user_edits: unknown;
+  provenance: unknown;
+  analysis: unknown;
+  analysis_version: number | null;
 }
 
 /** Canonical JSON input for the settings hash (keys sorted at every level). */

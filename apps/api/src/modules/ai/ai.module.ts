@@ -75,6 +75,8 @@ import { RoomPhotosService } from './rooms.service';
     RoomRedesignService,
     RedesignVersionsService,
     RoomPhotosService,
+    // ARD 05: the workspace reading starts a reading from a lone photo through this service.
+    RoomAnalysisService,
   ],
 })
 export class AiModule {}

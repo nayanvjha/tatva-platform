@@ -201,6 +201,7 @@ export class RoomPhotosService {
     actor: UserActor,
     id: string,
     acceptWarnings: boolean,
+    opts: { nonce?: string } = {},
   ): Promise<{ run: AiRun; replayed: boolean }> {
     await this.features.assertOn('room_upload');
     const set = await this.read(actor.userId, id);
@@ -211,6 +212,7 @@ export class RoomPhotosService {
       actor,
       ordered.map((p) => p.file_id),
       acceptWarnings,
+      opts,
     );
     await this.db.sql`
       UPDATE room_photo_sets SET reading_run_id = ${result.run.id}, updated_at = now() WHERE id = ${id}`;
@@ -237,7 +239,10 @@ export class RoomPhotosService {
          AND r.capability = 'room_analysis' AND NOT (r.params @> '{"stage":"intake"}'::jsonb)`;
     if (!run) throw new ApiError('AI_RUN_NOT_FOUND');
     const details = RoomFindingDetails.safeParse(run.details);
-    const edits = RoomFindingEdits.safeParse(run.user_edits ?? {});
+    // ARD 05: the v3 corrections (`user_edits.v3`) belong to the workspace reading; this route keeps
+    // the shape installed app builds parse strictly, so they are left out here.
+    const { v3: _v3, ...v2Edits } = (run.user_edits ?? {}) as Record<string, unknown>;
+    const edits = RoomFindingEdits.safeParse(v2Edits);
     const provenance = RoomProvenance.safeParse(run.provenance);
     return {
       run_id: run.id,
@@ -272,8 +277,11 @@ export class RoomPhotosService {
       }
     }
     const edits = { ...current.edits, ...body, edited_at: new Date().toISOString() };
+    // ARD 05: merged into the stored edits, so a workspace correction (`user_edits.v3`) is kept.
     await this.db.sql`
-      UPDATE room_findings SET user_edits = ${JSON.stringify(edits)}::jsonb, updated_at = now()
+      UPDATE room_findings
+         SET user_edits = coalesce(user_edits, '{}'::jsonb) || ${JSON.stringify(edits)}::jsonb,
+             updated_at = now()
        WHERE run_id = ${runId}`;
     return this.findings(actor, runId);
   }

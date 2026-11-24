@@ -13,6 +13,8 @@ import {
   type SegmentResult,
   type StructuredRequest,
   type StructuredResult,
+  deriveRoomFindings,
+  type RoomReadingV3,
 } from '@tatva/contracts';
 import { FAKE_ASSISTANT_DEFAULT, fakeAssistantStep } from './fake-assistant';
 import {
@@ -159,18 +161,230 @@ export const FAKE_ROOM_DETAILS = {
   lighting: [{ slug: 'natural-light', confidence: 'high' }],
 };
 
+const conf = (level: 'high' | 'medium' | 'low', score: number) => ({ level, score });
+
+/**
+ * ARD 05 `RoomReadingV3` for the `ok.png` intake fixture (and any other clean photo): a living room
+ * seen at eye level from a corner, two windows on the left, one door on the right, a sofa, coffee
+ * table and TV unit with boxes, daylight from the left. Words, normalised boxes and confidence bands
+ * only; nothing is a measurement and the reserved slots stay null. Local and test only (D-ARD-09).
+ */
+export const FAKE_ROOM_V3: RoomReadingV3 = {
+  room_type_guess: 'living',
+  space_impression: 'medium',
+  walls: [
+    {
+      side: 'left',
+      visible: 'full',
+      finish: 'paint',
+      colour: '#e8e1d5',
+      confidence: conf('high', 0.9),
+    },
+    {
+      side: 'back',
+      visible: 'full',
+      finish: 'paint',
+      colour: '#e8e1d5',
+      confidence: conf('high', 0.85),
+    },
+    {
+      side: 'right',
+      visible: 'partial',
+      finish: null,
+      colour: null,
+      confidence: conf('medium', 0.55),
+    },
+  ],
+  windows: [
+    {
+      kind: 'window',
+      wall: 'left',
+      horizontal: 'left',
+      box: [0.02, 0.18, 0.2, 0.62],
+      covering: 'curtain',
+      confidence: conf('high', 0.88),
+    },
+    {
+      kind: 'window',
+      wall: 'left',
+      horizontal: 'centre',
+      box: [0.24, 0.2, 0.38, 0.58],
+      covering: null,
+      confidence: conf('high', 0.8),
+    },
+  ],
+  doors: [
+    {
+      kind: 'door',
+      wall: 'right',
+      horizontal: 'right',
+      box: [0.82, 0.12, 0.98, 0.9],
+      covering: null,
+      confidence: conf('medium', 0.6),
+    },
+  ],
+  ceiling: {
+    type: 'flat',
+    finish: 'paint',
+    fixtures: ['ceiling-light'],
+    confidence: conf('medium', 0.5),
+  },
+  floor: {
+    material: 'vitrified-tile',
+    finish: 'polished',
+    pattern: null,
+    confidence: conf('high', 0.78),
+  },
+  features: [
+    {
+      slug: 'ceiling_fan',
+      wall: 'unclear',
+      box: [0.42, 0.0, 0.6, 0.08],
+      confidence: conf('medium', 0.45),
+    },
+  ],
+  furniture: [
+    {
+      category: 'sofa',
+      material: 'fabric',
+      condition: 'good',
+      box: [0.3, 0.5, 0.72, 0.85],
+      confidence: conf('high', 0.92),
+    },
+    {
+      category: 'coffee-table',
+      material: 'teak',
+      condition: 'good',
+      box: [0.42, 0.7, 0.62, 0.86],
+      confidence: conf('high', 0.84),
+    },
+    {
+      category: 'tv-unit',
+      material: 'laminate',
+      condition: 'unclear',
+      box: [0.62, 0.45, 0.8, 0.7],
+      confidence: conf('medium', 0.62),
+    },
+  ],
+  materials: [
+    { surface: 'floor', material: 'vitrified-tile', confidence: conf('high', 0.78) },
+    { surface: 'wall', material: 'paint', confidence: conf('high', 0.8) },
+    { surface: 'furniture', material: 'teak', confidence: conf('low', 0.3) },
+  ],
+  lighting: {
+    sources: [
+      { kind: 'window', box: [0.02, 0.18, 0.2, 0.62] },
+      { kind: 'window', box: [0.24, 0.2, 0.38, 0.58] },
+      { kind: 'ceiling_light', box: null },
+    ],
+    natural_light_direction: 'from_left',
+    time_of_day_guess: 'day',
+    confidence: conf('high', 0.8),
+  },
+  camera: {
+    height: 'eye_level',
+    lens: 'wide',
+    position: 'corner',
+    horizon_y: 0.46,
+    confidence: conf('medium', 0.6),
+  },
+  occlusions: [{ what: 'sofa', hides: 'floor', box: [0.3, 0.5, 0.72, 0.85] }],
+  relationships: [
+    { subject: 'coffee-table', relation: 'in_front_of', object: 'sofa' },
+    { subject: 'tv-unit', relation: 'facing', object: 'sofa' },
+  ],
+  field_confidence: {
+    room_type: conf('high', 0.9),
+    walls: conf('high', 0.8),
+    openings: conf('high', 0.75),
+    ceiling: conf('medium', 0.5),
+    floor: conf('high', 0.78),
+    furniture: conf('high', 0.85),
+    lighting: conf('high', 0.8),
+    camera: conf('medium', 0.6),
+  },
+  uncertainty_notes: ['The right wall is only partly in view.'],
+  extensions: { segmentation: null, depth: null },
+};
+
+/** The v3 reading for a refused photo: empty lists, every area `low`. */
+export const FAKE_ROOM_V3_EMPTY: RoomReadingV3 = {
+  room_type_guess: null,
+  space_impression: 'unclear',
+  walls: [],
+  windows: [],
+  doors: [],
+  ceiling: { type: 'unclear', finish: null, fixtures: [], confidence: conf('low', 0.1) },
+  floor: { material: null, finish: 'unclear', pattern: null, confidence: conf('low', 0.1) },
+  features: [],
+  furniture: [],
+  materials: [],
+  lighting: {
+    sources: [],
+    natural_light_direction: 'none_visible',
+    time_of_day_guess: 'unclear',
+    confidence: conf('low', 0.1),
+  },
+  camera: {
+    height: 'eye_level',
+    lens: 'normal',
+    position: 'unclear',
+    horizon_y: null,
+    confidence: conf('low', 0.1),
+  },
+  occlusions: [],
+  relationships: [],
+  field_confidence: {
+    room_type: conf('low', 0.1),
+    walls: conf('low', 0.1),
+    openings: conf('low', 0.1),
+    ceiling: conf('low', 0.1),
+    floor: conf('low', 0.1),
+    furniture: conf('low', 0.1),
+    lighting: conf('low', 0.1),
+    camera: conf('low', 0.1),
+  },
+  uncertainty_notes: [],
+  extensions: { segmentation: null, depth: null },
+};
+
+/** A photo with a soft warning (too dark, blurred, too close): the same reading, every `high` now `medium`. */
+function softened(v3: RoomReadingV3): RoomReadingV3 {
+  const walk = (v: unknown): unknown => {
+    if (Array.isArray(v)) return v.map(walk);
+    if (v && typeof v === 'object') {
+      const o = v as Record<string, unknown>;
+      if (o.level === 'high' && typeof o.score === 'number')
+        return { level: 'medium', score: 0.55 };
+      return Object.fromEntries(Object.entries(o).map(([k, x]) => [k, walk(x)]));
+    }
+    return v;
+  };
+  return walk(v3) as RoomReadingV3;
+}
+
 /** Room analysis for an intake fixture photo: its refusal or warning, otherwise the fixed output. */
 function roomAnalysis(req: StructuredRequest): Record<string, unknown> {
   const fixture = req.images[0] ? intakeFixture(req.images[0].sha256) : undefined;
   // EC-008: the p2 schema (or no active prompt, as in tests) takes `details`; a p1 schema does not.
+  // ARD 05: a p3 schema (with `v3` in its properties) also takes `v3`, and `details` derive from it.
   const props = (req.schema as { properties?: Record<string, unknown> }).properties;
   const wantsDetails = !props || 'details' in props;
-  const details = fixture?.refusal
-    ? { walls_visible: 'unclear', openings: [], materials: [], furniture: [], lighting: [] }
-    : FAKE_ROOM_DETAILS;
+  const wantsV3 = !!props && 'v3' in props;
+  const v3 = fixture?.refusal
+    ? FAKE_ROOM_V3_EMPTY
+    : fixture && fixture.warnings.length > 0
+      ? softened(FAKE_ROOM_V3)
+      : FAKE_ROOM_V3;
+  const details = wantsV3
+    ? deriveRoomFindings(v3)
+    : fixture?.refusal
+      ? { walls_visible: 'unclear', openings: [], materials: [], furniture: [], lighting: [] }
+      : FAKE_ROOM_DETAILS;
   const base = {
     ...FAKE_OUTPUTS.room_analysis!,
     ...(wantsDetails ? { details } : {}),
+    ...(wantsV3 ? { v3 } : {}),
   };
   if (!fixture) return base;
   return {

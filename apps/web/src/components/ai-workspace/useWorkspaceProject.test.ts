@@ -50,6 +50,7 @@ const project = (runs: WorkspaceRun[]): WorkspaceProject => ({
   uses: {},
   limits: { max_concepts: 4, prompt_max_chars: 1000, max_references: 3 },
   seed_supported: false,
+  reading: null,
 });
 
 const json = (status: number, body: unknown) =>

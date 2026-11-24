@@ -1,0 +1,54 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`summariseRoomReading > edited by the person 1`] = `
+[
+  "A study seen looking down from a corner.",
+  "Two windows on the left bring in daylight.",
+  "The floor looks like polished Kota stone.",
+  "Partly visible: the ceiling and the camera view.",
+]
+`;
+
+exports[`summariseRoomReading > hard to read 1`] = `
+[
+  "A room seen at eye level from a corner.",
+  "Two windows on the left bring in daylight.",
+  "Hard to see: the room type, the walls, the windows and doors, the ceiling, the floor, the furniture, the light and the camera view.",
+]
+`;
+
+exports[`summariseRoomReading > no windows, one door 1`] = `
+[
+  "A living room seen at eye level from a corner.",
+  "One door on the right.",
+  "The floor looks like polished vitrified tile.",
+  "Partly visible: the ceiling and the camera view.",
+]
+`;
+
+exports[`summariseRoomReading > one window, no daylight 1`] = `
+[
+  "A living room seen at eye level from a corner.",
+  "One window on the left.",
+  "The floor looks like polished vitrified tile.",
+  "Partly visible: the ceiling and the camera view.",
+]
+`;
+
+exports[`summariseRoomReading > reference reading 1`] = `
+[
+  "A living room seen at eye level from a corner.",
+  "Two windows on the left bring in daylight.",
+  "The floor looks like polished vitrified tile.",
+  "Partly visible: the ceiling and the camera view.",
+]
+`;
+
+exports[`summariseRoomReading > windows on two walls 1`] = `
+[
+  "A living room seen at eye level from a corner.",
+  "Two windows on more than one wall bring in daylight.",
+  "The floor looks like polished vitrified tile.",
+  "Partly visible: the ceiling and the camera view.",
+]
+`;

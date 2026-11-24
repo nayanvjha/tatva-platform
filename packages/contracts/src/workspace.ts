@@ -1,6 +1,14 @@
 import { z } from './zod';
 import { AiRunErrorCode, AiRunStatus, type AiStage } from './ai';
 import { RedesignVersion } from './redesign-versions';
+import {
+  type FindingConfidence,
+  RoomFindingDetails,
+  RoomProvenance,
+  RoomReadingV3,
+  RoomReadingV3Edits,
+  readingPartlyRead,
+} from './room-photos';
 import { WorkspaceRoomType } from './room-types';
 
 /**
@@ -466,6 +474,68 @@ export const ApproximateSceneRequest = z
   .catchall(z.unknown());
 export type ApproximateSceneRequest = z.infer<typeof ApproximateSceneRequest>;
 
+// ---- room reading (ARD 05) -------------------------------------------------------------------------
+
+/**
+ * ARD 05: the project's room reading. The link is `design_projects.workspace_settings.reading_run_id`
+ * (server-owned, never in `settings`); the reading itself is the `room_analysis` run and its
+ * `room_findings` row. `v3` is the model's reading (never changed by edits); `edits` are the
+ * person's corrections; `summary` is `summariseRoomReading(v3, edits)` (words only, no numbers).
+ */
+export const WorkspaceReading = z
+  .object({
+    run_id: id,
+    status: AiRunStatus,
+    /** 3 for a `p3` reading, else 2 (a p1 or p2 reading has no `v3`). */
+    version: z.union([z.literal(2), z.literal(3)]),
+    prompt_version: z.string().max(40),
+    v3: RoomReadingV3.nullable(),
+    findings: RoomFindingDetails.nullable(),
+    edits: RoomReadingV3Edits,
+    summary: z.array(z.string().max(200)).max(4),
+    provenance: RoomProvenance.nullable(),
+    /** The photo refusal the reading found (person, document, not a room), else null. */
+    refusal: z.enum(['person', 'document', 'not_a_room']).nullable(),
+    error_code: AiRunErrorCode.nullable(),
+    /** D-ARD-12: the run ended with nothing made and its use was given back. */
+    use_returned: z.boolean(),
+    /** The retry rule (failed, unclear photo, blocked, or older than the active prompt) allows "Read again". */
+    can_retry: z.boolean(),
+  })
+  .strict();
+export type WorkspaceReading = z.infer<typeof WorkspaceReading>;
+
+/** `POST /workspace/projects/{id}/reading`: start, or read again with a new nonce. */
+export const StartWorkspaceReading = z
+  .object({
+    accept_warnings: z.boolean().optional(),
+    nonce: z
+      .string()
+      .regex(/^[A-Za-z0-9_-]{8,64}$/)
+      .optional(),
+  })
+  .strict();
+export type StartWorkspaceReading = z.infer<typeof StartWorkspaceReading>;
+
+/** What the reading area shows (prompt 05 section G); `not_set_up` and `offline` are client states. */
+export type WorkspaceReadingState =
+  'not_started' | 'reading' | 'done' | 'partly_read' | 'failed' | 'refused';
+
+export function workspaceReadingState(r: WorkspaceReading | null): WorkspaceReadingState {
+  if (!r) return 'not_started';
+  if (r.status === 'queued' || r.status === 'running' || r.status === 'partial') return 'reading';
+  if (r.refusal) return 'refused';
+  if (r.status === 'done') return r.v3 && readingPartlyRead(r.v3) ? 'partly_read' : 'done';
+  return 'failed';
+}
+
+/** The confidence word copy keys both clients use (`ws.reading.confidence.*`). */
+export const READING_CONFIDENCE_KEYS: Record<FindingConfidence, string> = {
+  high: 'ws.reading.confidence.high',
+  medium: 'ws.reading.confidence.medium',
+  low: 'ws.reading.confidence.low',
+};
+
 // ---- projects --------------------------------------------------------------------------------------
 
 export const WorkspaceProjectSummary = z
@@ -526,6 +596,8 @@ export const WorkspaceProject = WorkspaceProjectSummary.extend({
   limits: WorkspaceLimits,
   /** Whether the image service on the route applies a seed (the Seed row shows only when true). */
   seed_supported: z.boolean(),
+  /** ARD 05: the room reading linked to the project, or null before the first one starts. */
+  reading: WorkspaceReading.nullable(),
 }).strict();
 export type WorkspaceProject = z.infer<typeof WorkspaceProject>;
 
