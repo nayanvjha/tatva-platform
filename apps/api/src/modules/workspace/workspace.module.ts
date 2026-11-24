@@ -4,6 +4,7 @@ import { TaxonomyModule } from '../taxonomy/taxonomy.module';
 import { WorkspaceController } from './workspace.controller';
 import { PromptAssistService } from './prompt-assist';
 import { WorkspaceService } from './workspace.service';
+import { WorkspaceStylesService } from './workspace-styles.service';
 
 /**
  * ARD 03C: the AI Redesign workspace API (D-ARD-01, D-ARD-02). Reuses the redesign, versions and
@@ -12,6 +13,7 @@ import { WorkspaceService } from './workspace.service';
 @Module({
   imports: [AiModule, TaxonomyModule],
   controllers: [WorkspaceController],
-  providers: [WorkspaceService, PromptAssistService],
+  providers: [WorkspaceService, PromptAssistService, WorkspaceStylesService],
+  exports: [WorkspaceStylesService],
 })
 export class WorkspaceModule {}

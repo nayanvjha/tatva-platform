@@ -467,7 +467,7 @@ describe('projects', () => {
 });
 
 describe('generations', () => {
-  it('answers 202 with a compiler 2 run: controls in params, no spec until the worker makes it', async () => {
+  it('answers 202 with a compiler 3 run (ARD 07): controls in params, no spec until the worker makes it', async () => {
     const p = await newProject(ho);
     const specsBefore = await count('workspace_specs', ho.userId);
     const res = await generate(ho.token, p.id, {
@@ -506,11 +506,11 @@ describe('generations', () => {
     // ARD 06 (R-10): the J-30 brief step makes the spec; the API stores the controls only.
     expect(a!.spec_id).toBeNull();
     expect(a!.instruction_hash).toBeNull();
-    expect(a!.prompt_version).toBe('c2');
+    expect(a!.prompt_version).toBe('c3');
     expect(params).toMatchObject({
       concepts: 2,
       project_id: p.id,
-      compiler_version: 2,
+      compiler_version: 3,
       workspace: true,
     });
     expect(params.instruction).toBeUndefined();

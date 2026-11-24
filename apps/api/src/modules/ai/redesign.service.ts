@@ -220,7 +220,13 @@ export class RoomRedesignService {
    * ARD 03C: the keep step itself (no flag check), shared by `save` and the workspace's
    * `POST /workspace/projects/:id/versions/:versionId/keep`, which checks `ai_workspace` instead.
    */
-  async keep(actor: UserActor, runId: string, fileId: string): Promise<void> {
+  async keep(
+    actor: UserActor,
+    runId: string,
+    fileId: string,
+    /** ARD 07: work that must commit with the keep (the workspace preference memory). */
+    after?: (tx: TransactionSql) => Promise<void>,
+  ): Promise<void> {
     const row = await this.row(actor.userId, runId);
     const run = await this.runs.get(actor, runId);
     const output = run.outputs.find((o) => o.file_id === fileId);
@@ -246,6 +252,7 @@ export class RoomRedesignService {
         sourceVersionId: source?.id ?? null,
         makeCurrent: true,
       });
+      if (after) await after(tx);
     });
   }
 

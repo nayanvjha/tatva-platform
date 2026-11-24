@@ -18,6 +18,7 @@ import type { Queue } from 'bullmq';
 import { randomBytes } from 'node:crypto';
 import type { UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
+import { rememberWrongStyle } from '../workspace/preferences';
 import { decodeCursor, encodeCursor } from '../../common/pagination/cursor';
 import { ENV, type Env } from '../../config/env';
 import { AI_JOBS, DB } from '../../infra/infra.module';
@@ -222,14 +223,19 @@ export class AiRunsService {
     body: UpdateAiRunOutput,
   ): Promise<AiRunOutput> {
     await this.own(actor, id);
-    const rows = await this.db.sql<OutputRow[]>`
-      UPDATE ai_run_outputs SET
-        kept = ${body.kept ?? this.db.sql`kept`},
-        kept_at = ${body.kept === undefined ? this.db.sql`kept_at` : body.kept ? this.db.sql`coalesce(kept_at, now())` : null},
-        feedback = ${body.feedback === undefined ? this.db.sql`feedback` : this.db.sql`${body.feedback}::ai_feedback`},
-        feedback_text = ${body.feedback_text === undefined ? this.db.sql`feedback_text` : body.feedback_text}
-       WHERE id = ${outputId} AND run_id = ${id}
-       RETURNING id, run_id, variant_index, file_id, kept, feedback, feedback_text`;
+    // ARD 07: "Wrong style" on a workspace concept is remembered in the same transaction.
+    const rows = await this.db.sql.begin(async (tx) => {
+      const updated = await tx<OutputRow[]>`
+        UPDATE ai_run_outputs SET
+          kept = ${body.kept ?? tx`kept`},
+          kept_at = ${body.kept === undefined ? tx`kept_at` : body.kept ? tx`coalesce(kept_at, now())` : null},
+          feedback = ${body.feedback === undefined ? tx`feedback` : tx`${body.feedback}::ai_feedback`},
+          feedback_text = ${body.feedback_text === undefined ? tx`feedback_text` : body.feedback_text}
+         WHERE id = ${outputId} AND run_id = ${id}
+         RETURNING id, run_id, variant_index, file_id, kept, feedback, feedback_text`;
+      if (updated[0] && body.feedback === 'wrong_style') await rememberWrongStyle(tx, outputId);
+      return updated;
+    });
     if (!rows[0]) throw new ApiError('AI_RUN_NOT_FOUND');
     return toOutput(rows[0]);
   }
