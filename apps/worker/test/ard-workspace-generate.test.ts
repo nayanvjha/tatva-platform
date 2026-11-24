@@ -90,7 +90,7 @@ async function workspaceRun(over: Record<string, unknown> = {}, ctl: Record<stri
       workspace: true,
       project_id: projectId,
       nonce: 'a'.repeat(64),
-      concepts: (ctl.concepts) ?? 3,
+      concepts: ctl.concepts ?? 3,
       controls: controls(ctl),
       ...over,
     },
@@ -346,5 +346,83 @@ describe('malformed structured answers (carried from 05)', () => {
     const out = await runAiJob(deps(), id);
     expect(out).toMatchObject({ status: 'failed', error_code: 'EMPTY_OUTPUT' });
     expect((await events(id)).filter((e) => e.step === 'provider_text')).toHaveLength(2);
+  });
+});
+
+describe('compiler 3 workspace runs (ARD 07)', () => {
+  const v3Run = (ctl: Record<string, unknown> = {}) =>
+    workspaceRun({ compiler_version: 3 }, ctl).then(async (r) => {
+      await temp.sql`UPDATE ai_runs SET prompt_version = 'c3' WHERE id = ${r.id}`;
+      return r;
+    });
+  const specOf = async (id: string) => {
+    const [run] = await temp.sql<
+      { spec_id: string }[]
+    >`SELECT spec_id FROM ai_runs WHERE id = ${id}`;
+    const [row] = await temp.sql<
+      { spec: unknown; compiler_version: string; prompt_version: string }[]
+    >`
+      SELECT spec, compiler_version, prompt_version FROM workspace_specs WHERE id = ${run!.spec_id}`;
+    const spec = typeof row!.spec === 'string' ? JSON.parse(row!.spec) : row!.spec;
+    return { ...row!, spec: GenerationSpec.parse(spec) };
+  };
+
+  it('Auto: the p2 brief follows the candidate styles and stores only grounded why lines', async () => {
+    await setting(temp.sql, 'ai.capabilities', {
+      room_analysis: true,
+      design_brief: false,
+      room_redesign: true,
+      moodboard: false,
+      design_spec: true,
+    });
+    const { id } = await v3Run({ room_type: 'pooja', concepts: 3 });
+    expect((await runAiJob(deps(), id)).status).toBe('done');
+    const { spec, compiler_version, prompt_version } = await specOf(id);
+    expect(compiler_version).toBe('3');
+    expect(prompt_version).toBe('c3');
+    const ev = await events(id);
+    expect(ev.find((e) => e.step === 'brief')?.detail).toMatchObject({ source: 'brief' });
+    expect(spec.source).toBe('brief');
+    const slugs = spec.directions.map((d) => d.style_slug);
+    expect(slugs.every((s) => typeof s === 'string')).toBe(true);
+    for (const d of spec.directions) {
+      for (const w of d.why ?? []) expect(typeof w === 'object' && w.cites.length > 0).toBe(true);
+    }
+    const explain = (await events(id)).find((e) => e.step === 'explain')!;
+    // The fake p2 answer has one ungrounded line per concept (a missing palette entry).
+    expect(explain.outcome).toBe('removed:3');
+    const compile1 = (await events(id)).find((e) => e.step === 'compile:1')!;
+    expect((compile1.detail as { fragments: string }).fragments).toBe('c3');
+  });
+
+  it('a chosen style: every concept follows it; the code fallback uses its spec', async () => {
+    await setting(temp.sql, 'ai.capabilities', { room_redesign: true, design_spec: false });
+    const { id } = await v3Run({
+      style_id: '00000000-0000-4000-8000-000000000001',
+      style_slug: 'japandi',
+      concepts: 2,
+    });
+    expect((await runAiJob(deps(), id)).status).toBe('done');
+    const { spec } = await specOf(id);
+    expect(spec.source).toBe('controls');
+    expect(spec.directions.map((d) => d.style_slug)).toEqual(['japandi', 'japandi']);
+    expect(spec.directions[0]!.label).toBe('Japandi');
+  });
+
+  it('a kept style ranks first in a later Auto run (preferences in the spec)', async () => {
+    await setting(temp.sql, 'ai.capabilities', { room_redesign: true, design_spec: false });
+    const preferences = {
+      liked_styles: ['art-deco'],
+      disliked_styles: ['contemporary-indian'],
+      liked_materials: ['brass'],
+      avoid_materials: [],
+      colour_mood: null,
+    };
+    const { id } = await v3Run({ concepts: 3, preferences });
+    expect((await runAiJob(deps(), id)).status).toBe('done');
+    const { spec } = await specOf(id);
+    expect(spec.directions[0]!.style_slug).toBe('art-deco');
+    expect(spec.directions.map((d) => d.style_slug)).not.toContain('contemporary-indian');
+    expect(spec.preferences?.liked_styles).toEqual(['art-deco']);
   });
 });
