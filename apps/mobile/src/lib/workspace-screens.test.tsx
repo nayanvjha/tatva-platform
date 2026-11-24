@@ -1139,22 +1139,25 @@ describe('ARD 07 design intelligence on the phone', () => {
     await press(screen.getByRole('button', { name: 'Remove light oak' }));
     const first = patches()[0]!;
     expect(first.room_type).toBe('living');
-    expect(first.preferences).toEqual({
+    const sent = first.preferences as typeof PREFS;
+    expect({ ...sent, updated_at: 'x' }).toEqual({
       ...PREFS,
       liked_materials: ['cane'],
-      updated_at: expect.stringMatching(/^\d{4}-\d\d-\d\dT/),
+      updated_at: 'x',
     });
+    expect(sent.updated_at).toMatch(/^\d{4}-\d\d-\d\dT/);
     expect(screen.queryByRole('button', { name: 'Remove light oak' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Remove cane' })).toBeTruthy();
 
     await press(screen.getByRole('button', { name: 'Clear' }));
-    expect(patches()[1]!.preferences).toEqual({
+    const cleared = patches()[1]!.preferences as typeof PREFS;
+    expect({ ...cleared, updated_at: 'x' }).toEqual({
       liked_styles: [],
       disliked_styles: [],
       liked_materials: [],
       avoid_materials: [],
       colour_mood: null,
-      updated_at: expect.any(String),
+      updated_at: 'x',
     });
     expect(screen.getByText('Tatva learns from the concepts you keep')).toBeTruthy();
   });

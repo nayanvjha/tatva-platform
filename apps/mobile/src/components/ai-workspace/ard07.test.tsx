@@ -190,9 +190,8 @@ describe('style picker (E.14)', () => {
     wrap(<Panel />);
     const minimal = wsStyles().find((s) => s.slug === 'minimal')!;
     fireEvent.press(screen.getByRole('radio', { name: minimal.display_name }));
-    expect(generateRequest(latest, { cap: 4, seedSupported: false, regenerate: false })).toEqual(
-      expect.objectContaining({ settings: expect.objectContaining({ style_id: minimal.id }) }),
-    );
+    const req = generateRequest(latest, { cap: 4, seedSupported: false, regenerate: false });
+    expect(req.settings.style_id).toBe(minimal.id);
   });
 });
 
@@ -379,7 +378,7 @@ describe('what Tatva remembers (E.17)', () => {
   });
 
   it('the settings panel shows it in Fine-tune with the style names from the list', () => {
-    const onChange = jest.fn();
+    const onChange = jest.fn<void, [WorkspacePreferences]>();
     wrap(
       <SettingsPanel
         draft={{}}
@@ -401,7 +400,7 @@ describe('what Tatva remembers (E.17)', () => {
       screen.getByRole('button', { name: 'Remove Not for this room: Industrial' }),
     ).toBeTruthy();
     fireEvent.press(screen.getByRole('button', { name: 'Remove Japandi' }));
-    expect((onChange.mock.calls[0]![0] as WorkspacePreferences).liked_styles).toEqual([]);
+    expect(onChange.mock.calls[0]![0].liked_styles).toEqual([]);
   });
 });
 
