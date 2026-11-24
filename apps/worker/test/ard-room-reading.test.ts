@@ -97,7 +97,7 @@ beforeEach(async () => {
 
 describe('J-30 v3 reading on the fake adapter (acceptance 3)', () => {
   it('writes output, findings and analysis that each parse, plus call, validate and store events', async () => {
-    // The p3 row (seed 059) is in the temp database inactive; J-30 uses it by the run's version.
+    // The p3 row (seed 062) is in the temp database inactive; J-30 uses it by the run's version.
     await temp.sql`UPDATE ai_prompts SET active = false WHERE capability = 'room_analysis'`;
     const [p3] = await temp.sql<{ n: number }[]>`
       SELECT count(*)::int AS n FROM ai_prompts WHERE capability = 'room_analysis' AND version = 'p3'`;

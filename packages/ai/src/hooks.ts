@@ -8,6 +8,7 @@ import {
   PlanExplanationOutput,
   PLAN_ADVICE_PHRASES,
   PLAN_SOURCE_WORDS_PATTERN,
+  SpatialExplanationOutput,
   type AiCapability,
 } from '@tatva/contracts';
 import type { ZodType } from 'zod';
@@ -480,6 +481,53 @@ export function roomReadingV3Issues(output: unknown): BusinessViolation[] {
   return issues;
 }
 
+/** SI-008: words no Spatial explanation uses until calibration and the founder's sign-off. */
+const SPATIAL_ASSESSMENT_RE =
+  /\b(?:professional|expert|official)\s+(?:assessment|opinion|evaluation|verdict|rating)\b/i;
+
+/**
+ * `spatial_explain` (SI-008). The schema and coordinate check; each `finding_id` must be one the
+ * caller gave (`params.finding_ids`): `unknown_finding`. Then, against `params.inputs_text` (the
+ * engine's own explanation and finding text the model was given): an advice phrase is `advice`,
+ * calling the estimate a professional assessment is `assessment_wording`, a code or clause word the
+ * inputs do not hold is `invented_source`, and a number they do not hold is `unsourced_number`. The
+ * model may only reword; the engine's finding (every number, severity and verdict) is never taken
+ * from it.
+ */
+export function spatialExplainIssues(
+  output: unknown,
+  params?: Record<string, unknown>,
+): BusinessViolation[] {
+  const coords = coordinateKeys(output, '$', []);
+  if (coords.length) return coords;
+  const schemaMiss = schemaIssues(SpatialExplanationOutput, output);
+  if (schemaMiss.length) return schemaMiss;
+  const list = (output as SpatialExplanationOutput).explanations;
+  const given = params?.finding_ids;
+  if (Array.isArray(given)) {
+    const foreign = list.flatMap((e, i) =>
+      given.includes(e.finding_id)
+        ? []
+        : [{ path: `$.explanations[${i}].finding_id`, rule: 'unknown_finding' }],
+    );
+    if (foreign.length) return foreign;
+  }
+  const inputs = typeof params?.inputs_text === 'string' ? params.inputs_text : '';
+  const allowed = new Set(planNumbers(inputs));
+  const have = wordForm(inputs);
+  const issues: BusinessViolation[] = [];
+  list.forEach((e, i) => {
+    const path = `$.explanations[${i}].text`;
+    if (PLAN_ADVICE.some((re) => re.test(e.text))) issues.push({ path, rule: 'advice' });
+    if (SPATIAL_ASSESSMENT_RE.test(e.text)) issues.push({ path, rule: 'assessment_wording' });
+    if ([...e.text.matchAll(PLAN_SOURCE_WORDS)].some((m) => !have.includes(wordForm(m[0]))))
+      issues.push({ path, rule: 'invented_source' });
+    if (planNumbers(e.text).some((n) => !allowed.has(n)))
+      issues.push({ path, rule: 'unsourced_number' });
+  });
+  return issues;
+}
+
 export const OUTPUT_HOOKS: Partial<Record<AiCapability, OutputHook>> = {
   // ARD 05: a p3 reading (with `v3`) gets the v3 rules; p1 and p2 keep the measurement check.
   room_analysis: (output) =>
@@ -499,6 +547,8 @@ export const OUTPUT_HOOKS: Partial<Record<AiCapability, OutputHook>> = {
   // DS-045: the `PlanEditStep` check (tool names, schema, measurements, quotes).
   plan_edit: planEditIssues,
   plan_explain: planExplainIssues,
+  // SI-008: Spatial explanations (rewording only).
+  spatial_explain: spatialExplainIssues,
 };
 
 /**

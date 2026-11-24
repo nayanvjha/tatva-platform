@@ -26,8 +26,14 @@ import { z } from './zod';
 export const PlanAiCapability = z.enum(['plan_brief', 'plan_edit', 'plan_explain', 'plan_render']);
 export type PlanAiCapability = z.infer<typeof PlanAiCapability>;
 
-/** The three that run inline in the API (D-DS-202); `plan_render` runs through J-30. */
-export const PlanAiInlineCapability = z.enum(['plan_brief', 'plan_edit', 'plan_explain']);
+/** The capabilities that run inline in the API (D-DS-202); `plan_render` runs through J-30. SI-008
+ * adds `spatial_explain` (Spatial explanations), which runs through the same inline gateway. */
+export const PlanAiInlineCapability = z.enum([
+  'plan_brief',
+  'plan_edit',
+  'plan_explain',
+  'spatial_explain',
+]);
 export type PlanAiInlineCapability = z.infer<typeof PlanAiInlineCapability>;
 
 const flags = z.object({ injection_suspected: z.boolean() }).strict();

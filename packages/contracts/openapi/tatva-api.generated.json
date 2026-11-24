@@ -8400,7 +8400,8 @@
                             "room_edit",
                             "room_segment",
                             "design_turn",
-                            "room_check"
+                            "room_check",
+                            "spatial_explain"
                           ]
                         },
                         "status": {
@@ -18821,7 +18822,8 @@
                   "room_edit",
                   "room_segment",
                   "design_turn",
-                  "room_check"
+                  "room_check",
+                  "spatial_explain"
                 ]
               },
               "status": {
@@ -19216,7 +19218,8 @@
                         "room_edit",
                         "room_segment",
                         "design_turn",
-                        "room_check"
+                        "room_check",
+                        "spatial_explain"
                       ]
                     },
                     "status": {
@@ -46461,7 +46464,8 @@
               "room_edit",
               "room_segment",
               "design_turn",
-              "room_check"
+              "room_check",
+              "spatial_explain"
             ]
           },
           "status": {

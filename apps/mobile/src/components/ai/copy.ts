@@ -624,6 +624,7 @@ export const CAPABILITY_NAME: Record<AiCapability, { title: string; noun: string
   room_segment: { title: 'Room selection', noun: 'selection' },
   design_turn: { title: 'Redesign chat', noun: 'message' },
   room_check: { title: 'Design check', noun: 'check' },
+  spatial_explain: { title: 'Spatial explanations', noun: 'explanation' },
 };
 
 export const ACCOUNT_ROWS = {

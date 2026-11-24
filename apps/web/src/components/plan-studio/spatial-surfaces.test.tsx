@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { SpatialIndex } from '@tatva/contracts';
+import type { SpatialIndex, SpatialRescore } from '@tatva/contracts';
 import {
   assembleSnapshotReport,
   createBlankPlan,
@@ -12,7 +12,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SpatialFindingsPanel } from './SpatialFindingsPanel';
 import { SpatialRecommendationsPanel } from './SpatialRecommendationsPanel';
 import { SpatialReportView } from './SpatialReportView';
+import { SpatialRescorePanel } from './SpatialRescorePanel';
 import { SpatialSection } from './SpatialSection';
+import { SpatialSimulationPanel } from './SpatialSimulationPanel';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -118,12 +120,46 @@ describe('SpatialFindingsPanel (SI-004)', () => {
     const el = render(
       <SpatialFindingsPanel findings={[roomFinding]} onShowOnPlan={onShow} />,
     );
-    const btn = el.querySelector('button');
-    expect(btn?.textContent).toContain('Show on plan');
+    const btn = [...el.querySelectorAll('button')].find((b) =>
+      b.textContent?.includes('Show on plan'),
+    );
+    expect(btn).toBeTruthy();
     act(() => {
       btn?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     });
     expect(onShow).toHaveBeenCalledWith('room-1', 'l1');
+  });
+
+  it('offers a findings-on-plan toggle when there are room findings (SI-004 overlay)', () => {
+    const roomFinding = { ...findings[0]!, roomId: 'room-1', roomName: 'Kitchen', levelId: 'l1' };
+    const onToggle = vi.fn();
+    const el = render(
+      <SpatialFindingsPanel
+        findings={[roomFinding]}
+        showOnPlan={false}
+        onToggleShowOnPlan={onToggle}
+      />,
+    );
+    const toggle = [...el.querySelectorAll('button')].find((b) =>
+      b.textContent?.includes('Show findings on the plan'),
+    );
+    expect(toggle).toBeTruthy();
+    act(() => {
+      toggle?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    expect(onToggle).toHaveBeenCalled();
+  });
+
+  it('hides the overlay toggle when no finding has a room', () => {
+    const planFinding = { ...findings[0]!, roomId: null, scope: 'plan' as const };
+    const el = render(
+      <SpatialFindingsPanel findings={[planFinding]} onToggleShowOnPlan={() => {}} />,
+    );
+    expect(
+      [...el.querySelectorAll('button')].some((b) =>
+        b.textContent?.includes('Show findings on the plan'),
+      ),
+    ).toBe(false);
   });
 });
 
@@ -144,11 +180,88 @@ describe('SpatialRecommendationsPanel (SI-005)', () => {
 });
 
 describe('SpatialReportView (SI-006)', () => {
-  it('shows the overall, the limitations note, and that the PDF is not ready', () => {
+  it('shows the overall, the limitations note, and a Download PDF button', () => {
     const el = render(<SpatialReportView report={report} />);
     expect(el.querySelector('[data-testid="si-report-overall"]')?.textContent).toBe('4.2');
     expect(el.textContent).toContain('not a professional assessment');
-    expect(el.textContent).toContain('PDF of this Snapshot is coming soon');
+    expect(
+      [...el.querySelectorAll('button')].some((b) => b.textContent?.includes('Download PDF')),
+    ).toBe(true);
+  });
+});
+
+describe('SpatialRescorePanel (SI-005)', () => {
+  const rescore: SpatialRescore = {
+    overallBefore: 4.2,
+    overallAfter: 5.1,
+    overallDelta: 0.9,
+    bandBefore: 'compromised',
+    bandAfter: 'workable',
+    pillars: [
+      { key: 'light_solar', before: 3, after: 4.2, delta: 1.2 },
+      { key: 'circulation_access', before: 3.5, after: 3.5, delta: 0 },
+      { key: 'furniture_storage', before: null, after: null, delta: null },
+    ],
+  };
+
+  it('shows the new overall, the signed delta and only the pillars that moved', () => {
+    const el = render(<SpatialRescorePanel rescore={rescore} />);
+    expect(el.querySelector('[data-testid="si-rescore-overall"]')?.textContent).toBe('5.1');
+    expect(el.textContent).toContain('+0.9 overall');
+    const pillars = el.querySelectorAll('[data-testid="si-rescore-pillar"]');
+    expect(pillars).toHaveLength(1);
+    expect(pillars[0]?.textContent).toContain('Light and solar');
+    expect(pillars[0]?.textContent).toContain('+1.2');
+  });
+
+  it('says so when nothing moved', () => {
+    const flat: SpatialRescore = {
+      ...rescore,
+      overallDelta: 0,
+      pillars: [{ key: 'light_solar', before: 4, after: 4, delta: 0 }],
+    };
+    const el = render(<SpatialRescorePanel rescore={flat} />);
+    expect(el.textContent).toContain('No change to the scored pillars');
+  });
+});
+
+describe('SpatialSimulationPanel (SI-007)', () => {
+  it('switches layers and disables sun when it cannot be estimated', () => {
+    const onLayer = vi.fn();
+    const el = render(
+      <SpatialSimulationPanel
+        layer="off"
+        onLayer={onLayer}
+        hour={0}
+        onHour={() => {}}
+        hourLabels={['5:00', '5:30']}
+        sunAvailable={false}
+      />,
+    );
+    const sun = [...el.querySelectorAll('button')].find((b) => b.textContent === 'Sunlight')!;
+    expect(sun.disabled).toBe(true);
+    const routes = [...el.querySelectorAll('button')].find((b) => b.textContent === 'Routes')!;
+    act(() => {
+      routes.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    expect(onLayer).toHaveBeenCalledWith('heatmap');
+  });
+
+  it('shows the sun slider only on the sun layer when available', () => {
+    const onHour = vi.fn();
+    const el = render(
+      <SpatialSimulationPanel
+        layer="sun"
+        onLayer={() => {}}
+        hour={0}
+        onHour={onHour}
+        hourLabels={['5:00', '5:30', '6:00']}
+        sunAvailable={true}
+      />,
+    );
+    const slider = el.querySelector<HTMLInputElement>('input[type="range"]');
+    expect(slider).not.toBeNull();
+    expect(el.textContent).toContain('5:00');
   });
 });
 
@@ -159,7 +272,7 @@ describe('SpatialSection gating', () => {
     const el = render(
       <SpatialSection
         scene={scene}
-        flags={{ index: false, findings: false, recommendations: false, report: false }}
+        flags={{ index: false, findings: false, recommendations: false, report: false, simulation: false, capture: false }}
         planTitle="Test"
       />,
     );
@@ -170,7 +283,7 @@ describe('SpatialSection gating', () => {
     const el = render(
       <SpatialSection
         scene={scene}
-        flags={{ index: true, findings: false, recommendations: false, report: false }}
+        flags={{ index: true, findings: false, recommendations: false, report: false, simulation: false, capture: false }}
         planTitle="Test"
       />,
     );

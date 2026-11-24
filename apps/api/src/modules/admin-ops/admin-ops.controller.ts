@@ -24,6 +24,7 @@ import {
   type AdminFeatureStatus,
   PublishingAction,
   ReinstateUser,
+  SpatialCalibrationSetting,
   SuspendUser,
   type AdminDashboard,
   type AdminHideResult,
@@ -51,6 +52,7 @@ import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
 import { ZodPipe } from '../../common/validation/zod.pipe';
 import { AccountActionsService } from './account-actions.service';
 import { DashboardService } from './dashboard.service';
+import { SpatialCalibrationAdminService } from './spatial-calibration-admin.service';
 import { MaintenanceAdminService } from './maintenance-admin.service';
 import { ModerationService } from './moderation.service';
 import { PeopleService } from './people.service';
@@ -77,6 +79,7 @@ export class AdminOpsController {
     private readonly moderation: ModerationService,
     private readonly maintenance: MaintenanceAdminService,
     private readonly features: FeatureFlagsService,
+    private readonly calibration: SpatialCalibrationAdminService,
   ) {}
 
   /** ADM-02 counts; not audited (counts only, 12 §3.2). */
@@ -290,5 +293,28 @@ export class AdminOpsController {
     @Body(new ZodPipe(MaintenanceSetting)) body: MaintenanceSetting,
   ): Promise<MaintenanceSetting> {
     return this.maintenance.put(actor, body, reason);
+  }
+
+  /** SI-008 (D-SI-16): the Spatial Intelligence calibration record. Super admin only; a read. */
+  @Get('spatial/calibration')
+  @staff('GET', '/admin/spatial/calibration')
+  @Header('Cache-Control', 'no-store')
+  getSpatialCalibration(): Promise<SpatialCalibrationSetting> {
+    return this.calibration.get();
+  }
+
+  /**
+   * Record calibration and the founder's sign-off: C1 reason, audited `settings.update`. Only when
+   * both `calibrated` and `founderApproved` are true may the index be called a professional
+   * assessment (`calibrationAllowsAssessment`).
+   */
+  @Put('spatial/calibration')
+  @staff('PUT', '/admin/spatial/calibration')
+  setSpatialCalibration(
+    @CurrentStaff() actor: StaffActor,
+    @ActionReason('C1') reason: string,
+    @Body(new ZodPipe(SpatialCalibrationSetting)) body: SpatialCalibrationSetting,
+  ): Promise<SpatialCalibrationSetting> {
+    return this.calibration.put(actor, body, reason);
   }
 }

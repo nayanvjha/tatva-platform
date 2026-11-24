@@ -213,8 +213,8 @@ describe('RoomReadingV3 and RoomAnalysisV3', () => {
     expect(JSON.stringify(ROOM_ANALYSIS_V3_JSON_SCHEMA)).not.toMatch(/\$ref|\$defs|prefixItems/);
   });
 
-  it('the p3 seed schema equals ROOM_ANALYSIS_V3_JSON_SCHEMA (seed 059)', () => {
-    const sql = readFileSync(join(__dirname, '../../db/seeds/059_room_analysis_p3.sql'), 'utf8');
+  it('the p3 seed schema equals ROOM_ANALYSIS_V3_JSON_SCHEMA (seed 062)', () => {
+    const sql = readFileSync(join(__dirname, '../../db/seeds/062_room_analysis_p3.sql'), 'utf8');
     const m = /'(\{"\$schema".*\})', false\)/s.exec(sql);
     expect(m).not.toBeNull();
     expect(JSON.parse(m![1]!.replace(/''/g, "'"))).toEqual(ROOM_ANALYSIS_V3_JSON_SCHEMA);

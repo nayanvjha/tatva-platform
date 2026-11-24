@@ -27,6 +27,7 @@ import { loadWorkerEnv, type WorkerEnv } from './env';
 import { DELETION_JOB, runDeletion } from './jobs/deletion';
 import { BOARD_EXPORT_SWEEP_JOB, runBoardExport, runBoardExportSweep } from './jobs/board-export';
 import { PLAN_SHEETS_SWEEP_JOB, runPlanSheets, runPlanSheetsSweep } from './jobs/plan-sheets';
+import { runSpatialSnapshot } from './jobs/spatial-snapshot';
 import {
   REDESIGN_EXPORT_SWEEP_JOB,
   runRedesignExport,
@@ -99,6 +100,8 @@ import {
   type PlanSheetsData,
   REDESIGN_EXPORT_JOB,
   type RedesignExportData,
+  SPATIAL_SNAPSHOT_JOB,
+  type SpatialSnapshotData,
   type AiRetentionData,
   type BoardExportData,
   type AiRunData,
@@ -631,6 +634,12 @@ async function main(): Promise<void> {
         const { export_id } = job.data as RedesignExportData;
         const outcome = await runRedesignExport({ sql: db.sql, storage, log }, export_id);
         log.info({ job: job.name, exportId: export_id, outcome }, 'redesign export');
+        return { outcome };
+      }
+      if (job.name === SPATIAL_SNAPSHOT_JOB) {
+        const { export_id } = job.data as SpatialSnapshotData;
+        const outcome = await runSpatialSnapshot({ sql: db.sql, storage, log }, export_id);
+        log.info({ job: job.name, exportId: export_id, outcome }, 'spatial snapshot');
         return { outcome };
       }
       throw new Error(`unknown job ${job.name}`);

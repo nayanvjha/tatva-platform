@@ -146,7 +146,7 @@ beforeEach(async () => {
     .sql`UPDATE ai_runs SET status = 'cancelled' WHERE status IN ('queued', 'running', 'partial')`;
 });
 
-describe('seed 059', () => {
+describe('seed 062', () => {
   it('holds room_analysis p3 with the v3 schema (inactive in the seed)', async () => {
     const [row] = await h.db.sql<{ schema: unknown }[]>`
       SELECT schema FROM ai_prompts WHERE capability = 'room_analysis' AND version = 'p3'`;

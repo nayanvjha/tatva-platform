@@ -1,17 +1,28 @@
 'use client';
 
-import type { PlanScene } from '@tatva/contracts';
+import type {
+  PlanScene,
+  SpatialExplainResult,
+  SpatialIndex,
+  SpatialRescore,
+} from '@tatva/contracts';
 import {
   assembleSnapshotReport,
   assembleSpatialIndex,
+  type CaptureState,
+  isConfirmedForScoring,
   recommendationsForIndex,
+  rescore,
   selectFindings,
 } from '@tatva/design';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { SpatialCaptureConfirm } from './SpatialCaptureConfirm';
 import { SpatialFindingsPanel } from './SpatialFindingsPanel';
 import { SpatialIndexPanel } from './SpatialIndexPanel';
 import { SpatialReportView } from './SpatialReportView';
 import { SpatialRecommendationsPanel } from './SpatialRecommendationsPanel';
+import { SpatialRescorePanel } from './SpatialRescorePanel';
+import { type SpatialSimLayer, SpatialSimulationPanel } from './SpatialSimulationPanel';
 import styles from './spatial-index.module.css';
 
 /**
@@ -27,6 +38,18 @@ export interface SpatialFlags {
   findings: boolean;
   recommendations: boolean;
   report: boolean;
+  simulation: boolean;
+  capture: boolean;
+}
+
+/** SI-007: the simulation controls, held by the editor (it owns the overlay the canvas draws). */
+export interface SpatialSimControls {
+  layer: SpatialSimLayer;
+  onLayer: (l: SpatialSimLayer) => void;
+  hour: number;
+  onHour: (h: number) => void;
+  hourLabels: readonly string[];
+  sunAvailable: boolean;
 }
 
 export function SpatialSection({
@@ -35,12 +58,30 @@ export function SpatialSection({
   flags,
   planTitle,
   onShowOnPlan,
+  showOnPlan,
+  onToggleShowOnPlan,
+  committedVersion,
+  sim,
+  capture,
+  onExplain,
 }: {
   scene: PlanScene;
   city?: string | null;
   flags: SpatialFlags;
   planTitle: string;
   onShowOnPlan?: (roomId: string, levelId: string | null) => void;
+  /** SI-004: whether the findings overlay is currently drawn on the plan. */
+  showOnPlan?: boolean;
+  /** SI-004: toggle the findings overlay on the plan (all room-scoped findings at once). */
+  onToggleShowOnPlan?: () => void;
+  /** SI-005: bumps when a new version is saved; rolls the before/after rescore baseline (D-SI-10). */
+  committedVersion?: number;
+  /** SI-007: the simulation layer controls (the editor owns the overlay drawn on the canvas). */
+  sim?: SpatialSimControls;
+  /** SI-003: the confirm-geometry gate for an uploaded plan. Absent for a Studio plan (confirmed). */
+  capture?: { needs: boolean; state: CaptureState; onChange: (next: CaptureState) => void };
+  /** SI-008: explain a finding in plain words (account plans only). */
+  onExplain?: (findingId: string) => Promise<SpatialExplainResult | null>;
 }) {
   // Captured once, so the report's generatedAt is stable across re-renders (the engine is pure).
   const [generatedAt] = useState(() => new Date().toISOString());
@@ -58,16 +99,65 @@ export function SpatialSection({
     [index, flags.report, planTitle, generatedAt],
   );
 
-  if (!flags.index && !flags.findings && !flags.recommendations && !flags.report) return null;
+  // SI-005: on each saved version (committedVersion bump) roll the baseline and compare against the
+  // previous saved snapshot. The first saved version has no prior, so no before/after is shown.
+  const [rescoreResult, setRescoreResult] = useState<SpatialRescore | null>(null);
+  const baselineRef = useRef<SpatialIndex | null>(null);
+  useEffect(() => {
+    if (!flags.recommendations || committedVersion === undefined) return;
+    const prev = baselineRef.current;
+    baselineRef.current = index;
+    setRescoreResult(prev ? rescore(prev, index) : null);
+    // Roll the baseline only on a new saved version, never on every index recompute (D-SI-10).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [committedVersion, flags.recommendations]);
+
+  if (
+    !flags.index &&
+    !flags.findings &&
+    !flags.recommendations &&
+    !flags.report &&
+    !flags.simulation
+  )
+    return null;
+
+  // SI-003: an uploaded plan is not scored until it is confirmed (D-SI-05). Show the checklist, not
+  // a guessed score. Gated behind the capture flag; Studio plans never reach this branch.
+  if (flags.capture && capture?.needs && !isConfirmedForScoring(scene, capture.state)) {
+    return (
+      <div className={styles.section} data-testid="spatial-section">
+        <SpatialCaptureConfirm scene={scene} state={capture.state} onChange={capture.onChange} />
+      </div>
+    );
+  }
 
   return (
     <div className={styles.section} data-testid="spatial-section">
       {flags.index && <SpatialIndexPanel index={index} />}
       {flags.findings && (
-        <SpatialFindingsPanel findings={findings} onShowOnPlan={onShowOnPlan} />
+        <SpatialFindingsPanel
+          findings={findings}
+          onShowOnPlan={onShowOnPlan}
+          showOnPlan={showOnPlan}
+          onToggleShowOnPlan={onToggleShowOnPlan}
+          onExplain={onExplain}
+        />
+      )}
+      {flags.recommendations && rescoreResult && (
+        <SpatialRescorePanel rescore={rescoreResult} />
       )}
       {flags.recommendations && (
         <SpatialRecommendationsPanel recommendations={recommendations} />
+      )}
+      {flags.simulation && sim && (
+        <SpatialSimulationPanel
+          layer={sim.layer}
+          onLayer={sim.onLayer}
+          hour={sim.hour}
+          onHour={sim.onHour}
+          hourLabels={sim.hourLabels}
+          sunAvailable={sim.sunAvailable}
+        />
       )}
       {flags.report && report && <SpatialReportView report={report} />}
     </div>

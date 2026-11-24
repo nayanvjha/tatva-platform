@@ -13,6 +13,14 @@ import {
   pointAtLengthAndAngle,
   tracedSource,
   analysePlan,
+  assembleSpatialIndex,
+  selectFindings,
+  circulationHeatmap,
+  cityGeo,
+  DEFAULT_SAMPLES,
+  DEFAULT_SUNPATH,
+  roomSunByHour,
+  ventilationEstimate,
   hittable,
   layerState,
   lockedMessage,
@@ -137,6 +145,16 @@ import { simpleUnits } from './units-display';
 import { readPlanLocks, readPlanRequirements } from './conversation/draft-store';
 import { SimpleWorkspace } from './SimpleWorkspace';
 import { type SpatialFlags, SpatialSection } from './SpatialSection';
+import {
+  circulationDrawing,
+  spatialFindingsDrawing,
+  sunShadingDrawing,
+  ventilationDrawing,
+} from './spatial-overlay';
+import type { SpatialSimLayer } from './SpatialSimulationPanel';
+import { initialCaptureState, planNeedsCapture } from './spatial-capture';
+import { useServerCapture } from './spatial-capture-client';
+import { explainSpatialFindingRemote } from './spatial-explain-client';
 import { VastuSection } from './VastuSection';
 import { VastuSettings } from './VastuSettings';
 import { useConversationLayout } from './conversation/Conversation';
@@ -193,6 +211,8 @@ const SPATIAL_OFF: SpatialFlags = {
   findings: false,
   recommendations: false,
   report: false,
+  simulation: false,
+  capture: false,
 };
 
 export function Editor({
@@ -338,6 +358,16 @@ export function Editor({
   const [showSite, setShowSite] = useState(true);
   // DS-052: the "Wet areas" overlay and the kitchen layout card previewed on the canvas.
   const [wetOn, setWetOn] = useState(false);
+  // SI-004: the findings overlay on the plan, and the room a finding's "Show on plan" focuses.
+  const [spatialOnPlan, setSpatialOnPlan] = useState(false);
+  const [spatialFocusRoom, setSpatialFocusRoom] = useState<string | null>(null);
+  // SI-005: bumped on each saved version, to roll the before/after rescore baseline (D-SI-10).
+  const [committedVersion, setCommittedVersion] = useState(0);
+  // SI-007: the active simulation layer and the sun hour (an index into the day's sampled hours).
+  const [spatialSimLayer, setSpatialSimLayer] = useState<SpatialSimLayer>('off');
+  const [spatialSimHour, setSpatialSimHour] = useState(0);
+  // SI-003: the confirm-geometry flags for an uploaded plan (a Studio plan starts confirmed).
+  const [captureState, setCaptureState] = useState(() => initialCaptureState(initial));
   const [kitchenPick, setKitchenPick] = useState<KitchenPick | null>(null);
   const [snapBack, setSnapBackState] = useState(() => readFlag(SNAP_BACK_KEY));
   // DS-029: the measure tool's points, and automatic room sizes (on this device, D-DS-085).
@@ -417,6 +447,43 @@ export function Editor({
   }, []);
 
   const analysis = useMemo(() => analysePlan(plan), [plan]);
+  // SI-004: the findings overlay for the active level. Computed on the deterministic engine only
+  // when the person turns it on and the flag is on; the same findings the panel shows.
+  const spatialOverlay = useMemo(() => {
+    if (!spatialOnPlan || !spatial.findings) return null;
+    const index = assembleSpatialIndex(doc, { city: requirements?.city ?? null });
+    return spatialFindingsDrawing(analysis, selectFindings(index), spatialFocusRoom);
+  }, [spatialOnPlan, spatial.findings, doc, requirements?.city, analysis, spatialFocusRoom]);
+  // SI-007: the simulation overlays. Labels for the sun slider match roomSunByHour's hours exactly.
+  const sunHourLabels = useMemo(() => {
+    const labels: string[] = [];
+    const { startHour, endHour, stepMinutes } = DEFAULT_SUNPATH;
+    for (let h = startHour; h <= endHour; h++) {
+      for (let m = 0; m < 60; m += stepMinutes) {
+        if (h === endHour && m > 0) break;
+        labels.push(`${h}:${m === 0 ? '00' : String(m).padStart(2, '0')}`);
+      }
+    }
+    return labels;
+  }, []);
+  const spatialNorth = useMemo(() => resolveNorth(doc), [doc]);
+  const spatialGeo = useMemo(() => cityGeo(requirements?.city ?? null), [requirements?.city]);
+  const spatialSunAvailable = Boolean(spatialGeo && spatialNorth);
+  const spatialSun = useMemo(() => {
+    if (!spatial.simulation || spatialSimLayer !== 'sun' || !spatialGeo || !spatialNorth) return null;
+    const equinox =
+      DEFAULT_SAMPLES.dates.find((d) => d.season === 'equinox') ?? DEFAULT_SAMPLES.dates[0]!;
+    return roomSunByHour(doc, spatialGeo, spatialNorth.bearing_deg, equinox);
+  }, [spatial.simulation, spatialSimLayer, spatialGeo, spatialNorth, doc]);
+  const spatialSimOverlay = useMemo(() => {
+    if (!spatial.simulation || spatialSimLayer === 'off') return null;
+    if (spatialSimLayer === 'sun')
+      return spatialSun ? sunShadingDrawing(analysis, spatialSun, spatialSimHour) : null;
+    if (spatialSimLayer === 'heatmap') return circulationDrawing(analysis, circulationHeatmap(doc));
+    if (spatialSimLayer === 'ventilation')
+      return ventilationDrawing(analysis, ventilationEstimate(doc));
+    return null;
+  }, [spatial.simulation, spatialSimLayer, spatialSun, spatialSimHour, analysis, doc]);
   // BF-100 (D-BF-1000): the 3D presets from the same plan and analysis as 2D. The front is the way
   // the person said the house faces, else the plan's own facing, else the main door's side.
   const facing3d = requirements?.facing ?? doc.facing;
@@ -749,7 +816,11 @@ export function Editor({
     }
     if (savedNow.current === present) return;
     setSaved('Saving');
-    const t = setTimeout(() => void saveDesign(present), 500);
+    const t = setTimeout(() => {
+      void saveDesign(present);
+      // SI-005: a new saved version; roll the rescore baseline so the panel shows before/after.
+      setCommittedVersion((v) => v + 1);
+    }, 500);
     return () => clearTimeout(t);
   }, [present, planId, queue, report, saveDesign]);
   /** "Retry" after a failed save: the queue writes the latest state again. */
@@ -770,6 +841,15 @@ export function Editor({
     requirements,
     savedOnDevice: !saveFailed && saved !== 'Saving',
     onReplaceScene: (scene) => setHistory((h) => pushDesign(h, scene, h.present.locks)),
+  });
+  // SI-003 server path: an uploaded account plan keeps its confirmations and image on the server.
+  useServerCapture({
+    accountPlanId: account.accountPlanId,
+    enabled: spatial.capture,
+    needs: planNeedsCapture(doc),
+    state: captureState,
+    setState: setCaptureState,
+    underlayUrl,
   });
   // BF-140: comments open only to the people on an account plan (the menu shows the new count).
   const commentCount = useCommentCount(account.accountPlanId, commentsTick);
@@ -1459,11 +1539,14 @@ export function Editor({
           snapBack={snapBack}
           showSite={showSite}
           wetDrawing={wetDrawing(plan, analysis, wetOn, kitchenPick)}
+          spatialOverlay={spatialOverlay}
+          spatialSimOverlay={spatialSimOverlay}
           onSelect={(s) => {
             setSelection(s);
             setPart(null);
             setHighlight(null);
             setZoneFocus(null);
+            setSpatialFocusRoom(null);
             if (s.items.length) setRightOpen(true);
           }}
           highlight={highlight}
@@ -1916,7 +1999,37 @@ export function Editor({
               city={requirements?.city ?? null}
               flags={spatial}
               planTitle="Your plan"
-              onShowOnPlan={(roomId, levelId) => show([roomId], levelId)}
+              committedVersion={committedVersion}
+              sim={{
+                layer: spatialSimLayer,
+                onLayer: setSpatialSimLayer,
+                hour: spatialSimHour,
+                onHour: setSpatialSimHour,
+                hourLabels: sunHourLabels,
+                sunAvailable: spatialSunAvailable,
+              }}
+              // SI-008: plain-words explanations need the stored plan, so account plans only.
+              {...(account.accountPlanId
+                ? {
+                    onExplain: (findingId: string) =>
+                      explainSpatialFindingRemote(account.accountPlanId!, findingId),
+                  }
+                : {})}
+              capture={{
+                needs: planNeedsCapture(doc),
+                state: captureState,
+                onChange: setCaptureState,
+              }}
+              showOnPlan={spatialOnPlan}
+              onToggleShowOnPlan={() => {
+                setSpatialOnPlan((on) => !on);
+                setSpatialFocusRoom(null);
+              }}
+              onShowOnPlan={(roomId, levelId) => {
+                setSpatialOnPlan(true);
+                setSpatialFocusRoom(roomId);
+                show([roomId], levelId);
+              }}
             />
           </>
         )}

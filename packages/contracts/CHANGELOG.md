@@ -2,7 +2,7 @@
 
 Records every contract change with date and reason (08 §1.18).
 
-## 0.127.0 (23 November 2026, ARD 05 room reading v3)
+## 0.133.0 (24 November 2026, ARD 05 room reading v3)
 
 - `room-photos.ts` (additive): `ReadingConfidence` (word plus an internal 0 to 1 score; band refine:
   high 0.7 and up, medium 0.4 to under 0.7, low under 0.4; screens show the word only), `NormBox`
@@ -17,6 +17,53 @@ Records every contract change with date and reason (08 §1.18).
 - `workspace.ts` (additive): `WorkspaceReading`, `StartWorkspaceReading`, `workspaceReadingState`,
   `READING_CONFIDENCE_KEYS`; `WorkspaceProject.reading` (nullable).
 - Routes: `POST` and `PATCH /workspace/projects/{id}/reading`.
+
+## 0.132.0 (24 November 2026, SI-008 spatial_explain wired)
+
+- `ai.ts` (additive): `AiCapability` gains `spatial_explain` (migration 0070 adds the enum value);
+  `AiCapabilitiesSetting` gains the optional `spatial_explain` switch (seed 061 leaves it false).
+- `plan-ai.ts`: `PlanAiInlineCapability` gains `spatial_explain` (it runs through the inline gateway).
+- `spatial-index.ts` (additive): `SpatialExplanationOutput` and `SPATIAL_EXPLANATION_JSON_SCHEMA`
+  (the model's prose rewording per finding id); `SpatialExplainFallback` gains `consent_required`
+  and `limit_reached`.
+- `feature-flags.ts`: `spatial_ai` is built, backed by `ai.capabilities.spatial_explain`, requires
+  `ai` and `spatial_findings`, needs an AI key.
+- No change to any existing shape.
+
+## 0.131.0 (23 November 2026, SI-003 server upload and capture record)
+
+- `files.ts` (additive): `FilePurpose` gains `plan_input` (a member's uploaded plan image; private,
+  not moderated, only while `spatial_capture` is on). Migration 0069 adds the enum value.
+- `spatial-index.ts` (additive): `SpatialCaptureState`, `PutSpatialCapture`, `SpatialCaptureRecord`
+  for `GET`/`PUT /plans/:id/spatial-capture` (table `spatial_captures`, migration 0069).
+- No change to any existing shape.
+
+## 0.130.0 (23 November 2026, SI-006 server Snapshot export)
+
+- `plan-export.ts` (additive): `PlanExportKind` gains `spatial_snapshot`; `CreateSpatialSnapshot`
+  for `POST /plans/:id/exports/spatial-snapshot`. Read and removed with the existing export routes.
+  Migration 0068 widens `plan_exports_kind_ck`. No other shape change.
+
+## 0.129.0 (23 November 2026, SI-008 explain endpoint and calibration admin)
+
+- `spatial-index.ts` (additive): `SPATIAL_EXPLAIN_CAVEAT`, `SpatialExplainRequest`,
+  `SpatialExplainReader`, `SpatialExplainFallback`, `SpatialExplainResult` for
+  `POST /plans/:id/spatial-explain` (the engine's template answers; a model may only reword it as
+  prose, and `finding` is always the engine's). The calibration admin reads and writes the existing
+  `SpatialCalibrationSetting` at `GET`/`PUT /admin/spatial/calibration` (Super admin, C1, audited).
+- No change to any existing shape.
+
+## 0.128.0 (23 November 2026, SI-003 UI confirm-geometry gate)
+
+- `feature-flags.ts`: `spatial_capture` flipped to built with backing `features.spatial_capture`
+  (seed 060). An uploaded plan is confirmed (scale, boundaries, room types, entrance) before the
+  Spatial section scores it. No contract shape change (the engine gate already existed).
+
+## 0.127.0 (23 November 2026, SI-007 UI simulation overlays)
+
+- `feature-flags.ts`: `spatial_simulation` flipped to built with backing `features.spatial_simulation`
+  (seed 059). The sun-path shading, circulation heatmap and cross-ventilation overlays are drawn on
+  the Plan Studio canvas from the deterministic engine. No contract shape change.
 
 ## 0.126.0 (23 November 2026, SI-UI Spatial surfaces mounted)
 

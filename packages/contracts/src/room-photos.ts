@@ -394,7 +394,7 @@ export type RoomReadingV3 = z.infer<typeof RoomReadingV3>;
 export const RoomAnalysisV3 = RoomAnalysisV2.extend({ v3: RoomReadingV3 }).strict();
 export type RoomAnalysisV3 = z.infer<typeof RoomAnalysisV3>;
 
-/** JSON schema of `RoomAnalysisV3`, stored for `room_analysis/p3` (seed 059; a test keeps them equal). */
+/** JSON schema of `RoomAnalysisV3`, stored for `room_analysis/p3` (seed 062; a test keeps them equal). */
 export const ROOM_ANALYSIS_V3_JSON_SCHEMA = z.toJSONSchema(RoomAnalysisV3);
 
 const WALLS_BY_COUNT: readonly WallsVisible[] = ['unclear', 'one', 'two', 'three', 'four'];

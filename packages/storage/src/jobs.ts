@@ -152,6 +152,15 @@ export interface PlanSheetsData {
   export_id: string;
 }
 /**
+ * SI-006: one plan's Spatial Snapshot as a one-page PDF, on the same `exports` queue and the same
+ * `plan_exports` table (kind `spatial_snapshot`). The API produces it with jobId `j39s-{export_id}`;
+ * the worker routes by name.
+ */
+export const SPATIAL_SNAPSHOT_JOB = 'j39-spatial-snapshot';
+export interface SpatialSnapshotData {
+  export_id: string;
+}
+/**
  * J-41 (EC-011a, D-EC-11A01): one redesign version as a PNG with the "Made with AI" mark, on the same
  * `exports` queue. The API produces it with jobId `j41-{export_id}`; the worker routes by name.
  */

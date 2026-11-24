@@ -631,6 +631,8 @@ export const filePurpose = pgEnum('file_purpose', [
   'ai_master',
   'ai_mask',
   'ai_reference',
+  // 0069 (SI-003): a member's uploaded plan image (PDF page 1 rasterised in the browser), private.
+  'plan_input',
 ]);
 export const fileVisibility = pgEnum('file_visibility', ['public', 'private']);
 export const scanStatus = pgEnum('scan_status', ['pending', 'clean', 'blocked']);
@@ -1799,6 +1801,8 @@ export const M36_AI_ENGINE_TABLES = [
   'ai_eval_ratings',
   'ai_run_events',
 ] as const;
+/** SI-003 (0069): the confirm-geometry record of an uploaded plan, one row per plan. */
+export const M37_SPATIAL_CAPTURE_TABLES = ['spatial_captures'] as const;
 
 export const ALL_TABLES = [
   ...M1_TABLES,
@@ -1847,6 +1851,7 @@ export const ALL_TABLES = [
   ...M34_SUPPLIER_PORTAL_TABLES,
   ...M35_SHARING_TABLES,
   ...M36_AI_ENGINE_TABLES,
+  ...M37_SPATIAL_CAPTURE_TABLES,
 ] as const;
 
 // ---------------------------------------------------------------------------------------------
@@ -1869,6 +1874,8 @@ export const aiCapability = pgEnum('ai_capability', [
   'room_segment',
   'design_turn',
   'room_check',
+  // 0070 (SI-008): Spatial explanations; the model only rewords the engine's text.
+  'spatial_explain',
 ]);
 export const aiRunStatus = pgEnum('ai_run_status', [
   'queued',
@@ -2373,6 +2380,22 @@ export const planExports = pgTable('plan_exports', {
   byteSize: integer('byte_size'),
   fileId: uuid('file_id').references(() => files.id, { onDelete: 'set null' }),
   failureReason: text('failure_reason'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
+/**
+ * SI-003 (migration 0069): the confirm-geometry record of an uploaded plan. One row per plan: the
+ * four user confirmations (`state`), the stored upload (`plan_input` file) when the plan came from
+ * one, and who changed it last. Nothing is scored until every confirmation is made (D-SI-05).
+ */
+export const spatialCaptures = pgTable('spatial_captures', {
+  planId: uuid('plan_id')
+    .primaryKey()
+    .references(() => homePlans.id, { onDelete: 'cascade' }),
+  state: jsonb('state').notNull(),
+  fileId: uuid('file_id').references(() => files.id, { onDelete: 'set null' }),
+  updatedByUserId: uuid('updated_by_user_id').references(() => users.id, { onDelete: 'set null' }),
   createdAt: tstz('created_at').notNull().defaultNow(),
   updatedAt: tstz('updated_at').notNull().defaultNow(),
 });

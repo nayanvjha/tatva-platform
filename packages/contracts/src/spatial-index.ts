@@ -347,6 +347,111 @@ export function calibrationAllowsAssessment(setting: SpatialCalibrationSetting):
   return setting.calibrated && setting.founderApproved;
 }
 
+/**
+ * SI-008 (contracts 0.129.0, additive): one finding explained in plain words. The server recomputes
+ * the finding from the stored plan (nothing a client sends is trusted) and answers with the engine's
+ * own template; a model may only reword that template as prose (`reader: 'model'`) and never sets a
+ * number, score, severity or verdict: `finding` is always the engine's. Until calibration the
+ * explanation carries the fixed caveat and is never a professional assessment.
+ */
+export const SPATIAL_EXPLAIN_CAVEAT = 'Estimated from the plan. Not a professional assessment.';
+
+export const SpatialExplainRequest = z
+  .object({ findingId: z.string().min(1).max(60) })
+  .strict();
+export type SpatialExplainRequest = z.infer<typeof SpatialExplainRequest>;
+
+export const SpatialExplainReader = z.enum(['rules', 'model']);
+export type SpatialExplainReader = z.infer<typeof SpatialExplainReader>;
+
+/** Why the engine's template answered instead of a model wording. SI-008 wiring (0.132.0) adds
+ * `consent_required` (the member has not agreed to AI) and `limit_reached` (their AI cap). */
+export const SpatialExplainFallback = z.enum([
+  'ai_off',
+  'not_set_up',
+  'model_failed',
+  'consent_required',
+  'limit_reached',
+]);
+export type SpatialExplainFallback = z.infer<typeof SpatialExplainFallback>;
+
+export const SpatialExplainResult = z
+  .object({
+    finding: SpatialFinding,
+    explanation: z.string().min(1).max(600),
+    reader: SpatialExplainReader,
+    fallbackReason: SpatialExplainFallback.nullable(),
+    caveat: z.literal(SPATIAL_EXPLAIN_CAVEAT),
+    uncalibrated: z.literal(true),
+    assessmentWordingAllowed: z.literal(false),
+  })
+  .strict();
+export type SpatialExplainResult = z.infer<typeof SpatialExplainResult>;
+
+/**
+ * SI-008 (0.132.0): the `spatial_explain` model output. One plain-words rewording per finding it was
+ * given (`finding_id` must be one of them); prose only, no number the engine's text does not hold,
+ * no advice and no "assessment" wording (the `@tatva/ai` hook refuses those). The finding itself,
+ * with every number, severity and verdict, always comes from the engine.
+ */
+export const SpatialExplanationOutput = z
+  .object({
+    explanations: z
+      .array(
+        z
+          .object({
+            finding_id: z.string().min(1).max(60),
+            text: z.string().trim().min(1).max(400),
+          })
+          .strict(),
+      )
+      .max(10),
+    flags: z.object({ injection_suspected: z.boolean() }).strict(),
+  })
+  .strict();
+export type SpatialExplanationOutput = z.infer<typeof SpatialExplanationOutput>;
+
+/** The `spatial_explain` p1 prompt row's schema (seed 061; a test keeps them equal). */
+export const SPATIAL_EXPLANATION_JSON_SCHEMA = z.toJSONSchema(SpatialExplanationOutput);
+
+/**
+ * SI-003 (contracts 0.131.0, additive): the confirm-geometry record of an uploaded plan, kept on the
+ * server for an account plan so the confirmations follow it to every device. `state` mirrors the
+ * engine's `CaptureState`; `file_id` is the stored `plan_input` upload, when there is one. The engine
+ * gate (`isConfirmedForScoring`) still decides whether the plan is scored.
+ */
+export const SpatialCaptureState = z
+  .object({
+    scaleSet: z.boolean(),
+    boundariesConfirmed: z.boolean(),
+    roomTypesConfirmed: z.boolean(),
+    entranceConfirmed: z.boolean(),
+  })
+  .strict();
+export type SpatialCaptureState = z.infer<typeof SpatialCaptureState>;
+
+/** `PUT /plans/:id/spatial-capture`. `file_id` absent keeps the stored upload; null clears it. */
+export const PutSpatialCapture = z
+  .object({
+    state: SpatialCaptureState,
+    file_id: z.uuid().nullable().optional(),
+  })
+  .strict();
+export type PutSpatialCapture = z.infer<typeof PutSpatialCapture>;
+
+/** `GET`/`PUT /plans/:id/spatial-capture`. `stored` is false (and `state` all unconfirmed) when
+ * nothing has been recorded for the plan yet. */
+export const SpatialCaptureRecord = z
+  .object({
+    plan_id: z.uuid(),
+    stored: z.boolean(),
+    state: SpatialCaptureState,
+    file_id: z.uuid().nullable(),
+    updated_at: z.iso.datetime({ offset: false }).nullable(),
+  })
+  .strict();
+export type SpatialCaptureRecord = z.infer<typeof SpatialCaptureRecord>;
+
 export const SpatialSnapshotReport = z
   .object({
     schema: z.literal('spatial-snapshot-1'),

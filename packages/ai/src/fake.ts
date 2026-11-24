@@ -454,6 +454,8 @@ function structured(req: StructuredRequest, started: number): StructuredResult {
     (req.capability === 'plan_explain'
       ? fakePlanExplanation(planRuleIdsFromText(req.user_text), planTemplateFromText(req.user_text))
       : undefined) ??
+    // SI-008: rewords nothing; echoes each engine explanation it was given, so it always passes the hook.
+    (req.capability === 'spatial_explain' ? fakeSpatialExplanation(req.user_text) : undefined) ??
     FAKE_OUTPUTS[req.capability] ?? { text: 'ok' };
   return {
     output,
@@ -468,6 +470,17 @@ function structured(req: StructuredRequest, started: number): StructuredResult {
     region: 'local',
     latency_ms: Date.now() - started,
   };
+}
+
+/**
+ * SI-008: the fake `spatial_explain` answer. The request lists one line per finding as
+ * `Finding <id>: <engine explanation>`; the fake answers that text for each id, unchanged.
+ */
+export function fakeSpatialExplanation(userText: string): Record<string, unknown> {
+  const explanations = [...userText.matchAll(/^Finding ([a-z0-9_-]{1,60}): (.+)$/gim)]
+    .slice(0, 10)
+    .map((m) => ({ finding_id: m[1]!, text: m[2]!.trim().slice(0, 400) }));
+  return { explanations, flags: { injection_suspected: false } };
 }
 
 /** Test hook: `[[fake:output]]{...json...}` in the user text makes the fake return that JSON (eval harness). */

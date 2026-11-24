@@ -1,4 +1,4 @@
--- Seed 059 (ARD 05, AI Room Design Engine prompt 05): the room_analysis p3 prompt. RoomAnalysisV3 adds `v3`
+-- Seed 062 (ARD 05, AI Room Design Engine prompt 05): the room_analysis p3 prompt. RoomAnalysisV3 adds `v3`
 -- (walls, windows and doors with sides and normalised boxes, ceiling, floor, features, furniture, materials,
 -- light, camera view, occlusions, relationships, a confidence word plus internal score per area, plain
 -- uncertainty notes, and two reserved slots that stay null). The schema is z.toJSONSchema(RoomAnalysisV3)

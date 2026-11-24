@@ -15,6 +15,7 @@ import {
 import {
   CreatePlan,
   CreatePlanSheets,
+  CreateSpatialSnapshot,
   GeneratePlanRequest,
   PlanBoqQuery,
   PlanReportQuery,
@@ -36,6 +37,10 @@ import {
   type PlanList,
   PlanListQuery,
   type PlanStatus,
+  PutSpatialCapture,
+  type SpatialCaptureRecord,
+  SpatialExplainRequest,
+  type SpatialExplainResult,
   type SpatialIndex,
 } from '@tatva/contracts';
 import type { Response } from 'express';
@@ -47,6 +52,7 @@ import { ZodPipe } from '../../common/validation/zod.pipe';
 import { PlanAiService } from './plan-ai.service';
 import { PlanAssistantService } from './plan-assistant.service';
 import { PlanExplainService } from './plan-explain.service';
+import { SpatialExplainService } from './spatial-explain.service';
 import { PlanBriefService } from './plan-brief.service';
 import { PlanInterpretService } from './plan-interpret.service';
 import { PlanExportsService } from './plan-exports.service';
@@ -95,6 +101,7 @@ export class PlansController {
     private readonly assistant: PlanAssistantService,
     private readonly exports: PlanExportsService,
     private readonly explainer: PlanExplainService,
+    private readonly spatialExplainer: SpatialExplainService,
     private readonly interpreter: PlanInterpretService,
   ) {}
 
@@ -213,6 +220,45 @@ export class PlansController {
     return this.plans.spatialIndex(actor, id);
   }
 
+  /**
+   * SI-008: one Spatial finding explained in plain words, recomputed from the stored plan. The
+   * engine's template answers; a model may only reword it as prose (never a number). `spatial_findings`
+   * gates it (404 when off).
+   */
+  @Post(':id/spatial-explain')
+  @Access(WRITE)
+  @RateLimit(AI_WRITE)
+  @HttpCode(200)
+  spatialExplain(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Body(new ZodPipe(SpatialExplainRequest)) body: SpatialExplainRequest,
+  ): Promise<SpatialExplainResult> {
+    return this.spatialExplainer.explain(actor, id, body);
+  }
+
+  /** SI-003: the confirm-geometry record of an uploaded plan (`spatial_capture`; 404 when off). */
+  @Get(':id/spatial-capture')
+  @Access(READ)
+  getSpatialCapture(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+  ): Promise<SpatialCaptureRecord> {
+    return this.plans.getSpatialCapture(actor, id);
+  }
+
+  /** SI-003: record the confirmations and the stored upload; needs the right to change the plan. */
+  @Put(':id/spatial-capture')
+  @Access(WRITE)
+  @RateLimit(L_PLAN)
+  putSpatialCapture(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Body(new ZodPipe(PutSpatialCapture)) body: PutSpatialCapture,
+  ): Promise<SpatialCaptureRecord> {
+    return this.plans.putSpatialCapture(actor, id, body);
+  }
+
   /** DS-053 (BF-141): the validation report of the current version (or `?version=n`). */
   @Get(':id/report')
   @Access(READ)
@@ -286,6 +332,22 @@ export class PlansController {
     @Res({ passthrough: true }) res: Response,
   ): Promise<PlanExport> {
     const result = await this.exports.create(actor, id, body);
+    res.status(result.status);
+    return result.body;
+  }
+
+  /** SI-006: the one-page Spatial Snapshot PDF made on the server (owner only; read and remove it
+   * with the export routes below). 201 for a new export, 200 for the active one. */
+  @Post(':id/exports/spatial-snapshot')
+  @Access(WRITE)
+  @RateLimit(L_PLAN)
+  async createSpatialSnapshot(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Body(new ZodPipe(CreateSpatialSnapshot)) body: CreateSpatialSnapshot,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<PlanExport> {
+    const result = await this.exports.createSpatialSnapshot(actor, id, body);
     res.status(result.status);
     return result.body;
   }

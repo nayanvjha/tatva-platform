@@ -2943,6 +2943,107 @@
   pointer-events: none;
 }
 
+/* SI-004: the findings overlay. Each room is tinted by its finding's severity colour, with a text
+   marker so colour is never the only signal. Tokens/opacity only. */
+.spatialRoom {
+  fill-opacity: 0.35;
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
+.spatialRoom[data-colour='red'] {
+  fill: var(--tv-status-danger-bg);
+  stroke: var(--tv-status-danger-text);
+}
+
+.spatialRoom[data-colour='amber'] {
+  fill: var(--tv-status-warning-bg);
+  stroke: var(--tv-status-warning-text);
+}
+
+.spatialRoom[data-colour='green'] {
+  fill: var(--tv-status-success-bg);
+  stroke: var(--tv-status-success-text);
+}
+
+.spatialRoom[data-colour='blue'] {
+  fill: var(--tv-status-info-bg);
+  stroke: var(--tv-status-info-text);
+}
+
+.spatialRoom[data-focus='true'] {
+  fill-opacity: 0.55;
+  stroke-width: 3;
+}
+
+.spatialMarker {
+  font-weight: 700;
+  pointer-events: none;
+  fill: var(--tv-color-text, #2b2722);
+}
+
+.spatialMarker[data-colour='red'] {
+  fill: var(--tv-status-danger-text);
+}
+
+.spatialMarker[data-colour='amber'] {
+  fill: var(--tv-status-warning-text);
+}
+
+.spatialMarker[data-colour='green'] {
+  fill: var(--tv-status-success-text);
+}
+
+.spatialMarker[data-colour='blue'] {
+  fill: var(--tv-status-info-text);
+}
+
+/* SI-007: the simulation overlay. One colour family per kind, four opacity levels (0 low to 3 high).
+   Sun warms, heatmap reddens, ventilation uses the info/teal tone. Tokens/opacity only. */
+.spatialSimRoom {
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
+.spatialSimRoom[data-kind='sun'] {
+  fill: var(--tv-status-warning-bg);
+  stroke: var(--tv-status-warning-text);
+}
+
+.spatialSimRoom[data-kind='heatmap'] {
+  fill: var(--tv-status-danger-bg);
+  stroke: var(--tv-status-danger-text);
+}
+
+.spatialSimRoom[data-kind='ventilation'] {
+  fill: var(--tv-status-info-bg);
+  stroke: var(--tv-status-info-text);
+}
+
+.spatialSimRoom[data-level='0'] {
+  fill-opacity: 0.08;
+}
+
+.spatialSimRoom[data-level='1'] {
+  fill-opacity: 0.25;
+}
+
+.spatialSimRoom[data-level='2'] {
+  fill-opacity: 0.45;
+}
+
+.spatialSimRoom[data-level='3'] {
+  fill-opacity: 0.65;
+}
+
+.spatialSimLabel {
+  font-weight: 600;
+  pointer-events: none;
+  fill: var(--tv-color-text, #2b2722);
+}
+
 /* BF-121: "Rules used for these checks" at the top of the checks list. On a phone it folds to one
    line with "Show details". Tokens only. */
 .ruleSetCard {

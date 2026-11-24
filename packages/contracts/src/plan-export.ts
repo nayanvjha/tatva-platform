@@ -56,8 +56,19 @@ export const CreatePlanSheets = z
   });
 export type CreatePlanSheets = z.infer<typeof CreatePlanSheets>;
 
-export const PlanExportKind = z.enum(['sheets']);
+/** SI-006 (0.130.0): `spatial_snapshot`, the one-page Spatial Snapshot PDF made on the server. */
+export const PlanExportKind = z.enum(['sheets', 'spatial_snapshot']);
 export type PlanExportKind = z.infer<typeof PlanExportKind>;
+
+/**
+ * SI-006 (0.130.0): `POST /plans/:id/exports/spatial-snapshot`. `version` absent: the plan's
+ * current version. The PDF is the same one-page Snapshot the plan studio downloads in the browser,
+ * rendered by the worker and kept as a short-lived private file (needs storage).
+ */
+export const CreateSpatialSnapshot = z
+  .object({ version: z.number().int().min(1).optional() })
+  .strict();
+export type CreateSpatialSnapshot = z.infer<typeof CreateSpatialSnapshot>;
 
 export const PlanExportStatus = z.enum(['queued', 'preparing', 'ready', 'failed', 'cancelled']);
 export type PlanExportStatus = z.infer<typeof PlanExportStatus>;

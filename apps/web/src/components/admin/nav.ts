@@ -219,6 +219,16 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         phase: 'EC-015',
         roles: ['ops', 'support'],
       },
+      {
+        // SI-008 (D-SI-16): the Spatial Intelligence calibration record. Super admin only (no
+        // other role listed), since it gates the "professional assessment" wording.
+        href: '/spatial',
+        label: 'Spatial calibration',
+        icon: Compass,
+        screen: 'SI-A-01',
+        phase: 'SI-008',
+        roles: [],
+      },
     ],
   },
 ];

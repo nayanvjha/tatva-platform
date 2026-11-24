@@ -283,6 +283,9 @@ importers:
       '@tatva/design':
         specifier: workspace:*
         version: link:../../packages/design
+      '@tatva/pdf':
+        specifier: workspace:*
+        version: link:../../packages/pdf
       '@tatva/tokens':
         specifier: workspace:*
         version: link:../../packages/tokens
@@ -377,6 +380,9 @@ importers:
       '@tatva/design':
         specifier: workspace:*
         version: link:../../packages/design
+      '@tatva/pdf':
+        specifier: workspace:*
+        version: link:../../packages/pdf
       '@tatva/storage':
         specifier: workspace:*
         version: link:../../packages/storage
@@ -487,6 +493,19 @@ importers:
       fast-check:
         specifier: 4.10.2
         version: 4.10.2
+      vitest:
+        specifier: ^3.2.4
+        version: 3.2.7(@types/node@22.20.4)(jsdom@20.0.3)(lightningcss@1.33.0)(terser@5.51.2)(yaml@2.9.1)
+
+  packages/pdf:
+    dependencies:
+      '@tatva/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      pdf-lib:
+        specifier: 1.17.1
+        version: 1.17.1
+    devDependencies:
       vitest:
         specifier: ^3.2.4
         version: 3.2.7(@types/node@22.20.4)(jsdom@20.0.3)(lightningcss@1.33.0)(terser@5.51.2)(yaml@2.9.1)

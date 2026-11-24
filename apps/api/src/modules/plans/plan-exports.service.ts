@@ -1,14 +1,26 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { PlanSceneAny, type CreatePlanSheets, type PlanExport } from '@tatva/contracts';
+import {
+  PlanSceneAny,
+  type CreatePlanSheets,
+  type CreateSpatialSnapshot,
+  type PlanExport,
+} from '@tatva/contracts';
 import { upgradePlan } from '@tatva/design';
 import type { DbHandle } from '@tatva/db';
-import { PLAN_SHEETS_JOB, type PlanSheetsData, type Storage } from '@tatva/storage';
+import {
+  PLAN_SHEETS_JOB,
+  type PlanSheetsData,
+  SPATIAL_SNAPSHOT_JOB,
+  type SpatialSnapshotData,
+  type Storage,
+} from '@tatva/storage';
 import type { Queue } from 'bullmq';
 import { sql } from 'drizzle-orm';
 import type { UserActor } from '../../common/access/current-user.decorator';
 import { ServerEventsService } from '../../common/analytics/server-events.service';
 import { ApiError } from '../../common/errors/api-error';
 import { DB, EXPORT_JOBS, STORAGE } from '../../infra/infra.module';
+import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
 import { planAccess } from './plan-access';
@@ -43,6 +55,14 @@ export function planSheetsFileName(title: string, version: number, paper: string
   return `${safe || 'Plan'}, drawing sheets v${version}${paper ? ` ${paper}` : ''}.pdf`;
 }
 
+/** SI-006: "Our house, spatial snapshot v3.pdf". */
+export function spatialSnapshotFileName(title: string, version: number): string {
+  return planSheetsFileName(title, version, null).replace(
+    /, drawing sheets v(\d+)\.pdf$/,
+    ', spatial snapshot v$1.pdf',
+  );
+}
+
 /**
  * DS-063 drawing sheets (D-DS-250 to D-DS-256), modelled on the board PDF export
  * (`boards/exports.service.ts`). Owner only, while `features.plan_studio` and
@@ -62,6 +82,7 @@ export class PlanExportsService {
     private readonly events: ServerEventsService,
     @Inject(STORAGE) private readonly storage: Storage,
     @Inject(EXPORT_JOBS) private readonly jobs: Queue,
+    private readonly flags: FeatureFlagsService,
   ) {}
 
   private get db() {
@@ -115,7 +136,10 @@ export class PlanExportsService {
       progress_total: row.progress_total,
       page_count: row.page_count,
       byte_size: row.byte_size,
-      file_name: planSheetsFileName(row.title, row.version, row.paper),
+      file_name:
+        row.kind === 'spatial_snapshot'
+          ? spatialSnapshotFileName(row.title, row.version)
+          : planSheetsFileName(row.title, row.version, row.paper),
       url,
       url_expires_at: expires,
       failure_reason: row.failure_reason,
@@ -169,6 +193,49 @@ export class PlanExportsService {
     if (created.fresh) {
       const data: PlanSheetsData = { export_id: created.id };
       await this.jobs.add(PLAN_SHEETS_JOB, data, { jobId: `j39-${created.id}` });
+    }
+    return {
+      status: created.fresh ? 201 : 200,
+      body: await this.view(await this.row(me, planId, created.id), s.url_ttl_seconds),
+    };
+  }
+
+  /**
+   * SI-006 server path: the one-page Spatial Snapshot PDF, made by the worker (`j39-spatial-snapshot`)
+   * from the stored version and kept like a drawing-sheet export (same table, link life and sweep).
+   * Owner only, while the export pipeline (`features.plan_sheets`) and `spatial_report` are both on
+   * (404 otherwise). 201 for a new export, 200 for the active one. The plan studio also downloads the
+   * same PDF in the browser without the server; this path keeps a copy for sharing.
+   */
+  async createSpatialSnapshot(
+    actor: UserActor,
+    planId: string,
+    body: CreateSpatialSnapshot,
+  ): Promise<{ status: number; body: PlanExport }> {
+    const s = await this.setting();
+    await this.flags.assertOn('spatial_report', () => new ApiError('NOT_FOUND'));
+    const me = actor.userId;
+    const created = await this.db.transaction(async (tx) => {
+      const { plan } = await planAccess(tx, me, planId, 'owner', true);
+      const [active] = (await tx.execute(sql`
+        SELECT id FROM plan_exports
+         WHERE plan_id = ${planId} AND kind = 'spatial_snapshot'
+           AND status IN ('queued', 'preparing')`)) as unknown as { id: string }[];
+      if (active) return { id: active.id, fresh: false };
+      const version = body.version ?? plan.current_version;
+      const [stored] = (await tx.execute(sql`
+        SELECT 1 AS ok FROM home_plan_versions
+         WHERE plan_id = ${planId} AND version = ${version}`)) as unknown as { ok: number }[];
+      if (!stored) throw new ApiError('PLAN_VERSION_NOT_FOUND');
+      const [row] = (await tx.execute(sql`
+        INSERT INTO plan_exports (plan_id, version, kind, requested_by_user_id)
+        VALUES (${planId}, ${version}, 'spatial_snapshot', ${me})
+        RETURNING id`)) as unknown as { id: string }[];
+      return { id: row!.id, fresh: true };
+    });
+    if (created.fresh) {
+      const data: SpatialSnapshotData = { export_id: created.id };
+      await this.jobs.add(SPATIAL_SNAPSHOT_JOB, data, { jobId: `j39s-${created.id}` });
     }
     return {
       status: created.fresh ? 201 : 200,

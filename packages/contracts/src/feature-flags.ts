@@ -64,7 +64,7 @@ export const FeatureFlagId = z.enum([
   'plan_app_viewer',
   // SI-002 (0.119.0): the read-only, uncalibrated Spatial Intelligence index.
   'spatial_index',
-  // SI-003 (0.120.0): plan upload and the confirm-geometry step (engine core only so far).
+  // SI-003 (0.120.0): uploaded-plan confirm-geometry gate (engine + confirm checklist done).
   'spatial_capture',
   // SI-004 (0.121.0): findings drawn on the plan (selector engine done; list UI done, overlay not built).
   'spatial_findings',
@@ -72,9 +72,9 @@ export const FeatureFlagId = z.enum([
   'spatial_recommendations',
   // SI-006 (0.123.0): the Snapshot report (data assembly + on-screen view done; PDF render not built).
   'spatial_report',
-  // SI-007 (0.124.0): environmental simulation and circulation heatmap (engine cores done; overlays not built).
+  // SI-007 (0.124.0): sun-path / heatmap / ventilation overlays on the plan (engine + overlays done).
   'spatial_simulation',
-  // SI-008 (0.125.0): assistive AI explanations and architect calibration (guardrails done; AI/UI not built).
+  // SI-008 (0.125.0; wired 0.132.0): AI explanations through the gateway (spatial_explain).
   'spatial_ai',
   // ARD 03C (canonical names): the AI Redesign workspace and its five sub-flags.
   'ai_workspace',
@@ -545,9 +545,9 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     title: 'Plan upload and confirm',
     area: 'House plans',
     brief: false,
-    built: false,
-    backing: [],
-    note: 'SI-003: upload a plan photo or PDF and confirm scale, boundaries, north, entrance and room types before scoring. Engine core (scale maths and the confirm gate) is in @tatva/design; the upload and confirm UI are not built yet, so the flag is off everywhere.',
+    built: true,
+    backing: [feature('spatial_capture')],
+    note: 'SI-003: an uploaded plan (read by the wall finder) is confirmed before scoring: scale, boundaries, room types and the entrance (captureRequirements / isConfirmedForScoring in @tatva/design, the checklist in SpatialCaptureConfirm). On in local and staging, off in production (seed 060). The server upload pipeline is a separate step.',
   },
   {
     id: 'spatial_findings',
@@ -581,19 +581,20 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     title: 'Sun-path and heatmaps',
     area: 'House plans',
     brief: false,
-    built: false,
-    backing: [],
-    note: 'SI-007: the 24-hour sun-path overlay, the geometric cross-ventilation estimate and the circulation heatmap. The engine cores are in @tatva/design (sunPathSeries, roomSunByHour, ventilationEstimate, circulationHeatmap); the interactive overlays are not built yet, so the flag is off everywhere.',
+    built: true,
+    backing: [feature('spatial_simulation')],
+    note: 'SI-007: the 24-hour sun-path shading, the circulation heatmap and the cross-ventilation overlay on the plan (sunPathSeries, roomSunByHour, circulationHeatmap, ventilationEstimate in @tatva/design, drawn by the Plan Studio canvas). On in local and staging, off in production (seed 059) until the founder turns it on.',
   },
   {
     id: 'spatial_ai',
-    title: 'Spatial AI and calibration',
+    title: 'Spatial AI explanations',
     area: 'House plans',
     brief: false,
-    built: false,
+    built: true,
+    backing: [capability('spatial_explain')],
+    requires: ['ai', 'spatial_findings'],
     needs: ['ai_key'],
-    backing: [],
-    note: 'SI-008: plain-language explanations of the index findings through the AI gateway (the model never sets a number, score or verdict), and architect calibration before the index may be called a professional assessment (a founder sign-off). The guardrails and calibration gate are in @tatva/design and @tatva/contracts; the gateway wiring (reuses plan_explain) and the calibration surface are not built yet, so the flag is off everywhere.',
+    note: 'SI-008: a model rewords the engine explanation of a Spatial finding in plain words (ai.capabilities.spatial_explain, POST /plans/:id/spatial-explain). The model never sets a number, score, severity or verdict; without the capability, consent or a key the engine template answers. Calibration and the "professional assessment" wording stay a separate founder sign-off (/admin/spatial/calibration).',
   },
   // ARD 03C: the AI Redesign workspace (D-ARD-01). Projects, settings and versions work without a
   // key; Generate reads the room_redesign state (ai_redesign) and answers "not set up" without one.

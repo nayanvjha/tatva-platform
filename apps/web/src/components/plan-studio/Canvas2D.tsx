@@ -106,6 +106,7 @@ import { VastuZoneLayer } from './canvas/VastuZoneLayer';
 import styles from './studio.module.css';
 import type { SimpleUnits } from './units-display';
 import { WORK_POINT_LABEL, type WetDrawing } from './wet-overlay';
+import type { SpatialOverlayDrawing, SpatialSimDrawing } from './spatial-overlay';
 
 export type Tool =
   | 'select'
@@ -210,6 +211,10 @@ export interface CanvasProps {
   highlight?: { key: number; ids: readonly string[] } | null;
   /** BF-193: the Vastu zone grid (all cells when `show`, else only the `focus` cell). */
   vastuZones?: { grid: ZoneGrid; show: boolean; focus: VastuGridZone | null } | null;
+  /** SI-004: the findings tint overlay. */
+  spatialOverlay?: SpatialOverlayDrawing | null;
+  /** SI-007: the environmental simulation overlay (sun shading, circulation heatmap, ventilation). */
+  spatialSimOverlay?: SpatialSimDrawing | null;
 }
 
 type HighlightShapes = { rooms: Pt[][]; segs: [Pt, Pt][] };
@@ -2199,6 +2204,57 @@ export function Canvas2D(props: CanvasProps) {
                 ))}
               </g>
             ) : null}
+          </g>
+        ) : null}
+        {props.spatialOverlay ? (
+          <g aria-hidden="true" data-testid="spatial-overlay">
+            {props.spatialOverlay.rooms.map((r) => (
+              <g key={r.id}>
+                <polygon
+                  className={styles.spatialRoom}
+                  data-colour={r.colour}
+                  data-focus={r.focus ? 'true' : undefined}
+                  points={r.poly.map((q) => `${q.x},${q.y}`).join(' ')}
+                />
+                <text
+                  className={styles.spatialMarker}
+                  data-colour={r.colour}
+                  x={r.at.x}
+                  y={r.at.y}
+                  fontSize={fontMm * 1.4}
+                  textAnchor="middle"
+                  dominantBaseline="central"
+                >
+                  {r.marker}
+                </text>
+              </g>
+            ))}
+          </g>
+        ) : null}
+        {props.spatialSimOverlay ? (
+          <g aria-hidden="true" data-testid="spatial-sim-overlay" data-kind={props.spatialSimOverlay.kind}>
+            {props.spatialSimOverlay.rooms.map((r) => (
+              <g key={r.id}>
+                <polygon
+                  className={styles.spatialSimRoom}
+                  data-kind={props.spatialSimOverlay!.kind}
+                  data-level={r.level}
+                  points={r.poly.map((q) => `${q.x},${q.y}`).join(' ')}
+                />
+                {r.label ? (
+                  <text
+                    className={styles.spatialSimLabel}
+                    x={r.at.x}
+                    y={r.at.y}
+                    fontSize={fontMm}
+                    textAnchor="middle"
+                    dominantBaseline="central"
+                  >
+                    {r.label}
+                  </text>
+                ) : null}
+              </g>
+            ))}
           </g>
         ) : null}
         {highlightShapes ? (
