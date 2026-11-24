@@ -1033,6 +1033,12 @@ export const WorkspaceProject = WorkspaceProjectSummary.extend({
   prompt_assist: z.boolean(),
   /** ARD 07: the Vastu guidance panel; null unless `settings.vastu = 'on'`. */
   vastu: WorkspaceVastu.nullable(),
+  /**
+   * ARD 08: the Inspiration section. `off` (flag `ai_workspace_references` off: not rendered),
+   * `not_set_up` (pictures cannot be read here: "Reading inspiration photos is not set up yet", add
+   * disabled; a picture is never used unread), `on`.
+   */
+  references_state: z.enum(['on', 'not_set_up', 'off']),
 }).strict();
 export type WorkspaceProject = z.infer<typeof WorkspaceProject>;
 
