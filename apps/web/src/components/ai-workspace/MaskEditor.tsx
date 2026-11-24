@@ -31,6 +31,7 @@ import {
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useId,
   useRef,
   useState,
@@ -65,6 +66,8 @@ import styles from './workspace.module.css';
 
 /** Points closer than this (normalised) to the last one are not kept. */
 const MIN_STEP = 0.002;
+
+const useIsoLayout = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
 type Draft =
   { tool: 'brush' | 'eraser' | 'lasso'; points: Pt[] } | { tool: 'box'; from: Pt; to: Pt } | null;
@@ -158,7 +161,14 @@ export function MaskEditor({
   const natural = givenNatural ?? loaded;
   const activeTool: MaskTool = tool === 'tap' && !ready ? 'brush' : tool;
 
+  // The stage takes the picture's own shape (through the CSSOM, allowed under the nonce CSP), so the
+  // tools below never sit under the picture on a short screen.
+  useIsoLayout(() => {
+    if (stage.current && natural) stage.current.style.aspectRatio = `${natural.w} / ${natural.h}`;
+  }, [natural]);
+
   const layer = useRef<SVGSVGElement>(null);
+  const stage = useRef<HTMLDivElement>(null);
   const live = useRef<Draft>(null);
   const frame = useRef<number | ReturnType<typeof setTimeout> | null>(null);
   const opsRef = useRef<MaskOp[]>(history.present);
@@ -403,7 +413,7 @@ export function MaskEditor({
 
   return (
     <>
-      <div className={styles.stage} data-edit-stage="">
+      <div ref={stage} className={`${styles.stage} ${styles.editStage}`} data-edit-stage="">
         <div className={styles.maskStage}>
           {/* A private image through the API (cookie, then a signed redirect); never next/image. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
