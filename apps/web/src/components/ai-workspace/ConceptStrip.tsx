@@ -4,7 +4,8 @@
  * Concept strip (02-SCREEN-SPECS 4.3): the newest run's concepts first, earlier runs grouped under
  * their time. A concept still being made is a sunken placeholder with "Concept 2 is on its way" (no
  * percentage); one that could not be made says so. A `listbox` with roving focus and arrow keys;
- * selecting a concept shows it on the canvas; kept concepts are marked.
+ * selecting a concept shows it on the canvas. ARD 06: each made concept shows its name (cut to 32
+ * characters) and a "Kept" or "Not kept" tag.
  */
 
 import type { WorkspaceProject, WorkspaceRun } from '@tatva/contracts';
@@ -12,7 +13,7 @@ import { Check } from 'lucide-react';
 import { useRef, type KeyboardEvent } from 'react';
 import { fileSrc } from '@/components/wall-studio/paths';
 import { t } from './workspace-copy';
-import { askedConcepts, isActiveRun, runsNewestFirst } from './workspace-model';
+import { askedConcepts, conceptName, isActiveRun, runsNewestFirst } from './workspace-model';
 import styles from './workspace.module.css';
 
 export interface StripItem {
@@ -50,9 +51,7 @@ export function stripGroups(
           fileId: c?.file_id ?? null,
           kept: c?.kept ?? false,
           state,
-          label: c?.concept_label
-            ? t('ws.concepts.item_named', { n, name: c.concept_label })
-            : t('ws.concepts.item', { n }),
+          label: conceptName(c?.concept_label ?? null, n),
         };
       });
       return { run, items };
@@ -154,12 +153,19 @@ export function ConceptStrip({
                     </span>
                   )}
                   <span className={styles.thumbLabel}>{item.label}</span>
-                  {item.kept ? (
-                    <span className={styles.badge}>
-                      <Check size={14} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
-                      {t('ws.canvas.kept')}
-                    </span>
-                  ) : selected ? (
+                  {item.state === 'ready' ? (
+                    item.kept ? (
+                      <span className={`${styles.badge} ${styles.badgeCurrent}`} data-kept="true">
+                        <Check size={14} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
+                        {t('ws.canvas.kept')}
+                      </span>
+                    ) : (
+                      <span className={styles.badge} data-kept="false">
+                        {t('ws.canvas.not_kept')}
+                      </span>
+                    )
+                  ) : null}
+                  {selected ? (
                     <span className="visually-hidden">{t('ws.concepts.selected')}</span>
                   ) : null}
                 </li>

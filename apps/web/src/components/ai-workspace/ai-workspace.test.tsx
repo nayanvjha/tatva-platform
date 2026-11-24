@@ -81,10 +81,24 @@ const run = (over: Partial<WorkspaceRun> = {}): WorkspaceRun => ({
   of: 1,
   error_code: null,
   use_returned: false,
-  concepts: [{ output_id: OUT1, file_id: ID(8), concept_label: null, kept: false }],
+  concepts: [
+    {
+      output_id: OUT1,
+      file_id: ID(8),
+      concept_label: null,
+      kept: false,
+      version_id: null,
+      why: [],
+      palette: [],
+      preservation: null,
+      checks: null,
+    },
+  ],
   spec_id: null,
   seed: null,
   seed_applied: null,
+  brief_source: null,
+  description_dropped: false,
   created_at: '2026-11-23T10:00:00.000Z',
   ...over,
 });
@@ -123,6 +137,7 @@ const project = (over: Partial<WorkspaceProject> = {}): WorkspaceProject => ({
   uses: { remaining: 4, limit: 5, reset_at: '2026-11-30T00:00:00.000Z', period_days: 7 },
   limits: { max_concepts: 4, prompt_max_chars: 1000, max_references: 3 },
   seed_supported: false,
+  prompt_assist: false,
   reading: null,
   ...over,
 });
@@ -284,7 +299,7 @@ describe('states from the project payload', () => {
       error_code: 'PROVIDER_UNAVAILABLE',
     });
     await open(project({ runs: [{ ...failed, use_returned: true }] }));
-    expect(text()).toContain(WS['ws.state.failure']);
+    expect(text()).toContain(WS['ws.state.failure_concepts']);
     expect(text()).toContain(WS['ws.run.provider_unavailable']);
     expect(text()).toContain(WS['ws.state.failure_returned']);
     expect(genButton().textContent).toBe('Try again');
@@ -754,5 +769,301 @@ describe('ARD 05: the room reading on the project page', () => {
         url.endsWith('/reading') ? fail(503, 'AI_DISABLED', { reason: 'not_set_up' }) : null,
     });
     expect(text()).toContain(WS['ws.reading.not_set_up']);
+  });
+});
+
+// ---- ARD 06: the image engine on the web -------------------------------------------------------
+
+const OUT2 = ID(11);
+const FILE2 = ID(12);
+const V_C1 = ID(13);
+const V_C2 = ID(14);
+const concept = (over: Partial<WorkspaceRun['concepts'][number]> = {}) => ({
+  output_id: OUT1,
+  file_id: ID(8),
+  concept_label: null,
+  kept: false,
+  version_id: null,
+  why: [],
+  palette: [],
+  preservation: null,
+  checks: null,
+  ...over,
+});
+const engineRun = (over: Partial<WorkspaceRun> = {}) =>
+  run({
+    of: 2,
+    spec_id: ID(15),
+    brief_source: 'brief',
+    concepts: [
+      concept({
+        concept_label: 'Warm teak',
+        version_id: V_C1,
+        why: ['TEST FIXTURE: teak warms the north light', 'TEST FIXTURE: brass picks up the lamp'],
+        palette: ['#8b5a2b', '#f2e8dc', '#b08d57'],
+        preservation: 'strict',
+        checks: { size: true, aspect: true, blank: true, unchanged: true },
+      }),
+      concept({
+        output_id: OUT2,
+        file_id: FILE2,
+        concept_label: 'A very long concept name that keeps going past the limit',
+        kept: true,
+        version_id: V_C2,
+        why: ['TEST FIXTURE: a second reason'],
+        palette: ['#202020', '#eeeeee', '#c0392b'],
+        preservation: 'conceptual',
+        checks: { size: true, aspect: true, blank: true, unchanged: true },
+      }),
+    ],
+    ...over,
+  });
+const setBox = (value: string) => {
+  const box = host.querySelector('textarea')!;
+  // eslint-disable-next-line @typescript-eslint/unbound-method
+  const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!;
+  act(() => {
+    set.call(box, value);
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+};
+const improveButton = () => host.querySelector<HTMLButtonElement>('button[data-improve]');
+const assistCalls = (f: ReturnType<typeof vi.fn>) =>
+  f.mock.calls.filter((c) => String(c[0]).endsWith('/prompt-assist'));
+
+describe('ARD 06: concepts, why, stages and Improve', () => {
+  it('concept names (cut to 32 characters) and Kept or Not kept on each concept', async () => {
+    await open(project({ runs: [engineRun()] }));
+    const options = [...host.querySelectorAll('[role="option"]')];
+    expect(options).toHaveLength(2);
+    expect(options[0]!.textContent).toContain('Concept 1: Warm teak');
+    expect(options[0]!.textContent).toContain(WS['ws.canvas.not_kept']);
+    expect(options[1]!.textContent).toContain('Concept 2: A very long concept name that k…');
+    expect(options[1]!.textContent).not.toContain('past the limit');
+    expect(options[1]!.textContent).toContain(WS['ws.canvas.kept']);
+  });
+
+  it('arrow keys still move between concepts and select them', async () => {
+    await open(project({ runs: [engineRun()] }));
+    const options = [...host.querySelectorAll<HTMLElement>('[role="option"]')];
+    act(() => {
+      options[0]!.focus();
+      options[0]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    });
+    await flush();
+    const now = [...host.querySelectorAll<HTMLElement>('[role="option"]')];
+    expect(now[1]!.getAttribute('aria-selected')).toBe('true');
+    expect(document.activeElement).toBe(now[1]);
+  });
+
+  it('Why this design: the lines and the palette chips with names, no hex read out', async () => {
+    await open(project({ runs: [engineRun()] }));
+    const why = host.querySelector('[data-why]')!;
+    expect(why.textContent).toContain(WS['ws.canvas.why']);
+    expect(why.textContent).toContain('TEST FIXTURE: teak warms the north light');
+    expect(why.textContent).toContain('TEST FIXTURE: brass picks up the lamp');
+    const chips = [...why.querySelectorAll('[role="img"]')].map((c) =>
+      c.getAttribute('aria-label'),
+    );
+    expect(chips).toEqual(['Colour 1 of 3', 'Colour 2 of 3', 'Colour 3 of 3']);
+    expect(why.textContent).not.toContain('#8b5a2b');
+    expect(why.textContent).not.toContain(WS['ws.canvas.why_from_choices']);
+    expect(why.textContent).not.toContain(WS['ws.stays.conceptual_label']);
+  });
+
+  it('"Brief made from your choices" and the Conceptual idea chip for the selected concept', async () => {
+    await open(project({ runs: [engineRun({ brief_source: 'controls' })] }));
+    expect(host.querySelector('[data-why]')!.textContent).toContain(
+      WS['ws.canvas.why_from_choices'],
+    );
+    const second = host.querySelectorAll<HTMLElement>('[role="option"]')[1]!;
+    click(second);
+    await flush();
+    const why = host.querySelector('[data-why]')!;
+    expect(why.textContent).toContain('TEST FIXTURE: a second reason');
+    expect(why.textContent).toContain(WS['ws.stays.conceptual_label']);
+  });
+
+  it('nothing about why for an older run with no why lines', async () => {
+    await open(project({ runs: [run()] }));
+    expect(host.querySelector('[data-why]')).toBeNull();
+    expect(text()).not.toContain(WS['ws.canvas.why']);
+  });
+
+  it.each([
+    ['queued', {}, WS['ws.state.queued']],
+    ['preparing_brief', {}, WS['ws.state.preparing_brief']],
+    ['generating', { concept: 2, of: 3 }, 'Making concept 2 of 3'],
+    ['generating', { concept: null, of: 1 }, WS['ws.state.generating_one']],
+    ['checking', {}, WS['ws.state.checking']],
+    ['saving', {}, WS['ws.state.saving']],
+  ] as const)('the stage line for %s %o', async (stage, extra, words) => {
+    await open(
+      project({
+        runs: [
+          run({
+            status: stage === 'queued' ? 'queued' : 'running',
+            stage,
+            concepts: [],
+            of: 3,
+            ...extra,
+          }),
+        ],
+      }),
+    );
+    const line = host.querySelector('[role="status"][aria-live="polite"][data-stage]')!;
+    expect(line.getAttribute('data-stage')).toBe(stage);
+    expect(line.textContent).toContain(words);
+  });
+
+  it('failure with no concept: the words in order, the check code line and Try again', async () => {
+    const failed = run({
+      status: 'failed',
+      stage: 'failed',
+      concepts: [],
+      error_code: 'CHECK_FAILED',
+      use_returned: true,
+    });
+    await open(project({ runs: [failed] }));
+    const panel = host.querySelector('[data-stage="failure"]')!;
+    const lines = [...panel.querySelectorAll('p')].map((x) => x.textContent);
+    expect(lines).toEqual([
+      'No concept could be made.',
+      'Nothing was used up.',
+      'The result did not pass our checks.',
+    ]);
+    expect(genButton().textContent).toBe(WS['ws.gen.try_again']);
+    act(() => root.unmount());
+    root = createRoot(host);
+    await open(project({ runs: [{ ...failed, use_returned: false }] }));
+    expect(text()).toContain('No concept could be made.');
+    expect(text()).not.toContain('Nothing was used up.');
+  });
+
+  it('partial while working, and partial when it ended; ready concepts can be chosen at once', async () => {
+    const first = engineRun().concepts[0]!;
+    await open(
+      project({
+        runs: [run({ status: 'partial', stage: 'partial', of: 3, concepts: [first] })],
+      }),
+    );
+    expect(text()).toContain('1 of 3 concepts are ready. The rest are on their way.');
+    const ready = host.querySelector('[role="option"][data-state="ready"]')!;
+    expect(ready.getAttribute('aria-disabled')).toBeNull();
+    act(() => root.unmount());
+    root = createRoot(host);
+    await open(
+      project({ runs: [run({ status: 'done', stage: 'done', of: 3, concepts: [first] })] }),
+    );
+    // A run that ended partial says so once it is seen ending; here it shows its missing concepts.
+    expect(text()).toContain('Concept 2 could not be made');
+  });
+
+  it('"Part of your description was not used" when the newest run dropped some words', async () => {
+    await open(project({ runs: [engineRun({ description_dropped: true })] }));
+    expect(text()).toContain(WS['ws.describe.not_used']);
+    act(() => root.unmount());
+    root = createRoot(host);
+    await open(project({ runs: [engineRun()] }));
+    expect(text()).not.toContain(WS['ws.describe.not_used']);
+  });
+
+  it('versions: unkept concept versions say Not kept, kept ones Kept', async () => {
+    const versions = [
+      version(V_ORIG, 1, 'original', false),
+      { ...version(V_C1, 2, 'ai_redesign', false), file_id: ID(8) },
+      { ...version(V_C2, 3, 'ai_redesign', true), file_id: FILE2 },
+    ];
+    await open(project({ runs: [engineRun()], versions, current_version_id: V_C2 }));
+    const row = (vid: string) => host.querySelector(`[data-version="${vid}"]`)!;
+    expect(row(V_C1).querySelector('[data-kept]')!.textContent).toBe(WS['ws.canvas.not_kept']);
+    expect(row(V_C2).querySelector('[data-kept]')!.textContent).toBe(WS['ws.canvas.kept']);
+    expect(row(V_ORIG).querySelector('[data-kept]')).toBeNull();
+  });
+
+  it('Improve is not rendered while prompt_assist is false', async () => {
+    await open(project({ settings: { prompt: 'warm room' } }));
+    expect(improveButton()).toBeNull();
+    expect(text()).not.toContain(WS['ws.describe.improve']);
+  });
+
+  it('Improve is disabled with its reason while the box is empty', async () => {
+    const f = await open(project({ prompt_assist: true }));
+    const b = improveButton()!;
+    expect(b.getAttribute('aria-disabled')).toBe('true');
+    expect(text()).toContain(WS['ws.describe.improve_disabled']);
+    click(b);
+    await flush();
+    expect(assistCalls(f)).toHaveLength(0);
+  });
+
+  it('Improve replaces the words, says so, goes into the draft, and Undo puts the old words back', async () => {
+    const f = await open(project({ prompt_assist: true, settings: { prompt: 'warm room' } }), {
+      extra: (u, init) =>
+        u.endsWith('/prompt-assist')
+          ? json(200, { prompt: 'A warm living room with teak and soft brass light' })
+          : u.endsWith('/generations') && init?.method === 'POST'
+            ? json(202, run({ status: 'queued', stage: 'queued', concepts: [] }))
+            : null,
+    });
+    click(improveButton());
+    await flush();
+    const call = assistCalls(f)[0]!;
+    expect(bodyOf(call as unknown[])).toEqual({ prompt: 'warm room' });
+    expect((call[1] as RequestInit).method).toBe('POST');
+    expect(host.querySelector('textarea')!.value).toBe(
+      'A warm living room with teak and soft brass light',
+    );
+    expect(text()).toContain(WS['ws.describe.improved']);
+    click(genButton());
+    await flush();
+    expect(bodyOf(generations(f)[0] as unknown[]).settings).toMatchObject({
+      prompt: 'A warm living room with teak and soft brass light',
+    });
+    click(button(WS['ws.describe.undo']));
+    await flush();
+    expect(host.querySelector('textarea')!.value).toBe('warm room');
+    expect(button(WS['ws.describe.undo'])).toBeUndefined();
+  });
+
+  it('an Improve error leaves the words unchanged and says so', async () => {
+    await open(project({ prompt_assist: true, settings: { prompt: 'warm room' } }), {
+      extra: (u) => (u.endsWith('/prompt-assist') ? fail(503, 'AI_DISABLED') : null),
+    });
+    click(improveButton());
+    await flush();
+    expect(host.querySelector('textarea')!.value).toBe('warm room');
+    expect(text()).toContain(WS['ws.describe.improve_error']);
+    expect(button(WS['ws.describe.undo'])).toBeUndefined();
+  });
+
+  it('Improve asks for AI consent on 403, then tries once more', async () => {
+    let n = 0;
+    const consent = vi.fn((a: () => void) => a());
+    const f = await open(project({ prompt_assist: true }), {
+      ctx: { withConsent: consent },
+      extra: (u) => {
+        if (!u.endsWith('/prompt-assist')) return null;
+        n += 1;
+        return n === 1 ? fail(403, 'AI_CONSENT_REQUIRED') : json(200, { prompt: 'Better words' });
+      },
+    });
+    setBox('some words');
+    click(improveButton());
+    await flush();
+    expect(consent).toHaveBeenCalled();
+    expect(assistCalls(f)).toHaveLength(2);
+    expect(host.querySelector('textarea')!.value).toBe('Better words');
+  });
+
+  it('a second consent answer is an error, never a loop', async () => {
+    const f = await open(project({ prompt_assist: true, settings: { prompt: 'warm room' } }), {
+      extra: (u) => (u.endsWith('/prompt-assist') ? fail(403, 'AI_CONSENT_REQUIRED') : null),
+    });
+    click(improveButton());
+    await flush();
+    expect(assistCalls(f)).toHaveLength(2);
+    expect(host.querySelector('textarea')!.value).toBe('warm room');
+    expect(text()).toContain(WS['ws.describe.improve_error']);
   });
 });

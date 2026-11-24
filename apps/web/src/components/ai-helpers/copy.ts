@@ -1,4 +1,5 @@
 import {
+  CHECK_FAILED_TEXT,
   INPUT_REJECTED_TEXT,
   PROVIDER_BAD_REQUEST_TEXT,
   STALE_RUN_TEXT,
@@ -106,6 +107,8 @@ export type AiStateName =
   | 'bad_request'
   /** ARD 03B: the image service could not use the photo (`INPUT_REJECTED`). */
   | 'input_rejected'
+  /** ARD 06: the result did not pass the output checks (`CHECK_FAILED`). */
+  | 'check_failed'
   | 'validation_removed'
   | 'empty_output'
   | 'content_policy';
@@ -171,6 +174,8 @@ export function stateCopy(
       return { title: "That didn't work", body: PROVIDER_BAD_REQUEST_TEXT, tone: 'danger' };
     case 'input_rejected':
       return { title: "That photo didn't work", body: INPUT_REJECTED_TEXT, tone: 'warning' };
+    case 'check_failed':
+      return { title: "That didn't work", body: CHECK_FAILED_TEXT, tone: 'danger' };
     case 'validation_removed':
       return {
         title: 'We removed part of the result',

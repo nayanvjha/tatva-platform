@@ -5,6 +5,7 @@
  * newest first, with its thumbnail, name (the note until P10 adds `label`), kind and Current badge.
  * Actions on the existing routes: view, restore (409 conflict reloads and says so), duplicate (opens
  * the copy), rename (the note), pick two to compare, and share or download while those flags are on.
+ * ARD 06: a concept is stored as an unkept version, so each concept version says "Kept" or "Not kept".
  */
 
 import type { RedesignVersion } from '@tatva/contracts';
@@ -31,6 +32,7 @@ export function VersionList({
   busy,
   readOnly,
   actions,
+  keptOf,
 }: {
   versions: readonly RedesignVersion[];
   currentId: string | null;
@@ -39,6 +41,8 @@ export function VersionList({
   /** Offline: look only. */
   readOnly: boolean;
   actions: VersionActions;
+  /** ARD 06: a concept version's Kept or Not kept tag (null: no tag). */
+  keptOf?: (v: RedesignVersion) => boolean | null;
 }) {
   if (versions.length === 0) return <p className={styles.help}>{t('ws.versions.empty')}</p>;
   return (
@@ -54,6 +58,7 @@ export function VersionList({
             busy={busy}
             readOnly={readOnly}
             actions={actions}
+            kept={keptOf?.(v) ?? null}
           />
         ))}
       </ul>
@@ -68,6 +73,7 @@ function VersionRow({
   busy,
   readOnly,
   actions,
+  kept,
 }: {
   v: RedesignVersion;
   current: boolean;
@@ -75,6 +81,7 @@ function VersionRow({
   busy: boolean;
   readOnly: boolean;
   actions: VersionActions;
+  kept: boolean | null;
 }) {
   const id = useId();
   const [renaming, setRenaming] = useState(false);
@@ -100,6 +107,11 @@ function VersionRow({
           {current ? (
             <span className={`${styles.badge} ${styles.badgeCurrent}`}>
               {t('ws.versions.current')}
+            </span>
+          ) : null}
+          {kept !== null ? (
+            <span className={styles.badge} data-kept={kept}>
+              {kept ? t('ws.canvas.kept') : t('ws.canvas.not_kept')}
             </span>
           ) : null}
         </p>

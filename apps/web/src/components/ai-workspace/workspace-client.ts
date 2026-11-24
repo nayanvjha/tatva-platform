@@ -4,6 +4,7 @@ import {
   RedesignSharing,
   RedesignVersion,
   RedesignVersionList,
+  PromptAssistResponse,
   WorkspaceProject,
   WorkspaceProjectList,
   WorkspaceReading,
@@ -13,6 +14,7 @@ import {
   type CreateWorkspaceProject,
   type GenerateConceptsRequest,
   type PatchWorkspaceReading,
+  type PromptAssistRequest,
   type StartWorkspaceReading,
   type RedesignShareExpiry,
   type UpdateWorkspaceSettings,
@@ -71,6 +73,15 @@ export const startGeneration = (
     `/workspace/projects/${enc(id)}/generations`,
     WorkspaceRun,
     { method: 'POST', body, headers: { 'Idempotency-Key': key }, signal: o.signal },
+    o.f,
+  );
+
+/** ARD 06 (21b): "Improve" rewrites the describe box words. Not a use; no Idempotency-Key. */
+export const promptAssist = (id: string, body: PromptAssistRequest, o: Opts = {}) =>
+  memberFetch(
+    `/workspace/projects/${enc(id)}/prompt-assist`,
+    PromptAssistResponse,
+    { method: 'POST', body, signal: o.signal },
     o.f,
   );
 
