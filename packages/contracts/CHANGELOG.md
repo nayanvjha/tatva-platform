@@ -2,6 +2,12 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## 0.136.0 (24 November 2026, Track G prompt G-01 design system foundation)
+
+- `feature-flags.ts` (additive): `FeatureFlagId` gains `dark_theme`; `FEATURE_FLAGS` gains the
+  `dark_theme` entry (built, backed by `features.dark_theme`, `testingDefault: false`) so the web
+  dark token set stays off in every environment until the founder records D-G-09 as on (seed 065).
+
 ## 0.135.0 (24 November 2026, ARD 07 design intelligence)
 
 - `style-specs.ts` (new): `StyleSlug`, `StyleSpec`, `STYLE_SPECS` (fifteen Tatva-written specs in the
