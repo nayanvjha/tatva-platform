@@ -21,7 +21,8 @@ export type Scenario =
   | 'fail'
   | 'refs'
   | 'edits'
-  | 'editnotsetup';
+  | 'editnotsetup'
+  | 'chat';
 
 export async function useWorkspaceStub(page: Page, scenario: Scenario): Promise<string> {
   const key = `${scenario}.${randomUUID()}`;

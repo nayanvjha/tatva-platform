@@ -69,25 +69,24 @@ const reading = {
   v3: { furniture: [{ category: 'sofa' }, { category: 'coffee-table' }] },
 } as unknown as WorkspaceReading;
 
-const run = (over: Partial<WorkspaceRun> = {}): WorkspaceRun =>
-  ({
-    run_id: RUN,
-    status: 'running',
-    stage: 'generating',
-    concept: 1,
-    of: 2,
-    error_code: null,
-    use_returned: false,
-    concepts: [],
-    spec_id: null,
-    seed: null,
-    seed_applied: null,
-    brief_source: null,
-    description_dropped: false,
-    references_as_words: 0,
-    created_at: '2026-11-24T10:00:00.000Z',
-    ...over,
-  }) as WorkspaceRun;
+const run = (over: Partial<WorkspaceRun> = {}): WorkspaceRun => ({
+  run_id: RUN,
+  status: 'running',
+  stage: 'generating',
+  concept: 1,
+  of: 2,
+  error_code: null,
+  use_returned: false,
+  concepts: [],
+  spec_id: null,
+  seed: null,
+  seed_applied: null,
+  brief_source: null,
+  description_dropped: false,
+  references_as_words: 0,
+  created_at: '2026-11-24T10:00:00.000Z',
+  ...over,
+});
 
 const edit = (over: Partial<WorkspaceEdit> = {}): WorkspaceEdit => ({
   id: EDIT,
@@ -194,8 +193,11 @@ const key = (k: string, shiftKey = false) =>
   act(() => {
     box().dispatchEvent(new KeyboardEvent('keydown', { key: k, shiftKey, bubbles: true }));
   });
-const click = (el: Element | null | undefined) =>
-  act(() => (el as HTMLElement).dispatchEvent(new MouseEvent('click', { bubbles: true })));
+const click = (el: Element | null | undefined) => {
+  act(() => {
+    (el as HTMLElement).dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  });
+};
 
 describe('chat model', () => {
   it('chips come from the room reading, then warmer light', () => {
@@ -268,7 +270,8 @@ describe('ChatPanel', () => {
       WS['ws.chat.planning'],
     );
     expect(host.querySelector('[data-pending]')?.textContent).toContain('make it warmer');
-    await act(async () => finish(answered('make it warmer')));
+    finish(answered('make it warmer'));
+    await flush();
     expect(host.querySelector('[data-chat-state="planning"]')).toBeNull();
   });
 

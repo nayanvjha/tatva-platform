@@ -79,8 +79,11 @@ const row = (n: number) => host.querySelector(`li[data-version="${ID(n)}"]`)!;
 const own = (n: number, label: string) =>
   [...row(n).querySelectorAll(':scope > div button')].find((b) => b.textContent === label) as
     HTMLButtonElement | undefined;
-const click = (el: Element | null | undefined) =>
-  act(() => (el as HTMLElement).dispatchEvent(new MouseEvent('click', { bubbles: true })));
+const click = (el: Element | null | undefined) => {
+  act(() => {
+    (el as HTMLElement).dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  });
+};
 
 /** The page's pick-two rule (last two kept), so Compare behaves as it does on the page. */
 function Picking({ versions }: { versions: RedesignVersion[] }) {
