@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
   expectNoSeriousAxe,
+  narrow,
   newProjectFromSample,
   noSidewaysScroll,
   useWorkspaceStub,
@@ -41,8 +42,9 @@ for (const width of [1440, 375]) {
       const refs = section(page);
       await refs.scrollIntoViewIfNeeded();
       await expect(refs).toContainText('Photos with people are not accepted.');
-      const add = refs.getByRole('button', { name: 'Add an inspiration photo' });
+      const add = refs.locator('button[data-ref-action="add"]');
       await expect(add).toBeVisible();
+      await expect(add).toHaveText('Add an inspiration photo');
 
       await addPicture(page, 1);
       const first = refs.getByRole('group', { name: 'Reference picture 1' });
@@ -88,6 +90,8 @@ test('the generate bar says when pictures were used as words only', async ({ pag
   await expect(
     section(page).getByRole('group', { name: 'Reference picture 1' }).locator('[data-palette]'),
   ).toBeVisible({ timeout: 20_000 });
+  // Below 1024 px the settings are a sheet over the page: close it first.
+  if (narrow(page)) await page.keyboard.press('Escape');
   await page.locator('button[data-action="generate"]').click();
   await expect(page.getByText('1 reference was used as words only')).toBeVisible({
     timeout: 20_000,
