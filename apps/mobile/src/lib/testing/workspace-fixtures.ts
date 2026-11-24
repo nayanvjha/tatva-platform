@@ -179,7 +179,12 @@ export const wsSegment = (
     label,
     file_id: wsId(220 + n),
     score: 0.9,
-    bounds: { x0: cells.c0 / cols, y0: cells.r0 / rows, x1: (cells.c1 + 1) / cols, y1: (cells.r1 + 1) / rows },
+    bounds: {
+      x0: cells.c0 / cols,
+      y0: cells.r0 / rows,
+      x1: (cells.c1 + 1) / cols,
+      y1: (cells.r1 + 1) / rows,
+    },
     hit_grid: { cols, rows, runs },
   };
 };

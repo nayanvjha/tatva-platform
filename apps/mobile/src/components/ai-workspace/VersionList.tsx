@@ -22,7 +22,13 @@ export function VersionList({
   onView,
   onAll,
   runs = [],
+  edit,
 }: {
+  /**
+   * ARD 09: "Change one part" on the selected version (only while `edits_state` is not `off`);
+   * `notSetUp` shows it switched off with the reason.
+   */
+  edit?: { notSetUp: boolean; onEdit: () => void };
   versions: readonly RedesignVersion[];
   /** The project's runs, to tell kept concept versions from unkept ones. */
   runs?: readonly Pick<WorkspaceRun, 'concepts'>[];
@@ -82,6 +88,24 @@ export function VersionList({
           })}
         </ScrollView>
       )}
+      {edit ? (
+        <View style={s.edit}>
+          <WsButton
+            testID="ws-edit-region"
+            label={t('ws.canvas.edit_region')}
+            variant="secondary"
+            small
+            disabled={edit.notSetUp}
+            hint={edit.notSetUp ? t('ws.edit.not_set_up') : undefined}
+            onPress={edit.onEdit}
+          />
+          {edit.notSetUp ? (
+            <WsText variant="caption" tone="secondary" testID="ws-edit-not-set-up">
+              {t('ws.edit.not_set_up')}
+            </WsText>
+          ) : null}
+        </View>
+      ) : null}
       {list.length > 0 ? (
         <WsButton label={t('ws.versions.all')} variant="tertiary" small onPress={onAll} />
       ) : null}
@@ -99,7 +123,14 @@ const s = StyleSheet.create({
     backgroundColor: c.bgSunken,
   },
   keptTagOn: { backgroundColor: c.surfaceInverse },
-  wrap: { flexDirection: 'row', alignItems: 'center', gap: space[8], minHeight: size.target },
+  wrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: space[8],
+    minHeight: size.target,
+  },
+  edit: { gap: space[2], maxWidth: '100%' },
   row: { gap: space[8] },
   item: { borderRadius: radius.img, borderWidth: 2, borderColor: c.bgPage },
   itemOn: { borderColor: c.borderSelected },

@@ -76,7 +76,11 @@ export function opsToParts(ops: readonly MaskOp[]): MaskPart[] {
   for (const op of ops) {
     if (op.type === 'stroke') {
       if (op.points.length < 2) continue;
-      const stroke = { mode: op.mode, width: op.width, points: op.points.map((p) => [p[0], p[1]] as [number, number]) };
+      const stroke = {
+        mode: op.mode,
+        width: op.width,
+        points: op.points.map((p) => [p[0], p[1]] as [number, number]),
+      };
       const last = parts[parts.length - 1];
       if (last && last.kind === 'brush' && last.strokes.length < MAX_STROKES_PER_PART)
         last.strokes.push(stroke);
@@ -327,7 +331,8 @@ export function editRefusalOf(r: {
       const rule = ruleOf(r.details);
       if (rule === 'selection_required' || rule === 'mask_empty')
         return { kind: 'message', text: t('ws.edit.select_first') };
-      if (rule === 'mask_size_mismatch') return { kind: 'message', text: t('ws.edit.mask_invalid') };
+      if (rule === 'mask_size_mismatch')
+        return { kind: 'message', text: t('ws.edit.mask_invalid') };
       if (rule === 'mask_too_large_for_local')
         return { kind: 'message', text: t('ws.edit.mask_too_large') };
       return { kind: 'message', text: t('ws.err.validation_failed') };

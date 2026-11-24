@@ -77,10 +77,7 @@ export function useMaskHistory(): MaskHistory {
   );
   const set = useCallback((next: MaskOp[]) => setStack((s) => [...s, next]), []);
   const undo = useCallback(() => setStack((s) => (s.length > 1 ? s.slice(0, -1) : s)), []);
-  const clear = useCallback(
-    () => setStack((s) => (s[s.length - 1]!.length ? [...s, []] : s)),
-    [],
-  );
+  const clear = useCallback(() => setStack((s) => (s[s.length - 1]!.length ? [...s, []] : s)), []);
   return { ops, add, set, undo, clear, canUndo: stack.length > 1 };
 }
 
@@ -429,7 +426,14 @@ export function MaskEditor({
                 testID="ws-mask-layer"
               >
                 <Defs>
-                  <Mask id="ws-mask" x={0} y={0} width={rect.w} height={rect.h} maskUnits="userSpaceOnUse">
+                  <Mask
+                    id="ws-mask"
+                    x={0}
+                    y={0}
+                    width={rect.w}
+                    height={rect.h}
+                    maskUnits="userSpaceOnUse"
+                  >
                     <Rect x={0} y={0} width={rect.w} height={rect.h} fill={workspaceMask.hide} />
                     {ops.map((op, i) =>
                       op.type === 'stroke' ? (
