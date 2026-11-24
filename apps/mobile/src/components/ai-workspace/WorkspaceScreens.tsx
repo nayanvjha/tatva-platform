@@ -10,8 +10,10 @@ import {
   type AiCapabilityStatus,
   type AiStatus,
   type RedesignVersion,
+  type WorkspaceConcept,
   type WorkspaceProject,
   type WorkspaceProjectSummary,
+  type WorkspaceRun,
   type WorkspaceSettings,
   type WorkspaceUses,
 } from '@tatva/contracts';
@@ -45,12 +47,13 @@ import { useReadingControls } from '@/lib/workspace-reading';
 import { radius, size, space, typography } from '@/theme';
 import { workspaceColor as c } from '@/theme/workspace';
 import { ConceptStrip } from './ConceptStrip';
+import { ConceptWhy } from './ConceptWhy';
 import { DesignCanvas, type CanvasImage } from './DesignCanvas';
 import { GenerateBar } from './GenerateBar';
 import { IntakeStatus, PhotoIntake, SampleRooms, usePhotoIntake } from './PhotoIntake';
 import { WORKSPACE_SAMPLES } from './samples';
 import { ReadingPanel } from './ReadingPanel';
-import { SettingsPanel } from './SettingsPanel';
+import { SettingsPanel, type ImproveFn } from './SettingsPanel';
 import { StageIndicator } from './StageIndicator';
 import { VersionList } from './VersionList';
 import { WorkspaceShell, WorkspaceTopBar } from './WorkspaceShell';
@@ -95,11 +98,14 @@ const notSetUpFlag = (f: Features) =>
 
 /**
  * AI consent for a workspace screen: `withConsent(run)` runs at once when consent is given, else
- * opens the consent sheet and runs after "Agree and continue" (and only then).
+ * opens the consent sheet and runs after "Agree and continue" (and only then). ARD 06:
+ * `askConsent(run, onCancel)` always opens the sheet (the server said 403 `AI_CONSENT_REQUIRED`
+ * while the status read said given), and `onCancel` runs when the sheet closes without agreeing.
  */
 function useWorkspaceAi() {
   const { status, reload } = useAiStatus();
   const pending = useRef<(() => void) | null>(null);
+  const pendingCancel = useRef<(() => void) | null>(null);
   const consent = useAiConsent({
     status,
     role: 'homeowner',
@@ -107,24 +113,36 @@ function useWorkspaceAi() {
       reload();
       const run = pending.current;
       pending.current = null;
+      pendingCancel.current = null;
       run?.();
     },
     onSettled: () => {
+      const cancel = pending.current ? pendingCancel.current : null;
       pending.current = null;
+      pendingCancel.current = null;
+      cancel?.();
     },
   });
+  const askConsent = useCallback(
+    (run: () => void, onCancel?: () => void) => {
+      pendingCancel.current?.();
+      pending.current = run;
+      pendingCancel.current = onCancel ?? null;
+      consent.openFirstUse();
+    },
+    [consent],
+  );
   const withConsent = useCallback(
     (run: () => void) => {
       if (status === null || needsConsent(status)) {
-        pending.current = run;
-        consent.openFirstUse();
+        askConsent(run);
         return;
       }
       run();
     },
-    [status, consent],
+    [status, askConsent],
   );
-  return { status, reload, withConsent, sheet: consent.sheet };
+  return { status, reload, withConsent, askConsent, sheet: consent.sheet };
 }
 
 function WsScreen({ children, testID }: { children: ReactNode; testID?: string }) {
@@ -609,15 +627,15 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
   const failedPanel =
     newest && lastFailed && ws.selected === null ? (
       <View style={st.panel} accessibilityRole="alert" testID="ws-failure">
-        <WsText variant="body">{t('ws.state.failure')}</WsText>
-        <WsText variant="small" tone="secondary">
-          {runErrorLine(newest)}
-        </WsText>
+        <WsText variant="body">{t('ws.state.failure_concepts')}</WsText>
         {newest.use_returned ? (
           <WsText variant="small" tone="secondary">
             {t('ws.state.failure_returned')}
           </WsText>
         ) : null}
+        <WsText variant="small" tone="secondary">
+          {runErrorLine(newest)}
+        </WsText>
       </View>
     ) : null;
   const finishedHere =
@@ -640,6 +658,28 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
 
   const limitAt =
     limitRefusal?.resetAt ?? (p.uses.remaining === 0 ? (p.uses.reset_at ?? null) : undefined);
+
+  /**
+   * ARD 06 (21b): "Improve" the describe box words. A 403 consent answer opens the consent sheet
+   * and asks once more after "Agree and continue"; closing the sheet stops quietly. Any other
+   * failure leaves the words as they were (the panel says `ws.describe.improve_error`).
+   */
+  const improve: ImproveFn = async (prompt, signal) => {
+    const ask = () => workspaceApi.promptAssist(p.id, { prompt }, { signal });
+    let r = await ask();
+    if (!r.ok && r.code === 'AI_CONSENT_REQUIRED') {
+      const agreed = await new Promise<boolean>((resolve) =>
+        ai.askConsent(
+          () => resolve(true),
+          () => resolve(false),
+        ),
+      );
+      if (!agreed) return { ok: false, quiet: true };
+      r = await ask();
+    }
+    if (r.ok) return { ok: true, prompt: r.data.prompt };
+    return { ok: false, quiet: !!r.aborted };
+  };
 
   async function keep() {
     if (!conceptSelected) return;
@@ -767,6 +807,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
         strip={
           <VersionList
             versions={p.versions}
+            runs={p.runs}
             currentId={p.current_version_id}
             selectedId={shownVersion?.id ?? null}
             onView={(v) => {
@@ -827,11 +868,17 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
               />
             ) : null}
             {refusal?.kind === 'message' ? <WsNote tone="danger" title={refusal.text} /> : null}
+            {newest?.description_dropped ? (
+              <WsNote testID="ws-description-dropped" title={t('ws.describe.not_used')} />
+            ) : null}
             {note ? <WsNote title={note} /> : null}
           </>
         }
         settings={({ openFull }) => (
           <>
+            {conceptSelected ? (
+              <ConceptWhy concept={conceptSelected.concept} run={conceptSelected.run} />
+            ) : null}
             <ReadingPanel
               reading={p.reading}
               hasPhoto={!!p.source_photo_set_id || !!p.source_file_id}
@@ -859,6 +906,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
               seedShown={p.seed_supported}
               disabled={readOnly}
               onPromptFocus={openFull}
+              improve={p.prompt_assist && !readOnly ? improve : undefined}
               photo={
                 p.source_file_id ? (
                   <View style={st.photoRow}>
@@ -906,7 +954,15 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
 // ---- selection -----------------------------------------------------------------------------------
 
 type Resolved =
-  | { kind: 'concept'; image: CanvasImage; outputId: string; kept: boolean; label: string }
+  | {
+      kind: 'concept';
+      image: CanvasImage;
+      outputId: string;
+      kept: boolean;
+      label: string;
+      concept: WorkspaceConcept;
+      run: WorkspaceRun;
+    }
   | { kind: 'version'; image: CanvasImage; version: RedesignVersion }
   | { kind: 'original'; image: CanvasImage | null };
 
@@ -934,6 +990,8 @@ export function resolveSelection(p: WorkspaceProject, s: Selection | null): Reso
           outputId: cpt.output_id,
           kept: cpt.kept,
           label,
+          concept: cpt,
+          run,
         };
       }
       if (runId) return null;

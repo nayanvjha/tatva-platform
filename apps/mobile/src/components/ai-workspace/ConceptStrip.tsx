@@ -2,7 +2,9 @@
  * 02-SCREEN-SPECS.md section 4.3 "Concept strip" on the phone: a horizontal list inside the canvas
  * bottom edge, the newest run's concepts first and earlier runs after it. A concept still being made
  * is a sunken placeholder ("Concept 2 is on its way", no percentage); one that could not be made
- * says so. Selecting a concept shows it on the canvas; kept concepts are marked. Thumbnails use the
+ * says so. Selecting a concept shows it on the canvas. ARD 06: each made concept shows its name
+ * and a "Kept" or "Not kept" tag (concepts are stored as unkept versions; keep marks one kept), and
+ * its accessible name says both. Thumbnails use the
  * `thumb` variant, so only the canvas decodes a picture at full size (low-end Android rule).
  */
 
@@ -84,7 +86,7 @@ export function ConceptStrip({
             : item.state === 'failed'
               ? t('ws.concepts.failed', { n: item.index + 1 })
               : null,
-          item.kept ? t('ws.canvas.kept') : null,
+          item.state === 'ready' ? (item.kept ? t('ws.canvas.kept') : t('ws.canvas.not_kept')) : null,
           on ? t('ws.concepts.selected') : null,
         ]
           .filter(Boolean)
@@ -120,6 +122,18 @@ export function ConceptStrip({
                 <Check size={size.iconSm} color={c.textOnInverse} strokeWidth={2} />
               </View>
             ) : null}
+            {item.state === 'ready' ? (
+              <View style={s.caption}>
+                <WsText variant="caption" numberOfLines={1}>
+                  {item.label}
+                </WsText>
+                <View style={[s.tag, item.kept && s.tagKept]}>
+                  <WsText variant="caption" tone={item.kept ? 'onInverse' : 'secondary'}>
+                    {item.kept ? t('ws.canvas.kept') : t('ws.canvas.not_kept')}
+                  </WsText>
+                </View>
+              </View>
+            ) : null}
           </Pressable>
         );
       })}
@@ -132,11 +146,19 @@ const s = StyleSheet.create({
   item: { borderRadius: radius.tile, borderWidth: 2, borderColor: c.bgSubtle },
   itemOn: { borderColor: c.borderSelected },
   thumb: {
-    width: space[64],
-    height: space[48],
+    width: space[64] + space[32],
+    height: space[64] + space[8],
     borderRadius: radius.tile,
     backgroundColor: c.bgSunken,
   },
+  caption: { width: space[64] + space[32], gap: space[2], padding: space[4] },
+  tag: {
+    alignSelf: 'flex-start',
+    paddingHorizontal: space[4],
+    borderRadius: radius.xs,
+    backgroundColor: c.bgSunken,
+  },
+  tagKept: { backgroundColor: c.surfaceInverse },
   wait: { alignItems: 'center', justifyContent: 'center', padding: space[2] },
   kept: {
     position: 'absolute',

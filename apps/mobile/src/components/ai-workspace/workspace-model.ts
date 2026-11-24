@@ -396,6 +396,23 @@ export function versionKind(v: RedesignVersion): string {
   return t('ws.versions.kind_ai_redesign');
 }
 
+/**
+ * ARD 06: whether a version is kept. A concept is stored as an unkept version and keep marks it
+ * kept; `RedesignVersion` has no kept field, so it is read from the concept the version was made
+ * for (its `version_id`, else the same picture). Null for a version no concept matches (the
+ * original photo, a copy, or a version kept before ARD 06): no tag is shown.
+ */
+export function versionKept(
+  v: Pick<RedesignVersion, 'id' | 'file_id'>,
+  runs: readonly Pick<WorkspaceRun, 'concepts'>[],
+): boolean | null {
+  for (const run of runs)
+    for (const cpt of run.concepts)
+      if (cpt.version_id === v.id || (cpt.file_id !== null && cpt.file_id === v.file_id))
+        return cpt.kept;
+  return null;
+}
+
 /** Versions newest first for the list. */
 export const versionsNewestFirst = (vs: readonly RedesignVersion[]) =>
   [...vs].sort((a, b) => b.number - a.number);
