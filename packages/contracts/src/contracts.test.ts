@@ -172,6 +172,7 @@ describe('openapi', () => {
       '/admin/verifications/{id}/reveal',
       '/app/features',
       '/app/flags',
+      '/app/limits',
       '/app/status',
       '/blocks',
       '/blocks/{userId}',

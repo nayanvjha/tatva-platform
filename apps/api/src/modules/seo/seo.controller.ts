@@ -1,5 +1,5 @@
 import { Controller, Get, Inject, Param } from '@nestjs/common';
-import { SitemapKind, type SitemapEntries } from '@tatva/contracts';
+import { SitemapKind, sitePageEntries, type SitemapEntries } from '@tatva/contracts';
 import {
   type DbHandle,
   SITEMAP_TTL_S,
@@ -12,6 +12,7 @@ import { Public } from '../../common/access/access.decorator';
 import { ApiError } from '../../common/errors/api-error';
 import { ZodPipe } from '../../common/validation/zod.pipe';
 import { DB, VALKEY } from '../../infra/infra.module';
+import { FeatureFlagsService } from '../settings/feature-flags.service';
 
 /**
  * `GET /seo/sitemap/{kind}` (08 §2.5, SEO-007): the public paths `apps/web` renders into
@@ -24,6 +25,7 @@ export class SeoController {
   constructor(
     @Inject(DB) private readonly db: DbHandle,
     @Inject(VALKEY) private readonly valkey: Redis,
+    private readonly features: FeatureFlagsService,
   ) {}
 
   @Get(':kind')
@@ -31,6 +33,17 @@ export class SeoController {
   async sitemap(
     @Param('kind', new ZodPipe(SitemapKind)) kind: SitemapKind,
   ): Promise<SitemapEntries> {
+    // G-04: the editorial pages and help guides are not rows; which exist depends on one switch,
+    // read now (cheap), so a page switched off leaves the sitemap at once. Never cached here.
+    if (kind === 'pages' || kind === 'guides') {
+      let editorialOn: boolean;
+      try {
+        editorialOn = await this.features.isOn('site_editorial');
+      } catch {
+        throw new ApiError('SERVICE_UNAVAILABLE', {}, undefined, { 'Retry-After': '300' });
+      }
+      return { entries: sitePageEntries(kind, editorialOn) };
+    }
     const key = sitemapCacheKey(kind);
     const cached = await this.valkey.get(key).catch(() => null);
     if (cached) return { entries: JSON.parse(cached) as SitemapEntry[] };

@@ -68,6 +68,40 @@ export async function publicRead<T>(path: string, schema: ZodType<T>): Promise<P
   return parsed.success ? { kind: 'ok', data: parsed.data } : { kind: 'failed', status: 502 };
 }
 
+/**
+ * G-04: a server-side public POST for the search routes whose text travels only in the body
+ * (MVP-D-077: `POST /studio/search`, `POST /professionals/search`). No Origin header is sent (it
+ * is a server call), so the API's browser origin check does not apply. Never cached.
+ */
+export async function publicPost<T>(
+  path: string,
+  body: unknown,
+  schema: ZodType<T>,
+): Promise<PublicRead<T>> {
+  const base = process.env.API_INTERNAL_URL;
+  if (!base) return { kind: 'failed', status: 503 };
+  let res: Response;
+  try {
+    res = await fetch(`${base}/api/v1${path}`, {
+      method: 'POST',
+      headers: {
+        accept: 'application/json',
+        'content-type': 'application/json',
+        ...(await forwardHeaders()),
+      },
+      body: JSON.stringify(body),
+      cache: 'no-store',
+      redirect: 'manual',
+    });
+  } catch {
+    return { kind: 'failed', status: 503 };
+  }
+  if (res.status === 404) return { kind: 'gone' };
+  if (!res.ok) return { kind: 'failed', status: res.status };
+  const parsed = schema.safeParse(await res.json().catch(() => undefined));
+  return parsed.success ? { kind: 'ok', data: parsed.data } : { kind: 'failed', status: 502 };
+}
+
 /** The public host's own origin, for canonical URLs, `og:url` and sitemaps (SEO-005). */
 export function publicOrigin(env: Record<string, string | undefined> = process.env): string {
   const set = env.PUBLIC_WEB_URL?.replace(/\/+$/, '');

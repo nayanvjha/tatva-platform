@@ -195,6 +195,10 @@ const ADDITIONS = new Set([
   // Track G G-03 front door: web navigation and share links.
   'site_nav_clicked',
   'share_link_opened',
+  'site_section_viewed',
+  'site_cta_clicked',
+  'site_toggle_used',
+  'site_compare_dragged',
 ]);
 
 const registered = [...CLIENT_EVENT_NAMES, ...SERVER_EVENT_NAMES] as string[];

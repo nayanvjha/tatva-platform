@@ -19,7 +19,13 @@ export type NavKey =
   | 'projects'
   | 'library'
   | 'notifications'
-  | 'account';
+  | 'account'
+  // G-04: editorial website pages (only while `site_editorial` is on).
+  | 'studio_page'
+  | 'product'
+  | 'ai'
+  | 'pricing'
+  | 'search';
 
 export interface NavItem {
   key: NavKey;
@@ -34,16 +40,31 @@ export const START_DESIGNING: NavItem = {
   href: '/#start',
 };
 
-/** Header links in order: only live destinations. Professionals and Help are always live. */
+/**
+ * Header links in order: only live destinations. Professionals and Help are always live. G-04: the
+ * editorial pages Studio and Pricing join while `site_editorial` is on.
+ */
 export function navItems(f: SiteFeatures): NavItem[] {
   const items: (NavItem | false)[] = [
     f.ideas && { key: 'ideas', label: 'Ideas', href: '/ideas' },
     f.products && { key: 'products', label: 'Products', href: '/products' },
+    f.editorial && { key: 'studio_page', label: 'Studio', href: '/studio' },
     f.plan && { key: 'plan_studio', label: 'Plan a house', href: '/studio/plan' },
     { key: 'professionals', label: 'Professionals', href: '/professionals' },
+    f.editorial && { key: 'pricing', label: 'Pricing', href: '/pricing' },
     { key: 'help', label: 'Help', href: '/help' },
   ];
   return items.filter((x): x is NavItem => Boolean(x));
+}
+
+/** G-04: the footer's product links: the header's, then How Tatva works, AI and Search. */
+export function footerItems(f: SiteFeatures): NavItem[] {
+  const extra: (NavItem | false)[] = [
+    f.editorial && { key: 'product', label: 'How Tatva works', href: '/product' },
+    f.editorial && { key: 'ai', label: 'How Tatva uses AI', href: '/ai' },
+    f.editorial && { key: 'search', label: 'Search', href: '/search' },
+  ];
+  return [...navItems(f), ...extra.filter((x): x is NavItem => Boolean(x))];
 }
 
 /** Sign in, only where the web has member sign-in (`WEB_MEMBER_SIGNIN=on`). */

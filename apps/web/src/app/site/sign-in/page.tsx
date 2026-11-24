@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { SignInPage } from '@/components/plan-studio/account/AccountPages';
 import { safeReturnPath } from '@/components/sharing/return-path';
+import { siteFeatures } from '@/lib/site-features';
 import { memberSignInOn } from '@/lib/web-features';
 
 /**
@@ -24,9 +25,12 @@ export default async function GeneralSignInPage({
 }) {
   if (!memberSignInOn(process.env)) notFound();
   const next = safeReturnPath((await searchParams).next);
+  // G-04: with the editorial site on, a member who has not finished onboarding goes to /welcome.
+  const { editorial } = await siteFeatures();
   return (
     <SignInPage
       next={next}
+      welcome={editorial ? '/welcome' : undefined}
       title="Sign in to Tatva"
       back={{ href: next, label: 'Go back without signing in' }}
     />

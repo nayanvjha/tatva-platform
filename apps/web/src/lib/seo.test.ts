@@ -165,13 +165,16 @@ describe('structured data (SEO-006)', () => {
           name: 'x',
           aggregateRating: { '@type': 'AggregateRating' },
         },
-        { '@type': 'Organization', name: 'y' },
+        // G-04 allows Organization (homepage, 05_WEBSITE 9.2) but never its contact fields.
+        { '@type': 'Organization', name: 'y', telephone: '1' },
+        { '@type': 'LocalBusiness', name: 'z' },
       ],
     };
     expect(jsonLdProblems(bad)).toEqual([
       '@graph[0].aggregateRating',
       '@graph[0].aggregateRating: type AggregateRating',
-      '@graph[1]: type Organization',
+      '@graph[1].telephone',
+      '@graph[2]: type LocalBusiness',
     ]);
   });
   it('escapes < so the JSON can never close its script tag', () => {
@@ -190,7 +193,12 @@ describe('robots, sitemaps and canonical paths (SEO-005, 007, 008)', () => {
     // G-03 (TD-34): no /discover route exists, so it is neither allowed nor disallowed.
     expect(r).not.toContain('/discover');
     expect(r).toContain('Disallow: /projects');
-    expect(r).toContain('Disallow: /messages');
+    // G-04: only real routes; help is an indexable guide and search answers noindex, follow.
+    expect(r).toContain('Disallow: /welcome');
+    expect(r).not.toContain('Disallow: /messages');
+    expect(r).not.toContain('Disallow: /help');
+    expect(r).not.toContain('Disallow: /search');
+    expect(r).not.toMatch(/Disallow: \/studio$/m);
     for (const bot of ['GPTBot', 'ClaudeBot', 'CCBot', 'Google-Extended'])
       expect(r).toContain(`User-agent: ${bot}\nDisallow: /`);
     expect(r.trim().endsWith(`Sitemap: ${ORIGIN}/sitemap.xml`)).toBe(true);

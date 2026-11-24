@@ -28,7 +28,16 @@ function anonymousId(): string {
   }
 }
 
-export function webEvent<N extends 'site_nav_clicked' | 'share_link_opened'>(
+export type WebEventName =
+  | 'site_nav_clicked'
+  | 'share_link_opened'
+  // G-04: the editorial website.
+  | 'site_section_viewed'
+  | 'site_cta_clicked'
+  | 'site_toggle_used'
+  | 'site_compare_dragged';
+
+export function webEvent<N extends WebEventName>(
   name: N,
   props: z.input<(typeof CLIENT_EVENT_PROPS)[N]>,
 ): void {
@@ -54,7 +63,7 @@ export function webEvent<N extends 'site_nav_clicked' | 'share_link_opened'>(
       method: 'POST',
       // A navigation click may unload the page, so that one outlives it; a page-load event does
       // not need to (and a keepalive request never reports as finished to some test browsers).
-      keepalive: name === 'site_nav_clicked',
+      keepalive: name === 'site_nav_clicked' || name === 'site_cta_clicked',
       credentials: 'same-origin',
       headers: { 'content-type': 'application/json', ...(csrf ? { [CSRF_HEADER]: csrf } : {}) },
       body,

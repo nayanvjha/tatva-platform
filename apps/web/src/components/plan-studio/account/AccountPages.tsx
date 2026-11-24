@@ -48,9 +48,12 @@ export function SignInPage({
   next,
   title = SIGN_IN_COPY.title,
   back = { href: '/studio/plan', label: 'Continue on this device' },
+  welcome,
 }: {
   next: string;
   title?: string;
+  /** G-04: web onboarding (`/welcome`); a member who has not finished it goes there first. */
+  welcome?: string;
   /** EC-018: the general `/sign-in` page goes back to the page that sent the person. */
   back?: { href: string; label: string };
 }) {
@@ -58,7 +61,13 @@ export function SignInPage({
   return (
     <main className={styles.accountPage}>
       <h1 className={styles.display}>{title}</h1>
-      <SignInForm onSignedIn={() => router.push(next)} />
+      <SignInForm
+        onSignedIn={(me) =>
+          router.push(
+            welcome && (!me.onboarding.name_done || !me.onboarding.role_done) ? welcome : next,
+          )
+        }
+      />
       <a href={back.href}>{back.label}</a>
     </main>
   );

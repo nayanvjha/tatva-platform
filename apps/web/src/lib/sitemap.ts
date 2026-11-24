@@ -2,7 +2,14 @@ import { SitemapEntries, type SitemapKind } from '@tatva/contracts';
 import { publicRead } from './public-api';
 
 /** The three lists the index names (SEO-007), in this order. */
-export const SITEMAP_KINDS: readonly SitemapKind[] = ['listings', 'professionals', 'projects'];
+// G-04: plus the editorial pages and the help guides (`SITE_PAGES` in contracts).
+export const SITEMAP_KINDS: readonly SitemapKind[] = [
+  'listings',
+  'professionals',
+  'projects',
+  'pages',
+  'guides',
+];
 
 const escapeXml = (s: string) =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');

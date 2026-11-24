@@ -36,6 +36,8 @@ const TRACK_C = [
   '/api/v1/admin/studio',
   // ARD 03C: the AI Redesign workspace (L-40 reads, L-41 writes, per-IP public data reads).
   '/api/v1/workspace',
+  // G-04: the public AI limits read for the pricing page (`app.limits`, 60 per minute per address).
+  '/api/v1/app/limits',
 ];
 
 /** Write routes that keep the guard's default on purpose (D-TC-109), each with its reason. */
