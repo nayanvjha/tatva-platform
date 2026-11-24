@@ -1122,7 +1122,8 @@ interface Concept {
   concept_label: string | null;
   kept: boolean;
   version_id: string | null;
-  why: string[];
+  why: { text: string; cites: string[] }[];
+  style_slug: string | null;
   palette: string[];
   preservation: 'strict' | 'flexible' | 'conceptual' | null;
   checks: { size: boolean; aspect: boolean; blank: boolean; unchanged: boolean } | null;
@@ -1284,12 +1285,60 @@ function aiStatus(s: State) {
   };
 }
 
+/** ARD 07: `WorkspaceStyleList` (a TEST FIXTURE subset of the 15 styles, same fields and words). */
 const STYLES = {
   items: [
-    { id: '00000000-0000-4000-8000-00000000e301', name: 'Japandi', slug: 'japandi' },
-    { id: '00000000-0000-4000-8000-00000000e302', name: 'Modern Indian', slug: 'modern-indian' },
-    { id: '00000000-0000-4000-8000-00000000e303', name: 'Minimal', slug: 'minimal' },
+    {
+      id: '00000000-0000-4000-8000-00000000e304',
+      slug: 'contemporary-indian',
+      display_name: 'Contemporary Indian',
+      summary: 'TEST FIXTURE summary',
+      swatch: ['#f3eee5', '#a9825f', '#c5903f', '#3b5e58'],
+      swatch_label: 'Ivory, teak brown, brass, teal',
+      materials: ['teak', 'linen', 'terrazzo'],
+      best_room_types: ['living', 'dining'],
+    },
+    {
+      id: '00000000-0000-4000-8000-00000000e302',
+      slug: 'modern-indian',
+      display_name: 'Modern Indian',
+      summary: 'TEST FIXTURE summary',
+      swatch: ['#f6efe0', '#c2410c', '#0f6b6b', '#e0a526'],
+      swatch_label: 'Ivory, burnt orange, teal, saffron',
+      materials: ['cane', 'sheesham', 'brass'],
+      best_room_types: ['living', 'pooja'],
+    },
+    {
+      id: '00000000-0000-4000-8000-00000000e301',
+      slug: 'japandi',
+      display_name: 'Japandi',
+      summary: 'TEST FIXTURE summary',
+      swatch: ['#e9dfcf', '#b9a184', '#55604a', '#2c2a25'],
+      swatch_label: 'Cream, beige, moss green, charcoal',
+      materials: ['light-oak', 'ash', 'rice-paper'],
+      best_room_types: ['bedroom_master', 'study_home_office'],
+    },
+    {
+      id: '00000000-0000-4000-8000-00000000e303',
+      slug: 'minimal',
+      display_name: 'Minimalist',
+      summary: 'TEST FIXTURE summary',
+      swatch: ['#fbfbfa', '#b3b7bb', '#6c7075', '#26292c'],
+      swatch_label: 'White, light grey, slate grey, charcoal',
+      materials: ['microcement', 'matte-lacquer', 'frosted-glass'],
+      best_room_types: ['bedroom_guest'],
+    },
   ],
+  auto: {
+    label: 'Auto',
+    description: 'Tatva picks styles that suit your room and what you have kept.',
+  },
+};
+
+/** ARD 07: TEST FIXTURE Vastu panel words (the API builds them from VASTU_PREFERENCES). */
+const VASTU_FOOTER = 'Tatva cannot tell directions from a photo, so this is not checked.';
+const VASTU_LINES: Record<string, string[]> = {
+  pooja: ['TEST FIXTURE: Commonly cited in Vastu: a line for the pooja room.'],
 };
 
 const ROOM_TYPES = {
@@ -1338,6 +1387,14 @@ function payload(s: State, p: Project) {
     reading: null,
     // ARD 06: Improve can run for a signed-in member (not while AI is not set up).
     prompt_assist: s.scenario !== 'notsetup',
+    // ARD 07: the Vastu panel only when the person turned it on.
+    vastu:
+      p.settings.vastu === 'on'
+        ? {
+            lines: VASTU_LINES[(p.settings.room_type as string | undefined) ?? 'auto'] ?? [],
+            footer: VASTU_FOOTER,
+          }
+        : null,
   };
 }
 
@@ -1346,24 +1403,24 @@ const CONCEPT_FIXTURES = [
   {
     label: 'Warm teak',
     why: [
-      'TEST FIXTURE: teak and cream warm the daylight',
-      'TEST FIXTURE: low seating keeps it open',
+      { text: 'TEST FIXTURE: teak and cream warm the daylight', cites: ['direction.palette[0]'] },
+      { text: 'TEST FIXTURE: low seating keeps it open', cites: ['room.circulation'] },
     ],
     palette: ['#8b5a2b', '#f2e8dc', '#b08d57'],
   },
   {
     label: 'Calm stone',
-    why: ['TEST FIXTURE: grey stone cools a sunny room'],
+    why: [{ text: 'TEST FIXTURE: grey stone cools a sunny room', cites: ['direction.palette[0]'] }],
     palette: ['#7d7d7d', '#e6e2dc', '#3f4a52'],
   },
   {
     label: 'Bold accents',
-    why: ['TEST FIXTURE: one deep red wall gives a focus'],
+    why: [{ text: 'TEST FIXTURE: one deep red wall gives a focus', cites: ['direction.palette[0]'] }],
     palette: ['#8e2b2b', '#f5efe6', '#2b2b2b', '#c9a227'],
   },
   {
     label: 'Light and airy',
-    why: ['TEST FIXTURE: white and pale oak open the room'],
+    why: [{ text: 'TEST FIXTURE: white and pale oak open the room', cites: ['direction.materials'] }],
     palette: ['#ffffff', '#d9c7a7', '#9fb3a6'],
   },
 ];
@@ -1426,6 +1483,7 @@ function advance(s: State, p: Project) {
         kept: false,
         version_id: versionId,
         why: f.why,
+        style_slug: null,
         palette: f.palette,
         preservation:
           (p.settings.preservation as 'strict' | 'flexible' | 'conceptual' | undefined) ?? 'strict',
@@ -1611,7 +1669,12 @@ function route(
     if (method === 'PATCH') {
       const b = body as { title?: string; settings?: Record<string, unknown> };
       if (b.title) p.title = b.title;
-      if (b.settings) p.settings = b.settings;
+      // ARD 07: preferences are server-owned; a PATCH without them keeps the stored value.
+      if (b.settings)
+        p.settings =
+          'preferences' in b.settings || !p.settings.preferences
+            ? b.settings
+            : { ...b.settings, preferences: p.settings.preferences };
       p.updated_at = NOW();
       return { status: 200, body: payload(s, p) };
     }
@@ -1632,7 +1695,9 @@ function route(
     if (p.runs.some(isActive))
       return { status: 409, body: err('AI_RUN_IN_PROGRESS', { capability: 'room_redesign' }) };
     const b = body as { settings: Record<string, unknown>; concepts: number };
-    p.settings = b.settings;
+    p.settings = p.settings.preferences
+      ? { ...b.settings, preferences: p.settings.preferences }
+      : b.settings;
     s.remaining -= 1;
     const run: Run = {
       run_id: randomUUID(),
