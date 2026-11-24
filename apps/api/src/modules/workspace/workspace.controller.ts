@@ -61,8 +61,8 @@ const L_WORKSPACE_PUBLIC = {
  * ARD 03C: the AI Redesign workspace (D-ARD-01). Every member route is HOMEOWNER, accepts the web
  * member cookie (CSRF on writes) and answers 404 while `ai_workspace` is off. Bodies are checked in
  * the service after the flag and the owner, so a switched-off or foreign project is always 404.
- * The room reading routes are ARD 05. Not here yet (added with their engines, no stubs): references
- * (P08), edits and segments (P09),
+ * The room reading routes are ARD 05; references are ARD 08. Not here yet (added with their engines,
+ * no stubs): edits and segments (P09),
  * turns (P10), scene (P11).
  */
 @Controller('workspace')
@@ -167,6 +167,52 @@ export class WorkspaceController {
     @Param('versionId', uuid) versionId: string,
   ): Promise<WorkspaceProject> {
     return this.workspace.keep(actor, id, versionId);
+  }
+
+  /**
+   * ARD 08: add an own inspiration picture (`ai_reference`) with a role. 201 with the project; the
+   * picture is read by `reference_analysis`. 404 while `ai_workspace_references` is off or for a
+   * foreign project or file; 422 `reference_limit`, `duplicate`, `too_small`; 503 `AI_DISABLED`.
+   */
+  @Post('projects/:id/references')
+  @Access(HOMEOWNER)
+  @WebSession()
+  @RateLimit(AI_WRITE)
+  @HttpCode(201)
+  addReference(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Body() body: unknown,
+  ): Promise<WorkspaceProject> {
+    return this.workspace.addReference(actor, id, body);
+  }
+
+  /** ARD 08: change a reference's role, or read a failed one again (`retry`). 200 with the project. */
+  @Patch('projects/:id/references/:refId')
+  @Access(HOMEOWNER)
+  @WebSession()
+  @RateLimit(AI_WRITE)
+  patchReference(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Param('refId', uuid) refId: string,
+    @Body() body: unknown,
+  ): Promise<WorkspaceProject> {
+    return this.workspace.patchReference(actor, id, refId, body);
+  }
+
+  /** ARD 08: remove a reference; its picture is deleted in the same request. */
+  @Delete('projects/:id/references/:refId')
+  @Access(HOMEOWNER)
+  @WebSession()
+  @RateLimit(AI_WRITE)
+  @HttpCode(204)
+  async removeReference(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Param('refId', uuid) refId: string,
+  ): Promise<void> {
+    await this.workspace.removeReference(actor, id, refId);
   }
 
   /**

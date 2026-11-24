@@ -73,3 +73,19 @@ export async function checkOutput(
   const checks = { size, aspect, blank, unchanged };
   return { checks, ok: size && aspect && blank && unchanged, phash: hash, width, height };
 }
+
+/** ARD 08: `ai.workspace.reference_copy_hamming` default (seed 065; an estimate, P12 calibrates). */
+export const DEFAULT_REFERENCE_COPY_HAMMING = 12;
+
+/**
+ * ARD 08 (task 16): an output closer than `minHamming` bits to any reference picture is a copy of it.
+ * Catches whole and near copies only; a copied sofa in a new room is not caught (known limit).
+ */
+export function copiedReference(
+  output: bigint | null,
+  references: readonly bigint[],
+  minHamming: number,
+): boolean {
+  if (output === null) return false;
+  return references.some((r) => hamming(output, r) < minHamming);
+}

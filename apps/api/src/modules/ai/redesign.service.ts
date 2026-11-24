@@ -285,6 +285,8 @@ export class RoomRedesignService {
       nonce: string;
       seed: number | null;
       instructionHash?: string;
+      /** ARD 08: member references sent as pictures (checked by the gateway's member path). */
+      memberReferences?: { file_id: string; role: string }[];
     },
   ): Promise<{ redesign: RoomRedesign; replayed: boolean }> {
     const set = await this.ownSet(actor.userId, input.setId);
@@ -313,6 +315,7 @@ export class RoomRedesignService {
         nonce: input.nonce,
         seed: input.seed,
         instructionHash: input.instructionHash,
+        memberReferences: input.memberReferences,
       },
     });
   }
@@ -337,6 +340,7 @@ export class RoomRedesignService {
         nonce: string;
         seed: number | null;
         instructionHash?: string;
+        memberReferences?: { file_id: string; role: string }[];
       };
     },
   ): Promise<{ redesign: RoomRedesign; replayed: boolean }> {
@@ -378,6 +382,12 @@ export class RoomRedesignService {
               ...(prebuilt.specId ? { specId: prebuilt.specId } : {}),
               ...(prebuilt.instructionHash ? { instructionHash: prebuilt.instructionHash } : {}),
               ...(prebuilt.promptVersion ? { promptVersion: prebuilt.promptVersion } : {}),
+              ...(prebuilt.memberReferences?.length
+                ? {
+                    memberReferences: prebuilt.memberReferences,
+                    memberReferencesProjectId: project.id,
+                  }
+                : {}),
             }
           : {}),
       });

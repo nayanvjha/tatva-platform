@@ -31,6 +31,7 @@ import type { Sql } from 'postgres';
 import { storeAiOutput } from '../media/ai-output';
 import { FitRefusal, fitImageRequest } from './fit-request';
 import { JSON_ONLY, malformedReason, runWorkspaceGeneration } from './workspace-generate';
+import { resolveMemberReferences, runReferenceAnalysis } from './reference-analysis';
 import {
   aiSettings,
   DEFAULT_CONCURRENCY,
@@ -53,6 +54,8 @@ export const STRICTER =
 export const OPERATION: Partial<Record<AiCapability, AiOperation>> = {
   room_analysis: 'analyseImage',
   room_redesign: 'editImage',
+  // ARD 08: member inspiration pictures (Claude), handled in reference-analysis.ts.
+  reference_analysis: 'analyseImage',
   design_brief: 'generateText',
   moodboard: 'generateText',
   // TB-11 (D-TB-97): the professional tools, text only.
@@ -106,7 +109,7 @@ interface RunRow {
 }
 
 /** One input or reference file as stored; signed again for every provider attempt (debt 9). */
-interface ResolvedImage {
+export interface ResolvedImage {
   file_id: string;
   key: string;
   mime: AiFileRef['mime'];
@@ -115,7 +118,7 @@ interface ResolvedImage {
   sha256: string;
 }
 
-interface FileRow {
+export interface FileRow {
   id: string;
   mime: string;
   width: number;
@@ -200,7 +203,7 @@ export function mapError(err: unknown): RunFailure {
 }
 
 /** The stored file a provider reads: an output's untagged master when it has one (D-ARD-07). */
-function toResolved(r: FileRow): ResolvedImage {
+export function toResolved(r: FileRow): ResolvedImage {
   if (r.master_key) {
     return {
       file_id: r.id,
@@ -507,7 +510,34 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
       // other views while there is space (four images at most).
       resolved = [...resolved.slice(0, 1), ...refs, ...resolved.slice(1)];
     }
-    await event('resolve_inputs', resolveAt, 'ok', { detail: { images: resolved.length } });
+    // ARD 08: member inspiration pictures (`params.member_references`), checked on their own path:
+    // the member's own `ai_reference` file, clean, live, with a live workspace row. They go after
+    // the room and the products, before the room's other views. A miss fails the run, never silently.
+    const memberRefs = Array.isArray(params.member_references)
+      ? (params.member_references as { file_id?: unknown; role?: unknown }[])
+          .filter((m) => typeof m?.file_id === 'string' && typeof m?.role === 'string')
+          .map((m) => ({ file_id: m.file_id as string, role: m.role as string }))
+      : [];
+    let memberResolved: ResolvedImage[] = [];
+    if (memberRefs.length && cap === 'room_redesign') {
+      const got = await resolveMemberReferences(sql, run.user_id, memberRefs.map((m) => m.file_id));
+      if (!got) {
+        await event('resolve_inputs', resolveAt, 'INPUT_UNAVAILABLE', {
+          detail: { member_references: memberRefs.length },
+        });
+        return await finish({ status: 'failed', error_code: 'INPUT_UNAVAILABLE' });
+      }
+      memberResolved = got.map((r) => toResolved(r as FileRow));
+      const products = refIds.length;
+      resolved = [
+        ...resolved.slice(0, 1 + products),
+        ...memberResolved,
+        ...resolved.slice(1 + products),
+      ];
+    }
+    await event('resolve_inputs', resolveAt, 'ok', {
+      detail: { images: resolved.length, member_references: memberResolved.length },
+    });
 
     /** Fresh 5-minute links for one provider attempt; a storage error is `INPUT_UNAVAILABLE`. */
     const resolveImages = async (max: number): Promise<AiFileRef[]> => {
@@ -596,9 +626,36 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
       throw last;
     };
 
+    // ARD 08: a reference reading writes each picture's row and claims late pictures (one run per
+    // member), in reference-analysis.ts, and ends through `finish`.
+    if (cap === 'reference_analysis') {
+      return await runReferenceAnalysis({
+        deps,
+        runId,
+        userId: run.user_id,
+        promptVersion: run.prompt_version,
+        params,
+        route,
+        prompt: prompt ?? null,
+        schema,
+        test,
+        finish,
+        event,
+        progress,
+        attempt,
+        modelFor,
+        mapError,
+      });
+    }
+
     // ARD 06: a workspace generation (compiler 2) runs the brief step, the concept fan-out, the
     // output checks and the versions in workspace-generate.ts, and ends through `finish` below.
-    if (op === 'editImage' && (params.compiler_version === 2 || params.compiler_version === 3)) {
+    if (
+      op === 'editImage' &&
+      (params.compiler_version === 2 ||
+        params.compiler_version === 3 ||
+        params.compiler_version === 4)
+    ) {
       return await runWorkspaceGeneration({
         deps,
         runId,
@@ -608,6 +665,7 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
         route,
         resolved,
         refIds,
+        memberCount: memberResolved.length,
         test,
         finish,
         event,

@@ -50,6 +50,14 @@ export interface CreateRunInput {
    * call. Their sha256s go into the input hash too.
    */
   referenceFileIds?: string[];
+  /**
+   * ARD 08: member inspiration pictures (at most three), checked separately from the catalogue path:
+   * the actor's own `ai_reference` file, clean, not deleted, with a sha256 and a live
+   * `workspace_references` row in `memberReferencesProjectId`. Stored in `params.member_references`,
+   * so the dedupe hash includes them.
+   */
+  memberReferences?: { file_id: string; role: string }[];
+  memberReferencesProjectId?: string;
   /** Structured choices (style, keep list, intensity, answers). PII is stripped before storage. */
   params?: Record<string, unknown>;
   /** Free text the person typed (notes, brief answers). PII is stripped before storage. */
@@ -359,12 +367,28 @@ export class AiGatewayService {
       throw new ApiError('NOT_FOUND');
     }
     const refShas = refIds.map((r) => refs.find((f) => f.id === r)!.sha256!);
+    const members = input.memberReferences ?? [];
+    const memberShas = await this.checkMemberReferences(
+      actor.userId,
+      members,
+      input.memberReferencesProjectId,
+      use,
+    );
 
-    const params = stripPiiDeep(input.params ?? {});
+    const params = {
+      ...stripPiiDeep(input.params ?? {}),
+      ...(members.length
+        ? { member_references: members.map((m) => ({ file_id: m.file_id, role: m.role })) }
+        : {}),
+    };
     const userText = stripPii(input.userText ?? '').text;
     // ARD 03C (debt 4): the nonce joins the hashed params; the spec id never does.
     const hash = AiGatewayService.inputHash(
-      [...files.map((f) => f.sha256!), ...refShas.map((h) => `ref:${h}`)],
+      [
+        ...files.map((f) => f.sha256!),
+        ...refShas.map((h) => `ref:${h}`),
+        ...memberShas.map((h, i) => `mref:${h}:${members[i]!.role}`),
+      ],
       input.nonce ? { ...params, nonce: input.nonce } : params,
       userText,
     );
@@ -419,6 +443,36 @@ export class AiGatewayService {
       priority: input.priority === 'background' ? 10 : 1,
     });
     return { runId, replayed: false };
+  }
+
+  /**
+   * ARD 08: the member reference path (never the catalogue rule): each file is the actor's own
+   * `ai_reference`, clean, not deleted, with a sha256, and a live `workspace_references` row in the
+   * project points at it. The licence and training rule apply as for inputs. 404 on any miss.
+   */
+  private async checkMemberReferences(
+    userId: string,
+    members: { file_id: string; role: string }[],
+    projectId: string | undefined,
+    use: AiUse,
+  ): Promise<string[]> {
+    if (members.length === 0) return [];
+    const ids = members.map((m) => m.file_id);
+    if (members.length > 3 || !projectId || new Set(ids).size !== ids.length) {
+      throw new ApiError('NOT_FOUND');
+    }
+    if ((await libraryAiRefusals(this.db, ids, use)).size > 0) {
+      throw new ApiError('AI_INPUT_NOT_ALLOWED', { reason: 'licence' });
+    }
+    const rows = await this.db.sql<{ id: string; sha256: string | null }[]>`
+      SELECT f.id, f.sha256 FROM files f
+       WHERE f.id = ANY (${pgArray(ids)}::uuid[]) AND f.owner_user_id = ${userId}
+         AND f.purpose = 'ai_reference' AND f.scan_status = 'clean' AND f.deleted_at IS NULL
+         AND EXISTS (SELECT 1 FROM workspace_references w
+                      WHERE w.file_id = f.id AND w.project_id = ${projectId}
+                        AND w.user_id = ${userId} AND w.deleted_at IS NULL)`;
+    if (rows.length !== ids.length || rows.some((r) => !r.sha256)) throw new ApiError('NOT_FOUND');
+    return ids.map((i) => rows.find((r) => r.id === i)!.sha256!);
   }
 
   /**
@@ -499,7 +553,11 @@ export class AiGatewayService {
       const resolved = this.registry.resolve(input.capability, routes, providers);
       const params = input.params ?? {};
       const concepts = Number(params.concepts ?? 1);
-      const images = [...input.inputFileIds, ...(input.referenceFileIds ?? [])];
+      const images = [
+        ...input.inputFileIds,
+        ...(input.referenceFileIds ?? []),
+        ...(input.memberReferences ?? []).map((m) => m.file_id),
+      ];
       // A representative request: only the counts, the model and the instruction length are priced.
       const req = {
         model_id: resolved.modelId,
