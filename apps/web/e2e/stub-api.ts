@@ -1113,7 +1113,20 @@ export function ecPublicRoute(path: string, res: ServerResponse): boolean {
 
 // ARD 08: `refs` is a member with inspiration pictures on. The n-th picture added reads as ready,
 // refused (a person) and failed (Try again then reads it as ready), all TEST FIXTURES.
-export type WsScenario = 'guest' | 'member' | 'notsetup' | 'limit' | 'consent' | 'fail' | 'refs';
+// ARD 09: `edits` is a member with "Change one part" and tap to select on; `editnotsetup` has the
+// edit flag on with no edit service. An edit moves one stage per project read; words with "fail"
+// end as CHECK_FAILED (the use is given back), words with "moved" finish after the current version
+// moved. The objects found are a TEST FIXTURE sofa and window.
+export type WsScenario =
+  | 'guest'
+  | 'member'
+  | 'notsetup'
+  | 'limit'
+  | 'consent'
+  | 'fail'
+  | 'refs'
+  | 'edits'
+  | 'editnotsetup';
 
 const NOW = () => new Date().toISOString();
 const RESET_AT = '2026-11-30T00:00:00.000Z';
@@ -1151,7 +1164,7 @@ interface Version {
   id: string;
   project_id: string;
   number: number;
-  kind: 'original' | 'ai_redesign' | 'copy';
+  kind: 'original' | 'ai_redesign' | 'copy' | 'ai_edit';
   file_id: string;
   original_file_id: string;
   made_with_ai: boolean;
@@ -1171,9 +1184,35 @@ interface Reference {
   /** What the stand-in reading ends as. */
   ends: 'ready' | 'refused' | 'failed';
 }
+interface Edit {
+  id: string;
+  base_version_id: string;
+  kind: string;
+  scope: 'local' | 'whole';
+  instruction: string;
+  status: 'queued' | 'running' | 'done' | 'failed' | 'refused' | 'cancelled';
+  stage: string;
+  run_id: string;
+  result_version_id: string | null;
+  failure_code: string | null;
+  use_returned: boolean;
+  current_moved: boolean;
+  created_at: string;
+  /** Not sent: the replay key and how the stand-in ends. */
+  nonce: string;
+  ends: 'done' | 'failed' | 'moved';
+}
+interface Segments {
+  state: 'off' | 'not_set_up' | 'none' | 'loading' | 'ready' | 'failed';
+  run_id: string | null;
+  version_id: string | null;
+  items: unknown[];
+}
 interface Project {
   id: string;
   title: string;
+  edits: Edit[];
+  segments: Segments;
   references: Reference[];
   /** ARD 08: how many pictures were ever added (picks the next one's outcome). */
   added: number;
@@ -1198,6 +1237,8 @@ interface State {
   signedIn: boolean;
   consentGiven: boolean;
   remaining: number;
+  /** ARD 09: uses left in the room_edit bucket. */
+  editRemaining: number;
   projects: Map<string, Project>;
   shares: Share[];
   exports: Map<string, number>;
@@ -1219,6 +1260,7 @@ function stateFor(cookie: string): State | null {
       signedIn: scenario !== 'guest',
       consentGiven: scenario !== 'consent',
       remaining: scenario === 'limit' ? 0 : 5,
+      editRemaining: 10,
       projects: new Map(),
       shares: [],
       exports: new Map(),
@@ -1277,9 +1319,14 @@ function features(s: State) {
       design_exports: on,
       ai_workspace: on,
       ai_workspace_references: s.scenario === 'refs' ? on : off,
-      ai_workspace_edits: off,
+      ai_workspace_edits:
+        s.scenario === 'edits'
+          ? on
+          : s.scenario === 'editnotsetup'
+            ? { state: 'not_set_up', missing: ['ai_key'] }
+            : off,
       ai_workspace_chat: off,
-      ai_workspace_segmentation: off,
+      ai_workspace_segmentation: s.scenario === 'edits' ? on : off,
       ai_workspace_scene: off,
     },
   };
@@ -1399,7 +1446,23 @@ function payload(s: State, p: Project) {
     references_state: s.scenario === 'refs' ? 'on' : 'off',
     turns: [],
     uses: { remaining: s.remaining, limit: 5, reset_at: RESET_AT, period_days: 7 },
-    limits: { max_concepts: 4, prompt_max_chars: 1000, max_references: 3 },
+    limits: { max_concepts: 4, prompt_max_chars: 1000, max_references: 3, edit_feather_px: 8 },
+    edits_state:
+      s.scenario === 'edits' ? 'on' : s.scenario === 'editnotsetup' ? 'not_set_up' : 'off',
+    edits: [...p.edits]
+      .sort((a, b) => b.created_at.localeCompare(a.created_at))
+      .slice(0, 20)
+      .map(({ nonce: _n, ends: _e, ...e }) => e),
+    edit_uses: { remaining: s.editRemaining, limit: 10, reset_at: RESET_AT, period_days: 7 },
+    segments:
+      s.scenario === 'edits'
+        ? p.segments
+        : {
+            state: s.scenario === 'editnotsetup' ? 'not_set_up' : 'off',
+            run_id: null,
+            version_id: null,
+            items: [],
+          },
     seed_supported: false,
     reading: null,
     // ARD 06: Improve can run for a signed-in member (not while AI is not set up).
@@ -1487,8 +1550,106 @@ function advanceRefs(p: Project) {
   }
 }
 
+/** ARD 09: a TEST FIXTURE hit grid (96 columns) that is on inside a normalised box. */
+function fixtureGrid(x0: number, y0: number, x1: number, y1: number) {
+  const cols = 96;
+  const rows = 72;
+  const runs: number[] = [];
+  let on = false;
+  let count = 0;
+  for (let r = 0; r < rows; r++)
+    for (let c = 0; c < cols; c++) {
+      const x = (c + 0.5) / cols;
+      const y = (r + 0.5) / rows;
+      const v = x >= x0 && x <= x1 && y >= y0 && y <= y1;
+      if (v === on) count += 1;
+      else {
+        runs.push(count);
+        on = v;
+        count = 1;
+      }
+    }
+  runs.push(count);
+  return { cols, rows, runs };
+}
+
+const EDIT_STAGES = [
+  'queued',
+  'preparing_mask',
+  'calling_provider',
+  'compositing',
+  'checking',
+  'saving',
+] as const;
+
+/** ARD 09: each project read moves an edit one stage, and the object search to ready. */
+function advanceEdits(s: State, p: Project) {
+  if (p.segments.state === 'loading')
+    p.segments = {
+      ...p.segments,
+      state: 'ready',
+      items: [
+        {
+          label: 'sofa',
+          file_id: randomUUID(),
+          score: 0.9,
+          bounds: { x0: 0.1, y0: 0.5, x1: 0.5, y1: 0.95 },
+          hit_grid: fixtureGrid(0.1, 0.5, 0.5, 0.95),
+        },
+        {
+          label: 'window',
+          file_id: randomUUID(),
+          score: 0.8,
+          bounds: { x0: 0.6, y0: 0.05, x1: 0.95, y1: 0.45 },
+          hit_grid: fixtureGrid(0.6, 0.05, 0.95, 0.45),
+        },
+      ],
+    };
+  for (const e of p.edits) {
+    if (e.status !== 'queued' && e.status !== 'running') continue;
+    const at = EDIT_STAGES.indexOf(e.stage as (typeof EDIT_STAGES)[number]);
+    if (e.ends === 'failed' && e.stage === 'checking') {
+      Object.assign(e, {
+        status: 'failed',
+        stage: 'failed',
+        failure_code: 'CHECK_FAILED',
+        use_returned: true,
+      });
+      s.editRemaining += 1;
+    } else if (at >= 0 && at < EDIT_STAGES.length - 1) {
+      Object.assign(e, { status: 'running', stage: EDIT_STAGES[at + 1] });
+    } else {
+      const moved = e.ends === 'moved';
+      const id = randomUUID();
+      const base = p.versions.find((v) => v.id === e.base_version_id)!;
+      if (!moved) for (const v of p.versions) v.is_current = false;
+      p.versions.push({
+        id,
+        project_id: p.id,
+        number: p.versions.length + 1,
+        kind: 'ai_edit',
+        file_id: randomUUID(),
+        original_file_id: base.original_file_id,
+        made_with_ai: true,
+        run_id: e.run_id,
+        source_version_id: base.id,
+        note: null,
+        is_current: !moved,
+        created_at: NOW(),
+      });
+      Object.assign(e, {
+        status: 'done',
+        stage: 'done',
+        result_version_id: id,
+        current_moved: moved,
+      });
+    }
+  }
+}
+
 function advance(s: State, p: Project) {
   advanceRefs(p);
+  advanceEdits(s, p);
   for (const r of p.runs) {
     if (!isActive(r)) continue;
     const of = r.of ?? 1;
@@ -1585,6 +1746,8 @@ function newProject(s: State, setId: string, fileId: string): Project {
     deleted: false,
     references: [],
     added: 0,
+    edits: [],
+    segments: { state: 'none', run_id: null, version_id: null, items: [] },
   };
   s.projects.set(id, p);
   return p;
@@ -1840,6 +2003,70 @@ function route(
     };
     p.runs.push(run);
     return { status: 202, body: run };
+  }
+  // ---- ARD 09: change one part and tap to select ----
+  const edits = /^\/workspace\/projects\/([\w-]+)\/edits$/.exec(path);
+  if (edits && method === 'POST') {
+    const p = s.projects.get(edits[1]!);
+    if (!p || p.deleted || s.scenario === 'member') return { status: 404, body: err('NOT_FOUND') };
+    if (s.scenario === 'editnotsetup')
+      return { status: 503, body: err('AI_DISABLED', { reason: 'not_set_up' }) };
+    const b = body as {
+      base_version_id: string;
+      kind: string;
+      instruction: string;
+      selection?: unknown;
+      nonce: string;
+    };
+    const replay = p.edits.find((e) => e.nonce === b.nonce);
+    if (replay) return { status: 202, body: { edit_id: replay.id, run_id: replay.run_id } };
+    if (!p.versions.some((v) => v.id === b.base_version_id))
+      return { status: 404, body: err('NOT_FOUND') };
+    if (!s.consentGiven) return { status: 403, body: err('AI_CONSENT_REQUIRED') };
+    if (s.editRemaining <= 0)
+      return { status: 429, body: err('AI_LIMIT_REACHED', { reset_at: RESET_AT }) };
+    if (p.edits.some((e) => e.status === 'queued' || e.status === 'running'))
+      return { status: 409, body: err('AI_RUN_IN_PROGRESS', { capability: 'room_edit' }) };
+    if (b.kind !== 'lighting' && !b.selection)
+      return {
+        status: 400,
+        body: err('VALIDATION_FAILED', {
+          issues: [{ path: '$.selection', rule: 'selection_required' }],
+        }),
+      };
+    s.editRemaining -= 1;
+    const edit: Edit = {
+      id: randomUUID(),
+      base_version_id: b.base_version_id,
+      kind: b.kind,
+      scope: b.selection ? 'local' : 'whole',
+      instruction: b.instruction,
+      status: 'queued',
+      stage: 'queued',
+      run_id: randomUUID(),
+      result_version_id: null,
+      failure_code: null,
+      use_returned: false,
+      current_moved: false,
+      created_at: NOW(),
+      nonce: b.nonce,
+      ends: /fail/i.test(b.instruction)
+        ? 'failed'
+        : /moved/i.test(b.instruction)
+          ? 'moved'
+          : 'done',
+    };
+    p.edits.push(edit);
+    return { status: 202, body: { edit_id: edit.id, run_id: edit.run_id } };
+  }
+  const segs = /^\/workspace\/projects\/([\w-]+)\/segments$/.exec(path);
+  if (segs && method === 'POST') {
+    const p = s.projects.get(segs[1]!);
+    if (!p || p.deleted || s.scenario !== 'edits') return { status: 404, body: err('NOT_FOUND') };
+    const b = body as { version_id: string };
+    const run = randomUUID();
+    p.segments = { state: 'loading', run_id: run, version_id: b.version_id, items: [] };
+    return { status: 202, body: { run_id: run } };
   }
   const keep = /^\/workspace\/projects\/([\w-]+)\/versions\/([\w-]+)\/keep$/.exec(path);
   if (keep && method === 'POST') {
