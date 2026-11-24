@@ -1415,12 +1415,16 @@ const CONCEPT_FIXTURES = [
   },
   {
     label: 'Bold accents',
-    why: [{ text: 'TEST FIXTURE: one deep red wall gives a focus', cites: ['direction.palette[0]'] }],
+    why: [
+      { text: 'TEST FIXTURE: one deep red wall gives a focus', cites: ['direction.palette[0]'] },
+    ],
     palette: ['#8e2b2b', '#f5efe6', '#2b2b2b', '#c9a227'],
   },
   {
     label: 'Light and airy',
-    why: [{ text: 'TEST FIXTURE: white and pale oak open the room', cites: ['direction.materials'] }],
+    why: [
+      { text: 'TEST FIXTURE: white and pale oak open the room', cites: ['direction.materials'] },
+    ],
     palette: ['#ffffff', '#d9c7a7', '#9fb3a6'],
   },
 ];

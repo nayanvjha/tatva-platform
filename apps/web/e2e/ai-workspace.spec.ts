@@ -31,7 +31,7 @@ test('create from a sample, generate, keep, restore, compare, share and download
   await expect(page.getByRole('option', { name: /Concept 3/ })).toBeVisible();
 
   await page.getByRole('button', { name: 'Keep this design' }).click();
-  await expect(page.getByText('Kept').first()).toBeVisible();
+  await expect(page.getByText('Kept', { exact: true }).first()).toBeVisible();
 
   await openVersions(page);
   const context = page.locator('#ws-context');
