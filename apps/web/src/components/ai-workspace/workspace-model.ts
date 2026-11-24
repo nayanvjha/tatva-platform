@@ -3,6 +3,7 @@ import {
   WORKSPACE_DEFAULT_CONCEPTS,
   WORKSPACE_SEED_MAX,
   type AppFeatures,
+  type ExplanationLine,
   type GenerateConceptsRequest,
   type PreservationMode,
   type RedesignVersion,
@@ -10,6 +11,7 @@ import {
   type WorkspaceProject,
   type WorkspaceRun,
   type WorkspaceSettings,
+  type WorkspacePreferences,
   type WorkspaceUses,
 } from '@tatva/contracts';
 import { featureState } from '@/components/ai-helpers/ai-model';
@@ -120,7 +122,8 @@ export function conceptName(label: string | null, n: number): string {
 
 /** "Why this design" for one concept: shown only when the run sent `why` lines (ARD 06 runs). */
 export interface ConceptWhy {
-  lines: string[];
+  /** ARD 07: grounded lines; a cite `direction.palette[i]` shows `palette[i]` beside the line. */
+  lines: ExplanationLine[];
   palette: string[];
   fromChoices: boolean;
   conceptual: boolean;
@@ -326,6 +329,108 @@ export function stableJson(v: unknown): string {
 export const sameDraft = (a: WorkspaceSettings, b: WorkspaceSettings) =>
   stableJson(a) === stableJson(b);
 
+// ---- ARD 07: preferences, why cites and style words -------------------------------------------------
+
+/**
+ * The draft without `preferences`: what Tatva learned is server-owned, so routine saves and
+ * generations leave it out (a PATCH without it keeps the stored value). Only an explicit edit sends it.
+ */
+export function withoutPreferences(s: WorkspaceSettings): WorkspaceSettings {
+  if (!('preferences' in s)) return s;
+  const rest: WorkspaceSettings = { ...s };
+  delete rest.preferences;
+  return rest;
+}
+
+/** A material or texture slug as words: `light-oak` reads "light oak". */
+export const slugWords = (slug: string) => slug.replace(/-/g, ' ');
+
+/** The palette index a cite points at (`direction.palette[1]` is 1), else null. */
+export function paletteCite(cite: string): number | null {
+  const m = /^direction\.palette\[(\d)\]$/.exec(cite);
+  return m ? Number(m[1]) : null;
+}
+
+/** The colours one why line cites, in cite order, skipping a cite past the end of the palette. */
+export function citedColours(line: ExplanationLine, palette: readonly string[]): string[] {
+  const out: string[] = [];
+  for (const c of line.cites) {
+    const i = paletteCite(c);
+    const hex = i === null ? undefined : palette[i];
+    if (hex && !out.includes(hex)) out.push(hex);
+  }
+  return out;
+}
+
+export type PrefList = 'liked_styles' | 'disliked_styles' | 'liked_materials' | 'avoid_materials';
+
+/** One removable chip in "What Tatva remembers for this room". */
+export interface PrefChip {
+  key: string;
+  label: string;
+  list: PrefList | 'colour_mood';
+  value: string;
+}
+
+/**
+ * The chips, in a fixed order: liked styles (by name), liked materials, materials to avoid, styles
+ * marked not for this room, then the colour mood. `styleName` turns a slug into the card's name.
+ */
+export function preferenceChips(
+  p: WorkspacePreferences | null | undefined,
+  styleName: (slug: string) => string,
+): PrefChip[] {
+  if (!p) return [];
+  const chips: PrefChip[] = [
+    ...p.liked_styles.map((v) => ({ list: 'liked_styles' as const, value: v, label: styleName(v) })),
+    ...p.liked_materials.map((v) => ({
+      list: 'liked_materials' as const,
+      value: v,
+      label: slugWords(v),
+    })),
+    ...p.avoid_materials.map((v) => ({
+      list: 'avoid_materials' as const,
+      value: v,
+      label: t('ws.prefs.avoid', { material: slugWords(v) }),
+    })),
+    ...p.disliked_styles.map((v) => ({
+      list: 'disliked_styles' as const,
+      value: v,
+      label: t('ws.prefs.disliked', { style: styleName(v) }),
+    })),
+  ].map((c) => ({ ...c, key: `${c.list}:${c.value}` }));
+  if (p.colour_mood)
+    chips.push({
+      key: `colour_mood:${p.colour_mood}`,
+      list: 'colour_mood',
+      value: p.colour_mood,
+      label: t(`ws.fine.mood.${p.colour_mood}` as WsKey),
+    });
+  return chips;
+}
+
+/** The ISO instant the API takes for `updated_at` (UTC, `Z`, no offset). */
+const nowIso = () => new Date().toISOString();
+
+/** The full preferences without one chip (sent whole, as the explicit edit). */
+export function withoutChip(p: WorkspacePreferences, chip: PrefChip): WorkspacePreferences {
+  if (chip.list === 'colour_mood') return { ...p, colour_mood: null, updated_at: nowIso() };
+  const list = chip.list;
+  return { ...p, [list]: p[list].filter((v) => v !== chip.value), updated_at: nowIso() };
+}
+
+/** "Clear": every list empty and no colour mood. */
+export function clearedPreferences(): WorkspacePreferences {
+  return {
+    liked_styles: [],
+    disliked_styles: [],
+    liked_materials: [],
+    avoid_materials: [],
+    colour_mood: null,
+    updated_at: nowIso(),
+  };
+}
+
 /** The describe box: over the limit or holding markup (the API refuses `<` and `>`). */
 export function promptProblem(text: string, max: number): 'over' | 'markup' | null {
   if (text.length > max) return 'over';
@@ -348,7 +453,8 @@ export function generateRequest(
   input: { cap: number; seedSupported: boolean; regenerate: boolean },
 ): GenerateConceptsRequest {
   const concepts = effectiveConcepts(s, input.cap);
-  const settings: WorkspaceSettings = { ...s, concepts };
+  // ARD 07: preferences are the server's; a generation never sends them (the stored value is used).
+  const settings: WorkspaceSettings = { ...withoutPreferences(s), concepts };
   if (!input.seedSupported) delete settings.seed;
   return { settings, concepts, regenerate: input.regenerate };
 }

@@ -7,14 +7,16 @@
  * plain maturity words. ARD 06: a selected concept with `why` lines shows "Why this design" above
  * the tabs: the lines, the palette chips, "Brief made from your choices" when the directions were
  * made in code, and the "Conceptual idea" chip. Nothing is shown for older runs (no `why`).
+ * ARD 07: each line is grounded (`{ text, cites }`); a cite `direction.palette[i]` shows that
+ * colour as a dot beside the line, named in plain words ("teak brown") for screen readers.
  */
 
-import type { RedesignVersion } from '@tatva/contracts';
+import { colourName, type RedesignVersion } from '@tatva/contracts';
 import { useId, useState, type ReactNode } from 'react';
 import { Tabs, tabId, tabPanelId } from '@/components/ui/Tabs';
 import { VersionList, type VersionActions } from './VersionList';
 import { t } from './workspace-copy';
-import type { ConceptWhy } from './workspace-model';
+import { citedColours, type ConceptWhy } from './workspace-model';
 import styles from './workspace.module.css';
 
 export interface SelectionDetails {
@@ -118,9 +120,26 @@ export function WhyThisDesign({ why }: { why: ConceptWhy }) {
         </p>
       ) : null}
       <ul className={styles.whyList}>
-        {why.lines.map((line, i) => (
-          <li key={i}>{line}</li>
-        ))}
+        {why.lines.map((line, i) => {
+          const dots = citedColours(line, why.palette);
+          return (
+            <li key={i}>
+              <span className={styles.whyLine}>
+                <span>{line.text}</span>
+                {dots.map((hex) => (
+                  <span
+                    key={hex}
+                    role="img"
+                    aria-label={colourName(hex)}
+                    className={styles.whyDot}
+                    data-why-dot=""
+                    style={{ backgroundColor: hex }}
+                  />
+                ))}
+              </span>
+            </li>
+          );
+        })}
       </ul>
       {n > 0 ? (
         <ul className={styles.palette}>

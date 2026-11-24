@@ -8,13 +8,14 @@
  * Nothing is shown as a result that the server did not send ("not set up" when there is no key).
  */
 
-import type {
-  AiCapabilityStatus,
-  AppFeatures,
-  RedesignVersion,
-  WorkspaceProject,
-  WorkspaceSettings,
-  WorkspaceUses,
+import {
+  workspaceReadingState,
+  type AiCapabilityStatus,
+  type AppFeatures,
+  type RedesignVersion,
+  type WorkspaceProject,
+  type WorkspaceSettings,
+  type WorkspaceUses,
 } from '@tatva/contracts';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -152,7 +153,7 @@ export function GuestWorkspace({
   sample: string | null;
 }) {
   const router = useRouter();
-  const { roomTypes, styleLoad } = useWorkspaceData();
+  const { roomTypes, styleLoad, retryStyles } = useWorkspaceData();
   const [chosen, setChosen] = useState<string | null>(sample);
   const [draft, setDraft] = useState<WorkspaceSettings>(() => {
     const stored = readStoredDraft();
@@ -188,6 +189,7 @@ export function GuestWorkspace({
           onChange={setDraft}
           roomTypes={roomTypes}
           styleLoad={styleLoad}
+          onRetryStyles={retryStyles}
           cap={cap}
           promptMax={1000}
           seedShown={false}
@@ -242,7 +244,7 @@ export function StartWorkspace({
   const { ai, features } = ctx;
   const router = useRouter();
   const online = useOnline();
-  const { roomTypes, styleLoad } = useWorkspaceData();
+  const { roomTypes, styleLoad, retryStyles } = useWorkspaceData();
   const stored = useMemo(() => readStoredDraft(), []);
   const [draft, setDraft] = useState<WorkspaceSettings>(stored?.settings ?? {});
   const [chosen, setChosen] = useState<string | null>(sample ?? stored?.sample ?? null);
@@ -314,6 +316,7 @@ export function StartWorkspace({
           onChange={setDraft}
           roomTypes={roomTypes}
           styleLoad={styleLoad}
+          onRetryStyles={retryStyles}
           cap={cap}
           promptMax={1000}
           seedShown={false}
@@ -413,7 +416,7 @@ export function ProjectWorkspace({
   const toast = useToast();
   const ws = useWorkspaceProject(id);
   const reading = useReadingControls(ws, features, online);
-  const { roomTypes, styleLoad } = useWorkspaceData();
+  const { roomTypes, styleLoad, retryStyles } = useWorkspaceData();
   const [refusal, setRefusal] = useState<Refusal | null>(null);
   const [sending, setSending] = useState(false);
   const [compare, setCompare] = useState(false);
@@ -754,6 +757,13 @@ export function ProjectWorkspace({
             }}
             roomTypes={roomTypes}
             styleLoad={styleLoad}
+            onRetryStyles={retryStyles}
+            readingDone={['done', 'partly_read'].includes(workspaceReadingState(p.reading))}
+            memory={{
+              preferences: p.settings.preferences ?? null,
+              onEdit: async (next) => (await ws.editPreferences(next)).ok,
+            }}
+            vastu={p.vastu}
             cap={cap}
             promptMax={p.limits.prompt_max_chars}
             seedShown={p.seed_supported}

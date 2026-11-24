@@ -5,6 +5,7 @@ import type {
   PatchWorkspaceReading,
   RedesignVersionList,
   StartWorkspaceReading,
+  WorkspacePreferences,
   WorkspaceProject,
   WorkspaceReading,
   WorkspaceSettings,
@@ -30,6 +31,7 @@ import {
   pollBusy,
   pollSignature,
   sameDraft,
+  withoutPreferences,
 } from './workspace-model';
 
 /**
@@ -44,6 +46,9 @@ import {
  *   10 minutes stops the poller ("stalled", with Refresh); nothing is shown as finished.
  * - The settings draft is saved with `PATCH` 800 ms after the last change; a newer change cancels
  *   the waiting one. A failed save tries again on the same backoff.
+ * - ARD 07: `settings.preferences` is the server's. The draft never holds it, so routine saves and
+ *   generations leave it out (the server keeps the stored value); `editPreferences` is the only
+ *   write that sends it, with the latest draft, at once. Every PATCH answer brings the Vastu panel.
  */
 
 type Fetcher = typeof fetch;
@@ -84,6 +89,8 @@ export interface WorkspaceProjectHook {
   editReading: (body: PatchWorkspaceReading) => Promise<MemberResult<WorkspaceReading>>;
   /** ARD 05: Cancel while the room is being read. */
   cancelReading: () => Promise<MemberResult<unknown>>;
+  /** ARD 07: the explicit preferences edit (remove a chip, or Clear), sent with the latest draft. */
+  editPreferences: (next: WorkspacePreferences) => Promise<MemberResult<WorkspaceProject>>;
 }
 
 const transient = (r: Failed) => r.status === 0 || r.status >= 500;
@@ -118,6 +125,7 @@ export function useWorkspaceProject(
   const saveCtrl = useRef<AbortController | null>(null);
   const saveDelay = useRef<number | null>(null);
   const pendingDraft = useRef<WorkspaceSettings | null>(null);
+  const latestDraft = useRef<WorkspaceSettings>({});
 
   const setRefreshBoth = (r: RefreshStatus) => {
     refreshRef.current = r;
@@ -158,7 +166,8 @@ export function useWorkspaceProject(
     setStatus('ready');
     if (!draftLoaded.current) {
       draftLoaded.current = true;
-      setDraft(p.settings);
+      latestDraft.current = withoutPreferences(p.settings);
+      setDraft(latestDraft.current);
     }
     const sig = pollSignature(p);
     if (sig !== signature.current) {
@@ -274,7 +283,11 @@ export function useWorkspaceProject(
     const ctrl = new AbortController();
     saveCtrl.current = ctrl;
     setSave('saving');
-    const r = await updateProject(projectId, { settings: next }, { signal: ctrl.signal, f });
+    const r = await updateProject(
+      projectId,
+      { settings: withoutPreferences(next) },
+      { signal: ctrl.signal, f },
+    );
     if (!alive.current || ctrl.signal.aborted) return;
     saveCtrl.current = null;
     if (r.ok) {
@@ -282,7 +295,12 @@ export function useWorkspaceProject(
       saveDelay.current = null;
       setSave(pendingDraft.current ? 'pending' : 'saved');
       const merged = projectRef.current
-        ? { ...projectRef.current, settings: r.data.settings, updated_at: r.data.updated_at }
+        ? {
+            ...projectRef.current,
+            settings: r.data.settings,
+            updated_at: r.data.updated_at,
+            vastu: r.data.vastu,
+          }
         : r.data;
       projectRef.current = merged;
       setProject(merged);
@@ -298,12 +316,14 @@ export function useWorkspaceProject(
     sendRef.current = () => void sendDraft();
   }, [sendDraft]);
 
-  const saveDraft = useCallback((next: WorkspaceSettings) => {
+  const saveDraft = useCallback((given: WorkspaceSettings) => {
+    const next = withoutPreferences(given);
+    latestDraft.current = next;
     setDraft(next);
     if (saveTimer.current) clearTimeout(saveTimer.current);
     saveCtrl.current?.abort();
     const server = projectRef.current?.settings;
-    if (server && sameDraft(server, next)) {
+    if (server && sameDraft(withoutPreferences(server), next)) {
       pendingDraft.current = null;
       setSave((s) => (s === 'idle' ? 'idle' : 'saved'));
       return;
@@ -341,7 +361,10 @@ export function useWorkspaceProject(
       const p = projectRef.current;
       if (p) {
         const runs = [r.data, ...p.runs.filter((x) => x.run_id !== r.data.run_id)];
-        apply({ ...p, settings: body.settings, runs });
+        // The server keeps the stored preferences (the request never carries them).
+        const preferences = p.settings.preferences;
+        const settings = preferences ? { ...body.settings, preferences } : body.settings;
+        apply({ ...p, settings, runs });
       }
       select(null);
       failures.current = 0;
@@ -445,7 +468,42 @@ export function useWorkspaceProject(
     return r;
   }, [f, write, reload]);
 
+  const editPreferences = useCallback(
+    async (next: WorkspacePreferences) => {
+      // PATCH replaces the settings whole: the latest draft goes with it, so a waiting save is folded in.
+      if (saveTimer.current) clearTimeout(saveTimer.current);
+      saveCtrl.current?.abort();
+      const sent = latestDraft.current;
+      setSave('saving');
+      const r = await write((signal) =>
+        updateProject(projectId, { settings: { ...sent, preferences: next } }, { signal, f }),
+      );
+      if (!alive.current) return r;
+      if (r.ok) {
+        // A change made while this was on its way has its own timer (saveDraft set it).
+        if (pendingDraft.current === sent) pendingDraft.current = null;
+        setSave(pendingDraft.current ? 'pending' : 'saved');
+        const p = projectRef.current;
+        const merged = p
+          ? { ...p, settings: r.data.settings, updated_at: r.data.updated_at, vastu: r.data.vastu }
+          : r.data;
+        projectRef.current = merged;
+        setProject(merged);
+        return r;
+      }
+      // Not saved: a draft change that was folded in is sent again as a routine save.
+      if (pendingDraft.current) {
+        setSave('pending');
+        if (saveTimer.current) clearTimeout(saveTimer.current);
+        saveTimer.current = setTimeout(() => sendRef.current(), DRAFT_DEBOUNCE_MS);
+      } else setSave('saved');
+      return r;
+    },
+    [projectId, f, write],
+  );
+
   return {
+    editPreferences,
     status,
     project,
     draft,
