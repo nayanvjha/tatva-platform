@@ -19,7 +19,11 @@ export function useWorkspaceData(): {
   retryStyles: () => void;
 } {
   const [roomTypes, setRoomTypes] = useState<WorkspaceRoomTypeItem[] | null>(null);
-  const [styleLoad, setStyleLoad] = useState<StyleLoad>({ state: 'loading', items: [], auto: null });
+  const [styleLoad, setStyleLoad] = useState<StyleLoad>({
+    state: 'loading',
+    items: [],
+    auto: null,
+  });
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     const ctrl = new AbortController();

@@ -22,7 +22,7 @@ import {
   type WorkspaceVastu,
 } from '@tatva/contracts';
 import { ChevronDown, ChevronUp, Minus, Plus } from 'lucide-react';
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { PreferencesSection, VastuSection } from './FineTuneMemory';
 import { RadioGroup, type Choice } from './RadioGroup';
 import { RoomTypePicker } from './RoomTypePicker';

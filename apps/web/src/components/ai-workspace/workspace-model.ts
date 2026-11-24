@@ -382,7 +382,11 @@ export function preferenceChips(
 ): PrefChip[] {
   if (!p) return [];
   const chips: PrefChip[] = [
-    ...p.liked_styles.map((v) => ({ list: 'liked_styles' as const, value: v, label: styleName(v) })),
+    ...p.liked_styles.map((v) => ({
+      list: 'liked_styles' as const,
+      value: v,
+      label: styleName(v),
+    })),
     ...p.liked_materials.map((v) => ({
       list: 'liked_materials' as const,
       value: v,

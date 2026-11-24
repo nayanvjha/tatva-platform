@@ -10,7 +10,12 @@
  *   guidance for this room type" and Turn off.
  */
 
-import { styleSpec, type WorkspacePreferences, type WorkspaceStyleItem, type WorkspaceVastu } from '@tatva/contracts';
+import {
+  styleSpec,
+  type WorkspacePreferences,
+  type WorkspaceStyleItem,
+  type WorkspaceVastu,
+} from '@tatva/contracts';
 import { X } from 'lucide-react';
 import { useId, useState } from 'react';
 import { t } from './workspace-copy';

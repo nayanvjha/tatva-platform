@@ -183,8 +183,7 @@ function stubApi(p: WorkspaceProject | (() => WorkspaceProject), extra: Handler 
   const f = vi.fn((url: string, init?: RequestInit) => {
     const own = extra(url, init);
     if (own) return own;
-    if (url === '/api/v1/workspace/styles')
-      return json(200, STYLE_LIST);
+    if (url === '/api/v1/workspace/styles') return json(200, STYLE_LIST);
     if (url === '/api/v1/workspace/room-types')
       return json(200, {
         items: [

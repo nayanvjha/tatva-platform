@@ -156,7 +156,12 @@ export function StylePicker({
         })}
         {load.state === 'loading'
           ? Array.from({ length: SKELETONS }, (_, k) => (
-              <span key={`sk${k}`} className={styles.styleSkeleton} aria-hidden="true" data-skeleton="">
+              <span
+                key={`sk${k}`}
+                className={styles.styleSkeleton}
+                aria-hidden="true"
+                data-skeleton=""
+              >
                 <span className={styles.styleSkeletonDots} />
                 <span className={styles.styleSkeletonLine} />
               </span>
