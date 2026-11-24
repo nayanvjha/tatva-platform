@@ -1,4 +1,5 @@
 import {
+  PromptAssistResponse,
   RedesignVersion,
   RedesignVersionList,
   WorkspaceProject,
@@ -11,6 +12,7 @@ import {
   type CreateWorkspaceProject,
   type GenerateConceptsRequest,
   type PatchWorkspaceReading,
+  type PromptAssistRequest,
   type StartWorkspaceReading,
   type UpdateWorkspaceSettings,
   type WorkspaceRoomTypeItem,
@@ -158,6 +160,18 @@ export const workspaceApi = {
       method: 'POST',
       schema: NoContent,
       screenId: WS_SCREEN.project,
+      signal: o.signal,
+    }),
+  /**
+   * ARD 06 (21b): "Improve" rewrites the describe box words. Not a use and nothing is stored, so
+   * no idempotency key; the caller decides what to do with the answer.
+   */
+  promptAssist: (id: string, body: PromptAssistRequest, o: Opts = {}) =>
+    call(`/workspace/projects/${enc(id)}/prompt-assist`, {
+      method: 'POST',
+      body,
+      schema: PromptAssistResponse,
+      screenId: WS_SCREEN.settings,
       signal: o.signal,
     }),
   keep: (id: string, outputId: string, o: Opts = {}) =>

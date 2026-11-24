@@ -1,4 +1,5 @@
 import {
+  CHECK_FAILED_TEXT,
   INPUT_REJECTED_TEXT,
   PROVIDER_BAD_REQUEST_TEXT,
   STALE_RUN_TEXT,
@@ -13,6 +14,7 @@ export function runErrorText(code: string | null | undefined): string | null {
   if (code === 'STALE_RUN') return STALE_RUN_TEXT;
   if (code === 'PROVIDER_BAD_REQUEST') return PROVIDER_BAD_REQUEST_TEXT;
   if (code === 'INPUT_REJECTED') return INPUT_REJECTED_TEXT;
+  if (code === 'CHECK_FAILED') return CHECK_FAILED_TEXT;
   return null;
 }
 

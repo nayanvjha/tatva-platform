@@ -2,16 +2,17 @@
  * 02-SCREEN-SPECS.md section 4.8 "Version history" on the phone: the strip under the canvas with the
  * newest kept versions first and the current one marked, and "All versions" opening the full
  * history screen. Thumbnails use the `thumb` variant. Empty until a design is kept
- * (`ws.versions.empty`).
+ * (`ws.versions.empty`). ARD 06: concepts are stored as versions before they are kept, so each
+ * version made for a concept says "Kept" or "Not kept" (read from the project's concepts).
  */
 
-import type { RedesignVersion } from '@tatva/contracts';
+import type { RedesignVersion, WorkspaceRun } from '@tatva/contracts';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { PrivateImage } from '@/components/ai/PrivateImage';
 import { radius, size, space } from '@/theme';
 import { workspaceColor as c } from '@/theme/workspace';
 import { t } from './workspace-copy';
-import { versionName, versionsNewestFirst } from './workspace-model';
+import { versionKept, versionName, versionsNewestFirst } from './workspace-model';
 import { WsButton, WsText } from './ws-kit';
 
 export function VersionList({
@@ -20,8 +21,11 @@ export function VersionList({
   selectedId,
   onView,
   onAll,
+  runs = [],
 }: {
   versions: readonly RedesignVersion[];
+  /** The project's runs, to tell kept concept versions from unkept ones. */
+  runs?: readonly Pick<WorkspaceRun, 'concepts'>[];
   currentId: string | null;
   selectedId: string | null;
   onView: (v: RedesignVersion) => void;
@@ -44,7 +48,10 @@ export function VersionList({
           {list.map((v) => {
             const current = v.id === currentId;
             const on = v.id === selectedId;
-            const name = [versionName(v), current ? t('ws.versions.current') : null]
+            const kept = versionKept(v, runs);
+            const keptWord =
+              kept === null ? null : kept ? t('ws.canvas.kept') : t('ws.canvas.not_kept');
+            const name = [versionName(v), keptWord, current ? t('ws.versions.current') : null]
               .filter(Boolean)
               .join(', ');
             return (
@@ -63,6 +70,13 @@ export function VersionList({
                     <WsText variant="caption">{t('ws.versions.current')}</WsText>
                   </View>
                 ) : null}
+                {keptWord ? (
+                  <View style={[s.keptTag, kept && s.keptTagOn]}>
+                    <WsText variant="caption" tone={kept ? 'onInverse' : 'secondary'}>
+                      {keptWord}
+                    </WsText>
+                  </View>
+                ) : null}
               </Pressable>
             );
           })}
@@ -76,6 +90,15 @@ export function VersionList({
 }
 
 const s = StyleSheet.create({
+  keptTag: {
+    position: 'absolute',
+    top: space[2],
+    right: space[2],
+    paddingHorizontal: space[4],
+    borderRadius: radius.xs,
+    backgroundColor: c.bgSunken,
+  },
+  keptTagOn: { backgroundColor: c.surfaceInverse },
   wrap: { flexDirection: 'row', alignItems: 'center', gap: space[8], minHeight: size.target },
   row: { gap: space[8] },
   item: { borderRadius: radius.img, borderWidth: 2, borderColor: c.bgPage },

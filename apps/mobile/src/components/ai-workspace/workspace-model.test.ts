@@ -27,6 +27,7 @@ import {
  * ARD 04A: the workspace rules. Every run below is a TEST FIXTURE, not AI output. */
 
 const ID = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const EXTRA = { version_id: null, why: [], palette: [], preservation: null, checks: null };
 const run = (over: Partial<WorkspaceRun> = {}): WorkspaceRun => ({
   run_id: ID(1),
   status: 'running',
@@ -35,10 +36,12 @@ const run = (over: Partial<WorkspaceRun> = {}): WorkspaceRun => ({
   of: 3,
   error_code: null,
   use_returned: false,
-  concepts: [{ output_id: ID(2), file_id: ID(3), concept_label: null, kept: false }],
+  concepts: [{ output_id: ID(2), file_id: ID(3), concept_label: null, kept: false, ...EXTRA }],
   spec_id: null,
   seed: null,
   seed_applied: null,
+  brief_source: null,
+  description_dropped: false,
   created_at: '2026-11-23T10:00:00.000Z',
   ...over,
 });
@@ -88,6 +91,7 @@ describe('stage line', () => {
       file_id: ID(20 + n),
       concept_label: null,
       kept: false,
+      ...EXTRA,
     }));
     expect(runView(run({ status: 'done', stage: 'done', concepts: three }))).toBe('success');
     expect(stageLine(run({ status: 'done', stage: 'done', concepts: three }))).toBe(

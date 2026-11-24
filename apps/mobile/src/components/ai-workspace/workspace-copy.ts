@@ -135,6 +135,7 @@ export const WS = {
   'ws.describe.improve_error': 'We could not improve the text. Your words are unchanged.',
   'ws.describe.undo': 'Undo',
   'ws.describe.improved': 'Text improved. You can undo this.',
+  'ws.describe.not_used': 'Part of your description was not used',
   'ws.stays.title': 'What stays',
   'ws.stays.strict': 'Strict',
   'ws.stays.strict_help':
@@ -289,6 +290,7 @@ export const WS = {
   'ws.canvas.not_kept': 'Not kept',
   'ws.canvas.why': 'Why this design',
   'ws.canvas.why_from_choices': 'Brief made from your choices',
+  'ws.canvas.palette_chip': 'Colour {n} of {of}',
   'ws.canvas.compare': 'Compare',
   'ws.canvas.edit_region': 'Change one part',
   'ws.canvas.share': 'Share',
@@ -418,6 +420,7 @@ export const WS = {
   'ws.state.partial_final': '{n} of {of} concepts were made. The others could not be made.',
   'ws.state.failure': 'We could not make this design.',
   'ws.state.failure_returned': 'Nothing was used up.',
+  'ws.state.failure_concepts': 'No concept could be made.',
   'ws.state.refining': 'Making your change',
   'ws.state.comparing': 'Comparing versions',
   'ws.state.saved': 'Saved',

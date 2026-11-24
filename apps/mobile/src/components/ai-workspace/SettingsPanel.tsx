@@ -6,7 +6,9 @@
  * to the stored limit, "N changed" and "Reset to Auto", the camera plan and section pickers drawn
  * with react-native-svg in gold on green, concepts 1 to the stored maximum (fixed at 1 while
  * `redesign_variations` is not on), and Seed only when the payload says the image service applies
- * seeds. Not rendered: reference slots (P08) and Improve (P06). No control without an effect.
+ * seeds. ARD 06: "Improve" under the describe box when the host passes `improve` (the project says
+ * `prompt_assist` and the device is online), with one level of Undo. Not rendered: reference slots
+ * (P08). No control without an effect.
  */
 
 import type {
@@ -19,8 +21,15 @@ import type {
   WorkspaceSettings,
 } from '@tatva/contracts';
 import { ChevronDown, ChevronUp, Minus, Plus } from 'lucide-react-native';
-import { useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import {
+  AccessibilityInfo,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+  View,
+} from 'react-native';
 import Svg, { Circle, Line, Path, Rect } from 'react-native-svg';
 import type { StyleLoad } from '@/lib/workspace';
 import { radius, size, space, typography } from '@/theme';
@@ -129,6 +138,13 @@ function Help({ children }: { children: ReactNode }) {
   );
 }
 
+/**
+ * ARD 06: what an "Improve" press answered: the new words, a failure the describe box reports
+ * (`ws.describe.improve_error`), or a quiet stop (consent was not given).
+ */
+export type ImproveResult = { ok: true; prompt: string } | { ok: false; quiet: boolean };
+export type ImproveFn = (prompt: string, signal: AbortSignal) => Promise<ImproveResult>;
+
 function FineRow<T extends string>({
   title,
   help,
@@ -170,6 +186,7 @@ export function SettingsPanel({
   disabled,
   photo,
   onPromptFocus,
+  improve,
 }: {
   draft: WorkspaceSettings;
   onChange: (next: WorkspaceSettings) => void;
@@ -183,9 +200,17 @@ export function SettingsPanel({
   photo: ReactNode;
   /** The describe box took focus (the sheet opens to full above the keyboard). */
   onPromptFocus?: () => void;
+  /** ARD 06: "Improve" the describe box words; omitted when it cannot run (hidden). */
+  improve?: ImproveFn;
 }) {
   const [fineOpen, setFineOpen] = useState(false);
   const [prompt, setPrompt] = useState(draft.prompt ?? '');
+  const [improving, setImproving] = useState(false);
+  const [improveError, setImproveError] = useState(false);
+  /** The words before the last Improve (one level of Undo), or null. */
+  const [undoText, setUndoText] = useState<string | null>(null);
+  const abort = useRef<AbortController | null>(null);
+  useEffect(() => () => abort.current?.abort(), []);
   const [seedText, setSeedText] = useState(
     draft.seed === undefined || draft.seed === null ? '' : String(draft.seed),
   );
@@ -205,12 +230,43 @@ export function SettingsPanel({
     })),
   ];
 
-  const onPrompt = (text: string) => {
+  const applyPrompt = (text: string) => {
     const capped = text.slice(0, promptMax);
     setPrompt(capped);
     // Words with markup are not saved (the API refuses `<` and `>`); the field says so.
     if (promptProblem(capped, promptMax) === null) set({ prompt: capped });
   };
+  const onPrompt = (text: string) => {
+    // Typing after an Improve keeps the new words; Undo would throw the typing away, so it goes.
+    setUndoText(null);
+    setImproveError(false);
+    applyPrompt(text);
+  };
+
+  const runImprove = async () => {
+    if (!improve || improving || !prompt.trim()) return;
+    const before = prompt;
+    setImproving(true);
+    setImproveError(false);
+    abort.current?.abort();
+    const ctl = new AbortController();
+    abort.current = ctl;
+    const r = await improve(before, ctl.signal);
+    if (ctl.signal.aborted) return;
+    setImproving(false);
+    if (r.ok) {
+      applyPrompt(r.prompt);
+      setUndoText(before);
+      AccessibilityInfo.announceForAccessibility?.(t('ws.describe.improved'));
+    } else if (!r.quiet) setImproveError(true);
+  };
+
+  const undoImprove = () => {
+    if (undoText === null) return;
+    applyPrompt(undoText);
+    setUndoText(null);
+  };
+  const promptEmpty = prompt.trim().length === 0;
 
   return (
     <View testID="ws-settings">
@@ -287,6 +343,43 @@ export function SettingsPanel({
         ) : problem === 'markup' ? (
           <WsText variant="small" tone="danger">
             {t('ws.err.validation_failed')}
+          </WsText>
+        ) : null}
+        {improve ? (
+          <View style={k.improveRow}>
+            <WsButton
+              testID="ws-improve"
+              label={improving ? t('ws.describe.improving') : t('ws.describe.improve')}
+              variant="secondary"
+              small
+              busy={improving}
+              disabled={disabled || promptEmpty}
+              hint={promptEmpty ? t('ws.describe.improve_disabled') : undefined}
+              onPress={() => void runImprove()}
+            />
+            {undoText !== null && !improving ? (
+              <WsButton
+                testID="ws-improve-undo"
+                label={t('ws.describe.undo')}
+                variant="tertiary"
+                small
+                disabled={disabled}
+                onPress={undoImprove}
+              />
+            ) : null}
+          </View>
+        ) : null}
+        {improve && promptEmpty && !improving ? (
+          <Help>{t('ws.describe.improve_disabled')}</Help>
+        ) : null}
+        {improve && undoText !== null && !improving ? (
+          <WsText variant="small" tone="secondary" live testID="ws-improved">
+            {t('ws.describe.improved')}
+          </WsText>
+        ) : null}
+        {improve && improveError ? (
+          <WsText variant="small" tone="danger" live testID="ws-improve-error">
+            {t('ws.describe.improve_error')}
           </WsText>
         ) : null}
       </WsSection>
@@ -663,6 +756,7 @@ function CameraManual({
 }
 
 const k = StyleSheet.create({
+  improveRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[8] },
   tiles: { gap: space[8] },
   tile: {
     minHeight: size.target + space[16],
