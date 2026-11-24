@@ -123,10 +123,7 @@ describe('MaskEditor gestures', () => {
     const caf = jest.spyOn(globalThis, 'cancelAnimationFrame').mockImplementation(() => undefined);
     try {
       mount();
-      const moves: [number, number][] = Array.from({ length: 30 }, (_, i) => [
-        20 + i * 10,
-        150,
-      ]);
+      const moves: [number, number][] = Array.from({ length: 30 }, (_, i) => [20 + i * 10, 150]);
       drag('ws-mask-paint', moves);
       expect(raf).toHaveBeenCalledTimes(1);
       expect(caf).toHaveBeenCalledWith(7);
@@ -324,7 +321,9 @@ describe('mask geometry', () => {
     let ops: MaskOp[] = [];
     for (let i = 0; i < 30; i++) {
       const op: MaskOp =
-        i % 2 ? { type: 'box', x: 0, y: 0, w: 0.1, h: 0.1 } : { type: 'segment', runId: RUN, label: `o${i}` };
+        i % 2
+          ? { type: 'box', x: 0, y: 0, w: 0.1, h: 0.1 }
+          : { type: 'segment', runId: RUN, label: `o${i}` };
       if (canAdd(ops, op)) ops = [...ops, op];
     }
     const sel = opsToSelection(ops);
