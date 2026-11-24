@@ -1674,7 +1674,8 @@ function route(
     if (s.scenario === 'notsetup')
       return { status: 503, body: err('AI_DISABLED', { reason: 'not_set_up' }) };
     if (!s.consentGiven) return { status: 403, body: err('AI_CONSENT_REQUIRED') };
-    const words = String((body as { prompt?: unknown }).prompt ?? '').trim();
+    const raw = (body as { prompt?: unknown }).prompt;
+    const words = typeof raw === 'string' ? raw.trim() : '';
     if (!words) return { status: 400, body: err('VALIDATION_FAILED') };
     if (/policy test/i.test(words)) return { status: 422, body: err('AI_POLICY_BLOCKED') };
     return {

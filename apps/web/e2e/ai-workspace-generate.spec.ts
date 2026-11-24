@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import {
   STUB,
   closeVersions,
@@ -13,7 +13,7 @@ import {
  * names, reasons and palettes are TEST FIXTURES, never AI output.
  */
 
-async function describeBox(page: import('@playwright/test').Page) {
+async function describeBox(page: Page) {
   const settingsToggle = page.getByRole('button', { name: 'Settings', exact: true });
   if (await settingsToggle.isVisible()) await settingsToggle.click();
   return page.getByRole('textbox', { name: 'Describe' });
