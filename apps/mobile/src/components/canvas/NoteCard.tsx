@@ -1,4 +1,3 @@
-import { Pencil, Trash2 } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { color, radius, size, space } from '@/theme';
@@ -101,7 +100,7 @@ export function NoteCard({
         <View style={styles.actions}>
           {onEdit ? (
             <IconButton
-              icon={Pencil}
+              icon="edit"
               label={COPY['B02.note.edit']}
               iconSize={size.iconMd}
               onPress={onEdit}
@@ -109,7 +108,7 @@ export function NoteCard({
           ) : null}
           {onRemove ? (
             <IconButton
-              icon={Trash2}
+              icon="delete"
               label={COPY['B02.note.remove']}
               iconSize={size.iconMd}
               onPress={onRemove}

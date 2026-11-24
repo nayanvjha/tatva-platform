@@ -1,4 +1,3 @@
-import { Clock } from 'lucide-react';
 import Link from 'next/link';
 import { useId, type InputHTMLAttributes, type ReactNode } from 'react';
 import { StatusPill } from '../ui/Status';
@@ -48,7 +47,7 @@ export function ProfessionalCell({
 
 /** "Past 24 h": icon plus label, never colour alone; absence is the calm state. */
 export function LatePill() {
-  return <StatusPill tone="warning" icon={Clock} label="Past 24 h" />;
+  return <StatusPill tone="warning" icon="status-pending" label="Past 24 h" />;
 }
 
 /**

@@ -1,6 +1,6 @@
 'use client';
 
-import { CloudUpload } from 'lucide-react';
+import { Icon } from '@tatva/icons/web';
 import styles from '../studio.module.css';
 
 /** BF-081 item 3 words (D-BF-0810). */
@@ -43,7 +43,7 @@ export function AccountOffer({ onSave, onNotNow }: { onSave: () => void; onNotNo
       aria-label={OFFER_COPY.save}
       data-testid="account-offer"
     >
-      <CloudUpload size={16} aria-hidden="true" />
+      <Icon name="upload" size={16} />
       <span className={styles.accountOfferText}>{OFFER_COPY.text}</span>
       <span className={styles.accountOfferActions}>
         <button type="button" className={`${styles.btn} ${styles.btnPrimary}`} onClick={onSave}>

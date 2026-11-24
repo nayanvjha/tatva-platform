@@ -1,4 +1,4 @@
-import { Camera, ChevronRight, type LucideIcon } from 'lucide-react-native';
+import { Icon, type IconName } from '@tatva/icons/native';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { color, radius, size, space } from '@/theme';
 import { Text } from '../Text';
@@ -14,7 +14,7 @@ export function RoomStartCard({
   disabledReason,
   title = START.title,
   sub = START.sub,
-  icon: Icon = Camera,
+  icon = 'camera',
   testID = 'ai-start-room-photo',
 }: {
   onPress: () => void;
@@ -23,7 +23,7 @@ export function RoomStartCard({
   /** TB-3: the same card starts a brief ("Start from a brief"). */
   title?: string;
   sub?: string;
-  icon?: LucideIcon;
+  icon?: IconName;
   testID?: string;
 }) {
   const disabled = !!disabledReason;
@@ -39,9 +39,8 @@ export function RoomStartCard({
     >
       <View style={styles.icon}>
         <Icon
+          name={icon}
           size={size.iconMd}
-          strokeWidth={size.iconStroke}
-          absoluteStrokeWidth
           color={disabled ? color.textTertiary : color.textPrimary}
         />
       </View>
@@ -51,10 +50,9 @@ export function RoomStartCard({
           {disabledReason ?? sub}
         </Text>
       </View>
-      <ChevronRight
+      <Icon
+        name="chevron-right"
         size={size.iconMd}
-        strokeWidth={size.iconStroke}
-        absoluteStrokeWidth
         color={disabled ? color.textTertiary : color.textLink}
       />
     </Pressable>

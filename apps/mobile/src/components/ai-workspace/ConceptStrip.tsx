@@ -9,7 +9,7 @@
  */
 
 import type { WorkspaceProject, WorkspaceRun } from '@tatva/contracts';
-import { Check } from 'lucide-react-native';
+import { Icon } from '@tatva/icons/native';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { PrivateImage } from '@/components/ai/PrivateImage';
 import { radius, size, space } from '@/theme';
@@ -133,7 +133,7 @@ export function ConceptStrip({
             )}
             {item.kept ? (
               <View style={s.kept}>
-                <Check size={size.iconSm} color={c.textOnInverse} strokeWidth={2} />
+                <Icon name="check" size={size.iconSm} color={c.textOnInverse} />
               </View>
             ) : null}
             {item.state === 'ready' ? (

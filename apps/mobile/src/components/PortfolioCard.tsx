@@ -1,5 +1,5 @@
 import type { ImageCrop, PortfolioProjectOwn } from '@tatva/contracts';
-import { Ellipsis, Image as ImageIcon, ImageOff } from 'lucide-react-native';
+import { Icon, type IconName } from '@tatva/icons/native';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { color, elevation, radius, size, space } from '@/theme';
@@ -47,12 +47,12 @@ function Cover({
   uri?: string | null;
   crop?: ImageCrop | null;
   /** Words on the subtle ground when there is no photo to show. */
-  mark?: { icon: typeof ImageIcon; text?: string };
+  mark?: { icon: IconName; text?: string };
   children?: React.ReactNode;
 }) {
   const [failed, setFailed] = useState(false);
   const showImage = !!uri && !failed && !mark;
-  const ground = mark ?? (showImage ? null : { icon: ImageIcon });
+  const ground = mark ?? (showImage ? null : { icon: 'image' as const });
   return (
     <View
       style={[styles.cover, !showImage && styles.coverMark]}
@@ -68,12 +68,7 @@ function Cover({
       ) : null}
       {ground ? (
         <View style={styles.markBody}>
-          <ground.icon
-            size={size.iconLg}
-            strokeWidth={size.iconStroke}
-            absoluteStrokeWidth
-            color={color.textSecondary}
-          />
+          <Icon name={ground.icon} size={size.iconLg} color={color.textSecondary} />
           {ground.text ? (
             <Text variant="caption" tone="secondary">
               {ground.text}
@@ -126,9 +121,9 @@ export function PortfolioCard({
   const noPhoto = photoCount === 0;
   const mark =
     status === 'held_for_review'
-      ? { icon: ImageOff, text: 'Photo held for review' }
+      ? { icon: 'image-missing' as const, text: 'Photo held for review' }
       : noPhoto
-        ? { icon: ImageIcon, text: 'No photos yet' }
+        ? { icon: 'image' as const, text: 'No photos yet' }
         : undefined;
   const count = `${photos(photoCount)}${extra ? ` · ${extra}` : ''}`;
   const line =
@@ -161,7 +156,7 @@ export function PortfolioCard({
       </Pressable>
       <View style={[styles.more, { top: coverHeight + space[4] }]} pointerEvents="box-none">
         <IconButton
-          icon={Ellipsis}
+          icon="more"
           label={`More actions for ${title}`}
           iconSize={size.iconMd}
           disabled={moreDisabled}

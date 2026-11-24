@@ -1,5 +1,4 @@
 import { router } from 'expo-router';
-import { Wand } from 'lucide-react-native';
 import { useAppFlags } from '@/lib/boards';
 import { Button } from '../Button';
 import { HUB } from './copy';
@@ -18,7 +17,7 @@ export function AiCanvasHero({
   return (
     <Button
       label={HUB.title}
-      icon={Wand}
+      icon="ai"
       size={size}
       disabled={disabled}
       onPress={() => router.push('/ai')}

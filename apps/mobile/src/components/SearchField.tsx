@@ -1,4 +1,4 @@
-import { Search, SlidersHorizontal, X } from 'lucide-react-native';
+import { Icon } from '@tatva/icons/native';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { color, elevation, radius, size, space, typography } from '@/theme';
@@ -58,12 +58,7 @@ export function SearchField({
           onPress={onPressLink}
           style={[styles.field, disabled && styles.disabled]}
         >
-          <Search
-            size={size.iconMd}
-            strokeWidth={size.iconStroke}
-            absoluteStrokeWidth
-            color={ink}
-          />
+          <Icon name="search" size={size.iconMd} color={ink} />
           <Text
             variant="bodyLg"
             style={[styles.flex, { color: disabled ? color.textDisabled : color.textTertiary }]}
@@ -88,7 +83,7 @@ export function SearchField({
       {searching ? (
         <ActivityIndicator size="small" color={color.textSecondary} />
       ) : (
-        <Search size={size.iconMd} strokeWidth={size.iconStroke} absoluteStrokeWidth color={ink} />
+        <Icon name="search" size={size.iconMd} color={ink} />
       )}
       <TextInput
         value={value}
@@ -114,12 +109,7 @@ export function SearchField({
           onPress={() => onChangeText('')}
           style={styles.clear}
         >
-          <X
-            size={size.iconMd}
-            strokeWidth={size.iconStroke}
-            absoluteStrokeWidth
-            color={color.textSecondary}
-          />
+          <Icon name="close" size={size.iconMd} color={color.textSecondary} />
         </Pressable>
       ) : null}
     </View>
@@ -130,7 +120,7 @@ export function SearchField({
         <View style={styles.row}>
           <View style={styles.flex}>{field}</View>
           <IconButton
-            icon={SlidersHorizontal}
+            icon="filters"
             label={filterCount > 0 ? `Filters, ${filterCount} active` : 'Filters'}
             badge={filterCount}
             disabled={disabled}

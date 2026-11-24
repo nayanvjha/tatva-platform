@@ -1,4 +1,4 @@
-import { Search, X } from 'lucide-react';
+import { Icon } from '@tatva/icons/web';
 import Link from 'next/link';
 import { useId } from 'react';
 import styles from './display.module.css';
@@ -33,7 +33,7 @@ export function SearchField({
       <label htmlFor={id} className="visually-hidden">
         {label}
       </label>
-      <Search size={16} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
+      <Icon name="search" size={16} />
       <input
         id={id}
         name={name}
@@ -48,7 +48,7 @@ export function SearchField({
       )}
       {clearHref && defaultValue ? (
         <Link href={clearHref} className={styles.searchClear} aria-label="Clear search">
-          <X size={16} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
+          <Icon name="close" size={16} />
         </Link>
       ) : null}
     </form>

@@ -1,11 +1,10 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { Compass } from 'lucide-react-native';
 import { Button } from './Button';
 import { EmptyState } from './EmptyState';
 
 describe('components', () => {
   it('EmptyState exposes its title as a header', () => {
-    render(<EmptyState icon={Compass} title="Nothing here" body="Come back later." />);
+    render(<EmptyState icon="discover" title="Nothing here" body="Come back later." />);
     expect(screen.getByRole('header', { name: 'Nothing here' })).toBeTruthy();
     expect(screen.getByText('Come back later.')).toBeTruthy();
   });

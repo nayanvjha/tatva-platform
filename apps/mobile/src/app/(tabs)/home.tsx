@@ -1,5 +1,4 @@
 import { Redirect, router } from 'expo-router';
-import { ShieldCheck } from 'lucide-react-native';
 import { Button } from '@/components/Button';
 import { EmptyState } from '@/components/EmptyState';
 import { HomeownerHome } from '@/components/home/HomeownerHome';
@@ -33,7 +32,7 @@ export default function HomeScreen() {
   return (
     <Screen eyebrow="Home" title={first ? `Hello, ${first}.` : 'Hello.'}>
       <EmptyState
-        icon={ShieldCheck}
+        icon="verified"
         title={state.me.professional ? 'Continue your profile' : 'Set up your professional profile'}
         body="Homeowners find verified professionals through their real work. Your progress is saved at every step."
         action={

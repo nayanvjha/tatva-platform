@@ -1,7 +1,6 @@
 import { ProfessionalUpdateResult, ServiceList, type ProfessionalSelf } from '@tatva/contracts';
 import type { Href } from 'expo-router';
 import { router, useFocusEffect, useNavigation } from 'expo-router';
-import { ArrowLeftRight } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, View, type TextInput } from 'react-native';
 import { Button } from '@/components/Button';
@@ -251,7 +250,7 @@ export default function EditProfile() {
     return (
       <ProScreen appBarTitle="Edit profile">
         <EmptyState
-          icon={ArrowLeftRight}
+          icon="swap"
           title="You're using Tatva as a homeowner."
           body="Switch to your professional side to edit this profile."
           action={

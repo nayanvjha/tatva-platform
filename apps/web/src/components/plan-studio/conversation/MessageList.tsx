@@ -2,7 +2,7 @@
 
 import type { InterpretReader, InterpretResult, PlanConversationTurn } from '@tatva/contracts';
 import { FURNITURE_COPY, FURNITURE_SUGGESTIONS } from '@tatva/design';
-import { Info } from 'lucide-react';
+import { Icon } from '@tatva/icons/web';
 import { type ReactNode, type Ref, useEffect, useRef } from 'react';
 import { fallbackOf, MODEL_PATH_COPY, showsFallbackLine } from '@/lib/plan-interpreter';
 import { HONESTY_LABELS } from '../honesty';
@@ -105,7 +105,7 @@ export function MessageList({
             )}
             {t.from === 'tatva' && t.result ? (
               <p className={styles.honest}>
-                <Info size={16} aria-hidden="true" />
+                <Icon name="status-info" size={16} />
                 <span>{labelForResult(t.result)}</span>
               </p>
             ) : null}

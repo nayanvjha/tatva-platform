@@ -1,4 +1,3 @@
-import { CameraOff, ImageOff } from 'lucide-react-native';
 import { Linking, StyleSheet, View } from 'react-native';
 import { space } from '@/theme';
 import { Button } from '../Button';
@@ -74,7 +73,7 @@ export function PhotoAccessNotice({
   return (
     <Banner
       tone="neutral"
-      icon={camera ? CameraOff : ImageOff}
+      icon={camera ? 'camera-off' : 'image-missing'}
       title={camera ? PHOTO_SOURCE_COPY.cameraTitle : PHOTO_SOURCE_COPY.libraryTitle}
       message={camera ? PHOTO_SOURCE_COPY.cameraBody : PHOTO_SOURCE_COPY.libraryBody}
       action={

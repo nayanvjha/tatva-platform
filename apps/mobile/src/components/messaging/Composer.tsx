@@ -1,4 +1,3 @@
-import { SendHorizontal } from 'lucide-react-native';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 import { color, radius, size, space, typography } from '@/theme';
@@ -120,7 +119,7 @@ export function Composer({
           style={styles.field}
         />
         <IconButton
-          icon={SendHorizontal}
+          icon="send"
           label={COMPOSER.send}
           variant="filled"
           onPress={send}

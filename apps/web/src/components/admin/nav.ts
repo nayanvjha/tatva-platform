@@ -1,33 +1,9 @@
-import {
-  Activity,
-  Compass,
-  FileText,
-  SlidersHorizontal,
-  FileX,
-  Flag,
-  House,
-  ImageIcon,
-  LayoutGrid,
-  Library,
-  Lightbulb,
-  PackageSearch,
-  Scale,
-  Receipt,
-  MapPin,
-  Palette,
-  ShieldCheck,
-  Sofa,
-  Store,
-  ToggleRight,
-  Users,
-  WandSparkles,
-  type LucideIcon,
-} from 'lucide-react';
+import type { IconName } from '@tatva/icons/web';
 
 export interface AdminNavItem {
   href: string;
   label: string;
-  icon: LucideIcon;
+  icon: IconName;
   /** Canonical screen id (01 scope screen register). */
   screen: string;
   /** Phase that builds the screen (TATVA_DEVELOPMENT_SPECIFICATION v1.1 §10). */
@@ -54,7 +30,7 @@ export const ADMIN_NAV: AdminNavGroup[] = [
       {
         href: '/',
         label: 'Today',
-        icon: House,
+        icon: 'home',
         screen: 'ADM-02',
         phase: 'P14',
         roles: ['ops', 'support'],
@@ -62,7 +38,7 @@ export const ADMIN_NAV: AdminNavGroup[] = [
       {
         href: '/verifications',
         label: 'Verifications',
-        icon: ShieldCheck,
+        icon: 'verified',
         screen: 'ADM-03',
         phase: 'P7',
         roles: ['ops'],
@@ -71,7 +47,7 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         // Held images (MVP-D-064) as their own queue while every upload waits for staff (D-RW-04).
         href: '/images',
         label: 'Image review',
-        icon: ImageIcon,
+        icon: 'image',
         screen: 'ADM-21',
         phase: 'P5',
         roles: ['ops', 'support'],
@@ -80,7 +56,7 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         // MB-6 (D-MB6-08): photos in Ideas, with exclusion and tag removal.
         href: '/ideas',
         label: 'Ideas',
-        icon: Lightbulb,
+        icon: 'suggestion',
         screen: 'ADM-21',
         phase: 'MB-6',
         roles: ['ops', 'support'],
@@ -89,7 +65,7 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         // MB-6 (21/07 section 9.3): takedown notices with their clocks.
         href: '/removal-requests',
         label: 'Removal requests',
-        icon: FileX,
+        icon: 'file-missing',
         screen: 'ADM-21',
         phase: 'MB-6',
         roles: ['ops', 'support'],
@@ -97,7 +73,7 @@ export const ADMIN_NAV: AdminNavGroup[] = [
       {
         href: '/reports',
         label: 'Reports',
-        icon: Flag,
+        icon: 'report',
         screen: 'ADM-21',
         phase: 'P14',
         roles: ['ops', 'support'],
@@ -107,7 +83,7 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         // allows Ops and Super admin only, so Support is not offered the entry.
         href: '/ai/runs',
         label: 'AI runs',
-        icon: WandSparkles,
+        icon: 'ai',
         screen: 'ADM-21',
         phase: 'MB-8',
         roles: ['ops'],
@@ -117,7 +93,7 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         // admin only, as the API.
         href: '/ai/eval',
         label: 'AI eval',
-        icon: Scale,
+        icon: 'score',
         screen: 'ADM-21',
         phase: 'ARD-12',
         roles: ['ops'],
@@ -127,7 +103,7 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         // admin, as the API.
         href: '/ai/metrics',
         label: 'AI metrics',
-        icon: Activity,
+        icon: 'dashboard',
         screen: 'ADM-21',
         phase: 'ARD-13',
         roles: ['ops'],
@@ -136,7 +112,7 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         // ARD 13: AI routes, providers, features and the cap. Ops read; Super admin saves.
         href: '/ai/settings',
         label: 'AI settings',
-        icon: SlidersHorizontal,
+        icon: 'settings',
         screen: 'ADM-21',
         phase: 'ARD-13',
         roles: ['ops'],
@@ -145,7 +121,7 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         // ARD 13: stored prompt versions; Super admin chooses the active one.
         href: '/ai/prompts',
         label: 'AI prompts',
-        icon: FileText,
+        icon: 'document',
         screen: 'ADM-21',
         phase: 'ARD-13',
         roles: ['ops'],
@@ -158,7 +134,7 @@ export const ADMIN_NAV: AdminNavGroup[] = [
       {
         href: '/people',
         label: 'People',
-        icon: Users,
+        icon: 'people',
         screen: 'ADM-04',
         phase: 'P14',
         roles: ['ops', 'support'],
@@ -171,7 +147,7 @@ export const ADMIN_NAV: AdminNavGroup[] = [
       {
         href: '/categories',
         label: 'Categories',
-        icon: LayoutGrid,
+        icon: 'view-grid',
         screen: 'ADM-14',
         phase: 'P4',
         roles: ['ops', 'support'],
@@ -179,7 +155,7 @@ export const ADMIN_NAV: AdminNavGroup[] = [
       {
         href: '/areas',
         label: 'Areas',
-        icon: MapPin,
+        icon: 'location',
         screen: 'ADM-15',
         phase: 'P4',
         roles: ['ops'],
@@ -188,7 +164,7 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         // MB-6: the styles list in the ADM-14 pattern (draft, publish, retire with a replacement).
         href: '/styles',
         label: 'Styles',
-        icon: Palette,
+        icon: 'palette',
         screen: 'ADM-14',
         phase: 'MB-6',
         roles: ['ops', 'support'],
@@ -197,7 +173,7 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         // TC-2 (TC2.4, D-TC-14): Studio designs, Add from Ideas and Studio categories.
         href: '/studio',
         label: 'Studio',
-        icon: Sofa,
+        icon: 'room-living',
         screen: 'ADM-14',
         phase: 'TC-2',
         roles: ['ops', 'support'],
@@ -206,7 +182,7 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         // TC-3 (TC3.5, D-TC-55): the content library, lean (ADM-30 to ADM-32); Phase 12 completes it.
         href: '/studio/library',
         label: 'Library',
-        icon: Library,
+        icon: 'library',
         screen: 'ADM-30',
         phase: 'TC-3',
         roles: ['ops', 'support'],
@@ -215,7 +191,7 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         // BF-092 / DS-032: the product catalogue (list, import, finishes); DS-066 completes it.
         href: '/studio/catalogue',
         label: 'Catalogue',
-        icon: PackageSearch,
+        icon: 'product-search',
         screen: 'ADM-33',
         phase: 'DS-032',
         roles: ['ops', 'support'],
@@ -224,7 +200,7 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         // BF-131 / DS-058: rate cards (enter, publish by a second person, withdraw).
         href: '/studio/rate-cards',
         label: 'Rate cards',
-        icon: Receipt,
+        icon: 'estimate',
         screen: 'ADM-34',
         phase: 'DS-058',
         roles: ['ops', 'support'],
@@ -238,7 +214,7 @@ export const ADMIN_NAV: AdminNavGroup[] = [
       {
         href: '/features',
         label: 'Feature status',
-        icon: ToggleRight,
+        icon: 'toggle',
         screen: 'EC-A-01',
         phase: 'EC-003',
         roles: ['ops', 'support'],
@@ -247,7 +223,7 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         // EC-004 (D-EC-06): supplier organisations, onboarded and verified by staff.
         href: '/suppliers',
         label: 'Suppliers',
-        icon: Store,
+        icon: 'supplier',
         screen: 'EC-A-06',
         phase: 'EC-004',
         roles: ['ops', 'support'],
@@ -256,7 +232,7 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         // EC-015 (D-EC-1503): the Vastu rule table, read only.
         href: '/vastu',
         label: 'Vastu rules',
-        icon: Compass,
+        icon: 'compass',
         screen: 'EC-A-08',
         phase: 'EC-015',
         roles: ['ops', 'support'],
@@ -266,7 +242,7 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         // other role listed), since it gates the "professional assessment" wording.
         href: '/spatial',
         label: 'Spatial calibration',
-        icon: Compass,
+        icon: 'compass',
         screen: 'SI-A-01',
         phase: 'SI-008',
         roles: [],

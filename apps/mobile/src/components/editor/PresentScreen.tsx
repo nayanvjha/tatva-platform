@@ -3,7 +3,7 @@ import { fitScale, pageSize, presentedPlacements, type CanvasDoc } from '@tatva/
 import { File, Paths } from 'expo-file-system';
 import { router } from 'expo-router';
 import * as Sharing from 'expo-sharing';
-import { CircleAlert, FileText, LayoutDashboard, Share2, X } from 'lucide-react-native';
+import { Icon } from '@tatva/icons/native';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AccessibilityInfo,
@@ -206,7 +206,7 @@ export function PresentScreen({
           },
         ]}
       >
-        <IconButton icon={X} label={PRESENT.close} onPress={() => router.back()} />
+        <IconButton icon="close" label={PRESENT.close} onPress={() => router.back()} />
         <Text variant="caption" style={[styles.counter, { color: fg }]}>
           {counter}
         </Text>
@@ -214,7 +214,7 @@ export function PresentScreen({
           <View style={styles.spacer} />
         ) : (
           <IconButton
-            icon={Share2}
+            icon="share"
             label={PRESENT.share}
             onPress={() => router.push(`/boards/${boardId}/share`)}
             disabled={offline}
@@ -283,7 +283,7 @@ export function PresentScreen({
       >
         {onPage.length === 0 ? (
           <EmptyState
-            icon={LayoutDashboard}
+            icon="dashboard"
             title={PRESENT.nothingArranged}
             body=""
             action={
@@ -604,7 +604,7 @@ function ExportSheet({
               {PRESENT.sourcesCaption}
             </Text>
             <Switch label={PRESENT.includeNotes} value={notes} onChange={setNotes} />
-            <ListRow icon={FileText} title={fileName} />
+            <ListRow icon="document" title={fileName} />
             <Text variant="small" tone="secondary">
               {PRESENT.aiFixed}
             </Text>
@@ -643,7 +643,7 @@ function ExportSheet({
           </View>
         ) : state.kind === 'ready' ? (
           <View style={styles.sheet}>
-            <FileText size={size.iconLg} color={color.textPrimary} />
+            <Icon name="document" size={size.iconLg} color={color.textPrimary} />
             <Text variant="title3">{PRESENT.ready}</Text>
             <Text variant="small" tone="secondary">
               {meta(state.exp)}
@@ -661,7 +661,7 @@ function ExportSheet({
           </View>
         ) : (
           <View style={styles.sheet}>
-            <CircleAlert size={size.iconLg} color={color.dangerText} />
+            <Icon name="status-attention" size={size.iconLg} color={color.dangerText} />
             <Text variant="body">{PRESENT.exportFailed}</Text>
             <Button label={PRESENT.tryAgain} onPress={start} />
             <Button label={PRESENT.cancel} variant="tertiary" onPress={cancel} />

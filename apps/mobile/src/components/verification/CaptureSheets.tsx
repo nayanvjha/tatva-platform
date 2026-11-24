@@ -1,4 +1,3 @@
-import { Camera, Images, RectangleHorizontal, Scan, Sun } from 'lucide-react-native';
 import { Image, ScrollView, StyleSheet, View } from 'react-native';
 import Svg, { Path, Rect } from 'react-native-svg';
 import { color, radius, size, space } from '@/theme';
@@ -67,8 +66,8 @@ export function DocumentSourceSheet({
       title={`Add your ${short}`}
       footer={<Button label="Cancel" variant="tertiary" size="md" onPress={onClose} />}
     >
-      <ListRow title={C.takePhoto} icon={Camera} onPress={onCamera} />
-      <ListRow title={C.choosePhotos} icon={Images} onPress={onLibrary} />
+      <ListRow title={C.takePhoto} icon="camera" onPress={onCamera} />
+      <ListRow title={C.choosePhotos} icon="gallery" onPress={onLibrary} />
       <Text variant="caption" tone="tertiary">
         {C.sourceCaption}
       </Text>
@@ -95,7 +94,7 @@ export function DocumentGuidanceSheet({
   onOpenCamera: () => void;
   onLibrary: () => void;
 }) {
-  const tips = [RectangleHorizontal, Scan, Sun] as const;
+  const tips = ['shape-rectangle', 'scan', 'sun'] as const;
   return (
     <BottomSheet
       visible={visible}

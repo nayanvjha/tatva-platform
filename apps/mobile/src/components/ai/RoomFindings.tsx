@@ -5,7 +5,6 @@ import {
   type RoomReadingFindings,
   type WallsVisible,
 } from '@tatva/contracts';
-import { Minus, Plus, X } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
@@ -231,13 +230,13 @@ export function RoomFindings({
                     {`${FINDINGS.opening[k]}: ${n}`}
                   </Text>
                   <IconButton
-                    icon={Minus}
+                    icon="minus"
                     label={FINDINGS.lessOne(FINDINGS.opening[k])}
                     disabled={n === 0}
                     onPress={() => setCount(k, -1)}
                   />
                   <IconButton
-                    icon={Plus}
+                    icon="add"
                     label={FINDINGS.addOne(FINDINGS.opening[k])}
                     onPress={() => setCount(k, 1)}
                   />
@@ -254,7 +253,7 @@ export function RoomFindings({
                     {label}
                   </Text>
                   <IconButton
-                    icon={X}
+                    icon="close"
                     label={FINDINGS.removeItem(label)}
                     onPress={() =>
                       setDraft({ materials: (draft?.materials ?? []).filter((_, j) => j !== i) })

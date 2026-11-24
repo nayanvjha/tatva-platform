@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowLeft } from 'lucide-react';
+import { Icon } from '@tatva/icons/web';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { PlanThumb } from './BriefWizard';
@@ -72,7 +72,7 @@ export default function ExampleHomes({
         <div className={styles.homeInner}>
           <p className={styles.askOther}>
             <a className={`${styles.btnGhost} ${styles.askAction}`} href={studioHref}>
-              <ArrowLeft size={16} aria-hidden="true" />
+              <Icon name="back" size={16} />
               {C['examples.back']}
             </a>
           </p>

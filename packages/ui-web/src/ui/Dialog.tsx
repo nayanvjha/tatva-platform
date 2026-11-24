@@ -1,6 +1,6 @@
 'use client';
 
-import { CircleAlert } from 'lucide-react';
+import { Icon } from '@tatva/icons/web';
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { Button } from './Button';
 import styles from './ui.module.css';
@@ -96,7 +96,7 @@ export function Dialog({
         ) : null}
         {error ? (
           <p role="alert" className={styles.dialogError}>
-            <CircleAlert size={16} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
+            <Icon name="status-attention" size={16} />
             <span>{error}</span>
           </p>
         ) : null}

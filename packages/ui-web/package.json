@@ -54,7 +54,8 @@
     "./kit/Text": "./src/kit/Text.tsx",
     "./kit/Tooltip.module.css": "./src/kit/Tooltip.module.css",
     "./kit/Tooltip": "./src/kit/Tooltip.tsx",
-    "./kit/place": "./src/kit/place.ts"
+    "./kit/place": "./src/kit/place.ts",
+    "./kit/icon-slot": "./src/kit/icon-slot.tsx"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
@@ -63,6 +64,7 @@
   },
   "dependencies": {
     "@tatva/contracts": "workspace:*",
+    "@tatva/icons": "workspace:*",
     "@tatva/tokens": "workspace:*",
     "lucide-react": "^1.49.0"
   },

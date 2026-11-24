@@ -8,7 +8,7 @@ import {
   parseLength,
   type VastuEngineVersion,
 } from '@tatva/design';
-import { FileUp, PenLine, Sparkles, Trash2 } from 'lucide-react';
+import { Icon } from '@tatva/icons/web';
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { BriefWizard, PlanThumb, stageText, type WizardLayouts } from './BriefWizard';
 import type { ConfirmOutcome } from './conversation/Conversation';
@@ -466,17 +466,17 @@ export default function PlanStudioApp({
       <Modal open={start === 'choose'} onClose={() => setStart(null)} title="Start a plan">
         <div className={styles.grid3}>
           <button type="button" className={styles.card} onClick={() => setStart('generate')}>
-            <Sparkles size={20} aria-hidden="true" />
+            <Icon name="ai" size={20} />
             <span className={styles.cardTitle}>Generate</span>
             <span className={styles.caption}>From a brief</span>
           </button>
           <button type="button" className={styles.card} onClick={() => setStart('upload')}>
-            <FileUp size={20} aria-hidden="true" />
+            <Icon name="file-upload" size={20} />
             <span className={styles.cardTitle}>Upload</span>
             <span className={styles.caption}>PNG, JPG, PDF</span>
           </button>
           <button type="button" className={styles.card} onClick={() => setStart('blank')}>
-            <PenLine size={20} aria-hidden="true" />
+            <Icon name="edit" size={20} />
             <span className={styles.cardTitle}>Blank</span>
             <span className={styles.caption}>Draw it yourself</span>
           </button>
@@ -590,21 +590,21 @@ function PlanStudioHome({
           </p>
           <div className={styles.cards}>
             <button type="button" className={styles.card} onClick={() => setStart('generate')}>
-              <Sparkles size={20} aria-hidden="true" />
+              <Icon name="ai" size={20} />
               <span className={styles.cardTitle}>Generate from a brief</span>
               <span className={styles.caption}>
                 A few questions, then three layouts to compare.
               </span>
             </button>
             <button type="button" className={styles.card} onClick={() => setStart('upload')}>
-              <FileUp size={20} aria-hidden="true" />
+              <Icon name="file-upload" size={20} />
               <span className={styles.cardTitle}>Upload a floor plan</span>
               <span className={styles.caption}>
                 PNG, JPG or PDF. Set the scale, then trace or find walls.
               </span>
             </button>
             <button type="button" className={styles.card} onClick={() => setStart('blank')}>
-              <PenLine size={20} aria-hidden="true" />
+              <Icon name="edit" size={20} />
               <span className={styles.cardTitle}>Draw from scratch</span>
               <span className={styles.caption}>
                 Walls, rooms, doors and windows with snapping and undo.
@@ -666,7 +666,7 @@ function PlanStudioHome({
                       aria-label={`Delete ${p.name}`}
                       onClick={() => setConfirmDelete(p)}
                     >
-                      <Trash2 size={16} aria-hidden="true" />
+                      <Icon name="delete" size={16} />
                     </button>
                   </div>
                 </div>

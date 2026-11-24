@@ -61,3 +61,36 @@
   outline: var(--tv-border-width-focus) solid var(--tv-focus-ring);
   outline-offset: var(--tv-border-focus-offset);
 }
+/* G-02 icon gallery */
+.iconGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(calc(var(--tv-space-80) * 2), 1fr));
+  gap: var(--tv-space-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.iconCell {
+  display: grid;
+  gap: var(--tv-space-4);
+  padding: var(--tv-space-8);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  color: var(--tv-text-primary);
+  overflow-wrap: anywhere;
+}
+.iconSamples {
+  display: flex;
+  align-items: center;
+  gap: var(--tv-space-8);
+}
+.iconTatva {
+  color: var(--tv-status-success-text);
+}
+.iconLegacy {
+  color: var(--tv-text-secondary);
+}
+.brandOnForest {
+  display: inline-flex;
+  padding: var(--tv-space-8);
+  background: var(--tv-color-forest);
+}

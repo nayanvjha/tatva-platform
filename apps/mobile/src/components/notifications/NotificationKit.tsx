@@ -1,13 +1,5 @@
 import type { Notification } from '@tatva/contracts';
-import {
-  BadgeCheck,
-  BellOff,
-  Lock,
-  MessageCircle,
-  ShieldAlert,
-  UserRound,
-  type LucideIcon,
-} from 'lucide-react-native';
+import { Icon, type IconName } from '@tatva/icons/native';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { noticeTime } from '@/lib/dates';
 import { color, radius, size, space } from '@/theme';
@@ -19,12 +11,12 @@ import { Banner } from '../States';
 import { Text } from '../Text';
 import { A08, A13, A19, ROLE_PROMPT, type Side } from './copy';
 
-const GROUP_ICON: Record<string, LucideIcon> = {
-  messages: MessageCircle,
-  verification: BadgeCheck,
-  safety: ShieldAlert,
-  account: UserRound,
-  security: Lock,
+const GROUP_ICON: Record<string, IconName> = {
+  messages: 'messages',
+  verification: 'verified',
+  safety: 'status-scan-blocked',
+  account: 'account',
+  security: 'locked',
 };
 
 /**
@@ -59,7 +51,7 @@ export function NotificationRow({
   now?: Date;
 }) {
   const unread = n.read_at === null;
-  const Icon = GROUP_ICON[n.event_group] ?? UserRound;
+  const icon = GROUP_ICON[n.event_group] ?? 'account';
   const time = noticeTime(n.created_at, now);
   const side = dualRole ? noticeSide(n) : null;
   const title = n.stale ? A13.staleTitle : n.title;
@@ -73,9 +65,8 @@ export function NotificationRow({
     >
       <View style={[styles.icon, n.stale && styles.iconStale]}>
         <Icon
+          name={icon}
           size={size.iconMd}
-          strokeWidth={size.iconStroke}
-          absoluteStrokeWidth
           color={n.stale ? color.textTertiary : color.textSecondary}
         />
       </View>
@@ -181,18 +172,13 @@ export function A08Sheet({
     >
       <View style={styles.reasons}>
         {A08.reasons[side].map((r, i) => {
-          const Icon =
+          const glyph: IconName =
             side === 'professional'
-              ? [BadgeCheck, MessageCircle, MessageCircle][i]!
-              : [MessageCircle, UserRound, ShieldAlert][i]!;
+              ? (['verified', 'messages', 'messages'] as const)[i]!
+              : (['messages', 'account', 'status-scan-blocked'] as const)[i]!;
           return (
             <View key={r} style={styles.reason}>
-              <Icon
-                size={size.iconMd}
-                strokeWidth={size.iconStroke}
-                absoluteStrokeWidth
-                color={color.actionPrimary}
-              />
+              <Icon name={glyph} size={size.iconMd} color={color.actionPrimary} />
               <Text variant="body" style={styles.flex}>
                 {r}
               </Text>
@@ -221,10 +207,10 @@ export function PushStatusRow({
 }) {
   const pill =
     status === 'on'
-      ? { tone: 'success' as const, label: A19.on, icon: BadgeCheck }
+      ? { tone: 'success' as const, label: A19.on, icon: 'verified' as const }
       : status === 'blocked'
-        ? { tone: 'danger' as const, label: A19.blocked, icon: BellOff }
-        : { tone: 'neutral' as const, label: A19.off, icon: BellOff };
+        ? { tone: 'danger' as const, label: A19.blocked, icon: 'notifications-off' as const }
+        : { tone: 'neutral' as const, label: A19.off, icon: 'notifications-off' as const };
   return (
     <View style={styles.statusRow} accessibilityLabel={`${A19.statusLabel}, ${pill.label}`}>
       <View style={styles.titleLine}>
@@ -311,12 +297,7 @@ export function AlwaysOnRow({ label, onPress }: { label: string; onPress: () => 
       <Text variant="body" style={styles.flex}>
         {label}
       </Text>
-      <Lock
-        size={size.iconSm}
-        strokeWidth={size.iconStroke}
-        absoluteStrokeWidth
-        color={color.textTertiary}
-      />
+      <Icon name="locked" size={size.iconSm} color={color.textTertiary} />
       <Text variant="small" tone="tertiary">
         {A19.alwaysOn}
       </Text>
@@ -367,7 +348,7 @@ export function PushOffBanner({ onTurnOn }: { onTurnOn: () => void }) {
   return (
     <Banner
       tone="warning"
-      icon={BellOff}
+      icon="notifications-off"
       title={A13.pushOff}
       action={
         <Button

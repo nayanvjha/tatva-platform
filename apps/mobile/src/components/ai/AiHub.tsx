@@ -1,6 +1,5 @@
 import { featureOn, featureState, useFeatures } from '@/lib/features';
 import { router } from 'expo-router';
-import { FileText, History, Sparkles, Wand } from 'lucide-react-native';
 import { useEffect, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
@@ -156,7 +155,7 @@ export function AiHub() {
           onPress={() => router.push('/ai/workspace')}
           title={WORKSPACE_START.title}
           sub={WORKSPACE_START.sub}
-          icon={Wand}
+          icon="ai"
           testID="ai-start-workspace"
         />
       ) : null}
@@ -166,7 +165,7 @@ export function AiHub() {
           disabledReason={startReason}
           title={WALL_START.title}
           sub={WALL_START.sub}
-          icon={Sparkles}
+          icon="ai"
           testID="ai-start-wall"
         />
       ) : null}
@@ -177,14 +176,14 @@ export function AiHub() {
           disabledReason={briefReason}
           title={BRIEF_START.title}
           sub={BRIEF_START.sub}
-          icon={FileText}
+          icon="document"
           testID="ai-start-brief"
         />
       ) : null}
 
       <UsageMeter status={live} kind={role === 'professional' ? 'drafts' : 'designs'} />
 
-      <ListRow title={designsTitle} icon={History} onPress={() => router.push('/ai/history')} />
+      <ListRow title={designsTitle} icon="history" onPress={() => router.push('/ai/history')} />
 
       <Divider />
       <Text variant="caption" tone="tertiary">

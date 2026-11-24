@@ -1,5 +1,5 @@
 import type { BriefCardPayload } from '@tatva/contracts';
-import { FileText } from 'lucide-react-native';
+import { Icon } from '@tatva/icons/native';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { BottomSheet } from '@/components/Overlays';
@@ -48,7 +48,7 @@ export function BriefMessageCard({
         style={({ pressed }) => [styles.card, mine && styles.mine, pressed && styles.pressed]}
       >
         <View style={styles.head}>
-          <FileText size={size.iconMd} color={color.textPrimary} />
+          <Icon name="document" size={size.iconMd} color={color.textPrimary} />
           <Text variant="label" style={styles.flex}>
             {brief.title}
           </Text>

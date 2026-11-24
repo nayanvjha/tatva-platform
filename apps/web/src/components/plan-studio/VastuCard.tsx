@@ -1,14 +1,7 @@
 'use client';
 
 import { VASTU_VIEW_COPY as V, type VastuCardData, type VastuStatus } from '@tatva/design';
-import {
-  CircleCheck,
-  CircleDashed,
-  CircleMinus,
-  CircleX,
-  MapPin,
-  type LucideIcon,
-} from 'lucide-react';
+import { Icon, type IconName } from '@tatva/icons/web';
 import { useId } from 'react';
 import styles from './studio.module.css';
 
@@ -27,20 +20,20 @@ const STATUS_CLASS: Record<VastuStatus, string> = {
   not_evaluated: styles.statusInfo!,
 };
 
-const STATUS_ICON: Record<VastuStatus, LucideIcon> = {
-  matches: CircleCheck,
-  partly_matches: CircleMinus,
-  does_not_match: CircleX,
-  not_applicable: CircleDashed,
-  not_evaluated: CircleDashed,
+const STATUS_ICON: Record<VastuStatus, IconName> = {
+  matches: 'status-success',
+  partly_matches: 'status-cancelled',
+  does_not_match: 'status-danger',
+  not_applicable: 'status-not-started',
+  not_evaluated: 'status-not-started',
 };
 
 /** The Vastu status as a word, an icon and a colour together. */
 export function VastuStatusWord({ status, word }: { status: VastuStatus; word: string }) {
-  const Icon = STATUS_ICON[status];
+  const icon = STATUS_ICON[status];
   return (
     <span className={`${styles.statusWord} ${STATUS_CLASS[status]}`}>
-      <Icon size={16} aria-hidden="true" />
+      <Icon name={icon} size={16} />
       {word}
     </span>
   );
@@ -76,7 +69,7 @@ export function VastuCard({
           <span>{card.found}</span>
           {canShow ? (
             <button type="button" className={styles.showOnPlan} onClick={() => onShowOnPlan!(card)}>
-              <MapPin size={16} aria-hidden="true" /> {V.show_on_plan}
+              <Icon name="location" size={16} /> {V.show_on_plan}
             </button>
           ) : null}
         </dd>

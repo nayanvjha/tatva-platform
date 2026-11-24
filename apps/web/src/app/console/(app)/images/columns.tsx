@@ -1,5 +1,5 @@
 import type { AdminReviewItem, PortfolioStatus } from '@tatva/contracts';
-import { CircleCheck, Clock, Copy, EyeOff, Pencil, type LucideIcon } from 'lucide-react';
+import type { IconName } from '@tatva/icons/web';
 import type { ReactNode } from 'react';
 import taxonomy from '@/components/admin/taxonomy.module.css';
 import type { Column } from '@/components/ui/DataTable';
@@ -15,12 +15,12 @@ const PURPOSE: Record<AdminReviewItem['purpose'], string> = {
 /** Project status pills, the app's `portfolio.*` StatusPill keys (tone, icon and label). */
 export const PROJECT_STATUS: Record<
   PortfolioStatus,
-  { tone: Tone; icon: LucideIcon; label: string }
+  { tone: Tone; icon: IconName; label: string }
 > = {
-  draft: { tone: 'neutral', icon: Pencil, label: 'Draft' },
-  published: { tone: 'success', icon: CircleCheck, label: 'Published' },
-  hidden: { tone: 'neutral', icon: EyeOff, label: 'Hidden' },
-  held_for_review: { tone: 'warning', icon: Clock, label: 'Held for review' },
+  draft: { tone: 'neutral', icon: 'edit', label: 'Draft' },
+  published: { tone: 'success', icon: 'status-success', label: 'Published' },
+  hidden: { tone: 'neutral', icon: 'hide', label: 'Hidden' },
+  held_for_review: { tone: 'warning', icon: 'status-pending', label: 'Held for review' },
 };
 
 /**
@@ -56,7 +56,7 @@ export function DuplicateBadge({ item }: { item: AdminReviewItem }) {
   const hints = item.duplicate_of;
   if (hints.length === 0) return null;
   const exact = hints.some((h) => h.kind === 'exact');
-  return <StatusPill tone="info" icon={Copy} label={exact ? 'Exact copy' : 'Looks similar'} />;
+  return <StatusPill tone="info" icon="duplicate" label={exact ? 'Exact copy' : 'Looks similar'} />;
 }
 
 /**
@@ -85,7 +85,7 @@ export function imageColumns(
         if (!late && i.duplicate_of.length === 0) return null;
         return (
           <span className={taxonomy.reviewProject}>
-            {late ? <StatusPill tone="warning" icon={Clock} label="Past 24 h" /> : null}
+            {late ? <StatusPill tone="warning" icon="status-pending" label="Past 24 h" /> : null}
             <DuplicateBadge item={i} />
           </span>
         );

@@ -1,7 +1,6 @@
 import type { IdeasSearchFilters, RoomType, Style } from '@tatva/contracts';
 import { ROOM_LABEL } from '@tatva/core';
 import { router } from 'expo-router';
-import { Clock, X } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -161,7 +160,7 @@ export function SearchScreen() {
               {recent.map((r) => (
                 <ListRow
                   key={r}
-                  icon={Clock}
+                  icon="status-pending"
                   title={r}
                   dense
                   disabled={offline}
@@ -171,7 +170,7 @@ export function SearchScreen() {
                   }}
                   trailing={
                     <IconButton
-                      icon={X}
+                      icon="close"
                       label={IDEAS.removeRecent(r)}
                       iconSize={size.iconMd}
                       disabled={offline}

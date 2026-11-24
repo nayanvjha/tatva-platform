@@ -6,15 +6,7 @@ import {
 } from '@tatva/contracts';
 import { istMonth, ROOM_LABEL } from '@tatva/core';
 import { router } from 'expo-router';
-import {
-  ArrowRight,
-  ChevronLeft,
-  EllipsisVertical,
-  Flag,
-  ImageOff,
-  Info,
-  X,
-} from 'lucide-react-native';
+import { Icon } from '@tatva/icons/native';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   Image,
@@ -291,12 +283,7 @@ export function IdeaScreen({ id, depth = 1 }: { id: string; depth?: number }) {
         <AppBar variant="back" title="" onBack={back} />
         <View style={styles.gone} testID="idea-unavailable">
           <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-            <ImageOff
-              size={size.iconLg}
-              strokeWidth={size.iconStroke}
-              absoluteStrokeWidth
-              color={color.textSecondary}
-            />
+            <Icon name="image-missing" size={size.iconLg} color={color.textSecondary} />
           </View>
           <Text variant="title2" accessibilityRole="header" style={styles.center}>
             {DETAIL.unavailableTitle}
@@ -456,7 +443,7 @@ export function IdeaScreen({ id, depth = 1 }: { id: string; depth?: number }) {
           </View>
           {proj?.ai_edited ? (
             <View style={styles.start}>
-              <StatusPill tone="info" icon={Info} label={DETAIL.aiDeclared} />
+              <StatusPill tone="info" icon="status-info" label={DETAIL.aiDeclared} />
             </View>
           ) : null}
           {caption ? (
@@ -495,12 +482,7 @@ export function IdeaScreen({ id, depth = 1 }: { id: string; depth?: number }) {
             <Text variant="body" tone="link" style={styles.flexShrink}>
               {DETAIL.find(trade, area)}
             </Text>
-            <ArrowRight
-              size={size.iconMd}
-              strokeWidth={size.iconStroke}
-              absoluteStrokeWidth
-              color={color.textLink}
-            />
+            <Icon name="arrow-right" size={size.iconMd} color={color.textLink} />
           </Pressable>
 
           <IdeaStrip
@@ -532,7 +514,7 @@ export function IdeaScreen({ id, depth = 1 }: { id: string; depth?: number }) {
       >
         <View style={styles.bar} pointerEvents="box-none">
           <IconButton
-            icon={ChevronLeft}
+            icon="back"
             label={DETAIL.back}
             variant="on-image"
             iconSize={size.iconMd}
@@ -557,7 +539,7 @@ export function IdeaScreen({ id, depth = 1 }: { id: string; depth?: number }) {
           {/* No report items on one's own idea (C-02 P3), so no overflow at all. */}
           {own ? null : (
             <IconButton
-              icon={EllipsisVertical}
+              icon="more-vertical"
               label={MENU.more}
               variant="on-image"
               iconSize={size.iconMd}
@@ -624,14 +606,14 @@ export function IdeaScreen({ id, depth = 1 }: { id: string; depth?: number }) {
         onClose={() => setMenu(false)}
         header={
           <View style={styles.menuHead}>
-            <IconButton icon={X} label="Close" onPress={() => setMenu(false)} />
+            <IconButton icon="close" label="Close" onPress={() => setMenu(false)} />
           </View>
         }
       >
         <View>
           <ListRow
             title={MENU.reportPhoto}
-            icon={Flag}
+            icon="report"
             onPress={() => {
               setMenu(false);
               reportImage({ id: idea.id, caption: idea.caption, uri: tileUri(idea.image) });
@@ -639,7 +621,7 @@ export function IdeaScreen({ id, depth = 1 }: { id: string; depth?: number }) {
           />
           <ListRow
             title={MENU.reportProject}
-            icon={Flag}
+            icon="report"
             onPress={() => {
               setMenu(false);
               reportProject();
@@ -728,12 +710,7 @@ function Hero({
     >
       {failed ? (
         <View style={styles.failed}>
-          <ImageOff
-            size={size.iconLg}
-            strokeWidth={size.iconStroke}
-            absoluteStrokeWidth
-            color={color.textTertiary}
-          />
+          <Icon name="image-missing" size={size.iconLg} color={color.textTertiary} />
           <Text variant="small" tone="secondary">
             {COPY['C01.imageFailed']}
           </Text>

@@ -5,7 +5,7 @@ import {
   VERIFICATION_LIMITS,
   type VerificationDocType,
 } from '@tatva/contracts';
-import { Info } from 'lucide-react';
+import { Icon } from '@tatva/icons/web';
 import { useState } from 'react';
 import { Button } from '../ui/Button';
 import { SelectField, TextAreaField } from '../ui/Field';
@@ -176,7 +176,7 @@ export function DocumentDecisionControl({
           />
           {o.value === 'accepted' && choice === 'aadhaar_unmasked' ? (
             <p className={styles.info}>
-              <Info size={16} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
+              <Icon name="status-info" size={16} />
               <span>{AADHAAR_INFO}</span>
             </p>
           ) : null}

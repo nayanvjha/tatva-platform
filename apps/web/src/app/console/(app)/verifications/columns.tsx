@@ -1,5 +1,4 @@
 import type { AdminVerificationRow } from '@tatva/contracts';
-import { CircleCheck, CircleX } from 'lucide-react';
 import type { Column } from '@/components/ui/DataTable';
 import { StatusPill } from '@/components/ui/Status';
 import { exactTime } from '@/components/verification/age';
@@ -134,9 +133,9 @@ export function queueColumns(tab: QueueTab, now = Date.now()): Column<Row>[] {
       label: 'Status',
       render: (r) =>
         r.status === 'verified' ? (
-          <StatusPill tone="success" icon={CircleCheck} label="Verified" />
+          <StatusPill tone="success" icon="status-success" label="Verified" />
         ) : (
-          <StatusPill tone="danger" icon={CircleX} label="Rejected" />
+          <StatusPill tone="danger" icon="status-danger" label="Rejected" />
         ),
     },
   ];

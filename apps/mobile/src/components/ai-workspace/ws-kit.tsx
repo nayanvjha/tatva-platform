@@ -5,7 +5,7 @@
  * text; selected states also change weight and add a check mark (gold rule 4).
  */
 
-import { Check, type LucideIcon } from 'lucide-react-native';
+import { Icon, type IconName } from '@tatva/icons/native';
 import type { ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
 import { Text } from '@/components/Text';
@@ -60,7 +60,7 @@ export function WsButton({
   variant = 'primary',
   disabled = false,
   busy = false,
-  icon: Icon,
+  icon,
   small = false,
   hint,
   testID,
@@ -71,7 +71,7 @@ export function WsButton({
   variant?: 'primary' | 'secondary' | 'tertiary';
   disabled?: boolean;
   busy?: boolean;
-  icon?: LucideIcon;
+  icon?: IconName;
   small?: boolean;
   /** Read after the label (the reason under a disabled Generate, for example). */
   hint?: string;
@@ -102,7 +102,7 @@ export function WsButton({
       ]}
     >
       {busy ? <ActivityIndicator size="small" color={fg} /> : null}
-      {Icon && !busy ? <Icon size={size.iconSm} color={fg} strokeWidth={size.iconStroke} /> : null}
+      {icon && !busy ? <Icon name={icon} size={size.iconSm} color={fg} /> : null}
       <Text variant="label" style={{ color: fg }}>
         {label}
       </Text>
@@ -167,7 +167,7 @@ export function WsChips<T extends string>({
             onPress={disabled ? undefined : () => onChange(o.value)}
             style={[k.chip, on && k.chipOn, disabled && k.chipOff]}
           >
-            {on ? <Check size={size.iconSm} color={c.selectedText} strokeWidth={2} /> : null}
+            {on ? <Icon name="check" size={size.iconSm} color={c.selectedText} /> : null}
             <Text
               variant="label"
               style={{ color: disabled ? c.textDisabled : on ? c.selectedText : c.textPrimary }}

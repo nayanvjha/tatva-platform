@@ -1,13 +1,13 @@
 import { CATALOGUE_DATA_STATE_LABEL, type CatalogueDataState } from '@tatva/contracts';
-import { Ban, BadgeCheck, CircleDashed, CircleQuestionMark, CircleSlash } from 'lucide-react';
+import type { IconName } from '@tatva/icons/web';
 import { StatusPill, type Tone } from './Status';
 
-const LOOK: Record<CatalogueDataState, { tone: Tone; icon: typeof BadgeCheck }> = {
-  verified: { tone: 'success', icon: BadgeCheck },
-  indicative: { tone: 'info', icon: CircleDashed },
-  unverified: { tone: 'warning', icon: CircleQuestionMark },
-  unavailable: { tone: 'neutral', icon: CircleSlash },
-  discontinued: { tone: 'neutral', icon: Ban },
+const LOOK: Record<CatalogueDataState, { tone: Tone; icon: IconName }> = {
+  verified: { tone: 'success', icon: 'verified' },
+  indicative: { tone: 'info', icon: 'status-not-started' },
+  unverified: { tone: 'warning', icon: 'help' },
+  unavailable: { tone: 'neutral', icon: 'status-unavailable' },
+  discontinued: { tone: 'neutral', icon: 'status-blocked' },
 };
 
 /**

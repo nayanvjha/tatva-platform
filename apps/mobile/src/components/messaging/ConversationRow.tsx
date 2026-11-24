@@ -1,6 +1,5 @@
 import type { ConversationSummary } from '@tatva/contracts';
 import { messagePreview } from '@tatva/core';
-import { Ban, CircleSlash, Lock } from 'lucide-react-native';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { inboxTime, waitingAge } from '@/lib/dates';
 import { color, size, space } from '@/theme';
@@ -105,7 +104,13 @@ export function ConversationRow({
             <StatusPill
               label={pill}
               tone="neutral"
-              icon={pill === ROW.blocked ? Ban : pill === ROW.declined ? CircleSlash : Lock}
+              icon={
+                pill === ROW.blocked
+                  ? 'status-blocked'
+                  : pill === ROW.declined
+                    ? 'status-unavailable'
+                    : 'locked'
+              }
             />
           ) : (
             <Text

@@ -7,7 +7,6 @@ import {
   type Project,
 } from '@tatva/contracts';
 import { router } from 'expo-router';
-import { Box, Ellipsis, FilePen, FileText, LayoutDashboard, Link } from 'lucide-react-native';
 import { useCallback, useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -238,7 +237,7 @@ export function ProjectHomeScreen({ id }: { id: string }) {
     <View style={styles.tabBody}>
       {lead.length === 0 ? (
         <EmptyState
-          icon={FilePen}
+          icon="file-edit"
           title={HOME_SCREEN.noEstimate}
           body={HOME_SCREEN.noEstimateBody(first)}
         />
@@ -277,7 +276,7 @@ export function ProjectHomeScreen({ id }: { id: string }) {
         {!pro && (p.design || (writable && designs && designs.length > 0)) ? (
           p.design ? (
             <ListRow
-              icon={Box}
+              icon="view-3d"
               title={HOME_SCREEN.designLinked(linkedDesign?.title ?? '', p.design.version)}
               supporting={HOME_SCREEN.designLinkedSub(first)}
               value={writable ? HOME_SCREEN.designChange : undefined}
@@ -286,7 +285,7 @@ export function ProjectHomeScreen({ id }: { id: string }) {
             />
           ) : (
             <ListRow
-              icon={Link}
+              icon="link"
               title={HOME_SCREEN.designLink}
               supporting={HOME_SCREEN.designLinkSub(first)}
               onPress={offline ? undefined : () => setSheet('design')}
@@ -296,14 +295,14 @@ export function ProjectHomeScreen({ id }: { id: string }) {
         ) : null}
         {pro && p.design ? (
           <ListRow
-            icon={Box}
+            icon="view-3d"
             title={HOME_SCREEN.designLinkedPro(p.design.version)}
             testID="design-row"
           />
         ) : null}
         {p.board_id ? (
           <ListRow
-            icon={LayoutDashboard}
+            icon="dashboard"
             title={boardName ? HOME_SCREEN.board(boardName) : HOME_SCREEN.boardUnnamed}
             supporting={HOME_SCREEN.boardSub}
             testID="board-row"
@@ -321,7 +320,7 @@ export function ProjectHomeScreen({ id }: { id: string }) {
         onBack={back}
         actions={
           menuItems.length > 0
-            ? [{ icon: Ellipsis, label: HOME_SCREEN.more, onPress: () => setMenu(true) }]
+            ? [{ icon: 'more', label: HOME_SCREEN.more, onPress: () => setMenu(true) }]
             : []
         }
       />
@@ -391,7 +390,7 @@ export function ProjectHomeScreen({ id }: { id: string }) {
         ) : (
           <View style={styles.tabBody}>
             <EmptyState
-              icon={FileText}
+              icon="document"
               title={HOME_SCREEN.filesEmptyTitle}
               body={HOME_SCREEN.filesEmptyBody}
             />
@@ -452,7 +451,7 @@ function needsStrip(
     return (
       <Banner
         tone="warning"
-        icon={FilePen}
+        icon="file-edit"
         title={HOME_SCREEN.needsChangeTitle(first)}
         message={HOME_SCREEN.needsChangeBody(inr(current.total_paise))}
         action={
@@ -471,7 +470,7 @@ function needsStrip(
     return (
       <Banner
         tone="info"
-        icon={FilePen}
+        icon="file-edit"
         title={HOME_SCREEN.needsEstimateTitle}
         message={HOME_SCREEN.needsEstimateBody(current.version, first, dayOf(current.sent_at))}
         action={
@@ -491,7 +490,7 @@ function needsStrip(
     return (
       <Banner
         tone="info"
-        icon={FilePen}
+        icon="file-edit"
         title={declined ? HOME_SCREEN.needsSendDeclinedTitle(first) : HOME_SCREEN.needsSendTitle}
         message={declined ? HOME_SCREEN.needsSendDeclinedBody : HOME_SCREEN.needsSendBody(first)}
         action={
@@ -643,7 +642,7 @@ function DesignSheet({
           designs.map((d) => (
             <ListRow
               key={d.id}
-              icon={Box}
+              icon="view-3d"
               title={d.title}
               supporting={HOME_SCREEN.designVersion(d.version)}
               disabled={busy}

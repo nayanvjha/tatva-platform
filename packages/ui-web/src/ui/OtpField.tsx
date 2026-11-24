@@ -1,19 +1,19 @@
 'use client';
 
-import { CircleAlert, CircleCheck, Clock, Lock, type LucideIcon } from 'lucide-react';
+import { Icon, type IconName } from '@tatva/icons/web';
 import { useId, useRef, useState, type Ref } from 'react';
 import styles from './otp.module.css';
 import { completesOtp, currentOtpCell, OTP_LENGTH, sanitizeOtp } from './otp';
 
 export type OtpState = 'default' | 'verifying' | 'invalid' | 'expired' | 'locked' | 'success';
 
-const LINE: Record<OtpState, { text?: string; icon?: LucideIcon; tone?: 'danger' | 'success' }> = {
+const LINE: Record<OtpState, { text?: string; icon?: IconName; tone?: 'danger' | 'success' }> = {
   default: {},
   verifying: { text: 'Checking the code' },
-  invalid: { icon: CircleAlert, tone: 'danger' },
-  expired: { text: 'That code has expired.', icon: Clock, tone: 'danger' },
-  locked: { text: 'Too many tries.', icon: Lock, tone: 'danger' },
-  success: { text: 'Code accepted', icon: CircleCheck, tone: 'success' },
+  invalid: { icon: 'status-attention', tone: 'danger' },
+  expired: { text: 'That code has expired.', icon: 'status-pending', tone: 'danger' },
+  locked: { text: 'Too many tries.', icon: 'locked', tone: 'danger' },
+  success: { text: 'Code accepted', icon: 'status-success', tone: 'success' },
 };
 
 /**
@@ -48,7 +48,7 @@ export function OtpField({
   const [focused, setFocused] = useState(false);
   const last = useRef(value);
   const line = message ?? LINE[state].text;
-  const Icon = LINE[state].icon;
+  const icon = LINE[state].icon;
   const locked = state === 'locked';
   const readOnly = state === 'verifying' || state === 'success';
   const current = focused && !locked && !readOnly ? currentOtpCell(value) : -1;
@@ -102,8 +102,8 @@ export function OtpField({
         >
           {state === 'verifying' ? (
             <span className={styles.spinner} aria-hidden="true" />
-          ) : Icon ? (
-            <Icon size={16} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
+          ) : icon ? (
+            <Icon name={icon} size={16} />
           ) : null}
           {line}
         </p>

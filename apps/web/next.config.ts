@@ -16,6 +16,7 @@ const nextConfig: NextConfig = {
     '@tatva/contracts',
     '@tatva/core',
     '@tatva/design',
+    '@tatva/icons',
     '@tatva/ui-web',
   ],
   /**

@@ -1,6 +1,6 @@
+import { BrandMark } from '@tatva/icons/native';
 import type { ReactNode, Ref } from 'react';
 import {
-  Image,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -12,13 +12,11 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useState } from 'react';
 import { color, size, space } from '@/theme';
-import wordmark from '../../../assets/wordmark-ink.png';
 import { AppBar, type AppBarAction, type AppBarTextAction } from '../AppBar';
 import { Button } from '../Button';
 import { ProgressSteps } from '../ProgressSteps';
 import { Text } from '../Text';
 
-const WORDMARK_RATIO = 687 / 180;
 const WORDMARK_HEIGHT = space[16] + space[2];
 
 /**
@@ -72,13 +70,7 @@ export function ProScreen({
     setScrolled(e.nativeEvent.contentOffset.y > 0);
   const title = wordmarkTitle ? (
     <View style={styles.wordmarkWrap}>
-      <Image
-        source={wordmark}
-        accessibilityLabel="Tatva"
-        accessibilityRole="image"
-        style={styles.wordmark}
-        resizeMode="contain"
-      />
+      <BrandMark kind="wordmark" height={WORDMARK_HEIGHT} />
     </View>
   ) : progress ? (
     <View style={styles.steps}>
@@ -180,7 +172,6 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: color.bgPage },
   flex: { flex: 1 },
   wordmarkWrap: { alignItems: 'center', paddingRight: space[48] },
-  wordmark: { height: WORDMARK_HEIGHT, width: WORDMARK_HEIGHT * WORDMARK_RATIO },
   steps: { paddingRight: space[20] },
   scroll: { flexGrow: 1, paddingBottom: space[24] },
   column: { width: '100%', maxWidth: size.readingMax, alignSelf: 'center', gap: space[24] },

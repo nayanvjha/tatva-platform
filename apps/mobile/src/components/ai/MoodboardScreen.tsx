@@ -1,6 +1,5 @@
 import { Moodboard, type AiRun, type RoomType } from '@tatva/contracts';
 import { router } from 'expo-router';
-import { RefreshCw, X } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
@@ -95,13 +94,13 @@ export function MoodboardScreen({ id, room = null }: { id: string; room?: RoomTy
           {name}
         </Text>
         <IconButton
-          icon={RefreshCw}
+          icon="refresh"
           label={`${MOODBOARD.swap} ${name}`}
           disabled={offline}
           onPress={() => void swap(facet, index)}
         />
         <IconButton
-          icon={X}
+          icon="close"
           label={`${MOODBOARD.remove} ${name}`}
           onPress={() => remove(key, name)}
         />

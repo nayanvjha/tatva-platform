@@ -1,14 +1,5 @@
 import type { AdminAiRunRow, AiCapability, AiRunStatus, ReportTarget } from '@tatva/contracts';
-import {
-  Ban,
-  CircleCheck,
-  CircleDashed,
-  CircleX,
-  Clock,
-  ImageOff,
-  LoaderCircle,
-  type LucideIcon,
-} from 'lucide-react';
+import type { IconName } from '@tatva/icons/web';
 import type { Tone } from '@/components/ui/Status';
 
 /**
@@ -44,16 +35,16 @@ export const CAPABILITY_LABEL: Readonly<Record<AiCapability, string>> = {
 
 /** Run status pills: tone, icon and label, never colour alone. */
 export const RUN_STATUS: Readonly<
-  Record<AiRunStatus, { tone: Tone; icon: LucideIcon; label: string }>
+  Record<AiRunStatus, { tone: Tone; icon: IconName; label: string }>
 > = {
-  queued: { tone: 'neutral', icon: Clock, label: 'Queued' },
-  running: { tone: 'info', icon: LoaderCircle, label: 'Running' },
-  partial: { tone: 'info', icon: CircleDashed, label: 'Partly done' },
-  done: { tone: 'success', icon: CircleCheck, label: 'Done' },
-  failed: { tone: 'danger', icon: CircleX, label: 'Failed' },
-  cancelled: { tone: 'neutral', icon: CircleX, label: 'Cancelled' },
-  blocked_policy: { tone: 'warning', icon: Ban, label: 'Blocked by policy' },
-  unclear_photo: { tone: 'warning', icon: ImageOff, label: 'Unclear photo' },
+  queued: { tone: 'neutral', icon: 'status-pending', label: 'Queued' },
+  running: { tone: 'info', icon: 'loading', label: 'Running' },
+  partial: { tone: 'info', icon: 'status-not-started', label: 'Partly done' },
+  done: { tone: 'success', icon: 'status-success', label: 'Done' },
+  failed: { tone: 'danger', icon: 'status-danger', label: 'Failed' },
+  cancelled: { tone: 'neutral', icon: 'status-danger', label: 'Cancelled' },
+  blocked_policy: { tone: 'warning', icon: 'status-blocked', label: 'Blocked by policy' },
+  unclear_photo: { tone: 'warning', icon: 'image-missing', label: 'Unclear photo' },
 };
 
 /** ADM-21 queue "Type" (MVP-D-057 plus Amendment A's board and AI output targets). */

@@ -8,7 +8,6 @@ import {
 } from '@tatva/contracts';
 import { ROOM_LABEL, shortPersonName } from '@tatva/core';
 import { router } from 'expo-router';
-import { EllipsisVertical, Flag, Presentation, WifiOff } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Image, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -284,7 +283,7 @@ export function SharedBoardScreen({
       ) : null}
       {arrangement.onPage ? (
         <ListRow
-          icon={Presentation}
+          icon="present"
           title={BOARDS.viewArrangement}
           onPress={() =>
             router.push({
@@ -380,7 +379,7 @@ export function SharedBoardScreen({
           title={board?.name}
           actions={
             canReport
-              ? [{ icon: EllipsisVertical, label: BOARDS.moreReport, onPress: () => setMenu(true) }]
+              ? [{ icon: 'more-vertical', label: BOARDS.moreReport, onPress: () => setMenu(true) }]
               : undefined
           }
         />
@@ -404,7 +403,7 @@ export function SharedBoardScreen({
       ) : load.kind === 'not_offline' ? (
         <View style={styles.pad}>
           <EmptyState
-            icon={WifiOff}
+            icon="offline"
             title={BOARDS.notOffline}
             body={BOARDS.offlineAgain}
             action={
@@ -436,7 +435,7 @@ export function SharedBoardScreen({
         visible={menu}
         title={board?.name ?? ''}
         onClose={() => setMenu(false)}
-        items={[{ label: BOARDS.reportBoard, icon: Flag, onPress: openReport }]}
+        items={[{ label: BOARDS.reportBoard, icon: 'report', onPress: openReport }]}
       />
       {report.sheet}
     </SafeAreaView>

@@ -1,6 +1,5 @@
 import { LocalitiesResult, LocalityList, type Locality } from '@tatva/contracts';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Search } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
@@ -279,7 +278,7 @@ export default function AreaStep() {
         </Bones>
       ) : shown.length === 0 ? (
         <EmptyState
-          icon={Search}
+          icon="search"
           title={`No locality matches "${query.trim()}"`}
           body="Check the spelling or choose All of Gurugram."
           action={

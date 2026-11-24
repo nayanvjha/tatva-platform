@@ -1,7 +1,7 @@
 'use client';
 
 import type { AiCapabilityStatus, AiRun } from '@tatva/contracts';
-import { Gauge, Sparkles } from 'lucide-react';
+import { Icon } from '@tatva/icons/web';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Banner } from '@/components/ui/Status';
 import { readRun } from './ai-client';
@@ -13,7 +13,7 @@ import styles from './ai.module.css';
 export function AiTag({ text = AI_TAG }: { text?: string }) {
   return (
     <span className={styles.tag}>
-      <Sparkles size={16} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
+      <Icon name="ai" size={16} />
       {text}
     </span>
   );
@@ -52,7 +52,7 @@ export function UsageLine({ status }: { status: AiCapabilityStatus | null | unde
   if (level.low)
     return (
       <p className={styles.usageLow}>
-        <Gauge size={16} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
+        <Icon name="score" size={16} />
         <span>{USAGE.low(level.n)}</span>
         {reset ? <span className={styles.meta}>{USAGE.resets(reset)}</span> : null}
       </p>

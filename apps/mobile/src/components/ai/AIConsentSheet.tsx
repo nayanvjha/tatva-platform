@@ -1,4 +1,4 @@
-import { Clock, Server, ToggleLeft, Upload, type LucideIcon } from 'lucide-react-native';
+import { Icon, type IconName } from '@tatva/icons/native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { color, size, space } from '@/theme';
@@ -15,12 +15,12 @@ export type ConsentBlockId = 'sent' | 'who' | 'kept' | 'choices';
 export function consentBlocks(
   role: AiRole,
   unkeptDays: number | null = null,
-): { id: ConsentBlockId; icon: LucideIcon; title: string; lines: string[] }[] {
+): { id: ConsentBlockId; icon: IconName; title: string; lines: string[] }[] {
   const pro = role === 'professional';
   return [
     {
       id: 'sent',
-      icon: Upload,
+      icon: 'upload',
       title: CONSENT.sentTitle,
       lines: [
         pro ? CONSENT.sentProfessional : CONSENT.sentHomeowner,
@@ -30,19 +30,19 @@ export function consentBlocks(
     },
     {
       id: 'who',
-      icon: Server,
+      icon: 'server',
       title: CONSENT.whoTitle,
       lines: [CONSENT.whoProvider, CONSENT.whoWhere],
     },
     {
       id: 'kept',
-      icon: Clock,
+      icon: 'status-pending',
       title: CONSENT.keptTitle,
       lines: [CONSENT.keptRetention, CONSENT.keptUnkept(unkeptDays)].filter(
         (l): l is string => l !== null,
       ),
     },
-    { id: 'choices', icon: ToggleLeft, title: CONSENT.choicesTitle, lines: [CONSENT.choicesBody] },
+    { id: 'choices', icon: 'toggle', title: CONSENT.choicesTitle, lines: [CONSENT.choicesBody] },
   ];
 }
 
@@ -144,12 +144,7 @@ export function AIConsentSheet({
       {consentBlocks(role, unkeptDays).map((b) => (
         <View key={b.id} style={styles.block} testID={`ai-consent-block-${b.id}`}>
           <View style={styles.icon}>
-            <b.icon
-              size={size.iconMd}
-              strokeWidth={size.iconStroke}
-              absoluteStrokeWidth
-              color={color.textSecondary}
-            />
+            <Icon name={b.icon} size={size.iconMd} color={color.textSecondary} />
           </View>
           <View style={styles.blockText}>
             <Text variant="label" accessibilityRole="header">

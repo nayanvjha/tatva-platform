@@ -1,7 +1,7 @@
 'use client';
 
 import type { PlanScene } from '@tatva/contracts';
-import { Download, FolderOpen } from 'lucide-react';
+import { Icon } from '@tatva/icons/web';
 import { type RefObject, useId, useRef, useState } from 'react';
 import { importProject, downloadProject, readProjectFile } from './project-file';
 import { SAVE_COPY } from './SaveNotice';
@@ -49,7 +49,7 @@ export function OpenProjectFile({
           disabled={busy}
           onClick={() => input.current?.click()}
         >
-          <FolderOpen size={16} aria-hidden="true" /> {label}
+          <Icon name="project" size={16} /> {label}
         </button>
       ) : null}
       <input
@@ -122,7 +122,7 @@ export function ProjectFileActions({
           )
         }
       >
-        <Download size={16} aria-hidden="true" /> {C['menu.download']}
+        <Icon name="download" size={16} /> {C['menu.download']}
       </button>
       {onOpened ? <OpenProjectFile asButton onOpened={onOpened} /> : null}
       {msg ? (

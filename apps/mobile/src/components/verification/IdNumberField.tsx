@@ -1,5 +1,5 @@
 import { checkIdNumber, looksLikeAadhaar, type IdNumberRule } from '@tatva/contracts';
-import { Lock } from 'lucide-react-native';
+import { Icon } from '@tatva/icons/native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { color, size, space } from '@/theme';
@@ -73,7 +73,7 @@ export function IdNumberField({
       />
       {error ? null : (
         <View style={styles.helper}>
-          <Lock size={size.iconSm} strokeWidth={size.iconStroke} color={color.textTertiary} />
+          <Icon name="locked" size={size.iconSm} color={color.textTertiary} />
           <Text variant="small" tone="tertiary" style={styles.helperText}>
             {C.numberHelper}
           </Text>

@@ -1,7 +1,7 @@
 'use client';
 
 import { AdminFileLink, ModerationDecisionResult } from '@tatva/contracts';
-import { X } from 'lucide-react';
+import { Icon } from '@tatva/icons/web';
 import { useEffect, useRef, useState } from 'react';
 import { AuditedNotice, KeyValues } from '@/components/admin/Operations';
 import { ReasonDialog } from '@/components/admin/ReasonDialog';
@@ -109,7 +109,7 @@ export function HeldImagePanel({
         <div className={panel.panelHead}>
           <span className="t-title-3">Held image</span>
           <button type="button" className={panel.close} aria-label="Close" onClick={onClose}>
-            <X size={20} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
+            <Icon name="close" size={20} />
           </button>
         </div>
         <div className={panel.panelBody}>

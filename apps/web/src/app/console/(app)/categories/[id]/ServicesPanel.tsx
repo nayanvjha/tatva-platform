@@ -1,7 +1,7 @@
 'use client';
 
 import { AdminService } from '@tatva/contracts';
-import { Plus } from 'lucide-react';
+import { Icon } from '@tatva/icons/web';
 import { useRouter } from 'next/navigation';
 import { Fragment, useId, useState } from 'react';
 import { ReasonDialog } from '@/components/admin/ReasonDialog';
@@ -156,7 +156,7 @@ export function ServicesPanel({
             variant="secondary"
             size="sm"
             disabled={offline}
-            icon={<Plus size={16} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />}
+            icon={<Icon name="add" size={16} />}
             onClick={() => {
               setName('');
               setNameError(null);

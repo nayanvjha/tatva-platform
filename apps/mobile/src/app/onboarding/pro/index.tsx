@@ -1,6 +1,6 @@
 import { ProfessionalSelf } from '@tatva/contracts';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Clock } from 'lucide-react-native';
+import { Icon } from '@tatva/icons/native';
 import { useEffect, useState } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
@@ -167,11 +167,7 @@ export default function ProfessionalIntro() {
           <Stack gap={8}>
             <View style={styles.line}>
               <View style={styles.lineIcon}>
-                <Clock
-                  size={size.iconSm}
-                  strokeWidth={size.iconStroke}
-                  color={color.textSecondary}
-                />
+                <Icon name="status-pending" size={size.iconSm} color={color.textSecondary} />
               </View>
               <Text variant="small" tone="secondary" style={styles.flex}>
                 We usually review within 24 hours.

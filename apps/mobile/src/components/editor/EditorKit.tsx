@@ -1,4 +1,3 @@
-import { Crop, Layers, Plus, StickyNote } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 import { canvasColor, space } from '@/theme';
 import { Text } from '../Text';
@@ -51,10 +50,10 @@ export function EditorKit() {
       </Text>
       <CanvasToolbar
         tools={[
-          { key: 'add', label: 'Add', icon: Plus, onPress: noop },
-          { key: 'note', label: 'Note', icon: StickyNote, onPress: noop },
-          { key: 'crop', label: 'Crop', icon: Crop, onPress: noop, disabled: true },
-          { key: 'arrange', label: 'Arrange', icon: Layers, onPress: noop, active: true },
+          { key: 'add', label: 'Add', icon: 'add', onPress: noop },
+          { key: 'note', label: 'Note', icon: 'sticky', onPress: noop },
+          { key: 'crop', label: 'Crop', icon: 'crop', onPress: noop, disabled: true },
+          { key: 'arrange', label: 'Arrange', icon: 'layers', onPress: noop, active: true },
         ]}
       />
     </View>

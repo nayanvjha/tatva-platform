@@ -1,5 +1,5 @@
 import type { Tabs } from 'expo-router';
-import type { LucideIcon } from 'lucide-react-native';
+import { Icon, isFillable, type IconName } from '@tatva/icons/native';
 import { useEffect, useRef, useState, type ComponentProps } from 'react';
 import {
   Animated,
@@ -30,26 +30,35 @@ type BarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>['tabBar']>>[0
 
 /**
  * Tab icon inside the floating bar. The selected capsule behind the item marks the active tab,
- * so the icon only darkens (D-TB-03).
+ * so the icon darkens (D-TB-03) and, for a name with a filled drawing, fills (G-02, icon spec
+ * section 6: never colour alone).
  */
 export function TabIcon({
-  icon: Icon,
+  icon,
   focused,
   badge = 0,
 }: {
-  icon: LucideIcon;
+  icon: IconName;
   focused: boolean;
   /** Messages: conversations with unread for the active role, "9+" above nine (51.12). */
   badge?: number;
 }) {
   return (
     <View style={styles.iconWrap}>
-      <Icon
-        size={size.iconLg}
-        strokeWidth={size.iconStroke}
-        absoluteStrokeWidth
-        color={focused ? color.textPrimary : color.textSecondary}
-      />
+      {isFillable(icon) ? (
+        <Icon
+          name={icon}
+          filled={focused}
+          size={size.iconLg}
+          color={focused ? color.textPrimary : color.textSecondary}
+        />
+      ) : (
+        <Icon
+          name={icon}
+          size={size.iconLg}
+          color={focused ? color.textPrimary : color.textSecondary}
+        />
+      )}
       {badge > 0 ? (
         <View style={styles.badge} testID="tab-badge">
           <Badge count={badge} cap={9} />

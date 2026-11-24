@@ -9,7 +9,7 @@
  */
 
 import type { WorkspaceStyleItem } from '@tatva/contracts';
-import { Check } from 'lucide-react-native';
+import { Icon } from '@tatva/icons/native';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import type { StyleLoad } from '@/lib/workspace';
 import { radius, size, space } from '@/theme';
@@ -67,7 +67,7 @@ function Card({
     >
       {on ? (
         <View style={k.check}>
-          <Check size={size.iconSm} color={c.selectedText} strokeWidth={2} />
+          <Icon name="check" size={size.iconSm} color={c.selectedText} />
         </View>
       ) : null}
       {children}

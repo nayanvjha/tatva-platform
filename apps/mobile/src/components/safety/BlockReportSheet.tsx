@@ -6,7 +6,6 @@ import {
   reportTitle,
   type ReportReason,
 } from '@tatva/core';
-import { Ban, Flag } from 'lucide-react-native';
 import { useState } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 import { color, radius, space } from '@/theme';
@@ -227,16 +226,20 @@ export function BlockReportSheet({
       {step === 'choose' ? (
         <View>
           <ListRow
-            icon={Flag}
+            icon="report"
             title={SHEET.reportRow(first)}
             supporting={SHEET.reportRowHelp}
             onPress={() => setStep('report')}
           />
           {target.kind === 'user' && target.alreadyBlocked ? (
-            <ListRow icon={Ban} title={SHEET.blockedRow} supporting={SHEET.blockedRowHelp} />
+            <ListRow
+              icon="status-blocked"
+              title={SHEET.blockedRow}
+              supporting={SHEET.blockedRowHelp}
+            />
           ) : (
             <ListRow
-              icon={Ban}
+              icon="status-blocked"
               title={SHEET.blockRow(first)}
               supporting={SHEET.blockRowHelp}
               onPress={() => setStep('block')}

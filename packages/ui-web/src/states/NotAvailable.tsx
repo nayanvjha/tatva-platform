@@ -1,4 +1,4 @@
-import { CircleAlert } from 'lucide-react';
+import { Icon } from '@tatva/icons/web';
 import type { ReactNode } from 'react';
 import styles from './states.module.css';
 
@@ -17,7 +17,7 @@ export function NotAvailable({
   return (
     <section className={styles.state} aria-labelledby="not-available-title">
       <span className={`${styles.icon} ${styles.iconDanger}`} aria-hidden="true">
-        <CircleAlert size={24} strokeWidth={1.5} absoluteStrokeWidth />
+        <Icon name="status-attention" size={24} />
       </span>
       <h1 id="not-available-title" className="t-title-2">
         {title}
