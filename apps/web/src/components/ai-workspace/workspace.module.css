@@ -1569,7 +1569,12 @@ span.readingChip {
 /* ---------- ARD 09: change one part (region edit mode) ---------- */
 /* In edit mode the canvas rows follow their content: the stage has the picture's shape. */
 .canvas:has([data-edit-stage]) {
-  grid-template-rows: auto auto auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.canvas:has([data-edit-stage]) > * {
+  flex: none;
 }
 
 .editStage {
