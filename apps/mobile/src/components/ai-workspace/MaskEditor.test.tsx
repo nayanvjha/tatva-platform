@@ -35,11 +35,12 @@ jest.mock('@/components/ai/PrivateImage', () => ({
 }));
 
 const RUN = wsId(230);
-let current: MaskHistory;
+const seen = jest.fn<void, [MaskHistory]>();
+const latestHistory = () => seen.mock.lastCall![0];
 
 function Harness({ segments = [] }: { segments?: WorkspaceSegment[] }) {
   const history = useMaskHistory();
-  current = history;
+  seen(history);
   const [tool, setTool] = useState<MaskTool>('brush');
   const [brush, setBrush] = useState<BrushSize>('medium');
   return (
@@ -89,7 +90,7 @@ describe('MaskEditor gestures', () => {
       [200, 150],
       [360, 270],
     ]);
-    expect(current.ops).toEqual([
+    expect(latestHistory().ops).toEqual([
       {
         type: 'stroke',
         mode: 'paint',
@@ -101,7 +102,7 @@ describe('MaskEditor gestures', () => {
         ],
       },
     ]);
-    expect(opsToSelection(current.ops)).toEqual({
+    expect(opsToSelection(latestHistory().ops)).toEqual({
       kind: 'brush',
       strokes: [
         {
@@ -127,7 +128,7 @@ describe('MaskEditor gestures', () => {
       drag('ws-mask-paint', moves);
       expect(raf).toHaveBeenCalledTimes(1);
       expect(caf).toHaveBeenCalledWith(7);
-      const op = current.ops[0] as Extract<MaskOp, { type: 'stroke' }>;
+      const op = latestHistory().ops[0] as Extract<MaskOp, { type: 'stroke' }>;
       expect(op.points).toHaveLength(30);
       // The stroke being drawn is gone once it is kept.
       expect(screen.queryByTestId('ws-mask-live')).toBeNull();
@@ -154,12 +155,12 @@ describe('MaskEditor gestures', () => {
           { state: State.CANCELLED, x: 150, y: 120 },
         ]);
       });
-      expect(current.ops).toEqual([]);
+      expect(latestHistory().ops).toEqual([]);
       drag('ws-mask-paint', [
         [100, 100],
         [140, 100],
       ]);
-      expect(current.ops).toHaveLength(1);
+      expect(latestHistory().ops).toHaveLength(1);
     } finally {
       raf.mockRestore();
     }
@@ -178,7 +179,7 @@ describe('MaskEditor gestures', () => {
       [180, 150],
       [220, 150],
     ]);
-    const sel = opsToSelection(current.ops);
+    const sel = opsToSelection(latestHistory().ops);
     expect(sel).toEqual({
       kind: 'brush',
       strokes: [
@@ -200,15 +201,18 @@ describe('MaskEditor gestures', () => {
       [300, 240],
       [100, 60],
     ]);
-    expect(current.ops[1]).toEqual({ type: 'box', x: 0.25, y: 0.2, w: 0.5, h: 0.6 });
-    const sel = opsToSelection(current.ops);
+    expect(latestHistory().ops[1]).toEqual({ type: 'box', x: 0.25, y: 0.2, w: 0.5, h: 0.6 });
+    const sel = opsToSelection(latestHistory().ops);
     expect(sel?.kind).toBe('composite');
     expect(sel?.kind === 'composite' && sel.parts.map((p) => p.kind)).toEqual(['brush', 'box']);
   });
 
   it('undo takes back the last step; clear is a step too', () => {
     mount();
-    expect(screen.getByTestId('ws-mask-undo').props.accessibilityState.disabled).toBe(true);
+    expect(
+      (screen.getByTestId('ws-mask-undo').props as { accessibilityState: { disabled?: boolean } })
+        .accessibilityState.disabled,
+    ).toBe(true);
     drag('ws-mask-paint', [
       [40, 30],
       [80, 30],
@@ -217,13 +221,13 @@ describe('MaskEditor gestures', () => {
       [40, 130],
       [80, 130],
     ]);
-    expect(current.ops).toHaveLength(2);
+    expect(latestHistory().ops).toHaveLength(2);
     act(() => fireEvent.press(screen.getByTestId('ws-mask-undo')));
-    expect(current.ops).toHaveLength(1);
+    expect(latestHistory().ops).toHaveLength(1);
     act(() => fireEvent.press(screen.getByTestId('ws-mask-clear')));
-    expect(current.ops).toHaveLength(0);
+    expect(latestHistory().ops).toHaveLength(0);
     act(() => fireEvent.press(screen.getByTestId('ws-mask-undo')));
-    expect(current.ops).toHaveLength(1);
+    expect(latestHistory().ops).toHaveLength(1);
   });
 
   it('the tap tool is hidden until objects are found', () => {
@@ -247,23 +251,25 @@ describe('MaskEditor gestures', () => {
         ]);
       });
     tap(50, 250);
-    expect(current.ops).toEqual([{ type: 'segment', runId: RUN, label: 'sofa' }]);
-    expect(opsToSelection(current.ops)).toEqual({
+    expect(latestHistory().ops).toEqual([{ type: 'segment', runId: RUN, label: 'sofa' }]);
+    expect(opsToSelection(latestHistory().ops)).toEqual({
       kind: 'segment',
       segment_run_id: RUN,
       label: 'sofa',
     });
     expect(screen.getByTestId('ws-mask-op-0')).toBeTruthy();
     tap(350, 40);
-    expect(current.ops.map((o) => (o.type === 'segment' ? o.label : o.type))).toEqual([
+    expect(latestHistory().ops.map((o) => (o.type === 'segment' ? o.label : o.type))).toEqual([
       'sofa',
       'window',
     ]);
     tap(60, 200);
-    expect(current.ops.map((o) => (o.type === 'segment' ? o.label : o.type))).toEqual(['window']);
+    expect(latestHistory().ops.map((o) => (o.type === 'segment' ? o.label : o.type))).toEqual([
+      'window',
+    ]);
     // Empty floor: nothing under the finger.
     tap(350, 250);
-    expect(current.ops).toHaveLength(1);
+    expect(latestHistory().ops).toHaveLength(1);
   });
 
   it('two fingers pinch the picture; painting afterwards still lands on the picture point', () => {
@@ -277,14 +283,15 @@ describe('MaskEditor gestures', () => {
       ]);
     });
     const zoom = screen.getByTestId('ws-mask-zoom');
-    const flat = Object.assign({}, ...[zoom.props.style].flat(3)) as { transform: object[] };
+    const styles = [(zoom.props as { style: unknown }).style].flat(3) as object[];
+    const flat = Object.assign({}, ...styles) as { transform: object[] };
     expect(flat.transform).toContainEqual({ scale: 2 });
     // At 2x about the centre, the stage point (100, 75) is the picture point (0.375, 0.375).
     drag('ws-mask-paint', [
       [100, 75],
       [300, 75],
     ]);
-    const op = current.ops[0] as Extract<MaskOp, { type: 'stroke' }>;
+    const op = latestHistory().ops[0] as Extract<MaskOp, { type: 'stroke' }>;
     expect(op.points[0]).toEqual([0.375, 0.375]);
     expect(op.points[1]).toEqual([0.625, 0.375]);
   });

@@ -25,7 +25,7 @@ import {
   X,
   type LucideIcon,
 } from 'lucide-react-native';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Svg, { Defs, Mask, Path, Rect } from 'react-native-svg';
@@ -133,6 +133,123 @@ function strokePath(points: readonly Point[], rect: Frame): string {
     .join('')}`;
 }
 
+// ---- touch input ---------------------------------------------------------------------------------
+
+type InputProps = {
+  tool: MaskTool;
+  brush: BrushSize;
+  segments: readonly WorkspaceSegment[];
+  onToggleSegment: (label: string) => void;
+  add: (op: MaskOp) => void;
+};
+
+/**
+ * The touch side of the editor, outside React state: the stroke or box being drawn, buffered, and
+ * shown through `onLive` at most once per animation frame (never a state update per point).
+ */
+export class MaskInput {
+  private stroke: { mode: 'paint' | 'erase'; points: Point[] } | null = null;
+  private boxDrag: { from: Point; to: Point } | null = null;
+  private frame: number | null = null;
+  private geometry: { box: { w: number; h: number }; zoom: Zoom; rect: Frame } = {
+    box: { w: 0, h: 0 },
+    zoom: { scale: 1, x: 0, y: 0 },
+    rect: { x: 0, y: 0, w: 0, h: 0 },
+  };
+  private props: InputProps | null = null;
+
+  constructor(private readonly onLive: (live: Live) => void) {}
+
+  sync(geometry: MaskInput['geometry'], props: InputProps) {
+    this.geometry = geometry;
+    this.props = props;
+  }
+
+  private unit(x: number, y: number): Point {
+    const g = this.geometry;
+    return stageToUnit(x, y, g.box, g.zoom, g.rect);
+  }
+
+  private flush = () => {
+    this.frame = null;
+    if (this.stroke)
+      this.onLive({ kind: 'stroke', mode: this.stroke.mode, points: this.stroke.points.slice() });
+    else if (this.boxDrag) this.onLive({ kind: 'box', ...this.boxDrag });
+  };
+
+  private requestFlush() {
+    if (this.frame === null) this.frame = requestAnimationFrame(this.flush);
+  }
+
+  private cancelFrame() {
+    if (this.frame !== null) cancelAnimationFrame(this.frame);
+    this.frame = null;
+  }
+
+  /** A stroke ends without being kept (a second finger, a cancelled gesture). */
+  drop() {
+    const had = this.stroke !== null || this.boxDrag !== null;
+    this.cancelFrame();
+    this.stroke = null;
+    this.boxDrag = null;
+    if (had) this.onLive(null);
+  }
+
+  begin(x: number, y: number) {
+    const tool = this.props?.tool ?? 'brush';
+    if (tool === 'tap') return;
+    const p = this.unit(x, y);
+    if (tool === 'box') this.boxDrag = { from: p, to: p };
+    else this.stroke = { mode: tool === 'eraser' ? 'erase' : 'paint', points: [p] };
+    this.requestFlush();
+  }
+
+  move(x: number, y: number) {
+    const p = this.unit(x, y);
+    if (this.boxDrag) {
+      this.boxDrag.to = p;
+      this.requestFlush();
+      return;
+    }
+    const s = this.stroke;
+    if (!s || !keepPoint(s.points[s.points.length - 1], p)) return;
+    s.points.push(p);
+    this.requestFlush();
+  }
+
+  end() {
+    const s = this.stroke;
+    const b = this.boxDrag;
+    this.drop();
+    const props = this.props;
+    if (!props) return;
+    if (s) {
+      props.add({
+        type: 'stroke',
+        mode: s.mode,
+        width: BRUSH_SIZES[props.brush],
+        points: finishStroke(s.points),
+      });
+    } else if (b) {
+      const op = boxFrom(b.from, b.to);
+      if (op.w > 0 && op.h > 0) props.add(op);
+    }
+  }
+
+  /** Tap to select: the object under the finger is toggled. */
+  tap(x: number, y: number) {
+    const props = this.props;
+    if (!props || props.tool !== 'tap') return;
+    const [ux, uy] = this.unit(x, y);
+    const hit = segmentAt(props.segments, ux, uy);
+    if (hit) props.onToggleSegment(hit.label);
+  }
+
+  dispose() {
+    this.cancelFrame();
+  }
+}
+
 // ---- the editor ----------------------------------------------------------------------------------
 
 type Live =
@@ -184,81 +301,13 @@ export function MaskEditor({
   const [live, setLive] = useState<Live>(null);
   const rect = useMemo(() => fittedRect(box, aspect), [box, aspect]);
 
-  // The stroke being drawn lives in refs; the screen sees it once per animation frame.
-  const stroke = useRef<{ mode: 'paint' | 'erase'; points: Point[] } | null>(null);
-  const boxDrag = useRef<{ from: Point; to: Point } | null>(null);
-  const frame = useRef<number | null>(null);
-  const geometry = useRef({ box, zoom, rect });
-  geometry.current = { box, zoom, rect };
-  // The gesture callbacks read the latest props through a ref, so a handler kept from an earlier
-  // render never paints with an old tool or size.
-  const latest = useRef({ tool, brush, segments, onToggleSegment, history });
-  latest.current = { tool, brush, segments, onToggleSegment, history };
-
-  const cancelFrame = () => {
-    if (frame.current !== null) cancelAnimationFrame(frame.current);
-    frame.current = null;
-  };
-  const flush = useCallback(() => {
-    frame.current = null;
-    if (stroke.current)
-      setLive({ kind: 'stroke', mode: stroke.current.mode, points: stroke.current.points.slice() });
-    else if (boxDrag.current) setLive({ kind: 'box', ...boxDrag.current });
-  }, []);
-  const requestFlush = () => {
-    if (frame.current === null) frame.current = requestAnimationFrame(flush);
-  };
-  useEffect(() => cancelFrame, []);
-
-  const unit = (x: number, y: number) => {
-    const g = geometry.current;
-    return stageToUnit(x, y, g.box, g.zoom, g.rect);
-  };
-
-  const drop = () => {
-    cancelFrame();
-    stroke.current = null;
-    boxDrag.current = null;
-    setLive(null);
-  };
-
-  const begin = (x: number, y: number) => {
-    const p = unit(x, y);
-    const now = latest.current.tool;
-    if (now === 'tap') return;
-    if (now === 'box') boxDrag.current = { from: p, to: p };
-    else stroke.current = { mode: now === 'eraser' ? 'erase' : 'paint', points: [p] };
-    requestFlush();
-  };
-  const move = (x: number, y: number) => {
-    const p = unit(x, y);
-    if (boxDrag.current) {
-      boxDrag.current.to = p;
-      requestFlush();
-      return;
-    }
-    const s = stroke.current;
-    if (!s || !keepPoint(s.points[s.points.length - 1], p)) return;
-    s.points.push(p);
-    requestFlush();
-  };
-  const end = () => {
-    const s = stroke.current;
-    const b = boxDrag.current;
-    drop();
-    const { history: h, brush: b2 } = latest.current;
-    if (s) {
-      h.add({
-        type: 'stroke',
-        mode: s.mode,
-        width: BRUSH_SIZES[b2],
-        points: finishStroke(s.points),
-      });
-    } else if (b) {
-      const op = boxFrom(b.from, b.to);
-      if (op.w > 0 && op.h > 0) h.add(op);
-    }
-  };
+  // The stroke being drawn lives in one input object (not React state); the screen sees it once
+  // per animation frame. The gesture callbacks call it, and it always has the latest props.
+  const [input] = useState(() => new MaskInput(setLive));
+  useLayoutEffect(() => {
+    input.sync({ box, zoom, rect }, { tool, brush, segments, onToggleSegment, add: history.add });
+  });
+  useEffect(() => () => input.dispose(), [input]);
 
   const boundZoom = (scale: number, x: number, y: number): Zoom => {
     const mx = ((scale - 1) * box.w) / 2;
@@ -271,11 +320,11 @@ export function MaskEditor({
     .withTestId('ws-mask-paint')
     .maxPointers(1)
     .minDistance(0)
-    .onStart((e) => begin(e.x, e.y))
-    .onUpdate((e) => move(e.x, e.y))
-    .onEnd((_e, success) => (success ? end() : drop()))
+    .onStart((e) => input.begin(e.x, e.y))
+    .onUpdate((e) => input.move(e.x, e.y))
+    .onEnd((_e, success) => (success ? input.end() : input.drop()))
     .onFinalize((_e, success) => {
-      if (!success) drop();
+      if (!success) input.drop();
     });
   // Two fingers move and pinch the picture; a second finger ends any stroke without keeping it.
   const pan = Gesture.Pan()
@@ -284,7 +333,7 @@ export function MaskEditor({
     .minPointers(2)
     .maxPointers(2)
     .onStart(() => {
-      drop();
+      input.drop();
       setZoomBase(zoom);
     })
     .onUpdate((e) => {
@@ -295,7 +344,7 @@ export function MaskEditor({
     .runOnJS(true)
     .withTestId('ws-mask-pinch')
     .onStart(() => {
-      drop();
+      input.drop();
       setZoomBase(zoom);
     })
     .onUpdate((e) =>
@@ -305,10 +354,7 @@ export function MaskEditor({
     .runOnJS(true)
     .withTestId('ws-mask-tap')
     .onEnd((e, success) => {
-      if (!success || latest.current.tool !== 'tap') return;
-      const [x, y] = unit(e.x, e.y);
-      const hit = segmentAt(latest.current.segments, x, y);
-      if (hit) latest.current.onToggleSegment(hit.label);
+      if (success) input.tap(e.x, e.y);
     });
   const gesture = Gesture.Simultaneous(paint, pan, pinch, tap);
 

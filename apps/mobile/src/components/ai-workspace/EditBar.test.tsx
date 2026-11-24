@@ -93,7 +93,7 @@ describe('editBarState (the Make this change button)', () => {
     ['no words', { instruction: '   ' }, t('ws.edit.instruction')],
     ['markup', { instruction: 'a <b> sofa' }, t('ws.err.validation_failed')],
   ] as const)('%s: disabled with its reason', (_name, over, line) => {
-    const s = editBarState(input(over as Partial<EditBarInput>));
+    const s = editBarState(input(over));
     expect(s.disabled).toBe(true);
     expect(s.line).toBe(line);
   });
@@ -330,7 +330,7 @@ function Flow({
   askConsent: jest.Mock;
 }) {
   const edit = useRegionEdit({
-    ws: ws as never,
+    ws,
     online,
     withConsent: (run) => run(),
     askConsent,
@@ -490,7 +490,8 @@ describe('region edit flow', () => {
       data: { edit_id: wsId(200), run_id: wsId(201) },
     });
     await act(async () => {
-      (askConsent.mock.calls[0]![0] as () => void)();
+      const agreed = (askConsent.mock.calls as [() => void][])[0]![0];
+      agreed();
       await Promise.resolve();
     });
     await flush();

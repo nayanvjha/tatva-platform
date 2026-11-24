@@ -6,7 +6,6 @@ import {
   type MaskPart,
   type MaskSelection,
   type WorkspaceEdit,
-  type WorkspaceProject,
   type WorkspaceSegment,
   type WorkspaceSegments,
   type WorkspaceUses,
