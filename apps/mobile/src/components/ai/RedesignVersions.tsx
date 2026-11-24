@@ -10,6 +10,7 @@ import { Text } from '@/components/Text';
 import { TextField } from '@/components/TextField';
 import { ApiError } from '@/lib/api';
 import { versionsApi } from '@/lib/redesign';
+import { isVersionConflict, versionDisplayName } from '@/lib/version-history';
 import { color, radius, space } from '@/theme';
 import { BeforeAfter } from './BeforeAfter';
 import { PrivateImage } from './PrivateImage';
@@ -17,7 +18,9 @@ import { RedesignExportSheet } from './RedesignExportSheet';
 import { RedesignShareSheet } from './RedesignShareSheet';
 import { EXPORT, REDESIGN, SHARE, VERSIONS } from './redesign-copy';
 
-const label = (v: RedesignVersion) => `${VERSIONS.version(v.number)}, ${VERSIONS.kind[v.kind]}`;
+/** ARD 10: a version renamed in the workspace shows its `label` here too (shared helper). */
+const label = (v: RedesignVersion) =>
+  `${versionDisplayName(v, VERSIONS.version)}, ${VERSIONS.kind[v.kind]}`;
 
 /**
  * EC-011 versions (spec EC-R-10): the timeline of one design project. The selected version shows
@@ -131,7 +134,7 @@ export function RedesignVersions({
       }
       show(next, targetId);
     } catch (err) {
-      if (err instanceof ApiError && err.code === 'DESIGN_VERSION_CONFLICT') {
+      if (err instanceof ApiError && isVersionConflict(err.code)) {
         setUndo([]);
         setRedo([]);
         setNotice({ tone: 'neutral', text: VERSIONS.conflict });
