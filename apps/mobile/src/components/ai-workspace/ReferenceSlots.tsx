@@ -356,9 +356,10 @@ export function ReferenceSection({
   project: Pick<WorkspaceProject, 'references' | 'references_state' | 'limits'>;
   offline: boolean;
   withConsent: (run: () => void) => void;
-  addReference: (body: { file_id: string; role: ReferenceRole }) => Promise<
-    WsResult<WorkspaceProject>
-  >;
+  addReference: (body: {
+    file_id: string;
+    role: ReferenceRole;
+  }) => Promise<WsResult<WorkspaceProject>>;
   patchReference: (
     refId: string,
     body: { role: ReferenceRole } | { retry: true },
