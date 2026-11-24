@@ -189,17 +189,14 @@ export function MaskEditor({
     [],
   );
 
-  const commit = useCallback(
-    (op: MaskOp | null) => {
-      if (!op) return;
-      const ops = opsRef.current;
-      if (!canAdd(ops, op, runId)) return;
-      const next = [...ops, op];
-      opsRef.current = next;
-      dispatch({ type: 'set', ops: next });
-    },
-    [dispatch, runId],
-  );
+  const commit = (op: MaskOp | null) => {
+    if (!op) return;
+    const ops = opsRef.current;
+    if (!canAdd(ops, op, runId)) return;
+    const next = [...ops, op];
+    opsRef.current = next;
+    dispatch({ type: 'set', ops: next });
+  };
 
   const pointAt = (e: { clientX: number; clientY: number }): Pt | null => {
     const el = layer.current;

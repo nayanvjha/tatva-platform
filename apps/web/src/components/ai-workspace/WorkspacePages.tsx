@@ -463,19 +463,16 @@ export function ProjectWorkspace({
   const [shownEdit, setShownEdit] = useState<string | null>(null);
   const editNonce = useRef<{ key: string; body: string } | null>(null);
   const watchedEdit = ws.project?.edits?.find((e) => e.id === watchEdit) ?? null;
-  const select = ws.select;
   // A finished edit of this visit becomes the shown version, unless the current version moved.
-  useEffect(() => {
-    if (
-      watchedEdit?.status === 'done' &&
-      watchedEdit.result_version_id &&
-      !watchedEdit.current_moved &&
-      shownEdit !== watchedEdit.id
-    ) {
-      setShownEdit(watchedEdit.id);
-      select({ kind: 'version', versionId: watchedEdit.result_version_id });
-    }
-  }, [watchedEdit, shownEdit, select]);
+  if (
+    watchedEdit?.status === 'done' &&
+    watchedEdit.result_version_id &&
+    !watchedEdit.current_moved &&
+    shownEdit !== watchedEdit.id
+  ) {
+    setShownEdit(watchedEdit.id);
+    ws.select({ kind: 'version', versionId: watchedEdit.result_version_id });
+  }
 
   const p = ws.project;
   const active = p ? activeRunOf(p) : null;
@@ -824,7 +821,7 @@ export function ProjectWorkspace({
       <Banner
         key="edit-failed"
         tone="danger"
-        title={first!}
+        title={first}
         message={rest.length ? rest.join(' ') : undefined}
         action={
           <div>

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import type { EditKind, WorkspaceReference } from '@tatva/contracts';
-import { act, createElement, useState } from 'react';
+import { act, createElement, useEffect, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { seriousViolations } from '@/components/plan-studio/a11y/axe-check';
@@ -90,8 +90,10 @@ function Harness({
   const [kind, setKind] = useState<EditKind>('material');
   const [words, setWords] = useState('');
   const [refId, setRefId] = useState<string | null>(null);
-  seen.kind = kind;
-  seen.ref = refId;
+  useEffect(() => {
+    seen.kind = kind;
+    seen.ref = refId;
+  });
   const state = editBarState(input({ kind, hasSelection, instruction: words, ...extra }));
   return createElement(EditBar, {
     state,
@@ -130,6 +132,7 @@ const radio = (label: string) =>
 const type = (text: string) =>
   act(() => {
     const area = host.querySelector('textarea')!;
+    // eslint-disable-next-line @typescript-eslint/unbound-method
     const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!;
     set.call(area, text);
     area.dispatchEvent(new Event('input', { bubbles: true }));

@@ -431,7 +431,8 @@ describe('MaskEditor', () => {
     click(button(WS['ws.edit.brush']));
     const slider = host.querySelector<HTMLInputElement>('input[type="range"]')!;
     act(() => {
-      const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
+      // eslint-disable-next-line @typescript-eslint/unbound-method
+    const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
       set.call(slider, '120');
       slider.dispatchEvent(new Event('input', { bubbles: true }));
     });
