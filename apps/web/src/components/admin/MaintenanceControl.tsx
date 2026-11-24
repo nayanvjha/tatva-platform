@@ -8,7 +8,7 @@ import { dateTime, TODAY_COPY } from '@/lib/operations';
 import { Switch } from '../ui/Switch';
 import { useToast } from '../ui/Toast';
 import { useOnline } from '../ui/useOnline';
-import ui from '../ui/ui.module.css';
+import ui from '@tatva/ui-web/ui/ui.module.css';
 import styles from './operations.module.css';
 import { ReasonDialog } from './ReasonDialog';
 

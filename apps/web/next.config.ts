@@ -11,7 +11,13 @@ const nextConfig: NextConfig = {
   // built-in 308 is turned off.
   skipTrailingSlashRedirect: true,
   reactStrictMode: true,
-  transpilePackages: ['@tatva/tokens', '@tatva/contracts', '@tatva/core', '@tatva/design'],
+  transpilePackages: [
+    '@tatva/tokens',
+    '@tatva/contracts',
+    '@tatva/core',
+    '@tatva/design',
+    '@tatva/ui-web',
+  ],
   /**
    * Locally the API runs on its own port; the browser must still call it on the console's own
    * origin (the staff cookie is host-only and CORS stays off). On the server, Caddy routes /api/*

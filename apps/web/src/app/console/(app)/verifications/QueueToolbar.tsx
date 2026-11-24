@@ -5,7 +5,7 @@ import { Clock, Search, X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { ButtonLink } from '@/components/ui/Button';
-import display from '@/components/ui/display.module.css';
+import display from '@tatva/ui-web/ui/display.module.css';
 import { useOnline } from '@/components/ui/useOnline';
 import {
   clearHref,
