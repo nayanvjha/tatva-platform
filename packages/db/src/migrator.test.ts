@@ -116,6 +116,7 @@ describe('migrations', () => {
       '0068',
       '0069',
       '0070',
+      '0071',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
@@ -196,7 +197,8 @@ describe('seeds', () => {
     // the earlier figure (108) had not been run since the SI and ARD seeds 053 to 064, which add
     // nine more rows, so the true total with seed 066 is 118.
     // G-04 adds `features.site_editorial` (seed 067).
-    expect(settingsCount?.n).toBe(119);
+    // G-05 adds `collections.min_live_items`, `collections.page_size`, `features.design_collections` (seed 068).
+    expect(settingsCount?.n).toBe(122);
     expect(noticeCount?.n).toBe(3);
     const [categories] = await temp.sql<{ active: number; total: number }[]>`
       SELECT count(*) FILTER (WHERE status = 'active')::int AS active, count(*)::int AS total FROM categories`;

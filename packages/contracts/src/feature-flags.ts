@@ -89,6 +89,8 @@ export const FeatureFlagId = z.enum([
   'web_member_shell',
   // G-04 (0.138.0): the editorial website (home, product, Studio, AI, pricing, search, welcome).
   'site_editorial',
+  // G-05 (0.139.0): collections read routes (not `collections`, which means Boards, TD-06).
+  'design_collections',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -700,7 +702,17 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     built: true,
     backing: [feature('site_editorial')],
     note: 'G-04: the editorial homepage and the /product, /studio, /ai, /pricing, /search and /welcome pages on the public web host. Off: the G-03 interim home stays and those pages answer 404. Sections without real data (stored captures, consented AI demonstrations) are absent, never mocked. Off in production (seed 067), on in local and staging.',
+  },  // G-05: the public collections read routes. Seeded off (seed 068); on in local and staging.
+  {
+    id: 'design_collections',
+    title: 'Design collections',
+    area: 'Web',
+    brief: false,
+    built: true,
+    backing: [feature('design_collections')],
+    note: 'G-05: GET /taxonomy/nodes, /collections, /collections/{slug}, /collections/{slug}/items and /collections/items/{id}. Off answers 404 FEATURE_OFF. Not the `collections` flag, which means Boards (TD-06). Pages come in G-07 (web) and G-08 (phone). Off in production (seed 068).',
   },
+
 ];
 
 export const FEATURE_FLAG_BY_ID: ReadonlyMap<FeatureFlagId, FeatureFlagDef> = new Map(

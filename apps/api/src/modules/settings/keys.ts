@@ -35,6 +35,7 @@ import {
   DiscoverySearchSetting,
   DiscoveryTimeoutsSetting,
   FeatureSwitchSetting,
+  CollectionsSettings,
   HomeProjectLimitsSetting,
   InterestsLimitsSetting,
   LibraryImportSetting,
@@ -302,6 +303,12 @@ export const SETTING = {
   webMemberShellFeatures: { key: 'features.web_member_shell', schema: FeatureSwitchSetting },
   /** G-04 (seed 067): the editorial public website; off in production, on in local and staging. */
   siteEditorialFeatures: { key: 'features.site_editorial', schema: FeatureSwitchSetting },
+  /** G-05 (seed 068): the collections read routes; off in production, on in local and staging. */
+  designCollectionsFeatures: { key: 'features.design_collections', schema: FeatureSwitchSetting },
+  /** G-05 (seed 068): live items a node or collection needs before it is linked; a target. */
+  collectionsMinLiveItems: { key: 'collections.min_live_items', schema: CollectionsSettings },
+  /** G-05 (seed 068): items per page on the collections reads; a target. */
+  collectionsPageSize: { key: 'collections.page_size', schema: CollectionsSettings },
   /** SI-002 (seed 056, Report 4; PROPOSED): the configurable index pillar weights (D-SI-04). */
   spatialWeights: { key: 'spatial.weights', schema: SpatialWeightsSetting },
   /** SI-008 (seed 057): architect calibration state and founder sign-off for the index. */

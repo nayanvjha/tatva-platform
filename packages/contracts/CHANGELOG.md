@@ -2,6 +2,20 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## 0.139.0 (25 November 2026, Track G prompt G-05 collections data model)
+
+- `collections.ts` (new): `TaxonomyKind`, `TaxonomyLeaf`, `TaxonomyNode`, `TaxonomyNodeTree`, `TaxonomyNodesQuery`,
+  `CollectionKind`, `COLLECTION_PAGE`, `CollectionListQuery`, `CollectionSummary`, `CollectionListResponse`,
+  `RoomSizeBand`, `CollectionSort` (recommended, newest, most saved; never price), `CollectionItemsQuery`,
+  `SpecValueState`, `CollectionItemCard`, `FacetOption`, `CollectionFacets`, `CollectionItemsResponse`,
+  `CollectionDetailResponse`, `SpecValue`, `CollectionItemDetail`, `CollectionsSettings`.
+- `feature-flags.ts` (additive): `design_collections` (built, backed by `features.design_collections`;
+  seeded off, on in local and staging). `collections` still means Boards.
+- `errors.ts` (additive): `FEATURE_OFF`, `COLLECTION_NOT_FOUND`, `COLLECTION_ITEM_NOT_FOUND`,
+  `TAXONOMY_NODE_NOT_FOUND` (404); `LICENCE_NOT_DISPLAYABLE`, `COLLECTION_ITEM_NOT_PUBLISHED`,
+  `COLLECTION_ITEM_NOT_ALLOWED`, `COLLECTION_ITEM_AI_LABEL` (422); `TAXONOMY_IN_USE` (409).
+- OpenAPI: the five public collections reads.
+
 ## 0.138.0 (24 November 2026, Track G prompt G-04 website)
 
 - `site.ts` (new): `SITE_PAGE_KEYS`, `SITE_SECTION_KEYS`, `SITE_CTA_IDS` (fixed keys for the editorial

@@ -76,6 +76,15 @@ collection_item_nodes
 
 Rights: a trigger (or the service) refuses an item whose licence lacks `allowed_display` (`content_licences`, 0031). Deletion: staff-owned; no member data; J-10 not involved. Library expiry (J-35) unpublishes items whose asset is removed.
 
+**As built in G-05 (migration 0071, 25 Nov 2026)**, with reasons in `docs/collections/G-05-RECORD.md` section 1:
+- `taxonomy_nodes.kind` holds the 07 families (`rooms`, `modular`, `surfaces`, `homes`, `styles`, `colours`, `materials`, `budget`, `guides`) instead of `category`, `style`, `colour`, `material`, `room`, `budget_band`: the URL grammar needs the family, and `category` could not tell Modular from Surfaces.
+- Slug uniqueness is `(kind, slug)` for top-level nodes and `(parent_id, slug)` for children (two partial unique indexes), so a child such as `kitchen/island` cannot clash with a top-level slug.
+- Nodes add `description`, `seo_title`, `seo_description` (07), `style_id` (styles are not tags), `studio_category_id` (bridge to the Studio groups, unchanged) and `synonyms text[]` (rooms and units have no tag, so "mandir" for Pooja room lives on the node).
+- `collection_spec_fields.type` adds `list` and `size`.
+- `collections` adds `kind` (`taxonomy`, `editorial`, `seasonal`, `smart`), `rule` jsonb (smart only), `starts_at`, `ends_at` (seasonal needs both).
+- `collection_items` adds `pinned` and `updated_at`. Rights: trigger `collection_items_guard` at write; view `collection_items_visible` at read (library items resolve through their asset's Studio design and `library_designs_eligible`).
+- `ai_file_is_owned_by_project()` also counts `collections.cover_file_id`, so J-15 never removes a cover's bytes.
+
 ## 3. AI runs (G-11, G-18, G-24): EXTEND
 
 ```
