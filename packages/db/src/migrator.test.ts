@@ -192,7 +192,8 @@ describe('seeds', () => {
     // EC-020 adds `ai.envelope_paise_month` (seed 052, D-EC-2004).
     // ARD 03A adds `ai.max_active_runs_per_user`, `ai.reaper`, `ai.workspace` and `ai.checks` (seed 053);
     // its other rows merge into existing `ai.*` keys.
-    expect(settingsCount?.n).toBe(107);
+    // G-01 adds `features.dark_theme` (seed 065, D-G-09).
+    expect(settingsCount?.n).toBe(108);
     expect(noticeCount?.n).toBe(3);
     const [categories] = await temp.sql<{ active: number; total: number }[]>`
       SELECT count(*) FILTER (WHERE status = 'active')::int AS active, count(*)::int AS total FROM categories`;

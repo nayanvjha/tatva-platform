@@ -2,7 +2,7 @@
   "name": "@tatva/tokens",
   "version": "0.1.0",
   "private": true,
-  "description": "Tatva design tokens: tatva-tokens.json (source), generated TS theme for Expo, reference CSS for the web",
+  "description": "Tatva design tokens: tatva-tokens.json (source), generated TS theme for Expo, generated CSS for the web (main, workspace, dark)",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
@@ -12,7 +12,8 @@
     },
     "./css": "./css/tatva-tokens.css",
     "./css/workspace": "./css/tatva-workspace.css",
-    "./tatva-tokens.json": "./src/tatva-tokens.json"
+    "./tatva-tokens.json": "./src/tatva-tokens.json",
+    "./css/dark": "./css/tatva-dark.css"
   },
   "files": [
     "dist",

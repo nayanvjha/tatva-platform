@@ -296,6 +296,8 @@ export const SETTING = {
   spatialSimulationFeatures: { key: 'features.spatial_simulation', schema: FeatureSwitchSetting },
   /** SI-003 (seed 060): the confirm-geometry gate for an uploaded plan. */
   spatialCaptureFeatures: { key: 'features.spatial_capture', schema: FeatureSwitchSetting },
+  /** G-01 (seed 065): the web dark theme (D-G-09); built, shipped off in every environment. */
+  darkThemeFeatures: { key: 'features.dark_theme', schema: FeatureSwitchSetting },
   /** SI-002 (seed 056, Report 4; PROPOSED): the configurable index pillar weights (D-SI-04). */
   spatialWeights: { key: 'spatial.weights', schema: SpatialWeightsSetting },
   /** SI-008 (seed 057): architect calibration state and founder sign-off for the index. */

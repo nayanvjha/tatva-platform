@@ -1,8 +1,10 @@
-// Generates src/generated.ts from src/tatva-tokens.json (W3C design-token format).
-// Aliases like "{color.ink-1}" are resolved; px dimensions become numbers so the
-// Expo theme can use them directly. It also writes one scoped CSS file per theme in the
-// `theme` group (css/tatva-<name>.css, under [data-tatva-theme="<name>"]).
-// `--check` fails if any committed output is stale.
+// Generates every token output from src/tatva-tokens.json (W3C design-token format):
+// - src/generated.ts: resolved values for Expo (aliases like "{color.ink-1}" resolved, px to numbers);
+// - css/tatva-tokens.css: the main web stylesheet under :root (G-01, TD-46: no longer hand-kept);
+// - css/tatva-<name>.css: one scoped file per theme in the `theme` group
+//   ([data-tatva-theme="<name>"]), except `dark`, which is written for :root[data-theme="dark"]
+//   and the prefers-color-scheme media block guarded by :root:not([data-theme="light"]) (D-G-09).
+// `--check` fails if any committed output is stale or was edited by hand.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -11,16 +13,20 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const source = JSON.parse(readFileSync(join(root, 'src/tatva-tokens.json'), 'utf8'));
 const outFile = join(root, 'src/generated.ts');
 
-function lookup(path) {
-  let node = source;
+function node(path) {
+  let n = source;
   for (const part of path.split('.')) {
-    node = node?.[part];
-    if (node === undefined) throw new Error(`Unresolved token alias {${path}}`);
+    n = n?.[part];
+    if (n === undefined) throw new Error(`Unresolved token alias {${path}}`);
   }
-  if (!node || typeof node !== 'object' || !('$value' in node)) {
+  if (!n || typeof n !== 'object' || !('$value' in n)) {
     throw new Error(`Alias {${path}} does not point at a token`);
   }
-  return resolve(node.$value);
+  return n;
+}
+
+function lookup(path) {
+  return resolve(node(path).$value);
 }
 
 function resolve(value) {
@@ -41,10 +47,10 @@ function resolve(value) {
 }
 
 // Walk groups; drop $-prefixed metadata; a node with $value becomes its resolved value.
-function build(node) {
-  if (node && typeof node === 'object' && '$value' in node) return resolve(node.$value);
+function build(n) {
+  if (n && typeof n === 'object' && '$value' in n) return resolve(n.$value);
   const out = {};
-  for (const [key, child] of Object.entries(node)) {
+  for (const [key, child] of Object.entries(n)) {
     if (key.startsWith('$')) continue;
     out[key] = build(child);
   }
@@ -58,11 +64,199 @@ const body =
   `export const tokens = ${JSON.stringify(tokens, null, 2)} as const;\n\n` +
   'export type Tokens = typeof tokens;\n';
 
-// Scoped theme CSS: one declaration per semantic leaf, named like the reference CSS
+// ---------- CSS helpers ----------
+
+const entries = (n) => Object.entries(n).filter(([k]) => !k.startsWith('$'));
+const isToken = (n) => n && typeof n === 'object' && '$value' in n;
+
+/** A CSS value without resolving aliases: an alias becomes var(--tv-…) so the cascade stays live. */
+function cssRaw(value, type) {
+  if (typeof value === 'string') {
+    const alias = /^\{([^}]+)\}$/.exec(value);
+    if (alias) return `var(${varName(alias[1])})`;
+    return value;
+  }
+  if (type === 'cubicBezier' || (Array.isArray(value) && typeof value[0] === 'number')) {
+    return `cubic-bezier(${value.join(', ')})`;
+  }
+  if (type === 'fontFamily' || (Array.isArray(value) && typeof value[0] === 'string')) {
+    const generic = new Set(['serif', 'sans-serif', 'system-ui', 'monospace', 'Georgia']);
+    return value.map((f) => (generic.has(f) ? f : `'${f}'`)).join(', ');
+  }
+  if (type === 'shadow' || (Array.isArray(value) && typeof value[0] === 'object')) {
+    const len = (v) => (v === '0px' ? '0' : v);
+    return value
+      .map((s) =>
+        [len(s.offsetX), len(s.offsetY), len(s.blur), s.spread && s.spread !== '0px' ? s.spread : null, s.color]
+          .filter(Boolean)
+          .join(' '),
+      )
+      .join(', ');
+  }
+  return String(value);
+}
+
+/** The custom property name for a token path (names shipped before G-01 are kept exactly). */
+function varName(path) {
+  const parts = path.split('.');
+  const [group, ...rest] = parts;
+  if (group === 'semantic') return `--tv-${rest.join('-')}`;
+  if (group === 'component') return `--tv-${rest.join('-')}`;
+  if (group === 'border' && rest[0] === 'width') return `--tv-border-width-${rest.slice(1).join('-')}`;
+  return `--tv-${parts.join('-')}`;
+}
+
+const decl = (name, value, note) => `  ${name}: ${value};${note ? ` /* ${note} */` : ''}`;
+const isAdded = (n) => /\[PROPOSED\]|ADDED/.test(n.$description ?? '');
+
+function flat(n, path, out = []) {
+  for (const [key, child] of entries(n)) {
+    const p = `${path}.${key}`;
+    if (isToken(child)) out.push([p, child]);
+    else flat(child, p, out);
+  }
+  return out;
+}
+
+// Breakpoint keys used by responsive layout tokens, in cascade order. Custom properties cannot
+// drive media queries, so the queries are written here by hand from tokens.breakpoint.
+const BP = {
+  compact: null,
+  medium: 'md',
+  md: 'md',
+  lg: 'lg',
+  expanded: 'xl',
+  xl: 'xl',
+  '2xl': '2xl',
+};
+const bpWidth = (bp) => source.breakpoint[bp].$value;
+
+function mainCss() {
+  const rootLines = [];
+  const media = new Map(); // width -> lines
+  const at = (bp, line) => {
+    const w = bpWidth(bp);
+    if (!media.has(w)) media.set(w, []);
+    media.get(w).push(line);
+  };
+  const section = (title) => rootLines.push('', `  /* ${title} */`);
+
+  section('1. Primitive colours (tier 1). A palette change edits only this block in the JSON.');
+  for (const [p, t] of flat(source.color, 'color'))
+    rootLines.push(decl(varName(p), cssRaw(t.$value, t.$type), isAdded(t) ? 'ADDED' : ''));
+
+  section('2. Semantic colours (tier 2). Screen code uses these.');
+  for (const [p, t] of flat(source.semantic, 'semantic'))
+    rootLines.push(decl(varName(p), cssRaw(t.$value, t.$type)));
+
+  section('3. Type');
+  for (const [p, t] of flat(source.font, 'font')) rootLines.push(decl(varName(p), cssRaw(t.$value, t.$type)));
+  rootLines.push(decl('--tv-type-numeric', cssRaw(source.type.numeric.$value)));
+  const props = [
+    ['family', 'fontFamily'],
+    ['weight', 'fontWeight'],
+    ['size', 'fontSize'],
+    ['line', 'lineHeight'],
+    ['tracking', 'letterSpacing'],
+  ];
+  for (const [role, t] of entries(source.type.mobile)) {
+    const desk = source.type.desktop[role]?.$value ?? {};
+    for (const [suffix, key] of props) {
+      const name = `--tv-type-${role}-${suffix}`;
+      const v = cssRaw(t.$value[key]);
+      rootLines.push(decl(name, v));
+      const dv = desk[key] === undefined ? v : cssRaw(desk[key]);
+      if (dv !== v) at('lg', decl(name, dv));
+    }
+  }
+
+  section('4. Spacing (4 px base)');
+  for (const [p, t] of flat(source.space, 'space')) rootLines.push(decl(varName(p), cssRaw(t.$value)));
+
+  section('5. Radius. control and float are D-G-12 roles, aliased to shipped values until recorded.');
+  for (const [p, t] of flat(source.radius, 'radius')) rootLines.push(decl(varName(p), cssRaw(t.$value)));
+
+  section('6. Borders');
+  for (const [p, t] of flat(source.border, 'border')) rootLines.push(decl(varName(p), cssRaw(t.$value)));
+
+  section('7. Elevation');
+  for (const [p, t] of flat(source.shadow, 'shadow'))
+    rootLines.push(decl(varName(p), cssRaw(t.$value, t.$type)));
+
+  section('8. Motion');
+  for (const [p, t] of flat(source.motion, 'motion'))
+    rootLines.push(decl(varName(p), cssRaw(t.$value, t.$type)));
+
+  section('9. Layout and grid (breakpoints are hand-written media queries below)');
+  for (const [key, child] of entries(source.layout)) {
+    const name = `--tv-layout-${key}`;
+    if (isToken(child)) {
+      rootLines.push(decl(name, cssRaw(child.$value)));
+      continue;
+    }
+    for (const [bpKey, t] of entries(child)) {
+      if (!(bpKey in BP)) throw new Error(`layout.${key}.${bpKey}: unknown breakpoint key`);
+      const bp = BP[bpKey];
+      if (bp === null) rootLines.push(decl(name, cssRaw(t.$value)));
+      else at(bp, decl(name, cssRaw(t.$value)));
+    }
+  }
+  rootLines.push(
+    `  /* Breakpoints (for JS; not usable in media queries): ${entries(source.breakpoint)
+      .map(([k, t]) => `${k} ${t.$value}`)
+      .join(', ')}. */`,
+  );
+  for (const [p, t] of flat(source.z, 'z')) rootLines.push(decl(varName(p), cssRaw(t.$value)));
+
+  section('10. Image ratios (aspect-ratio values)');
+  for (const [p, t] of flat(source.ratio, 'ratio')) rootLines.push(decl(varName(p), cssRaw(t.$value)));
+
+  section('11. Component tokens (tier 3)');
+  for (const [p, t] of flat(source.component, 'component'))
+    rootLines.push(decl(varName(p), cssRaw(t.$value)));
+
+  const mediaBlocks = [...media.entries()]
+    .sort((a, b) => parseInt(a[0], 10) - parseInt(b[0], 10))
+    .map(([w, lines]) => `@media (min-width: ${w}) {\n  :root {\n  ${lines.join('\n  ')}\n  }\n}`)
+    .join('\n');
+
+  return `/*
+ * GENERATED by scripts/generate.mjs from src/tatva-tokens.json. Do not edit by hand (G-01, TD-46).
+ * Run \`pnpm --filter @tatva/tokens generate\` after changing the JSON; \`--check\` fails CI on drift.
+ * ${source.$description}
+ * Rule: a palette change edits only the primitive colour block of the JSON. Screen code uses
+ * semantic and component tokens only. The dark set is css/tatva-dark.css (D-G-09, shipped off).
+ */
+
+/* Metric fallbacks (Spectral is 100.6% of Georgia's width, Plex is 100% of Arial's). */
+@font-face { font-family: 'Spectral Fallback'; src: local('Georgia'); size-adjust: 100.6%; }
+@font-face { font-family: 'Plex Fallback'; src: local('Arial'), local('Helvetica Neue'); size-adjust: 100%; }
+
+:root {
+  color-scheme: light;
+${rootLines.join('\n')}
+}
+
+${mediaBlocks}
+
+/* Hindi (SC-32, SHOULD) [PROPOSED]: Plex Sans Devanagari for all roles; line heights checked in Hindi QA. */
+:root:lang(hi) {
+  --tv-font-family-display: var(--tv-font-family-devanagari);
+  --tv-font-family-text: var(--tv-font-family-devanagari);
+}
+
+/* Reduced motion: every transition becomes 0.01 ms and nothing animates. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0.01ms !important; animation: none !important; }
+}
+`;
+}
+
+// Scoped theme CSS: one declaration per semantic leaf, named like the main CSS
 // (semantic.action.primary.bg becomes --tv-action-primary-bg). Values are resolved, so the
 // file works on its own inside the scope (D-ARD-03, AI Redesign prompt 02).
-function cssDeclarations(node, prefix, out = []) {
-  for (const [key, child] of Object.entries(node)) {
+function cssDeclarations(n, prefix, out = []) {
+  for (const [key, child] of Object.entries(n)) {
     if (key.startsWith('$')) continue;
     const name = prefix ? `${prefix}-${key}` : key;
     if (child && typeof child === 'object' && '$value' in child) {
@@ -85,11 +279,32 @@ function themeCss(name) {
   );
 }
 
-const outputs = [[outFile, 'src/generated.ts', body]];
+function darkCss() {
+  const lines = cssDeclarations(source.theme.dark, '');
+  return (
+    '/* GENERATED by scripts/generate.mjs from src/tatva-tokens.json (theme.dark). Do not edit by hand. */\n' +
+    '/* D-G-09: built and shipped off. The web sets data-theme="light" on <html> while\n' +
+    '   features.dark_theme is off, so neither block below ever matches. Photos are never inverted. */\n' +
+    ':root[data-theme="dark"] {\n' +
+    '  color-scheme: dark;\n' +
+    lines.join('\n') +
+    '\n}\n\n' +
+    '@media (prefers-color-scheme: dark) {\n' +
+    '  :root:not([data-theme="light"]) {\n' +
+    '    color-scheme: dark;\n' +
+    lines.map((l) => `  ${l}`).join('\n') +
+    '\n  }\n}\n'
+  );
+}
+
+const outputs = [
+  [outFile, 'src/generated.ts', body],
+  [join(root, 'css/tatva-tokens.css'), 'css/tatva-tokens.css', mainCss()],
+];
 for (const name of Object.keys(source.theme ?? {})) {
   if (name.startsWith('$')) continue;
   const rel = `css/tatva-${name}.css`;
-  outputs.push([join(root, rel), rel, themeCss(name)]);
+  outputs.push([join(root, rel), rel, name === 'dark' ? darkCss() : themeCss(name)]);
 }
 
 if (process.argv.includes('--check')) {
@@ -97,7 +312,7 @@ if (process.argv.includes('--check')) {
   for (const [file, rel, content] of outputs) {
     const current = existsSync(file) ? readFileSync(file, 'utf8') : '';
     if (current !== content) {
-      console.error(`${rel} is stale: run \`pnpm --filter @tatva/tokens generate\`.`);
+      console.error(`${rel} is stale or was edited by hand: run \`pnpm --filter @tatva/tokens generate\`.`);
       stale = true;
     }
   }
