@@ -613,10 +613,10 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     title: 'Workspace reference pictures',
     area: 'Room photo and AI',
     brief: false,
-    built: false,
+    built: true,
     backing: [],
     requires: ['ai_workspace'],
-    note: 'Up to 3 reference pictures with a role each. Built by ARD prompt 08 (P08).',
+    note: 'Up to 3 own inspiration pictures with a role each (style, colour, material, furniture, lighting, layout), read by ai.capabilities.reference_analysis (ARD 08). Generation uses the readings as words and sends the pictures only to an image service that takes references and never trains on inputs.',
   },
   {
     id: 'ai_workspace_edits',

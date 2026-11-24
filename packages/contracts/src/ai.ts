@@ -810,6 +810,11 @@ export const AiWorkspaceSettings = z
     edit_feather_px: z.number().int().min(0).max(64),
     /** ARD 06: the inline output checks (seed 063). */
     output_checks: AiOutputChecksSetting.optional(),
+    /**
+     * ARD 08: a concept whose perceptual hash is closer than this many bits to a reference picture
+     * is discarded as a copy (seed 065: 12, an estimate).
+     */
+    reference_copy_hamming: z.number().int().min(0).max(64).optional(),
   })
   .strict();
 export type AiWorkspaceSettings = z.infer<typeof AiWorkspaceSettings>;

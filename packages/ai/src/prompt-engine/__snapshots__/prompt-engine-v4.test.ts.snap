@@ -1,0 +1,5 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`compiler v4 > snapshots: two references with products, in role order after the products 1`] = `"The extra images are inspiration only. Use their colours, materials or furniture as described. Do not copy their room, walls, windows, view or objects one to one. The first image is the room to redesign. From the colour inspiration, take the colours: beige (#c8a27a), brown (#8b5a2b), pale beige (#efe6d8). From the furniture inspiration, take the furniture types and shapes: sofa, coffee table."`;
+
+exports[`compiler v4 > snapshots: two references with products, in role order after the products 2`] = `"The first image is the room photo to redesign. The next image is a product to place in the room. Keep the same picture shape as the room photo. Keep the result repeatable for the same request. Then image 3 is inspiration for colour only; image 4 is inspiration for furniture only."`;
