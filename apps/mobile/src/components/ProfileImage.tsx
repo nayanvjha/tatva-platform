@@ -1,5 +1,4 @@
 import { ProfessionalUpdateResult, type ProfessionalSelf } from '@tatva/contracts';
-import { CameraOff } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 import { api } from '@/lib/api';
@@ -140,7 +139,7 @@ export function ProfileImage({
       {cameraDenied ? (
         <Banner
           tone="neutral"
-          icon={CameraOff}
+          icon="camera-off"
           title="Tatva can't use the camera."
           message="Allow camera access in Settings, or choose from your photos instead."
           action={

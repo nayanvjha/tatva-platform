@@ -6,7 +6,7 @@ import {
   type DesignBriefSections,
 } from '@tatva/contracts';
 import { router } from 'expo-router';
-import { Info, Pencil } from 'lucide-react-native';
+import { Icon } from '@tatva/icons/native';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
@@ -190,7 +190,7 @@ export function BriefDocument({ id }: { id: string }) {
     content = (
       <View style={styles.doc} testID="ai-brief-document">
         <View style={styles.infoBar}>
-          <Info size={size.iconSm} color={color.infoText} />
+          <Icon name="status-info" size={size.iconSm} color={color.infoText} />
           <Text variant="small" style={styles.infoText}>
             {BRIEF.infoBar}
           </Text>
@@ -223,11 +223,7 @@ export function BriefDocument({ id }: { id: string }) {
                   {title}
                 </Text>
                 {key !== 'timeline' ? (
-                  <IconButton
-                    icon={Pencil}
-                    label={BRIEF.edit(title)}
-                    onPress={() => openEdit(key)}
-                  />
+                  <IconButton icon="edit" label={BRIEF.edit(title)} onPress={() => openEdit(key)} />
                 ) : null}
               </View>
               {Array.isArray(value) ? (

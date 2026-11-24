@@ -1,4 +1,4 @@
-import { CircleCheck, CircleX } from 'lucide-react-native';
+import { Icon } from '@tatva/icons/native';
 import { StyleSheet, View } from 'react-native';
 import { color, radius, size, space } from '@/theme';
 import { Text } from './Text';
@@ -80,19 +80,9 @@ export function Timeline({
             {!last ? <View style={styles.rule} /> : null}
             <View style={styles.node}>
               {s.state === 'done' ? (
-                <CircleCheck
-                  size={size.iconLg}
-                  strokeWidth={size.iconStroke}
-                  absoluteStrokeWidth
-                  color={color.successText}
-                />
+                <Icon name="status-success" size={size.iconLg} color={color.successText} />
               ) : s.state === 'blocked' ? (
-                <CircleX
-                  size={size.iconLg}
-                  strokeWidth={size.iconStroke}
-                  absoluteStrokeWidth
-                  color={color.dangerText}
-                />
+                <Icon name="status-danger" size={size.iconLg} color={color.dangerText} />
               ) : (
                 <View style={[styles.ring, s.state === 'current' && styles.ringCurrent]} />
               )}

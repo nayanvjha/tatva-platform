@@ -1,4 +1,4 @@
-import { CircleAlert, CircleCheck, Clock, Lock, type LucideIcon } from 'lucide-react-native';
+import { Icon, type IconName } from '@tatva/icons/native';
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, StyleSheet, TextInput, View } from 'react-native';
 import { color, FONT, radius, size, space, typography } from '@/theme';
@@ -13,14 +13,14 @@ export type OtpState = 'default' | 'verifying' | 'invalid' | 'expired' | 'locked
 /** Line and icon per state (kit K.otp). Tries left and countdowns come from the server. */
 const MESSAGE: Record<
   OtpState,
-  { text?: string; icon?: LucideIcon; tone: 'tertiary' | 'danger' | 'success' }
+  { text?: string; icon?: IconName; tone: 'tertiary' | 'danger' | 'success' }
 > = {
   default: { tone: 'tertiary' },
   verifying: { text: 'Checking the code', tone: 'tertiary' },
-  invalid: { icon: CircleAlert, tone: 'danger' },
-  expired: { text: 'That code has expired.', icon: Clock, tone: 'danger' },
-  locked: { text: 'Too many tries.', icon: Lock, tone: 'danger' },
-  success: { text: 'Code accepted', icon: CircleCheck, tone: 'success' },
+  invalid: { icon: 'status-attention', tone: 'danger' },
+  expired: { text: 'That code has expired.', icon: 'status-pending', tone: 'danger' },
+  locked: { text: 'Too many tries.', icon: 'locked', tone: 'danger' },
+  success: { text: 'Code accepted', icon: 'status-success', tone: 'success' },
 };
 
 /** Cell geometry (kit k-otp): 48 × 52, flexing down to 44 so six cells fit a 360 phone. */
@@ -73,7 +73,7 @@ export const OtpField = forwardRef<
   const bad = state === 'invalid' || state === 'expired';
   const m = MESSAGE[state];
   const line = message ?? m.text;
-  const Icon = m.icon;
+  const icon = m.icon;
   const ink =
     m.tone === 'danger'
       ? color.dangerText
@@ -141,13 +141,8 @@ export const OtpField = forwardRef<
         >
           {state === 'verifying' ? (
             <ActivityIndicator size="small" color={color.textTertiary} />
-          ) : Icon ? (
-            <Icon
-              size={size.iconSm}
-              strokeWidth={size.iconStroke}
-              absoluteStrokeWidth
-              color={ink}
-            />
+          ) : icon ? (
+            <Icon name={icon} size={size.iconSm} color={ink} />
           ) : null}
           <Text variant="small" style={[styles.messageText, { color: ink }]}>
             {line}

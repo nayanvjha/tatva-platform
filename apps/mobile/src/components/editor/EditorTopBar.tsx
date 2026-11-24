@@ -1,4 +1,4 @@
-import { Check, CircleAlert, Ellipsis, Lock, Redo2, Smartphone, Undo2 } from 'lucide-react-native';
+import { Icon } from '@tatva/icons/native';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { color, size, space } from '@/theme';
@@ -70,11 +70,11 @@ export function EditorTopBar({
         </View>
         {readOnly ? null : (
           <>
-            <IconButton icon={Undo2} label={EDITOR.undo} onPress={onUndo} disabled={!canUndo} />
-            <IconButton icon={Redo2} label={EDITOR.redo} onPress={onRedo} disabled={!canRedo} />
+            <IconButton icon="undo" label={EDITOR.undo} onPress={onUndo} disabled={!canUndo} />
+            <IconButton icon="redo" label={EDITOR.redo} onPress={onRedo} disabled={!canRedo} />
           </>
         )}
-        <IconButton icon={Ellipsis} label={EDITOR.moreOptions} onPress={onMore} />
+        <IconButton icon="more" label={EDITOR.moreOptions} onPress={onMore} />
       </View>
     </View>
   );
@@ -83,13 +83,11 @@ export function EditorTopBar({
 function StatusIcon({ line }: { line: string }) {
   const s = size.iconSm;
   if (line === EDITOR.saving) return <ActivityIndicator size="small" color={color.textTertiary} />;
-  if (line === EDITOR.saved)
-    return <Check size={s} strokeWidth={size.iconStroke} color={color.textTertiary} />;
+  if (line === EDITOR.saved) return <Icon name="check" size={s} color={color.textTertiary} />;
   if (line === EDITOR.savedOnPhone)
-    return <Smartphone size={s} strokeWidth={size.iconStroke} color={color.textTertiary} />;
-  if (line === EDITOR.readOnly)
-    return <Lock size={s} strokeWidth={size.iconStroke} color={color.textTertiary} />;
-  return <CircleAlert size={s} strokeWidth={size.iconStroke} color={color.dangerText} />;
+    return <Icon name="device" size={s} color={color.textTertiary} />;
+  if (line === EDITOR.readOnly) return <Icon name="locked" size={s} color={color.textTertiary} />;
+  return <Icon name="status-attention" size={s} color={color.dangerText} />;
 }
 
 const styles = StyleSheet.create({

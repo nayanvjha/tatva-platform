@@ -1,7 +1,7 @@
 'use client';
 
 import { VERIFICATION_LIMITS } from '@tatva/contracts';
-import { Clock, Search, X } from 'lucide-react';
+import { Icon } from '@tatva/icons/web';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { ButtonLink } from '@/components/ui/Button';
@@ -67,7 +67,7 @@ export function QueueToolbar({ params }: { params: QueueParams }) {
         <label htmlFor={SEARCH_ID} className="visually-hidden">
           {QUEUE_COPY.search}
         </label>
-        <Search size={16} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
+        <Icon name="search" size={16} />
         <input
           id={SEARCH_ID}
           type="search"
@@ -95,7 +95,7 @@ export function QueueToolbar({ params }: { params: QueueParams }) {
               apply('');
             }}
           >
-            <X size={16} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
+            <Icon name="close" size={16} />
           </button>
         ) : null}
       </form>
@@ -124,7 +124,7 @@ export function QueueToolbar({ params }: { params: QueueParams }) {
         disabled={!online}
         onClick={() => router.replace(queueHref(params, { late: !params.late, page: 1 }))}
       >
-        <Clock size={16} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
+        <Icon name="status-pending" size={16} />
         Past 24 hours
       </button>
       {isFiltered(params) ? (

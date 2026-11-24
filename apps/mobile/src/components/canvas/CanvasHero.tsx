@@ -1,5 +1,4 @@
 import { router } from 'expo-router';
-import { Plus } from 'lucide-react-native';
 import { Image, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { AiCanvasHero } from '@/components/ai/AiCanvasHero';
 import { Button } from '@/components/Button';
@@ -48,7 +47,7 @@ export function CanvasHero({ offline = false }: { offline?: boolean }) {
           label={IDEAS.createBoard}
           variant="secondary"
           size="md"
-          icon={Plus}
+          icon="add"
           disabled={offline}
           onPress={createBoard}
         />

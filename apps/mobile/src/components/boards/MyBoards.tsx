@@ -6,7 +6,6 @@ import {
 } from '@tatva/contracts';
 import { ROOM_LABEL } from '@tatva/core';
 import { router, useFocusEffect } from 'expo-router';
-import { LogIn, Pencil, Plus, Share2, Trash2 } from 'lucide-react-native';
 import { useCallback, useRef, useState } from 'react';
 import { Image, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useAuth } from '@/lib/auth';
@@ -130,7 +129,7 @@ export function MyBoards({ onBrowseIdeas }: { onBrowseIdeas?: () => void } = {})
         </Text>
         <Button
           label={COPY['B01.guest.signIn']}
-          icon={LogIn}
+          icon="sign-in"
           onPress={() => {
             signInFlow.startGated(BOARDS.guestSignIn, '/canvas');
             openCanvasOn('boards');
@@ -227,7 +226,7 @@ export function MyBoards({ onBrowseIdeas }: { onBrowseIdeas?: () => void } = {})
         {readOnly ? null : (
           <Button
             label={BOARDS.create}
-            icon={Plus}
+            icon="add"
             variant="secondary"
             size="sm"
             fullWidth={false}
@@ -286,7 +285,7 @@ export function MyBoards({ onBrowseIdeas }: { onBrowseIdeas?: () => void } = {})
             ? [
                 {
                   label: BOARDS.renameEdit,
-                  icon: Pencil,
+                  icon: 'edit',
                   onPress: () => {
                     setMenuFor(null);
                     router.push(`/boards/${menuFor.id}/edit`);
@@ -294,7 +293,7 @@ export function MyBoards({ onBrowseIdeas }: { onBrowseIdeas?: () => void } = {})
                 },
                 {
                   label: BOARDS.share,
-                  icon: Share2,
+                  icon: 'share',
                   onPress: () => {
                     setMenuFor(null);
                     router.push(`/boards/${menuFor.id}/share`);
@@ -302,7 +301,7 @@ export function MyBoards({ onBrowseIdeas }: { onBrowseIdeas?: () => void } = {})
                 },
                 {
                   label: BOARDS.deleteBoard,
-                  icon: Trash2,
+                  icon: 'delete',
                   destructive: true,
                   onPress: () => {
                     setDeleting(menuFor);

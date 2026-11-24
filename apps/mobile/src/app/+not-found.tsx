@@ -1,5 +1,4 @@
 import { Link } from 'expo-router';
-import { CircleAlert } from 'lucide-react-native';
 import { EmptyState } from '@/components/EmptyState';
 import { Screen } from '@/components/Screen';
 import { Text } from '@/components/Text';
@@ -9,7 +8,7 @@ export default function NotFound() {
   return (
     <Screen title="Not available">
       <EmptyState
-        icon={CircleAlert}
+        icon="status-attention"
         tone="danger"
         title="This page is not available"
         body="The link may be old, or the page may no longer be public."

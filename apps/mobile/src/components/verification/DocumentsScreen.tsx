@@ -9,7 +9,6 @@ import {
 } from '@tatva/contracts';
 import { uuidV4 } from '@tatva/core';
 import { router, useFocusEffect, useLocalSearchParams, useNavigation } from 'expo-router';
-import { Lock } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState, Keyboard, StyleSheet, View, type ScrollView } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
@@ -690,7 +689,7 @@ export function DocumentsScreen({ onboarding }: { onboarding: boolean }) {
     </View>
   );
   const privacy = (
-    <Banner tone="info" icon={Lock} title={C.privacyTitle} message={C.privacyMessage} />
+    <Banner tone="info" icon="locked" title={C.privacyTitle} message={C.privacyMessage} />
   );
 
   const topBanner = (() => {

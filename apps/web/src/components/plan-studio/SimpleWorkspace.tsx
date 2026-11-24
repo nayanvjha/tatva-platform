@@ -28,7 +28,7 @@ import {
   type VastuPlanLabel,
   type VastuRequirements,
 } from '@tatva/design';
-import { Box, List, Maximize, ZoomIn, ZoomOut } from 'lucide-react';
+import { Icon } from '@tatva/icons/web';
 import {
   type ReactNode,
   type Ref,
@@ -563,7 +563,7 @@ export function SimpleWorkspace({
       disabled={plan.walls.length === 0}
       data-testid="see-3d"
     >
-      <Box size={16} aria-hidden="true" /> {VIEW3D_COPY['plan.see_3d']}
+      <Icon name="view-3d" size={16} /> {VIEW3D_COPY['plan.see_3d']}
     </button>
   );
 
@@ -690,15 +690,15 @@ export function SimpleWorkspace({
                 aria-label={WS_COPY['plan.zoom_aria']}
               >
                 <button type="button" className={styles.btn} onClick={() => onZoom(0.8)}>
-                  <ZoomIn size={20} aria-hidden="true" />
+                  <Icon name="zoom-in" size={20} />
                   <span className={styles.srOnly}>{WS_COPY['plan.zoom_in']}</span>
                 </button>
                 <button type="button" className={styles.btn} onClick={() => onZoom(1.25)}>
-                  <ZoomOut size={20} aria-hidden="true" />
+                  <Icon name="zoom-out" size={20} />
                   <span className={styles.srOnly}>{WS_COPY['plan.zoom_out']}</span>
                 </button>
                 <button type="button" className={styles.btn} onClick={onFit}>
-                  <Maximize size={20} aria-hidden="true" />
+                  <Icon name="fullscreen" size={20} />
                   <span className={styles.srOnly}>{WS_COPY['plan.fit']}</span>
                 </button>
               </div>
@@ -711,18 +711,18 @@ export function SimpleWorkspace({
                 onClick={onReadList}
                 data-testid="plan-as-list"
               >
-                <List size={16} aria-hidden="true" /> {WS_COPY['plan.as_list']}
+                <Icon name="view-list" size={16} /> {WS_COPY['plan.as_list']}
               </button>
               {view2d ? (
                 <span className={styles.group} role="group" aria-label={WS_COPY['plan.zoom_aria']}>
                   <button type="button" className={styles.btn} onClick={() => onZoom(0.8)}>
-                    <ZoomIn size={16} aria-hidden="true" /> {WS_COPY['plan.zoom_in']}
+                    <Icon name="zoom-in" size={16} /> {WS_COPY['plan.zoom_in']}
                   </button>
                   <button type="button" className={styles.btn} onClick={() => onZoom(1.25)}>
-                    <ZoomOut size={16} aria-hidden="true" /> {WS_COPY['plan.zoom_out']}
+                    <Icon name="zoom-out" size={16} /> {WS_COPY['plan.zoom_out']}
                   </button>
                   <button type="button" className={styles.btn} onClick={onFit}>
-                    <Maximize size={16} aria-hidden="true" /> {WS_COPY['plan.fit']}
+                    <Icon name="fullscreen" size={16} /> {WS_COPY['plan.fit']}
                   </button>
                 </span>
               ) : null}

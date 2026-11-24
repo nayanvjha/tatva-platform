@@ -1,19 +1,7 @@
 import { DeletionPreview, DeletionRequest, OtpRequestAccepted } from '@tatva/contracts';
 import { IdempotencyKeys } from '@tatva/core';
 import { router, useLocalSearchParams } from 'expo-router';
-import {
-  CalendarClock,
-  Copy,
-  ExternalLink,
-  EyeOff,
-  FileX,
-  Images,
-  LifeBuoy,
-  Link2Off,
-  MessagesSquare,
-  UserRound,
-  type LucideIcon,
-} from 'lucide-react-native';
+import { Icon, type IconName } from '@tatva/icons/native';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Linking, Share, StyleSheet, type TextInput, View } from 'react-native';
 import { Button } from '@/components/Button';
@@ -39,7 +27,7 @@ const ACTION = 'deletion-request';
 const REQUEST_FAILED = "We couldn't submit your request. Your account hasn't changed. Try again.";
 
 type Phase = { kind: 'explain' } | { kind: 'code' } | { kind: 'done'; executeAfter: string };
-type Line = { icon: LucideIcon; text: string; loading?: boolean };
+type Line = { icon: IconName; text: string; loading?: boolean };
 
 const seconds = (err: ApiError) =>
   typeof err.details.retry_after_s === 'number' ? err.details.retry_after_s : null;
@@ -52,12 +40,7 @@ function Consequences({ lines }: { lines: Line[] }) {
       {lines.map((l) => (
         <View key={l.text} style={styles.consRow} accessibilityRole="text">
           <View style={styles.consIcon}>
-            <l.icon
-              size={size.iconMd}
-              strokeWidth={size.iconStroke}
-              absoluteStrokeWidth
-              color={color.textSecondary}
-            />
+            <Icon name={l.icon} size={size.iconMd} color={color.textSecondary} />
           </View>
           <View style={styles.consText}>
             <Text variant="body">{l.text}</Text>
@@ -70,15 +53,10 @@ function Consequences({ lines }: { lines: Line[] }) {
 }
 
 /** Status icon circle, 64, for the scheduled views. */
-function IconCircle({ icon: Icon }: { icon: LucideIcon }) {
+function IconCircle({ icon }: { icon: IconName }) {
   return (
     <View style={styles.circle} importantForAccessibility="no-hide-descendants">
-      <Icon
-        size={size.iconLg}
-        strokeWidth={size.iconStroke}
-        absoluteStrokeWidth
-        color={color.warningText}
-      />
+      <Icon name={icon} size={size.iconLg} color={color.warningText} />
     </View>
   );
 }
@@ -237,7 +215,7 @@ export default function DeleteAccountScreen() {
           <>
             <Button
               label="Contact support"
-              trailingIcon={ExternalLink}
+              trailingIcon="external-link"
               disabled={!mail}
               onPress={() => mail && void Linking.openURL(mail)}
             />
@@ -249,7 +227,7 @@ export default function DeleteAccountScreen() {
           </>
         }
       >
-        <IconCircle icon={CalendarClock} />
+        <IconCircle icon="schedule" />
         <Text variant="title1" accessibilityRole="header">
           This account is scheduled for deletion
         </Text>
@@ -280,7 +258,7 @@ export default function DeleteAccountScreen() {
           />
         }
       >
-        <IconCircle icon={CalendarClock} />
+        <IconCircle icon="schedule" />
         <Text variant="title2" accessibilityRole="header">
           Your account will be deleted on
         </Text>
@@ -295,7 +273,7 @@ export default function DeleteAccountScreen() {
         <Button
           label="Copy the date"
           variant="tertiary"
-          icon={Copy}
+          icon="duplicate"
           fullWidth={false}
           onPress={() => void Share.share({ message: date })}
         />
@@ -407,13 +385,13 @@ export default function DeleteAccountScreen() {
   const lines: Line[] = pro
     ? [
         {
-          icon: EyeOff,
+          icon: 'hide' as const,
           text: "Your public profile is hidden from today. Homeowners can't find you or send new enquiries.",
         },
         ...(status === 'verified' && me?.professional
           ? [
               {
-                icon: Link2Off,
+                icon: 'unlink' as const,
                 text: `Your shared link, /professionals/${me.professional.slug}, shows 'not available'.`,
               },
             ]
@@ -421,7 +399,7 @@ export default function DeleteAccountScreen() {
         ...(projects > 0
           ? [
               {
-                icon: Images,
+                icon: 'gallery' as const,
                 text: `Your ${projects} portfolio ${projects === 1 ? 'project and its photos are' : 'projects and their photos are'} removed when the deletion runs.`,
               },
             ]
@@ -429,7 +407,7 @@ export default function DeleteAccountScreen() {
         ...(status && status !== 'not_started'
           ? [
               {
-                icon: FileX,
+                icon: 'file-missing' as const,
                 text: 'Your verification documents are erased when the deletion runs.',
               },
             ]
@@ -437,26 +415,26 @@ export default function DeleteAccountScreen() {
         ...(conversations > 0
           ? [
               {
-                icon: MessagesSquare,
+                icon: 'conversations' as const,
                 text: `Your ${conversations} ${conversations === 1 ? 'conversation stays' : 'conversations stay'} with the homeowners you wrote to. Your name is shown as 'Former member' and nobody can reply.`,
               },
             ]
           : []),
         {
-          icon: CalendarClock,
+          icon: 'schedule' as const,
           text: preview
             ? `The deletion runs on ${date}, ${graceText} days from today. After that it cannot be undone.`
             : 'The deletion runs on',
           loading: !preview,
         },
         {
-          icon: LifeBuoy,
+          icon: 'support' as const,
           text: "Changed your mind before then? Contact support and we'll restore your account.",
         },
         ...(dual
           ? [
               {
-                icon: UserRound,
+                icon: 'account' as const,
                 text: 'This deletes your whole account, including your homeowner side.',
               },
             ]
@@ -464,14 +442,14 @@ export default function DeleteAccountScreen() {
       ]
     : [
         {
-          icon: CalendarClock,
+          icon: 'schedule' as const,
           text: preview
             ? `Your account and details will be erased on ${date}.`
             : 'Your account and details will be erased on',
           loading: !preview,
         },
         {
-          icon: MessagesSquare,
+          icon: 'conversations' as const,
           text: `Messages you sent stay with the people you wrote to, shown as from "Former member".${
             conversations > 0
               ? ` You have ${conversations} ${conversations === 1 ? 'conversation' : 'conversations'}.`
@@ -482,13 +460,13 @@ export default function DeleteAccountScreen() {
         ...(dual
           ? [
               {
-                icon: EyeOff,
+                icon: 'hide' as const,
                 text: 'Your professional profile and portfolio will be hidden now and removed on the same date.',
               },
             ]
           : []),
         {
-          icon: LifeBuoy,
+          icon: 'support' as const,
           text: `For ${graceText} days you can stop the deletion by contacting Tatva support. After that it cannot be undone.`,
         },
       ];

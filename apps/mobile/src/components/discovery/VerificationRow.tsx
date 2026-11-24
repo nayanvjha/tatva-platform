@@ -1,5 +1,5 @@
 import { verifiedLine, type PublicCheck } from '@tatva/core';
-import { ChevronRight } from 'lucide-react-native';
+import { Icon } from '@tatva/icons/native';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { color, size, space } from '@/theme';
 import { VerifiedBadge } from '../Display';
@@ -36,12 +36,7 @@ export function VerificationRow({
           </Text>
         ) : null}
       </View>
-      <ChevronRight
-        size={size.iconSm}
-        strokeWidth={size.iconStroke}
-        absoluteStrokeWidth
-        color={color.textTertiary}
-      />
+      <Icon name="chevron-right" size={size.iconSm} color={color.textTertiary} />
     </Pressable>
   );
 }

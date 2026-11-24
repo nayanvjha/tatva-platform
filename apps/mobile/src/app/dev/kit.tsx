@@ -1,20 +1,5 @@
 import { Redirect, router } from 'expo-router';
-import {
-  ArrowUp,
-  Bell,
-  Bookmark,
-  BookmarkCheck,
-  Ellipsis,
-  House,
-  Images,
-  Link,
-  LogOut,
-  MapPin,
-  Search,
-  Settings,
-  ShieldCheck,
-  Trash2,
-} from 'lucide-react-native';
+import { Icon } from '@tatva/icons/native';
 import { useState } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 import { AppBar } from '@/components/AppBar';
@@ -37,6 +22,7 @@ import {
   VerifiedBadge,
 } from '@/components/Display';
 import { EmptyState } from '@/components/EmptyState';
+import { IconGallery } from '@/components/IconGallery';
 import { VerificationChip } from '@/components/verification/VerificationChip';
 import { IconButton } from '@/components/IconButton';
 import { ImageGrid, type GridPhoto } from '@/components/ImageGrid';
@@ -196,11 +182,19 @@ export default function Kit() {
       appBar={{
         variant: 'root',
         actions: [
-          { icon: Search, label: 'Search', onPress: () => toast('Search') },
-          { icon: Bell, label: 'Notifications, 3 unread', badge: 3, onPress: () => undefined },
+          { icon: 'search' as const, label: 'Search', onPress: () => toast('Search') },
+          {
+            icon: 'notifications' as const,
+            label: 'Notifications, 3 unread',
+            badge: 3,
+            onPress: () => undefined,
+          },
         ],
       }}
     >
+      <Section title="Icons">
+        <IconGallery />
+      </Section>
       <Section title="Type">
         <Text variant="display">Display 32</Text>
         <Text variant="title1">Title 1, 26</Text>
@@ -225,7 +219,7 @@ export default function Kit() {
             variant="root"
             actions={[
               cartAction(2, () => toast('Cart')),
-              { icon: Bell, label: 'Notifications', onPress: () => undefined },
+              { icon: 'notifications' as const, label: 'Notifications', onPress: () => undefined },
             ].filter((a) => a !== null)}
           />
         </View>
@@ -242,7 +236,9 @@ export default function Kit() {
             variant="root"
             avatar={<Avatar name="Kavya Rao" size="sm" />}
             status={<VerificationChip state="pending" compact={false} onPress={() => undefined} />}
-            actions={[{ icon: Bell, label: 'Notifications', onPress: () => undefined }]}
+            actions={[
+              { icon: 'notifications' as const, label: 'Notifications', onPress: () => undefined },
+            ]}
           />
         </View>
         <View style={styles.frame}>
@@ -262,7 +258,7 @@ export default function Kit() {
             scrolled
             title="Three-bedroom apartment on Golf Course Road, Sector 56"
             onBack={() => undefined}
-            actions={[{ icon: Ellipsis, label: 'More options', onPress: () => undefined }]}
+            actions={[{ icon: 'more' as const, label: 'More options', onPress: () => undefined }]}
           />
         </View>
         <View style={styles.frame}>
@@ -312,41 +308,41 @@ export default function Kit() {
           label="See what was checked"
           variant="tertiary"
           size="md"
-          icon={ShieldCheck}
+          icon="verified"
           onPress={() => undefined}
         />
         <Button
           label="Delete project"
           variant="destructive"
           size="md"
-          icon={Trash2}
+          icon="delete"
           onPress={() => setDialog(true)}
         />
         <Row gap={8} wrap>
-          <IconButton icon={Ellipsis} label="More options" onPress={() => undefined} />
+          <IconButton icon="more" label="More options" onPress={() => undefined} />
           <IconButton
-            icon={Bell}
+            icon="notifications"
             label="Notifications, 3 unread"
             badge={3}
             onPress={() => undefined}
           />
           <IconButton
-            icon={saved ? BookmarkCheck : Bookmark}
+            icon={saved ? 'saved' : 'save'}
             label={saved ? 'Saved to a board' : 'Save to a board'}
             selected={saved}
             onPress={() => setSaved((s) => !s)}
           />
-          <IconButton icon={Settings} label="Settings" loading onPress={() => undefined} />
-          <IconButton icon={Ellipsis} label="More options" disabled onPress={() => undefined} />
+          <IconButton icon="settings" label="Settings" loading onPress={() => undefined} />
+          <IconButton icon="more" label="More options" disabled onPress={() => undefined} />
           <IconButton
-            icon={ArrowUp}
+            icon="arrow-up"
             label="Send message"
             variant="filled"
             iconSize={20}
             onPress={() => undefined}
           />
           <IconButton
-            icon={ArrowUp}
+            icon="arrow-up"
             label="Send message"
             variant="filled"
             iconSize={20}
@@ -354,7 +350,12 @@ export default function Kit() {
             onPress={() => undefined}
           />
           <View style={styles.imageBack}>
-            <IconButton icon={Images} label="Photos" variant="on-image" onPress={() => undefined} />
+            <IconButton
+              icon="gallery"
+              label="Photos"
+              variant="on-image"
+              onPress={() => undefined}
+            />
           </View>
         </Row>
       </Section>
@@ -399,7 +400,7 @@ export default function Kit() {
           label="Call link"
           value="https://meet.google.com/kzr"
           onChangeText={() => undefined}
-          action={{ label: 'Clear link', icon: Link, onPress: () => undefined }}
+          action={{ label: 'Clear link', icon: 'link' as const, onPress: () => undefined }}
         />
         <TextField
           label="Business name"
@@ -549,7 +550,7 @@ export default function Kit() {
           description="Find and message verified professionals."
           selected={role === 'homeowner'}
           onSelect={() => setRole('homeowner')}
-          icon={<House size={24} strokeWidth={1.5} color={color.textSecondary} />}
+          icon={<Icon name="home" size={24} color={color.textSecondary} />}
         />
         <ChoiceCard
           title="I am a professional"
@@ -650,7 +651,7 @@ export default function Kit() {
         <View>
           <ListRow
             title="Notification preferences"
-            icon={Bell}
+            icon="notifications"
             badge={3}
             onPress={() => undefined}
           />
@@ -658,7 +659,7 @@ export default function Kit() {
           <ListRow
             title="Locality"
             supporting="Sohna Road"
-            icon={MapPin}
+            icon="location"
             onPress={() => undefined}
           />
           <Divider inset />
@@ -666,13 +667,13 @@ export default function Kit() {
           <Divider inset />
           <ListRow
             title="Switch to professional"
-            icon={LogOut}
+            icon="sign-out"
             disabled
             disabledReason="You are offline. Connect to switch."
             onPress={() => undefined}
           />
           <Divider inset />
-          <ListRow title="Delete account" icon={Trash2} destructive onPress={() => undefined} />
+          <ListRow title="Delete account" icon="delete" destructive onPress={() => undefined} />
         </View>
         <View>
           <Divider />
@@ -851,7 +852,7 @@ export default function Kit() {
         <Skeleton preset="image" />
         <Skeleton preset="row" />
         <EmptyState
-          icon={Images}
+          icon="gallery"
           title="Add your first project"
           body="Homeowners look at finished work first. Add at least 3 photos of one project."
           action={<Button label="Add a project" size="md" onPress={() => undefined} />}
@@ -940,10 +941,10 @@ export default function Kit() {
         <ListRow
           title="Government photo ID"
           supporting="Checked on 1 October 2026"
-          icon={ShieldCheck}
+          icon="verified"
         />
-        <ListRow title="Business proof" supporting="GST registration" icon={ShieldCheck} />
-        <ListRow title="Two references" supporting="Both called" icon={ShieldCheck} />
+        <ListRow title="Business proof" supporting="GST registration" icon="verified" />
+        <ListRow title="Two references" supporting="Both called" icon="verified" />
       </BottomSheet>
       <ImageViewer
         visible={viewer}

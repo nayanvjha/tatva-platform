@@ -1,5 +1,5 @@
 import type { Chip } from '@tatva/contracts';
-import { X } from 'lucide-react-native';
+import { Icon } from '@tatva/icons/native';
 import { Pressable, ScrollView, StyleSheet } from 'react-native';
 import { color, radius, size, space } from '@/theme';
 import { Text } from '../../Text';
@@ -45,12 +45,7 @@ export function ChipRow({
           <Text variant="label" style={s.on}>
             {c.label}
           </Text>
-          <X
-            size={size.iconSm}
-            strokeWidth={size.iconStroke}
-            absoluteStrokeWidth
-            color={color.selectedText}
-          />
+          <Icon name="close" size={size.iconSm} color={color.selectedText} />
         </Pressable>
       ))}
       <Pressable

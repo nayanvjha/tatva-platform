@@ -1,5 +1,5 @@
 import { ROOM_LABEL } from '@tatva/core';
-import { Info } from 'lucide-react';
+import { Icon } from '@tatva/icons/web';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound, permanentRedirect } from 'next/navigation';
@@ -114,7 +114,7 @@ export default async function ProjectPage({ params }: Params) {
             </ul>
             {p.ai_edited ? (
               <p className={styles.ai}>
-                <Info size={16} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
+                <Icon name="status-info" size={16} />
                 {PROFILE.aiEditedLong}
               </p>
             ) : null}

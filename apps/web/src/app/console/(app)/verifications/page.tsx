@@ -1,5 +1,5 @@
 import { AdminVerificationList } from '@tatva/contracts';
-import { ArrowRight } from 'lucide-react';
+import { Icon } from '@tatva/icons/web';
 import type { Metadata } from 'next';
 import { FilterTabs } from '@/components/admin/FilterTabs';
 import { ActionLink } from '@/components/admin/OnlineOnly';
@@ -36,7 +36,7 @@ export const metadata: Metadata = { title: 'Verifications' };
 
 type Search = Record<string, string | string[] | undefined>;
 
-const arrow = <ArrowRight size={16} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />;
+const arrow = <Icon name="arrow-right" size={16} />;
 
 function emptyMessage(p: QueueParams): TableMessage {
   const e = queueEmpty(p);

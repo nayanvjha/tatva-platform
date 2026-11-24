@@ -1,7 +1,7 @@
 import { RoomType, type StudioCategory, type StudioFeedItem, type Style } from '@tatva/contracts';
 import { ROOM_LABEL } from '@tatva/core';
 import { router } from 'expo-router';
-import { SlidersHorizontal } from 'lucide-react-native';
+import { Icon } from '@tatva/icons/native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { track } from '@/lib/analytics';
@@ -295,12 +295,7 @@ export function StudioFeed() {
           style={({ pressed }) => [s.filterButton, pressed && s.pressed]}
           testID="studio-filters"
         >
-          <SlidersHorizontal
-            size={size.iconSm}
-            strokeWidth={size.iconStroke}
-            absoluteStrokeWidth
-            color={color.textPrimary}
-          />
+          <Icon name="filters" size={size.iconSm} color={color.textPrimary} />
           <Text variant="label">
             {filterCount > 0 ? STUDIO.filtersCount(filterCount) : STUDIO.filters}
           </Text>

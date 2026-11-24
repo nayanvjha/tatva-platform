@@ -2,7 +2,6 @@ import { PORTFOLIO_LIMITS, type PortfolioProjectOwn } from '@tatva/contracts';
 import { uuidV4 } from '@tatva/core';
 import { router, useFocusEffect, type Href } from 'expo-router';
 import { useCallback, useRef, useState, type ReactNode } from 'react';
-import { Plus } from 'lucide-react-native';
 import { Linking, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppBar } from '@/components/AppBar';
@@ -229,7 +228,7 @@ export default function PortfolioTab() {
   const addButton = (
     <Button
       label="Add project"
-      icon={Plus}
+      icon="add"
       size="sm"
       fullWidth={false}
       disabled={offline}

@@ -1,7 +1,6 @@
 import { OtpRequestAccepted, OtpVerifyResult } from '@tatva/contracts';
 import Constants from 'expo-constants';
 import { Redirect, router } from 'expo-router';
-import { Lock } from 'lucide-react-native';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Platform, StyleSheet, type TextInput, View } from 'react-native';
 import { Button } from '@/components/Button';
@@ -271,7 +270,7 @@ export default function VerifyScreen() {
       {locked ? (
         <Banner
           tone="warning"
-          icon={Lock}
+          icon="locked"
           title="Too many wrong codes"
           message={`For your security, this number is locked for ${countdown(lockLeft)}. You can try again after that.`}
           action={help}

@@ -1,4 +1,4 @@
-import { SearchX, type LucideIcon } from 'lucide-react-native';
+import { Icon, type IconName } from '@tatva/icons/native';
 import { StyleSheet, View } from 'react-native';
 import { IDEAS } from '@/components/ideas/copy';
 import { color, size, space } from '@/theme';
@@ -62,21 +62,16 @@ export function EmptyFeed({
         onPress={onSecondaryAction}
       />
     ) : null;
-  const Icon = f.icon;
+  const icon = f.icon;
   return (
     <View
       accessibilityRole={variant === 'error' ? 'alert' : undefined}
       testID={`empty-feed-${variant}`}
       style={[styles.root, f.rule && styles.rule]}
     >
-      {Icon ? (
+      {icon ? (
         <View testID="empty-feed-icon" accessibilityElementsHidden importantForAccessibility="no">
-          <Icon
-            size={size.iconLg}
-            strokeWidth={size.iconStroke}
-            absoluteStrokeWidth
-            color={color.textTertiary}
-          />
+          <Icon name={icon} size={size.iconLg} color={color.textTertiary} />
         </View>
       ) : null}
       {f.eyebrow ? (
@@ -109,7 +104,7 @@ export function EmptyFeed({
 
 interface Frame {
   rule?: boolean;
-  icon?: LucideIcon;
+  icon?: IconName;
   /** The two actions sit side by side (kit k-inline), wrapping when they do not fit. */
   inline?: boolean;
   eyebrow?: string;
@@ -187,7 +182,7 @@ function frame(
         default:
           if (query) {
             return {
-              icon: SearchX,
+              icon: 'search-empty',
               inline: true,
               title: IDEAS.noResultsTitle(query),
               body: IDEAS.noResultsBody,
@@ -196,7 +191,7 @@ function frame(
             };
           }
           return {
-            icon: SearchX,
+            icon: 'search-empty',
             inline: true,
             title: COPY['C01.empty.title'],
             body: COPY['C01.empty.body'],

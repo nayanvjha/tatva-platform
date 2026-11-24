@@ -10,7 +10,7 @@ import {
   type RedesignProducts,
   type RedesignShortlist,
 } from '@tatva/contracts';
-import { Box, CircleCheck, Hammer, Sparkles, type LucideIcon } from 'lucide-react-native';
+import { Icon, type IconName } from '@tatva/icons/native';
 import { useEffect, useState } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { FilterChip } from '@/components/Display';
@@ -21,19 +21,19 @@ import { redesignApi, type ShortlistParams } from '@/lib/redesign';
 import { color, radius, size, space } from '@/theme';
 import { PRODUCTS } from './redesign-copy';
 
-const LABEL_ICON: Record<ProductMatchLabel, LucideIcon> = {
-  exact: CircleCheck,
-  similar: Box,
-  approximation: Sparkles,
-  concept: Hammer,
+const LABEL_ICON: Record<ProductMatchLabel, IconName> = {
+  exact: 'status-success',
+  similar: 'view-3d',
+  approximation: 'ai',
+  concept: 'trade-carpentry',
 };
 
 /** `MatchLabel` (spec 2.1): icon plus text, never colour alone; words from the contracts only. */
 export function MatchLabel({ label }: { label: ProductMatchLabel }) {
-  const Icon = LABEL_ICON[label];
+  const icon = LABEL_ICON[label];
   return (
     <View style={s.label} accessibilityLabel={MATCH_LABEL_TEXT[label]}>
-      <Icon size={size.iconSm} color={color.textSecondary} />
+      <Icon name={icon} size={size.iconSm} color={color.textSecondary} />
       <Text variant="caption" tone="secondary">
         {MATCH_LABEL_TEXT[label]}
       </Text>

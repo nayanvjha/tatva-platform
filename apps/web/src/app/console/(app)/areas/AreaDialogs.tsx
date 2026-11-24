@@ -1,7 +1,7 @@
 'use client';
 
 import { AdminLocality, type UpdateLocality } from '@tatva/contracts';
-import { Plus } from 'lucide-react';
+import { Icon } from '@tatva/icons/web';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import { ReasonDialog, REASON_MISSING, reasonHelp } from '@/components/admin/ReasonDialog';
@@ -257,7 +257,7 @@ export function LocalityDialog({
 export function AddLocality({ canAdd, zones }: { canAdd: boolean; zones: string[] }) {
   const online = useOnline();
   const [open, setOpen] = useState(false);
-  const icon = <Plus size={16} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />;
+  const icon = <Icon name="add" size={16} />;
   if (!canAdd) {
     return (
       <RoleLocked>

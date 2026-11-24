@@ -1,7 +1,7 @@
 'use client';
 
 import { AdminMe } from '@tatva/contracts';
-import { ChevronDown, ChevronUp, Info } from 'lucide-react';
+import { Icon } from '@tatva/icons/web';
 import { useRouter } from 'next/navigation';
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/Button';
@@ -42,13 +42,13 @@ export function CodeLinks({
           >
             Lost access to your authenticator?
             {lostOpen ? (
-              <ChevronUp size={16} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
+              <Icon name="chevron-up" size={16} />
             ) : (
-              <ChevronDown size={16} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
+              <Icon name="chevron-down" size={16} />
             )}
           </button>
           <div id={panel} hidden={!lostOpen}>
-            <Banner tone="neutral" icon={Info} title={LOST_TITLE} message={LOST_LINE} />
+            <Banner tone="neutral" icon="status-info" title={LOST_TITLE} message={LOST_LINE} />
           </div>
         </>
       ) : null}

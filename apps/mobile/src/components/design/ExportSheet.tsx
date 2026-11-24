@@ -1,7 +1,6 @@
 import type { DesignExportFormat } from '@tatva/contracts';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
-import { Box, PencilRuler } from 'lucide-react-native';
 import { useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { ListRow } from '@/components/Display';
@@ -71,7 +70,7 @@ export function ExportSheet({
   const row = (format: DesignExportFormat, title: string, hint: string, testID: string) => (
     <ListRow
       testID={testID}
-      icon={format === 'dxf' ? PencilRuler : Box}
+      icon={format === 'dxf' ? 'studio' : 'view-3d'}
       title={title}
       supporting={busy === format ? DS.exportPreparing : hint}
       disabled={offline || busy !== null}

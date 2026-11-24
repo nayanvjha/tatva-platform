@@ -1,4 +1,3 @@
-import { Minus, Plus } from 'lucide-react-native';
 import { useId, useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 import { color, FONT, radius, size, space, typography } from '@/theme';
@@ -47,7 +46,7 @@ export function Stepper({
       </Text>
       <View style={styles.row}>
         <IconButton
-          icon={Minus}
+          icon="minus"
           label={`Decrease ${noun}`}
           variant="outline"
           iconSize={size.iconMd}
@@ -77,7 +76,7 @@ export function Stepper({
           ]}
         />
         <IconButton
-          icon={Plus}
+          icon="add"
           label={`Increase ${noun}`}
           variant="outline"
           iconSize={size.iconMd}

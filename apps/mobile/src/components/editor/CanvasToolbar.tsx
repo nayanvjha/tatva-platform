@@ -1,4 +1,4 @@
-import type { LucideIcon } from 'lucide-react-native';
+import { Icon, type IconName } from '@tatva/icons/native';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { canvasColor, color, size, space } from '@/theme';
@@ -8,7 +8,7 @@ import { EDITOR } from './copy';
 export interface Tool {
   key: string;
   label: string;
-  icon: LucideIcon;
+  icon: IconName;
   onPress: () => void;
   disabled?: boolean;
   /** The tool whose sheet is open: bronze (prompt 62.1 COLOUR). */
@@ -36,7 +36,7 @@ export function CanvasToolbar({ tools }: { tools: Tool[] }) {
           : t.active
             ? canvasColor.selection
             : color.textPrimary;
-        const Icon = t.icon;
+        const icon = t.icon;
         return (
           <Pressable
             key={t.key}
@@ -48,12 +48,7 @@ export function CanvasToolbar({ tools }: { tools: Tool[] }) {
             onPress={t.onPress}
             style={styles.tool}
           >
-            <Icon
-              size={size.iconLg}
-              strokeWidth={size.iconStroke}
-              absoluteStrokeWidth
-              color={tint}
-            />
+            <Icon name={icon} size={size.iconLg} color={tint} />
             <Text
               variant="caption"
               numberOfLines={1}

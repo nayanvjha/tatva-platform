@@ -1,7 +1,6 @@
 import type { ConversationDetail, Message, ProTool } from '@tatva/contracts';
 import { containsPhoneNumber } from '@tatva/core';
 import { router, useFocusEffect } from 'expo-router';
-import { Copy, Flag, MessageCircle, SearchX } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { refreshBell } from '@/lib/notifications';
 import { offerPushPrompt, setOpenThread } from '@/lib/push';
@@ -131,7 +130,7 @@ export function ConversationScreen({ id, from }: { id: string; from: string | nu
         <AppBar variant="back" onBack={back} />
         <View style={styles.center}>
           <EmptyState
-            icon={SearchX}
+            icon="search-empty"
             title={pro ? THREAD.gonePro : THREAD.goneHome}
             body={THREAD.goneBody}
             action={
@@ -680,7 +679,7 @@ function Loaded({
       >
         <ListRow
           title={BUBBLE.copyText}
-          icon={Copy}
+          icon="duplicate"
           onPress={() => {
             const value = sheet?.kind === 'copy' ? sheet.message.text : '';
             setSheet(null);
@@ -690,7 +689,7 @@ function Loaded({
         {sheet?.kind === 'copy' && !sheet.message.mine && !cp.is_former_member ? (
           <ListRow
             title={MENU.reportMessage}
-            icon={Flag}
+            icon="report"
             onPress={() => {
               const m = sheet.message;
               setSheet(null);
@@ -717,7 +716,7 @@ function Loaded({
                 },
               ]
             : []),
-          { label: MENU.blockOrReport, icon: Flag, onPress: reportPerson },
+          { label: MENU.blockOrReport, icon: 'report', onPress: reportPerson },
         ]}
       />
       {safety.sheet}
@@ -859,7 +858,7 @@ function bannerFor(
           m.system_event?.type === 'professional_available',
       );
     if (lastAvailability?.system_event?.type === 'professional_unavailable') {
-      return <Banner tone="neutral" title={THREAD.profileHidden} icon={MessageCircle} />;
+      return <Banner tone="neutral" title={THREAD.profileHidden} icon="messages" />;
     }
   }
   return null;

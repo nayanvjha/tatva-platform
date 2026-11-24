@@ -21,7 +21,7 @@ import {
   type WorkspaceSettings,
   type WorkspaceVastu,
 } from '@tatva/contracts';
-import { ChevronDown, ChevronUp, Minus, Plus } from 'lucide-react';
+import { Icon } from '@tatva/icons/web';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { PreferencesSection, VastuSection } from './FineTuneMemory';
 import { RadioGroup, type Choice } from './RadioGroup';
@@ -387,9 +387,9 @@ export function SettingsPanel({
               {changed > 0 ? ` · ${t('ws.settings.changed', { n: changed })}` : ''}
             </span>
             {fineOpen ? (
-              <ChevronUp size={20} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
+              <Icon name="chevron-up" size={20} />
             ) : (
-              <ChevronDown size={20} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
+              <Icon name="chevron-down" size={20} />
             )}
           </button>
         </h3>
@@ -650,7 +650,7 @@ function ConceptsStepper({
         disabled={disabled || fixed || value <= 1}
         onClick={() => onChange(value - 1)}
       >
-        <Minus size={20} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
+        <Icon name="minus" size={20} />
       </button>
       <span aria-live="polite">{text}</span>
       <button
@@ -660,7 +660,7 @@ function ConceptsStepper({
         disabled={disabled || fixed || value >= cap}
         onClick={() => onChange(value + 1)}
       >
-        <Plus size={20} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
+        <Icon name="add" size={20} />
       </button>
     </div>
   );

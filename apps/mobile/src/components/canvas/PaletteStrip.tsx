@@ -1,4 +1,3 @@
-import { Info } from 'lucide-react-native';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { color, radius, size, space } from '@/theme';
 import { IconButton } from '../IconButton';
@@ -54,7 +53,7 @@ export function PaletteStrip({
         </Text>
         {onInfo ? (
           <IconButton
-            icon={Info}
+            icon="status-info"
             label={COPY['B02.palette.info']}
             onPress={onInfo}
             iconSize={size.iconMd}

@@ -1,6 +1,6 @@
 'use client';
 
-import { ShieldCheck } from 'lucide-react';
+import { Icon } from '@tatva/icons/web';
 import { useState } from 'react';
 import { longDate, timeOfDay } from '@/lib/admin-list';
 import { Button, ButtonLink } from '../ui/Button';
@@ -178,7 +178,7 @@ export function DecidedBar({
     <section className={styles.bar} aria-label="Decision">
       <span className={styles.barStatus} role="status">
         <span className={styles.inline}>
-          <ShieldCheck size={20} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
+          <Icon name="verified" size={20} />
           {line}
         </span>
       </span>

@@ -1,4 +1,4 @@
-import { ChevronDown, MapPin } from 'lucide-react-native';
+import { Icon } from '@tatva/icons/native';
 import { Pressable, StyleSheet } from 'react-native';
 import { color, radius, size, space } from '@/theme';
 import { Text } from '../Text';
@@ -28,16 +28,11 @@ export function AreaPill({
       onPress={onPress}
       style={({ pressed }) => [styles.pill, pressed && styles.pressed, disabled && styles.off]}
     >
-      <MapPin size={size.iconSm} strokeWidth={size.iconStroke} absoluteStrokeWidth color={tint} />
+      <Icon name="location" size={size.iconSm} color={tint} />
       <Text variant="label" numberOfLines={1} style={[styles.text, { color: tint }]}>
         {label}
       </Text>
-      <ChevronDown
-        size={size.iconSm}
-        strokeWidth={size.iconStroke}
-        absoluteStrokeWidth
-        color={tint}
-      />
+      <Icon name="chevron-down" size={size.iconSm} color={tint} />
     </Pressable>
   );
 }

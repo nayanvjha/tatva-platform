@@ -1,5 +1,5 @@
 import type { DocumentCardPayload } from '@tatva/contracts';
-import { FileText, List, MessageSquareText } from 'lucide-react-native';
+import { Icon, type IconName } from '@tatva/icons/native';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { AITag } from '@/components/ai/AITag';
@@ -11,7 +11,11 @@ import { color, radius, size, space } from '@/theme';
 import { DOC_CARD } from './copy';
 import { DocumentView } from './DocumentView';
 
-const ICON = { client_brief: FileText, quotation: List, client_update: MessageSquareText };
+const ICON: Record<DocumentCardPayload['tool'], IconName> = {
+  client_brief: 'document',
+  quotation: 'view-list',
+  client_update: 'comment',
+};
 
 /**
  * The `document` card in M-02 (TB-11, 67.4, D-TB-104): a snapshot frozen at send. The quotation card is
@@ -42,7 +46,7 @@ export function DocumentMessageCard({
       </View>
     );
   }
-  const Icon = ICON[doc.tool];
+  const glyph = ICON[doc.tool];
   const business = doc.business_name ?? doc.author_name;
   const heading = doc.tool === 'quotation' ? DOC_CARD.quotationTitle(business) : doc.title;
   const caption =
@@ -70,7 +74,7 @@ export function DocumentMessageCard({
         style={({ pressed }) => [styles.card, mine && styles.mine, pressed && styles.pressed]}
       >
         <View style={styles.head}>
-          <Icon size={size.iconMd} color={color.textPrimary} />
+          <Icon name={glyph} size={size.iconMd} color={color.textPrimary} />
           <Text variant="label" style={styles.flex}>
             {heading}
           </Text>

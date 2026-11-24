@@ -1,4 +1,4 @@
-import { ChevronLeft, CircleAlert, Info, Lock, Plus, WifiOff } from 'lucide-react-native';
+import { Icon } from '@tatva/icons/native';
 import { useState, type ReactNode } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { color, radius, size, space } from '@/theme';
@@ -226,12 +226,7 @@ export function SaveSheet({
           accessibilityLabel={spoken}
         >
           {failed ? (
-            <CircleAlert
-              size={size.iconSm}
-              strokeWidth={size.iconStroke}
-              absoluteStrokeWidth
-              color={color.dangerText}
-            />
+            <Icon name="status-attention" size={size.iconSm} color={color.dangerText} />
           ) : null}
           <Text variant="label" tone={failed ? 'danger' : 'primary'} style={styles.flex}>
             {lead ? <Text variant="body">{`${lead} `}</Text> : null}
@@ -305,12 +300,7 @@ export function SaveSheet({
         />
         {sameName && trimmed && !nameError ? (
           <View style={styles.helper} testID="save-sheet-duplicate">
-            <Info
-              size={size.iconSm}
-              strokeWidth={size.iconStroke}
-              absoluteStrokeWidth
-              color={color.textTertiary}
-            />
+            <Icon name="status-info" size={size.iconSm} color={color.textTertiary} />
             <Text variant="caption" tone="tertiary" style={styles.flex}>
               {fmt.duplicateName(trimmed)}
             </Text>
@@ -326,12 +316,7 @@ export function SaveSheet({
         optional
       />
       <View style={styles.privacy}>
-        <Lock
-          size={size.iconSm}
-          strokeWidth={size.iconStroke}
-          absoluteStrokeWidth
-          color={color.textTertiary}
-        />
+        <Icon name="locked" size={size.iconSm} color={color.textTertiary} />
         <Text variant="caption" tone="tertiary">
           {COPY['C04.onlyYou']}
         </Text>
@@ -357,7 +342,7 @@ export function SaveSheet({
 
   const banners = (
     <>
-      {offline ? <Banner tone="neutral" icon={WifiOff} title={COPY['C04.offline.banner']} /> : null}
+      {offline ? <Banner tone="neutral" icon="offline" title={COPY['C04.offline.banner']} /> : null}
       {boardLimitReached !== undefined ? (
         <Banner
           tone="warning"
@@ -424,7 +409,7 @@ export function SaveSheet({
       <>
         <View style={styles.allHead}>
           <IconButton
-            icon={ChevronLeft}
+            icon="back"
             label={COPY['C04.backToSuggestions']}
             onPress={() => setView('list')}
           />
@@ -473,7 +458,7 @@ export function SaveSheet({
                 {COPY['C04.suggested']}
               </Text>
               <IconButton
-                icon={Info}
+                icon="status-info"
                 label={COPY['C04.suggestionInfo']}
                 iconSize={size.iconSm}
                 selected={ruleOpen}
@@ -505,12 +490,7 @@ export function SaveSheet({
               style={[styles.createRow, createOff && styles.off]}
             >
               <View style={styles.plus}>
-                <Plus
-                  size={size.iconMd}
-                  strokeWidth={size.iconStroke}
-                  absoluteStrokeWidth
-                  color={color.textPrimary}
-                />
+                <Icon name="add" size={size.iconMd} color={color.textPrimary} />
               </View>
               <Text variant="label">{COPY['C04.newBoard']}</Text>
             </Pressable>

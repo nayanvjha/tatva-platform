@@ -8,7 +8,6 @@
  * the member has agreed (TB2.4 rule).
  */
 
-import { Camera, Images } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { PHOTO, type PhotoResult } from '@/components/ai/room-copy';
@@ -241,14 +240,14 @@ export function PhotoIntake({
       <View style={s.buttons}>
         <WsButton
           label={t('ws.photo.camera')}
-          icon={Camera}
+          icon="camera"
           small
           disabled={disabled}
           onPress={() => withConsent(() => void intake.pick('camera'))}
         />
         <WsButton
           label={t('ws.photo.library')}
-          icon={Images}
+          icon="gallery"
           variant="secondary"
           small
           disabled={disabled}

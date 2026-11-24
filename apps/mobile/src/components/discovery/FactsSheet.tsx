@@ -1,5 +1,5 @@
 import { checkRows, type PublicCheck } from '@tatva/core';
-import { CheckCircle2 } from 'lucide-react-native';
+import { Icon } from '@tatva/icons/native';
 import { StyleSheet, View } from 'react-native';
 import { color, radius, size, space } from '@/theme';
 import { Button } from '../Button';
@@ -82,12 +82,7 @@ export function FactsSheet({
                   accessible
                   accessibilityLabel={`${r.title}. ${r.meaning} ${r.checked}`}
                 >
-                  <CheckCircle2
-                    size={size.iconMd}
-                    strokeWidth={size.iconStroke}
-                    absoluteStrokeWidth
-                    color={color.verifiedIcon}
-                  />
+                  <Icon name="status-success" size={size.iconMd} color={color.verifiedIcon} />
                   <View style={styles.texts}>
                     <Text variant="body" style={styles.title}>
                       {r.title}

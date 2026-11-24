@@ -1,5 +1,5 @@
 import * as Clipboard from 'expo-clipboard';
-import { AlertCircle, Check, Clock } from 'lucide-react-native';
+import { Icon } from '@tatva/icons/native';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { color, radius, size, space } from '@/theme';
@@ -95,19 +95,19 @@ export function DeliveryLine({
         hitSlop={space[12]}
         style={styles.delivery}
       >
-        <AlertCircle size={size.iconSm} color={color.dangerText} />
+        <Icon name="status-attention" size={size.iconSm} color={color.dangerText} />
         <Text variant="caption" tone="danger">
           {failedLabel}
         </Text>
       </Pressable>
     );
   }
-  const Icon = state === 'sending' ? Clock : state === 'sent' ? Check : null;
+  const icon = state === 'sending' ? 'status-pending' : state === 'sent' ? 'check' : null;
   const label =
     state === 'sending' ? DELIVERY.sending : state === 'sent' ? DELIVERY.sent(time) : time;
   return (
     <View style={styles.delivery} accessibilityLiveRegion={state === 'sending' ? 'polite' : 'none'}>
-      {Icon ? <Icon size={size.iconSm} color={color.textSecondary} /> : null}
+      {icon ? <Icon name={icon} size={size.iconSm} color={color.textSecondary} /> : null}
       <Text variant="caption" tone="secondary">
         {label}
       </Text>

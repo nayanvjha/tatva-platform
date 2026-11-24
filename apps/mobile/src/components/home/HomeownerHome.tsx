@@ -5,7 +5,6 @@ import {
   type ProfessionalCard as Card,
 } from '@tatva/contracts';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { LayoutDashboard, UsersRound, Wand } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Linking, ScrollView, StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
@@ -466,7 +465,7 @@ function HomeTiles({
         small={small}
         title={HOME.tiles.professionals.title}
         description={HOME.tiles.professionals.body}
-        icon={UsersRound}
+        icon="people"
         image={professionalsPhoto}
         onPress={onProfessionals}
       />
@@ -476,7 +475,7 @@ function HomeTiles({
           small={small}
           title={HOME.tiles.canvas.title}
           description={HOME.tiles.canvas.body}
-          icon={LayoutDashboard}
+          icon="dashboard"
           image={canvasPhoto}
           onPress={onCanvas}
         />
@@ -488,7 +487,7 @@ function HomeTiles({
           small={small}
           title={HOME.tiles.ai.title}
           description={ai}
-          icon={Wand}
+          icon="ai"
           image={aiBeforePhoto}
           after={aiAfterPhoto}
           onPress={onAi}

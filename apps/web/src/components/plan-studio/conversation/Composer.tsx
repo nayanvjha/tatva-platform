@@ -1,7 +1,7 @@
 'use client';
 
 import { PLAN_CONVERSATION_TEXT_MAX } from '@tatva/contracts';
-import { ArrowUp } from 'lucide-react';
+import { Icon } from '@tatva/icons/web';
 import { type Ref, useId } from 'react';
 import { CONV_COPY as C } from './copy';
 import styles from './conversation.module.css';
@@ -58,7 +58,7 @@ export function Composer({
           className={`${styles.btn} ${styles.btnPrimary}`}
           disabled={busy || !value.trim()}
         >
-          <ArrowUp size={16} aria-hidden="true" />
+          <Icon name="arrow-up" size={16} />
           {C['conv.send']}
         </button>
       </div>

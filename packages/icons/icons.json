@@ -1,0 +1,1668 @@
+{
+  "$comment": "Tatva icon registry (G-02). One entry per name. replacesLucide: Lucide glyphs this name replaces (each Lucide name is primary for exactly one Tatva name); alsoFromLucide: a split meaning that shares a Lucide glyph in phase 1. drawn is written by the build from svg/24.",
+  "icons": [
+    {
+      "name": "account",
+      "category": "navigation",
+      "sizes": [24],
+      "fillable": true,
+      "keywords": ["account", "round", "user"],
+      "replacesLucide": ["UserRound"],
+      "legacy": "UserRound"
+    },
+    {
+      "name": "account-removed",
+      "category": "status",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["account", "removed", "round", "user"],
+      "replacesLucide": ["UserRoundX", "UserX"],
+      "legacy": "UserX"
+    },
+    {
+      "name": "add",
+      "category": "actions",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["add", "circle", "plus"],
+      "replacesLucide": ["CirclePlus", "Plus"],
+      "legacy": "Plus"
+    },
+    {
+      "name": "add-to-list",
+      "category": "actions",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["add", "list", "plus", "to"],
+      "replacesLucide": ["ListPlus"],
+      "legacy": "ListPlus"
+    },
+    {
+      "name": "ai",
+      "category": "actions",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["ai", "sparkles", "wand"],
+      "replacesLucide": ["Sparkles", "Wand", "WandSparkles"],
+      "legacy": "Sparkles"
+    },
+    {
+      "name": "align-centre-horizontal",
+      "category": "canvas",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["align", "center", "centre", "horizontal"],
+      "replacesLucide": ["AlignCenterHorizontal"],
+      "legacy": "AlignCenterHorizontal"
+    },
+    {
+      "name": "align-centre-vertical",
+      "category": "canvas",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["align", "center", "centre", "vertical"],
+      "replacesLucide": ["AlignCenterVertical"],
+      "legacy": "AlignCenterVertical"
+    },
+    {
+      "name": "align-end-horizontal",
+      "category": "canvas",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["align", "end", "horizontal"],
+      "replacesLucide": ["AlignEndHorizontal"],
+      "legacy": "AlignEndHorizontal"
+    },
+    {
+      "name": "align-end-vertical",
+      "category": "canvas",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["align", "end", "vertical"],
+      "replacesLucide": ["AlignEndVertical"],
+      "legacy": "AlignEndVertical"
+    },
+    {
+      "name": "align-start-horizontal",
+      "category": "canvas",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["align", "horizontal", "start"],
+      "replacesLucide": ["AlignStartHorizontal"],
+      "legacy": "AlignStartHorizontal"
+    },
+    {
+      "name": "align-start-vertical",
+      "category": "canvas",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["align", "start", "vertical"],
+      "replacesLucide": ["AlignStartVertical"],
+      "legacy": "AlignStartVertical"
+    },
+    {
+      "name": "archive",
+      "category": "actions",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["archive"],
+      "replacesLucide": ["Archive"],
+      "legacy": "Archive"
+    },
+    {
+      "name": "arrow-down",
+      "category": "navigation",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["arrow", "down"],
+      "replacesLucide": ["ArrowDown"],
+      "legacy": "ArrowDown"
+    },
+    {
+      "name": "arrow-left",
+      "category": "navigation",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["arrow", "left"],
+      "replacesLucide": ["ArrowLeft"],
+      "legacy": "ArrowLeft"
+    },
+    {
+      "name": "arrow-right",
+      "category": "navigation",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["arrow", "move", "right"],
+      "replacesLucide": ["ArrowRight", "MoveRight"],
+      "legacy": "ArrowRight"
+    },
+    {
+      "name": "arrow-up",
+      "category": "navigation",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["arrow", "up"],
+      "replacesLucide": ["ArrowUp"],
+      "legacy": "ArrowUp"
+    },
+    {
+      "name": "back",
+      "category": "navigation",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["arrow", "back", "chevron", "left"],
+      "replacesLucide": ["ChevronLeft"],
+      "alsoFromLucide": ["ArrowLeft"],
+      "legacy": "ChevronLeft"
+    },
+    {
+      "name": "bring-to-front",
+      "category": "canvas",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["bring", "front", "to"],
+      "replacesLucide": ["BringToFront"],
+      "legacy": "BringToFront"
+    },
+    {
+      "name": "camera",
+      "category": "media",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["camera"],
+      "replacesLucide": ["Camera"],
+      "legacy": "Camera"
+    },
+    {
+      "name": "camera-off",
+      "category": "media",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["camera", "off"],
+      "replacesLucide": ["CameraOff"],
+      "legacy": "CameraOff"
+    },
+    {
+      "name": "captions",
+      "category": "media",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["captions"],
+      "replacesLucide": ["Captions"],
+      "legacy": "Captions"
+    },
+    {
+      "name": "cat-lighting",
+      "category": "tiles",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["cat", "ceiling", "lamp", "lighting"],
+      "replacesLucide": ["LampCeiling"],
+      "legacy": "LampCeiling"
+    },
+    {
+      "name": "cat-smart-home",
+      "category": "tiles",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["cat", "home", "house", "smart", "wifi"],
+      "replacesLucide": ["HouseWifi"],
+      "legacy": "HouseWifi"
+    },
+    {
+      "name": "check",
+      "category": "actions",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["check"],
+      "replacesLucide": ["Check"],
+      "legacy": "Check"
+    },
+    {
+      "name": "checklist",
+      "category": "actions",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["checklist", "clipboard", "list"],
+      "replacesLucide": ["ClipboardList"],
+      "legacy": "ClipboardList"
+    },
+    {
+      "name": "chevron-down",
+      "category": "navigation",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["chevron", "down"],
+      "replacesLucide": ["ChevronDown"],
+      "legacy": "ChevronDown"
+    },
+    {
+      "name": "chevron-left",
+      "category": "navigation",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["chevron", "left"],
+      "replacesLucide": [],
+      "alsoFromLucide": ["ChevronLeft"],
+      "legacy": "ChevronLeft"
+    },
+    {
+      "name": "chevron-right",
+      "category": "navigation",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["chevron", "right"],
+      "replacesLucide": ["ChevronRight"],
+      "legacy": "ChevronRight"
+    },
+    {
+      "name": "chevron-up",
+      "category": "navigation",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["chevron", "up"],
+      "replacesLucide": ["ChevronUp"],
+      "legacy": "ChevronUp"
+    },
+    {
+      "name": "close",
+      "category": "actions",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["close"],
+      "replacesLucide": ["X"],
+      "legacy": "X"
+    },
+    {
+      "name": "column",
+      "category": "plan",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["column", "dot", "square"],
+      "replacesLucide": ["SquareDot"],
+      "legacy": "SquareDot"
+    },
+    {
+      "name": "comment",
+      "category": "actions",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["comment", "message", "square", "text"],
+      "replacesLucide": ["MessageSquareText"],
+      "legacy": "MessageSquareText"
+    },
+    {
+      "name": "compass",
+      "category": "vastu",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["compass"],
+      "replacesLucide": [],
+      "alsoFromLucide": ["Compass"],
+      "legacy": "Compass"
+    },
+    {
+      "name": "connector",
+      "category": "canvas",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["connector"],
+      "replacesLucide": [],
+      "legacy": null
+    },
+    {
+      "name": "conversation-closed",
+      "category": "status",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["circle", "closed", "conversation", "message"],
+      "replacesLucide": ["MessageCircleX"],
+      "legacy": "MessageCircleX"
+    },
+    {
+      "name": "conversations",
+      "category": "navigation",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["conversations", "messages", "square"],
+      "replacesLucide": ["MessagesSquare"],
+      "legacy": "MessagesSquare"
+    },
+    {
+      "name": "crop",
+      "category": "editing",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["crop"],
+      "replacesLucide": ["Crop"],
+      "legacy": "Crop"
+    },
+    {
+      "name": "dashboard",
+      "category": "navigation",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["dashboard", "layout"],
+      "replacesLucide": ["LayoutDashboard"],
+      "legacy": "LayoutDashboard"
+    },
+    {
+      "name": "delete",
+      "category": "actions",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["delete", "trash"],
+      "replacesLucide": ["Trash2"],
+      "legacy": "Trash2"
+    },
+    {
+      "name": "device",
+      "category": "navigation",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["device", "smartphone"],
+      "replacesLucide": ["Smartphone"],
+      "legacy": "Smartphone"
+    },
+    {
+      "name": "dimension",
+      "category": "plan",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["dimension", "horizontal", "move"],
+      "replacesLucide": ["MoveHorizontal"],
+      "legacy": "MoveHorizontal"
+    },
+    {
+      "name": "discover",
+      "category": "navigation",
+      "sizes": [24],
+      "fillable": true,
+      "keywords": ["compass", "discover"],
+      "replacesLucide": ["Compass"],
+      "legacy": "Compass"
+    },
+    {
+      "name": "document",
+      "category": "media",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["document", "file", "text"],
+      "replacesLucide": ["FileText"],
+      "legacy": "FileText"
+    },
+    {
+      "name": "door",
+      "category": "plan",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["door", "open"],
+      "replacesLucide": ["DoorOpen"],
+      "legacy": "DoorOpen"
+    },
+    {
+      "name": "download",
+      "category": "actions",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["download"],
+      "replacesLucide": ["Download"],
+      "legacy": "Download"
+    },
+    {
+      "name": "drafting",
+      "category": "plan",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["compass", "drafting"],
+      "replacesLucide": ["DraftingCompass"],
+      "legacy": "DraftingCompass"
+    },
+    {
+      "name": "drawing-set",
+      "category": "plan",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["drawing", "file", "set", "stack"],
+      "replacesLucide": ["FileStack"],
+      "legacy": "FileStack"
+    },
+    {
+      "name": "duplicate",
+      "category": "actions",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["copy", "duplicate"],
+      "replacesLucide": ["Copy"],
+      "legacy": "Copy"
+    },
+    {
+      "name": "edit",
+      "category": "editing",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["edit", "line", "pen", "pencil"],
+      "replacesLucide": ["PenLine", "Pencil", "PencilLine"],
+      "legacy": "Pencil"
+    },
+    {
+      "name": "eraser",
+      "category": "editing",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["eraser"],
+      "replacesLucide": ["Eraser"],
+      "legacy": "Eraser"
+    },
+    {
+      "name": "estimate",
+      "category": "commerce",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["estimate", "receipt"],
+      "replacesLucide": ["Receipt"],
+      "legacy": "Receipt"
+    },
+    {
+      "name": "external-link",
+      "category": "navigation",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["external", "link"],
+      "replacesLucide": ["ExternalLink"],
+      "legacy": "ExternalLink"
+    },
+    {
+      "name": "field",
+      "category": "actions",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["cursor", "field", "input", "text"],
+      "replacesLucide": ["TextCursorInput"],
+      "legacy": "TextCursorInput"
+    },
+    {
+      "name": "file-archive",
+      "category": "media",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["archive", "file"],
+      "replacesLucide": ["FileArchive"],
+      "legacy": "FileArchive"
+    },
+    {
+      "name": "file-edit",
+      "category": "media",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["edit", "file", "pen"],
+      "replacesLucide": ["FilePen"],
+      "legacy": "FilePen"
+    },
+    {
+      "name": "file-missing",
+      "category": "media",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["file", "missing"],
+      "replacesLucide": ["FileX"],
+      "legacy": "FileX"
+    },
+    {
+      "name": "file-upload",
+      "category": "media",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["file", "up", "upload"],
+      "replacesLucide": ["FileUp"],
+      "legacy": "FileUp"
+    },
+    {
+      "name": "filters",
+      "category": "actions",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["filters", "horizontal", "sliders"],
+      "replacesLucide": ["SlidersHorizontal"],
+      "legacy": "SlidersHorizontal"
+    },
+    {
+      "name": "frame",
+      "category": "canvas",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["frame"],
+      "replacesLucide": [],
+      "legacy": null
+    },
+    {
+      "name": "fullscreen",
+      "category": "navigation",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["expand", "fullscreen", "maximize"],
+      "replacesLucide": ["Expand", "Maximize", "Maximize2"],
+      "legacy": "Maximize"
+    },
+    {
+      "name": "furniture-seating",
+      "category": "tiles",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["armchair", "furniture", "seating"],
+      "replacesLucide": ["Armchair"],
+      "legacy": "Armchair"
+    },
+    {
+      "name": "gallery",
+      "category": "media",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["gallery", "images"],
+      "replacesLucide": ["Images"],
+      "legacy": "Images"
+    },
+    {
+      "name": "group",
+      "category": "canvas",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["group"],
+      "replacesLucide": [],
+      "legacy": null
+    },
+    {
+      "name": "hand",
+      "category": "canvas",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["hand"],
+      "replacesLucide": ["Hand"],
+      "legacy": "Hand"
+    },
+    {
+      "name": "help",
+      "category": "navigation",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["circle", "help", "mark", "question"],
+      "replacesLucide": ["CircleHelp", "CircleQuestionMark"],
+      "legacy": "CircleQuestionMark"
+    },
+    {
+      "name": "hide",
+      "category": "actions",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["eye", "hide", "off"],
+      "replacesLucide": ["EyeOff"],
+      "legacy": "EyeOff"
+    },
+    {
+      "name": "history",
+      "category": "actions",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["history"],
+      "replacesLucide": ["History"],
+      "legacy": "History"
+    },
+    {
+      "name": "home",
+      "category": "navigation",
+      "sizes": [24],
+      "fillable": true,
+      "keywords": ["home", "house"],
+      "replacesLucide": ["House"],
+      "legacy": "House"
+    },
+    {
+      "name": "id-document",
+      "category": "status",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["card", "document", "id"],
+      "replacesLucide": ["IdCard"],
+      "legacy": "IdCard"
+    },
+    {
+      "name": "image",
+      "category": "media",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["icon", "image"],
+      "replacesLucide": ["Image", "ImageIcon"],
+      "legacy": "Image"
+    },
+    {
+      "name": "image-add",
+      "category": "media",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["add", "image", "plus"],
+      "replacesLucide": ["ImagePlus"],
+      "legacy": "ImagePlus"
+    },
+    {
+      "name": "image-download",
+      "category": "media",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["down", "download", "image"],
+      "replacesLucide": ["ImageDown"],
+      "legacy": "ImageDown"
+    },
+    {
+      "name": "image-missing",
+      "category": "media",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["image", "missing", "off"],
+      "replacesLucide": ["ImageOff"],
+      "legacy": "ImageOff"
+    },
+    {
+      "name": "image-upload",
+      "category": "media",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["image", "up", "upload"],
+      "replacesLucide": ["ImageUp"],
+      "legacy": "ImageUp"
+    },
+    {
+      "name": "inbox",
+      "category": "navigation",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["inbox"],
+      "replacesLucide": ["Inbox"],
+      "legacy": "Inbox"
+    },
+    {
+      "name": "layers",
+      "category": "canvas",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["layers"],
+      "replacesLucide": ["Layers"],
+      "legacy": "Layers"
+    },
+    {
+      "name": "layout-sidebar",
+      "category": "navigation",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["layout", "left", "panel", "sidebar"],
+      "replacesLucide": ["LayoutPanelLeft"],
+      "legacy": "LayoutPanelLeft"
+    },
+    {
+      "name": "library",
+      "category": "navigation",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["library"],
+      "replacesLucide": ["Library"],
+      "legacy": "Library"
+    },
+    {
+      "name": "link",
+      "category": "actions",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["link"],
+      "replacesLucide": ["Link", "Link2"],
+      "legacy": "Link"
+    },
+    {
+      "name": "loading",
+      "category": "status",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["circle", "loader", "loading"],
+      "replacesLucide": ["Loader", "LoaderCircle"],
+      "legacy": "LoaderCircle"
+    },
+    {
+      "name": "location",
+      "category": "navigation",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["location", "map", "pin"],
+      "replacesLucide": ["MapPin"],
+      "legacy": "MapPin"
+    },
+    {
+      "name": "locked",
+      "category": "status",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["lock", "locked"],
+      "replacesLucide": ["Lock"],
+      "legacy": "Lock"
+    },
+    {
+      "name": "material-masonry",
+      "category": "materials",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["brick", "masonry", "material", "wall"],
+      "replacesLucide": ["BrickWall"],
+      "legacy": "BrickWall"
+    },
+    {
+      "name": "measure",
+      "category": "plan",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["measure", "ruler"],
+      "replacesLucide": ["Ruler"],
+      "legacy": "Ruler"
+    },
+    {
+      "name": "menu",
+      "category": "navigation",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["menu"],
+      "replacesLucide": ["Menu"],
+      "legacy": "Menu"
+    },
+    {
+      "name": "messages",
+      "category": "navigation",
+      "sizes": [24],
+      "fillable": true,
+      "keywords": ["circle", "message", "messages"],
+      "replacesLucide": ["MessageCircle"],
+      "legacy": "MessageCircle"
+    },
+    {
+      "name": "minus",
+      "category": "actions",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["minus"],
+      "replacesLucide": ["Minus"],
+      "legacy": "Minus"
+    },
+    {
+      "name": "more",
+      "category": "actions",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["ellipsis", "horizontal", "more"],
+      "replacesLucide": ["Ellipsis", "MoreHorizontal"],
+      "legacy": "Ellipsis"
+    },
+    {
+      "name": "more-vertical",
+      "category": "actions",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["ellipsis", "more", "vertical"],
+      "replacesLucide": ["EllipsisVertical"],
+      "legacy": "EllipsisVertical"
+    },
+    {
+      "name": "north-arrow",
+      "category": "vastu",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["arrow", "north"],
+      "replacesLucide": [],
+      "legacy": null
+    },
+    {
+      "name": "notifications",
+      "category": "navigation",
+      "sizes": [24],
+      "fillable": true,
+      "keywords": ["bell", "notifications"],
+      "replacesLucide": ["Bell"],
+      "legacy": "Bell"
+    },
+    {
+      "name": "notifications-off",
+      "category": "navigation",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["bell", "notifications", "off"],
+      "replacesLucide": ["BellOff"],
+      "legacy": "BellOff"
+    },
+    {
+      "name": "offline",
+      "category": "status",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["off", "offline", "wifi"],
+      "replacesLucide": ["WifiOff"],
+      "legacy": "WifiOff"
+    },
+    {
+      "name": "online",
+      "category": "status",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["online", "wifi"],
+      "replacesLucide": ["Wifi"],
+      "legacy": "Wifi"
+    },
+    {
+      "name": "palette",
+      "category": "materials",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["palette"],
+      "replacesLucide": ["Palette"],
+      "legacy": "Palette"
+    },
+    {
+      "name": "panel-left",
+      "category": "navigation",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["left", "panel"],
+      "replacesLucide": ["PanelLeft"],
+      "legacy": "PanelLeft"
+    },
+    {
+      "name": "panel-right",
+      "category": "navigation",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["panel", "right"],
+      "replacesLucide": ["PanelRight"],
+      "legacy": "PanelRight"
+    },
+    {
+      "name": "panel-right-close",
+      "category": "navigation",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["close", "panel", "right"],
+      "replacesLucide": ["PanelRightClose"],
+      "legacy": "PanelRightClose"
+    },
+    {
+      "name": "panel-right-open",
+      "category": "navigation",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["open", "panel", "right"],
+      "replacesLucide": ["PanelRightOpen"],
+      "legacy": "PanelRightOpen"
+    },
+    {
+      "name": "panel-top",
+      "category": "navigation",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["panel", "top"],
+      "replacesLucide": ["PanelTop"],
+      "legacy": "PanelTop"
+    },
+    {
+      "name": "pause",
+      "category": "media",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["pause"],
+      "replacesLucide": ["Pause"],
+      "legacy": "Pause"
+    },
+    {
+      "name": "people",
+      "category": "navigation",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["people", "round", "users"],
+      "replacesLucide": ["Users", "UsersRound"],
+      "legacy": "Users"
+    },
+    {
+      "name": "phone",
+      "category": "actions",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["phone"],
+      "replacesLucide": ["Phone"],
+      "legacy": "Phone"
+    },
+    {
+      "name": "plan-view",
+      "category": "plan",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["plan", "view"],
+      "replacesLucide": [],
+      "legacy": null
+    },
+    {
+      "name": "present",
+      "category": "media",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["present", "presentation"],
+      "replacesLucide": ["Presentation"],
+      "legacy": "Presentation"
+    },
+    {
+      "name": "print",
+      "category": "actions",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["print", "printer"],
+      "replacesLucide": ["Printer"],
+      "legacy": "Printer"
+    },
+    {
+      "name": "product-search",
+      "category": "commerce",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["package", "product", "search"],
+      "replacesLucide": ["PackageSearch"],
+      "legacy": "PackageSearch"
+    },
+    {
+      "name": "project",
+      "category": "navigation",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["folder", "open", "project"],
+      "replacesLucide": ["FolderOpen"],
+      "legacy": "FolderOpen"
+    },
+    {
+      "name": "protected",
+      "category": "status",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["check", "protected", "shield"],
+      "replacesLucide": [],
+      "alsoFromLucide": ["ShieldCheck"],
+      "legacy": "ShieldCheck"
+    },
+    {
+      "name": "redo",
+      "category": "actions",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["redo"],
+      "replacesLucide": ["Redo2"],
+      "legacy": "Redo2"
+    },
+    {
+      "name": "refresh",
+      "category": "actions",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["cw", "refresh"],
+      "replacesLucide": ["RefreshCw"],
+      "legacy": "RefreshCw"
+    },
+    {
+      "name": "repair",
+      "category": "actions",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["repair", "wrench"],
+      "replacesLucide": ["Wrench"],
+      "legacy": "Wrench"
+    },
+    {
+      "name": "report",
+      "category": "actions",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["flag", "report"],
+      "replacesLucide": ["Flag"],
+      "legacy": "Flag"
+    },
+    {
+      "name": "room-bedroom",
+      "category": "tiles",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["bed", "bedroom", "double", "room"],
+      "replacesLucide": ["BedDouble"],
+      "legacy": "BedDouble"
+    },
+    {
+      "name": "room-boundary",
+      "category": "plan",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["boundary", "room", "square"],
+      "replacesLucide": [],
+      "alsoFromLucide": ["Square"],
+      "legacy": "Square"
+    },
+    {
+      "name": "room-living",
+      "category": "tiles",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["living", "room", "sofa"],
+      "replacesLucide": ["Sofa"],
+      "legacy": "Sofa"
+    },
+    {
+      "name": "rotate-left",
+      "category": "editing",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["ccw", "left", "rotate"],
+      "replacesLucide": ["RotateCcw"],
+      "legacy": "RotateCcw"
+    },
+    {
+      "name": "rotate-right",
+      "category": "editing",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["cw", "right", "rotate"],
+      "replacesLucide": ["RotateCw"],
+      "legacy": "RotateCw"
+    },
+    {
+      "name": "safety",
+      "category": "status",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["safety", "shield"],
+      "replacesLucide": ["Shield"],
+      "legacy": "Shield"
+    },
+    {
+      "name": "save",
+      "category": "actions",
+      "sizes": [24],
+      "fillable": true,
+      "keywords": ["bookmark", "save"],
+      "replacesLucide": ["Bookmark"],
+      "legacy": "Bookmark"
+    },
+    {
+      "name": "saved",
+      "category": "actions",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["bookmark", "check", "saved"],
+      "replacesLucide": ["BookmarkCheck"],
+      "legacy": "BookmarkCheck"
+    },
+    {
+      "name": "scan",
+      "category": "media",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["line", "scan"],
+      "replacesLucide": ["Scan", "ScanLine"],
+      "legacy": "ScanLine"
+    },
+    {
+      "name": "schedule",
+      "category": "actions",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["calendar", "clock", "schedule"],
+      "replacesLucide": ["CalendarClock"],
+      "legacy": "CalendarClock"
+    },
+    {
+      "name": "score",
+      "category": "plan",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["gauge", "score"],
+      "replacesLucide": ["Gauge"],
+      "legacy": "Gauge"
+    },
+    {
+      "name": "search",
+      "category": "navigation",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["search"],
+      "replacesLucide": ["Search"],
+      "legacy": "Search"
+    },
+    {
+      "name": "search-empty",
+      "category": "status",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["empty", "search"],
+      "replacesLucide": ["SearchX"],
+      "legacy": "SearchX"
+    },
+    {
+      "name": "select",
+      "category": "canvas",
+      "sizes": [24],
+      "fillable": true,
+      "keywords": ["mouse", "pointer", "select"],
+      "replacesLucide": ["MousePointer2"],
+      "legacy": "MousePointer2"
+    },
+    {
+      "name": "send",
+      "category": "actions",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["horizontal", "send"],
+      "replacesLucide": ["Send", "SendHorizontal"],
+      "legacy": "SendHorizontal"
+    },
+    {
+      "name": "send-to-back",
+      "category": "canvas",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["back", "send", "to"],
+      "replacesLucide": ["SendToBack"],
+      "legacy": "SendToBack"
+    },
+    {
+      "name": "server",
+      "category": "navigation",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["server"],
+      "replacesLucide": ["Server"],
+      "legacy": "Server"
+    },
+    {
+      "name": "settings",
+      "category": "navigation",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["settings"],
+      "replacesLucide": ["Settings"],
+      "legacy": "Settings"
+    },
+    {
+      "name": "shape",
+      "category": "canvas",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["shape", "shapes"],
+      "replacesLucide": ["Shapes"],
+      "legacy": "Shapes"
+    },
+    {
+      "name": "shape-ellipse",
+      "category": "canvas",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["circle", "ellipse", "shape"],
+      "replacesLucide": ["Circle"],
+      "legacy": "Circle"
+    },
+    {
+      "name": "shape-rectangle",
+      "category": "canvas",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["horizontal", "rectangle", "shape"],
+      "replacesLucide": ["RectangleHorizontal"],
+      "legacy": "RectangleHorizontal"
+    },
+    {
+      "name": "shape-square",
+      "category": "canvas",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["shape", "square"],
+      "replacesLucide": ["Square"],
+      "legacy": "Square"
+    },
+    {
+      "name": "share",
+      "category": "actions",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["share"],
+      "replacesLucide": ["Share2"],
+      "legacy": "Share2"
+    },
+    {
+      "name": "shop",
+      "category": "commerce",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["bag", "shop", "shopping"],
+      "replacesLucide": ["ShoppingBag"],
+      "legacy": "ShoppingBag"
+    },
+    {
+      "name": "shortcuts",
+      "category": "actions",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["keyboard", "shortcuts"],
+      "replacesLucide": ["Keyboard"],
+      "legacy": "Keyboard"
+    },
+    {
+      "name": "show",
+      "category": "actions",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["eye", "show"],
+      "replacesLucide": ["Eye"],
+      "legacy": "Eye"
+    },
+    {
+      "name": "sign-in",
+      "category": "navigation",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["in", "log", "sign"],
+      "replacesLucide": ["LogIn"],
+      "legacy": "LogIn"
+    },
+    {
+      "name": "sign-out",
+      "category": "navigation",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["log", "out", "sign"],
+      "replacesLucide": ["LogOut"],
+      "legacy": "LogOut"
+    },
+    {
+      "name": "sort",
+      "category": "actions",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["arrow", "down", "sort", "up"],
+      "replacesLucide": ["ArrowUpDown"],
+      "legacy": "ArrowUpDown"
+    },
+    {
+      "name": "stair",
+      "category": "plan",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["footprints", "stair"],
+      "replacesLucide": ["Footprints"],
+      "legacy": "Footprints"
+    },
+    {
+      "name": "status-attention",
+      "category": "status",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["alert", "attention", "circle", "status"],
+      "replacesLucide": ["AlertCircle", "CircleAlert"],
+      "legacy": "CircleAlert"
+    },
+    {
+      "name": "status-blocked",
+      "category": "status",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["ban", "blocked", "status"],
+      "replacesLucide": ["Ban"],
+      "legacy": "Ban"
+    },
+    {
+      "name": "status-cancelled",
+      "category": "status",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["cancelled", "circle", "minus", "status"],
+      "replacesLucide": ["CircleMinus", "MinusCircle"],
+      "legacy": "CircleMinus"
+    },
+    {
+      "name": "status-critical",
+      "category": "status",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["alert", "critical", "octagon", "status"],
+      "replacesLucide": ["OctagonAlert"],
+      "legacy": "OctagonAlert"
+    },
+    {
+      "name": "status-danger",
+      "category": "status",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["circle", "danger", "status"],
+      "replacesLucide": ["CircleX"],
+      "legacy": "CircleX"
+    },
+    {
+      "name": "status-info",
+      "category": "status",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["info", "status"],
+      "replacesLucide": ["Info"],
+      "legacy": "Info"
+    },
+    {
+      "name": "status-not-started",
+      "category": "status",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["circle", "dashed", "not", "started", "status"],
+      "replacesLucide": ["CircleDashed"],
+      "legacy": "CircleDashed"
+    },
+    {
+      "name": "status-paused",
+      "category": "status",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["circle", "pause", "paused", "status"],
+      "replacesLucide": ["CirclePause"],
+      "legacy": "CirclePause"
+    },
+    {
+      "name": "status-pending",
+      "category": "status",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["clock", "pending", "status"],
+      "replacesLucide": ["Clock"],
+      "legacy": "Clock"
+    },
+    {
+      "name": "status-scan-blocked",
+      "category": "status",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["alert", "blocked", "scan", "shield", "status"],
+      "replacesLucide": ["ShieldAlert"],
+      "legacy": "ShieldAlert"
+    },
+    {
+      "name": "status-success",
+      "category": "status",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["check", "circle", "status", "success"],
+      "replacesLucide": ["CheckCircle2", "CircleCheck"],
+      "legacy": "CircleCheck"
+    },
+    {
+      "name": "status-unavailable",
+      "category": "status",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["circle", "slash", "status", "unavailable"],
+      "replacesLucide": ["CircleSlash"],
+      "legacy": "CircleSlash"
+    },
+    {
+      "name": "status-warning",
+      "category": "status",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["alert", "status", "triangle", "warning"],
+      "replacesLucide": ["AlertTriangle", "TriangleAlert"],
+      "legacy": "TriangleAlert"
+    },
+    {
+      "name": "sticky",
+      "category": "canvas",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["note", "sticky"],
+      "replacesLucide": ["StickyNote"],
+      "legacy": "StickyNote"
+    },
+    {
+      "name": "storage",
+      "category": "navigation",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["drive", "hard", "storage"],
+      "replacesLucide": ["HardDrive"],
+      "legacy": "HardDrive"
+    },
+    {
+      "name": "studio",
+      "category": "navigation",
+      "sizes": [24],
+      "fillable": true,
+      "keywords": ["pencil", "ruler", "studio"],
+      "replacesLucide": ["PencilRuler"],
+      "legacy": "PencilRuler"
+    },
+    {
+      "name": "suggestion",
+      "category": "actions",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["lightbulb", "suggestion"],
+      "replacesLucide": ["Lightbulb"],
+      "legacy": "Lightbulb"
+    },
+    {
+      "name": "sun",
+      "category": "vastu",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["sun"],
+      "replacesLucide": ["Sun"],
+      "legacy": "Sun"
+    },
+    {
+      "name": "supplier",
+      "category": "commerce",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["store", "supplier"],
+      "replacesLucide": ["Store"],
+      "legacy": "Store"
+    },
+    {
+      "name": "support",
+      "category": "navigation",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["buoy", "life", "support"],
+      "replacesLucide": ["LifeBuoy"],
+      "legacy": "LifeBuoy"
+    },
+    {
+      "name": "swap",
+      "category": "actions",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["arrow", "left", "right", "swap"],
+      "replacesLucide": ["ArrowLeftRight"],
+      "legacy": "ArrowLeftRight"
+    },
+    {
+      "name": "text",
+      "category": "canvas",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["text", "type"],
+      "replacesLucide": ["Type"],
+      "legacy": "Type"
+    },
+    {
+      "name": "toggle",
+      "category": "actions",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["left", "right", "toggle"],
+      "replacesLucide": ["ToggleLeft", "ToggleRight"],
+      "legacy": "ToggleRight"
+    },
+    {
+      "name": "trade-carpentry",
+      "category": "tiles",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["carpentry", "hammer", "trade"],
+      "replacesLucide": ["Hammer"],
+      "legacy": "Hammer"
+    },
+    {
+      "name": "trade-contractor",
+      "category": "tiles",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["contractor", "hard", "hat", "trade"],
+      "replacesLucide": ["HardHat"],
+      "legacy": "HardHat"
+    },
+    {
+      "name": "trade-electrical",
+      "category": "tiles",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["electrical", "trade", "zap"],
+      "replacesLucide": ["Zap"],
+      "legacy": "Zap"
+    },
+    {
+      "name": "trade-painting",
+      "category": "tiles",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["paint", "painting", "roller", "trade"],
+      "replacesLucide": ["PaintRoller"],
+      "legacy": "PaintRoller"
+    },
+    {
+      "name": "trade-plumbing",
+      "category": "tiles",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["plumbing", "trade", "wrench"],
+      "replacesLucide": [],
+      "alsoFromLucide": ["Wrench"],
+      "legacy": "Wrench"
+    },
+    {
+      "name": "undo",
+      "category": "actions",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["undo"],
+      "replacesLucide": ["Undo2"],
+      "legacy": "Undo2"
+    },
+    {
+      "name": "unlink",
+      "category": "actions",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["2off", "link", "unlink"],
+      "replacesLucide": ["Link2Off"],
+      "legacy": "Link2Off"
+    },
+    {
+      "name": "unlocked",
+      "category": "status",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["lock", "open", "unlocked"],
+      "replacesLucide": ["LockOpen"],
+      "legacy": "LockOpen"
+    },
+    {
+      "name": "upload",
+      "category": "actions",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["cloud", "upload"],
+      "replacesLucide": ["CloudUpload", "Upload"],
+      "legacy": "Upload"
+    },
+    {
+      "name": "verified",
+      "category": "status",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["badge", "check", "shield", "verified"],
+      "replacesLucide": ["BadgeCheck", "ShieldCheck"],
+      "legacy": "ShieldCheck"
+    },
+    {
+      "name": "view-3d",
+      "category": "plan",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["3d", "box", "view"],
+      "replacesLucide": ["Box"],
+      "legacy": "Box"
+    },
+    {
+      "name": "view-columns",
+      "category": "navigation",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["columns", "view"],
+      "replacesLucide": ["Columns3"],
+      "legacy": "Columns3"
+    },
+    {
+      "name": "view-grid",
+      "category": "navigation",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["2x", "3x", "grid", "layout", "view"],
+      "replacesLucide": ["Grid2x2", "Grid3x3", "LayoutGrid"],
+      "legacy": "LayoutGrid"
+    },
+    {
+      "name": "view-list",
+      "category": "navigation",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["list", "view"],
+      "replacesLucide": ["List"],
+      "legacy": "List"
+    },
+    {
+      "name": "wall",
+      "category": "plan",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["line", "pen", "wall"],
+      "replacesLucide": [],
+      "alsoFromLucide": ["PenLine"],
+      "legacy": "PenLine"
+    },
+    {
+      "name": "window",
+      "category": "plan",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["app", "window"],
+      "replacesLucide": ["AppWindow"],
+      "legacy": "AppWindow"
+    },
+    {
+      "name": "zoom-in",
+      "category": "canvas",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["in", "zoom"],
+      "replacesLucide": ["ZoomIn"],
+      "legacy": "ZoomIn"
+    },
+    {
+      "name": "zoom-out",
+      "category": "canvas",
+      "sizes": [24],
+      "fillable": false,
+      "keywords": ["out", "zoom"],
+      "replacesLucide": ["ZoomOut"],
+      "legacy": "ZoomOut"
+    }
+  ]
+}

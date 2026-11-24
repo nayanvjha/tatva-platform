@@ -51,6 +51,7 @@ export interface MenuItemProps {
   onSelect: () => void;
   /** The shortcut, shown at the end of the row in text.tertiary. */
   hint?: string;
+  /** A registry icon name (G-02 `IconName`, drawn at 16) or a node. */
   icon?: ReactNode;
   disabled?: boolean;
   /** Destructive items go last and use the danger text colour. */

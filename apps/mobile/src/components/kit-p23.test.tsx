@@ -1,5 +1,4 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { Bell, Link, ShoppingBag } from 'lucide-react-native';
 import { StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { color, FONT, size, TAB_LABEL_MAX_SCALE } from '@/theme';
@@ -41,9 +40,9 @@ describe('AppBar', () => {
       <AppBar
         variant="root"
         actions={[
-          { icon: ShoppingBag, label: 'Cart, 2 items', badge: 2, onPress: jest.fn() },
-          { icon: Bell, label: 'Notifications, 3 unread', badge: 3, onPress: jest.fn() },
-          { icon: Bell, label: 'A third icon', onPress: jest.fn() },
+          { icon: 'shop', label: 'Cart, 2 items', badge: 2, onPress: jest.fn() },
+          { icon: 'notifications', label: 'Notifications, 3 unread', badge: 3, onPress: jest.fn() },
+          { icon: 'notifications', label: 'A third icon', onPress: jest.fn() },
         ]}
       />,
     );
@@ -412,7 +411,7 @@ describe('TextField states', () => {
         label="Call link"
         value=""
         onChangeText={jest.fn()}
-        action={{ label: 'Clear link', icon: Link, onPress }}
+        action={{ label: 'Clear link', icon: 'link', onPress }}
       />,
     );
     const action = screen.getByRole('button', { name: 'Clear link' });
@@ -600,12 +599,16 @@ describe('SearchField', () => {
 
 describe('IconButton', () => {
   it.each(['filled', 'outline', 'plain', 'on-image'] as const)('%s variant has a name', (v) => {
-    render(<IconButton icon={Bell} label="Notifications" variant={v} onPress={jest.fn()} />);
+    render(
+      <IconButton icon="notifications" label="Notifications" variant={v} onPress={jest.fn()} />,
+    );
     expect(screen.getByRole('button', { name: 'Notifications' })).toBeTruthy();
   });
 
   it('a toggle reports selected and changes the fill, not only the icon', () => {
-    render(<IconButton icon={Bell} label="Saved to a board" selected onPress={jest.fn()} />);
+    render(
+      <IconButton icon="notifications" label="Saved to a board" selected onPress={jest.fn()} />,
+    );
     const b = screen.getByRole('button', { name: 'Saved to a board' });
     expect(b.props.accessibilityState).toMatchObject({ selected: true });
     expect(flat(b.props.style).backgroundColor).toBe(color.surfaceSelected);
@@ -613,7 +616,12 @@ describe('IconButton', () => {
 
   it('carries a badge', () => {
     render(
-      <IconButton icon={Bell} label="Notifications, 3 unread" badge={3} onPress={jest.fn()} />,
+      <IconButton
+        icon="notifications"
+        label="Notifications, 3 unread"
+        badge={3}
+        onPress={jest.fn()}
+      />,
     );
     expect(screen.getByText('3', { includeHiddenElements: true })).toBeTruthy();
   });

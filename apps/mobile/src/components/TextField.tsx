@@ -1,4 +1,4 @@
-import { CircleCheck, type LucideIcon } from 'lucide-react-native';
+import { Icon, type IconName } from '@tatva/icons/native';
 import { forwardRef, useId, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
@@ -17,7 +17,7 @@ export interface FieldAction {
   label: string;
   onPress: () => void;
   /** Icon only: the label becomes the accessible name. */
-  icon?: LucideIcon;
+  icon?: IconName;
 }
 
 export interface TextFieldProps extends Omit<TextInputProps, 'style' | 'multiline'> {
@@ -134,12 +134,7 @@ export const TextField = forwardRef<TextInput, TextFieldProps>(function TextFiel
           <ActivityIndicator size="small" color={color.textTertiary} />
         ) : status === 'success' ? (
           <View accessible accessibilityLabel="Accepted">
-            <CircleCheck
-              size={size.iconMd}
-              strokeWidth={size.iconStroke}
-              absoluteStrokeWidth
-              color={color.successText}
-            />
+            <Icon name="status-success" size={size.iconMd} color={color.successText} />
           </View>
         ) : null}
         {suffix}
@@ -152,10 +147,9 @@ export const TextField = forwardRef<TextInput, TextFieldProps>(function TextFiel
             style={styles.action}
           >
             {ActionIcon ? (
-              <ActionIcon
+              <Icon
+                name={ActionIcon}
                 size={size.iconMd}
-                strokeWidth={size.iconStroke}
-                absoluteStrokeWidth
                 color={off ? color.textDisabled : color.actionPrimary}
               />
             ) : (

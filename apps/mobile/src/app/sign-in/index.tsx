@@ -1,7 +1,6 @@
 import { OtpRequestAccepted } from '@tatva/contracts';
 import { normalisePhone } from '@tatva/core';
 import { router } from 'expo-router';
-import { Lock } from 'lucide-react-native';
 import { useState } from 'react';
 import { Button } from '@/components/Button';
 import { PhoneField } from '@/components/PhoneField';
@@ -105,7 +104,7 @@ export default function PhoneScreen() {
     ) : problem === 'locked' ? (
       <Banner
         tone="warning"
-        icon={Lock}
+        icon="locked"
         title="Too many wrong codes"
         message={`For your security, this number is locked for ${time}. You can try again after that.`}
         action={help}

@@ -1,5 +1,4 @@
 import { fireEvent, screen, within } from '@testing-library/react-native';
-import { Undo2, Plus } from 'lucide-react-native';
 import { StyleSheet } from 'react-native';
 import { canvasColor } from '@/theme';
 import { hitArea, TARGET, wrap } from '../canvas/test-utils';
@@ -251,8 +250,8 @@ describe('CanvasToolbar (A4 kit)', () => {
     wrap(
       <CanvasToolbar
         tools={[
-          { key: 'add', label: 'Add', icon: Plus, onPress: add, active: true },
-          { key: 'undo', label: 'Crop', icon: Undo2, onPress: jest.fn(), disabled: true },
+          { key: 'add', label: 'Add', icon: 'add', onPress: add, active: true },
+          { key: 'undo', label: 'Crop', icon: 'undo', onPress: jest.fn(), disabled: true },
         ]}
       />,
     );

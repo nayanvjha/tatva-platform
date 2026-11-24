@@ -1,6 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import type { Message } from '@tatva/contracts';
-import { MessageCircle } from 'lucide-react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { CallLinkCard, CallLinkSheet, JoinCallDialog, hostOf } from './messaging/CallLink';
 import { Composer } from './messaging/Composer';
@@ -158,11 +157,11 @@ describe('ConversationRow (51.1)', () => {
 
 describe('the tab badge (51.12)', () => {
   it('counts conversations and caps at 9+', () => {
-    const { rerender } = render(<TabIcon icon={MessageCircle} focused={false} badge={3} />);
+    const { rerender } = render(<TabIcon icon="messages" focused={false} badge={3} />);
     expect(screen.getByText('3', { includeHiddenElements: true })).toBeTruthy();
-    rerender(<TabIcon icon={MessageCircle} focused={false} badge={12} />);
+    rerender(<TabIcon icon="messages" focused={false} badge={12} />);
     expect(screen.getByText('9+', { includeHiddenElements: true })).toBeTruthy();
-    rerender(<TabIcon icon={MessageCircle} focused={false} badge={0} />);
+    rerender(<TabIcon icon="messages" focused={false} badge={0} />);
     expect(screen.queryByTestId('tab-badge')).toBeNull();
   });
 });

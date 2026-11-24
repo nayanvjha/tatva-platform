@@ -1,4 +1,4 @@
-import { Info } from 'lucide-react-native';
+import { Icon } from '@tatva/icons/native';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
@@ -29,12 +29,7 @@ export function OrderLine({ updatedAt }: { updatedAt?: string | null }) {
         onPress={() => setOpen(true)}
         style={({ pressed }) => [styles.link, pressed && styles.pressed]}
       >
-        <Info
-          size={size.iconSm}
-          strokeWidth={size.iconStroke}
-          absoluteStrokeWidth
-          color={color.textLink}
-        />
+        <Icon name="status-info" size={size.iconSm} color={color.textLink} />
         <Text variant="small" tone="link">
           {IDEAS.orderLink}
         </Text>

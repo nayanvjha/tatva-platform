@@ -1,5 +1,5 @@
-// @tatva/ui-web (G-01): the one web primitive kit. Tokens only; icons are ReactNode slots until
-// G-02's registry Icon. The moved console kit is also reachable per file
+// @tatva/ui-web (G-01): the one web primitive kit. Tokens only; icon slots take a registry name
+// from @tatva/icons (G-02) or a node. The moved console kit is also reachable per file
 // (`@tatva/ui-web/ui/Button`), which the old `apps/web/src/components/ui/*` paths re-export.
 export * from './types';
 export { ActionToast, ACTION_TOAST_MS } from './kit/ActionToast';
@@ -16,3 +16,4 @@ export { Button, ButtonLink } from './ui/Button';
 export { buttonClass } from './ui/button-class';
 export { Dialog } from './ui/Dialog';
 export { ToastProvider, ToastView, useToast } from './ui/Toast';
+export { renderIconSlot, type IconSlot } from './kit/icon-slot';

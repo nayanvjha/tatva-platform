@@ -1,7 +1,7 @@
 import { RoomType, type BoardDetail } from '@tatva/contracts';
 import { IdempotencyKeys, ROOM_LABEL } from '@tatva/core';
 import { router, useNavigation } from 'expo-router';
-import { Link, Lock, Trash2 } from 'lucide-react-native';
+import { Icon } from '@tatva/icons/native';
 import { useEffect, useRef, useState } from 'react';
 import type { TextInput } from 'react-native';
 import { StyleSheet, View } from 'react-native';
@@ -304,9 +304,9 @@ export function BoardEditor({ boardId }: { boardId?: string }) {
         </View>
         <View style={styles.privacy}>
           {shared ? (
-            <Link size={size.iconMd} strokeWidth={size.iconStroke} color={color.textSecondary} />
+            <Icon name="link" size={size.iconMd} color={color.textSecondary} />
           ) : (
-            <Lock size={size.iconMd} strokeWidth={size.iconStroke} color={color.textSecondary} />
+            <Icon name="locked" size={size.iconMd} color={color.textSecondary} />
           )}
           <View style={styles.flex}>
             <Text variant="label">
@@ -331,7 +331,7 @@ export function BoardEditor({ boardId }: { boardId?: string }) {
             <Divider />
             <ListRow
               title={BOARDS.deleteBoard}
-              icon={Trash2}
+              icon="delete"
               destructive
               trailing={<></>}
               disabled={offline}

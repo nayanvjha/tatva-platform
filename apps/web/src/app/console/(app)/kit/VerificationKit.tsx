@@ -36,7 +36,6 @@ import {
 import { PhotoIdRules } from '@/components/verification/PhotoIdRules';
 import { ReferenceOutcomeControl } from '@/components/verification/ReferenceOutcome';
 import { SidePanel } from '@/components/verification/SidePanel';
-import { CircleCheck, Clock } from 'lucide-react';
 import styles from './kit.module.css';
 
 // Sample data for this local-only gallery. Never rendered in staging or production.
@@ -259,7 +258,7 @@ export function VerificationKit() {
             <CheckRow
               title={STAFF_DOC_TITLE.gov_photo_id}
               sub="ID number not collected"
-              pill={<StatusPill tone="info" icon={Clock} label="Pending" />}
+              pill={<StatusPill tone="info" icon="status-pending" label="Pending" />}
               selected
             >
               <DocumentDecisionControl
@@ -272,7 +271,7 @@ export function VerificationKit() {
             <CheckRow
               title={STAFF_DOC_TITLE.gst_certificate}
               sub="GSTIN ending 01Z5 · Blocked"
-              pill={<StatusPill tone="info" icon={Clock} label="Pending" />}
+              pill={<StatusPill tone="info" icon="status-pending" label="Pending" />}
             >
               <DocumentDecisionControl
                 name={STAFF_DOC_TITLE.gst_certificate}
@@ -284,7 +283,7 @@ export function VerificationKit() {
             <CheckRow
               title={STAFF_DOC_TITLE.udyam_registration}
               sub="Udyam number ending 4567 · Checking file"
-              pill={<StatusPill tone="info" icon={Clock} label="Pending" />}
+              pill={<StatusPill tone="info" icon="status-pending" label="Pending" />}
             >
               <DocumentDecisionControl
                 name={STAFF_DOC_TITLE.udyam_registration}
@@ -296,7 +295,7 @@ export function VerificationKit() {
             <CheckRow
               title={STAFF_DOC_TITLE.trade_licence}
               sub="Accepted by Sample staff · Sat 3 Oct 2026, 11:44 am"
-              pill={<StatusPill tone="success" icon={CircleCheck} label="Accepted" />}
+              pill={<StatusPill tone="success" icon="status-success" label="Accepted" />}
             />
           </div>
           <PhotoIdRules />

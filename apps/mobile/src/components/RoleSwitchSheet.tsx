@@ -1,6 +1,5 @@
 import { Me, RoleAddResult, type UserRole } from '@tatva/contracts';
 import { router } from 'expo-router';
-import { House, UserRound } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { AccessibilityInfo, View } from 'react-native';
 import { api, ApiError } from '@/lib/api';
@@ -183,13 +182,13 @@ export function RoleSwitchSheet({
         <ListRow
           title="Join as a professional"
           supporting="Set up a profile, add a project and send documents for verification."
-          icon={UserRound}
+          icon="account"
         />
       ) : (
         <ListRow
           title="Add homeowner role"
           supporting="Browse and message professionals with the same phone number."
-          icon={House}
+          icon="home"
         />
       )}
     </>

@@ -7,16 +7,7 @@ import type {
   LibraryLicence,
   LibrarySource,
 } from '@tatva/contracts';
-import {
-  CircleCheck,
-  CircleDashed,
-  CircleX,
-  Clock,
-  EyeOff,
-  Flag,
-  ShieldCheck,
-  type LucideIcon,
-} from 'lucide-react';
+import type { IconName } from '@tatva/icons/web';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import type { Column } from '@/components/ui/DataTable';
@@ -30,20 +21,20 @@ import {
   STATUS_LABEL,
 } from '@/lib/library-model';
 
-const PILL: Record<LibraryAssetStatus, [Tone, LucideIcon]> = {
-  research_reference: ['neutral', CircleDashed],
-  awaiting_permission: ['info', Clock],
-  permission_granted: ['info', ShieldCheck],
-  licensed: ['info', ShieldCheck],
-  uploaded: ['info', Clock],
-  metadata_pending: ['warning', Clock],
-  under_review: ['warning', Clock],
-  approved: ['info', CircleCheck],
-  published: ['success', CircleCheck],
-  rejected: ['danger', CircleX],
-  expired: ['neutral', EyeOff],
-  takedown_requested: ['danger', Flag],
-  removed: ['danger', CircleX],
+const PILL: Record<LibraryAssetStatus, [Tone, IconName]> = {
+  research_reference: ['neutral', 'status-not-started'],
+  awaiting_permission: ['info', 'status-pending'],
+  permission_granted: ['info', 'protected'],
+  licensed: ['info', 'protected'],
+  uploaded: ['info', 'status-pending'],
+  metadata_pending: ['warning', 'status-pending'],
+  under_review: ['warning', 'status-pending'],
+  approved: ['info', 'status-success'],
+  published: ['success', 'status-success'],
+  rejected: ['danger', 'status-danger'],
+  expired: ['neutral', 'hide'],
+  takedown_requested: ['danger', 'report'],
+  removed: ['danger', 'status-danger'],
 };
 
 /** Library status as a pill: colour, icon and word together (06 §12.22). */

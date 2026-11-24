@@ -1,7 +1,7 @@
 import { HomeownerProfile, Me, ProfessionalSelf } from '@tatva/contracts';
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
-import { ArrowLeftRight, Copy, ExternalLink, Trash2, UserRound } from 'lucide-react-native';
+import { Icon } from '@tatva/icons/native';
 import { useCallback, useEffect, useState } from 'react';
 import { Linking, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -97,7 +97,7 @@ export default function AccountScreen() {
     return (
       <Screen title="Sign in">
         <EmptyState
-          icon={UserRound}
+          icon="account"
           title="Sign in with your phone number"
           body="A one-time code by SMS is all it takes. Browsing never needs an account."
           action={
@@ -343,7 +343,7 @@ function AccountSettings({ me }: { me: Me }) {
       <ListRow
         title={pro ? 'Switch to homeowner' : 'Switch to professional'}
         supporting={pro ? 'Viewing as Professional' : 'Viewing as Homeowner'}
-        icon={ArrowLeftRight}
+        icon="swap"
         onPress={() => setRoleSheet(true)}
       />
     </RowGroup>
@@ -377,7 +377,7 @@ function AccountSettings({ me }: { me: Me }) {
       />
       <ListRow
         title="Delete account"
-        icon={Trash2}
+        icon="delete"
         destructive
         dense={pro}
         supporting={offline && !pro ? 'Connect to make changes.' : undefined}
@@ -447,14 +447,7 @@ function AccountSettings({ me }: { me: Me }) {
               supporting={path}
               dense
               accessibilityLabel="Copy public link"
-              trailing={
-                <Copy
-                  size={size.iconMd}
-                  strokeWidth={size.iconStroke}
-                  absoluteStrokeWidth
-                  color={color.textTertiary}
-                />
-              }
+              trailing={<Icon name="duplicate" size={size.iconMd} color={color.textTertiary} />}
               onPress={() => void copyLink(link)}
             />
           ) : null}
@@ -635,7 +628,7 @@ function AccountSettings({ me }: { me: Me }) {
         footer={
           <Button
             label="Contact support"
-            trailingIcon={ExternalLink}
+            trailingIcon="external-link"
             disabled={!mail}
             onPress={() => mail && void Linking.openURL(mail)}
           />

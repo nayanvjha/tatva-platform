@@ -1,6 +1,5 @@
 import type { RuleOverride, ValidationFinding, ValidationReport } from '@tatva/contracts';
 import { DEFAULT_RULES, OVERRIDABLE_RULE_IDS, parseLength, ruleKeyFor } from '@tatva/design';
-import { CircleCheck, Info, TriangleAlert } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
@@ -71,10 +70,10 @@ export function Findings({
           }
           icon={
             report.readiness === 'concept_only'
-              ? TriangleAlert
+              ? 'status-warning'
               : report.readiness === 'ready_for_review'
-                ? CircleCheck
-                : Info
+                ? 'status-success'
+                : 'status-info'
           }
           label={READINESS_LABEL[report.readiness]}
         />

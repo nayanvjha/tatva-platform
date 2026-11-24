@@ -1,6 +1,5 @@
 import { PROJECT_TITLE_MAX, type ConversationDetail, type ProSharedBoard } from '@tatva/contracts';
 import { router, type Href } from 'expo-router';
-import { Box } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
@@ -163,7 +162,7 @@ export function StartProjectScreen({ conversationId }: { conversationId: string 
             disabled={!active}
           />
         ) : null}
-        <ListRow icon={Box} title={START.designTitle} supporting={START.designSub(first)} />
+        <ListRow icon="view-3d" title={START.designTitle} supporting={START.designSub(first)} />
       </View>
     </PushedScreen>
   );

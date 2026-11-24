@@ -7,7 +7,7 @@
  */
 
 import type { WorkspaceRun } from '@tatva/contracts';
-import { Check, Circle } from 'lucide-react-native';
+import { Icon } from '@tatva/icons/native';
 import { StyleSheet, View } from 'react-native';
 import { radius, size, space } from '@/theme';
 import { workspaceColor as c } from '@/theme/workspace';
@@ -49,13 +49,13 @@ export function StageIndicator({ run, note }: { run: WorkspaceRun; note?: string
         >
           {STEPS.map((step, i) =>
             i < at ? (
-              <Check key={step.id} size={size.iconSm} color={c.borderSelected} strokeWidth={2} />
+              <Icon name="check" key={step.id} size={size.iconSm} color={c.borderSelected} />
             ) : (
-              <Circle
+              <Icon
+                name="shape-ellipse"
                 key={step.id}
                 size={size.iconSm}
                 color={i === at ? c.textPrimary : c.borderDefault}
-                strokeWidth={size.iconStroke}
               />
             ),
           )}

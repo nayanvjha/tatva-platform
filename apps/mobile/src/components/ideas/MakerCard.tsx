@@ -1,5 +1,4 @@
 import { verifiedLine, type PublicCheck } from '@tatva/core';
-import { ShieldCheck } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 import { space } from '@/theme';
 import { Button } from '../Button';
@@ -54,7 +53,7 @@ export function MakerCard({
       </View>
       {sample ? <SampleTag /> : null}
       <ListRow
-        icon={ShieldCheck}
+        icon="verified"
         title={line}
         dense
         onPress={onFacts}

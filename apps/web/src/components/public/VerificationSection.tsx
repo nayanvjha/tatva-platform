@@ -1,6 +1,6 @@
 import type { PublicVerification } from '@tatva/contracts';
 import { checkRows } from '@tatva/core';
-import { CircleCheck } from 'lucide-react';
+import { Icon } from '@tatva/icons/web';
 import { VERIFIED } from './copy';
 import styles from './public.module.css';
 
@@ -25,13 +25,7 @@ export function VerificationSection({
       <ul className={styles.checks}>
         {rows.map((r) => (
           <li key={r.key} className={styles.check}>
-            <CircleCheck
-              className={styles.checkIcon}
-              size={20}
-              strokeWidth={1.5}
-              absoluteStrokeWidth
-              aria-hidden="true"
-            />
+            <Icon name="status-success" className={styles.checkIcon} size={20} />
             <div>
               <p className={styles.checkTitle}>{r.title}</p>
               <p className="t-small t-secondary">{r.meaning}</p>

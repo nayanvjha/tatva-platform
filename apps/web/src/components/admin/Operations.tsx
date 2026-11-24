@@ -1,4 +1,4 @@
-import { CircleAlert, Clock, Eye } from 'lucide-react';
+import { Icon } from '@tatva/icons/web';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { StatusPill } from '../ui/Status';
@@ -13,7 +13,7 @@ import styles from './operations.module.css';
 export function AuditedNotice({ children }: { children: ReactNode }) {
   return (
     <p className={styles.notice}>
-      <Eye size={16} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
+      <Icon name="show" size={16} />
       <span>{children}</span>
     </p>
   );
@@ -21,7 +21,7 @@ export function AuditedNotice({ children }: { children: ReactNode }) {
 
 /** Lateness is the warning pill with a clock and words, never red (ops spec "Colour"). */
 export function LatePill({ label = 'Past 24 h' }: { label?: string }) {
-  return <StatusPill tone="warning" icon={Clock} label={label} />;
+  return <StatusPill tone="warning" icon="status-pending" label={label} />;
 }
 
 /**
@@ -72,7 +72,7 @@ export function Region({
 export function RegionError({ text, action }: { text: string; action: ReactNode }) {
   return (
     <div className={styles.retry} role="status">
-      <CircleAlert size={20} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
+      <Icon name="status-attention" size={20} />
       <span className={styles.small}>{text}</span>
       {action}
     </div>

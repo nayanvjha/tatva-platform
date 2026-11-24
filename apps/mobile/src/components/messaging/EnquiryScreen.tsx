@@ -1,7 +1,6 @@
 import { ProfessionalProfile } from '@tatva/contracts';
 import { containsPhoneNumber } from '@tatva/core';
 import { router } from 'expo-router';
-import { Ban, CircleSlash, SearchX } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useAuth } from '@/lib/auth';
@@ -197,7 +196,7 @@ export function EnquiryScreen({
     return (
       <PushedScreen onBack={back}>
         <EmptyState
-          icon={SearchX}
+          icon="search-empty"
           title={ENQUIRY.notFoundTitle(business ?? (name || first))}
           body={ENQUIRY.notFoundBody}
           action={<Button label={ENQUIRY.backToDiscover} onPress={() => router.replace('/')} />}
@@ -209,7 +208,7 @@ export function EnquiryScreen({
     return (
       <PushedScreen title={ENQUIRY.title(first)} onBack={() => router.back()}>
         <EmptyState
-          icon={CircleSlash}
+          icon="status-unavailable"
           title={ENQUIRY.notAcceptingTitle(business ?? name)}
           body={ENQUIRY.notAcceptingBody}
           action={
@@ -226,7 +225,7 @@ export function EnquiryScreen({
   // A block either way (SAFETY-003): known from the profile's viewer or from the send itself.
   const blocked = problem?.kind === 'blocked' || p?.viewer?.contact_disabled_reason === 'blocked';
   const banner = blocked ? (
-    <Banner tone="neutral" icon={Ban} title={ENQUIRY.blocked} />
+    <Banner tone="neutral" icon="status-blocked" title={ENQUIRY.blocked} />
   ) : (
     bannerFor(problem, first, offline)
   );

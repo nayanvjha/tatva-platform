@@ -6,8 +6,8 @@ import type {
   SpatialSeverity,
   SpatialFinding,
 } from '@tatva/contracts';
-import { CircleCheck, MapPin, Sun, TriangleAlert, Wrench } from 'lucide-react';
-import { type ComponentType, useState } from 'react';
+import { Icon, type IconName } from '@tatva/icons/web';
+import { useState } from 'react';
 import styles from './spatial-index.module.css';
 
 /**
@@ -19,11 +19,11 @@ import styles from './spatial-index.module.css';
  * drawing) is wired through `onShowOnPlan`; the drawn overlay itself is a later step.
  */
 
-const ICON_BY_NAME: Record<string, ComponentType<{ size?: number; 'aria-hidden'?: boolean }>> = {
-  alert: TriangleAlert,
-  wrench: Wrench,
-  check: CircleCheck,
-  sun: Sun,
+const ICON_BY_NAME: Record<string, IconName> = {
+  alert: 'status-warning',
+  wrench: 'repair',
+  check: 'status-success',
+  sun: 'sun',
 };
 
 const SEVERITY_WORD: Record<SpatialSeverity, string> = {
@@ -33,11 +33,11 @@ const SEVERITY_WORD: Record<SpatialSeverity, string> = {
   environmental: 'Worth a look',
 };
 
-function Icon({ name, colour }: { name: string; colour: SpatialFindingColour }) {
-  const C = ICON_BY_NAME[name] ?? TriangleAlert;
+function FindingIcon({ name, colour }: { name: string; colour: SpatialFindingColour }) {
+  const glyph = ICON_BY_NAME[name] ?? 'status-warning';
   return (
     <span className={styles.dot} data-colour={colour}>
-      <C size={14} aria-hidden={true} />
+      <Icon name={glyph} px={14} />
     </span>
   );
 }
@@ -95,7 +95,7 @@ export function SpatialFindingsPanel({
           {findings.map((f) => (
             <li key={f.id} className={styles.item} data-testid="si-finding">
               <div className={styles.itemHead}>
-                <Icon name={f.icon} colour={f.colour} />
+                <FindingIcon name={f.icon} colour={f.colour} />
                 <div>
                   <p className={styles.statement}>{f.statement}</p>
                   <span className={styles.severity}>{SEVERITY_WORD[f.severity]}</span>
@@ -103,7 +103,7 @@ export function SpatialFindingsPanel({
               </div>
               {f.roomName && (
                 <span className={styles.where}>
-                  <MapPin size={12} aria-hidden={true} /> {f.roomName}
+                  <Icon name="location" px={12} /> {f.roomName}
                 </span>
               )}
               <div className={styles.meta}>
@@ -141,7 +141,9 @@ export function SpatialFindingsPanel({
                     {explained[f.id]!.result!.caveat}
                   </p>
                   {explained[f.id]!.result!.fallbackReason === 'consent_required' && (
-                    <p className={styles.lead}>Agree to AI help in your account to have this reworded.</p>
+                    <p className={styles.lead}>
+                      Agree to AI help in your account to have this reworded.
+                    </p>
                   )}
                 </div>
               )}

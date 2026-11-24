@@ -12,7 +12,7 @@ import {
   regenerateHome,
 } from '@tatva/design';
 import type { InterpretResult, RegeneratePreference } from '@tatva/contracts';
-import { ArrowLeft } from 'lucide-react';
+import { Icon } from '@tatva/icons/web';
 import { useEffect, useRef, useState } from 'react';
 import { HONESTY_LABELS } from '../honesty';
 import { CannotFitCard } from '../options/CannotFitCard';
@@ -380,7 +380,7 @@ export function ConversationScreen({
     <>
       <header className={studio.topbar}>
         <button type="button" className={studio.btnGhost} onClick={onBack}>
-          <ArrowLeft size={16} aria-hidden="true" />
+          <Icon name="back" size={16} />
           {C['common.back']}
         </button>
         <span className={studio.brand}>{C['brand.name']}</span>

@@ -19,7 +19,7 @@ import {
   type NativeSyntheticEvent,
   Pressable,
 } from 'react-native';
-import { SlidersHorizontal, X } from 'lucide-react-native';
+import { Icon } from '@tatva/icons/native';
 import { Button } from '@/components/Button';
 import { IconButton } from '@/components/IconButton';
 import { SearchField } from '@/components/SearchField';
@@ -601,7 +601,7 @@ export function IdeasFeed({
         />
       </View>
       <IconButton
-        icon={SlidersHorizontal}
+        icon="filters"
         label={badge > 0 ? IDEAS.filtersSelected(badge) : IDEAS.filters}
         badge={badge}
         disabled={off}
@@ -937,12 +937,7 @@ function AppliedChipView({ label, onRemove }: { label: string; onRemove: () => v
         onPress={onRemove}
         hitSlop={space[12]}
       >
-        <X
-          size={size.iconSm}
-          strokeWidth={size.iconStroke}
-          absoluteStrokeWidth
-          color={color.textSecondary}
-        />
+        <Icon name="close" size={size.iconSm} color={color.textSecondary} />
       </Pressable>
     </View>
   );

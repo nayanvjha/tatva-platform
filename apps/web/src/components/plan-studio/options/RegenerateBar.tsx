@@ -1,7 +1,7 @@
 'use client';
 
 import type { RegeneratePreference } from '@tatva/contracts';
-import { RefreshCw } from 'lucide-react';
+import { Icon } from '@tatva/icons/web';
 import { OPTIONS_COPY as C, fill } from './copy';
 import styles from './options.module.css';
 
@@ -66,7 +66,7 @@ export function RegenerateBar({
         onClick={onRun}
         disabled={busy}
       >
-        <RefreshCw size={16} aria-hidden="true" />
+        <Icon name="refresh" size={16} />
         {C['regen.button']}
       </button>
       {kept.length ? (

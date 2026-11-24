@@ -8,7 +8,7 @@
  * rest of the page is inert while one is open.
  */
 
-import { ArrowLeft, PanelRightClose, PanelRightOpen, SlidersHorizontal, X } from 'lucide-react';
+import { Icon } from '@tatva/icons/web';
 import Link from 'next/link';
 import {
   useCallback,
@@ -138,7 +138,7 @@ export function WorkspaceShell({
       </a>
       <header className={styles.topbar} inert={inertBackground}>
         <Link href={WORKSPACE_PATH} className={styles.back}>
-          <ArrowLeft size={20} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
+          <Icon name="back" size={20} />
           <span className={styles.backText}>{t('ws.shell.back')}</span>
         </Link>
         <div className={styles.titleField}>{title}</div>
@@ -155,7 +155,7 @@ export function WorkspaceShell({
           aria-controls="ws-settings"
           onClick={openSettings}
         >
-          <SlidersHorizontal size={20} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
+          <Icon name="filters" size={20} />
           <span>{t('ws.shell.settings')}</span>
         </button>
         {context !== null && narrow ? (
@@ -168,7 +168,7 @@ export function WorkspaceShell({
             aria-label={contextOpen ? t('ws.shell.context_close') : t('ws.shell.context_open')}
             onClick={toggleContext}
           >
-            <PanelRightOpen size={20} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
+            <Icon name="panel-right-open" size={20} />
           </button>
         ) : null}
       </header>
@@ -200,7 +200,7 @@ export function WorkspaceShell({
             aria-label={t('ws.shell.settings_close')}
             onClick={closeAll}
           >
-            <X size={20} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
+            <Icon name="close" size={20} />
           </button>
         </div>
         {settings}
@@ -234,12 +234,7 @@ export function WorkspaceShell({
                 aria-label={t('ws.shell.context_open')}
                 onClick={toggleContext}
               >
-                <PanelRightOpen
-                  size={20}
-                  strokeWidth={1.5}
-                  absoluteStrokeWidth
-                  aria-hidden="true"
-                />
+                <Icon name="panel-right-open" size={20} />
               </button>
             </div>
           ) : null}
@@ -265,12 +260,7 @@ export function WorkspaceShell({
                   } else closeAll();
                 }}
               >
-                <PanelRightClose
-                  size={20}
-                  strokeWidth={1.5}
-                  absoluteStrokeWidth
-                  aria-hidden="true"
-                />
+                <Icon name="panel-right-close" size={20} />
               </button>
             </div>
             {context}

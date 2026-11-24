@@ -1,7 +1,6 @@
 'use client';
 
 import { AdminMe } from '@tatva/contracts';
-import { Clock } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { adminRead } from '@/lib/admin-client';
@@ -71,5 +70,5 @@ export function IdleWarning({ idleExpiresAt }: { idleExpiresAt: string }) {
   }, [warning, sync]);
 
   if (!warning) return null;
-  return <Banner tone="warning" icon={Clock} global title={IDLE_COPY} />;
+  return <Banner tone="warning" icon="status-pending" global title={IDLE_COPY} />;
 }

@@ -1,4 +1,3 @@
-import { Bookmark, BookmarkCheck } from 'lucide-react-native';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { color, size, space } from '@/theme';
@@ -67,7 +66,7 @@ export function IdeaActionBar({
             <Button
               label={saved ? DETAIL.saved : IDEAS.save}
               variant="secondary"
-              icon={saved ? BookmarkCheck : Bookmark}
+              icon={saved ? 'saved' : 'save'}
               fullWidth={own || stacked}
               disabled={offline || waiting === 'idea'}
               onPress={onSave}

@@ -8,14 +8,7 @@ import {
   optionFacts,
   vastuSummary,
 } from '@tatva/design';
-import {
-  BedDouble,
-  CircleCheck,
-  CircleDashed,
-  Maximize2,
-  Ruler,
-  TriangleAlert,
-} from 'lucide-react';
+import { Icon } from '@tatva/icons/web';
 import type { Ref } from 'react';
 import { PlanThumb } from '../PlanThumb';
 import { OPTIONS_COPY as C, fill } from './copy';
@@ -47,9 +40,9 @@ export function ChecksPill({ option }: { option: StoredOption }) {
   return (
     <span className={`${styles.pill} ${s.status === 'ok' ? styles.pillOk : styles.pillWarn}`}>
       {s.status === 'ok' ? (
-        <CircleCheck size={16} aria-hidden="true" />
+        <Icon name="status-success" size={16} />
       ) : (
-        <TriangleAlert size={16} aria-hidden="true" />
+        <Icon name="status-warning" size={16} />
       )}
       <span>{s.text}</span>
     </span>
@@ -115,12 +108,12 @@ export function OptionCard({
       </p>
       <ul className={styles.facts}>
         <li>
-          <BedDouble size={20} aria-hidden="true" />
+          <Icon name="room-bedroom" size={20} />
           <span>{f.bedrooms_text}</span>
         </li>
         {f.built_up ? (
           <li>
-            <Ruler size={20} aria-hidden="true" />
+            <Icon name="measure" size={20} />
             <span>{fill(C['options.area_units'], { area: f.built_up })}</span>
           </li>
         ) : null}
@@ -130,7 +123,7 @@ export function OptionCard({
         {checks.plot_limits === 'not_checked' ? (
           <li>
             <span className={`${styles.pill} ${styles.pillInfo}`}>
-              <CircleDashed size={16} aria-hidden="true" />
+              <Icon name="status-not-started" size={16} />
               <span>{C['options.plot_not_checked']}</span>
             </span>
           </li>
@@ -163,7 +156,7 @@ export function OptionCard({
           }
           onClick={onLarger}
         >
-          <Maximize2 size={16} aria-hidden="true" />
+          <Icon name="fullscreen" size={16} />
           {C['options.larger']}
         </button>
         <button

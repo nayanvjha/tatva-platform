@@ -1064,10 +1064,9 @@ describe('P-13 Portfolio manager', () => {
     await screen.findByText('Project 1');
     const add = screen.getByRole('button', { name: 'Add project' });
     expect(add).toHaveStyle({ backgroundColor: color.actionPrimary });
-    // The plus icon sits before the label (lucide renders an svg host element).
+    // The plus icon sits before the label (the registry Icon renders an svg host element).
     expect(
-      add.findAll((n) => n.props.color === color.textOnAction && n.props.strokeWidth !== undefined)
-        .length,
+      add.findAll((n) => n.props.color === color.textOnAction && n.props.name === 'add').length,
     ).toBeGreaterThan(0);
   });
 

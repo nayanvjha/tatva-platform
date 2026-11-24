@@ -5,7 +5,7 @@ import {
   type AdminUserListItem,
   type AdminUserSearch,
 } from '@tatva/contracts';
-import { Ban, Clock, Search } from 'lucide-react';
+import { Icon } from '@tatva/icons/web';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { FilterTabs } from '@/components/admin/FilterTabs';
@@ -46,9 +46,9 @@ export const PEOPLE_COLUMNS: Column<PersonRow>[] = [
     label: 'Account status',
     render: (r) =>
       r.status === 'suspended' ? (
-        <StatusPill tone="danger" icon={Ban} label="Suspended" />
+        <StatusPill tone="danger" icon="status-blocked" label="Suspended" />
       ) : r.status === 'deletion_pending' ? (
-        <StatusPill tone="warning" icon={Clock} label="Deletion scheduled" />
+        <StatusPill tone="warning" icon="status-pending" label="Deletion scheduled" />
       ) : r.status === 'deleted' ? (
         'Deleted'
       ) : (
@@ -302,7 +302,7 @@ export function PeopleView({
       <section className={styles.region} aria-label="Before a search">
         <div className={styles.regionBody} style={{ paddingTop: 'var(--tv-space-16)' }}>
           <p className={styles.inline}>
-            <Search size={20} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
+            <Icon name="search" size={20} />
             <span className={styles.label}>{PEOPLE_COPY.before}</span>
           </p>
         </div>

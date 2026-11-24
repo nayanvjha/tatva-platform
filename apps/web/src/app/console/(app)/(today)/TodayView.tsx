@@ -1,6 +1,6 @@
 'use client';
 
-import { CircleCheck, RefreshCw } from 'lucide-react';
+import { Icon } from '@tatva/icons/web';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -172,11 +172,7 @@ export function TodayView({
           <Button
             variant="tertiary"
             size="sm"
-            icon={
-              refreshing ? undefined : (
-                <RefreshCw size={16} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
-              )
-            }
+            icon={refreshing ? undefined : <Icon name="refresh" size={16} />}
             loading={refreshing}
             loadingLabel="Refreshing"
             disabled={!online}
@@ -225,7 +221,7 @@ export function TodayView({
           <section className={styles.region} aria-label="All clear">
             <div className={styles.regionBody} style={{ paddingTop: 'var(--tv-space-16)' }}>
               <p className={styles.inline}>
-                <CircleCheck size={20} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
+                <Icon name="status-success" size={20} />
                 <span className={styles.label}>{TODAY_COPY.cleared}</span>
               </p>
               <p className={styles.small}>{TODAY_COPY.clearedLine}</p>

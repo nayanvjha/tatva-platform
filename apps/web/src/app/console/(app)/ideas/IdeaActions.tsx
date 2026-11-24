@@ -6,7 +6,7 @@ import {
   type AdminIdeaRow,
   type AdminIdeaTag,
 } from '@tatva/contracts';
-import { X } from 'lucide-react';
+import { Icon } from '@tatva/icons/web';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { ReasonDialog } from '@/components/admin/ReasonDialog';
@@ -143,7 +143,7 @@ export function TagChips({ row, canAct }: { row: AdminIdeaRow; canAct: boolean }
                   setTag(t);
                 }}
               >
-                <X size={14} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
+                <Icon name="close" px={14} />
               </button>
             ) : null}
           </li>

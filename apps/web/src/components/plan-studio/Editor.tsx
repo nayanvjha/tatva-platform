@@ -68,32 +68,7 @@ import {
   type VastuGridZone,
   REVIEW_COPY,
 } from '@tatva/design';
-import {
-  ArrowLeft,
-  Box,
-  DoorOpen,
-  Hand,
-  Maximize,
-  MousePointer2,
-  PanelLeft,
-  PanelRight,
-  Redo2,
-  TriangleAlert,
-  Ruler,
-  ScanLine,
-  Square,
-  Undo2,
-  AppWindow,
-  PenLine,
-  Keyboard,
-  List,
-  MoveHorizontal,
-  StickyNote,
-  ZoomIn,
-  ZoomOut,
-  SquareDot,
-  Footprints,
-} from 'lucide-react';
+import { Icon, type IconName } from '@tatva/icons/web';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Canvas2D, type ChainInfo, type Tool } from './Canvas2D';
 import { TypedEntry } from './TypedEntry';
@@ -172,36 +147,36 @@ import { type PresetChoice, VIEW3D_COPY, View3DPresets } from './View3DPresets';
 type ViewMode = '2d' | Mode3D;
 
 /** The toolbar. Labels and keys come from the shortcut registry (DS-029, D-DS-080). */
-const TOOLS: { id: Tool; shortcut: string; icon: typeof Square; more?: string }[] = [
+const TOOLS: { id: Tool; shortcut: string; icon: IconName; more?: string }[] = [
   {
     id: 'select',
     shortcut: 'tool.select',
-    icon: MousePointer2,
+    icon: 'select',
     more: 'Shift-click adds or removes; drag across empty space to select an area (right to left also picks what it touches). Arrow keys nudge (Shift for ten steps), [ and ] rotate, Ctrl or Cmd + D duplicates, Delete removes, Esc clears. Press ? for every shortcut.',
   },
-  { id: 'wall', shortcut: 'tool.wall', icon: PenLine },
-  { id: 'room', shortcut: 'tool.room', icon: Square },
-  { id: 'door', shortcut: 'tool.door', icon: DoorOpen },
-  { id: 'window', shortcut: 'tool.window', icon: AppWindow },
-  { id: 'measure', shortcut: 'tool.measure', icon: Ruler },
-  { id: 'dimension', shortcut: 'tool.dimension', icon: MoveHorizontal },
-  { id: 'note', shortcut: 'tool.note', icon: StickyNote },
+  { id: 'wall', shortcut: 'tool.wall', icon: 'wall' },
+  { id: 'room', shortcut: 'tool.room', icon: 'room-boundary' },
+  { id: 'door', shortcut: 'tool.door', icon: 'door' },
+  { id: 'window', shortcut: 'tool.window', icon: 'window' },
+  { id: 'measure', shortcut: 'tool.measure', icon: 'measure' },
+  { id: 'dimension', shortcut: 'tool.dimension', icon: 'dimension' },
+  { id: 'note', shortcut: 'tool.note', icon: 'sticky' },
   {
     id: 'column',
     shortcut: 'tool.column',
-    icon: SquareDot,
+    icon: 'column',
     more: 'Type the width and depth first. Drawn only: Tatva does not size columns or beams.',
   },
   {
     id: 'stair',
     shortcut: 'tool.stair',
-    icon: Footprints,
+    icon: 'stair',
     more: 'Press at the foot, drag the way it goes up, release. Needs a second floor.',
   },
   {
     id: 'pan',
     shortcut: 'tool.pan',
-    icon: Hand,
+    icon: 'hand',
     more: 'In any tool, hold Space and drag, or drag with the middle button.',
   },
 ];
@@ -470,7 +445,8 @@ export function Editor({
   const spatialGeo = useMemo(() => cityGeo(requirements?.city ?? null), [requirements?.city]);
   const spatialSunAvailable = Boolean(spatialGeo && spatialNorth);
   const spatialSun = useMemo(() => {
-    if (!spatial.simulation || spatialSimLayer !== 'sun' || !spatialGeo || !spatialNorth) return null;
+    if (!spatial.simulation || spatialSimLayer !== 'sun' || !spatialGeo || !spatialNorth)
+      return null;
     const equinox =
       DEFAULT_SAMPLES.dates.find((d) => d.season === 'equinox') ?? DEFAULT_SAMPLES.dates[0]!;
     return roomSunByHour(doc, spatialGeo, spatialNorth.bearing_deg, equinox);
@@ -1666,7 +1642,7 @@ export function Editor({
       ) : null}
       {warn && view2d ? (
         <p className={styles.warnLine} role="status">
-          <TriangleAlert size={16} aria-hidden="true" className={styles.warnIcon} />
+          <Icon name="status-warning" size={16} className={styles.warnIcon} />
           <span>{warn}</span>
         </p>
       ) : null}
@@ -2114,7 +2090,7 @@ export function Editor({
       ) : null}
       <header className={styles.topbar}>
         <button type="button" className={styles.btnGhost} onClick={onExit}>
-          <ArrowLeft size={16} aria-hidden="true" /> Plans
+          <Icon name="back" size={16} /> Plans
         </button>
         <input
           className={styles.nameInput}
@@ -2150,7 +2126,7 @@ export function Editor({
             disabled={!history.past.length}
             onClick={undo}
           >
-            <Undo2 size={16} aria-hidden="true" />
+            <Icon name="undo" size={16} />
           </button>
           <button
             type="button"
@@ -2160,7 +2136,7 @@ export function Editor({
             disabled={!history.future.length}
             onClick={redo}
           >
-            <Redo2 size={16} aria-hidden="true" />
+            <Icon name="redo" size={16} />
           </button>
         </span>
         <span className={styles.seg} role="group" aria-label="View">
@@ -2214,7 +2190,7 @@ export function Editor({
             aria-controls={leftId}
             data-testid="plan-as-list"
           >
-            <List size={16} aria-hidden="true" /> Plan as a list
+            <Icon name="view-list" size={16} /> Plan as a list
           </button>
           <button
             type="button"
@@ -2222,7 +2198,7 @@ export function Editor({
             onClick={() => setSheetOpen(true)}
             title="Keyboard shortcuts (?)"
           >
-            <Keyboard size={16} aria-hidden="true" /> Shortcuts
+            <Icon name="shortcuts" size={16} /> Shortcuts
           </button>
           {unavailableButton(
             'Render',
@@ -2273,7 +2249,7 @@ export function Editor({
             aria-controls={leftId}
             onClick={() => toggleDrawer('left')}
           >
-            <PanelLeft size={16} aria-hidden="true" />
+            <Icon name="panel-left" size={16} />
           </button>
           <button
             ref={rightToggle}
@@ -2284,7 +2260,7 @@ export function Editor({
             aria-controls={inspectorId}
             onClick={() => toggleDrawer('right')}
           >
-            <PanelRight size={16} aria-hidden="true" />
+            <Icon name="panel-right" size={16} />
           </button>
         </>
       </header>
@@ -2473,7 +2449,7 @@ export function Editor({
               onClick={() => pickTool(t.id)}
               title={`${s.label} (${key})${t.more ? `. ${t.more}` : ''}`}
             >
-              <t.icon size={18} aria-hidden="true" />
+              <Icon name={t.icon} px={18} />
               {s.label}
               <span className={styles.kbd}>{key}</span>
             </button>
@@ -2488,7 +2464,7 @@ export function Editor({
               disabled={!view2d}
               onClick={() => setTool('calibrate')}
             >
-              <Ruler size={18} aria-hidden="true" />
+              <Icon name="measure" px={18} />
               Calibrate
               <span className={styles.kbd}>{underlay.calibrated ? 'set' : 'needed'}</span>
             </button>
@@ -2503,7 +2479,7 @@ export function Editor({
                   : 'Open the image again to use the wall finder'
               }
             >
-              <ScanLine size={18} aria-hidden="true" />
+              <Icon name="scan" px={18} />
               {finding ? 'Finding' : 'Find walls'}
               <span className={styles.kbd}>beta</span>
             </button>
@@ -2560,7 +2536,7 @@ export function Editor({
             onClick={() => setZoomRequest((z) => ({ n: z.n + 1, factor: 1.25 }))}
             disabled={!view2d}
           >
-            <ZoomOut size={16} aria-hidden="true" />
+            <Icon name="zoom-out" size={16} />
           </button>
           <button
             type="button"
@@ -2570,7 +2546,7 @@ export function Editor({
             onClick={() => setZoomRequest((z) => ({ n: z.n + 1, factor: 0.8 }))}
             disabled={!view2d}
           >
-            <ZoomIn size={16} aria-hidden="true" />
+            <Icon name="zoom-in" size={16} />
           </button>
           <button
             type="button"
@@ -2578,11 +2554,11 @@ export function Editor({
             onClick={() => setFitKey((x) => x + 1)}
             disabled={!view2d}
           >
-            <Maximize size={16} aria-hidden="true" /> Fit
+            <Icon name="fullscreen" size={16} /> Fit
           </button>
         </span>
         <span className={styles.caption}>
-          <Box size={12} aria-hidden="true" />{' '}
+          <Icon name="view-3d" px={12} />{' '}
           {`${analysis.rooms.filter((r) => r.polygon).length} rooms · ${findings.filter((f) => f.severity === 'error').length} errors · ${findings.filter((f) => f.severity === 'warning').length} warnings`}
         </span>
       </footer>

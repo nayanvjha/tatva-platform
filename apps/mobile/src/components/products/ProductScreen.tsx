@@ -7,7 +7,6 @@ import {
   type CatalogueVariant,
 } from '@tatva/contracts';
 import { router } from 'expo-router';
-import { Bookmark, BookmarkCheck, ExternalLink, MessageSquareText } from 'lucide-react-native';
 import { useState } from 'react';
 import { FlatList, Image, Linking, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { ApiError } from '@/lib/api';
@@ -169,7 +168,7 @@ function ProductPage({ page }: { page: CatalogueItemPage }) {
         {boardsOn ? (
           <Button
             label={saved ? C.saved : C.save}
-            icon={saved ? BookmarkCheck : Bookmark}
+            icon={saved ? 'saved' : 'save'}
             variant="secondary"
             onPress={() =>
               save.open({
@@ -185,7 +184,7 @@ function ProductPage({ page }: { page: CatalogueItemPage }) {
         {p.supplier?.takes_enquiries ? (
           <Button
             label={signedIn ? ASK_APP.button : ASK_APP.signIn}
-            icon={MessageSquareText}
+            icon="comment"
             variant={boardsOn ? 'primary' : 'secondary'}
             onPress={ask}
             testID="product-ask"
@@ -254,7 +253,7 @@ function ProductPage({ page }: { page: CatalogueItemPage }) {
                 variant="tertiary"
                 size="sm"
                 fullWidth={false}
-                trailingIcon={ExternalLink}
+                trailingIcon="external-link"
                 accessibilityHint={C.visitHelp}
                 onPress={() => void Linking.openURL(p.supplier!.public_url!)}
               />

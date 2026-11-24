@@ -1,7 +1,7 @@
 import { ProfessionalProfile, type PublicProjectSummary } from '@tatva/contracts';
 import { istMonth, ROOM_LABEL } from '@tatva/core';
 import { router, useLocalSearchParams } from 'expo-router';
-import { ChevronLeft, EllipsisVertical, Flag, Share2, type LucideIcon } from 'lucide-react-native';
+import { Icon, type IconName } from '@tatva/icons/native';
 import { useEffect, useRef, useState } from 'react';
 import {
   Image,
@@ -47,11 +47,11 @@ const AREAS_SHOWN = 3;
 const WORK_SHOWN = 6;
 
 function RoundButton({
-  icon: Icon,
+  icon,
   label,
   onPress,
 }: {
-  icon: LucideIcon;
+  icon: IconName;
   label: string;
   onPress: () => void;
 }) {
@@ -62,12 +62,7 @@ function RoundButton({
       onPress={onPress}
       style={({ pressed }) => [styles.round, pressed && styles.roundPressed]}
     >
-      <Icon
-        size={size.iconMd}
-        strokeWidth={size.iconStroke}
-        absoluteStrokeWidth
-        color={color.textPrimary}
-      />
+      <Icon name={icon} size={size.iconMd} color={color.textPrimary} />
     </Pressable>
   );
 }
@@ -225,7 +220,7 @@ export default function ProfileScreen() {
     return (
       <SafeAreaView style={styles.safe} edges={['top', 'bottom', 'left', 'right']}>
         <View style={styles.bar}>
-          <RoundButton icon={ChevronLeft} label={PROFILE.back} onPress={back} />
+          <RoundButton icon="back" label={PROFILE.back} onPress={back} />
         </View>
         <View style={styles.center}>
           <ErrorState
@@ -242,7 +237,7 @@ export default function ProfileScreen() {
     return (
       <SafeAreaView style={styles.safe} edges={['top', 'bottom', 'left', 'right']}>
         <View style={styles.bar}>
-          <RoundButton icon={ChevronLeft} label={PROFILE.back} onPress={back} />
+          <RoundButton icon="back" label={PROFILE.back} onPress={back} />
         </View>
         <View style={styles.center}>
           <ErrorState
@@ -493,7 +488,7 @@ export default function ProfileScreen() {
         pointerEvents="box-none"
       >
         <View style={styles.bar}>
-          <RoundButton icon={ChevronLeft} label={PROFILE.back} onPress={back} />
+          <RoundButton icon="back" label={PROFILE.back} onPress={back} />
           {(solid || own) && name ? (
             <View style={styles.barTitle} accessible accessibilityLabel={`${name}, verified`}>
               <Text variant="title3" numberOfLines={1} style={styles.flexShrink}>
@@ -506,14 +501,14 @@ export default function ProfileScreen() {
           )}
           {shareUrl ? (
             <RoundButton
-              icon={Share2}
+              icon="share"
               label={PROFILE.share}
               onPress={() => void shareLink(name, shareUrl).catch(() => undefined)}
             />
           ) : null}
           {/* H4: never on one's own profile (H5, trust-safety 175). */}
           {p && !own ? (
-            <RoundButton icon={EllipsisVertical} label={MENU.more} onPress={() => setMenu(true)} />
+            <RoundButton icon="more-vertical" label={MENU.more} onPress={() => setMenu(true)} />
           ) : null}
         </View>
       </View>
@@ -533,7 +528,7 @@ export default function ProfileScreen() {
         visible={menu}
         title={MENU.more}
         onClose={() => setMenu(false)}
-        items={[{ label: MENU.blockOrReport, icon: Flag, onPress: openSafety }]}
+        items={[{ label: MENU.blockOrReport, icon: 'report', onPress: openSafety }]}
       />
       {safety.sheet}
       {p ? (

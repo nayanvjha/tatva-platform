@@ -1,5 +1,5 @@
 import type { AiCapabilityStatus } from '@tatva/contracts';
-import { Gauge } from 'lucide-react-native';
+import { Icon } from '@tatva/icons/native';
 import { StyleSheet, View } from 'react-native';
 import { formatDay } from '@/lib/dates';
 import { color, size, space } from '@/theme';
@@ -34,12 +34,7 @@ export function UsageMeter({
           .filter(Boolean)
           .join('. ')}
       >
-        <Gauge
-          size={size.iconSm}
-          strokeWidth={size.iconStroke}
-          absoluteStrokeWidth
-          color={color.warningText}
-        />
+        <Icon name="score" size={size.iconSm} color={color.warningText} />
         <Text variant="caption" style={styles.warn}>
           {USAGE.low(n)}
         </Text>

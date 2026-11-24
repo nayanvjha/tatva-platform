@@ -1,4 +1,4 @@
-import type { LucideIcon } from 'lucide-react-native';
+import { Icon, type IconName, type IconSize } from '@tatva/icons/native';
 import type { Ref } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { color, elevation, radius, size } from '@/theme';
@@ -14,7 +14,7 @@ export type IconButtonVariant = 'plain' | 'on-image' | 'filled' | 'outline';
  * the label must carry the count too, e.g. "Notifications, 3 unread".
  */
 export function IconButton({
-  icon: Icon,
+  icon,
   label,
   onPress,
   variant = 'plain',
@@ -26,11 +26,11 @@ export function IconButton({
   badgeCap,
   ref,
 }: {
-  icon: LucideIcon;
+  icon: IconName;
   label: string;
   onPress: () => void;
   variant?: IconButtonVariant;
-  iconSize?: number;
+  iconSize?: IconSize;
   selected?: boolean;
   loading?: boolean;
   disabled?: boolean;
@@ -69,7 +69,7 @@ export function IconButton({
       {loading ? (
         <ActivityIndicator size="small" color={tint} />
       ) : (
-        <Icon size={iconSize} strokeWidth={size.iconStroke} absoluteStrokeWidth color={tint} />
+        <Icon name={icon} size={iconSize} color={tint} />
       )}
       {badge ? (
         <View style={styles.badge} pointerEvents="none">

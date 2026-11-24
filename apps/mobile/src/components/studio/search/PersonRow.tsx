@@ -1,5 +1,5 @@
 import type { ProfessionalCard } from '@tatva/contracts';
-import { ChevronRight } from 'lucide-react-native';
+import { Icon } from '@tatva/icons/native';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { color, size, space } from '@/theme';
 import { Avatar, SampleTag, VerifiedBadge } from '../../Display';
@@ -36,12 +36,7 @@ export function PersonRow({ card, onPress }: { card: ProfessionalCard; onPress: 
           {area ? `${trade}, ${area}` : trade}
         </Text>
       </View>
-      <ChevronRight
-        size={size.iconMd}
-        strokeWidth={size.iconStroke}
-        absoluteStrokeWidth
-        color={color.textTertiary}
-      />
+      <Icon name="chevron-right" size={size.iconMd} color={color.textTertiary} />
     </Pressable>
   );
 }

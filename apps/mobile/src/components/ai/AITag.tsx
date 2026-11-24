@@ -1,4 +1,4 @@
-import { Wand } from 'lucide-react-native';
+import { Icon } from '@tatva/icons/native';
 import { StyleSheet, View } from 'react-native';
 import { color, radius, size, space } from '@/theme';
 import { Text } from '../Text';
@@ -22,12 +22,7 @@ export function AITag({ variant = 'chip' }: { variant?: AITagVariant }) {
       accessibilityLabel={AI_TAG}
       style={[styles.tag, onImage ? styles.scrim : styles.chip, variant === 'icon' && styles.icon]}
     >
-      <Wand
-        size={size.iconSm}
-        strokeWidth={size.iconStroke}
-        absoluteStrokeWidth
-        color={onImage ? color.viewerText : color.textPrimary}
-      />
+      <Icon name="ai" size={size.iconSm} color={onImage ? color.viewerText : color.textPrimary} />
       {variant === 'icon' ? null : (
         <Text variant="caption" style={onImage ? styles.onImageText : undefined}>
           {AI_TAG}

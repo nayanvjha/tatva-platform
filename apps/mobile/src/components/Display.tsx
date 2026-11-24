@@ -1,26 +1,4 @@
-import {
-  Archive,
-  Ban,
-  ChevronDown,
-  ChevronRight,
-  ChevronUp,
-  CircleAlert,
-  CircleCheck,
-  CircleDashed,
-  CircleMinus,
-  CircleX,
-  Clock,
-  Eye,
-  EyeOff,
-  Flag,
-  Loader,
-  MessageCircleX,
-  Pencil,
-  ShieldAlert,
-  ShieldCheck,
-  X,
-  type LucideIcon,
-} from 'lucide-react-native';
+import { Icon, type IconName } from '@tatva/icons/native';
 import { useState, type ReactNode } from 'react';
 import { Image, Pressable, StyleSheet, View, type ViewProps } from 'react-native';
 import {
@@ -65,7 +43,7 @@ export function Divider({ inset = false }: { inset?: boolean }) {
 export function ListRow({
   title,
   supporting,
-  icon: Icon,
+  icon,
   onPress,
   trailing,
   value,
@@ -80,7 +58,7 @@ export function ListRow({
 }: {
   title: string;
   supporting?: string;
-  icon?: LucideIcon;
+  icon?: IconName;
   onPress?: () => void;
   trailing?: ReactNode;
   value?: string;
@@ -102,15 +80,14 @@ export function ListRow({
       ? color.destructiveText
       : color.textPrimary;
   const sub = disabled && disabledReason ? disabledReason : supporting;
-  const Chevron = disclosure ? (expanded ? ChevronUp : ChevronDown) : ChevronRight;
+  const Chevron = disclosure ? (expanded ? 'chevron-up' : 'chevron-down') : 'chevron-right';
   const body = (
     <>
-      {Icon ? (
+      {icon ? (
         <View style={styles.rowIcon}>
           <Icon
+            name={icon}
             size={size.iconMd}
-            strokeWidth={size.iconStroke}
-            absoluteStrokeWidth
             color={disabled ? color.textDisabled : destructive ? ink : color.textSecondary}
           />
         </View>
@@ -134,10 +111,9 @@ export function ListRow({
           ) : null}
           {badge ? <Badge count={badge} /> : null}
           {onPress && (!value || disclosure) ? (
-            <Chevron
+            <Icon
+              name={Chevron}
               size={dense ? size.iconSm : size.iconMd}
-              strokeWidth={size.iconStroke}
-              absoluteStrokeWidth
               color={disabled ? color.textDisabled : color.textTertiary}
             />
           ) : null}
@@ -240,12 +216,7 @@ export function VerifiedBadge({
 }) {
   const content = (
     <View style={[styles.verified, !compact && styles.verifiedPill]}>
-      <ShieldCheck
-        size={size.iconSm}
-        strokeWidth={size.iconStroke}
-        absoluteStrokeWidth
-        color={color.verifiedIcon}
-      />
+      <Icon name="verified" size={size.iconSm} color={color.verifiedIcon} />
       <Text variant="small" style={styles.verifiedText}>
         Verified
       </Text>
@@ -269,41 +240,57 @@ export function VerifiedBadge({
  * owner or member sees; drafts for the content owner. Report states are seen by staff and the
  * reporting member only.
  */
-export const STATUS: Record<string, { tone: Tone; icon: LucideIcon; label: string }> = {
-  'verification.not_started': { tone: 'neutral', icon: CircleDashed, label: 'Not started' },
-  'verification.pending': { tone: 'info', icon: Clock, label: 'In review' },
-  'verification.needs_more': { tone: 'warning', icon: CircleAlert, label: 'Needs more from you' },
-  'verification.verified': { tone: 'success', icon: ShieldCheck, label: 'Verified' },
-  'verification.rejected': { tone: 'danger', icon: CircleX, label: 'Not approved' },
-  'verification.suspended': { tone: 'danger', icon: Ban, label: 'Suspended' },
-  'document.pending': { tone: 'info', icon: Clock, label: 'In review' },
-  'document.accepted': { tone: 'success', icon: CircleCheck, label: 'Accepted' },
-  'document.needs_new_copy': { tone: 'warning', icon: CircleAlert, label: 'Needs a new copy' },
-  'document.rejected': { tone: 'danger', icon: CircleX, label: 'Not accepted' },
-  'file.pending': { tone: 'info', icon: Loader, label: 'Checking' },
-  'file.clean': { tone: 'success', icon: CircleCheck, label: 'Ready' },
-  'file.blocked': { tone: 'danger', icon: ShieldAlert, label: 'Blocked' },
-  'portfolio.draft': { tone: 'neutral', icon: Pencil, label: 'Draft' },
-  'portfolio.published': { tone: 'success', icon: CircleCheck, label: 'Published' },
+export const STATUS: Record<string, { tone: Tone; icon: IconName; label: string }> = {
+  'verification.not_started': { tone: 'neutral', icon: 'status-not-started', label: 'Not started' },
+  'verification.pending': { tone: 'info', icon: 'status-pending', label: 'In review' },
+  'verification.needs_more': {
+    tone: 'warning',
+    icon: 'status-attention',
+    label: 'Needs more from you',
+  },
+  'verification.verified': { tone: 'success', icon: 'verified', label: 'Verified' },
+  'verification.rejected': { tone: 'danger', icon: 'status-danger', label: 'Not approved' },
+  'verification.suspended': { tone: 'danger', icon: 'status-blocked', label: 'Suspended' },
+  'document.pending': { tone: 'info', icon: 'status-pending', label: 'In review' },
+  'document.accepted': { tone: 'success', icon: 'status-success', label: 'Accepted' },
+  'document.needs_new_copy': {
+    tone: 'warning',
+    icon: 'status-attention',
+    label: 'Needs a new copy',
+  },
+  'document.rejected': { tone: 'danger', icon: 'status-danger', label: 'Not accepted' },
+  'file.pending': { tone: 'info', icon: 'loading', label: 'Checking' },
+  'file.clean': { tone: 'success', icon: 'status-success', label: 'Ready' },
+  'file.blocked': { tone: 'danger', icon: 'status-scan-blocked', label: 'Blocked' },
+  'portfolio.draft': { tone: 'neutral', icon: 'edit', label: 'Draft' },
+  'portfolio.published': { tone: 'success', icon: 'status-success', label: 'Published' },
   /** Published by an owner who is not public yet (pro-portfolio PILL.pubnp, P-13 cards only). */
   'portfolio.published_not_public': {
     tone: 'success',
-    icon: CircleCheck,
+    icon: 'status-success',
     label: 'Published (not public yet)',
   },
-  'portfolio.hidden': { tone: 'neutral', icon: EyeOff, label: 'Hidden' },
-  'portfolio.held_for_review': { tone: 'warning', icon: Clock, label: 'Held for review' },
-  'portfolio.removed': { tone: 'danger', icon: CircleX, label: 'Removed' },
-  'conversation.declined': { tone: 'neutral', icon: MessageCircleX, label: 'Declined' },
-  'conversation.closed': { tone: 'neutral', icon: Archive, label: 'Closed' },
-  'conversation.blocked': { tone: 'danger', icon: Ban, label: 'Blocked' },
-  'report.open': { tone: 'warning', icon: Flag, label: 'Open' },
-  'report.in_review': { tone: 'info', icon: Eye, label: 'In review' },
-  'report.actioned': { tone: 'success', icon: CircleCheck, label: 'Actioned' },
-  'report.dismissed': { tone: 'neutral', icon: CircleMinus, label: 'Dismissed' },
-  'account.suspended': { tone: 'danger', icon: Ban, label: 'Suspended' },
-  'account.deletion_pending': { tone: 'warning', icon: Clock, label: 'Deletion scheduled' },
-  'data_request.cancelled': { tone: 'neutral', icon: CircleMinus, label: 'Cancelled' },
+  'portfolio.hidden': { tone: 'neutral', icon: 'hide', label: 'Hidden' },
+  'portfolio.held_for_review': {
+    tone: 'warning',
+    icon: 'status-pending',
+    label: 'Held for review',
+  },
+  'portfolio.removed': { tone: 'danger', icon: 'status-danger', label: 'Removed' },
+  'conversation.declined': { tone: 'neutral', icon: 'conversation-closed', label: 'Declined' },
+  'conversation.closed': { tone: 'neutral', icon: 'archive', label: 'Closed' },
+  'conversation.blocked': { tone: 'danger', icon: 'status-blocked', label: 'Blocked' },
+  'report.open': { tone: 'warning', icon: 'report', label: 'Open' },
+  'report.in_review': { tone: 'info', icon: 'show', label: 'In review' },
+  'report.actioned': { tone: 'success', icon: 'status-success', label: 'Actioned' },
+  'report.dismissed': { tone: 'neutral', icon: 'status-cancelled', label: 'Dismissed' },
+  'account.suspended': { tone: 'danger', icon: 'status-blocked', label: 'Suspended' },
+  'account.deletion_pending': {
+    tone: 'warning',
+    icon: 'status-pending',
+    label: 'Deletion scheduled',
+  },
+  'data_request.cancelled': { tone: 'neutral', icon: 'status-cancelled', label: 'Cancelled' },
 };
 
 /**
@@ -313,19 +300,19 @@ export const STATUS: Record<string, { tone: Tone; icon: LucideIcon; label: strin
  */
 export function StatusPill({
   tone,
-  icon: Icon,
+  icon,
   label,
   iconOnly = false,
 }: {
   tone: Tone;
-  icon: LucideIcon;
+  icon: IconName;
   label: string;
   iconOnly?: boolean;
 }) {
   const c = toneColor[tone];
   return (
     <View style={[styles.pill, iconOnly && styles.pillIcon, { backgroundColor: c.bg }]}>
-      <Icon size={size.iconSm} strokeWidth={size.iconStroke} absoluteStrokeWidth color={c.text} />
+      <Icon name={icon} size={size.iconSm} color={c.text} />
       {iconOnly ? null : (
         <Text variant="caption" style={[styles.pillText, { color: c.text }]}>
           {label}
@@ -446,12 +433,7 @@ export function RemovableChip({ label, onRemove }: { label: string; onRemove: ()
         onPress={onRemove}
         hitSlop={space[12]}
       >
-        <X
-          size={size.iconSm}
-          strokeWidth={size.iconStroke}
-          absoluteStrokeWidth
-          color={color.textSecondary}
-        />
+        <Icon name="close" size={size.iconSm} color={color.textSecondary} />
       </Pressable>
     </View>
   );

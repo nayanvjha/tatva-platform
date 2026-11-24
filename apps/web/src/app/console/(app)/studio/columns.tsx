@@ -3,7 +3,6 @@ import type {
   AdminStudioCategory,
   AdminStudioDesign,
 } from '@tatva/contracts';
-import { CircleCheck, EyeOff, PencilLine } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { CategoryStatus } from '@/components/admin/taxonomy';
 import type { Column } from '@/components/ui/DataTable';
@@ -14,10 +13,10 @@ import { roomsText, roomText } from '@/lib/studio-model';
 /** Design status as a pill: colour, icon and word together (06 §12.22). */
 export function DesignStatus({ status }: { status: AdminStudioDesign['status'] }) {
   if (status === 'published') {
-    return <StatusPill tone="success" icon={CircleCheck} label="Published" />;
+    return <StatusPill tone="success" icon="status-success" label="Published" />;
   }
-  if (status === 'draft') return <StatusPill tone="info" icon={PencilLine} label="Draft" />;
-  return <StatusPill tone="neutral" icon={EyeOff} label="Hidden" />;
+  if (status === 'draft') return <StatusPill tone="info" icon="edit" label="Draft" />;
+  return <StatusPill tone="neutral" icon="hide" label="Hidden" />;
 }
 
 /**

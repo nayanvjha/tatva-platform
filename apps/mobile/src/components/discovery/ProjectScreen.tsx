@@ -1,7 +1,7 @@
 import { PortfolioProjectPublic, type PublicProjectImage } from '@tatva/contracts';
 import { ROOM_LABEL } from '@tatva/core';
 import { router } from 'expo-router';
-import { ChevronRight, EllipsisVertical, Flag, Info, Share2 } from 'lucide-react-native';
+import { Icon } from '@tatva/icons/native';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Image,
@@ -335,14 +335,14 @@ export function ProjectScreen({
           ...(shareUrl && p
             ? [
                 {
-                  icon: Share2,
+                  icon: 'share' as const,
                   label: PROJECT.share,
                   onPress: () => void shareLink(p.title, shareUrl).catch(() => undefined),
                 },
               ]
             : []),
           ...(p && !own
-            ? [{ icon: EllipsisVertical, label: MENU.more, onPress: () => setMenu(true) }]
+            ? [{ icon: 'more-vertical' as const, label: MENU.more, onPress: () => setMenu(true) }]
             : []),
         ]}
       />
@@ -399,12 +399,7 @@ export function ProjectScreen({
               </View>
               {p.ai_edited ? (
                 <View style={styles.ai}>
-                  <Info
-                    size={size.iconSm}
-                    strokeWidth={size.iconStroke}
-                    absoluteStrokeWidth
-                    color={color.infoText}
-                  />
+                  <Icon name="status-info" size={size.iconSm} color={color.infoText} />
                   <Text variant="small" style={styles.aiText}>
                     {PROJECT.aiLong}
                   </Text>
@@ -484,12 +479,7 @@ export function ProjectScreen({
                 <Text variant="label" tone="link">
                   {PROJECT.viewProfile}
                 </Text>
-                <ChevronRight
-                  size={size.iconSm}
-                  strokeWidth={size.iconStroke}
-                  absoluteStrokeWidth
-                  color={color.textTertiary}
-                />
+                <Icon name="chevron-right" size={size.iconSm} color={color.textTertiary} />
               </Pressable>
             </View>
           </>
@@ -545,7 +535,7 @@ export function ProjectScreen({
         visible={menu}
         title={MENU.more}
         onClose={() => setMenu(false)}
-        items={[{ label: MENU.reportProject, icon: Flag, onPress: reportProject }]}
+        items={[{ label: MENU.reportProject, icon: 'report' as const, onPress: reportProject }]}
       />
       {safety.sheet}
       {saver.sheet}

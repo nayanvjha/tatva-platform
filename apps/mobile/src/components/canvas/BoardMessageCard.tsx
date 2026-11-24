@@ -1,4 +1,4 @@
-import { Check, ChevronRight, Clock, Eye, LayoutDashboard } from 'lucide-react-native';
+import { Icon } from '@tatva/icons/native';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { color, radius, size, space } from '@/theme';
 import { Text } from '../Text';
@@ -49,12 +49,7 @@ export function BoardMessageCard({
   const body = (
     <>
       <View style={styles.type}>
-        <LayoutDashboard
-          size={size.iconSm}
-          strokeWidth={size.iconStroke}
-          absoluteStrokeWidth
-          color={color.textSecondary}
-        />
+        <Icon name="dashboard" size={size.iconSm} color={color.textSecondary} />
         <Text variant="eyebrow" tone="tertiary" style={styles.flex}>
           {COPY['B05.card.type']}
         </Text>
@@ -84,12 +79,7 @@ export function BoardMessageCard({
             {fmt.boardMeta(roomLabel, itemCount)}
           </Text>
           <View style={styles.viewOnly}>
-            <Eye
-              size={size.iconSm}
-              strokeWidth={size.iconStroke}
-              absoluteStrokeWidth
-              color={color.textTertiary}
-            />
+            <Icon name="show" size={size.iconSm} color={color.textTertiary} />
             <Text variant="caption" tone="tertiary">
               {COPY['B05.card.viewOnly']}
             </Text>
@@ -99,12 +89,7 @@ export function BoardMessageCard({
               <Text variant="label" style={styles.openText}>
                 {COPY['B05.card.open']}
               </Text>
-              <ChevronRight
-                size={size.iconSm}
-                strokeWidth={size.iconStroke}
-                absoluteStrokeWidth
-                color={color.textLink}
-              />
+              <Icon name="chevron-right" size={size.iconSm} color={color.textLink} />
             </View>
           ) : null}
         </>
@@ -130,24 +115,14 @@ export function BoardMessageCard({
       )}
       {state === 'sending' ? (
         <View style={styles.status}>
-          <Clock
-            size={size.iconSm}
-            strokeWidth={size.iconStroke}
-            absoluteStrokeWidth
-            color={color.textTertiary}
-          />
+          <Icon name="status-pending" size={size.iconSm} color={color.textTertiary} />
           <Text variant="caption" tone="tertiary">
             {COPY['B05.card.sending']}
           </Text>
         </View>
       ) : state === 'sent' ? (
         <View style={styles.status}>
-          <Check
-            size={size.iconSm}
-            strokeWidth={size.iconStroke}
-            absoluteStrokeWidth
-            color={color.textTertiary}
-          />
+          <Icon name="check" size={size.iconSm} color={color.textTertiary} />
           <Text variant="caption" tone="tertiary">
             {COPY['B05.card.sent']}
           </Text>
