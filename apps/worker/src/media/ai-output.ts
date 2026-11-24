@@ -15,6 +15,11 @@ export interface StoreAiOutputInput {
   sourceFileId: string;
   provider: string;
   model: string;
+  /**
+   * ARD 09: an edit master must stay lossless (the composite guarantee is checked on decoded
+   * pixels): the JPEG last resort is refused with `master_not_lossless` instead.
+   */
+  losslessOnly?: boolean;
 }
 
 export interface StoredAiOutput {
@@ -77,6 +82,7 @@ export async function storeAiOutput(
   const fileId = randomUUID();
   const masterId = randomUUID();
   const master = await encodeMaster(input.concept.bytes);
+  if (input.losslessOnly && master.ext === 'jpg') throw new Error('master_not_lossless');
   const tagged = await burnAiTag(Buffer.from(input.concept.bytes));
   const xmp = aiXmp({ runId: input.runId, model: input.model, provider: input.provider });
   const display = await encodeDerivative(
