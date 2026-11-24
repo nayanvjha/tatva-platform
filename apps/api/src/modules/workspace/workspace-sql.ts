@@ -77,15 +77,19 @@ export interface RunRow {
   spec_id: string | null;
   seed: string | number | null;
   created_at: Date | string;
+  /** ARD 06: the run's params (brief source, description dropped) and its spec. */
+  params: Record<string, unknown> | string | null;
+  spec: Record<string, unknown> | string | null;
 }
 
 /** The project's `room_redesign` runs of the last 30 days plus every active one, newest first. */
 export async function projectRuns(sql: Sql, projectId: string): Promise<RunRow[]> {
   return sql<RunRow[]>`
     SELECT a.id, a.status::text AS status, a.progress, a.output, a.error_code, a.spec_id, a.seed,
-           a.created_at
+           a.created_at, a.params, s.spec
       FROM room_redesigns r
       JOIN ai_runs a ON a.id = r.run_id AND a.deleted_at IS NULL
+      LEFT JOIN workspace_specs s ON s.id = a.spec_id
      WHERE r.project_id = ${projectId}
        AND (a.created_at > now() - interval '30 days' OR a.status IN ('queued', 'running', 'partial'))
      ORDER BY a.created_at DESC
@@ -99,12 +103,18 @@ export interface OutputRow {
   concept_label: string | null;
   kept: boolean;
   seed_used: string | number | null;
+  /** ARD 06. */
+  variant_index: number;
+  checks: Record<string, unknown> | string | null;
+  version_id: string | null;
 }
 
 export async function runOutputs(sql: Sql, runIds: string[]): Promise<OutputRow[]> {
   if (runIds.length === 0) return [];
   return sql<OutputRow[]>`
-    SELECT o.id, o.run_id, o.file_id, o.concept_label, o.kept, o.seed_used
+    SELECT o.id, o.run_id, o.file_id, o.concept_label, o.kept, o.seed_used, o.variant_index, o.checks,
+           (SELECT v.id FROM redesign_versions v
+             WHERE v.run_id = o.run_id AND v.file_id = o.file_id LIMIT 1) AS version_id
       FROM ai_run_outputs o
      WHERE o.run_id = ANY (${pgArray(runIds)}::uuid[])
      ORDER BY o.run_id, o.variant_index`;

@@ -19,6 +19,7 @@ import type {
   WorkspaceProjectList,
   WorkspaceRoomTypeList,
   WorkspaceRun,
+  PromptAssistResponse,
   WorkspaceStyleList,
 } from '@tatva/contracts';
 import type { Response } from 'express';
@@ -136,6 +137,23 @@ export class WorkspaceController {
     res.setHeader('Location', `/api/v1/workspace/projects/${id}`);
     if (replayed) res.setHeader('Idempotent-Replayed', 'true');
     return run;
+  }
+
+  /**
+   * ARD 06 (21b): "Improve". 200 with the rewritten words; an inline `design_spec` step, not a use.
+   * 403 `AI_CONSENT_REQUIRED`, 422 `AI_POLICY_BLOCKED`, 503 `AI_DISABLED`, 429 `AI_LIMIT_REACHED`.
+   */
+  @Post('projects/:id/prompt-assist')
+  @Access(HOMEOWNER)
+  @WebSession()
+  @RateLimit(AI_WRITE)
+  @HttpCode(200)
+  promptAssist(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Body() body: unknown,
+  ): Promise<PromptAssistResponse> {
+    return this.workspace.promptAssist(actor, id, body);
   }
 
   @Post('projects/:id/versions/:versionId/keep')
