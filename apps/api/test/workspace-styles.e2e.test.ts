@@ -2,7 +2,6 @@ import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-  ErrorEnvelope,
   RoomPhotoSet,
   STYLE_SLUGS,
   WorkspaceProject,
