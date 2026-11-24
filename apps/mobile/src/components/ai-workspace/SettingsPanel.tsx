@@ -24,7 +24,8 @@ import { ChevronDown, ChevronUp, Minus, Plus } from 'lucide-react-native';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   AccessibilityInfo,
-  Pressable, ScrollView,
+  Pressable,
+  ScrollView,
   StyleSheet,
   TextInput,
   View,

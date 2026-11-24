@@ -86,7 +86,11 @@ export function ConceptStrip({
             : item.state === 'failed'
               ? t('ws.concepts.failed', { n: item.index + 1 })
               : null,
-          item.state === 'ready' ? (item.kept ? t('ws.canvas.kept') : t('ws.canvas.not_kept')) : null,
+          item.state === 'ready'
+            ? item.kept
+              ? t('ws.canvas.kept')
+              : t('ws.canvas.not_kept')
+            : null,
           on ? t('ws.concepts.selected') : null,
         ]
           .filter(Boolean)
