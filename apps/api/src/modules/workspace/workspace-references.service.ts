@@ -149,6 +149,9 @@ export class WorkspaceReferencesService {
       });
     }
     const max = await this.maxReferences();
+    // Quota and envelope answer before any write (429, 503).
+    await this.gateway.assertWithinLimits(actor.userId, 'reference_analysis');
+    let inserted = '';
     await this.withLock(actor.userId, projectId, async (tx) => {
       const live = await tx<{ file_id: string }[]>`
         SELECT file_id FROM workspace_references WHERE project_id = ${projectId} AND deleted_at IS NULL`;
@@ -162,11 +165,21 @@ export class WorkspaceReferencesService {
           issues: [{ path: '$.file_id', rule: 'reference_limit', max }],
         });
       }
-      await tx`
+      const [row] = await tx<{ id: string }[]>`
         INSERT INTO workspace_references (project_id, user_id, file_id, role)
-        VALUES (${projectId}, ${actor.userId}, ${body.file_id}, ${body.role})`;
-      await this.startIfIdle(tx, actor, projectId);
+        VALUES (${projectId}, ${actor.userId}, ${body.file_id}, ${body.role})
+        RETURNING id`;
+      inserted = row!.id;
     });
+    // The gateway checks the live row from its own connection, so the row is committed first; a
+    // refusal there (quota, envelope) removes it again, so a refused add leaves nothing behind.
+    try {
+      await this.withLock(actor.userId, projectId, (tx) => this.startIfIdle(tx, actor, projectId));
+    } catch (err) {
+      await this.db
+        .sql`DELETE FROM workspace_references WHERE id = ${inserted} AND analysis_status = 'pending'`;
+      throw err;
+    }
   }
 
   /** `PATCH .../references/:refId`: the role (no new reading), or `retry` on a failed picture. */
@@ -188,9 +201,20 @@ export class WorkspaceReferencesService {
         await tx`
           UPDATE workspace_references SET analysis_status = 'pending', analysis = NULL, analysis_run_id = NULL
            WHERE id = ${refId} AND analysis_status = 'failed'`;
-        await this.startIfIdle(tx, actor, projectId);
       }
     });
+    if (body.retry) {
+      try {
+        await this.withLock(actor.userId, projectId, (tx) =>
+          this.startIfIdle(tx, actor, projectId),
+        );
+      } catch (err) {
+        await this.db.sql`
+          UPDATE workspace_references SET analysis_status = 'failed'
+           WHERE id = ${refId} AND analysis_status = 'pending'`;
+        throw err;
+      }
+    }
   }
 
   /** `DELETE .../references/:refId`: the row and its picture are soft deleted at once (J-15 purges). */
@@ -253,7 +277,12 @@ export class WorkspaceReferencesService {
       UPDATE workspace_references SET analysis_status = 'analysing', analysis_run_id = ${runId}
        WHERE id = ANY (${pending.map((p) => p.id)}::uuid[])`;
     this.logger.log(
-      JSON.stringify({ event: 'workspace.reference_analysis', project_id: projectId, run_id: runId, n: pending.length }),
+      JSON.stringify({
+        event: 'workspace.reference_analysis',
+        project_id: projectId,
+        run_id: runId,
+        n: pending.length,
+      }),
     );
   }
 
@@ -288,7 +317,11 @@ export class WorkspaceReferencesService {
     projectId: string,
     preservation: string,
     productCount = 0,
-  ): Promise<{ references: SpecReference[]; images: { file_id: string; role: string }[]; asWords: number }> {
+  ): Promise<{
+    references: SpecReference[];
+    images: { file_id: string; role: string }[];
+    asWords: number;
+  }> {
     if (!(await this.features.isOn('ai_workspace_references'))) {
       return { references: [], images: [], asWords: 0 };
     }
@@ -296,9 +329,7 @@ export class WorkspaceReferencesService {
       .filter((r) => r.analysis_status === 'ready')
       .map((r) => ({ row: r, ref: toWorkspaceReference(r) }))
       .filter((x) => x.ref.analysis !== null && x.ref.analysis.refusal === null);
-    const sorted = sortReferences(
-      rows.map((x) => ({ ...x.ref, created_at: x.ref.created_at })),
-    );
+    const sorted = sortReferences(rows.map((x) => ({ ...x.ref, created_at: x.ref.created_at })));
     const features = await this.imageFeatures();
     let room =
       features && !features.trains_on_inputs ? Math.max(0, features.max_refs - productCount) : 0;
@@ -307,7 +338,13 @@ export class WorkspaceReferencesService {
     let asWords = 0;
     for (const r of sorted) {
       if (!roleApplies(r.role, preservation)) {
-        references.push({ reference_id: r.id, role: r.role, file_id: r.file_id, analysis: r.analysis!, as_image: false });
+        references.push({
+          reference_id: r.id,
+          role: r.role,
+          file_id: r.file_id,
+          analysis: r.analysis!,
+          as_image: false,
+        });
         continue;
       }
       const asImage = room > 0;

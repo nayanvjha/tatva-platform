@@ -73,10 +73,7 @@ import { bridgeInstruction } from './bridge-instruction';
 import { PromptAssistService } from './prompt-assist';
 import { rememberKeep, storedPreferences, vastuPanel } from './preferences';
 import { WorkspaceStylesService } from './workspace-styles.service';
-import {
-  WorkspaceReferencesService,
-  toWorkspaceReference,
-} from './workspace-references.service';
+import { WorkspaceReferencesService, toWorkspaceReference } from './workspace-references.service';
 
 /**
  * ARD 07: workspace runs use compiler 3 and read the `room_redesign c3` fragments by version
@@ -493,7 +490,11 @@ export class WorkspaceService {
   // ---- references (ARD 08) ----------------------------------------------------------------------
 
   /** `POST /workspace/projects/:id/references`: 201 with the project. */
-  async addReference(actor: UserActor, projectId: string, body: unknown): Promise<WorkspaceProject> {
+  async addReference(
+    actor: UserActor,
+    projectId: string,
+    body: unknown,
+  ): Promise<WorkspaceProject> {
     await this.assertWorkspaceOn();
     await this.own(actor, projectId);
     await this.references.add(actor, projectId, body);
@@ -712,23 +713,22 @@ export class WorkspaceService {
       assist,
       vastu,
       referencesState,
-    ] =
-      await Promise.all([
-        this.versions.listFor(actor.userId, row.id),
-        this.runs(row.id),
-        this.references.list(row.id),
-        projectTurns(this.db.sql, row.id),
-        this.uses(actor),
-        this.limits(),
-        this.seedSupported(),
-        this.readingOf(actor, row),
-        this.gateway
-          .capabilityStatus(actor, 'design_spec')
-          .then((s) => s.enabled)
-          .catch(() => false),
-        this.vastu(row),
-        this.references.state(actor),
-      ]);
+    ] = await Promise.all([
+      this.versions.listFor(actor.userId, row.id),
+      this.runs(row.id),
+      this.references.list(row.id),
+      projectTurns(this.db.sql, row.id),
+      this.uses(actor),
+      this.limits(),
+      this.seedSupported(),
+      this.readingOf(actor, row),
+      this.gateway
+        .capabilityStatus(actor, 'design_spec')
+        .then((s) => s.enabled)
+        .catch(() => false),
+      this.vastu(row),
+      this.references.state(actor),
+    ]);
     return {
       ...this.summary(row),
       settings: this.draft(row),

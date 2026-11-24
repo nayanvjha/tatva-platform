@@ -520,7 +520,11 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
       : [];
     let memberResolved: ResolvedImage[] = [];
     if (memberRefs.length && cap === 'room_redesign') {
-      const got = await resolveMemberReferences(sql, run.user_id, memberRefs.map((m) => m.file_id));
+      const got = await resolveMemberReferences(
+        sql,
+        run.user_id,
+        memberRefs.map((m) => m.file_id),
+      );
       if (!got) {
         await event('resolve_inputs', resolveAt, 'INPUT_UNAVAILABLE', {
           detail: { member_references: memberRefs.length },

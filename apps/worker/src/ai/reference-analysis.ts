@@ -350,7 +350,11 @@ export async function runReferenceAnalysis(ctx: ReferenceRunContext) {
         const failure = r.error;
         return ctx.finish({
           status:
-            totals.written > 0 ? 'done' : failure.status === 'blocked_policy' ? 'blocked_policy' : 'failed',
+            totals.written > 0
+              ? 'done'
+              : failure.status === 'blocked_policy'
+                ? 'blocked_policy'
+                : 'failed',
           error_code: totals.written > 0 ? null : failure.code,
           output: { written: totals.written, failed: totals.failed },
           provider: provider?.name,

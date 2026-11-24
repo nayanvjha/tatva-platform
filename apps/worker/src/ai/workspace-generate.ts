@@ -457,8 +457,19 @@ async function testBytes(
   kind: unknown,
   concept: ImageConcept,
   inputBytes: Buffer | null,
+  referenceBytes: Buffer | null = null,
 ): Promise<ImageConcept> {
   const sharp = (await import('sharp')).default;
+  // ARD 08: the concept comes back as the first reference picture (the copy check must catch it).
+  if (kind === 'reference' && referenceBytes) {
+    const meta = await sharp(referenceBytes).metadata();
+    return {
+      bytes: referenceBytes,
+      mime: 'image/jpeg',
+      width: meta.width ?? concept.width,
+      height: meta.height ?? concept.height,
+    };
+  }
   if (kind === 'blank') {
     const bytes = await sharp({
       create: { width: concept.width, height: concept.height, channels: 3, background: '#808080' },
@@ -634,6 +645,7 @@ export async function runWorkspaceGeneration(ctx: WorkspaceRunContext) {
   // ARD 08 (task 16): the perceptual hash of every reference picture the spec uses, for the copy
   // check. A picture that cannot be read is skipped (logged), never a failed run.
   const refHashes: bigint[] = [];
+  let firstRefBytes: Buffer | null = null;
   const refFileIds = spec.references
     .map((r) => r.file_id)
     .filter((x): x is string => typeof x === 'string');
@@ -645,7 +657,9 @@ export async function runWorkspaceGeneration(ctx: WorkspaceRunContext) {
     for (const f of files) {
       try {
         const v = jsonValue<Record<string, string> | null>(f.variants) ?? {};
-        refHashes.push(await perceptualHash(await deps.storage.read(v.display ?? f.storage_key, 30 * 1024 * 1024)));
+        const bytes = await deps.storage.read(v.display ?? f.storage_key, 30 * 1024 * 1024);
+        firstRefBytes ??= bytes;
+        refHashes.push(await perceptualHash(bytes));
       } catch {
         deps.log.warn({ run_id: runId }, 'workspace reference not read for the copy check');
       }
@@ -717,7 +731,7 @@ export async function runWorkspaceGeneration(ctx: WorkspaceRunContext) {
       let concept = result.concepts[0];
       if (!concept) return { ...out, code: 'EMPTY_OUTPUT' };
       if (testOutput[String(i + 1)])
-        concept = await testBytes(testOutput[String(i + 1)], concept, inputBytes);
+        concept = await testBytes(testOutput[String(i + 1)], concept, inputBytes, firstRefBytes);
 
       await ctx.progress({ stage: 'checking', concept: i + 1, of: n });
       const checkAt = Date.now();
