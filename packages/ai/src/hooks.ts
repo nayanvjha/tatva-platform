@@ -528,7 +528,73 @@ export function spatialExplainIssues(
   return issues;
 }
 
+/**
+ * ARD 06: brand and shop names a design brief or an Improve rewrite must never name (the person sees
+ * Tatva's words; no endorsement). Matched as whole words, case-insensitive.
+ */
+export const BRAND_WORDS: readonly string[] = [
+  'ikea',
+  'asian paints',
+  'berger',
+  'nerolac',
+  'godrej',
+  'pepperfry',
+  'urban ladder',
+  'livspace',
+  'nilkamal',
+  'durian',
+  'sleepwell',
+  'jaquar',
+  'kajaria',
+  'somany',
+  'hettich',
+  'hafele',
+  'philips',
+  'havells',
+  'wipro',
+  'home centre',
+  'amazon',
+  'flipkart',
+];
+const BRAND_RE = new RegExp(
+  `\\b(?:${BRAND_WORDS.map((b) => b.replace(/ /g, '\\s+')).join('|')})\\b`,
+  'i',
+);
+
+/**
+ * ARD 06: the `design_spec` hook (brief and Improve): no measurement, no money figure, no brand in
+ * any string.
+ */
+export function designSpecIssues(output: unknown): BusinessViolation[] {
+  const issues = measurementIssues(output);
+  for (const { path, text } of strings(output, '$', [])) {
+    if (MONEY_RE.test(text)) issues.push({ path, rule: 'money' });
+    if (BRAND_RE.test(text)) issues.push({ path, rule: 'brand' });
+  }
+  return issues;
+}
+
+/**
+ * ARD 06: the brief's copy step. Code decides how many concepts there are and their order: the
+ * concepts are renumbered 1..n and cut to the count the person asked for (`params.concepts`).
+ * Preservation, room type and the keep list live in the spec, copied by code, never by the model.
+ */
+export function copyDesignSpec(output: unknown, params: Record<string, unknown>): unknown {
+  const o = output as { concepts?: unknown } | null;
+  if (!o || !Array.isArray(o.concepts)) return output;
+  const n = Number(params.concepts);
+  const list = Number.isInteger(n) && n >= 1 ? o.concepts.slice(0, n) : o.concepts;
+  return {
+    ...o,
+    concepts: (list as unknown[]).map((c, i): unknown =>
+      c && typeof c === 'object' ? { ...(c as Record<string, unknown>), index: i + 1 } : c,
+    ),
+  };
+}
+
 export const OUTPUT_HOOKS: Partial<Record<AiCapability, OutputHook>> = {
+  // ARD 06: the design brief and Improve.
+  design_spec: designSpecIssues,
   // ARD 05: a p3 reading (with `v3`) gets the v3 rules; p1 and p2 keep the measurement check.
   room_analysis: (output) =>
     output && typeof output === 'object' && 'v3' in output
@@ -558,6 +624,7 @@ export const OUTPUT_HOOKS: Partial<Record<AiCapability, OutputHook>> = {
 export type OutputCopy = (output: unknown, params: Record<string, unknown>) => unknown;
 
 export const OUTPUT_COPIES: Partial<Record<AiCapability, OutputCopy>> = {
+  design_spec: (output, params) => copyDesignSpec(output, params),
   design_brief: (output, params) => {
     const expected = params.expected_timeline;
     const o = output as { sections?: Record<string, unknown> } | null;

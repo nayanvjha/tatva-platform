@@ -18,3 +18,4 @@ export * from './anthropic';
 export * from './gemini';
 export * from './openai-image';
 export * from './fal';
+export * from './prompt-engine';

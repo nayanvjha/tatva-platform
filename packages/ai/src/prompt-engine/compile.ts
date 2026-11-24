@@ -1,0 +1,142 @@
+import { createHash } from 'node:crypto';
+import type {
+  GenerationSpec,
+  ImageAspect,
+  ImageOutput,
+  ImageRole,
+  ProviderFeatures,
+  RoomReadingV3,
+} from '@tatva/contracts';
+import type { CompilerFragments } from './fragments';
+import type { SectionId } from './sections';
+import { compileV1, type V1Input } from './versions/v1';
+import { compileV2, type CompileWarning } from './versions/v2';
+
+export type { CompileWarning } from './versions/v2';
+
+export interface CompileOptions {
+  compilerVersion: 1 | 2;
+  fragments: CompilerFragments;
+  /** 1-based concept index. */
+  concept: number;
+  roomFacts?: RoomReadingV3 | null;
+  /** The adapter name, for the provider format fragment (`gemini`, `openai-image`, `fake`). */
+  provider?: string;
+  styleName?: string | null;
+  promptMax?: number;
+  /** Catalogue product photos sent after the room photo. */
+  productCount?: number;
+  /** The room photo's size, for the output aspect in strict and flexible. */
+  input?: { width: number; height: number };
+  /** Compiler v1 only: the old redesign request fields (byte-identical to `redesignInstruction`). */
+  legacy?: V1Input;
+}
+
+export interface CompileResult {
+  instruction: string;
+  imageRoles: ImageRole[];
+  sections: { id: SectionId; text: string }[];
+  instruction_hash: string;
+  compiler_version: 1 | 2;
+  warnings: CompileWarning[];
+  /** The output the request asks for (strict and flexible keep the input aspect). */
+  output?: ImageOutput;
+}
+
+const ASPECTS: { a: ImageAspect; r: number }[] = [
+  { a: '1:1', r: 1 },
+  { a: '4:3', r: 4 / 3 },
+  { a: '3:4', r: 3 / 4 },
+  { a: '3:2', r: 3 / 2 },
+  { a: '2:3', r: 2 / 3 },
+  { a: '16:9', r: 16 / 9 },
+  { a: '9:16', r: 9 / 16 },
+];
+
+/** The supported aspect nearest the photo's own shape. */
+export function nearestAspect(
+  width: number,
+  height: number,
+  allowed: readonly string[],
+): ImageAspect | null {
+  const ratio = width / height;
+  const options = ASPECTS.filter((x) => allowed.includes(x.a));
+  if (options.length === 0) return null;
+  return options.reduce((best, x) =>
+    Math.abs(Math.log(x.r / ratio)) < Math.abs(Math.log(best.r / ratio)) ? x : best,
+  ).a;
+}
+
+export function instructionHash(instruction: string, roles: readonly ImageRole[]): string {
+  return createHash('sha256')
+    .update(`${instruction}\n${roles.join(',')}`)
+    .digest('hex');
+}
+
+/**
+ * ARD 06 (D-ARD-11): compiles one concept's provider instruction from a stored `GenerationSpec`.
+ * No I/O. Version 1 is the old redesign instruction; version 2 joins the eight sections.
+ */
+export function compile(
+  spec: GenerationSpec,
+  features: ProviderFeatures,
+  opts: CompileOptions,
+): CompileResult {
+  const products = Math.max(0, Math.min(opts.productCount ?? 0, features.max_refs));
+  const imageRoles: ImageRole[] = [
+    'room',
+    ...Array.from({ length: products }, () => 'product' as const),
+  ];
+  if (opts.compilerVersion === 1) {
+    const instruction = compileV1(
+      opts.legacy ?? {
+        description: spec.prompt_text,
+        style_name: opts.styleName ?? null,
+        budget: null,
+        keep: [],
+        area: null,
+      },
+    );
+    return {
+      instruction,
+      imageRoles,
+      sections: [{ id: 'system_rules', text: instruction }],
+      instruction_hash: instructionHash(instruction, imageRoles),
+      compiler_version: 1,
+      warnings: [],
+    };
+  }
+  const { sections, warnings } = compileV2(spec, features, {
+    fragments: opts.fragments,
+    concept: opts.concept,
+    roomFacts: opts.roomFacts ?? null,
+    provider: opts.provider ?? 'fake',
+    styleName: opts.styleName ?? null,
+    promptMax: opts.promptMax,
+    productCount: products,
+  });
+  const instruction = sections
+    .map((s) => s.text)
+    .filter(Boolean)
+    .join(' ');
+  let output: ImageOutput | undefined;
+  if (spec.preservation !== 'conceptual' && opts.input && features.aspects.length > 0) {
+    const aspect = nearestAspect(opts.input.width, opts.input.height, features.aspects);
+    if (aspect)
+      output = { aspect, long_edge: Math.min(1024, Math.max(512, features.max_long_edge || 1024)) };
+  } else if (features.aspects.includes('auto')) {
+    output = {
+      aspect: 'auto',
+      long_edge: Math.min(1024, Math.max(512, features.max_long_edge || 1024)),
+    };
+  }
+  return {
+    instruction,
+    imageRoles,
+    sections,
+    instruction_hash: instructionHash(instruction, imageRoles),
+    compiler_version: 2,
+    warnings,
+    ...(output ? { output } : {}),
+  };
+}
