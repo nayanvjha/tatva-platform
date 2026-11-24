@@ -79,8 +79,8 @@ function Harness({
       selectedId={null}
       readOnly={readOnly}
       onView={jest.fn()}
-      restore={async (id) => take(await restore(id, current))}
-      branch={async (id) => take(await branch(id))}
+      restore={async (id) => take((await restore(id, current)) as WsResult<RedesignVersionList>)}
+      branch={async (id) => take((await branch(id)) as WsResult<RedesignVersionList>)}
       rename={async (id, label) => {
         const r = (await rename(id, label)) as WsResult<RedesignVersion>;
         if (r.ok) setVersions((vs) => vs.map((v) => (v.id === r.data.id ? r.data : v)));

@@ -174,7 +174,9 @@ describe('ChatPanel', () => {
 
   it('send: sending and planning while in flight, then the reply with what changes and what stays', async () => {
     let resolve!: (r: WsResult<CreateTurnResponse>) => void;
-    const send = jest.fn(() => new Promise<WsResult<CreateTurnResponse>>((r) => (resolve = r)));
+    const send = jest.fn(
+      (_b: CreateTurnRequest) => new Promise<WsResult<CreateTurnResponse>>((r) => (resolve = r)),
+    );
     render(<Harness start={project()} send={send} />);
     fireEvent.changeText(screen.getByTestId('ws-chat-input'), 'change the floor to light oak');
     fireEvent.press(screen.getByTestId('ws-chat-send'));
@@ -182,14 +184,14 @@ describe('ChatPanel', () => {
     expect(screen.getByTestId('ws-chat-planning')).toHaveTextContent(t('ws.chat.planning'));
     expect(screen.getAllByText(t('ws.chat.sending')).length).toBeGreaterThan(0);
     expect(isDisabled(screen.getByTestId('ws-chat-send'))).toBe(true);
-    const body = send.mock.calls[0]![0] as unknown as CreateTurnRequest;
+    const body = send.mock.calls[0]![0];
     expect(body).toEqual({
       text: 'change the floor to light oak',
       version_id: V1.id,
-      nonce: expect.any(String),
+      nonce: expect.any(String) as unknown,
     });
     expect(body.nonce.length).toBeGreaterThanOrEqual(16);
-    await act(async () =>
+    act(() =>
       resolve(
         ok(
           answer('change the floor to light oak', {
