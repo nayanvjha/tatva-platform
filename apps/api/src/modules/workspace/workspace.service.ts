@@ -41,7 +41,6 @@ import {
   type WorkspaceProjectList,
   type WorkspaceProjectSummary,
   type WorkspaceReading,
-  type WorkspaceReference,
   type WorkspaceRoomType,
   type WorkspaceRoomTypeList,
   type WorkspaceRun,
@@ -74,20 +73,21 @@ import { bridgeInstruction } from './bridge-instruction';
 import { PromptAssistService } from './prompt-assist';
 import { rememberKeep, storedPreferences, vastuPanel } from './preferences';
 import { WorkspaceStylesService } from './workspace-styles.service';
+import { WorkspaceReferencesService, toWorkspaceReference } from './workspace-references.service';
 
 /**
  * ARD 07: workspace runs use compiler 3 and read the `room_redesign c3` fragments by version
  * (06 runs recorded c2 and compiler 2, and re-compile identically).
  */
-export const WORKSPACE_PROMPT_VERSION = 'c3';
-export const WORKSPACE_COMPILER_VERSION = 3;
+export const WORKSPACE_PROMPT_VERSION = 'c4';
+/** ARD 08: compiler 4 (v3 plus reference guidance and reference pictures with roles). */
+export const WORKSPACE_COMPILER_VERSION = 4;
 import {
   firstSetRedesign,
   listProjects,
   mainPhoto,
   ownProject,
   projectOutput,
-  projectReferences,
   projectRuns,
   projectTurns,
   readingRoomType,
@@ -176,6 +176,7 @@ export class WorkspaceService {
     @Inject(AI_REGISTRY) private readonly registry: AiRegistry,
     private readonly assist: PromptAssistService,
     private readonly styleLibrary: WorkspaceStylesService,
+    private readonly references: WorkspaceReferencesService,
   ) {}
 
   /** 404 unless `ai_workspace` is on; every route calls it first. */
@@ -399,13 +400,14 @@ export class WorkspaceService {
       styleName = style.name;
       styleSlug = style.slug;
     }
+    const refs = await this.references.forGeneration(projectId, resolved.preservation);
     // ARD 07: the stored preferences are frozen into the spec (the draft never carries them in).
     const content = {
       ...resolved,
       prompt_text: promptText,
       concepts: body.concepts,
-      // References arrive with P08; until then a draft's references are not sent.
-      references: [],
+      // ARD 08: the project's ready references (rows are the truth; a draft's list is not used).
+      references: refs.references,
       style_slug: styleSlug,
       preferences: storedPreferences(json(project.workspace_settings)),
     };
@@ -441,7 +443,9 @@ export class WorkspaceService {
         nonce,
         reading_run_id: readingRunId,
         style_name: styleName,
+        references_as_words: refs.asWords,
       },
+      ...(refs.images.length ? { memberReferences: refs.images } : {}),
       promptVersion: WORKSPACE_PROMPT_VERSION,
       choices: {
         description: promptText,
@@ -481,6 +485,40 @@ export class WorkspaceService {
       rememberKeep(tx, outputId),
     );
     return this.payload(actor, await this.own(actor, projectId));
+  }
+
+  // ---- references (ARD 08) ----------------------------------------------------------------------
+
+  /** `POST /workspace/projects/:id/references`: 201 with the project. */
+  async addReference(
+    actor: UserActor,
+    projectId: string,
+    body: unknown,
+  ): Promise<WorkspaceProject> {
+    await this.assertWorkspaceOn();
+    await this.own(actor, projectId);
+    await this.references.add(actor, projectId, body);
+    return this.payload(actor, await this.own(actor, projectId));
+  }
+
+  /** `PATCH /workspace/projects/:id/references/:refId`: 200 with the project. */
+  async patchReference(
+    actor: UserActor,
+    projectId: string,
+    refId: string,
+    body: unknown,
+  ): Promise<WorkspaceProject> {
+    await this.assertWorkspaceOn();
+    await this.own(actor, projectId);
+    await this.references.patch(actor, projectId, refId, body);
+    return this.payload(actor, await this.own(actor, projectId));
+  }
+
+  /** `DELETE /workspace/projects/:id/references/:refId`: 204. */
+  async removeReference(actor: UserActor, projectId: string, refId: string): Promise<void> {
+    await this.assertWorkspaceOn();
+    await this.own(actor, projectId);
+    await this.references.remove(actor, projectId, refId);
   }
 
   // ---- helpers ---------------------------------------------------------------------------------
@@ -638,6 +676,10 @@ export class WorkspaceService {
                 : seedSupported,
         brief_source: briefSource,
         description_dropped: params.description_dropped === true,
+        references_as_words: Math.min(
+          WORKSPACE_MAX_REFERENCES,
+          Math.max(0, Number(params.references_as_words ?? 0) || 0),
+        ),
         created_at: iso(r.created_at),
       };
     });
@@ -659,22 +701,34 @@ export class WorkspaceService {
   }
 
   private async payload(actor: UserActor, row: ProjectRow): Promise<WorkspaceProject> {
-    const [timeline, runs, references, turns, uses, limits, seedSupported, reading, assist, vastu] =
-      await Promise.all([
-        this.versions.listFor(actor.userId, row.id),
-        this.runs(row.id),
-        projectReferences(this.db.sql, row.id),
-        projectTurns(this.db.sql, row.id),
-        this.uses(actor),
-        this.limits(),
-        this.seedSupported(),
-        this.readingOf(actor, row),
-        this.gateway
-          .capabilityStatus(actor, 'design_spec')
-          .then((s) => s.enabled)
-          .catch(() => false),
-        this.vastu(row),
-      ]);
+    const [
+      timeline,
+      runs,
+      references,
+      turns,
+      uses,
+      limits,
+      seedSupported,
+      reading,
+      assist,
+      vastu,
+      referencesState,
+    ] = await Promise.all([
+      this.versions.listFor(actor.userId, row.id),
+      this.runs(row.id),
+      this.references.list(row.id),
+      projectTurns(this.db.sql, row.id),
+      this.uses(actor),
+      this.limits(),
+      this.seedSupported(),
+      this.readingOf(actor, row),
+      this.gateway
+        .capabilityStatus(actor, 'design_spec')
+        .then((s) => s.enabled)
+        .catch(() => false),
+      this.vastu(row),
+      this.references.state(actor),
+    ]);
     return {
       ...this.summary(row),
       settings: this.draft(row),
@@ -682,14 +736,7 @@ export class WorkspaceService {
       source_file_id: row.source_file_id,
       versions: timeline.items,
       runs,
-      references: references.map((r): WorkspaceReference => ({
-        id: r.id,
-        file_id: r.file_id,
-        role: r.role as WorkspaceReference['role'],
-        status: r.analysis_status as WorkspaceReference['status'],
-        analysis: json<Record<string, unknown>>(r.analysis),
-        created_at: iso(r.created_at),
-      })),
+      references: referencesState === 'off' ? [] : references.map(toWorkspaceReference),
       turns: turns.map((t): WorkspaceTurn => {
         const intent = TurnIntent.safeParse(json(t.intent));
         const planned = json<unknown>(t.planned_changes);
@@ -711,6 +758,7 @@ export class WorkspaceService {
       reading,
       prompt_assist: assist,
       vastu,
+      references_state: referencesState,
     };
   }
 

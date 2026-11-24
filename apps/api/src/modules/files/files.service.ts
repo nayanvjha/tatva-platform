@@ -30,7 +30,13 @@ const PROFESSIONAL_PURPOSES = new Set(['cover', 'portfolio', 'verification', 'si
 /** Never sent to Rekognition: they never become public (10 §6.2 step 7). */
 // SI-003: an uploaded plan image is private to its owner and never shown to anyone else, so it is
 // not moderated (as `site_photo`).
-const NOT_MODERATED = new Set(['verification', 'message', 'data_export', 'site_photo', 'plan_input']);
+const NOT_MODERATED = new Set([
+  'verification',
+  'message',
+  'data_export',
+  'site_photo',
+  'plan_input',
+]);
 
 export function isReady(f: Pick<FileRow, 'scanStatus' | 'exifStripped' | 'moderationStatus'>) {
   return (
@@ -72,6 +78,9 @@ export class FilesService {
     // `ai.capabilities.room_analysis` or `room_redesign` (ARD 03C) are on; size and types from `ai.intake`. Private, moderation
     // left pending by J-12 (D-MB2-11), deleted by J-31 after `ai.retention_days.input_days`.
     if (body.purpose === 'ai_input') return this.createAiInput(userId, body);
+    // ARD 08: a member inspiration picture, opened while `features.ai`, `ai_workspace_references` and
+    // `room_upload` are on (independent of `room_analysis`); same size and types as `ai.intake`.
+    if (body.purpose === 'ai_reference') return this.createAiInput(userId, body, 'reference');
     // Server-only purposes (data_export, ai_input, ai_output), and board_photo until the own-photo
     // moderation policy exists (OD-12, D-MB2-04).
     if ((SERVER_ONLY_PURPOSES as readonly string[]).includes(body.purpose)) {
@@ -114,7 +123,11 @@ export class FilesService {
     return this.record(userId, body);
   }
 
-  private async createAiInput(userId: string, body: CreateFile): Promise<CreateFileResult> {
+  private async createAiInput(
+    userId: string,
+    body: CreateFile,
+    kind: 'room' | 'reference' = 'room',
+  ): Promise<CreateFileResult> {
     const [flag, capabilities, intake] = await Promise.all([
       this.settings.get(SETTING.aiFeatures.key, SETTING.aiFeatures.schema),
       this.settings.getOptional(SETTING.aiCapabilities.key, SETTING.aiCapabilities.schema),
@@ -123,11 +136,15 @@ export class FilesService {
     // EC-003: `room_upload` is the sub-switch for AI photo uploads, under `features.ai`.
     // ARD 03C (debt 11): a redesign needs a photo too, so either photo capability opens uploads;
     // a room reading switched off no longer blocks the workspace and Wall Studio.
-    if (
-      !flag.enabled ||
-      !(capabilities?.room_analysis || capabilities?.room_redesign) ||
-      !(await this.features.isOn('room_upload'))
-    ) {
+    const open =
+      kind === 'reference'
+        ? flag.enabled &&
+          (await this.features.isOn('ai_workspace_references')) &&
+          (await this.features.isOn('room_upload'))
+        : flag.enabled &&
+          !!(capabilities?.room_analysis || capabilities?.room_redesign) &&
+          (await this.features.isOn('room_upload'));
+    if (!open) {
       throw new ApiError('FILE_PURPOSE_NOT_ALLOWED', { purpose: body.purpose });
     }
     const held = await this.db.db

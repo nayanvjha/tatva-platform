@@ -53,6 +53,7 @@ import { GenerateBar } from './GenerateBar';
 import { IntakeStatus, PhotoIntake, SampleRooms, usePhotoIntake } from './PhotoIntake';
 import { WORKSPACE_SAMPLES } from './samples';
 import { ReadingPanel } from './ReadingPanel';
+import { ReferenceSection } from './ReferenceSlots';
 import { SettingsPanel, type ImproveFn } from './SettingsPanel';
 import { StageIndicator } from './StageIndicator';
 import { VersionList } from './VersionList';
@@ -916,6 +917,18 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
                   }),
               }}
               vastu={p.vastu}
+              references={
+                p.references_state !== 'off' ? (
+                  <ReferenceSection
+                    project={p}
+                    offline={readOnly}
+                    withConsent={ai.withConsent}
+                    addReference={ws.addReference}
+                    patchReference={ws.patchReference}
+                    removeReference={ws.removeReference}
+                  />
+                ) : undefined
+              }
               photo={
                 p.source_file_id ? (
                   <View style={st.photoRow}>
@@ -938,7 +951,9 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
             />
           </>
         )}
-        generate={<GenerateBar state={gen} onPress={press} />}
+        generate={
+          <GenerateBar state={gen} onPress={press} wordsOnly={newest?.references_as_words} />
+        }
       />
       {sharingOn ? (
         <RedesignShareSheet

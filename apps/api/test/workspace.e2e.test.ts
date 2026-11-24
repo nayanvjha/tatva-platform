@@ -506,11 +506,12 @@ describe('generations', () => {
     // ARD 06 (R-10): the J-30 brief step makes the spec; the API stores the controls only.
     expect(a!.spec_id).toBeNull();
     expect(a!.instruction_hash).toBeNull();
-    expect(a!.prompt_version).toBe('c3');
+    // ARD 08: compiler 4 and c4 (v3 plus references).
+    expect(a!.prompt_version).toBe('c4');
     expect(params).toMatchObject({
       concepts: 2,
       project_id: p.id,
-      compiler_version: 3,
+      compiler_version: 4,
       workspace: true,
     });
     expect(params.instruction).toBeUndefined();

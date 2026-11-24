@@ -5,9 +5,12 @@ import {
   type GenerateConceptsRequest,
   type PreservationMode,
   type RedesignVersion,
+  type ReferenceAnalysis,
+  type ReferenceRefusal,
   type WorkspaceConcept,
   type WorkspacePreferences,
   type WorkspaceProject,
+  type WorkspaceReference,
   type WorkspaceRun,
   type WorkspaceSettings,
   type WorkspaceUses,
@@ -284,8 +287,10 @@ export const sameDraft = (a: WorkspaceSettings, b: WorkspaceSettings) =>
  * edit (remove a chip, Clear) sends it.
  */
 export function withoutPreferences(s: WorkspaceSettings): WorkspaceSettings {
-  if (!('preferences' in s)) return s;
-  const { preferences: _dropped, ...rest } = s;
+  if (!('preferences' in s) && !('references' in s)) return s;
+  // ARD 08: `settings.references` is server-owned too (the reference rows are the truth), so the
+  // phone never writes it back.
+  const { preferences: _dropped, references: _rows, ...rest } = s;
   return rest;
 }
 
@@ -533,11 +538,77 @@ export function runSignature(run: WorkspaceRun | null): string {
 export const readingActive = (p: Pick<WorkspaceProject, 'reading'>) =>
   !!p.reading && ['queued', 'running', 'partial'].includes(p.reading.status);
 
-/** What the poller watches: the active run and the reading, so either change resets the backoff. */
+/** ARD 08: a reference picture still being read (`pending` or `analysing`). */
+export const referenceReading = (r: Pick<WorkspaceReference, 'status'>) =>
+  r.status === 'pending' || r.status === 'analysing';
+
+/** ARD 08: any reference picture of the project is still being read. */
+// A payload shaped before ARD 08 (no `references`) reads as none being read.
+export const referencesActive = (p: Partial<Pick<WorkspaceProject, 'references'>>) =>
+  (p.references ?? []).some(referenceReading);
+
+/**
+ * What the poller watches: the active run, the reading and (ARD 08) each reference's status, so any
+ * change resets the backoff.
+ */
 export function pollSignature(p: WorkspaceProject): string {
   const r = p.reading;
-  return `${runSignature(activeRunOf(p))}|${r ? `${r.run_id}|${r.status}` : ''}`;
+  const refs = (p.references ?? []).map((x) => `${x.id}:${x.status}`).join(',');
+  return `${runSignature(activeRunOf(p))}|${r ? `${r.run_id}|${r.status}` : ''}|${refs}`;
 }
 
-/** The poller runs while a design run or the room reading is active. */
-export const pollBusy = (p: WorkspaceProject) => !!activeRunOf(p) || readingActive(p);
+/** The poller runs while a design run, the room reading or (ARD 08) a reference reading is active. */
+export const pollBusy = (p: WorkspaceProject) =>
+  !!activeRunOf(p) || readingActive(p) || referencesActive(p);
+
+// ---- ARD 08: inspiration pictures ------------------------------------------------------------------
+
+/** The smallest short edge the server accepts for a reference picture (prompt 08 task 8). */
+export const REFERENCE_MIN_EDGE = 640;
+
+/** The plain reason a refused reference shows. */
+export const REFUSAL_KEYS: Record<ReferenceRefusal, WsKey> = {
+  person: 'ws.refs.refused_person',
+  document: 'ws.refs.refused_document',
+  not_an_interior: 'ws.refs.refused_not_interior',
+};
+
+/** Up to 3 words from what was read: the style words first, then the materials. */
+export function referenceWords(a: ReferenceAnalysis | null): string[] {
+  if (!a) return [];
+  return [...a.style_words, ...a.materials].slice(0, 3).map((w) => w.replace(/-/g, ' '));
+}
+
+/** "1 reference was used as words only" under Generate, or null when none was. */
+export function wordsOnlyLine(n: number | null | undefined): string | null {
+  if (!n || n <= 0) return null;
+  return n === 1 ? t('ws.refs.words_only_one') : t('ws.refs.words_only_many', { n });
+}
+
+const ruleOf = (details: Record<string, unknown>): string | null => {
+  for (const k of ['issues', 'fields']) {
+    const list = details[k];
+    if (!Array.isArray(list)) continue;
+    for (const item of list as unknown[]) {
+      const rule = (item as { rule?: unknown } | null)?.rule;
+      if (typeof rule === 'string') return rule;
+    }
+  }
+  return null;
+};
+
+/** Plain words for a failed reference add, upload, role change, retry or remove. */
+export function referenceErrorLine(
+  r: { code: string; details: Record<string, unknown> },
+  max: number,
+): string {
+  if (r.code === 'FILE_PURPOSE_NOT_ALLOWED') return t('ws.refs.not_set_up');
+  if (r.code === 'AI_DISABLED' && r.details.reason === 'not_set_up') return t('ws.refs.not_set_up');
+  if (r.code === 'VALIDATION_FAILED') {
+    const rule = ruleOf(r.details);
+    if (rule === 'reference_limit') return t('ws.refs.full', { max });
+    if (rule === 'duplicate') return t('ws.refs.err_duplicate');
+    if (rule === 'too_small') return t('ws.refs.err_too_small');
+  }
+  return refusalOf(r).text;
+}

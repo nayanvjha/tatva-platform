@@ -438,11 +438,62 @@ function moodboard(req: StructuredRequest): Record<string, unknown> | undefined 
   return { ...board, [key]: list };
 }
 
+/**
+ * ARD 08: a deterministic reading per picture, keyed by its sha256. Intake fixtures: `ok.png` reads as
+ * a warm palette with teak and cane; `person.png`, `document.png` and `not-a-room.png` are refused.
+ * Any other picture gets a palette and words picked from its sha256, so tests reach every state
+ * without a key. Items follow the pictures in order (the worker copies the file ids by position).
+ */
+export function fakeReferenceAnalysis(req: StructuredRequest): Record<string, unknown> {
+  const items = req.images.map((img) => {
+    const fixture = intakeFixture(img.sha256);
+    const refusal =
+      fixture?.refusal === 'person'
+        ? 'person'
+        : fixture?.refusal === 'document'
+          ? 'document'
+          : fixture?.refusal === 'not_a_room'
+            ? 'not_an_interior'
+            : null;
+    const h = createHash('sha256').update(`ref:${img.sha256}`).digest();
+    const hex = (i: number) =>
+      `#${[h[i]!, h[i + 1]!, h[i + 2]!].map((b) => b.toString(16).padStart(2, '0')).join('')}`;
+    const warm = fixture?.name === 'ok';
+    const MATERIALS = ['teak', 'cane', 'linen', 'brass', 'terracotta', 'marble', 'oak', 'jute'];
+    const FURNITURE = ['sofa', 'armchair', 'coffee-table', 'side-table', 'console', 'bench'];
+    const STYLES = ['japandi', 'modern-indian', 'scandinavian', 'minimal', 'biophilic'];
+    const pick = <T>(xs: readonly T[], i: number) => xs[h[i]! % xs.length]!;
+    const analysis = {
+      palette: warm ? ['#c8a27a', '#8b5a2b', '#efe6d8'] : [hex(0), hex(3), hex(6)],
+      materials: refusal
+        ? []
+        : warm
+          ? ['teak', 'cane']
+          : [...new Set([pick(MATERIALS, 9), pick(MATERIALS, 10)])],
+      furniture: refusal ? [] : warm ? ['sofa', 'coffee-table'] : [pick(FURNITURE, 11)],
+      lighting: refusal ? [] : ['warm-lamps'],
+      style_words: refusal ? [] : warm ? ['warm', 'natural'] : ['calm'],
+      style_match: refusal ? null : warm ? 'modern-indian' : pick(STYLES, 12),
+      composition: { view: 'wide', height: 'eye_level' },
+      mood: refusal ? [] : ['cosy'],
+      contains_people: refusal === 'person',
+      contains_text: refusal === 'document',
+      contains_logo_or_brand: false,
+      refusal,
+      notes: [],
+      flags: { injection_suspected: false },
+    };
+    return { file_id: img.file_id, analysis };
+  });
+  return { items };
+}
+
 function structured(req: StructuredRequest, started: number): StructuredResult {
   const output = (req.user_text.includes('[[fake:output]]')
     ? safeParse(req.user_text)
     : undefined) ??
     (req.capability === 'room_analysis' ? roomAnalysis(req) : undefined) ??
+    (req.capability === 'reference_analysis' ? fakeReferenceAnalysis(req) : undefined) ??
     (req.capability === 'moodboard' ? moodboard(req) : undefined) ??
     (req.capability === 'design_assistant' ? fakeAssistantStep(req.user_text) : undefined) ??
     (req.capability === 'pro_brief' ? fakeProBrief(req.user_text) : undefined) ??

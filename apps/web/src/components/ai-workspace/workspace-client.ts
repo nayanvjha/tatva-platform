@@ -11,9 +11,11 @@ import {
   WorkspaceRoomTypeList,
   WorkspaceRun,
   WorkspaceStyleList,
+  type AddWorkspaceReference,
   type CreateWorkspaceProject,
   type GenerateConceptsRequest,
   type PatchWorkspaceReading,
+  type PatchWorkspaceReference,
   type PromptAssistRequest,
   type StartWorkspaceReading,
   type RedesignShareExpiry,
@@ -112,6 +114,40 @@ export const keepConcept = (id: string, outputId: string, o: Opts = {}) =>
     `/workspace/projects/${enc(id)}/versions/${enc(outputId)}/keep`,
     WorkspaceProject,
     { method: 'POST', signal: o.signal },
+    o.f,
+  );
+
+// ---- ARD 08: member inspiration pictures ------------------------------------------------------
+
+/** Attach an uploaded `ai_reference` picture; the answer is the whole project. */
+export const addReference = (id: string, body: AddWorkspaceReference, o: Opts = {}) =>
+  memberFetch(
+    `/workspace/projects/${enc(id)}/references`,
+    WorkspaceProject,
+    { method: 'POST', body, signal: o.signal },
+    o.f,
+  );
+
+/** Change the role (no new reading) or read a failed picture again (`{ retry: true }`). */
+export const patchReference = (
+  id: string,
+  refId: string,
+  body: PatchWorkspaceReference,
+  o: Opts = {},
+) =>
+  memberFetch(
+    `/workspace/projects/${enc(id)}/references/${enc(refId)}`,
+    WorkspaceProject,
+    { method: 'PATCH', body, signal: o.signal },
+    o.f,
+  );
+
+/** Remove the reference; the server deletes the picture too (204). */
+export const deleteReference = (id: string, refId: string, o: Opts = {}) =>
+  memberFetch(
+    `/workspace/projects/${enc(id)}/references/${enc(refId)}`,
+    null,
+    { method: 'DELETE', signal: o.signal },
     o.f,
   );
 

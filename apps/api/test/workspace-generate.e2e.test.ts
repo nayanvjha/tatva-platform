@@ -208,9 +208,9 @@ describe('workspace generate (ARD 06, compiler 2)', () => {
     const first = WorkspaceRun.parse((await generate(ho.token, p.id, body).expect(202)).body);
     const [a] = await h.db.sql<{ prompt_version: string; params: unknown }[]>`
       SELECT prompt_version, params FROM ai_runs WHERE id = ${first.run_id}`;
-    // ARD 07: workspace runs use compiler 3 and the c3 fragments.
-    expect(a!.prompt_version).toBe('c3');
-    expect(JSON.stringify(a!.params)).toContain('"compiler_version":3');
+    // ARD 08: workspace runs use compiler 4 and the c4 fragments.
+    expect(a!.prompt_version).toBe('c4');
+    expect(JSON.stringify(a!.params)).toContain('"compiler_version":4');
     const again = await generate(ho.token, p.id, body).expect(202);
     expect(again.headers['idempotent-replayed']).toBe('true');
     expect(WorkspaceRun.parse(again.body).run_id).toBe(first.run_id);

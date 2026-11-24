@@ -29,6 +29,7 @@ const run = (over: Partial<WorkspaceRun> = {}): WorkspaceRun => ({
   seed_applied: null,
   brief_source: null,
   description_dropped: false,
+  references_as_words: 0,
   created_at: '2026-11-23T10:00:00.000Z',
   ...over,
 });
@@ -48,6 +49,7 @@ const project = (runs: WorkspaceRun[]): WorkspaceProject => ({
   versions: [],
   runs,
   references: [],
+  references_state: 'off',
   turns: [],
   uses: {},
   limits: { max_concepts: 4, prompt_max_chars: 1000, max_references: 3 },
@@ -245,5 +247,95 @@ describe('useWorkspaceProject', () => {
       settings: { plants: 'lush' },
     });
     expect(seen.hook!.save).toBe('saved');
+  });
+});
+
+describe('useWorkspaceProject: ARD 08 inspiration pictures', () => {
+  const ref = (status: 'pending' | 'analysing' | 'ready' | 'failed') => ({
+    id: ID(50),
+    file_id: ID(51),
+    role: 'style' as const,
+    status,
+    analysis: null,
+    created_at: '2026-11-23T10:00:00.000Z',
+  });
+  const withRefs = (status: 'pending' | 'analysing' | 'ready' | 'failed'): WorkspaceProject => ({
+    ...project([]),
+    references_state: 'on',
+    references: [ref(status)],
+  });
+
+  it('the one poller keeps reading while a picture is pending or analysing, then stops', async () => {
+    let status: 'pending' | 'analysing' | 'ready' = 'pending';
+    const fetcher = vi.fn(() => json(200, withRefs(status)));
+    act(() => root.render(createElement(Probe, { fetcher: fetcher })));
+    await flush();
+    expect(seen.hook!.refresh).toBe('live');
+    await advance(2000);
+    expect(reads(fetcher)).toBe(2);
+    status = 'analysing';
+    await advance(4000);
+    expect(reads(fetcher)).toBe(3);
+    // The status changed: back to 2 s.
+    await advance(2000);
+    expect(reads(fetcher)).toBe(4);
+    status = 'ready';
+    await advance(4000);
+    expect(seen.hook!.refresh).toBe('idle');
+    const n = reads(fetcher);
+    await advance(60000);
+    expect(reads(fetcher)).toBe(n);
+  });
+
+  it('add, retry and remove go to the reference routes and restart the poller', async () => {
+    let current: WorkspaceProject = { ...project([]), references_state: 'on' };
+    const fetcher = vi.fn((url: string, init?: RequestInit) => {
+      const m = init?.method ?? 'GET';
+      if (m === 'POST' && url.endsWith('/references')) {
+        current = withRefs('pending');
+        return json(201, current);
+      }
+      if (m === 'PATCH' && url.includes('/references/')) {
+        current = withRefs('analysing');
+        return json(200, current);
+      }
+      if (m === 'DELETE') {
+        current = { ...current, references: [] };
+        return Promise.resolve(new Response(null, { status: 204 }));
+      }
+      return json(200, current);
+    });
+    act(() => root.render(createElement(Probe, { fetcher: fetcher as unknown as typeof fetch })));
+    await flush();
+    expect(seen.hook!.refresh).toBe('idle');
+
+    await act(async () => {
+      await seen.hook!.addReference({ file_id: ID(51), role: 'style' });
+    });
+    await flush();
+    const post = fetcher.mock.calls.find((c) => (c[1] as RequestInit)?.method === 'POST')!;
+    expect(post[0]).toBe(`/api/v1/workspace/projects/${PROJECT}/references`);
+    expect(JSON.parse((post[1] as RequestInit).body as string)).toEqual({
+      file_id: ID(51),
+      role: 'style',
+    });
+    expect(seen.hook!.project!.references).toHaveLength(1);
+    expect(seen.hook!.refresh).toBe('live');
+
+    await act(async () => {
+      await seen.hook!.patchReference(ID(50), { retry: true });
+    });
+    const patch = fetcher.mock.calls.find((c) => (c[1] as RequestInit)?.method === 'PATCH')!;
+    expect(patch[0]).toBe(`/api/v1/workspace/projects/${PROJECT}/references/${ID(50)}`);
+    expect(JSON.parse((patch[1] as RequestInit).body as string)).toEqual({ retry: true });
+
+    await act(async () => {
+      await seen.hook!.removeReference(ID(50));
+    });
+    await flush();
+    expect(seen.hook!.project!.references).toHaveLength(0);
+    expect(seen.hook!.refresh).toBe('idle');
+    // The settings draft never carries the pictures.
+    expect(seen.hook!.draft).not.toHaveProperty('references');
   });
 });

@@ -290,7 +290,12 @@ describe('workspace feature flags (ARD 03C)', () => {
       requires: ['ai', 'room_upload'],
     });
     expect(flag('ai_workspace').needs).toBeUndefined();
-    for (const id of ['ai_workspace_references', 'ai_workspace_edits', 'ai_workspace_chat'])
+    // ARD 08 built the references.
+    expect(flag('ai_workspace_references')).toMatchObject({
+      built: true,
+      requires: ['ai_workspace'],
+    });
+    for (const id of ['ai_workspace_edits', 'ai_workspace_chat'])
       expect(flag(id)).toMatchObject({ built: false, requires: ['ai_workspace'] });
     expect(flag('ai_workspace_segmentation')).toMatchObject({
       built: false,

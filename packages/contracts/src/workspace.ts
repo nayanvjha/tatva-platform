@@ -10,6 +10,7 @@ import {
   readingPartlyRead,
 } from './room-photos';
 import { WorkspaceRoomType } from './room-types';
+import { StyleSlug } from './style-specs';
 
 /**
  * ARD 03C: the AI Redesign workspace (code name `workspace`, D-ARD-01). A workspace project is a
@@ -149,12 +150,18 @@ const DesignLine = z.string().trim().min(1).max(60);
  * ARD 07: a cite path into the concept direction, the style spec, the room logic or the project
  * preferences, e.g. `direction.palette[1]`, `direction.materials`, `style.indian_context[0]`,
  * `room.storage`, `preferences.liked_materials`. `direction` alone marks a line written before 07.
+ * ARD 08: `reference[n].palette` (and the other reading fields) cites the n-th usable reference.
  */
 export const CitePath = z
   .string()
   .max(60)
-  .regex(/^(direction|style|room|preferences)(\.[a-z_]+(\[[0-9]\])?)?$/);
+  .regex(/^(direction|style|room|preferences|reference\[[0-2]\])(\.[a-z_]+(\[[0-9]\])?)?$/);
 export type CitePath = z.infer<typeof CitePath>;
+/** The 07 cite pattern, frozen in the stored `design_spec p2` schema (seed 064; a test keeps them equal). */
+const CitePathP2 = z
+  .string()
+  .max(60)
+  .regex(/^(direction|style|room|preferences)(\.[a-z_]+(\[[0-9]\])?)?$/);
 
 /** ARD 07: one grounded "Why this design" line and what it cites (1 to 3 paths). */
 export const ExplanationLine = z
@@ -286,7 +293,24 @@ export const DESIGN_SPEC_OUTPUT_JSON_SCHEMA = z.toJSONSchema(
 export const DESIGN_SPEC_OUTPUT_JSON_SCHEMA_P2 = z.toJSONSchema(
   z
     .object({
-      concepts: z.array(ConceptDesign).min(2).max(4),
+      concepts: z
+        .array(
+          ConceptDesign.extend({
+            why: z
+              .array(
+                z
+                  .object({
+                    text: z.string().trim().min(1).max(160),
+                    cites: z.array(CitePathP2).min(1).max(3),
+                  })
+                  .strict(),
+              )
+              .min(1)
+              .max(4),
+          }).strict(),
+        )
+        .min(2)
+        .max(4),
       explanation_summary: z.string().trim().max(300),
       flags: z.object({ injection_suspected: z.boolean() }).strict(),
     })
@@ -324,8 +348,112 @@ const PromptText = z
 const Seed = z.number().int().min(0).max(WORKSPACE_SEED_MAX).nullable();
 const Concepts = z.number().int().min(1).max(WORKSPACE_MAX_CONCEPTS);
 
-export const SpecReference = z.object({ reference_id: id, role: ReferenceRole }).strict();
+// ---- ARD 08: member reference pictures --------------------------------------------------------
+
+/** ARD 08: the order references are sent and described in (catalogue products always come first). */
+export const REFERENCE_ROLE_ORDER: readonly ReferenceRole[] = [
+  'style',
+  'colour',
+  'material',
+  'furniture',
+  'lighting',
+  'layout',
+];
+
+const RefTag = z
+  .string()
+  .min(1)
+  .max(60)
+  .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/);
+export const RefView = z.enum(['wide', 'close', 'corner', 'straight_on', 'top_down', 'detail']);
+export type RefView = z.infer<typeof RefView>;
+export const RefHeight = z.enum(['low', 'eye_level', 'high']);
+export type RefHeight = z.infer<typeof RefHeight>;
+export const ReferenceRefusal = z.enum(['person', 'document', 'not_an_interior']);
+export type ReferenceRefusal = z.infer<typeof ReferenceRefusal>;
+
+/**
+ * ARD 08: what Tatva read from one member inspiration picture (`reference_analysis`, Claude). Words
+ * and colours only: never a place, a person, a brand, a designer, a shop, a measurement or a price.
+ * The compiler uses these fields, never the picture's own words (`notes` stay out of instructions).
+ */
+export const ReferenceAnalysis = z
+  .object({
+    palette: z.array(Hex).min(2).max(6),
+    materials: z.array(RefTag).max(6),
+    furniture: z.array(RefTag).max(8),
+    lighting: z.array(RefTag).max(3),
+    style_words: z.array(RefTag).max(4),
+    style_match: StyleSlug.nullable(),
+    composition: z.object({ view: RefView, height: RefHeight }).strict(),
+    mood: z.array(RefTag).max(3),
+    contains_people: z.boolean(),
+    contains_text: z.boolean(),
+    contains_logo_or_brand: z.boolean(),
+    refusal: ReferenceRefusal.nullable(),
+    notes: z.array(z.string().max(120)).max(3),
+    flags: z.object({ injection_suspected: z.boolean() }).strict(),
+  })
+  .strict();
+export type ReferenceAnalysis = z.infer<typeof ReferenceAnalysis>;
+
+/** ARD 08: one `reference_analysis` run's answer, one item per picture in the order sent (1 to 3). */
+export const ReferenceAnalysisRun = z
+  .object({
+    items: z
+      .array(z.object({ file_id: id, analysis: ReferenceAnalysis }).strict())
+      .min(1)
+      .max(WORKSPACE_MAX_REFERENCES),
+  })
+  .strict();
+export type ReferenceAnalysisRun = z.infer<typeof ReferenceAnalysisRun>;
+
+/** The JSON schema of one analysis (tests keep it equal to the export). */
+export const REFERENCE_ANALYSIS_JSON_SCHEMA = z.toJSONSchema(ReferenceAnalysis);
+/** The JSON schema stored in `ai_prompts ('reference_analysis','p1').schema` (array form, seed 065). */
+export const REFERENCE_ANALYSIS_RUN_JSON_SCHEMA = z.toJSONSchema(ReferenceAnalysisRun);
+
+/**
+ * A reference in a spec. 03C stored `{ reference_id, role }`; ARD 08 freezes the picture's file and
+ * its reading at generation time, and whether it went to the image service as a picture (`as_image`)
+ * or as words only. The server fills it from the project's ready references; a draft's own list is
+ * not used.
+ */
+export const SpecReference = z
+  .object({
+    reference_id: id,
+    role: ReferenceRole,
+    file_id: id.optional(),
+    analysis: ReferenceAnalysis.optional(),
+    as_image: z.boolean().optional(),
+  })
+  .strict();
 export type SpecReference = z.infer<typeof SpecReference>;
+
+/** `POST /workspace/projects/:id/references`. */
+export const AddWorkspaceReference = z.object({ file_id: id, role: ReferenceRole }).strict();
+export type AddWorkspaceReference = z.infer<typeof AddWorkspaceReference>;
+
+/**
+ * `PATCH /workspace/projects/:id/references/:refId`: change the role (no new reading), or read a
+ * failed picture again (`retry: true`, a new `reference_analysis` run). At least one key.
+ */
+export const PatchWorkspaceReference = z
+  .object({ role: ReferenceRole.optional(), retry: z.literal(true).optional() })
+  .strict()
+  .refine((b) => b.role !== undefined || b.retry !== undefined, { message: 'nothing_to_change' });
+export type PatchWorkspaceReference = z.infer<typeof PatchWorkspaceReference>;
+
+/** References in the order they are sent and described: role order, then oldest first. */
+export function sortReferences<T extends { role: ReferenceRole; created_at?: string }>(
+  refs: readonly T[],
+): T[] {
+  return [...refs].sort(
+    (a, b) =>
+      REFERENCE_ROLE_ORDER.indexOf(a.role) - REFERENCE_ROLE_ORDER.indexOf(b.role) ||
+      (a.created_at ?? '').localeCompare(b.created_at ?? ''),
+  );
+}
 
 // ---- ARD 07: preferences and Vastu ----------------------------------------------------------
 
@@ -562,7 +690,14 @@ export function workspaceRunStage(
 /** Canonical amendment 14: one concept of a run. `output_id` is the "version id" keep takes. */
 /** ARD 06: the four inline output checks of a stored concept (all true for a stored one). */
 export const ConceptChecks = z
-  .object({ size: z.boolean(), aspect: z.boolean(), blank: z.boolean(), unchanged: z.boolean() })
+  .object({
+    size: z.boolean(),
+    aspect: z.boolean(),
+    blank: z.boolean(),
+    unchanged: z.boolean(),
+    /** ARD 08: set on a concept that was too close to a reference picture (discarded, CHECK_FAILED). */
+    copied_reference: z.boolean().optional(),
+  })
   .strict();
 export type ConceptChecks = z.infer<typeof ConceptChecks>;
 
@@ -613,6 +748,11 @@ export const WorkspaceRun = z
     brief_source: z.enum(['brief', 'controls']).nullable(),
     /** ARD 06: part of the description was not used (it looked like an instruction to the AI). */
     description_dropped: z.boolean(),
+    /**
+     * ARD 08: reference pictures this run used as words only (the image service takes fewer
+     * pictures, or none), so the generate bar can say "1 reference was used as words only".
+     */
+    references_as_words: z.number().int().min(0).max(WORKSPACE_MAX_REFERENCES),
     created_at: isoInstant,
   })
   .strict();
@@ -620,17 +760,26 @@ export type WorkspaceRun = z.infer<typeof WorkspaceRun>;
 
 // ---- placeholders for later prompts (types only, no routes in 03C) ---------------------------------
 
-/** P08 replaces this placeholder with the full reference analysis schema. */
-export const ReferenceAnalysis = z.record(z.string(), z.unknown());
-export type ReferenceAnalysis = z.infer<typeof ReferenceAnalysis>;
+export const WorkspaceReferenceStatus = z.enum([
+  'pending',
+  'analysing',
+  'ready',
+  'refused',
+  'failed',
+]);
+export type WorkspaceReferenceStatus = z.infer<typeof WorkspaceReferenceStatus>;
 
-/** Read from `workspace_references` (routes added by P08). */
+/**
+ * ARD 08: one member reference picture of the project (`workspace_references`). `status` is the
+ * row's `analysis_status`; `analysis` is the reading once `ready` (a `refused` row keeps the reading
+ * that carries the refusal reason).
+ */
 export const WorkspaceReference = z
   .object({
     id,
     file_id: id,
     role: ReferenceRole,
-    status: z.enum(['pending', 'analysing', 'ready', 'refused', 'failed']),
+    status: WorkspaceReferenceStatus,
     analysis: ReferenceAnalysis.nullable(),
     created_at: isoInstant,
   })
@@ -884,6 +1033,12 @@ export const WorkspaceProject = WorkspaceProjectSummary.extend({
   prompt_assist: z.boolean(),
   /** ARD 07: the Vastu guidance panel; null unless `settings.vastu = 'on'`. */
   vastu: WorkspaceVastu.nullable(),
+  /**
+   * ARD 08: the Inspiration section. `off` (flag `ai_workspace_references` off: not rendered),
+   * `not_set_up` (pictures cannot be read here: "Reading inspiration photos is not set up yet", add
+   * disabled; a picture is never used unread), `on`.
+   */
+  references_state: z.enum(['on', 'not_set_up', 'off']),
 }).strict();
 export type WorkspaceProject = z.infer<typeof WorkspaceProject>;
 

@@ -93,6 +93,23 @@ export const DEFAULT_FRAGMENTS_V3: CompilerFragmentsV3 = {
   ...ROOM_LOGIC_TEXT,
 };
 
+/**
+ * ARD 08: the compiler v4 fragment keys (`ai_prompts ('room_redesign','c4')`): every c3 key plus the
+ * fixed reference rule. Words only.
+ */
+export const FRAGMENT_KEYS_V4 = [...FRAGMENT_KEYS_V3, 'references.rules'] as const;
+export type CompilerFragmentsV4 = CompilerFragmentsV3 & Record<'references.rules', string>;
+
+export const REFERENCE_RULES_TEXT =
+  'The extra images are inspiration only. Use their colours, materials or furniture as described. ' +
+  'Do not copy their room, walls, windows, view or objects one to one. The first image is the room ' +
+  'to redesign.';
+
+export const DEFAULT_FRAGMENTS_V4: CompilerFragmentsV4 = {
+  ...DEFAULT_FRAGMENTS_V3,
+  'references.rules': REFERENCE_RULES_TEXT,
+};
+
 /** The fragment map from a stored prompt row's schema, or null when it is not a full map. */
 export function fragmentsFromSchema(schema: unknown): CompilerFragments | null {
   return readFragments(schema, FRAGMENT_KEYS) as CompilerFragments | null;
@@ -101,6 +118,11 @@ export function fragmentsFromSchema(schema: unknown): CompilerFragments | null {
 /** ARD 07: the c3 fragment map (every c2 key plus the room logic keys), or null. */
 export function fragmentsV3FromSchema(schema: unknown): CompilerFragmentsV3 | null {
   return readFragments(schema, FRAGMENT_KEYS_V3) as CompilerFragmentsV3 | null;
+}
+
+/** ARD 08: the c4 fragment map (every c3 key plus the reference rule), or null. */
+export function fragmentsV4FromSchema(schema: unknown): CompilerFragmentsV4 | null {
+  return readFragments(schema, FRAGMENT_KEYS_V4) as CompilerFragmentsV4 | null;
 }
 
 function readFragments(schema: unknown, keys: readonly string[]): Record<string, string> | null {
