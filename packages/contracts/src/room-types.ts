@@ -109,3 +109,57 @@ export function workspaceRoomTypeList(): WorkspaceRoomTypeList {
     })),
   };
 }
+
+// ---- ARD 07: room logic -------------------------------------------------------------------------
+
+/** The room logic fragment keys compiler v3 can use (`ai_prompts ('room_redesign','c3')`). */
+export const ROOM_LOGIC_FRAGMENTS = [
+  'logic.circulation',
+  'logic.storage',
+  'logic.ventilation',
+  'logic.compact',
+] as const;
+export const ROOM_FRAGMENTS = WorkspaceRoomType.options
+  .filter((v) => v !== 'auto')
+  .map((v) => `room.${v}` as const);
+export type RoomLogicKey =
+  | (typeof ROOM_LOGIC_FRAGMENTS)[number]
+  | `room.${Exclude<WorkspaceRoomType, 'auto'>}`;
+
+/**
+ * ARD 07 (prompt 07 section G): the room logic each room type uses, in order. `room.<type>` is the
+ * room's own line. `logic.compact` is also added when the room reading says the space is compact.
+ * Auto uses the list of the room type the reading guessed.
+ */
+export const ROOM_LOGIC_KEYS: Readonly<Record<WorkspaceRoomType, readonly RoomLogicKey[]>> = {
+  auto: [],
+  living: ['room.living', 'logic.circulation', 'logic.storage'],
+  bedroom_master: ['room.bedroom_master', 'logic.storage', 'logic.circulation'],
+  bedroom_kids: ['room.bedroom_kids', 'logic.compact', 'logic.storage'],
+  bedroom_guest: ['room.bedroom_guest', 'logic.compact'],
+  kitchen_modular: ['room.kitchen_modular', 'logic.ventilation', 'logic.storage'],
+  dining: ['room.dining', 'logic.circulation'],
+  pooja: ['room.pooja'],
+  study_home_office: ['room.study_home_office', 'logic.storage'],
+  balcony: ['logic.ventilation', 'room.balcony'],
+  utility: ['logic.ventilation', 'room.utility'],
+  bathroom: ['room.bathroom', 'logic.ventilation'],
+  foyer: ['room.foyer', 'logic.circulation', 'logic.storage'],
+  multi_purpose: ['logic.compact', 'room.multi_purpose'],
+};
+
+/**
+ * The room logic keys for a room: the chosen type's list (Auto: the reading's guess), plus
+ * `logic.compact` when the reading says the space is compact.
+ */
+export function roomLogicKeys(
+  roomType: WorkspaceRoomType,
+  reading: { room_type_guess: RoomType | null; space_impression: string } | null | undefined,
+): RoomLogicKey[] {
+  const effective =
+    roomType === 'auto' && reading?.room_type_guess ? fromRoomType(reading.room_type_guess) : roomType;
+  const keys = [...ROOM_LOGIC_KEYS[effective]];
+  if (reading?.space_impression === 'compact' && !keys.includes('logic.compact'))
+    keys.push('logic.compact');
+  return keys;
+}

@@ -56,6 +56,8 @@ export * from './room-redesign-products';
 export * from './redesign-versions';
 export * from './redesign-export';
 export * from './room-types';
+export * from './colour-names';
+export * from './style-specs';
 export * from './workspace';
 export * from './plan-room-links';
 export * from './catalogue';
