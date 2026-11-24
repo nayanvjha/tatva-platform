@@ -1,8 +1,14 @@
-import type {
-  RedesignVersion,
-  WorkspaceConcept,
-  WorkspaceProject,
-  WorkspaceRun,
+import {
+  AUTO_STYLE_CARD,
+  STYLE_SLUGS,
+  styleSpec,
+  swatchLabel,
+  type StyleSlug,
+  type RedesignVersion,
+  type WorkspaceConcept,
+  type WorkspaceProject,
+  type WorkspaceRun,
+  type WorkspaceStyleItem,
 } from '@tatva/contracts';
 
 /**
@@ -41,6 +47,7 @@ export const wsConcept = (
   kept,
   version_id: null,
   why: [],
+  style_slug: null,
   palette: [],
   preservation: null,
   checks: null,
@@ -84,5 +91,35 @@ export const wsProject = (over: Partial<WorkspaceProject> = {}): WorkspaceProjec
   seed_supported: false,
   reading: null,
   prompt_assist: false,
+  vastu: null,
   ...over,
 });
+
+/**
+ * ARD 07: one style card in the `GET /workspace/styles` shape, built from the contracts style spec
+ * (as the server does); the id is a TEST FIXTURE.
+ */
+export const wsStyle = (
+  n: number,
+  over: Partial<WorkspaceStyleItem> = {},
+  slug: StyleSlug = 'japandi',
+): WorkspaceStyleItem => {
+  const spec = styleSpec(slug)!;
+  return {
+    id: wsId(170 + n),
+    slug: spec.slug,
+    display_name: spec.display_name,
+    summary: spec.summary,
+    swatch: spec.swatch,
+    swatch_label: swatchLabel(spec.swatch),
+    materials: spec.materials.slice(0, 3),
+    best_room_types: spec.best_room_types,
+    ...over,
+  };
+};
+
+/** ARD 07: every style card, in the library order (15). */
+export const wsStyles = (): WorkspaceStyleItem[] =>
+  STYLE_SLUGS.map((slug, i) => wsStyle(i + 1, {}, slug));
+
+export const WS_AUTO_STYLE = { ...AUTO_STYLE_CARD };

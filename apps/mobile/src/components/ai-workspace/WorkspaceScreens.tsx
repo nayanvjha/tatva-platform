@@ -907,6 +907,15 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
               disabled={readOnly}
               onPromptFocus={openFull}
               improve={p.prompt_assist && !readOnly ? improve : undefined}
+              readingDone={p.reading?.status === 'done'}
+              memory={{
+                preferences: p.settings.preferences,
+                onChange: (prefs) =>
+                  void ws.setPreferences(prefs).then((r) => {
+                    setNote(r.ok ? null : refusalOf(r).text);
+                  }),
+              }}
+              vastu={p.vastu}
               photo={
                 p.source_file_id ? (
                   <View style={st.photoRow}>

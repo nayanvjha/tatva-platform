@@ -16,8 +16,9 @@ import {
   type StartWorkspaceReading,
   type UpdateWorkspaceSettings,
   type WorkspaceRoomTypeItem,
+  type WorkspacePreferences,
   type WorkspaceSettings,
-  type WorkspaceStyle,
+  type WorkspaceStyleItem,
 } from '@tatva/contracts';
 import { IdempotencyKeys } from '@tatva/core';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -30,6 +31,7 @@ import {
   pollBusy,
   pollSignature,
   sameDraft,
+  withoutPreferences,
 } from '@/components/ai-workspace/workspace-model';
 import { api, ApiError, NetworkError } from './api';
 import type { RequestOptions } from './api/client';
@@ -242,29 +244,55 @@ export const isUuid = (v: string | undefined | null): v is string =>
 
 // ---- the two public lists ------------------------------------------------------------------------
 
-export type StyleLoad = { state: 'loading' | 'ready' | 'failed'; items: WorkspaceStyle[] };
+/**
+ * ARD 07: the style cards (`WorkspaceStyleList`) and Auto's words; `auto` is null until loaded.
+ * `retry` reads the list again after "Styles did not load".
+ */
+export type StyleLoad = {
+  state: 'loading' | 'ready' | 'failed';
+  items: WorkspaceStyleItem[];
+  auto: { label: string; description: string } | null;
+  retry?: () => void;
+};
 
 /**
  * Room types (`GET /workspace/room-types`; the same fixed list from contracts if it fails) and
- * styles (`GET /workspace/styles`; only Auto with `ws.style.load_error` if it fails), as the web.
+ * styles (`GET /workspace/styles`; Auto still works and Retry reads again if it fails), as the web.
  */
 export function useWorkspaceData(): { roomTypes: WorkspaceRoomTypeItem[]; styleLoad: StyleLoad } {
   const [roomTypes, setRoomTypes] = useState<WorkspaceRoomTypeItem[]>(
     () => workspaceRoomTypeList().items,
   );
-  const [styleLoad, setStyleLoad] = useState<StyleLoad>({ state: 'loading', items: [] });
+  const [styles, setStyles] = useState<Omit<StyleLoad, 'retry'>>({
+    state: 'loading',
+    items: [],
+    auto: null,
+  });
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     const ctrl = new AbortController();
     void workspaceApi.roomTypes({ signal: ctrl.signal }).then((r) => {
       if (!ctrl.signal.aborted && r.ok) setRoomTypes(r.data.items);
     });
-    void workspaceApi.styles({ signal: ctrl.signal }).then((r) => {
-      if (ctrl.signal.aborted) return;
-      setStyleLoad(r.ok ? { state: 'ready', items: r.data.items } : { state: 'failed', items: [] });
-    });
     return () => ctrl.abort();
   }, []);
-  return { roomTypes, styleLoad };
+  useEffect(() => {
+    const ctrl = new AbortController();
+    void workspaceApi.styles({ signal: ctrl.signal }).then((r) => {
+      if (ctrl.signal.aborted) return;
+      setStyles(
+        r.ok
+          ? { state: 'ready', items: r.data.items, auto: r.data.auto }
+          : { state: 'failed', items: [], auto: null },
+      );
+    });
+    return () => ctrl.abort();
+  }, [attempt]);
+  const retry = useCallback(() => {
+    setStyles((s) => ({ ...s, state: 'loading' }));
+    setAttempt((n) => n + 1);
+  }, []);
+  return { roomTypes, styleLoad: { ...styles, retry } };
 }
 
 // ---- the projects list (home) --------------------------------------------------------------------
@@ -386,6 +414,11 @@ export interface WorkspaceProjectHook {
   editReading: (body: PatchWorkspaceReading) => Promise<WsResult<WorkspaceReading>>;
   /** ARD 05: Cancel while the room is being read. */
   cancelReading: () => Promise<WsResult<undefined>>;
+  /**
+   * ARD 07: an explicit edit of what Tatva remembers (remove a chip, or Clear). The only save that
+   * sends `settings.preferences`; every routine save and Generate leaves it out.
+   */
+  setPreferences: (prefs: WorkspacePreferences) => Promise<WsResult<WorkspaceProject>>;
 }
 
 const transient = (r: WsFailure) => r.status === 0 || r.status >= 500;
@@ -409,7 +442,12 @@ export function useWorkspaceProject(projectId: string): WorkspaceProjectHook {
   const [status, setStatus] = useState<LoadStatus>('loading');
   const [project, setProject] = useState<WorkspaceProject | null>(null);
   const [cachedAt, setCachedAt] = useState<string | null>(null);
-  const [draft, setDraft] = useState<WorkspaceSettings>({});
+  const [draft, setDraftState] = useState<WorkspaceSettings>({});
+  const draftRef = useRef<WorkspaceSettings>({});
+  const setDraft = useCallback((d: WorkspaceSettings) => {
+    draftRef.current = d;
+    setDraftState(d);
+  }, []);
   const [refresh, setRefresh] = useState<RefreshStatus>('idle');
   const [save, setSave] = useState<SaveStatus>('idle');
   const [selected, select] = useState<Selection | null>(null);
@@ -469,21 +507,24 @@ export function useWorkspaceProject(projectId: string): WorkspaceProjectHook {
     timer.current = setTimeout(() => readRef.current(), delay.current);
   }, []);
 
-  const apply = useCallback((p: WorkspaceProject) => {
-    projectRef.current = p;
-    setProject(p);
-    setStatus('ready');
-    if (!draftLoaded.current) {
-      draftLoaded.current = true;
-      setDraft(p.settings);
-    }
-    const sig = pollSignature(p);
-    if (sig !== signature.current) {
-      signature.current = sig;
-      signatureSince.current = Date.now();
-      delay.current = null;
-    }
-  }, []);
+  const apply = useCallback(
+    (p: WorkspaceProject) => {
+      projectRef.current = p;
+      setProject(p);
+      setStatus('ready');
+      if (!draftLoaded.current) {
+        draftLoaded.current = true;
+        setDraft(p.settings);
+      }
+      const sig = pollSignature(p);
+      if (sig !== signature.current) {
+        signature.current = sig;
+        signatureSince.current = Date.now();
+        delay.current = null;
+      }
+    },
+    [setDraft],
+  );
 
   const read = useCallback(async () => {
     clearTimer();
@@ -607,6 +648,24 @@ export function useWorkspaceProject(projectId: string): WorkspaceProjectHook {
     [],
   );
 
+  /**
+   * A PATCH answered: take the returned settings (with the stored preferences), the Vastu panel
+   * (ARD 07: it follows `settings.vastu`) and the time stamp. Runs and versions keep the poller's
+   * copy so an older PATCH answer never rolls a newer poll back.
+   */
+  const takeSaved = useCallback((saved: WorkspaceProject) => {
+    const merged = projectRef.current
+      ? {
+          ...projectRef.current,
+          settings: saved.settings,
+          updated_at: saved.updated_at,
+          vastu: saved.vastu,
+        }
+      : saved;
+    projectRef.current = merged;
+    setProject(merged);
+  }, []);
+
   const sendDraft = useCallback(async () => {
     const next = pendingDraft.current;
     if (!next) return;
@@ -614,18 +673,19 @@ export function useWorkspaceProject(projectId: string): WorkspaceProjectHook {
     const ctrl = new AbortController();
     saveCtrl.current = ctrl;
     setSave('saving');
-    const r = await workspaceApi.patch(projectId, { settings: next }, { signal: ctrl.signal });
+    // ARD 07: a routine save never sends the server-owned preferences.
+    const r = await workspaceApi.patch(
+      projectId,
+      { settings: withoutPreferences(next) },
+      { signal: ctrl.signal },
+    );
     if (!alive.current || ctrl.signal.aborted) return;
     saveCtrl.current = null;
     if (r.ok) {
       if (pendingDraft.current === next) pendingDraft.current = null;
       saveDelay.current = null;
       setSave(pendingDraft.current ? 'pending' : 'saved');
-      const merged = projectRef.current
-        ? { ...projectRef.current, settings: r.data.settings, updated_at: r.data.updated_at }
-        : r.data;
-      projectRef.current = merged;
-      setProject(merged);
+      takeSaved(r.data);
       return;
     }
     setSave('failed');
@@ -633,26 +693,29 @@ export function useWorkspaceProject(projectId: string): WorkspaceProjectHook {
       saveDelay.current = nextPollDelay(saveDelay.current);
       saveTimer.current = setTimeout(() => sendRef.current(), saveDelay.current);
     }
-  }, [projectId]);
+  }, [projectId, takeSaved]);
   useEffect(() => {
     sendRef.current = () => void sendDraft();
   }, [sendDraft]);
 
-  const saveDraft = useCallback((next: WorkspaceSettings) => {
-    setDraft(next);
-    if (saveTimer.current) clearTimeout(saveTimer.current);
-    saveCtrl.current?.abort();
-    const server = projectRef.current?.settings;
-    if (server && sameDraft(server, next)) {
-      pendingDraft.current = null;
-      setSave((s) => (s === 'idle' ? 'idle' : 'saved'));
-      return;
-    }
-    pendingDraft.current = next;
-    setSave('pending');
-    saveDelay.current = null;
-    saveTimer.current = setTimeout(() => sendRef.current(), DRAFT_DEBOUNCE_MS);
-  }, []);
+  const saveDraft = useCallback(
+    (next: WorkspaceSettings) => {
+      setDraft(next);
+      if (saveTimer.current) clearTimeout(saveTimer.current);
+      saveCtrl.current?.abort();
+      const server = projectRef.current?.settings;
+      if (server && sameDraft(server, next)) {
+        pendingDraft.current = null;
+        setSave((s) => (s === 'idle' ? 'idle' : 'saved'));
+        return;
+      }
+      pendingDraft.current = next;
+      setSave('pending');
+      saveDelay.current = null;
+      saveTimer.current = setTimeout(() => sendRef.current(), DRAFT_DEBOUNCE_MS);
+    },
+    [setDraft],
+  );
 
   const setTitle = useCallback(
     async (title: string) => {
@@ -683,7 +746,12 @@ export function useWorkspaceProject(projectId: string): WorkspaceProjectHook {
       const p = projectRef.current;
       if (p) {
         const runs = [r.data, ...p.runs.filter((x) => x.run_id !== r.data.run_id)];
-        apply({ ...p, settings: body.settings, runs });
+        // ARD 07: the request left the preferences out; the server kept them, and so does the copy.
+        const settings =
+          p.settings.preferences !== undefined
+            ? { ...body.settings, preferences: p.settings.preferences }
+            : body.settings;
+        apply({ ...p, settings, runs });
       }
       select(null);
       failures.current = 0;
@@ -786,7 +854,36 @@ export function useWorkspaceProject(projectId: string): WorkspaceProjectHook {
     return r;
   }, [write, reload]);
 
+  const setPreferences = useCallback(
+    async (prefs: WorkspacePreferences) => {
+      // The settings are replaced whole, so the edit carries the latest draft (a waiting routine
+      // save goes with it) plus the new preferences.
+      if (saveTimer.current) clearTimeout(saveTimer.current);
+      saveCtrl.current?.abort();
+      const base = withoutPreferences(pendingDraft.current ?? draftRef.current);
+      setSave('saving');
+      const r = await write((signal) =>
+        workspaceApi.patch(projectId, { settings: { ...base, preferences: prefs } }, { signal }),
+      );
+      if (!alive.current) return r;
+      if (r.ok) {
+        pendingDraft.current = null;
+        saveDelay.current = null;
+        setSave('saved');
+        takeSaved(r.data);
+      } else {
+        setSave('failed');
+        if (pendingDraft.current) {
+          saveTimer.current = setTimeout(() => sendRef.current(), DRAFT_DEBOUNCE_MS);
+        }
+      }
+      return r;
+    },
+    [projectId, write, takeSaved],
+  );
+
   return {
+    setPreferences,
     status,
     project,
     cachedAt,

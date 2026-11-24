@@ -1,5 +1,6 @@
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import {
+  AUTO_STYLE_CARD,
   workspaceRoomTypeList,
   type AiRunSummary,
   type AiStatus,
@@ -136,7 +137,8 @@ function serve(
         ),
       });
     if (key === 'GET /ai/status') return Promise.resolve(ai);
-    if (key === 'GET /workspace/styles') return Promise.resolve({ items: [] });
+    if (key === 'GET /workspace/styles')
+      return Promise.resolve({ items: [], auto: { ...AUTO_STYLE_CARD } });
     if (key === 'GET /workspace/room-types') return Promise.resolve(workspaceRoomTypeList());
     if (key === `GET /workspace/projects/${WS_PROJECT}`)
       return Promise.resolve(typeof project === 'function' ? project() : project);
@@ -879,7 +881,7 @@ describe('ARD 06 image-to-image engine on the phone', () => {
     concepts: [
       wsConcept(1, false, {
         concept_label: 'Warm minimal',
-        why: ['Warm wood because you chose Japandi.'],
+        why: [{ text: 'Warm wood because you chose Japandi.', cites: ['direction.materials'] }],
         palette: ['#f2ede4', '#8a6f4e', '#2f3b33'],
         preservation: 'conceptual',
       }),
