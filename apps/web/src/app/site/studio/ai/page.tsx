@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { aiPagesEnabled } from '@/components/ai-helpers/enabled';
 import { AiHubPage } from '@/components/ai-helpers/pages';
+import { memberSignInOn } from '@/lib/web-features';
 
 /** Web AI helpers hub (web AI-01): signed-in members only, never indexed. */
 export const metadata: Metadata = {
@@ -11,6 +11,6 @@ export const metadata: Metadata = {
 export const dynamic = 'force-dynamic';
 
 export default function Page() {
-  if (!aiPagesEnabled(process.env)) notFound();
+  if (!memberSignInOn(process.env)) notFound();
   return <AiHubPage />;
 }

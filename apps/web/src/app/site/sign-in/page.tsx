@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { SignInPage } from '@/components/plan-studio/account/AccountPages';
 import { safeReturnPath } from '@/components/sharing/return-path';
+import { memberSignInOn } from '@/lib/web-features';
 
 /**
  * EC-018 (spec EC-S-09, 003a gap, D-EC-1801): the general web sign-in page (DS-008 phone code).
@@ -21,7 +22,7 @@ export default async function GeneralSignInPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  if (process.env.WEB_MEMBER_SIGNIN !== 'on') notFound();
+  if (!memberSignInOn(process.env)) notFound();
   const next = safeReturnPath((await searchParams).next);
   return (
     <SignInPage

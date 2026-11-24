@@ -105,7 +105,7 @@ export function AccountPage() {
       <main className={styles.accountPage}>
         <h1 className={styles.display}>{ACCOUNT_COPY.title}</h1>
         <p>{ACCOUNT_COPY.signed_out}</p>
-        <a href="/studio/plan/sign-in?next=/studio/plan/account">{ACCOUNT_COPY.sign_in}</a>
+        <a href="/sign-in?next=/studio/plan/account">{ACCOUNT_COPY.sign_in}</a>
       </main>
     );
 

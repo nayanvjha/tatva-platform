@@ -33,13 +33,16 @@ export function ImageFrame({
   credit,
   missingIcon,
   sizes,
+  srcSet,
   priority = false,
   className,
 }: ImageFrameProps & {
   /** The `image-missing` icon (G-02 supplies it); a ReactNode slot until then. */
   missingIcon?: ReactNode;
   sizes?: string;
-  /** Above the fold: load eagerly. */
+  /** Candidate widths (G-03 `SiteImage`); with `sizes` the browser picks the rung it needs. */
+  srcSet?: string;
+  /** Above the fold: load eagerly, with `fetchpriority="high"`. */
   priority?: boolean;
   className?: string;
 }) {
@@ -78,9 +81,11 @@ export function ImageFrame({
           <img
             className={styles.img}
             src={src}
+            srcSet={srcSet}
             alt={alt}
             sizes={sizes}
             loading={priority ? 'eager' : 'lazy'}
+            fetchPriority={priority ? 'high' : undefined}
             decoding="async"
             ref={(el) => {
               img.current = el;

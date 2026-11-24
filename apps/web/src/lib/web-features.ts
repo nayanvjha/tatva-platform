@@ -47,6 +47,15 @@ export function webFlagOn(id: WebFlag, env: Record<string, string | undefined>):
   return on;
 }
 
+/**
+ * G-03 task 9 (TD-36): the one web sign-in gate. Web member pages (sign-in, the Plan Studio
+ * account pages, the AI helpers, Wall Studio, the supplier area, the member shell) exist only with
+ * `WEB_MEMBER_SIGNIN=on` on this server; anything else, including unset, is off.
+ */
+export function memberSignInOn(env: Record<string, string | undefined>): boolean {
+  return env.WEB_MEMBER_SIGNIN === 'on';
+}
+
 /** Spec 7.6: a link to a switched-off area. No feature names that are not public. */
 export const NOT_AVAILABLE_COPY = {
   title: "This part of Tatva isn't available yet.",

@@ -95,6 +95,8 @@ export const RAW_SVG_EXEMPT = new Set([
   'apps/web/src/components/plan-studio/SelectedThingCard.tsx',
   'apps/web/src/components/plan-studio/canvas/SiteLayer.tsx',
   'apps/web/src/components/plan-studio/conversation/pictures.tsx',
+  // G-03: the top view of a shared room design (a plan drawing).
+  'apps/web/src/components/sharing/DesignPlanDrawing.tsx',
   'apps/mobile/src/components/ai-workspace/SettingsPanel.tsx',
   'apps/mobile/src/components/design/IsoView.tsx',
   'apps/mobile/src/components/design/PlanView.tsx',

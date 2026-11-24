@@ -111,6 +111,11 @@ async function contrast(page: Page) {
 
 test.describe('release checks on the ecosystem guest pages (EC-022)', () => {
   test.beforeEach(async ({ page }) => {
+    // G-03: pages send product events to /api/v1/events; this test server has no API behind /api
+    // (staging routes it to the API), so the stub answers as the API does.
+    await page.route('**/api/v1/events', (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: '{"results":[]}' }),
+    );
     // The shared room page asks the API in the browser; answer as staging does for any token.
     await page.route('**/api/v1/rooms/shared/**', (route) =>
       route.fulfill({

@@ -192,6 +192,9 @@ const ADDITIONS = new Set([
   // Beginner-first BF-151 phone app plan viewer (D-BF-1515).
   'plan_app_viewer_opened',
   'plan_app_question_asked',
+  // Track G G-03 front door: web navigation and share links.
+  'site_nav_clicked',
+  'share_link_opened',
 ]);
 
 const registered = [...CLIENT_EVENT_NAMES, ...SERVER_EVENT_NAMES] as string[];

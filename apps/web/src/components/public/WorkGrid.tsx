@@ -1,7 +1,8 @@
+import { SiteImage } from '@/components/images/SiteImage';
+import { SIZES } from '@/components/images/site-image';
 import type { PublicProjectSummary } from '@tatva/contracts';
 import { ROOM_LABEL } from '@tatva/core';
 import Link from 'next/link';
-import { imagePath } from '@/lib/public-paths';
 import { PROFILE } from './copy';
 import styles from './public.module.css';
 
@@ -36,19 +37,17 @@ export function WorkGrid({
           {projects.map((p, i) => (
             <li key={p.id}>
               <Link href={hrefFor(p.id)} className={styles.workLink}>
-                <span className={styles.frame43}>
-                  {p.cover ? (
-                    // eslint-disable-next-line @next/next/no-img-element -- signed redirect route, sizes from variants_meta
-                    <img
-                      src={imagePath(p.cover.file_id)}
-                      alt={p.cover.alt}
-                      width={p.cover.width ?? undefined}
-                      height={p.cover.height ?? undefined}
-                      loading={i === 0 ? 'eager' : 'lazy'}
-                      decoding="async"
-                    />
-                  ) : null}
-                </span>
+                {p.cover ? (
+                  <SiteImage
+                    fileId={p.cover.file_id}
+                    alt={p.cover.alt}
+                    ratio="landscape"
+                    sizes={SIZES.third}
+                    priority={i === 0}
+                  />
+                ) : (
+                  <span className={styles.frame43} />
+                )}
                 <h3 className={`t-title-3 ${styles.workTitle}`}>{p.title}</h3>
                 <span className={`t-small ${styles.tertiary}`}>{projectSummaryMeta(p)}</span>
                 {p.ai_edited ? <AiTag /> : null}

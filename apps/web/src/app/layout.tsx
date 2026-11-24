@@ -27,6 +27,14 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   const theme = htmlTheme(await darkThemeOn());
   return (
     <html lang="en-IN" data-surface={surface ?? undefined} data-theme={theme}>
+      {/* G-03: the browser reads its error-reporting address from here; absent without SENTRY_DSN. */}
+      {process.env.SENTRY_DSN ? (
+        <head>
+          <meta name="tatva-sentry" content={process.env.SENTRY_DSN} />
+          <meta name="tatva-sentry-env" content={process.env.APP_ENV ?? ''} />
+          <meta name="tatva-sentry-rate" content={process.env.SENTRY_SAMPLE_RATE ?? ''} />
+        </head>
+      ) : null}
       <body>{children}</body>
     </html>
   );
