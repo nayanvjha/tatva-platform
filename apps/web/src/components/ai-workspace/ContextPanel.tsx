@@ -4,7 +4,9 @@
  * Context panel (02-SCREEN-SPECS 4.2): "Your room" (the room reading, ARD 05) above the tabs
  * Versions and Details. Chat (flag `ai_workspace_chat`)
  * is added by P10 and is not rendered here. Details shows the selection's name and kind and the
- * plain maturity words; "Why this design" waits for P06 to send `why`, so it is not shown.
+ * plain maturity words. ARD 06: a selected concept with `why` lines shows "Why this design" above
+ * the tabs: the lines, the palette chips, "Brief made from your choices" when the directions were
+ * made in code, and the "Conceptual idea" chip. Nothing is shown for older runs (no `why`).
  */
 
 import type { RedesignVersion } from '@tatva/contracts';
@@ -12,6 +14,7 @@ import { useId, useState, type ReactNode } from 'react';
 import { Tabs, tabId, tabPanelId } from '@/components/ui/Tabs';
 import { VersionList, type VersionActions } from './VersionList';
 import { t } from './workspace-copy';
+import type { ConceptWhy } from './workspace-model';
 import styles from './workspace.module.css';
 
 export interface SelectionDetails {
@@ -29,6 +32,8 @@ export function ContextPanel({
   actions,
   details,
   reading,
+  why = null,
+  keptOf,
 }: {
   versions: readonly RedesignVersion[];
   currentId: string | null;
@@ -39,12 +44,17 @@ export function ContextPanel({
   details: SelectionDetails | null;
   /** ARD 05: "Your room" (the room reading), above the tabs. */
   reading?: ReactNode;
+  /** ARD 06: "Why this design" for the selected concept (null: not shown). */
+  why?: ConceptWhy | null;
+  /** ARD 06: a version's Kept or Not kept tag (null: no tag). */
+  keptOf?: (v: RedesignVersion) => boolean | null;
 }) {
   const prefix = useId();
   const [tab, setTab] = useState<'versions' | 'details'>('versions');
   return (
     <div>
       {reading}
+      {why ? <WhyThisDesign why={why} /> : null}
       <Tabs
         label={t('ws.shell.context')}
         idPrefix={prefix}
@@ -69,6 +79,7 @@ export function ContextPanel({
             busy={busy}
             readOnly={readOnly}
             actions={actions}
+            keptOf={keptOf}
           />
         ) : details ? (
           <div className={styles.dialogFields}>
@@ -86,3 +97,45 @@ export function ContextPanel({
 
 /** The Details tab's name: the canvas label "Your design" (04-COPY has no separate key). */
 const detailsLabel = t('ws.canvas.label');
+
+/** ARD 06: the selected concept's reasons and colours, from the run (never written here). */
+export function WhyThisDesign({ why }: { why: ConceptWhy }) {
+  const headingId = useId();
+  const n = why.palette.length;
+  return (
+    <section className={styles.section} aria-labelledby={headingId} data-why="">
+      <h3 id={headingId} className={styles.label}>
+        {t('ws.canvas.why')}
+      </h3>
+      {why.conceptual || why.fromChoices ? (
+        <p className={styles.row}>
+          {why.conceptual ? (
+            <span className={styles.badge}>{t('ws.stays.conceptual_label')}</span>
+          ) : null}
+          {why.fromChoices ? (
+            <span className={styles.meta}>{t('ws.canvas.why_from_choices')}</span>
+          ) : null}
+        </p>
+      ) : null}
+      <ul className={styles.whyList}>
+        {why.lines.map((line, i) => (
+          <li key={i}>{line}</li>
+        ))}
+      </ul>
+      {n > 0 ? (
+        <ul className={styles.palette}>
+          {why.palette.map((hex, i) => (
+            <li key={`${hex}-${i}`}>
+              <span
+                role="img"
+                aria-label={t('ws.canvas.palette_chip', { n: i + 1, of: n })}
+                className={styles.paletteChip}
+                style={{ backgroundColor: hex }}
+              />
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </section>
+  );
+}

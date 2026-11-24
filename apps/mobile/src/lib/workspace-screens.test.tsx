@@ -438,7 +438,11 @@ describe('project states (03-FLOWS-AND-STATES)', () => {
     );
     await openProject();
     expect(screen.getByTestId('ws-failure')).toBeTruthy();
+    expect(screen.getByText('No concept could be made.')).toBeTruthy();
     expect(screen.getByText('Nothing was used up.')).toBeTruthy();
+    expect(
+      screen.getByText('The design service is busy right now. Please try again in a few minutes.'),
+    ).toBeTruthy();
     await press(screen.getByRole('button', { name: 'Try again' }));
     const body = calls('POST', `/workspace/projects/${WS_PROJECT}/generations`)[0]![1]!.body as {
       regenerate: boolean;
@@ -455,6 +459,19 @@ describe('project states (03-FLOWS-AND-STATES)', () => {
     await openProject();
     expect(screen.getByText('This took too long and was stopped.')).toBeTruthy();
     expect(screen.queryByText('Nothing was used up.')).toBeNull();
+  });
+
+  it('ARD 06 failure: a run whose checks failed says so, with no concept made', async () => {
+    serve({
+      project: wsProject({
+        runs: [wsRun({ status: 'failed', stage: 'failed', error_code: 'CHECK_FAILED' })],
+      }),
+    });
+    await openProject();
+    expect(screen.getByText('No concept could be made.')).toBeTruthy();
+    expect(screen.getByText('The result did not pass our checks.')).toBeTruthy();
+    expect(screen.queryByText('Nothing was used up.')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
   });
 
   it('not set up (feature): the not-set-up note in the canvas, Generate off, settings still work', async () => {
@@ -849,5 +866,168 @@ describe('RoomRedesign poll fix (front-end audit 8.1)', () => {
     expect(reads()).toBe(5);
     expect(screen.queryByRole('button', { name: /try again/i })).toBeNull();
     jest.useRealTimers();
+  });
+});
+
+describe('ARD 06 image-to-image engine on the phone', () => {
+  const PROMPT_ASSIST = `POST /workspace/projects/${WS_PROJECT}/prompt-assist`;
+  const named = wsRun({
+    status: 'done',
+    stage: 'done',
+    of: 2,
+    brief_source: 'controls',
+    concepts: [
+      wsConcept(1, false, {
+        concept_label: 'Warm minimal',
+        why: ['Warm wood because you chose Japandi.'],
+        palette: ['#f2ede4', '#8a6f4e', '#2f3b33'],
+        preservation: 'conceptual',
+      }),
+      wsConcept(2, true, { concept_label: 'Earthy calm' }),
+    ],
+  });
+
+  it('the selected concept shows Why this design with its chips, names and kept tags', async () => {
+    serve({ project: wsProject({ runs: [named] }) });
+    await openProject();
+    expect(screen.getByRole('button', { name: /Concept 1: Warm minimal, Not kept/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Concept 2: Earthy calm, Kept/ })).toBeTruthy();
+    expect(screen.getByText('Why this design')).toBeTruthy();
+    expect(screen.getByText('Warm wood because you chose Japandi.')).toBeTruthy();
+    expect(screen.getByText('Brief made from your choices')).toBeTruthy();
+    expect(screen.getByText('Conceptual idea')).toBeTruthy();
+    expect(screen.getByLabelText('Colour 2 of 3')).toBeTruthy();
+    // The second concept has no why lines: selecting it shows none.
+    await press(screen.getByRole('button', { name: /Concept 2: Earthy calm/ }));
+    expect(screen.queryByText('Why this design')).toBeNull();
+  });
+
+  it('partial: the active words, then the final words', async () => {
+    serve({
+      project: wsProject({
+        runs: [wsRun({ status: 'partial', stage: 'partial', of: 3, concepts: [wsConcept(1)] })],
+      }),
+    });
+    await openProject();
+    expect(screen.getByTestId('ws-stage-line').props.children).toBe(
+      '1 of 3 concepts are ready. The rest are on their way.',
+    );
+  });
+
+  it('partial final: the words when the run ended partial', async () => {
+    const run = wsRun({ status: 'partial', stage: 'partial', of: 3, concepts: [wsConcept(1)] });
+    let current = wsProject({ runs: [run] });
+    jest.useFakeTimers();
+    serve({ project: () => current });
+    await openProject();
+    current = wsProject({ runs: [{ ...run, status: 'failed', stage: 'partial' }] });
+    act(() => {
+      jest.advanceTimersByTime(2000);
+    });
+    await flush();
+    expect(screen.getByTestId('ws-stage-line').props.children).toBe(
+      '1 of 3 concepts were made. The others could not be made.',
+    );
+    jest.useRealTimers();
+  });
+
+  it('description dropped on the latest run says part was not used', async () => {
+    serve({
+      project: wsProject({
+        runs: [{ ...named, description_dropped: true }],
+      }),
+    });
+    await openProject();
+    expect(screen.getByTestId('ws-description-dropped')).toBeTruthy();
+    expect(screen.getByText('Part of your description was not used')).toBeTruthy();
+  });
+
+  it('Improve is hidden when the project says prompt_assist is false', async () => {
+    serve({ project: wsProject({ settings: { prompt: 'warm wood' }, prompt_assist: false }) });
+    await openProject();
+    expect(screen.queryByTestId('ws-improve')).toBeNull();
+  });
+
+  it('Improve is hidden offline', async () => {
+    serve({ project: wsProject({ settings: { prompt: 'warm wood' }, prompt_assist: true }) });
+    await openProject();
+    expect(screen.getByTestId('ws-improve')).toBeTruthy();
+    act(() => emitConnection(false, false));
+    await flush();
+    expect(screen.queryByTestId('ws-improve')).toBeNull();
+  });
+
+  it('Improve calls the route, replaces the words and saves them; Undo goes back', async () => {
+    serve(
+      { project: wsProject({ settings: { prompt: 'warm wood' }, prompt_assist: true }) },
+      {
+        [PROMPT_ASSIST]: () => Promise.resolve({ prompt: 'Warm oak floor and linen.' }),
+      },
+    );
+    await openProject();
+    await press(screen.getByTestId('ws-improve'));
+    const sent = calls('POST', `/workspace/projects/${WS_PROJECT}/prompt-assist`);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]![1]!.body).toEqual({ prompt: 'warm wood' });
+    expect(sent[0]![1]!.idempotencyKey).toBeUndefined();
+    expect(screen.getByTestId('ws-prompt').props.value).toBe('Warm oak floor and linen.');
+    expect(screen.getByText('Text improved. You can undo this.')).toBeTruthy();
+    await press(screen.getByTestId('ws-improve-undo'));
+    expect(screen.getByTestId('ws-prompt').props.value).toBe('warm wood');
+  });
+
+  it('an Improve error leaves the words unchanged', async () => {
+    serve(
+      { project: wsProject({ settings: { prompt: 'warm wood' }, prompt_assist: true }) },
+      {
+        [PROMPT_ASSIST]: () => Promise.reject(new ApiError('AI_POLICY_BLOCKED', 422, 'r')),
+      },
+    );
+    await openProject();
+    await press(screen.getByTestId('ws-improve'));
+    expect(screen.getByTestId('ws-prompt').props.value).toBe('warm wood');
+    expect(
+      screen.getByText('We could not improve the text. Your words are unchanged.'),
+    ).toBeTruthy();
+  });
+
+  it('a 403 consent answer opens the consent sheet and retries once after Agree', async () => {
+    let n = 0;
+    serve(
+      { project: wsProject({ settings: { prompt: 'warm wood' }, prompt_assist: true }) },
+      {
+        [PROMPT_ASSIST]: () => {
+          n += 1;
+          return n === 1
+            ? Promise.reject(new ApiError('AI_CONSENT_REQUIRED', 403, 'r'))
+            : Promise.resolve({ prompt: 'Warm oak floor and linen.' });
+        },
+        'POST /me/consents': () => Promise.resolve({ me: mockAuth.state.me }),
+      },
+    );
+    await openProject();
+    await press(screen.getByTestId('ws-improve'));
+    expect(screen.getByText('Before we use AI')).toBeTruthy();
+    await press(screen.getByRole('button', { name: 'Agree and continue' }));
+    expect(calls('POST', `/workspace/projects/${WS_PROJECT}/prompt-assist`)).toHaveLength(2);
+    expect(screen.getByTestId('ws-prompt').props.value).toBe('Warm oak floor and linen.');
+  });
+
+  it('closing the consent sheet stops quietly with the words unchanged', async () => {
+    serve(
+      { project: wsProject({ settings: { prompt: 'warm wood' }, prompt_assist: true }) },
+      {
+        [PROMPT_ASSIST]: () => Promise.reject(new ApiError('AI_CONSENT_REQUIRED', 403, 'r')),
+      },
+    );
+    await openProject();
+    await press(screen.getByTestId('ws-improve'));
+    await press(screen.getByRole('button', { name: 'Not now' }));
+    expect(calls('POST', `/workspace/projects/${WS_PROJECT}/prompt-assist`)).toHaveLength(1);
+    expect(screen.getByTestId('ws-prompt').props.value).toBe('warm wood');
+    expect(
+      screen.queryByText('We could not improve the text. Your words are unchanged.'),
+    ).toBeNull();
+    expect(screen.getByRole('button', { name: 'Improve' })).toBeTruthy();
   });
 });

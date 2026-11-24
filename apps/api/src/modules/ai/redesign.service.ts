@@ -261,7 +261,11 @@ export class RoomRedesignService {
     input: {
       projectId: string;
       setId: string;
-      instruction: string;
+      /** Compiler 1 (03C bridge): the built instruction. Absent for compiler 2 (ARD 06). */
+      instruction?: string;
+      /** ARD 06: compiler 2 runs store the controls; the worker compiles and makes the spec. */
+      workspaceParams?: Record<string, unknown>;
+      promptVersion?: string;
       choices: {
         description: string;
         style_id: string | null;
@@ -270,10 +274,10 @@ export class RoomRedesignService {
         keep: RedesignKeep[];
       };
       concepts: number;
-      specId: string;
+      specId?: string;
       nonce: string;
       seed: number | null;
-      instructionHash: string;
+      instructionHash?: string;
     },
   ): Promise<{ redesign: RoomRedesign; replayed: boolean }> {
     const set = await this.ownSet(actor.userId, input.setId);
@@ -296,6 +300,8 @@ export class RoomRedesignService {
       products: null,
       prebuilt: {
         instruction: input.instruction,
+        workspaceParams: input.workspaceParams,
+        promptVersion: input.promptVersion,
         specId: input.specId,
         nonce: input.nonce,
         seed: input.seed,
@@ -317,11 +323,13 @@ export class RoomRedesignService {
       products: PreparedProducts | null;
       /** ARD 03C: a workspace generation brings its instruction and run fields. */
       prebuilt?: {
-        instruction: string;
-        specId: string;
+        instruction?: string;
+        workspaceParams?: Record<string, unknown>;
+        promptVersion?: string;
+        specId?: string;
         nonce: string;
         seed: number | null;
-        instructionHash: string;
+        instructionHash?: string;
       };
     },
   ): Promise<{ redesign: RoomRedesign; replayed: boolean }> {
@@ -339,12 +347,17 @@ export class RoomRedesignService {
         parentRunId: input.parentRunId ?? undefined,
         params: {
           concepts: choices.variations,
-          instruction:
-            prebuilt?.instruction ??
-            redesignInstruction({
-              ...choices,
-              products: products?.referenceCategories ?? [],
-            }),
+          // ARD 06: a compiler 2 workspace run carries its controls, not an instruction.
+          ...(prebuilt?.workspaceParams
+            ? prebuilt.workspaceParams
+            : {
+                instruction:
+                  prebuilt?.instruction ??
+                  redesignInstruction({
+                    ...choices,
+                    products: products?.referenceCategories ?? [],
+                  }),
+              }),
           project_id: project.id,
           // J-30 passes `params.seed` to the adapter (dropped with a note where unsupported, 03B).
           // The port takes 0 to 2^31 - 1; a longer workspace seed (up to 15 digits) is folded into
@@ -355,8 +368,9 @@ export class RoomRedesignService {
           ? {
               nonce: prebuilt.nonce,
               seed: prebuilt.seed,
-              specId: prebuilt.specId,
-              instructionHash: prebuilt.instructionHash,
+              ...(prebuilt.specId ? { specId: prebuilt.specId } : {}),
+              ...(prebuilt.instructionHash ? { instructionHash: prebuilt.instructionHash } : {}),
+              ...(prebuilt.promptVersion ? { promptVersion: prebuilt.promptVersion } : {}),
             }
           : {}),
       });

@@ -467,8 +467,9 @@ describe('projects', () => {
 });
 
 describe('generations', () => {
-  it('answers 202 with a run that has a spec, a nonce and an instruction hash', async () => {
+  it('answers 202 with a compiler 2 run: controls in params, no spec until the worker makes it', async () => {
     const p = await newProject(ho);
+    const specsBefore = await count('workspace_specs', ho.userId);
     const res = await generate(ho.token, p.id, {
       settings: {
         prompt: 'Warmer, call me on 9876543210',
@@ -484,44 +485,40 @@ describe('generations', () => {
       stage: 'queued',
       use_returned: false,
       concepts: [],
+      spec_id: null,
+      brief_source: null,
+      description_dropped: false,
     });
-    expect(run.spec_id).not.toBeNull();
     const [a] = await h.db.sql<
       {
         nonce: string;
-        spec_id: string;
-        instruction_hash: string;
-        reserved_paise: number;
+        spec_id: string | null;
+        instruction_hash: string | null;
+        prompt_version: string;
         params: Record<string, unknown> | string;
       }[]
-    >`SELECT nonce, spec_id, instruction_hash, reserved_paise, params FROM ai_runs WHERE id = ${run.run_id}`;
+    >`SELECT nonce, spec_id, instruction_hash, prompt_version, params FROM ai_runs WHERE id = ${run.run_id}`;
     const params = (typeof a!.params === 'string' ? JSON.parse(a!.params) : a!.params) as Record<
       string,
       unknown
     >;
     expect(a!.nonce).toMatch(/^[0-9a-f]{64}$/);
-    expect(a!.spec_id).toBe(run.spec_id);
-    expect(params).toMatchObject({ concepts: 2, project_id: p.id, spec_id: run.spec_id });
-    expect(String(params.instruction)).toContain('Show the room in warm golden hour light.');
-    expect(String(params.instruction)).not.toContain('9876543210');
-    expect(a!.instruction_hash).toBe(
-      createHash('sha256').update(String(params.instruction)).digest('hex'),
-    );
-    const [spec] = await h.db.sql<
-      {
-        compiler_version: string;
-        instruction_hash: string;
-        spec: Record<string, unknown> | string;
-      }[]
-    >`SELECT compiler_version, instruction_hash, spec FROM workspace_specs WHERE id = ${run.spec_id}`;
-    const stored = (typeof spec!.spec === 'string' ? JSON.parse(spec!.spec) : spec!.spec) as Record<
-      string,
-      unknown
-    >;
-    expect(spec!.compiler_version).toBe('1');
-    expect(spec!.instruction_hash).toBe(a!.instruction_hash);
-    expect(stored).toMatchObject({ spec_version: 1, concepts: 2, nonce: a!.nonce, references: [] });
-    expect(String(stored.prompt_text)).not.toContain('9876543210');
+    // ARD 06 (R-10): the J-30 brief step makes the spec; the API stores the controls only.
+    expect(a!.spec_id).toBeNull();
+    expect(a!.instruction_hash).toBeNull();
+    expect(a!.prompt_version).toBe('c2');
+    expect(params).toMatchObject({
+      concepts: 2,
+      project_id: p.id,
+      compiler_version: 2,
+      workspace: true,
+    });
+    expect(params.instruction).toBeUndefined();
+    const controls = params.controls as Record<string, unknown>;
+    expect(controls).toMatchObject({ concepts: 2, preservation: 'strict', references: [] });
+    expect(controls.lighting).toEqual({ time_of_day: 'golden_hour', fixtures: 'auto' });
+    expect(JSON.stringify(params)).not.toContain('9876543210');
+    expect(await count('workspace_specs', ho.userId)).toBe(specsBefore);
     // The draft was saved with the request.
     const opened = WorkspaceProject.parse(
       (await api('get', `/workspace/projects/${p.id}`, ho.token).expect(200)).body,

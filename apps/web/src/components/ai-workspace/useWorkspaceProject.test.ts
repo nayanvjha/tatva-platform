@@ -27,6 +27,8 @@ const run = (over: Partial<WorkspaceRun> = {}): WorkspaceRun => ({
   spec_id: null,
   seed: null,
   seed_applied: null,
+  brief_source: null,
+  description_dropped: false,
   created_at: '2026-11-23T10:00:00.000Z',
   ...over,
 });
@@ -50,6 +52,7 @@ const project = (runs: WorkspaceRun[]): WorkspaceProject => ({
   uses: {},
   limits: { max_concepts: 4, prompt_max_chars: 1000, max_references: 3 },
   seed_supported: false,
+  prompt_assist: false,
   reading: null,
 });
 

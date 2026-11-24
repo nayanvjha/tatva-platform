@@ -1,4 +1,9 @@
-import type { RedesignVersion, WorkspaceProject, WorkspaceRun } from '@tatva/contracts';
+import type {
+  RedesignVersion,
+  WorkspaceConcept,
+  WorkspaceProject,
+  WorkspaceRun,
+} from '@tatva/contracts';
 
 /**
  * ARD 04B test fixtures for the AI Redesign workspace: project, run and version payloads in the
@@ -19,15 +24,27 @@ export const wsRun = (over: Partial<WorkspaceRun> = {}): WorkspaceRun => ({
   spec_id: null,
   seed: null,
   seed_applied: null,
+  brief_source: null,
+  description_dropped: false,
   created_at: '2026-11-23T10:00:00.000Z',
   ...over,
 });
 
-export const wsConcept = (n: number, kept = false) => ({
+export const wsConcept = (
+  n: number,
+  kept = false,
+  over: Partial<WorkspaceConcept> = {},
+): WorkspaceConcept => ({
   output_id: wsId(40 + n),
   file_id: wsId(60 + n),
   concept_label: null,
   kept,
+  version_id: null,
+  why: [],
+  palette: [],
+  preservation: null,
+  checks: null,
+  ...over,
 });
 
 export const wsVersion = (n: number, over: Partial<RedesignVersion> = {}): RedesignVersion => ({
@@ -66,5 +83,6 @@ export const wsProject = (over: Partial<WorkspaceProject> = {}): WorkspaceProjec
   limits: { max_concepts: 4, prompt_max_chars: 1000, max_references: 3 },
   seed_supported: false,
   reading: null,
+  prompt_assist: false,
   ...over,
 });

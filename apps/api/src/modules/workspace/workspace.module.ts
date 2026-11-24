@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { AiModule } from '../ai/ai.module';
 import { TaxonomyModule } from '../taxonomy/taxonomy.module';
 import { WorkspaceController } from './workspace.controller';
+import { PromptAssistService } from './prompt-assist';
 import { WorkspaceService } from './workspace.service';
 
 /**
@@ -11,6 +12,6 @@ import { WorkspaceService } from './workspace.service';
 @Module({
   imports: [AiModule, TaxonomyModule],
   controllers: [WorkspaceController],
-  providers: [WorkspaceService],
+  providers: [WorkspaceService, PromptAssistService],
 })
 export class WorkspaceModule {}

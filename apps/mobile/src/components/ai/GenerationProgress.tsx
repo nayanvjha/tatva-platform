@@ -20,11 +20,14 @@ function stepIndex(stage: AiProgress['stage']): number {
       return -1;
     case 'checking_photo':
       return 0;
+    case 'preparing_brief':
     case 'generating':
     case 'concept':
       return 1;
     case 'validating':
     case 'storing':
+    case 'checking':
+    case 'saving':
       return 2;
   }
 }

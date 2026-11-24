@@ -54,7 +54,7 @@ test('failure with the use returned: "Nothing was used up" and Try again', async
   await useWorkspaceStub(page, 'fail');
   await newProjectFromSample(page);
   await page.locator('button[data-action]').click();
-  await expect(page.getByText('We could not make this design.')).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText('No concept could be made.')).toBeVisible({ timeout: 20_000 });
   await expect(page.getByText('Nothing was used up.')).toBeVisible();
   await expect(page.locator('button[data-action]')).toHaveText('Try again');
 });

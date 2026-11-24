@@ -456,6 +456,12 @@ function structured(req: StructuredRequest, started: number): StructuredResult {
       : undefined) ??
     // SI-008: rewords nothing; echoes each engine explanation it was given, so it always passes the hook.
     (req.capability === 'spatial_explain' ? fakeSpatialExplanation(req.user_text) : undefined) ??
+    // ARD 06: the design brief (`p1`) and the Improve rewrite (`a1`).
+    (req.capability === 'design_spec'
+      ? req.prompt_version === 'a1'
+        ? fakePromptAssist(req.user_text)
+        : fakeDesignSpec(req.user_text)
+      : undefined) ??
     FAKE_OUTPUTS[req.capability] ?? { text: 'ok' };
   return {
     output,
@@ -481,6 +487,67 @@ export function fakeSpatialExplanation(userText: string): Record<string, unknown
     .slice(0, 10)
     .map((m) => ({ finding_id: m[1]!, text: m[2]!.trim().slice(0, 400) }));
   return { explanations, flags: { injection_suspected: false } };
+}
+
+const FAKE_DIRECTIONS = [
+  {
+    label: 'Warm Teak',
+    palette: ['#efe8dc', '#c8a27a', '#7d5d2e', '#3f4a3c'],
+    materials: ['teak', 'cane', 'linen'],
+    furniture_language: ['low wooden seating with cane panels'],
+    lighting: ['warm table lamps'],
+    why: ['Warm wood and cane suit a room with daylight from one side.'],
+  },
+  {
+    label: 'Calm Stone',
+    palette: ['#e6e9ea', '#9aa5a8', '#3c4a4f'],
+    materials: ['stone', 'oak', 'wool'],
+    furniture_language: ['slim frames and soft upholstery'],
+    lighting: ['cool daylight with one floor lamp'],
+    why: ['Pale stone and grey keep the room bright and quiet.'],
+  },
+  {
+    label: 'Jaipur Colour',
+    palette: ['#f3e3c3', '#c0392b', '#1f6f78', '#e0a526'],
+    materials: ['brass', 'block-print-cotton', 'sheesham'],
+    furniture_language: ['carved wood with bright cushions'],
+    lighting: ['brass pendants'],
+    why: ['Bold colours and brass bring a festive Indian feel.'],
+  },
+  {
+    label: 'Soft Minimal',
+    palette: ['#ffffff', '#d9d4cc', '#8c8579'],
+    materials: ['plaster', 'ash', 'cotton'],
+    furniture_language: ['few pieces with clean lines'],
+    lighting: ['hidden cove light'],
+    why: ['Fewer pieces make the room feel larger and calmer.'],
+  },
+];
+
+/**
+ * ARD 06: the fake design brief. It reads `Concepts: <n>` from the request (2 to 4) and answers that
+ * many distinct directions; clean of measurements, money, brands and people.
+ */
+export function fakeDesignSpec(userText: string): Record<string, unknown> {
+  const n = Math.min(4, Math.max(2, Number(/Concepts:\s*(\d)/.exec(userText)?.[1] ?? 3)));
+  return {
+    concepts: FAKE_DIRECTIONS.slice(0, n).map((d, i) => ({ index: i + 1, style_slug: null, ...d })),
+    explanation_summary: 'Different directions for the same room, from your choices.',
+    flags: { injection_suspected: false },
+  };
+}
+
+/** ARD 06: the fake Improve rewrite of the words after `Words:`; deterministic. */
+export function fakePromptAssist(userText: string): Record<string, unknown> {
+  const words = (/Words:\s*([\s\S]*)$/.exec(userText)?.[1] ?? '').trim();
+  const body = words.replace(/\s+/g, ' ').replace(/[.!]+$/, '');
+  return {
+    prompt: `A calm, well lit room: ${body}. Keep it practical for daily family life.`.slice(
+      0,
+      1000,
+    ),
+    flags: { injection_suspected: false },
+  };
 }
 
 /** Test hook: `[[fake:output]]{...json...}` in the user text makes the fake return that JSON (eval harness). */
@@ -531,6 +598,70 @@ function conceptColour(digest: Buffer, i: number): [number, number, number] {
   return c;
 }
 
+const ASPECT_RATIO: Record<string, number> = {
+  '1:1': 1,
+  '4:3': 4 / 3,
+  '3:4': 3 / 4,
+  '3:2': 3 / 2,
+  '2:3': 2 / 3,
+  '16:9': 16 / 9,
+  '9:16': 9 / 16,
+};
+
+/**
+ * ARD 06: a patterned PNG for a workspace concept: bands and blocks whose positions, lightness and
+ * colours come from sha256 of the instruction (and the concept index), at the requested aspect
+ * ("auto" uses the first image's shape), long edge 1024 unless asked otherwise. Deterministic, so
+ * the same instruction always gives the same picture, and different instructions differ visibly.
+ */
+export function patternedConcept(req: ImageEditRequest, index = 0) {
+  const digest = createHash('sha256')
+    .update(`${req.instruction}:${index}${req.seed === undefined ? '' : `:seed:${req.seed}`}`)
+    .digest();
+  const first = req.images[0]!;
+  const ratio =
+    req.output?.aspect && req.output.aspect !== 'auto'
+      ? ASPECT_RATIO[req.output.aspect]!
+      : first.width / first.height;
+  const longEdge = Math.min(req.output?.long_edge ?? 1024, 1024);
+  const width = ratio >= 1 ? longEdge : Math.round(longEdge * ratio);
+  const height = ratio >= 1 ? Math.round(longEdge / ratio) : longEdge;
+  const rgb = new Uint8Array(width * height * 3);
+  // Vertical bands: 3 to 6 with widths and colours from the digest.
+  const bands = 3 + (digest[0]! % 4);
+  const cuts = [0];
+  for (let b = 1; b < bands; b++)
+    cuts.push(Math.floor((width * (b + (digest[b]! % 50) / 100)) / bands));
+  cuts.push(width);
+  const bandColour = (b: number): [number, number, number] => conceptColour(digest, 3 * b + 1);
+  for (let y = 0; y < height; y++) {
+    let band = 0;
+    for (let x = 0; x < width; x++) {
+      while (x >= cuts[band + 1]!) band++;
+      const c = bandColour(band);
+      // A horizontal shade so no picture is flat.
+      const shade = Math.floor((y / height) * 40);
+      const o = (y * width + x) * 3;
+      rgb[o] = Math.max(0, c[0] - shade);
+      rgb[o + 1] = Math.max(0, c[1] - shade);
+      rgb[o + 2] = Math.max(0, c[2] - shade);
+    }
+  }
+  // Two to four blocks at digest positions, dark or light.
+  const blocks = 2 + (digest[20]! % 3);
+  for (let k = 0; k < blocks; k++) {
+    const x0 = Math.floor(((digest[21 + k]! % 70) / 100) * width);
+    const y0 = Math.floor(((digest[25 + k]! % 70) / 100) * height);
+    const w = Math.floor(width * (0.12 + (digest[29 - k]! % 20) / 100));
+    const h = Math.floor(height * (0.12 + (digest[16 + k]! % 20) / 100));
+    const v = digest[10 + k]! % 2 === 0 ? 20 : 235;
+    for (let y = y0; y < Math.min(height, y0 + h); y++)
+      for (let x = x0; x < Math.min(width, x0 + w); x++)
+        rgb.fill(v, (y * width + x) * 3, (y * width + x) * 3 + 3);
+  }
+  return { bytes: encodePng(width, height, 3, rgb), mime: 'image/png' as const, width, height };
+}
+
 export class FakeAdapter implements AiProvider {
   readonly name = 'fake';
   readonly safety = FAKE_SAFETY;
@@ -563,6 +694,9 @@ export class FakeAdapter implements AiProvider {
       concepts = await this.masked(req, digest);
     } else if (req.capability === 'plan_render') {
       concepts = fakePlanRenderConcepts(req);
+    } else if (req.output) {
+      // ARD 06: workspace runs ask for an output; a patterned picture per instruction.
+      concepts = Array.from({ length: req.concepts }, (_, i) => patternedConcept(req, i));
     } else {
       concepts = Array.from({ length: req.concepts }, (_, i) => ({
         bytes: solidPng(320, 240, conceptColour(digest, i)),

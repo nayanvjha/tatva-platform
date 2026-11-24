@@ -5,7 +5,10 @@ import {
   AiRunErrorCode,
   AiRunStatus,
   AiStage,
+  ConceptChecks,
   CreateWorkspaceProject,
+  PromptAssistRequest,
+  type PromptAssistResponse,
   GENERATION_SPEC_VERSION,
   GenerateConceptsRequest,
   GenerationSpec,
@@ -65,7 +68,11 @@ import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
 import { TaxonomyService } from '../taxonomy/taxonomy.service';
-import { BRIDGE_COMPILER_VERSION, bridgeInstruction } from './bridge-instruction';
+import { bridgeInstruction } from './bridge-instruction';
+import { PromptAssistService } from './prompt-assist';
+
+/** ARD 06: compiler 2 workspace runs read the `room_redesign c2` fragments by version. */
+export const WORKSPACE_PROMPT_VERSION = 'c2';
 import {
   firstSetRedesign,
   listProjects,
@@ -159,6 +166,7 @@ export class WorkspaceService {
     private readonly taxonomy: TaxonomyService,
     private readonly idempotency: IdempotencyService,
     @Inject(AI_REGISTRY) private readonly registry: AiRegistry,
+    private readonly assist: PromptAssistService,
   ) {}
 
   /** 404 unless `ai_workspace` is on; every route calls it first. */
@@ -394,56 +402,53 @@ export class WorkspaceService {
       : createHash('sha256')
           .update(JSON.stringify(sortKeys(content)))
           .digest('hex');
-    const spec = GenerationSpec.parse({
+    // Checked here so a bad control never reaches the worker (the worker builds the stored spec).
+    GenerationSpec.parse({
       spec_version: GENERATION_SPEC_VERSION,
       ...content,
       directions: [],
       nonce,
       flags: { injection_suspected: INJECTION_RE.test(promptText) },
     });
-    const bridge = bridgeInstruction(spec, styleName);
-    const instructionHash = createHash('sha256').update(bridge.instruction).digest('hex');
-    const promptVersion = await this.gateway.promptVersion('room_redesign');
-    const [specRow] = await this.db.sql<{ id: string }[]>`
-      INSERT INTO workspace_specs (project_id, user_id, spec, compiler_version, prompt_version, instruction_hash)
-      VALUES (${projectId}, ${actor.userId}, ${JSON.stringify(spec)}::jsonb, ${BRIDGE_COMPILER_VERSION},
-              ${promptVersion}, ${instructionHash})
-      RETURNING id`;
-    const specId = specRow!.id;
-
-    let started: Awaited<ReturnType<RoomRedesignService['startForWorkspace']>>;
-    try {
-      started = await this.redesigns.startForWorkspace(actor, {
-        projectId,
-        setId: project.source_photo_set_id,
-        instruction: bridge.instruction,
-        choices: {
-          description: promptText,
-          style_id: spec.style_id,
-          style_name: styleName,
-          budget: bridge.budget,
-          keep: bridge.keep,
-        },
-        concepts: spec.concepts,
-        specId,
+    // ARD 06 (R-10, amendment 8): compiler 2. The API stores the controls, not an instruction;
+    // the J-30 brief step makes the `workspace_specs` row and links it to the run. The bridge is
+    // kept only for the redesign row's display request (budget and keep words).
+    const bridge = bridgeInstruction(
+      { ...content, spec_version: GENERATION_SPEC_VERSION, directions: [], nonce },
+      styleName,
+    );
+    const readingRunId = await this.readingRunId(project);
+    const started = await this.redesigns.startForWorkspace(actor, {
+      projectId,
+      setId: project.source_photo_set_id,
+      workspaceParams: {
+        compiler_version: 2,
+        workspace: true,
+        controls: content,
         nonce,
-        seed: spec.seed,
-        instructionHash,
-      });
-    } catch (err) {
-      await this.db.sql`DELETE FROM workspace_specs WHERE id = ${specId}`;
-      throw err;
-    }
-    // A replay answers the earlier run, which points at its own spec.
-    if (started.replayed) await this.db.sql`DELETE FROM workspace_specs WHERE id = ${specId}`;
+        reading_run_id: readingRunId,
+        style_name: styleName,
+      },
+      promptVersion: WORKSPACE_PROMPT_VERSION,
+      choices: {
+        description: promptText,
+        style_id: content.style_id,
+        style_name: styleName,
+        budget: bridge.budget,
+        keep: bridge.keep,
+      },
+      concepts: content.concepts,
+      nonce,
+      seed: content.seed,
+    });
     const runId = started.redesign.run.id;
     this.logger.log(
       JSON.stringify({
         event: 'workspace.generation',
         project_id: projectId,
         run_id: runId,
-        spec_id: started.replayed ? null : specId,
-        concepts: spec.concepts,
+        compiler_version: 2,
+        concepts: content.concepts,
         replayed: started.replayed,
       }),
     );
@@ -566,6 +571,15 @@ export class WorkspaceService {
       const notes = Array.isArray(output.notes) ? (output.notes as unknown[]) : [];
       const code = AiRunErrorCode.safeParse(r.error_code);
       const whole = (v: unknown) => (Number.isInteger(v) && Number(v) >= 1 ? Number(v) : null);
+      // ARD 06: the spec's directions give each concept its "why" lines and palette.
+      const params = json<Record<string, unknown>>(r.params) ?? {};
+      const spec = GenerationSpec.safeParse(json(r.spec));
+      const directions = spec.success ? spec.data.directions : [];
+      const briefSource = spec.success
+        ? (spec.data.source ?? null)
+        : params.brief_source === 'brief' || params.brief_source === 'controls'
+          ? params.brief_source
+          : null;
       return {
         run_id: r.id,
         status,
@@ -574,12 +588,21 @@ export class WorkspaceService {
         of: whole(progress.of),
         error_code: code.success ? code.data : null,
         use_returned: progress.use_returned === true,
-        concepts: mine.map((o) => ({
-          output_id: o.id,
-          file_id: o.file_id,
-          concept_label: o.concept_label,
-          kept: o.kept,
-        })),
+        concepts: mine.map((o) => {
+          const d = directions[Number(o.variant_index)];
+          const checks = ConceptChecks.safeParse(json(o.checks));
+          return {
+            output_id: o.id,
+            file_id: o.file_id,
+            concept_label: o.concept_label,
+            kept: o.kept,
+            version_id: o.version_id,
+            why: (d?.why ?? []).slice(0, 4),
+            palette: (d?.palette ?? []).slice(0, 6),
+            preservation: spec.success ? spec.data.preservation : null,
+            checks: checks.success ? checks.data : null,
+          };
+        }),
         spec_id: r.spec_id,
         seed,
         seed_applied:
@@ -590,6 +613,8 @@ export class WorkspaceService {
               : mine.some((o) => o.seed_used !== null)
                 ? true
                 : seedSupported,
+        brief_source: briefSource,
+        description_dropped: params.description_dropped === true,
         created_at: iso(r.created_at),
       };
     });
@@ -611,7 +636,7 @@ export class WorkspaceService {
   }
 
   private async payload(actor: UserActor, row: ProjectRow): Promise<WorkspaceProject> {
-    const [timeline, runs, references, turns, uses, limits, seedSupported, reading] =
+    const [timeline, runs, references, turns, uses, limits, seedSupported, reading, assist] =
       await Promise.all([
         this.versions.listFor(actor.userId, row.id),
         this.runs(row.id),
@@ -621,6 +646,10 @@ export class WorkspaceService {
         this.limits(),
         this.seedSupported(),
         this.readingOf(actor, row),
+        this.gateway
+          .capabilityStatus(actor, 'design_spec')
+          .then((s) => s.enabled)
+          .catch(() => false),
       ]);
     return {
       ...this.summary(row),
@@ -656,7 +685,29 @@ export class WorkspaceService {
       limits,
       seed_supported: seedSupported,
       reading,
+      prompt_assist: assist,
     };
+  }
+
+  /**
+   * ARD 06 (21b): `POST /workspace/projects/:id/prompt-assist`, the describe box "Improve". Order:
+   * flag (404), owner (404), body (400), then the inline `design_spec` step (not a use).
+   */
+  async promptAssist(
+    actor: UserActor,
+    projectId: string,
+    rawBody: unknown,
+  ): Promise<PromptAssistResponse> {
+    await this.assertWorkspaceOn();
+    await this.own(actor, projectId);
+    const body = parseBody(PromptAssistRequest, rawBody);
+    const limits = await this.limits();
+    if (body.prompt.length > limits.prompt_max_chars) {
+      throw new ApiError('VALIDATION_FAILED', {
+        issues: [{ path: '$.prompt', rule: 'too_long', max: limits.prompt_max_chars }],
+      });
+    }
+    return this.assist.improve(actor, projectId, body.prompt, limits.prompt_max_chars);
   }
 
   // ---- room reading (ARD 05) -------------------------------------------------------------------

@@ -204,6 +204,9 @@ export function runOutcome(run: AiRun): RunOutcome {
       return 'bad_request';
     case 'INPUT_REJECTED':
       return 'input_rejected';
+    // ARD 06: an image came back but failed the output checks.
+    case 'CHECK_FAILED':
+      return 'check_failed';
     default:
       return 'failed';
   }

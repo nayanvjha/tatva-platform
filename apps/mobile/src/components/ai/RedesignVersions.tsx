@@ -29,8 +29,14 @@ const label = (v: RedesignVersion) => `${VERSIONS.version(v.number)}, ${VERSIONS
 export function RedesignVersions({
   projectId,
   onDuplicated,
+  keptWord,
 }: {
   projectId: string;
+  /**
+   * ARD 06: "Kept" or "Not kept" for a version made for a workspace concept (the workspace history
+   * reads it from the project's concepts), else null for no tag.
+   */
+  keptWord?: (v: RedesignVersion) => string | null;
   /** ARD 04B: where a copy opens (the workspace history opens it in the workspace). */
   onDuplicated?: (projectId: string) => void;
 }) {
@@ -211,6 +217,7 @@ export function RedesignVersions({
         <View style={s.tags}>
           <Tag label={VERSIONS.version(selected.number)} />
           {isCurrent ? <Tag label={VERSIONS.current} /> : null}
+          {keptWord?.(selected) ? <Tag label={keptWord(selected)!} /> : null}
           {selected.made_with_ai ? <Tag label={REDESIGN.madeWithAi} /> : null}
         </View>
       ) : null}
@@ -224,6 +231,8 @@ export function RedesignVersions({
         {list.items.map((v) => {
           const on = v.id === selectedId || v.id === compareId;
           const parts = [label(v)];
+          const kept = keptWord?.(v) ?? null;
+          if (kept) parts.push(kept);
           if (v.is_current) parts.push(VERSIONS.current);
           if (on) parts.push(VERSIONS.selected);
           return (
@@ -238,6 +247,11 @@ export function RedesignVersions({
               <Text variant="caption" tone={v.is_current ? 'primary' : 'secondary'}>
                 {VERSIONS.version(v.number)}
               </Text>
+              {kept ? (
+                <Text variant="caption" tone="secondary">
+                  {kept}
+                </Text>
+              ) : null}
             </Pressable>
           );
         })}

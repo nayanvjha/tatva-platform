@@ -4,6 +4,9 @@ import { WS, t } from './workspace-copy';
 import {
   POLL_CEILING_MS,
   conceptCap,
+  conceptName,
+  conceptWhy,
+  descriptionDropped,
   generateRequest,
   generateState,
   nextPollDelay,
@@ -17,6 +20,7 @@ import {
   sameDraft,
   stageLine,
   usesLine,
+  versionKept,
   withPreservation,
   type GenInput,
 } from './workspace-model';
@@ -32,10 +36,24 @@ const run = (over: Partial<WorkspaceRun> = {}): WorkspaceRun => ({
   of: 3,
   error_code: null,
   use_returned: false,
-  concepts: [{ output_id: ID(2), file_id: ID(3), concept_label: null, kept: false }],
+  concepts: [
+    {
+      output_id: ID(2),
+      file_id: ID(3),
+      concept_label: null,
+      kept: false,
+      version_id: null,
+      why: [],
+      palette: [],
+      preservation: null,
+      checks: null,
+    },
+  ],
   spec_id: null,
   seed: null,
   seed_applied: null,
+  brief_source: null,
+  description_dropped: false,
   created_at: '2026-11-23T10:00:00.000Z',
   ...over,
 });
@@ -84,6 +102,11 @@ describe('stage line', () => {
       file_id: ID(20 + n),
       concept_label: null,
       kept: false,
+      version_id: null,
+      why: [],
+      palette: [],
+      preservation: null,
+      checks: null,
     }));
     expect(runView(run({ status: 'done', stage: 'done', concepts: three }))).toBe('success');
     expect(stageLine(run({ status: 'done', stage: 'done', concepts: three }))).toBe(
@@ -239,5 +262,100 @@ describe('settings', () => {
     let d: number | null = null;
     for (let i = 0; i < 5; i += 1) seen.push((d = nextPollDelay(d)));
     expect(seen).toEqual([2000, 4000, 8000, POLL_CEILING_MS, POLL_CEILING_MS]);
+  });
+});
+
+describe('ARD 06: concepts, why, stages and the new failure words', () => {
+  const c = (over: Partial<WorkspaceRun['concepts'][number]> = {}) => ({
+    output_id: ID(40),
+    file_id: ID(41),
+    concept_label: null,
+    kept: false,
+    version_id: ID(42),
+    why: ['TEST FIXTURE reason'],
+    palette: ['#aabbcc', '#112233', '#445566'],
+    preservation: 'strict' as const,
+    checks: { size: true, aspect: true, blank: true, unchanged: true },
+    ...over,
+  });
+
+  it('concept names: the label, cut to 32 characters, or the number alone', () => {
+    expect(conceptName('Warm teak', 1)).toBe('Concept 1: Warm teak');
+    expect(conceptName(null, 2)).toBe('Concept 2');
+    expect(conceptName('   ', 3)).toBe('Concept 3');
+    const long = conceptName('x'.repeat(64), 4).replace('Concept 4: ', '');
+    expect(long).toHaveLength(32);
+    expect(long.endsWith('\u2026')).toBe(true);
+  });
+
+  it('every stage word, from the run only', () => {
+    expect(stageLine(run({ status: 'queued', stage: 'queued', concepts: [] }))).toBe(
+      WS['ws.state.queued'],
+    );
+    expect(stageLine(run({ stage: 'preparing_brief', concepts: [] }))).toBe(
+      WS['ws.state.preparing_brief'],
+    );
+    expect(stageLine(run({ stage: 'generating', concept: 1, of: 2 }))).toBe(
+      'Making concept 1 of 2',
+    );
+    expect(stageLine(run({ stage: 'generating', concept: null, of: null }))).toBe(
+      WS['ws.state.generating_one'],
+    );
+    expect(stageLine(run({ stage: 'checking' }))).toBe(WS['ws.state.checking']);
+    expect(stageLine(run({ stage: 'saving' }))).toBe(WS['ws.state.saving']);
+    expect(stageLine(run({ status: 'failed', stage: 'failed', concepts: [] }))).toBe(
+      WS['ws.state.failure_concepts'],
+    );
+    expect(stageLine(run({ status: 'partial', stage: 'partial', of: 3 }))).toBe(
+      '1 of 3 concepts are ready. The rest are on their way.',
+    );
+    expect(stageLine(run({ status: 'failed', stage: 'partial', of: 3 }))).toBe(
+      '1 of 3 concepts were made. The others could not be made.',
+    );
+  });
+
+  it('CHECK_FAILED has its own line', () => {
+    expect(
+      runErrorLine(run({ status: 'failed', stage: 'failed', error_code: 'CHECK_FAILED' })),
+    ).toBe('The result did not pass our checks.');
+  });
+
+  it('why: none for older runs, "from your choices" and conceptual from the run', () => {
+    expect(conceptWhy(run(), c({ why: [] }))).toBeNull();
+    expect(conceptWhy(run({ brief_source: 'brief' }), c())).toEqual({
+      lines: ['TEST FIXTURE reason'],
+      palette: ['#aabbcc', '#112233', '#445566'],
+      fromChoices: false,
+      conceptual: false,
+    });
+    const w = conceptWhy(run({ brief_source: 'controls' }), c({ preservation: 'conceptual' }))!;
+    expect(w.fromChoices).toBe(true);
+    expect(w.conceptual).toBe(true);
+  });
+
+  it('a version is Kept or Not kept from its concept; the original has no tag', () => {
+    const p = {
+      runs: [
+        run({
+          concepts: [c(), c({ output_id: ID(43), file_id: ID(44), version_id: null, kept: true })],
+        }),
+      ],
+    };
+    expect(versionKept(p, { id: ID(42), file_id: ID(99), kind: 'ai_redesign' })).toBe(false);
+    expect(versionKept(p, { id: ID(98), file_id: ID(44), kind: 'ai_redesign' })).toBe(true);
+    expect(versionKept(p, { id: ID(97), file_id: ID(96), kind: 'ai_redesign' })).toBeNull();
+    expect(versionKept(p, { id: ID(42), file_id: ID(41), kind: 'original' })).toBeNull();
+  });
+
+  it('description dropped: from the newest run only', () => {
+    expect(descriptionDropped({ runs: [run({ description_dropped: true })] })).toBe(true);
+    expect(
+      descriptionDropped({
+        runs: [
+          run({ description_dropped: true, created_at: '2026-11-22T10:00:00.000Z' }),
+          run({ run_id: ID(50), created_at: '2026-11-24T10:00:00.000Z' }),
+        ],
+      }),
+    ).toBe(false);
   });
 });

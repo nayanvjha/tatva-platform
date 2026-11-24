@@ -76,6 +76,11 @@ export interface CreateRunInput {
   specId?: string;
   /** ARD 03C: sha256 of the compiled instruction (`ai_runs.instruction_hash`). */
   instructionHash?: string;
+  /**
+   * ARD 06: the prompt version the run is compiled from (`c2` for compiler 2 workspace runs, whose
+   * fragments are read by version), instead of the active row.
+   */
+  promptVersion?: string;
 }
 
 /** ARD 03C (debt 5): capabilities whose runs are image edits, priced before the insert. */
@@ -376,7 +381,7 @@ export class AiGatewayService {
         SETTING.aiMaxActiveRuns.key,
         SETTING.aiMaxActiveRuns.schema,
       )) ?? DEFAULT_MAX_ACTIVE_RUNS;
-    const promptVersion = await this.promptVersion(input.capability);
+    const promptVersion = input.promptVersion ?? (await this.promptVersion(input.capability));
     let runId: string;
     try {
       runId = await this.db.sql.begin(async (tx) => {
