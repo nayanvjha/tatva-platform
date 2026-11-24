@@ -543,8 +543,9 @@ export const referenceReading = (r: Pick<WorkspaceReference, 'status'>) =>
   r.status === 'pending' || r.status === 'analysing';
 
 /** ARD 08: any reference picture of the project is still being read. */
-export const referencesActive = (p: Pick<WorkspaceProject, 'references'>) =>
-  p.references.some(referenceReading);
+// A payload shaped before ARD 08 (no `references`) reads as none being read.
+export const referencesActive = (p: Partial<Pick<WorkspaceProject, 'references'>>) =>
+  (p.references ?? []).some(referenceReading);
 
 /**
  * What the poller watches: the active run, the reading and (ARD 08) each reference's status, so any
@@ -552,7 +553,7 @@ export const referencesActive = (p: Pick<WorkspaceProject, 'references'>) =>
  */
 export function pollSignature(p: WorkspaceProject): string {
   const r = p.reading;
-  const refs = p.references.map((x) => `${x.id}:${x.status}`).join(',');
+  const refs = (p.references ?? []).map((x) => `${x.id}:${x.status}`).join(',');
   return `${runSignature(activeRunOf(p))}|${r ? `${r.run_id}|${r.status}` : ''}|${refs}`;
 }
 

@@ -7,7 +7,10 @@ import {
 } from '@tatva/contracts';
 import * as SecureStore from 'expo-secure-store';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import type * as AiModule from '@/lib/ai';
 import { ApiError } from '@/lib/api';
+import type * as RoomPhotoModule from '@/lib/room-photo';
+import type * as UploadModule from '@/lib/upload';
 import { wsId, wsProject, wsRun } from '@/lib/testing/workspace-fixtures';
 import type { WsResult } from '@/lib/workspace';
 import { GenerateBar } from './GenerateBar';
@@ -42,7 +45,7 @@ type UploadOpts = {
 const mockUploadFile = jest.fn<Promise<unknown>, [unknown, string, UploadOpts]>();
 const mockSettle = jest.fn<Promise<unknown>, unknown[]>();
 jest.mock('@/lib/upload', () => {
-  const actual = jest.requireActual<typeof import('@/lib/upload')>('@/lib/upload');
+  const actual = jest.requireActual<typeof UploadModule>('@/lib/upload');
   return {
     ...actual,
     uploadFile: (p: unknown, purpose: string, o: UploadOpts) => mockUploadFile(p, purpose, o),
@@ -51,12 +54,12 @@ jest.mock('@/lib/upload', () => {
 });
 const mockPick = jest.fn<Promise<unknown>, [string]>();
 jest.mock('@/lib/room-photo', () => {
-  const actual = jest.requireActual<typeof import('@/lib/room-photo')>('@/lib/room-photo');
+  const actual = jest.requireActual<typeof RoomPhotoModule>('@/lib/room-photo');
   return { ...actual, pickRoomPhoto: (s: string) => mockPick(s) };
 });
 const mockRemoveFile = jest.fn<Promise<unknown>, [string]>();
 jest.mock('@/lib/ai', () => {
-  const actual = jest.requireActual<typeof import('@/lib/ai')>('@/lib/ai');
+  const actual = jest.requireActual<typeof AiModule>('@/lib/ai');
   return {
     ...actual,
     aiApi: { ...actual.aiApi, removeFile: (id: string) => mockRemoveFile(id) },
