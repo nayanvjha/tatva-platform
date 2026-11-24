@@ -1,8 +1,10 @@
 'use client';
 
 import type {
+  AddWorkspaceReference,
   GenerateConceptsRequest,
   PatchWorkspaceReading,
+  PatchWorkspaceReference,
   RedesignVersionList,
   StartWorkspaceReading,
   WorkspacePreferences,
@@ -13,10 +15,13 @@ import type {
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { MemberResult } from '@/lib/member-api';
 import {
+  addReference as postReference,
   cancelRun,
+  deleteReference,
   duplicateVersion,
   editReading as patchReading,
   keepConcept,
+  patchReference as sendReferencePatch,
   readProject,
   renameVersion as patchVersionNote,
   restoreVersion,
@@ -49,6 +54,9 @@ import {
  * - ARD 07: `settings.preferences` is the server's. The draft never holds it, so routine saves and
  *   generations leave it out (the server keeps the stored value); `editPreferences` is the only
  *   write that sends it, with the latest draft, at once. Every PATCH answer brings the Vastu panel.
+ * - ARD 08: the inspiration pictures are rows on the server (`references`), never in the draft.
+ *   Add, change role, try again and remove each answer with the project (remove with 204); the
+ *   same poller keeps reading while a picture is `pending` or `analysing`.
  */
 
 type Fetcher = typeof fetch;
@@ -91,6 +99,15 @@ export interface WorkspaceProjectHook {
   cancelReading: () => Promise<MemberResult<unknown>>;
   /** ARD 07: the explicit preferences edit (remove a chip, or Clear), sent with the latest draft. */
   editPreferences: (next: WorkspacePreferences) => Promise<MemberResult<WorkspaceProject>>;
+  /** ARD 08: attach an uploaded inspiration picture (its reading starts on the server). */
+  addReference: (body: AddWorkspaceReference) => Promise<MemberResult<WorkspaceProject>>;
+  /** ARD 08: change a picture's role, or read a failed picture again (`{ retry: true }`). */
+  patchReference: (
+    refId: string,
+    body: PatchWorkspaceReference,
+  ) => Promise<MemberResult<WorkspaceProject>>;
+  /** ARD 08: remove a picture (the server deletes the file too). */
+  removeReference: (refId: string) => Promise<MemberResult<unknown>>;
 }
 
 const transient = (r: Failed) => r.status === 0 || r.status >= 500;
@@ -502,7 +519,51 @@ export function useWorkspaceProject(
     [projectId, f, write],
   );
 
+  /** A fresh project from a reference write: keep the draft, restart the poller from 2 s. */
+  const withReferences = useCallback(
+    (next: WorkspaceProject) => {
+      apply(next);
+      failures.current = 0;
+      delay.current = null;
+      signatureSince.current = Date.now();
+      schedule();
+    },
+    [apply, schedule],
+  );
+
+  const addReference = useCallback(
+    async (body: AddWorkspaceReference) => {
+      const r = await write((signal) => postReference(projectId, body, { signal, f }));
+      if (r.ok && alive.current) withReferences(r.data);
+      return r;
+    },
+    [projectId, f, write, withReferences],
+  );
+
+  const patchReference = useCallback(
+    async (refId: string, body: PatchWorkspaceReference) => {
+      const r = await write((signal) => sendReferencePatch(projectId, refId, body, { signal, f }));
+      if (r.ok && alive.current) withReferences(r.data);
+      return r;
+    },
+    [projectId, f, write, withReferences],
+  );
+
+  const removeReference = useCallback(
+    async (refId: string) => {
+      const r = await write((signal) => deleteReference(projectId, refId, { signal, f }));
+      const p = projectRef.current;
+      if (alive.current && p && (r.ok || r.status === 404))
+        withReferences({ ...p, references: p.references.filter((x) => x.id !== refId) });
+      return r;
+    },
+    [projectId, f, write, withReferences],
+  );
+
   return {
+    addReference,
+    patchReference,
+    removeReference,
     editPreferences,
     status,
     project,

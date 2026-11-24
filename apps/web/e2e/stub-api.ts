@@ -1142,6 +1142,7 @@ interface Run {
   seed_applied: boolean | null;
   brief_source: 'brief' | 'controls' | null;
   description_dropped: boolean;
+  references_as_words: number;
   created_at: string;
 }
 interface Version {
@@ -1380,6 +1381,7 @@ function payload(s: State, p: Project) {
     versions: p.versions,
     runs,
     references: [],
+    references_state: 'off',
     turns: [],
     uses: { remaining: s.remaining, limit: 5, reset_at: RESET_AT, period_days: 7 },
     limits: { max_concepts: 4, prompt_max_chars: 1000, max_references: 3 },
@@ -1717,6 +1719,7 @@ function route(
       seed_applied: null,
       brief_source: null,
       description_dropped: false,
+      references_as_words: 0,
       created_at: NOW(),
     };
     p.runs.push(run);

@@ -587,11 +587,24 @@ export function runSignature(run: WorkspaceRun | null): string {
 export const readingActive = (p: Pick<WorkspaceProject, 'reading'>) =>
   !!p.reading && ['queued', 'running', 'partial'].includes(p.reading.status);
 
-/** What the poller watches: the active run and the reading, so either change resets the backoff. */
+/** ARD 08: an inspiration picture is still waiting to be read, or being read. */
+export const referencesActive = (p: Pick<WorkspaceProject, 'references'>) =>
+  (p.references ?? []).some((r) => r.status === 'pending' || r.status === 'analysing');
+
+/**
+ * What the poller watches: the active run, the reading and the inspiration pictures being read,
+ * so any change resets the backoff.
+ */
 export function pollSignature(p: WorkspaceProject): string {
   const r = p.reading;
-  return `${runSignature(activeRunOf(p))}|${r ? `${r.run_id}|${r.status}` : ''}`;
+  const refs = (p.references ?? []).map((x) => `${x.id}:${x.status}`).join(',');
+  return `${runSignature(activeRunOf(p))}|${r ? `${r.run_id}|${r.status}` : ''}|${refs}`;
 }
 
-/** The poller runs while a design run or the room reading is active. */
-export const pollBusy = (p: WorkspaceProject) => !!activeRunOf(p) || readingActive(p);
+/** The poller runs while a design run, the room reading or a picture reading is active. */
+export const pollBusy = (p: WorkspaceProject) =>
+  !!activeRunOf(p) || readingActive(p) || referencesActive(p);
+
+/** ARD 08: references the newest run used as words only (the generate bar says so). */
+export const referencesAsWords = (p: Pick<WorkspaceProject, 'runs'>) =>
+  newestRunOf(p)?.references_as_words ?? 0;

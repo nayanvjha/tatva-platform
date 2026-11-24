@@ -132,6 +132,8 @@ export async function uploadRoomPhoto(
     /** ARD 04A: real upload percentages; the storage post then goes by XMLHttpRequest. */
     onProgress?: (percent: number) => void;
     signal?: AbortSignal;
+    /** ARD 08: `ai_reference` for a member inspiration picture; a room photo is `ai_input`. */
+    purpose?: 'ai_input' | 'ai_reference';
   } = {},
 ): Promise<UploadResult> {
   const created = await memberFetch(
@@ -140,7 +142,7 @@ export async function uploadRoomPhoto(
     {
       method: 'POST',
       body: {
-        purpose: 'ai_input',
+        purpose: opts.purpose ?? 'ai_input',
         mime: file.type,
         size_bytes: file.size,
         sha256: await sha256Hex(file),

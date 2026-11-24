@@ -65,6 +65,7 @@ import {
   isActiveRun,
   madeConcepts,
   newestRunOf,
+  referencesAsWords,
   refusalOf,
   runErrorLine,
   runView,
@@ -764,6 +765,18 @@ export function ProjectWorkspace({
               onEdit: async (next) => (await ws.editPreferences(next)).ok,
             }}
             vastu={p.vastu}
+            references={
+              p.references_state === 'off'
+                ? null
+                : {
+                    items: p.references,
+                    state: p.references_state,
+                    max: p.limits.max_references,
+                    add: ws.addReference,
+                    patch: ws.patchReference,
+                    remove: ws.removeReference,
+                  }
+            }
             cap={cap}
             promptMax={p.limits.prompt_max_chars}
             seedShown={p.seed_supported}
@@ -788,7 +801,9 @@ export function ProjectWorkspace({
             }
           />
         }
-        generate={<GenerateBar state={gen} onPress={press} />}
+        generate={
+          <GenerateBar state={gen} onPress={press} wordsOnly={referencesAsWords(p)} />
+        }
         banner={
           <Notes
             items={[

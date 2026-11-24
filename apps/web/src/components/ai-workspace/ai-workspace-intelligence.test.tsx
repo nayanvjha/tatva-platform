@@ -116,6 +116,7 @@ const project = (over: Partial<WorkspaceProject> = {}): WorkspaceProject => ({
   versions: [],
   runs: [],
   references: [],
+  references_state: 'off',
   turns: [],
   uses: { remaining: 4, limit: 5, reset_at: '2026-11-30T00:00:00.000Z', period_days: 7 },
   limits: { max_concepts: 4, prompt_max_chars: 1000, max_references: 3 },
@@ -148,6 +149,7 @@ const queued: WorkspaceRun = {
   seed_applied: null,
   brief_source: null,
   description_dropped: false,
+  references_as_words: 0,
   created_at: '2026-11-24T10:00:00.000Z',
 };
 
