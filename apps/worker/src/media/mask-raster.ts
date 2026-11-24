@@ -81,7 +81,7 @@ export async function rasterSelection(
 }
 
 /**
- * An uploaded or stored mask brought to the canonical format. It must already be exactly the
+ * An uploaded or stored mask (PNG, or the JPEG original J-12 makes of an upload) brought to the canonical format. It must already be exactly the
  * display's size (`mask_size_mismatch` otherwise); colour or alpha masks are converted to grey.
  */
 export async function canonicalFromPng(
@@ -95,7 +95,12 @@ export async function canonicalFromPng(
   } catch {
     throw new MaskError('mask_size_mismatch');
   }
-  if (meta.format !== 'png' || meta.width !== width || meta.height !== height) {
+  // J-12 re-encodes an upload as a JPEG original; thresholding at 128 brings it back to 0 or 255.
+  if (
+    !['png', 'jpeg', 'webp'].includes(String(meta.format)) ||
+    meta.width !== width ||
+    meta.height !== height
+  ) {
     throw new MaskError('mask_size_mismatch');
   }
   return toCanonical(sharp(bytes).flatten({ background: '#000000' }), width, height);

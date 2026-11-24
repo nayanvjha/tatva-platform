@@ -20,6 +20,8 @@ import type {
   WorkspaceRoomTypeList,
   WorkspaceRun,
   PromptAssistResponse,
+  StartEditResponse,
+  StartSegmentsResponse,
   WorkspaceStyleList,
 } from '@tatva/contracts';
 import type { Response } from 'express';
@@ -61,9 +63,8 @@ const L_WORKSPACE_PUBLIC = {
  * ARD 03C: the AI Redesign workspace (D-ARD-01). Every member route is HOMEOWNER, accepts the web
  * member cookie (CSRF on writes) and answers 404 while `ai_workspace` is off. Bodies are checked in
  * the service after the flag and the owner, so a switched-off or foreign project is always 404.
- * The room reading routes are ARD 05; references are ARD 08. Not here yet (added with their engines,
- * no stubs): edits and segments (P09),
- * turns (P10), scene (P11).
+ * The room reading routes are ARD 05; references are ARD 08; edits and segments are ARD 09. Not
+ * here yet (added with their engines, no stubs): turns (P10), scene (P11).
  */
 @Controller('workspace')
 export class WorkspaceController {
@@ -213,6 +214,51 @@ export class WorkspaceController {
     @Param('refId', uuid) refId: string,
   ): Promise<void> {
     await this.workspace.removeReference(actor, id, refId);
+  }
+
+  /**
+   * ARD 09: change one part. 202 `{ edit_id, run_id }` (`Idempotent-Replayed` on the same nonce).
+   * 404 while `ai_workspace_edits` is off or for a foreign project, version, segment run or mask;
+   * 503 `AI_DISABLED`; 403 `AI_CONSENT_REQUIRED`; 429 `AI_LIMIT_REACHED`; 409 `AI_RUN_IN_PROGRESS`;
+   * 400 `VALIDATION_FAILED` (`selection_required`, `mask_empty`, `mask_too_large_for_local`,
+   * `mask_size_mismatch`).
+   */
+  @Post('projects/:id/edits')
+  @Access(HOMEOWNER)
+  @WebSession()
+  @RateLimit(AI_WRITE)
+  @HttpCode(202)
+  async startEdit(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Body() body: unknown,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<StartEditResponse> {
+    const { edit_id, run_id, replayed } = await this.workspace.startEdit(actor, id, body);
+    res.setHeader('Location', `/api/v1/workspace/projects/${id}`);
+    if (replayed) res.setHeader('Idempotent-Replayed', 'true');
+    return { edit_id, run_id };
+  }
+
+  /**
+   * ARD 09: find objects for tap-to-select on a version. 202 `{ run_id }`; a done run for the same
+   * version and labels is answered again. 404 while `ai_workspace_segmentation` is off; 503 not set up.
+   */
+  @Post('projects/:id/segments')
+  @Access(HOMEOWNER)
+  @WebSession()
+  @RateLimit(AI_WRITE)
+  @HttpCode(202)
+  async startSegments(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Body() body: unknown,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<StartSegmentsResponse> {
+    const { run_id, replayed } = await this.workspace.startSegments(actor, id, body);
+    res.setHeader('Location', `/api/v1/workspace/projects/${id}`);
+    if (replayed) res.setHeader('Idempotent-Replayed', 'true');
+    return { run_id };
   }
 
   /**

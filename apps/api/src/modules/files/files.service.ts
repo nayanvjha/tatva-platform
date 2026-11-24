@@ -38,6 +38,9 @@ const NOT_MODERATED = new Set([
   'plan_input',
 ]);
 
+/** ARD 09: an uploaded region mask is at most 2 MiB (an estimate; a 2048 px grey PNG is far less). */
+export const AI_MASK_MAX_BYTES = 2 * 1024 * 1024;
+
 export function isReady(
   f: Pick<FileRow, 'scanStatus' | 'exifStripped' | 'moderationStatus'> & { purpose?: string },
 ) {
@@ -48,7 +51,7 @@ export function isReady(
       f.moderationStatus === 'not_applicable' ||
       // ARD 08: an inspiration picture is private and never moderated (J-12 leaves it pending, as
       // `ai_input`); it is ready for its owner once scanned and stripped.
-      (f.purpose === 'ai_reference' && f.moderationStatus === 'pending'))
+      ((f.purpose === 'ai_reference' || f.purpose === 'ai_mask') && f.moderationStatus === 'pending'))
   );
 }
 
@@ -87,6 +90,9 @@ export class FilesService {
     // ARD 08: a member inspiration picture, opened while `features.ai`, `ai_workspace_references` and
     // `room_upload` are on (independent of `room_analysis`); same size and types as `ai.intake`.
     if (body.purpose === 'ai_reference') return this.createAiInput(userId, body, 'reference');
+    // ARD 09: an uploaded region mask (canonical PNG, white = edit), while `features.ai`,
+    // `ai_workspace_edits` and `room_upload` are on; PNG only, at most AI_MASK_MAX_BYTES. Private.
+    if (body.purpose === 'ai_mask') return this.createAiMask(userId, body);
     // Server-only purposes (data_export, ai_input, ai_output), and board_photo until the own-photo
     // moderation policy exists (OD-12, D-MB2-04).
     if ((SERVER_ONLY_PURPOSES as readonly string[]).includes(body.purpose)) {
@@ -126,6 +132,28 @@ export class FilesService {
       throw new ApiError('FILE_TYPE_NOT_ALLOWED', { allowed: [...UPLOAD_MIME] });
     }
 
+    return this.record(userId, body);
+  }
+
+  private async createAiMask(userId: string, body: CreateFile): Promise<CreateFileResult> {
+    const flag = await this.settings.get(SETTING.aiFeatures.key, SETTING.aiFeatures.schema);
+    const open =
+      flag.enabled &&
+      (await this.features.isOn('ai_workspace_edits')) &&
+      (await this.features.isOn('room_upload'));
+    if (!open) throw new ApiError('FILE_PURPOSE_NOT_ALLOWED', { purpose: body.purpose });
+    const held = await this.db.db
+      .select({ role: schema.userRoles.role })
+      .from(schema.userRoles)
+      .where(and(eq(schema.userRoles.userId, userId), eq(schema.userRoles.role, 'homeowner')));
+    if (held.length === 0)
+      throw new ApiError('FILE_PURPOSE_NOT_ALLOWED', { purpose: body.purpose });
+    if (body.size_bytes > AI_MASK_MAX_BYTES) {
+      throw new ApiError('FILE_TOO_LARGE', { max_bytes: AI_MASK_MAX_BYTES });
+    }
+    if (body.mime !== 'image/png') {
+      throw new ApiError('FILE_TYPE_NOT_ALLOWED', { allowed: ['image/png'] });
+    }
     return this.record(userId, body);
   }
 

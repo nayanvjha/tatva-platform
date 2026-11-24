@@ -92,8 +92,11 @@ describe('uploads, port mask, bounds and hit grid', () => {
       .toBuffer();
     expect((await canonicalFromPng(rgb, W, H)).coverage).toBe(1);
     await expect(canonicalFromPng(rgb, W + 1, H)).rejects.toMatchObject({ rule: 'mask_size_mismatch' });
+    // J-12 makes a JPEG original of an upload: still read, thresholded back to 0 or 255.
     const jpeg = await sharp(rgb).jpeg().toBuffer();
-    await expect(canonicalFromPng(jpeg, W, H)).rejects.toMatchObject({ rule: 'mask_size_mismatch' });
+    expect((await canonicalFromPng(jpeg, W, H)).coverage).toBe(1);
+    const gif = Buffer.from('GIF89a');
+    await expect(canonicalFromPng(gif, W, H)).rejects.toMatchObject({ rule: 'mask_size_mismatch' });
   });
 
   it('makes the RGBA port mask at the master size, alpha 0 = edit', async () => {

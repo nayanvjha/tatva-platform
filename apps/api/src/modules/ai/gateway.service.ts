@@ -89,6 +89,8 @@ export interface CreateRunInput {
    * fragments are read by version), instead of the active row.
    */
   promptVersion?: string;
+  /** ARD 09: the version a region edit starts from (`ai_runs.base_version_id`). */
+  baseVersionId?: string;
 }
 
 /** ARD 03C (debt 5): capabilities whose runs are image edits, priced before the insert. */
@@ -419,13 +421,14 @@ export class AiGatewayService {
         const [row] = await tx<{ id: string }[]>`
         INSERT INTO ai_runs (user_id, capability, parent_run_id, provider, model_id, region, prompt_version,
                              input_hash, input_file_ids, reference_file_ids, params, progress, consent_version,
-                             data_left_india, nonce, seed, spec_id, instruction_hash, reserved_paise)
+                             data_left_india, nonce, seed, spec_id, instruction_hash, reserved_paise,
+                             base_version_id)
         VALUES (${actor.userId}, ${input.capability}::ai_capability, ${input.parentRunId ?? null}, ${route.primary},
                 ${route.model_id}, ${route.region}, ${promptVersion}, ${hash},
                 ${pgArray(input.inputFileIds)}::uuid[], ${pgArray(refIds)}::uuid[], ${JSON.stringify({ ...params, ...(input.specId ? { spec_id: input.specId } : {}), ...(userText ? { user_text: userText } : {}) })}::jsonb,
                 ${JSON.stringify({ stage: 'queued' })}::jsonb, ${consentVersion}, ${dataLeavesIndia(route.region)},
                 ${input.nonce ?? null}, ${input.seed ?? null}, ${input.specId ?? null},
-                ${input.instructionHash ?? null}, ${reserved})
+                ${input.instructionHash ?? null}, ${reserved}, ${input.baseVersionId ?? null})
         RETURNING id`;
         return row!.id;
       });
