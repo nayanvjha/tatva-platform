@@ -87,7 +87,13 @@ function cssRaw(value, type) {
     const len = (v) => (v === '0px' ? '0' : v);
     return value
       .map((s) =>
-        [len(s.offsetX), len(s.offsetY), len(s.blur), s.spread && s.spread !== '0px' ? s.spread : null, s.color]
+        [
+          len(s.offsetX),
+          len(s.offsetY),
+          len(s.blur),
+          s.spread && s.spread !== '0px' ? s.spread : null,
+          s.color,
+        ]
           .filter(Boolean)
           .join(' '),
       )
@@ -102,7 +108,8 @@ function varName(path) {
   const [group, ...rest] = parts;
   if (group === 'semantic') return `--tv-${rest.join('-')}`;
   if (group === 'component') return `--tv-${rest.join('-')}`;
-  if (group === 'border' && rest[0] === 'width') return `--tv-border-width-${rest.slice(1).join('-')}`;
+  if (group === 'border' && rest[0] === 'width')
+    return `--tv-border-width-${rest.slice(1).join('-')}`;
   return `--tv-${parts.join('-')}`;
 }
 
@@ -150,7 +157,8 @@ function mainCss() {
     rootLines.push(decl(varName(p), cssRaw(t.$value, t.$type)));
 
   section('3. Type');
-  for (const [p, t] of flat(source.font, 'font')) rootLines.push(decl(varName(p), cssRaw(t.$value, t.$type)));
+  for (const [p, t] of flat(source.font, 'font'))
+    rootLines.push(decl(varName(p), cssRaw(t.$value, t.$type)));
   rootLines.push(decl('--tv-type-numeric', cssRaw(source.type.numeric.$value)));
   const props = [
     ['family', 'fontFamily'],
@@ -171,13 +179,18 @@ function mainCss() {
   }
 
   section('4. Spacing (4 px base)');
-  for (const [p, t] of flat(source.space, 'space')) rootLines.push(decl(varName(p), cssRaw(t.$value)));
+  for (const [p, t] of flat(source.space, 'space'))
+    rootLines.push(decl(varName(p), cssRaw(t.$value)));
 
-  section('5. Radius. control and float are D-G-12 roles, aliased to shipped values until recorded.');
-  for (const [p, t] of flat(source.radius, 'radius')) rootLines.push(decl(varName(p), cssRaw(t.$value)));
+  section(
+    '5. Radius. control and float are D-G-12 roles, aliased to shipped values until recorded.',
+  );
+  for (const [p, t] of flat(source.radius, 'radius'))
+    rootLines.push(decl(varName(p), cssRaw(t.$value)));
 
   section('6. Borders');
-  for (const [p, t] of flat(source.border, 'border')) rootLines.push(decl(varName(p), cssRaw(t.$value)));
+  for (const [p, t] of flat(source.border, 'border'))
+    rootLines.push(decl(varName(p), cssRaw(t.$value)));
 
   section('7. Elevation');
   for (const [p, t] of flat(source.shadow, 'shadow'))
@@ -209,7 +222,8 @@ function mainCss() {
   for (const [p, t] of flat(source.z, 'z')) rootLines.push(decl(varName(p), cssRaw(t.$value)));
 
   section('10. Image ratios (aspect-ratio values)');
-  for (const [p, t] of flat(source.ratio, 'ratio')) rootLines.push(decl(varName(p), cssRaw(t.$value)));
+  for (const [p, t] of flat(source.ratio, 'ratio'))
+    rootLines.push(decl(varName(p), cssRaw(t.$value)));
 
   section('11. Component tokens (tier 3)');
   for (const [p, t] of flat(source.component, 'component'))
@@ -312,7 +326,9 @@ if (process.argv.includes('--check')) {
   for (const [file, rel, content] of outputs) {
     const current = existsSync(file) ? readFileSync(file, 'utf8') : '';
     if (current !== content) {
-      console.error(`${rel} is stale or was edited by hand: run \`pnpm --filter @tatva/tokens generate\`.`);
+      console.error(
+        `${rel} is stale or was edited by hand: run \`pnpm --filter @tatva/tokens generate\`.`,
+      );
       stale = true;
     }
   }

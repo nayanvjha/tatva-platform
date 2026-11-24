@@ -59,7 +59,13 @@ export function Text({
     <Element
       id={id}
       data-role={role}
-      className={[styles.text, ROLE_CLASS[role], toneClass, numeric ? styles.numeric : '', className ?? '']
+      className={[
+        styles.text,
+        ROLE_CLASS[role],
+        toneClass,
+        numeric ? styles.numeric : '',
+        className ?? '',
+      ]
         .filter(Boolean)
         .join(' ')}
     >

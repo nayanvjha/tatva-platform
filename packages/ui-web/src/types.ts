@@ -7,12 +7,7 @@
 import type { ReactNode } from 'react';
 
 export type ButtonVariant =
-  | 'primary'
-  | 'secondary'
-  | 'tertiary'
-  | 'destructive'
-  | 'destructive-confirm'
-  | 'on-image';
+  'primary' | 'secondary' | 'tertiary' | 'destructive' | 'destructive-confirm' | 'on-image';
 export type ButtonSize = 'sm' | 'md' | 'lg' | 'xl';
 
 export interface ButtonProps {

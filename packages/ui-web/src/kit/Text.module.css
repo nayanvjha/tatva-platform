@@ -1,6 +1,8 @@
 /* Text (G-01): one class per type role, on --tv-type-* tokens. The web keeps the .t-* classes in
    globals.css for existing screens; new code uses <Text role>. */
-.text { margin: 0; }
+.text {
+  margin: 0;
+}
 .displayXl {
   font-family: var(--tv-type-display-xl-family);
   font-weight: var(--tv-type-display-xl-weight);
@@ -99,14 +101,41 @@
   line-height: var(--tv-type-eyebrow-line);
   letter-spacing: var(--tv-type-eyebrow-tracking);
 }
-.eyebrow { text-transform: uppercase; }
-.credit { color: var(--tv-text-tertiary); }
-.displayXl, .displayL, .display, .title1, .title2 { text-wrap: balance; }
-.bodyLg, .body { text-wrap: pretty; }
-.numeric { font-variant-numeric: var(--tv-type-numeric); }
-.tonePrimary { color: var(--tv-text-primary); }
-.toneSecondary { color: var(--tv-text-secondary); }
-.toneTertiary { color: var(--tv-text-tertiary); }
-.toneLink { color: var(--tv-text-link); }
-.toneDanger { color: var(--tv-status-danger-text); }
-.toneSuccess { color: var(--tv-status-success-text); }
+.eyebrow {
+  text-transform: uppercase;
+}
+.credit {
+  color: var(--tv-text-tertiary);
+}
+.displayXl,
+.displayL,
+.display,
+.title1,
+.title2 {
+  text-wrap: balance;
+}
+.bodyLg,
+.body {
+  text-wrap: pretty;
+}
+.numeric {
+  font-variant-numeric: var(--tv-type-numeric);
+}
+.tonePrimary {
+  color: var(--tv-text-primary);
+}
+.toneSecondary {
+  color: var(--tv-text-secondary);
+}
+.toneTertiary {
+  color: var(--tv-text-tertiary);
+}
+.toneLink {
+  color: var(--tv-text-link);
+}
+.toneDanger {
+  color: var(--tv-status-danger-text);
+}
+.toneSuccess {
+  color: var(--tv-status-success-text);
+}
