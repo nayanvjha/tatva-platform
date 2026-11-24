@@ -18865,7 +18865,10 @@
                       "generating",
                       "concept",
                       "validating",
-                      "storing"
+                      "storing",
+                      "preparing_brief",
+                      "checking",
+                      "saving"
                     ]
                   },
                   "concept": {
@@ -19009,6 +19012,7 @@
                   "STALE_RUN",
                   "PROVIDER_BAD_REQUEST",
                   "INPUT_REJECTED",
+                  "CHECK_FAILED",
                   null
                 ]
               },
@@ -19261,7 +19265,10 @@
                             "generating",
                             "concept",
                             "validating",
-                            "storing"
+                            "storing",
+                            "preparing_brief",
+                            "checking",
+                            "saving"
                           ]
                         },
                         "concept": {
@@ -19405,6 +19412,7 @@
                         "STALE_RUN",
                         "PROVIDER_BAD_REQUEST",
                         "INPUT_REJECTED",
+                        "CHECK_FAILED",
                         null
                       ]
                     },
@@ -46507,7 +46515,10 @@
                   "generating",
                   "concept",
                   "validating",
-                  "storing"
+                  "storing",
+                  "preparing_brief",
+                  "checking",
+                  "saving"
                 ]
               },
               "concept": {
@@ -46651,6 +46662,7 @@
               "STALE_RUN",
               "PROVIDER_BAD_REQUEST",
               "INPUT_REJECTED",
+              "CHECK_FAILED",
               null
             ]
           },
@@ -50345,6 +50357,7 @@
                     "STALE_RUN",
                     "PROVIDER_BAD_REQUEST",
                     "INPUT_REJECTED",
+                    "CHECK_FAILED",
                     null
                   ]
                 },
@@ -50376,13 +50389,80 @@
                       },
                       "kept": {
                         "type": "boolean"
+                      },
+                      "version_id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "format": "uuid"
+                      },
+                      "why": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "maxLength": 160
+                        },
+                        "maxItems": 4
+                      },
+                      "palette": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "pattern": "^#[0-9a-f]{6}$"
+                        },
+                        "maxItems": 6
+                      },
+                      "preservation": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "enum": [
+                          "strict",
+                          "flexible",
+                          "conceptual",
+                          null
+                        ]
+                      },
+                      "checks": {
+                        "type": [
+                          "object",
+                          "null"
+                        ],
+                        "properties": {
+                          "size": {
+                            "type": "boolean"
+                          },
+                          "aspect": {
+                            "type": "boolean"
+                          },
+                          "blank": {
+                            "type": "boolean"
+                          },
+                          "unchanged": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "size",
+                          "aspect",
+                          "blank",
+                          "unchanged"
+                        ],
+                        "additionalProperties": false
                       }
                     },
                     "required": [
                       "output_id",
                       "file_id",
                       "concept_label",
-                      "kept"
+                      "kept",
+                      "version_id",
+                      "why",
+                      "palette",
+                      "preservation",
+                      "checks"
                     ],
                     "additionalProperties": false
                   }
@@ -50407,6 +50487,20 @@
                     "null"
                   ]
                 },
+                "brief_source": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "brief",
+                    "controls",
+                    null
+                  ]
+                },
+                "description_dropped": {
+                  "type": "boolean"
+                },
                 "created_at": {
                   "type": "string",
                   "format": "date-time"
@@ -50424,6 +50518,8 @@
                 "spec_id",
                 "seed",
                 "seed_applied",
+                "brief_source",
+                "description_dropped",
                 "created_at"
               ],
               "additionalProperties": false
@@ -52149,6 +52245,7 @@
                   "STALE_RUN",
                   "PROVIDER_BAD_REQUEST",
                   "INPUT_REJECTED",
+                  "CHECK_FAILED",
                   null
                 ]
               },
@@ -52175,6 +52272,9 @@
               "can_retry"
             ],
             "additionalProperties": false
+          },
+          "prompt_assist": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -52196,7 +52296,8 @@
           "uses",
           "limits",
           "seed_supported",
-          "reading"
+          "reading",
+          "prompt_assist"
         ],
         "additionalProperties": false
       },
@@ -52359,6 +52460,7 @@
               "STALE_RUN",
               "PROVIDER_BAD_REQUEST",
               "INPUT_REJECTED",
+              "CHECK_FAILED",
               null
             ]
           },
@@ -52390,13 +52492,80 @@
                 },
                 "kept": {
                   "type": "boolean"
+                },
+                "version_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "why": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "maxLength": 160
+                  },
+                  "maxItems": 4
+                },
+                "palette": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^#[0-9a-f]{6}$"
+                  },
+                  "maxItems": 6
+                },
+                "preservation": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "strict",
+                    "flexible",
+                    "conceptual",
+                    null
+                  ]
+                },
+                "checks": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "size": {
+                      "type": "boolean"
+                    },
+                    "aspect": {
+                      "type": "boolean"
+                    },
+                    "blank": {
+                      "type": "boolean"
+                    },
+                    "unchanged": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "size",
+                    "aspect",
+                    "blank",
+                    "unchanged"
+                  ],
+                  "additionalProperties": false
                 }
               },
               "required": [
                 "output_id",
                 "file_id",
                 "concept_label",
-                "kept"
+                "kept",
+                "version_id",
+                "why",
+                "palette",
+                "preservation",
+                "checks"
               ],
               "additionalProperties": false
             }
@@ -52421,6 +52590,20 @@
               "null"
             ]
           },
+          "brief_source": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "brief",
+              "controls",
+              null
+            ]
+          },
+          "description_dropped": {
+            "type": "boolean"
+          },
           "created_at": {
             "type": "string",
             "format": "date-time"
@@ -52438,6 +52621,8 @@
           "spec_id",
           "seed",
           "seed_applied",
+          "brief_source",
+          "description_dropped",
           "created_at"
         ],
         "additionalProperties": false
@@ -53966,6 +54151,7 @@
               "STALE_RUN",
               "PROVIDER_BAD_REQUEST",
               "INPUT_REJECTED",
+              "CHECK_FAILED",
               null
             ]
           },
@@ -106703,6 +106889,207 @@
           },
           "429": {
             "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspace/projects/{id}/prompt-assist": {
+      "post": {
+        "operationId": "improveWorkspacePrompt",
+        "summary": "Improve: rewrite the description in plain words; an inline design_spec step, not a use (ARD 06)",
+        "tags": [
+          "Workspace"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "prompt": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  }
+                },
+                "required": [
+                  "prompt"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The rewritten words",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "prompt": {
+                      "type": "string",
+                      "maxLength": 1000
+                    }
+                  },
+                  "required": [
+                    "prompt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AI_CONSENT_REQUIRED, FORBIDDEN or CSRF_REJECTED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (not yours, or the workspace is off)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "AI_POLICY_BLOCKED (details.reason: injection or content)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "AI_LIMIT_REACHED (details.reset_at) or RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "AI_DISABLED (details.reason: capability_off, paused, not_set_up, no_adapter, provider_unavailable)",
             "headers": {
               "X-Request-Id": {
                 "schema": {

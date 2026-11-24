@@ -136,15 +136,126 @@ export const ReferenceRole = z.enum([
 ]);
 export type ReferenceRole = z.infer<typeof ReferenceRole>;
 
-/** R-06: a named concept direction. P06 adds the design fields as optional additions. */
+const Hex = z.string().regex(/^#[0-9a-f]{6}$/);
+/** A material word as a tag slug (lower case words joined by hyphens), as the reading uses. */
+const MaterialSlug = z
+  .string()
+  .min(1)
+  .max(60)
+  .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/);
+const DesignLine = z.string().trim().min(1).max(60);
+
+/**
+ * R-06: a named concept direction. ARD 06 adds the design fields as optional additions (03C's
+ * fields keep their names); `DesignSpecOutput` requires them.
+ */
 export const ConceptDirection = z
   .object({
     index: z.number().int().min(1).max(4),
     label: z.string().trim().min(2).max(32),
     emphasis: z.string().trim().max(200).optional(),
+    /** P07 fills real style specs; null until then. */
+    style_slug: z.string().max(80).nullable().optional(),
+    palette: z.array(Hex).min(3).max(6).optional(),
+    materials: z.array(MaterialSlug).min(2).max(6).optional(),
+    furniture_language: z.array(DesignLine).min(1).max(4).optional(),
+    lighting: z.array(DesignLine).min(1).max(3).optional(),
+    /** Plain lines that explain the direction from the person's choices (P07 cites them). */
+    why: z.array(z.string().trim().min(1).max(160)).min(1).max(4).optional(),
   })
   .strict();
 export type ConceptDirection = z.infer<typeof ConceptDirection>;
+
+/** ARD 06: a direction with every design field present (what the brief step must return). */
+export const ConceptDesign = z
+  .object({
+    index: z.number().int().min(1).max(4),
+    label: z.string().trim().min(2).max(32),
+    emphasis: z.string().trim().max(200).optional(),
+    style_slug: z.string().max(80).nullable(),
+    palette: z.array(Hex).min(3).max(6),
+    materials: z.array(MaterialSlug).min(2).max(6),
+    furniture_language: z.array(DesignLine).min(1).max(4),
+    lighting: z.array(DesignLine).min(1).max(3),
+    why: z.array(z.string().trim().min(1).max(160)).min(1).max(4),
+  })
+  .strict();
+export type ConceptDesign = z.infer<typeof ConceptDesign>;
+
+const sameSet = (a: readonly string[], b: readonly string[]) =>
+  a.length === b.length && a.every((x) => b.includes(x));
+
+/**
+ * ARD 06: whether two directions are visibly different: they differ in at least two of (the first
+ * two palette hexes, the top three materials, the furniture language).
+ */
+export function directionsDiffer(a: ConceptDesign, b: ConceptDesign): boolean {
+  let differences = 0;
+  if (!sameSet(a.palette.slice(0, 2), b.palette.slice(0, 2))) differences += 1;
+  if (!sameSet(a.materials.slice(0, 3), b.materials.slice(0, 3))) differences += 1;
+  if (
+    !sameSet(
+      a.furniture_language.map((f) => f.toLowerCase()),
+      b.furniture_language.map((f) => f.toLowerCase()),
+    )
+  )
+    differences += 1;
+  return differences >= 2;
+}
+
+/** ARD 06: labels unique, palettes not identical, and every pair of concepts distinct. */
+export function conceptsDistinct(concepts: readonly ConceptDesign[]): boolean {
+  const labels = concepts.map((c) => c.label.toLowerCase());
+  if (new Set(labels).size !== labels.length) return false;
+  for (let i = 0; i < concepts.length; i++) {
+    for (let j = i + 1; j < concepts.length; j++) {
+      const a = concepts[i]!;
+      const b = concepts[j]!;
+      if (a.palette.join() === b.palette.join()) return false;
+      if (!directionsDiffer(a, b)) return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * ARD 06: what the `design_spec` brief step returns (one direction per concept). The code copies
+ * the preservation mode, room type, concept count and keep list; the model never decides them.
+ */
+export const DesignSpecOutput = z
+  .object({
+    concepts: z.array(ConceptDesign).min(2).max(4),
+    explanation_summary: z.string().trim().max(300),
+    flags: z.object({ injection_suspected: z.boolean() }).strict(),
+  })
+  .strict()
+  .refine((o) => conceptsDistinct(o.concepts), { message: 'concepts_not_distinct' });
+export type DesignSpecOutput = z.infer<typeof DesignSpecOutput>;
+
+/** The JSON schema stored in `ai_prompts ('design_spec','p1').schema` (seed 063; tests keep them equal). */
+export const DESIGN_SPEC_OUTPUT_JSON_SCHEMA = z.toJSONSchema(DesignSpecOutput);
+
+/** ARD 06 (21b): `POST /workspace/projects/:id/prompt-assist` body. */
+export const PromptAssistRequest = z
+  .object({ prompt: z.string().trim().min(1).max(WORKSPACE_PROMPT_MAX) })
+  .strict();
+export type PromptAssistRequest = z.infer<typeof PromptAssistRequest>;
+
+/** ARD 06 (21b): the rewritten words (the server applies `ai.workspace.prompt_max_chars`). */
+export const PromptAssistResponse = z
+  .object({ prompt: z.string().max(WORKSPACE_PROMPT_MAX) })
+  .strict();
+export type PromptAssistResponse = z.infer<typeof PromptAssistResponse>;
+
+/** The model's answer for prompt-assist (`ai_prompts ('design_spec','a1').schema`). */
+export const PromptAssistOutput = z
+  .object({
+    prompt: z.string().trim().min(1).max(WORKSPACE_PROMPT_MAX),
+    flags: z.object({ injection_suspected: z.boolean() }).strict(),
+  })
+  .strict();
+export type PromptAssistOutput = z.infer<typeof PromptAssistOutput>;
+export const PROMPT_ASSIST_OUTPUT_JSON_SCHEMA = z.toJSONSchema(PromptAssistOutput);
 
 const PromptText = z
   .string()
@@ -189,6 +300,12 @@ export const GenerationSpec = z
      * model (`INJECTION_RE`); stored, never acted on.
      */
     flags: z.object({ injection_suspected: z.boolean() }).strict().optional(),
+    /** ARD 06: the room reading the brief used (`workspace_settings.reading_run_id`), else null. */
+    reading_run_id: id.nullable().optional(),
+    /** ARD 06: `brief` when the design_spec step wrote the directions, `controls` when code did. */
+    source: z.enum(['brief', 'controls']).optional(),
+    /** ARD 06: the brief's one-line summary (empty for a controls spec). */
+    explanation_summary: z.string().max(300).optional(),
   })
   .strict();
 export type GenerationSpec = z.infer<typeof GenerationSpec>;
@@ -291,7 +408,11 @@ export function workspaceRunStage(
     case 'queued':
       return 'queued';
     case 'running':
-      return stage === 'validating' || stage === 'storing' ? 'saving' : 'generating';
+      if (stage === 'preparing_brief') return 'preparing_brief';
+      if (stage === 'checking') return 'checking';
+      return stage === 'validating' || stage === 'storing' || stage === 'saving'
+        ? 'saving'
+        : 'generating';
     case 'partial':
       return 'partial';
     case 'done':
@@ -304,12 +425,26 @@ export function workspaceRunStage(
 }
 
 /** Canonical amendment 14: one concept of a run. `output_id` is the "version id" keep takes. */
+/** ARD 06: the four inline output checks of a stored concept (all true for a stored one). */
+export const ConceptChecks = z
+  .object({ size: z.boolean(), aspect: z.boolean(), blank: z.boolean(), unchanged: z.boolean() })
+  .strict();
+export type ConceptChecks = z.infer<typeof ConceptChecks>;
+
 export const WorkspaceConcept = z
   .object({
     output_id: id,
     file_id: id.nullable(),
     concept_label: z.string().max(64).nullable(),
     kept: z.boolean(),
+    /** ARD 06: the version made for this concept on success (null for runs before 06). */
+    version_id: id.nullable(),
+    /** ARD 06: "Why this design" lines and palette chips from the spec direction (empty before 06). */
+    why: z.array(z.string().max(160)).max(4),
+    palette: z.array(Hex).max(6),
+    /** ARD 06: what stayed (from the spec); `conceptual` shows the "Conceptual" chip. */
+    preservation: PreservationMode.nullable(),
+    checks: ConceptChecks.nullable(),
   })
   .strict();
 export type WorkspaceConcept = z.infer<typeof WorkspaceConcept>;
@@ -331,6 +466,13 @@ export const WorkspaceRun = z
     /** The seed asked for, and whether the image service applies seeds (null: no seed asked). */
     seed: z.number().int().min(0).nullable(),
     seed_applied: z.boolean().nullable(),
+    /**
+     * ARD 06: `brief` when the design brief step wrote the directions, `controls` when they were
+     * made in code ("Brief made from your choices"), null before the spec exists.
+     */
+    brief_source: z.enum(['brief', 'controls']).nullable(),
+    /** ARD 06: part of the description was not used (it looked like an instruction to the AI). */
+    description_dropped: z.boolean(),
     created_at: isoInstant,
   })
   .strict();
@@ -598,6 +740,8 @@ export const WorkspaceProject = WorkspaceProjectSummary.extend({
   seed_supported: z.boolean(),
   /** ARD 05: the room reading linked to the project, or null before the first one starts. */
   reading: WorkspaceReading.nullable(),
+  /** ARD 06 (21b): whether "Improve" can run here (the `design_spec` step is on and set up). */
+  prompt_assist: z.boolean(),
 }).strict();
 export type WorkspaceProject = z.infer<typeof WorkspaceProject>;
 

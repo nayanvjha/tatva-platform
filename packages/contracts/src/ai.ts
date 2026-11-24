@@ -107,6 +107,13 @@ export const AiStage = z.enum([
   'concept',
   'validating',
   'storing',
+  /**
+   * ARD 06: the workspace generation stages (`WorkspaceRunStage` words): the inline design brief
+   * step, the output checks of one concept, and storing it.
+   */
+  'preparing_brief',
+  'checking',
+  'saving',
 ]);
 export type AiStage = z.infer<typeof AiStage>;
 
@@ -138,6 +145,11 @@ export const AiRunErrorCode = z.enum([
   'PROVIDER_BAD_REQUEST',
   /** ARD 03B (debt 6): the provider said the photo itself is unusable (corrupt, too small, content). */
   'INPUT_REJECTED',
+  /**
+   * ARD 06 (R-08): an image came back but failed the output checks (too small, wrong shape, blank,
+   * or the same as the photo). That concept is discarded; 08, 09 and 12 reuse the code.
+   */
+  'CHECK_FAILED',
 ]);
 export type AiRunErrorCode = z.infer<typeof AiRunErrorCode>;
 
@@ -153,6 +165,9 @@ export const PROVIDER_BAD_REQUEST_TEXT =
 
 /** ARD 03B: the member-facing words for `INPUT_REJECTED`, the same on web and phone. */
 export const INPUT_REJECTED_TEXT = 'The image service could not use this photo. Try another photo.';
+
+/** ARD 06: the member-facing words for `CHECK_FAILED`, the same on web and phone. */
+export const CHECK_FAILED_TEXT = 'The result did not pass our checks.';
 
 // ---------------------------------------------------------------------------------------------
 // Member API (Batch A24)
@@ -773,12 +788,28 @@ export type AiReaperSetting = z.infer<typeof AiReaperSetting>;
  * ARD 03A: AI Redesign workspace limits (`ai.workspace`). Later prompts add their own optional
  * keys (`output_checks`, `reference_copy_hamming`, `chat_context_turns`).
  */
+/**
+ * ARD 06: the inline output checks of one generated concept (`ai.workspace.output_checks`).
+ * Starting values in seed 063 are estimates, not measured.
+ */
+export const AiOutputChecksSetting = z
+  .object({
+    min_short_edge: z.number().int().min(64).max(4096),
+    aspect_tolerance: z.number().min(0).max(1),
+    blank_stddev_min: z.number().min(0).max(128),
+    min_change_hamming: z.number().int().min(0).max(64),
+  })
+  .strict();
+export type AiOutputChecksSetting = z.infer<typeof AiOutputChecksSetting>;
+
 export const AiWorkspaceSettings = z
   .object({
     max_concepts: z.number().int().min(1).max(4),
     max_references: z.number().int().min(0).max(6),
     prompt_max_chars: z.number().int().min(100).max(4000),
     edit_feather_px: z.number().int().min(0).max(64),
+    /** ARD 06: the inline output checks (seed 063). */
+    output_checks: AiOutputChecksSetting.optional(),
   })
   .strict();
 export type AiWorkspaceSettings = z.infer<typeof AiWorkspaceSettings>;

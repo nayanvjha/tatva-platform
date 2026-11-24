@@ -350,6 +350,7 @@ describe('openapi', () => {
       '/workspace/projects',
       '/workspace/projects/{id}',
       '/workspace/projects/{id}/generations',
+      '/workspace/projects/{id}/prompt-assist',
       '/workspace/projects/{id}/reading',
       '/workspace/projects/{id}/versions/{versionId}/keep',
       '/workspace/room-types',

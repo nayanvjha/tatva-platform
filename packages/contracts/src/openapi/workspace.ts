@@ -3,6 +3,8 @@ import { WorkspaceRoomTypeList } from '../room-types';
 import {
   CreateWorkspaceProject,
   GenerateConceptsRequest,
+  PromptAssistRequest,
+  PromptAssistResponse,
   UpdateWorkspaceSettings,
   WorkspaceProject,
   WorkspaceProjectList,
@@ -129,6 +131,27 @@ export function registerWorkspace(registry: OpenAPIRegistry, { error, requestIdH
     security: member,
     request: { params: z.object({ id: z.uuid(), versionId: z.uuid() }) },
     responses: { 200: ok('The project', project), ...common },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/workspace/projects/{id}/prompt-assist',
+    operationId: 'improveWorkspacePrompt',
+    summary:
+      'Improve: rewrite the description in plain words; an inline design_spec step, not a use (ARD 06)',
+    tags: ['Workspace'],
+    security: member,
+    request: { params: projectId, body: json(PromptAssistRequest) },
+    responses: {
+      200: ok('The rewritten words', PromptAssistResponse),
+      400: error('VALIDATION_FAILED'),
+      422: error('AI_POLICY_BLOCKED (details.reason: injection or content)'),
+      503: error(
+        'AI_DISABLED (details.reason: capability_off, paused, not_set_up, no_adapter, provider_unavailable)',
+      ),
+      ...common,
+      403: error('AI_CONSENT_REQUIRED, FORBIDDEN or CSRF_REJECTED'),
+      429: error('AI_LIMIT_REACHED (details.reset_at) or RATE_LIMITED'),
+    },
   });
   const reading = registry.register('WorkspaceReading', WorkspaceReading);
   registry.registerPath({

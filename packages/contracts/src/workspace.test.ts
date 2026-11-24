@@ -102,7 +102,16 @@ describe('GenerationSpec v1', () => {
     const parsed = GenerationSpec.parse(spec);
     expect(GenerationSpec.parse(JSON.parse(JSON.stringify(parsed)))).toEqual(parsed);
     const content = Object.keys(GenerationSpec.shape).filter(
-      (k) => k !== 'spec_version' && k !== 'directions' && k !== 'flags',
+      // ARD 06: reading_run_id, source and explanation_summary are provenance, not content.
+      (k) =>
+        ![
+          'spec_version',
+          'directions',
+          'flags',
+          'reading_run_id',
+          'source',
+          'explanation_summary',
+        ].includes(k),
     );
     expect(content.sort()).toEqual(
       [

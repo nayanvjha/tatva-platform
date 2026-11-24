@@ -2,6 +2,22 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## 0.134.0 (24 November 2026, ARD 06 image-to-image engine)
+
+- `ai.ts` (additive): `AiRunErrorCode` gains `CHECK_FAILED` (a concept failed the inline output
+  checks; R-08) with `CHECK_FAILED_TEXT`; `AiStage` gains `preparing_brief`, `checking`, `saving`;
+  `AiOutputChecksSetting` and the optional `AiWorkspaceSettings.output_checks` (seed 063).
+- `workspace.ts` (additive): `ConceptDirection` gains the optional design fields (`style_slug`,
+  `palette`, `materials`, `furniture_language`, `lighting`, `why`); `ConceptDesign`,
+  `directionsDiffer`, `conceptsDistinct`, `DesignSpecOutput` (distinctness refine) and
+  `DESIGN_SPEC_OUTPUT_JSON_SCHEMA`; `GenerationSpec` gains optional `reading_run_id`, `source`,
+  `explanation_summary`; `ConceptChecks`; `WorkspaceConcept` gains `version_id`, `why`, `palette`,
+  `preservation`, `checks`; `WorkspaceRun` gains `brief_source`, `description_dropped`;
+  `WorkspaceProject.prompt_assist`; `PromptAssistRequest`, `PromptAssistResponse`,
+  `PromptAssistOutput`, `PROMPT_ASSIST_OUTPUT_JSON_SCHEMA`; `workspaceRunStage` maps the new stages.
+  The project payload shape changed: phones need the matching EAS update (strict parsing).
+- Routes: `POST /workspace/projects/{id}/prompt-assist` (task 21b).
+
 ## 0.133.0 (24 November 2026, ARD 05 room reading v3)
 
 - `room-photos.ts` (additive): `ReadingConfidence` (word plus an internal 0 to 1 score; band refine:
