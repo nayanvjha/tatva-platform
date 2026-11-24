@@ -1,4 +1,5 @@
 import {
+  CHECK_FAILED_TEXT,
   INPUT_REJECTED_TEXT,
   PROVIDER_BAD_REQUEST_TEXT,
   STALE_RUN_TEXT,
@@ -140,6 +141,8 @@ export const RESULT = {
   // ARD 03B: the image service could not take the request, or could not use the photo.
   badRequestBody: PROVIDER_BAD_REQUEST_TEXT,
   inputRejectedBody: INPUT_REJECTED_TEXT,
+  // ARD 06: the result did not pass the output checks (`CHECK_FAILED`).
+  checkFailedBody: CHECK_FAILED_TEXT,
   blockedTitle: "We can't work with this photo",
   blockedBody: 'Try a different photo of a wall, or different words.',
   emptyTitle: 'No designs came back',

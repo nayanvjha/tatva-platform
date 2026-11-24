@@ -98,9 +98,66 @@ export function stageLine(run: WorkspaceRun): string {
     case 'success':
       return made === 1 ? t('ws.state.success_one') : t('ws.state.success');
     default:
-      return t('ws.state.failure');
+      return t('ws.state.failure_concepts');
   }
 }
+
+// ---- concepts (ARD 06) ---------------------------------------------------------------------------
+
+/** The longest concept name shown in the strip and on the canvas. */
+export const CONCEPT_NAME_MAX = 32;
+
+/** "Concept 2: Warm teak" from the run's label (cut to 32 characters), else "Concept 2". */
+export function conceptName(label: string | null, n: number): string {
+  const name = label?.trim();
+  if (!name) return t('ws.concepts.item', { n });
+  const cut =
+    name.length > CONCEPT_NAME_MAX
+      ? `${name.slice(0, CONCEPT_NAME_MAX - 1).trimEnd()}\u2026`
+      : name;
+  return t('ws.concepts.item_named', { n, name: cut });
+}
+
+/** "Why this design" for one concept: shown only when the run sent `why` lines (ARD 06 runs). */
+export interface ConceptWhy {
+  lines: string[];
+  palette: string[];
+  fromChoices: boolean;
+  conceptual: boolean;
+}
+
+export function conceptWhy(run: WorkspaceRun, c: WorkspaceConcept): ConceptWhy | null {
+  if (c.why.length === 0) return null;
+  return {
+    lines: c.why,
+    palette: c.palette,
+    fromChoices: run.brief_source === 'controls',
+    conceptual: c.preservation === 'conceptual',
+  };
+}
+
+/**
+ * Whether a version is a kept concept: `RedesignVersion` carries no kept field, so it is read from
+ * the concept the version was made for (its `version_id`, else the same picture). Null when the
+ * version is not a concept (the original photo, a copy, or an older version with no concept).
+ */
+export function versionKept(
+  p: Pick<WorkspaceProject, 'runs'>,
+  v: Pick<RedesignVersion, 'id' | 'file_id' | 'kind'>,
+): boolean | null {
+  if (v.kind !== 'ai_redesign') return null;
+  let byFile: boolean | null = null;
+  for (const run of p.runs)
+    for (const c of run.concepts) {
+      if (c.version_id === v.id) return c.kept;
+      if (byFile === null && c.file_id !== null && c.file_id === v.file_id) byFile = c.kept;
+    }
+  return byFile;
+}
+
+/** The newest run dropped part of the description (it looked like an instruction to the AI). */
+export const descriptionDropped = (p: Pick<WorkspaceProject, 'runs'>) =>
+  newestRunOf(p)?.description_dropped === true;
 
 const RUN_ERROR_KEYS: Record<string, WsKey> = {
   PROVIDER_UNAVAILABLE: 'ws.run.provider_unavailable',

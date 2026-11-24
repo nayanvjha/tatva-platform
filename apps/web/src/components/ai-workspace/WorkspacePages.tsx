@@ -36,7 +36,7 @@ import { ExportDialog } from './ExportDialog';
 import { GenerateBar } from './GenerateBar';
 import { IntakeStatus, PhotoInput, PhotoIntake, SampleRooms, useIntake } from './PhotoIntake';
 import { ReadingPanel } from './ReadingPanel';
-import { SettingsPanel } from './SettingsPanel';
+import { SettingsPanel, type ImproveControl } from './SettingsPanel';
 import { ShareDialog } from './ShareDialog';
 import { StageIndicator } from './StageIndicator';
 import { useReadingControls } from './useReadingControls';
@@ -51,11 +51,14 @@ import { WORKSPACE_PATH, workspacePath, workspaceSamplePath } from './paths';
 import { WorkspaceFrame, type WorkspaceCtx } from './WorkspaceFrame';
 import { GuestHome, WorkspaceHome } from './WorkspaceHome';
 import { WorkspaceShell } from './WorkspaceShell';
-import { createProject, newKey, updateProject } from './workspace-client';
+import { createProject, newKey, promptAssist, updateProject } from './workspace-client';
 import { t } from './workspace-copy';
 import {
   activeRunOf,
   conceptCap,
+  conceptName,
+  conceptWhy,
+  descriptionDropped,
   generateRequest,
   generateState,
   isActiveRun,
@@ -66,7 +69,9 @@ import {
   runView,
   shortDate,
   versionKind,
+  versionKept,
   versionName,
+  type ConceptWhy,
   type Refusal,
 } from './workspace-model';
 import styles from './workspace.module.css';
@@ -525,11 +530,11 @@ export function ProjectWorkspace({
   const failedPanel =
     newest && !isActiveRun(newest) && runView(newest) === 'failure' && ws.selected === null ? (
       <div className={styles.stagePanel} role="status" data-stage="failure">
-        <p>{t('ws.state.failure')}</p>
-        <p className={styles.meta}>{runErrorLine(newest)}</p>
+        <p>{t('ws.state.failure_concepts')}</p>
         {newest.use_returned ? (
           <p className={styles.meta}>{t('ws.state.failure_returned')}</p>
         ) : null}
+        <p className={styles.meta}>{runErrorLine(newest)}</p>
       </div>
     ) : null;
   const finishedHere =
@@ -567,6 +572,24 @@ export function ProjectWorkspace({
     limitRefusal?.resetAt ?? (p.uses.remaining === 0 ? (p.uses.reset_at ?? null) : undefined);
 
   const conceptSelected = sel.kind === 'concept' ? sel : null;
+
+  // ARD 06: Improve only when the server says prompt-assist can run here, and only online.
+  const projectId = p.id;
+  const improve: ImproveControl | null =
+    p.prompt_assist && online
+      ? {
+          run: async (text) => {
+            const r = await promptAssist(projectId, { prompt: text });
+            if (r.ok) return { ok: true, prompt: r.data.prompt };
+            if (r.code === 'AI_CONSENT_REQUIRED') {
+              ai.reloadStatus();
+              return { ok: false, consent: true };
+            }
+            return { ok: false, consent: false };
+          },
+          onConsent: (retry) => ai.withConsent(retry),
+        }
+      : null;
   const shownVersion = sel.kind === 'version' ? sel.version : null;
 
   async function keep() {
@@ -735,6 +758,8 @@ export function ProjectWorkspace({
             promptMax={p.limits.prompt_max_chars}
             seedShown={p.seed_supported}
             disabled={!online}
+            improve={improve}
+            promptNote={descriptionDropped(p) ? t('ws.describe.not_used') : null}
             photo={
               p.source_file_id ? (
                 <div className={styles.row}>
@@ -804,6 +829,8 @@ export function ProjectWorkspace({
             busy={versionBusy}
             readOnly={!online}
             details={details}
+            why={conceptSelected?.why ?? null}
+            keptOf={(v) => versionKept(p, v)}
             reading={
               <ReadingPanel
                 reading={p.reading}
@@ -935,7 +962,14 @@ function CompareSliderTwo({
 // ---- selection -----------------------------------------------------------------------------------
 
 type Resolved =
-  | { kind: 'concept'; image: CanvasImage; outputId: string; kept: boolean; label: string }
+  | {
+      kind: 'concept';
+      image: CanvasImage;
+      outputId: string;
+      kept: boolean;
+      label: string;
+      why: ConceptWhy | null;
+    }
   | { kind: 'version'; image: CanvasImage; version: RedesignVersion }
   | { kind: 'original'; image: CanvasImage | null };
 
@@ -954,9 +988,7 @@ export function resolveSelection(p: WorkspaceProject, s: Selection | null): Reso
       const c = outputId ? made.find((x) => x.output_id === outputId) : made[0];
       if (c?.file_id) {
         const n = run.concepts.indexOf(c) + 1;
-        const label = c.concept_label
-          ? t('ws.concepts.item_named', { n, name: c.concept_label })
-          : t('ws.concepts.item', { n });
+        const label = conceptName(c.concept_label, n);
         return {
           kind: 'concept',
           image: {
@@ -967,6 +999,7 @@ export function resolveSelection(p: WorkspaceProject, s: Selection | null): Reso
           outputId: c.output_id,
           kept: c.kept,
           label,
+          why: conceptWhy(run, c),
         };
       }
       if (runId) return null;

@@ -4,8 +4,10 @@
  * Screen 3 "Settings panel" in 02-SCREEN-SPECS.md: Photo, Room type, Style, Describe, What stays and
  * the folded Fine-tune group, every control bound to `WorkspaceSettings` (sent whole as the draft and
  * as `GenerateConceptsRequest.settings`). Not rendered here: References (P08, flag
- * `ai_workspace_references`) and Improve (P06, needs `design_spec`); the Seed row only when the
- * payload says the image service applies seeds (`seed_supported`). No control without an effect.
+ * `ai_workspace_references`); the Seed row only when the payload says the image service applies
+ * seeds (`seed_supported`). ARD 06: Improve rewrites the describe box through prompt-assist (only
+ * when the page passes `improve`, that is `prompt_assist` is true and the page is online), with one
+ * level of Undo. No control without an effect.
  */
 
 import {
@@ -20,7 +22,7 @@ import {
   type WorkspaceStyle,
 } from '@tatva/contracts';
 import { ChevronDown, ChevronUp, Minus, Plus } from 'lucide-react';
-import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { WS, t, type WsKey } from './workspace-copy';
 import {
   effectiveConcepts,
@@ -233,6 +235,16 @@ const STAYS: Choice<PreservationMode>[] = [
 
 // ---- the panel -----------------------------------------------------------------------------------
 
+/** ARD 06: what one Improve call answered. `consent`: the API asked for AI consent first. */
+export type ImproveResult = { ok: true; prompt: string } | { ok: false; consent: boolean };
+
+/** ARD 06: the page's prompt-assist call and its consent step (the page owns both). */
+export interface ImproveControl {
+  run: (prompt: string) => Promise<ImproveResult>;
+  /** Shows the consent dialog; `retry` runs once the person agrees (never when they decline). */
+  onConsent: (retry: () => void) => void;
+}
+
 export function SettingsPanel({
   draft,
   onChange,
@@ -243,6 +255,8 @@ export function SettingsPanel({
   seedShown,
   disabled,
   photo,
+  improve = null,
+  promptNote = null,
 }: {
   draft: WorkspaceSettings;
   onChange: (next: WorkspaceSettings) => void;
@@ -254,8 +268,20 @@ export function SettingsPanel({
   /** Offline: the controls read but do not change. */
   disabled: boolean;
   photo: ReactNode;
+  /** ARD 06: Improve, or null to leave it out (guest, offline, prompt-assist not set up). */
+  improve?: ImproveControl | null;
+  /** ARD 06: one line under the describe box ("Part of your description was not used"). */
+  promptNote?: string | null;
 }) {
   const ids = useId();
+  const [improving, setImproving] = useState(false);
+  const [undoText, setUndoText] = useState<string | null>(null);
+  const [improveSaid, setImproveSaid] = useState<'improved' | 'error' | null>(null);
+  // The latest draft, so an answer that comes back later never puts older choices back.
+  const draftRef = useRef(draft);
+  useEffect(() => {
+    draftRef.current = draft;
+  }, [draft]);
   const [fineOpen, setFineOpen] = useState(false);
   const [allStyles, setAllStyles] = useState(false);
   const [prompt, setPrompt] = useState(draft.prompt ?? '');
@@ -283,8 +309,43 @@ export function SettingsPanel({
     const capped = text.slice(0, promptMax);
     setPrompt(capped);
     // Words with markup are not saved (the API refuses `<` and `>`); the field says so.
-    if (promptProblem(capped, promptMax) === null) set({ prompt: capped });
+    if (promptProblem(capped, promptMax) === null)
+      onChange({ ...draftRef.current, prompt: capped });
   };
+
+  const typed = (text: string) => {
+    // Typing after Improve keeps the new words; Undo then has nothing to go back to.
+    setUndoText(null);
+    setImproveSaid(null);
+    onPrompt(text);
+  };
+
+  const runImprove = async (text: string, retried: boolean) => {
+    if (!improve) return;
+    setImproving(true);
+    setImproveSaid(null);
+    const r = await improve.run(text);
+    setImproving(false);
+    if (r.ok) {
+      setUndoText(text);
+      onPrompt(r.prompt);
+      setImproveSaid('improved');
+      return;
+    }
+    // Consent first, then one more try; any other answer leaves the words as they were.
+    if (r.consent && !retried) return improve.onConsent(() => void runImprove(text, true));
+    setImproveSaid('error');
+  };
+
+  const undo = () => {
+    if (undoText === null) return;
+    onPrompt(undoText);
+    setUndoText(null);
+    setImproveSaid(null);
+  };
+
+  const empty = prompt.trim().length === 0;
+  const improveOff = empty || improving || disabled;
 
   return (
     <div>
@@ -349,8 +410,8 @@ export function SettingsPanel({
           placeholder={t('ws.describe.placeholder')}
           aria-describedby={`${ids}-counter ${ids}-prompt-error`}
           aria-invalid={problem === 'markup' || undefined}
-          readOnly={disabled}
-          onChange={(e) => onPrompt(e.target.value)}
+          readOnly={disabled || improving}
+          onChange={(e) => typed(e.target.value)}
         />
         <p
           id={`${ids}-counter`}
@@ -366,6 +427,47 @@ export function SettingsPanel({
               ? t('ws.err.validation_failed')
               : ''}
         </p>
+        {improve ? (
+          <div className={styles.improveRow}>
+            <button
+              type="button"
+              className={styles.iconButton}
+              aria-disabled={improveOff || undefined}
+              aria-describedby={empty ? `${ids}-improve-help` : undefined}
+              aria-busy={improving || undefined}
+              data-improve=""
+              onClick={() => {
+                if (!improveOff) void runImprove(prompt, false);
+              }}
+            >
+              {improving ? t('ws.describe.improving') : t('ws.describe.improve')}
+            </button>
+            {undoText !== null && !improving ? (
+              <button type="button" className={styles.linkButton} onClick={undo}>
+                {t('ws.describe.undo')}
+              </button>
+            ) : null}
+            {empty ? (
+              <p id={`${ids}-improve-help`} className={styles.help}>
+                {t('ws.describe.improve_disabled')}
+              </p>
+            ) : null}
+          </div>
+        ) : null}
+        {improve ? (
+          <p className={improveSaid === 'error' ? styles.error : styles.help} role="status">
+            {improveSaid === 'improved'
+              ? t('ws.describe.improved')
+              : improveSaid === 'error'
+                ? t('ws.describe.improve_error')
+                : ''}
+          </p>
+        ) : null}
+        {promptNote ? (
+          <p className={styles.warn} data-note="not-used">
+            {promptNote}
+          </p>
+        ) : null}
       </Section>
 
       <Section title={t('ws.stays.title')} id={`${ids}-stays`}>
