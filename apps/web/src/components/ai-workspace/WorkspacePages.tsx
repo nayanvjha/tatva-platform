@@ -801,7 +801,7 @@ export function ProjectWorkspace({
                 <Button
                   variant="secondary"
                   size="sm"
-                  data-action="compare-edit"
+                  data-edit-action="compare-edit"
                   onClick={() => {
                     setPicked([base.id, result.id]);
                     setCompareTwo(true);
@@ -847,7 +847,7 @@ export function ProjectWorkspace({
       <button
         type="button"
         className={styles.iconButton}
-        data-action="edit-region"
+        data-edit-action="edit-region"
         disabled={!online}
         onClick={() => openEdit(baseVersion.id)}
       >

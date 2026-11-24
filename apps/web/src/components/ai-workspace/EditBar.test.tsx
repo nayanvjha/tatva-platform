@@ -123,7 +123,7 @@ afterEach(() => {
   host.remove();
 });
 
-const apply = () => host.querySelector<HTMLButtonElement>('[data-action="apply-edit"]')!;
+const apply = () => host.querySelector<HTMLButtonElement>('[data-edit-action="apply-edit"]')!;
 const scope = () => host.querySelector('[data-scope]')!;
 const radio = (label: string) =>
   [...host.querySelectorAll<HTMLButtonElement>('[role="radio"]')].find(

@@ -17,11 +17,11 @@ import {
 
 const layer = (page: Page) => page.locator('svg[data-tool]');
 const bar = (page: Page) => page.locator('[data-edit-bar]');
-const apply = (page: Page) => page.locator('button[data-action="apply-edit"]');
+const apply = (page: Page) => page.locator('button[data-edit-action="apply-edit"]');
 
 async function openEdit(page: Page) {
   await openVersions(page);
-  await page.locator('button[data-action="edit-region"]').click();
+  await page.locator('button[data-edit-action="edit-region"]').click();
   await expect(layer(page)).toBeVisible();
   await expect(bar(page)).toBeVisible();
 }
@@ -195,5 +195,5 @@ test('flag off: no "Change one part"', async ({ page }) => {
   await useWorkspaceStub(page, 'member');
   await newProjectFromSample(page);
   await openVersions(page);
-  await expect(page.locator('button[data-action="edit-region"]')).toHaveCount(0);
+  await expect(page.locator('button[data-edit-action="edit-region"]')).toHaveCount(0);
 });

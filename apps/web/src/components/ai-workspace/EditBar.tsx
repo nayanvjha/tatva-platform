@@ -190,7 +190,7 @@ export function EditBar({
           className={styles.genButton}
           aria-disabled={state.disabled || undefined}
           aria-describedby={[state.line ? lineId : null, scopeId].filter(Boolean).join(' ')}
-          data-action="apply-edit"
+          data-edit-action="apply-edit"
           onClick={() => {
             if (!state.disabled) onApply();
           }}

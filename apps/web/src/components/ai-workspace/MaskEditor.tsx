@@ -481,7 +481,7 @@ export function MaskEditor({
             type="button"
             className={styles.maskTool}
             aria-keyshortcuts="Control+Z Meta+Z"
-            data-action="undo"
+            data-edit-action="undo"
             disabled={disabled || history.past.length === 0}
             onClick={() => dispatch({ type: 'undo' })}
           >
@@ -492,7 +492,7 @@ export function MaskEditor({
             type="button"
             className={styles.maskTool}
             aria-keyshortcuts="Shift+Control+Z Shift+Meta+Z"
-            data-action="redo"
+            data-edit-action="redo"
             disabled={disabled || history.future.length === 0}
             onClick={() => dispatch({ type: 'redo' })}
           >
@@ -502,7 +502,7 @@ export function MaskEditor({
           <button
             type="button"
             className={styles.maskTool}
-            data-action="clear"
+            data-edit-action="clear"
             disabled={disabled || ops.length === 0}
             onClick={() => dispatch({ type: 'clear' })}
           >
@@ -512,7 +512,7 @@ export function MaskEditor({
           <button
             type="button"
             className={styles.maskTool}
-            data-action="whole"
+            data-edit-action="whole"
             disabled={disabled}
             onClick={onWhole}
           >
@@ -541,7 +541,7 @@ export function MaskEditor({
             type="button"
             className={styles.iconButton}
             aria-pressed={feather}
-            data-action="feather"
+            data-edit-action="feather"
             aria-describedby={feather ? `${helpId}-feather` : undefined}
             onClick={() => setFeather((f) => !f)}
           >
