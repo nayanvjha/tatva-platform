@@ -486,3 +486,11 @@ describe('the deletion diff (D-TC-111)', () => {
     ).toEqual([{ name: 'Former Tatva professional' }]);
   });
 });
+
+describe('G-05 collections are staff-owned (0071)', () => {
+  it('no collections table holds a column that points at a member, so J-10 is not involved', async () => {
+    const cols = await userColumns();
+    const tables = ['taxonomy_nodes', 'collection_spec_fields', 'collections', 'collection_items', 'collection_item_nodes'];
+    expect(cols.filter((c) => tables.includes(c.split('.')[0]!))).toEqual([]);
+  });
+});
