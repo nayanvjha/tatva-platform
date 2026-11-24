@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EnvError, loadEnv, parsePreviousKeys } from './env';
+import { EnvError, loadEnv, parsePreviousKeys, productionTestSignInProblem } from './env';
 
 const base = {
   APP_ENV: 'local',
@@ -100,6 +100,57 @@ describe('loadEnv', () => {
     expect(() => loadEnv({ ...base, ...t, OTP_TEST_CODE: '111111' })).toThrow(/too easy/);
     expect(() => loadEnv({ ...base, ...t, OTP_TEST_CODE: '12ab56' })).toThrow(/6 digits/);
     expect(() => loadEnv({ ...base, ...t, OTP_TEST_NUMBERS: '12345' })).toThrow(/Indian mobile/);
+  });
+
+  it('allows production test sign-in only for listed numbers with a dated switch and msg91 (C-1)', () => {
+    const day = (offset: number) =>
+      new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+    const prod = {
+      ...base,
+      ...deployedKeys,
+      APP_ENV: 'production',
+      DATABASE_URL: 'postgres://u@db.example:5432/tatva?sslmode=require',
+      TRUST_PROXY_HOPS: '2',
+      SMS_PROVIDER: 'msg91',
+      MSG91_AUTH_KEY: 'm'.repeat(20),
+      MSG91_OTP_TEMPLATE_ID: 'tmpl-123',
+      SENTRY_DSN: 'https://k@o1.ingest.sentry.io/1',
+      S3_ENDPOINT: 'https://t3.storageapi.dev',
+      S3_ACCESS_KEY_ID: 'tid_abc',
+      S3_SECRET_ACCESS_KEY: 'x'.repeat(20),
+      OTP_TEST_NUMBERS: '9876543210',
+      OTP_TEST_CODE: '482915',
+    };
+    expect(() => loadEnv(prod)).toThrow(/OTP_TEST_PRODUCTION_UNTIL is set/);
+    expect(loadEnv({ ...prod, OTP_TEST_PRODUCTION_UNTIL: day(10) }).OTP_TEST_CODE).toBe('482915');
+    expect(() => loadEnv({ ...prod, OTP_TEST_PRODUCTION_UNTIL: day(-1) })).toThrow(/has passed/);
+    expect(() => loadEnv({ ...prod, OTP_TEST_PRODUCTION_UNTIL: day(60) })).toThrow(/31 days/);
+    expect(() => loadEnv({ ...prod, OTP_TEST_PRODUCTION_UNTIL: '2026-02-30' })).toThrow(/real date/);
+    // Real customers still need real SMS: the switch never lifts the msg91 rule.
+    expect(() =>
+      loadEnv({ ...prod, OTP_TEST_PRODUCTION_UNTIL: day(10), SMS_PROVIDER: 'disabled' }),
+    ).toThrow(/SMS_PROVIDER/);
+    expect(() =>
+      loadEnv({
+        ...prod,
+        OTP_TEST_PRODUCTION_UNTIL: day(10),
+        OTP_TEST_NUMBERS: '9876543210,9876543211,9876543212,9876543213,9876543214,9876543215',
+      }),
+    ).toThrow(/at most 5/);
+    // The switch alone, or outside production, is refused so it cannot sit there by mistake.
+    expect(() => loadEnv({ ...base, OTP_TEST_PRODUCTION_UNTIL: day(10) })).toThrow(
+      /only for production/,
+    );
+  });
+
+  it('expires the production test switch at the end of its UTC day (C-1)', () => {
+    const now = Date.parse('2026-12-10T12:00:00Z');
+    expect(productionTestSignInProblem('2026-12-10', now)).toBeNull();
+    expect(productionTestSignInProblem('2026-12-09', now)).toMatch(/has passed/);
+    expect(productionTestSignInProblem('2026-12-10', Date.parse('2026-12-11T00:00:00Z'))).toMatch(
+      /has passed/,
+    );
+    expect(productionTestSignInProblem(undefined, now)).toMatch(/refused/);
   });
 
   it('caps the settings cache at 60 s (REQ-PLAT-004)', () => {
