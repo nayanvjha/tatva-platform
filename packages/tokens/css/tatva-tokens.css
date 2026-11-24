@@ -124,6 +124,7 @@
   --tv-action-selected-text: var(--tv-color-on-brand);
   --tv-action-forest-bg: var(--tv-color-forest);
   --tv-action-forest-bg-hover: var(--tv-color-forest-hover);
+  --tv-action-forest-bg-pressed: var(--tv-color-forest);
   --tv-action-forest-text: var(--tv-color-chalk-1);
   --tv-focus-ring: var(--tv-color-brand);
   --tv-focus-halo: var(--tv-color-brand-soft);
@@ -252,8 +253,8 @@
   --tv-radius-field: 14px;
   --tv-radius-xs: 4px;
   --tv-radius-none: 0px;
-  --tv-radius-control: var(--tv-radius-ctl);
-  --tv-radius-float: var(--tv-radius-tile);
+  --tv-radius-control: 4px;
+  --tv-radius-float: 8px;
   --tv-radius-round: 9999px;
 
   /* 6. Borders */

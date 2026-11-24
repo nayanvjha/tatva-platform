@@ -47,6 +47,8 @@ test.describe('web kit primitives accessibility (G-01)', () => {
   test('rest, tooltip, menu, context menu, popover, sheet and toast states pass axe', async ({
     page,
   }) => {
+    // Seven axe runs in one walk: allow three times the default timeout.
+    test.slow();
     await page.goto(KIT);
     const kit = page.getByTestId('primitives-kit');
     await expect(kit).toBeVisible();

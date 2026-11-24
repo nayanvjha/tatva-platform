@@ -13,7 +13,7 @@
   place-items: center;
   width: var(--tv-category-size);
   height: var(--tv-category-size);
-  border-radius: var(--tv-radius-ctl);
+  border-radius: var(--tv-radius-round);
   background: var(--tv-surface-raised);
   border: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
   color: var(--tv-text-secondary);

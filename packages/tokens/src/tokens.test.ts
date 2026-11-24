@@ -104,11 +104,13 @@ describe('design tokens', () => {
     expect(tokens.motion.easing.exit).toEqual([0.4, 0, 1, 1]);
   });
 
-  it('D-G-11 and D-G-12 not recorded: tokens added, shipped values not switched', () => {
+  it('D-G-11 and D-G-12 decided (section 8.1): kit roles switched, shipped names unchanged', () => {
     expect(tokens.semantic.action.primary.bg).toBe(tokens.color.brand);
     expect(tokens.semantic.action.forest.bg).toBe(tokens.color.forest);
-    expect(tokens.radius.control).toBe(tokens.radius.ctl);
-    expect(tokens.radius.float).toBe(tokens.radius.tile);
+    expect(tokens.semantic.action.forest['bg-pressed']).toBe(tokens.color.forest);
+    expect(tokens.radius.control).toBe(4);
+    expect(tokens.radius.float).toBe(8);
+    expect(tokens.radius.ctl).toBe(9999);
     expect(tokens.radius.none).toBe(0);
     expect(tokens.layout.gutter.compact).toBe(20);
   });

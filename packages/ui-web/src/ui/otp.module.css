@@ -25,7 +25,7 @@
   display: grid;
   place-items: center;
   border: var(--tv-border-width-hairline) solid var(--tv-border-control);
-  border-radius: var(--tv-radius-field);
+  border-radius: var(--tv-radius-control);
   background: var(--tv-surface-raised);
   color: var(--tv-text-primary);
   font-size: var(--tv-type-title-2-size);
@@ -88,7 +88,7 @@
   height: var(--tv-icon-size-sm);
   border: var(--tv-border-width-focus) solid currentColor;
   border-right-color: transparent;
-  border-radius: var(--tv-radius-ctl);
+  border-radius: var(--tv-radius-round);
   animation: spin 0.8s linear infinite;
 }
 @keyframes spin {

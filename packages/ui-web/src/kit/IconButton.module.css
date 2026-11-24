@@ -32,8 +32,8 @@
   background: var(--tv-surface-raised);
 }
 .filled {
-  background: var(--tv-action-primary-bg);
-  color: var(--tv-action-primary-text);
+  background: var(--tv-action-forest-bg);
+  color: var(--tv-action-forest-text);
 }
 .onImage {
   background: var(--tv-surface-raised);
@@ -52,7 +52,7 @@
     background: var(--tv-action-tertiary-bg-hover);
   }
   .filled:hover:not([aria-disabled='true']) {
-    background: var(--tv-action-primary-bg-hover);
+    background: var(--tv-action-forest-bg-hover);
   }
 }
 .button:active:not([aria-disabled='true']) {
@@ -60,7 +60,7 @@
   background: var(--tv-surface-selected);
 }
 .filled:active:not([aria-disabled='true']) {
-  background: var(--tv-action-primary-bg-pressed);
+  background: var(--tv-action-forest-bg-pressed);
 }
 .button[aria-disabled='true'] {
   color: var(--tv-text-disabled);
@@ -74,8 +74,8 @@
   height: var(--tv-badge-min-size);
   padding: 0 var(--tv-space-4);
   border-radius: var(--tv-radius-round);
-  background: var(--tv-action-primary-bg);
-  color: var(--tv-action-primary-text);
+  background: var(--tv-action-forest-bg);
+  color: var(--tv-action-forest-text);
   font-family: var(--tv-font-family-text);
   font-size: var(--tv-type-eyebrow-size);
   line-height: var(--tv-badge-min-size);
