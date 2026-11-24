@@ -17,6 +17,7 @@ import {
   type RoomReadingV3,
 } from '@tatva/contracts';
 import { FAKE_ASSISTANT_DEFAULT, fakeAssistantStep } from './fake-assistant';
+import { WORKSPACE_TURN_MEMBER_END, fakeWorkspaceTurn } from './fake-workspace';
 import {
   fakePlanBriefDraft,
   fakePlanEditStep,
@@ -496,6 +497,8 @@ function structured(req: StructuredRequest, started: number): StructuredResult {
     (req.capability === 'reference_analysis' ? fakeReferenceAnalysis(req) : undefined) ??
     (req.capability === 'moodboard' ? moodboard(req) : undefined) ??
     (req.capability === 'design_assistant' ? fakeAssistantStep(req.user_text) : undefined) ??
+    // ARD 10: the workspace chat planner.
+    (req.capability === 'design_turn' ? fakeWorkspaceTurn(req.user_text) : undefined) ??
     (req.capability === 'pro_brief' ? fakeProBrief(req.user_text) : undefined) ??
     (req.capability === 'boq_draft' ? fakeQuotation(req.user_text) : undefined) ??
     (req.capability === 'client_update' ? fakeClientUpdate(req.user_text) : undefined) ??
@@ -623,8 +626,11 @@ export function fakePromptAssist(userText: string): Record<string, unknown> {
 
 /** Test hook: `[[fake:output]]{...json...}` in the user text makes the fake return that JSON (eval harness). */
 function safeParse(text: string): unknown {
-  const raw = text.split('[[fake:output]]')[1];
+  let raw = text.split('[[fake:output]]')[1];
   if (raw === undefined) return undefined;
+  // ARD 10: the workspace chat quotes the member's words between markers; the plant ends at the end marker.
+  if (raw.endsWith(WORKSPACE_TURN_MEMBER_END))
+    raw = raw.slice(0, -WORKSPACE_TURN_MEMBER_END.length);
   try {
     return JSON.parse(raw);
   } catch {

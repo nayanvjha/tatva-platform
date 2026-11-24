@@ -91,7 +91,7 @@ export class RedesignVersionsController {
     @Param('versionId', uuid) versionId: string,
     @Body(new ZodPipe(UpdateRedesignVersion)) body: UpdateRedesignVersion,
   ): Promise<RedesignVersion> {
-    return this.versions.note(actor, versionId, body.note);
+    return this.versions.note(actor, versionId, body);
   }
 
   @Post('versions/:versionId/duplicate')

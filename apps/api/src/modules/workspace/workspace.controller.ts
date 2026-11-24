@@ -23,6 +23,8 @@ import type {
   StartEditResponse,
   StartSegmentsResponse,
   WorkspaceStyleList,
+  CreateTurnResponse,
+  WorkspaceTurnList,
 } from '@tatva/contracts';
 import type { Response } from 'express';
 import { Access, Public, WebSession } from '../../common/access/access.decorator';
@@ -63,8 +65,8 @@ const L_WORKSPACE_PUBLIC = {
  * ARD 03C: the AI Redesign workspace (D-ARD-01). Every member route is HOMEOWNER, accepts the web
  * member cookie (CSRF on writes) and answers 404 while `ai_workspace` is off. Bodies are checked in
  * the service after the flag and the owner, so a switched-off or foreign project is always 404.
- * The room reading routes are ARD 05; references are ARD 08; edits and segments are ARD 09. Not
- * here yet (added with their engines, no stubs): turns (P10), scene (P11).
+ * The room reading routes are ARD 05; references are ARD 08; edits and segments are ARD 09. Turns are
+ * ARD 10. Not here yet (added with its engine, no stub): scene (P11).
  */
 @Controller('workspace')
 export class WorkspaceController {
@@ -259,6 +261,41 @@ export class WorkspaceController {
     res.setHeader('Location', `/api/v1/workspace/projects/${id}`);
     if (replayed) res.setHeader('Idempotent-Replayed', 'true');
     return { run_id };
+  }
+
+  /**
+   * ARD 10: one chat message. 200 `{ member_turn, assistant_turn }` (`Idempotent-Replayed` on the
+   * same nonce). 404 while `ai_workspace_chat` is off or for a foreign project or version; 400
+   * `VALIDATION_FAILED`; 503 `AI_DISABLED`; 403 `AI_CONSENT_REQUIRED`; 429 `AI_LIMIT_REACHED`. A
+   * busy image step or a provider failure is a 200 whose assistant turn says so.
+   */
+  @Post('projects/:id/turns')
+  @Access(HOMEOWNER)
+  @WebSession()
+  @RateLimit(AI_WRITE)
+  @HttpCode(200)
+  async createTurn(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Body() body: unknown,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<CreateTurnResponse> {
+    const { response, replayed } = await this.workspace.createTurn(actor, id, body);
+    if (replayed) res.setHeader('Idempotent-Replayed', 'true');
+    return response;
+  }
+
+  /** ARD 10: earlier chat turns, newest first (`before` cursor, `limit` up to 50). */
+  @Get('projects/:id/turns')
+  @Access(HOMEOWNER)
+  @WebSession()
+  @RateLimit(AI_READ)
+  listTurns(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Query() query: unknown,
+  ): Promise<WorkspaceTurnList> {
+    return this.workspace.listTurns(actor, id, query);
   }
 
   /**
