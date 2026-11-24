@@ -299,7 +299,7 @@ export function ReferenceSlots({
           className={styles.iconButton}
           aria-disabled={addOff || undefined}
           aria-describedby={why ? `${ids}-why` : undefined}
-          data-action="add-reference"
+          data-ref-action="add"
           onClick={() => {
             if (!addOff) input.current?.click();
           }}
@@ -433,7 +433,7 @@ function ReferenceRow({
               type="button"
               className={styles.iconButton}
               disabled={off}
-              data-action="retry-reference"
+              data-ref-action="retry"
               onClick={onRetry}
             >
               {t('ws.refs.retry')}
@@ -444,7 +444,7 @@ function ReferenceRow({
             className={styles.linkButton}
             disabled={off}
             aria-label={`${t('ws.refs.remove')}, ${alt}`}
-            data-action="remove-reference"
+            data-ref-action="remove"
             onClick={onRemove}
           >
             {t('ws.refs.remove')}

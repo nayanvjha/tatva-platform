@@ -116,7 +116,7 @@ const button = (label: string) =>
   [...host.querySelectorAll<HTMLButtonElement>('button')].find(
     (b) => b.textContent?.trim() === label || b.getAttribute('aria-label') === label,
   );
-const addButton = () => host.querySelector<HTMLButtonElement>('[data-action="add-reference"]')!;
+const addButton = () => host.querySelector<HTMLButtonElement>('[data-ref-action="add"]')!;
 const fileInput = () =>
   host.querySelector<HTMLInputElement>('input[data-input="workspace-reference"]')!;
 const pick = async (file = new File(['x'], 'room.jpg', { type: 'image/jpeg' })) => {
@@ -243,7 +243,7 @@ describe('ReferenceSlots: one row per status', () => {
     for (const row of rows) {
       expect(row.textContent).toContain(WS['ws.refs.reading']);
       expect(row.querySelector('select')).not.toBeNull();
-      expect(row.querySelector('[data-action="remove-reference"]')).not.toBeNull();
+      expect(row.querySelector('[data-ref-action="remove"]')).not.toBeNull();
     }
     const img = rows[0]!.querySelector('img')!;
     expect(img.getAttribute('src')).toBe(`/api/v1/files/${ID(61)}?variant=thumb`);
@@ -278,8 +278,8 @@ describe('ReferenceSlots: one row per status', () => {
     expect(row.querySelector('img')!.getAttribute('data-dimmed')).toBe('true');
     expect(row.querySelector('select')).toBeNull();
     expect(row.querySelector('[data-palette]')).toBeNull();
-    expect([...row.querySelectorAll('button')].map((b) => b.dataset.action)).toEqual([
-      'remove-reference',
+    expect([...row.querySelectorAll('button')].map((b) => b.dataset.refAction)).toEqual([
+      'remove',
     ]);
   });
 
@@ -292,7 +292,7 @@ describe('ReferenceSlots: one row per status', () => {
     click(button(WS['ws.refs.retry']));
     await flush();
     expect(patch).toHaveBeenCalledWith(ID(51), { retry: true });
-    click(host.querySelector('[data-action="remove-reference"]'));
+    click(host.querySelector('[data-ref-action="remove"]'));
     await flush();
     expect(remove).toHaveBeenCalledWith(ID(51));
   });

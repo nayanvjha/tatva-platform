@@ -1111,7 +1111,9 @@ export function ecPublicRoute(path: string, res: ServerResponse): boolean {
 // run and image here is a TEST FIXTURE: the "concepts" are the brand share image served by the
 // stub, never real AI output, and nothing here reaches a real API.
 
-export type WsScenario = 'guest' | 'member' | 'notsetup' | 'limit' | 'consent' | 'fail';
+// ARD 08: `refs` is a member with inspiration pictures on. The n-th picture added reads as ready,
+// refused (a person) and failed (Try again then reads it as ready), all TEST FIXTURES.
+export type WsScenario = 'guest' | 'member' | 'notsetup' | 'limit' | 'consent' | 'fail' | 'refs';
 
 const NOW = () => new Date().toISOString();
 const RESET_AT = '2026-11-30T00:00:00.000Z';
@@ -1159,9 +1161,22 @@ interface Version {
   is_current: boolean;
   created_at: string;
 }
+interface Reference {
+  id: string;
+  file_id: string;
+  role: string;
+  status: 'pending' | 'analysing' | 'ready' | 'refused' | 'failed';
+  analysis: unknown;
+  created_at: string;
+  /** What the stand-in reading ends as. */
+  ends: 'ready' | 'refused' | 'failed';
+}
 interface Project {
   id: string;
   title: string;
+  references: Reference[];
+  /** ARD 08: how many pictures were ever added (picks the next one's outcome). */
+  added: number;
   settings: Record<string, unknown>;
   source_file_id: string;
   source_photo_set_id: string;
@@ -1261,7 +1276,7 @@ function features(s: State) {
       sharing: on,
       design_exports: on,
       ai_workspace: on,
-      ai_workspace_references: off,
+      ai_workspace_references: s.scenario === 'refs' ? on : off,
       ai_workspace_edits: off,
       ai_workspace_chat: off,
       ai_workspace_segmentation: off,
@@ -1380,8 +1395,8 @@ function payload(s: State, p: Project) {
     source_file_id: p.source_file_id,
     versions: p.versions,
     runs,
-    references: [],
-    references_state: 'off',
+    references: p.references.map(({ ends: _ends, ...r }) => r),
+    references_state: s.scenario === 'refs' ? 'on' : 'off',
     turns: [],
     uses: { remaining: s.remaining, limit: 5, reset_at: RESET_AT, period_days: 7 },
     limits: { max_concepts: 4, prompt_max_chars: 1000, max_references: 3 },
@@ -1436,7 +1451,44 @@ const CONCEPT_FIXTURES = [
  * "checking" (the concept and its unkept version arrive after the check), then saving, then done
  * (or failed).
  */
+/** ARD 08: a TEST FIXTURE reading of a member inspiration picture. */
+function refAnalysis(refusal: 'person' | null) {
+  return {
+    palette: ['#f2ead8', '#8a5a3b', '#2f4a3a', '#c9a227'],
+    materials: ['light-oak', 'cane'],
+    furniture: ['low-sofa'],
+    lighting: ['warm'],
+    style_words: ['calm', 'earthy'],
+    style_match: null,
+    composition: { view: 'wide', height: 'eye_level' },
+    mood: ['calm'],
+    contains_people: refusal === 'person',
+    contains_text: false,
+    contains_logo_or_brand: false,
+    refusal,
+    notes: [],
+    flags: { injection_suspected: false },
+  };
+}
+
+/** ARD 08: each project read moves a picture one step: pending, analysing, then its end. */
+function advanceRefs(p: Project) {
+  for (const r of p.references) {
+    if (r.status === 'pending') r.status = 'analysing';
+    else if (r.status === 'analysing') {
+      r.status = r.ends;
+      r.analysis =
+        r.ends === 'ready'
+          ? refAnalysis(null)
+          : r.ends === 'refused'
+            ? refAnalysis('person')
+            : null;
+    }
+  }
+}
+
 function advance(s: State, p: Project) {
+  advanceRefs(p);
   for (const r of p.runs) {
     if (!isActive(r)) continue;
     const of = r.of ?? 1;
@@ -1531,6 +1583,8 @@ function newProject(s: State, setId: string, fileId: string): Project {
     updated_at: NOW(),
     last_opened_at: null,
     deleted: false,
+    references: [],
+    added: 0,
   };
   s.projects.set(id, p);
   return p;
@@ -1602,6 +1656,22 @@ function route(
         },
       },
     };
+  const fileStatus = /^\/files\/([\w-]+)\/status$/.exec(path);
+  if (fileStatus && method === 'GET')
+    return {
+      status: 200,
+      body: {
+        file_id: fileStatus[1],
+        purpose: 'ai_reference',
+        scan_status: 'clean',
+        moderation_status: 'not_applicable',
+        exif_stripped: true,
+        ready: true,
+        width: 1600,
+        height: 1200,
+      },
+    };
+  if (/^\/files\/[\w-]+$/.test(path) && method === 'DELETE') return { status: 204 };
   const complete = /^\/files\/([\w-]+)\/complete$/.exec(path);
   if (complete && method === 'POST')
     return {
@@ -1689,6 +1759,51 @@ function route(
       return { status: 204 };
     }
   }
+  // ---- ARD 08: member inspiration pictures ----
+  const refs = /^\/workspace\/projects\/([\w-]+)\/references$/.exec(path);
+  if (refs && method === 'POST') {
+    const p = s.projects.get(refs[1]!);
+    if (!p || p.deleted) return { status: 404, body: err('NOT_FOUND') };
+    if (s.scenario !== 'refs')
+      return { status: 503, body: err('AI_DISABLED', { reason: 'not_set_up' }) };
+    if (p.references.length >= 3)
+      return {
+        status: 422,
+        body: err('VALIDATION_FAILED', { issues: [{ path: 'file_id', rule: 'reference_limit' }] }),
+      };
+    const b = body as { file_id: string; role: string };
+    const ends = (['ready', 'refused', 'failed'] as const)[p.added % 3]!;
+    p.added += 1;
+    p.references.push({
+      id: randomUUID(),
+      file_id: b.file_id,
+      role: b.role,
+      status: 'pending',
+      analysis: null,
+      created_at: NOW(),
+      ends,
+    });
+    return { status: 201, body: payload(s, p) };
+  }
+  const oneRef = /^\/workspace\/projects\/([\w-]+)\/references\/([\w-]+)$/.exec(path);
+  if (oneRef) {
+    const p = s.projects.get(oneRef[1]!);
+    const r = p?.references.find((x) => x.id === oneRef[2]);
+    if (!p || !r) return { status: 404, body: err('NOT_FOUND') };
+    if (method === 'PATCH') {
+      const b = body as { role?: string; retry?: true };
+      if (b.role) r.role = b.role;
+      if (b.retry && r.status === 'failed') {
+        r.status = 'pending';
+        r.ends = 'ready';
+      }
+      return { status: 200, body: payload(s, p) };
+    }
+    if (method === 'DELETE') {
+      p.references = p.references.filter((x) => x.id !== r.id);
+      return { status: 204 };
+    }
+  }
   const gen = /^\/workspace\/projects\/([\w-]+)\/generations$/.exec(path);
   if (gen && method === 'POST') {
     const p = s.projects.get(gen[1]!);
@@ -1719,7 +1834,8 @@ function route(
       seed_applied: null,
       brief_source: null,
       description_dropped: false,
-      references_as_words: 0,
+      // ARD 08: the stand-in image service takes no pictures, so ready ones go as words.
+      references_as_words: p.references.filter((r) => r.status === 'ready').length,
       created_at: NOW(),
     };
     p.runs.push(run);
