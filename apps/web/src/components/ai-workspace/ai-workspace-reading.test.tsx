@@ -165,7 +165,7 @@ describe('ReadingPanel (web)', () => {
     expect(host.querySelector('[data-testid="reading-summary"]')!.textContent).toContain(
       'A living room seen at eye level from a corner.',
     );
-    const area = host.querySelector('[data-testid="reading-chips"]')!.textContent!;
+    const area = host.querySelector('[data-testid="reading-chips"]')!.textContent;
     expect(area).toContain('Clearly visible');
     expect(area).toContain('Partly visible');
     expect(area).toContain('Guessed');
@@ -198,6 +198,7 @@ describe('ReadingPanel (web)', () => {
     });
     await act(async () => {
       (host.querySelector('[data-testid="reading-editor"]') as HTMLFormElement).requestSubmit();
+      await Promise.resolve();
     });
     expect(props.onEdit).toHaveBeenCalledWith({ floor: { material: 'marble' } });
   });
@@ -205,7 +206,10 @@ describe('ReadingPanel (web)', () => {
   it('furniture can be removed and added', async () => {
     const props = render();
     act(() => button('Sofa, clearly visible')!.click());
-    await act(async () => button('Not in my room')!.click());
+    await act(async () => {
+      button('Not in my room')!.click();
+      await Promise.resolve();
+    });
     expect(props.onEdit).toHaveBeenCalledWith({ furniture: { add: [], remove: ['sofa'] } });
   });
 
