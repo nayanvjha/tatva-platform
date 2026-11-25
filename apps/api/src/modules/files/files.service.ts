@@ -307,6 +307,14 @@ export class FilesService {
     const owner = userId !== null && file.ownerUserId === userId;
     if (!owner) throw new ApiError('NOT_FOUND');
     if (file.scanStatus !== 'clean' || !file.exifStripped) throw new ApiError('NOT_FOUND');
+    // ARD 13 (D-ARD-20): an AI image held by moderation or removed by staff is hidden from its owner
+    // too; one still being checked is served to the owner only.
+    if (
+      file.purpose === 'ai_output' &&
+      (file.moderationStatus === 'flagged' || file.moderationStatus === 'removed')
+    ) {
+      throw new ApiError('NOT_FOUND');
+    }
     const key = file.variants[variant];
     if (!key) throw new ApiError('NOT_FOUND');
     const type = variant === 'w400' || variant === 'w800' ? 'image/webp' : 'image/jpeg';
