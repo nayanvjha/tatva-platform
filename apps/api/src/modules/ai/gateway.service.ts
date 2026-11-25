@@ -21,6 +21,7 @@ import {
 } from '@tatva/ai';
 import { type DbHandle } from '@tatva/db';
 import { AI_RUN_JOB, type AiRunData } from '@tatva/storage';
+import { currentRequestId } from '../../common/request-context';
 import type { Queue } from 'bullmq';
 import type { UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
@@ -441,10 +442,16 @@ export class AiGatewayService {
       }
       throw err;
     }
-    await this.queue.add(AI_RUN_JOB, { runId } satisfies AiRunData, {
-      jobId: `j30-${runId}`,
-      priority: input.priority === 'background' ? 10 : 1,
-    });
+    // ARD 13 (D-ARD-20): the request id travels to the worker's logs, Sentry scope and run events.
+    const requestId = currentRequestId();
+    await this.queue.add(
+      AI_RUN_JOB,
+      { runId, ...(requestId ? { requestId } : {}) } satisfies AiRunData,
+      {
+        jobId: `j30-${runId}`,
+        priority: input.priority === 'background' ? 10 : 1,
+      },
+    );
     return { runId, replayed: false };
   }
 
