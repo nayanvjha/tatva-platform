@@ -10,6 +10,11 @@ export interface RateLimitPolicy {
    * DISCOVERY-018 rule 1); `limit` is the fallback when the key is missing.
    */
   limitSetting?: string;
+  /**
+   * G-11 (TD-10): spend routes fail closed. When the store is unreachable the request answers 503
+   * `SERVICE_UNAVAILABLE` instead of being let through (the default fails open, 08 §1.13).
+   */
+  strict?: boolean;
 }
 
 export const RATE_LIMIT_KEY = 'tatva:rate-limit';

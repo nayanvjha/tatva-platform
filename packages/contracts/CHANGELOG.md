@@ -2,6 +2,19 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## 0.144.0 (25 November 2026, Track G prompt G-11 image engine)
+
+- `ai.ts` (additive): `AiCapability` gains `image_generate`, `image_outpaint`, `image_enhance`, `image_upscale`, `image_to_video`;
+  `ImageEditRequest.negative`; `ImageGenerateRequest`; `UpscaleRequest`; `ProviderFeatures.ops` may list `generateImage`, `upscale`;
+  `AiProvider.generateImage?`, `upscale?`; `AiOperation` gains both; `AiReaperSetting.per_capability`; `AiEditSetting`;
+  `AiCapabilitiesSetting` gains the five values.
+- `image-engine.ts` (new): `WorkspaceEditCreate`, `WorkspaceEditView`, `VariationsCreate`, `ImageGenerateBody`, `OutpaintBody`,
+  `EnhanceBody`, `UpscaleBody`, `ImageResultLabel`, `AiImageOutput`, `AiImageRun`, `ImageRunParams`.
+- `files.ts`: `ai_mask` leaves `SERVER_ONLY_PURPOSES` (member upload for masked edits).
+- `feature-flags.ts`: `image_edit`, `image_generate`, `image_outpaint`, `image_enhance`, `image_upscale` (built, stored off,
+  testingDefault false); `ai_workspace_edits` built, follows `image_edit`.
+- `errors.ts` (additive): `MASK_EMPTY`, `MASK_FULL`, `MASK_SIZE` (422).
+
 ## 0.143.0 (25 November 2026, Track G prompt G-10 project spine)
 
 - `project-spine.ts` (new, additive): `ProjectRole`, `ProjectMemberRole`, `ProjectAssetKind`, `ProjectAssetSource`, `ProjectRightsSnapshot`,

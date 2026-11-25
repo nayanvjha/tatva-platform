@@ -627,6 +627,12 @@ export const CAPABILITY_NAME: Record<AiCapability, { title: string; noun: string
   design_turn: { title: 'Redesign chat', noun: 'message' },
   room_check: { title: 'Design check', noun: 'check' },
   spatial_explain: { title: 'Spatial explanations', noun: 'explanation' },
+  // G-11: the image engine capabilities (G-18's video value too).
+  image_generate: { title: 'New picture', noun: 'picture' },
+  image_outpaint: { title: 'Extend picture', noun: 'picture' },
+  image_enhance: { title: 'Improve picture', noun: 'picture' },
+  image_upscale: { title: 'Enlarge picture', noun: 'picture' },
+  image_to_video: { title: 'Video', noun: 'video' },
 };
 
 export const ACCOUNT_ROWS = {

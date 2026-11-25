@@ -41,6 +41,7 @@ import {
   HomeMinimumsSetting,
   HomeProjectLimitsSetting,
   ProjectMembersSetting,
+  AiEditSetting,
   InterestsLimitsSetting,
   LibraryImportSetting,
   LibraryMinLongEdgeSetting,
@@ -327,6 +328,14 @@ export const SETTING = {
   projectSpineFeatures: { key: 'features.project_spine', schema: FeatureSwitchSetting },
   /** G-10 (seed 072): people on one project besides the owner; a target. */
   projectsMaxMembers: { key: 'projects.max_members', schema: ProjectMembersSetting },
+  /** G-11 (seed 073): the image engine switches (each also behind its ai.capabilities switch). */
+  imageEditFeatures: { key: 'features.image_edit', schema: FeatureSwitchSetting },
+  imageGenerateFeatures: { key: 'features.image_generate', schema: FeatureSwitchSetting },
+  imageOutpaintFeatures: { key: 'features.image_outpaint', schema: FeatureSwitchSetting },
+  imageEnhanceFeatures: { key: 'features.image_enhance', schema: FeatureSwitchSetting },
+  imageUpscaleFeatures: { key: 'features.image_upscale', schema: FeatureSwitchSetting },
+  /** G-11 (seed 073): composite feather and aspect tolerance; estimates. */
+  aiEdit: { key: 'ai.edit', schema: AiEditSetting },
   /** SI-002 (seed 056, Report 4; PROPOSED): the configurable index pillar weights (D-SI-04). */
   spatialWeights: { key: 'spatial.weights', schema: SpatialWeightsSetting },
   /** SI-008 (seed 057): architect calibration state and founder sign-off for the index. */

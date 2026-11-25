@@ -54,6 +54,17 @@ export const AiCapability = z.enum([
    * and `explainSpatialFinding` enforce it). Off in every seed (seed 061). Never in `AiCapabilityLive`.
    */
   'spatial_explain',
+  /**
+   * G-11 (0074, 10_IMAGE_ENGINE): text-to-image, outpaint, enhance and upscale. Each behind its
+   * `ai.capabilities` switch (false in every seed) and its `features.image_*` flag. Without the
+   * image key (D-EC-03) staging answers "not set up yet"; the fake adapter runs in local and test only.
+   * `image_to_video` is G-18's value, added with them (DATA_MODEL section 3).
+   */
+  'image_generate',
+  'image_outpaint',
+  'image_enhance',
+  'image_upscale',
+  'image_to_video',
 ]);
 export type AiCapability = z.infer<typeof AiCapability>;
 
@@ -517,6 +528,11 @@ export const ImageEditRequest = z
     images: z.array(AiImageInput).min(1).max(8),
     concepts: z.number().int().min(1).max(4),
     mask: AiFileRef.optional(),
+    /**
+     * G-11: what the picture should not show. Folded into the instruction by the worker
+     * (`negative_folded`) unless the adapter documents a field for it; PII is stripped first.
+     */
+    negative: z.string().max(1000).optional(),
     seed: z.number().int().min(0).max(2147483647).optional(),
     output: ImageOutput.optional(),
     options: ImageOptions.optional(),
@@ -545,6 +561,42 @@ export const ImageEditRequest = z
     }
   });
 export type ImageEditRequest = z.infer<typeof ImageEditRequest>;
+
+/**
+ * G-11 (10_IMAGE_ENGINE section 3.1): text to image. No input image; optional style references.
+ * `negative` is folded into the instruction unless a documented field exists.
+ */
+export const ImageGenerateRequest = z
+  .object({
+    capability: AiCapability,
+    model_id: z.string().min(1).max(120),
+    prompt_version: z.string().min(1).max(60),
+    instruction: z.string().min(1).max(4000),
+    negative: z.string().max(1000).optional(),
+    references: z.array(AiImageInput).max(3).optional(),
+    concepts: z.number().int().min(1).max(4),
+    seed: z.number().int().min(0).max(2147483647).optional(),
+    output: ImageOutput.optional(),
+    test: StructuredRequest.shape.test,
+  })
+  .strict();
+export type ImageGenerateRequest = z.infer<typeof ImageGenerateRequest>;
+
+/**
+ * G-11 (10_IMAGE_ENGINE section 3.1): a provider upscale. Until an upscale adapter is chosen by a
+ * written bake-off, only the deterministic tier runs ("Enlarged, no detail added"); `factor` above
+ * what an adapter supports is clamped with the note `factor_clamped:<n>`.
+ */
+export const UpscaleRequest = z
+  .object({
+    capability: AiCapability,
+    model_id: z.string().min(1).max(120),
+    image: AiFileRef,
+    factor: z.number().int().min(2).max(4),
+    test: StructuredRequest.shape.test,
+  })
+  .strict();
+export type UpscaleRequest = z.infer<typeof UpscaleRequest>;
 
 /** Adapter output for one concept: bytes in memory, handed to the media pipeline, never stored by the adapter. */
 export interface ImageConcept {
@@ -578,7 +630,8 @@ export interface ImageResult {
  */
 export const ProviderFeatures = z
   .object({
-    ops: z.array(z.enum(['analyseImage', 'generateText', 'editImage', 'segment'])),
+    /** G-11: `generateImage` (text to image) and `upscale` join only where the vendor documents them. */
+    ops: z.array(z.enum(['analyseImage', 'generateText', 'editImage', 'segment', 'generateImage', 'upscale'])),
     mask: z.enum(['exact', 'guidance', 'none']),
     seed: z.boolean(),
     max_refs: z.number().int().min(0),
@@ -653,7 +706,7 @@ export const CostEstimate = z
   .strict();
 export type CostEstimate = z.infer<typeof CostEstimate>;
 
-export type AiOperation = 'analyseImage' | 'generateText' | 'editImage' | 'segment';
+export type AiOperation = 'analyseImage' | 'generateText' | 'editImage' | 'segment' | 'generateImage' | 'upscale';
 
 /**
  * Adapter failure. `kind` drives the J-30 retry and failover rules: only `rate_limited` and
@@ -707,9 +760,13 @@ export interface AiProvider {
   editImage(req: ImageEditRequest): Promise<ImageResult>;
   /** ARD 03B: segmentation (masks from labels, points or boxes); only adapters with `segment` in `features.ops`. */
   segment?(req: SegmentRequest): Promise<SegmentResult>;
+  /** G-11: text to image; only adapters with `generateImage` in `features.ops` (vendor documented). */
+  generateImage?(req: ImageGenerateRequest): Promise<ImageResult>;
+  /** G-11: provider upscale; no adapter has it yet (a written bake-off chooses one). */
+  upscale?(req: UpscaleRequest): Promise<ImageResult>;
   estimate(
     op: AiOperation,
-    req: StructuredRequest | ImageEditRequest | SegmentRequest,
+    req: StructuredRequest | ImageEditRequest | SegmentRequest | ImageGenerateRequest | UpscaleRequest,
   ): CostEstimate;
   health(): Promise<{ ok: boolean; latency_ms: number }>;
 }
@@ -780,8 +837,25 @@ export const AiMaxActiveRunsSetting = z.number().int().min(1).max(10);
 
 /** ARD 03A (D-ARD-05): J-42 ends queued, running or partial runs older than this (`ai.reaper`). */
 export const AiReaperSetting = z
-  .object({ stale_minutes: z.number().int().min(5).max(120) })
+  .object({
+    stale_minutes: z.number().int().min(5).max(120),
+    /** G-11 (TD-17): a window per capability (its timeout plus a margin); absent ones use `stale_minutes`. */
+    per_capability: z.partialRecord(AiCapability, z.number().int().min(2).max(120)).optional(),
+  })
   .strict();
+
+/**
+ * G-11 (`ai.edit`): the composite step. `feather_px` softens the mask edge before blending (inside
+ * the mask only); `aspect_tolerance` is how far a provider's output aspect may differ from the base
+ * before the concept fails (both estimates set at build, not measured).
+ */
+export const AiEditSetting = z
+  .object({
+    feather_px: z.number().int().min(0).max(64),
+    aspect_tolerance: z.number().min(0).max(0.2),
+  })
+  .strict();
+export type AiEditSetting = z.infer<typeof AiEditSetting>;
 export type AiReaperSetting = z.infer<typeof AiReaperSetting>;
 
 /**
@@ -866,6 +940,12 @@ export const AiCapabilitiesSetting = z
     room_check: z.boolean().optional(),
     /** SI-008 (seed 061): Spatial explanations, optional as above; missing reads as off. */
     spatial_explain: z.boolean().optional(),
+    /** G-11 (seed 073): the image engine, optional as above; missing reads as off. */
+    image_generate: z.boolean().optional(),
+    image_outpaint: z.boolean().optional(),
+    image_enhance: z.boolean().optional(),
+    image_upscale: z.boolean().optional(),
+    image_to_video: z.boolean().optional(),
   })
   .strict();
 export type AiCapabilitiesSetting = z.infer<typeof AiCapabilitiesSetting>;

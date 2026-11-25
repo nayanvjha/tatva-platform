@@ -10,6 +10,7 @@ import {
 import type { Logger } from 'pino';
 import type { Sql, TransactionSql } from 'postgres';
 import sharp from 'sharp';
+import { decodeMask, maskProblem } from '../ai/mask';
 import { renderCrop } from './crop-render';
 import {
   DERIVATIVES,
@@ -61,7 +62,10 @@ export type BlockReason =
   | 'type_not_allowed'
   | 'type_mismatch'
   | 'undecodable'
-  | 'too_many_pixels';
+  | 'too_many_pixels'
+  // G-11: an `ai_mask` upload with nothing to change, or one that covers the whole picture.
+  | 'mask_empty'
+  | 'mask_full';
 
 interface FileRow {
   id: string;
@@ -119,6 +123,38 @@ export async function processFile(deps: MediaDeps, fileId: string): Promise<Proc
   if (file.sha256 && digest !== file.sha256) return block('checksum_mismatch');
   if (!sniffed) return block('type_not_allowed');
   if (sniffed !== file.mime) return block('type_mismatch');
+
+  // G-11 task 3: a member's region mask. PNG only; kept as a 0/255 single-channel PNG (white =
+  // change) at its own size; the run scales it to the base (nearest neighbour, `mask_scaled`) or
+  // refuses a different shape (`MASK_SIZE`). Never served, never moderated, no derivatives.
+  if (file.purpose === 'ai_mask') {
+    if (sniffed !== 'image/png') return block('type_not_allowed');
+    let mask;
+    try {
+      mask = await decodeMask(bytes);
+    } catch {
+      return block('undecodable');
+    }
+    const problem = maskProblem(mask);
+    if (problem) {
+      // The reason is kept so the edit route can answer MASK_EMPTY or MASK_FULL, not a bare refusal.
+      await sql`UPDATE files SET variants_meta = coalesce(variants_meta, '{}'::jsonb) || ${JSON.stringify({ mask_refused: problem })}::jsonb
+                 WHERE id = ${file.id}`;
+      return block(problem === 'MASK_EMPTY' ? 'mask_empty' : 'mask_full');
+    }
+    const png = await sharp(Buffer.from(mask.data), { raw: { width: mask.width, height: mask.height, channels: 1 } })
+      .png()
+      .toBuffer();
+    const key = `files/${file.id}/mask.png`;
+    await storage.write(key, png, 'image/png');
+    await sql`
+      UPDATE files SET scan_status = 'clean', sniffed_mime = 'image/png', exif_stripped = true,
+             width = ${mask.width}, height = ${mask.height}, storage_key = ${key},
+             variants = ${JSON.stringify({ original: key })}::jsonb
+       WHERE id = ${file.id} AND scan_status = 'pending'`;
+    await storage.remove(incoming);
+    return { result: 'processed', moderation: 'not_applicable' };
+  }
 
   let decoded: { data: Buffer; width: number; height: number };
   try {

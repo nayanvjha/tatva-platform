@@ -29,6 +29,7 @@ import {
 import type { Storage } from '@tatva/storage';
 import type { Sql } from 'postgres';
 import { storeAiOutput } from '../media/ai-output';
+import { IMAGE_ENGINE_CAPS, isDeterministic, runDeterministic, runProviderImage, syncEdit, type EngineContext } from './image-engine';
 import { FitRefusal, fitImageRequest } from './fit-request';
 import { JSON_ONLY, malformedReason, runWorkspaceGeneration } from './workspace-generate';
 import {
@@ -62,6 +63,12 @@ export const OPERATION: Partial<Record<AiCapability, AiOperation>> = {
   // DS-042 (D-DS-202): Studio renders go through J-30 (DS-048). plan_brief, plan_edit and
   // plan_explain run inline in the API (PlanAiService), like the room assistant, so they are not here.
   plan_render: 'editImage',
+  // G-11: the image engine (image-engine.ts). Enhance's basic tier and upscale need no provider.
+  room_edit: 'editImage',
+  image_generate: 'generateImage',
+  image_outpaint: 'editImage',
+  image_enhance: 'editImage',
+  image_upscale: 'upscale',
 };
 
 export interface RunDeps {
@@ -103,6 +110,11 @@ interface RunRow {
   cancel_requested_at: unknown;
   deleted_at: unknown;
   started_at: unknown;
+  /** G-11 (0075). */
+  mask_file_id: string | null;
+  negative_prompt: string | null;
+  project_id: string | null;
+  data_left_india: boolean | null;
 }
 
 /** One input or reference file as stored; signed again for every provider attempt (debt 9). */
@@ -263,7 +275,8 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
   const sleep = deps.sleep ?? defaultSleep;
   const [run] = await sql<RunRow[]>`
     SELECT id, user_id, capability, status, prompt_version, model_id, input_file_ids,
-           reference_file_ids, params, cancel_requested_at, deleted_at, started_at
+           reference_file_ids, params, cancel_requested_at, deleted_at, started_at,
+           mask_file_id, negative_prompt, project_id, data_left_india
       FROM ai_runs WHERE id = ${runId}`;
   if (!run || run.deleted_at || (AI_TERMINAL_STATUSES as readonly string[]).includes(run.status)) {
     return { status: 'skipped' };
@@ -430,6 +443,37 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
     return { status: 'delayed' };
   }
 
+  // G-11: the image engine. Its edit row follows the run whatever ends it.
+  const engine = IMAGE_ENGINE_CAPS.has(cap);
+  const engineCtx: EngineContext | null = engine
+    ? {
+        sql,
+        storage: deps.storage,
+        run: {
+          id: runId,
+          user_id: run.user_id,
+          prompt_version: run.prompt_version,
+          mask_file_id: run.mask_file_id,
+          negative_prompt: run.negative_prompt,
+          project_id: run.project_id,
+          data_left_india: run.data_left_india,
+        },
+        cap,
+        params,
+        inputIds,
+        finish: async (f) => {
+          const r = await finish(f);
+          await syncEdit(sql, params, f.status, f.error_code).catch(() => undefined);
+          return r;
+        },
+        event,
+        progress,
+        log: deps.log,
+      }
+    : null;
+  if (engineCtx) await syncEdit(sql, params, 'running').catch(() => undefined);
+  if (engineCtx && isDeterministic(cap, params)) return runDeterministic(engineCtx);
+
   try {
     const [routes, providers, timeouts] = await Promise.all([
       aiSettings.routes(sql),
@@ -440,7 +484,7 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
     try {
       route = deps.registry.resolve(cap, routes, providers);
     } catch {
-      return await finish({ status: 'failed', error_code: 'NO_ADAPTER' });
+      return await (engineCtx?.finish ?? finish)({ status: 'failed', error_code: 'NO_ADAPTER' });
     }
     const deadline = started + (timeouts[cap] ?? DEFAULT_TIMEOUT_MS[cap]);
     const callTimeout = () => Math.max(1, Math.min(PER_CALL_TIMEOUT_MS, deadline - Date.now()));
@@ -595,6 +639,19 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
       }
       throw last;
     };
+
+    // G-11: room_edit, outpaint, enhance (ai) and text to image (image-engine.ts).
+    if (engineCtx) {
+      return await runProviderImage({
+        ...engineCtx,
+        route: { primary: route.primary, region: route.region, modelId: route.modelId },
+        modelFor,
+        attempt: (step, call, detail) => attempt(step, call, detail),
+        callTimeoutMs: Math.max(1, deadline - Date.now()),
+        test,
+        promptTemplate: prompt?.template ?? '',
+      });
+    }
 
     // ARD 06: a workspace generation (compiler 2) runs the brief step, the concept fan-out, the
     // output checks and the versions in workspace-generate.ts, and ends through `finish` below.
@@ -902,6 +959,10 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
     });
   } catch (err) {
     const f = mapError(err);
+    if (engineCtx) {
+      if (f.code === 'INTERNAL') deps.log.warn({ run_id: runId, error: err instanceof Error ? err.message.slice(0, 200) : 'unknown' }, 'image engine failed');
+      return engineCtx.finish({ status: f.status, error_code: f.code });
+    }
     return finish({ status: f.status, error_code: f.code });
   }
 }

@@ -97,6 +97,12 @@ export const FeatureFlagId = z.enum([
   'design_collections_app',
   // G-10 (0.143.0): the project spine (members, assets, library).
   'project_spine',
+  // G-11 (0.144.0): the image engine routes, each also behind its ai.capabilities switch.
+  'image_edit',
+  'image_generate',
+  'image_outpaint',
+  'image_enhance',
+  'image_upscale',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -637,10 +643,12 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     title: 'Workspace change one part',
     area: 'Room photo and AI',
     brief: false,
-    built: false,
+    built: true,
     backing: [],
+    follows: 'image_edit',
     requires: ['ai_workspace'],
-    note: 'Brush, box and lasso region edits composited onto the previous version. Built by ARD prompt 09 (P09).',
+    testingDefault: false,
+    note: 'Brush, box and lasso region edits composited onto the previous version. G-11 built the engine (masked edits work, composite proven by outside_changed_px 0); this follows image_edit. The Studio brush UI is G-12.',
   },
   {
     id: 'ai_workspace_chat',
@@ -747,6 +755,76 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     built: true,
     backing: [feature('project_spine')],
     note: 'G-10: project members and assets (/home-projects/{id}/assets and /members, /me/project-invites, /me/projects, /me/library, save to project from collections), the web /projects and /library pages and the phone Projects and Library rows. While on, the worker links existing designs and boards into each owner\'s "My designs" project (J-55). Off answers 404 FEATURE_OFF. Off in production (seed 072).',
+  },
+  // G-11: seeded off (seed 073); the stored switch decides (no testingDefault would turn on spend).
+  // The route also checks ai.capabilities.<capability> through the gateway (a backing would OR them).
+  {
+    id: 'image_edit',
+    title: 'Change one part of a picture',
+    area: 'Room photo and AI',
+    brief: false,
+    built: true,
+    backing: [feature('image_edit')],
+    requires: ['ai'],
+    needs: ['ai_key'],
+    testingDefault: false,
+    note: 'G-11: masked edits (POST /workspace/projects/{id}/edits): only the painted part changes; the composite keeps every pixel outside the mask (outside_changed_px 0) and makes a new ai_edit version. Also needs ai.capabilities.room_edit and the image key; without the key it answers not set up yet.',
+  },
+  // G-11: seeded off (seed 073); the stored switch decides (no testingDefault would turn on spend).
+  // The route also checks ai.capabilities.<capability> through the gateway (a backing would OR them).
+  {
+    id: 'image_generate',
+    title: 'New picture from words',
+    area: 'Room photo and AI',
+    brief: false,
+    built: true,
+    backing: [feature('image_generate')],
+    requires: ['ai'],
+    needs: ['ai_key'],
+    testingDefault: false,
+    note: 'G-11: text to image (POST /ai/images/generate). Needs ai.capabilities.image_generate and an adapter that documents text to image; none is enabled yet (the vendor fields are not verified), so it answers not set up yet outside local and test.',
+  },
+  // G-11: seeded off (seed 073); the stored switch decides (no testingDefault would turn on spend).
+  // The route also checks ai.capabilities.<capability> through the gateway (a backing would OR them).
+  {
+    id: 'image_outpaint',
+    title: 'Extend a picture',
+    area: 'Room photo and AI',
+    brief: false,
+    built: true,
+    backing: [feature('image_outpaint')],
+    requires: ['ai'],
+    needs: ['ai_key'],
+    testingDefault: false,
+    note: 'G-11: widen a picture (POST /ai/images/{outputId}/outpaint): pad, a generated mask for the new area, the edit call and the composite. Needs ai.capabilities.image_outpaint and the image key.',
+  },
+  // G-11: seeded off (seed 073); the stored switch decides (no testingDefault would turn on spend).
+  // The route also checks ai.capabilities.<capability> through the gateway (a backing would OR them).
+  {
+    id: 'image_enhance',
+    title: 'Improve a picture',
+    area: 'Room photo and AI',
+    brief: false,
+    built: true,
+    backing: [feature('image_enhance')],
+    requires: ['ai'],
+    needs: ['ai_key'],
+    testingDefault: false,
+    note: 'G-11: enhance (POST /ai/images/{outputId}/enhance). The basic tier is a fixed adjustment with no AI (labelled Adjusted, no AI); the ai tier is an edit call. Needs ai.capabilities.image_enhance; the ai tier also needs the image key.',
+  },
+  // G-11: seeded off (seed 073); the stored switch decides (no testingDefault would turn on spend).
+  // The route also checks ai.capabilities.<capability> through the gateway (a backing would OR them).
+  {
+    id: 'image_upscale',
+    title: 'Enlarge a picture',
+    area: 'Room photo and AI',
+    brief: false,
+    built: true,
+    backing: [feature('image_upscale')],
+    requires: ['ai'],
+    needs: ['ai_key'],
+    testingDefault: false,
+    note: 'G-11: upscale (POST /ai/images/{outputId}/upscale). Only the fixed Lanczos tier runs (labelled Enlarged, no detail added) until an upscale adapter is chosen by a written bake-off. Needs ai.capabilities.image_upscale.',
   },
 
 

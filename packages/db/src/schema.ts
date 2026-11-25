@@ -1891,6 +1891,12 @@ export const aiCapability = pgEnum('ai_capability', [
   'room_check',
   // 0070 (SI-008): Spatial explanations; the model only rewords the engine's text.
   'spatial_explain',
+  // 0074 (G-11): the image engine capabilities, and the G-18 video value.
+  'image_generate',
+  'image_outpaint',
+  'image_enhance',
+  'image_upscale',
+  'image_to_video',
 ]);
 export const aiRunStatus = pgEnum('ai_run_status', [
   'queued',
@@ -1965,6 +1971,11 @@ export const aiRuns = pgTable('ai_runs', {
   instructionHash: text('instruction_hash'),
   baseVersionId: uuid('base_version_id'),
   reservedPaise: integer('reserved_paise').notNull().default(0),
+  /** G-11 (0075): the generation record fields. */
+  projectId: uuid('project_id').references(() => homeProjects.id, { onDelete: 'set null' }),
+  negativePrompt: text('negative_prompt'),
+  maskFileId: uuid('mask_file_id').references(() => files.id, { onDelete: 'restrict' }),
+  creditsCharged: integer('credits_charged').notNull().default(0),
 });
 
 export const aiRunOutputs = pgTable('ai_run_outputs', {

@@ -60,10 +60,13 @@ describe('ARD 03A contracts', () => {
   });
 
   it('keeps the new file purposes server-only and never serves masters', () => {
-    for (const p of ['ai_master', 'ai_mask', 'ai_reference'] as const) {
+    for (const p of ['ai_master', 'ai_reference'] as const) {
       expect(FilePurpose.options).toContain(p);
       expect(SERVER_ONLY_PURPOSES as readonly string[]).toContain(p);
     }
+    // G-11 opened `ai_mask` for member upload (masked edits; J-12 keeps it PNG and 0/255).
+    expect(FilePurpose.options).toContain('ai_mask');
+    expect(SERVER_ONLY_PURPOSES as readonly string[]).not.toContain('ai_mask');
     expect([...NEVER_SERVED_PURPOSES]).toEqual(['ai_master']);
   });
 });

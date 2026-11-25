@@ -294,6 +294,11 @@ export const ERROR_STATUS = {
   PROJECT_NOT_FOUND: 404,
   ASSET_KIND_MISMATCH: 422,
   MEMBER_LIMIT_REACHED: 422,
+  // G-11: a mask with nothing to change, one that covers everything, and one whose size cannot be
+  // scaled to the base picture (a different shape).
+  MASK_EMPTY: 422,
+  MASK_FULL: 422,
+  MASK_SIZE: 422,
   TAXONOMY_NODE_NOT_FOUND: 404,
   // The write guard on `collection_items` (0071): no displayable licence, a source not published, a
   // member post, an AI concept without the "Made with AI" mark.

@@ -56,18 +56,25 @@ export async function runAiReaper(
   queue: ReaperQueue,
   options: ReaperOptions = {},
 ): Promise<ReaperResult> {
-  const { stale_minutes } = await aiSettings.reaper(sql);
+  const reaper = await aiSettings.reaper(sql);
+  const { stale_minutes } = reaper;
+  // G-11 (TD-17): a window per capability (its timeout plus a margin); the query takes the shortest.
+  const windowFor = (cap: string) =>
+    (reaper.per_capability as Record<string, number> | undefined)?.[cap] ?? stale_minutes;
+  const shortest = Math.min(stale_minutes, ...Object.values((reaper.per_capability ?? {}) as Record<string, number>));
   const limits = await aiSettings.limits(sql);
   const stale = await sql<StaleRun[]>`
     SELECT id, user_id, capability::text AS capability, status::text AS status, updated_at
       FROM ai_runs
      WHERE status IN ('queued', 'running', 'partial')
-       AND updated_at < now() - make_interval(mins => ${stale_minutes})
+       AND updated_at < now() - make_interval(mins => ${shortest})
      ORDER BY updated_at
      LIMIT 200`;
   const result: ReaperResult = { checked: stale.length, reaped: 0, usageReturned: 0, skipped: 0 };
-  const veryOld = Date.now() - 3 * stale_minutes * 60_000;
   for (const run of stale) {
+    const window = windowFor(run.capability);
+    if (new Date(run.updated_at).getTime() > Date.now() - window * 60_000) continue;
+    const veryOld = Date.now() - 3 * window * 60_000;
     const jobId = `j30-${run.id}`;
     const job = await queue.getJob(jobId);
     const state = job ? await job.getState() : 'missing';
