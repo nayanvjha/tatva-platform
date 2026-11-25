@@ -124,6 +124,7 @@ export interface Position {
 
 /** Extra columns every card read needs: the room size value and the first live style (07 section 5). */
 export const CARD_COLUMNS = `
+             v.portfolio_image_id,
              v.spec -> 'room_size' ->> 'value' AS room_size,
              (SELECT n.title FROM collection_item_nodes cin JOIN taxonomy_nodes n ON n.id = cin.node_id
                WHERE cin.item_id = v.item_id AND n.kind = 'styles' AND n.status = 'live'

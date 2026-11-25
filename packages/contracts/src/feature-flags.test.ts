@@ -80,9 +80,9 @@ describe('feature flag registry (EC-003)', () => {
     // `features.plan_app_viewer`, EC-004's `features.plan_catalogue`, 003a's
     // `features.web_member_signin`, SI-002's `features.spatial_index`, SI-003/004/005/006/007's
     // `features.spatial_capture`, `.spatial_findings`, `.spatial_recommendations`, `.spatial_report`
-    // and `.spatial_simulation`, G-01's `features.dark_theme`, G-03's `features.web_member_shell`, G-04's `features.site_editorial`, G-05's `features.design_collections`, G-06's `features.design_collections_admin`, and the 12 AI capabilities
+    // and `.spatial_simulation`, G-01's `features.dark_theme`, G-03's `features.web_member_shell`, G-04's `features.site_editorial`, G-05's `features.design_collections`, G-06's `features.design_collections_admin`, G-08's `features.design_collections_app`, and the 12 AI capabilities
     // all have an owner.
-    expect([...owners.keys()].filter((k) => k.startsWith('features.')).length).toBe(32);
+    expect([...owners.keys()].filter((k) => k.startsWith('features.')).length).toBe(33);
     // SI-008 adds `ai.capabilities.spatial_explain` (13).
     expect([...owners.keys()].filter((k) => k.startsWith('ai.capabilities')).length).toBe(13);
   });

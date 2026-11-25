@@ -21,6 +21,7 @@ const card = (o: Partial<CollectionItemCard> = {}): CollectionItemCard => ({
   pinned: false,
   slug: 'sage-l-shaped-kitchen-with-a-quartz-counter',
   chips: ['12 x 10 ft · Estimated', 'Japandi'],
+  portfolio_image_id: null,
   ...o,
 });
 

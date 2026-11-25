@@ -3,7 +3,7 @@ import { color, radius, size, space } from '@/theme';
 import { Text } from '../Text';
 import { BOARDS } from './copy';
 
-export type CanvasSegment = 'ideas' | 'products' | 'boards';
+export type CanvasSegment = 'collections' | 'ideas' | 'products' | 'boards';
 
 /**
  * The segment the Canvas tab opens on next, once (tatva-boards "B-01 / Guest signed in, returns":
@@ -22,6 +22,8 @@ export function takeCanvasSegment(): CanvasSegment | null {
 }
 
 const LABEL: Record<CanvasSegment, string> = {
+  // G-08: Collections, first while both collections switches are on.
+  collections: 'Collections',
   ideas: BOARDS.segIdeas,
   products: BOARDS.segProducts,
   boards: BOARDS.segBoards,

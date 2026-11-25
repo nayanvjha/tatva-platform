@@ -93,6 +93,8 @@ export const FeatureFlagId = z.enum([
   'design_collections',
   // G-06 (0.146.0): the console Collections group and its admin routes.
   'design_collections_admin',
+  // G-08 (0.148.0): Collections on the phone (Ideas tab segment and screens).
+  'design_collections_app',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -729,7 +731,21 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     testingDefault: false,
     backing: [feature('design_collections_admin')],
     note: 'G-06: the console Collections group (Taxonomy, Collections, Ingestion, Tagging, Expiry) and the /admin/collections and /admin/taxonomy/nodes routes. Off answers 404 FEATURE_OFF. Public reads stay behind design_collections. Off in every environment until the founder turns it on (seed 082, testingDefault false).',
+  },  // G-08: Collections on the phone. Seeded off (seed 084); the stored switch decides everywhere
+  // (testingDefault false: the staging environment serves the public domain). Also needs
+  // design_collections for the data.
+  {
+    id: 'design_collections_app',
+    title: 'Collections in the app',
+    area: 'Web',
+    brief: false,
+    built: true,
+    testingDefault: false,
+    backing: [feature('design_collections_app')],
+    requires: ['design_collections'],
+    note: 'G-08: the Collections segment in the Ideas tab and the phone collections and design screens. Shown only with design_collections on too. Off in every environment until the founder turns it on (seed 084, testingDefault false).',
   },
+
 
 
 ];
