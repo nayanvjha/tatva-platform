@@ -9,6 +9,7 @@ import { REDESIGN_EXPORT_JOB, type RedesignExportData, type Storage } from '@tat
 import type { Queue } from 'bullmq';
 import type { UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
+import { currentRequestId } from '../../common/request-context';
 import { DB, EXPORT_JOBS, STORAGE } from '../../infra/infra.module';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 
@@ -135,7 +136,12 @@ export class RedesignExportsService {
       return { id: row!.id, fresh: true };
     });
     if (created.fresh) {
-      const data: RedesignExportData = { export_id: created.id };
+      // ARD 13 (D-ARD-20): J-41 logs carry the request id that asked for the export.
+      const requestId = currentRequestId();
+      const data: RedesignExportData = {
+        export_id: created.id,
+        ...(requestId ? { request_id: requestId } : {}),
+      };
       await this.jobs.add(REDESIGN_EXPORT_JOB, data, { jobId: `j41-${created.id}` });
     }
     return {
