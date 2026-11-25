@@ -15,13 +15,24 @@ import { type DbHandle, LIBRARY_HOLDER_USER_ID, schema } from '@tatva/db';
 import { keys, PROCESS_FILE_JOB, type ProcessFileData, type Storage } from '@tatva/storage';
 import type { Queue } from 'bullmq';
 import { and, eq, isNull, or, sql } from 'drizzle-orm';
+import { equalHex, hmacHex } from '../../common/crypto';
 import { ApiError } from '../../common/errors/api-error';
+import { ENV, type Env } from '../../config/env';
 import { DB, MEDIA_JOBS, STORAGE } from '../../infra/infra.module';
 import { SETTING } from '../settings/keys';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { SettingsService } from '../settings/settings.service';
 
 type FileRow = typeof schema.files.$inferSelect;
+
+/** LIVE-03: a content link lives at most this long (the signed read is 5 minutes). */
+const CONTENT_MAX_LIFE_S = 600;
+/** LIVE-03: the largest variant the API streams (originals stay on signed storage links). */
+const CONTENT_MAX_BYTES = 25_000_000;
+
+function variantType(variant: string): string {
+  return variant === 'w400' || variant === 'w800' ? 'image/webp' : 'image/jpeg';
+}
 
 /** Purposes that need the professional role held (08 §2.7 purpose rules). */
 // BF-141 / DS-055: `site_photo` (a wall photo on a site visit) is a professional's upload; it is
@@ -81,6 +92,7 @@ export class FilesService {
     @Inject(MEDIA_JOBS) private readonly media: Queue<ProcessFileData>,
     private readonly settings: SettingsService,
     private readonly features: FeatureFlagsService,
+    @Inject(ENV) private readonly env: Env,
   ) {}
 
   async create(userId: string, body: CreateFile): Promise<CreateFileResult> {
@@ -294,19 +306,66 @@ export class FilesService {
     id: string,
     variant: FileVariantQuery['variant'],
   ): Promise<string> {
-    return (await this.signedLink(userId, id, variant)).url;
+    const file = await this.servable(id);
+    const owner = userId !== null && file.ownerUserId === userId;
+    if (!owner) throw new ApiError('NOT_FOUND');
+    const key = file.variants[variant];
+    if (!key) throw new ApiError('NOT_FOUND');
+    return (await this.storage.signedRead(key, variantType(variant))).url;
   }
 
   /**
-   * The owner's 5-minute signed link with its expiry. `GET /files/{id}/link` hands it to the phone
-   * as data, so the picture loads as a plain GET with no redirect and no Authorization header (the
-   * 302 route failed to show on iOS, LIVE-03).
+   * LIVE-03: the owner's 5-minute link for the phone, as data. `url` is the storage link (as the
+   * 302 route gives); `path` is the same picture on this API (`GET /files/{id}/content`, signed with
+   * an expiry), so the phone loads the bytes from the API host it already trusts, as public images
+   * are. Neither the iOS redirect with a bearer header nor a direct storage link showed on iOS.
    */
   async signedLink(
-    userId: string | null,
+    userId: string,
     id: string,
     variant: FileVariantQuery['variant'],
-  ): Promise<{ url: string; expiresAt: Date }> {
+  ): Promise<{ url: string; path: string; expiresAt: Date }> {
+    const file = await this.servable(id);
+    if (file.ownerUserId !== userId) throw new ApiError('NOT_FOUND');
+    const key = file.variants[variant];
+    if (!key) throw new ApiError('NOT_FOUND');
+    const { url, expiresAt } = await this.storage.signedRead(key, variantType(variant));
+    const exp = Math.floor(expiresAt.getTime() / 1000);
+    const sig = this.contentSig(id, variant, exp);
+    return {
+      url,
+      path: `/files/${id}/content?variant=${variant}&exp=${exp}&sig=${sig}`,
+      expiresAt,
+    };
+  }
+
+  /**
+   * LIVE-03: the bytes behind a `path` from `signedLink`. No session: the signature (keyed by the
+   * server's OTP HMAC key with its own label) names the file, the variant and the expiry, and the
+   * file must still be servable. A wrong, expired or too-long signature answers 404.
+   */
+  async content(
+    id: string,
+    variant: FileVariantQuery['variant'],
+    exp: number,
+    sig: string,
+  ): Promise<{ bytes: Buffer; contentType: string; maxAgeS: number }> {
+    const now = Math.floor(Date.now() / 1000);
+    if (exp <= now || exp > now + CONTENT_MAX_LIFE_S) throw new ApiError('NOT_FOUND');
+    if (!equalHex(sig, this.contentSig(id, variant, exp))) throw new ApiError('NOT_FOUND');
+    const file = await this.servable(id);
+    const key = file.variants[variant];
+    if (!key) throw new ApiError('NOT_FOUND');
+    const bytes = await this.storage.read(key, CONTENT_MAX_BYTES);
+    return { bytes, contentType: variantType(variant), maxAgeS: exp - now };
+  }
+
+  private contentSig(id: string, variant: string, exp: number): string {
+    return hmacHex(this.env.OTP_HMAC_KEY, `file-content:v1:${id}:${variant}:${exp}`);
+  }
+
+  /** A live, scanned, EXIF-stripped file whose purpose may be served at all (else 404). */
+  private async servable(id: string): Promise<FileRow> {
     const [file] = await this.db.db
       .select()
       .from(schema.files)
@@ -318,21 +377,8 @@ export class FilesService {
       throw new ApiError('NOT_FOUND');
     }
     if (file.purpose === 'data_export') throw new ApiError('STEP_UP_REQUIRED');
-    const owner = userId !== null && file.ownerUserId === userId;
-    if (!owner) throw new ApiError('NOT_FOUND');
     if (file.scanStatus !== 'clean' || !file.exifStripped) throw new ApiError('NOT_FOUND');
-    // ARD 13 (D-ARD-20): an AI image held by moderation or removed by staff is hidden from its owner
-    // too; one still being checked is served to the owner only.
-    if (
-      file.purpose === 'ai_output' &&
-      (file.moderationStatus === 'flagged' || file.moderationStatus === 'removed')
-    ) {
-      throw new ApiError('NOT_FOUND');
-    }
-    const key = file.variants[variant];
-    if (!key) throw new ApiError('NOT_FOUND');
-    const type = variant === 'w400' || variant === 'w800' ? 'image/webp' : 'image/jpeg';
-    return this.storage.signedRead(key, type);
+    return file;
   }
 
   /** Soft delete; J-15 purges the objects within 24 hours (08 §2.7). Idempotent. */

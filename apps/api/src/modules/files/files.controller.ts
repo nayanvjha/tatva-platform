@@ -13,12 +13,14 @@ import {
 } from '@nestjs/common';
 import {
   CreateFile,
+  FileVariant,
   FileVariantQuery,
   type CreateFileResult,
   type FileStatus,
 } from '@tatva/contracts';
 import type { Response } from 'express';
-import { Access, WebSession } from '../../common/access/access.decorator';
+import { z } from 'zod';
+import { Access, Public, WebSession } from '../../common/access/access.decorator';
 import type { ActorRequest } from '../../common/access/access.guard';
 import { CurrentUser, type UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
@@ -27,6 +29,15 @@ import { ZodPipe } from '../../common/validation/zod.pipe';
 import { FilesService } from './files.service';
 
 const uuid = new ParseUUIDPipe({ exceptionFactory: () => new ApiError('NOT_FOUND') });
+/** LIVE-03: the signed content address `signedLink` hands out. */
+const ContentQuery = z
+  .object({
+    variant: FileVariant,
+    exp: z.coerce.number().int().positive(),
+    sig: z.string().regex(/^[0-9a-f]{64}$/),
+  })
+  .strict();
+type ContentQuery = z.infer<typeof ContentQuery>;
 const WRITE = { realm: 'app', auth: 'session', states: ['active'], role: 'any' } as const;
 
 /**
@@ -70,9 +81,10 @@ export class FilesController {
   }
 
   /**
-   * The same owner-only 5-minute signed link as `GET /files/{id}`, as JSON `{ url, expires_at }`
-   * (LIVE-03): the phone loads it directly, with no redirect and no Authorization header on the
-   * image request. The body is a bearer credential and is never logged.
+   * The owner's 5-minute picture link as JSON `{ url, path, expires_at }` (LIVE-03). `url` is the
+   * storage link; `path` is the same picture on this API, relative to `/api/v1`, which the phone
+   * loads with no Authorization header and no redirect. The body holds credentials and is never
+   * logged.
    */
   @Get(':id/link')
   @Access({
@@ -87,10 +99,35 @@ export class FilesController {
     @Res({ passthrough: true }) res: Response,
     @Param('id', uuid) id: string,
     @Query(new ZodPipe(FileVariantQuery)) query: FileVariantQuery,
-  ): Promise<{ url: string; expires_at: string }> {
-    const { url, expiresAt } = await this.files.signedLink(actor.userId, id, query.variant);
+  ): Promise<{ url: string; path: string; expires_at: string }> {
+    const { url, path, expiresAt } = await this.files.signedLink(actor.userId, id, query.variant);
     res.setHeader('Cache-Control', 'private, no-store');
-    return { url, expires_at: expiresAt.toISOString() };
+    return { url, path, expires_at: expiresAt.toISOString() };
+  }
+
+  /**
+   * LIVE-03: the picture bytes behind a signed `path` from `GET /files/{id}/link`. No session (an
+   * image request carries no header); the signature and expiry are the credential, so a copied
+   * address works only for minutes. The query string is never logged.
+   */
+  @Get(':id/content')
+  @Public()
+  @RateLimit({ id: 'L-30-files', limit: 600, windowS: 60, key: 'ip' })
+  async content(
+    @Res() res: Response,
+    @Param('id', uuid) id: string,
+    @Query(new ZodPipe(ContentQuery)) query: ContentQuery,
+  ): Promise<void> {
+    const { bytes, contentType, maxAgeS } = await this.files.content(
+      id,
+      query.variant,
+      query.exp,
+      query.sig,
+    );
+    res.setHeader('Content-Type', contentType);
+    res.setHeader('Content-Length', String(bytes.length));
+    res.setHeader('Cache-Control', `private, max-age=${maxAgeS}`);
+    res.status(200).end(bytes);
   }
 
   /** 302 to a 5-minute signed link. The Location header is never logged (logger allow-list). */

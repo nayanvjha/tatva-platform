@@ -65,25 +65,32 @@ describe('usePrivateLink', () => {
 });
 
 describe('fetchPrivateLink', () => {
-  it('asks GET /files/{id}/link through the API client and checks the answer', async () => {
+  it('asks GET /files/{id}/link and loads the API path when the server gives one', async () => {
     const real = jest.requireActual<PrivateLinkFetch>('./private-link-fetch');
-    const spy = jest.spyOn(api, 'request').mockImplementation((_path, req) =>
-      Promise.resolve(
-        req.schema.parse({
-          url: 'https://storage.test/x.jpg',
-          expires_at: '2026-11-26T10:05:00.000Z',
-        }),
-      ),
-    );
+    const path = `/files/${FILE}/content?variant=display&exp=1795640000&sig=${'a'.repeat(64)}`;
+    const answers = [
+      { url: 'https://storage.test/x.jpg', path, expires_at: '2026-11-26T10:05:00.000Z' },
+      { url: 'https://storage.test/x.jpg', expires_at: '2026-11-26T10:05:00.000Z' },
+    ];
+    const spy = jest
+      .spyOn(api, 'request')
+      .mockImplementation((_path, req) => Promise.resolve(req.schema.parse(answers.shift())));
     try {
-      const link = await real.fetchPrivateLink(FILE, 'display');
-      expect(link).toEqual({
-        url: 'https://storage.test/x.jpg',
+      const viaApi = await real.fetchPrivateLink(FILE, 'display');
+      expect(viaApi).toEqual({
+        url: `http://127.0.0.1:4000/api/v1${path}`,
         expiresAt: Date.parse('2026-11-26T10:05:00.000Z'),
       });
-      expect(spy).toHaveBeenCalledTimes(1);
       expect(spy.mock.calls[0]![0]).toBe(`/files/${FILE}/link?variant=display`);
-      expect(() => real.FileLink.parse({ url: 'not a url', expires_at: 'x' })).toThrow();
+      // An older server without `path`: the storage link.
+      expect((await real.fetchPrivateLink(FILE, 'display')).url).toBe('https://storage.test/x.jpg');
+      expect(() =>
+        real.FileLink.parse({
+          url: 'https://a.test/x',
+          path: 'https://evil.test/x',
+          expires_at: 'x',
+        }),
+      ).toThrow();
     } finally {
       spy.mockRestore();
     }

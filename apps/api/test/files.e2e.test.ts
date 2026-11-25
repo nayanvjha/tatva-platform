@@ -203,13 +203,35 @@ describe('GET /files/{id}/link (LIVE-03)', () => {
       .set(bearer(owner.token))
       .expect(200);
     expect(res.headers['cache-control']).toBe('private, no-store');
-    expect(Object.keys(res.body).sort()).toEqual(['expires_at', 'url']);
+    expect(Object.keys(res.body).sort()).toEqual(['expires_at', 'path', 'url']);
     const signed = new URL(res.body.url as string);
     expect(signed.pathname).toContain(display);
     expect(Number(signed.searchParams.get('X-Amz-Expires'))).toBe(300);
     const left = new Date(res.body.expires_at as string).getTime() - Date.now();
     expect(left).toBeGreaterThan(240_000);
     expect(left).toBeLessThanOrEqual(300_000);
+
+    // The same picture on the API, signed: bytes with no session, refused when touched.
+    await storage.write(display, JPEG, 'image/jpeg');
+    const path = res.body.path as string;
+    expect(path).toMatch(
+      new RegExp(`^/files/${created.file_id}/content\\?variant=display&exp=\\d+&sig=[0-9a-f]{64}$`),
+    );
+    const bytes = await request(server()).get(`/api/v1${path}`).buffer(true).expect(200);
+    expect(bytes.headers['content-type']).toBe('image/jpeg');
+    expect(bytes.headers['cache-control']).toMatch(/^private, max-age=\d+$/);
+    expect(Buffer.from(bytes.body as Buffer).equals(JPEG)).toBe(true);
+    const sig = new URLSearchParams(path.split('?')[1]).get('sig')!;
+    const exp = Number(new URLSearchParams(path.split('?')[1]).get('exp'));
+    const flipped = `${sig.slice(0, -1)}${sig.endsWith('0') ? '1' : '0'}`;
+    const base = `/api/v1/files/${created.file_id}/content`;
+    await request(server()).get(`${base}?variant=display&exp=${exp}&sig=${flipped}`).expect(404);
+    await request(server()).get(`${base}?variant=thumb&exp=${exp}&sig=${sig}`).expect(404);
+    await request(server())
+      .get(`${base}?variant=display&exp=${exp + 1}&sig=${sig}`)
+      .expect(404);
+    await request(server()).get(`${base}?variant=display&exp=1000&sig=${sig}`).expect(404);
+    await request(server()).get(`${base}?variant=display`).expect(400);
 
     await request(server())
       .get(`/api/v1/files/${created.file_id}/link?variant=thumb`)
