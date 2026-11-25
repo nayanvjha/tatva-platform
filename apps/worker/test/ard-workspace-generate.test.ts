@@ -426,3 +426,31 @@ describe('compiler 3 workspace runs (ARD 07)', () => {
     expect(spec.preferences?.liked_styles).toEqual(['art-deco']);
   });
 });
+
+describe('compiler 5 workspace runs (LIVE-02)', () => {
+  it('records compiler 5 and reads the c5 fragments (camera and sacred rules)', async () => {
+    await setting(temp.sql, 'ai.capabilities', { room_redesign: true, design_spec: false });
+    const r = await workspaceRun(
+      { compiler_version: 5 },
+      { prompt_text: 'Bright Scandinavian living room', concepts: 2 },
+    );
+    await temp.sql`UPDATE ai_runs SET prompt_version = 'c5' WHERE id = ${r.id}`;
+    expect((await runAiJob(deps(), r.id)).status).toBe('done');
+    const [run] = await temp.sql<
+      { spec_id: string }[]
+    >`SELECT spec_id FROM ai_runs WHERE id = ${r.id}`;
+    const [row] = await temp.sql<
+      { spec: unknown; compiler_version: string; prompt_version: string }[]
+    >`
+      SELECT spec, compiler_version, prompt_version FROM workspace_specs WHERE id = ${run!.spec_id}`;
+    expect(row!.compiler_version).toBe('5');
+    expect(row!.prompt_version).toBe('c5');
+    const spec = GenerationSpec.parse(
+      typeof row!.spec === 'string' ? JSON.parse(row!.spec) : row!.spec,
+    );
+    // The words name Scandinavian, so Auto follows it (concept names match the style).
+    expect(spec.directions.map((d) => d.style_slug)).toEqual(['scandinavian', 'scandinavian']);
+    const compile1 = (await events(r.id)).find((e) => e.step === 'compile:1')!;
+    expect((compile1.detail as { fragments: string }).fragments).toBe('c5');
+  });
+});

@@ -33,7 +33,7 @@ export function compileV4(
   );
   const { sections, warnings } = compileV3(spec, features, {
     ...o,
-    overrides: { reference_guidance: guidance, provider_format: format },
+    overrides: { ...o.overrides, reference_guidance: guidance, provider_format: format },
   });
   return { sections, warnings };
 }

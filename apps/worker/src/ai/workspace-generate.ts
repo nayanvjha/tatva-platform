@@ -25,10 +25,13 @@ import {
   DEFAULT_FRAGMENTS,
   DEFAULT_FRAGMENTS_V3,
   DEFAULT_FRAGMENTS_V4,
+  DEFAULT_FRAGMENTS_V5,
   aspectRatioOf,
   fragmentsV4FromSchema,
+  fragmentsV5FromSchema,
   usableReferences,
   type CompilerFragmentsV4,
+  type CompilerFragmentsV5,
   OUTPUT_COPIES,
   OUTPUT_HOOKS,
   briefStyleText,
@@ -189,6 +192,13 @@ export function briefUserText(
   return { text: lines.filter(Boolean).join('\n').slice(0, 8000), dropped: said.dropped };
 }
 
+/**
+ * LIVE-02: concept names follow each concept's own style (LIVE-01 named a Scandinavian concept
+ * "Festive Cane Gathering"). Code-owned words in the brief request, not a prompt row.
+ */
+export const CONCEPT_NAME_LINE =
+  "Concept names: name each concept after its own style and look in two to four plain words (a Scandinavian concept gets a calm Scandinavian name); never use festival, occasion or another style's words unless the person's words ask for them.";
+
 /** ARD 07: the style specs, room logic keys and preferences the p2 brief follows. */
 function briefV3Lines(
   base: GenerationSpec,
@@ -198,7 +208,9 @@ function briefV3Lines(
   const candidates = candidateStyles(base, base.concepts, { reading, currentStyles });
   const p = base.preferences;
   return [
-    briefStyleText(candidates, !base.style_slug),
+    // LIVE-02: one style the person's words name reads as chosen (every concept follows it).
+    briefStyleText(candidates, !base.style_slug && candidates.length > 1),
+    CONCEPT_NAME_LINE,
     `Room logic keys (cite as room.<last word>): ${specRoomLogic(base, reading).join(', ') || 'none'}.`,
     p && (p.liked_materials.length || p.avoid_materials.length)
       ? `Preferences: liked materials ${p.liked_materials.join(', ') || 'none'}; avoid ${p.avoid_materials.join(', ') || 'none'}.`
@@ -535,8 +547,14 @@ export async function runWorkspaceGeneration(ctx: WorkspaceRunContext) {
   const base = draft.data;
   const n = base.concepts;
 
-  const compilerVersion: 2 | 3 | 4 =
-    params.compiler_version === 4 ? 4 : params.compiler_version === 3 ? 3 : 2;
+  const compilerVersion: 2 | 3 | 4 | 5 =
+    params.compiler_version === 5
+      ? 5
+      : params.compiler_version === 4
+        ? 4
+        : params.compiler_version === 3
+          ? 3
+          : 2;
   // The brief, Auto styles and grounding are v3's for compiler 3 and 4.
   const briefVersion: 2 | 3 = compilerVersion >= 3 ? 3 : 2;
   const [settingsRow, concurrency, fragRow, reading, currentStyles] = await Promise.all([
@@ -551,18 +569,23 @@ export async function runWorkspaceGeneration(ctx: WorkspaceRunContext) {
   const promptMax = settingsRow?.prompt_max_chars ?? 1000;
   const storedSchema = jsonValue(fragRow[0]?.schema ?? null);
   const stored =
-    compilerVersion === 4
-      ? fragmentsV4FromSchema(storedSchema)
-      : compilerVersion === 3
-        ? fragmentsV3FromSchema(storedSchema)
-        : fragmentsFromSchema(storedSchema);
-  const fragments: CompilerFragments | CompilerFragmentsV3 | CompilerFragmentsV4 =
+    compilerVersion === 5
+      ? fragmentsV5FromSchema(storedSchema)
+      : compilerVersion === 4
+        ? fragmentsV4FromSchema(storedSchema)
+        : compilerVersion === 3
+          ? fragmentsV3FromSchema(storedSchema)
+          : fragmentsFromSchema(storedSchema);
+  const fragments:
+    CompilerFragments | CompilerFragmentsV3 | CompilerFragmentsV4 | CompilerFragmentsV5 =
     stored ??
-    (compilerVersion === 4
-      ? DEFAULT_FRAGMENTS_V4
-      : compilerVersion === 3
-        ? DEFAULT_FRAGMENTS_V3
-        : DEFAULT_FRAGMENTS);
+    (compilerVersion === 5
+      ? DEFAULT_FRAGMENTS_V5
+      : compilerVersion === 4
+        ? DEFAULT_FRAGMENTS_V4
+        : compilerVersion === 3
+          ? DEFAULT_FRAGMENTS_V3
+          : DEFAULT_FRAGMENTS);
 
   // 1. Brief step (amendment 8: inline because the run has no spec yet).
   const brief = await briefStep(ctx, base, reading, styleName, {

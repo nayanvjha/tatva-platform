@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_EDIT_FRAGMENTS,
+  DEFAULT_EDIT_FRAGMENTS_V1,
   EDIT_FRAGMENT_KEYS,
   compileEdit,
   editFragmentsFrom,
@@ -82,7 +83,7 @@ describe('ARD 09 edit compiler', () => {
     const json = seed.match(/'(\{"kind":"edit_fragments".*?\})'/s)![1]!;
     const parsed = JSON.parse(json) as { fragments: Record<string, string> };
     expect(Object.keys(parsed.fragments).sort()).toEqual([...EDIT_FRAGMENT_KEYS].sort());
-    expect(parsed.fragments).toEqual(DEFAULT_EDIT_FRAGMENTS);
+    expect(parsed.fragments).toEqual(DEFAULT_EDIT_FRAGMENTS_V1);
     expect(JSON.stringify(parsed)).not.toMatch(/—/);
   });
 });

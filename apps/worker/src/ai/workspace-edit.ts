@@ -12,7 +12,7 @@ import {
   type SegmentRequest,
   type SegmentResult,
 } from '@tatva/contracts';
-import { compileEdit, editFragmentsFrom } from '@tatva/ai';
+import { compileEdit, editFragmentsFrom, editVersionFrom } from '@tatva/ai';
 import sharp from 'sharp';
 import { storeAiOutput } from '../media/ai-output';
 import { CompositeError, aspectMatches, compositeEdit } from '../media/composite';
@@ -368,6 +368,8 @@ export async function runRoomEdit(ctx: EditRunContext) {
     }
     await ctx.progress({ stage: 'calling_provider' });
     const fragments = editFragmentsFrom(ctx.prompt?.schema);
+    // LIVE-02: e2 (sacred object and camera rules) only when the active row says so.
+    const editVersion = editVersionFrom(ctx.prompt?.schema);
     let compiledHash = '';
     let injection = false;
     let callDetail: Record<string, unknown> | undefined;
@@ -393,6 +395,7 @@ export async function runRoomEdit(ctx: EditRunContext) {
             label,
             bounds,
             referenceRole: reference ? refRole : null,
+            version: editVersion,
           },
           fragments,
         );
@@ -591,7 +594,7 @@ export async function runRoomEdit(ctx: EditRunContext) {
           adapter_mask_mode: maskMode,
           instruction_hash: compiledHash,
           prompt_version: ctx.promptVersion,
-          compiler_version: 'e1',
+          compiler_version: editVersion,
           base_version_id: base.versionId,
           edit_id: editId,
           mask_file_id: maskFileId,

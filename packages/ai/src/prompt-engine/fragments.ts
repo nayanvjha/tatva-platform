@@ -136,3 +136,44 @@ function readFragments(schema: unknown, keys: readonly string[]): Record<string,
   }
   return out;
 }
+
+/**
+ * LIVE-02 (F-2, decision register 25 Nov 2026): the compiler v5 fragment keys
+ * (`ai_prompts ('room_redesign','c5')`): every c4 key plus the camera rule and the sacred object
+ * rules. Words only.
+ */
+export const FRAGMENT_KEYS_V5 = [
+  ...FRAGMENT_KEYS_V4,
+  'preservation.camera',
+  'preservation.sacred',
+  'preservation.sacred.asked',
+  'preservation.sacred.named',
+] as const;
+export type CompilerFragmentsV5 = CompilerFragmentsV4 &
+  Record<
+    | 'preservation.camera'
+    | 'preservation.sacred'
+    | 'preservation.sacred.asked'
+    | 'preservation.sacred.named',
+    string
+  >;
+
+export const PRESERVATION_V5_TEXT = {
+  'preservation.camera':
+    'Keep the camera exactly as in the room photo: the same position, height, angle, framing, zoom and field of view, so the new picture lines up with the photo. Do not pull back, zoom in, crop, widen or turn the view. Every window and wall keeps its place, shape, size and panes; do not narrow, widen, move or cover a window, and do not add or remove walls or wall panels.',
+  'preservation.sacred':
+    'Religious and devotional objects are never removed, replaced, moved or restyled: deity idols and murtis, pooja units and pooja items, wall niches that hold idols, pictures of gods, diyas and lamps, bells, kalash, rangoli and similar objects stay exactly where and as they are.',
+  'preservation.sacred.asked':
+    "The homeowner's words mention a religious or devotional object: change it only as their words describe, with respect, and keep every other religious or devotional object exactly where and as it is.",
+  'preservation.sacred.named': 'In this room photo that includes {objects}.',
+} as const;
+
+export const DEFAULT_FRAGMENTS_V5: CompilerFragmentsV5 = {
+  ...DEFAULT_FRAGMENTS_V4,
+  ...PRESERVATION_V5_TEXT,
+};
+
+/** LIVE-02: the c5 fragment map (every c4 key plus the camera and sacred rules), or null. */
+export function fragmentsV5FromSchema(schema: unknown): CompilerFragmentsV5 | null {
+  return readFragments(schema, FRAGMENT_KEYS_V5) as CompilerFragmentsV5 | null;
+}

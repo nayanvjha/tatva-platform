@@ -7,20 +7,26 @@ import type {
   ProviderFeatures,
   RoomReadingV3,
 } from '@tatva/contracts';
-import type { CompilerFragments, CompilerFragmentsV3, CompilerFragmentsV4 } from './fragments';
+import type {
+  CompilerFragments,
+  CompilerFragmentsV3,
+  CompilerFragmentsV4,
+  CompilerFragmentsV5,
+} from './fragments';
 import { referenceImageRoles } from './sections-v4';
 import type { SectionId } from './sections';
 import { compileV1, type V1Input } from './versions/v1';
 import { compileV2, type CompileWarning } from './versions/v2';
 import { compileV3, type SectionIdV3 } from './versions/v3';
 import { compileV4 } from './versions/v4';
+import { compileV5 } from './versions/v5';
 
 export type { CompileWarning } from './versions/v2';
 
 export interface CompileOptions {
-  compilerVersion: 1 | 2 | 3 | 4;
-  /** Version 3 needs the c3 map (`CompilerFragmentsV3`), version 4 the c4 map. */
-  fragments: CompilerFragments | CompilerFragmentsV3 | CompilerFragmentsV4;
+  compilerVersion: 1 | 2 | 3 | 4 | 5;
+  /** Version 3 needs the c3 map (`CompilerFragmentsV3`), version 4 the c4 map, version 5 the c5 map. */
+  fragments: CompilerFragments | CompilerFragmentsV3 | CompilerFragmentsV4 | CompilerFragmentsV5;
   /** 1-based concept index. */
   concept: number;
   roomFacts?: RoomReadingV3 | null;
@@ -41,7 +47,7 @@ export interface CompileResult {
   imageRoles: ImageRole[];
   sections: { id: SectionId | SectionIdV3; text: string }[];
   instruction_hash: string;
-  compiler_version: 1 | 2 | 3 | 4;
+  compiler_version: 1 | 2 | 3 | 4 | 5;
   warnings: CompileWarning[];
   /** The output the request asks for (strict and flexible keep the input aspect). */
   output?: ImageOutput;
@@ -94,7 +100,7 @@ export function compile(
   const products = Math.max(0, Math.min(opts.productCount ?? 0, features.max_refs));
   // ARD 08: v4 sends the member references after the products, in role order, while the adapter
   // takes more pictures and never trains on inputs (D-ARD-09).
-  const refRoles = opts.compilerVersion === 4 ? referenceImageRoles(spec, features, products) : [];
+  const refRoles = opts.compilerVersion >= 4 ? referenceImageRoles(spec, features, products) : [];
   const imageRoles: ImageRole[] = [
     'room',
     ...Array.from({ length: products }, () => 'product' as const),
@@ -128,15 +134,24 @@ export function compile(
     productCount: products,
   };
   const { sections, warnings } =
-    opts.compilerVersion === 4
-      ? compileV4(spec, features, {
+    opts.compilerVersion === 5
+      ? compileV5(spec, features, {
           ...common,
-          fragments: opts.fragments as CompilerFragmentsV4,
+          fragments: opts.fragments as CompilerFragmentsV5,
           referenceRoles: refRoles,
         })
-      : opts.compilerVersion === 3
-        ? compileV3(spec, features, { ...common, fragments: opts.fragments as CompilerFragmentsV3 })
-        : compileV2(spec, features, { ...common, fragments: opts.fragments });
+      : opts.compilerVersion === 4
+        ? compileV4(spec, features, {
+            ...common,
+            fragments: opts.fragments as CompilerFragmentsV4,
+            referenceRoles: refRoles,
+          })
+        : opts.compilerVersion === 3
+          ? compileV3(spec, features, {
+              ...common,
+              fragments: opts.fragments as CompilerFragmentsV3,
+            })
+          : compileV2(spec, features, { ...common, fragments: opts.fragments });
   const instruction = sections
     .map((s) => s.text)
     .filter(Boolean)

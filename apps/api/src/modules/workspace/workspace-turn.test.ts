@@ -7,6 +7,7 @@ import {
   TURN_FALLBACK_REPLY,
   TURN_INJECTION_REPLY,
   TURN_PROVIDER_FAILED_REPLY,
+  TURN_SACRED_QUESTION,
   TURN_SEGMENTS_STARTED,
   TURN_UNKNOWN_LABEL_QUESTION,
   workspaceTurn,
@@ -130,6 +131,60 @@ describe('workspaceTurn (ARD 10)', () => {
     expect(out.status).toBe('failed');
     expect(out.action.use_returned).toBe(true);
     expect(t.queue_edit).not.toHaveBeenCalled();
+  });
+
+  it('LIVE-02: never removes a sacred object the member did not name; does when they name it', async () => {
+    const remove: TurnStep = {
+      ...FLOOR,
+      reply: 'I will clear the clutter, including the idol.',
+      intent: {
+        kind: 'edit',
+        target: { label: 'idol' },
+        change: 'empty niche',
+        edit_kind: 'remove',
+      },
+      planned_changes: ['Idol: removed'],
+    };
+    const f = facts({ labels: ['idol', 'floor'], segmentLabels: ['idol', 'floor'] });
+    const t = tools();
+    const out = await workspaceTurn({
+      facts: f,
+      injection: false,
+      call: model(remove),
+      tools: t,
+      memberWords: 'Declutter the room please',
+    });
+    expect(out.intent).toEqual({ kind: 'ask', question: TURN_SACRED_QUESTION });
+    expect(out.reply).toBe(TURN_SACRED_QUESTION);
+    expect(out.detail).toContain('sacred_kept');
+    expect(t.queue_edit).not.toHaveBeenCalled();
+
+    const restyle: TurnStep = {
+      ...FLOOR,
+      intent: { kind: 'generate', direction: 'Scandinavian, replace the pooja unit with shelves' },
+      planned_changes: ['Style: Scandinavian'],
+    };
+    const t2 = tools();
+    const out2 = await workspaceTurn({
+      facts: f,
+      injection: false,
+      call: model(restyle),
+      tools: t2,
+      memberWords: 'Make it Scandinavian',
+    });
+    expect(out2.intent.kind).toBe('ask');
+    expect(t2.queue_generation).not.toHaveBeenCalled();
+
+    const t3 = tools();
+    const out3 = await workspaceTurn({
+      facts: f,
+      injection: false,
+      call: model(remove),
+      tools: t3,
+      memberWords: 'Please remove the idol from the shelf',
+    });
+    expect(out3.detail).not.toContain('sacred_kept');
+    expect(t3.queue_edit).toHaveBeenCalled();
   });
 
   it('turns an unknown label into a question with no action', async () => {
