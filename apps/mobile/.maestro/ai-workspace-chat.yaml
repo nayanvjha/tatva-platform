@@ -1,0 +1,111 @@
+# ARD 10 (10-PHASE-9-CONVERSATIONAL-EDITING section I.6 and walk steps 3, 5 and 7): the Chat tab
+# and the version history on the phone. A homeowner opens a workspace design with a room reading
+# and a kept version, opens Chat, taps a suggestion chip (it only fills the box), sends "change the
+# floor to light oak" and sees what will change, what stays and the action line; asks "how big is
+# this room?" and sees a reply with no number of metres or feet; then opens All versions, renames a
+# version, compares two, restores one, presses Undo and branches one. Written, not run: the app is
+# never run on the laptop (founder rule, 24 Oct 2026); the founder walks it on the iPhone
+# (TestFlight, preview channel) and the low-end Android phone.
+#
+# Run (on a machine with a simulator, against an API with `ai_workspace` and `ai_workspace_chat`
+# on, AI consent given for this member, and a design with a room reading and at least two
+# versions; without the planning step set up the run stops at "Chat is not set up yet. You can
+# still use the controls."):
+#   maestro test -e PHONE=9000000004 -e CODE=<the test code, never committed> \
+#     apps/mobile/.maestro/ai-workspace-chat.yaml
+appId: in.tatva.app.development
+env:
+  METRO: http%3A%2F%2F127.0.0.1%3A8081
+---
+- runFlow: subflows/launch-dev-client.yaml
+- tapOn: 'Get started'
+- tapOn: 'Mobile number'
+- inputText: '${PHONE}'
+- tapOn: 'Send code'
+- inputText: '${CODE}'
+- extendedWaitUntil:
+    visible: 'Discover'
+    timeout: 20000
+- tapOn: 'Home'
+- scrollUntilVisible:
+    element: 'Design with AI'
+    direction: DOWN
+- tapOn: 'Design with AI'
+- extendedWaitUntil:
+    visible:
+      id: 'ai-start-workspace'
+    timeout: 10000
+- tapOn:
+    id: 'ai-start-workspace'
+- extendedWaitUntil:
+    visible: 'Your designs'
+    timeout: 10000
+- tapOn:
+    id: 'ws-project-.*'
+    index: 0
+- extendedWaitUntil:
+    visible:
+      id: 'ws-versions'
+    timeout: 30000
+# Chat tab in the sheet.
+- tapOn: 'Show more settings'
+- tapOn: 'Chat'
+- extendedWaitUntil:
+    visible:
+      id: 'ws-chat-input'
+    timeout: 10000
+# A chip only fills the box; nothing is sent.
+- tapOn:
+    id: 'ws-chat-chip'
+    index: 0
+    optional: true
+- tapOn:
+    id: 'ws-chat-input'
+- eraseText: 200
+- inputText: 'change the floor to light oak'
+- hideKeyboard
+- tapOn:
+    id: 'ws-chat-send'
+- extendedWaitUntil:
+    visible: 'What will change'
+    timeout: 60000
+- assertVisible:
+    id: 'ws-chat-action'
+# Measurement question: the reply never gives a number of metres or feet.
+- tapOn:
+    id: 'ws-chat-input'
+- inputText: 'how big is this room?'
+- hideKeyboard
+- tapOn:
+    id: 'ws-chat-send'
+- extendedWaitUntil:
+    notVisible:
+      id: 'ws-chat-planning'
+    timeout: 60000
+- assertNotVisible: '.*[0-9]+ ?(m|metres|meters|ft|feet).*'
+# Version history: rename, compare two, restore with Undo, branch.
+- tapOn: 'Show fewer settings'
+- tapOn: 'All versions'
+- extendedWaitUntil:
+    visible:
+      id: 'ws-history'
+    timeout: 10000
+- tapOn: 'Rename: Version 2'
+- tapOn:
+    id: 'ws-history-rename-input'
+- inputText: 'Light oak floor'
+- tapOn:
+    id: 'ws-history-rename-save'
+- assertVisible: 'Name saved'
+- tapOn:
+    id: 'ws-history-compare'
+- tapOn: 'Compare: Version 1'
+- tapOn: 'Compare: Light oak floor'
+- assertVisible: 'Compare Version 1 with Light oak floor'
+- tapOn: 'Close compare'
+- tapOn: 'Restore: Version 1'
+- assertVisible: 'Restored. This is now the current version.'
+- tapOn:
+    id: 'ws-history-undo'
+- tapOn: 'Branch: Light oak floor'
+- assertVisible: 'Branch made. It is now the current version.'

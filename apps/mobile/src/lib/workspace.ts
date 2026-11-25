@@ -1,5 +1,7 @@
 import {
+  CreateTurnResponse,
   PromptAssistResponse,
+  WorkspaceTurnList,
   RedesignVersion,
   StartEditResponse,
   StartSegmentsResponse,
@@ -12,6 +14,7 @@ import {
   WorkspaceStyleList,
   workspaceRoomTypeList,
   type AddWorkspaceReference,
+  type CreateTurnRequest,
   type CreateWorkspaceProject,
   type EditRegionRequest,
   type StartSegmentsRequest,
@@ -25,6 +28,7 @@ import {
   type WorkspacePreferences,
   type WorkspaceSettings,
   type WorkspaceStyleItem,
+  type WorkspaceTurn,
 } from '@tatva/contracts';
 import { IdempotencyKeys } from '@tatva/core';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -251,6 +255,34 @@ export const workspaceApi = {
       screenId: WS_SCREEN.project,
       signal: o.signal,
     }),
+  /**
+   * ARD 10: one chat message. The body carries its own `nonce` (new per send, reused on a resend of
+   * the same message), so a lost answer never makes a second turn. Busy and provider failure are a
+   * 200 with a `blocked` or `failed` assistant turn, not an error.
+   */
+  sendTurn: (id: string, body: CreateTurnRequest, o: Opts = {}) =>
+    call(`/workspace/projects/${enc(id)}/turns`, {
+      method: 'POST',
+      body,
+      schema: CreateTurnResponse,
+      screenId: WS_SCREEN.project,
+      signal: o.signal,
+    }),
+  /** ARD 10: older turns for "Show earlier messages" (newest first, `next` cursor). */
+  turns: (id: string, q: { before?: string | null; limit?: number } = {}, o: Opts = {}) => {
+    const params = [
+      q.before ? `before=${enc(q.before)}` : null,
+      q.limit ? `limit=${q.limit}` : null,
+    ].filter(Boolean);
+    return call(
+      `/workspace/projects/${enc(id)}/turns${params.length ? `?${params.join('&')}` : ''}`,
+      {
+        schema: WorkspaceTurnList,
+        screenId: WS_SCREEN.project,
+        signal: o.signal,
+      },
+    );
+  },
   keep: (id: string, outputId: string, o: Opts = {}) =>
     call(`/workspace/projects/${enc(id)}/versions/${enc(outputId)}/keep`, {
       method: 'POST',
@@ -285,11 +317,12 @@ export const workspaceApi = {
     if (r.ok) keys.release(action);
     return r;
   },
-  duplicate: async (versionId: string, o: Opts = {}) => {
-    const action = `ws-duplicate:${versionId}`;
+  /** ARD 10: Branch adds a `copy` to the same project and makes it current. */
+  branch: async (versionId: string, o: Opts = {}) => {
+    const action = `ws-branch:${versionId}`;
     const r = await call(`/rooms/versions/${enc(versionId)}/duplicate`, {
       method: 'POST',
-      body: {},
+      body: { same_project: true },
       schema: RedesignVersionList,
       idempotencyKey: keys.keyFor(action),
       screenId: WS_SCREEN.versions,
@@ -298,11 +331,11 @@ export const workspaceApi = {
     if (r.ok) keys.release(action);
     return r;
   },
-  /** P10 switches this to `label`; until then the name is the version note. */
-  rename: (versionId: string, note: string, o: Opts = {}) =>
+  /** ARD 10: the version's name (`label`, 60 characters; an empty one clears it). */
+  rename: (versionId: string, label: string, o: Opts = {}) =>
     call(`/rooms/versions/${enc(versionId)}`, {
       method: 'PATCH',
-      body: { note },
+      body: { label },
       schema: RedesignVersion,
       screenId: WS_SCREEN.versions,
       signal: o.signal,
@@ -481,8 +514,17 @@ export interface WorkspaceProjectHook {
   generate: (body: GenerateConceptsRequest, pressId: string) => Promise<WsResult<WorkspaceRun>>;
   keep: (outputId: string) => Promise<WsResult<WorkspaceProject>>;
   restore: (versionId: string) => Promise<WsResult<RedesignVersionList>>;
-  duplicate: (versionId: string) => Promise<WsResult<RedesignVersionList>>;
-  rename: (versionId: string, note: string) => Promise<WsResult<RedesignVersion>>;
+  /** ARD 10: Branch (a copy in the same project, made current and selected). */
+  branch: (versionId: string) => Promise<WsResult<RedesignVersionList>>;
+  /** ARD 10: rename with `label`. */
+  rename: (versionId: string, label: string) => Promise<WsResult<RedesignVersion>>;
+  /**
+   * ARD 10: send one chat message; the two turns join the payload at once and the one poller reads
+   * the project again to follow what the turn started (no chat poller).
+   */
+  sendTurn: (body: CreateTurnRequest) => Promise<WsResult<CreateTurnResponse>>;
+  /** ARD 10: a page of older turns ("Show earlier messages"). */
+  olderTurns: (before: string | null) => Promise<WsResult<WorkspaceTurnList>>;
   /** ARD 05: start the room reading, or read again (a new nonce). */
   startReading: (body: StartWorkspaceReading) => Promise<WsResult<WorkspaceReading>>;
   /** ARD 05: the person's correction to the reading. */
@@ -507,6 +549,20 @@ export interface WorkspaceProjectHook {
   startEdit: (body: EditRegionRequest) => Promise<WsResult<StartEditResponse>>;
   /** ARD 09: find the objects of a version for tap-to-select; the poller follows it. */
   startSegments: (body: StartSegmentsRequest) => Promise<WsResult<StartSegmentsResponse>>;
+}
+
+/** ARD 10: turns merged by id (a newer copy wins), oldest first. */
+export function withTurns(
+  base: readonly WorkspaceTurn[],
+  more: readonly WorkspaceTurn[],
+): WorkspaceTurn[] {
+  const byId = new Map<string, WorkspaceTurn>();
+  for (const x of [...base, ...more]) byId.set(x.id, x);
+  return [...byId.values()].sort(
+    (a, b) =>
+      a.created_at.localeCompare(b.created_at) ||
+      (a.role === b.role ? 0 : a.role === 'member' ? -1 : 1),
+  );
 }
 
 const transient = (r: WsFailure) => r.status === 0 || r.status >= 500;
@@ -885,14 +941,22 @@ export function useWorkspaceProject(projectId: string): WorkspaceProjectHook {
     [write, withVersions, reload],
   );
 
-  const duplicate = useCallback(
-    (versionId: string) => write((signal) => workspaceApi.duplicate(versionId, { signal })),
-    [write],
+  const branch = useCallback(
+    async (versionId: string) => {
+      const r = await write((signal) => workspaceApi.branch(versionId, { signal }));
+      if (r.ok && alive.current) {
+        withVersions(r.data);
+        if (r.data.current_version_id)
+          select({ kind: 'version', versionId: r.data.current_version_id });
+      }
+      return r;
+    },
+    [write, withVersions],
   );
 
   const rename = useCallback(
-    async (versionId: string, note: string) => {
-      const r = await write((signal) => workspaceApi.rename(versionId, note, { signal }));
+    async (versionId: string, label: string) => {
+      const r = await write((signal) => workspaceApi.rename(versionId, label, { signal }));
       const p = projectRef.current;
       if (r.ok && alive.current && p) {
         const merged = { ...p, versions: p.versions.map((v) => (v.id === r.data.id ? r.data : v)) };
@@ -1056,7 +1120,29 @@ export function useWorkspaceProject(projectId: string): WorkspaceProjectHook {
     [projectId, write, followNew],
   );
 
+  const sendTurn = useCallback(
+    async (body: CreateTurnRequest) => {
+      const r = await write((signal) => workspaceApi.sendTurn(projectId, body, { signal }));
+      if (r.ok && alive.current) {
+        const p = projectRef.current;
+        if (p)
+          apply({ ...p, turns: withTurns(p.turns, [r.data.member_turn, r.data.assistant_turn]) });
+        followNew();
+      }
+      return r;
+    },
+    [projectId, write, apply, followNew],
+  );
+
+  const olderTurns = useCallback(
+    (before: string | null) =>
+      write((signal) => workspaceApi.turns(projectId, { before, limit: 50 }, { signal })),
+    [projectId, write],
+  );
+
   return {
+    sendTurn,
+    olderTurns,
     startEdit,
     startSegments,
     addReference,
@@ -1077,7 +1163,7 @@ export function useWorkspaceProject(projectId: string): WorkspaceProjectHook {
     generate,
     keep,
     restore,
-    duplicate,
+    branch,
     rename,
     startReading,
     editReading,

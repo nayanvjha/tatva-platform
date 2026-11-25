@@ -22,7 +22,6 @@ import {
   mergeReadingEdits,
   summariseRoomReading,
   RoomType,
-  TurnIntent,
   UpdateWorkspaceSettings,
   WORKSPACE_MAX_CONCEPTS,
   WORKSPACE_MAX_REFERENCES,
@@ -46,7 +45,8 @@ import {
   type WorkspaceRun,
   type WorkspaceStyleList,
   type WorkspaceVastu,
-  type WorkspaceTurn,
+  type CreateTurnResponse,
+  type WorkspaceTurnList,
   type WorkspaceUses,
 } from '@tatva/contracts';
 import { type DbHandle } from '@tatva/db';
@@ -71,6 +71,7 @@ import { SettingsService } from '../settings/settings.service';
 import { TaxonomyService } from '../taxonomy/taxonomy.service';
 import { bridgeInstruction } from './bridge-instruction';
 import { PromptAssistService } from './prompt-assist';
+import { WorkspaceTurnsService } from './workspace-turns.service';
 import { rememberKeep, storedPreferences, vastuPanel } from './preferences';
 import { WorkspaceStylesService } from './workspace-styles.service';
 import { WorkspaceEditsService, segmentLabels } from './workspace-edits.service';
@@ -90,7 +91,6 @@ import {
   ownProject,
   projectOutput,
   projectRuns,
-  projectTurns,
   readingRoomType,
   redesignSource,
   runOutputs,
@@ -179,6 +179,7 @@ export class WorkspaceService {
     private readonly styleLibrary: WorkspaceStylesService,
     private readonly references: WorkspaceReferencesService,
     private readonly edits: WorkspaceEditsService,
+    private readonly turns: WorkspaceTurnsService,
   ) {}
 
   /** 404 unless `ai_workspace` is on; every route calls it first. */
@@ -551,6 +552,56 @@ export class WorkspaceService {
     });
   }
 
+  /**
+   * ARD 10: `POST /workspace/projects/:id/turns`. Flag and owner first (404), then the turn service.
+   * The generation and the settings save reuse this service's own `generate` and `update`, so a chat
+   * turn and a button press make the same rows.
+   */
+  async createTurn(
+    actor: UserActor,
+    projectId: string,
+    body: unknown,
+  ): Promise<{ response: CreateTurnResponse; replayed: boolean }> {
+    await this.assertWorkspaceOn();
+    const row = await this.own(actor, projectId);
+    const [timeline, limits] = await Promise.all([
+      this.versions.listFor(actor.userId, row.id),
+      this.limits(),
+    ]);
+    return this.turns.create(actor, body, {
+      project: {
+        id: row.id,
+        currentVersionId: row.current_version_id,
+        settings: this.draft(row),
+        versions: timeline.items,
+        maxConcepts: limits.max_concepts,
+      },
+      reading: () => this.readingOf(actor, row),
+      generate: async (request) => {
+        const { run } = await this.generate(actor, projectId, request);
+        return { runId: run.run_id };
+      },
+      saveSettings: async (settings) => {
+        await this.update(actor, projectId, { settings });
+      },
+      styleId: async (slugOrId) => {
+        const [s] = await this.db.sql<{ id: string }[]>`
+          SELECT id FROM styles
+           WHERE (slug::text = ${slugOrId.toLowerCase()} OR id::text = ${slugOrId})
+             AND ((spec IS NOT NULL AND status <> 'inactive') OR status = 'active')
+           LIMIT 1`;
+        return s?.id ?? null;
+      },
+    });
+  }
+
+  /** ARD 10: `GET /workspace/projects/:id/turns`. */
+  async listTurns(actor: UserActor, projectId: string, query: unknown): Promise<WorkspaceTurnList> {
+    await this.assertWorkspaceOn();
+    await this.own(actor, projectId);
+    return this.turns.page(projectId, query);
+  }
+
   // ---- helpers ---------------------------------------------------------------------------------
 
   private async limits(): Promise<WorkspaceLimits> {
@@ -748,11 +799,12 @@ export class WorkspaceService {
       edits,
       editUses,
       segments,
+      chatState,
     ] = await Promise.all([
       this.versions.listFor(actor.userId, row.id),
       this.runs(row.id),
       this.references.list(row.id),
-      projectTurns(this.db.sql, row.id),
+      this.turns.list(row.id),
       this.uses(actor),
       this.limits(),
       this.seedSupported(),
@@ -767,6 +819,7 @@ export class WorkspaceService {
       this.edits.list(row.id),
       this.edits.uses(actor),
       this.edits.segments(actor, row.current_version_id),
+      this.turns.state(actor),
     ]);
     return {
       ...this.summary(row),
@@ -776,21 +829,7 @@ export class WorkspaceService {
       versions: timeline.items,
       runs,
       references: referencesState === 'off' ? [] : references.map(toWorkspaceReference),
-      turns: turns.map((t): WorkspaceTurn => {
-        const intent = TurnIntent.safeParse(json(t.intent));
-        const planned = json<unknown>(t.planned_changes);
-        return {
-          id: t.id,
-          role: t.role as WorkspaceTurn['role'],
-          text: t.text,
-          intent: intent.success ? intent.data : null,
-          planned_changes:
-            Array.isArray(planned) && planned.every((p) => typeof p === 'string') ? planned : null,
-          status: t.status as WorkspaceTurn['status'],
-          run_id: t.run_id,
-          created_at: iso(t.created_at),
-        };
-      }),
+      turns: chatState === 'off' ? [] : turns,
       uses,
       limits,
       seed_supported: seedSupported,
@@ -802,6 +841,7 @@ export class WorkspaceService {
       edits: editsState === 'off' ? [] : edits,
       edit_uses: editUses,
       segments,
+      chat_state: chatState,
     };
   }
 

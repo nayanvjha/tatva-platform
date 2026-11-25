@@ -849,11 +849,13 @@ async function addVersion(
   return sql.begin(async (tx) => {
     await tx`SELECT 1 FROM design_projects WHERE id = ${v.projectId} FOR UPDATE`;
     const [existing] = await tx<{ id: string }[]>`
-      SELECT id FROM redesign_versions WHERE project_id = ${v.projectId} AND file_id = ${v.fileId}`;
+      SELECT id FROM redesign_versions
+       WHERE project_id = ${v.projectId} AND file_id = ${v.fileId} AND kind <> 'copy'`;
     if (existing) return existing.id;
     const [source] = await tx<{ id: string; original_file_id: string }[]>`
       SELECT id, original_file_id FROM redesign_versions
-       WHERE project_id = ${v.projectId} AND file_id = ${v.sourceFileId}`;
+       WHERE project_id = ${v.projectId} AND file_id = ${v.sourceFileId}
+       ORDER BY (kind = 'copy'), number LIMIT 1`;
     const [row] = await tx<{ id: string }[]>`
       INSERT INTO redesign_versions
         (project_id, user_id, number, kind, file_id, original_file_id, made_with_ai, run_id,

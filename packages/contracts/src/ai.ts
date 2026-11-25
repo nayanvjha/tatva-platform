@@ -819,6 +819,8 @@ export const AiWorkspaceSettings = z
      * is discarded as a copy (seed 065: 12, an estimate).
      */
     reference_copy_hamming: z.number().int().min(0).max(64).optional(),
+    /** ARD 10: earlier chat turns sent back to the planning model (seed 067: 8). */
+    chat_context_turns: z.number().int().min(0).max(30).optional(),
   })
   .strict();
 export type AiWorkspaceSettings = z.infer<typeof AiWorkspaceSettings>;

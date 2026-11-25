@@ -84,7 +84,11 @@ export function WorkspaceShell({
         {topBar}
         <View style={s.columns}>
           <View style={s.side} accessibilityLabel={t('ws.shell.settings')}>
-            <ScrollView contentContainerStyle={s.sideBody} keyboardShouldPersistTaps="handled">
+            <ScrollView
+              contentContainerStyle={s.sideBody}
+              keyboardShouldPersistTaps="handled"
+              automaticallyAdjustKeyboardInsets
+            >
               {settings({ openFull })}
             </ScrollView>
             <View style={[s.sideFooter, { paddingBottom: Math.max(space[16], insets.bottom) }]}>

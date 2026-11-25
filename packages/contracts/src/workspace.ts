@@ -885,7 +885,14 @@ export const EditStage = z.enum([
 ]);
 export type EditStage = z.infer<typeof EditStage>;
 
-export const EDIT_STATUSES = ['queued', 'running', 'done', 'failed', 'refused', 'cancelled'] as const;
+export const EDIT_STATUSES = [
+  'queued',
+  'running',
+  'done',
+  'failed',
+  'refused',
+  'cancelled',
+] as const;
 
 /** ARD 09: the edit's run status and progress stage as the screens show it. */
 export function editStage(status: AiRunStatus | null, stage: AiStage | undefined): EditStage {
@@ -1017,13 +1024,134 @@ export type StartEditResponse = z.infer<typeof StartEditResponse>;
 export const StartSegmentsResponse = z.object({ run_id: id }).strict();
 export type StartSegmentsResponse = z.infer<typeof StartSegmentsResponse>;
 
-/** P10 replaces this placeholder with the full intent union (discriminated on `kind`). */
-export const TurnIntent = z
-  .object({ kind: z.enum(['generate', 'edit', 'set_controls', 'explain', 'ask']) })
-  .catchall(z.unknown());
-export type TurnIntent = z.infer<typeof TurnIntent>;
+// ---- ARD 10: conversational editing ------------------------------------------------------------
 
-/** Read from `workspace_turns` (routes added by P10). */
+/** ARD 10: the member's message length (`CreateTurnRequest.text`). */
+export const TURN_TEXT_MAX = 1000;
+/** ARD 10: `ai.workspace.chat_context_turns` default (seed 067): turns sent back to the model. */
+export const CHAT_CONTEXT_TURNS = 8;
+/** ARD 10 (H.2): code tool calls a turn may make, and image actions (generation or edit) a turn. */
+export const TURN_MAX_TOOL_CALLS = 3;
+export const TURN_MAX_IMAGE_ACTIONS = 1;
+/** ARD 10: `GET /workspace/projects/:id/turns` page size cap. */
+export const TURN_PAGE_MAX = 50;
+
+const NoMarkup = (max: number) =>
+  z
+    .string()
+    .trim()
+    .min(1)
+    .max(max)
+    .refine((s) => !/[<>]/.test(s), { message: 'no_markup' });
+
+/** ARD 10: the part an edit intent names: an object label, or the member's own selection. */
+export const TurnTarget = z.union([
+  z.object({ label: NoMarkup(60) }).strict(),
+  z.object({ region: z.literal('selection') }).strict(),
+]);
+export type TurnTarget = z.infer<typeof TurnTarget>;
+
+/**
+ * ARD 10 (H.2, H.3): the controls a chat turn may change. Server-owned or member-only keys (the
+ * learned preferences, the references, the seed and the style, which goes through `generate`) are
+ * not in it, so a model can never set them.
+ */
+export const TurnControlsPatch = WorkspaceSettings.omit({
+  preferences: true,
+  references: true,
+  seed: true,
+  style_id: true,
+  prompt: true,
+}).strict();
+export type TurnControlsPatch = z.infer<typeof TurnControlsPatch>;
+
+/**
+ * ARD 10: what Claude plans for one member message, discriminated on `kind`. `generate` is a whole
+ * room restyle (the generation flow); `edit` changes one part (the edit flow; a whole-picture
+ * Lighting change too, scope `whole`); `set_controls` saves a draft and runs nothing; `explain`
+ * answers from the stored spec and version facts; `ask` asks the member (options become buttons).
+ * `style_id` is a style slug or id; code resolves it.
+ */
+export const TurnIntent = z.discriminatedUnion('kind', [
+  z
+    .object({
+      kind: z.literal('generate'),
+      direction: NoMarkup(300),
+      style_id: z.string().trim().min(1).max(60).optional(),
+      preservation: PreservationMode.optional(),
+      concepts: z.number().int().min(1).max(WORKSPACE_MAX_CONCEPTS).optional(),
+      use_reference_ids: z.array(id).max(WORKSPACE_MAX_REFERENCES).optional(),
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal('edit'),
+      target: TurnTarget,
+      change: NoMarkup(300),
+      edit_kind: EditKind,
+    })
+    .strict(),
+  z.object({ kind: z.literal('set_controls'), patch: TurnControlsPatch }).strict(),
+  z
+    .object({
+      kind: z.literal('explain'),
+      topic: z.enum(['design', 'version', 'changes', 'limits']),
+      version_id: id.optional(),
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal('ask'),
+      question: NoMarkup(200),
+      options: z.array(NoMarkup(40)).max(4).optional(),
+    })
+    .strict(),
+]);
+export type TurnIntent = z.infer<typeof TurnIntent>;
+export type TurnIntentKind = TurnIntent['kind'];
+
+/** ARD 10: what the model returns for one turn (`ai_prompts ('design_turn','t1').schema`). */
+export const TurnStep = z
+  .object({
+    reply: NoMarkup(600),
+    intent: TurnIntent,
+    planned_changes: z.array(NoMarkup(120)).max(5),
+    keep: z.array(NoMarkup(60)).max(8),
+  })
+  .strict();
+export type TurnStep = z.infer<typeof TurnStep>;
+/** The JSON schema stored with the `design_turn` prompt (seed 067; tests keep them equal). */
+export const TURN_STEP_JSON_SCHEMA = z.toJSONSchema(TurnStep);
+
+/** ARD 10: the code tools a turn may run (H.2). The model never names a tool. */
+export const TurnTool = z.enum([
+  'apply_settings_patch',
+  'queue_generation',
+  'queue_edit',
+  'request_segments',
+  'explain_from_spec',
+  'ask_user',
+]);
+export type TurnTool = z.infer<typeof TurnTool>;
+
+/** ARD 10: what a turn started, and what it led to (the version an edit made). */
+export const TurnAction = z
+  .object({
+    kind: z.enum(['generation', 'edit', 'settings', 'segments', 'none']),
+    run_id: id.optional(),
+    edit_id: id.optional(),
+    version_id: id.optional(),
+    /** Set when the action failed or was refused: the run's error code, or the refusal. */
+    failure_code: z.string().max(64).optional(),
+    /** D-ARD-12: the image step made nothing and its use was given back ("Nothing was used up"). */
+    use_returned: z.boolean().optional(),
+  })
+  .strict();
+export type TurnAction = z.infer<typeof TurnAction>;
+
+export const TURN_STATUSES = ['planned', 'queued', 'done', 'failed', 'blocked'] as const;
+
+/** Read from `workspace_turns` (ARD 10). Member turns carry only `text`. */
 export const WorkspaceTurn = z
   .object({
     id,
@@ -1031,12 +1159,69 @@ export const WorkspaceTurn = z
     text: z.string().max(2000),
     intent: TurnIntent.nullable(),
     planned_changes: z.array(z.string().max(120)).nullable(),
-    status: z.enum(['planned', 'queued', 'done', 'failed', 'blocked']),
+    /** What the reply says stays as it is (`TurnStep.keep`). */
+    keep: z.array(z.string().max(60)).max(8).optional(),
+    action: TurnAction.nullable().optional(),
+    status: z.enum(TURN_STATUSES),
+    /** The planning run (`design_turn`) of an assistant turn. */
     run_id: id.nullable(),
     created_at: isoInstant,
   })
   .strict();
 export type WorkspaceTurn = z.infer<typeof WorkspaceTurn>;
+
+/**
+ * ARD 10: `POST /workspace/projects/:id/turns`. `version_id` is the version on screen (null on a
+ * photo-only project); `selection` is the member's drawn area when "Use my selection" is ticked.
+ */
+export const CreateTurnRequest = z
+  .object({
+    text: z.string().trim().min(1).max(TURN_TEXT_MAX),
+    selection: MaskSelection.optional(),
+    version_id: id.nullable(),
+    nonce: z.string().min(16).max(64),
+  })
+  .strict();
+export type CreateTurnRequest = z.infer<typeof CreateTurnRequest>;
+
+/** ARD 10: the 200 answer of `POST .../turns`. */
+export const CreateTurnResponse = z
+  .object({ member_turn: WorkspaceTurn, assistant_turn: WorkspaceTurn })
+  .strict();
+export type CreateTurnResponse = z.infer<typeof CreateTurnResponse>;
+
+/** ARD 10: `GET /workspace/projects/:id/turns?before=&limit=` (newest first). */
+export const WorkspaceTurnListQuery = z
+  .object({
+    before: z.string().max(512).optional(),
+    limit: z.coerce.number().int().min(1).max(TURN_PAGE_MAX).optional(),
+  })
+  .strict();
+export type WorkspaceTurnListQuery = z.infer<typeof WorkspaceTurnListQuery>;
+export const WorkspaceTurnList = z
+  .object({ items: z.array(WorkspaceTurn), next: z.string().nullable() })
+  .strict();
+export type WorkspaceTurnList = z.infer<typeof WorkspaceTurnList>;
+
+/**
+ * ARD 10: the suggestion chips of an empty chat, from the room reading: up to three "Change the
+ * <thing>" chips (furniture first, then floor and walls), then the fixed warmer light chip. The
+ * clients render `ws.chat.chip.change` with the label and `ws.chat.chip.warmer_light`.
+ */
+export function chatSuggestions(
+  reading: RoomReadingV3 | null | undefined,
+): { kind: 'change' | 'warmer_light'; label?: string }[] {
+  const labels: string[] = [];
+  for (const f of reading?.furniture ?? []) {
+    const l = f.category.replace(/-/g, ' ');
+    if (!labels.includes(l)) labels.push(l);
+  }
+  if (reading) labels.push('floor', 'walls');
+  return [
+    ...[...new Set(labels)].slice(0, 3).map((label) => ({ kind: 'change' as const, label })),
+    { kind: 'warmer_light' as const },
+  ];
+}
 
 /** P11 replaces this placeholder and adds `POST /workspace/projects/:id/scene`. */
 export const ApproximateSceneRequest = z
@@ -1194,6 +1379,11 @@ export const WorkspaceProject = WorkspaceProjectSummary.extend({
   edit_uses: WorkspaceUses,
   /** ARD 09: tap-to-select objects of the current version. */
   segments: WorkspaceSegments,
+  /**
+   * ARD 10: the Chat tab. `off` (flag `ai_workspace_chat` off: no tab), `not_set_up` (the planning
+   * step is off or has no service: input disabled with honest copy), `on`. Absent reads as `off`.
+   */
+  chat_state: z.enum(['on', 'not_set_up', 'off']).optional(),
 }).strict();
 export type WorkspaceProject = z.infer<typeof WorkspaceProject>;
 

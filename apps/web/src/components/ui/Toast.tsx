@@ -21,9 +21,11 @@ interface ToastMessage {
   id: number;
   text: string;
   action?: ToastAction;
+  /** How long it stays (default `TOAST_MS`); an Undo that must stay longer passes its own. */
+  ms?: number;
 }
 
-type Show = (text: string, action?: ToastAction) => void;
+type Show = (text: string, action?: ToastAction, opts?: { ms?: number }) => void;
 
 const ToastContext = createContext<Show | null>(null);
 
@@ -39,8 +41,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const [queue, setQueue] = useState<ToastMessage[]>([]);
   const [paused, setPaused] = useState(false);
   const nextId = useRef(1);
-  const show = useCallback<Show>((text, action) => {
-    setQueue((q) => [...q, { id: nextId.current++, text, action }]);
+  const show = useCallback<Show>((text, action, opts) => {
+    setQueue((q) => [...q, { id: nextId.current++, text, action, ms: opts?.ms }]);
   }, []);
   const current = queue[0];
 
@@ -52,7 +54,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!current || paused) return;
-    const t = setTimeout(() => setQueue((q) => q.slice(1)), TOAST_MS);
+    const t = setTimeout(() => setQueue((q) => q.slice(1)), current.ms ?? TOAST_MS);
     return () => clearTimeout(t);
   }, [current, paused]);
 

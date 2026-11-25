@@ -7,6 +7,7 @@ import { WorkspaceService } from './workspace.service';
 import { WorkspaceStylesService } from './workspace-styles.service';
 import { WorkspaceReferencesService } from './workspace-references.service';
 import { WorkspaceEditsService } from './workspace-edits.service';
+import { WorkspaceTurnsService } from './workspace-turns.service';
 
 /**
  * ARD 03C: the AI Redesign workspace API (D-ARD-01, D-ARD-02). Reuses the redesign, versions and
@@ -21,6 +22,7 @@ import { WorkspaceEditsService } from './workspace-edits.service';
     WorkspaceStylesService,
     WorkspaceReferencesService,
     WorkspaceEditsService,
+    WorkspaceTurnsService,
   ],
   exports: [WorkspaceStylesService],
 })

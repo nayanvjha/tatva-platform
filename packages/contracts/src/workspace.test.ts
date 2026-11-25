@@ -297,7 +297,8 @@ describe('workspace feature flags (ARD 03C)', () => {
     });
     // ARD 09 built edits and tap-to-select.
     expect(flag('ai_workspace_edits')).toMatchObject({ built: true, requires: ['ai_workspace'] });
-    expect(flag('ai_workspace_chat')).toMatchObject({ built: false, requires: ['ai_workspace'] });
+    // ARD 10 built chat.
+    expect(flag('ai_workspace_chat')).toMatchObject({ built: true, requires: ['ai_workspace'] });
     expect(flag('ai_workspace_segmentation')).toMatchObject({
       built: true,
       requires: ['ai_workspace_edits'],

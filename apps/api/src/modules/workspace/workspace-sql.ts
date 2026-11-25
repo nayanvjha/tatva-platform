@@ -153,27 +153,6 @@ export async function projectReferences(sql: Sql, projectId: string): Promise<Re
      ORDER BY created_at`;
 }
 
-export interface TurnRow {
-  id: string;
-  role: string;
-  text: string;
-  intent: unknown;
-  planned_changes: unknown;
-  status: string;
-  run_id: string | null;
-  created_at: Date | string;
-}
-
-/** The latest 100 turns, oldest first. */
-export async function projectTurns(sql: Sql, projectId: string): Promise<TurnRow[]> {
-  return sql<TurnRow[]>`
-    SELECT * FROM (
-      SELECT id, role, text, intent, planned_changes, status, run_id, created_at
-        FROM workspace_turns WHERE project_id = ${projectId}
-       ORDER BY created_at DESC LIMIT 100
-    ) t ORDER BY created_at`;
-}
-
 /** The room type a saved room's reading found (`RoomAnalysis.room_type`), if it is done. */
 export async function readingRoomType(sql: Sql, setId: string): Promise<string | null> {
   const [row] = await sql<{ room_type: string | null }[]>`

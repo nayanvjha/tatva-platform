@@ -13,7 +13,10 @@ import {
   WorkspaceRoomTypeList,
   WorkspaceRun,
   WorkspaceStyleList,
+  CreateTurnResponse,
+  WorkspaceTurnList,
   type AddWorkspaceReference,
+  type CreateTurnRequest,
   type CreateWorkspaceProject,
   type EditRegionRequest,
   type StartSegmentsRequest,
@@ -194,22 +197,64 @@ export const restoreVersion = (versionId: string, expected: string | null, o: Op
     o.f,
   );
 
-export const duplicateVersion = (versionId: string, o: Opts = {}) =>
+/**
+ * Duplicate a version. ARD 10 Branch: `sameProject` adds a `copy` of it to the same project (made
+ * current) and answers with that project's versions; without it a new project is made as before.
+ */
+export const duplicateVersion = (versionId: string, sameProject = false, o: Opts = {}) =>
   memberFetch(
     `/rooms/versions/${enc(versionId)}/duplicate`,
     RedesignVersionList,
-    { method: 'POST', body: {}, headers: { 'Idempotency-Key': newKey() }, signal: o.signal },
+    {
+      method: 'POST',
+      body: sameProject ? { same_project: true } : {},
+      headers: { 'Idempotency-Key': newKey() },
+      signal: o.signal,
+    },
     o.f,
   );
 
-/** P10 switches this to `label` when it extends the route; until then the name is the note. */
-export const renameVersion = (versionId: string, note: string, o: Opts = {}) =>
+/** ARD 10: the version's name (`label`, trimmed, at most 60; empty clears it). */
+export const renameVersion = (versionId: string, label: string, o: Opts = {}) =>
   memberFetch(
     `/rooms/versions/${enc(versionId)}`,
     RedesignVersion,
-    { method: 'PATCH', body: { note }, signal: o.signal },
+    { method: 'PATCH', body: { label }, signal: o.signal },
     o.f,
   );
+
+// ---- ARD 10: chat turns --------------------------------------------------------------------------
+
+/**
+ * Send one chat message (200 `{ member_turn, assistant_turn }`). The body's `nonce` is the replay
+ * key: a fresh one per send, the same one again when that send is retried after a network error.
+ * A busy or failed image step is a 200 with a `blocked` or `failed` reply, not an error.
+ */
+export const sendTurn = (id: string, body: CreateTurnRequest, o: Opts = {}) =>
+  memberFetch(
+    `/workspace/projects/${enc(id)}/turns`,
+    CreateTurnResponse,
+    { method: 'POST', body, signal: o.signal },
+    o.f,
+  );
+
+/** ARD 10: older messages for "Show earlier messages" (newest first, `next` cursor). */
+export const listTurns = (
+  id: string,
+  q: { before?: string | null; limit?: number } = {},
+  o: Opts = {},
+) => {
+  const params = new URLSearchParams();
+  if (q.before) params.set('before', q.before);
+  if (q.limit) params.set('limit', String(q.limit));
+  const qs = params.toString();
+  return memberFetch(
+    `/workspace/projects/${enc(id)}/turns${qs ? `?${qs}` : ''}`,
+    WorkspaceTurnList,
+    { signal: o.signal },
+    o.f,
+  );
+};
 
 // ---- shares (EC-018) and exports (EC-011a) -------------------------------------------------------
 

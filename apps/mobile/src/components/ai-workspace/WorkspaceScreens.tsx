@@ -46,6 +46,7 @@ import {
 import { useReadingControls } from '@/lib/workspace-reading';
 import { radius, size, space, typography } from '@/theme';
 import { workspaceColor as c } from '@/theme/workspace';
+import { ChatPanel } from './ChatPanel';
 import { ConceptStrip } from './ConceptStrip';
 import { ConceptWhy } from './ConceptWhy';
 import { DesignCanvas, type CanvasImage } from './DesignCanvas';
@@ -57,7 +58,7 @@ import { ReferenceSection } from './ReferenceSlots';
 import { useRegionEdit } from './RegionEdit';
 import { SettingsPanel, type ImproveFn } from './SettingsPanel';
 import { StageIndicator } from './StageIndicator';
-import { VersionList } from './VersionList';
+import { VersionHistory, VersionList } from './VersionList';
 import { WorkspaceShell, WorkspaceTopBar } from './WorkspaceShell';
 import { t } from './workspace-copy';
 import {
@@ -75,7 +76,7 @@ import {
   versionName,
   type Refusal,
 } from './workspace-model';
-import { WsButton, WsNote, WsText } from './ws-kit';
+import { WsButton, WsNote, WsSegmented, WsText } from './ws-kit';
 
 export const workspaceHref = (id: string) =>
   ({ pathname: '/ai/workspace/[projectId]', params: { projectId: id } }) as const;
@@ -529,6 +530,9 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
   const [titleSaved, setTitleSaved] = useState(false);
   const [watched, setWatched] = useState<string[]>([]);
   const [openedRunning, setOpenedRunning] = useState<string | null | undefined>(undefined);
+  // ARD 10: the sheet's tab (Settings or Chat) and the full version history sheet.
+  const [sheetTab, setSheetTab] = useState<'settings' | 'chat'>('settings');
+  const [historyOpen, setHistoryOpen] = useState(false);
   // ARD 09: "Change one part" (region edit mode); its selection lives here, not in the sheet.
   const edit = useRegionEdit({
     ws,
@@ -639,6 +643,11 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
     shownVersion ??
     (sel.kind === 'original' ? p.versions.find((v) => v.kind === 'original') : null);
   const editPieces = edit.pieces(p);
+  // ARD 10: the Chat tab, only while `chat_state` is on or not set up (absent or off: no tab).
+  const chatShown = p.chat_state === 'on' || p.chat_state === 'not_set_up';
+  const chatVersionId = conceptSelected?.concept.version_id ?? editTarget?.id ?? null;
+  const chatSelection =
+    edit.drawn && edit.drawn.versionId === chatVersionId ? edit.drawn.selection : null;
   // ARD 09: an AI edit compares with the version it was made from, else with the photo.
   const parentVersion =
     shownVersion?.kind === 'ai_edit' && shownVersion.source_version_id
@@ -862,12 +871,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
                 v.kind === 'original' ? { kind: 'original' } : { kind: 'version', versionId: v.id },
               );
             }}
-            onAll={() =>
-              router.push({
-                pathname: '/ai/workspace/history/[projectId]',
-                params: { projectId: p.id },
-              })
-            }
+            onAll={() => setHistoryOpen(true)}
           />
         }
         notes={
@@ -925,78 +929,118 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
             editPieces.settings(openFull)
           ) : (
             <>
-              {conceptSelected ? (
-                <ConceptWhy concept={conceptSelected.concept} run={conceptSelected.run} />
+              {chatShown ? (
+                <View style={st.tabs}>
+                  <WsSegmented
+                    label={t('ws.shell.context')}
+                    options={[
+                      { value: 'settings', label: t('ws.shell.settings') },
+                      { value: 'chat', label: t('ws.chat.title') },
+                    ]}
+                    value={sheetTab}
+                    onChange={setSheetTab}
+                  />
+                </View>
               ) : null}
-              <ReadingPanel
-                reading={p.reading}
-                hasPhoto={!!p.source_photo_set_id || !!p.source_file_id}
-                notSetUp={reading.notSetUp}
-                offline={readOnly}
-                busy={reading.busy}
-                onRetry={reading.retry}
-                onCancel={reading.cancel}
-                onEdit={reading.edit}
-                onChooseAnother={() =>
-                  router.push({ pathname: '/ai/workspace', params: { new: '1' } })
-                }
-              />
-              <SettingsPanel
-                draft={ws.draft}
-                onChange={(next) => {
-                  setTitleSaved(false);
-                  if (refusal?.kind === 'message') setRefusal(null);
-                  ws.saveDraft(next);
-                }}
-                roomTypes={roomTypes}
-                styleLoad={styleLoad}
-                cap={cap}
-                promptMax={p.limits.prompt_max_chars}
-                seedShown={p.seed_supported}
-                disabled={readOnly}
-                onPromptFocus={openFull}
-                improve={p.prompt_assist && !readOnly ? improve : undefined}
-                readingDone={p.reading?.status === 'done'}
-                memory={{
-                  preferences: p.settings.preferences,
-                  onChange: (prefs) =>
-                    void ws.setPreferences(prefs).then((r) => {
-                      setNote(r.ok ? null : refusalOf(r).text);
-                    }),
-                }}
-                vastu={p.vastu}
-                references={
-                  p.references_state !== 'off' ? (
-                    <ReferenceSection
-                      project={p}
-                      offline={readOnly}
-                      withConsent={ai.withConsent}
-                      addReference={ws.addReference}
-                      patchReference={ws.patchReference}
-                      removeReference={ws.removeReference}
-                    />
-                  ) : undefined
-                }
-                photo={
-                  p.source_file_id ? (
-                    <View style={st.photoRow}>
-                      <PrivateImage
-                        fileId={p.source_file_id}
-                        variant="thumb"
-                        style={st.thumb}
-                        label={t('ws.photo.alt')}
-                      />
-                      <WsText variant="caption" tone="secondary">
-                        {t('ws.photo.ready')}
-                      </WsText>
-                    </View>
-                  ) : (
-                    <WsText variant="small" tone="secondary">
-                      {t('ws.gen.need_photo')}
-                    </WsText>
-                  )
-                }
-              />
+              {chatShown ? (
+                // Kept mounted while the Settings tab shows, so unsent words stay.
+                <View style={sheetTab === 'chat' ? null : st.hidden}>
+                  <ChatPanel
+                    project={p}
+                    versionId={chatVersionId}
+                    offline={readOnly}
+                    selection={chatSelection}
+                    send={ws.sendTurn}
+                    loadEarlier={ws.olderTurns}
+                    askConsent={ai.askConsent}
+                    onFocus={openFull}
+                    onSeeVersion={(versionId) => {
+                      setCompare(false);
+                      ws.select({ kind: 'version', versionId });
+                    }}
+                    onSeeDesigns={() => {
+                      setCompare(false);
+                      ws.select(null);
+                    }}
+                  />
+                </View>
+              ) : null}
+              {chatShown && sheetTab === 'chat' ? null : (
+                <>
+                  {conceptSelected ? (
+                    <ConceptWhy concept={conceptSelected.concept} run={conceptSelected.run} />
+                  ) : null}
+                  <ReadingPanel
+                    reading={p.reading}
+                    hasPhoto={!!p.source_photo_set_id || !!p.source_file_id}
+                    notSetUp={reading.notSetUp}
+                    offline={readOnly}
+                    busy={reading.busy}
+                    onRetry={reading.retry}
+                    onCancel={reading.cancel}
+                    onEdit={reading.edit}
+                    onChooseAnother={() =>
+                      router.push({ pathname: '/ai/workspace', params: { new: '1' } })
+                    }
+                  />
+                  <SettingsPanel
+                    draft={ws.draft}
+                    onChange={(next) => {
+                      setTitleSaved(false);
+                      if (refusal?.kind === 'message') setRefusal(null);
+                      ws.saveDraft(next);
+                    }}
+                    roomTypes={roomTypes}
+                    styleLoad={styleLoad}
+                    cap={cap}
+                    promptMax={p.limits.prompt_max_chars}
+                    seedShown={p.seed_supported}
+                    disabled={readOnly}
+                    onPromptFocus={openFull}
+                    improve={p.prompt_assist && !readOnly ? improve : undefined}
+                    readingDone={p.reading?.status === 'done'}
+                    memory={{
+                      preferences: p.settings.preferences,
+                      onChange: (prefs) =>
+                        void ws.setPreferences(prefs).then((r) => {
+                          setNote(r.ok ? null : refusalOf(r).text);
+                        }),
+                    }}
+                    vastu={p.vastu}
+                    references={
+                      p.references_state !== 'off' ? (
+                        <ReferenceSection
+                          project={p}
+                          offline={readOnly}
+                          withConsent={ai.withConsent}
+                          addReference={ws.addReference}
+                          patchReference={ws.patchReference}
+                          removeReference={ws.removeReference}
+                        />
+                      ) : undefined
+                    }
+                    photo={
+                      p.source_file_id ? (
+                        <View style={st.photoRow}>
+                          <PrivateImage
+                            fileId={p.source_file_id}
+                            variant="thumb"
+                            style={st.thumb}
+                            label={t('ws.photo.alt')}
+                          />
+                          <WsText variant="caption" tone="secondary">
+                            {t('ws.photo.ready')}
+                          </WsText>
+                        </View>
+                      ) : (
+                        <WsText variant="small" tone="secondary">
+                          {t('ws.gen.need_photo')}
+                        </WsText>
+                      )
+                    }
+                  />
+                </>
+              )}
             </>
           )
         }
@@ -1023,6 +1067,28 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
           onClose={() => setExporting(null)}
         />
       ) : null}
+      <BottomSheet
+        visible={historyOpen}
+        onClose={() => setHistoryOpen(false)}
+        title={t('ws.versions.title')}
+        tabletPanel
+      >
+        <VersionHistory
+          versions={p.versions}
+          currentId={p.current_version_id}
+          selectedId={shownVersion?.id ?? null}
+          readOnly={readOnly}
+          onView={(v) => {
+            setCompare(false);
+            ws.select(
+              v.kind === 'original' ? { kind: 'original' } : { kind: 'version', versionId: v.id },
+            );
+          }}
+          restore={ws.restore}
+          branch={ws.branch}
+          rename={ws.rename}
+        />
+      </BottomSheet>
       <AIConsentSheet {...ai.sheet} />
     </>
   );
@@ -1162,4 +1228,6 @@ const st = StyleSheet.create({
   resultBar: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },
   titleInput: { ...typography.title3, color: c.textPrimary, paddingVertical: space[4] },
   photoRow: { flexDirection: 'row', alignItems: 'center', gap: space[12] },
+  tabs: { paddingBottom: space[12] },
+  hidden: { display: 'none' },
 });

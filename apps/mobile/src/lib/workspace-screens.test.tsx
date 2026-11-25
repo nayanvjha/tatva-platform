@@ -625,15 +625,34 @@ describe('project states (03-FLOWS-AND-STATES)', () => {
     expect(screen.queryByTestId('ws-export')).toBeNull();
   });
 
-  it('"All versions" opens the history route', async () => {
+  it('"All versions" opens the full history sheet (ARD 10)', async () => {
     const v = wsVersion(1, { is_current: true });
     serve({ project: wsProject({ versions: [v], current_version_id: v.id }) });
     await openProject();
     await press(screen.getByRole('button', { name: 'All versions' }));
-    expect(mockPush).toHaveBeenCalledWith({
+    expect(screen.getByTestId('ws-history')).toBeTruthy();
+    expect(screen.getByTestId(`ws-history-row-${v.id}`)).toBeTruthy();
+    expect(mockPush).not.toHaveBeenCalledWith({
       pathname: '/ai/workspace/history/[projectId]',
       params: { projectId: WS_PROJECT },
     });
+  });
+
+  it('ARD 10: the Chat tab shows only while chat_state is on or not set up', async () => {
+    serve({ project: wsProject({ chat_state: 'on' }) });
+    await openProject();
+    await press(screen.getByRole('radio', { name: 'Chat' }));
+    expect(screen.getByTestId('ws-chat-input')).toBeTruthy();
+    expect(
+      screen.getByText('Tell me what to change. I will say what I plan before anything changes.'),
+    ).toBeTruthy();
+  });
+
+  it('ARD 10: no Chat tab while chat_state is off or absent', async () => {
+    serve({ project: wsProject({ chat_state: 'off' }) });
+    await openProject();
+    expect(screen.queryByRole('radio', { name: 'Chat' })).toBeNull();
+    expect(screen.queryByTestId('ws-chat')).toBeNull();
   });
 
   it('refresh stopped: 5 failed reads show Check again', async () => {
