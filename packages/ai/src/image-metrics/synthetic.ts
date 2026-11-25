@@ -141,7 +141,7 @@ export function drawSyntheticRoom(
     for (let y = b.y0; y < b.y1; y++)
       for (let x = b.x0; x < b.x1; x++) {
         const edge = frame && (y < b.y0 + 3 || y >= b.y1 - 3 || x < b.x0 + 3 || x >= b.x1 - 3);
-        put(x, y, edge ? frame! : c);
+        put(x, y, edge ? frame : c);
       }
   };
   // Window on the back wall, with a frame and a mullion.
