@@ -1055,6 +1055,147 @@ function operationsRoute(
   return false;
 }
 
+// ARD 13: the staff AI controls reads (run detail, metrics, settings, prompts). Writes are browser
+// calls intercepted by the specs. No key value appears anywhere: adapters carry set_up only.
+const AI_SETTINGS_VIEW = {
+  kill_switch: false,
+  paused_capabilities: [],
+  envelope_paise_month: 1_500_000,
+  month_spend_paise: 32_400,
+  routes: {
+    room_analysis: { primary: 'anthropic', model_id: 'claude-sonnet-5-5', region: 'global' },
+    room_redesign: { primary: 'gemini', model_id: 'gemini-nano-banana-2.1', region: 'global' },
+  },
+  providers: { anthropic: { enabled: true }, gemini: { enabled: true } },
+  capabilities: { room_analysis: true, room_redesign: true, room_edit: false },
+  active_prompts: { room_redesign: 'c4' },
+  adapters: [
+    { name: 'anthropic', set_up: true },
+    { name: 'gemini', set_up: false },
+    { name: 'openai-image', set_up: false },
+  ],
+  pickup: { api_cache_ms: 30_000, worker: 'every_job' },
+};
+const AI_REQUEST_ID = '11111111-2222-4333-8444-555555555555';
+function aiRunDetail(n: number) {
+  return {
+    run: {
+      ...aiRun(n, 'room_redesign', 'done', { images_out: 2, cost_paise: 120 }),
+      parent_run_id: null,
+      started_at: '2026-10-26T09:30:01.000Z',
+      nonce_set: true,
+      reserved_paise: 0,
+    },
+    request_id: AI_REQUEST_ID,
+    params: null,
+    param_keys: ['controls', 'prompt'],
+    events: [
+      {
+        id: id(n + 300),
+        step: 'provider',
+        started_at: '2026-10-26T09:30:02.000Z',
+        finished_at: '2026-10-26T09:30:04.000Z',
+        outcome: 'ok',
+        provider: 'fake',
+        latency_ms: 2000,
+        request_id: AI_REQUEST_ID,
+        detail: { attempt: 1 },
+      },
+      {
+        id: id(n + 301),
+        step: 'storing',
+        started_at: '2026-10-26T09:30:04.000Z',
+        finished_at: '2026-10-26T09:30:04.500Z',
+        outcome: 'ok',
+        provider: null,
+        latency_ms: 500,
+        request_id: AI_REQUEST_ID,
+        detail: {},
+      },
+    ],
+    outputs: [
+      {
+        id: id(n + 400),
+        variant_index: 0,
+        file_id: id(n + 401),
+        kept: true,
+        moderation_status: 'pending',
+        checks: { size: true, aspect: true },
+        created_at: '2026-10-26T09:30:04.500Z',
+      },
+    ],
+    links: { project_id: id(n + 500), edit_ids: [], turn_ids: [], version_ids: [id(n + 501)] },
+  };
+}
+function aiMetrics(url: URL) {
+  return {
+    from: url.searchParams.get('from') ?? '2026-10-27',
+    to: url.searchParams.get('to') ?? '2026-11-25',
+    computed_at: '2026-11-25T10:00:00.000Z',
+    totals: { runs: 40, failed: 4, failure_rate: 0.1, retried: 2, retry_rate: 0.05 },
+    latency: [
+      { capability: 'room_analysis', provider: 'anthropic', runs: 30, p50_ms: 4200, p95_ms: 9100 },
+    ],
+    failures: [{ error_code: 'PROVIDER_TIMEOUT', runs: 4, share: 0.1 }],
+    runs_per_day: [{ day: '2026-11-24', runs: 12 }],
+    images: {
+      image_cost_paise: 0,
+      outputs: 0,
+      accepted: 0,
+      cost_per_accepted_paise: null,
+      definition:
+        'An image output is accepted when it was kept, made the current version, used as an edit base, or exported.',
+    },
+    envelope: { month_spend_paise: 32_400, envelope_paise_month: 1_500_000 },
+  };
+}
+const AI_PROMPTS = [
+  { v: 'c4', active: true, n: 610 },
+  { v: 'c3', active: false, n: 611 },
+].map((p) => ({
+  id: id(p.n),
+  capability: 'room_redesign',
+  version: p.v,
+  owner: 'ard',
+  active: p.active,
+  system: `System text for ${p.v}.`,
+  template: `Template text for ${p.v}.`,
+  created_at: '2026-11-24T00:00:00.000Z',
+}));
+
+/** Answers the ARD 13 AI controls reads; false when the request is not one of them. */
+function aiControlsRoute(
+  url: URL,
+  method: string,
+  role: 'super_admin' | 'ops' | 'support',
+  res: ServerResponse,
+): boolean {
+  if (method !== 'GET') return false;
+  const p = url.pathname;
+  const detail = /^\/api\/v1\/admin\/ai\/runs\/([0-9a-f-]{36})$/.exec(p);
+  if (
+    !detail &&
+    !['/api/v1/admin/ai/metrics', '/api/v1/admin/ai/settings', '/api/v1/admin/ai/prompts'].includes(
+      p,
+    )
+  )
+    return false;
+  if (role === 'support') {
+    json(res, 403, error('STAFF_ROLE_REQUIRED'));
+    return true;
+  }
+  if (detail) {
+    if (detail[1] !== id(81)) json(res, 404, error('NOT_FOUND'));
+    else json(res, 200, aiRunDetail(81));
+  } else if (p.endsWith('/metrics')) json(res, 200, aiMetrics(url));
+  else if (p.endsWith('/settings')) json(res, 200, AI_SETTINGS_VIEW);
+  else {
+    const cap = url.searchParams.get('capability');
+    json(res, 200, { data: AI_PROMPTS.filter((r) => !cap || r.capability === cap) });
+  }
+  return true;
+}
+
 // EC-021 (D-EC-2102): stand-in answers for the guest reads behind the home design ecosystem pages
 // (products, the products search and a category). They mirror staging on 21 Nov 2026, where the
 // catalogue is on and empty: no supplier has a written permission on file yet, so no product is
@@ -2760,6 +2901,7 @@ createServer((req, res) => {
   }
   const url = new URL(req.url ?? '/', 'http://stub');
   if (operationsRoute(url, req.method ?? 'GET', role, scenarioOf(cookie), res)) return;
+  if (aiControlsRoute(url, req.method ?? 'GET', role, res)) return;
   if (req.method === 'GET' && url.pathname === '/api/v1/admin/verifications') {
     if (role === 'support') return json(res, 403, error('STAFF_ROLE_REQUIRED'));
     if (url.searchParams.get('q') === 'stub-error') return json(res, 500, error('INTERNAL_ERROR'));
