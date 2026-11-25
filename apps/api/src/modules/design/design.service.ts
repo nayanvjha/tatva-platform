@@ -304,6 +304,51 @@ export class DesignService {
   }
 
   /**
+   * ARD 11: a room designer project made from a workspace photo reading plus typed sizes. The
+   * caller (the workspace scene route) has checked the flag, the owner of the workspace project and
+   * the reading; this applies the same project limit as `create`, re-derives every measurement state
+   * from its source (D-TB-03), re-validates the scene, and stores version 1 in one transaction with
+   * `source_workspace_project_id` set to the member's own workspace project.
+   */
+  async createApproximate(
+    actor: UserActor,
+    input: {
+      title: string;
+      roomType: RoomType;
+      scene: DesignSceneV2;
+      sourceWorkspaceProjectId: string;
+    },
+  ): Promise<{ id: string; readiness: ValidationReport['readiness'] }> {
+    await this.assertOn();
+    const me = actor.userId;
+    const limits = await this.settings.get(SETTING.designLimits.key, SETTING.designLimits.schema);
+    const scene = upgradeScene(normaliseSceneStates(input.scene));
+    const report = validateScene(scene);
+    return this.db.transaction(async (tx) => {
+      await tx.execute(sql`SELECT 1 FROM users WHERE id = ${me} FOR UPDATE`);
+      const [count] = (await tx.execute(sql`
+        SELECT count(*)::int AS n FROM design_projects
+         WHERE owner_user_id = ${me} AND deleted_at IS NULL`)) as unknown as { n: number }[];
+      if (Number(count?.n ?? 0) >= limits.projects_per_user) {
+        throw new ApiError('DESIGN_LIMIT_REACHED', { limit: limits.projects_per_user });
+      }
+      const [row] = (await tx.execute(sql`
+        INSERT INTO design_projects (owner_user_id, title, room_type, source_workspace_project_id, current_version)
+        SELECT ${me}, ${input.title}, ${input.roomType}::room_type, w.id, 1
+          FROM design_projects w
+         WHERE w.id = ${input.sourceWorkspaceProjectId} AND w.owner_user_id = ${me}
+           AND w.kind = 'workspace' AND w.deleted_at IS NULL
+        RETURNING id`)) as unknown as { id: string }[];
+      if (!row) throw new ApiError('NOT_FOUND');
+      await tx.execute(sql`
+        INSERT INTO design_versions (project_id, version, scene, validation, errors, warnings, readiness, created_by)
+        VALUES (${row.id}, 1, ${JSON.stringify(scene)}::jsonb, ${JSON.stringify(report)}::jsonb,
+                ${report.errors}, ${report.warnings}, ${report.readiness}, ${me})`);
+      return { id: row.id, readiness: report.readiness };
+    });
+  }
+
+  /**
    * Saves a new version. The scene is re-validated here; the stored report is the server's.
    * A v1 save onto a latest scene that uses v2-only parts is 409 DESIGN_SCENE_NEWER (D-TB-57),
    * checked before the version so a stale old app gets the error that explains it.

@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { AiModule } from '../ai/ai.module';
+import { DesignModule } from '../design/design.module';
 import { TaxonomyModule } from '../taxonomy/taxonomy.module';
 import { WorkspaceController } from './workspace.controller';
 import { PromptAssistService } from './prompt-assist';
@@ -8,13 +9,14 @@ import { WorkspaceStylesService } from './workspace-styles.service';
 import { WorkspaceReferencesService } from './workspace-references.service';
 import { WorkspaceEditsService } from './workspace-edits.service';
 import { WorkspaceTurnsService } from './workspace-turns.service';
+import { WorkspaceSceneService } from './workspace-scene.service';
 
 /**
  * ARD 03C: the AI Redesign workspace API (D-ARD-01, D-ARD-02). Reuses the redesign, versions and
  * saved-room services and the gateway from `AiModule`; it calls no provider itself.
  */
 @Module({
-  imports: [AiModule, TaxonomyModule],
+  imports: [AiModule, TaxonomyModule, DesignModule],
   controllers: [WorkspaceController],
   providers: [
     WorkspaceService,
@@ -23,6 +25,7 @@ import { WorkspaceTurnsService } from './workspace-turns.service';
     WorkspaceReferencesService,
     WorkspaceEditsService,
     WorkspaceTurnsService,
+    WorkspaceSceneService,
   ],
   exports: [WorkspaceStylesService],
 })
