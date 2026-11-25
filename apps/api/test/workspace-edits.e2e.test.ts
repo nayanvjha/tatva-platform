@@ -221,6 +221,28 @@ describe('POST /workspace/projects/:id/edits', () => {
     expect(payload.edits_state).toBe('not_set_up');
   });
 
+  it('LIVE-02: a primary without a key falls back to a set-up fallback (not not_set_up)', async () => {
+    const p = await project(ho);
+    await setting('ai.routes', {
+      ...routes,
+      room_edit: {
+        primary: 'openai-image',
+        fallback: 'fake',
+        model_id: 'gpt-image-2',
+        fallback_model_id: 'fake-image-1',
+        region: 'local',
+      },
+    });
+    const payload = WorkspaceProject.parse(
+      (await api('get', `/workspace/projects/${p.id}`, ho.token).expect(200)).body,
+    );
+    expect(payload.edits_state).toBe('on');
+    const res = await postEdit(ho.token, p.id, editBody(p.versionId)).expect(202);
+    const [run] = await h.db.sql<{ provider: string; model_id: string }[]>`
+      SELECT provider, model_id FROM ai_runs WHERE id = ${res.body.run_id as string}`;
+    expect(run).toEqual({ provider: 'fake', model_id: 'fake-image-1' });
+  });
+
   it('answers 403 without consent', async () => {
     const p = await project(noConsent);
     expect(

@@ -566,7 +566,13 @@ export class WorkspaceTurnsService {
         Promise.resolve({ ok: true, action: { kind: 'none' } }),
     };
 
-    const outcome: WorkspaceTurnOutcome = await workspaceTurn({ facts, injection, call, tools });
+    const outcome: WorkspaceTurnOutcome = await workspaceTurn({
+      facts,
+      injection,
+      call,
+      tools,
+      memberWords,
+    });
 
     // ---- one short write after every provider call has returned (no transaction spans a call) ----
     const params = {

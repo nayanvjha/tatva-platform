@@ -54,6 +54,24 @@ export interface EvalPair {
 
 const json = <T>(v: unknown): T => (typeof v === 'string' ? (JSON.parse(v) as T) : (v as T));
 
+/**
+ * LIVE-02 (F-3): a row whose summary was stored as
+ * a JSON string (staging row 4172ad2a, the same round as e0235bcf) is parsed, and it is dropped when
+ * an object row of the same group, capability and provider exists. Object rows are all kept, in order.
+ */
+export function dedupeEvalRows<R extends EvalRow>(rows: readonly R[]): R[] {
+  const key = (r: EvalRow) => {
+    const g = json<Record<string, unknown>>(r.summary).group;
+    return typeof g === 'string' ? `${g}|${r.capability}|${r.provider}` : null;
+  };
+  const objectKeys = new Set(rows.filter((r) => typeof r.summary !== 'string').map(key));
+  return rows.filter((r) => {
+    if (typeof r.summary !== 'string') return true;
+    const k = key(r);
+    return k === null || !objectKeys.has(k);
+  });
+}
+
 /** An opaque, stable ref for one stored output (never the provider or the storage key). */
 export function outputRef(rowId: string, caseId: string, index: number): string {
   return createHash('sha256')
@@ -131,11 +149,15 @@ export class AdminAiEvalService {
   private async group(run: EvalRow): Promise<EvalRow[]> {
     const g = json<Record<string, unknown>>(run.summary).group;
     if (typeof g !== 'string') return [run];
-    return this.db.sql<EvalRow[]>`
+    const rows = await this.db.sql<EvalRow[]>`
       SELECT id, capability::text AS capability, set_version, provider, model_id, results, summary,
              created_at::text AS created_at
         FROM ai_eval_runs
-       WHERE set_version = ${run.set_version} AND summary->>'group' = ${g}`;
+       WHERE set_version = ${run.set_version}
+         AND (CASE WHEN jsonb_typeof(summary) = 'string' AND left(summary #>> '{}', 1) = '{'
+                   THEN (summary #>> '{}')::jsonb ELSE summary END)->>'group' = ${g}`;
+    const kept = dedupeEvalRows(rows);
+    return kept.some((r) => r.id === run.id) ? kept : [run, ...kept];
   }
 
   async pairs(id: string): Promise<{ run: EvalRow; pairs: EvalPair[] }> {
@@ -151,7 +173,7 @@ export class AdminAiEvalService {
         FROM ai_eval_runs e WHERE e.set_version LIKE ${ROOM_SETS}
        ORDER BY e.created_at DESC LIMIT 100`;
     const data = [];
-    for (const r of rows) {
+    for (const r of dedupeEvalRows(rows)) {
       const summary = json<Record<string, unknown>>(r.summary);
       data.push({
         id: r.id,

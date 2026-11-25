@@ -11,6 +11,8 @@ import {
 } from '@tatva/contracts';
 import {
   INJECTION_RE,
+  isSacredLabel,
+  mentionsSacred,
   WORKSPACE_TURN_CONTEXT_MARKER,
   WORKSPACE_TURN_MEMBER_END,
   WORKSPACE_TURN_MEMBER_MARKER,
@@ -74,6 +76,12 @@ export const TURN_BUSY_REPLY =
 export const TURN_NOT_SET_UP_REPLY =
   'Making pictures is not set up here yet, so I cannot make this change now. Nothing was used up.';
 export const TURN_CONSENT_REPLY = 'To make this change, allow Tatva to use AI on your photo first.';
+/**
+ * LIVE-02 (F-2): a planned change that would remove, replace or restyle a religious or devotional
+ * object the member did not name becomes this question; nothing is queued.
+ */
+export const TURN_SACRED_QUESTION =
+  'That looks like a pooja or religious object, so Tatva keeps it exactly as it is. If you want it changed, say so in your own words, for example "move the idol to the left".';
 export const TURN_ACTION_FAILED_REPLY = 'I could not start that change. Nothing was used up.';
 export const turnLimitReply = (resetAt?: string) =>
   resetAt
@@ -155,6 +163,8 @@ export interface WorkspaceTurnInput {
   facts: TurnFacts;
   /** The member's words matched `INJECTION_RE` (recorded on the run as `injection_suspected`). */
   injection: boolean;
+  /** LIVE-02: the member's own words this turn (a sacred object changes only when they name it). */
+  memberWords?: string;
   call: CallModel;
   tools: TurnTools;
 }
@@ -369,6 +379,22 @@ export async function workspaceTurn(input: WorkspaceTurnInput): Promise<Workspac
     keep = [];
     blocked = 'injection';
     detail.push('injection');
+  }
+
+  // LIVE-02 (F-2): religious and devotional objects stay unless the member's own words name one.
+  if (!mentionsSacred(input.memberWords)) {
+    const sacredEdit =
+      intent.kind === 'edit' &&
+      intent.edit_kind !== 'lighting' &&
+      'label' in intent.target &&
+      isSacredLabel(intent.target.label);
+    const sacredRestyle = intent.kind === 'generate' && mentionsSacred(intent.direction);
+    if (sacredEdit || sacredRestyle) {
+      intent = askIntent(TURN_SACRED_QUESTION);
+      reply = TURN_SACRED_QUESTION;
+      keep = [];
+      detail.push('sacred_kept');
+    }
   }
 
   // H.3 business rules: resolve an edit's target (an unknown label becomes a question).

@@ -31,8 +31,8 @@ export interface V3Options {
   styleName?: string | null;
   promptMax?: number;
   productCount?: number;
-  /** ARD 08 (compiler v4): replaces these two sections; v3 itself never sets it. */
-  overrides?: Partial<Record<'reference_guidance' | 'provider_format', string>>;
+  /** ARD 08 (compiler v4) and LIVE-02 (v5): replace these sections; v3 itself never sets it. */
+  overrides?: Partial<Record<'reference_guidance' | 'provider_format' | 'preservation', string>>;
 }
 
 /**
@@ -62,7 +62,10 @@ export function compileV3(
       { id: 'style', text: styleV3(direction, s, o.styleName ?? null, spec, withTextures) },
       { id: 'preferences', text: preferencesSection(spec.preferences, spec, s?.slug ?? null) },
       { id: 'user_instruction', text: userInstruction(said.text) },
-      { id: 'preservation', text: preservation(o.fragments, spec.preservation) },
+      {
+        id: 'preservation',
+        text: o.overrides?.preservation ?? preservation(o.fragments, spec.preservation),
+      },
       { id: 'reference_guidance', text: o.overrides?.reference_guidance ?? referenceGuidance() },
       { id: 'negative', text: negativeV3(o.fragments, s, spec.preferences) },
       {

@@ -745,11 +745,19 @@ export interface EvalRunRow {
 
 type Sql = <T>(strings: TemplateStringsArray, ...values: unknown[]) => Promise<T>;
 
+/**
+ * LIVE-02 (F-3): the JSON goes in as text and is cast to jsonb by the server, so the stored value is
+ * an object or an array with any postgres.js client. A plain `${JSON.stringify(x)}::jsonb` is only
+ * right on the app's drizzle-wrapped client (drizzle makes the jsonb serializer pass strings
+ * through); on a raw `postgres()` client, postgres.js 3.4.9 serializes the string again and the row
+ * holds a JSON string (staging row 4172ad2a). `sql.json(x)` has the opposite problem: it breaks on
+ * the drizzle-wrapped client. The text cast is right on both.
+ */
 export async function writeRoomEvalRun(sql: Sql, row: EvalRunRow): Promise<string> {
   const rows = await sql<{ id: string }[]>`
     INSERT INTO ai_eval_runs (capability, set_version, provider, model_id, prompt_version, results, summary, run_by)
     VALUES (${row.capability}::ai_capability, ${SET_VERSION}, ${row.provider}, ${row.model_id}, ${row.prompt_version},
-            ${JSON.stringify(row.results)}::jsonb, ${JSON.stringify(row.summary)}::jsonb, ${row.run_by})
+            ${JSON.stringify(row.results)}::text::jsonb, ${JSON.stringify(row.summary)}::text::jsonb, ${row.run_by})
     RETURNING id`;
   return rows[0]!.id;
 }
@@ -992,8 +1000,16 @@ async function cliIo(argv: readonly string[]): Promise<MainIo & { close(): Promi
     >`
       SELECT (SELECT sum(cost_paise) FROM ai_runs WHERE created_at >= ${start}::timestamptz)::text AS runs,
              (SELECT sum(reserved_paise) FROM ai_runs WHERE status IN ('queued', 'running', 'partial'))::text AS reserved,
-             (SELECT ceil(sum((summary->>'cost_paise')::numeric)) FROM ai_eval_runs
-               WHERE created_at >= ${start}::timestamptz AND jsonb_typeof(summary->'cost_paise') = 'number')::text AS evals,
+             (SELECT ceil(sum((n.s->>'cost_paise')::numeric)) FROM (
+                SELECT e.capability, e.provider, jsonb_typeof(e.summary) = 'string' AS was_text,
+                       CASE WHEN jsonb_typeof(e.summary) = 'string' AND left(e.summary #>> '{}', 1) = '{'
+                            THEN (e.summary #>> '{}')::jsonb ELSE e.summary END AS s
+                  FROM ai_eval_runs e WHERE e.created_at >= ${start}::timestamptz) n
+               WHERE jsonb_typeof(n.s->'cost_paise') = 'number'
+                 AND NOT (n.was_text AND EXISTS (
+                       SELECT 1 FROM ai_eval_runs o
+                        WHERE jsonb_typeof(o.summary) = 'object' AND o.summary->>'group' = n.s->>'group'
+                          AND o.capability = n.capability AND o.provider = n.provider)))::text AS evals,
              (SELECT value FROM settings WHERE key = 'ai.envelope_paise_month') AS envelope`;
     const r = rows[0]!;
     const envelope = typeof r.envelope === 'number' ? r.envelope : Number(r.envelope ?? NaN);

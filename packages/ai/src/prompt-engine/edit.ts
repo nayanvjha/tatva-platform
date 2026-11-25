@@ -12,6 +12,9 @@ import { stripPii } from '../pii';
  * quotes after the rule that they are a description only.
  */
 export const EDIT_COMPILER_VERSION = 'e1';
+/** LIVE-02 (F-2): e2 adds the sacred object rule and the camera rule to every edit. */
+export const EDIT_COMPILER_VERSION_V2 = 'e2';
+export type EditCompilerVersion = 'e1' | 'e2';
 
 export const EDIT_FRAGMENT_KEYS = [
   'edit.rules',
@@ -28,7 +31,13 @@ export const EDIT_FRAGMENT_KEYS = [
   'edit.reference',
   'edit.negative',
 ] as const;
-export type EditFragmentKey = (typeof EDIT_FRAGMENT_KEYS)[number];
+/** LIVE-02: the e2 keys (every e1 key plus the sacred object and camera rules). */
+export const EDIT_FRAGMENT_KEYS_V2 = [
+  ...EDIT_FRAGMENT_KEYS,
+  'edit.keep.sacred',
+  'edit.keep.camera',
+] as const;
+export type EditFragmentKey = (typeof EDIT_FRAGMENT_KEYS_V2)[number];
 export type EditFragments = Record<EditFragmentKey, string>;
 
 export const DEFAULT_EDIT_FRAGMENTS: EditFragments = {
@@ -54,7 +63,18 @@ export const DEFAULT_EDIT_FRAGMENTS: EditFragments = {
     'The extra image is inspiration for the {role} only; do not copy its room or its objects one to one.',
   'edit.negative':
     'Do not add people, pets, text, letters, logos, brand names, price tags, measurements, captions, borders or watermarks.',
+  'edit.keep.sacred':
+    "Religious and devotional objects, such as deity idols, pooja items, wall niches that hold idols, pictures of gods, diyas and rangoli, stay exactly where and as they are, unless the homeowner's words below ask to change that object.",
+  'edit.keep.camera':
+    'Keep the camera position, angle, framing, zoom and field of view exactly; do not crop, widen or turn the picture, and keep every window and wall where it is.',
 };
+
+/** The e1 fragments only (seed 066 stores these; a test keeps them equal). */
+export const DEFAULT_EDIT_FRAGMENTS_V1: Record<(typeof EDIT_FRAGMENT_KEYS)[number], string> =
+  Object.fromEntries(EDIT_FRAGMENT_KEYS.map((k) => [k, DEFAULT_EDIT_FRAGMENTS[k]])) as Record<
+    (typeof EDIT_FRAGMENT_KEYS)[number],
+    string
+  >;
 
 export interface EditCompileInput {
   kind: EditKind;
@@ -69,6 +89,8 @@ export interface EditCompileInput {
   /** The role of an attached inspiration picture (material or furniture, ARD 08 roles). */
   referenceRole?: string | null;
   maxChars?: number;
+  /** The stored prompt's compiler version (`e1` when absent); `e2` adds the sacred and camera rules. */
+  version?: EditCompilerVersion;
 }
 
 export interface EditCompiled {
@@ -110,10 +132,13 @@ export function compileEdit(
     local && input.maskMode === 'none' && input.bounds
       ? regionWords(input.bounds, input.label)
       : null;
+  const v2 = input.version === EDIT_COMPILER_VERSION_V2;
   const parts = [
     fragments['edit.rules'],
     fragments[`edit.kind.${input.kind}`],
     local ? fragments['edit.keep.local'] : fragments['edit.keep.whole'],
+    v2 ? fragments['edit.keep.camera'] : '',
+    v2 ? fragments['edit.keep.sacred'] : '',
     local && input.maskMode !== 'none' ? fragments['edit.region.mask'] : '',
     region ? fragments['edit.region.words'].replace('{region}', region) : '',
     local && input.label && input.maskMode !== 'none'
@@ -129,7 +154,7 @@ export function compileEdit(
   return {
     instruction,
     instruction_hash: createHash('sha256').update(instruction).digest('hex'),
-    compiler_version: EDIT_COMPILER_VERSION,
+    compiler_version: v2 ? EDIT_COMPILER_VERSION_V2 : EDIT_COMPILER_VERSION,
     injection_suspected: words.injection,
     region_words: region,
   };
@@ -142,6 +167,18 @@ export function editFragmentsFrom(schema: unknown): EditFragments {
       ? ((schema as { fragments?: Record<string, unknown> }).fragments ?? {})
       : {};
   const out = { ...DEFAULT_EDIT_FRAGMENTS };
-  for (const k of EDIT_FRAGMENT_KEYS) if (typeof f[k] === 'string' && f[k]) out[k] = f[k] as string;
+  for (const k of EDIT_FRAGMENT_KEYS_V2) {
+    const v = f[k];
+    if (typeof v === 'string' && v) out[k] = v;
+  }
   return out;
+}
+
+/** LIVE-02: the compiler version a stored `room_edit` prompt row names (`e1` unless it says `e2`). */
+export function editVersionFrom(schema: unknown): EditCompilerVersion {
+  const v =
+    schema && typeof schema === 'object' && 'compiler_version' in schema
+      ? (schema as { compiler_version?: unknown }).compiler_version
+      : undefined;
+  return v === EDIT_COMPILER_VERSION_V2 ? EDIT_COMPILER_VERSION_V2 : EDIT_COMPILER_VERSION;
 }

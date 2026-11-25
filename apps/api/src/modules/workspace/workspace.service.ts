@@ -88,6 +88,23 @@ import { WorkspaceReferencesService, toWorkspaceReference } from './workspace-re
 export const WORKSPACE_PROMPT_VERSION = 'c4';
 /** ARD 08: compiler 4 (v3 plus reference guidance and reference pictures with roles). */
 export const WORKSPACE_COMPILER_VERSION = 4;
+/**
+ * LIVE-02 (F-2): compiler 5 (v4 plus the camera rule and the sacred object rules), used only while
+ * `room_redesign c5` is the active prompt row (seed 069 leaves it inactive; staging switches it in a
+ * recorded transaction, and switching c4 back on is the undo).
+ */
+export const WORKSPACE_PROMPT_VERSION_V5 = 'c5';
+export const WORKSPACE_COMPILER_VERSION_V5 = 5;
+
+/** The prompt and compiler a new workspace generation records, from the active prompt row. */
+export function workspaceCompiler(activePrompt: string | null): {
+  promptVersion: string;
+  compilerVersion: 4 | 5;
+} {
+  return activePrompt === WORKSPACE_PROMPT_VERSION_V5
+    ? { promptVersion: WORKSPACE_PROMPT_VERSION_V5, compilerVersion: WORKSPACE_COMPILER_VERSION_V5 }
+    : { promptVersion: WORKSPACE_PROMPT_VERSION, compilerVersion: WORKSPACE_COMPILER_VERSION };
+}
 import {
   firstSetRedesign,
   listProjects,
@@ -441,11 +458,12 @@ export class WorkspaceService {
       styleName,
     );
     const readingRunId = await this.readingRunId(project);
+    const compiler = workspaceCompiler(await this.gateway.promptVersion('room_redesign'));
     const started = await this.redesigns.startForWorkspace(actor, {
       projectId,
       setId: project.source_photo_set_id,
       workspaceParams: {
-        compiler_version: WORKSPACE_COMPILER_VERSION,
+        compiler_version: compiler.compilerVersion,
         workspace: true,
         controls: content,
         nonce,
@@ -454,7 +472,7 @@ export class WorkspaceService {
         references_as_words: refs.asWords,
       },
       ...(refs.images.length ? { memberReferences: refs.images } : {}),
-      promptVersion: WORKSPACE_PROMPT_VERSION,
+      promptVersion: compiler.promptVersion,
       choices: {
         description: promptText,
         style_id: content.style_id,
@@ -472,7 +490,7 @@ export class WorkspaceService {
         event: 'workspace.generation',
         project_id: projectId,
         run_id: runId,
-        compiler_version: WORKSPACE_COMPILER_VERSION,
+        compiler_version: compiler.compilerVersion,
         concepts: content.concepts,
         replayed: started.replayed,
       }),

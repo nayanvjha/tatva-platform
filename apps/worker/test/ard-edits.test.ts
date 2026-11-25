@@ -288,6 +288,28 @@ describe('room_edit success (ARD 09)', () => {
     };
     expect(c.outside_mask).toMatchObject({ final_changed_pixels: 0, adapter_mask_mode: 'none' });
   });
+
+  it('LIVE-02: with e2 active the edit keeps sacred objects and the camera, and records e2', async () => {
+    await temp.sql.begin(async (tx) => {
+      await tx`UPDATE ai_prompts SET active = false WHERE capability = 'room_edit'`;
+      await tx`UPDATE ai_prompts SET active = true WHERE capability = 'room_edit' AND version = 'e2'`;
+    });
+    try {
+      const base = await photoVersion();
+      const { runId } = await edit(base, {});
+      const out = await runAiJob(deps(), runId);
+      expect(out.status).toBe('done');
+      expect(fake.seen[0]!.instruction).toContain('Religious and devotional objects');
+      expect(fake.seen[0]!.instruction).toContain('Keep the camera position, angle, framing');
+      const [r] = await temp.sql<
+        { output: unknown }[]
+      >`SELECT output FROM ai_runs WHERE id = ${runId}`;
+      expect(JSON.stringify(r!.output)).toContain('"compiler_version":"e2"');
+    } finally {
+      await temp.sql`UPDATE ai_prompts SET active = false WHERE capability = 'room_edit'`;
+      await temp.sql`UPDATE ai_prompts SET active = true WHERE capability = 'room_edit' AND version = 'e1'`;
+    }
+  });
 });
 
 describe('room_edit failures leave the base untouched and return the use', () => {

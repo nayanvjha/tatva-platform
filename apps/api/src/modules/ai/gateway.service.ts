@@ -15,6 +15,7 @@ import {
   adapterAllowedFor,
   aiAdapterNames,
   dataLeavesIndia,
+  effectiveRoute,
   stripPii,
   stripPiiDeep,
   type AiUse,
@@ -142,11 +143,27 @@ export class AiGatewayService {
    * provider answers `AI_DISABLED` with reason `not_set_up`, and the app shows "Not set up yet".
    */
   setUp(route: AiRoute | undefined, capability?: AiCapability): boolean {
-    return (
-      !!route &&
-      aiAdapterNames(this.env.APP_ENV, this.env).includes(route.primary) &&
-      // ARD 03B (D-ARD-09): an adapter that may train on inputs is never set up for member photos.
-      (capability === undefined || adapterAllowedFor(route.primary, capability))
+    return this.runnableRoute(route, capability) !== null;
+  }
+
+  /**
+   * LIVE-02 (F-5): the route as it will run here: the primary when its adapter has a key, else a
+   * fallback that has one (with the fallback's model). Null when neither can run. ARD 03B (D-ARD-09):
+   * an adapter that may train on inputs is never set up for member photos. `providers`, when given,
+   * also requires the adapter to be switched on in `ai.providers`.
+   */
+  runnableRoute(
+    route: AiRoute | undefined,
+    capability?: AiCapability,
+    providers?: Record<string, { enabled: boolean } | undefined>,
+  ): AiRoute | null {
+    const here = aiAdapterNames(this.env.APP_ENV, this.env);
+    return effectiveRoute(
+      route,
+      (name) =>
+        here.includes(name) &&
+        (capability === undefined || adapterAllowedFor(name, capability)) &&
+        (providers === undefined || providers[name]?.enabled === true),
     );
   }
 
@@ -180,10 +197,18 @@ export class AiGatewayService {
     ]);
     if (kill || paused.includes(capability))
       throw new ApiError('AI_DISABLED', { reason: kill ? 'paused' : 'capability_paused' });
-    const route = routes[capability];
-    if (!route || !providers[route.primary]?.enabled)
+    const stored = routes[capability];
+    if (
+      !stored ||
+      !(
+        providers[stored.primary]?.enabled ||
+        (stored.fallback && providers[stored.fallback]?.enabled)
+      )
+    )
       throw new ApiError('AI_DISABLED', { reason: 'no_adapter' });
-    if (!this.setUp(route, capability)) throw new ApiError('AI_DISABLED', { reason: 'not_set_up' });
+    // LIVE-02: a set-up, switched-on fallback serves when the primary has no key here.
+    const route = this.runnableRoute(stored, capability, providers);
+    if (!route) throw new ApiError('AI_DISABLED', { reason: 'not_set_up' });
     const consent = await this.consent(actor.userId);
     if (!consent.current || !consent.noticeVersion) throw new ApiError('AI_CONSENT_REQUIRED');
     return { route, consentVersion: consent.noticeVersion };
@@ -537,6 +562,9 @@ export class AiGatewayService {
    * have reserved (ARD 03C, debt 5): J-30 and J-42 set `reserved_paise` to 0 when a run ends.
    * ARD 12: plus the month's eval runs (`ai_eval_runs.summary.cost_paise`), so a staging quality
    * evaluation spends from the same monthly cap as members (decision register, 25 Nov 2026).
+   * LIVE-02 (F-3): a summary stored as a JSON string (staging row 4172ad2a) is parsed and counted,
+   * unless an object row of the same group, capability and provider exists (4172ad2a is a duplicate
+   * write of e0235bcf's round), so that round is not counted twice.
    */
   async monthSpend(now = new Date()): Promise<number> {
     const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
@@ -544,9 +572,16 @@ export class AiGatewayService {
       SELECT (SELECT sum(cost_paise) FROM ai_runs WHERE created_at >= ${start.toISOString()}::timestamptz)::text AS s,
              (SELECT sum(reserved_paise) FROM ai_runs
                WHERE status = ANY (${pgArray([...AI_ACTIVE_STATUSES])}::ai_run_status[]))::text AS r,
-             (SELECT ceil(sum((summary->>'cost_paise')::numeric)) FROM ai_eval_runs
-               WHERE created_at >= ${start.toISOString()}::timestamptz
-                 AND jsonb_typeof(summary->'cost_paise') = 'number')::text AS e`;
+             (SELECT ceil(sum((n.s->>'cost_paise')::numeric)) FROM (
+                SELECT e.capability, e.provider, jsonb_typeof(e.summary) = 'string' AS was_text,
+                       CASE WHEN jsonb_typeof(e.summary) = 'string' AND left(e.summary #>> '{}', 1) = '{'
+                            THEN (e.summary #>> '{}')::jsonb ELSE e.summary END AS s
+                  FROM ai_eval_runs e WHERE e.created_at >= ${start.toISOString()}::timestamptz) n
+               WHERE jsonb_typeof(n.s->'cost_paise') = 'number'
+                 AND NOT (n.was_text AND EXISTS (
+                       SELECT 1 FROM ai_eval_runs o
+                        WHERE jsonb_typeof(o.summary) = 'object' AND o.summary->>'group' = n.s->>'group'
+                          AND o.capability = n.capability AND o.provider = n.provider)))::text AS e`;
     return Number(rows[0]?.s ?? 0) + Number(rows[0]?.r ?? 0) + Number(rows[0]?.e ?? 0);
   }
 

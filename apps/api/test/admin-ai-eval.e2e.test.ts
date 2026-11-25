@@ -5,9 +5,11 @@ import {
   AdminEvalSummaryResponse,
   type RoomEvalCaseResult,
 } from '@tatva/contracts';
+import postgres from 'postgres';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AiGatewayService } from '../src/modules/ai/gateway.service';
+import { writeRoomEvalRun } from '../scripts/room-eval';
 import { createHarness, type Harness } from './harness';
 import { bearer, memberFactory } from './member';
 import { ADMIN_ORIGIN, staffSession } from './staff-session';
@@ -185,6 +187,62 @@ describe('admin eval review', () => {
     expect(shown.candidates.map((c) => c.provider).sort()).toEqual(['gemini', 'openai-image']);
     const total = shown.candidates.reduce((s, c) => s + c.wins + c.losses + c.ties + c.both_bad, 0);
     expect(total).toBe(12);
+  });
+
+  it('LIVE-02 F-3: the writer stores objects with a raw client and with the app client', async () => {
+    const row = {
+      capability: 'room_redesign' as const,
+      provider: 'gemini',
+      model_id: 'gemini-nano-banana-2.1',
+      prompt_version: 'c5',
+      results: [caseResult('w-1', 'gemini')],
+      summary: { group: 'g-write', real: true, cost_paise: 0 } as never,
+      run_by: 'test',
+    };
+    const raw = postgres(h.db.url, { max: 1, onnotice: () => undefined });
+    try {
+      const ids = [
+        await writeRoomEvalRun(raw as never, row),
+        await writeRoomEvalRun(h.db.sql as never, row),
+      ];
+      const types = await h.db.sql<{ s: string; r: string }[]>`
+        SELECT jsonb_typeof(summary) AS s, jsonb_typeof(results) AS r FROM ai_eval_runs
+         WHERE id = ANY (${ids}::uuid[])`;
+      expect(types).toEqual([
+        { s: 'object', r: 'array' },
+        { s: 'object', r: 'array' },
+      ]);
+    } finally {
+      await raw.end();
+    }
+  });
+
+  it('LIVE-02 F-3: a double-encoded duplicate is parsed but not counted twice or listed', async () => {
+    const gateway = h.app.get(AiGatewayService);
+    const before = await gateway.monthSpend();
+    const results = [caseResult('c-1', 'gemini')];
+    // As staging row 4172ad2a: the same round as runA, stored as a JSON string.
+    const [dup] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO ai_eval_runs (capability, set_version, provider, model_id, prompt_version, results, summary, run_by)
+      VALUES ('room_redesign', 'room-image/v1', 'gemini', 'gemini-nano-banana-2.1', 'c4',
+              to_jsonb(${JSON.stringify(results)}::text),
+              to_jsonb(${JSON.stringify({ group: 'g1', real: true, cost_paise: 1200 })}::text), 'test')
+      RETURNING id`;
+    const [t] = await h.db.sql<{ s: string }[]>`
+      SELECT jsonb_typeof(summary) AS s FROM ai_eval_runs WHERE id = ${dup!.id}::uuid`;
+    expect(t!.s).toBe('string');
+    expect(await gateway.monthSpend()).toBe(before);
+    const list = AdminEvalRunList.parse((await get(ops, '').expect(200)).body);
+    expect(list.data.map((r) => r.id)).not.toContain(dup!.id);
+    // A lone string row (no object twin) is parsed and counted.
+    await h.db.sql`
+      INSERT INTO ai_eval_runs (capability, set_version, provider, model_id, prompt_version, results, summary, run_by)
+      VALUES ('room_redesign', 'room-image/v1', 'gemini', 'gemini-nano-banana-2.1', 'c4',
+              to_jsonb(${JSON.stringify(results)}::text),
+              to_jsonb(${JSON.stringify({ group: 'g-lone', real: true, cost_paise: 300 })}::text), 'test')`;
+    expect((await gateway.monthSpend()) - before).toBe(300);
+    await h.db
+      .sql`DELETE FROM ai_eval_runs WHERE summary #>> '{}' LIKE '%g-lone%' OR id = ${dup!.id}::uuid`;
   });
 
   it('eval spend counts against the monthly AI envelope', async () => {
