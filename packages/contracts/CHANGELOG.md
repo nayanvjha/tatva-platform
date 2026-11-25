@@ -2,7 +2,7 @@
 
 Records every contract change with date and reason (08 §1.18).
 
-## 0.143.0 (25 November 2026, Track G prompt G-10 project spine)
+## 0.149.0 (25 November 2026, Track G prompt G-10 project spine)
 
 - `project-spine.ts` (new, additive): `ProjectRole`, `ProjectMemberRole`, `ProjectAssetKind`, `ProjectAssetSource`, `ProjectRightsSnapshot`,
   `ProjectProvenance` (server-written), `ProjectAsset`, `ProjectAssetList`, `ProjectAssetListQuery`, `LibraryQuery`, `ProjectAssetCreate`,

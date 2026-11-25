@@ -95,7 +95,7 @@ export const FeatureFlagId = z.enum([
   'design_collections_admin',
   // G-08 (0.148.0): Collections on the phone (Ideas tab segment and screens).
   'design_collections_app',
-  // G-10 (0.143.0): the project spine (members, assets, library).
+  // G-10 (0.149.0): the project spine (members, assets, library).
   'project_spine',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
@@ -747,15 +747,16 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     requires: ['design_collections'],
     note: 'G-08: the Collections segment in the Ideas tab and the phone collections and design screens. Shown only with design_collections on too. Off in every environment until the founder turns it on (seed 084, testingDefault false).',
   },
-  // G-10: the project spine. Seeded off (seed 072); on in local and staging.
+  // G-10: the project spine. Seeded off (seed 085); the stored switch decides everywhere (testingDefault false).
   {
     id: 'project_spine',
     title: 'Projects and library',
     area: 'Web',
     brief: false,
     built: true,
+    testingDefault: false,
     backing: [feature('project_spine')],
-    note: 'G-10: project members and assets (/home-projects/{id}/assets and /members, /me/project-invites, /me/projects, /me/library, save to project from collections), the web /projects and /library pages and the phone Projects and Library rows. While on, the worker links existing designs and boards into each owner\'s "My designs" project (J-55). Off answers 404 FEATURE_OFF. Off in production (seed 072).',
+    note: 'G-10: project members and assets (/home-projects/{id}/assets and /members, /me/project-invites, /me/projects, /me/library, save to project from collections), the web /projects and /library pages and the phone Projects and Library rows. While on, the worker links existing designs and boards into each owner\'s "My designs" project (J-55). Off answers 404 FEATURE_OFF. Off in every environment until the founder turns it on (seed 085, testingDefault false).',
   },
 
 

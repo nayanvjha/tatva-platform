@@ -323,9 +323,9 @@ export const SETTING = {
   collectionsHomeMinimums: { key: 'collections.home_minimums', schema: HomeMinimumsSetting },
   /** G-08 (seed 084): Collections on the phone. */
   designCollectionsAppFeatures: { key: 'features.design_collections_app', schema: FeatureSwitchSetting },
-  /** G-10 (seed 072): the project spine; off in production, on in local and staging. */
+  /** G-10 (seed 085): the project spine; off in production, on in local and staging. */
   projectSpineFeatures: { key: 'features.project_spine', schema: FeatureSwitchSetting },
-  /** G-10 (seed 072): people on one project besides the owner; a target. */
+  /** G-10 (seed 085): people on one project besides the owner; a target. */
   projectsMaxMembers: { key: 'projects.max_members', schema: ProjectMembersSetting },
   /** SI-002 (seed 056, Report 4; PROPOSED): the configurable index pillar weights (D-SI-04). */
   spatialWeights: { key: 'spatial.weights', schema: SpatialWeightsSetting },

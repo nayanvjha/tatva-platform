@@ -7,7 +7,7 @@ import * as schema from './schema';
 import { createTempDatabase } from './testing/temp-database';
 
 /**
- * G-10 (migration 0073, seed 072): the spine tables mirror `schema.ts`; `home_projects` gains the
+ * G-10 (migration 0083, seed 085): the spine tables mirror `schema.ts`; `home_projects` gains the
  * cover and last activity; a project asset has exactly the typed column its kind names (a case per
  * kind); members follow the plan member rules; the seed stores the switch off.
  */
@@ -136,7 +136,7 @@ describe('members', () => {
   });
 });
 
-describe('seed 072 and the new home_projects columns', () => {
+describe('seed 085 and the new home_projects columns', () => {
   it('stores the switch off and the member limit', async () => {
     const rows = await temp.sql<{ key: string; value: unknown }[]>`
       SELECT key, value FROM settings WHERE key IN ('features.project_spine', 'projects.max_members') ORDER BY key`;

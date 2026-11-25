@@ -3,7 +3,7 @@ import { z } from './zod';
 const isoInstant = z.iso.datetime({ offset: false });
 
 /**
- * G-10 (0.143.0, D-G-04 "extend home_projects"): the project spine. One home project holds
+ * G-10 (0.149.0, D-G-04 "extend home_projects"): the project spine. One home project holds
  * everything a member makes: saved collection items, uploads, Studio versions, AI outputs, plans and
  * boards (canvas documents and videos from G-13 and G-18). An asset points at an existing row; it
  * never owns bytes. Behind `features.project_spine` (404 when off) and the web session.

@@ -49,7 +49,7 @@ const verificationReasonCode = z.enum([
  * DS-01 to DS-05 are the design studio screens (26-AI-DESIGN-PLATFORM, D-AID-17). PR-01 to PR-14 are the
  * project record screens (Track A PR-1, D-PR1-18, D-PR1-37).
  */
-// G-08 (0.142.0): `COL` for the phone collections screens. G-10 (0.143.0): `HP` for the phone
+// G-08 (0.148.0): `COL` for the phone collections screens. G-10 (0.149.0): `HP` for the phone
 // project spine screens (HP-01 Projects, HP-02 a project, HP-03 Library).
 export const ScreenId = z.string().regex(/^(A|H|P|M|N|ADM|C|B|AI|ST|DS|PR|COL|HP)-\d{2}$/);
 const screenOrNull = ScreenId.nullable();
@@ -1024,7 +1024,7 @@ export const SERVER_EVENT_PROPS = {
   plan_execution_approved: z
     .object({ plan_id: id, version: z.number().int().min(1), party: z.enum(['owner', 'reviewer']) })
     .strict(),
-  // G-10 (0.143.0): the project spine. Ids and enums only: never a title, a phone number or a name.
+  // G-10 (0.149.0): the project spine. Ids and enums only: never a title, a phone number or a name.
   project_asset_added: z
     .object({
       project_id: id,

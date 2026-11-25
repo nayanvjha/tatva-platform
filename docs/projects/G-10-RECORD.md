@@ -1,7 +1,7 @@
 # G-10 record: project spine and shared asset library
 
 Date: 25 Nov 2026. Branch `claude/track-g-10-project-spine`, cut from `main` `02567b74`, in the single Track G session.
-Prompt: `docs/implementation-prompts/G-10-PROJECT-SPINE.md`. Numbers reserved: migration **0073**, seed **072**, contracts **0.143.0**.
+Prompt: `docs/implementation-prompts/G-10-PROJECT-SPINE.md`. Numbers reserved: migration **0083**, seed **085**, contracts **0.149.0**.
 
 ## 1. Options note (D-G-04 stop-and-explain), written before the migration
 
@@ -30,7 +30,7 @@ Prompt: `docs/implementation-prompts/G-10-PROJECT-SPINE.md`. Numbers reserved: m
 
 ## 2. What was built
 
-### Database (migration 0073, seed 072)
+### Database (migration 0083, seed 085)
 
 - `home_projects` gains `cover_file_id` (files, SET NULL) and `last_activity_at` (not null, set from `updated_at` on migration; bumped when an asset is added), with an index for the list order.
 - `project_members`: project, person or invited phone (sha256 hash and last four digits only, the 0053 checks), role `editor|commenter|viewer`, status `invited|active|declined|removed|left`, who invited, response and removal times. One live row per person and per number.
@@ -66,7 +66,7 @@ Prompt: `docs/implementation-prompts/G-10-PROJECT-SPINE.md`. Numbers reserved: m
 
 ## 3. Tests and results
 
-- `@tatva/db`: `project-spine-schema.test.ts` 17 passed (parity of the three tables, the ten kinds, a case per kind for the exactly-one CHECK, the unique link, RESTRICT on files, member checks, seed values). `migrator.test.ts`: settings 129 and migration 0073 pass; the one failure is the known pre-existing "TB-2 seed 020" never-says line.
+- `@tatva/db`: `project-spine-schema.test.ts` 17 passed (parity of the three tables, the ten kinds, a case per kind for the exactly-one CHECK, the unique link, RESTRICT on files, member checks, seed values). `migrator.test.ts`: settings 129 and migration 0083 pass; the one failure is the known pre-existing "TB-2 seed 020" never-says line.
 - `@tatva/api`: `project-access.e2e.test.ts` 13 passed (route table, switch, access matrix for owner, editor, commenter, viewer, stranger and a deleted account over every new route, assets CRUD, idempotent save from Collections with replay, rights snapshot and re-check after the asset stops being shown, a Studio version and a plan in the same project, library filters, invitation by phone attaching on sign-in, limit, leave, removal, notices, audit, decline). Route coverage, rate-limit coverage (prefixes added), event coverage, `home-projects`, `collections`, `collections-rights`, `deletion`, `admin-audit-coverage`, `notifications-matrix`: pass. `plans-sharing` route table fails on main already (three spatial routes not in `PLAN_ROUTE_NEEDS`), not G-10.
 - `@tatva/worker`: `project-spine.test.ts` 5 passed (off does nothing, links without moving, idempotent, a hand-moved board is not relinked, J-15 guard). `deletion-diff`: every G-10 column seeded and erased; the one failure is the known pre-existing `spatial_captures.updated_by_user_id`.
 - `@tatva/contracts`: all pass (OpenAPI paths 293, flag owners 34).
