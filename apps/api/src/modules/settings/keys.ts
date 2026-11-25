@@ -42,6 +42,7 @@ import {
   HomeProjectLimitsSetting,
   ProjectMembersSetting,
   AiEditSetting,
+  CanvasLimitsSetting,
   InterestsLimitsSetting,
   LibraryImportSetting,
   LibraryMinLongEdgeSetting,
@@ -336,6 +337,9 @@ export const SETTING = {
   imageUpscaleFeatures: { key: 'features.image_upscale', schema: FeatureSwitchSetting },
   /** G-11 (seed 073): composite feather and aspect tolerance; estimates. */
   aiEdit: { key: 'ai.edit', schema: AiEditSetting },
+  /** G-13 (seed 075): the Creative Canvas on the web, and its limits (targets). */
+  canvasWebFeatures: { key: 'features.canvas_web', schema: FeatureSwitchSetting },
+  canvasLimits: { key: 'canvas.limits', schema: CanvasLimitsSetting },
   /** SI-002 (seed 056, Report 4; PROPOSED): the configurable index pillar weights (D-SI-04). */
   spatialWeights: { key: 'spatial.weights', schema: SpatialWeightsSetting },
   /** SI-008 (seed 057): architect calibration state and founder sign-off for the index. */

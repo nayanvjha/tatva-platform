@@ -32,6 +32,8 @@ const remoteBase = process.env.PLAN_E2E_BASE_URL;
 const aiWorkspace = process.env.AI_WORKSPACE_E2E === 'on';
 // G-10: the project spine screenshot run (member shell and spine on in the stub).
 const spine = process.env.SPINE_E2E === 'on';
+// G-13: the canvas run (canvas_web on in the stub).
+const canvas = process.env.CANVAS_E2E === 'on';
 const AI_WORKSPACE_SPECS = /ai-workspace.*\.spec\.ts$/;
 
 /**
@@ -50,7 +52,7 @@ export default defineConfig({
         {
           // Stand-in for GET /api/v1/admin/me so the console can be exercised without the API.
           command: 'node --no-warnings e2e/stub-api.ts',
-          env: spine ? { STUB_SPINE: 'on' } : {},
+          env: { ...(spine ? { STUB_SPINE: 'on' } : {}), ...(canvas ? { STUB_CANVAS: 'on' } : {}) },
           url: 'http://127.0.0.1:4100/healthz',
           reuseExistingServer: false,
         },
@@ -73,7 +75,7 @@ export default defineConfig({
             // BF-081 (DS-008): web sign-in on in the test server whenever the plan specs run. With no
             // API behind /api the studio reads it as unavailable and nothing about accounts appears;
             // plan-account-save stubs the API in the browser.
-            ...(planStudio || aiWorkspace || spine ? { WEB_MEMBER_SIGNIN: 'on' } : {}),
+            ...(planStudio || aiWorkspace || spine || canvas ? { WEB_MEMBER_SIGNIN: 'on' } : {}),
           },
         },
         ...(planModelPath

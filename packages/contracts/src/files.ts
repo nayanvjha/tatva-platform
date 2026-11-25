@@ -50,6 +50,8 @@ export const FilePurpose = z.enum([
   // SI-003 (0069, D-SI-05): a member's uploaded plan image (a PDF's first page is rasterised in the
   // browser first). Private to the owner, not moderated, only while `spatial_capture` is on.
   'plan_input',
+  // G-13 (0076): a picture dropped, pasted or picked onto a Creative Canvas; private, J-12 processed.
+  'canvas_asset',
 ]);
 export type FilePurpose = z.infer<typeof FilePurpose>;
 

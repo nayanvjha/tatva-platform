@@ -10,6 +10,7 @@ import {
   bigint,
   bigserial,
   boolean,
+  doublePrecision,
   customType,
   date,
   inet,
@@ -633,6 +634,8 @@ export const filePurpose = pgEnum('file_purpose', [
   'ai_reference',
   // 0069 (SI-003): a member's uploaded plan image (PDF page 1 rasterised in the browser), private.
   'plan_input',
+  // 0076 (G-13): Creative Canvas pictures.
+  'canvas_asset',
 ]);
 export const fileVisibility = pgEnum('file_visibility', ['public', 'private']);
 export const scanStatus = pgEnum('scan_status', ['pending', 'clean', 'blocked']);
@@ -1815,6 +1818,8 @@ export const M38_COLLECTION_TABLES = [
 export const M39_DESIGN_VIEW_TABLES = ['design_views'] as const;
 /** G-10 (0073): the project spine, members and the shared asset library. */
 export const M40_PROJECT_SPINE_TABLES = ['project_members', 'project_assets'] as const;
+/** G-13 (0077): Creative Canvas documents and elements. */
+export const M41_CANVAS_TABLES = ['canvas_documents', 'canvas_elements'] as const;
 
 export const ALL_TABLES = [
   ...M1_TABLES,
@@ -1867,6 +1872,7 @@ export const ALL_TABLES = [
   ...M38_COLLECTION_TABLES,
   ...M39_DESIGN_VIEW_TABLES,
   ...M40_PROJECT_SPINE_TABLES,
+  ...M41_CANVAS_TABLES,
 ] as const;
 
 // ---------------------------------------------------------------------------------------------
@@ -3902,6 +3908,51 @@ export const projectAssets = pgTable('project_assets', {
   /** Server-written only (ADR 0008). */
   provenance: jsonb('provenance').notNull().default({}),
   addedBy: uuid('added_by')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+  deletedAt: tstz('deleted_at'),
+});
+
+/** G-13 (0077): a Creative Canvas (infinite, or a migrated A4 board). */
+export const canvasDocuments = pgTable('canvas_documents', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  projectId: uuid('project_id').references(() => homeProjects.id, { onDelete: 'cascade' }),
+  ownerUserId: uuid('owner_user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'restrict' }),
+  title: text('title').notNull(),
+  kind: text('kind').notNull().default('infinite'),
+  sourceBoardId: uuid('source_board_id').references(() => boards.id, { onDelete: 'set null' }),
+  version: integer('version').notNull().default(1),
+  thumbnailFileId: uuid('thumbnail_file_id').references(() => files.id, { onDelete: 'set null' }),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+  deletedAt: tstz('deleted_at'),
+});
+
+/** G-13 (0077): one element of a canvas; boxes are relative to the parent group or frame. */
+export const canvasElements = pgTable('canvas_elements', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  documentId: uuid('document_id')
+    .notNull()
+    .references(() => canvasDocuments.id, { onDelete: 'cascade' }),
+  parentId: uuid('parent_id').references((): AnyPgColumn => canvasElements.id, { onDelete: 'cascade' }),
+  type: text('type').notNull(),
+  z: numeric('z').notNull(),
+  x: doublePrecision('x').notNull(),
+  y: doublePrecision('y').notNull(),
+  w: doublePrecision('w').notNull(),
+  h: doublePrecision('h').notNull(),
+  rotation: real('rotation').notNull().default(0),
+  props: jsonb('props').notNull().default({}),
+  assetId: uuid('asset_id').references(() => projectAssets.id, { onDelete: 'set null' }),
+  fileId: uuid('file_id').references(() => files.id, { onDelete: 'restrict' }),
+  locked: boolean('locked').notNull().default(false),
+  version: integer('version').notNull().default(1),
+  fieldVersions: jsonb('field_versions').notNull().default({}),
+  createdBy: uuid('created_by')
     .notNull()
     .references(() => users.id, { onDelete: 'cascade' }),
   createdAt: tstz('created_at').notNull().defaultNow(),

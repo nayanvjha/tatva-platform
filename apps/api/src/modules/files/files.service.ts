@@ -97,6 +97,13 @@ export class FilesService {
       );
       if (body.mime !== 'image/png') throw new ApiError('FILE_TYPE_NOT_ALLOWED', { allowed: ['image/png'] });
     }
+    // G-13: a Creative Canvas picture only while the web canvas is switched on.
+    if (body.purpose === 'canvas_asset') {
+      await this.features.assertOn(
+        'canvas_web',
+        () => new ApiError('FILE_PURPOSE_NOT_ALLOWED', { purpose: body.purpose }),
+      );
+    }
     // SI-003: an uploaded plan image only while the confirm-geometry step is switched on.
     if (body.purpose === 'plan_input') {
       await this.features.assertOn(

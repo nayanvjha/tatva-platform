@@ -2,6 +2,15 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## 0.146.0 (25 November 2026, Track G prompt G-13 Creative Canvas engine)
+
+- `canvas-documents.ts` (new): `CanvasElementType`, `CanvasColour`, `CANVAS_PROPS` (per type), `CanvasElement`, `CanvasDocument`,
+  `CanvasDocumentFull`, `CanvasDocumentList`, `CanvasDocumentCreate`, `CanvasDocumentPatch`, `CanvasOp`, `CanvasOpBatch`,
+  `CanvasOpResult`, `CanvasImport`, `CanvasLimitsSetting`.
+- `files.ts` (additive): purpose `canvas_asset`.
+- `feature-flags.ts` (additive): `canvas_web` (seeded off, on in local and staging).
+- `errors.ts` (additive): `CANVAS_VERSION_CONFLICT` (409), `CANVAS_LIMIT_REACHED` (422).
+
 ## 0.145.0 (25 November 2026, Track G prompt G-12 Studio workspace)
 
 - `feature-flags.ts` (additive): `studio_workspace_v2` (requires `ai_workspace`; seeded off, on in local and staging).

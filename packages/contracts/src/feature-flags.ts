@@ -105,6 +105,8 @@ export const FeatureFlagId = z.enum([
   'image_upscale',
   // G-12 (0.145.0): the Studio workspace tools (mask layer, version tools).
   'studio_workspace_v2',
+  // G-13 (0.146.0): the Creative Canvas on the web (not `design_canvas`, the phone room designer).
+  'canvas_web',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -838,6 +840,16 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('studio_workspace_v2')],
     requires: ['ai_workspace'],
     note: 'G-12: the mask layer (brush, eraser, lasso, box, undo, keyboard), masked Edit and Remove, and the version tools (variations, extend frame, enhance, upscale) under the stage. Each tool also needs its G-11 flag and capability; without the image key the route answers not set up yet. Off in production (seed 074).',
+  },
+  // G-13: the Creative Canvas on the web. Seeded off (seed 075); on in local and staging.
+  {
+    id: 'canvas_web',
+    title: 'Creative Canvas',
+    area: 'Web',
+    brief: false,
+    built: true,
+    backing: [feature('canvas_web')],
+    note: 'G-13: /canvas and /canvas/{id} on the web (Konva), the /canvas/documents routes (documents, op batches with field merge, imports), and A4 boards as documents with one frame (J-56, only while on). Not design_canvas (the phone room designer). Off answers 404 FEATURE_OFF. Off in production (seed 075).',
   },
 
 

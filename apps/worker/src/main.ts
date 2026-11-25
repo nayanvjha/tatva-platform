@@ -79,6 +79,7 @@ import { LIBRARY_EXPIRY_JOB, runLibraryExpirySweep } from './content/library-exp
 import { COLLECTIONS_SCHEDULE_JOB, runCollectionsSchedule } from './content/collections-schedule';
 import { COLLECTIONS_TRENDING_JOB, runCollectionsTrending } from './content/collections-trending';
 import { PROJECT_SPINE_BACKFILL_JOB, runProjectSpineBackfill } from './content/project-spine-backfill';
+import { CANVAS_BOARD_MIGRATION_JOB, runCanvasBoardMigration } from './content/canvas-board-migration';
 import { runLibraryImport, type ProviderRegistry } from './content/library-import';
 import { runCatalogueIngest } from './catalogue/ingest';
 import {
@@ -205,6 +206,8 @@ async function main(): Promise<void> {
     [COLLECTIONS_TRENDING_JOB, SCHEDULE.hourly],
     // G-10 J-55: links existing plans, room designs and boards into projects; idle while the switch is off.
     [PROJECT_SPINE_BACKFILL_JOB, SCHEDULE.hourly],
+    // G-13 J-56: A4 boards become canvas documents (only while features.canvas_web is on).
+    [CANVAS_BOARD_MIGRATION_JOB, SCHEDULE.hourly],
     [LEAD_ERASURE_JOB, SCHEDULE.daily],
     // P15: analytics retention (13 months; unlinked guest ids after 30 days).
     [ANALYTICS_RETENTION_JOB, SCHEDULE.daily],
@@ -328,6 +331,11 @@ async function main(): Promise<void> {
       if (job.name === COLLECTIONS_TRENDING_JOB) {
         const result = await runCollectionsTrending(db.sql, connection);
         log.info({ job: job.name, ...result }, 'collections trending completed');
+        return result;
+      }
+      if (job.name === CANVAS_BOARD_MIGRATION_JOB) {
+        const result = await runCanvasBoardMigration(db.sql);
+        log.info({ job: job.name, documents: result.documents, elements: result.elements, skipped: result.skipped_placements.length, skipped_off: result.skipped_off }, 'canvas board migration completed');
         return result;
       }
       if (job.name === PROJECT_SPINE_BACKFILL_JOB) {
