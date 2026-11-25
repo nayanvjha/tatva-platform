@@ -331,3 +331,17 @@ describe('seed 067 (ARD 10)', () => {
     expect(seed).not.toMatch(/—/);
   });
 });
+
+describe('workspaceTurn keep (ARD 10 staging smoke)', () => {
+  it('drops What stays when code turns the plan into a question', async () => {
+    const step = { ...FLOOR, intent: { ...FLOOR.intent, target: { label: 'chandelier' } } };
+    const out = await workspaceTurn({
+      facts: facts(),
+      injection: false,
+      call: model(step),
+      tools: tools(),
+    });
+    expect(out.intent.kind).toBe('ask');
+    expect(out.keep).toEqual([]);
+  });
+});
