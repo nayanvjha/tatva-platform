@@ -201,7 +201,8 @@ describe('seeds', () => {
     // G-05 adds `collections.min_live_items`, `collections.page_size`, `features.design_collections` (seed 068).
     // G-06 adds `features.design_collections_admin`, `collections.expiry_warning_days` (seed 069).
     // G-07 adds `collections.trending`, `collections.home_minimums` (seed 070).
-    expect(settingsCount?.n).toBe(126);
+    // G-08 adds `features.design_collections_app` (seed 071).
+    expect(settingsCount?.n).toBe(127);
     expect(noticeCount?.n).toBe(3);
     const [categories] = await temp.sql<{ active: number; total: number }[]>`
       SELECT count(*) FILTER (WHERE status = 'active')::int AS active, count(*)::int AS total FROM categories`;

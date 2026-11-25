@@ -1129,6 +1129,7 @@ const C_ITEMS = Array.from({ length: 30 }, (_, i) => {
     pinned: i === 0,
     slug: title.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
     chips: i === 0 ? ['12 x 10 ft · Estimated', 'Japandi'] : [],
+    portfolio_image_id: null,
     child: i % 2 ? 'island' : 'l-shaped',
   };
 });

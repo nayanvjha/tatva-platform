@@ -143,6 +143,8 @@ export const CollectionItemCard = z
     slug: z.string(),
     /** G-07: up to two chips (07 section 5): room size with its label, and style. */
     chips: z.array(z.string()).max(2),
+    /** G-08: the Ideas photo behind a professional's design (what a board saves), else null. */
+    portfolio_image_id: z.uuid().nullable(),
   })
   .strict();
 export type CollectionItemCard = z.infer<typeof CollectionItemCard>;
