@@ -7,7 +7,7 @@ This prompt is mostly a content operation run by people. The agent rows are done
 
 ## 1. Inspect first
 
-- **Nodes**: 96 nodes from seed 068, all `draft`; no node is live. On a freshly migrated database the launch check reports 0 live nodes and 0 nodes meeting the thin-page rule (12 live items, a target). Staging was **not read**: this session has no staging access, and the prompt allows a read-only staging check only when the founder asks.
+- **Nodes**: 96 nodes from seed 081, all `draft`; no node is live. On a freshly migrated database the launch check reports 0 live nodes and 0 nodes meeting the thin-page rule (12 live items, a target). Staging was **not read**: this session has no staging access, and the prompt allows a read-only staging check only when the founder asks.
 - **Rights on file**: in this repository and on a fresh database there are no licensed sources, no licence rows and no published library assets; professional portfolio images exist only where professionals published them on staging (not read here). No professional has a collections opt-in yet (the opt-in form is a draft).
 - **Licence dry run**: `node --test scripts/content/licence-dry-run.test.mjs` passes. The dry run itself for Pixabay and Openverse printed **SKIPPED** (no `PIXABAY_API_KEY`, no `OPENVERSE_TOKEN`); nothing was requested. So no licensed provider is usable.
 - **AI originals**: no image key on file (D-EC-03), so **AI originals not made: image key not supplied (D-EC-03)**. Because none is published, no rule 7 decision row was written; it must be written before the first AI original (07 section 10.2 point 5: AI concept collections only, labelled on every card and detail, filterable, never in Ideas or on a profile).
