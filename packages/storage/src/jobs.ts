@@ -127,6 +127,14 @@ export interface AiRetentionData {
 }
 /** J-32: usage period reset (removes `ai_usage` rows of ended periods). */
 export const AI_USAGE_RESET_JOB = 'j32-ai-usage-reset';
+/**
+ * ARD 12 J-43: output quality checks (`ai.checks.enabled`, false by default). jobId `j43-{outputId}`,
+ * low priority, queued by the worker after J-30 stores image outputs. Informational only.
+ */
+export const AI_QUALITY_CHECK_JOB = 'j43-ai-quality-check';
+export interface AiQualityCheckData {
+  outputId: string;
+}
 /** Tag suggestions (OD-05: invisible, `ai.tagging.enabled` false by default). jobId `tag-suggest-{fileId}`. */
 export const AI_TAG_SUGGEST_JOB = 'ai-tag-suggest';
 export interface AiTagSuggestData {

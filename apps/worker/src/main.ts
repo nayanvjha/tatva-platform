@@ -89,6 +89,7 @@ import { FEATURES_BACKFILL_JOB, runFeaturesBackfill } from './media/backfill-fea
 import { runSizesBackfill, SIZES_BACKFILL_JOB } from './media/sizes-backfill';
 import { createAiRegistry } from '@tatva/ai';
 import {
+  AI_QUALITY_CHECK_JOB,
   AI_QUEUE,
   AI_RETENTION_JOB,
   AI_RUN_JOB,
@@ -104,10 +105,12 @@ import {
   type SpatialSnapshotData,
   type AiRetentionData,
   type BoardExportData,
+  type AiQualityCheckData,
   type AiRunData,
   type AiTagSuggestData,
 } from '@tatva/storage';
 import { AI_REAPER_JOB, AI_REAPER_PATTERN, runAiReaper } from './ai/reaper';
+import { qualityCheckTargets, runQualityCheck } from './ai/quality-checks';
 import { runAiJob } from './ai/run';
 import { runAiRetention } from './ai/retention';
 import { aiSettings } from './ai/settings';
@@ -465,7 +468,23 @@ async function main(): Promise<void> {
     });
   };
   const allowTestHooks = env.APP_ENV === 'local' || env.APP_ENV === 'test';
-  const ai = new Worker<AiRunData | AiRetentionData | AiTagSuggestData>(
+  // ARD 12: J-43 after J-30 stores image outputs, only while `ai.checks.enabled` is true. A failure
+  // to queue is logged and never touches the run.
+  const enqueueQualityChecks = async (runId: string) => {
+    try {
+      for (const outputId of await qualityCheckTargets(aiDb.sql, runId)) {
+        await aiQueue.add(AI_QUALITY_CHECK_JOB, { outputId } satisfies AiQualityCheckData, {
+          jobId: `j43-${outputId}`,
+          priority: 20,
+          removeOnComplete: 1_000,
+          removeOnFail: 5_000,
+        });
+      }
+    } catch (err) {
+      log.warn({ run_id: runId, err: { type: (err as Error).name } }, 'j43 not queued');
+    }
+  };
+  const ai = new Worker<AiRunData | AiRetentionData | AiTagSuggestData | AiQualityCheckData>(
     AI_QUEUE,
     async (job, token) => {
       if (job.name === AI_RUN_JOB) {
@@ -475,7 +494,20 @@ async function main(): Promise<void> {
           await job.moveToDelayed(Date.now() + ms, token);
           throw new DelayedError();
         };
-        return runAiJob({ sql: aiDb.sql, storage, registry, log, allowTestHooks, delay }, runId);
+        const outcome = await runAiJob(
+          { sql: aiDb.sql, storage, registry, log, allowTestHooks, delay },
+          runId,
+        );
+        if (outcome.status === 'done' || outcome.status === 'partial')
+          await enqueueQualityChecks(runId);
+        return outcome;
+      }
+      if (job.name === AI_QUALITY_CHECK_JOB) {
+        const { outputId } = job.data as AiQualityCheckData;
+        return runQualityCheck(
+          { sql: aiDb.sql, storage, log, adapters: registry.names() },
+          outputId,
+        );
       }
       if (job.name === AI_RETENTION_JOB) {
         const result = await runAiRetention(db.sql, job.data as AiRetentionData);
