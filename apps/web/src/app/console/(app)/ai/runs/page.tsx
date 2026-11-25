@@ -75,6 +75,10 @@ export default async function AiRunsPage({
           <AiProvenanceBlock run={run} headingLevel={3} />
           <AiOutputGate runId={run.id} query={query} />
           <div className={styles.actions}>
+            {/* ARD 13: the full run page with the steps timeline, request ids and outputs. */}
+            <ButtonLink href={`/ai/runs/${run.id}`} size="sm" variant="secondary">
+              {RUNS_COPY.open}
+            </ButtonLink>
             <ButtonLink href={here()} size="sm">
               {RUNS_COPY.close}
             </ButtonLink>

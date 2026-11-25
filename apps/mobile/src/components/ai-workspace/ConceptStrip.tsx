@@ -25,8 +25,10 @@ export interface StripItem {
   outputId: string | null;
   fileId: string | null;
   kept: boolean;
-  state: 'ready' | 'waiting' | 'failed';
+  state: 'ready' | 'waiting' | 'failed' | 'held';
   label: string;
+  /** ARD 13: `checking` while the image check has not approved it. */
+  review?: 'checking' | 'held';
 }
 
 /** Every concept slot of the runs worth showing, newest run first (the web's `stripGroups`). */
@@ -37,11 +39,14 @@ export function stripItems(p: Pick<WorkspaceProject, 'runs'>): StripItem[] {
       Array.from({ length: askedConcepts(run) }, (_, i) => {
         const cpt = run.concepts[i];
         const n = i + 1;
-        const state: StripItem['state'] = cpt?.file_id
-          ? 'ready'
-          : isActiveRun(run)
-            ? 'waiting'
-            : 'failed';
+        const state: StripItem['state'] =
+          cpt?.review === 'held'
+            ? 'held'
+            : cpt?.file_id
+              ? 'ready'
+              : isActiveRun(run)
+                ? 'waiting'
+                : 'failed';
         return {
           key: `${run.run_id}-${i}`,
           run,
@@ -50,6 +55,7 @@ export function stripItems(p: Pick<WorkspaceProject, 'runs'>): StripItem[] {
           fileId: cpt?.file_id ?? null,
           kept: cpt?.kept ?? false,
           state,
+          ...(cpt?.review ? { review: cpt.review } : {}),
           label: cpt?.concept_label
             ? t('ws.concepts.item_named', { n, name: cpt.concept_label })
             : t('ws.concepts.item', { n }),
@@ -85,7 +91,9 @@ export function ConceptStrip({
             ? t('ws.concepts.waiting', { n: item.index + 1 })
             : item.state === 'failed'
               ? t('ws.concepts.failed', { n: item.index + 1 })
-              : null,
+              : item.state === 'held'
+                ? t('ws.review.held')
+                : null,
           item.state === 'ready'
             ? item.kept
               ? t('ws.canvas.kept')
@@ -105,7 +113,7 @@ export function ConceptStrip({
             onPress={item.state === 'ready' ? () => onSelect(item) : undefined}
             style={[s.item, on && s.itemOn]}
           >
-            {item.fileId ? (
+            {item.fileId && item.state !== 'held' ? (
               <PrivateImage
                 fileId={item.fileId}
                 variant="thumb"
@@ -115,9 +123,11 @@ export function ConceptStrip({
             ) : (
               <View style={[s.thumb, s.wait]}>
                 <WsText variant="caption" tone="secondary" numberOfLines={3}>
-                  {item.state === 'waiting'
-                    ? t('ws.concepts.waiting', { n: item.index + 1 })
-                    : t('ws.concepts.failed', { n: item.index + 1 })}
+                  {item.state === 'held'
+                    ? t('ws.review.held')
+                    : item.state === 'waiting'
+                      ? t('ws.concepts.waiting', { n: item.index + 1 })
+                      : t('ws.concepts.failed', { n: item.index + 1 })}
                 </WsText>
               </View>
             )}
