@@ -150,7 +150,8 @@ export type AdminFileLink = z.infer<typeof AdminFileLink>;
 export const AdminReviewItem = z
   .object({
     file_id: z.uuid(),
-    purpose: z.enum(['cover', 'portfolio']),
+    /** ARD 13: `ai_output` (AI Redesign images) waits in the same queue (D-ARD-20). */
+    purpose: z.enum(['cover', 'portfolio', 'ai_output']),
     moderation_status: z.enum(['pending', 'flagged']),
     owner_user_id: z.uuid(),
     owner_name: z.string().nullable(),

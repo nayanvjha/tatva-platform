@@ -156,8 +156,7 @@ export class AdminFilesService {
     const hints = await this.duplicateHints(rows.map((r) => r.id));
     const items = rows.map((r) => ({
       file_id: r.id,
-      // ARD 13: `ai_output` needs `AdminReviewItem.purpose` widened in contracts (parent change).
-      purpose: r.purpose as 'cover' | 'portfolio',
+      purpose: r.purpose as (typeof REVIEWED)[number],
       moderation_status: r.moderationStatus as (typeof WAITING)[number],
       owner_user_id: r.ownerUserId,
       owner_name: r.ownerName,

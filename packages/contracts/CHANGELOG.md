@@ -10,6 +10,7 @@ Records every contract change with date and reason (08 §1.18).
   `AdminAiAdapterState`, `AdminAiPromptsQuery`, `AdminAiPromptRow`, `AdminAiPromptList`,
   `AdminAiRunDetail` (with `AdminAiRunEvent`, `AdminAiRunDetailOutput`, `AdminAiRunDetailQuery`),
   `AdminAiMetricsQuery`, `AdminAiMetrics`, and `ACCEPTED_IMAGE_DEFINITION`.
+- `files.ts`: `AdminReviewItem.purpose` adds `ai_output` (AI images wait in the staff image queue).
 - `errors.ts`: `AI_OUTPUT_UNDER_REVIEW` (409, `details.state` `checking` or `held`).
 - `workspace.ts`: `WorkspaceConcept.review` (optional `checking` or `held`; payload shape changed:
   phones need the matching EAS update).
