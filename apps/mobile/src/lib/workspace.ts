@@ -1,4 +1,5 @@
 import {
+  ApproximateSceneResult,
   CreateTurnResponse,
   PromptAssistResponse,
   WorkspaceTurnList,
@@ -14,6 +15,7 @@ import {
   WorkspaceStyleList,
   workspaceRoomTypeList,
   type AddWorkspaceReference,
+  type ApproximateSceneRequest,
   type CreateTurnRequest,
   type CreateWorkspaceProject,
   type EditRegionRequest,
@@ -265,6 +267,18 @@ export const workspaceApi = {
       method: 'POST',
       body,
       schema: CreateTurnResponse,
+      screenId: WS_SCREEN.project,
+      signal: o.signal,
+    }),
+  /**
+   * ARD 11: "Make an approximate room". Sizes are only what the member typed; the answer names the
+   * new room designer project and which furniture refs were placed.
+   */
+  createScene: (id: string, body: ApproximateSceneRequest, o: Opts = {}) =>
+    call(`/workspace/projects/${enc(id)}/scene`, {
+      method: 'POST',
+      body,
+      schema: ApproximateSceneResult,
       screenId: WS_SCREEN.project,
       signal: o.signal,
     }),
@@ -525,6 +539,8 @@ export interface WorkspaceProjectHook {
   sendTurn: (body: CreateTurnRequest) => Promise<WsResult<CreateTurnResponse>>;
   /** ARD 10: a page of older turns ("Show earlier messages"). */
   olderTurns: (before: string | null) => Promise<WsResult<WorkspaceTurnList>>;
+  /** ARD 11: make an approximate room; the project is read again after a success (`scene_projects`). */
+  createScene: (body: ApproximateSceneRequest) => Promise<WsResult<ApproximateSceneResult>>;
   /** ARD 05: start the room reading, or read again (a new nonce). */
   startReading: (body: StartWorkspaceReading) => Promise<WsResult<WorkspaceReading>>;
   /** ARD 05: the person's correction to the reading. */
@@ -1140,9 +1156,19 @@ export function useWorkspaceProject(projectId: string): WorkspaceProjectHook {
     [projectId, write],
   );
 
+  const createScene = useCallback(
+    async (body: ApproximateSceneRequest) => {
+      const r = await write((signal) => workspaceApi.createScene(projectId, body, { signal }));
+      if (r.ok && alive.current) reload();
+      return r;
+    },
+    [projectId, write, reload],
+  );
+
   return {
     sendTurn,
     olderTurns,
+    createScene,
     startEdit,
     startSegments,
     addReference,

@@ -46,6 +46,7 @@ import {
 import { useReadingControls } from '@/lib/workspace-reading';
 import { radius, size, space, typography } from '@/theme';
 import { workspaceColor as c } from '@/theme/workspace';
+import { ApproximateRoomEntry } from './ApproximateRoomSheet';
 import { ChatPanel } from './ChatPanel';
 import { ConceptStrip } from './ConceptStrip';
 import { ConceptWhy } from './ConceptWhy';
@@ -983,6 +984,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
                       router.push({ pathname: '/ai/workspace', params: { new: '1' } })
                     }
                   />
+                  <ApproximateRoomEntry project={p} offline={readOnly} create={ws.createScene} />
                   <SettingsPanel
                     draft={ws.draft}
                     onChange={(next) => {
