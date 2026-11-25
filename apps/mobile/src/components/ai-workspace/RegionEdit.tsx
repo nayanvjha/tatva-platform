@@ -16,6 +16,7 @@
 import type {
   EditKind,
   EditRegionRequest,
+  MaskSelection,
   RedesignVersion,
   WorkspaceEdit,
   WorkspaceProject,
@@ -62,6 +63,11 @@ export interface RegionEditApi {
   /** Open edit mode on a version (the selection starts empty unless it is the same version). */
   start: (version: RedesignVersion) => void;
   pieces: (p: WorkspaceProject) => RegionEditPieces;
+  /**
+   * ARD 10: the area drawn in the mask editor and the version it was drawn on, or null when nothing
+   * is drawn. The selection stays after Cancel, so the Chat tab can send it ("Use my selection").
+   */
+  drawn: { versionId: string; selection: MaskSelection } | null;
 }
 
 export function useRegionEdit({
@@ -342,7 +348,10 @@ export function useRegionEdit({
     return { open: open && !!version, canvas, settings, footer, overlay };
   }
 
-  return { start, pieces };
+  const drawnSelection = base && opsPaint(history.ops) ? opsToSelection(history.ops) : null;
+  const drawn = base && drawnSelection ? { versionId: base, selection: drawnSelection } : null;
+
+  return { start, pieces, drawn };
 }
 
 const s = StyleSheet.create({

@@ -484,6 +484,8 @@ export function generateState(i: GenInput): GenState {
 
 /** A version's name: its note until P10 adds `label`, else "Original photo" or the AI kind. */
 export function versionName(v: RedesignVersion): string {
+  // ARD 10: the member's name (`label`) first; a note was the name before labels existed.
+  if (v.label?.trim()) return v.label.trim();
   if (v.note) return v.note;
   if (v.kind === 'original') return t('ws.versions.original');
   return `${versionKind(v)} ${v.number}`;

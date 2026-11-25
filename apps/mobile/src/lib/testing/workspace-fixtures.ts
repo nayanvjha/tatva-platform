@@ -11,6 +11,7 @@ import {
   type WorkspaceProject,
   type WorkspaceRun,
   type WorkspaceStyleItem,
+  type WorkspaceTurn,
 } from '@tatva/contracts';
 
 /**
@@ -188,3 +189,17 @@ export const wsSegment = (
     hit_grid: { cols, rows, runs },
   };
 };
+
+/** ARD 10: one chat turn in the payload shape (TEST FIXTURE, not AI output). */
+export const wsTurn = (n: number, over: Partial<WorkspaceTurn> = {}): WorkspaceTurn => ({
+  id: wsId(300 + n),
+  role: 'assistant',
+  text: 'I will change the floor to light oak.',
+  intent: null,
+  planned_changes: null,
+  action: null,
+  status: 'done',
+  run_id: null,
+  created_at: `2026-11-24T10:${String(n).padStart(2, '0')}:00.000Z`,
+  ...over,
+});
