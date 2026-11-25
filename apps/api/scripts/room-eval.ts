@@ -890,9 +890,7 @@ export async function main(argv: readonly string[], io: MainIo): Promise<number>
           max_output_tokens: 400,
         }).paise * 2
       : 0);
-  const spend =
-    provider === 'fake' || !io.spend ? { month: 0, envelope: undefined } : await io.spend();
-  const gate = checkRoomEvalGate({
+  const gateInput = (month: number, envelope: number | undefined): GateInput => ({
     provider,
     real,
     confirmSpend: argv.includes('--confirm-spend'),
@@ -903,10 +901,20 @@ export async function main(argv: readonly string[], io: MainIo): Promise<number>
     cases: manifest.cases,
     maxCases,
     estimatePerCasePaise: perCase,
-    monthSpendPaise: spend.month,
-    envelopePaise: spend.envelope,
+    monthSpendPaise: month,
+    envelopePaise: envelope,
   });
   io.out(`Room eval ${SET_VERSION}: ${manifest.cases.length} cases, provider ${provider}`);
+  // The cheap conditions first: with no key, no flags or the wrong environment nothing (not even
+  // the database) is touched.
+  const pre = checkRoomEvalGate(gateInput(0, Number.MAX_SAFE_INTEGER));
+  if (!pre.ok && pre.code === 1) {
+    io.out(pre.reasons.join('\n'));
+    return 1;
+  }
+  const spend =
+    provider === 'fake' || !io.spend ? { month: 0, envelope: undefined } : await io.spend();
+  const gate = checkRoomEvalGate(gateInput(spend.month, spend.envelope));
   if (!gate.ok) {
     io.out(gate.reasons.join('\n'));
     return gate.code;
