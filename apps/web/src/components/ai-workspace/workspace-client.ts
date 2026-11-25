@@ -1,4 +1,6 @@
 import {
+  ApproximateSceneResult,
+  HEADER,
   RedesignExport,
   RedesignShareCreated,
   RedesignSharing,
@@ -16,6 +18,7 @@ import {
   CreateTurnResponse,
   WorkspaceTurnList,
   type AddWorkspaceReference,
+  type ApproximateSceneRequest,
   type CreateTurnRequest,
   type CreateWorkspaceProject,
   type EditRegionRequest,
@@ -29,6 +32,7 @@ import {
   type UpdateWorkspaceSettings,
 } from '@tatva/contracts';
 import { memberFetch } from '@/lib/member-api';
+import { PreviewProject } from './approximate-room-model';
 
 /**
  * AI Redesign workspace: the browser side of the workspace routes (ARD 03C) and the existing
@@ -292,3 +296,23 @@ export const createExport = (versionId: string, o: Opts = {}) =>
 
 export const readExport = (exportId: string, o: Opts = {}) =>
   memberFetch(`/rooms/exports/${enc(exportId)}`, RedesignExport, { signal: o.signal }, o.f);
+
+// ---- ARD 11: make an approximate room ------------------------------------------------------------
+
+/** `POST /workspace/projects/:id/scene` (201 `ApproximateSceneResult`); 422 reasons in `details.reason`. */
+export const createScene = (id: string, body: ApproximateSceneRequest, o: Opts = {}) =>
+  memberFetch(
+    `/workspace/projects/${enc(id)}/scene`,
+    ApproximateSceneResult,
+    { method: 'POST', body, signal: o.signal },
+    o.f,
+  );
+
+/** The created room for the read-only plan preview (v2 scenes; only the drawn fields are read). */
+export const readScenePreview = (designProjectId: string, o: Opts = {}) =>
+  memberFetch(
+    `/design/projects/${enc(designProjectId)}`,
+    PreviewProject,
+    { headers: { [HEADER.sceneVersions]: '2' }, signal: o.signal },
+    o.f,
+  );

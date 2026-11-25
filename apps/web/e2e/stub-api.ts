@@ -1120,6 +1120,11 @@ export function ecPublicRoute(path: string, res: ServerResponse): boolean {
 // ARD 10: `chat` is a member with the Chat tab on. The stand-in planner reads the words: "floor"
 // plans a floor edit (an edit row that moves one stage per read), "japandi" a generation, "which"
 // or "part" an ask with two options, anything else saves settings. Every reply is a TEST FIXTURE.
+// ARD 11: `scene` is a member with "Make an approximate room" on and a done room reading (a TEST
+// FIXTURE: a window on the far wall, a door on the left, a bed and a wardrobe). The stand-in scene
+// route checks the sizes, puts each included opening at a typical size (window 1200 mm, door 900 mm)
+// and answers `wall_assignment_invalid` when they do not fit on one wall; it places the bed and
+// lists every other piece as not placed. It never reads a number from the reading.
 export type WsScenario =
   | 'guest'
   | 'member'
@@ -1130,7 +1135,8 @@ export type WsScenario =
   | 'refs'
   | 'edits'
   | 'editnotsetup'
-  | 'chat';
+  | 'chat'
+  | 'scene';
 
 const NOW = () => new Date().toISOString();
 const RESET_AT = '2026-11-30T00:00:00.000Z';
@@ -1229,9 +1235,21 @@ interface Segments {
   version_id: string | null;
   items: unknown[];
 }
+/** ARD 11: a room made by the stand-in scene route (TEST FIXTURE geometry). */
+interface SceneRoom {
+  id: string;
+  title: string;
+  created_at: string;
+  width: number;
+  depth: number;
+  openings: { kind: 'door' | 'window'; wall: string; offset_mm: number; width: number }[];
+  objects: { label: string; x_mm: number; y_mm: number; width_mm: number; depth_mm: number }[];
+}
 interface Project {
   id: string;
   title: string;
+  /** ARD 11: rooms made from this project, oldest first. */
+  scenes: SceneRoom[];
   edits: Edit[];
   segments: Segments;
   /** ARD 10: the chat, oldest first. */
@@ -1350,7 +1368,7 @@ function features(s: State) {
             : off,
       ai_workspace_chat: s.scenario === 'chat' ? on : off,
       ai_workspace_segmentation: s.scenario === 'edits' ? on : off,
-      ai_workspace_scene: off,
+      ai_workspace_scene: s.scenario === 'scene' ? on : off,
     },
   };
 }
@@ -1488,7 +1506,14 @@ function payload(s: State, p: Project) {
             items: [],
           },
     seed_supported: false,
-    reading: null,
+    reading: s.scenario === 'scene' ? sceneReading() : null,
+    scene_state: s.scenario === 'scene' ? 'on' : 'off',
+    scene_projects: [...p.scenes].reverse().map((r) => ({
+      id: r.id,
+      title: r.title,
+      created_at: r.created_at,
+      readiness: 'concept_only',
+    })),
     // ARD 06: Improve can run for a signed-in member (not while AI is not set up).
     prompt_assist: s.scenario !== 'notsetup',
     // ARD 07: the Vastu panel only when the person turned it on.
@@ -1538,6 +1563,212 @@ const CONCEPT_FIXTURES = [
  * "checking" (the concept and its unkept version arrive after the check), then saving, then done
  * (or failed).
  */
+/** ARD 11: a done room reading v3 (TEST FIXTURE words, never AI output). */
+function sceneReading() {
+  const c = (level: 'high' | 'medium' | 'low', score: number) => ({ level, score });
+  const v3 = {
+    room_type_guess: 'bedroom',
+    space_impression: 'medium',
+    walls: [],
+    windows: [
+      {
+        kind: 'window',
+        wall: 'back',
+        horizontal: 'right',
+        box: [0.6, 0.2, 0.8, 0.5],
+        covering: null,
+        confidence: c('high', 0.8),
+      },
+    ],
+    doors: [
+      {
+        kind: 'door',
+        wall: 'left',
+        horizontal: 'left',
+        box: [0.05, 0.1, 0.15, 0.9],
+        covering: null,
+        confidence: c('medium', 0.5),
+      },
+    ],
+    ceiling: { type: 'flat', finish: null, fixtures: [], confidence: c('medium', 0.5) },
+    floor: { material: null, finish: 'matte', pattern: null, confidence: c('high', 0.7) },
+    features: [],
+    furniture: [
+      { category: 'bed', material: null, condition: 'good', box: null, confidence: c('high', 0.9) },
+      {
+        category: 'wardrobe',
+        material: null,
+        condition: 'good',
+        box: null,
+        confidence: c('high', 0.9),
+      },
+    ],
+    materials: [],
+    lighting: {
+      sources: [],
+      natural_light_direction: 'from_left',
+      time_of_day_guess: 'day',
+      confidence: c('high', 0.8),
+    },
+    camera: {
+      height: 'eye_level',
+      lens: 'wide',
+      position: 'corner',
+      horizon_y: 0.46,
+      confidence: c('medium', 0.6),
+    },
+    occlusions: [],
+    relationships: [],
+    field_confidence: {
+      room_type: c('high', 0.9),
+      walls: c('high', 0.8),
+      openings: c('high', 0.75),
+      ceiling: c('medium', 0.5),
+      floor: c('high', 0.78),
+      furniture: c('high', 0.85),
+      lighting: c('high', 0.8),
+      camera: c('medium', 0.6),
+    },
+    uncertainty_notes: [],
+    extensions: { segmentation: null, depth: null },
+  };
+  return {
+    run_id: '00000000-0000-4000-8000-00000000e311',
+    status: 'done',
+    version: 3,
+    prompt_version: 'p3',
+    v3,
+    findings: null,
+    edits: {},
+    summary: ['TEST FIXTURE: a bedroom seen at eye level from a corner.'],
+    provenance: null,
+    refusal: null,
+    error_code: null,
+    use_returned: false,
+    can_retry: false,
+  };
+}
+
+const SCENE_BOUNDS = {
+  width_mm: [1_000, 20_000],
+  depth_mm: [1_000, 20_000],
+  ceiling_height_mm: [2_100, 6_000],
+} as const;
+
+/** ARD 11: the stand-in `POST /workspace/projects/:id/scene` (TEST FIXTURE geometry). */
+function makeScene(p: Project, body: unknown): Reply {
+  const b = (body ?? {}) as {
+    name?: string;
+    dimensions?: Record<string, number>;
+    openings?: { analysis_ref: string; wall: string; include: boolean }[];
+    furniture?: { analysis_ref: string; include: boolean }[];
+    source_version_id?: string;
+  };
+  const bad = (reason: string, extra: Record<string, unknown> = {}): Reply => ({
+    status: 422,
+    body: err('WORKSPACE_SCENE_INVALID', { reason, ...extra }),
+  });
+  if (!p.versions.some((v) => v.id === b.source_version_id))
+    return { status: 404, body: err('NOT_FOUND') };
+  const d = b.dimensions;
+  if (!d || SCENE_BOUNDS_KEYS.some((k) => typeof d[k] !== 'number'))
+    return bad('dimensions_required');
+  if (SCENE_BOUNDS_KEYS.some((k) => d[k]! < SCENE_BOUNDS[k][0] || d[k]! > SCENE_BOUNDS[k][1]))
+    return bad('dimensions_out_of_range');
+  const W = d.width_mm!;
+  const D = d.depth_mm!;
+  const openings: SceneRoom['openings'] = [];
+  const placed: string[] = [];
+  const byWall = new Map<string, { ref: string; kind: 'door' | 'window'; width: number }[]>();
+  for (const o of b.openings ?? []) {
+    if (!o.include || o.wall === 'not_in_room') continue;
+    const kind = o.analysis_ref.startsWith('window') ? 'window' : 'door';
+    const list = byWall.get(o.wall) ?? [];
+    list.push({ ref: o.analysis_ref, kind, width: kind === 'window' ? 1_200 : 900 });
+    byWall.set(o.wall, list);
+  }
+  for (const [wall, list] of byWall) {
+    const length = wall === 'north' || wall === 'south' ? W : D;
+    const total = list.reduce((a, o) => a + o.width, 0) + 100 * (list.length - 1);
+    if (total > length) return bad('wall_assignment_invalid', { analysis_ref: list.at(-1)!.ref });
+    let at = Math.round((length - total) / 2);
+    for (const o of list) {
+      openings.push({ kind: o.kind, wall, offset_mm: at, width: o.width });
+      placed.push(o.ref);
+      at += o.width + 100;
+    }
+  }
+  const objects: SceneRoom['objects'] = [];
+  const notPlaced: string[] = [];
+  for (const f of b.furniture ?? []) {
+    if (!f.include) continue;
+    if (f.analysis_ref === 'furniture-0' && W >= 2_000 && D >= 2_400) {
+      objects.push({
+        label: 'Demo bed',
+        x_mm: W / 2,
+        y_mm: D / 2,
+        width_mm: 1_600,
+        depth_mm: 2_000,
+      });
+      placed.push(f.analysis_ref);
+    } else notPlaced.push(f.analysis_ref);
+  }
+  const room: SceneRoom = {
+    id: randomUUID(),
+    title: b.name ?? 'Room',
+    created_at: NOW(),
+    width: W,
+    depth: D,
+    openings,
+    objects,
+  };
+  p.scenes.push(room);
+  return {
+    status: 201,
+    body: {
+      design_project_id: room.id,
+      readiness: 'concept_only',
+      placed,
+      not_placed: notPlaced,
+      labels: { approximate: true },
+    },
+  };
+}
+const SCENE_BOUNDS_KEYS = ['width_mm', 'depth_mm', 'ceiling_height_mm'] as const;
+
+/** ARD 11: `GET /design/projects/:id` for a stand-in room (only the fields the preview reads). */
+function sceneProject(s: State, id: string): Reply | null {
+  for (const p of s.projects.values()) {
+    const r = p.scenes.find((x) => x.id === id);
+    if (!r) continue;
+    const m = (v: number) => ({ value_mm: v, state: 'estimated', source: 'typed_by_user' });
+    return {
+      status: 200,
+      body: {
+        id: r.id,
+        title: r.title,
+        scene: {
+          schema_version: 2,
+          room: {
+            width: m(r.width),
+            depth: m(r.depth),
+            openings: r.openings.map((o, i) => ({
+              id: `opening-${i}`,
+              kind: o.kind,
+              wall: o.wall,
+              offset_mm: o.offset_mm,
+              width: { value_mm: o.width, state: 'estimated', source: 'assumed' },
+            })),
+          },
+          objects: r.objects.map((o, i) => ({ id: `object-${i}`, rotation_deg: 0, ...o })),
+          origin: { kind: 'from_photo' },
+        },
+      },
+    };
+  }
+  return null;
+}
+
 /** ARD 08: a TEST FIXTURE reading of a member inspiration picture. */
 function refAnalysis(refusal: 'person' | null) {
   return {
@@ -1883,6 +2114,7 @@ function newProject(s: State, setId: string, fileId: string): Project {
     edits: [],
     segments: { state: 'none', run_id: null, version_id: null, items: [] },
     turns: [],
+    scenes: [],
   };
   s.projects.set(id, p);
   return p;
@@ -2056,6 +2288,17 @@ function route(
       p.deleted = true;
       return { status: 204 };
     }
+  }
+  // ---- ARD 11: make an approximate room ----
+  const scene = /^\/workspace\/projects\/([\w-]+)\/scene$/.exec(path);
+  if (scene && method === 'POST') {
+    const p = s.projects.get(scene[1]!);
+    if (!p || p.deleted || s.scenario !== 'scene') return { status: 404, body: err('NOT_FOUND') };
+    return makeScene(p, body);
+  }
+  const design = /^\/design\/projects\/([\w-]+)$/.exec(path);
+  if (design && method === 'GET') {
+    return sceneProject(s, design[1]!) ?? { status: 404, body: err('NOT_FOUND') };
   }
   // ---- ARD 08: member inspiration pictures ----
   const refs = /^\/workspace\/projects\/([\w-]+)\/references$/.exec(path);

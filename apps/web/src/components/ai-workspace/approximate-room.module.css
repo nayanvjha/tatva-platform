@@ -1,0 +1,172 @@
+/* ARD 11: "Make an approximate room" (sheet, camera wall picker, plan preview, result card). */
+
+.sheet {
+  display: grid;
+  gap: var(--tv-space-16);
+  padding: var(--tv-space-12);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  border-radius: var(--tv-radius-tile);
+  background: var(--tv-surface-card);
+}
+
+.sheet h3,
+.sheet h4,
+.sheet p,
+.sheet fieldset {
+  margin: 0;
+}
+
+.group {
+  display: grid;
+  gap: var(--tv-space-8);
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+
+.sizeRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: end;
+  gap: var(--tv-space-8);
+}
+
+.sizeRowSingle {
+  grid-template-columns: minmax(0, 2fr) auto;
+}
+
+.field {
+  display: grid;
+  gap: var(--tv-space-4);
+  min-width: 0;
+}
+
+.mm {
+  min-width: 6.5em;
+  color: var(--tv-text-secondary);
+  font-size: var(--tv-type-small-size);
+  line-height: var(--tv-field-height);
+  font-variant-numeric: tabular-nums;
+}
+
+.cameraRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tv-space-12);
+}
+
+.camera {
+  display: grid;
+  grid-template-columns: auto 6.5rem auto;
+  grid-template-rows: auto 6.5rem auto;
+  align-items: center;
+  justify-items: center;
+  gap: var(--tv-space-4);
+}
+
+.cameraPlan {
+  grid-row: 2;
+  grid-column: 2;
+  width: 100%;
+  height: 100%;
+}
+
+.wallButton {
+  min-height: var(--tv-target-min);
+  padding: 0 var(--tv-space-8);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-control);
+  border-radius: var(--tv-radius-ctl);
+  background: var(--tv-surface-card);
+  color: var(--tv-text-primary);
+  font: inherit;
+  font-size: var(--tv-type-small-size);
+  cursor: pointer;
+}
+
+.wallButton[aria-checked='true'] {
+  background: var(--tv-action-selected-bg);
+  color: var(--tv-action-selected-text);
+}
+
+.wallButton:focus-visible {
+  outline: var(--tv-border-width-focus) solid var(--tv-focus-ring);
+  outline-offset: var(--tv-border-focus-offset);
+}
+
+.photo {
+  width: 7.5rem;
+  height: auto;
+  border-radius: var(--tv-radius-xs);
+}
+
+.list {
+  display: grid;
+  gap: var(--tv-space-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.opening {
+  display: grid;
+  gap: var(--tv-space-4);
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: var(--tv-space-8);
+  min-height: var(--tv-target-min);
+}
+
+.check input {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.card {
+  display: grid;
+  gap: var(--tv-space-12);
+  padding: var(--tv-space-12);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  border-radius: var(--tv-radius-tile);
+  background: var(--tv-surface-card);
+}
+
+.card h4,
+.card p,
+.card ul {
+  margin: 0;
+}
+
+.plan {
+  width: 100%;
+  max-height: 16rem;
+}
+
+.planRoom {
+  fill: var(--tv-bg-sunken);
+  stroke: var(--tv-text-primary);
+}
+
+.planGap {
+  stroke: var(--tv-surface-card);
+}
+
+.planWindow {
+  stroke: var(--tv-text-secondary);
+}
+
+.planObject {
+  fill: var(--tv-status-neutral-bg);
+  stroke: var(--tv-text-secondary);
+}
+
+.planCamera {
+  fill: var(--tv-text-secondary);
+}
+
+.planChosen {
+  stroke: var(--tv-action-selected-bg);
+}
