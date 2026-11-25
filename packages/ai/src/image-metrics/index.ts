@@ -1,5 +1,5 @@
 import type { FailureCode, MetricValue, QualityMetrics } from '@tatva/contracts';
-import { edgeDrift } from './edge';
+import { edgeDrift, erode } from './edge';
 import { aspectDiff } from './framing';
 import { orientationDrift } from './orientation';
 import { phashDistance } from './phash';
@@ -41,7 +41,7 @@ export function qualityMetrics(q: QualityInputs): QualityMetrics {
   return {
     edge_drift: edgeDrift(q.input, q.output),
     edge_drift_centre: edgeDrift(centreCrop(q.input), centreCrop(q.output)),
-    edge_drift_protected: keep ? edgeDrift(q.input, q.output, keep) : null,
+    edge_drift_protected: keep ? edgeDrift(q.input, q.output, erode(keep)) : null,
     orientation_drift: orientationDrift(q.input, q.output),
     aspect_diff: aspectDiff(q.inputSize, q.outputSize),
     // Without both hashes there is no comparison: -1 means "not computed" (never a distance).

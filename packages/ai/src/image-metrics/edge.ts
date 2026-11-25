@@ -53,7 +53,7 @@ function percentile(values: Float32Array, q: number): number {
   return sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))]!;
 }
 
-function dilate(map: Uint8Array, w: number, h: number, radius: number): Uint8Array {
+export function dilate(map: Uint8Array, w: number, h: number, radius: number): Uint8Array {
   if (radius <= 0) return map;
   const out = new Uint8Array(w * h);
   for (let y = 0; y < h; y++)
@@ -77,6 +77,18 @@ export function edgeMap(r: GreyRaster): Uint8Array {
   for (let p = 0; p < mag.length; p++) map[p] = mag[p]! > threshold ? 1 : 0;
   return dilate(map, r.width, r.height, EDGE_DILATE_PX);
 }
+
+/**
+ * Shrinks a region by `radius` pixels, so the protected drift of an edit does not count the
+ * Sobel window, the dilation and the resize blur that reach across the mask edge (3 px at work size).
+ */
+export function erode(region: RegionMask, radius = PROTECTED_ERODE_PX): RegionMask {
+  const inverse = region.data.map((v) => (v ? 0 : 1));
+  const grown = dilate(inverse, region.width, region.height, radius);
+  return { width: region.width, height: region.height, data: grown.map((v) => (v ? 0 : 1)) };
+}
+
+export const PROTECTED_ERODE_PX = 3;
 
 /** 1 minus IoU of two binary maps, counted where `region` is 1 (everywhere without one). */
 export function mapDrift(a: Uint8Array, b: Uint8Array, region?: Uint8Array): number {

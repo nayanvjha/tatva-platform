@@ -25,6 +25,7 @@ import {
   DEFAULT_FRAGMENTS,
   DEFAULT_FRAGMENTS_V3,
   DEFAULT_FRAGMENTS_V4,
+  aspectRatioOf,
   fragmentsV4FromSchema,
   usableReferences,
   type CompilerFragmentsV4,
@@ -737,7 +738,12 @@ export async function runWorkspaceGeneration(ctx: WorkspaceRunContext) {
       const checkAt = Date.now();
       const checked = await checkOutput(
         concept.bytes,
-        { width: photo.width, height: photo.height, phash: inputHash },
+        {
+          width: photo.width,
+          height: photo.height,
+          phash: inputHash,
+          requestedAspect: aspectRatioOf(req?.output?.aspect),
+        },
         spec.preservation,
         checksSetting,
       );
