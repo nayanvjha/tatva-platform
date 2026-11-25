@@ -2,7 +2,7 @@
 
 Records every contract change with date and reason (08 §1.18).
 
-## 0.139.0 (25 November 2026, Track G prompt G-05 collections data model)
+## 0.145.0 (25 November 2026, Track G prompt G-05 collections data model)
 
 - `collections.ts` (new): `TaxonomyKind`, `TaxonomyLeaf`, `TaxonomyNode`, `TaxonomyNodeTree`, `TaxonomyNodesQuery`,
   `CollectionKind`, `COLLECTION_PAGE`, `CollectionListQuery`, `CollectionSummary`, `CollectionListResponse`,

@@ -89,7 +89,7 @@ export const FeatureFlagId = z.enum([
   'web_member_shell',
   // G-04 (0.144.0): the editorial website (home, product, Studio, AI, pricing, search, welcome).
   'site_editorial',
-  // G-05 (0.139.0): collections read routes (not `collections`, which means Boards, TD-06).
+  // G-05 (0.145.0): collections read routes (not `collections`, which means Boards, TD-06).
   'design_collections',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;

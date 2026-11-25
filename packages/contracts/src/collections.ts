@@ -1,7 +1,7 @@
 import { z } from './zod';
 
 /**
- * G-05 (0.139.0): collections and the browse taxonomy (`docs/07_COLLECTIONS.md`, migration 0071).
+ * G-05 (0.145.0): collections and the browse taxonomy (`docs/07_COLLECTIONS.md`, migration 0081).
  * Public reads only here; staff writes are G-06. Every item shown passed the one read rule
  * (`collection_items_visible`): a live collection inside its dates, a published design, a
  * displayable licence or an eligible idea, and the "Made with AI" mark on AI concepts.
@@ -193,5 +193,5 @@ export const CollectionItemDetail = z
   .strict();
 export type CollectionItemDetail = z.infer<typeof CollectionItemDetail>;
 
-/** Settings (seed 068); both numbers are targets. */
+/** Settings (seed 081); both numbers are targets. */
 export const CollectionsSettings = z.number().int().min(1).max(200);

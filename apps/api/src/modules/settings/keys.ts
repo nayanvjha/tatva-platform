@@ -303,11 +303,11 @@ export const SETTING = {
   webMemberShellFeatures: { key: 'features.web_member_shell', schema: FeatureSwitchSetting },
   /** G-04 (seed 080): the editorial public website; this stored switch decides everywhere. */
   siteEditorialFeatures: { key: 'features.site_editorial', schema: FeatureSwitchSetting },
-  /** G-05 (seed 068): the collections read routes; off in production, on in local and staging. */
+  /** G-05 (seed 081): the collections read routes; off in production, on in local and staging. */
   designCollectionsFeatures: { key: 'features.design_collections', schema: FeatureSwitchSetting },
-  /** G-05 (seed 068): live items a node or collection needs before it is linked; a target. */
+  /** G-05 (seed 081): live items a node or collection needs before it is linked; a target. */
   collectionsMinLiveItems: { key: 'collections.min_live_items', schema: CollectionsSettings },
-  /** G-05 (seed 068): items per page on the collections reads; a target. */
+  /** G-05 (seed 081): items per page on the collections reads; a target. */
   collectionsPageSize: { key: 'collections.page_size', schema: CollectionsSettings },
   /** SI-002 (seed 056, Report 4; PROPOSED): the configurable index pillar weights (D-SI-04). */
   spatialWeights: { key: 'spatial.weights', schema: SpatialWeightsSetting },

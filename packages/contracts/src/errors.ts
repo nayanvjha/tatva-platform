@@ -290,7 +290,7 @@ export const ERROR_STATUS = {
   // have (D-EC-1803); a redesign cannot go into that conversation (closed, blocked, not yours).
   REDESIGN_SHARE_LIMIT_REACHED: 429,
   REDESIGN_SEND_TARGET_INVALID: 422,
-  // G-05 collections (0.139.0). `FEATURE_OFF`: a feature whose switch is off answers 404 (API_PLAN 1).
+  // G-05 collections (0.145.0). `FEATURE_OFF`: a feature whose switch is off answers 404 (API_PLAN 1).
   FEATURE_OFF: 404,
   COLLECTION_NOT_FOUND: 404,
   COLLECTION_ITEM_NOT_FOUND: 404,

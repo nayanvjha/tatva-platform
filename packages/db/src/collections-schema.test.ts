@@ -7,7 +7,7 @@ import * as schema from './schema';
 import { createTempDatabase } from './testing/temp-database';
 
 /**
- * G-05 (migration 0071, seed 068): the collections tables mirror `schema.ts`; exactly one item
+ * G-05 (migration 0081, seed 081): the collections tables mirror `schema.ts`; exactly one item
  * source; slugs unique per family and per parent; the write guard (unpublished, member post,
  * licence without display, AI concept without the label) and the read view (expiry, withdrawal,
  * dates, unpublished collection) both refuse; the seed creates the launch taxonomy as draft.
@@ -229,7 +229,7 @@ describe('the read rule (view)', () => {
   });
 });
 
-describe('seed 068', () => {
+describe('seed 081', () => {
   it('creates the launch taxonomy as draft, with children and spec fields, and no budget node', async () => {
     const rows = await temp.sql<{ kind: string; roots: number; children: number }[]>`
       SELECT kind, count(*) FILTER (WHERE parent_id IS NULL)::int AS roots,

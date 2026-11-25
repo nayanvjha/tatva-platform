@@ -1,7 +1,7 @@
 # G-05 record: collections data model and taxonomy
 
 Date: 25 Nov 2026. Branch `claude/track-g-05-collections`, cut from `main` `8af694ab`. Run in the G-04 session (founder's single-session instruction, 25 Nov 2026).
-Prompt: `docs/implementation-prompts/G-05-COLLECTIONS-DATA-MODEL.md`. Numbers reserved: migration **0071**, seed **068**, contracts **0.139.0**.
+Prompt: `docs/implementation-prompts/G-05-COLLECTIONS-DATA-MODEL.md`. Numbers reserved: migration **0081**, seed **081**, contracts **0.145.0**.
 
 ## 1. Options note (D-G-02 stop-and-explain), written before the migration
 
@@ -38,15 +38,15 @@ Prompt: `docs/implementation-prompts/G-05-COLLECTIONS-DATA-MODEL.md`. Numbers re
 
 ## 2. What was built
 
-- **Migration 0071** (`packages/db/migrations/0071_collections.sql`): `taxonomy_nodes`, `collection_spec_fields`, `collections`, `collection_items`, `collection_item_nodes`; trigger `collection_items_guard` (write rule); view `collection_items_visible` (read rule); `studio_search_text` v2 (node titles and synonyms, stated or staff spec values, style names, colour family names); `ai_file_is_owned_by_project()` also keeps collection covers (task 4: J-15 removes a file's bytes before its row, so a RESTRICT cover needs the guard). Header with purpose, deletion coverage and rollback order. Named checks, partial unique slug indexes, grants as 0025 and 0031 (`tatva_app`, `tatva_worker`, `tatva_ai` read; `tatva_admin` write).
+- **Migration 0071** (`packages/db/migrations/0081_collections.sql`): `taxonomy_nodes`, `collection_spec_fields`, `collections`, `collection_items`, `collection_item_nodes`; trigger `collection_items_guard` (write rule); view `collection_items_visible` (read rule); `studio_search_text` v2 (node titles and synonyms, stated or staff spec values, style names, colour family names); `ai_file_is_owned_by_project()` also keeps collection covers (task 4: J-15 removes a file's bytes before its row, so a RESTRICT cover needs the guard). Header with purpose, deletion coverage and rollback order. Named checks, partial unique slug indexes, grants as 0025 and 0031 (`tatva_app`, `tatva_worker`, `tatva_ai` read; `tatva_admin` write).
 - **Schema mirror**: `packages/db/src/schema.ts` (`M38_COLLECTION_TABLES` and five tables); parity and constraint test `packages/db/src/collections-schema.test.ts`.
 - **Seed 068**: the launch taxonomy as draft, spec fields, synonyms, settings (counts below).
-- **Contracts 0.139.0**: `collections.ts`, flag `design_collections`, nine error codes, OpenAPI for five routes.
+- **Contracts 0.145.0**: `collections.ts`, flag `design_collections`, nine error codes, OpenAPI for five routes.
 - **API** (`apps/api/src/modules/collections/`): `collections.query.ts` (facet query builder: SQL text with numbered parameters only), `collections.service.ts`, `collections.controller.ts`. Routes: `GET /taxonomy/nodes` (public, `taxonomy.nodes`), `GET /collections` (`collections.list`), `GET /collections/:slug` (`collections.read`), `GET /collections/:slug/items` (`collections.items`), `GET /collections/items/:id` (`collections.item`); per-address buckets; signed cursors with `DISCOVERY_CURSOR_KEY`, bound to collection, filters and sort; facet counts cached 60 s in Valkey; switch off answers `404 FEATURE_OFF`; a retired node answers `TAXONOMY_NODE_NOT_FOUND` with `details.replacement`.
 - **Settings keys**: `features.design_collections`, `collections.min_live_items` (12, target), `collections.page_size` (24, target).
 - **Worker**: J-35 needed no code change: it hides the Studio design, and every collection read goes through the design. Test added.
 
-## 3. Seed counts (seed 068, all `draft`)
+## 3. Seed counts (seed 081, all `draft`)
 
 | Family | Top-level nodes | Children | Bridges |
 |---|---|---|---|
