@@ -193,7 +193,10 @@ describe('seeds', () => {
     // ARD 03A adds `ai.max_active_runs_per_user`, `ai.reaper`, `ai.workspace` and `ai.checks` (seed 053);
     // its other rows merge into existing `ai.*` keys.
     // G-01 adds `features.dark_theme` (seed 078, D-G-09).
-    expect(settingsCount?.n).toBe(108);
+    // G-03 adds `features.web_member_shell` (seed 079). Counted on a real database on 24 Nov 2026:
+    // the earlier figure (108) had not been run since the SI and ARD seeds 053 to 064, which add
+    // nine more rows, so the true total with seed 079 is 118.
+    expect(settingsCount?.n).toBe(118);
     expect(noticeCount?.n).toBe(3);
     const [categories] = await temp.sql<{ active: number; total: number }[]>`
       SELECT count(*) FILTER (WHERE status = 'active')::int AS active, count(*)::int AS total FROM categories`;

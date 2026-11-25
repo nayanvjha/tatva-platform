@@ -1,0 +1,65 @@
+import {
+  CLIENT_EVENT_PROPS,
+  CSRF_HEADER,
+  EVENT_SCHEMA_VERSION,
+  type ClientEventName,
+} from '@tatva/contracts';
+import type { z } from 'zod';
+import { csrfToken } from './member-api';
+
+/**
+ * G-03: the web's few product events (`site_nav_clicked`, `share_link_opened`) to `POST /events`
+ * on the same origin, as a guest or a signed-in member. Props are checked against the contracts
+ * catalogue before sending, so free text, addresses and tokens cannot leave. The anonymous id lives
+ * in this browser only; if storage is blocked a fresh one is used per page. Never throws, never
+ * waits: analytics must not slow a click or break a page.
+ */
+const ANON_KEY = 'tatva.analytics.anonymous_id.v1';
+
+function anonymousId(): string {
+  try {
+    const stored = window.localStorage.getItem(ANON_KEY);
+    if (stored) return stored;
+    const made = crypto.randomUUID();
+    window.localStorage.setItem(ANON_KEY, made);
+    return made;
+  } catch {
+    return crypto.randomUUID();
+  }
+}
+
+export function webEvent<N extends 'site_nav_clicked' | 'share_link_opened'>(
+  name: N,
+  props: z.input<(typeof CLIENT_EVENT_PROPS)[N]>,
+): void {
+  if (typeof window === 'undefined') return;
+  const parsed = CLIENT_EVENT_PROPS[name].safeParse(props);
+  if (!parsed.success) return;
+  const csrf = csrfToken();
+  const body = JSON.stringify({
+    anonymous_id: anonymousId(),
+    events: [
+      {
+        event_id: crypto.randomUUID(),
+        name,
+        schema_version: EVENT_SCHEMA_VERSION[name as ClientEventName],
+        occurred_at: new Date().toISOString(),
+        platform: 'web',
+        props: parsed.data,
+      },
+    ],
+  });
+  try {
+    void fetch('/api/v1/events', {
+      method: 'POST',
+      // A navigation click may unload the page, so that one outlives it; a page-load event does
+      // not need to (and a keepalive request never reports as finished to some test browsers).
+      keepalive: name === 'site_nav_clicked',
+      credentials: 'same-origin',
+      headers: { 'content-type': 'application/json', ...(csrf ? { [CSRF_HEADER]: csrf } : {}) },
+      body,
+    }).catch(() => undefined);
+  } catch {
+    // Analytics never breaks a page.
+  }
+}

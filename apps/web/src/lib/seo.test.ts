@@ -187,7 +187,9 @@ describe('robots, sitemaps and canonical paths (SEO-005, 007, 008)', () => {
   it('lists the SEO-008 rules, the AI groups and the sitemap when on', () => {
     const r = publicRobots(true, ORIGIN);
     expect(r).toContain('Allow: /professionals/');
-    expect(r).toContain('Disallow: /discover/search');
+    // G-03 (TD-34): no /discover route exists, so it is neither allowed nor disallowed.
+    expect(r).not.toContain('/discover');
+    expect(r).toContain('Disallow: /projects');
     expect(r).toContain('Disallow: /messages');
     for (const bot of ['GPTBot', 'ClaudeBot', 'CCBot', 'Google-Extended'])
       expect(r).toContain(`User-agent: ${bot}\nDisallow: /`);

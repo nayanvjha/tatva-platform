@@ -298,6 +298,8 @@ export const SETTING = {
   spatialCaptureFeatures: { key: 'features.spatial_capture', schema: FeatureSwitchSetting },
   /** G-01 (seed 078): the web dark theme (D-G-09); built, shipped off in every environment. */
   darkThemeFeatures: { key: 'features.dark_theme', schema: FeatureSwitchSetting },
+  /** G-03 (seed 079): the signed-in web member shell; built, shipped off in every environment. */
+  webMemberShellFeatures: { key: 'features.web_member_shell', schema: FeatureSwitchSetting },
   /** SI-002 (seed 056, Report 4; PROPOSED): the configurable index pillar weights (D-SI-04). */
   spatialWeights: { key: 'spatial.weights', schema: SpatialWeightsSetting },
   /** SI-008 (seed 057): architect calibration state and founder sign-off for the index. */

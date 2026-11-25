@@ -38,12 +38,13 @@ test.describe('host routing and headers', () => {
 });
 
 test.describe('public surface', () => {
-  test('renders the holding page with one h1 and no console errors', async ({ page }) => {
+  test('renders the home page with one h1 and no console errors', async ({ page }) => {
     const errors: string[] = [];
     page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
     await page.goto(`${PUBLIC}/`);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(
-      'Verified home professionals in Gurugram.',
+      // G-03: the interim home with the six choices replaced the one-sentence holding page.
+      'What would you like to design today?',
     );
     await expect(page.getByRole('img', { name: 'Tatva' })).toBeVisible();
     expect(errors).toEqual([]);

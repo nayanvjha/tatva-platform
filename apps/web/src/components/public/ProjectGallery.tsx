@@ -1,4 +1,5 @@
 import type { PublicProjectImage } from '@tatva/contracts';
+import { SIZES, siteImageSrcSet } from '@/components/images/site-image';
 import { imagePath } from '@/lib/public-paths';
 import { PROFILE } from './copy';
 import styles from './public.module.css';
@@ -35,10 +36,13 @@ export function ProjectGallery({
           {/* eslint-disable-next-line @next/next/no-img-element -- signed redirect route, sizes from variants_meta */}
           <img
             src={signedFirst && i === 0 ? img.url : imagePath(img.file_id)}
+            srcSet={signedFirst && i === 0 ? undefined : siteImageSrcSet(img.file_id)}
+            sizes={SIZES.third}
             alt={img.alt || PROFILE.photoAlt(i + 1, n, title)}
             width={img.width ?? 4}
             height={img.height ?? 3}
             loading={i === 0 ? 'eager' : 'lazy'}
+            fetchPriority={i === 0 ? 'high' : undefined}
             decoding="async"
           />
         </span>

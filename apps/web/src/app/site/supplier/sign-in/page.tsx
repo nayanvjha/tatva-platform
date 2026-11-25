@@ -1,8 +1,8 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { supplierPagesEnabled } from '@/components/supplier/enabled';
 import { SupplierSignInPage } from '@/components/supplier/pages';
 import { supplierNext } from '@/components/supplier/paths';
+import { memberSignInOn } from '@/lib/web-features';
 
 /** EC-017: phone-code sign-in for supplier members and for "Ask the supplier" (DS-008). */
 export const metadata: Metadata = {
@@ -16,6 +16,6 @@ export default async function Page({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  if (!supplierPagesEnabled(process.env)) notFound();
+  if (!memberSignInOn(process.env)) notFound();
   return <SupplierSignInPage next={supplierNext((await searchParams).next)} />;
 }

@@ -1,6 +1,14 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { buildCsp, createNonce, imageOriginsFrom } from './lib/csp';
-import { canonicalPath, hostConfigFrom, internalPath, surfaceFor } from './lib/hosts';
+import {
+  canonicalPath,
+  hostConfigFrom,
+  internalPath,
+  shareKindOf,
+  surfaceFor,
+} from './lib/hosts';
+import { MEMBER_SHELL_PATHS } from './lib/member-paths';
+import { sentryIngestOrigin } from './lib/sentry-scrub';
 
 /**
  * Runs before every page: picks the surface from the Host header, rewrites into it, and sets
@@ -31,6 +39,8 @@ export function proxy(request: NextRequest) {
     dev: process.env.NODE_ENV === 'development',
     https: deployed,
     imageOrigins: imageOriginsFrom(process.env.IMAGE_ORIGINS, !deployed),
+    // G-03: the Sentry ingest host, in connect-src only, and only when a DSN is set.
+    reportOrigin: sentryIngestOrigin(process.env.SENTRY_DSN),
   });
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set('x-nonce', nonce);
@@ -45,6 +55,10 @@ export function proxy(request: NextRequest) {
 
   response.headers.set('Content-Security-Policy', csp);
   response.headers.set('X-Frame-Options', 'DENY');
+  // G-03 (section 8): a share page never sends its token on as a referrer.
+  if (surface === 'public' && shareKindOf(request.nextUrl.pathname)) {
+    response.headers.set('Referrer-Policy', 'no-referrer');
+  }
   // BF-140 (DS-059 item 9): the Plan Studio, and above all a shared plan's page, is never indexed,
   // even when PUBLIC_INDEXING is on.
   const indexable =
@@ -77,7 +91,9 @@ export function isNeverIndexed(pathname: string): boolean {
     // EC-018: the general sign-in page, shared room designs and designs sent to a professional.
     pathname === '/sign-in' ||
     pathname.startsWith('/shared/') ||
-    pathname.startsWith('/rooms/')
+    pathname.startsWith('/rooms/') ||
+    // G-03: the signed-in member shell.
+    MEMBER_SHELL_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`))
   );
 }
 

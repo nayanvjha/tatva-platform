@@ -5,12 +5,15 @@
  */
 export const AI_CRAWLERS = ['GPTBot', 'ClaudeBot', 'CCBot', 'Google-Extended'] as const;
 
+// G-03 (TD-34): no `/discover` routes exist on the web, so none are listed. The member shell paths
+// (`/home`, `/projects`, `/library`, `/notifications`, `/account`) are disallowed and never indexed.
 export const DISALLOWED = [
-  '/discover/search',
   '/professionals/*/enquire',
   '/professionals/*/consult',
   '/api/',
   '/home',
+  '/projects',
+  '/library',
   '/pro$',
   '/pro/',
   '/messages',
@@ -33,7 +36,6 @@ export function publicRobots(indexing: boolean, origin: string): string {
   if (!indexing) return 'User-agent: *\nDisallow: /\n';
   const lines = [
     'User-agent: *',
-    'Allow: /discover',
     'Allow: /professionals/',
     ...DISALLOWED.map((p) => `Disallow: ${p}`),
     '',
