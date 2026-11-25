@@ -1,10 +1,13 @@
-import { Body, Controller, Get, Header, Headers, HttpCode, Param, ParseUUIDPipe, Post, Query, Req } from '@nestjs/common';
+import { Body, Controller, Get, Header, Headers, HttpCode, Param, ParseUUIDPipe, Post, Query, Req, Res } from '@nestjs/common';
+import type { Response } from 'express';
 import {
   CollectionItemsQuery,
   CollectionListQuery,
   TaxonomyNodesQuery,
   DesignViewRequest,
   SaveToBoardRequest,
+  SaveToProjectRequest,
+  type SaveToProjectResult,
   type CollectionsHome,
   type SaveToBoardResult,
   type CollectionDetailResponse,
@@ -22,6 +25,7 @@ import { BoardsService } from '../boards/boards.service';
 import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
 import { ApiError } from '../../common/errors/api-error';
 import { ZodPipe } from '../../common/validation/zod.pipe';
+import { ProjectAssetsService } from '../projects/project-assets.service';
 import { CollectionsService } from './collections.service';
 
 const OPTIONAL = { realm: 'app', auth: 'optional' } as const;
@@ -43,6 +47,7 @@ export class CollectionsController {
   constructor(
     private readonly collections: CollectionsService,
     private readonly boards: BoardsService,
+    private readonly projectAssets: ProjectAssetsService,
   ) {}
 
   /** G-07: the collections home sections that meet their minimum (07 section 4). */
@@ -93,6 +98,28 @@ export class CollectionsController {
     }
     const added = await this.boards.addItem(actor, boardId, item, key);
     return { board_id: boardId, already_present: added.body.already_present };
+  }
+
+  /**
+   * G-10 task 10: save a design into a project the member can edit (the picker's choice). Boards
+   * are unchanged. Idempotent by key; the same design saved twice returns the existing asset.
+   */
+  @Post('collections/items/:id/save-to-project')
+  @HttpCode(200)
+  @Access({ realm: 'app', auth: 'session', states: ['active'], role: 'any' })
+  @WebSession()
+  @RateLimit({ id: 'collections.save', limit: 60, windowS: 60, key: 'user' })
+  async saveToProject(
+    @CurrentUser() actor: UserActor,
+    @Param('id', itemId) id: string,
+    @Body(new ZodPipe(SaveToProjectRequest)) body: SaveToProjectRequest,
+    @Headers('idempotency-key') key: string | undefined,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<SaveToProjectResult> {
+    await this.collections.assertOn();
+    const result = await this.projectAssets.saveCollectionItem(actor, id, body.project_id, key);
+    if (result.replayed) res.setHeader('Idempotent-Replayed', 'true');
+    return result.body;
   }
 
   @Get('taxonomy/nodes')

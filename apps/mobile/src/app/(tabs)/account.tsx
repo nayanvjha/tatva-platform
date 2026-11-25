@@ -26,6 +26,8 @@ import { useAppStatus } from '@/lib/app-status';
 import { useAppFlags } from '@/lib/boards';
 import { useDesignEnabled } from '@/lib/design';
 import { usePlanViewerEnabled } from '@/lib/plans';
+import { useFeatures } from '@/lib/features';
+import { SPINE_COPY, spineOn } from '@/lib/project-spine';
 import { PLAN_APP } from '@/components/plans/copy';
 import { onSafetyChange, safetyApi } from '@/lib/safety';
 import { NoContent, useAuth } from '@/lib/auth';
@@ -211,6 +213,30 @@ function AccountSettings({ me }: { me: Me }) {
       onPress={() => router.push('/plans')}
     />
   ) : null;
+  // G-10: Projects and Library rows, behind `features.project_spine` (the five tabs are unchanged).
+  const spine = spineOn(useFeatures());
+  const spineRows = spine
+    ? [
+        <ListRow
+          key="spine-projects"
+          icon="project"
+          title={SPINE_COPY.projects}
+          supporting={SPINE_COPY.projectsRow}
+          dense={pro}
+          onPress={() => router.push('/home-projects')}
+          testID="row-projects"
+        />,
+        <ListRow
+          key="spine-library"
+          icon="library"
+          title={SPINE_COPY.library}
+          supporting={SPINE_COPY.libraryRow}
+          dense={pro}
+          onPress={() => router.push('/library')}
+          testID="row-library"
+        />,
+      ]
+    : null;
   const blockedRow = (
     <ListRow
       title={BLOCKED.title}
@@ -417,6 +443,7 @@ function AccountSettings({ me }: { me: Me }) {
           {aiDesignsRow}
           {roomDesignsRow}
           {homePlansRow}
+          {spineRows}
           <ListRow
             title="Verification"
             dense
@@ -508,6 +535,7 @@ function AccountSettings({ me }: { me: Me }) {
           {aiDesignsRow}
           {roomDesignsRow}
           {homePlansRow}
+          {spineRows}
         </RowGroup>
         {dual ? null : (
           <RowGroup title="Role">

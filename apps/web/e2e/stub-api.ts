@@ -1384,6 +1384,19 @@ export function ecPublicRoute(path: string, res: ServerResponse): boolean {
       true
     );
   }
+  // G-10: with STUB_SPINE=on (the spine screenshot run only), the member shell and the project spine
+  // are on and their reads answer with fixtures; every other spec keeps the shell off.
+  if (process.env.STUB_SPINE === 'on') {
+    if (url.pathname === '/api/v1/app/features')
+      return (
+        ecSend(res, 200, {
+          flags: { ...EC_FEATURES.flags, web_member_shell: { state: 'on', missing: [] }, project_spine: { state: 'on', missing: [] } },
+        }),
+        true
+      );
+    const r = spineStub(url);
+    if (r) return (ecSend(res, r.status, r.body), true);
+  }
   if (url.pathname === '/api/v1/app/features') return (ecSend(res, 200, EC_FEATURES), true);
   if (url.pathname.startsWith('/api/v1/collections') || url.pathname === '/api/v1/taxonomy/nodes') {
     const r = collectionsStub(url);
@@ -3259,3 +3272,86 @@ createServer((req, res) => {
   if (req.method === 'GET' && read) return json(res, 200, read);
   json(res, 404, error('NOT_FOUND'));
 }).listen(STUB_PORT, '127.0.0.1');
+
+// G-10: project spine fixtures for the screenshot run (STUB_SPINE=on). TEST FIXTURES only.
+const SPINE_PID = '00000000-0000-4000-8000-00000000a010';
+const SPINE_T = '2026-11-25T06:00:00.000Z';
+function spineAsset(n: number, o: Record<string, unknown> = {}) {
+  return {
+    id: `00000000-0000-4000-8000-0000000b${String(n).padStart(4, '0')}`,
+    project_id: SPINE_PID,
+    kind: 'studio_design',
+    ref_id: `00000000-0000-4000-8000-0000000d${String(n).padStart(4, '0')}`,
+    plan_version: null,
+    title: ['Sage L-shaped kitchen', 'Walnut island kitchen', 'Teak pooja corner', 'Cane and linen bedroom'][n % 4],
+    file_id: null,
+    source_kind: 'collection',
+    made_with_ai: false,
+    credit: 'Photo: Tatva Environment',
+    available: true,
+    provenance: { origin: 'collection' },
+    added_by_first_name: 'Asha',
+    created_at: SPINE_T,
+    ...o,
+  };
+}
+const SPINE_ASSETS = [
+  spineAsset(1),
+  spineAsset(2),
+  spineAsset(3, { kind: 'plan_version', title: 'Ground floor plan', source_kind: 'plan', credit: null }),
+  spineAsset(4, { kind: 'redesign_version', title: 'Bedroom, version 2', source_kind: 'studio', made_with_ai: true, credit: null }),
+  spineAsset(5, { kind: 'board', title: 'Kitchen ideas', source_kind: 'board', credit: null }),
+  spineAsset(6, { kind: 'file', title: 'Site photo, north wall', source_kind: 'upload', credit: null }),
+];
+function spineList(data: unknown[]) {
+  const counts: Record<string, number> = {};
+  for (const a of data as { kind: string }[]) counts[a.kind] = (counts[a.kind] ?? 0) + 1;
+  return { data, next_cursor: null, counts, viewer_role: 'owner' };
+}
+function spineStub(url: URL): { status: number; body: unknown } | null {
+  const p = url.pathname.replace('/api/v1', '');
+  if (p === '/me/projects')
+    return {
+      status: 200,
+      body: {
+        data: [
+          { id: SPINE_PID, name: 'Our flat in Whitefield', role: 'owner', invite_id: null, cover_file_id: null, asset_count: SPINE_ASSETS.length, last_activity_at: SPINE_T, owner_first_name: 'Asha' },
+          { id: '00000000-0000-4000-8000-00000000a011', name: 'My designs', role: 'owner', invite_id: null, cover_file_id: null, asset_count: 3, last_activity_at: '2026-11-20T06:00:00.000Z', owner_first_name: 'Asha' },
+          { id: '00000000-0000-4000-8000-00000000a012', name: 'Home project', role: 'viewer', invite_id: '00000000-0000-4000-8000-00000000e012', cover_file_id: null, asset_count: 0, last_activity_at: SPINE_T, owner_first_name: 'Ravi' },
+        ],
+      },
+    };
+  if (p === `/home-projects/${SPINE_PID}/assets` || p === '/me/library') {
+    const kind = url.searchParams.get('kind');
+    const ai = url.searchParams.get('made_with_ai') === 'true';
+    const all = SPINE_ASSETS.filter((a) => !ai || a.made_with_ai);
+    return { status: 200, body: { ...spineList(all.filter((a) => !kind || a.kind === kind)), counts: spineList(all).counts } };
+  }
+  if (p === `/home-projects/${SPINE_PID}/members`)
+    return {
+      status: 200,
+      body: {
+        owner_first_name: 'Asha',
+        data: [
+          { id: '00000000-0000-4000-8000-00000000e001', role: 'editor', status: 'active', first_name: 'Ravi', phone_last4: null, pending_account: false, created_at: SPINE_T },
+          { id: '00000000-0000-4000-8000-00000000e002', role: 'viewer', status: 'invited', first_name: null, phone_last4: '4321', pending_account: true, created_at: SPINE_T },
+        ],
+        viewer_role: 'owner',
+        viewer_member_id: null,
+        max_members: 8,
+      },
+    };
+  if (p === `/home-projects/${SPINE_PID}/steps`)
+    return {
+      status: 200,
+      body: {
+        project_id: SPINE_PID,
+        items: [
+          { id: '00000000-0000-4000-8000-00000000c001', title: 'Measure the kitchen walls', who: null, due_on: null, done: true, done_at: SPINE_T, done_by_first_name: 'Asha', created_at: SPINE_T },
+          { id: '00000000-0000-4000-8000-00000000c002', title: 'Choose the counter stone', who: null, due_on: null, done: false, done_at: null, done_by_first_name: null, created_at: SPINE_T },
+        ],
+        max: 50,
+      },
+    };
+  return null;
+}

@@ -1813,6 +1813,8 @@ export const M38_COLLECTION_TABLES = [
 ] as const;
 /** G-07 (0072): one view per design, viewer and day, for Trending. */
 export const M39_DESIGN_VIEW_TABLES = ['design_views'] as const;
+/** G-10 (0073): the project spine, members and the shared asset library. */
+export const M40_PROJECT_SPINE_TABLES = ['project_members', 'project_assets'] as const;
 
 export const ALL_TABLES = [
   ...M1_TABLES,
@@ -1864,6 +1866,7 @@ export const ALL_TABLES = [
   ...M37_SPATIAL_CAPTURE_TABLES,
   ...M38_COLLECTION_TABLES,
   ...M39_DESIGN_VIEW_TABLES,
+  ...M40_PROJECT_SPINE_TABLES,
 ] as const;
 
 // ---------------------------------------------------------------------------------------------
@@ -2327,6 +2330,9 @@ export const homeProjects = pgTable('home_projects', {
   requirements: jsonb('requirements'),
   design: jsonb('design'),
   archivedAt: tstz('archived_at'),
+  /** G-10 (0073): the cover and the list order. */
+  coverFileId: uuid('cover_file_id').references(() => files.id, { onDelete: 'set null' }),
+  lastActivityAt: tstz('last_activity_at').notNull().defaultNow(),
   createdAt: tstz('created_at').notNull().defaultNow(),
   updatedAt: tstz('updated_at').notNull().defaultNow(),
   deletedAt: tstz('deleted_at'),
@@ -3839,3 +3845,55 @@ export const designViews = pgTable(
   (t) => [primaryKey({ columns: [t.designId, t.viewerKey, t.day] })],
 );
 
+
+/** G-10 (0073): people invited to a home project (roles and status as `plan_members`, 0053). */
+export const projectMembers = pgTable('project_members', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  projectId: uuid('project_id')
+    .notNull()
+    .references(() => homeProjects.id, { onDelete: 'cascade' }),
+  userId: uuid('user_id').references(() => users.id, { onDelete: 'cascade' }),
+  invitedPhoneHash: text('invited_phone_hash'),
+  invitedPhoneLast4: text('invited_phone_last4'),
+  role: text('role').notNull(),
+  status: text('status').notNull().default('invited'),
+  invitedBy: uuid('invited_by')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  respondedAt: tstz('responded_at'),
+  removedAt: tstz('removed_at'),
+});
+
+/** G-10 (0073): one row per thing in a project; points at an existing row, never owns bytes. */
+export const projectAssets = pgTable('project_assets', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  projectId: uuid('project_id')
+    .notNull()
+    .references(() => homeProjects.id, { onDelete: 'cascade' }),
+  kind: text('kind').notNull(),
+  fileId: uuid('file_id').references(() => files.id, { onDelete: 'restrict' }),
+  studioDesignId: uuid('studio_design_id').references(() => studioDesigns.id, { onDelete: 'set null' }),
+  libraryAssetId: uuid('library_asset_id').references(() => libraryAssets.id, { onDelete: 'set null' }),
+  redesignVersionId: uuid('redesign_version_id').references(() => redesignVersions.id, { onDelete: 'cascade' }),
+  aiRunOutputId: uuid('ai_run_output_id').references(() => aiRunOutputs.id, { onDelete: 'cascade' }),
+  planId: uuid('plan_id').references(() => homePlans.id, { onDelete: 'cascade' }),
+  planVersion: integer('plan_version'),
+  planRoomId: text('plan_room_id'),
+  /** Foreign keys added in G-13 and G-18. */
+  canvasDocumentId: uuid('canvas_document_id'),
+  videoJobId: uuid('video_job_id'),
+  boardId: uuid('board_id').references(() => boards.id, { onDelete: 'cascade' }),
+  catalogueProductId: uuid('catalogue_product_id').references(() => catalogueProducts.id, { onDelete: 'set null' }),
+  title: text('title'),
+  sourceKind: text('source_kind').notNull(),
+  madeWithAi: boolean('made_with_ai').notNull().default(false),
+  /** Server-written only (ADR 0008). */
+  provenance: jsonb('provenance').notNull().default({}),
+  addedBy: uuid('added_by')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+  deletedAt: tstz('deleted_at'),
+});

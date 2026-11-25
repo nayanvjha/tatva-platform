@@ -68,6 +68,9 @@ export async function runFilePurge(
       await storage.remove(key);
       await storage.remove(key, 'media');
     }
+    // G-10: a removed project asset (live ones keep the file through the guard above) still points
+    // at the file with RESTRICT, so its row goes first.
+    await sql`DELETE FROM project_assets WHERE file_id = ${row.id} AND deleted_at IS NOT NULL`;
     // A file still referenced (cover) loses the reference first (FK ON DELETE SET NULL).
     await sql`DELETE FROM files WHERE id = ${row.id}`;
     if (row.deleted) deleted += 1;

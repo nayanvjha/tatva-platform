@@ -315,4 +315,29 @@ export const NTF = {
     body: null,
     deepLink,
   }),
+  // G-10 project spine (PROPOSED copy, group `messages`, first names only, never the project name).
+  projectInvited: (ownerFirstName: string): InAppCopy => ({
+    code: 'NTF-86',
+    group: 'messages',
+    priority: 'normal',
+    title: `${ownerFirstName} invited you to a home project`,
+    body: 'Open Projects to accept or decline.',
+    deepLink: '/projects',
+  }),
+  projectInviteAccepted: (memberFirstName: string, projectId: string): InAppCopy => ({
+    code: 'NTF-87',
+    group: 'messages',
+    priority: 'normal',
+    title: `${memberFirstName} joined your home project`,
+    body: null,
+    deepLink: `/projects/${projectId}`,
+  }),
+  projectMemberRemoved: (): InAppCopy => ({
+    code: 'NTF-88',
+    group: 'messages',
+    priority: 'normal',
+    title: 'You are no longer on a home project',
+    body: null,
+    deepLink: '/projects',
+  }),
 };

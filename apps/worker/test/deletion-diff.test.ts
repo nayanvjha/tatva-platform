@@ -231,6 +231,20 @@ async function seedEverything(): Promise<void> {
     VALUES (${erased}, ${homeProject!.id}, 'My flat', 1) RETURNING id`;
   await sql`INSERT INTO home_plan_versions (plan_id, version, scene, findings, errors, warnings, status, created_by)
             VALUES (${plan!.id}, 1, '{}'::jsonb, '[]'::jsonb, 0, 0, 'user_edited', ${erased})`;
+  // G-10 (0073): the person is an editor on another member's project and added an upload and a
+  // board there; their own project has a member and a plan asset. J-10 removes every one of these.
+  const [spineProject] = await sql<{ id: string }[]>`
+    INSERT INTO home_projects (owner_user_id, name) VALUES (${other}, 'Their spine flat') RETURNING id`;
+  await sql`INSERT INTO project_members (project_id, user_id, role, status, invited_by)
+            VALUES (${spineProject!.id}, ${erased}, 'editor', 'active', ${other})`;
+  await sql`INSERT INTO project_members (project_id, user_id, role, invited_by)
+            VALUES (${homeProject!.id}, ${other}, 'viewer', ${erased})`;
+  await sql`INSERT INTO project_assets (project_id, kind, file_id, source_kind, added_by)
+            VALUES (${spineProject!.id}, 'file', ${cover}, 'upload', ${erased})`;
+  await sql`INSERT INTO project_assets (project_id, kind, board_id, source_kind, added_by)
+            VALUES (${spineProject!.id}, 'board', ${board!.id}, 'board', ${erased})`;
+  await sql`INSERT INTO project_assets (project_id, kind, plan_id, source_kind, added_by)
+            VALUES (${homeProject!.id}, 'plan_version', ${plan!.id}, 'plan', ${erased})`;
   // EC-012 stage 1 = DS-037 (0048): a plan room opened in the room designer; the link goes too.
   await sql`INSERT INTO plan_room_links (owner_user_id, plan_id, plan_room_id, design_project_id,
               linked_plan_version, linked_design_version, reviewed_plan_version, reviewed_design_version, base)

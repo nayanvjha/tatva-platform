@@ -294,6 +294,11 @@ export const ERROR_STATUS = {
   FEATURE_OFF: 404,
   COLLECTION_NOT_FOUND: 404,
   COLLECTION_ITEM_NOT_FOUND: 404,
+  // G-10: a project the caller cannot use (never 403), an asset whose id does not match its kind or
+  // whose row the caller cannot read, and a project at `projects.max_members`.
+  PROJECT_NOT_FOUND: 404,
+  ASSET_KIND_MISMATCH: 422,
+  MEMBER_LIMIT_REACHED: 422,
   TAXONOMY_NODE_NOT_FOUND: 404,
   // The write guard on `collection_items` (0071): no displayable licence, a source not published, a
   // member post, an AI concept without the "Made with AI" mark.
