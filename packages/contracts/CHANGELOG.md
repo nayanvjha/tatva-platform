@@ -2,6 +2,11 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## 0.145.0 (25 November 2026, Track G prompt G-12 Studio workspace)
+
+- `feature-flags.ts` (additive): `studio_workspace_v2` (requires `ai_workspace`; seeded off, on in local and staging).
+- `events.ts` (additive): client event `studio_mask_edit_started` (`kind` edit or remove).
+
 ## 0.144.0 (25 November 2026, Track G prompt G-11 image engine)
 
 - `ai.ts` (additive): `AiCapability` gains `image_generate`, `image_outpaint`, `image_enhance`, `image_upscale`, `image_to_video`;

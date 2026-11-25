@@ -153,12 +153,21 @@ export class ImageEngineService {
     return this.view(editId);
   }
 
-  /** An output the caller owns (through its run), with the file the next run reads. */
-  private async output(actor: UserActor, outputId: string): Promise<{ file_id: string; run_id: string }> {
-    const [o] = await this.db.sql<{ file_id: string; run_id: string }[]>`
-      SELECT o.file_id, o.run_id FROM ai_run_outputs o JOIN ai_runs r ON r.id = o.run_id
+  /**
+   * The picture the next run reads: an output the caller owns (through its run), or (G-12, so the
+   * Studio can act on any version, the original included) one of the caller's own versions.
+   */
+  private async output(actor: UserActor, outputId: string): Promise<{ file_id: string }> {
+    const [o] = await this.db.sql<{ file_id: string }[]>`
+      SELECT o.file_id FROM ai_run_outputs o JOIN ai_runs r ON r.id = o.run_id
         JOIN files f ON f.id = o.file_id AND f.deleted_at IS NULL
-       WHERE o.id = ${outputId} AND r.user_id = ${actor.userId} AND r.deleted_at IS NULL`;
+       WHERE o.id = ${outputId} AND r.user_id = ${actor.userId} AND r.deleted_at IS NULL
+      UNION ALL
+      SELECT v.file_id FROM redesign_versions v
+        JOIN design_projects p ON p.id = v.project_id AND p.owner_user_id = ${actor.userId} AND p.deleted_at IS NULL
+        JOIN files f ON f.id = v.file_id AND f.deleted_at IS NULL
+       WHERE v.id = ${outputId}
+      LIMIT 1`;
     if (!o) throw new ApiError('NOT_FOUND');
     return o;
   }

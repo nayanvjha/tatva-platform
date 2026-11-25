@@ -206,6 +206,7 @@ const ADDITIONS = new Set([
   'share_link_copied',
   'project_asset_added',
   'project_member_invited',
+  'studio_mask_edit_started',
 ]);
 
 const registered = [...CLIENT_EVENT_NAMES, ...SERVER_EVENT_NAMES] as string[];

@@ -12,7 +12,7 @@ import { expect, type Page } from '@playwright/test';
 export const STUB = 'http://127.0.0.1:4100';
 export const WORKSPACE = 'http://localhost:3000/studio/ai/workspace';
 
-export type Scenario = 'guest' | 'member' | 'notsetup' | 'limit' | 'consent' | 'fail' | 'welcome';
+export type Scenario = 'guest' | 'member' | 'notsetup' | 'limit' | 'consent' | 'fail' | 'welcome' | 'studio';
 
 export async function useWorkspaceStub(page: Page, scenario: Scenario): Promise<string> {
   const key = `${scenario}.${randomUUID()}`;

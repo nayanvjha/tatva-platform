@@ -103,6 +103,8 @@ export const FeatureFlagId = z.enum([
   'image_outpaint',
   'image_enhance',
   'image_upscale',
+  // G-12 (0.145.0): the Studio workspace tools (mask layer, version tools).
+  'studio_workspace_v2',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -825,6 +827,17 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     needs: ['ai_key'],
     testingDefault: false,
     note: 'G-11: upscale (POST /ai/images/{outputId}/upscale). Only the fixed Lanczos tier runs (labelled Enlarged, no detail added) until an upscale adapter is chosen by a written bake-off. Needs ai.capabilities.image_upscale.',
+  },
+  // G-12: the Studio tools in the AI workspace. Seeded off (seed 074); on in local and staging.
+  {
+    id: 'studio_workspace_v2',
+    title: 'Studio workspace tools',
+    area: 'Room photo and AI',
+    brief: false,
+    built: true,
+    backing: [feature('studio_workspace_v2')],
+    requires: ['ai_workspace'],
+    note: 'G-12: the mask layer (brush, eraser, lasso, box, undo, keyboard), masked Edit and Remove, and the version tools (variations, extend frame, enhance, upscale) under the stage. Each tool also needs its G-11 flag and capability; without the image key the route answers not set up yet. Off in production (seed 074).',
   },
 
 

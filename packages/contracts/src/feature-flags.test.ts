@@ -80,9 +80,9 @@ describe('feature flag registry (EC-003)', () => {
     // `features.plan_app_viewer`, EC-004's `features.plan_catalogue`, 003a's
     // `features.web_member_signin`, SI-002's `features.spatial_index`, SI-003/004/005/006/007's
     // `features.spatial_capture`, `.spatial_findings`, `.spatial_recommendations`, `.spatial_report`
-    // and `.spatial_simulation`, G-01's `features.dark_theme`, G-03's `features.web_member_shell`, G-04's `features.site_editorial`, G-05's `features.design_collections`, G-06's `features.design_collections_admin`, G-08's `features.design_collections_app`, G-10's `features.project_spine`, G-11's five `features.image_*`, and the 12 AI capabilities
+    // and `.spatial_simulation`, G-01's `features.dark_theme`, G-03's `features.web_member_shell`, G-04's `features.site_editorial`, G-05's `features.design_collections`, G-06's `features.design_collections_admin`, G-08's `features.design_collections_app`, G-10's `features.project_spine`, G-11's five `features.image_*`, G-12's `features.studio_workspace_v2`, and the 12 AI capabilities
     // all have an owner.
-    expect([...owners.keys()].filter((k) => k.startsWith('features.')).length).toBe(39);
+    expect([...owners.keys()].filter((k) => k.startsWith('features.')).length).toBe(40);
     // SI-008 adds `ai.capabilities.spatial_explain` (13). G-11's flags are backed by their feature
     // switch only; the gateway checks the capability switch on every request.
     expect([...owners.keys()].filter((k) => k.startsWith('ai.capabilities')).length).toBe(13);

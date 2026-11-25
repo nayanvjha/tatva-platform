@@ -1293,7 +1293,7 @@ export function ecPublicRoute(path: string, res: ServerResponse): boolean {
 // run and image here is a TEST FIXTURE: the "concepts" are the brand share image served by the
 // stub, never real AI output, and nothing here reaches a real API.
 
-export type WsScenario = 'guest' | 'member' | 'notsetup' | 'limit' | 'consent' | 'fail' | 'welcome';
+export type WsScenario = 'guest' | 'member' | 'notsetup' | 'limit' | 'consent' | 'fail' | 'welcome' | 'studio';
 
 const NOW = () => new Date().toISOString();
 const RESET_AT = '2026-11-30T00:00:00.000Z';
@@ -1518,6 +1518,10 @@ function features(s: State) {
       ai_workspace_chat: off,
       ai_workspace_segmentation: off,
       ai_workspace_scene: off,
+      // G-12: the `studio` scenario turns the Studio tools and the G-11 flags on (TEST FIXTURES only).
+      ...(s.scenario === 'studio'
+        ? { studio_workspace_v2: on, image_edit: on, image_generate: on, image_outpaint: on, image_enhance: on, image_upscale: on }
+        : {}),
     },
   };
 }

@@ -207,7 +207,8 @@ describe('seeds', () => {
     // G-08 adds `features.design_collections_app` (seed 071).
     // G-10 adds `features.project_spine`, `projects.max_members` (seed 072).
     // G-11 adds the five `features.image_*` and `ai.edit` (seed 073).
-    expect(settingsCount?.n).toBe(135);
+    // G-12 adds `features.studio_workspace_v2` (seed 074).
+    expect(settingsCount?.n).toBe(136);
     expect(noticeCount?.n).toBe(3);
     const [categories] = await temp.sql<{ active: number; total: number }[]>`
       SELECT count(*) FILTER (WHERE status = 'active')::int AS active, count(*)::int AS total FROM categories`;
