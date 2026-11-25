@@ -4,6 +4,7 @@ import {
   AiRunStatus,
   AiStage,
   EditChecks,
+  withoutQuality,
   EditRegionRequest,
   MaskSelection,
   RoomReadingV3,
@@ -393,7 +394,7 @@ export class WorkspaceEditsService {
           failure = failure ?? r.error_code;
         } else if (s === 'running') status = 'running';
       }
-      const checks = EditChecks.safeParse(json(r.checks));
+      const checks = EditChecks.safeParse(withoutQuality(json(r.checks)));
       return {
         id: r.id,
         base_version_id: r.base_version_id,

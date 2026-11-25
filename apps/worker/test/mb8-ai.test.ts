@@ -399,7 +399,14 @@ describe('TB-2 room analysis on J-30 (TB2.3, D-TB-14)', () => {
       });
       const r = await row(runId);
       expect(r.attempt).toBe(1);
-      expect(r.output).toBeNull();
+      // ARD 03C: a blocked run with nothing stored gives its use back and keeps only that marker;
+      // the blocked answer itself is never stored.
+      expect(r.output).toEqual({ usage_returned: true });
+      // ARD 12: the block event names the rule (path and rule only, no member text).
+      const [ev] = await temp.sql<{ detail: { hook?: { rule: string }[] } }[]>`
+        SELECT detail FROM ai_run_events WHERE run_id = ${runId} AND outcome = 'POLICY_BLOCKED'`;
+      expect(ev?.detail.hook?.map((i) => i.rule)).toContain('measurement');
+      expect(JSON.stringify(ev?.detail)).not.toContain(note);
     },
   );
 

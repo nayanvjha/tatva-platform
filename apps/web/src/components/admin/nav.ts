@@ -8,6 +8,7 @@ import {
   Library,
   Lightbulb,
   PackageSearch,
+  Scale,
   Receipt,
   MapPin,
   Palette,
@@ -106,6 +107,16 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         icon: WandSparkles,
         screen: 'ADM-21',
         phase: 'MB-8',
+        roles: ['ops'],
+      },
+      {
+        // ARD 12 (prompt 12 E): eval runs and the blind A/B review, next to AI runs. Ops and Super
+        // admin only, as the API.
+        href: '/ai/eval',
+        label: 'AI eval',
+        icon: Scale,
+        screen: 'ADM-21',
+        phase: 'ARD-12',
         roles: ['ops'],
       },
     ],

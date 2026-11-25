@@ -57,6 +57,11 @@ const ASPECTS: { a: ImageAspect; r: number }[] = [
   { a: '9:16', r: 9 / 16 },
 ];
 
+/** ARD 12: the width over height of a named aspect (null for `auto` or an unknown name). */
+export function aspectRatioOf(aspect: string | undefined): number | null {
+  return ASPECTS.find((x) => x.a === aspect)?.r ?? null;
+}
+
 /** The supported aspect nearest the photo's own shape. */
 export function nearestAspect(
   width: number,

@@ -508,6 +508,22 @@ const READS: Record<string, unknown> = {
     ],
     next_cursor: null,
   },
+  // ARD 12: the eval runs list, one fake run with two pairs (the same row as e2e/eval-fixtures.ts,
+  // which the review spec uses for the browser calls; kept inline so this file has no imports).
+  '/api/v1/admin/ai/eval-runs': {
+    data: [
+      {
+        id: id(121),
+        capability: 'room_redesign',
+        set_version: 'room-image/v1',
+        created_at: '2026-11-25T06:00:00.000Z',
+        case_count: 2,
+        pair_count: 2,
+        rated_by_me: 0,
+        real: false,
+      },
+    ],
+  },
 };
 
 // ADM-03 queue rows (route 6), relative to the time of the request. The pending count (3, one

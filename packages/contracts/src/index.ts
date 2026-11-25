@@ -67,3 +67,4 @@ export * from './catalogue-ingest';
 export * from './catalogue-browse';
 export * from './supplier-portal';
 export * from './sharing';
+export * from './ai-eval';
