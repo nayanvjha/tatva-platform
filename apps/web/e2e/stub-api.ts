@@ -1309,6 +1309,9 @@ export function ecPublicRoute(path: string, res: ServerResponse): boolean {
             ...EC_FEATURES.flags,
             canvas_web: { state: 'on', missing: [] },
             canvas_interior_tools: { state: 'on', missing: [] },
+            canvas_export: { state: 'on', missing: [] },
+            canvas_comments: { state: 'on', missing: [] },
+            canvas_sharing: { state: 'on', missing: [] },
           },
         }),
         true
@@ -2317,7 +2320,12 @@ createServer((req, res) => {
   // ARD 04A: the workspace routes for a test that set the `e2e_ws` cookie, and the storage upload.
   if (workspaceRoute(req, res, SIGNED_IMAGE)) return;
   // G-13: the canvas routes for the STUB_CANVAS run (any method, JSON body).
-  if (process.env.STUB_CANVAS === 'on' && req.url?.startsWith('/api/v1/canvas/documents')) {
+  if (
+    process.env.STUB_CANVAS === 'on' &&
+    /^\/api\/v1\/(canvas\/(documents|threads|comments|exports|shares)|shared\/canvas)/.test(
+      req.url ?? '',
+    )
+  ) {
     let raw = '';
     req.on('data', (c: Buffer) => (raw += c.toString()));
     req.on('end', () => {
@@ -2739,12 +2747,199 @@ function canvasDocView(
     updated_at: CANVAS_T,
   };
 }
+// G-15: versions, threads, exports and share links for the canvas run (TEST FIXTURES only; names invented).
+type StubThread = {
+  id: string;
+  doc: string;
+  x: number;
+  y: number;
+  resolved_at: string | null;
+  comments: { id: string; author_name: string; body: string }[];
+};
+const canvasThreads: StubThread[] = [];
+const canvasVersions = new Map<string, { number: number; label: string | null }[]>();
+const canvasShares = new Map<string, { id: string; role: string; revoked: boolean }[]>();
+const canvasExports = new Map<string, { id: string; doc: string; format: string; polls: number }>();
+function threadView(t: StubThread) {
+  return {
+    id: t.id,
+    anchor_kind: 'point',
+    element_id: null,
+    orphaned: false,
+    x: t.x,
+    y: t.y,
+    made_on_version: 1,
+    resolved_at: t.resolved_at,
+    created_at: CANVAS_T,
+    last_activity_at: CANVAS_T,
+    unread: false,
+    comments: t.comments.map((c) => ({
+      ...c,
+      mine: true,
+      mentions: [],
+      created_at: CANVAS_T,
+      edited_at: null,
+    })),
+  };
+}
+function canvasCollabStub(
+  p: string,
+  method: string,
+  body: unknown,
+): { status: number; body: unknown } | null {
+  const b = (body ?? {}) as Record<string, unknown>;
+  let m =
+    /^\/canvas\/documents\/([0-9a-f-]{36})\/(threads|threads\/read|people|versions|exports|shares)$/.exec(
+      p,
+    );
+  if (m) {
+    const [, doc, what] = m as unknown as [string, string, string];
+    if (what === 'people')
+      return {
+        status: 200,
+        body: { data: [{ user_id: '00000000-0000-4000-8000-0000000c5001', name: 'Ravi' }] },
+      };
+    if (what === 'threads/read') return { status: 204, body: null };
+    if (what === 'threads' && method === 'GET') {
+      const data = canvasThreads.filter((t) => t.doc === doc).map(threadView);
+      return { status: 200, body: { data, unread_count: 0 } };
+    }
+    if (what === 'threads') {
+      const a = b.anchor as { x?: number; y?: number };
+      const t: StubThread = {
+        id: crypto.randomUUID(),
+        doc,
+        x: a.x ?? 0,
+        y: a.y ?? 0,
+        resolved_at: null,
+        comments: [{ id: crypto.randomUUID(), author_name: 'Asha', body: String(b.body) }],
+      };
+      canvasThreads.push(t);
+      return { status: 201, body: threadView(t) };
+    }
+    if (what === 'versions' && method === 'GET') {
+      const list = [...(canvasVersions.get(doc) ?? [])].reverse();
+      return {
+        status: 200,
+        body: {
+          data: list.map((v) => ({
+            ...v,
+            element_count: 3,
+            made_by_name: 'Asha',
+            restored_from: null,
+            created_at: CANVAS_T,
+          })),
+        },
+      };
+    }
+    if (what === 'versions') {
+      const list = canvasVersions.get(doc) ?? [];
+      const v = { number: list.length + 1, label: typeof b.label === 'string' ? b.label : null };
+      canvasVersions.set(doc, [...list, v]);
+      return {
+        status: 201,
+        body: {
+          ...v,
+          element_count: 3,
+          made_by_name: 'Asha',
+          restored_from: null,
+          created_at: CANVAS_T,
+        },
+      };
+    }
+    if (what === 'exports') {
+      const id = crypto.randomUUID();
+      canvasExports.set(id, { id, doc, format: String(b.format), polls: 0 });
+      return {
+        status: 202,
+        body: {
+          id,
+          document_id: doc,
+          format: b.format,
+          status: 'queued',
+          stage: null,
+          progress: 0,
+          page_count: null,
+          download_url: null,
+          error_code: null,
+          created_at: CANVAS_T,
+        },
+      };
+    }
+    if (what === 'shares' && method === 'GET') {
+      return {
+        status: 200,
+        body: {
+          data: (canvasShares.get(doc) ?? []).map((x) => ({
+            id: x.id,
+            role: x.role,
+            created_at: CANVAS_T,
+            expires_at: '2026-12-26T06:00:00.000Z',
+            revoked: x.revoked,
+            last_used_at: null,
+          })),
+        },
+      };
+    }
+    if (what === 'shares') {
+      const x = { id: crypto.randomUUID(), role: String(b.role), revoked: false };
+      canvasShares.set(doc, [...(canvasShares.get(doc) ?? []), x]);
+      return {
+        status: 201,
+        body: {
+          id: x.id,
+          role: x.role,
+          created_at: CANVAS_T,
+          expires_at: '2026-12-26T06:00:00.000Z',
+          revoked: false,
+          last_used_at: null,
+          token: 'e2eShareToken0123456789abcdefghijklmnopqrstu',
+        },
+      };
+    }
+  }
+  m = /^\/canvas\/exports\/([0-9a-f-]{36})$/.exec(p);
+  if (m) {
+    const e = canvasExports.get(m[1]!);
+    if (!e) return null;
+    e.polls += 1;
+    const ready = e.polls > 1;
+    return {
+      status: 200,
+      body: {
+        id: e.id,
+        document_id: e.doc,
+        format: e.format,
+        status: ready ? 'ready' : 'rendering',
+        stage: ready ? null : 'drawing',
+        progress: ready ? 100 : 60,
+        page_count: ready ? 1 : null,
+        download_url: ready ? 'http://127.0.0.1:4100/e2e/export.pdf' : null,
+        error_code: null,
+        created_at: CANVAS_T,
+      },
+    };
+  }
+  m = /^\/canvas\/threads\/([0-9a-f-]{36})\/(comments|resolve)$/.exec(p);
+  if (m) {
+    const t = canvasThreads.find((x) => x.id === m[1]);
+    if (!t) return null;
+    if (m[2] === 'comments')
+      t.comments.push({ id: crypto.randomUUID(), author_name: 'Asha', body: String(b.body) });
+    else t.resolved_at = b.resolved ? CANVAS_T : null;
+    return { status: m[2] === 'comments' ? 201 : 200, body: threadView(t) };
+  }
+  return null;
+}
+
 function canvasStub(
   url: URL,
   method: string,
   body: unknown,
 ): { status: number; body: unknown } | null {
   const p = url.pathname.replace('/api/v1', '');
+  const collab = canvasCollabStub(p, method, body);
+  if (collab) return collab;
   if (!p.startsWith('/canvas/documents')) return null;
   if (!canvasDocs.has(CANVAS_PERF_ID)) canvasDocs.set(CANVAS_PERF_ID, perfDoc());
   if (p === '/canvas/documents' && method === 'GET')

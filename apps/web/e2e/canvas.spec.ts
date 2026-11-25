@@ -18,7 +18,17 @@ test.beforeEach(async ({ context, page }) => {
     const r = await route.fetch({ url: `http://127.0.0.1:4100${u.pathname}${u.search}` });
     await route.fulfill({ response: r });
   });
-  await context.addCookies([{ name: '__Host-tatva_member', value: 'e2e-canvas', domain: 'localhost', path: '/', secure: true, httpOnly: true, sameSite: 'Lax' }]);
+  await context.addCookies([
+    {
+      name: '__Host-tatva_member',
+      value: 'e2e-canvas',
+      domain: 'localhost',
+      path: '/',
+      secure: true,
+      httpOnly: true,
+      sameSite: 'Lax',
+    },
+  ]);
 });
 
 const shot = async (page: Page, name: string) => {
@@ -32,7 +42,9 @@ const shot = async (page: Page, name: string) => {
   await page.setViewportSize({ width: 1440, height: 900 });
 };
 
-test('list, new canvas, draw with keys and the rail, undo, shortcuts, menu, saved', async ({ page }, info) => {
+test('list, new canvas, draw with keys and the rail, undo, shortcuts, menu, saved', async ({
+  page,
+}, info) => {
   test.skip(info.project.name !== 'desktop', 'one run');
   test.setTimeout(120_000);
   await page.goto(`${BASE}/canvas`);
@@ -41,6 +53,7 @@ test('list, new canvas, draw with keys and the rail, undo, shortcuts, menu, save
   await page.getByRole('button', { name: 'New canvas' }).click();
   await page.waitForURL(/\/canvas\/[0-9a-f-]{36}$/);
   const stage = page.getByTestId('canvas-stage');
+  await expect(stage).toHaveAttribute('data-ready', 'true');
   await expect(page.getByText('Nothing here yet.')).toBeVisible();
   await shot(page, 'empty');
   await stage.focus();
@@ -53,7 +66,9 @@ test('list, new canvas, draw with keys and the rail, undo, shortcuts, menu, save
   await page.getByLabel('Edit text').fill('Brass handles');
   await page.getByRole('heading', { level: 2, name: 'Outline' }).click();
   await expect(page.locator('aside[aria-label="Outline"] li')).toHaveCount(3);
-  await expect(page.getByRole('status').filter({ hasText: /^Saved$/ })).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByRole('status').filter({ hasText: /^Saved$/ })).toBeVisible({
+    timeout: 10_000,
+  });
   await page.locator('aside[aria-label="Outline"] li button').nth(1).click();
   await shot(page, 'selection');
   await stage.focus();
@@ -68,7 +83,9 @@ test('list, new canvas, draw with keys and the rail, undo, shortcuts, menu, save
   await expect(page.getByRole('menuitem', { name: /Edit in Studio|Animate/ })).toHaveCount(0);
 });
 
-test('performance: pan and zoom a 2,000-element document (frames per second recorded)', async ({ page }, info) => {
+test('performance: pan and zoom a 2,000-element document (frames per second recorded)', async ({
+  page,
+}, info) => {
   test.skip(info.project.name !== 'desktop', 'one run');
   test.setTimeout(120_000);
   await page.goto(`${BASE}/canvas/${PERF}`);
@@ -104,7 +121,14 @@ test('performance: pan and zoom a 2,000-element document (frames per second reco
     for (let i = 0; i < 20; i++) await page.mouse.wheel(0, i < 10 ? -100 : 100);
     await page.keyboard.up('Control');
   });
-  test.info().annotations.push({ type: "g13_perf", description: JSON.stringify({ elements: 2000, pan_fps: pan, zoom_fps: zoom }) });
-  process.stdout.write(`${JSON.stringify({ g13_perf: { elements: 2000, pan_fps: pan, zoom_fps: zoom } })}\n`);
+  test
+    .info()
+    .annotations.push({
+      type: 'g13_perf',
+      description: JSON.stringify({ elements: 2000, pan_fps: pan, zoom_fps: zoom }),
+    });
+  process.stdout.write(
+    `${JSON.stringify({ g13_perf: { elements: 2000, pan_fps: pan, zoom_fps: zoom } })}\n`,
+  );
   expect(pan).toBeGreaterThan(0);
 });

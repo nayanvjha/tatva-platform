@@ -4,7 +4,16 @@
  * (`typing`); browser zoom keys are only taken while the canvas has focus (the caller only listens there).
  */
 export type CanvasTool =
-  'select' | 'hand' | 'frame' | 'text' | 'sticky' | 'rectangle' | 'ellipse' | 'line' | 'arrow';
+  | 'select'
+  | 'hand'
+  | 'frame'
+  | 'text'
+  | 'sticky'
+  | 'rectangle'
+  | 'ellipse'
+  | 'line'
+  | 'arrow'
+  | 'comment';
 
 export type CanvasCommand =
   | { kind: 'tool'; tool: CanvasTool }
@@ -75,6 +84,8 @@ export function commandFor(e: KeyLike, o: { mac: boolean; typing: boolean }): Ca
   if (k === 'f') return { kind: 'tool', tool: 'frame' };
   if (k === 't') return { kind: 'tool', tool: 'text' };
   if (k === 'n') return { kind: 'tool', tool: 'sticky' };
+  // G-15: the comment pin (the editor ignores it where comments are off).
+  if (k === 'c') return { kind: 'tool', tool: 'comment' };
   if (k === 'r') return { kind: 'tool', tool: 'rectangle' };
   if (k === 'o') return { kind: 'tool', tool: 'ellipse' };
   if (k === 'l') return { kind: 'tool', tool: e.shiftKey ? 'arrow' : 'line' };
@@ -95,6 +106,7 @@ export const SHORTCUT_ROWS: { action: string; keys: string; other: string }[] = 
   { action: 'Hand (pan)', keys: 'H, or hold Space', other: 'Tool rail' },
   { action: 'Frame', keys: 'F', other: 'Tool rail' },
   { action: 'Text', keys: 'T', other: 'Tool rail' },
+  { action: 'Comment (place a pin)', keys: 'C', other: 'Tool rail, or the Comments panel' },
   { action: 'Sticky note', keys: 'N', other: 'Tool rail' },
   { action: 'Rectangle, ellipse, line, arrow', keys: 'R, O, L, Shift+L', other: 'Tool rail' },
   { action: 'Undo, redo', keys: 'Mod+Z, Mod+Shift+Z', other: 'Top bar' },

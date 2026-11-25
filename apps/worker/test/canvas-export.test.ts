@@ -19,16 +19,17 @@ let project: string;
 let doc: string;
 const objects = new Map<string, Buffer>();
 const storage = {
-  read: async (key: string) => {
+  read: (key: string) => {
     const b = objects.get(key);
-    if (!b) throw new Error('missing');
-    return b;
+    return b ? Promise.resolve(b) : Promise.reject(new Error('missing'));
   },
-  write: async (key: string, body: Buffer) => {
+  write: (key: string, body: Buffer) => {
     objects.set(key, body);
+    return Promise.resolve();
   },
-  remove: async (key: string) => {
+  remove: (key: string) => {
     objects.delete(key);
+    return Promise.resolve();
   },
 } as unknown as Storage;
 
@@ -86,7 +87,7 @@ describe('renderer', () => {
     const els = (await temp.sql`SELECT id, type, parent_id, z, x, y, w, h, rotation, props, locked, version, file_id FROM canvas_elements WHERE document_id = ${doc}`).map(
       (e) => ({ ...e, z: Number(e.z) }),
     ) as never[];
-    const pic = await sharp(objects.get('files/ai/display.jpg')!).jpeg().toBuffer();
+    const pic = await sharp(objects.get('files/ai/display.jpg')).jpeg().toBuffer();
     const svg = canvasSvg(els, { x: 0, y: 0, w: 600, h: 400 }, { scale: 1, images: new Map([[aiFile, `data:image/jpeg;base64,${pic.toString('base64')}`]]) });
     expect(svg).toContain('Made with AI');
     const all = canvasSvg(els, { x: 700, y: 0, w: 600, h: 400 }, { scale: 1, images: new Map() });
@@ -117,7 +118,7 @@ describe('job', () => {
     const png = await exportRow('png', { kind: 'board' }, 2);
     expect(await runCanvasExport({ sql: temp.sql, storage }, png)).toBe('ready');
     const [p] = await temp.sql<{ key: string }[]>`SELECT f.storage_key AS key FROM canvas_exports e JOIN files f ON f.id = e.file_id WHERE e.id = ${png}`;
-    const meta = await sharp(objects.get(p!.key)!).metadata();
+    const meta = await sharp(objects.get(p!.key)).metadata();
     expect(meta.format).toBe('png');
     expect(meta.width).toBe((1300 + 48) * 2);
   });

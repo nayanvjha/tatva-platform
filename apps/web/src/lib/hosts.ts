@@ -61,6 +61,8 @@ export const TOKEN_PATH_PREFIXES = [
   '/studio/plan/shared/',
   // G-03: a design project shared as a view-only link (`GET /design/shared/:token`).
   '/shared/design/',
+  // G-15: a canvas shared as a view or comment link (`GET /shared/canvas/:token`).
+  '/shared/canvas/',
 ] as const;
 
 /** G-03: the kind of share a path opens, or null. Used for `Referrer-Policy` and analytics. */

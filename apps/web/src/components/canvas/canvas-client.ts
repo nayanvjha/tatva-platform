@@ -2,13 +2,25 @@ import {
   CanvasDocument,
   CanvasDocumentFull,
   CanvasDocumentList,
+  CanvasExport,
   CanvasImportList,
+  CanvasPeople,
+  CanvasShareCreated,
+  CanvasShareList,
+  CanvasThread,
+  CanvasThreadList,
+  CanvasVersion,
+  CanvasVersionList,
+  CanvasVersionRestored,
   CanvasOpResult,
   CreateFileResult,
   PlanDetail,
   FileStatus,
   type CanvasImport,
+  type CanvasExportCreate,
   type CanvasImportTab,
+  type CanvasShareRole,
+  type CanvasThreadCreate,
   type CanvasOp,
 } from '@tatva/contracts';
 import { sha256Hex } from '@/components/ai-helpers/ai-client';
@@ -45,6 +57,63 @@ export const canvasFileSrc = (
 ) => `/api/v1/canvas/documents/${enc(docId)}/files/${enc(fileId)}?variant=${variant}`;
 /** G-14: a plan the caller may read, for the snapshot drawn on this device. */
 export const readPlan = (planId: string) => memberFetch(`/plans/${enc(planId)}`, PlanDetail);
+
+// G-15: versions, comments, exports and share links.
+export const listVersions = (id: string) =>
+  memberFetch(`/canvas/documents/${enc(id)}/versions`, CanvasVersionList);
+export const saveVersion = (id: string, label?: string) =>
+  memberFetch(`/canvas/documents/${enc(id)}/versions`, CanvasVersion, {
+    method: 'POST',
+    body: label ? { label } : {},
+  });
+export const restoreVersion = (id: string, n: number) =>
+  memberFetch(`/canvas/documents/${enc(id)}/versions/${n}/restore`, CanvasVersionRestored, {
+    method: 'POST',
+    body: {},
+  });
+export const listThreads = (id: string) =>
+  memberFetch(`/canvas/documents/${enc(id)}/threads`, CanvasThreadList);
+export const listPeople = (id: string) =>
+  memberFetch(`/canvas/documents/${enc(id)}/people`, CanvasPeople);
+export const markThreadsRead = (id: string) =>
+  memberFetch(`/canvas/documents/${enc(id)}/threads/read`, null, { method: 'POST', body: {} });
+export const createThread = (id: string, body: CanvasThreadCreate) =>
+  memberFetch(`/canvas/documents/${enc(id)}/threads`, CanvasThread, { method: 'POST', body });
+export const replyThread = (threadId: string, body: string, mentions?: string[]) =>
+  memberFetch(`/canvas/threads/${enc(threadId)}/comments`, CanvasThread, {
+    method: 'POST',
+    body: { body, ...(mentions?.length ? { mentions } : {}) },
+  });
+export const resolveThread = (threadId: string, resolved: boolean) =>
+  memberFetch(`/canvas/threads/${enc(threadId)}/resolve`, CanvasThread, {
+    method: 'POST',
+    body: { resolved },
+  });
+export const editComment = (commentId: string, body: string) =>
+  memberFetch(`/canvas/comments/${enc(commentId)}`, CanvasThread, {
+    method: 'PATCH',
+    body: { body },
+  });
+export const deleteComment = (commentId: string) =>
+  memberFetch(`/canvas/comments/${enc(commentId)}`, null, { method: 'DELETE' });
+export const startExport = (id: string, body: CanvasExportCreate) =>
+  memberFetch(`/canvas/documents/${enc(id)}/exports`, CanvasExport, { method: 'POST', body });
+export const readExport = (exportId: string) =>
+  memberFetch(`/canvas/exports/${enc(exportId)}`, CanvasExport);
+export const cancelExport = (exportId: string) =>
+  memberFetch(`/canvas/exports/${enc(exportId)}/cancel`, CanvasExport, {
+    method: 'POST',
+    body: {},
+  });
+export const listShares = (id: string) =>
+  memberFetch(`/canvas/documents/${enc(id)}/shares`, CanvasShareList);
+export const createShare = (id: string, role: CanvasShareRole) =>
+  memberFetch(`/canvas/documents/${enc(id)}/shares`, CanvasShareCreated, {
+    method: 'POST',
+    body: { role },
+  });
+export const revokeShare = (shareId: string) =>
+  memberFetch(`/canvas/shares/${enc(shareId)}`, null, { method: 'DELETE' });
 
 /** A dropped, pasted or picked picture: `canvas_asset` through the file pipeline. */
 export async function uploadCanvasAsset(file: Blob): Promise<string | null> {

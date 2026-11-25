@@ -49,6 +49,7 @@ test('import panel, product card, swatches, preset, Present', async ({ page }, i
   await page.getByRole('button', { name: 'New canvas' }).click();
   await page.waitForURL(/\/canvas\/[0-9a-f-]{36}$/);
   const stage = page.getByTestId('canvas-stage');
+  await expect(stage).toHaveAttribute('data-ready', 'true');
   await stage.focus();
   await page.keyboard.press('f');
   await stage.click({ position: { x: 60, y: 60 } });

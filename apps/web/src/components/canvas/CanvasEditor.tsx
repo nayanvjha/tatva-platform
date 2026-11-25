@@ -1,7 +1,12 @@
 'use client';
 
 import { scene } from '@tatva/core';
-import { ErrorEnvelope, type CanvasImport, type CanvasOp } from '@tatva/contracts';
+import {
+  ErrorEnvelope,
+  type CanvasImport,
+  type CanvasOp,
+  type CanvasThread,
+} from '@tatva/contracts';
 import { Icon } from '@tatva/icons/web';
 import type { IconName } from '@tatva/icons';
 import type Konva from 'konva';
@@ -12,11 +17,16 @@ import { webEvent } from '@/lib/web-events';
 import {
   canvasFileSrc,
   importInto,
+  listThreads,
   readDocument,
   sendOps,
   uploadCanvasAsset,
 } from './canvas-client';
+import { CommentsPanel, type Anchor } from './CommentsPanel';
+import { ExportDialog } from './ExportDialog';
 import { ImportPanel } from './ImportPanel';
+import { ShareDialog } from './ShareDialog';
+import { VersionsPanel } from './VersionsPanel';
 import {
   beginSave,
   change,
@@ -61,6 +71,13 @@ const TOOLS: { tool: CanvasTool; label: string; icon: IconName; key: string }[] 
   { tool: 'line', label: 'Line', icon: 'connector', key: 'L' },
   { tool: 'arrow', label: 'Arrow', icon: 'connector', key: 'Shift+L' },
 ];
+
+const COMMENT_TOOL = {
+  tool: 'comment' as const,
+  label: 'Comment',
+  icon: 'comment' as IconName,
+  key: 'C',
+};
 
 const COLOUR_VAR = {
   ink: '--tv-text-primary',
@@ -110,7 +127,22 @@ const isMac = () => typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(n
 
 type Menu = { x: number; y: number; ids: string[] } | null;
 
-export function CanvasEditor({ id, interior = false }: { id: string; interior?: boolean }) {
+/** G-15: the collaboration switches the page read (each piece hides while its switch is off). */
+export interface CanvasFeatures {
+  export?: boolean;
+  comments?: boolean;
+  sharing?: boolean;
+}
+
+export function CanvasEditor({
+  id,
+  interior = false,
+  features = {},
+}: {
+  id: string;
+  interior?: boolean;
+  features?: CanvasFeatures;
+}) {
   const router = useRouter();
   const host = useRef<HTMLDivElement | null>(null);
   const stageRef = useRef<Konva.Stage | null>(null);
@@ -137,6 +169,14 @@ export function CanvasEditor({ id, interior = false }: { id: string; interior?: 
   const [editing, setEditing] = useState<{ id: string; text: string } | null>(null);
   const [announce, setAnnounce] = useState('');
   const [adding, setAdding] = useState(false);
+  /** G-15: the right-hand panel (Add, Comments, Versions) and the dialogs. */
+  const [side, setSide] = useState<'comments' | 'versions' | null>(null);
+  const [dialog, setDialog] = useState<'export' | 'share' | null>(null);
+  const [threads, setThreads] = useState<CanvasThread[]>([]);
+  const [unread, setUnread] = useState(0);
+  const [pending, setPending] = useState<Anchor | null>(null);
+  const [focusThread, setFocusThread] = useState<string | null>(null);
+  const pinsRef = useRef<Konva.Layer | null>(null);
   /** G-14 Present mode: the frames in reading order and the one on screen. */
   const [present, setPresent] = useState<{ frames: string[]; at: number } | null>(null);
   const space = useRef(false);
@@ -173,6 +213,22 @@ export function CanvasEditor({ id, interior = false }: { id: string; interior?: 
   }, [id]);
 
   const canEdit = meta?.role === 'owner' || meta?.role === 'editor';
+  const canComment = !!features.comments && (canEdit || meta?.role === 'commenter');
+  // Reload threads by bumping `threadTick`; the read lands in a .then.
+  const [threadTick, setThreadTick] = useState(0);
+  const loadThreads = useCallback(() => setThreadTick((n) => n + 1), []);
+  useEffect(() => {
+    if (!features.comments) return;
+    let live = true;
+    void listThreads(id).then((r) => {
+      if (!live || !r.ok) return;
+      setThreads(r.data.data);
+      setUnread(r.data.unread_count);
+    });
+    return () => {
+      live = false;
+    };
+  }, [id, features.comments, threadTick]);
 
   // Save loop: about 1 s after the last change; retries 2 s, 5 s, 15 s; a conflict waits for the dialog.
   useEffect(() => {
@@ -232,6 +288,10 @@ export function CanvasEditor({ id, interior = false }: { id: string; interior?: 
       layer.add(tr);
       stage.add(layer);
       stage.add(guides);
+      // G-15: comment pins sit above the elements; the server export never draws them.
+      const pins = new K.Layer();
+      stage.add(pins);
+      pinsRef.current = pins;
       stageRef.current = stage;
       layerRef.current = layer;
       trRef.current = tr;
@@ -549,6 +609,58 @@ export function CanvasEditor({ id, interior = false }: { id: string; interior?: 
     layer.batchDraw();
   }, [doc, selected, canEdit, tool, snapOn, grid, apply, viewport, id, stageReady]);
 
+  // G-15: one numbered pin per open thread (and the pin being placed), above everything.
+  useEffect(() => {
+    const K = konva.current;
+    const pins = pinsRef.current;
+    if (!K || !pins) return;
+    pins.destroyChildren();
+    if (!features.comments || present) return void pins.batchDraw();
+    const r = 12 / (stageRef.current?.scaleX() ?? 1);
+    const pin = (x: number, y: number, label: string, onClick?: () => void) => {
+      const g = new K.Group({ x, y });
+      g.add(
+        new K.Circle({
+          radius: r,
+          fill: colour('accent', 'accent'),
+          stroke: colour('white', 'white'),
+          strokeWidth: r / 6,
+        }),
+      );
+      g.add(
+        new K.Text({
+          text: label,
+          x: -r,
+          y: -r * 0.55,
+          width: r * 2,
+          align: 'center',
+          fontSize: r,
+          fill: colour('white', 'white'),
+        }),
+      );
+      if (onClick)
+        g.on('click tap', (ev) => {
+          ev.cancelBubble = true;
+          onClick();
+        });
+      pins.add(g);
+    };
+    threads
+      .filter((t) => !t.resolved_at)
+      .forEach((t, i) =>
+        pin(t.x, t.y, String(i + 1), () => {
+          setSide('comments');
+          setFocusThread(t.id);
+        }),
+      );
+    if (pending) {
+      const el = pending.kind === 'element' ? doc?.scene.get(pending.element_id) : undefined;
+      const a = pending.kind === 'point' ? pending : el ? { x: el.x + el.w, y: el.y } : null;
+      if (a) pin(a.x, a.y, '+');
+    }
+    pins.batchDraw();
+  }, [threads, pending, features.comments, present, doc, zoom, stageReady]);
+
   // Stage pointer: create with a tool, select by click, pan with the hand or Space, zoom with Mod+wheel.
   useEffect(() => {
     const st = stageRef.current;
@@ -592,6 +704,23 @@ export function CanvasEditor({ id, interior = false }: { id: string; interior?: 
         return;
       }
       if (tool === 'hand') return;
+      if (tool === 'comment') {
+        if (!canComment) return;
+        const target =
+          ev.target === st
+            ? null
+            : ev.target.findAncestor(
+                (n: Konva.Node) => !!n.id() && docRef.current?.scene.has(n.id()),
+                true,
+              );
+        const hit = target ? scene.selectable(docRef.current!.scene, target.id()) : null;
+        const p = pointer();
+        setPending(hit ? { kind: 'element', element_id: hit } : { kind: 'point', x: p.x, y: p.y });
+        setSide('comments');
+        setAdding(false);
+        setTool('select');
+        return;
+      }
       const at = pointer();
       const [w, h] = DEFAULT_SIZE[tool] ?? [200, 140];
       const top = scene.childrenOf(docRef.current!.scene, null).at(-1)?.z ?? 0;
@@ -670,7 +799,7 @@ export function CanvasEditor({ id, interior = false }: { id: string; interior?: 
       const box = host.current?.getBoundingClientRect();
       setMenu({ x: ev.evt.clientX - (box?.left ?? 0), y: ev.evt.clientY - (box?.top ?? 0), ids });
     });
-  }, [doc, tool, canEdit, apply, selected, stageReady]);
+  }, [doc, tool, canEdit, canComment, apply, selected, stageReady]);
 
   const zoomTo = useCallback(
     (to: 'in' | 'out' | 'fit' | 'selection' | '100') => {
@@ -956,6 +1085,8 @@ export function CanvasEditor({ id, interior = false }: { id: string; interior?: 
           return;
         }
         case 'escape':
+          setPending(null);
+          setDialog(null);
           setPresent(null);
           setMenu(null);
           setEditing(null);
@@ -1087,7 +1218,10 @@ export function CanvasEditor({ id, interior = false }: { id: string; interior?: 
               type="button"
               className={styles.textButton}
               aria-pressed={adding}
-              onClick={() => setAdding((a) => !a)}
+              onClick={() => {
+                setSide(null);
+                setAdding((a) => !a);
+              }}
               data-testid="canvas-add"
             >
               Add
@@ -1103,6 +1237,50 @@ export function CanvasEditor({ id, interior = false }: { id: string; interior?: 
               Present
             </button>
           ) : null}
+          {features.comments ? (
+            <button
+              type="button"
+              className={styles.textButton}
+              aria-pressed={side === 'comments'}
+              onClick={() => setSide((v) => (v === 'comments' ? null : 'comments'))}
+              data-testid="canvas-comments"
+            >
+              Comments{unread ? ` (${unread} new)` : ''}
+            </button>
+          ) : null}
+          {features.sharing ? (
+            <button
+              type="button"
+              className={styles.textButton}
+              aria-pressed={side === 'versions'}
+              onClick={() => setSide((v) => (v === 'versions' ? null : 'versions'))}
+              data-testid="canvas-versions"
+            >
+              Versions
+            </button>
+          ) : null}
+          {features.export && canEdit ? (
+            <button
+              type="button"
+              className={styles.textButton}
+              aria-haspopup="dialog"
+              onClick={() => setDialog('export')}
+              data-testid="canvas-export"
+            >
+              Export
+            </button>
+          ) : null}
+          {features.sharing && meta?.role === 'owner' ? (
+            <button
+              type="button"
+              className={styles.textButton}
+              aria-haspopup="dialog"
+              onClick={() => setDialog('share')}
+              data-testid="canvas-share"
+            >
+              Share
+            </button>
+          ) : null}
           <span className={styles.saveState} role="status">
             {doc ? SAVE_WORDS[doc.status] : 'Loading'}
           </span>
@@ -1110,20 +1288,24 @@ export function CanvasEditor({ id, interior = false }: { id: string; interior?: 
       </header>
       <div className={styles.body}>
         <nav className={styles.rail} aria-label="Tools">
-          {TOOLS.filter((t) => canEdit || t.tool === 'select' || t.tool === 'hand').map((t) => (
-            <button
-              key={t.tool}
-              type="button"
-              className={styles.toolButton}
-              aria-pressed={tool === t.tool}
-              title={`${t.label} (${t.key})`}
-              aria-label={`${t.label} (${t.key})`}
-              onClick={() => setTool(t.tool)}
-              data-tool={t.tool}
-            >
-              <Icon name={t.icon} size={20} />
-            </button>
-          ))}
+          {[...TOOLS, ...(canComment ? [COMMENT_TOOL] : [])]
+            .filter(
+              (t) => canEdit || t.tool === 'select' || t.tool === 'hand' || t.tool === 'comment',
+            )
+            .map((t) => (
+              <button
+                key={t.tool}
+                type="button"
+                className={styles.toolButton}
+                aria-pressed={tool === t.tool}
+                title={`${t.label} (${t.key})`}
+                aria-label={`${t.label} (${t.key})`}
+                onClick={() => setTool(t.tool)}
+                data-tool={t.tool}
+              >
+                <Icon name={t.icon} size={20} />
+              </button>
+            ))}
         </nav>
         <div
           className={styles.stage}
@@ -1149,6 +1331,7 @@ export function CanvasEditor({ id, interior = false }: { id: string; interior?: 
             if (files.length) void placeFiles(files, { x: 40, y: 40 });
           }}
           data-testid="canvas-stage"
+          data-ready={stageReady && doc ? 'true' : undefined}
         >
           <div ref={host} className={styles.konva} />
           {editing ? (
@@ -1217,7 +1400,35 @@ export function CanvasEditor({ id, interior = false }: { id: string; interior?: 
             </div>
           ) : null}
         </div>
-        {adding && canEdit ? (
+        {side === 'comments' && features.comments ? (
+          <CommentsPanel
+            docId={id}
+            threads={threads}
+            canComment={canComment}
+            isOwner={meta?.role === 'owner'}
+            pending={pending}
+            focus={focusThread}
+            onChanged={() => {
+              setPending(null);
+              loadThreads();
+            }}
+            onClose={() => {
+              setSide(null);
+              setPending(null);
+            }}
+          />
+        ) : side === 'versions' && features.sharing ? (
+          <VersionsPanel
+            docId={id}
+            canEdit={canEdit}
+            onRestored={(r) => {
+              update(() => fromServer(r.version, r.elements));
+              setSelected([]);
+              loadThreads();
+            }}
+            onClose={() => setSide(null)}
+          />
+        ) : adding && canEdit ? (
           <ImportPanel
             docId={id}
             interior={interior}
@@ -1266,6 +1477,29 @@ export function CanvasEditor({ id, interior = false }: { id: string; interior?: 
       <p className="visually-hidden" aria-live="polite">
         {announce}
       </p>
+      {dialog === 'export' && doc ? (
+        <ExportDialog
+          docId={id}
+          frames={scene
+            .childrenOf(doc.scene, null)
+            .filter((e) => e.type === 'frame')
+            .map((e, i) => ({
+              id: e.id,
+              name:
+                typeof e.props.name === 'string' && e.props.name ? e.props.name : `Frame ${i + 1}`,
+            }))}
+          selection={selected.filter((x) => doc.scene.has(x))}
+          inProject={!!meta?.project_id}
+          onClose={() => setDialog(null)}
+        />
+      ) : null}
+      {dialog === 'share' ? (
+        <ShareDialog
+          docId={id}
+          projectId={meta?.project_id ?? null}
+          onClose={() => setDialog(null)}
+        />
+      ) : null}
       {doc?.status === 'conflict' && doc.conflict ? (
         <div
           role="alertdialog"

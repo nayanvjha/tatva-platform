@@ -34,7 +34,12 @@ import type { ProjectNeed } from '../projects/project-access';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
-import { CanvasDocumentsService, ELEMENT_COLUMNS, type DocRow, type ElRow } from './canvas-documents.service';
+import {
+  CanvasDocumentsService,
+  ELEMENT_COLUMNS,
+  type DocRow,
+  type ElRow,
+} from './canvas-documents.service';
 
 const iso = (v: string | Date) => new Date(v).toISOString().replace(/\.\d{3}Z$/, '.000Z');
 const isoOrNull = (v: string | Date | null) => (v ? iso(v) : null);
@@ -104,7 +109,14 @@ export class CanvasCollabService {
   // ---------------------------------------------------------------------------------------------
   // Versions
 
-  private version(r: { number: number; label: string | null; element_count: number; made_by_name: string | null; restored_from: number | null; created_at: string | Date }): CanvasVersion {
+  private version(r: {
+    number: number;
+    label: string | null;
+    element_count: number;
+    made_by_name: string | null;
+    restored_from: number | null;
+    created_at: string | Date;
+  }): CanvasVersion {
     return {
       number: r.number,
       label: r.label,
@@ -115,20 +127,31 @@ export class CanvasCollabService {
     };
   }
 
-  private async saveSnapshot(tx: Tx, doc: DocRow, me: string, label: string | null, restoredFrom: number | null, docVersion: number) {
+  private async saveSnapshot(
+    tx: Tx,
+    doc: DocRow,
+    me: string,
+    label: string | null,
+    restoredFrom: number | null,
+    docVersion: number,
+  ) {
     const rows = (await tx.execute(sql`
       SELECT ${ELEMENT_COLUMNS} FROM canvas_elements WHERE document_id = ${doc.id} AND deleted_at IS NULL
        ORDER BY parent_id NULLS FIRST, z`)) as unknown as ElRow[];
     const elements = rows.map((r) => this.docs.element(r));
     const files = [...new Set(elements.map((e) => e.file_id).filter((f): f is string => !!f))];
     const [n] = (await tx.execute(sql`
-      SELECT coalesce(max(number), 0) + 1 AS n FROM canvas_versions WHERE document_id = ${doc.id}`)) as unknown as { n: number }[];
+      SELECT coalesce(max(number), 0) + 1 AS n FROM canvas_versions WHERE document_id = ${doc.id}`)) as unknown as {
+      n: number;
+    }[];
     const [v] = (await tx.execute(sql`
       INSERT INTO canvas_versions (document_id, number, label, snapshot, file_ids, element_count, doc_version, restored_from, made_by)
       VALUES (${doc.id}, ${Number(n!.n)}, ${label}, ${JSON.stringify(elements)}::jsonb,
               ${`{${files.join(',')}}`}::uuid[], ${elements.length}, ${docVersion}, ${restoredFrom}, ${me})
       RETURNING number, label, element_count, restored_from, created_at,
-                (SELECT name FROM users WHERE id = ${me}) AS made_by_name`)) as unknown as Parameters<CanvasCollabService['version']>[0][];
+                (SELECT name FROM users WHERE id = ${me}) AS made_by_name`)) as unknown as Parameters<
+      CanvasCollabService['version']
+    >[0][];
     return this.version(v!);
   }
 
@@ -138,11 +161,17 @@ export class CanvasCollabService {
     const rows = (await this.db.execute(sql`
       SELECT v.number, v.label, v.element_count, v.restored_from, v.created_at, u.name AS made_by_name
         FROM canvas_versions v LEFT JOIN users u ON u.id = v.made_by
-       WHERE v.document_id = ${id} ORDER BY v.number DESC LIMIT 100`)) as unknown as Parameters<CanvasCollabService['version']>[0][];
+       WHERE v.document_id = ${id} ORDER BY v.number DESC LIMIT 100`)) as unknown as Parameters<
+      CanvasCollabService['version']
+    >[0][];
     return { data: rows.map((r) => this.version(r)) };
   }
 
-  async saveVersion(actor: UserActor, id: string, body: CanvasVersionCreate): Promise<CanvasVersion> {
+  async saveVersion(
+    actor: UserActor,
+    id: string,
+    body: CanvasVersionCreate,
+  ): Promise<CanvasVersion> {
     await this.on('canvas_sharing');
     return this.db.transaction(async (tx) => {
       const { doc } = await this.open(tx, actor.userId, id, 'edit', true);
@@ -162,23 +191,39 @@ export class CanvasCollabService {
     return this.db.transaction(async (tx) => {
       const { doc } = await this.open(tx, actor.userId, id, 'edit', true);
       const [v] = (await tx.execute(sql`
-        SELECT snapshot FROM canvas_versions WHERE document_id = ${id} AND number = ${number}`)) as unknown as { snapshot: unknown }[];
+        SELECT snapshot FROM canvas_versions WHERE document_id = ${id} AND number = ${number}`)) as unknown as {
+        snapshot: unknown;
+      }[];
       if (!v) throw new ApiError('CANVAS_VERSION_NOT_FOUND');
       const snap = json<CanvasElement[]>(v.snapshot) ?? [];
       if (snap.length > limits.elements_per_document)
-        throw new ApiError('CANVAS_LIMIT_REACHED', { limit: limits.elements_per_document, what: 'elements_per_document' });
+        throw new ApiError('CANVAS_LIMIT_REACHED', {
+          limit: limits.elements_per_document,
+          what: 'elements_per_document',
+        });
       const next = doc.version + 1;
       await tx.execute(sql`
         UPDATE canvas_elements SET deleted_at = now(), version = version + 1,
                field_versions = field_versions || ${JSON.stringify({ '*': next })}::jsonb
          WHERE document_id = ${id} AND deleted_at IS NULL`);
       const ids = new Map(snap.map((e) => [e.id, randomUUID()]));
-      const fv = JSON.stringify(Object.fromEntries(['parent_id', 'z', 'x', 'y', 'w', 'h', 'rotation', 'props', 'locked'].map((f) => [f, next])));
+      const fv = JSON.stringify(
+        Object.fromEntries(
+          ['parent_id', 'z', 'x', 'y', 'w', 'h', 'rotation', 'props', 'locked'].map((f) => [
+            f,
+            next,
+          ]),
+        ),
+      );
       // Parents first, so every parent row exists before its children.
       const ordered = [...snap].sort((a, b) => depth(snap, a) - depth(snap, b));
       for (const e of ordered) {
         const fileOk = e.file_id
-          ? ((await tx.execute(sql`SELECT 1 FROM files WHERE id = ${e.file_id}`)) as unknown as unknown[]).length > 0
+          ? (
+              (await tx.execute(
+                sql`SELECT 1 FROM files WHERE id = ${e.file_id}`,
+              )) as unknown as unknown[]
+            ).length > 0
           : false;
         await tx.execute(sql`
           INSERT INTO canvas_elements (id, document_id, parent_id, type, z, x, y, w, h, rotation, props, file_id, locked, field_versions, created_by)
@@ -198,7 +243,10 @@ export class CanvasCollabService {
   // Comments
 
   /** The document's owner and its project's active members: the people a comment may mention. */
-  private async people(runner: Runner, doc: DocRow): Promise<{ id: string; name: string | null }[]> {
+  private async people(
+    runner: Runner,
+    doc: DocRow,
+  ): Promise<{ id: string; name: string | null }[]> {
     return (await runner.execute(sql`
       SELECT u.id, u.name FROM users u
        WHERE u.deleted_at IS NULL AND (u.id = ${doc.owner_user_id}
@@ -211,10 +259,19 @@ export class CanvasCollabService {
   async listPeople(actor: UserActor, id: string): Promise<CanvasPeople> {
     await this.on('canvas_comments');
     const { doc } = await this.open(this.db, actor.userId, id, 'comment');
-    return { data: (await this.people(this.db, doc)).map((p) => ({ user_id: p.id, name: firstName(p.name) ?? 'Member' })) };
+    return {
+      data: (await this.people(this.db, doc)).map((p) => ({
+        user_id: p.id,
+        name: firstName(p.name) ?? 'Member',
+      })),
+    };
   }
 
-  private async threadsOf(runner: Runner, docId: string, me: string | null): Promise<CanvasThreadList> {
+  private async threadsOf(
+    runner: Runner,
+    docId: string,
+    me: string | null,
+  ): Promise<CanvasThreadList> {
     const threads = (await runner.execute(sql`
       SELECT t.id, t.anchor_kind, t.element_id, t.x, t.y, t.made_on_version, t.resolved_at, t.created_at, t.last_activity_at,
              (SELECT e.deleted_at IS NULL FROM canvas_elements e WHERE e.id = t.element_id) AS live
@@ -230,13 +287,20 @@ export class CanvasCollabService {
     const mentioned = [...new Set(comments.flatMap((c) => c.mentions ?? []))];
     const names = new Map(
       mentioned.length
-        ? ((await runner.execute(sql`
-            SELECT id, name FROM users WHERE id IN (SELECT jsonb_array_elements_text(${JSON.stringify(mentioned)}::jsonb)::uuid)`)) as unknown as { id: string; name: string | null }[]).map((u) => [u.id, firstName(u.name) ?? 'Member'])
+        ? (
+            (await runner.execute(sql`
+            SELECT id, name FROM users WHERE id IN (SELECT jsonb_array_elements_text(${JSON.stringify(mentioned)}::jsonb)::uuid)`)) as unknown as {
+              id: string;
+              name: string | null;
+            }[]
+          ).map((u) => [u.id, firstName(u.name) ?? 'Member'])
         : [],
     );
     const [read] = me
       ? ((await runner.execute(sql`
-          SELECT read_at FROM canvas_comment_reads WHERE document_id = ${docId} AND user_id = ${me}`)) as unknown as { read_at: string | Date }[])
+          SELECT read_at FROM canvas_comment_reads WHERE document_id = ${docId} AND user_id = ${me}`)) as unknown as {
+          read_at: string | Date;
+        }[])
       : [];
     const readAt = read ? new Date(read.read_at).getTime() : 0;
     const view = (c: CommentRow): CanvasComment => ({
@@ -261,7 +325,9 @@ export class CanvasCollabService {
         resolved_at: isoOrNull(t.resolved_at),
         created_at: iso(t.created_at),
         last_activity_at: iso(t.last_activity_at),
-        unread: !!me && cs.some((c) => c.author_user_id !== me && new Date(c.created_at).getTime() > readAt),
+        unread:
+          !!me &&
+          cs.some((c) => c.author_user_id !== me && new Date(c.created_at).getTime() > readAt),
         comments: cs.map(view),
       };
     });
@@ -284,16 +350,24 @@ export class CanvasCollabService {
 
   private async checkBody(text: string): Promise<void> {
     const { comment_max_length } = await this.collab();
-    if (text.length > comment_max_length) throw new ApiError('VALIDATION_FAILED', { issues: [{ path: '$.body', rule: 'max_length' }] });
+    if (text.length > comment_max_length)
+      throw new ApiError('VALIDATION_FAILED', { issues: [{ path: '$.body', rule: 'max_length' }] });
     if (screenText(text) !== null) throw new ApiError('BLOCKED_TEXT');
   }
 
   /** Mentions are user ids of people on the canvas; anyone else is refused (never resolved by phone). */
-  private async checkMentions(tx: Tx, doc: DocRow, mentions: string[] | undefined): Promise<string[]> {
+  private async checkMentions(
+    tx: Tx,
+    doc: DocRow,
+    mentions: string[] | undefined,
+  ): Promise<string[]> {
     const unique = [...new Set(mentions ?? [])];
     if (!unique.length) return [];
     const allowed = new Set((await this.people(tx, doc)).map((p) => p.id));
-    if (unique.some((m) => !allowed.has(m))) throw new ApiError('VALIDATION_FAILED', { issues: [{ path: '$.mentions', rule: 'not_on_canvas' }] });
+    if (unique.some((m) => !allowed.has(m)))
+      throw new ApiError('VALIDATION_FAILED', {
+        issues: [{ path: '$.mentions', rule: 'not_on_canvas' }],
+      });
     return unique;
   }
 
@@ -301,7 +375,8 @@ export class CanvasCollabService {
   private async commentDoc(tx: Tx, me: string, id: string, viaToken?: string): Promise<DocRow> {
     if (viaToken) {
       const share = await this.shareFor(tx, viaToken);
-      if (share.document_id !== id || share.role !== 'commenter') throw new ApiError('CANVAS_COMMENT_NOT_ALLOWED');
+      if (share.document_id !== id || share.role !== 'commenter')
+        throw new ApiError('CANVAS_COMMENT_NOT_ALLOWED');
       const [doc] = (await tx.execute(sql`
         SELECT id, project_id, owner_user_id, title, kind, source_board_id, version, updated_at, 0 AS element_count
           FROM canvas_documents WHERE id = ${id} AND deleted_at IS NULL`)) as unknown as DocRow[];
@@ -317,7 +392,12 @@ export class CanvasCollabService {
     }
   }
 
-  async createThread(actor: UserActor, id: string, body: CanvasThreadCreate, viaToken?: string): Promise<CanvasThread> {
+  async createThread(
+    actor: UserActor,
+    id: string,
+    body: CanvasThreadCreate,
+    viaToken?: string,
+  ): Promise<CanvasThread> {
     await this.on('canvas_comments');
     await this.checkBody(body.body);
     const me = actor.userId;
@@ -329,7 +409,12 @@ export class CanvasCollabService {
       let elementId: string | null = null;
       if (body.anchor.kind === 'element') {
         const [e] = (await tx.execute(sql`
-          SELECT id, x, y, w, h FROM canvas_elements WHERE id = ${body.anchor.element_id} AND document_id = ${id} AND deleted_at IS NULL`)) as unknown as { id: string; x: number; y: number; w: number }[];
+          SELECT id, x, y, w, h FROM canvas_elements WHERE id = ${body.anchor.element_id} AND document_id = ${id} AND deleted_at IS NULL`)) as unknown as {
+          id: string;
+          x: number;
+          y: number;
+          w: number;
+        }[];
         if (!e) throw new ApiError('NOT_FOUND');
         elementId = e.id;
         x = e.x + e.w;
@@ -340,19 +425,29 @@ export class CanvasCollabService {
       }
       const [t] = (await tx.execute(sql`
         INSERT INTO canvas_threads (document_id, made_on_version, anchor_kind, element_id, x, y, created_by)
-        VALUES (${id}, ${doc.version}, ${body.anchor.kind}, ${elementId}, ${x}, ${y}, ${me}) RETURNING id`)) as unknown as { id: string }[];
+        VALUES (${id}, ${doc.version}, ${body.anchor.kind}, ${elementId}, ${x}, ${y}, ${me}) RETURNING id`)) as unknown as {
+        id: string;
+      }[];
       const [c] = (await tx.execute(sql`
         INSERT INTO canvas_comments (thread_id, author_user_id, body, mentions)
-        VALUES (${t!.id}, ${me}, ${body.body}, ${`{${mentions.join(',')}}`}::uuid[]) RETURNING id`)) as unknown as { id: string }[];
+        VALUES (${t!.id}, ${me}, ${body.body}, ${`{${mentions.join(',')}}`}::uuid[]) RETURNING id`)) as unknown as {
+        id: string;
+      }[];
       await this.notify(tx, { doc, threadId: t!.id, commentId: c!.id, me, mentions, reply: false });
       return t!.id;
     });
     return this.thread(id, threadId, me);
   }
 
-  private async threadDoc(tx: Tx, threadId: string): Promise<{ document_id: string; resolved_at: string | null }> {
+  private async threadDoc(
+    tx: Tx,
+    threadId: string,
+  ): Promise<{ document_id: string; resolved_at: string | null }> {
     const [t] = (await tx.execute(sql`
-      SELECT document_id, resolved_at FROM canvas_threads WHERE id = ${threadId}`)) as unknown as { document_id: string; resolved_at: string | null }[];
+      SELECT document_id, resolved_at FROM canvas_threads WHERE id = ${threadId}`)) as unknown as {
+      document_id: string;
+      resolved_at: string | null;
+    }[];
     if (!t) throw new ApiError('NOT_FOUND');
     return t;
   }
@@ -364,7 +459,12 @@ export class CanvasCollabService {
     return t;
   }
 
-  async reply(actor: UserActor, threadId: string, body: CanvasCommentCreate, viaToken?: string): Promise<CanvasThread> {
+  async reply(
+    actor: UserActor,
+    threadId: string,
+    body: CanvasCommentCreate,
+    viaToken?: string,
+  ): Promise<CanvasThread> {
     await this.on('canvas_comments');
     await this.checkBody(body.body);
     const me = actor.userId;
@@ -374,8 +474,12 @@ export class CanvasCollabService {
       const mentions = viaToken ? [] : await this.checkMentions(tx, doc, body.mentions);
       const [c] = (await tx.execute(sql`
         INSERT INTO canvas_comments (thread_id, author_user_id, body, mentions)
-        VALUES (${threadId}, ${me}, ${body.body}, ${`{${mentions.join(',')}}`}::uuid[]) RETURNING id`)) as unknown as { id: string }[];
-      await tx.execute(sql`UPDATE canvas_threads SET last_activity_at = now() WHERE id = ${threadId}`);
+        VALUES (${threadId}, ${me}, ${body.body}, ${`{${mentions.join(',')}}`}::uuid[]) RETURNING id`)) as unknown as {
+        id: string;
+      }[];
+      await tx.execute(
+        sql`UPDATE canvas_threads SET last_activity_at = now() WHERE id = ${threadId}`,
+      );
       await this.notify(tx, { doc, threadId, commentId: c!.id, me, mentions, reply: true });
       return t.document_id;
     });
@@ -385,7 +489,12 @@ export class CanvasCollabService {
   private async commentRow(tx: Tx, commentId: string) {
     const [c] = (await tx.execute(sql`
       SELECT c.id, c.thread_id, c.author_user_id, t.document_id FROM canvas_comments c JOIN canvas_threads t ON t.id = c.thread_id
-       WHERE c.id = ${commentId} AND c.deleted_at IS NULL`)) as unknown as { id: string; thread_id: string; author_user_id: string | null; document_id: string }[];
+       WHERE c.id = ${commentId} AND c.deleted_at IS NULL`)) as unknown as {
+      id: string;
+      thread_id: string;
+      author_user_id: string | null;
+      document_id: string;
+    }[];
     if (!c) throw new ApiError('NOT_FOUND');
     return c;
   }
@@ -397,7 +506,9 @@ export class CanvasCollabService {
       const row = await this.commentRow(tx, commentId);
       await this.open(tx, actor.userId, row.document_id, 'view');
       if (row.author_user_id !== actor.userId) throw new ApiError('NOT_FOUND');
-      await tx.execute(sql`UPDATE canvas_comments SET body = ${text}, edited_at = now() WHERE id = ${commentId}`);
+      await tx.execute(
+        sql`UPDATE canvas_comments SET body = ${text}, edited_at = now() WHERE id = ${commentId}`,
+      );
       return row;
     });
     return this.thread(c.document_id, c.thread_id, actor.userId);
@@ -411,7 +522,9 @@ export class CanvasCollabService {
       const { role } = await this.open(tx, actor.userId, row.document_id, 'view');
       const own = row.author_user_id === actor.userId;
       if (!own && role !== 'owner') throw new ApiError('NOT_FOUND');
-      await tx.execute(sql`UPDATE canvas_comments SET body = NULL, mentions = '{}', deleted_at = now() WHERE id = ${commentId}`);
+      await tx.execute(
+        sql`UPDATE canvas_comments SET body = NULL, mentions = '{}', deleted_at = now() WHERE id = ${commentId}`,
+      );
       if (!own) {
         await this.audit.write(tx, {
           actor: { actorType: 'user', actorId: actor.userId },
@@ -438,8 +551,20 @@ export class CanvasCollabService {
   }
 
   /** One notice per recipient per comment: a mention, else a reply to earlier writers, else a new thread to the owner. */
-  private async notify(tx: Tx, p: { doc: DocRow; threadId: string; commentId: string; me: string; mentions: string[]; reply: boolean }): Promise<void> {
-    const [author] = (await tx.execute(sql`SELECT name FROM users WHERE id = ${p.me}`)) as unknown as { name: string | null }[];
+  private async notify(
+    tx: Tx,
+    p: {
+      doc: DocRow;
+      threadId: string;
+      commentId: string;
+      me: string;
+      mentions: string[];
+      reply: boolean;
+    },
+  ): Promise<void> {
+    const [author] = (await tx.execute(
+      sql`SELECT name FROM users WHERE id = ${p.me}`,
+    )) as unknown as { name: string | null }[];
     const name = firstName(author?.name) ?? 'Someone';
     const sent = new Set<string>([p.me]);
     const send = async (userId: string, kind: 'thread' | 'reply' | 'mention') => {
@@ -457,7 +582,9 @@ export class CanvasCollabService {
     if (p.reply) {
       const writers = (await tx.execute(sql`
         SELECT DISTINCT author_user_id AS id FROM canvas_comments
-         WHERE thread_id = ${p.threadId} AND author_user_id IS NOT NULL ORDER BY 1`)) as unknown as { id: string }[];
+         WHERE thread_id = ${p.threadId} AND author_user_id IS NOT NULL ORDER BY 1`)) as unknown as {
+        id: string;
+      }[];
       const people = new Set((await this.people(tx, p.doc)).map((x) => x.id));
       for (const w of writers) if (people.has(w.id)) await send(w.id, 'reply');
     } else {
@@ -468,8 +595,22 @@ export class CanvasCollabService {
   // ---------------------------------------------------------------------------------------------
   // Share links
 
-  private share(r: { id: string; role: 'viewer' | 'commenter'; created_at: string | Date; expires_at: string | Date; revoked_at: string | Date | null; last_used_at: string | Date | null }): CanvasShare {
-    return { id: r.id, role: r.role, created_at: iso(r.created_at), expires_at: iso(r.expires_at), revoked: !!r.revoked_at, last_used_at: isoOrNull(r.last_used_at) };
+  private share(r: {
+    id: string;
+    role: 'viewer' | 'commenter';
+    created_at: string | Date;
+    expires_at: string | Date;
+    revoked_at: string | Date | null;
+    last_used_at: string | Date | null;
+  }): CanvasShare {
+    return {
+      id: r.id,
+      role: r.role,
+      created_at: iso(r.created_at),
+      expires_at: iso(r.expires_at),
+      revoked: !!r.revoked_at,
+      last_used_at: isoOrNull(r.last_used_at),
+    };
   }
 
   async listShares(actor: UserActor, id: string): Promise<CanvasShareList> {
@@ -477,21 +618,29 @@ export class CanvasCollabService {
     await this.open(this.db, actor.userId, id, 'owner');
     const rows = (await this.db.execute(sql`
       SELECT id, role, created_at, expires_at, revoked_at, last_used_at FROM canvas_shares
-       WHERE document_id = ${id} ORDER BY created_at DESC LIMIT 50`)) as unknown as Parameters<CanvasCollabService['share']>[0][];
+       WHERE document_id = ${id} ORDER BY created_at DESC LIMIT 50`)) as unknown as Parameters<
+      CanvasCollabService['share']
+    >[0][];
     return { data: rows.map((r) => this.share(r)) };
   }
 
-  async createShare(actor: UserActor, id: string, body: CanvasShareCreate): Promise<CanvasShareCreated> {
+  async createShare(
+    actor: UserActor,
+    id: string,
+    body: CanvasShareCreate,
+  ): Promise<CanvasShareCreated> {
     await this.on('canvas_sharing');
     const { share_default_expiry_days } = await this.collab();
     const days = body.expires_in_days ?? share_default_expiry_days;
-    const token = randomBytes(24).toString('base64url');
+    const token = randomBytes(32).toString('base64url');
     return this.db.transaction(async (tx) => {
       await this.open(tx, actor.userId, id, 'owner');
       const [r] = (await tx.execute(sql`
         INSERT INTO canvas_shares (document_id, token_hash, role, created_by, expires_at)
         VALUES (${id}, ${hashToken(token)}, ${body.role}, ${actor.userId}, now() + make_interval(days => ${days}))
-        RETURNING id, role, created_at, expires_at, revoked_at, last_used_at`)) as unknown as Parameters<CanvasCollabService['share']>[0][];
+        RETURNING id, role, created_at, expires_at, revoked_at, last_used_at`)) as unknown as Parameters<
+        CanvasCollabService['share']
+      >[0][];
       await this.audit.write(tx, {
         actor: { actorType: 'user', actorId: actor.userId },
         action: 'canvas.share_created',
@@ -506,10 +655,14 @@ export class CanvasCollabService {
   async revokeShare(actor: UserActor, shareId: string): Promise<void> {
     await this.on('canvas_sharing');
     await this.db.transaction(async (tx) => {
-      const [s] = (await tx.execute(sql`SELECT document_id FROM canvas_shares WHERE id = ${shareId}`)) as unknown as { document_id: string }[];
+      const [s] = (await tx.execute(
+        sql`SELECT document_id FROM canvas_shares WHERE id = ${shareId}`,
+      )) as unknown as { document_id: string }[];
       if (!s) throw new ApiError('NOT_FOUND');
       await this.open(tx, actor.userId, s.document_id, 'owner');
-      await tx.execute(sql`UPDATE canvas_shares SET revoked_at = coalesce(revoked_at, now()) WHERE id = ${shareId}`);
+      await tx.execute(
+        sql`UPDATE canvas_shares SET revoked_at = coalesce(revoked_at, now()) WHERE id = ${shareId}`,
+      );
       await this.audit.write(tx, {
         actor: { actorType: 'user', actorId: actor.userId },
         action: 'canvas.share_revoked',
@@ -521,11 +674,18 @@ export class CanvasCollabService {
   }
 
   /** A live link, or CANVAS_SHARE_REVOKED: unknown, expired and revoked links get the same answer. */
-  private async shareFor(runner: Runner, token: string): Promise<{ id: string; document_id: string; role: 'viewer' | 'commenter' }> {
+  private async shareFor(
+    runner: Runner,
+    token: string,
+  ): Promise<{ id: string; document_id: string; role: 'viewer' | 'commenter' }> {
     if (!/^[A-Za-z0-9_-]{16,64}$/.test(token)) throw new ApiError('CANVAS_SHARE_REVOKED');
     const [s] = (await runner.execute(sql`
       SELECT s.id, s.document_id, s.role FROM canvas_shares s JOIN canvas_documents d ON d.id = s.document_id
-       WHERE s.token_hash = ${hashToken(token)} AND s.revoked_at IS NULL AND s.expires_at > now() AND d.deleted_at IS NULL`)) as unknown as { id: string; document_id: string; role: 'viewer' | 'commenter' }[];
+       WHERE s.token_hash = ${hashToken(token)} AND s.revoked_at IS NULL AND s.expires_at > now() AND d.deleted_at IS NULL`)) as unknown as {
+      id: string;
+      document_id: string;
+      role: 'viewer' | 'commenter';
+    }[];
     if (!s) throw new ApiError('CANVAS_SHARE_REVOKED');
     return s;
   }
@@ -534,12 +694,17 @@ export class CanvasCollabService {
     await this.on('canvas_sharing');
     const s = await this.shareFor(this.db, token);
     await this.db.execute(sql`UPDATE canvas_shares SET last_used_at = now() WHERE id = ${s.id}`);
-    const [doc] = (await this.db.execute(sql`SELECT title, version FROM canvas_documents WHERE id = ${s.document_id}`)) as unknown as { title: string; version: number }[];
+    const [doc] = (await this.db.execute(
+      sql`SELECT title, version FROM canvas_documents WHERE id = ${s.document_id}`,
+    )) as unknown as { title: string; version: number }[];
     const rows = (await this.db.execute(sql`
       SELECT ${ELEMENT_COLUMNS} FROM canvas_elements WHERE document_id = ${s.document_id} AND deleted_at IS NULL`)) as unknown as ElRow[];
     const elements = rows.map((r) => {
       const e = this.docs.element(r);
-      return { ...e, props: Object.fromEntries(Object.entries(e.props).filter(([k]) => !HIDDEN_PROPS.has(k))) };
+      return {
+        ...e,
+        props: Object.fromEntries(Object.entries(e.props).filter(([k]) => !HIDDEN_PROPS.has(k))),
+      };
     });
     const comments = s.role === 'commenter' && (await this.features.isOn('canvas_comments'));
     return {
