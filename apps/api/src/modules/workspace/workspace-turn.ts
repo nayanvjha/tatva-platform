@@ -532,7 +532,8 @@ export async function workspaceTurn(input: WorkspaceTurnInput): Promise<Workspac
     reply,
     intent,
     planned_changes: planned,
-    keep: keep.slice(0, 8),
+    // "What stays" belongs to a plan; a question or an explanation shows none.
+    keep: intent.kind === 'ask' || intent.kind === 'explain' ? [] : keep.slice(0, 8),
     action,
     status,
     tools,
