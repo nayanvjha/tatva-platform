@@ -311,9 +311,8 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
     // first) and only once (`output.usage_returned`, the 03A marker); `progress.use_returned` tells
     // the member "Nothing was used up".
     let useReturned = false;
-    const returnPeriodDays = USE_RETURN_STATUSES.has(fields.status)
-      ? ((await aiSettings.limits(sql))?.[cap]?.period_days ?? 30)
-      : 30;
+    // ARD 13: a done run may give its use back too (every image held), so always read the period.
+    const returnPeriodDays = (await aiSettings.limits(sql))?.[cap]?.period_days ?? 30;
     await sql.begin(async (tx) => {
       const [prev] = await tx<
         {
