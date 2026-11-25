@@ -21,3 +21,4 @@ export * from './openai-image';
 export * from './fal';
 export * from './prompt-engine';
 export * from './image-metrics';
+export * from './room-check';
