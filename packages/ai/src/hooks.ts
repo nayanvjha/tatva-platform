@@ -673,7 +673,35 @@ export const OUTPUT_HOOKS: Partial<Record<AiCapability, OutputHook>> = {
  */
 export type OutputCopy = (output: unknown, params: Record<string, unknown>) => unknown;
 
+/**
+ * ARD 12 (carried from 11): a room reading's confidence is a word plus an internal score used only
+ * for ordering (screens show the word). A score on the edge of its word's band (for example "low"
+ * with 0.4) is a data slip, not a policy breach: the word wins and the score is moved to the
+ * nearest value inside the band. Measurements and every other v3 rule still block. Returns a new
+ * value; anything that is not a `{ level, score }` object is copied as is.
+ */
+export function alignConfidenceBands(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(alignConfidenceBands);
+  if (!value || typeof value !== 'object') return value;
+  const o = value as Record<string, unknown>;
+  if (
+    (o.level === 'high' || o.level === 'medium' || o.level === 'low') &&
+    typeof o.score === 'number' &&
+    Number.isFinite(o.score)
+  ) {
+    if (confidenceBandMatches(o.level, o.score)) return { ...o };
+    const clamp = (lo: number, hi: number) => Math.min(hi, Math.max(lo, o.score as number));
+    const score =
+      o.level === 'high' ? clamp(0.7, 1) : o.level === 'medium' ? clamp(0.4, 0.69) : clamp(0, 0.39);
+    return { ...o, score };
+  }
+  return Object.fromEntries(Object.entries(o).map(([k, v]) => [k, alignConfidenceBands(v)]));
+}
+
 export const OUTPUT_COPIES: Partial<Record<AiCapability, OutputCopy>> = {
+  // ARD 12: a v3 reading's confidence scores are aligned to their words before the v3 rules run.
+  room_analysis: (output) =>
+    output && typeof output === 'object' && 'v3' in output ? alignConfidenceBands(output) : output,
   design_spec: (output, params) => copyDesignSpec(output, params),
   reference_analysis: (output, params) => copyReferenceAnalysis(output, params),
   design_brief: (output, params) => {

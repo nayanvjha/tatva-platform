@@ -412,7 +412,11 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
   const limit = concurrency[cap] ?? DEFAULT_CONCURRENCY;
   const periodDays = limits?.[cap]?.period_days ?? 30;
   const firstStage =
-    op === 'analyseImage' ? 'checking_photo' : cap === 'room_edit' ? 'preparing_mask' : 'generating';
+    op === 'analyseImage'
+      ? 'checking_photo'
+      : cap === 'room_edit'
+        ? 'preparing_mask'
+        : 'generating';
   const gate = await sql.begin(async (tx) => {
     await tx`SELECT pg_advisory_xact_lock(hashtext(${`ai_cap:${cap}`}::text))`;
     const [busy] = await tx<{ n: number }[]>`
@@ -915,8 +919,13 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
       });
     const validateAt = Date.now();
     let verdict = validateOutput(copied(result.output), schema);
+    // ARD 12: the block event names the rules (path and rule only, never member content).
+    const hookRules = (output: unknown) =>
+      (hook ? hook(output, params) : []).slice(0, 10).map((i) => ({ path: i.path, rule: i.rule }));
     if (hookBlocks(copied(result.output), verdict)) {
-      await event('validate', validateAt, 'POLICY_BLOCKED');
+      await event('validate', validateAt, 'POLICY_BLOCKED', {
+        detail: { hook: hookRules(copied(result.output)) },
+      });
       return await blocked();
     }
     // ARD 06: a valid JSON answer that misses the schema is the `schema` malformed case.
@@ -937,7 +946,9 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
       const revalidateAt = Date.now();
       verdict = validateOutput(copied(result.output), schema);
       if (hookBlocks(copied(result.output), verdict)) {
-        await event('validate', revalidateAt, 'POLICY_BLOCKED', { detail: { stricter: true } });
+        await event('validate', revalidateAt, 'POLICY_BLOCKED', {
+          detail: { stricter: true, hook: hookRules(copied(result.output)) },
+        });
         return await blocked();
       }
       await event('validate', revalidateAt, verdict.ok ? 'ok' : verdict.error_code, {
