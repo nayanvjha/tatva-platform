@@ -1,7 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Image, ScrollView, StyleSheet } from 'react-native';
-import { API_BASE_URL } from '@/lib/config';
-import { sessionStore } from '@/lib/session/store';
+import { usePrivateLink } from '@/lib/private-link';
 import { P06_COPY } from '@/lib/verification';
 import { color, radius } from '@/theme';
 import { Button } from '../Button';
@@ -15,7 +14,8 @@ export type OwnPhoto = { uri: string } | { fileId: string };
 /**
  * The owner's own view of a document photo (media-upload "Owner's own view of a document"):
  * opened from the 48 thumbnail on P-06. A photo still on the phone shows from its local copy;
- * a restored one opens through `GET /files/{id}` (the owner's short-lived private link). It is
+ * a restored one opens from the owner's short-lived signed link (`GET /files/{id}/link`, loaded
+ * with no Authorization header and no redirect, LIVE-03). It is
  * never cached to the public image network and never shown at large size on shared screens.
  */
 export function OwnDocumentView({
@@ -29,38 +29,14 @@ export function OwnDocumentView({
   photo: OwnPhoto | null;
   onClose: () => void;
 }) {
-  const [token, setToken] = useState<string | null>(null);
   const fileId = photo && 'fileId' in photo ? photo.fileId : null;
   const shown = photo ? ('uri' in photo ? photo.uri : photo.fileId) : null;
   // A failure belongs to the photo that failed; opening another starts clean.
   const [failedFor, setFailedFor] = useState<string | null>(null);
-  const failed = shown !== null && failedFor === shown;
+  const link = usePrivateLink(visible ? fileId : null, 'display');
+  const failed = shown !== null && (failedFor === shown || (fileId !== null && link.failed));
   const setFailed = () => setFailedFor(shown);
-  useEffect(() => {
-    if (!visible || !fileId) return;
-    let active = true;
-    sessionStore
-      .get()
-      .then((t) => {
-        if (active) setToken(t);
-      })
-      .catch(() => {
-        if (active) setFailedFor(fileId);
-      });
-    return () => {
-      active = false;
-    };
-  }, [visible, fileId]);
-  const source =
-    photo && 'uri' in photo
-      ? { uri: photo.uri }
-      : fileId && token
-        ? {
-            uri: `${API_BASE_URL}/files/${fileId}`,
-            headers: { Authorization: `Bearer ${token}` },
-            cache: 'reload' as const,
-          }
-        : null;
+  const source = photo && 'uri' in photo ? { uri: photo.uri } : link.url ? { uri: link.url } : null;
   return (
     <BottomSheet
       visible={visible}

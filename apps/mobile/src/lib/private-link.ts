@@ -24,25 +24,25 @@ export function clearPrivateLinks(): void {
 /**
  * The signed link for one of the member's own files. `attempt` above 0 (a "Load again") skips the
  * cache and asks the server for a new link. `url` is null while loading; `failed` is true when the
- * server refused or could not be reached.
+ * server refused or could not be reached. A null `fileId` (nothing to show yet) asks for nothing.
  */
 export function usePrivateLink(
-  fileId: string,
+  fileId: string | null,
   variant: 'display' | 'thumb',
   attempt = 0,
 ): { url: string | null; failed: boolean } {
-  const key = `${fileId}:${variant}`;
+  const key = fileId ? `${fileId}:${variant}` : '';
   const [state, setState] = useState<{ for: string; url: string | null; failed: boolean }>(() => ({
     for: `${key}:${attempt}`,
-    url: attempt === 0 ? fresh(key) : null,
+    url: key && attempt === 0 ? fresh(key) : null,
     failed: false,
   }));
   const current = `${key}:${attempt}`;
   if (state.for !== current) {
-    setState({ for: current, url: attempt === 0 ? fresh(key) : null, failed: false });
+    setState({ for: current, url: key && attempt === 0 ? fresh(key) : null, failed: false });
   }
   useEffect(() => {
-    if (attempt === 0 && fresh(key)) return;
+    if (!fileId || (attempt === 0 && fresh(key))) return;
     if (attempt > 0) cache.delete(key);
     let active = true;
     fetchPrivateLink(fileId, variant)

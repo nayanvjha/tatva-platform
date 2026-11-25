@@ -50,6 +50,12 @@ describe('usePrivateLink', () => {
     expect(mocked).toHaveBeenCalledTimes(2);
   });
 
+  it('asks for nothing without a file', () => {
+    const hook = renderHook(() => usePrivateLink(null, 'display'));
+    expect(hook.result.current).toEqual({ url: null, failed: false });
+    expect(mocked).not.toHaveBeenCalled();
+  });
+
   it('reports a refused link as failed', async () => {
     mocked.mockRejectedValueOnce(new Error('NOT_FOUND'));
     const hook = renderHook(() => usePrivateLink(FILE, 'thumb'));
@@ -61,16 +67,14 @@ describe('usePrivateLink', () => {
 describe('fetchPrivateLink', () => {
   it('asks GET /files/{id}/link through the API client and checks the answer', async () => {
     const real = jest.requireActual<PrivateLinkFetch>('./private-link-fetch');
-    const spy = jest
-      .spyOn(api, 'request')
-      .mockImplementation((_path, req) =>
-        Promise.resolve(
-          req.schema.parse({
-            url: 'https://storage.test/x.jpg',
-            expires_at: '2026-11-26T10:05:00.000Z',
-          }),
-        ),
-      );
+    const spy = jest.spyOn(api, 'request').mockImplementation((_path, req) =>
+      Promise.resolve(
+        req.schema.parse({
+          url: 'https://storage.test/x.jpg',
+          expires_at: '2026-11-26T10:05:00.000Z',
+        }),
+      ),
+    );
     try {
       const link = await real.fetchPrivateLink(FILE, 'display');
       expect(link).toEqual({
