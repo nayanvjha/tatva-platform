@@ -27,11 +27,10 @@ const setting = (key: string, value: unknown) =>
   h.db
     .sql`INSERT INTO settings (key, value, description) VALUES (${key}, ${JSON.stringify(value)}::jsonb, 'test')
     ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`;
-const api = (method: 'get' | 'post', path: string, token: string) =>
-  request(server())
-    [method](`/api/v1${path}`)
-    .set(bearer(token))
-    .set('Idempotency-Key', randomUUID());
+const api = (method: 'get' | 'post', path: string, token: string) => {
+  const agent = request(server());
+  return agent[method](`/api/v1${path}`).set(bearer(token)).set('Idempotency-Key', randomUUID());
+};
 
 async function file(owner: string, purpose: 'ai_input' | 'ai_output', status: string) {
   const key = `files/${randomUUID()}`;
@@ -150,12 +149,13 @@ describe('AI images under review stay with their owner (D-ARD-20)', () => {
 });
 
 describe('staff image review queue with AI images (D-ARD-20)', () => {
-  const admin = (method: 'get' | 'post', path: string) =>
-    request(server())
-      [method](`/api/v1/admin${path}`)
+  const admin = (method: 'get' | 'post', path: string) => {
+    const agent = request(server());
+    return agent[method](`/api/v1/admin${path}`)
       .set('Origin', ADMIN_ORIGIN)
       .set('Cookie', ops)
       .set('X-Action-Reason', 'Checking an AI image');
+  };
 
   it('lists waiting AI images; approve makes it shareable, remove returns the use once', async () => {
     const a = await project('pending');
