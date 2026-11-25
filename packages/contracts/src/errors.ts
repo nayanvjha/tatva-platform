@@ -298,6 +298,11 @@ export const ERROR_STATUS = {
   COLLECTION_ITEM_AI_LABEL: 422,
   // A node still filed against items or collections cannot be removed (retire it instead).
   TAXONOMY_IN_USE: 409,
+  // G-06 staff writes (0.140.0): the item is already in the collection; another staff member saved
+  // first (`details.current`); a publish below the thin-page rule (`details.min_live_items`).
+  COLLECTION_ITEM_EXISTS: 409,
+  COLLECTION_STALE: 409,
+  COLLECTION_THIN: 422,
 } as const;
 
 export type ErrorCode = keyof typeof ERROR_STATUS;

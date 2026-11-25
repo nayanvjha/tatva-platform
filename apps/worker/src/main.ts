@@ -76,6 +76,7 @@ import {
 import { FILE_PURGE_JOB, runFilePurge } from './media/purge-files';
 import { LICENCE_REVIEW_JOB, runLicenceReview } from './content/licence-review';
 import { LIBRARY_EXPIRY_JOB, runLibraryExpirySweep } from './content/library-expiry';
+import { COLLECTIONS_SCHEDULE_JOB, runCollectionsSchedule } from './content/collections-schedule';
 import { runLibraryImport, type ProviderRegistry } from './content/library-import';
 import { runCatalogueIngest } from './catalogue/ingest';
 import {
@@ -195,6 +196,9 @@ async function main(): Promise<void> {
     [LICENCE_REVIEW_JOB, SCHEDULE.daily],
     // TC3.4 J-35: library expiry hourly, whatever the external switch (D-TC-50).
     [LIBRARY_EXPIRY_JOB, SCHEDULE.hourly],
+    // G-06 J-49: scheduled and seasonal collections publish and unpublish on time; a live collection
+    // that fell below the thin-page rule comes down. Every 15 minutes is the nearest existing pattern.
+    [COLLECTIONS_SCHEDULE_JOB, SCHEDULE.every15min],
     [LEAD_ERASURE_JOB, SCHEDULE.daily],
     // P15: analytics retention (13 months; unlinked guest ids after 30 days).
     [ANALYTICS_RETENTION_JOB, SCHEDULE.daily],
@@ -313,6 +317,11 @@ async function main(): Promise<void> {
         const result = await runLicenceReview(db.sql);
         log.info({ job: job.name, ...result }, 'licence review sweep completed');
         await feedOrderAfterSweep();
+        return result;
+      }
+      if (job.name === COLLECTIONS_SCHEDULE_JOB) {
+        const result = await runCollectionsSchedule(db.sql);
+        log.info({ job: job.name, ...result }, 'collections schedule completed');
         return result;
       }
       if (job.name === LIBRARY_EXPIRY_JOB) {

@@ -221,7 +221,7 @@ describe('items: filters, sorts, cursor', () => {
       const [b] = await h.db.sql<{ id: string }[]>`INSERT INTO boards (owner_user_id, name) VALUES (${u}, 'Saves') RETURNING id`;
       await h.db.sql`
         INSERT INTO board_items (board_id, kind, studio_design_id, added_by_user_id)
-        VALUES (${b!.id}, 'library_design', ${designs[12]}, ${u})`;
+        VALUES (${b!.id}, 'library_design', ${designs[12]!}, ${u})`;
     }
     const saved = await ids('sort=most_saved');
     expect(saved[0]).toBe(items[12]);
