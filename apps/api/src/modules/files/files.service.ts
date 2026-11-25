@@ -294,6 +294,19 @@ export class FilesService {
     id: string,
     variant: FileVariantQuery['variant'],
   ): Promise<string> {
+    return (await this.signedLink(userId, id, variant)).url;
+  }
+
+  /**
+   * The owner's 5-minute signed link with its expiry. `GET /files/{id}/link` hands it to the phone
+   * as data, so the picture loads as a plain GET with no redirect and no Authorization header (the
+   * 302 route failed to show on iOS, LIVE-03).
+   */
+  async signedLink(
+    userId: string | null,
+    id: string,
+    variant: FileVariantQuery['variant'],
+  ): Promise<{ url: string; expiresAt: Date }> {
     const [file] = await this.db.db
       .select()
       .from(schema.files)
@@ -319,7 +332,7 @@ export class FilesService {
     const key = file.variants[variant];
     if (!key) throw new ApiError('NOT_FOUND');
     const type = variant === 'w400' || variant === 'w800' ? 'image/webp' : 'image/jpeg';
-    return (await this.storage.signedRead(key, type)).url;
+    return this.storage.signedRead(key, type);
   }
 
   /** Soft delete; J-15 purges the objects within 24 hours (08 §2.7). Idempotent. */

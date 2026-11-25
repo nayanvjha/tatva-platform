@@ -1,15 +1,15 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Image, StyleSheet, View, type ImageStyle, type StyleProp } from 'react-native';
 import { Button } from '@/components/Button';
 import { Text } from '@/components/Text';
-import { API_BASE_URL } from '@/lib/config';
-import { sessionStore } from '@/lib/session/store';
+import { usePrivateLink } from '@/lib/private-link';
 import { space } from '@/theme';
 
 /**
  * One of the member's own private images by file id (an `ai_input` photo or an `ai_output`
- * variation), through `GET /files/{id}`, the owner's short-lived private link, as the owner view of
- * a document photo does. Nothing is cached to a public image network.
+ * variation), from the owner's short-lived signed link (`GET /files/{id}/link`, LIVE-03), loaded
+ * directly with no Authorization header and no redirect. Nothing is cached to a public image
+ * network.
  *
  * ARD 04B: with `states`, the image also shows a loading ground until it arrives, and on an error a
  * note with a retry button (the canvas, `ws.canvas.image_failed` and `ws.canvas.image_retry`).
@@ -34,19 +34,11 @@ export function PrivateImage({
   /** The picture's own size once it has loaded (the canvas uses it for the compare frame). */
   onSize?: (width: number, height: number) => void;
 }) {
-  const [token, setToken] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
-  const [phase, setPhase] = useState<'loading' | 'ready' | 'failed'>('loading');
-  useEffect(() => {
-    let active = true;
-    sessionStore
-      .get()
-      .then((t) => active && setToken(t))
-      .catch(() => undefined);
-    return () => {
-      active = false;
-    };
-  }, []);
+  const [imagePhase, setPhase] = useState<'loading' | 'ready' | 'failed'>('loading');
+  const link = usePrivateLink(fileId, variant, attempt);
+  // A link the server refused is a failure like a picture that did not load.
+  const phase = link.failed ? 'failed' : imagePhase;
   const [shown, setShown] = useState(`${fileId}:${variant}`);
   if (shown !== `${fileId}:${variant}`) {
     setShown(`${fileId}:${variant}`);
@@ -56,14 +48,7 @@ export function PrivateImage({
   const image = (
     <Image
       key={states ? `${fileId}:${attempt}` : undefined}
-      source={
-        token
-          ? {
-              uri: `${API_BASE_URL}/files/${fileId}?variant=${variant}${attempt ? `&r=${attempt}` : ''}`,
-              headers: { Authorization: `Bearer ${token}` },
-            }
-          : undefined
-      }
+      source={link.url ? { uri: link.url } : undefined}
       style={states ? StyleSheet.absoluteFill : style}
       resizeMode={resizeMode}
       accessible

@@ -69,6 +69,30 @@ export class FilesController {
     return this.files.status(actor.userId, id);
   }
 
+  /**
+   * The same owner-only 5-minute signed link as `GET /files/{id}`, as JSON `{ url, expires_at }`
+   * (LIVE-03): the phone loads it directly, with no redirect and no Authorization header on the
+   * image request. The body is a bearer credential and is never logged.
+   */
+  @Get(':id/link')
+  @Access({
+    realm: 'app',
+    auth: 'session',
+    states: ['active', 'suspended', 'deletion_pending'],
+    role: 'any',
+  })
+  @WebSession()
+  async link(
+    @CurrentUser() actor: UserActor,
+    @Res({ passthrough: true }) res: Response,
+    @Param('id', uuid) id: string,
+    @Query(new ZodPipe(FileVariantQuery)) query: FileVariantQuery,
+  ): Promise<{ url: string; expires_at: string }> {
+    const { url, expiresAt } = await this.files.signedLink(actor.userId, id, query.variant);
+    res.setHeader('Cache-Control', 'private, no-store');
+    return { url, expires_at: expiresAt.toISOString() };
+  }
+
   /** 302 to a 5-minute signed link. The Location header is never logged (logger allow-list). */
   @Get(':id')
   @Access({ realm: 'app', auth: 'optional' })

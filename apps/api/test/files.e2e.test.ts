@@ -182,6 +182,53 @@ describe('GET /files/{id}', () => {
   });
 });
 
+describe('GET /files/{id}/link (LIVE-03)', () => {
+  it('gives the owner the signed link as data, even while moderation is pending, and no one else', async () => {
+    const owner = await member('Link Owner');
+    const created = await presign(owner.token);
+    // Unprocessed: no link.
+    await request(server())
+      .get(`/api/v1/files/${created.file_id}/link`)
+      .set(bearer(owner.token))
+      .expect(404);
+
+    // Clean and processed, moderation still pending (a fresh room photo): the owner sees it.
+    const display = keys.variant(created.file_id, 'display');
+    await h.db.sql`UPDATE files SET scan_status = 'clean', exif_stripped = true,
+      moderation_status = 'pending', variants = ${JSON.stringify({ display })}::jsonb
+      WHERE id = ${created.file_id}`;
+
+    const res = await request(server())
+      .get(`/api/v1/files/${created.file_id}/link?variant=display`)
+      .set(bearer(owner.token))
+      .expect(200);
+    expect(res.headers['cache-control']).toBe('private, no-store');
+    expect(Object.keys(res.body).sort()).toEqual(['expires_at', 'url']);
+    const signed = new URL(res.body.url as string);
+    expect(signed.pathname).toContain(display);
+    expect(Number(signed.searchParams.get('X-Amz-Expires'))).toBe(300);
+    const left = new Date(res.body.expires_at as string).getTime() - Date.now();
+    expect(left).toBeGreaterThan(240_000);
+    expect(left).toBeLessThanOrEqual(300_000);
+
+    await request(server())
+      .get(`/api/v1/files/${created.file_id}/link?variant=thumb`)
+      .set(bearer(owner.token))
+      .expect(404);
+    const other = await member('Not Link Owner', 'homeowner');
+    await request(server())
+      .get(`/api/v1/files/${created.file_id}/link`)
+      .set(bearer(other.token))
+      .expect(404);
+    const anon = await request(server()).get(`/api/v1/files/${created.file_id}/link`);
+    expect(anon.status).toBe(401);
+    await request(server())
+      .get('/api/v1/files/not-a-uuid/link')
+      .set(bearer(owner.token))
+      .expect(404);
+  });
+});
+
 describe('DELETE /files/{id}', () => {
   it('refuses a file in use as the cover, otherwise soft-deletes idempotently', async () => {
     const pro = await member('Tara Sen');

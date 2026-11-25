@@ -76,3 +76,14 @@ jest.mock('expo-sharing', () => ({
 // `verification-screens`, `home-screens`, `account-settings`). Give `findBy*` and `waitFor` 5 s.
 // Tests that pass still pass as fast as before; only slow first renders get more time.
 require('@testing-library/react-native').configure({ asyncUtilTimeout: 5000 });
+
+// LIVE-03: private images load from a signed link the server hands out as data. Suites get a fake
+// link at once; `private-link.test.ts` checks the real fetch with `jest.requireActual`.
+jest.mock('@/lib/private-link-fetch', () => ({
+  fetchPrivateLink: jest.fn((fileId: string, variant: string) =>
+    Promise.resolve({
+      url: `https://storage.test/files/${fileId}/${variant}.jpg`,
+      expiresAt: Date.now() + 300_000,
+    }),
+  ),
+}));
