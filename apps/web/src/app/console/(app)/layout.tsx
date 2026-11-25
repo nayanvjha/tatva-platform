@@ -1,4 +1,4 @@
-import { AdminDashboard, AdminReviewList, AppStatus } from '@tatva/contracts';
+import { AdminDashboard, AdminReviewList, AppFeatures, AppStatus } from '@tatva/contracts';
 import type { ReactNode } from 'react';
 import { AdminShell, type QueueCounts } from '@/components/admin/AdminShell';
 import { adminGet, publicGet } from '@/lib/admin-api';
@@ -16,10 +16,11 @@ import { dashboardCounts } from '@/lib/operations';
  */
 export default async function SignedInLayout({ children }: { children: ReactNode }) {
   const me = await requireStaff();
-  const [review, status, dashboard] = await Promise.all([
+  const [review, status, dashboard, features] = await Promise.all([
     adminGet('/files/review', AdminReviewList),
     publicGet('/app/status', AppStatus),
     adminGet('/dashboard', AdminDashboard),
+    publicGet('/app/features', AppFeatures),
   ]);
   const counts: QueueCounts = dashboard.ok ? dashboardCounts(dashboard.data) : {};
   if (review.ok && review.data.total > 0) {
@@ -32,6 +33,7 @@ export default async function SignedInLayout({ children }: { children: ReactNode
     <AdminShell
       me={me}
       counts={counts}
+      collectionsOn={features?.flags.design_collections_admin?.state === 'on'}
       maintenance={
         dashboard.ok ? dashboard.data.maintenance_enabled : (status?.maintenance.enabled ?? false)
       }

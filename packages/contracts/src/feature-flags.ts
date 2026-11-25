@@ -91,6 +91,8 @@ export const FeatureFlagId = z.enum([
   'site_editorial',
   // G-05 (0.145.0): collections read routes (not `collections`, which means Boards, TD-06).
   'design_collections',
+  // G-06 (0.140.0): the console Collections group and its admin routes.
+  'design_collections_admin',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -716,7 +718,19 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     testingDefault: false,
     backing: [feature('design_collections')],
     note: 'G-05: GET /taxonomy/nodes, /collections, /collections/{slug}, /collections/{slug}/items and /collections/items/{id}. Off answers 404 FEATURE_OFF. Not the `collections` flag, which means Boards (TD-06). Pages come in G-07 (web) and G-08 (phone). Off in every environment until the founder turns it on (seed 081, testingDefault false).',
+  },  // G-06: the staff Collections workspace. Seeded off (seed 082) with `testingDefault: false`, so
+  // the stored switch decides everywhere (the staging environment serves the public domain).
+  {
+    id: 'design_collections_admin',
+    title: 'Collections console',
+    area: 'Web',
+    brief: false,
+    built: true,
+    testingDefault: false,
+    backing: [feature('design_collections_admin')],
+    note: 'G-06: the console Collections group (Taxonomy, Collections, Ingestion, Tagging, Expiry) and the /admin/collections and /admin/taxonomy/nodes routes. Off answers 404 FEATURE_OFF. Public reads stay behind design_collections. Off in every environment until the founder turns it on (seed 082, testingDefault false).',
   },
+
 
 ];
 

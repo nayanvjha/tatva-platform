@@ -2,6 +2,19 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## 0.140.0 (25 November 2026, Track G prompt G-06 collections admin)
+
+- `admin-collections.ts` (new): `NodeStatus`, `CollectionStatus`, `AdminTaxonomyNode`, `AdminTaxonomyNodeList`,
+  `TaxonomyNodeCreate`, `TaxonomyNodePatch`, `SpecFieldType`, `SpecField`, `SpecFieldList`, `AdminCollection`,
+  `AdminCollectionListQuery`, `AdminCollectionList`, `CollectionCreate`, `CollectionPatch` (scheduling and
+  `expected_updated_at`), `SpecValueInput`, `SpecInput`, `CollectionItemAdd`, `CollectionItemPatch`, `ReorderRequest`,
+  `AdminCollectionItem`, `AdminCollectionDetail`, `TagSuggestion`, `TaggingQueueItem`, `TaggingQueue`, `ExpiryRow`,
+  `ExpiryList`, `IngestionSource`, `IngestionOverview`, `ExpiryWarningDaysSetting`.
+- `feature-flags.ts` (additive): `design_collections_admin` (seeded off, on in local and staging).
+- `errors.ts` (additive): `COLLECTION_ITEM_EXISTS` (409), `COLLECTION_STALE` (409), `COLLECTION_THIN` (422).
+
+## 0.139.0 (25 November 2026, Track G prompt G-05 collections data model)
+
 ## 0.145.0 (25 November 2026, Track G prompt G-05 collections data model)
 
 - `collections.ts` (new): `TaxonomyKind`, `TaxonomyLeaf`, `TaxonomyNode`, `TaxonomyNodeTree`, `TaxonomyNodesQuery`,
