@@ -1,7 +1,7 @@
 # G-08 record: Collections on the phone
 
 Date: 25 Nov 2026. Branch `claude/track-g-08-collections-phone`, cut from `main` `75410f5a`, in the single Track G session.
-Prompt: `docs/implementation-prompts/G-08-COLLECTIONS-PHONE.md`. Numbers taken: seed **071**, contracts **0.142.0**; no migration.
+Prompt: `docs/implementation-prompts/G-08-COLLECTIONS-PHONE.md`. Numbers taken: seed **084**, contracts **0.148.0**; no migration.
 
 ## 1. Inspect first
 
@@ -15,7 +15,7 @@ Prompt: `docs/implementation-prompts/G-08-COLLECTIONS-PHONE.md`. Numbers taken: 
 
 ## 2. What was built
 
-- Contracts 0.142.0: flag `design_collections_app` (requires `design_collections`), `CollectionItemCard.portfolio_image_id` (what a board saves for a professional's design; API and web updated), `ScreenId` accepts `COL-nn`.
+- Contracts 0.148.0: flag `design_collections_app` (requires `design_collections`), `CollectionItemCard.portfolio_image_id` (what a board saves for a professional's design; API and web updated), `ScreenId` accepts `COL-nn`.
 - Seed 071: `features.design_collections_app` off (on in local and staging by the registry).
 - Phone: `lib/collections.ts` (switch check, query to filters and back, chips, labels, save target, image addresses, reads, first-page offline cache); components `CollectionTile` (portrait 4:5 on the shared `IdeaTile`, thumb first, "Made with AI" tag and spoken name, save with its 44 point target), `CollectionList` (children as chips, removable active filter chips, Filters bottom sheet with sub-collection, style, colour by name, material, room size, real projects only, hide AI images, sort; masonry list on the signed cursor with the end line; offline first page with the banner line), `CollectionsHomeView` (families and the sections the server returns), `DesignScreen` (photo with the pinch-to-zoom viewer, title, credit or "Made with AI", Save through the board sheet, Share through the system sheet with the web address, spec block with sizes "Estimated", "Find similar products", similar designs; "No longer available" for a removed item); `CollectionsGate` ("Not available" when a deep link arrives while off). Routes `collections/index`, `collections/[family]/index`, `collections/[family]/[node]`, `collections/c/[slug]`, `designs/[...path]` (both `/designs/{id}` and the web's `/designs/{id}/{slug}`). Ideas tab gains the Collections segment. Screen ids COL-01 to COL-05; events `collection_viewed`, `design_viewed`, `collection_filter_applied`, `share_link_copied` (platform from the app).
 

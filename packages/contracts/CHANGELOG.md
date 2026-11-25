@@ -2,7 +2,7 @@
 
 Records every contract change with date and reason (08 §1.18).
 
-## 0.142.0 (25 November 2026, Track G prompt G-08 collections phone)
+## 0.148.0 (25 November 2026, Track G prompt G-08 collections phone)
 
 - `feature-flags.ts` (additive): `design_collections_app` (requires `design_collections`; seeded off, on in local and staging).
 - `collections.ts` (additive): `CollectionItemCard.portfolio_image_id` (what a board saves for a professional's design).

@@ -320,7 +320,7 @@ export const SETTING = {
   collectionsTrending: { key: 'collections.trending', schema: TrendingSetting },
   /** G-07 (seed 083): fewest items per collections home section (07 section 4 targets). */
   collectionsHomeMinimums: { key: 'collections.home_minimums', schema: HomeMinimumsSetting },
-  /** G-08 (seed 071): Collections on the phone. */
+  /** G-08 (seed 084): Collections on the phone. */
   designCollectionsAppFeatures: { key: 'features.design_collections_app', schema: FeatureSwitchSetting },
   /** SI-002 (seed 056, Report 4; PROPOSED): the configurable index pillar weights (D-SI-04). */
   spatialWeights: { key: 'spatial.weights', schema: SpatialWeightsSetting },

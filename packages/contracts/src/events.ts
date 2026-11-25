@@ -49,7 +49,7 @@ const verificationReasonCode = z.enum([
  * DS-01 to DS-05 are the design studio screens (26-AI-DESIGN-PLATFORM, D-AID-17). PR-01 to PR-14 are the
  * project record screens (Track A PR-1, D-PR1-18, D-PR1-37).
  */
-// G-08 (0.142.0): `COL` for the phone collections screens.
+// G-08 (0.148.0): `COL` for the phone collections screens.
 export const ScreenId = z.string().regex(/^(A|H|P|M|N|ADM|C|B|AI|ST|DS|PR|COL)-\d{2}$/);
 const screenOrNull = ScreenId.nullable();
 

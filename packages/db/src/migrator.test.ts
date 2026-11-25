@@ -207,7 +207,7 @@ describe('seeds', () => {
     // G-06 adds `features.design_collections_admin`, `collections.expiry_warning_days` (seed 069).
     // G-07 adds `collections.trending`, `collections.home_minimums` (seed 083).
     // G-07 adds `collections.trending`, `collections.home_minimums` (seed 070).
-    // G-08 adds `features.design_collections_app` (seed 071).
+    // G-08 adds `features.design_collections_app` (seed 084).
     expect(settingsCount?.n).toBe(127);
     expect(noticeCount?.n).toBe(3);
     const [categories] = await temp.sql<{ active: number; total: number }[]>`
