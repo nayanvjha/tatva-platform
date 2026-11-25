@@ -654,10 +654,10 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     title: 'Workspace approximate room',
     area: 'Room photo and AI',
     brief: false,
-    built: false,
+    built: true,
     backing: [],
     requires: ['ai_workspace', 'design_canvas'],
-    note: 'Make an approximate room in the room designer from a photo and typed sizes. Built by ARD prompt 11 (P11).',
+    note: 'Make an approximate room in the room designer from the photo reading and sizes the member types (ARD 11). No AI call; labelled "Approximate layout from a photo" until the sizes are confirmed on site.',
   },
 ];
 

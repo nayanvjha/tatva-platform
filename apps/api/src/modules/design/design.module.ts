@@ -14,5 +14,7 @@ import { DesignService } from './design.service';
   imports: [IdeasModule, AiModule],
   controllers: [DesignController],
   providers: [DesignService, DesignOrchestratorService],
+  // ARD 11: the workspace scene route creates its room designer project through DesignService.
+  exports: [DesignService],
 })
 export class DesignModule {}

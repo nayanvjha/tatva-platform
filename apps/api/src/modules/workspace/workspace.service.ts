@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { INJECTION_RE, stripPii, type AiRegistry } from '@tatva/ai';
 import {
+  type ApproximateSceneResult,
   AiRunErrorCode,
   AiRunStatus,
   AiStage,
@@ -66,6 +67,7 @@ import { AI_REGISTRY } from '../ai/registry.token';
 import { RoomPhotosService } from '../ai/rooms.service';
 import { iso, isoOrNull, pgArray } from '../ai/sql-values';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
+import { WorkspaceSceneService } from './workspace-scene.service';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
 import { TaxonomyService } from '../taxonomy/taxonomy.service';
@@ -180,6 +182,7 @@ export class WorkspaceService {
     private readonly references: WorkspaceReferencesService,
     private readonly edits: WorkspaceEditsService,
     private readonly turns: WorkspaceTurnsService,
+    private readonly scenes: WorkspaceSceneService,
   ) {}
 
   /** 404 unless `ai_workspace` is on; every route calls it first. */
@@ -595,6 +598,21 @@ export class WorkspaceService {
     });
   }
 
+  /**
+   * ARD 11: `POST /workspace/projects/:id/scene`. Flag `ai_workspace_scene` (with `ai_workspace` and
+   * `design_canvas`) and owner first (404), then `WorkspaceSceneService.create`. No AI call.
+   */
+  async createScene(
+    actor: UserActor,
+    projectId: string,
+    body: unknown,
+  ): Promise<ApproximateSceneResult> {
+    await this.assertWorkspaceOn();
+    await this.scenes.assertOn();
+    const row = await this.own(actor, projectId);
+    return this.scenes.create(actor, row.id, body, () => this.readingOf(actor, row));
+  }
+
   /** ARD 10: `GET /workspace/projects/:id/turns`. */
   async listTurns(actor: UserActor, projectId: string, query: unknown): Promise<WorkspaceTurnList> {
     await this.assertWorkspaceOn();
@@ -800,6 +818,7 @@ export class WorkspaceService {
       editUses,
       segments,
       chatState,
+      sceneState,
     ] = await Promise.all([
       this.versions.listFor(actor.userId, row.id),
       this.runs(row.id),
@@ -820,7 +839,9 @@ export class WorkspaceService {
       this.edits.uses(actor),
       this.edits.segments(actor, row.current_version_id),
       this.turns.state(actor),
+      this.scenes.state(),
     ]);
+    const sceneProjects = sceneState === 'on' ? await this.scenes.list(actor.userId, row.id) : [];
     return {
       ...this.summary(row),
       settings: this.draft(row),
@@ -842,6 +863,8 @@ export class WorkspaceService {
       edit_uses: editUses,
       segments,
       chat_state: chatState,
+      scene_state: sceneState,
+      scene_projects: sceneProjects,
     };
   }
 

@@ -33,6 +33,7 @@ import { CompareSlider } from '@/components/wall-studio/CompareSlider';
 import { SAMPLES } from '@/components/wall-studio/copy';
 import { fileSrc, wallSampleSrc } from '@/components/wall-studio/paths';
 import { ChatPanel } from './ChatPanel';
+import { ApproximateRoomPanel } from './ApproximateRoomSheet';
 import { ContextPanel, type SelectionDetails } from './ContextPanel';
 import { ConceptStrip } from './ConceptStrip';
 import { DesignCanvas, type CanvasImage } from './DesignCanvas';
@@ -1205,6 +1206,14 @@ export function ProjectWorkspace({
                   }}
                 />
               ) : null
+            }
+            scene={
+              <ApproximateRoomPanel
+                project={p}
+                online={online}
+                photoSrc={p.source_file_id ? fileSrc(p.source_file_id, 'thumb') : null}
+                onCreated={ws.reload}
+              />
             }
             reading={
               <ReadingPanel

@@ -40,6 +40,7 @@ export function ContextPanel({
   keptOf,
   editAction = null,
   chat = null,
+  scene = null,
 }: {
   versions: readonly RedesignVersion[];
   currentId: string | null;
@@ -58,6 +59,11 @@ export function ContextPanel({
   editAction?: ReactNode;
   /** ARD 10: the Chat tab's body (null: no Chat tab). */
   chat?: ReactNode;
+  /**
+   * ARD 11: "Make an approximate room" under the reading (`ApproximateRoomPanel`, which shows
+   * nothing while `scene_state` is off).
+   */
+  scene?: ReactNode;
 }) {
   const prefix = useId();
   const [chosen, setTab] = useState<'chat' | 'versions' | 'details'>('versions');
@@ -65,6 +71,7 @@ export function ContextPanel({
   return (
     <div>
       {reading}
+      {scene}
       {why ? <WhyThisDesign why={why} /> : null}
       {editAction ? <div className={styles.section}>{editAction}</div> : null}
       <Tabs

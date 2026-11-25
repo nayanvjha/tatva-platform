@@ -169,7 +169,9 @@ export type SceneObject = z.infer<typeof SceneObject>;
 /** Where the scene came from; attribution is kept, the source idea is never modified. */
 export const SceneOrigin = z
   .object({
-    kind: z.enum(['blank', 'adapted_from_idea', 'variation_of_project']),
+    /** `from_photo` (ARD 11): an approximate room from a workspace photo reading plus typed sizes;
+     * `strategy` is then `approximate_from_photo` and `idea_id` null. */
+    kind: z.enum(['blank', 'adapted_from_idea', 'variation_of_project', 'from_photo']),
     idea_id: id.nullable(),
     strategy: z.string().max(40).nullable(),
   })

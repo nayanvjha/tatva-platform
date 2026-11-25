@@ -304,8 +304,9 @@ describe('workspace feature flags (ARD 03C)', () => {
       requires: ['ai_workspace_edits'],
       needs: ['ai_key'],
     });
+    // ARD 11 built the approximate room.
     expect(flag('ai_workspace_scene')).toMatchObject({
-      built: false,
+      built: true,
       requires: ['ai_workspace', 'design_canvas'],
     });
     expect(FEATURE_FLAGS.filter((f) => f.id.startsWith('ai_workspace'))).toHaveLength(6);

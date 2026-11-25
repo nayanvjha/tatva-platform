@@ -558,6 +558,7 @@ describe('route coverage', () => {
       'POST /api/v1/workspace/projects/:id/prompt-assist session',
       'POST /api/v1/workspace/projects/:id/reading session',
       'POST /api/v1/workspace/projects/:id/references session',
+      'POST /api/v1/workspace/projects/:id/scene session',
       'POST /api/v1/workspace/projects/:id/segments session',
       'POST /api/v1/workspace/projects/:id/turns session',
       'POST /api/v1/workspace/projects/:id/versions/:versionId/keep session',
