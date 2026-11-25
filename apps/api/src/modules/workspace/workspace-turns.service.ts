@@ -219,7 +219,7 @@ export class WorkspaceTurnsService {
     const intent = TurnIntent.safeParse(json(r.intent));
     const stored = json<Record<string, unknown>>(r.action);
     const keep = Array.isArray(stored?.keep)
-      ? (stored!.keep as unknown[]).filter((k): k is string => typeof k === 'string').slice(0, 8)
+      ? (stored.keep as unknown[]).filter((k): k is string => typeof k === 'string').slice(0, 8)
       : [];
     const { keep: _k, ...actionRaw } = stored ?? {};
     const parsedAction = stored ? TurnAction.safeParse(actionRaw) : null;
@@ -251,9 +251,7 @@ export class WorkspaceTurnsService {
       text: r.text,
       intent: intent.success ? intent.data : null,
       planned_changes:
-        Array.isArray(planned) && planned.every((p) => typeof p === 'string')
-          ? (planned as string[])
-          : null,
+        Array.isArray(planned) && planned.every((p) => typeof p === 'string') ? planned : null,
       ...(r.role === 'assistant' ? { keep, action } : {}),
       status,
       run_id: r.run_id,
@@ -363,11 +361,10 @@ export class WorkspaceTurnsService {
       segments?.state === 'ready' && segments.version_id === base?.id
         ? segments.items.map((s) => s.label)
         : null;
-    const edits = await this.edits.uses(actor).catch(() => ({}) as { remaining?: number });
-    const [usesStatus] = await Promise.all([
-      this.gateway
-        .capabilityStatus(actor, 'room_redesign')
-        .catch(() => ({}) as { remaining?: number }),
+    const noUses: { remaining?: number } = {};
+    const [edits, usesStatus] = await Promise.all([
+      this.edits.uses(actor).catch(() => noUses),
+      this.gateway.capabilityStatus(actor, 'room_redesign').catch(() => noUses),
     ]);
     const concepts = project.settings.concepts ?? 3;
     const facts: TurnFacts = {
@@ -555,7 +552,7 @@ export class WorkspaceTurnsService {
             actor,
             project.id,
             { version_id: base!.id },
-            async () => segmentLabels(v3),
+            () => Promise.resolve(segmentLabels(v3)),
           );
           return { ok: true, action: { kind: 'segments', run_id: out.run_id } };
         } catch (err) {
@@ -565,7 +562,8 @@ export class WorkspaceTurnsService {
         }
       },
       // Reads the stored spec and version facts already in the context: no new AI call.
-      explain_from_spec: async (): Promise<ToolResult> => ({ ok: true, action: { kind: 'none' } }),
+      explain_from_spec: (): Promise<ToolResult> =>
+        Promise.resolve({ ok: true, action: { kind: 'none' } }),
     };
 
     const outcome: WorkspaceTurnOutcome = await workspaceTurn({ facts, injection, call, tools });

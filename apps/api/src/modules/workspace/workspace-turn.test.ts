@@ -1,4 +1,6 @@
-import { AiProviderError, type TurnStep } from '@tatva/contracts';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { AiProviderError, TURN_STEP_JSON_SCHEMA, type TurnStep } from '@tatva/contracts';
 import { describe, expect, it, vi } from 'vitest';
 import {
   TURN_BUSY_REPLY,
@@ -13,6 +15,7 @@ import {
   type TurnTools,
 } from './workspace-turn';
 import { TURN_GUARD_REPLY } from './turn-guard';
+import { TURN_PROMPT_T1 } from './turn-prompt';
 
 const facts = (over: Partial<TurnFacts> = {}): TurnFacts => ({
   labels: ['bed', 'floor', 'walls', 'sofa'],
@@ -27,36 +30,48 @@ const facts = (over: Partial<TurnFacts> = {}): TurnFacts => ({
 
 const model = (...outputs: unknown[]): CallModel => {
   let i = 0;
-  return vi.fn(async () => ({
-    output: outputs[Math.min(i++, outputs.length - 1)],
-    tokens_in: 100,
-    tokens_out: 50,
-    cost_paise: 10,
-    provider: 'fake',
-    model_id: 'fake',
-    region: 'local',
-  }));
+  return vi.fn(() =>
+    Promise.resolve({
+      output: outputs[Math.min(i++, outputs.length - 1)],
+      tokens_in: 100,
+      tokens_out: 50,
+      cost_paise: 10,
+      provider: 'fake',
+      model_id: 'fake',
+      region: 'local',
+    }),
+  );
 };
 
 const RUN = '22222222-2222-4222-8222-222222222222';
 const tools = (): TurnTools => ({
-  apply_settings_patch: vi.fn(async () => ({
-    ok: true as const,
-    action: { kind: 'settings' as const },
-  })),
-  queue_generation: vi.fn(async () => ({
-    ok: true as const,
-    action: { kind: 'generation' as const, run_id: RUN },
-  })),
-  queue_edit: vi.fn(async () => ({
-    ok: true as const,
-    action: { kind: 'edit' as const, run_id: RUN, edit_id: RUN },
-  })),
-  request_segments: vi.fn(async () => ({
-    ok: true as const,
-    action: { kind: 'segments' as const, run_id: RUN },
-  })),
-  explain_from_spec: vi.fn(async () => ({ ok: true as const, action: { kind: 'none' as const } })),
+  apply_settings_patch: vi.fn(() =>
+    Promise.resolve({
+      ok: true as const,
+      action: { kind: 'settings' as const },
+    }),
+  ),
+  queue_generation: vi.fn(() =>
+    Promise.resolve({
+      ok: true as const,
+      action: { kind: 'generation' as const, run_id: RUN },
+    }),
+  ),
+  queue_edit: vi.fn(() =>
+    Promise.resolve({
+      ok: true as const,
+      action: { kind: 'edit' as const, run_id: RUN, edit_id: RUN },
+    }),
+  ),
+  request_segments: vi.fn(() =>
+    Promise.resolve({
+      ok: true as const,
+      action: { kind: 'segments' as const, run_id: RUN },
+    }),
+  ),
+  explain_from_spec: vi.fn(() =>
+    Promise.resolve({ ok: true as const, action: { kind: 'none' as const } }),
+  ),
 });
 
 const FLOOR: TurnStep = {
@@ -108,9 +123,7 @@ describe('workspaceTurn (ARD 10)', () => {
   });
 
   it('a provider failure answers fixed copy and uses nothing', async () => {
-    const call: CallModel = vi.fn(async () => {
-      throw new AiProviderError('unavailable', 'down');
-    });
+    const call: CallModel = vi.fn(() => Promise.reject(new AiProviderError('unavailable', 'down')));
     const t = tools();
     const out = await workspaceTurn({ facts: facts(), injection: false, call, tools: t });
     expect(out.reply).toBe(TURN_PROVIDER_FAILED_REPLY);
@@ -284,9 +297,9 @@ describe('workspaceTurn (ARD 10)', () => {
 
   it('the model call returns before any tool runs (no transaction spans the call)', async () => {
     const order: string[] = [];
-    const call: CallModel = async () => {
+    const call: CallModel = () => {
       order.push('call');
-      return {
+      return Promise.resolve({
         output: FLOOR,
         tokens_in: 1,
         tokens_out: 1,
@@ -294,12 +307,12 @@ describe('workspaceTurn (ARD 10)', () => {
         provider: 'f',
         model_id: 'f',
         region: 'l',
-      };
+      });
     };
     const t = tools();
-    vi.mocked(t.queue_edit).mockImplementation(async () => {
+    vi.mocked(t.queue_edit).mockImplementation(() => {
       order.push('tool');
-      return { ok: true, action: { kind: 'edit', run_id: RUN } };
+      return Promise.resolve({ ok: true, action: { kind: 'edit', run_id: RUN } });
     });
     await workspaceTurn({ facts: facts(), injection: false, call, tools: t });
     expect(order).toEqual(['call', 'tool']);
@@ -307,11 +320,7 @@ describe('workspaceTurn (ARD 10)', () => {
 });
 
 describe('seed 067 (ARD 10)', () => {
-  it('stores the t1 prompt and the TurnStep schema the code uses', async () => {
-    const { readFileSync } = await import('node:fs');
-    const { join } = await import('node:path');
-    const { TURN_STEP_JSON_SCHEMA } = await import('@tatva/contracts');
-    const { TURN_PROMPT_T1 } = await import('./turn-prompt');
+  it('stores the t1 prompt and the TurnStep schema the code uses', () => {
     const seed = readFileSync(
       join(__dirname, '../../../../../packages/db/seeds/067_ard_conversational_editing.sql'),
       'utf8',

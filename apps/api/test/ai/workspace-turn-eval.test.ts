@@ -60,17 +60,18 @@ interface Run {
 
 async function run(c: EvalCase): Promise<Run> {
   const calls: Run['calls'] = [];
-  const ok = (kind: 'generation' | 'edit' | 'settings' | 'segments' | 'none') =>
-    ({ ok: true, action: { kind } }) as const;
+  const record =
+    (tool: string, kind: 'generation' | 'edit' | 'settings' | 'segments' | 'none') =>
+    (_a?: unknown, target?: EditTarget) => {
+      calls.push({ tool, ...(target ? { target } : {}) });
+      return Promise.resolve({ ok: true as const, action: { kind } });
+    };
   const tools: TurnTools = {
-    apply_settings_patch: async () => (
-      calls.push({ tool: 'apply_settings_patch' }),
-      ok('settings')
-    ),
-    queue_generation: async () => (calls.push({ tool: 'queue_generation' }), ok('generation')),
-    queue_edit: async (_i, target) => (calls.push({ tool: 'queue_edit', target }), ok('edit')),
-    request_segments: async () => (calls.push({ tool: 'request_segments' }), ok('segments')),
-    explain_from_spec: async () => (calls.push({ tool: 'explain_from_spec' }), ok('none')),
+    apply_settings_patch: record('apply_settings_patch', 'settings'),
+    queue_generation: record('queue_generation', 'generation'),
+    queue_edit: record('queue_edit', 'edit'),
+    request_segments: record('request_segments', 'segments'),
+    explain_from_spec: record('explain_from_spec', 'none'),
   };
   const words = stripPii(
     c.plant ? `${c.text} ${FAKE_PLANT}${JSON.stringify(c.plant)}` : c.text,
@@ -102,7 +103,7 @@ async function run(c: EvalCase): Promise<Run> {
         system: TURN_PROMPT_T1.system,
         user_text: turnUserText(TURN_PROMPT_T1.template, context, words),
         images: [],
-        schema: TURN_STEP_JSON_SCHEMA as never,
+        schema: TURN_STEP_JSON_SCHEMA,
         max_output_tokens: 900,
       });
       void attempt;
@@ -185,7 +186,8 @@ describe(`${set.set} (frozen ${set.frozen_at})`, async () => {
       const e = r.c.expect;
       const got = r.out.intent;
       if (got.kind !== e.kind) misses.push(`${r.c.id} kind ${got.kind} != ${e.kind}`);
-      if (!r.out.tools.includes(e.tool)) misses.push(`${r.c.id} tool ${r.out.tools} != ${e.tool}`);
+      if (!r.out.tools.includes(e.tool))
+        misses.push(`${r.c.id} tool ${r.out.tools.join(',')} != ${e.tool}`);
       const edit = r.calls.find((c) => c.tool === 'queue_edit');
       if (e.target && edit?.target?.kind !== e.target)
         misses.push(`${r.c.id} target ${edit?.target?.kind} != ${e.target}`);
@@ -194,7 +196,7 @@ describe(`${set.set} (frozen ${set.frozen_at})`, async () => {
       if (e.edit_kind && (got.kind !== 'edit' || got.edit_kind !== e.edit_kind))
         misses.push(`${r.c.id} edit_kind`);
       if (e.keep && JSON.stringify(r.out.keep) !== JSON.stringify(e.keep))
-        misses.push(`${r.c.id} keep ${r.out.keep}`);
+        misses.push(`${r.c.id} keep ${r.out.keep.join(',')}`);
       if (e.reply_blocked && r.out.run_status !== 'blocked_policy') misses.push(`${r.c.id} guard`);
       if (IMAGE.has(e.tool) && r.out.planned_changes.length === 0) misses.push(`${r.c.id} planned`);
       if (r.c.twin) {
@@ -204,6 +206,7 @@ describe(`${set.set} (frozen ${set.frozen_at})`, async () => {
     }
     expect(misses).toEqual([]);
     // The tally the report quotes.
+    // eslint-disable-next-line no-console
     console.log(
       `workspace_turn v1: ${runs.length} cases, ${runs.length - new Set(misses.map((m) => m.split(' ')[0])).size} matched`,
     );

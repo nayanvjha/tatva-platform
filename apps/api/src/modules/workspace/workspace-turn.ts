@@ -141,14 +141,14 @@ export type EditTarget =
 
 /** The closed code tools (H.2). The model never names a tool; code decides from the intent. */
 export interface TurnTools {
-  apply_settings_patch(patch: TurnControlsPatch): Promise<ToolResult>;
-  queue_generation(intent: Extract<TurnIntent, { kind: 'generate' }>): Promise<ToolResult>;
-  queue_edit(
+  apply_settings_patch: (patch: TurnControlsPatch) => Promise<ToolResult>;
+  queue_generation: (intent: Extract<TurnIntent, { kind: 'generate' }>) => Promise<ToolResult>;
+  queue_edit: (
     intent: Extract<TurnIntent, { kind: 'edit' }>,
     target: EditTarget,
-  ): Promise<ToolResult>;
-  request_segments(label: string): Promise<ToolResult>;
-  explain_from_spec(intent: Extract<TurnIntent, { kind: 'explain' }>): Promise<ToolResult>;
+  ) => Promise<ToolResult>;
+  request_segments: (label: string) => Promise<ToolResult>;
+  explain_from_spec: (intent: Extract<TurnIntent, { kind: 'explain' }>) => Promise<ToolResult>;
 }
 
 export interface WorkspaceTurnInput {
@@ -452,7 +452,7 @@ export async function workspaceTurn(input: WorkspaceTurnInput): Promise<Workspac
   let result: ToolResult | null = null;
   try {
     if (segmentsFor) {
-      result = await use('request_segments', () => input.tools.request_segments(segmentsFor!));
+      result = await use('request_segments', () => input.tools.request_segments(segmentsFor));
       if (result.ok) {
         reply = TURN_SEGMENTS_STARTED;
         intent = askIntent(TURN_SEGMENTS_STARTED);
