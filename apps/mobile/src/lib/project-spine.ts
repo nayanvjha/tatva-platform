@@ -1,0 +1,163 @@
+import {
+  ProjectAssetList,
+  ProjectMember,
+  ProjectMemberList,
+  SaveToProjectResult,
+  SpineProjectList,
+  type ProjectAsset,
+  type ProjectAssetKind,
+  type ProjectAssetSource,
+  type ProjectRole,
+} from '@tatva/contracts';
+import type { IconName } from '@tatva/icons';
+import { api } from './api';
+import { NoContent } from './auth';
+import { featureState, type Features } from './features';
+
+/**
+ * G-10: the project spine on the phone (HP-01 Projects, HP-02 a project, HP-03 Library). The same
+ * routes, words and rules as the web (`apps/web/src/lib/project-spine.ts`); behind
+ * `features.project_spine`.
+ */
+const enc = encodeURIComponent;
+
+export function spineOn(f: Features): boolean {
+  return featureState(f, 'project_spine') === 'on';
+}
+
+export const spineApi = {
+  projects: () => api.request('/me/projects', { schema: SpineProjectList, screenId: 'HP-01' }),
+  answer: (inviteId: string, accept: boolean) =>
+    api.request(`/me/project-invites/${enc(inviteId)}/${accept ? 'accept' : 'decline'}`, {
+      method: 'POST',
+      body: {},
+      schema: ProjectMember,
+      screenId: 'HP-01',
+    }),
+  assets: (id: string, q: string) =>
+    api.request(`/home-projects/${enc(id)}/assets?${q}`, { schema: ProjectAssetList, screenId: 'HP-02' }),
+  members: (id: string) =>
+    api.request(`/home-projects/${enc(id)}/members`, { schema: ProjectMemberList, screenId: 'HP-02' }),
+  leave: (id: string, memberId: string) =>
+    api.request(`/home-projects/${enc(id)}/members/${enc(memberId)}`, { method: 'DELETE', schema: NoContent, screenId: 'HP-02' }),
+  library: (q: string) => api.request(`/me/library?${q}`, { schema: ProjectAssetList, screenId: 'HP-03' }),
+  saveToProject: (itemId: string, projectId: string, key: string) =>
+    api.request(`/collections/items/${enc(itemId)}/save-to-project`, {
+      method: 'POST',
+      body: { project_id: projectId },
+      idempotencyKey: key,
+      schema: SaveToProjectResult,
+      screenId: 'COL-05',
+    }),
+};
+
+export const SPINE_COPY = {
+  projects: 'Projects',
+  library: 'Library',
+  projectsRow: 'Your home projects and the people on them',
+  libraryRow: 'Everything saved in your projects',
+  emptyProjects: 'No projects yet',
+  emptyProjectsBody: 'Save a design from Collections or start a plan, and it will have a home here.',
+  emptyProject: 'Nothing here yet',
+  emptyProjectBody: 'Save designs from Collections into this project, and your plans and room versions will join them.',
+  emptyLibrary: 'Your library is empty',
+  emptyLibraryBody: 'Pictures, plans and files from your projects will collect here.',
+  noMatch: 'Nothing matches these filters',
+  clear: 'Clear filters',
+  gone: 'This project is not available',
+  goneBody: 'It may have been deleted, or you may no longer have access.',
+  invited: (name: string | null) => `${name ?? 'Someone'} invited you to a home project`,
+  accept: 'Accept',
+  decline: 'Decline',
+  people: 'People',
+  leave: 'Leave this project',
+  all: (n: number) => `All (${n})`,
+  madeWithAi: 'Made with AI',
+  saveToProject: 'Save to project',
+  savedTo: (name: string) => `Saved to ${name}.`,
+  alreadyIn: (name: string) => `Already in ${name}.`,
+  pickProject: 'Save to which project?',
+  noProjectToSave: 'You have no project to save into yet.',
+  numberEnding: (last4: string) => `Number ending ${last4}`,
+  invitedNotJoined: 'Invited, not joined yet',
+};
+
+export const KIND_LABEL: Record<ProjectAssetKind, string> = {
+  file: 'Uploads',
+  studio_design: 'Designs',
+  library_asset: 'Library photos',
+  redesign_version: 'Room versions',
+  ai_output: 'AI images',
+  plan_version: 'Plans',
+  canvas_document: 'Canvases',
+  video_job: 'Videos',
+  board: 'Boards',
+  product: 'Products',
+};
+
+export const KIND_ICON: Record<ProjectAssetKind, IconName> = {
+  file: 'file-upload',
+  studio_design: 'studio',
+  library_asset: 'library',
+  redesign_version: 'image',
+  ai_output: 'ai',
+  plan_version: 'plan-view',
+  canvas_document: 'dashboard',
+  video_job: 'image',
+  board: 'dashboard',
+  product: 'furniture-seating',
+};
+
+export const SOURCE_LABEL: Record<ProjectAssetSource, string> = {
+  upload: 'Uploaded',
+  collection: 'From Collections',
+  studio: 'From the Studio',
+  canvas: 'From a canvas',
+  plan: 'From a plan',
+  video: 'From a video',
+  catalogue: 'From the catalogue',
+  board: 'From a board',
+};
+
+export const ROLE_LABEL: Record<ProjectRole, string> = {
+  owner: 'Owner',
+  editor: 'Can edit',
+  commenter: 'Can comment',
+  viewer: 'Can view',
+};
+
+/** The supporting line under an asset: where it came from, the AI label or credit, availability. */
+export function assetMeta(a: ProjectAsset): string {
+  const out = [SOURCE_LABEL[a.source_kind]];
+  if (a.made_with_ai) out.push(SPINE_COPY.madeWithAi);
+  else if (a.credit) out.push(a.credit);
+  if (!a.available) out.push('No longer available');
+  return out.join(' · ');
+}
+
+/** Where an asset opens in the app, or undefined (no placeholder action). */
+export function assetRoute(a: ProjectAsset): string | undefined {
+  if (!a.available || !a.ref_id) return undefined;
+  if (a.kind === 'board') return `/boards/${a.ref_id}`;
+  if (a.kind === 'plan_version') return `/plans/${a.ref_id}`;
+  return undefined;
+}
+
+export interface SpineFilters {
+  kind?: ProjectAssetKind;
+  made_with_ai?: true;
+}
+
+export function spineQuery(f: SpineFilters, cursor: string | null = null): string {
+  const q = new URLSearchParams();
+  if (f.kind) q.set('kind', f.kind);
+  if (f.made_with_ai) q.set('made_with_ai', 'true');
+  if (cursor) q.set('cursor', cursor);
+  q.set('limit', '24');
+  return q.toString();
+}
+
+/** Kinds with something in them, in the label order, for the filter chips. */
+export function kindsWithItems(counts: Partial<Record<ProjectAssetKind, number>>): ProjectAssetKind[] {
+  return (Object.keys(KIND_LABEL) as ProjectAssetKind[]).filter((k) => (counts[k] ?? 0) > 0);
+}

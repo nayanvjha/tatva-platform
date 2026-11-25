@@ -88,7 +88,7 @@ export class CollectionsService {
     this.cursorKey = env.DISCOVERY_CURSOR_KEY ? Buffer.from(env.DISCOVERY_CURSOR_KEY, 'base64') : null;
   }
 
-  private async assertOn(): Promise<void> {
+  async assertOn(): Promise<void> {
     if (!(await this.features.isOn('design_collections'))) throw new ApiError('FEATURE_OFF');
   }
 

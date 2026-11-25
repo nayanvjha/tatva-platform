@@ -73,6 +73,10 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   'collections/[family]/[node]': 'COL-03',
   'collections/c/[slug]': 'COL-04',
   'designs/[...path]': 'COL-05',
+  // G-10: the project spine on the phone (HP-01 to HP-03).
+  'home-projects': 'HP-01',
+  'home-projects/[id]': 'HP-02',
+  library: 'HP-03',
   // TC3.3 (D-TC-46): ST-02 for a library design, on its own route.
   'studio/library/[id]': 'ST-02',
   // TC-2 (TC2.5): ST-03 Studio search.

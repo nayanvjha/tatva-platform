@@ -39,6 +39,7 @@ const F: SiteFeatures = {
   editorial: true,
   flagsRead: true,
   canvas: false,
+  projectSpine: false,
   collections: false,
 };
 

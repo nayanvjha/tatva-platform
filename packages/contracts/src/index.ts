@@ -35,6 +35,7 @@ export * from './home';
 export * from './design';
 export * from './plan';
 export * from './home-projects';
+export * from './project-spine';
 export * from './plan-boq';
 export * from './plan-estimate';
 export * from './plan-ai';

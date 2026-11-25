@@ -44,6 +44,11 @@ const TRACK_C = [
   // G-06: the staff Collections workspace (staff writes keep the guard's default, as admin/studio).
   '/api/v1/admin/collections',
   '/api/v1/admin/taxonomy/nodes',
+  // G-10: the project spine (home-project routes keep the L-PLAN bucket) and the member's lists.
+  '/api/v1/home-projects',
+  '/api/v1/me/projects',
+  '/api/v1/me/library',
+  '/api/v1/me/project-invites',
 ];
 
 /** Write routes that keep the guard's default on purpose (D-TC-109), each with its reason. */

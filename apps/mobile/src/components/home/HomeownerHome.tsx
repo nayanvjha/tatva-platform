@@ -17,7 +17,7 @@ import {
   ProfessionalCardSkeleton,
 } from '@/components/discovery/ProfessionalCard';
 import { openProfile } from '@/components/discovery/ResultParts';
-import { Card as Panel, Divider } from '@/components/Display';
+import { Card as Panel, Divider, ListRow } from '@/components/Display';
 import { Dialog } from '@/components/Overlays';
 import { Bones } from '@/components/pro/parts';
 import { useBellAction } from '@/components/notifications/useBellAction';
@@ -30,6 +30,7 @@ import { useAuth } from '@/lib/auth';
 import { useAppFlags } from '@/lib/boards';
 import { featureOn, featureState, useFeatures } from '@/lib/features';
 import { startChoices } from '@/lib/start-choices';
+import { SPINE_COPY, spineOn } from '@/lib/project-spine';
 import { P10_COPY } from '@/lib/dashboard';
 import { formatDay, formatTime } from '@/lib/dates';
 import { discoveryApi, usePublicRead } from '@/lib/discovery';
@@ -426,6 +427,23 @@ export function HomeownerHome() {
         </View>
       ) : null}
       <StartChooser visible={chooser} onClose={() => setChooser(false)} />
+      {/* G-10: Projects and Library rows, behind `features.project_spine`. */}
+      {spineOn(features) ? (
+        <View style={styles.start} testID="home-spine-rows">
+          <ListRow
+            icon="project"
+            title={SPINE_COPY.projects}
+            supporting={SPINE_COPY.projectsRow}
+            onPress={() => router.push('/home-projects')}
+          />
+          <ListRow
+            icon="library"
+            title={SPINE_COPY.library}
+            supporting={SPINE_COPY.libraryRow}
+            onPress={() => router.push('/library')}
+          />
+        </View>
+      ) : null}
       {slots.map((s) => (
         <View key={s.key}>{s.node}</View>
       ))}

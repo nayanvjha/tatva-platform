@@ -30,6 +30,8 @@ const remoteBase = process.env.PLAN_E2E_BASE_URL;
 // it) and adds the AI Redesign workspace projects at 1440 by 900, 768 by 1024 and a Pixel 7. The
 // browser's API calls are forwarded per test to the stateful workspace stub in e2e/stub-api.ts.
 const aiWorkspace = process.env.AI_WORKSPACE_E2E === 'on';
+// G-10: the project spine screenshot run (member shell and spine on in the stub).
+const spine = process.env.SPINE_E2E === 'on';
 const AI_WORKSPACE_SPECS = /ai-workspace.*\.spec\.ts$/;
 
 /**
@@ -48,6 +50,7 @@ export default defineConfig({
         {
           // Stand-in for GET /api/v1/admin/me so the console can be exercised without the API.
           command: 'node --no-warnings e2e/stub-api.ts',
+          env: spine ? { STUB_SPINE: 'on' } : {},
           url: 'http://127.0.0.1:4100/healthz',
           reuseExistingServer: false,
         },
@@ -70,7 +73,7 @@ export default defineConfig({
             // BF-081 (DS-008): web sign-in on in the test server whenever the plan specs run. With no
             // API behind /api the studio reads it as unavailable and nothing about accounts appears;
             // plan-account-save stubs the API in the browser.
-            ...(planStudio || aiWorkspace ? { WEB_MEMBER_SIGNIN: 'on' } : {}),
+            ...(planStudio || aiWorkspace || spine ? { WEB_MEMBER_SIGNIN: 'on' } : {}),
           },
         },
         ...(planModelPath

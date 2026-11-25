@@ -276,6 +276,17 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
   await tx`DELETE FROM idea_views WHERE user_id = ${userId}`;
   // G-07 (0072): the member's design views for Trending.
   await tx`DELETE FROM design_views WHERE user_id = ${userId}`;
+  // G-10 (0073): the project spine. First the person's own home projects lose their assets and
+  // members (they also cascade with the projects further down), then the person's memberships of
+  // other people's projects and the invitations they made, then the assets they added to other
+  // people's projects (those projects keep everything else). Assets never own bytes; dropping them
+  // releases the RESTRICT file references, so J-15 can remove the files marked deleted below.
+  await tx`DELETE FROM project_assets
+            WHERE project_id IN (SELECT id FROM home_projects WHERE owner_user_id = ${userId})`;
+  await tx`DELETE FROM project_members
+            WHERE project_id IN (SELECT id FROM home_projects WHERE owner_user_id = ${userId})`;
+  await tx`DELETE FROM project_members WHERE user_id = ${userId} OR invited_by = ${userId}`;
+  await tx`DELETE FROM project_assets WHERE added_by = ${userId}`;
   // MB-3 (prompt 04 section 10, D-MB3-10): the person's boards go whole, their items and shares
   // cascading. A `board` card they posted stays with the conversation (messages are KEEP) and reads
   // "No longer shared" without the board name, because its board no longer exists. Ideas on other

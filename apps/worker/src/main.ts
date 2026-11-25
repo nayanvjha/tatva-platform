@@ -78,6 +78,7 @@ import { LICENCE_REVIEW_JOB, runLicenceReview } from './content/licence-review';
 import { LIBRARY_EXPIRY_JOB, runLibraryExpirySweep } from './content/library-expiry';
 import { COLLECTIONS_SCHEDULE_JOB, runCollectionsSchedule } from './content/collections-schedule';
 import { COLLECTIONS_TRENDING_JOB, runCollectionsTrending } from './content/collections-trending';
+import { PROJECT_SPINE_BACKFILL_JOB, runProjectSpineBackfill } from './content/project-spine-backfill';
 import { runLibraryImport, type ProviderRegistry } from './content/library-import';
 import { runCatalogueIngest } from './catalogue/ingest';
 import {
@@ -202,6 +203,8 @@ async function main(): Promise<void> {
     [COLLECTIONS_SCHEDULE_JOB, SCHEDULE.every15min],
     // G-07 J-54: the Trending ranking from real saves and views; nothing below the threshold.
     [COLLECTIONS_TRENDING_JOB, SCHEDULE.hourly],
+    // G-10 J-55: links existing plans, room designs and boards into projects; idle while the switch is off.
+    [PROJECT_SPINE_BACKFILL_JOB, SCHEDULE.hourly],
     [LEAD_ERASURE_JOB, SCHEDULE.daily],
     // P15: analytics retention (13 months; unlinked guest ids after 30 days).
     [ANALYTICS_RETENTION_JOB, SCHEDULE.daily],
@@ -325,6 +328,11 @@ async function main(): Promise<void> {
       if (job.name === COLLECTIONS_TRENDING_JOB) {
         const result = await runCollectionsTrending(db.sql, connection);
         log.info({ job: job.name, ...result }, 'collections trending completed');
+        return result;
+      }
+      if (job.name === PROJECT_SPINE_BACKFILL_JOB) {
+        const result = await runProjectSpineBackfill(db.sql);
+        log.info({ job: job.name, ...result }, 'project spine backfill completed');
         return result;
       }
       if (job.name === COLLECTIONS_SCHEDULE_JOB) {
