@@ -78,7 +78,9 @@ beforeEach(async () => {
     room_redesign: { primary: 'fake', model_id: 'fake-image-1', region: 'local' },
   });
   await setting(temp.sql, 'ai.providers', { fake: { enabled: true } });
-  await setting(temp.sql, 'ai.limits', { room_redesign: { count: 50, period_days: 7, warn_at: 2 } });
+  await setting(temp.sql, 'ai.limits', {
+    room_redesign: { count: 50, period_days: 7, warn_at: 2 },
+  });
   await setting(temp.sql, 'ai.concurrency', { room_redesign: 4 });
   await temp.sql`UPDATE ai_runs SET status = 'done' WHERE status IN ('queued', 'running', 'partial')`;
 });

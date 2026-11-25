@@ -51,7 +51,8 @@ export function isReady(
       f.moderationStatus === 'not_applicable' ||
       // ARD 08: an inspiration picture is private and never moderated (J-12 leaves it pending, as
       // `ai_input`); it is ready for its owner once scanned and stripped.
-      ((f.purpose === 'ai_reference' || f.purpose === 'ai_mask') && f.moderationStatus === 'pending'))
+      ((f.purpose === 'ai_reference' || f.purpose === 'ai_mask') &&
+        f.moderationStatus === 'pending'))
   );
 }
 

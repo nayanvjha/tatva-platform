@@ -283,7 +283,8 @@ export class AdminFilesService {
         await this.portfolioEffects(tx, id, next, current.moderationStatus === 'flagged');
       }
       // ARD 13 (D-ARD-20): removing the last visible image of a finished AI run gives its use back.
-      if (current.purpose === 'ai_output' && next === 'removed') await returnAiUseWhenAllHeld(tx, id);
+      if (current.purpose === 'ai_output' && next === 'removed')
+        await returnAiUseWhenAllHeld(tx, id);
       return { file_id: id, moderation_status: next };
     });
   }
