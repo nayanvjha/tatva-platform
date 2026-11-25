@@ -138,7 +138,9 @@ describe('approximateSceneFromPhoto: sizes (no dimension without user input)', (
   it('uses the typed values exactly, typed_by_user and estimated', () => {
     const { scene } = approximateSceneFromPhoto(reading(), request());
     const r = scene.room;
-    expect([r.width.value_mm, r.depth.value_mm, r.ceiling_height.value_mm]).toEqual([3600, 3000, 2900]);
+    expect([r.width.value_mm, r.depth.value_mm, r.ceiling_height.value_mm]).toEqual([
+      3600, 3000, 2900,
+    ]);
     for (const m of [r.width, r.depth, r.ceiling_height]) {
       expect(m.source).toBe('typed_by_user');
       expect(m.state).toBe('estimated');
@@ -156,7 +158,10 @@ describe('approximateSceneFromPhoto: sizes (no dimension without user input)', (
 
   it('every measurement comes from member input or an assumed typical size', () => {
     for (const onSite of [false, true]) {
-      const { scene } = approximateSceneFromPhoto(reading(), request({ on_site_confirmed: onSite }));
+      const { scene } = approximateSceneFromPhoto(
+        reading(),
+        request({ on_site_confirmed: onSite }),
+      );
       for (const m of measurements(scene)) {
         expect(['typed_by_user', 'tape', 'assumed']).toContain(m.source);
         if (m.source === 'assumed') expect(m.state).toBe('estimated');
@@ -234,8 +239,22 @@ describe('approximateSceneFromPhoto: walls and camera orientation', () => {
   it('orders two windows on the back wall as the photo shows them, for each camera wall', () => {
     const two = reading({
       windows: [
-        { kind: 'window', wall: 'back', horizontal: 'left', box: [0.1, 0.3, 0.2, 0.6], covering: null, confidence: conf('high') },
-        { kind: 'window', wall: 'back', horizontal: 'right', box: [0.8, 0.3, 0.9, 0.6], covering: null, confidence: conf('high') },
+        {
+          kind: 'window',
+          wall: 'back',
+          horizontal: 'left',
+          box: [0.1, 0.3, 0.2, 0.6],
+          covering: null,
+          confidence: conf('high'),
+        },
+        {
+          kind: 'window',
+          wall: 'back',
+          horizontal: 'right',
+          box: [0.8, 0.3, 0.9, 0.6],
+          covering: null,
+          confidence: conf('high'),
+        },
       ],
       doors: [],
     });
@@ -306,7 +325,11 @@ describe('approximateSceneFromPhoto: walls and camera orientation', () => {
         three,
         request({
           dimensions: { width_mm: 3000, depth_mm: 3000, ceiling_height_mm: 2900 },
-          openings: [0, 1, 2].map((i) => ({ analysis_ref: `window-${i}`, wall: 'north', include: true })),
+          openings: [0, 1, 2].map((i) => ({
+            analysis_ref: `window-${i}`,
+            wall: 'north',
+            include: true,
+          })),
           furniture: [],
         }),
       ),
@@ -355,7 +378,13 @@ describe('approximateSceneFromPhoto: furniture is never forced', () => {
   it('a category with no demo piece is not placed', () => {
     const odd = reading({
       furniture: [
-        { category: 'dining-table', material: null, condition: 'good', box: null, confidence: conf('high') },
+        {
+          category: 'dining-table',
+          material: null,
+          condition: 'good',
+          box: null,
+          confidence: conf('high'),
+        },
       ],
     });
     const out = approximateSceneFromPhoto(

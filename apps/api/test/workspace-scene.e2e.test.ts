@@ -30,11 +30,11 @@ const setting = (key: string, value: unknown) =>
   h.db
     .sql`INSERT INTO settings (key, value, description) VALUES (${key}, ${JSON.stringify(value)}::jsonb, 'test')
            ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`;
-const api = (method: 'get' | 'post', path: string, token: string) =>
-  request(server())
-    [method](`/api/v1${path}`)
-    .set(bearer(token))
-    .set('Idempotency-Key', randomUUID());
+const api = (method: 'get' | 'post', path: string, token: string) => {
+  const agent = request(server());
+  const req = method === 'get' ? agent.get(`/api/v1${path}`) : agent.post(`/api/v1${path}`);
+  return req.set(bearer(token)).set('Idempotency-Key', randomUUID());
+};
 
 async function photo(owner: string): Promise<string> {
   const id = randomUUID();
@@ -60,7 +60,11 @@ async function photo(owner: string): Promise<string> {
 async function project(m: { token: string; userId: string }, read = true) {
   const file = await photo(m.userId);
   const set = RoomPhotoSet.parse(
-    (await api('post', '/rooms/photo-sets', m.token).send({ file_ids: [file] }).expect(201)).body,
+    (
+      await api('post', '/rooms/photo-sets', m.token)
+        .send({ file_ids: [file] })
+        .expect(201)
+    ).body,
   );
   const p = WorkspaceProject.parse(
     (
@@ -183,7 +187,11 @@ describe('POST /workspace/projects/:id/scene', () => {
       idea_id: null,
       strategy: 'approximate_from_photo',
     });
-    expect(d.scene!.room.width).toMatchObject({ value_mm: 4200, source: 'typed_by_user', state: 'estimated' });
+    expect(d.scene!.room.width).toMatchObject({
+      value_mm: 4200,
+      source: 'typed_by_user',
+      state: 'estimated',
+    });
     expect(d.scene!.room.openings.map((o) => [o.id, o.wall])).toEqual([
       ['window-0', 'west'],
       ['window-1', 'west'],
@@ -201,12 +209,16 @@ describe('POST /workspace/projects/:id/scene', () => {
     ]);
     // The room designer list shows it too.
     const list = await api('get', '/design/projects', ho.token).expect(200);
-    expect(list.body.items.map((i: { id: string }) => i.id)).toContain(out.design_project_id);
+    expect((list.body as { items: { id: string }[] }).items.map((i) => i.id)).toContain(
+      out.design_project_id,
+    );
   });
 
   it('on-site confirmation stores tape readings that are site verified', async () => {
     const p = await project(ho);
-    const res = await scene(ho.token, p.id, body(p.versionId, { on_site_confirmed: true })).expect(201);
+    const res = await scene(ho.token, p.id, body(p.versionId, { on_site_confirmed: true })).expect(
+      201,
+    );
     const d = DesignProjectV2.parse(
       (
         await api('get', `/design/projects/${res.body.design_project_id}`, ho.token)
@@ -214,7 +226,11 @@ describe('POST /workspace/projects/:id/scene', () => {
           .expect(200)
       ).body,
     );
-    expect(d.scene!.room.width).toMatchObject({ source: 'tape', state: 'site_verified', on_site_confirmed: true });
+    expect(d.scene!.room.width).toMatchObject({
+      source: 'tape',
+      state: 'site_verified',
+      on_site_confirmed: true,
+    });
     // Opening sizes are still typical guesses, so the room stays a concept.
     expect(d.validation!.readiness).toBe('concept_only');
   });
@@ -222,7 +238,9 @@ describe('POST /workspace/projects/:id/scene', () => {
   it('is 404 for another member, a foreign version, and a missing project', async () => {
     const p = await project(ho);
     const q = await project(other);
-    expect(err((await scene(other.token, p.id, body(p.versionId)).expect(404)).body).code).toBe('NOT_FOUND');
+    expect(err((await scene(other.token, p.id, body(p.versionId)).expect(404)).body).code).toBe(
+      'NOT_FOUND',
+    );
     await scene(ho.token, p.id, body(q.versionId)).expect(404);
     await scene(ho.token, randomUUID(), body(p.versionId)).expect(404);
   });

@@ -1334,11 +1334,7 @@ export function readingRefs(v3: {
 }
 
 /** Typed sizes to integer millimetres (rounded to the nearest millimetre; the UI shows the result). */
-export function toMillimetres(
-  unit: EnteredUnit,
-  value: number,
-  inches = 0,
-): number {
+export function toMillimetres(unit: EnteredUnit, value: number, inches = 0): number {
   switch (unit) {
     case 'mm':
       return Math.round(value);

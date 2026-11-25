@@ -32,10 +32,7 @@ import { validateTool } from './tools';
 export const FROM_PHOTO_STRATEGY = 'approximate_from_photo' as const;
 
 export type FromPhotoErrorCode =
-  | 'dimensions_required'
-  | 'dimensions_out_of_range'
-  | 'wall_assignment_invalid'
-  | 'could_not_build';
+  'dimensions_required' | 'dimensions_out_of_range' | 'wall_assignment_invalid' | 'could_not_build';
 
 export class FromPhotoError extends Error {
   constructor(
@@ -54,7 +51,13 @@ export class FromPhotoError extends Error {
  */
 export const TYPICAL_OPENINGS: Record<
   RoomOpeningKind,
-  { kind: 'door' | 'window'; width_mm: number; height_mm: number; sill_mm: number; swing: Opening['swing'] }
+  {
+    kind: 'door' | 'window';
+    width_mm: number;
+    height_mm: number;
+    sill_mm: number;
+    swing: Opening['swing'];
+  }
 > = {
   door: { kind: 'door', width_mm: 900, height_mm: 2_100, sill_mm: 0, swing: 'in_left' },
   balcony_door: { kind: 'door', width_mm: 1_500, height_mm: 2_100, sill_mm: 0, swing: 'sliding' },
@@ -225,7 +228,9 @@ function layoutWall(
   }
   for (let i = offsets.length - 1; i >= 0; i--) {
     const max =
-      i === offsets.length - 1 ? length - sorted[i]!.width : offsets[i + 1]! - OPENING_GAP_MM - sorted[i]!.width;
+      i === offsets.length - 1
+        ? length - sorted[i]!.width
+        : offsets[i + 1]! - OPENING_GAP_MM - sorted[i]!.width;
     if (offsets[i]! > max) offsets[i] = max;
   }
   if (offsets.some((o) => o < 0)) {
@@ -285,7 +290,9 @@ function tryPlace(
   const D = scene.room.depth.value_mm;
   const base = objectFromLibrary(item.id, id, 0, 0);
   // Walls without a door first, longest first (the same idea as the layout tool).
-  const doorWalls = new Set(scene.room.openings.filter((o) => o.kind === 'door').map((o) => o.wall));
+  const doorWalls = new Set(
+    scene.room.openings.filter((o) => o.kind === 'door').map((o) => o.wall),
+  );
   const wallOrder = (['north', 'east', 'south', 'west'] as WallSide[]).sort((a, b) => {
     const da = doorWalls.has(a) ? 1 : 0;
     const db = doorWalls.has(b) ? 1 : 0;
@@ -362,7 +369,8 @@ export function approximateSceneFromPhoto(
     seenRefs.add(pick.analysis_ref);
     if (!pick.include || pick.wall === 'not_in_room') continue;
     const op = byRef.get(pick.analysis_ref);
-    if (!op) throw new FromPhotoError('wall_assignment_invalid', { analysis_ref: pick.analysis_ref });
+    if (!op)
+      throw new FromPhotoError('wall_assignment_invalid', { analysis_ref: pick.analysis_ref });
     chosen.push({ ref: pick.analysis_ref, op, wall: pick.wall });
   }
   const openings: Opening[] = [];

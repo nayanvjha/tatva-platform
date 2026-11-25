@@ -76,7 +76,10 @@ export class WorkspaceSceneService {
     return rows.map((r) => ({
       id: r.id,
       title: r.title,
-      created_at: (r.created_at instanceof Date ? r.created_at : new Date(r.created_at)).toISOString(),
+      created_at: (r.created_at instanceof Date
+        ? r.created_at
+        : new Date(r.created_at)
+      ).toISOString(),
       readiness: (r.readiness as WorkspaceSceneProject['readiness']) ?? null,
     }));
   }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DesignScene, DesignSceneV2, SceneOrigin } from './design';
 import {
-  APPROXIMATE_ROOM_BOUNDS,
+  type APPROXIMATE_ROOM_BOUNDS,
   ApproximateSceneRequest,
   ApproximateSceneResult,
   WorkspaceProject,
@@ -48,7 +48,11 @@ describe('ApproximateSceneRequest', () => {
 
   it('limits openings to 12 and furniture to 30, and refs to the reading pattern', () => {
     const many = (n: number) =>
-      Array.from({ length: n }, (_, i) => ({ analysis_ref: `door-${i}`, wall: 'east', include: true }));
+      Array.from({ length: n }, (_, i) => ({
+        analysis_ref: `door-${i}`,
+        wall: 'east',
+        include: true,
+      }));
     expect(ApproximateSceneRequest.safeParse({ ...base, openings: many(12) }).success).toBe(true);
     expect(ApproximateSceneRequest.safeParse({ ...base, openings: many(13) }).success).toBe(false);
     expect(
