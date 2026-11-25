@@ -1,7 +1,7 @@
 # G-07 record: collections discovery on the web
 
 Date: 25 Nov 2026. Branch `claude/track-g-07-collections-web`, cut from `main` `24e3fdf1`, in the single Track G session.
-Prompt: `docs/implementation-prompts/G-07-COLLECTIONS-WEB.md`. Numbers reserved: migration **0072**, seed **070**, contracts **0.141.0**.
+Prompt: `docs/implementation-prompts/G-07-COLLECTIONS-WEB.md`. Numbers reserved: migration **0082**, seed **083**, contracts **0.147.0**.
 
 ## 1. Stop-and-explain: views for Trending (task 9), written before the migration
 
@@ -30,7 +30,7 @@ Prompt: `docs/implementation-prompts/G-07-COLLECTIONS-WEB.md`. Numbers reserved:
 
 - **Migration 0072** `design_views`; J-10 deletes a member's rows (deletion job and diff test).
 - **Seed 070**: `collections.trending` (14 days, 20 activity, 8 items) and `collections.home_minimums` (07 section 4), all targets.
-- **Contracts 0.141.0**: card `slug` and `chips`, numbered `page` and `page_count`, `CollectionsHome`, `DesignViewRequest`, `SaveToBoardRequest`/`Result`, `designSlug`, sitemap kinds `collections` and `designs`, events `collection_viewed`, `design_viewed`, `design_saved`, `collection_filter_applied`, `share_link_copied`, `site_nav_clicked` item `collections`.
+- **Contracts 0.147.0**: card `slug` and `chips`, numbered `page` and `page_count`, `CollectionsHome`, `DesignViewRequest`, `SaveToBoardRequest`/`Result`, `designSlug`, sitemap kinds `collections` and `designs`, events `collection_viewed`, `design_viewed`, `design_saved`, `collection_filter_applied`, `share_link_copied`, `site_nav_clicked` item `collections`.
 - **API**: `GET /collections/home` (sections meeting their minimum only: Trending from J-54's ranking, Recently added, Editor's picks, Popular rooms by real views, Styles, Colour, Material tiles with real counts, Space saving, Luxury as the staff-tagged Luxe style, In season); `POST /collections/items/:id/views` (one per design, viewer and day; visitor key is a sha256 of a random session id); `POST /collections/items/:id/save` (member, web cookie, `collections.save`, idempotent; named board, new board, or the latest board, else "Saved designs"); numbered pages with 404 past the last page; card chips (room size with "Estimated", first live style); sitemap kinds `collections` (home, families, live nodes and editorial or seasonal collections at or above the thin-page rule) and `designs` (items that may be shown now), real `lastmod`, empty while the switch is off.
 - **Worker J-54 `collections-trending`** (hourly, maintenance): ranks by distinct savers plus de-duplicated views in the window; writes nothing below the threshold or with too few items; prunes views older than 30 days.
 - **Web**: `/collections`, `/collections/[family]`, `/collections/[family]/[node]`, `/collections/[family]/[node]/[child]`, `/collections/c/[slug]`, `/designs/[id]/[slug]` (and `/designs/[id]` 301 to it; an old slug 301s). `CollectionCard` (portrait then landscape, two chips, credit or "Made with AI", save as its own stop, one link), filters as a GET form (sub-collection, style, colour by name, material, room size, BHK on Homes, real projects only, hide AI images, sort), a disclosure below 1024 px and an always-open bar from 1024 px, numbered pages for unfiltered listings, "Show more" by cursor for filtered ones (`noindex, follow`, canonical to the unfiltered page), detail page with spec block (sizes "Estimated"), Save, Share (native sheet or copy), "Find similar products", similar designs, breadcrumb, `CollectionPage` with `ItemList` and `BreadcrumbList`, `CreativeWork` with `ImageObject` and the credit. Collections link in the header and footer, and the collections strip on the G-04 homepage, only while `design_collections` is on.
@@ -44,7 +44,7 @@ Prompt: `docs/implementation-prompts/G-07-COLLECTIONS-WEB.md`. Numbers reserved:
 | `route-coverage`, `rate-limit-coverage`, `settings-keys` | 135 passed |
 | `@tatva/worker` `collections-trending.test.ts` (nothing below the threshold; ranking by views and saves; window and 30-day prune) | 2 passed |
 | `@tatva/worker` `deletion-diff.test.ts` | design views erased by J-10; 1 failure **pre-existing** (`spatial_captures.updated_by_user_id`, SI-003) |
-| `@tatva/db` migrator test | seed count 126, migration 0072 applied; 1 failure **pre-existing** (TB-2 seed 020) |
+| `@tatva/db` migrator test | seed count 126, migration 0082 applied; 1 failure **pre-existing** (TB-2 seed 020) |
 | `@tatva/contracts` vitest | 524 passed |
 | `@tatva/web` vitest (full) | 1543 passed, 1 failed: `copy-lint` (5 em dashes in Spatial files, **pre-existing**) |
 | New `collections.test.tsx` (card credit, AI chip and alt, no save for AI, no price; query string round trip and unknown values dropped; filtered views noindex with canonical; page 2 self-canonical; JSON-LD allow-list) | pass |

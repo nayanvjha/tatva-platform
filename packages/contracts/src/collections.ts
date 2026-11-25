@@ -205,7 +205,7 @@ export type CollectionItemDetail = z.infer<typeof CollectionItemDetail>;
 export const CollectionsSettings = z.number().int().min(1).max(200);
 
 // ---------------------------------------------------------------------------------------------
-// G-07 (0.141.0): the collections home, design views and save
+// G-07 (0.147.0): the collections home, design views and save
 
 export const HomeSectionKey = z.enum([
   'featured',

@@ -370,7 +370,7 @@ export const CLIENT_EVENT_PROPS = {
         'ai',
         'pricing',
         'search',
-        // G-07 (0.141.0)
+        // G-07 (0.147.0)
         'collections',
       ]),
       placement: z.enum(['header', 'menu', 'footer', 'home', 'member_rail', 'member_bar']),

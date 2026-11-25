@@ -2,7 +2,7 @@
 
 Records every contract change with date and reason (08 §1.18).
 
-## 0.141.0 (25 November 2026, Track G prompt G-07 collections web)
+## 0.147.0 (25 November 2026, Track G prompt G-07 collections web)
 
 - `collections.ts` (additive): `CollectionItemsQuery.page`; `CollectionItemCard.slug`, `.chips`; `CollectionItemsResponse.page_count`;
   `HomeSectionKey`, `NodeTile`, `CollectionsHome`, `DesignViewRequest`, `SaveToBoardRequest`, `SaveToBoardResult`,
