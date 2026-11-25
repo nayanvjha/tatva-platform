@@ -10,6 +10,7 @@ import type { Queue } from 'bullmq';
 import type { UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
 import { currentRequestId } from '../../common/request-context';
+import { assertAiOutputReleasable } from './output-review';
 import { DB, EXPORT_JOBS, STORAGE } from '../../infra/infra.module';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 
@@ -116,8 +117,17 @@ export class RedesignExportsService {
     await this.features.assertOn('ai_redesign');
     const me = actor.userId;
     const created = await this.db.sql.begin(async (tx) => {
-      const [v] = await tx<{ id: string; project_id: string; made_with_ai: boolean }[]>`
-        SELECT v.id, v.project_id, v.made_with_ai
+      const [v] = await tx<
+        {
+          id: string;
+          project_id: string;
+          made_with_ai: boolean;
+          file_purpose: string;
+          file_moderation: string;
+        }[]
+      >`
+        SELECT v.id, v.project_id, v.made_with_ai, f.purpose::text AS file_purpose,
+               f.moderation_status::text AS file_moderation
           FROM redesign_versions v
           JOIN design_projects p ON p.id = v.project_id AND p.deleted_at IS NULL
           JOIN files f ON f.id = v.file_id AND f.deleted_at IS NULL
@@ -125,6 +135,8 @@ export class RedesignExportsService {
            FOR UPDATE OF v`;
       if (!v) throw new ApiError('NOT_FOUND');
       if (!v.made_with_ai) throw new ApiError('REDESIGN_EXPORT_NOT_AI');
+      // ARD 13 (D-ARD-20): an AI image is exported only once moderation approved it.
+      assertAiOutputReleasable(v.file_purpose, v.file_moderation);
       const [active] = await tx<{ id: string }[]>`
         SELECT id FROM redesign_exports
          WHERE version_id = ${v.id} AND kind = ${body.kind} AND status IN ('queued', 'preparing')`;

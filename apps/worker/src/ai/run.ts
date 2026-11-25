@@ -28,7 +28,9 @@ import {
 } from '@tatva/ai';
 import type { Storage } from '@tatva/storage';
 import type { Sql } from 'postgres';
-import { storeAiOutput } from '../media/ai-output';
+import { storeAiOutput, type StoredAiOutput } from '../media/ai-output';
+import { moderateAiOutput } from '../media/ai-output-moderation';
+import type { ImageModerator } from '../media/moderation';
 import { FitRefusal, fitImageRequest } from './fit-request';
 import { JSON_ONLY, malformedReason, runWorkspaceGeneration } from './workspace-generate';
 import { resolveMemberReferences, runReferenceAnalysis } from './reference-analysis';
@@ -86,6 +88,14 @@ export interface RunDeps {
    * row is not touched (it stays `queued`). Without it the job returns `delayed` (tests).
    */
   delay?: (ms: number) => Promise<never>;
+  /**
+   * ARD 13 (D-ARD-20): the image moderator J-12 uses (from `MODERATION_PROVIDER`). Every stored
+   * image output is checked right after `storeAiOutput`. Absent in older tests: outputs then stay
+   * `pending` as before ARD 13.
+   */
+  moderator?: ImageModerator;
+  /** ARD 13: the API request id carried in the J-30 job data; written into every event detail. */
+  requestId?: string;
 }
 
 export interface RunOutcome {
@@ -301,9 +311,8 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
     // first) and only once (`output.usage_returned`, the 03A marker); `progress.use_returned` tells
     // the member "Nothing was used up".
     let useReturned = false;
-    const returnPeriodDays = USE_RETURN_STATUSES.has(fields.status)
-      ? ((await aiSettings.limits(sql))?.[cap]?.period_days ?? 30)
-      : 30;
+    // ARD 13: a done run may give its use back too (every image held), so always read the period.
+    const returnPeriodDays = (await aiSettings.limits(sql))?.[cap]?.period_days ?? 30;
     await sql.begin(async (tx) => {
       const [prev] = await tx<
         {
@@ -311,13 +320,20 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
           started_at: Date | string | null;
           returned: string | null;
           stored: number;
+          held: number;
         }[]
       >`
         SELECT status::text AS status, started_at, output->>'usage_returned' AS returned,
-               (SELECT count(*)::int FROM ai_run_outputs o WHERE o.run_id = ai_runs.id) AS stored
+               (SELECT count(*)::int FROM ai_run_outputs o WHERE o.run_id = ai_runs.id) AS stored,
+               (SELECT count(*)::int FROM ai_run_outputs o JOIN files f ON f.id = o.file_id
+                 WHERE o.run_id = ai_runs.id AND f.moderation_status IN ('flagged', 'removed')) AS held
           FROM ai_runs WHERE id = ${runId} FOR UPDATE`;
       const wasActive = !!prev && (AI_ACTIVE_STATUSES as readonly string[]).includes(prev.status);
-      const nothingMade = USE_RETURN_STATUSES.has(fields.status) && Number(prev?.stored ?? 0) === 0;
+      // ARD 13 (D-ARD-20): a run whose every stored image was held by moderation made nothing the
+      // member can use, so its use comes back too (once, by the same marker).
+      const stored = Number(prev?.stored ?? 0);
+      const allHeld = stored > 0 && Number(prev?.held ?? 0) === stored;
+      const nothingMade = (USE_RETURN_STATUSES.has(fields.status) && stored === 0) || allHeld;
       const alreadyReturned = prev?.returned != null;
       const giveBack = wasActive && nothingMade && !alreadyReturned && !!prev?.started_at;
       if (giveBack) {
@@ -386,14 +402,32 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
     outcome: string,
     extra: { provider?: string; detail?: Record<string, unknown> } = {},
   ) => {
+    const latency = Math.max(0, Date.now() - at);
+    // ARD 13 (D-ARD-20): the request id rides in `detail.request_id`; no new column.
+    const detail = deps.requestId
+      ? { ...(extra.detail ?? {}), request_id: deps.requestId }
+      : (extra.detail ?? {});
     try {
       await sql`
         INSERT INTO ai_run_events (run_id, step, started_at, finished_at, outcome, provider, latency_ms, detail)
         VALUES (${runId}, ${step}, ${new Date(at).toISOString()}::timestamptz, now(), ${outcome},
-                ${extra.provider ?? null}, ${Math.max(0, Date.now() - at)}, ${JSON.stringify(extra.detail ?? {})}::jsonb)`;
+                ${extra.provider ?? null}, ${latency}, ${JSON.stringify(detail)}::jsonb)`;
     } catch {
       deps.log.warn({ run_id: runId, step }, 'ai run event not recorded');
     }
+    // One structured line per stage; never the detail (it may hold notes), URLs or instructions.
+    deps.log.info(
+      redactForLog({
+        run_id: runId,
+        capability: cap,
+        provider: extra.provider,
+        stage: step,
+        outcome,
+        latency_ms: latency,
+        request_id: deps.requestId,
+      }),
+      'ai run stage',
+    );
   };
 
   if (run.cancel_requested_at) return finish({ status: 'cancelled', error_code: 'CANCELLED' });
@@ -791,7 +825,7 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
           if (!concept) throw new RunFailure('EMPTY_OUTPUT');
           await progress({ stage: 'storing', concept: i + 1, of: n });
           const storeAt = Date.now();
-          await storeAiOutput(deps, {
+          const savedOut = await storeAiOutput(deps, {
             runId,
             ownerUserId: run.user_id,
             variantIndex: i,
@@ -800,6 +834,7 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
             provider: provider.name,
             model: result.model_id,
           });
+          await moderateStored(deps, runId, savedOut, `moderating:${i + 1}`, event);
           if (result.seed_used !== null) {
             await sql`UPDATE ai_run_outputs SET seed_used = ${result.seed_used}
                        WHERE run_id = ${runId} AND variant_index = ${i}`;
@@ -1057,4 +1092,30 @@ export function splitRoomFindings(value: unknown): {
 } {
   const { output, findings } = splitRoomReading(value);
   return { output, findings };
+}
+
+/**
+ * ARD 13 (D-ARD-20): moderates one stored image output with the J-12 moderator and writes one
+ * `moderating` event with the outcome. Without a moderator (older tests) nothing happens. Never
+ * throws: a moderator failure leaves the file `pending` for staff (`error`).
+ */
+export async function moderateStored(
+  deps: RunDeps,
+  runId: string,
+  stored: StoredAiOutput,
+  step: string,
+  event: (
+    step: string,
+    at: number,
+    outcome: string,
+    extra?: { provider?: string; detail?: Record<string, unknown> },
+  ) => Promise<void>,
+): Promise<void> {
+  if (!deps.moderator) return;
+  const at = Date.now();
+  const { outcome } = await moderateAiOutput(
+    { sql: deps.sql, moderator: deps.moderator, log: deps.log },
+    { fileId: stored.fileId, display: stored.display, runId },
+  );
+  await event(step, at, outcome, { detail: { output_id: stored.outputId } });
 }

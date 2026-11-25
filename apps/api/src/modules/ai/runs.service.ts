@@ -18,6 +18,7 @@ import type { Queue } from 'bullmq';
 import { randomBytes } from 'node:crypto';
 import type { UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
+import { assertAiOutputReleasable } from './output-review';
 import { rememberWrongStyle } from '../workspace/preferences';
 import { decodeCursor, encodeCursor } from '../../common/pagination/cursor';
 import { ENV, type Env } from '../../config/env';
@@ -274,9 +275,15 @@ export class AiRunsService {
     );
     if (!boards.enabled) throw new ApiError('NOT_FOUND');
     await this.own(actor, id);
-    const out = await this.db.sql<{ id: string; file_id: string | null }[]>`
-      SELECT id, file_id FROM ai_run_outputs WHERE id = ${body.output_id} AND run_id = ${id}`;
+    const out = await this.db.sql<
+      { id: string; file_id: string | null; purpose: string | null; moderation: string | null }[]
+    >`
+      SELECT o.id, o.file_id, f.purpose::text AS purpose, f.moderation_status::text AS moderation
+        FROM ai_run_outputs o LEFT JOIN files f ON f.id = o.file_id
+       WHERE o.id = ${body.output_id} AND o.run_id = ${id}`;
     if (!out[0]?.file_id) throw new ApiError('AI_RUN_NOT_FOUND');
+    // ARD 13 (D-ARD-20): a board can be shared, so only an approved AI image goes on one.
+    assertAiOutputReleasable(out[0].purpose, out[0].moderation);
     return this.db.sql.begin(async (tx) => {
       let boardId = body.board_id;
       if (boardId) {

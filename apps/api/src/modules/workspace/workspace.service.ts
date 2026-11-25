@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
+import { aiOutputReview } from '../ai/output-review';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { INJECTION_RE, stripPii, type AiRegistry } from '@tatva/ai';
 import {
@@ -751,9 +752,11 @@ export class WorkspaceService {
         concepts: mine.map((o) => {
           const d = directions[Number(o.variant_index)];
           const checks = ConceptChecks.safeParse(withoutQuality(json(o.checks)));
+          // ARD 13 (D-ARD-20): checking shows the image with "being checked"; held hides it.
+          const review = aiOutputReview(o.file_purpose, o.file_moderation);
           return {
             output_id: o.id,
-            file_id: o.file_id,
+            file_id: review === 'held' ? null : o.file_id,
             concept_label: o.concept_label,
             kept: o.kept,
             version_id: o.version_id,
@@ -763,6 +766,7 @@ export class WorkspaceService {
             palette: (d?.palette ?? []).slice(0, 6),
             preservation: spec.success ? spec.data.preservation : null,
             checks: checks.success ? checks.data : null,
+            ...(review ? { review } : {}),
           };
         }),
         spec_id: r.spec_id,
