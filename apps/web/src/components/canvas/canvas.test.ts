@@ -29,6 +29,7 @@ describe('keyboard map', () => {
     ['f', {}, { kind: 'tool', tool: 'frame' }],
     ['t', {}, { kind: 'tool', tool: 'text' }],
     ['n', {}, { kind: 'tool', tool: 'sticky' }],
+    ['c', {}, { kind: 'tool', tool: 'comment' }],
     ['r', {}, { kind: 'tool', tool: 'rectangle' }],
     ['o', {}, { kind: 'tool', tool: 'ellipse' }],
     ['l', {}, { kind: 'tool', tool: 'line' }],
@@ -75,10 +76,10 @@ describe('keyboard map', () => {
 
   it('the sheet lists every G-13 row with a non-keyboard way; zoom stays within 5 to 800 per cent', () => {
     // Hide and show waits for the layers panel (G-14); it is absent, not a placeholder.
-    expect(SHORTCUT_ROWS).toHaveLength(21);
+    expect(SHORTCUT_ROWS).toHaveLength(22);
     expect(SHORTCUT_ROWS.some((r) => /Hide/.test(r.action))).toBe(false);
     expect(SHORTCUT_ROWS.every((r) => r.other.length > 0)).toBe(true);
-    expect(SHORTCUT_ROWS.some((r) => /Comment/.test(r.action))).toBe(false);
+    expect(SHORTCUT_ROWS.some((r) => /Comment/.test(r.action))).toBe(true);
     expect(clampZoom(100)).toBe(ZOOM_MAX);
     expect(clampZoom(0)).toBe(ZOOM_MIN);
   });

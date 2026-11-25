@@ -303,6 +303,12 @@ export const ERROR_STATUS = {
   // `base_version` (`details.conflicts`, `details.version`), and a document at `canvas.limits`.
   CANVAS_VERSION_CONFLICT: 409,
   CANVAS_LIMIT_REACHED: 422,
+  // G-15: one export at a time per canvas; comments refused to a viewer; a revoked or expired link
+  // (the same answer as an unknown one); a version number the canvas does not have.
+  CANVAS_EXPORT_ACTIVE: 409,
+  CANVAS_COMMENT_NOT_ALLOWED: 403,
+  CANVAS_SHARE_REVOKED: 404,
+  CANVAS_VERSION_NOT_FOUND: 404,
   TAXONOMY_NODE_NOT_FOUND: 404,
   // The write guard on `collection_items` (0071): no displayable licence, a source not published, a
   // member post, an AI concept without the "Made with AI" mark.

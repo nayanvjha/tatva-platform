@@ -109,6 +109,10 @@ export const FeatureFlagId = z.enum([
   'canvas_web',
   // G-14 (0.147.0): the canvas interior tools (import panel sources, product cards, palettes, presets, Present).
   'canvas_interior_tools',
+  // G-15 (0.148.0): canvas export, comments, and sharing (links and named versions).
+  'canvas_export',
+  'canvas_comments',
+  'canvas_sharing',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -863,6 +867,37 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('canvas_interior_tools')],
     requires: ['canvas_web'],
     note: 'G-14: the canvas import panel sources beyond uploads and project assets (collections, Studio versions, catalogue products and finishes, plans, boards), product cards with match labels and no price, palettes from a picture, arrangement presets and Present mode, and Send to Canvas from Studio. Off answers 404 FEATURE_OFF on the new sources. Off in production (seed 076).',
+  },
+  // G-15: canvas export, comments and sharing. Seeded off (seed 077); on in local and staging.
+  {
+    id: 'canvas_export',
+    title: 'Canvas export',
+    area: 'Web',
+    brief: false,
+    built: true,
+    backing: [feature('canvas_export')],
+    requires: ['canvas_web'],
+    note: 'G-15: PNG, JPG and PDF of a selection, frames or the whole canvas on the canvas-export queue, keeping Made with AI marks, match labels and credits; optional project asset. Off answers 404 FEATURE_OFF. Off in production (seed 077).',
+  },
+  {
+    id: 'canvas_comments',
+    title: 'Canvas comments',
+    area: 'Web',
+    brief: false,
+    built: true,
+    backing: [feature('canvas_comments')],
+    requires: ['canvas_web'],
+    note: 'G-15: comment threads pinned to an element or a point, replies, mentions of project people, resolve and reopen, read markers. Off answers 404 FEATURE_OFF. Off in production (seed 077).',
+  },
+  {
+    id: 'canvas_sharing',
+    title: 'Canvas sharing and versions',
+    area: 'Web',
+    brief: false,
+    built: true,
+    backing: [feature('canvas_sharing')],
+    requires: ['canvas_web'],
+    note: 'G-15: view-only and comment-only links (hashed tokens, expiry, revoke), the shared viewer page, and named versions with restore as a new version. Off answers 404 FEATURE_OFF. Off in production (seed 077).',
   },
 
 

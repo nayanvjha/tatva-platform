@@ -32,6 +32,7 @@ import { registerSite } from './site';
 import { registerCollections } from './collections';
 import { registerProjects } from './projects';
 import { registerImageEngine } from './image-engine';
+import { registerCanvasCollab } from './canvas-collab';
 import { registerCanvasDocuments } from './canvas-documents';
 
 /**
@@ -203,6 +204,7 @@ export function buildOpenApiDocument(version = '0.1.0') {
   registerProjects(registry, { error, requestIdHeader });
   registerImageEngine(registry, { error, requestIdHeader });
   registerCanvasDocuments(registry, { error, requestIdHeader });
+  registerCanvasCollab(registry, { error, requestIdHeader });
 
   return new OpenApiGeneratorV31(registry.definitions).generateDocument({
     openapi: '3.1.0',

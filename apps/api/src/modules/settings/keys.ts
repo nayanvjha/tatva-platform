@@ -43,6 +43,8 @@ import {
   ProjectMembersSetting,
   AiEditSetting,
   CanvasLimitsSetting,
+  CanvasCollabSetting,
+  CanvasExportFeatureSetting,
   InterestsLimitsSetting,
   LibraryImportSetting,
   LibraryMinLongEdgeSetting,
@@ -341,6 +343,11 @@ export const SETTING = {
   canvasWebFeatures: { key: 'features.canvas_web', schema: FeatureSwitchSetting },
   canvasInteriorFeatures: { key: 'features.canvas_interior_tools', schema: FeatureSwitchSetting },
   canvasLimits: { key: 'canvas.limits', schema: CanvasLimitsSetting },
+  // G-15 (seed 077): export (with link life and sweep age), comments, sharing; the collab numbers.
+  canvasExportFeatures: { key: 'features.canvas_export', schema: CanvasExportFeatureSetting },
+  canvasCommentsFeatures: { key: 'features.canvas_comments', schema: FeatureSwitchSetting },
+  canvasSharingFeatures: { key: 'features.canvas_sharing', schema: FeatureSwitchSetting },
+  canvasCollab: { key: 'canvas.collab', schema: CanvasCollabSetting },
   /** SI-002 (seed 056, Report 4; PROPOSED): the configurable index pillar weights (D-SI-04). */
   spatialWeights: { key: 'spatial.weights', schema: SpatialWeightsSetting },
   /** SI-008 (seed 057): architect calibration state and founder sign-off for the index. */

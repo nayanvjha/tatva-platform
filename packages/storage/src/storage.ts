@@ -165,7 +165,14 @@ export class Storage {
     key: string,
     contentType: string,
     ttlSeconds: number = READ_TTL_S,
+    /** G-15: force a download (an exported PNG or JPG), with an optional file name. */
+    opts: { attachment?: string | true } = {},
   ): Promise<{ url: string; expiresAt: Date }> {
+    const attach = opts.attachment
+      ? opts.attachment === true
+        ? 'attachment'
+        : `attachment; filename="${opts.attachment.replace(/[^\w .-]/g, '_')}"`
+      : null;
     const url = await getSignedUrl(
       this.signer,
       new GetObjectCommand({
@@ -173,7 +180,7 @@ export class Storage {
         Key: key,
         ResponseContentType: contentType,
         ResponseCacheControl: 'private, no-store',
-        ...(contentType.startsWith('image/') ? {} : { ResponseContentDisposition: 'attachment' }),
+        ...(attach ? { ResponseContentDisposition: attach } : contentType.startsWith('image/') ? {} : { ResponseContentDisposition: 'attachment' }),
       }),
       { expiresIn: ttlSeconds },
     );

@@ -138,6 +138,17 @@ export interface AiTagSuggestData {
  * jobs. The API produces J-25 (jobId = the export id); the worker runs it and the sweep.
  */
 export const EXPORT_QUEUE = 'exports';
+/**
+ * G-15: canvas exports (PNG, JPG, PDF) on their own queue, concurrency 1, so a long render never holds
+ * board PDFs or plan sheets (13_BACKEND section 5; recorded in docs/canvas/G-15-RECORD.md). jobId
+ * `ce-{export_id}`. The sweep runs on `maintenance`.
+ */
+export const CANVAS_EXPORT_QUEUE = 'canvas-export';
+export const CANVAS_EXPORT_JOB = 'canvas-export';
+export interface CanvasExportData {
+  export_id: string;
+}
+export const CANVAS_EXPORT_SWEEP_JOB = 'canvas-export-sweep';
 /** J-25: one board PDF. */
 export const BOARD_EXPORT_JOB = 'j25-board-export';
 export interface BoardExportData {

@@ -10,10 +10,19 @@ export const metadata: Metadata = { title: { absolute: 'Canvas | Tatva' } };
 export default async function CanvasPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!z.uuid().safeParse(id).success) notFound();
-  // G-14: the interior tools (import sources, cards, presets, Present) follow their own switch.
-  const flags = await readAppFeatures();
-  const interior =
-    (flags?.flags as Record<string, { state: string } | undefined> | undefined)
-      ?.canvas_interior_tools?.state === 'on';
-  return <CanvasEditor id={id} interior={interior} />;
+  // G-14 and G-15: the interior tools, export, comments and sharing follow their own switches.
+  const flags = (await readAppFeatures())?.flags as
+    Record<string, { state: string } | undefined> | undefined;
+  const on = (k: string) => flags?.[k]?.state === 'on';
+  return (
+    <CanvasEditor
+      id={id}
+      interior={on('canvas_interior_tools')}
+      features={{
+        export: on('canvas_export'),
+        comments: on('canvas_comments'),
+        sharing: on('canvas_sharing'),
+      }}
+    />
+  );
 }

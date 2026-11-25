@@ -340,4 +340,26 @@ export const NTF = {
     body: null,
     deepLink: '/projects',
   }),
+  /**
+   * G-15: a canvas comment, group `messages`, in-app only. First names only; never the canvas title
+   * or the comment text. Opens the canvas at the thread.
+   */
+  canvasComment: (
+    authorFirstName: string,
+    kind: 'thread' | 'reply' | 'mention',
+    documentId: string,
+    threadId: string,
+  ): InAppCopy => ({
+    code: 'NTF-89',
+    group: 'messages',
+    priority: 'normal',
+    title:
+      kind === 'mention'
+        ? `${authorFirstName} mentioned you in a comment on a canvas`
+        : kind === 'reply'
+          ? `${authorFirstName} replied to a comment on a canvas`
+          : `${authorFirstName} commented on your canvas`,
+    body: null,
+    deepLink: `/canvas/${documentId}?thread=${threadId}`,
+  }),
 };

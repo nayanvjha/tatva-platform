@@ -38,7 +38,17 @@ export interface SceneElement {
 export type Scene = ReadonlyMap<string, SceneElement>;
 
 /** The fields an update op may change (never id, type or version). */
-export const UPDATABLE = ['parent_id', 'z', 'x', 'y', 'w', 'h', 'rotation', 'props', 'locked'] as const;
+export const UPDATABLE = [
+  'parent_id',
+  'z',
+  'x',
+  'y',
+  'w',
+  'h',
+  'rotation',
+  'props',
+  'locked',
+] as const;
 export type UpdatableField = (typeof UPDATABLE)[number];
 
 export type SceneOp =
@@ -71,7 +81,8 @@ export function applyOps(scene: Scene, ops: readonly SceneOp[]): Map<string, Sce
   for (const o of ops) {
     if (o.op === 'create') {
       if (next.has(o.element.id)) throw new SceneOpError('exists', o.element.id);
-      if (o.element.parent_id && !isContainer(next.get(o.element.parent_id))) throw new SceneOpError('bad_parent', o.element.id);
+      if (o.element.parent_id && !isContainer(next.get(o.element.parent_id)))
+        throw new SceneOpError('bad_parent', o.element.id);
       next.set(o.element.id, { ...o.element, version: 1 });
     } else if (o.op === 'delete') {
       if (!next.has(o.id)) throw new SceneOpError('missing', o.id);
@@ -81,8 +92,16 @@ export function applyOps(scene: Scene, ops: readonly SceneOp[]): Map<string, Sce
       if (!el) throw new SceneOpError('missing', o.id);
       const fields = o.op === 'reorder' ? { z: o.z } : o.fields;
       if ('parent_id' in fields && fields.parent_id !== undefined) {
-        if (fields.parent_id && (descends(next, fields.parent_id, o.id) || !isContainer(next.get(fields.parent_id))))
-          throw new SceneOpError(fields.parent_id === o.id || descends(next, fields.parent_id, o.id) ? 'cycle' : 'bad_parent', o.id);
+        if (
+          fields.parent_id &&
+          (descends(next, fields.parent_id, o.id) || !isContainer(next.get(fields.parent_id)))
+        )
+          throw new SceneOpError(
+            fields.parent_id === o.id || descends(next, fields.parent_id, o.id)
+              ? 'cycle'
+              : 'bad_parent',
+            o.id,
+          );
       }
       next.set(o.id, { ...el, ...fields, version: el.version + 1 });
     }
@@ -90,15 +109,17 @@ export function applyOps(scene: Scene, ops: readonly SceneOp[]): Map<string, Sce
   return next;
 }
 
-const isContainer = (e: SceneElement | undefined) => !!e && (e.type === 'group' || e.type === 'frame');
+const isContainer = (e: SceneElement | undefined) =>
+  !!e && (e.type === 'group' || e.type === 'frame');
 
 export function descendantsOf(scene: Scene, id: string): string[] {
   const out: string[] = [];
   const walk = (pid: string) => {
-    for (const e of scene.values()) if (e.parent_id === pid) {
-      out.push(e.id);
-      walk(e.id);
-    }
+    for (const e of scene.values())
+      if (e.parent_id === pid) {
+        out.push(e.id);
+        walk(e.id);
+      }
   };
   walk(id);
   return out;
@@ -106,7 +127,9 @@ export function descendantsOf(scene: Scene, id: string): string[] {
 
 /** Children of a parent (null for the top level) in z order, lowest first. */
 export function childrenOf(scene: Scene, parent: string | null): SceneElement[] {
-  return [...scene.values()].filter((e) => e.parent_id === parent).sort((a, b) => a.z - b.z || (a.id < b.id ? -1 : 1));
+  return [...scene.values()]
+    .filter((e) => e.parent_id === parent)
+    .sort((a, b) => a.z - b.z || (a.id < b.id ? -1 : 1));
 }
 
 // ---- fractional z ------------------------------------------------------------------------------
@@ -131,13 +154,18 @@ export function renumber(scene: Scene, parent: string | null): SceneOp[] {
 }
 
 /** z for moving `id` one step forward or back, or to the front or back, among its siblings. */
-export function zFor(scene: Scene, id: string, move: 'forward' | 'backward' | 'front' | 'back'): number | null {
+export function zFor(
+  scene: Scene,
+  id: string,
+  move: 'forward' | 'backward' | 'front' | 'back',
+): number | null {
   const el = scene.get(id);
   if (!el) return null;
   const sib = childrenOf(scene, el.parent_id);
   const i = sib.findIndex((e) => e.id === id);
   const others = sib.filter((e) => e.id !== id);
-  if (move === 'front') return i === sib.length - 1 ? null : zBetween(others.at(-1)?.z ?? null, null);
+  if (move === 'front')
+    return i === sib.length - 1 ? null : zBetween(others.at(-1)?.z ?? null, null);
   if (move === 'back') return i === 0 ? null : zBetween(null, others[0]?.z ?? null);
   if (move === 'forward') {
     if (i === sib.length - 1) return null;
@@ -162,7 +190,11 @@ export function absoluteRect(scene: Scene, id: string): Rect | null {
   if (!el) return null;
   let x = el.x;
   let y = el.y;
-  for (let p = el.parent_id ? scene.get(el.parent_id) : undefined; p; p = p.parent_id ? scene.get(p.parent_id) : undefined) {
+  for (
+    let p = el.parent_id ? scene.get(el.parent_id) : undefined;
+    p;
+    p = p.parent_id ? scene.get(p.parent_id) : undefined
+  ) {
     x += p.x;
     y += p.y;
   }
@@ -178,7 +210,8 @@ export function unionRect(rects: readonly Rect[]): Rect | null {
   return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
 }
 
-export const intersects = (a: Rect, b: Rect) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+export const intersects = (a: Rect, b: Rect) =>
+  a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
 /**
  * The topmost element under a point (absolute units), skipping locked children of groups so a group
@@ -189,7 +222,8 @@ export function hitTest(scene: Scene, px: number, py: number): string | null {
   for (const e of ordered) {
     if (e.type === 'group') continue;
     const r = absoluteRect(scene, e.id)!;
-    if (px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h) return selectable(scene, e.id);
+    if (px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h)
+      return selectable(scene, e.id);
   }
   return null;
 }
@@ -197,7 +231,8 @@ export function hitTest(scene: Scene, px: number, py: number): string | null {
 /** What a click selects: the outermost group around an element (groups select as one). */
 export function selectable(scene: Scene, id: string): string {
   let top = id;
-  for (let p = scene.get(id)?.parent_id ?? null; p; p = scene.get(p)?.parent_id ?? null) if (scene.get(p)?.type === 'group') top = p;
+  for (let p = scene.get(id)?.parent_id ?? null; p; p = scene.get(p)?.parent_id ?? null)
+    if (scene.get(p)?.type === 'group') top = p;
   return top;
 }
 
@@ -235,14 +270,24 @@ export interface SnapResult {
 }
 
 /** Snaps a moving box to other boxes' edges and centres, and to the grid (when on), within `SNAP_DISTANCE / zoom`. */
-export function snap(moving: Rect, others: readonly Rect[], o: { zoom?: number; grid?: number | null } = {}): SnapResult {
+export function snap(
+  moving: Rect,
+  others: readonly Rect[],
+  o: { zoom?: number; grid?: number | null } = {},
+): SnapResult {
   const tol = SNAP_DISTANCE / (o.zoom ?? 1);
   const xs = [moving.x, moving.x + moving.w / 2, moving.x + moving.w];
   const ys = [moving.y, moving.y + moving.h / 2, moving.y + moving.h];
   let best = { dx: Infinity, dy: Infinity, gx: NaN, gy: NaN };
   for (const r of others) {
-    for (const t of [r.x, r.x + r.w / 2, r.x + r.w]) for (const s of xs) if (Math.abs(t - s) < Math.abs(best.dx) && Math.abs(t - s) <= tol) best = { ...best, dx: t - s, gx: t };
-    for (const t of [r.y, r.y + r.h / 2, r.y + r.h]) for (const s of ys) if (Math.abs(t - s) < Math.abs(best.dy) && Math.abs(t - s) <= tol) best = { ...best, dy: t - s, gy: t };
+    for (const t of [r.x, r.x + r.w / 2, r.x + r.w])
+      for (const s of xs)
+        if (Math.abs(t - s) < Math.abs(best.dx) && Math.abs(t - s) <= tol)
+          best = { ...best, dx: t - s, gx: t };
+    for (const t of [r.y, r.y + r.h / 2, r.y + r.h])
+      for (const s of ys)
+        if (Math.abs(t - s) < Math.abs(best.dy) && Math.abs(t - s) <= tol)
+          best = { ...best, dy: t - s, gy: t };
   }
   if (o.grid) {
     const gx = Math.round(moving.x / o.grid) * o.grid - moving.x;
@@ -253,24 +298,48 @@ export function snap(moving: Rect, others: readonly Rect[], o: { zoom?: number; 
   const guides: SnapResult['guides'] = [];
   if (!Number.isNaN(best.gx)) guides.push({ axis: 'x', at: best.gx });
   if (!Number.isNaN(best.gy)) guides.push({ axis: 'y', at: best.gy });
-  return { dx: Number.isFinite(best.dx) ? best.dx : 0, dy: Number.isFinite(best.dy) ? best.dy : 0, guides };
+  return {
+    dx: Number.isFinite(best.dx) ? best.dx : 0,
+    dy: Number.isFinite(best.dy) ? best.dy : 0,
+    guides,
+  };
 }
 
 export type Align = 'left' | 'centre' | 'right' | 'top' | 'middle' | 'bottom';
 
 /** New x or y for each box so they line up on the selection's bounds. */
-export function align(rects: readonly (Rect & { id: string })[], how: Align): { id: string; x: number; y: number }[] {
+export function align(
+  rects: readonly (Rect & { id: string })[],
+  how: Align,
+): { id: string; x: number; y: number }[] {
   const b = unionRect(rects);
   if (!b) return [];
   return rects.map((r) => ({
     id: r.id,
-    x: how === 'left' ? b.x : how === 'centre' ? b.x + (b.w - r.w) / 2 : how === 'right' ? b.x + b.w - r.w : r.x,
-    y: how === 'top' ? b.y : how === 'middle' ? b.y + (b.h - r.h) / 2 : how === 'bottom' ? b.y + b.h - r.h : r.y,
+    x:
+      how === 'left'
+        ? b.x
+        : how === 'centre'
+          ? b.x + (b.w - r.w) / 2
+          : how === 'right'
+            ? b.x + b.w - r.w
+            : r.x,
+    y:
+      how === 'top'
+        ? b.y
+        : how === 'middle'
+          ? b.y + (b.h - r.h) / 2
+          : how === 'bottom'
+            ? b.y + b.h - r.h
+            : r.y,
   }));
 }
 
 /** Equal gaps between three or more boxes along an axis (the first and last stay). */
-export function distribute(rects: readonly (Rect & { id: string })[], axis: 'x' | 'y'): { id: string; x: number; y: number }[] {
+export function distribute(
+  rects: readonly (Rect & { id: string })[],
+  axis: 'x' | 'y',
+): { id: string; x: number; y: number }[] {
   if (rects.length < 3) return rects.map((r) => ({ id: r.id, x: r.x, y: r.y }));
   const sorted = [...rects].sort((a, b) => (axis === 'x' ? a.x - b.x : a.y - b.y));
   const size = (r: Rect) => (axis === 'x' ? r.w : r.h);
@@ -310,7 +379,9 @@ export function inverseOps(before: Scene, ops: readonly SceneOp[]): SceneOp[] {
   for (const o of ops) {
     if (o.op === 'create') inv.unshift({ op: 'delete', id: o.element.id });
     else if (o.op === 'delete') {
-      const removed = [o.id, ...descendantsOf(scene, o.id)].map((id) => scene.get(id)!).filter(Boolean);
+      const removed = [o.id, ...descendantsOf(scene, o.id)]
+        .map((id) => scene.get(id)!)
+        .filter(Boolean);
       for (const e of removed.reverse()) inv.unshift({ op: 'create', element: strip(e) });
     } else {
       const el = scene.get(o.id)!;
@@ -355,14 +426,26 @@ export interface ClipboardData {
 export function copyToClipboard(scene: Scene, ids: readonly string[]): ClipboardData {
   const all = new Set<string>();
   for (const id of ids) for (const x of [id, ...descendantsOf(scene, id)]) all.add(x);
-  return { kind: 'tatva-canvas', version: 1, elements: [...all].map((id) => strip(scene.get(id)!)) };
+  return {
+    kind: 'tatva-canvas',
+    version: 1,
+    elements: [...all].map((id) => strip(scene.get(id)!)),
+  };
 }
 
 /** Paste ops: new ids (from `newId`), offset, parents remapped, top-level pieces placed above `topZ`. */
-export function pasteOps(data: ClipboardData, newId: () => string, offset: number, topZ: number): SceneOp[] {
+export function pasteOps(
+  data: ClipboardData,
+  newId: () => string,
+  offset: number,
+  topZ: number,
+): SceneOp[] {
   const ids = new Map(data.elements.map((e) => [e.id, newId()]));
   let z = topZ;
-  const ordered = [...data.elements].sort((a, b) => (a.parent_id && ids.has(a.parent_id) ? 1 : 0) - (b.parent_id && ids.has(b.parent_id) ? 1 : 0));
+  const ordered = [...data.elements].sort(
+    (a, b) =>
+      (a.parent_id && ids.has(a.parent_id) ? 1 : 0) - (b.parent_id && ids.has(b.parent_id) ? 1 : 0),
+  );
   return ordered.map((e) => {
     const top = !e.parent_id || !ids.has(e.parent_id);
     return {
@@ -380,7 +463,12 @@ export function pasteOps(data: ClipboardData, newId: () => string, offset: numbe
 }
 
 export function isClipboardData(v: unknown): v is ClipboardData {
-  return !!v && typeof v === 'object' && (v as ClipboardData).kind === 'tatva-canvas' && Array.isArray((v as ClipboardData).elements);
+  return (
+    !!v &&
+    typeof v === 'object' &&
+    (v as ClipboardData).kind === 'tatva-canvas' &&
+    Array.isArray((v as ClipboardData).elements)
+  );
 }
 
 // ---- field merge (server) -----------------------------------------------------------------------
@@ -390,7 +478,10 @@ export function isClipboardData(v: unknown): v is ClipboardData {
  * changes was changed since (by another writer); otherwise it is a conflict for that element and field.
  * `changedSince` maps element id to the fields written after `base_version`.
  */
-export function conflicts(ops: readonly SceneOp[], changedSince: ReadonlyMap<string, ReadonlySet<string>>): { id: string; field: string }[] {
+export function conflicts(
+  ops: readonly SceneOp[],
+  changedSince: ReadonlyMap<string, ReadonlySet<string>>,
+): { id: string; field: string }[] {
   const out: { id: string; field: string }[] = [];
   for (const o of ops) {
     if (o.op === 'create') continue;
@@ -401,7 +492,8 @@ export function conflicts(ops: readonly SceneOp[], changedSince: ReadonlyMap<str
       continue;
     }
     const fields = o.op === 'reorder' ? ['z'] : Object.keys(o.fields);
-    for (const f of fields) if (changed.has(f) || changed.has('*')) out.push({ id: o.id, field: f });
+    for (const f of fields)
+      if (changed.has(f) || changed.has('*')) out.push({ id: o.id, field: f });
   }
   return out;
 }
@@ -434,29 +526,71 @@ export interface BoardPlacementLike {
 export function boardToElements(
   page: { w: number; h: number },
   placements: readonly BoardPlacementLike[],
-  items: ReadonlyMap<string, { kind: 'image' | 'product'; file_id: string | null; product_id?: string | null }>,
+  items: ReadonlyMap<
+    string,
+    { kind: 'image' | 'product'; file_id: string | null; product_id?: string | null }
+  >,
   newId: () => string,
 ): { elements: Omit<SceneElement, 'version'>[]; skipped: string[] } {
   const frame = newId();
   const elements: Omit<SceneElement, 'version'>[] = [
-    { id: frame, type: 'frame', parent_id: null, z: 0, x: 0, y: 0, w: page.w, h: page.h, rotation: 0, props: { name: 'A4 page', clip: true }, locked: false },
+    {
+      id: frame,
+      type: 'frame',
+      parent_id: null,
+      z: 0,
+      x: 0,
+      y: 0,
+      w: page.w,
+      h: page.h,
+      rotation: 0,
+      props: { name: 'A4 page', clip: true },
+      locked: false,
+    },
   ];
   const skipped: string[] = [];
   placements.forEach((p, i) => {
-    const base = { id: newId(), parent_id: frame, z: i + 1, x: p.x, y: p.y, w: p.w, h: p.h, rotation: p.rotation ?? 0, locked: false };
+    const base = {
+      id: newId(),
+      parent_id: frame,
+      z: i + 1,
+      x: p.x,
+      y: p.y,
+      w: p.w,
+      h: p.h,
+      rotation: p.rotation ?? 0,
+      locked: false,
+    };
     if (p.kind === 'item' && p.item_id) {
       const item = items.get(p.item_id);
       if (!item) return void skipped.push(p.id);
       elements.push({
         ...base,
         type: item.kind,
-        props: { board_item_id: p.item_id, file_id: item.file_id, crop: p.crop ?? null, caption: p.caption ?? false, ...(item.product_id ? { product_id: item.product_id } : {}) },
+        props: {
+          board_item_id: p.item_id,
+          file_id: item.file_id,
+          crop: p.crop ?? null,
+          caption: p.caption ?? false,
+          ...(item.product_id ? { product_id: item.product_id } : {}),
+        },
       });
     } else if (p.kind === 'label') {
-      elements.push({ ...base, type: 'text', props: { text: p.text ?? '', font: p.font ?? 'body', size: p.size ?? 'm', colour: p.colour ?? 'ink', align: p.align ?? 'left' } });
+      elements.push({
+        ...base,
+        type: 'text',
+        props: {
+          text: p.text ?? '',
+          font: p.font ?? 'body',
+          size: p.size ?? 'm',
+          colour: p.colour ?? 'ink',
+          align: p.align ?? 'left',
+        },
+      });
     } else skipped.push(p.id);
   });
   return { elements, skipped };
 }
 
 export * from './interior';
+export * from './svg';

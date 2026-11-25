@@ -47,7 +47,11 @@ export type WebEventName =
   // G-14: the canvas import panel, Present mode and Send to Canvas.
   | 'canvas_import_used'
   | 'canvas_present_started'
-  | 'studio_sent_to_canvas';
+  | 'studio_sent_to_canvas'
+  // G-15: canvas export, comments and share links.
+  | 'canvas_exported'
+  | 'canvas_comment_added'
+  | 'canvas_shared';
 
 export function webEvent<N extends WebEventName>(
   name: N,

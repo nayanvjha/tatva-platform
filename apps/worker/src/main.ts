@@ -26,6 +26,7 @@ import pino from 'pino';
 import { loadWorkerEnv, type WorkerEnv } from './env';
 import { DELETION_JOB, runDeletion } from './jobs/deletion';
 import { BOARD_EXPORT_SWEEP_JOB, runBoardExport, runBoardExportSweep } from './jobs/board-export';
+import { markFailed as markCanvasExportFailed, runCanvasExport, runCanvasExportSweep } from './jobs/canvas-export';
 import { PLAN_SHEETS_SWEEP_JOB, runPlanSheets, runPlanSheetsSweep } from './jobs/plan-sheets';
 import { runSpatialSnapshot } from './jobs/spatial-snapshot';
 import {
@@ -99,6 +100,10 @@ import {
   AI_TAG_SUGGEST_JOB,
   AI_USAGE_RESET_JOB,
   BOARD_EXPORT_JOB,
+  CANVAS_EXPORT_JOB,
+  CANVAS_EXPORT_QUEUE,
+  CANVAS_EXPORT_SWEEP_JOB,
+  type CanvasExportData,
   EXPORT_QUEUE,
   PLAN_SHEETS_JOB,
   type PlanSheetsData,
@@ -192,6 +197,8 @@ async function main(): Promise<void> {
     // MB-6: removal clocks every 15 minutes; J-34 licence review daily (exits while disabled).
     [REMOVAL_SLA_SWEEP_JOB, SCHEDULE.every15min],
     [BOARD_EXPORT_SWEEP_JOB, SCHEDULE.every15min],
+    // G-15: canvas export files past `features.canvas_export.sweep_after_minutes` (not ones saved to a project).
+    [CANVAS_EXPORT_SWEEP_JOB, SCHEDULE.every15min],
     // DS-063 J-39: drawing sheet PDFs older than `features.plan_sheets.sweep_after_minutes`.
     [PLAN_SHEETS_SWEEP_JOB, SCHEDULE.every15min],
     // EC-011a J-41: redesign PNGs older than the sweep age (D-EC-11A05).
@@ -437,6 +444,14 @@ async function main(): Promise<void> {
         log.info({ job: job.name, ...result }, 'first-reply statistics updated');
         return result;
       }
+      if (job.name === CANVAS_EXPORT_SWEEP_JOB) {
+        const [row] = await db.sql<{ minutes: number }[]>`
+          SELECT coalesce((value->>'sweep_after_minutes')::int, 30) AS minutes
+            FROM settings WHERE key = 'features.canvas_export'`;
+        const result = await runCanvasExportSweep({ sql: db.sql, storage }, row?.minutes ?? 30);
+        log.info({ job: job.name, ...result }, 'canvas export sweep completed');
+        return result;
+      }
       if (job.name === BOARD_EXPORT_SWEEP_JOB) {
         const [row] = await db.sql<{ minutes: number }[]>`
           SELECT coalesce((value->>'sweep_after_minutes')::int, 30) AS minutes
@@ -680,9 +695,31 @@ async function main(): Promise<void> {
     { connection, concurrency: 1 },
   );
 
+  // G-15: canvas exports on their own queue, one at a time (memory stays flat for large pages).
+  const canvasExports = new Worker<CanvasExportData>(
+    CANVAS_EXPORT_QUEUE,
+    async (job) => {
+      if (job.name !== CANVAS_EXPORT_JOB) throw new Error(`unknown job ${job.name}`);
+      const [cfg] = await db.sql<{ max: number }[]>`
+        SELECT coalesce((value->>'export_max_pixels')::int, 40000000) AS max FROM settings WHERE key = 'canvas.collab'`;
+      const outcome = await runCanvasExport({ sql: db.sql, storage, log }, job.data.export_id, cfg?.max ?? 40_000_000);
+      log.info({ job: job.name, exportId: job.data.export_id, outcome }, 'canvas export');
+      return { outcome };
+    },
+    { connection, concurrency: 1 },
+  );
+  // A job that throws past its last attempt (a crash, not a render failure the job caught) still
+  // ends with its row marked failed, and Sentry hears of it (TD-13 does not repeat here).
+  canvasExports.on('failed', (job, err) => {
+    log.error({ job: job?.name, err: { type: err.name } }, 'canvas export job failed');
+    Sentry.captureException(err);
+    if (job && job.attemptsMade >= (job.opts.attempts ?? 1))
+      void markCanvasExportFailed(db.sql, job.data.export_id, 'crashed').catch(() => undefined);
+  });
+
   log.info(
     {
-      queues: [...Object.values(QUEUE), MEDIA_QUEUE, AI_QUEUE, EXPORT_QUEUE],
+      queues: [...Object.values(QUEUE), MEDIA_QUEUE, AI_QUEUE, EXPORT_QUEUE, CANVAS_EXPORT_QUEUE],
       push: pushProvider.name,
     },
     'worker started',
@@ -692,6 +729,7 @@ async function main(): Promise<void> {
     log.info({ signal }, 'worker stopping');
     await worker.close();
     await exportsWorker.close();
+    await canvasExports.close();
     await media.close();
     await push.close();
     await ai.close();

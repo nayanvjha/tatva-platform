@@ -41,7 +41,7 @@ import { FeatureFlagsService } from '../settings/feature-flags.service';
 const iso = (v: string | Date) => new Date(v).toISOString().replace(/\.\d{3}Z$/, '.000Z');
 const json = <T>(v: unknown): T => (typeof v === 'string' ? (JSON.parse(v) as T) : (v as T));
 
-interface DocRow {
+export interface DocRow {
   id: string;
   project_id: string | null;
   owner_user_id: string;
@@ -53,7 +53,7 @@ interface DocRow {
   element_count: number;
 }
 
-interface ElRow {
+export interface ElRow {
   id: string;
   type: CanvasElement['type'];
   parent_id: string | null;
@@ -71,7 +71,7 @@ interface ElRow {
   deleted_at: string | Date | null;
 }
 
-const ELEMENT_COLUMNS = sql`id, type, parent_id, z, x, y, w, h, rotation, props, locked, version, file_id, field_versions, deleted_at`;
+export const ELEMENT_COLUMNS = sql`id, type, parent_id, z, x, y, w, h, rotation, props, locked, version, file_id, field_versions, deleted_at`;
 
 /**
  * G-13 (API_PLAN section 5, 09_CANVAS section 7): Creative Canvas documents. A document in a spine
@@ -96,7 +96,7 @@ export class CanvasDocumentsService {
     return this.handle.db;
   }
 
-  private async assertOn(): Promise<void> {
+  async assertOn(): Promise<void> {
     if (!(await this.features.isOn('canvas_web'))) throw new ApiError('FEATURE_OFF');
   }
 
@@ -105,7 +105,7 @@ export class CanvasDocumentsService {
   }
 
   /** The document and the caller's role, or NOT_FOUND (deleted, a stranger, a role below `need`). */
-  private async access(
+  async access(
     runner: Runner,
     me: string,
     id: string,
@@ -146,7 +146,7 @@ export class CanvasDocumentsService {
     };
   }
 
-  private element(r: ElRow): CanvasElement {
+  element(r: ElRow): CanvasElement {
     return {
       id: r.id,
       type: r.type,
@@ -957,6 +957,11 @@ export class CanvasDocumentsService {
   ): Promise<string> {
     await this.assertOn();
     await this.access(this.db, actor.userId, id, 'view');
+    return this.signedFile(id, fileId, variant);
+  }
+
+  /** The signed link for a picture on a live element of the document, rights re-checked (G-14, G-15 links). */
+  async signedFile(id: string, fileId: string, variant: 'display' | 'thumb'): Promise<string> {
     const [e] = (await this.db.execute(sql`
       SELECT e.props FROM canvas_elements e
        WHERE e.document_id = ${id} AND e.file_id = ${fileId} AND e.deleted_at IS NULL LIMIT 1`)) as unknown as {

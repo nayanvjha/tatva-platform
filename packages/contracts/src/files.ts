@@ -52,12 +52,15 @@ export const FilePurpose = z.enum([
   'plan_input',
   // G-13 (0076): a picture dropped, pasted or picked onto a Creative Canvas; private, J-12 processed.
   'canvas_asset',
+  // G-15 (0079): a PNG, JPG or PDF the canvas-export job renders; server-only, private, swept.
+  'canvas_export',
 ]);
 export type FilePurpose = z.infer<typeof FilePurpose>;
 
 /** Purposes a client may never create (403 `FILE_PURPOSE_NOT_ALLOWED`). */
 export const SERVER_ONLY_PURPOSES = [
   'data_export',
+  'canvas_export',
   'ai_input',
   'ai_output',
   'board_export',

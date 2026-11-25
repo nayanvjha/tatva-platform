@@ -636,6 +636,8 @@ export const filePurpose = pgEnum('file_purpose', [
   'plan_input',
   // 0076 (G-13): Creative Canvas pictures.
   'canvas_asset',
+  // 0079 (G-15): canvas exports (PNG, JPG, PDF), server-only.
+  'canvas_export',
 ]);
 export const fileVisibility = pgEnum('file_visibility', ['public', 'private']);
 export const scanStatus = pgEnum('scan_status', ['pending', 'clean', 'blocked']);
@@ -1820,6 +1822,15 @@ export const M39_DESIGN_VIEW_TABLES = ['design_views'] as const;
 export const M40_PROJECT_SPINE_TABLES = ['project_members', 'project_assets'] as const;
 /** G-13 (0077): Creative Canvas documents and elements. */
 export const M41_CANVAS_TABLES = ['canvas_documents', 'canvas_elements'] as const;
+/** G-15 (0080): canvas versions, comments, read markers, exports and share links. */
+export const M42_CANVAS_COLLAB_TABLES = [
+  'canvas_versions',
+  'canvas_threads',
+  'canvas_comments',
+  'canvas_comment_reads',
+  'canvas_exports',
+  'canvas_shares',
+] as const;
 
 export const ALL_TABLES = [
   ...M1_TABLES,
@@ -1873,6 +1884,7 @@ export const ALL_TABLES = [
   ...M39_DESIGN_VIEW_TABLES,
   ...M40_PROJECT_SPINE_TABLES,
   ...M41_CANVAS_TABLES,
+  ...M42_CANVAS_COLLAB_TABLES,
 ] as const;
 
 // ---------------------------------------------------------------------------------------------
@@ -3958,4 +3970,109 @@ export const canvasElements = pgTable('canvas_elements', {
   createdAt: tstz('created_at').notNull().defaultNow(),
   updatedAt: tstz('updated_at').notNull().defaultNow(),
   deletedAt: tstz('deleted_at'),
+});
+
+/** G-15 (0080): a named snapshot of a canvas; restore writes a new version. */
+export const canvasVersions = pgTable('canvas_versions', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  documentId: uuid('document_id')
+    .notNull()
+    .references(() => canvasDocuments.id, { onDelete: 'cascade' }),
+  number: integer('number').notNull(),
+  label: text('label'),
+  snapshot: jsonb('snapshot').notNull(),
+  fileIds: uuid('file_ids').array().notNull().default(sql`'{}'::uuid[]`),
+  elementCount: integer('element_count').notNull(),
+  docVersion: integer('doc_version').notNull(),
+  restoredFrom: integer('restored_from'),
+  madeBy: uuid('made_by').references(() => users.id, { onDelete: 'set null' }),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+});
+
+/** G-15 (0080): a comment thread pinned to an element or a point of a canvas. */
+export const canvasThreads = pgTable('canvas_threads', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  documentId: uuid('document_id')
+    .notNull()
+    .references(() => canvasDocuments.id, { onDelete: 'cascade' }),
+  madeOnVersion: integer('made_on_version').notNull(),
+  anchorKind: text('anchor_kind').notNull(),
+  elementId: uuid('element_id'),
+  x: doublePrecision('x').notNull(),
+  y: doublePrecision('y').notNull(),
+  createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  resolvedAt: tstz('resolved_at'),
+  resolvedBy: uuid('resolved_by').references(() => users.id, { onDelete: 'set null' }),
+  lastActivityAt: tstz('last_activity_at').notNull().defaultNow(),
+});
+
+/** G-15 (0080): one comment; a removed comment keeps its row with no body. */
+export const canvasComments = pgTable('canvas_comments', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  threadId: uuid('thread_id')
+    .notNull()
+    .references(() => canvasThreads.id, { onDelete: 'cascade' }),
+  authorUserId: uuid('author_user_id').references(() => users.id, { onDelete: 'set null' }),
+  body: text('body'),
+  mentions: uuid('mentions').array().notNull().default(sql`'{}'::uuid[]`),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  editedAt: tstz('edited_at'),
+  deletedAt: tstz('deleted_at'),
+});
+
+/** G-15 (0080): each person's read marker on a canvas's comments. */
+export const canvasCommentReads = pgTable(
+  'canvas_comment_reads',
+  {
+    documentId: uuid('document_id')
+      .notNull()
+      .references(() => canvasDocuments.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    readAt: tstz('read_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.documentId, t.userId] })],
+);
+
+/** G-15 (0080): one export of a canvas (PNG, JPG or PDF), run by the canvas-export queue. */
+export const canvasExports = pgTable('canvas_exports', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  documentId: uuid('document_id')
+    .notNull()
+    .references(() => canvasDocuments.id, { onDelete: 'cascade' }),
+  requestedBy: uuid('requested_by')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  format: text('format').notNull(),
+  scope: jsonb('scope').notNull(),
+  scale: smallint('scale').notNull().default(1),
+  docVersion: integer('doc_version').notNull(),
+  status: text('status').notNull().default('queued'),
+  stage: text('stage'),
+  progress: smallint('progress').notNull().default(0),
+  pageCount: integer('page_count'),
+  fileId: uuid('file_id').references(() => files.id, { onDelete: 'set null' }),
+  errorCode: text('error_code'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+  finishedAt: tstz('finished_at'),
+});
+
+/** G-15 (0080): a view-only or comment-only link to a canvas (token stored as a hash). */
+export const canvasShares = pgTable('canvas_shares', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  documentId: uuid('document_id')
+    .notNull()
+    .references(() => canvasDocuments.id, { onDelete: 'cascade' }),
+  tokenHash: text('token_hash').notNull(),
+  role: text('role').notNull(),
+  createdBy: uuid('created_by')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  expiresAt: tstz('expires_at').notNull(),
+  revokedAt: tstz('revoked_at'),
+  lastUsedAt: tstz('last_used_at'),
 });
