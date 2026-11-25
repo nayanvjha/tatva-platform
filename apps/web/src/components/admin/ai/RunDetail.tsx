@@ -56,12 +56,26 @@ const eventColumns = [
     wrap: true,
     render: (e: AdminAiRunEvent) => e.request_id ?? NOT_RECORDED,
   },
-  { key: 'detail', label: 'Detail', wrap: true, render: (e: AdminAiRunEvent) => detailText(e.detail) },
-  { key: 'started', label: 'Started', align: 'end' as const, render: (e: AdminAiRunEvent) => when(e.started_at) },
+  {
+    key: 'detail',
+    label: 'Detail',
+    wrap: true,
+    render: (e: AdminAiRunEvent) => detailText(e.detail),
+  },
+  {
+    key: 'started',
+    label: 'Started',
+    align: 'end' as const,
+    render: (e: AdminAiRunEvent) => when(e.started_at),
+  },
 ];
 
 const outputColumns = [
-  { key: 'variant', label: 'Variant', render: (o: AdminAiRunDetailOutput) => String(o.variant_index + 1) },
+  {
+    key: 'variant',
+    label: 'Variant',
+    render: (o: AdminAiRunDetailOutput) => String(o.variant_index + 1),
+  },
   { key: 'kept', label: 'Kept', render: (o: AdminAiRunDetailOutput) => (o.kept ? 'Yes' : 'No') },
   {
     key: 'moderation',
@@ -74,7 +88,12 @@ const outputColumns = [
     wrap: true,
     render: (o: AdminAiRunDetailOutput) => (o.checks ? detailText(o.checks) : NONE),
   },
-  { key: 'file', label: 'File id', wrap: true, render: (o: AdminAiRunDetailOutput) => o.file_id ?? NONE },
+  {
+    key: 'file',
+    label: 'File id',
+    wrap: true,
+    render: (o: AdminAiRunDetailOutput) => o.file_id ?? NONE,
+  },
 ];
 
 /**

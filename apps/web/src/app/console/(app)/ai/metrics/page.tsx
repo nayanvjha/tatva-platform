@@ -48,7 +48,12 @@ export default async function AiMetricsPage({
   return (
     <>
       <PageHeader eyebrow="Waiting on us" title={AI_ADMIN_COPY.metricsTitle} />
-      <form method="get" action="/ai/metrics" className={styles.region} aria-label="Metrics filters">
+      <form
+        method="get"
+        action="/ai/metrics"
+        className={styles.region}
+        aria-label="Metrics filters"
+      >
         <label className={styles.ctl}>
           <span>From</span>
           <input type="date" name="from" defaultValue={query.from} />

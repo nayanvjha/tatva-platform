@@ -16,7 +16,8 @@ import { CAPABILITY_LABEL, costText } from './ai-model';
 
 export const AI_ADMIN_COPY = {
   forbidden: "You don't have access to AI controls",
-  forbiddenLine: 'AI controls are open to Ops and Super admin. Ask a super admin if you need access.',
+  forbiddenLine:
+    'AI controls are open to Ops and Super admin. Ask a super admin if you need access.',
   readOnly: 'You can read these settings. Only a super admin can change them.',
   detailTitle: 'AI run',
   detailFailed: "We couldn't load this run.",
@@ -101,7 +102,9 @@ const show = (v: unknown): string => {
 
 export function routeText(r: Partial<AiRoute> | Partial<AdminAiRouteChange> | undefined): string {
   if (!r || !r.primary) return NONE;
-  const fb = r.fallback ? `, fallback ${r.fallback}${r.fallback_model_id ? ` ${r.fallback_model_id}` : ''}` : '';
+  const fb = r.fallback
+    ? `, fallback ${r.fallback}${r.fallback_model_id ? ` ${r.fallback_model_id}` : ''}`
+    : '';
   return `${r.primary} ${r.model_id ?? ''} (${r.region ?? ''})${fb}`.replace(/\s+/g, ' ').trim();
 }
 

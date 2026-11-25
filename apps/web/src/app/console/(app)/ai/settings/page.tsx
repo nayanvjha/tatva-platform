@@ -1,0 +1,49 @@
+import { AdminAiSettingsView } from '@tatva/contracts';
+import type { Metadata } from 'next';
+import { AiSettingsEditor } from '@/components/admin/ai/AiSettingsEditor';
+import { PageHeader } from '@/components/admin/PageHeader';
+import { PageState } from '@/components/admin/PageState';
+import { adminGet } from '@/lib/admin-api';
+import { requireStaff, signInAgain } from '@/lib/admin-session';
+import { AI_ADMIN_COPY } from '@/lib/ai-admin-model';
+
+export const metadata: Metadata = { title: 'AI settings' };
+
+/**
+ * ARD 13 AI settings (prompt 13 E "Staff console"): `GET /admin/ai/settings` for Ops and Super
+ * admin; saves go through `POST /admin/ai/settings` (Super admin, reason, audited).
+ */
+export default async function AiSettingsPage() {
+  const me = await requireStaff();
+  if (me.role === 'support') {
+    return (
+      <PageState
+        eyebrow="Waiting on us"
+        title={AI_ADMIN_COPY.forbidden}
+        action={{ href: '/', label: 'Back to Today' }}
+        code="STAFF_ROLE_REQUIRED"
+      >
+        {AI_ADMIN_COPY.forbiddenLine}
+      </PageState>
+    );
+  }
+  const res = await adminGet('/ai/settings', AdminAiSettingsView);
+  if (!res.ok && res.status === 401) await signInAgain(res.ended ?? null);
+  return (
+    <>
+      <PageHeader eyebrow="Waiting on us" title={AI_ADMIN_COPY.settingsTitle} />
+      {res.ok ? (
+        <AiSettingsEditor initial={res.data} canWrite={me.role === 'super_admin'} />
+      ) : (
+        <PageState
+          eyebrow="AI settings"
+          title={res.status === 403 ? AI_ADMIN_COPY.forbidden : AI_ADMIN_COPY.settingsFailed}
+          action={{ href: '/ai/settings', label: 'Try again' }}
+          code={res.status === 403 ? 'STAFF_ROLE_REQUIRED' : 'LOAD_FAILED'}
+        >
+          {res.status === 403 ? AI_ADMIN_COPY.forbiddenLine : 'Reload the page to try again.'}
+        </PageState>
+      )}
+    </>
+  );
+}

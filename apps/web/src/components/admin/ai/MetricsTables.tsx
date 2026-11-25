@@ -63,7 +63,12 @@ export function MetricsTables({ m }: { m: AdminAiMetrics }) {
         columns={[
           { key: 'code', label: 'Error code', render: (r: Failure) => r.error_code },
           { key: 'runs', label: 'Runs', align: 'end', render: (r: Failure) => String(r.runs) },
-          { key: 'share', label: 'Share of runs', align: 'end', render: (r: Failure) => percentText(r.share) },
+          {
+            key: 'share',
+            label: 'Share of runs',
+            align: 'end',
+            render: (r: Failure) => percentText(r.share),
+          },
         ]}
         rows={m.failures}
         rowKey={(r) => r.error_code}
