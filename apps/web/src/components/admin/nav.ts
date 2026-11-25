@@ -23,6 +23,9 @@ export interface AdminNavGroup {
  * Analytics are not built, so they are not listed. From P3 the list is filtered by the
  * signed-in staff role; items a role cannot use are not rendered (never shown disabled).
  */
+/** G-06: the Collections group's label; the group shows only while `design_collections_admin` is on. */
+export const COLLECTIONS_GROUP = 'Collections';
+
 export const ADMIN_NAV: AdminNavGroup[] = [
   {
     label: 'Waiting on us',
@@ -88,6 +91,18 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         phase: 'MB-8',
         roles: ['ops'],
       },
+    ],
+  },
+  {
+    // G-06 (07_COLLECTIONS section 14): the Collections workspace. Support reads every page; the
+    // API refuses Support's writes, and the pages draw no write control for Support.
+    label: COLLECTIONS_GROUP,
+    items: [
+      { href: '/collections', label: 'Collections', icon: 'gallery', screen: 'ADM-C1', phase: 'G-06', roles: ['ops', 'support'] },
+      { href: '/collections/taxonomy', label: 'Taxonomy', icon: 'layers', screen: 'ADM-C2', phase: 'G-06', roles: ['ops', 'support'] },
+      { href: '/collections/ingestion', label: 'Ingestion', icon: 'file-upload', screen: 'ADM-C3', phase: 'G-06', roles: ['ops', 'support'] },
+      { href: '/collections/tagging', label: 'Tagging', icon: 'checklist', screen: 'ADM-C4', phase: 'G-06', roles: ['ops', 'support'] },
+      { href: '/collections/expiry', label: 'Expiry', icon: 'status-warning', screen: 'ADM-C5', phase: 'G-06', roles: ['ops', 'support'] },
     ],
   },
   {
@@ -214,8 +229,11 @@ export const ADMIN_NAV: AdminNavGroup[] = [
 ];
 
 /** Sections a role may use; the others are not rendered (06 §12.6), and the API still checks. */
-export function navFor(role: 'ops' | 'support' | 'super_admin'): AdminNavGroup[] {
-  return ADMIN_NAV.map((g) => ({
+export function navFor(
+  role: 'ops' | 'support' | 'super_admin',
+  switches: { collections?: boolean } = {},
+): AdminNavGroup[] {
+  return ADMIN_NAV.filter((g) => g.label !== COLLECTIONS_GROUP || switches.collections === true).map((g) => ({
     ...g,
     items: g.items.filter(
       (i) => role === 'super_admin' || (i.roles as readonly string[]).includes(role),

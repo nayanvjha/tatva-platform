@@ -86,11 +86,14 @@ export function AdminShell({
   me,
   counts = {},
   maintenance = false,
+  collectionsOn = false,
   children,
 }: {
   me: AdminMe;
   counts?: QueueCounts;
   maintenance?: boolean;
+  /** G-06: `design_collections_admin` is on, so the Collections group shows. */
+  collectionsOn?: boolean;
   children: ReactNode;
 }) {
   const pathname = usePathname();
@@ -134,7 +137,7 @@ export function AdminShell({
     return () => clearTimeout(timer);
   }, [me.session_expires_at]);
 
-  const nav = navFor(me.role);
+  const nav = navFor(me.role, { collections: collectionsOn });
   const firstHref = nav[0]?.items[0]?.href;
   const [signingOut, setSigningOut] = useState(false);
 
