@@ -1,6 +1,6 @@
 'use client';
 
-import { CircleAlert, Download, HardDrive } from 'lucide-react';
+import { Icon } from '@tatva/icons/web';
 import { useState } from 'react';
 import { Modal } from './Modal';
 import { STORAGE_COPY, type StorageProblem } from './store';
@@ -86,9 +86,9 @@ export function StorageNotice({
     >
       <p className={styles.storageNoticeText}>
         {problem === 'quota' ? (
-          <CircleAlert size={16} aria-hidden="true" />
+          <Icon name="status-attention" size={16} />
         ) : (
-          <HardDrive size={16} aria-hidden="true" />
+          <Icon name="storage" size={16} />
         )}
         <span>{text}</span>
       </p>
@@ -96,7 +96,7 @@ export function StorageNotice({
         <div className={styles.row}>
           {onDownload ? (
             <button type="button" className={styles.btn} onClick={onDownload}>
-              <Download size={16} aria-hidden="true" /> {C['menu.download']}
+              <Icon name="download" size={16} /> {C['menu.download']}
             </button>
           ) : null}
           {problem === 'quota' && onSeeDesigns ? (

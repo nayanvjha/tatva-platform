@@ -1,6 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
-import { Bell } from 'lucide-react-native';
 import { Text } from 'react-native';
 import { AppBar } from './AppBar';
 import { useAccountAvatar, useRootBar } from './AccountAvatar';
@@ -49,7 +48,7 @@ describe('header avatar (D4)', () => {
 });
 
 describe('professional root header (D-70-2, D-A1-08)', () => {
-  const bell = { icon: Bell, label: 'Notifications', onPress: () => undefined };
+  const bell = { icon: 'notifications' as const, label: 'Notifications', onPress: () => undefined };
   const order = () =>
     // Labels in tree order; the first occurrence of each, so a host and its component count once.
     screen.UNSAFE_root.findAll((n) => typeof n.props.accessibilityLabel === 'string')

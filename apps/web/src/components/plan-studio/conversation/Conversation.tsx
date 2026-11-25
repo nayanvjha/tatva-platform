@@ -21,7 +21,7 @@ import {
   VASTU_VIEW_COPY,
 } from '@tatva/design';
 import { typedCityAnswer } from './city-answer';
-import { CircleAlert, MessageCircle, X } from 'lucide-react';
+import { Icon } from '@tatva/icons/web';
 import {
   type CSSProperties,
   type ReactNode,
@@ -899,7 +899,7 @@ export function Conversation({
           className={`${styles.btn} ${styles.drawerOpen}`}
           onClick={() => setDrawerOpen(true)}
         >
-          <MessageCircle size={16} aria-hidden="true" />
+          <Icon name="messages" size={16} />
           {C['conv.open']}
         </button>
         <LiveRegions announcer={announcer} />
@@ -994,7 +994,7 @@ export function Conversation({
             className={`${styles.btn} ${styles.btnGhost}`}
             onClick={() => setDrawerOpen(false)}
           >
-            <X size={16} aria-hidden="true" />
+            <Icon name="close" size={16} />
             {C['common.close']}
           </button>
         ) : null}
@@ -1128,7 +1128,7 @@ export function Conversation({
       {status === 'error' ? (
         <div className={styles.error}>
           <p>
-            <CircleAlert size={16} aria-hidden="true" />{' '}
+            <Icon name="status-attention" size={16} />{' '}
             {machine.errorFrom === 'generating'
               ? confirmGenerates
                 ? C['generate.failed']

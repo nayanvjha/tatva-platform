@@ -23,7 +23,7 @@ import {
   type WorkspaceProject,
   type WorkspaceReference,
 } from '@tatva/contracts';
-import { ImagePlus } from 'lucide-react';
+import { Icon } from '@tatva/icons/web';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { fileSrc } from '@/components/wall-studio/paths';
 import { WALL_MIME } from '@/components/wall-studio/wall-model';
@@ -304,7 +304,7 @@ export function ReferenceSlots({
             if (!addOff) input.current?.click();
           }}
         >
-          <ImagePlus size={20} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
+          <Icon name="image-add" size={20} />
           <span>{t('ws.refs.add')}</span>
         </button>
       </div>

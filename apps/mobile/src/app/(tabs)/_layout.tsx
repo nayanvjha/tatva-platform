@@ -1,13 +1,4 @@
 import { Redirect, Tabs } from 'expo-router';
-import {
-  Compass,
-  House,
-  Images,
-  LayoutDashboard,
-  LogIn,
-  MessageCircle,
-  UserRound,
-} from 'lucide-react-native';
 import { SessionCheck } from '@/components/SignInParts';
 import { FloatingTabBar, TabIcon, tabBarOptions } from '@/components/TabBar';
 import { useAuth } from '@/lib/auth';
@@ -71,14 +62,14 @@ export default function TabsLayout() {
         options={{
           title: 'Home',
           ...show(role !== null),
-          tabBarIcon: ({ focused }) => <TabIcon icon={House} focused={focused} />,
+          tabBarIcon: ({ focused }) => <TabIcon icon="home" focused={focused} />,
         }}
       />
       <Tabs.Screen
         name="index"
         options={{
           title: 'Discover',
-          tabBarIcon: ({ focused }) => <TabIcon icon={Compass} focused={focused} />,
+          tabBarIcon: ({ focused }) => <TabIcon icon="discover" focused={focused} />,
         }}
       />
       <Tabs.Screen
@@ -87,7 +78,7 @@ export default function TabsLayout() {
           // EC-019 (D-EC-11): "Canvas" is called "Ideas" in the bar.
           title: 'Ideas',
           ...show(flags.canvas || flags.boards || products),
-          tabBarIcon: ({ focused }) => <TabIcon icon={LayoutDashboard} focused={focused} />,
+          tabBarIcon: ({ focused }) => <TabIcon icon="dashboard" focused={focused} />,
         }}
       />
       <Tabs.Screen
@@ -95,9 +86,7 @@ export default function TabsLayout() {
         options={{
           title: 'Messages',
           ...show(role !== null),
-          tabBarIcon: ({ focused }) => (
-            <TabIcon icon={MessageCircle} focused={focused} badge={unread} />
-          ),
+          tabBarIcon: ({ focused }) => <TabIcon icon="messages" focused={focused} badge={unread} />,
         }}
       />
       <Tabs.Screen
@@ -105,7 +94,7 @@ export default function TabsLayout() {
         options={{
           title: 'Portfolio',
           ...show(role === 'professional'),
-          tabBarIcon: ({ focused }) => <TabIcon icon={Images} focused={focused} />,
+          tabBarIcon: ({ focused }) => <TabIcon icon="gallery" focused={focused} />,
         }}
       />
       <Tabs.Screen
@@ -115,7 +104,7 @@ export default function TabsLayout() {
           ...show(role !== 'professional'),
           // Guests see "Sign in" with log-in, never a lock (70.4).
           tabBarIcon: ({ focused }) => (
-            <TabIcon icon={state.kind === 'signed_in' ? UserRound : LogIn} focused={focused} />
+            <TabIcon icon={state.kind === 'signed_in' ? 'account' : 'sign-in'} focused={focused} />
           ),
         }}
       />

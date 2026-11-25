@@ -1,4 +1,3 @@
-import { ImagePlus, X } from 'lucide-react-native';
 import { useState } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
@@ -110,7 +109,7 @@ export function RoomExtraViews({
             ) : null}
           </View>
           <IconButton
-            icon={X}
+            icon="close"
             label={`${VIEWS.remove}, ${VIEWS.view(i + 2)}`}
             onPress={() => void remove(v.fileId)}
           />
@@ -119,7 +118,7 @@ export function RoomExtraViews({
       {left > 0 ? (
         <Button
           label={busy ? VIEWS.adding : VIEWS.add}
-          icon={ImagePlus}
+          icon="image-add"
           variant="secondary"
           size="md"
           loading={busy}

@@ -1,4 +1,4 @@
-import { Check, LayoutDashboard, Lock, MessageCircle } from 'lucide-react-native';
+import { Icon } from '@tatva/icons/native';
 import { useState } from 'react';
 import { ActivityIndicator, Image, Pressable, StyleSheet, View } from 'react-native';
 import { useReducedMotion } from '@/lib/use-reduced-motion';
@@ -131,12 +131,7 @@ export function BoardCard({
             ) : (
               <View style={[styles.ring, checked && styles.ringOn]} testID="board-check">
                 {checked ? (
-                  <Check
-                    size={size.iconSm}
-                    strokeWidth={2}
-                    absoluteStrokeWidth
-                    color={color.textOnAction}
-                  />
+                  <Icon name="check" size={size.iconSm} color={color.textOnAction} />
                 ) : null}
               </View>
             )}
@@ -176,12 +171,7 @@ export function BoardCard({
         {saved || selected ? (
           <View style={styles.checkWrap}>
             <View style={styles.check}>
-              <Check
-                size={size.iconSm}
-                strokeWidth={size.iconStroke}
-                absoluteStrokeWidth
-                color={color.selectedText}
-              />
+              <Icon name="check" size={size.iconSm} color={color.selectedText} />
             </View>
           </View>
         ) : null}
@@ -224,19 +214,9 @@ export function BoardCard({
         // The privacy line on every card (prompt 61.1 hesitation: "Can anyone else see this?").
         <View style={styles.privacy}>
           {shared ? (
-            <MessageCircle
-              size={size.iconSm}
-              strokeWidth={size.iconStroke}
-              absoluteStrokeWidth
-              color={color.textTertiary}
-            />
+            <Icon name="messages" size={size.iconSm} color={color.textTertiary} />
           ) : (
-            <Lock
-              size={size.iconSm}
-              strokeWidth={size.iconStroke}
-              absoluteStrokeWidth
-              color={color.textTertiary}
-            />
+            <Icon name="locked" size={size.iconSm} color={color.textTertiary} />
           )}
           <Text variant="caption" tone="tertiary" numberOfLines={1}>
             {privacy}
@@ -304,10 +284,9 @@ function CoverArt({
   if (itemCount === 0 && !failed) {
     return (
       <View style={styles.emptyCover} testID="board-empty-cover">
-        <LayoutDashboard
+        <Icon
+          name="dashboard"
           size={compact ? size.iconSm : size.iconMd}
-          strokeWidth={size.iconStroke}
-          absoluteStrokeWidth
           color={color.textTertiary}
         />
         {compact ? null : (

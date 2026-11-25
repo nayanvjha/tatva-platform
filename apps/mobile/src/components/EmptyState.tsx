@@ -1,4 +1,4 @@
-import type { LucideIcon } from 'lucide-react-native';
+import { Icon, type IconName } from '@tatva/icons/native';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { color, radius, size, space } from '@/theme';
@@ -6,13 +6,13 @@ import { Text } from './Text';
 
 /** 06 §12.36: icon in a 64 pt circle, title-2, one line of body, at most one action. */
 export function EmptyState({
-  icon: Icon,
+  icon,
   title,
   body,
   action,
   tone = 'neutral',
 }: {
-  icon: LucideIcon;
+  icon: IconName;
   title: string;
   body: string;
   action?: ReactNode;
@@ -26,9 +26,8 @@ export function EmptyState({
         importantForAccessibility="no-hide-descendants"
       >
         <Icon
+          name={icon}
           size={size.iconLg}
-          strokeWidth={size.iconStroke}
-          absoluteStrokeWidth
           color={tone === 'danger' ? color.dangerText : color.textSecondary}
         />
       </View>

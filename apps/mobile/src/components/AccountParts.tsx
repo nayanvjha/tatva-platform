@@ -1,4 +1,4 @@
-import { ChevronRight, ExternalLink } from 'lucide-react-native';
+import { Icon } from '@tatva/icons/native';
 import { Children, Fragment, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { color, size, space } from '@/theme';
@@ -54,10 +54,9 @@ export function ValueChevron({ value, dense = false }: { value: ReactNode; dense
       ) : (
         value
       )}
-      <ChevronRight
+      <Icon
+        name="chevron-right"
         size={dense ? size.iconSm : size.iconMd}
-        strokeWidth={size.iconStroke}
-        absoluteStrokeWidth
         color={color.textTertiary}
       />
     </View>
@@ -66,14 +65,7 @@ export function ValueChevron({ value, dense = false }: { value: ReactNode; dense
 
 /** Trailing icon for a row that leaves the app for the Tatva website. */
 export function ExternalMark() {
-  return (
-    <ExternalLink
-      size={size.iconMd}
-      strokeWidth={size.iconStroke}
-      absoluteStrokeWidth
-      color={color.textTertiary}
-    />
-  );
+  return <Icon name="external-link" size={size.iconMd} color={color.textTertiary} />;
 }
 
 const styles = StyleSheet.create({

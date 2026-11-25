@@ -29,7 +29,7 @@ test.describe('verification kit (P7 phase 2.4)', () => {
     const table = page.getByRole('table', { name: /Verification cases, pending, oldest first/ });
     const waiting = table.getByRole('columnheader', { name: 'Waiting' });
     await expect(waiting).toHaveAttribute('aria-sort', 'ascending');
-    await expect(waiting.locator('svg.lucide-arrow-up')).toHaveCount(1);
+    await expect(waiting.locator('svg[data-icon="arrow-up"]')).toHaveCount(1);
     await expect(table.getByRole('link', { name: 'Sample studio one' })).toBeVisible();
     await expect(table.getByText('Possible duplicate')).toBeVisible();
     await expect(table.getByText('Past 24 h')).toHaveCount(2);

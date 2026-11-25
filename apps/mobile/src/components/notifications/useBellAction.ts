@@ -1,5 +1,4 @@
 import { router } from 'expo-router';
-import { Bell } from 'lucide-react-native';
 import { bellLabel, useBellBadge } from '@/lib/notifications';
 import type { AppBarAction } from '../AppBar';
 
@@ -7,7 +6,7 @@ import type { AppBarAction } from '../AppBar';
 export function useBellAction(): AppBarAction {
   const count = useBellBadge();
   return {
-    icon: Bell,
+    icon: 'notifications',
     label: bellLabel(count),
     badge: count,
     onPress: () => router.push('/notifications'),

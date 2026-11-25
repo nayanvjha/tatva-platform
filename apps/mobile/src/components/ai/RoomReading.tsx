@@ -8,16 +8,7 @@ import {
   type RoomType,
 } from '@tatva/contracts';
 import { router } from 'expo-router';
-import {
-  CircleAlert,
-  Ellipsis,
-  FileText,
-  ImageOff,
-  Palette,
-  Plus,
-  ShieldAlert,
-  Users,
-} from 'lucide-react-native';
+import { Icon } from '@tatva/icons/native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Image, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Button } from '@/components/Button';
@@ -108,7 +99,7 @@ function AddChip({ label, onPress }: { label: string; onPress: () => void }) {
       onPress={onPress}
       style={styles.add}
     >
-      <Plus size={16} color={color.textSecondary} />
+      <Icon name="add" size={16} color={color.textSecondary} />
       <Text variant="label" tone="secondary">
         {label}
       </Text>
@@ -276,7 +267,7 @@ export function RoomReading({ id, fileId, uri }: { id: string; fileId?: string; 
       accessible
       accessibilityLabel={READING.photoDeleted}
     >
-      <ImageOff size={24} color={color.textSecondary} />
+      <Icon name="image-missing" size={24} color={color.textSecondary} />
       <Text variant="small" tone="secondary">
         {READING.photoDeleted}
       </Text>
@@ -421,7 +412,7 @@ export function RoomReading({ id, fileId, uri }: { id: string; fileId?: string; 
         />
       ) : null}
       <ListRow
-        icon={Users}
+        icon="people"
         title={READING.findPros}
         supporting={READING.findProsSub}
         onPress={() => router.push('/discover/results')}
@@ -429,7 +420,7 @@ export function RoomReading({ id, fileId, uri }: { id: string; fileId?: string; 
       {/* TB-3: a brief and a moodboard start from this reading while their switches are on. */}
       {status?.capabilities.design_brief?.enabled && finished && !unclear ? (
         <ListRow
-          icon={FileText}
+          icon="document"
           title={READING.buildBrief}
           onPress={() =>
             router.push({
@@ -445,7 +436,7 @@ export function RoomReading({ id, fileId, uri }: { id: string; fileId?: string; 
       ) : null}
       {status?.capabilities.moodboard?.enabled && finished && !unclear ? (
         <ListRow
-          icon={Palette}
+          icon="palette"
           title={READING.makeMoodboard}
           onPress={() => {
             void aiApi
@@ -501,7 +492,7 @@ export function RoomReading({ id, fileId, uri }: { id: string; fileId?: string; 
     body = (
       <Banner
         tone="danger"
-        icon={ShieldAlert}
+        icon="status-scan-blocked"
         title={READING.blockedTitle}
         message={READING.blockedMessage}
       />
@@ -513,7 +504,7 @@ export function RoomReading({ id, fileId, uri }: { id: string; fileId?: string; 
     body = (
       <Banner
         tone="danger"
-        icon={CircleAlert}
+        icon="status-attention"
         title={READING.readingFailedTitle}
         message={runErrorText(run?.error_code) ?? READING.readingFailedMessage}
         action={
@@ -544,7 +535,7 @@ export function RoomReading({ id, fileId, uri }: { id: string; fileId?: string; 
     <TaskScreen
       title={READING.appBar}
       progress={{ step: 2, total: 3, label: READING.step }}
-      appBarActions={[{ icon: Ellipsis, label: READING.more, onPress: () => setMore(true) }]}
+      appBarActions={[{ icon: 'more', label: READING.more, onPress: () => setMore(true) }]}
       banner={
         offline && load.k === 'ready' ? (
           <Banner tone="neutral" global title="You're offline" message={READING.offlineBanner} />

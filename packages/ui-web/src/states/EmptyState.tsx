@@ -1,16 +1,16 @@
-import type { LucideIcon } from 'lucide-react';
+import { Icon, type IconName } from '@tatva/icons/web';
 import type { ReactNode } from 'react';
 import styles from './states.module.css';
 
 /** 06 §12.36: icon in a 64 px circle, title-2, one line of body, at most one action. */
 export function EmptyState({
-  icon: Icon,
+  icon,
   title,
   children,
   action,
   headingLevel = 2,
 }: {
-  icon: LucideIcon;
+  icon: IconName;
   title: string;
   children: ReactNode;
   action?: ReactNode;
@@ -20,7 +20,7 @@ export function EmptyState({
   return (
     <section className={styles.state}>
       <span className={styles.icon} aria-hidden="true">
-        <Icon size={24} strokeWidth={1.5} absoluteStrokeWidth />
+        <Icon name={icon} size={24} />
       </span>
       <Heading className="t-title-2">{title}</Heading>
       <p className={styles.body}>{children}</p>

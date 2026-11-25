@@ -1,6 +1,6 @@
 import type { AssistantNumber, BriefConflict } from '@tatva/contracts';
 import { DEFAULT_RULES, ruleKeyFor } from '@tatva/design';
-import { TriangleAlert } from 'lucide-react-native';
+import { Icon } from '@tatva/icons/native';
 import { StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
 import { Text } from '@/components/Text';
@@ -43,12 +43,7 @@ export function ClashCard({
   return (
     <View style={styles.card} testID={`clash-${conflict.id}`} accessibilityRole="summary">
       <View style={styles.head}>
-        <TriangleAlert
-          size={size.iconSm}
-          strokeWidth={size.iconStroke}
-          absoluteStrokeWidth
-          color={color.warningText}
-        />
+        <Icon name="status-warning" size={size.iconSm} color={color.warningText} />
         <Text variant="small" style={styles.text}>
           {conflict.message}
         </Text>

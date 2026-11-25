@@ -1,6 +1,6 @@
 'use client';
 
-import { Minus, Plus } from 'lucide-react';
+import { Icon } from '@tatva/icons/web';
 import { useId } from 'react';
 import styles from './controls.module.css';
 
@@ -43,7 +43,7 @@ export function Stepper({
           aria-disabled={off || value <= min || undefined}
           onClick={() => !off && value > min && onChange(clamp(value - 1))}
         >
-          <Minus size={20} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
+          <Icon name="minus" size={20} />
         </button>
         <input
           id={id}
@@ -65,7 +65,7 @@ export function Stepper({
           aria-disabled={off || value >= max || undefined}
           onClick={() => !off && value < max && onChange(clamp(value + 1))}
         >
-          <Plus size={20} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
+          <Icon name="add" size={20} />
         </button>
       </span>
     </div>

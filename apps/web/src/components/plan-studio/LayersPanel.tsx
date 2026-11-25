@@ -2,7 +2,7 @@
 
 import type { PlanLayerSystemKey, PlanScene } from '@tatva/contracts';
 import { LAYER_ORDER, layerState, levelUnderlay, type PlanCommand } from '@tatva/design';
-import { Eye, EyeOff, Lock, LockOpen } from 'lucide-react';
+import { Icon } from '@tatva/icons/web';
 import { useState } from 'react';
 import styles from './studio.module.css';
 
@@ -76,11 +76,7 @@ export function LayersPanel({
                   run({ type: 'set_layer', layer: key, visible: !st.visible });
                 }}
               >
-                {st.visible ? (
-                  <Eye size={16} aria-hidden="true" />
-                ) : (
-                  <EyeOff size={16} aria-hidden="true" />
-                )}
+                {st.visible ? <Icon name="show" size={16} /> : <Icon name="hide" size={16} />}
                 <span className={styles.srOnly}>{`${st.name}: `}</span>
                 {st.visible ? 'Shown' : 'Hidden'}
               </button>
@@ -98,11 +94,7 @@ export function LayersPanel({
                   run({ type: 'set_layer', layer: key, locked: !st.locked });
                 }}
               >
-                {st.locked ? (
-                  <Lock size={16} aria-hidden="true" />
-                ) : (
-                  <LockOpen size={16} aria-hidden="true" />
-                )}
+                {st.locked ? <Icon name="locked" size={16} /> : <Icon name="unlocked" size={16} />}
                 <span className={styles.srOnly}>{`${st.name}: `}</span>
                 {st.locked ? 'Locked' : 'Unlocked'}
               </button>

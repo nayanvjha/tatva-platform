@@ -6,7 +6,6 @@ import {
   type CatalogueCard,
 } from '@tatva/contracts';
 import { router } from 'expo-router';
-import { PackageSearch } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -224,7 +223,7 @@ export function ProductBrowseScreen({
           ) : (
             <View style={styles.block}>
               <EmptyState
-                icon={PackageSearch}
+                icon="product-search"
                 title={C.empty}
                 body={category.success && !filtered ? C.emptyCategory : C.emptyCatalogue}
               />

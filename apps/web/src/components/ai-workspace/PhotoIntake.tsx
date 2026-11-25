@@ -9,7 +9,7 @@
  * `ai-helpers/photo-intake.ts`, shared with Wall Studio.
  */
 
-import { ImageUp } from 'lucide-react';
+import { Icon } from '@tatva/icons/web';
 import Link from 'next/link';
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { savePhotoSet, uploadAndCheck } from '@/components/ai-helpers/photo-intake';
@@ -231,7 +231,7 @@ export function PhotoIntake({
           if (file && !disabled) void intake.start(file);
         }}
       >
-        <ImageUp size={28} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
+        <Icon name="image-upload" px={28} />
         <span>{t('ws.photo.drop')}</span>
         <span className={buttonLike}>{t('ws.photo.browse')}</span>
       </button>

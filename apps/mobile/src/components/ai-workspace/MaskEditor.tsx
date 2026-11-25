@@ -16,15 +16,7 @@
  */
 
 import type { WorkspaceSegment } from '@tatva/contracts';
-import {
-  Brush,
-  Eraser,
-  MousePointerClick,
-  SquareDashed,
-  Undo2,
-  X,
-  type LucideIcon,
-} from 'lucide-react-native';
+import { Icon, type IconName } from '@tatva/icons/native';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
@@ -257,11 +249,11 @@ type Live =
   | { kind: 'box'; from: Point; to: Point }
   | null;
 
-const TOOLS: readonly { tool: MaskTool; icon: LucideIcon; key: Parameters<typeof t>[0] }[] = [
-  { tool: 'brush', icon: Brush, key: 'ws.edit.brush' },
-  { tool: 'eraser', icon: Eraser, key: 'ws.edit.eraser' },
-  { tool: 'box', icon: SquareDashed, key: 'ws.edit.box' },
-  { tool: 'tap', icon: MousePointerClick, key: 'ws.edit.tap' },
+const TOOLS: readonly { tool: MaskTool; icon: IconName; key: Parameters<typeof t>[0] }[] = [
+  { tool: 'brush', icon: 'edit', key: 'ws.edit.brush' },
+  { tool: 'eraser', icon: 'eraser', key: 'ws.edit.eraser' },
+  { tool: 'box', icon: 'shape-square', key: 'ws.edit.box' },
+  { tool: 'tap', icon: 'hand', key: 'ws.edit.tap' },
 ];
 
 const SIZES: readonly { size: BrushSize; key: Parameters<typeof t>[0] }[] = [
@@ -372,7 +364,7 @@ export function MaskEditor({
         accessibilityLabel={t('ws.edit.title')}
         testID="ws-mask-toolbar"
       >
-        {shownTools.map(({ tool: id, icon: Icon, key }) => {
+        {shownTools.map(({ tool: id, icon: iconName, key }) => {
           const on = id === tool;
           return (
             <Pressable
@@ -384,7 +376,7 @@ export function MaskEditor({
               onPress={() => onTool(id)}
               style={[s.tool, on && s.toolOn]}
             >
-              <Icon size={size.iconMd} color={c.textOnInverse} strokeWidth={size.iconStroke} />
+              <Icon name={iconName} size={size.iconMd} color={c.textOnInverse} />
             </Pressable>
           );
         })}
@@ -398,7 +390,7 @@ export function MaskEditor({
           onPress={history.undo}
           style={[s.tool, !history.canUndo && s.toolOff]}
         >
-          <Undo2 size={size.iconMd} color={c.textOnInverse} strokeWidth={size.iconStroke} />
+          <Icon name="undo" size={size.iconMd} color={c.textOnInverse} />
         </Pressable>
         <Pressable
           testID="ws-mask-clear"
@@ -409,7 +401,7 @@ export function MaskEditor({
           onPress={history.clear}
           style={[s.tool, ops.length === 0 && s.toolOff]}
         >
-          <X size={size.iconMd} color={c.textOnInverse} strokeWidth={size.iconStroke} />
+          <Icon name="close" size={size.iconMd} color={c.textOnInverse} />
         </Pressable>
       </View>
       {tool === 'brush' || tool === 'eraser' ? (

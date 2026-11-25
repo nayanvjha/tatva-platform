@@ -1,6 +1,5 @@
 import { ProjectList, type ProjectSummary } from '@tatva/contracts';
 import { router, type Href } from 'expo-router';
-import { ClipboardList } from 'lucide-react-native';
 import { useCallback, useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -145,7 +144,7 @@ export function ProjectsListScreen({ seat }: { seat: 'homeowner' | 'professional
       </View>
     );
   } else if (state === 'off') {
-    body = <EmptyState icon={ClipboardList} title={LIST.offTitle} body={LIST.offBody} />;
+    body = <EmptyState icon="checklist" title={LIST.offTitle} body={LIST.offBody} />;
   } else if (state === 'failed') {
     body = (
       <ErrorState
@@ -160,7 +159,7 @@ export function ProjectsListScreen({ seat }: { seat: 'homeowner' | 'professional
   } else if (shown.length === 0) {
     body = (
       <EmptyState
-        icon={ClipboardList}
+        icon="checklist"
         title={LIST.emptyTitle}
         body={seat === 'professional' ? LIST.emptyBody : LIST.emptyHomeBody}
       />

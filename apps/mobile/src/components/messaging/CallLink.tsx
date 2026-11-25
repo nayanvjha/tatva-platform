@@ -1,6 +1,6 @@
 import { DEFAULT_CALL_LINK_HOSTS, callLinkHostLabel, validateCallLink } from '@tatva/core';
 import * as Clipboard from 'expo-clipboard';
-import { ExternalLink, Phone } from 'lucide-react-native';
+import { Icon } from '@tatva/icons/native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { color, radius, size, space } from '@/theme';
@@ -71,7 +71,7 @@ export function CallLinkCard({
     <View style={[styles.wrap, mine ? styles.end : styles.start]}>
       <View style={styles.card} accessibilityLabel={`${CARD.title}, ${host}`}>
         <View style={styles.titleRow}>
-          <Phone size={size.iconSm} color={color.textSecondary} />
+          <Icon name="phone" size={size.iconSm} color={color.textSecondary} />
           <Text variant="label">{CARD.title}</Text>
         </View>
         <Text variant="body" tone="secondary">
@@ -81,7 +81,7 @@ export function CallLinkCard({
           <View style={styles.actions}>
             <Button
               label={CARD.join}
-              trailingIcon={ExternalLink}
+              trailingIcon="external-link"
               size="md"
               onPress={onJoin}
               disabled={delivery !== 'sent' || offline}

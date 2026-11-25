@@ -18,7 +18,7 @@ import {
   type WorkspaceReference,
 } from '@tatva/contracts';
 import * as SecureStore from 'expo-secure-store';
-import { ImagePlus } from 'lucide-react-native';
+import { Icon } from '@tatva/icons/native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Image, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { PrivateImage } from '@/components/ai/PrivateImage';
@@ -294,10 +294,10 @@ export function ReferenceSlots({
                 onPress={addOff ? undefined : add}
                 style={[s.slot, s.empty, addOff && s.off]}
               >
-                <ImagePlus
+                <Icon
+                  name="image-add"
                   size={size.iconMd}
                   color={addOff ? c.textDisabled : c.textPrimary}
-                  strokeWidth={size.iconStroke}
                 />
                 <WsText variant="caption" tone={addOff ? 'tertiary' : 'primary'}>
                   {t('ws.refs.add')}

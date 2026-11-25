@@ -1,6 +1,6 @@
 'use client';
 
-import { Menu } from 'lucide-react';
+import { Icon } from '@tatva/icons/web';
 import {
   type ReactNode,
   type Ref,
@@ -102,7 +102,7 @@ export function SimpleMenu({
         aria-controls={open ? sheetId : undefined}
         onClick={() => setOpen((o) => !o)}
       >
-        <Menu size={16} aria-hidden="true" />
+        <Icon name="menu" size={16} />
         {label}
       </button>
       {open ? (

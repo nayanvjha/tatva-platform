@@ -8,7 +8,7 @@
  */
 
 import type { WorkspaceProjectSummary } from '@tatva/contracts';
-import { ImageIcon } from 'lucide-react';
+import { Icon } from '@tatva/icons/web';
 import Link from 'next/link';
 import { useCallback, useEffect, useId, useState } from 'react';
 import { signInHref } from '@/components/sharing/return-path';
@@ -246,7 +246,7 @@ function ProjectCard({
           />
         ) : (
           <span className={styles.cardPlaceholder} aria-hidden="true">
-            <ImageIcon size={28} strokeWidth={1.5} absoluteStrokeWidth />
+            <Icon name="image" px={28} />
           </span>
         )}
         <span className={styles.cardTitle}>{p.title}</span>

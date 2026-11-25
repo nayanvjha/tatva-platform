@@ -1,4 +1,4 @@
-import { ArrowRight, type LucideIcon } from 'lucide-react-native';
+import { Icon, type IconName } from '@tatva/icons/native';
 import { Image, type ImageSourcePropType, Pressable, StyleSheet, View } from 'react-native';
 import { IMAGE_GRADIENT } from '@/components/SignInParts';
 import { Text } from '@/components/Text';
@@ -26,7 +26,7 @@ export type FeatureTileVariant = keyof typeof RATIO;
 export function FeatureTile({
   title,
   description,
-  icon: Icon,
+  icon,
   image,
   after,
   variant,
@@ -35,7 +35,7 @@ export function FeatureTile({
 }: {
   title: string;
   description: string;
-  icon: LucideIcon;
+  icon: IconName;
   image: ImageSourcePropType;
   /** The generated half of a before and after pair; tagged "Made with AI". */
   after?: ImageSourcePropType;
@@ -84,12 +84,7 @@ export function FeatureTile({
         </View>
       ) : null}
       <View style={[styles.icon, elevation.soft]} pointerEvents="none">
-        <Icon
-          size={size.iconMd}
-          strokeWidth={size.iconStroke}
-          absoluteStrokeWidth
-          color={color.textPrimary}
-        />
+        <Icon name={icon} size={size.iconMd} color={color.textPrimary} />
       </View>
       <View
         style={[styles.band, arrowTop && styles.bandWide]}
@@ -111,12 +106,7 @@ export function FeatureTile({
         style={[styles.arrow, arrowTop ? styles.arrowTop : styles.arrowBottom, elevation.soft]}
         pointerEvents="none"
       >
-        <ArrowRight
-          size={size.iconSm}
-          strokeWidth={size.iconStroke}
-          absoluteStrokeWidth
-          color={color.textPrimary}
-        />
+        <Icon name="arrow-right" size={size.iconSm} color={color.textPrimary} />
       </View>
     </Pressable>
   );

@@ -1,6 +1,5 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import type { BoardCard, BoardDetail, BoardItem, IdeaDetail, Me } from '@tatva/contracts';
-import { Info, WifiOff } from 'lucide-react-native';
 import type * as ReactModule from 'react';
 import { Text as RNText } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -338,7 +337,7 @@ describe('C-04 save sheet, frame by frame (A2 9.2)', () => {
     fireEvent.changeText(screen.getByLabelText('Board name'), 'Kitchen');
     const helper = screen.getByTestId('save-sheet-duplicate');
     expect(within(helper).getByText('You already have a board called Kitchen.')).toBeTruthy();
-    expect(within(helper).UNSAFE_getAllByType(Info).length).toBe(1);
+    expect(within(helper).UNSAFE_getAllByProps({ name: 'status-info' }).length).toBe(1);
     // Duplicates are allowed: the button stays on.
     expect(
       screen.getByRole('button', { name: 'Create and save' }).props.accessibilityState,
@@ -348,7 +347,7 @@ describe('C-04 save sheet, frame by frame (A2 9.2)', () => {
   it('C-04 / Connection dropped while open / 390: neutral offline banner with wifi-off, no extra caption (T-F08)', async () => {
     await sheet({ offline: true });
     expect(screen.getByText("You're offline. Changes will need a connection.")).toBeTruthy();
-    expect(screen.UNSAFE_getAllByType(WifiOff).length).toBeGreaterThanOrEqual(1);
+    expect(screen.UNSAFE_getAllByProps({ name: 'offline' }).length).toBeGreaterThanOrEqual(1);
     expect(screen.queryByText('Saving needs a connection.')).toBeNull();
     expect(screen.queryByText(FOOTER)).toBeNull();
     fireEvent.press(row('Kitchen'));

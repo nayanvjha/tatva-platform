@@ -11,18 +11,7 @@ import {
 } from '@tatva/contracts';
 import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams, useNavigation } from 'expo-router';
-import {
-  ArrowLeft,
-  ArrowRight,
-  Captions,
-  CircleAlert,
-  Crop,
-  Ellipsis,
-  Eye,
-  EyeOff,
-  Image as ImageIcon,
-  Trash2,
-} from 'lucide-react-native';
+import { Icon } from '@tatva/icons/native';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, AppState, Linking, Pressable, StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
@@ -876,12 +865,12 @@ export default function ProjectEditor() {
 
   const menuRows: ReactNode[] = [];
   if (project.status === 'published')
-    menuRows.push(<ListRow key="hide" icon={EyeOff} title="Hide from profile" onPress={askHide} />);
+    menuRows.push(<ListRow key="hide" icon="hide" title="Hide from profile" onPress={askHide} />);
   if (hidden)
     menuRows.push(
       <ListRow
         key="show"
-        icon={Eye}
+        icon="show"
         title="Show on profile"
         onPress={() => {
           setMenu(false);
@@ -892,7 +881,7 @@ export default function ProjectEditor() {
   menuRows.push(
     <ListRow
       key="delete"
-      icon={Trash2}
+      icon="delete"
       title="Delete project"
       destructive
       onPress={() => {
@@ -987,7 +976,7 @@ export default function ProjectEditor() {
     body =
       photos.length === 0 ? (
         <EmptyState
-          icon={ImageIcon}
+          icon="image"
           title={P14_COPY.arrangeEmpty}
           body=""
           action={
@@ -1149,7 +1138,7 @@ export default function ProjectEditor() {
       appBarTitle={title}
       trailing={pill}
       appBarActions={[
-        { icon: Ellipsis, label: `More actions for ${title}`, onPress: () => setMenu(true) },
+        { icon: 'more', label: `More actions for ${title}`, onPress: () => setMenu(true) },
       ]}
       belowBar={tabs}
       footer={footer}
@@ -1174,14 +1163,14 @@ export default function ProjectEditor() {
       >
         {actionImage?.file_state.stage === 'ready' && !actionImage.is_cover ? (
           <ListRow
-            icon={ImageIcon}
+            icon="image"
             title="Set as cover"
             onPress={() => void setCover(actionImage.id)}
           />
         ) : null}
         {actionImage ? (
           <ListRow
-            icon={Captions}
+            icon="captions"
             title="Edit caption"
             onPress={() => {
               setActionsFor(null);
@@ -1191,21 +1180,21 @@ export default function ProjectEditor() {
         ) : null}
         {actionImage && actionPos > 1 ? (
           <ListRow
-            icon={ArrowLeft}
+            icon="arrow-left"
             title="Move earlier"
             onPress={() => void move(actionImage.id, -1)}
           />
         ) : null}
         {actionImage && actionPos < ordered.length ? (
           <ListRow
-            icon={ArrowRight}
+            icon="arrow-right"
             title="Move later"
             onPress={() => void move(actionImage.id, 1)}
           />
         ) : null}
         {actionImage?.display_url ? (
           <ListRow
-            icon={Crop}
+            icon="crop"
             title="Crop"
             onPress={() => {
               setActionsFor(null);
@@ -1214,7 +1203,7 @@ export default function ProjectEditor() {
           />
         ) : null}
         <ListRow
-          icon={Trash2}
+          icon="delete"
           title="Remove"
           destructive
           onPress={() => {
@@ -1317,12 +1306,7 @@ export default function ProjectEditor() {
             const fix = CANNOT_PUBLISH_FIX[r];
             return (
               <View key={r} style={styles.reason}>
-                <CircleAlert
-                  size={size.iconMd}
-                  strokeWidth={size.iconStroke}
-                  absoluteStrokeWidth
-                  color={color.dangerText}
-                />
+                <Icon name="status-attention" size={size.iconMd} color={color.dangerText} />
                 <Text variant="body" style={styles.flex}>
                   {CANNOT_PUBLISH_COPY[r]}
                 </Text>

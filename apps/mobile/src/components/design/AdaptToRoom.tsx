@@ -1,5 +1,4 @@
 import { router } from 'expo-router';
-import { Ruler } from 'lucide-react-native';
 import { ListRow } from '@/components/Display';
 import { useDesignEnabled } from '@/lib/design';
 
@@ -15,7 +14,7 @@ export function AdaptToRoom({ ideaId, own }: { ideaId: string; own: boolean }) {
     <ListRow
       title="Adapt to my room"
       supporting="Use your room's real size; the layout is checked for fit"
-      icon={Ruler}
+      icon="measure"
       onPress={() => router.push(`/design/new?idea=${encodeURIComponent(ideaId)}`)}
     />
   );

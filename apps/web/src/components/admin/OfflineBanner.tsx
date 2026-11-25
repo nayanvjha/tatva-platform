@@ -1,6 +1,5 @@
 'use client';
 
-import { WifiOff } from 'lucide-react';
 import { Banner } from '../ui/Status';
 import { useOnline } from '../ui/useOnline';
 
@@ -18,5 +17,5 @@ export function OfflineBanner() {
 }
 
 export function OfflineBannerView() {
-  return <Banner tone="warning" icon={WifiOff} global title={OFFLINE_COPY} />;
+  return <Banner tone="warning" icon="offline" global title={OFFLINE_COPY} />;
 }

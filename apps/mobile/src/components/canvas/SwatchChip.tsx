@@ -1,4 +1,3 @@
-import { X } from 'lucide-react-native';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { color, radius, size, space } from '@/theme';
 import { IconButton } from '../IconButton';
@@ -55,7 +54,7 @@ export function SwatchChip({
       {onRemove ? (
         <View style={styles.remove} pointerEvents="box-none">
           <IconButton
-            icon={X}
+            icon="close"
             variant="on-image"
             label={COPY['B02.swatch.remove']}
             iconSize={size.iconMd}

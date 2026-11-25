@@ -1,6 +1,6 @@
 'use client';
 
-import { X } from 'lucide-react';
+import { Icon } from '@tatva/icons/web';
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { Button } from '../ui/Button';
 import styles from './verification.module.css';
@@ -59,7 +59,7 @@ export function SidePanel({
               aria-label={closeLabel}
               onClick={onClose}
             >
-              <X size={20} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
+              <Icon name="close" size={20} />
             </button>
           </div>
           <div className={styles.panelBody}>{children}</div>

@@ -1,5 +1,4 @@
 import { router } from 'expo-router';
-import { Wand } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
@@ -65,7 +64,7 @@ export function AiDesignLink({ id }: { id: string }) {
   if (state.kind === 'gone')
     body = (
       <EmptyState
-        icon={Wand}
+        icon="ai"
         title={DESIGN_LINK.gone}
         body={DESIGN_LINK.goneBody}
         action={<Button label={DESIGN_LINK.goTo} onPress={() => router.replace('/ai/history')} />}

@@ -1,6 +1,5 @@
 import { Me, type Notification } from '@tatva/contracts';
 import { router } from 'expo-router';
-import { Bell, SearchX } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AppState,
@@ -216,7 +215,7 @@ export function NotificationCentre({ now }: { now?: Date } = {}) {
         <AppBar variant="back" title={A13.title} onBack={() => setStaleOpen(false)} />
         <View style={styles.pad}>
           <EmptyState
-            icon={SearchX}
+            icon="search-empty"
             title={A13.staleTitle}
             body={A13.staleScreenBody}
             action={
@@ -266,7 +265,7 @@ export function NotificationCentre({ now }: { now?: Date } = {}) {
     content = (
       <View style={styles.pad}>
         {header}
-        <EmptyState icon={Bell} title={A13.empty} body="" />
+        <EmptyState icon="notifications" title={A13.empty} body="" />
       </View>
     );
   } else {

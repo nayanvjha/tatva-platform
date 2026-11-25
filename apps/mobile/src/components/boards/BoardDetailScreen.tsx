@@ -11,23 +11,6 @@ import {
 } from '@tatva/contracts';
 import { IdempotencyKeys, ROOM_LABEL } from '@tatva/core';
 import { router, useFocusEffect } from 'expo-router';
-import {
-  ArrowDown,
-  ArrowUp,
-  EllipsisVertical,
-  ExternalLink,
-  Image as ImageIcon,
-  LayoutDashboard,
-  MoveRight,
-  Palette,
-  Pencil,
-  Presentation,
-  Share2,
-  StickyNote,
-  Trash2,
-  UsersRound,
-  X,
-} from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Image, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -341,7 +324,7 @@ export function BoardDetailScreen({ id }: { id: string }) {
         ? [
             {
               label: BOARDS.remove,
-              icon: Trash2,
+              icon: 'delete' as const,
               destructive: true,
               onPress: close(() => remove(item)),
             },
@@ -351,7 +334,7 @@ export function BoardDetailScreen({ id }: { id: string }) {
     if (item.idea) {
       out.push({
         label: BOARDS.openSource,
-        icon: ExternalLink,
+        icon: 'external-link' as const,
         onPress: close(() => openItem(item)),
       });
     }
@@ -359,7 +342,7 @@ export function BoardDetailScreen({ id }: { id: string }) {
     // TC-15 (D-EV-04): a note on any item.
     out.push({
       label: notes.has(item.id) ? BOARDS.editItemNote : BOARDS.addItemNote,
-      icon: StickyNote,
+      icon: 'sticky' as const,
       onPress: close(() => {
         setItemNote(notes.get(item.id) ?? '');
         setItemNoteError(null);
@@ -369,7 +352,7 @@ export function BoardDetailScreen({ id }: { id: string }) {
     if (item.idea && item.kind === 'idea') {
       out.push({
         label: BOARDS.setCover,
-        icon: ImageIcon,
+        icon: 'image' as const,
         onPress: close(() =>
           boardsApi
             .update(id, { cover_item_id: item.id })
@@ -377,14 +360,26 @@ export function BoardDetailScreen({ id }: { id: string }) {
         ),
       });
     }
-    out.push({ label: BOARDS.moveTo, icon: MoveRight, onPress: close(() => openMove(item)) });
+    out.push({
+      label: BOARDS.moveTo,
+      icon: 'arrow-right' as const,
+      onPress: close(() => openMove(item)),
+    });
     if (at > 0)
-      out.push({ label: BOARDS.moveUp, icon: ArrowUp, onPress: close(() => move(item, -1)) });
+      out.push({
+        label: BOARDS.moveUp,
+        icon: 'arrow-up' as const,
+        onPress: close(() => move(item, -1)),
+      });
     if (at < items.length - 1)
-      out.push({ label: BOARDS.moveDown, icon: ArrowDown, onPress: close(() => move(item, 1)) });
+      out.push({
+        label: BOARDS.moveDown,
+        icon: 'arrow-down' as const,
+        onPress: close(() => move(item, 1)),
+      });
     out.push({
       label: BOARDS.remove,
-      icon: Trash2,
+      icon: 'delete' as const,
       destructive: true,
       onPress: close(() => remove(item)),
     });
@@ -526,7 +521,7 @@ export function BoardDetailScreen({ id }: { id: string }) {
     board && !readOnly
       ? [
           {
-            icon: Share2,
+            icon: 'share' as const,
             label: shareReason ? `${BOARDS.shareBoard}. ${shareReason}` : BOARDS.shareBoard,
             disabled: shareOff,
             onPress: () => router.push(`/boards/${id}/share`),
@@ -534,7 +529,7 @@ export function BoardDetailScreen({ id }: { id: string }) {
           ...(canWrite
             ? [
                 {
-                  icon: EllipsisVertical,
+                  icon: 'more-vertical' as const,
                   label: BOARDS.moreActions,
                   onPress: () => setBarMenu(true),
                 },
@@ -747,7 +742,7 @@ export function BoardDetailScreen({ id }: { id: string }) {
                     <Text variant="small" tone="secondary" style={styles.flex}>
                       {BOARDS.coachLine}
                     </Text>
-                    <IconButton icon={X} label={BOARDS.dismissTip} onPress={dismissCoach} />
+                    <IconButton icon="close" label={BOARDS.dismissTip} onPress={dismissCoach} />
                   </View>
                 ) : null}
                 <Text variant="label" accessibilityRole="header">
@@ -755,7 +750,7 @@ export function BoardDetailScreen({ id }: { id: string }) {
                 </Text>
                 {!professional ? (
                   <ListRow
-                    icon={UsersRound}
+                    icon="people"
                     title={BOARDS.findPros}
                     disabled={offline}
                     disabledReason={BOARDS.offlineAction}
@@ -780,7 +775,7 @@ export function BoardDetailScreen({ id }: { id: string }) {
                   </View>
                 ) : null}
                 <ListRow
-                  icon={LayoutDashboard}
+                  icon="dashboard"
                   title={hasCanvas ? BOARDS.openCanvas : BOARDS.arrangeOnCanvas}
                   onPress={openCanvas}
                 />
@@ -805,7 +800,7 @@ export function BoardDetailScreen({ id }: { id: string }) {
         items={[
           {
             label: BOARDS.editBoard,
-            icon: Pencil,
+            icon: 'edit' as const,
             onPress: () => {
               setBarMenu(false);
               router.push(`/boards/${id}/edit`);
@@ -813,7 +808,7 @@ export function BoardDetailScreen({ id }: { id: string }) {
           },
           {
             label: BOARDS.present,
-            icon: Presentation,
+            icon: 'present' as const,
             disabled: !hasCanvas,
             disabledReason: BOARDS.presentReason,
             onPress: () => {
@@ -823,7 +818,7 @@ export function BoardDetailScreen({ id }: { id: string }) {
           },
           {
             label: BOARDS.addNote,
-            icon: StickyNote,
+            icon: 'sticky' as const,
             disabled: full,
             disabledReason: BOARDS.boardFull,
             onPress: () => {
@@ -834,7 +829,7 @@ export function BoardDetailScreen({ id }: { id: string }) {
           },
           {
             label: BOARDS.addColour,
-            icon: Palette,
+            icon: 'palette' as const,
             disabled: full,
             disabledReason: BOARDS.boardFull,
             onPress: () => {
@@ -845,7 +840,7 @@ export function BoardDetailScreen({ id }: { id: string }) {
           },
           {
             label: BOARDS.deleteBoard,
-            icon: Trash2,
+            icon: 'delete' as const,
             destructive: true,
             onPress: () => {
               setBarMenu(false);

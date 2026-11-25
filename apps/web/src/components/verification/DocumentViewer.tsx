@@ -1,23 +1,6 @@
 'use client';
 
-import {
-  ChevronLeft,
-  ChevronRight,
-  CircleAlert,
-  Expand,
-  Eye,
-  FileText,
-  FileX,
-  Lock,
-  Maximize,
-  RotateCw,
-  ShieldAlert,
-  WifiOff,
-  X,
-  ZoomIn,
-  ZoomOut,
-  type LucideIcon,
-} from 'lucide-react';
+import { Icon, type IconName } from '@tatva/icons/web';
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { RECORDED_VIEW, VIEWER_COPY } from './copy';
 import { Tag } from './Parts';
@@ -59,29 +42,29 @@ export interface ViewerDocument {
   facts?: string | null;
 }
 
-const MESSAGE: Partial<Record<ViewerState, { icon: LucideIcon | 'spin'; text: string }>> = {
+const MESSAGE: Partial<Record<ViewerState, { icon: IconName | 'spin'; text: string }>> = {
   loading: { icon: 'spin', text: VIEWER_COPY.loading },
   scanning: { icon: 'spin', text: VIEWER_COPY.scanning },
-  blocked: { icon: ShieldAlert, text: VIEWER_COPY.blocked },
-  expired: { icon: Lock, text: VIEWER_COPY.expired },
-  failed: { icon: CircleAlert, text: VIEWER_COPY.failed },
-  unsupported: { icon: FileX, text: VIEWER_COPY.unsupported },
-  offline: { icon: WifiOff, text: VIEWER_COPY.offline },
-  reason: { icon: Lock, text: VIEWER_COPY.reason },
-  deleted: { icon: FileX, text: VIEWER_COPY.deleted },
-  none: { icon: FileText, text: VIEWER_COPY.none },
+  blocked: { icon: 'status-scan-blocked', text: VIEWER_COPY.blocked },
+  expired: { icon: 'locked', text: VIEWER_COPY.expired },
+  failed: { icon: 'status-attention', text: VIEWER_COPY.failed },
+  unsupported: { icon: 'file-missing', text: VIEWER_COPY.unsupported },
+  offline: { icon: 'offline', text: VIEWER_COPY.offline },
+  reason: { icon: 'locked', text: VIEWER_COPY.reason },
+  deleted: { icon: 'file-missing', text: VIEWER_COPY.deleted },
+  none: { icon: 'document', text: VIEWER_COPY.none },
 };
 
 /** States where the document was opened, so the recorded-view notice applies. */
 const RECORDED: ViewerState[] = ['image', 'expired', 'reason'];
 
 function ViewButton({
-  icon: Icon,
+  icon,
   label,
   disabled = false,
   onClick,
 }: {
-  icon: LucideIcon;
+  icon: IconName;
   label: string;
   disabled?: boolean;
   onClick: () => void;
@@ -94,7 +77,7 @@ function ViewButton({
       aria-disabled={disabled || undefined}
       onClick={disabled ? undefined : onClick}
     >
-      <Icon size={20} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
+      <Icon name={icon} size={20} />
     </button>
   );
 }
@@ -213,17 +196,13 @@ export function DocumentViewer({
             role="img"
             aria-label="Private document, drawn as a placeholder"
           >
-            <FileText size={24} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
+            <Icon name="document" size={24} />
             <span>Document image (private)</span>
           </span>
         )
       ) : message ? (
         <span className={styles.vmsg} role={state === 'loading' ? 'status' : undefined}>
-          {message.icon === 'spin' ? (
-            <Spinner />
-          ) : (
-            <message.icon size={24} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
-          )}
+          {message.icon === 'spin' ? <Spinner /> : <Icon name={message.icon} size={24} />}
           <span>{message.text}</span>
           {state === 'expired' && onReload ? <Ghost onClick={onReload}>Reload</Ghost> : null}
           {state === 'failed' && onRetry ? <Ghost onClick={onRetry}>Try again</Ghost> : null}
@@ -238,7 +217,7 @@ export function DocumentViewer({
   const controls = (
     <>
       <ViewButton
-        icon={ZoomOut}
+        icon="zoom-out"
         label="Zoom out"
         disabled={!live || zoom <= ZOOM_MIN}
         onClick={() => setZoom((z) => stepZoom(z, -1))}
@@ -248,13 +227,13 @@ export function DocumentViewer({
         {zoom}%
       </span>
       <ViewButton
-        icon={ZoomIn}
+        icon="zoom-in"
         label="Zoom in"
         disabled={!live || zoom >= ZOOM_MAX}
         onClick={() => setZoom((z) => stepZoom(z, 1))}
       />
       <ViewButton
-        icon={Maximize}
+        icon="fullscreen"
         label="Fit"
         disabled={!live}
         onClick={() => {
@@ -263,7 +242,7 @@ export function DocumentViewer({
         }}
       />
       <ViewButton
-        icon={RotateCw}
+        icon="rotate-right"
         label="Rotate 90 degrees clockwise"
         disabled={!live}
         onClick={() => setRotation(turn)}
@@ -275,14 +254,14 @@ export function DocumentViewer({
     photo && photo.total > 1 ? (
       <>
         <ViewButton
-          icon={ChevronLeft}
+          icon="chevron-left"
           label="Previous page"
           disabled={photo.index === 0}
           onClick={photo.onPrevious}
         />
         <span className={styles.viewCount}>{`Page ${photo.index + 1} of ${photo.total}`}</span>
         <ViewButton
-          icon={ChevronRight}
+          icon="chevron-right"
           label="Next page"
           disabled={photo.index >= photo.total - 1}
           onClick={photo.onNext}
@@ -297,7 +276,7 @@ export function DocumentViewer({
       : null;
   const notice = noticeText ? (
     <p className={styles.notice}>
-      <Eye size={16} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
+      <Icon name="show" size={16} />
       <span>{noticeText}</span>
     </p>
   ) : null;
@@ -309,14 +288,14 @@ export function DocumentViewer({
         {doc?.tag && state !== 'none' ? <Tag dark>{doc.tag}</Tag> : null}
       </span>
       <ViewButton
-        icon={ChevronLeft}
+        icon="chevron-left"
         label="Previous document"
         disabled={state === 'none' || position.index === 0}
         onClick={onPrevious}
       />
       <span className={styles.viewCount}>{count}</span>
       <ViewButton
-        icon={ChevronRight}
+        icon="chevron-right"
         label="Next document"
         disabled={state === 'none' || position.index >= position.total - 1}
         onClick={onNext}
@@ -425,7 +404,9 @@ function Canvas({
 }
 
 function FullSizeButton({ disabled, onOpen }: { disabled: boolean; onOpen: () => void }) {
-  return <ViewButton icon={Expand} label="Open full size" disabled={disabled} onClick={onOpen} />;
+  return (
+    <ViewButton icon="fullscreen" label="Open full size" disabled={disabled} onClick={onOpen} />
+  );
 }
 
 /**
@@ -473,7 +454,7 @@ function FullSize({
           <div className={styles.viewTop}>
             <span className={styles.viewTitle}>{title}</span>
             <span className={styles.viewCount}>{count}</span>
-            <ViewButton icon={X} label="Close full size" onClick={onClose} />
+            <ViewButton icon="close" label="Close full size" onClick={onClose} />
           </div>
           {children}
         </>

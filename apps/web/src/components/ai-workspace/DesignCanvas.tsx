@@ -8,7 +8,7 @@
  * photo as before. Each image has its own loading skeleton, error note and "Load again".
  */
 
-import { Maximize, Sparkles, ZoomIn, ZoomOut } from 'lucide-react';
+import { Icon } from '@tatva/icons/web';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { CompareSlider } from '@/components/wall-studio/CompareSlider';
@@ -86,7 +86,7 @@ export function DesignCanvas({
         )}
         {image.ai ? (
           <span className={styles.aiChip}>
-            <Sparkles size={14} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
+            <Icon name="ai" px={14} />
             {image.ai === 'ai_edit' ? t('ws.canvas.ai_edit_chip') : t('ws.canvas.ai_chip')}
           </span>
         ) : null}
@@ -214,7 +214,7 @@ function ZoomImage({ image }: { image: CanvasImage }) {
           disabled={!zoomed}
           onClick={() => zoomTo(scale - STEP)}
         >
-          <ZoomOut size={20} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
+          <Icon name="zoom-out" size={20} />
         </button>
         <button
           type="button"
@@ -223,7 +223,7 @@ function ZoomImage({ image }: { image: CanvasImage }) {
           disabled={scale >= MAX}
           onClick={() => zoomTo(scale + STEP)}
         >
-          <ZoomIn size={20} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
+          <Icon name="zoom-in" size={20} />
         </button>
         <button
           type="button"
@@ -232,7 +232,7 @@ function ZoomImage({ image }: { image: CanvasImage }) {
           disabled={!zoomed}
           onClick={fit}
         >
-          <Maximize size={20} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
+          <Icon name="fullscreen" size={20} />
         </button>
       </div>
     </>

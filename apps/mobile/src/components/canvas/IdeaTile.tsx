@@ -1,4 +1,4 @@
-import { Bookmark, BookmarkCheck, ImageOff } from 'lucide-react-native';
+import { Icon } from '@tatva/icons/native';
 import { useMemo, useState } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { useReducedMotion } from '@/lib/use-reduced-motion';
@@ -119,12 +119,7 @@ export function IdeaTile({
           {blur ? <Image source={{ uri: blur }} style={styles.fill} resizeMode="cover" /> : null}
           {failed ? (
             <View style={styles.failed}>
-              <ImageOff
-                size={size.iconMd}
-                strokeWidth={size.iconStroke}
-                absoluteStrokeWidth
-                color={color.textTertiary}
-              />
+              <Icon name="image-missing" size={size.iconMd} color={color.textTertiary} />
               <Text variant="caption" tone="tertiary">
                 {COPY['C01.imageFailed']}
               </Text>
@@ -162,7 +157,7 @@ export function IdeaTile({
       {onSave ? (
         <View style={styles.save} pointerEvents="box-none">
           <IconButton
-            icon={saved ? BookmarkCheck : Bookmark}
+            icon={saved ? 'saved' : 'save'}
             variant="on-image"
             label={fmt.saveLabel(room, saved)}
             selected={saved}

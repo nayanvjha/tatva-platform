@@ -1,5 +1,4 @@
 import type { RemovalRequest } from '@tatva/contracts';
-import { CircleAlert, CircleCheck, Clock, Inbox } from 'lucide-react';
 import type { ReactNode } from 'react';
 import content from '@/components/admin/content.module.css';
 import type { Column } from '@/components/ui/DataTable';
@@ -17,19 +16,19 @@ import {
 export function RemovalStatusPill({ request }: { request: RemovalRequest }) {
   switch (removalState(request)) {
     case 'overdue':
-      return <StatusPill tone="danger" icon={CircleAlert} label="Overdue" />;
+      return <StatusPill tone="danger" icon="status-attention" label="Overdue" />;
     case 'acknowledged':
-      return <StatusPill tone="info" icon={Clock} label="Acknowledged" />;
+      return <StatusPill tone="info" icon="status-pending" label="Acknowledged" />;
     case 'resolved':
       return (
         <StatusPill
           tone="neutral"
-          icon={CircleCheck}
+          icon="status-success"
           label={request.resolution ? RESOLUTION[request.resolution] : 'Resolved'}
         />
       );
     default:
-      return <StatusPill tone="warning" icon={Inbox} label="Open" />;
+      return <StatusPill tone="warning" icon="inbox" label="Open" />;
   }
 }
 

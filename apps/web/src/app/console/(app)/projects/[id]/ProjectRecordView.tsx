@@ -1,5 +1,5 @@
 import type { AdminProjectRecord, Estimate, EstimateLine } from '@tatva/contracts';
-import { Ban, CircleCheck, CircleDashed, Clock, Lock } from 'lucide-react';
+import { Icon } from '@tatva/icons/web';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import {
@@ -30,11 +30,11 @@ import {
 } from '@/lib/project-record-admin';
 
 const STATUS_ICON = {
-  proposed: Clock,
-  active: CircleCheck,
-  handover: Clock,
-  closed: CircleDashed,
-  cancelled: Ban,
+  proposed: 'status-pending',
+  active: 'status-success',
+  handover: 'status-pending',
+  closed: 'status-not-started',
+  cancelled: 'status-blocked',
 } as const;
 const STATUS_TONE = {
   proposed: 'info',
@@ -169,7 +169,7 @@ export function ProjectRecordView({
             />
             <span className={styles.small}>project ID {shortId(r.id)}</span>
             <Tag>
-              <Lock size={12} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" /> Read only
+              <Icon name="locked" px={12} /> Read only
             </Tag>
           </div>
           {reason ? <AuditedNotice>{COPY.recorded(reason)}</AuditedNotice> : null}

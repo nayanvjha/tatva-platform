@@ -2,7 +2,7 @@
 
 import type { HomeRequirements, PlanDisplayUnits } from '@tatva/contracts';
 import { compareOptions, optionFacts, optionStrengths } from '@tatva/design';
-import { ArrowLeft, Box, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Icon } from '@tatva/icons/web';
 import { useEffect, useRef, useState } from 'react';
 import { HONESTY_LABELS } from '../honesty';
 import { PHONE_COPY } from '../phone-copy';
@@ -91,7 +91,7 @@ export function CompareView({
           {C['compare.title']}
         </h2>
         <button type="button" className={`${styles.btn} ${styles.btnGhost}`} onClick={onBack}>
-          <ArrowLeft size={16} aria-hidden="true" />
+          <Icon name="back" size={16} />
           {C['compare.back']}
         </button>
       </div>
@@ -129,7 +129,7 @@ export function CompareView({
             disabled={shownAt === 0}
             onClick={() => setAt(shownAt - 1)}
           >
-            <ChevronLeft size={16} aria-hidden="true" />
+            <Icon name="chevron-left" size={16} />
             {PHONE_COPY['compare.previous_option']}
           </button>
           <span className={styles.small} aria-live="polite">
@@ -144,7 +144,7 @@ export function CompareView({
             onClick={() => setAt(shownAt + 1)}
           >
             {PHONE_COPY['compare.next_option']}
-            <ChevronRight size={16} aria-hidden="true" />
+            <Icon name="chevron-right" size={16} />
           </button>
         </div>
       ) : null}
@@ -177,7 +177,7 @@ export function CompareView({
             disabled={pair.length !== 2}
             onClick={() => setIn3d(true)}
           >
-            <Box size={16} aria-hidden="true" />
+            <Icon name="view-3d" size={16} />
             {C['compare3d.open']}
           </button>
         </div>

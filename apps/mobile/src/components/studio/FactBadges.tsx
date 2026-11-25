@@ -1,5 +1,4 @@
 import type { StudioDesignAttribution } from '@tatva/contracts';
-import { BadgeCheck, Ruler } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 import { space } from '@/theme';
 import { StatusPill } from '../Display';
@@ -15,10 +14,10 @@ export function FactBadges({ badges }: { badges: StudioDesignAttribution['badges
   return (
     <View style={styles.row} testID="fact-badges">
       {badges.reviewed ? (
-        <StatusPill tone="success" icon={BadgeCheck} label={STUDIO.badges.reviewed} />
+        <StatusPill tone="success" icon="verified" label={STUDIO.badges.reviewed} />
       ) : null}
       {badges.site_verified_sizes ? (
-        <StatusPill tone="success" icon={Ruler} label={STUDIO.badges.siteVerifiedSizes} />
+        <StatusPill tone="success" icon="measure" label={STUDIO.badges.siteVerifiedSizes} />
       ) : null}
     </View>
   );

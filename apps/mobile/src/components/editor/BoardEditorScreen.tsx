@@ -10,19 +10,6 @@ import {
 } from '@tatva/core';
 import { router } from 'expo-router';
 import * as Crypto from 'expo-crypto';
-import {
-  AlignCenterHorizontal,
-  Copy,
-  Crop,
-  Layers,
-  Ellipsis,
-  Palette,
-  Pencil,
-  Plus,
-  StickyNote,
-  Trash2,
-  Type,
-} from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AccessibilityInfo, BackHandler, PixelRatio, StyleSheet, View } from 'react-native';
 import { color, space } from '@/theme';
@@ -438,28 +425,28 @@ export function BoardEditorScreen({ boardId }: { boardId: string }) {
         {
           key: 'add',
           label: EDITOR.add,
-          icon: Plus,
+          icon: 'add',
           onPress: () => (setTab('items'), setSheet('tray')),
           active: sheet === 'tray' && tab === 'items',
         },
         {
           key: 'note',
           label: EDITOR.note,
-          icon: StickyNote,
+          icon: 'sticky',
           onPress: () => (setEditingId(null), setTab('note'), setSheet('tray')),
           active: sheet === 'tray' && tab === 'note',
         },
         {
           key: 'colour',
           label: EDITOR.colour,
-          icon: Palette,
+          icon: 'palette',
           onPress: () => (setTab('colour'), setSheet('tray')),
           active: sheet === 'tray' && tab === 'colour',
         },
         {
           key: 'text',
           label: EDITOR.text,
-          icon: Type,
+          icon: 'text',
           onPress: () => (setEditingId(null), setTab('text'), setSheet('tray')),
           active: sheet === 'tray' && tab === 'text',
         },
@@ -470,25 +457,25 @@ export function BoardEditorScreen({ boardId }: { boardId: string }) {
         {
           key: 'align',
           label: EDITOR.align,
-          icon: AlignCenterHorizontal,
+          icon: 'align-centre-horizontal',
           onPress: () => setSheet('align'),
           active: sheet === 'align',
         },
         {
           key: 'arrange',
           label: EDITOR.arrange,
-          icon: Layers,
+          icon: 'layers',
           onPress: () => setSheet('arrange'),
           active: sheet === 'arrange',
         },
         {
           key: 'duplicate',
           label: EDITOR.duplicate,
-          icon: Copy,
+          icon: 'duplicate',
           onPress: duplicate,
           disabled: anyGone,
         },
-        { key: 'remove', label: EDITOR.remove, icon: Trash2, onPress: () => remove() },
+        { key: 'remove', label: EDITOR.remove, icon: 'delete', onPress: () => remove() },
       ];
     }
     const image = oneInfo ? isImageKind(oneInfo.kind) && one?.kind === 'item' : false;
@@ -497,14 +484,14 @@ export function BoardEditorScreen({ boardId }: { boardId: string }) {
       ? {
           key: 'crop',
           label: EDITOR.crop,
-          icon: Crop,
+          icon: 'crop',
           onPress: () => setCropping(one!.id),
           disabled: anyGone || imageFailed,
         }
       : {
           key: 'edit',
           label: EDITOR.edit,
-          icon: Pencil,
+          icon: 'edit',
           onPress: editSelected,
           disabled: oneInfo?.kind === 'colour_swatch',
         };
@@ -513,7 +500,7 @@ export function BoardEditorScreen({ boardId }: { boardId: string }) {
       {
         key: 'arrange',
         label: EDITOR.arrange,
-        icon: Layers,
+        icon: 'layers',
         onPress: () => setSheet('arrange'),
         disabled: anyGone,
         active: sheet === 'arrange',
@@ -521,7 +508,7 @@ export function BoardEditorScreen({ boardId }: { boardId: string }) {
       {
         key: 'align',
         label: EDITOR.align,
-        icon: AlignCenterHorizontal,
+        icon: 'align-centre-horizontal',
         onPress: () => setSheet('align'),
         disabled: anyGone,
         active: sheet === 'align',
@@ -529,15 +516,15 @@ export function BoardEditorScreen({ boardId }: { boardId: string }) {
       {
         key: 'duplicate',
         label: EDITOR.duplicate,
-        icon: Copy,
+        icon: 'duplicate',
         onPress: duplicate,
         disabled: anyGone,
       },
-      { key: 'remove', label: EDITOR.remove, icon: Trash2, onPress: () => remove() },
+      { key: 'remove', label: EDITOR.remove, icon: 'delete', onPress: () => remove() },
       {
         key: 'more',
         label: EDITOR.more,
-        icon: Ellipsis,
+        icon: 'more',
         onPress: () => setSheet('more'),
         active: sheet === 'more',
       },

@@ -1,6 +1,6 @@
 'use client';
 
-import { ChevronDown, ChevronRight } from 'lucide-react';
+import { Icon } from '@tatva/icons/web';
 import { useId, useState } from 'react';
 import { PHOTO_ID_RULES } from './copy';
 import styles from './verification.module.css';
@@ -9,7 +9,7 @@ import styles from './verification.module.css';
 export function PhotoIdRules() {
   const [open, setOpen] = useState(false);
   const id = useId();
-  const Icon = open ? ChevronDown : ChevronRight;
+  const icon = open ? 'chevron-down' : 'chevron-right';
   return (
     <div className={styles.fact}>
       <button
@@ -20,7 +20,7 @@ export function PhotoIdRules() {
         onClick={() => setOpen((o) => !o)}
       >
         Photo ID rules
-        <Icon size={16} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
+        <Icon name={icon} size={16} />
       </button>
       <span id={id} className={styles.small} hidden={!open}>
         {PHOTO_ID_RULES}

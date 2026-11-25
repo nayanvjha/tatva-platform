@@ -9,7 +9,7 @@
  */
 
 import { preferencesEmpty, type WorkspacePreferences, type WorkspaceVastu } from '@tatva/contracts';
-import { X } from 'lucide-react-native';
+import { Icon } from '@tatva/icons/native';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { radius, size, space } from '@/theme';
 import { workspaceColor as c } from '@/theme/workspace';
@@ -63,7 +63,7 @@ export function PreferencesSection({
                 style={[k.chip, disabled && k.off]}
               >
                 <WsText variant="label">{chip.text}</WsText>
-                <X size={size.iconSm} color={c.textSecondary} strokeWidth={size.iconStroke} />
+                <Icon name="close" size={size.iconSm} color={c.textSecondary} />
               </Pressable>
             ))}
           </View>

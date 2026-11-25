@@ -1,4 +1,4 @@
-import { ChevronDown } from 'lucide-react-native';
+import { Icon } from '@tatva/icons/native';
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { color, FONT, radius, size, space, typography } from '@/theme';
@@ -92,10 +92,9 @@ export function Select({
         >
           {selected?.label ?? placeholder}
         </Text>
-        <ChevronDown
+        <Icon
+          name="chevron-down"
           size={size.iconMd}
-          strokeWidth={size.iconStroke}
-          absoluteStrokeWidth
           color={disabled ? color.textDisabled : color.textTertiary}
         />
       </Pressable>

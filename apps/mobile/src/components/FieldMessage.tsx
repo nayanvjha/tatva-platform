@@ -1,4 +1,4 @@
-import { CircleAlert } from 'lucide-react-native';
+import { Icon } from '@tatva/icons/native';
 import { StyleSheet, View } from 'react-native';
 import { color, space } from '@/theme';
 import { Text } from './Text';
@@ -12,7 +12,7 @@ export function FieldMessage({ message, nativeID }: { message: string; nativeID?
       accessibilityRole="alert"
       nativeID={nativeID}
     >
-      <CircleAlert size={16} strokeWidth={1.5} absoluteStrokeWidth color={color.dangerText} />
+      <Icon name="status-attention" size={16} color={color.dangerText} />
       <Text variant="small" tone="danger" style={styles.text}>
         {message}
       </Text>

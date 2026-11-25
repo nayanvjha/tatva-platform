@@ -10,7 +10,7 @@
  */
 
 import type { WorkspaceStyleItem, WorkspaceStyleList } from '@tatva/contracts';
-import { Check } from 'lucide-react';
+import { Icon } from '@tatva/icons/web';
 import { useId, useRef, useState, type KeyboardEvent } from 'react';
 import { t } from './workspace-copy';
 import { slugWords } from './workspace-model';
@@ -136,15 +136,7 @@ export function StylePicker({
               ) : null}
               <span className={styles.styleName}>
                 <span id={nameId}>{c.name}</span>
-                {checked ? (
-                  <Check
-                    size={16}
-                    strokeWidth={1.5}
-                    absoluteStrokeWidth
-                    aria-hidden="true"
-                    className={styles.styleTick}
-                  />
-                ) : null}
+                {checked ? <Icon name="check" size={16} className={styles.styleTick} /> : null}
               </span>
               <span id={descId} className={styles.styleMeta}>
                 {c.item

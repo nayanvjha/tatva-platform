@@ -1,5 +1,4 @@
 import { router } from 'expo-router';
-import { Ban, Flag } from 'lucide-react-native';
 import { useState, type ReactElement } from 'react';
 import { useAuth } from '@/lib/auth';
 import { signInFlow } from '@/lib/sign-in-flow';
@@ -59,7 +58,7 @@ export function useDesignSafety(
   if (target && !(target.kind === 'idea' && target.own)) {
     items.push({
       label: STUDIO.reportDesign,
-      icon: Flag,
+      icon: 'report',
       onPress: gate(() =>
         target.kind === 'library'
           ? safety.open({
@@ -91,7 +90,7 @@ export function useDesignSafety(
     if (target.kind === 'idea' && !target.ai) {
       items.push({
         label: STUDIO.blockOrReport(target.first),
-        icon: Ban,
+        icon: 'status-blocked',
         destructive: true,
         onPress: gate(() =>
           safety.open({

@@ -16,7 +16,7 @@ import {
   type WorkspaceStyleItem,
   type WorkspaceVastu,
 } from '@tatva/contracts';
-import { X } from 'lucide-react';
+import { Icon } from '@tatva/icons/web';
 import { useId, useState } from 'react';
 import { t } from './workspace-copy';
 import {
@@ -82,7 +82,7 @@ export function PreferencesSection({
                   disabled={disabled || busy}
                   onClick={() => remove(c)}
                 >
-                  <X size={16} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
+                  <Icon name="close" size={16} />
                 </button>
               </li>
             ))}

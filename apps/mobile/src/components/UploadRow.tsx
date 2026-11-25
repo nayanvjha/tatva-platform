@@ -1,16 +1,4 @@
-import {
-  CircleAlert,
-  CircleCheck,
-  Clock,
-  Image as ImageIcon,
-  ImageOff,
-  Pause,
-  ShieldAlert,
-  CircleX,
-  FileText,
-  X,
-  type LucideIcon,
-} from 'lucide-react-native';
+import { Icon, type IconName } from '@tatva/icons/native';
 import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -52,31 +40,31 @@ type Tone = 'neutral' | 'success' | 'warning' | 'danger';
 type Phase = Exclude<UploadRowState['phase'], 'idle'>;
 
 /** Status words per state (media-upload sheet 23.3): icon plus text, never colour alone. */
-const STATUS: Record<Phase, { line: string; tone: Tone; icon: LucideIcon | 'spin' | null }> = {
-  queued: { line: 'Queued', tone: 'neutral', icon: Clock },
+const STATUS: Record<Phase, { line: string; tone: Tone; icon: IconName | 'spin' | null }> = {
+  queued: { line: 'Queued', tone: 'neutral', icon: 'status-pending' },
   too_large: {
     line: `This file is larger than ${UPLOAD_LIMIT_MB} MB.`,
     tone: 'danger',
-    icon: CircleAlert,
+    icon: 'status-attention',
   },
   wrong_type: {
     line: "This file type can't be used. Choose a JPEG, PNG, HEIC or WebP photo.",
     tone: 'danger',
-    icon: CircleAlert,
+    icon: 'status-attention',
   },
   preparing: { line: 'Preparing', tone: 'neutral', icon: null },
   uploading: { line: 'Uploading', tone: 'neutral', icon: null },
   checking: { line: 'Checking photo', tone: 'neutral', icon: 'spin' },
-  ready: { line: 'Ready', tone: 'success', icon: CircleCheck },
-  held: { line: 'Held for review', tone: 'warning', icon: Clock },
+  ready: { line: 'Ready', tone: 'success', icon: 'status-success' },
+  held: { line: 'Held for review', tone: 'warning', icon: 'status-pending' },
   blocked: {
     line: 'This file could not be accepted. Choose a different photo.',
     tone: 'danger',
-    icon: ShieldAlert,
+    icon: 'status-scan-blocked',
   },
-  failed: { line: 'Upload failed', tone: 'danger', icon: CircleAlert },
-  stopped: { line: 'Upload stopped', tone: 'neutral', icon: Pause },
-  removed: { line: 'Removed by Tatva', tone: 'danger', icon: CircleX },
+  failed: { line: 'Upload failed', tone: 'danger', icon: 'status-attention' },
+  stopped: { line: 'Upload stopped', tone: 'neutral', icon: 'pause' },
+  removed: { line: 'Removed by Tatva', tone: 'danger', icon: 'status-danger' },
   sent: { line: 'Sent', tone: 'neutral', icon: null },
 };
 
@@ -186,9 +174,9 @@ export function UploadRow({
         ? state.message
         : null;
   const ink = INK[status.tone];
-  const Icon = status.icon && status.icon !== 'spin' ? status.icon : null;
+  const icon = status.icon && status.icon !== 'spin' ? status.icon : null;
   const noThumb = phase === 'blocked' || phase === 'removed';
-  const ThumbIcon = noThumb ? ImageOff : doc ? FileText : ImageIcon;
+  const ThumbIcon = noThumb ? 'image-missing' : doc ? 'document' : 'image';
   const thumb =
     state.previewUri && !noThumb ? (
       <Image
@@ -199,7 +187,7 @@ export function UploadRow({
       />
     ) : (
       <View style={[styles.thumb, styles.placeholder]}>
-        <ThumbIcon size={size.iconLg} strokeWidth={size.iconStroke} color={color.textTertiary} />
+        <Icon name={ThumbIcon} size={size.iconLg} color={color.textTertiary} />
       </View>
     );
   return (
@@ -230,9 +218,9 @@ export function UploadRow({
         <View style={styles.statusLine} accessibilityLiveRegion="polite">
           {status.icon === 'spin' ? (
             <ActivityIndicator size="small" color={ink} style={styles.spin} />
-          ) : Icon ? (
+          ) : icon ? (
             <View style={styles.statusIcon}>
-              <Icon size={size.iconSm} strokeWidth={size.iconStroke} color={ink} />
+              <Icon name={icon} size={size.iconSm} color={ink} />
             </View>
           ) : null}
           <Text variant="caption" style={[styles.flex, { color: ink }]}>
@@ -265,7 +253,7 @@ export function UploadRow({
               onPress={onRetry}
             />
             {doc ? null : (
-              <IconButton icon={X} label="Remove" iconSize={size.iconMd} onPress={onRemove} />
+              <IconButton icon="close" label="Remove" iconSize={size.iconMd} onPress={onRemove} />
             )}
           </>
         ) : null}

@@ -1,7 +1,7 @@
 import type { BoardDetail, ConversationSummary, Share } from '@tatva/contracts';
 import { IdempotencyKeys, shortPersonName } from '@tatva/core';
 import { router } from 'expo-router';
-import { CircleSlash, Eye } from 'lucide-react-native';
+import { Icon } from '@tatva/icons/native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useAuth } from '@/lib/auth';
@@ -249,7 +249,7 @@ export function ShareBoardScreen({ id }: { id: string }) {
               {share ? (
                 <Tag label={BOARDS.sharedTag} />
               ) : refusal === 'closed' ? (
-                <StatusPill tone="neutral" icon={CircleSlash} label={status} />
+                <StatusPill tone="neutral" icon="status-unavailable" label={status} />
               ) : null}
               <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
                 <Avatar
@@ -375,12 +375,7 @@ export function ShareBoardScreen({ id }: { id: string }) {
         </View>
         <View style={styles.see}>
           <View style={styles.seeHead}>
-            <Eye
-              size={size.iconMd}
-              strokeWidth={size.iconStroke}
-              absoluteStrokeWidth
-              color={color.textSecondary}
-            />
+            <Icon name="show" size={size.iconMd} color={color.textSecondary} />
             <Text variant="label">{BOARDS.seeTitle}</Text>
           </View>
           {firstShare || seeMore ? (
@@ -402,7 +397,7 @@ export function ShareBoardScreen({ id }: { id: string }) {
             </View>
           )}
           <ListRow
-            icon={Eye}
+            icon="show"
             title={BOARDS.previewRow}
             dense
             onPress={() => router.push(`/boards/${id}/preview`)}

@@ -19,6 +19,7 @@
     "@tatva/contracts": "workspace:*",
     "@tatva/core": "workspace:*",
     "@tatva/design": "workspace:*",
+    "@tatva/icons": "workspace:*",
     "@tatva/pdf": "workspace:*",
     "@tatva/tokens": "workspace:*",
     "@tatva/ui-web": "workspace:*",

@@ -1,5 +1,4 @@
 import type { BlockedUser } from '@tatva/contracts';
-import { UserX } from 'lucide-react-native';
 import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
@@ -90,7 +89,7 @@ export default function BlockedPeopleScreen() {
           <Skeleton lines={2} avatar />
         </View>
       ) : people.length === 0 ? (
-        <EmptyState icon={UserX} title={BLOCKED.emptyTitle} body={BLOCKED.emptyBody} />
+        <EmptyState icon="account-removed" title={BLOCKED.emptyTitle} body={BLOCKED.emptyBody} />
       ) : (
         <>
           <Text variant="body" tone="secondary">

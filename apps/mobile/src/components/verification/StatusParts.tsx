@@ -1,4 +1,4 @@
-import { Check, CircleCheck } from 'lucide-react-native';
+import { Icon } from '@tatva/icons/native';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { color, radius, size, space } from '@/theme';
@@ -123,16 +123,15 @@ export function VerificationItem({
  * "What changes now" list with a neutral check.
  */
 export function FactList({ facts, plain = false }: { facts: string[]; plain?: boolean }) {
-  const Icon = plain ? Check : CircleCheck;
+  const icon = plain ? 'check' : 'status-success';
   return (
     <View accessibilityRole="list" style={styles.facts}>
       {facts.map((f) => (
         <View key={f} accessible accessibilityLabel={f} style={styles.fact}>
           <View style={styles.factIcon}>
             <Icon
+              name={icon}
               size={size.iconSm}
-              strokeWidth={size.iconStroke}
-              absoluteStrokeWidth
               color={plain ? color.textTertiary : color.verifiedIcon}
             />
           </View>

@@ -1,7 +1,7 @@
 'use client';
 
 import { AdminEnrolment } from '@tatva/contracts';
-import { Check, CircleAlert, Copy } from 'lucide-react';
+import { Icon } from '@tatva/icons/web';
 import QRCode from 'qrcode';
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode, type Ref } from 'react';
 import { Button } from '@/components/ui/Button';
@@ -44,7 +44,7 @@ export function QrBlock({
     return (
       <Banner
         tone="danger"
-        icon={CircleAlert}
+        icon="status-attention"
         urgent
         title="We couldn't load the QR code. Try again."
         action={
@@ -76,11 +76,7 @@ export function QrBlock({
             aria-label={copied ? 'Copied' : 'Copy key'}
             onClick={onCopy}
           >
-            {copied ? (
-              <Check size={20} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
-            ) : (
-              <Copy size={20} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
-            )}
+            {copied ? <Icon name="check" size={20} /> : <Icon name="duplicate" size={20} />}
           </button>
           <span className={styles.copied} role="status">
             {copied ? 'Copied' : ''}

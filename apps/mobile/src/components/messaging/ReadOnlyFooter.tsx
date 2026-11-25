@@ -1,6 +1,5 @@
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Ban } from 'lucide-react-native';
 import { color, size, space } from '@/theme';
 import { Button } from '../Button';
 import { Banner } from '../States';
@@ -38,7 +37,7 @@ export function ReadOnlyFooter({
     // trust-safety 228 and 331: a neutral Banner with the ban icon in the composer's place.
     return (
       <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, space[12]) }]}>
-        <Banner tone="neutral" icon={Ban} title={AFTER.blockedFooter} />
+        <Banner tone="neutral" icon="status-blocked" title={AFTER.blockedFooter} />
       </View>
     );
   }

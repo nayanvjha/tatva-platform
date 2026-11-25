@@ -1,7 +1,7 @@
 import type { Idea } from '@tatva/contracts';
 import { ROOM_LABEL } from '@tatva/core';
 import { router } from 'expo-router';
-import { Info } from 'lucide-react-native';
+import { Icon } from '@tatva/icons/native';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { NetworkError } from '@/lib/api';
@@ -117,12 +117,7 @@ export function RelatedRail({ id, depth = 1 }: { id: string; depth?: number }) {
               hitSlop={space[12]}
               style={({ pressed }) => [styles.how, pressed && styles.pressed]}
             >
-              <Info
-                size={size.iconSm}
-                strokeWidth={size.iconStroke}
-                absoluteStrokeWidth
-                color={color.textLink}
-              />
+              <Icon name="status-info" size={size.iconSm} color={color.textLink} />
               <Text variant="caption" tone="link">
                 {DETAIL.relatedHow}
               </Text>

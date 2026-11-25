@@ -15,7 +15,6 @@ import { Skeleton } from './Skeleton';
 import { Banner, StatusPill } from './Status';
 import { Tabs } from './Tabs';
 import { TOAST_MS, ToastView } from './Toast';
-import { CircleCheck } from 'lucide-react';
 
 const html = (ui: ReactElement) => renderToStaticMarkup(ui);
 const noop = () => undefined;
@@ -221,7 +220,7 @@ describe('Banner and offline', () => {
   });
 
   it('StatusPill keeps icon and label together', () => {
-    const out = html(<StatusPill tone="success" icon={CircleCheck} label="Active" />);
+    const out = html(<StatusPill tone="success" icon="status-success" label="Active" />);
     expect(out).toContain('Active');
     expect(out).toContain('<svg');
   });

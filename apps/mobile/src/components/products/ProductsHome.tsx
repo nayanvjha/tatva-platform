@@ -1,6 +1,5 @@
 import { CATALOGUE_ROOM_SHORTCUTS, type CatalogueCategoryList } from '@tatva/contracts';
 import { router } from 'expo-router';
-import { MessageSquareText, PackageSearch } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useAuth } from '@/lib/auth';
@@ -85,7 +84,7 @@ export function ProductsHome({ segments }: { segments?: React.ReactNode }) {
       ) : null}
       {!data && !error ? <Skeleton preset="row" /> : null}
       {data && data.total === 0 ? (
-        <EmptyState icon={PackageSearch} title={C.title} body={C.emptyCatalogue} />
+        <EmptyState icon="product-search" title={C.title} body={C.emptyCatalogue} />
       ) : null}
       {data && data.total > 0 ? (
         <>
@@ -136,7 +135,7 @@ export function ProductsHome({ segments }: { segments?: React.ReactNode }) {
       ) : null}
       {state.kind === 'signed_in' ? (
         <ListRow
-          icon={MessageSquareText}
+          icon="comment"
           title={ASK_APP.mine}
           onPress={() => router.push('/products/enquiries')}
           testID="my-supplier-enquiries"

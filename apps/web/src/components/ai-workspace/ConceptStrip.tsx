@@ -9,7 +9,7 @@
  */
 
 import type { WorkspaceProject, WorkspaceRun } from '@tatva/contracts';
-import { Check } from 'lucide-react';
+import { Icon } from '@tatva/icons/web';
 import { useRef, type KeyboardEvent } from 'react';
 import { fileSrc } from '@/components/wall-studio/paths';
 import { t } from './workspace-copy';
@@ -167,7 +167,7 @@ export function ConceptStrip({
                   {item.state === 'ready' ? (
                     item.kept ? (
                       <span className={`${styles.badge} ${styles.badgeCurrent}`} data-kept="true">
-                        <Check size={14} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
+                        <Icon name="check" px={14} />
                         {t('ws.canvas.kept')}
                       </span>
                     ) : (

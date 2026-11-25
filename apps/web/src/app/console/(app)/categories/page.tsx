@@ -1,5 +1,5 @@
 import { AdminCategoryList } from '@tatva/contracts';
-import { Plus } from 'lucide-react';
+import { Icon } from '@tatva/icons/web';
 import type { Metadata } from 'next';
 import { FilterTabs } from '@/components/admin/FilterTabs';
 import { ActionLink, DropChangedParam } from '@/components/admin/OnlineOnly';
@@ -16,7 +16,7 @@ export const metadata: Metadata = { title: 'Categories' };
 
 type Search = Record<string, string | string[] | undefined>;
 
-const plus = <Plus size={16} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />;
+const plus = <Icon name="add" size={16} />;
 
 /**
  * ADM-14 Categories and services, the list (admin shell 31.7): tabs with counts in the URL, the

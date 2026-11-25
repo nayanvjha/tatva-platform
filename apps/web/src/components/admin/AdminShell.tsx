@@ -1,7 +1,7 @@
 'use client';
 
 import { AdminDashboard, type AdminMe } from '@tatva/contracts';
-import { LogOut, Menu, Wrench, X } from 'lucide-react';
+import { Icon } from '@tatva/icons/web';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
@@ -169,7 +169,7 @@ export function AdminShell({
               <h2 className={`${styles.groupLabel} t-eyebrow`}>{group.label}</h2>
               <ul className={styles.list}>
                 {group.items.map((item) => {
-                  const Icon = item.icon;
+                  const icon = item.icon;
                   const queue = queues[item.href];
                   return (
                     <li key={item.href}>
@@ -181,7 +181,7 @@ export function AdminShell({
                         aria-current={isCurrent(item, pathname) ? 'page' : undefined}
                         aria-label={queue ? badgeName(item.label, queue) : undefined}
                       >
-                        <Icon size={20} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
+                        <Icon name={icon} size={20} />
                         {item.label}
                         {queue ? (
                           <span
@@ -206,7 +206,7 @@ export function AdminShell({
           <Button
             variant="tertiary"
             size="sm"
-            icon={<LogOut size={16} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />}
+            icon={<Icon name="sign-out" size={16} />}
             loading={signingOut}
             loadingLabel="Signing out"
             onClick={() => void signOut()}
@@ -228,11 +228,7 @@ export function AdminShell({
               aria-controls="admin-rail"
               onClick={() => (open ? close() : setOpen(true))}
             >
-              {open ? (
-                <X size={24} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
-              ) : (
-                <Menu size={24} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
-              )}
+              {open ? <Icon name="close" size={24} /> : <Icon name="menu" size={24} />}
             </button>
             <span className="t-small t-secondary">Tatva operations console</span>
           </header>
@@ -240,7 +236,7 @@ export function AdminShell({
           {maintenance ? (
             <Banner
               tone="warning"
-              icon={Wrench}
+              icon="repair"
               global
               title={MAINTENANCE_COPY}
               action={

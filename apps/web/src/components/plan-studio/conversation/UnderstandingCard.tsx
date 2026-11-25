@@ -1,7 +1,7 @@
 'use client';
 
 import type { HomeRequirements, RequirementField } from '@tatva/contracts';
-import { Pencil, Plus } from 'lucide-react';
+import { Icon } from '@tatva/icons/web';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { CONV_COPY as C, fill } from './copy';
 import styles from './conversation.module.css';
@@ -111,9 +111,9 @@ export function UnderstandingCard({
                   }}
                 >
                   {l.badge === 'unknown' ? (
-                    <Plus size={16} aria-hidden="true" />
+                    <Icon name="add" size={16} />
                   ) : (
-                    <Pencil size={16} aria-hidden="true" />
+                    <Icon name="edit" size={16} />
                   )}
                   {l.badge === 'unknown' ? C['understanding.add_value'] : C['understanding.edit']}
                 </button>

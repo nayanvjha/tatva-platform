@@ -1,6 +1,6 @@
 'use client';
 
-import { Redo2, Undo2 } from 'lucide-react';
+import { Icon } from '@tatva/icons/web';
 import type { Ref } from 'react';
 import { ModeSwitch } from './ModeSwitch';
 import type { PlanMode } from './prefs';
@@ -116,7 +116,7 @@ export function SimpleTopBar({
       disabled={!canUndo}
       onClick={onUndo}
     >
-      <Undo2 size={16} aria-hidden="true" /> {TOP_COPY['top.undo']}
+      <Icon name="undo" size={16} /> {TOP_COPY['top.undo']}
     </button>
   );
   if (compactMenu)
@@ -173,7 +173,7 @@ export function SimpleTopBar({
           disabled={!canUndo}
           onClick={onUndo}
         >
-          <Undo2 size={16} aria-hidden="true" /> {TOP_COPY['top.undo']}
+          <Icon name="undo" size={16} /> {TOP_COPY['top.undo']}
         </button>
         <button
           type="button"
@@ -182,7 +182,7 @@ export function SimpleTopBar({
           disabled={!canRedo}
           onClick={onRedo}
         >
-          <Redo2 size={16} aria-hidden="true" /> {TOP_COPY['top.redo']}
+          <Icon name="redo" size={16} /> {TOP_COPY['top.redo']}
         </button>
       </span>
       <span className={styles.seg} role="group" aria-label={TOP_COPY['top.view_aria']}>

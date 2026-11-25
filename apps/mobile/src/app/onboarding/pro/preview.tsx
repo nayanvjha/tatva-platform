@@ -7,18 +7,7 @@ import {
 import { istMonth } from '@tatva/core';
 import type { Href } from 'expo-router';
 import { router, useFocusEffect } from 'expo-router';
-import {
-  Ban,
-  CircleAlert,
-  CircleX,
-  Clock,
-  EyeOff,
-  Image as ImageIcon,
-  Info,
-  MapPin,
-  Share2,
-  ShieldCheck,
-} from 'lucide-react-native';
+import { Icon } from '@tatva/icons/native';
 import { useCallback, useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
@@ -197,7 +186,7 @@ export default function PreviewStep() {
     <Banner
       global
       tone="neutral"
-      icon={EyeOff}
+      icon="hide"
       title={
         deletion
           ? `Your profile is hidden until ${shortDate(deletion)}, when your account is deleted`
@@ -208,7 +197,7 @@ export default function PreviewStep() {
     <Banner
       global
       tone="info"
-      icon={Clock}
+      icon="status-pending"
       title="Only you can see this"
       message="We're checking your documents. We usually review within 24 hours."
       action={frameAction('View status', toStatus)}
@@ -217,7 +206,7 @@ export default function PreviewStep() {
     <Banner
       global
       tone="warning"
-      icon={CircleAlert}
+      icon="status-attention"
       title="Not public yet"
       message={
         firstItem?.kind === 'document' && firstItem.doc_type
@@ -232,7 +221,7 @@ export default function PreviewStep() {
     <Banner
       global
       tone="danger"
-      icon={CircleX}
+      icon="status-danger"
       title="Not public"
       message={`Verification not approved: ${reasonClause(
         ownerReasonText(dash?.banner.state === 'rejected' ? dash.banner.reason_code : null, null),
@@ -243,7 +232,7 @@ export default function PreviewStep() {
     <Banner
       global
       tone="danger"
-      icon={Ban}
+      icon="status-blocked"
       title="Your profile is hidden from homeowners"
       message={`${
         dash?.banner.suspended_at
@@ -257,7 +246,7 @@ export default function PreviewStep() {
       <Banner
         global
         tone="success"
-        icon={ShieldCheck}
+        icon="verified"
         title="This is your public profile"
         message="Homeowners in Gurugram can find you and send enquiries."
         action={
@@ -278,7 +267,7 @@ export default function PreviewStep() {
         <Banner
           global
           tone="info"
-          icon={Info}
+          icon="status-info"
           title={
             pro.pending_changes.business_name !== undefined
               ? 'Your new business name shows after we review it. The earlier name stays public until then.'
@@ -291,7 +280,7 @@ export default function PreviewStep() {
     <Banner
       global
       tone="neutral"
-      icon={EyeOff}
+      icon="hide"
       title="Only you can see this"
       message="Homeowners see only verified professionals. Submit your documents to start the check."
       action={onboarding ? undefined : frameAction('Submit documents', toDocuments)}
@@ -359,7 +348,7 @@ export default function PreviewStep() {
       // disabled "Share profile" carries the reason (D-NG-42).
       appBarActions={
         shareUrl && !editOff
-          ? [{ icon: Share2, label: 'Share profile', onPress: share }]
+          ? [{ icon: 'share', label: 'Share profile', onPress: share }]
           : undefined
       }
       trailing={
@@ -401,7 +390,7 @@ export default function PreviewStep() {
             <Button
               label="Share profile"
               size="md"
-              icon={Share2}
+              icon="share"
               disabled={editOff}
               onPress={share}
             />
@@ -524,7 +513,7 @@ function Profile({
   return (
     <View style={styles.body}>
       <View accessibilityRole="image" accessibilityLabel="No cover photo yet" style={styles.cover}>
-        <ImageIcon size={size.iconLg} strokeWidth={size.iconStroke} color={color.textTertiary} />
+        <Icon name="image" size={size.iconLg} color={color.textTertiary} />
       </View>
       <Stack gap={12} style={styles.section}>
         <Row justify="space-between" align="flex-end" style={styles.over}>
@@ -560,7 +549,7 @@ function Profile({
         </Row>
         <Row justify="space-between" align="flex-start">
           <View style={styles.loc}>
-            <MapPin size={size.iconSm} strokeWidth={size.iconStroke} color={color.textTertiary} />
+            <Icon name="location" size={size.iconSm} color={color.textTertiary} />
             <Text variant="small" tone="secondary" style={styles.flex}>
               {area || 'No areas yet'}
             </Text>

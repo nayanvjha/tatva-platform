@@ -5,7 +5,6 @@ import type {
 } from '@tatva/contracts';
 import { publicFacts as corePublicFacts, REVOCATION_REASON_TEXT } from '@tatva/core';
 import { router, useFocusEffect } from 'expo-router';
-import { ShieldCheck } from 'lucide-react-native';
 import { useCallback, type ReactNode } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 import { formatDay } from '@/lib/dates';
@@ -335,7 +334,7 @@ function StatusBody({
     return (
       <View style={styles.body}>
         <EmptyState
-          icon={ShieldCheck}
+          icon="verified"
           title={P11_COPY.notStartedTitle}
           body={P11_COPY.notStartedBody}
           action={

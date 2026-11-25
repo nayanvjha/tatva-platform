@@ -78,6 +78,104 @@ export const kitFreeze = {
   },
 };
 
+// G-02 icon registry (docs/design-system/ICON_SPECIFICATION.md section 9). Every icon renders
+// through `Icon` from @tatva/icons; only its legacy folder may import Lucide (phase 1).
+const LUCIDE = new Set(['lucide-react', 'lucide-react-native']);
+// Files that draw with SVG on purpose (plan drawings, the compass, picture frames, previews),
+// recorded on 24 Nov 2026 (G-02 record). Anything else draws icons with `Icon`.
+export const RAW_SVG_EXEMPT = new Set([
+  'apps/web/src/app/console/(app)/studio/catalogue/finishes/page.tsx',
+  'apps/web/src/components/ai-helpers/parts.tsx',
+  'apps/web/src/components/ai-workspace/SettingsPanel.tsx',
+  // The mask layer draws the user's brush, box and lasso strokes over the picture, not an icon.
+  'apps/web/src/components/ai-workspace/MaskEditor.tsx',
+  'apps/web/src/components/plan-studio/Canvas2D.tsx',
+  'apps/web/src/components/plan-studio/CompassPicker.tsx',
+  'apps/web/src/components/plan-studio/ExportDialog.tsx',
+  'apps/web/src/components/plan-studio/GetDrawingsDialog.tsx',
+  'apps/web/src/components/plan-studio/PlanThumb.tsx',
+  'apps/web/src/components/plan-studio/SelectedThingCard.tsx',
+  'apps/web/src/components/plan-studio/canvas/SiteLayer.tsx',
+  'apps/web/src/components/plan-studio/conversation/pictures.tsx',
+  'apps/mobile/src/components/ai-workspace/SettingsPanel.tsx',
+  // Same mask layer on the phone: the user's strokes over the picture, not an icon.
+  'apps/mobile/src/components/ai-workspace/MaskEditor.tsx',
+  'apps/mobile/src/components/design/IsoView.tsx',
+  'apps/mobile/src/components/design/PlanView.tsx',
+  'apps/mobile/src/components/editor/EditorSheets.tsx',
+  'apps/mobile/src/components/plans/PlanIso.tsx',
+  'apps/mobile/src/components/plans/PlanView2D.tsx',
+  'apps/mobile/src/components/verification/CaptureSheets.tsx',
+]);
+const SCREEN_CODE = /^(apps\/(web|mobile)\/src|packages\/ui-web\/src)\//;
+
+export const iconRules = {
+  rules: {
+    'no-lucide': {
+      meta: {
+        type: 'problem',
+        messages: {
+          lucide:
+            'Icons come from the registry: `Icon` from @tatva/icons/web or @tatva/icons/native (G-02). Lucide is imported only in packages/icons/src/legacy.',
+        },
+        schema: [],
+      },
+      create(context) {
+        if (repoPath(context.filename).startsWith('packages/icons/src/legacy/')) return {};
+        const check = (node, value) => {
+          if (typeof value !== 'string') return;
+          const pkg = value.split('/')[0];
+          if (LUCIDE.has(pkg)) context.report({ node, messageId: 'lucide' });
+        };
+        return {
+          ImportDeclaration: (node) => check(node, node.source.value),
+          ExportNamedDeclaration: (node) => node.source && check(node, node.source.value),
+          ExportAllDeclaration: (node) => check(node, node.source.value),
+          ImportExpression: (node) =>
+            node.source.type === 'Literal' && check(node, node.source.value),
+          CallExpression(node) {
+            const callee = node.callee;
+            const named =
+              (callee.type === 'Identifier' && callee.name === 'require') ||
+              (callee.type === 'MemberExpression' &&
+                callee.object.type === 'Identifier' &&
+                callee.object.name === 'jest' &&
+                callee.property.type === 'Identifier' &&
+                callee.property.name === 'mock');
+            const arg = node.arguments[0];
+            if (named && arg && arg.type === 'Literal') check(node, arg.value);
+          },
+        };
+      },
+    },
+    'no-raw-svg': {
+      meta: {
+        type: 'problem',
+        messages: {
+          svg: 'Draw icons with `Icon` from @tatva/icons (G-02). Raw SVG is for plan drawings and pictures only; add the file to RAW_SVG_EXEMPT in eslint.config.mjs with a reason if it draws one.',
+        },
+        schema: [],
+      },
+      create(context) {
+        const file = repoPath(context.filename);
+        const base = file.split('/').pop() ?? '';
+        if (!SCREEN_CODE.test(file) || RAW_SVG_EXEMPT.has(file) || /\.(test|spec)\./.test(base))
+          return {};
+        return {
+          JSXOpeningElement(node) {
+            if (node.name.type === 'JSXIdentifier' && node.name.name === 'svg')
+              context.report({ node, messageId: 'svg' });
+          },
+          ImportDeclaration(node) {
+            if (node.source.value === 'react-native-svg')
+              context.report({ node, messageId: 'svg' });
+          },
+        };
+      },
+    },
+  },
+};
+
 export default tseslint.config(
   {
     ignores: [
@@ -117,8 +215,12 @@ export default tseslint.config(
   },
   {
     files: ['**/*.{ts,tsx,js,jsx}'],
-    plugins: { 'tatva-kit': kitFreeze },
-    rules: { 'tatva-kit/no-new-primitive': 'warn' },
+    plugins: { 'tatva-kit': kitFreeze, 'tatva-icons': iconRules },
+    rules: {
+      'tatva-kit/no-new-primitive': 'warn',
+      'tatva-icons/no-lucide': 'error',
+      'tatva-icons/no-raw-svg': 'error',
+    },
   },
   {
     // Plain JavaScript build scripts are not part of any tsconfig: lint them without type information.

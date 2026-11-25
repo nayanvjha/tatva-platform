@@ -36,7 +36,7 @@ const html = (ui: ReactElement) =>
 const noop = () => undefined;
 /** The "Add service" button itself (secondary, with its plus icon), not the dialog's confirm. */
 const hasAddService = (out: string) =>
-  /lucide-plus[^>]*>(<path[^>]*><\/path>)+<\/svg>Add service<\/button>/.test(out);
+  /data-icon="add"[^>]*>(<path[^>]*><\/path>)+<\/svg>Add service<\/button>/.test(out);
 
 const me = (role: AdminMe['role']): AdminMe => ({
   id: '00000000-0000-4000-8000-000000000001',

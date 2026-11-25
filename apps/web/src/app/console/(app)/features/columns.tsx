@@ -6,7 +6,7 @@ import type {
   FeatureState,
   FlagEnv,
 } from '@tatva/contracts';
-import { CircleCheck, CircleDashed, CircleSlash, type LucideIcon } from 'lucide-react';
+import type { IconName } from '@tatva/icons/web';
 import { StatusPill, type Tone } from '@/components/ui/Status';
 import type { Column } from '@/components/ui/DataTable';
 import { shortDate, timeOfDay } from '@/lib/admin-list';
@@ -40,10 +40,10 @@ export const ENV_LABEL: Record<FlagEnv, string> = {
   production: 'Production',
 };
 
-const STATE: Record<FeatureState, { tone: Tone; icon: LucideIcon; label: string }> = {
-  on: { tone: 'success', icon: CircleCheck, label: 'On' },
-  off: { tone: 'neutral', icon: CircleSlash, label: 'Off' },
-  not_set_up: { tone: 'warning', icon: CircleDashed, label: 'Not set up yet' },
+const STATE: Record<FeatureState, { tone: Tone; icon: IconName; label: string }> = {
+  on: { tone: 'success', icon: 'status-success', label: 'On' },
+  off: { tone: 'neutral', icon: 'status-unavailable', label: 'Off' },
+  not_set_up: { tone: 'warning', icon: 'status-not-started', label: 'Not set up yet' },
 };
 
 /** Why a flag is in its state, in plain words. */

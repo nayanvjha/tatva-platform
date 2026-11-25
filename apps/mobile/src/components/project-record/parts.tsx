@@ -8,17 +8,7 @@ import {
   type Project,
   type ProjectSummary,
 } from '@tatva/contracts';
-import {
-  Ban,
-  ChevronRight,
-  CircleCheck,
-  Clock,
-  FilePen,
-  FileX,
-  Info,
-  Pencil,
-  type LucideIcon,
-} from 'lucide-react-native';
+import { Icon, type IconName } from '@tatva/icons/native';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
@@ -49,17 +39,17 @@ export type PillKind =
   | 'proposed'
   | 'accepted';
 
-const PILLS: Record<PillKind, { tone: Tone; icon: LucideIcon }> = {
-  toReview: { tone: 'info', icon: FilePen },
-  active: { tone: 'success', icon: CircleCheck },
-  change: { tone: 'warning', icon: FilePen },
-  cancelled: { tone: 'neutral', icon: Ban },
-  closed: { tone: 'neutral', icon: Ban },
-  waiting: { tone: 'neutral', icon: Clock },
-  draft: { tone: 'neutral', icon: Pencil },
-  changesAsked: { tone: 'danger', icon: FileX },
-  proposed: { tone: 'neutral', icon: Clock },
-  accepted: { tone: 'success', icon: CircleCheck },
+const PILLS: Record<PillKind, { tone: Tone; icon: IconName }> = {
+  toReview: { tone: 'info', icon: 'file-edit' },
+  active: { tone: 'success', icon: 'status-success' },
+  change: { tone: 'warning', icon: 'file-edit' },
+  cancelled: { tone: 'neutral', icon: 'status-blocked' },
+  closed: { tone: 'neutral', icon: 'status-blocked' },
+  waiting: { tone: 'neutral', icon: 'status-pending' },
+  draft: { tone: 'neutral', icon: 'edit' },
+  changesAsked: { tone: 'danger', icon: 'file-missing' },
+  proposed: { tone: 'neutral', icon: 'status-pending' },
+  accepted: { tone: 'success', icon: 'status-success' },
 };
 
 export function RecordPill({ kind, first = '' }: { kind: PillKind; first?: string }) {
@@ -206,12 +196,7 @@ export function LineRow({
           )}
         </View>
         {editable ? (
-          <ChevronRight
-            size={size.iconMd}
-            strokeWidth={size.iconStroke}
-            absoluteStrokeWidth
-            color={color.textTertiary}
-          />
+          <Icon name="chevron-right" size={size.iconMd} color={color.textTertiary} />
         ) : null}
       </View>
       <Text variant="caption" tone="secondary">
@@ -387,12 +372,7 @@ export function TermsBox({ terms, by, old }: { terms: string; by?: string; old?:
 export function FixedLine({ professional }: { professional: string }) {
   return (
     <View style={styles.fixed} testID="fixed-line">
-      <Info
-        size={size.iconSm}
-        strokeWidth={size.iconStroke}
-        absoluteStrokeWidth
-        color={color.textTertiary}
-      />
+      <Icon name="status-info" size={size.iconSm} color={color.textTertiary} />
       <Text variant="small" tone="secondary" style={styles.flex}>
         {FIXED_LINE(professional)}
       </Text>
@@ -443,12 +423,7 @@ export function ProjectRow({
           <RecordPill kind={pill} first={first} />
         </View>
       </View>
-      <ChevronRight
-        size={size.iconMd}
-        strokeWidth={size.iconStroke}
-        absoluteStrokeWidth
-        color={color.textTertiary}
-      />
+      <Icon name="chevron-right" size={size.iconMd} color={color.textTertiary} />
     </Pressable>
   );
 }
@@ -488,12 +463,7 @@ export function VersionRow({
           {inr(total)}
         </Text>
         {onPress ? (
-          <ChevronRight
-            size={size.iconMd}
-            strokeWidth={size.iconStroke}
-            absoluteStrokeWidth
-            color={color.textTertiary}
-          />
+          <Icon name="chevron-right" size={size.iconMd} color={color.textTertiary} />
         ) : null}
       </View>
       <Text variant="caption" tone="secondary">

@@ -1,4 +1,4 @@
-import type { LucideIcon } from 'lucide-react-native';
+import { Icon, type IconName } from '@tatva/icons/native';
 import type { Ref } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { color, radius, size, space, typography } from '@/theme';
@@ -47,7 +47,7 @@ export function Button({
   onPress,
   variant = 'primary',
   size: sz = 'lg',
-  icon: Icon,
+  icon,
   trailingIcon: TrailingIcon,
   loading = false,
   loadingLabel,
@@ -63,9 +63,9 @@ export function Button({
   onPress: () => void;
   variant?: ButtonVariant;
   size?: 'sm' | 'md' | 'lg';
-  icon?: LucideIcon;
+  icon?: IconName;
   /** After the label, e.g. external-link on a button that leaves the app. */
-  trailingIcon?: LucideIcon;
+  trailingIcon?: IconName;
   loading?: boolean;
   loadingLabel?: string;
   disabled?: boolean;
@@ -112,24 +112,14 @@ export function Button({
         <View style={styles.row}>
           {loading ? (
             <ActivityIndicator size="small" color={textColor} />
-          ) : Icon ? (
-            <Icon
-              size={size.iconMd}
-              strokeWidth={size.iconStroke}
-              absoluteStrokeWidth
-              color={textColor}
-            />
+          ) : icon ? (
+            <Icon name={icon} size={size.iconMd} color={textColor} />
           ) : null}
           <Text style={[labelStyle, styles.label, { color: textColor }]}>
             {loading && loadingLabel ? loadingLabel : label}
           </Text>
           {TrailingIcon && !loading ? (
-            <TrailingIcon
-              size={size.iconMd}
-              strokeWidth={size.iconStroke}
-              absoluteStrokeWidth
-              color={textColor}
-            />
+            <Icon name={TrailingIcon} size={size.iconMd} color={textColor} />
           ) : null}
         </View>
       </Pressable>

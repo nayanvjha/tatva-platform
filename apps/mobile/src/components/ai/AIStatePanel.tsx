@@ -1,23 +1,4 @@
-import {
-  Bell,
-  CircleAlert,
-  CirclePause,
-  Clock,
-  Eraser,
-  Gauge,
-  ImageOff,
-  Info,
-  Scan,
-  Shield,
-  ShieldAlert,
-  TextCursorInput,
-  Upload,
-  UserRoundX,
-  Wand,
-  WifiOff,
-  X,
-  type LucideIcon,
-} from 'lucide-react-native';
+import { Icon, type IconName } from '@tatva/icons/native';
 import { StyleSheet, View } from 'react-native';
 import { color, radius, size, space, toneColor } from '@/theme';
 import { Button } from '../Button';
@@ -32,25 +13,25 @@ import {
   type AiStateVars,
 } from './copy';
 
-const ICON: Record<AiStateIcon, LucideIcon> = {
-  consent: Shield,
-  info: Info,
-  upload: Upload,
-  scan: Scan,
-  'image-off': ImageOff,
-  shield: Shield,
-  progress: Wand,
-  clock: Clock,
-  bell: Bell,
-  'circle-alert': CircleAlert,
-  x: X,
-  'shield-alert': ShieldAlert,
-  eraser: Eraser,
-  gauge: Gauge,
-  'wifi-off': WifiOff,
-  'pause-circle': CirclePause,
-  field: TextCursorInput,
-  restricted: UserRoundX,
+const ICON: Record<AiStateIcon, IconName> = {
+  consent: 'safety',
+  info: 'status-info',
+  upload: 'upload',
+  scan: 'scan',
+  'image-off': 'image-missing',
+  shield: 'safety',
+  progress: 'ai',
+  clock: 'status-pending',
+  bell: 'notifications',
+  'circle-alert': 'status-attention',
+  x: 'close',
+  'shield-alert': 'status-scan-blocked',
+  eraser: 'eraser',
+  gauge: 'score',
+  'wifi-off': 'offline',
+  'pause-circle': 'status-paused',
+  field: 'field',
+  restricted: 'account-removed',
 };
 
 /**
@@ -76,7 +57,7 @@ export function AIStatePanel({
   busy?: AiStateAction | null;
 }) {
   const copy = aiStateCopy(state, vars, role);
-  const Icon = ICON[copy.icon];
+  const icon = ICON[copy.icon];
   const tone = toneColor[copy.tone];
   const neutral = copy.tone === 'neutral';
   return (
@@ -88,13 +69,7 @@ export function AIStatePanel({
     >
       <View style={styles.text}>
         <View style={styles.head}>
-          <Icon
-            accessibilityElementsHidden
-            size={size.iconLg}
-            strokeWidth={size.iconStroke}
-            absoluteStrokeWidth
-            color={neutral ? color.textSecondary : tone.text}
-          />
+          <Icon name={icon} size={size.iconLg} color={neutral ? color.textSecondary : tone.text} />
           {copy.title ? (
             <Text variant="title3" accessibilityRole="header" style={styles.flex}>
               {copy.title}

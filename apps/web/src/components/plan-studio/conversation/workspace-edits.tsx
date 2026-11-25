@@ -38,7 +38,7 @@ import {
   VastuSearchError,
   type VastuStepInfo,
 } from '@tatva/design';
-import { Info } from 'lucide-react';
+import { Icon } from '@tatva/icons/web';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { ChangePreview, keptThing, type VastuPreview } from '../ChangePreview';
 import { CompassPicker } from '../CompassPicker';
@@ -815,7 +815,7 @@ export function useWorkspaceEdits({
         }
         footer={
           <p className={styles.honest}>
-            <Info size={16} aria-hidden="true" />
+            <Icon name="status-info" size={16} />
             <span>{HONESTY_LABELS.ruleReader}</span>
           </p>
         }

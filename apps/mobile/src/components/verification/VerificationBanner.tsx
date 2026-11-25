@@ -4,7 +4,7 @@ import type {
   VerificationReasonCode,
   RevocationReasonCode,
 } from '@tatva/contracts';
-import { Ban, Clock, ShieldCheck, type LucideIcon } from 'lucide-react-native';
+import type { IconName } from '@tatva/icons/native';
 import { StyleSheet, View } from 'react-native';
 import { formatDay } from '@/lib/dates';
 import { space, type Tone } from '@/theme';
@@ -45,7 +45,7 @@ export type VerificationBannerInput =
 
 export interface BannerCopy {
   tone: Tone;
-  icon?: LucideIcon;
+  icon?: IconName;
   title: string;
   message: string;
   action: string;
@@ -91,7 +91,7 @@ export function verificationBannerCopy(input: VerificationBannerInput): BannerCo
     case 'pending':
       return {
         tone: 'info',
-        icon: Clock,
+        icon: 'status-pending',
         title: "We're checking your documents",
         message: "We usually review within 24 hours. We'll notify you when it's done.",
         action: 'View status',
@@ -137,7 +137,7 @@ export function verificationBannerCopy(input: VerificationBannerInput): BannerCo
     case 'verified_first':
       return {
         tone: 'success',
-        icon: ShieldCheck,
+        icon: 'verified',
         title: "You're verified",
         message: `Homeowners in ${input.city} can now find your profile.`,
         action: 'View public page',
@@ -155,7 +155,7 @@ export function verificationBannerCopy(input: VerificationBannerInput): BannerCo
       // Main sheet and account sheet wording (D-P7-107); the reason is on P-11.
       return {
         tone: 'danger',
-        icon: Ban,
+        icon: 'status-blocked',
         title: 'Your profile is hidden from homeowners',
         message: `We paused your verification on ${formatDay(input.suspendedAt)}. Your existing conversations continue, but you can't receive new enquiries.`,
         action: 'Contact support',

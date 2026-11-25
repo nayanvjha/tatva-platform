@@ -1,15 +1,7 @@
 'use client';
 
 import type { PlanScene } from '@tatva/contracts';
-import {
-  ArrowRight,
-  CircleAlert,
-  FileUp,
-  FolderOpen,
-  HardDrive,
-  Images,
-  Trash2,
-} from 'lucide-react';
+import { Icon } from '@tatva/icons/web';
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { PlanThumb } from './BriefWizard';
 import { download, safeFileName } from './format';
@@ -188,14 +180,14 @@ export function HomeAsk({
             <div role="alert" id={errorId} className={styles.askAlert}>
               {error ? (
                 <p className={styles.askError}>
-                  <CircleAlert size={16} aria-hidden="true" />
+                  <Icon name="status-attention" size={16} />
                   <span>{C['home.error_empty']}</span>
                 </p>
               ) : null}
             </div>
             <button type="submit" className={`${styles.btnPrimary} ${styles.askSubmit}`}>
               {C['home.submit']}
-              <ArrowRight size={16} aria-hidden="true" />
+              <Icon name="arrow-right" size={16} />
             </button>
           </form>
           <div className={styles.askGroup}>
@@ -229,7 +221,7 @@ export function HomeAsk({
                 aria-controls={listId}
                 onClick={() => setShowPlans((v) => !v)}
               >
-                <FolderOpen size={16} aria-hidden="true" />
+                <Icon name="project" size={16} />
                 {C['home.continue']}
               </button>
             ) : null}
@@ -238,11 +230,11 @@ export function HomeAsk({
               className={`${styles.btn} ${styles.askAction}`}
               onClick={onUpload}
             >
-              <FileUp size={16} aria-hidden="true" />
+              <Icon name="file-upload" size={16} />
               {C['home.upload']}
             </button>
             <a className={`${styles.btn} ${styles.askAction}`} href={examplesHref}>
-              <Images size={16} aria-hidden="true" />
+              <Icon name="gallery" size={16} />
               {C['home.examples']}
             </a>
           </div>
@@ -252,7 +244,7 @@ export function HomeAsk({
                 {C['home.continue_title']}
               </h2>
               <p className={styles.askSave}>
-                <HardDrive size={16} aria-hidden="true" />
+                <Icon name="storage" size={16} />
                 {C['save.device']}
               </p>
               {draft ? (
@@ -262,7 +254,7 @@ export function HomeAsk({
                     className={`${styles.btn} ${styles.askAction}`}
                     onClick={onContinueDraft}
                   >
-                    <ArrowRight size={16} aria-hidden="true" />
+                    <Icon name="arrow-right" size={16} />
                     {C['home.continue_draft']}
                   </button>
                 </p>
@@ -357,7 +349,7 @@ function SavedPlan({
           aria-label={C['home.delete'].replace('{project}', meta.name)}
           onClick={() => onDelete(meta)}
         >
-          <Trash2 size={16} aria-hidden="true" />
+          <Icon name="delete" size={16} />
         </button>
       </div>
     </li>

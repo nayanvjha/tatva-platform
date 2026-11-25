@@ -1,5 +1,4 @@
 import type { Counterpart } from '@tatva/contracts';
-import { ChevronLeft } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { color, size, space } from '@/theme';
@@ -40,7 +39,7 @@ export function ConversationHeader({
   const professional = counterpart.kind === 'professional' && !former;
   return (
     <View style={styles.bar}>
-      <IconButton icon={ChevronLeft} label="Back" onPress={onBack} />
+      <IconButton icon="back" label="Back" onPress={onBack} />
       <Pressable
         accessibilityRole={professional && onOpenProfile ? 'link' : 'text'}
         accessibilityLabel={[name, professional ? 'verified' : null, line]

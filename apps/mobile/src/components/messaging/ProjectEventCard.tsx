@@ -1,5 +1,5 @@
 import type { ProjectEventCardPayload } from '@tatva/contracts';
-import { ClipboardList } from 'lucide-react-native';
+import { Icon } from '@tatva/icons/native';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { RecordPill, type PillKind } from '@/components/project-record/parts';
 import { CARD } from '@/components/project-record/copy';
@@ -184,12 +184,7 @@ export function ProjectEventCard({
       style={({ pressed }) => [styles.card, mine && styles.mine, pressed && styles.pressed]}
     >
       <View style={styles.type}>
-        <ClipboardList
-          size={size.iconSm}
-          strokeWidth={size.iconStroke}
-          absoluteStrokeWidth
-          color={color.textSecondary}
-        />
+        <Icon name="checklist" size={size.iconSm} color={color.textSecondary} />
         <Text variant="caption" tone="secondary">
           {CARD.label}
         </Text>

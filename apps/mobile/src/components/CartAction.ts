@@ -1,4 +1,3 @@
-import { ShoppingBag } from 'lucide-react-native';
 import type { AppBarAction } from './AppBar';
 
 /** Above this the cart badge reads "9+" (70.5, the tab-bar cap). */
@@ -18,7 +17,7 @@ export function cartLabel(lines: number): string {
 export function cartAction(lines: number, onPress: () => void): AppBarAction | null {
   if (lines <= 0) return null;
   return {
-    icon: ShoppingBag,
+    icon: 'shop',
     label: cartLabel(lines),
     badge: lines,
     badgeCap: CART_BADGE_CAP,

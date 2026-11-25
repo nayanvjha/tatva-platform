@@ -1,3 +1,4 @@
+import { BrandMark } from '@tatva/icons/native';
 import { Redirect, router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
@@ -14,10 +15,7 @@ import { homeFor, shortDate, signInFlow, useSignInFlow } from '@/lib/sign-in-flo
 import { color, FONT, radius, size, space, typography } from '@/theme';
 import { tokens } from '@tatva/tokens';
 import hero from '../../assets/welcome-hero.jpg';
-import wordmarkInk from '../../assets/wordmark-ink.png';
-import wordmarkIvory from '../../assets/wordmark-ivory.png';
 
-const WORDMARK_RATIO = 687 / 180;
 const WORDMARK_HEIGHT = space[20];
 /** The image gradient runs 104 above the first line of text (sheet x-wel__block). */
 const FADE = space[80] + space[24];
@@ -122,13 +120,7 @@ export default function WelcomeScreen() {
           <ScreenOfflineBanner message="Browsing and signing in need a connection." />
         ) : null}
         <View style={[styles.mark, !onPhoto && styles.markPlain]}>
-          <Image
-            source={onPhoto ? wordmarkIvory : wordmarkInk}
-            accessibilityLabel="Tatva"
-            accessibilityRole="image"
-            resizeMode="contain"
-            style={styles.wordmark}
-          />
+          <BrandMark kind="wordmark" tone={onPhoto ? 'ivory' : 'ink'} height={WORDMARK_HEIGHT} />
         </View>
       </View>
       {onPhoto ? <ImageHold fade={FADE}>{block}</ImageHold> : block}
@@ -155,7 +147,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: space[16],
   },
   markPlain: { backgroundColor: 'transparent', paddingHorizontal: 0 },
-  wordmark: { height: WORDMARK_HEIGHT, width: WORDMARK_HEIGHT * WORDMARK_RATIO },
   block: {
     gap: space[12],
     paddingHorizontal: size.gutter,

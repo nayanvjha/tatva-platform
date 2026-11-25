@@ -17,17 +17,7 @@
  */
 
 import type { WorkspaceSegments } from '@tatva/contracts';
-import {
-  Eraser,
-  Lasso,
-  MousePointerClick,
-  Paintbrush,
-  Redo2,
-  Scan,
-  Square,
-  Trash2,
-  Undo2,
-} from 'lucide-react';
+import { Icon } from '@tatva/icons/web';
 import {
   useCallback,
   useEffect,
@@ -403,12 +393,7 @@ export function MaskEditor({
       <span>{label}</span>
     </button>
   );
-  const icon = {
-    size: 18,
-    strokeWidth: 1.5,
-    absoluteStrokeWidth: true,
-    'aria-hidden': true,
-  } as const;
+  const icon = { px: 18 } as const;
   const brushy = activeTool === 'brush' || activeTool === 'eraser';
 
   return (
@@ -480,12 +465,12 @@ export function MaskEditor({
           {t('ws.edit.help')}
         </p>
         <div role="toolbar" aria-label={t('ws.edit.title')} className={styles.maskToolbar}>
-          {toolButton('brush', t('ws.edit.brush'), <Paintbrush {...icon} />, 'B')}
-          {toolButton('eraser', t('ws.edit.eraser'), <Eraser {...icon} />, 'E')}
-          {toolButton('box', t('ws.edit.box'), <Square {...icon} />, 'X')}
-          {toolButton('lasso', t('ws.edit.lasso'), <Lasso {...icon} />, 'L')}
+          {toolButton('brush', t('ws.edit.brush'), <Icon name="edit" {...icon} />, 'B')}
+          {toolButton('eraser', t('ws.edit.eraser'), <Icon name="eraser" {...icon} />, 'E')}
+          {toolButton('box', t('ws.edit.box'), <Icon name="shape-square" {...icon} />, 'X')}
+          {toolButton('lasso', t('ws.edit.lasso'), <Icon name="select" {...icon} />, 'L')}
           {ready
-            ? toolButton('tap', t('ws.edit.tap'), <MousePointerClick {...icon} />, null)
+            ? toolButton('tap', t('ws.edit.tap'), <Icon name="hand" {...icon} />, null)
             : null}
           <button
             type="button"
@@ -495,7 +480,7 @@ export function MaskEditor({
             disabled={disabled || history.past.length === 0}
             onClick={() => dispatch({ type: 'undo' })}
           >
-            <Undo2 {...icon} />
+            <Icon name="undo" {...icon} />
             <span>{t('ws.edit.undo')}</span>
           </button>
           <button
@@ -506,7 +491,7 @@ export function MaskEditor({
             disabled={disabled || history.future.length === 0}
             onClick={() => dispatch({ type: 'redo' })}
           >
-            <Redo2 {...icon} />
+            <Icon name="redo" {...icon} />
             <span>{t('ws.edit.redo')}</span>
           </button>
           <button
@@ -516,7 +501,7 @@ export function MaskEditor({
             disabled={disabled || ops.length === 0}
             onClick={() => dispatch({ type: 'clear' })}
           >
-            <Trash2 {...icon} />
+            <Icon name="delete" {...icon} />
             <span>{t('ws.edit.clear')}</span>
           </button>
           <button
@@ -526,7 +511,7 @@ export function MaskEditor({
             disabled={disabled}
             onClick={onWhole}
           >
-            <Scan {...icon} />
+            <Icon name="scan" {...icon} />
             <span>{t('ws.edit.select_whole')}</span>
           </button>
         </div>

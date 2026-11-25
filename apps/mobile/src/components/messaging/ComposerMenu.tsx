@@ -1,14 +1,4 @@
 import type { ProTool } from '@tatva/contracts';
-import {
-  CirclePlus,
-  ClipboardList,
-  FileText,
-  LayoutDashboard,
-  List,
-  MessageSquareText,
-  Phone,
-  Plus,
-} from 'lucide-react-native';
 import { View } from 'react-native';
 import { Text } from '../Text';
 import { TOOLS_MENU } from '../pro-tools/copy';
@@ -35,7 +25,7 @@ export function ComposerMenuButton({
 }) {
   return (
     <IconButton
-      icon={pro ? CirclePlus : Plus}
+      icon={pro ? 'add' : 'add'}
       label={pro ? COMPOSER_MENU.tools : COMPOSER_MENU.more}
       onPress={onPress}
       disabled={disabled}
@@ -94,7 +84,7 @@ export function ComposerMenu({
             testID="tools-start-project"
             title={START.menuTitle}
             supporting={START.menuSub(first)}
-            icon={ClipboardList}
+            icon="checklist"
             disabled={project.openTitle !== null}
             disabledReason={
               project.openTitle !== null ? START.menuOpen(first, project.openTitle) : undefined
@@ -106,7 +96,7 @@ export function ComposerMenu({
           <ListRow
             title={COMPOSER.callLink}
             supporting={COMPOSER_MENU.callLinkSub}
-            icon={Phone}
+            icon="phone"
             onPress={onCallLink}
           />
         ) : null}
@@ -114,7 +104,7 @@ export function ComposerMenu({
           <ListRow
             title={COMPOSER_MENU.board}
             supporting={pro ? COMPOSER_MENU.boardSubPro : COMPOSER_MENU.boardSubHome(first)}
-            icon={LayoutDashboard}
+            icon="dashboard"
             disabled={!!boardDisabledReason}
             disabledReason={boardDisabledReason ?? undefined}
             onPress={onShareBoard}
@@ -132,7 +122,7 @@ export function ComposerMenu({
                 title={TOOLS_MENU.rows[t].title}
                 supporting={TOOLS_MENU.rows[t].sub}
                 icon={
-                  t === 'client_brief' ? FileText : t === 'quotation' ? List : MessageSquareText
+                  t === 'client_brief' ? 'document' : t === 'quotation' ? 'view-list' : 'comment'
                 }
                 onPress={() => onAiTool(t)}
               />

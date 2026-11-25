@@ -1,4 +1,3 @@
-import { EyeOff } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
 import { BottomSheet } from '@/components/Overlays';
@@ -26,7 +25,7 @@ export function TileMenu({
         <Button
           label={MEMBER.notForMe}
           variant="secondary"
-          icon={EyeOff}
+          icon="hide"
           disabled={disabled}
           onPress={() => {
             onClose();

@@ -1,6 +1,5 @@
 import type { RoomType } from '@tatva/contracts';
 import { router } from 'expo-router';
-import { Palette } from 'lucide-react-native';
 import { useState } from 'react';
 import { ListRow } from '@/components/Display';
 import { aiApi, useAiStatus } from '@/lib/ai';
@@ -30,7 +29,7 @@ export function BoardMoodboardRow({
   if (!status?.capabilities.moodboard?.enabled) return null;
   return (
     <ListRow
-      icon={Palette}
+      icon="palette"
       title={BOARD_MOODBOARD.title}
       supporting={failed ? BOARD_MOODBOARD.failed : BOARD_MOODBOARD.sub}
       disabled={disabled}

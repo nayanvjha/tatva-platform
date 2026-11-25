@@ -1,6 +1,6 @@
 'use client';
 
-import { CircleAlert, Eye, EyeOff } from 'lucide-react';
+import { Icon } from '@tatva/icons/web';
 import { useId, useState, type InputHTMLAttributes, type Ref } from 'react';
 import styles from './field.module.css';
 
@@ -47,16 +47,12 @@ export function PasswordField({
           disabled={input.disabled}
           onClick={() => setShown((s) => !s)}
         >
-          {shown ? (
-            <EyeOff size={20} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
-          ) : (
-            <Eye size={20} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
-          )}
+          {shown ? <Icon name="hide" size={20} /> : <Icon name="show" size={20} />}
         </button>
       </div>
       {error ? (
         <p id={`${id}-error`} className={styles.error} role="alert">
-          <CircleAlert size={16} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
+          <Icon name="status-attention" size={16} />
           {error}
         </p>
       ) : helper ? (

@@ -7,7 +7,6 @@ import {
   type AdminReportDecisionResult,
   type ReportDecisionAction,
 } from '@tatva/contracts';
-import { CircleCheck, CircleMinus, Eye } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
@@ -253,13 +252,13 @@ export function ReportCase({
           <h1 className="t-title-1">Report: {REASON_WORD[r.reason].toLowerCase()}</h1>
           <div className={styles.inline}>
             {r.status === 'actioned' ? (
-              <StatusPill tone="success" icon={CircleCheck} label="Actioned" />
+              <StatusPill tone="success" icon="status-success" label="Actioned" />
             ) : r.status === 'dismissed' ? (
-              <StatusPill tone="neutral" icon={CircleMinus} label="Dismissed" />
+              <StatusPill tone="neutral" icon="status-cancelled" label="Dismissed" />
             ) : age > 24 * 3600 ? (
               <LatePill />
             ) : (
-              <StatusPill tone="info" icon={Eye} label="In review" />
+              <StatusPill tone="info" icon="show" label="In review" />
             )}
             {subject?.status === 'suspended' ? <Tag>Account suspended</Tag> : null}
             {r.auto_hidden_at && !decided ? <Tag>Hidden pending review</Tag> : null}
