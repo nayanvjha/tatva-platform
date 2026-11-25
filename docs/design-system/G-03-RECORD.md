@@ -1,7 +1,7 @@
 # G-03 record: front door (navigation, share links, web errors, images)
 
 Date: 24 Nov 2026. Branch `claude/track-g-03-front-door-018d78`, cut from `main` `adcc2a94`.
-Prompt: `docs/implementation-prompts/G-03-FRONT-DOOR.md`. Numbers taken: seed **066**, contracts **0.137.0**; no migration.
+Prompt: `docs/implementation-prompts/G-03-FRONT-DOOR.md`. Numbers taken: seed **079**, contracts **0.143.0**; no migration.
 
 ## 1. Live share-link check BEFORE any change (task 1)
 
@@ -23,7 +23,7 @@ Staging was not checked (no deploy asked for).
 - **Navigation:** `SiteHeader` (wordmark, live links only, Sign in where web sign-in is on, one primary "Start designing"; below 768 px wordmark, product search icon when search is on, menu `Sheet`), `SiteFooter` (live product links, Help, legal via `WEBSITE_URL`, city, store links only when both store URLs exist). Live means `GET /app/features` plus this server's `PLAN_STUDIO` and `WEB_MEMBER_SIGNIN` (`site-features.ts`); a failure to read the flags reads every flagged feature as off. `site_nav_clicked` event.
 - **Home:** the one-sentence page became "What would you like to design today?" with the live choices of spec 002 section 3.1. "Design a room from scratch" is phone-only, so it is absent on the web.
 - **Professionals list:** `/professionals` (new) from the public `GET /professionals`, so the "Professionals" link and "Find a professional" lead to a working page.
-- **Member shell (flag `web_member_shell`, seed 066 off, plus `WEB_MEMBER_SIGNIN`):** rail with labels at 1024 px and up, icon rail 768 to 1023 px, bottom bar below 768 px; `/home`, `/projects` (existing `ProjectsPage`), `/projects/[id]` (`GET /home-projects/{id}`), `/library` (empty state until G-10), `/notifications` (`GET /notifications`), `/account` (sessions; `/studio/plan/account` redirects here when the shell is on). Signed out: `/sign-in?next=`. Switched off: 404 "not available". Full-screen tools keep their layouts.
+- **Member shell (flag `web_member_shell`, seed 079 off, plus `WEB_MEMBER_SIGNIN`):** rail with labels at 1024 px and up, icon rail 768 to 1023 px, bottom bar below 768 px; `/home`, `/projects` (existing `ProjectsPage`), `/projects/[id]` (`GET /home-projects/{id}`), `/library` (empty state until G-10), `/notifications` (`GET /notifications`), `/account` (sessions; `/studio/plan/account` redirects here when the shell is on). Signed out: `/sign-in?next=`. Switched off: 404 "not available". Full-screen tools keep their layouts.
 - **One sign-in:** `/studio/plan/sign-in` redirects to `/sign-in?next=` with the same Plan Studio return rule; Plan Studio sign-in links point at `/sign-in`. **Supplier sign-in kept**: it shows its own supplier consent wording (`C.signInConsent`) and a supplier-only return rule (`supplierNext`), so it was not folded in.
 - **One gate helper:** `memberSignInOn` in `web-features.ts` replaces `aiPagesEnabled`, `supplierPagesEnabled` and the inline checks (29 files) (TD-36 part).
 - **Errors:** `app/global-error.tsx`, `site/error.tsx`, `console/error.tsx`, `console/not-found.tsx` (site already had `not-found.tsx`), share `not-found.tsx` for `/shared` and `/studio/plan/shared`. Words from spec 002 section 7.3 with Try again.
