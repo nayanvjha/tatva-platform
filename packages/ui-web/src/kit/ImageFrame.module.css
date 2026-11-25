@@ -1,0 +1,99 @@
+/* ImageFrame (G-01, 04_DESIGN_SYSTEM.md section 10): ratio tokens reserve the space before the
+   image loads (no layout shift), square corners, never a spinner. */
+.figure {
+  margin: 0;
+}
+.box {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  border-radius: var(--tv-radius-none);
+  background-color: var(--tv-bg-sunken);
+  background-size: cover;
+  background-position: center;
+}
+.portrait {
+  aspect-ratio: var(--tv-ratio-portrait);
+}
+.landscape {
+  aspect-ratio: var(--tv-ratio-landscape);
+}
+.wide {
+  aspect-ratio: var(--tv-ratio-wide);
+}
+.square {
+  aspect-ratio: var(--tv-ratio-square);
+}
+.panorama {
+  aspect-ratio: var(--tv-ratio-panorama);
+}
+@media (min-width: 768px) {
+  .mdPortrait {
+    aspect-ratio: var(--tv-ratio-portrait);
+  }
+  .mdLandscape {
+    aspect-ratio: var(--tv-ratio-landscape);
+  }
+  .mdWide {
+    aspect-ratio: var(--tv-ratio-wide);
+  }
+  .mdSquare {
+    aspect-ratio: var(--tv-ratio-square);
+  }
+  .mdPanorama {
+    aspect-ratio: var(--tv-ratio-panorama);
+  }
+}
+@media (min-width: 1024px) {
+  .lgPortrait {
+    aspect-ratio: var(--tv-ratio-portrait);
+  }
+  .lgLandscape {
+    aspect-ratio: var(--tv-ratio-landscape);
+  }
+  .lgWide {
+    aspect-ratio: var(--tv-ratio-wide);
+  }
+  .lgSquare {
+    aspect-ratio: var(--tv-ratio-square);
+  }
+  .lgPanorama {
+    aspect-ratio: var(--tv-ratio-panorama);
+  }
+}
+.img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 50%;
+}
+.missing {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--tv-space-8);
+  padding: var(--tv-space-16);
+  color: var(--tv-text-secondary);
+  font-family: var(--tv-font-family-text);
+  font-size: var(--tv-type-caption-size);
+  line-height: var(--tv-type-caption-line);
+  text-align: center;
+}
+.caption {
+  margin-top: var(--tv-space-8);
+  color: var(--tv-text-secondary);
+  font-family: var(--tv-font-family-text);
+  font-size: var(--tv-type-caption-size);
+  line-height: var(--tv-type-caption-line);
+}
+.credit {
+  display: block;
+  color: var(--tv-text-tertiary);
+  font-size: var(--tv-type-credit-size);
+  line-height: var(--tv-type-credit-line);
+}

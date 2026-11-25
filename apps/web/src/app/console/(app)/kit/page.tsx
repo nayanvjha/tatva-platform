@@ -14,6 +14,7 @@ import { ToastView } from '@/components/ui/Toast';
 import { DialogDemo } from './DialogDemo';
 import { KitDemos } from './KitDemos';
 import { OperationsKit } from './OperationsKit';
+import { PrimitivesKit } from './PrimitivesKit';
 import { PublicKit } from './PublicKit';
 import { VerificationKit } from './VerificationKit';
 import styles from './kit.module.css';
@@ -102,6 +103,7 @@ export default function KitPage() {
           ]}
         />
         <KitDemos />
+        <PrimitivesKit />
         <section className={styles.row} aria-label="Avatars">
           <Avatar name="Priya Nair" size={24} />
           <Avatar name="Priya Nair" size={32} />

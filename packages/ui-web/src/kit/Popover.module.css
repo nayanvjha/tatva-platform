@@ -1,0 +1,13 @@
+/* Popover (G-01): a non-modal floating panel under its trigger. Level 3, radius role float. */
+.panel {
+  position: fixed;
+  z-index: var(--tv-z-overlay);
+  min-width: var(--tv-menu-min-width);
+  max-width: var(--tv-dialog-max-width);
+  padding: var(--tv-space-16);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  border-radius: var(--tv-radius-float);
+  background: var(--tv-surface-raised);
+  color: var(--tv-text-primary);
+  box-shadow: var(--tv-shadow-lift);
+}

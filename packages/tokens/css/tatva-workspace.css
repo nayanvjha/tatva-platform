@@ -38,6 +38,10 @@
   --tv-action-destructive-bg-soft: #F5DBD4;
   --tv-action-selected-bg: #1A3830;
   --tv-action-selected-text: #F0EAD6;
+  --tv-action-forest-bg: #1A3830;
+  --tv-action-forest-bg-hover: #24463C;
+  --tv-action-forest-bg-pressed: #1A3830;
+  --tv-action-forest-text: #F0EAD6;
   --tv-focus-ring: #9C7B4C;
   --tv-focus-halo: #E6DFC8;
   --tv-status-success-text: #2E7256;
@@ -52,7 +56,7 @@
   --tv-status-neutral-bg: #E6DFC8;
   --tv-verified-icon: #9C7B4C;
   --tv-verified-text: #1A3830;
-  --tv-verified-bg: #E6DFC8;
+  --tv-verified-bg: #F9F6EE;
   --tv-viewer-bg: #1E1D1A;
   --tv-viewer-text: #F3EEE7;
   --tv-viewer-text-secondary: #BEB4A9;

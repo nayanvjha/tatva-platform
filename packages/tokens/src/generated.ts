@@ -49,7 +49,29 @@ export const tokens = {
     "ws-ivory-2": "#E6DFC8",
     "ws-gold": "#C9A87A",
     "ws-gold-deep": "#9C7B4C",
-    "ws-ink-2": "#4E5F57"
+    "ws-ink-2": "#4E5F57",
+    "forest": "#1A3830",
+    "forest-hover": "#24463C",
+    "ivory-ws": "#F0EAD6",
+    "ivory-ws-2": "#E6DFC8",
+    "gold": "#C9A87A",
+    "gold-deep": "#9C7B4C",
+    "forest-ink-2": "#4E5F57",
+    "dark-sunken": "#161513",
+    "dark-raised": "#33302B",
+    "dark-text3": "#A89E92",
+    "dark-disabled": "#6E675E",
+    "dark-control": "#8A8073",
+    "gold-hover": "#D4B68C",
+    "gold-pressed": "#B8966A",
+    "dark-ok": "#6CC398",
+    "dark-ok-soft": "#1D3329",
+    "dark-warn": "#E0A957",
+    "dark-warn-soft": "#3A2C17",
+    "dark-err": "#EC8A7D",
+    "dark-err-soft": "#3D221E",
+    "dark-info": "#8DB4D4",
+    "dark-info-soft": "#1C2C38"
   },
   "semantic": {
     "bg": {
@@ -106,6 +128,12 @@ export const tokens = {
       "selected": {
         "bg": "#7D5D2E",
         "text": "#FFFFFF"
+      },
+      "forest": {
+        "bg": "#1A3830",
+        "bg-hover": "#24463C",
+        "bg-pressed": "#1A3830",
+        "text": "#F9F6EE"
       }
     },
     "focus": {
@@ -208,6 +236,12 @@ export const tokens = {
         "selected": {
           "bg": "#1A3830",
           "text": "#F0EAD6"
+        },
+        "forest": {
+          "bg": "#1A3830",
+          "bg-hover": "#24463C",
+          "bg-pressed": "#1A3830",
+          "text": "#F0EAD6"
         }
       },
       "focus": {
@@ -239,7 +273,7 @@ export const tokens = {
       "verified": {
         "icon": "#9C7B4C",
         "text": "#1A3830",
-        "bg": "#E6DFC8"
+        "bg": "#F9F6EE"
       },
       "viewer": {
         "bg": "#1E1D1A",
@@ -251,6 +285,113 @@ export const tokens = {
       },
       "overlay": {
         "scrim": "rgba(26, 56, 48, 0.55)",
+        "image": "linear-gradient(to top, rgba(30, 29, 26, 0.72) 0%, rgba(30, 29, 26, 0.35) 55%, rgba(30, 29, 26, 0) 100%)"
+      }
+    },
+    "dark": {
+      "bg": {
+        "page": "#1E1D1A",
+        "subtle": "#26241F",
+        "sunken": "#161513"
+      },
+      "surface": {
+        "card": "#2A2723",
+        "raised": "#33302B",
+        "selected": "#3E3933",
+        "inverse": "#F3EEE7"
+      },
+      "text": {
+        "primary": "#F3EEE7",
+        "secondary": "#BEB4A9",
+        "tertiary": "#A89E92",
+        "placeholder": "#A89E92",
+        "disabled": "#6E675E",
+        "link": "#C9A87A",
+        "on-action": "#1E1D1A",
+        "on-inverse": "#1E1D1A",
+        "on-image": "#FFFFFF"
+      },
+      "border": {
+        "subtle": "#3E3933",
+        "default": "#8A8073",
+        "control": "#8A8073",
+        "strong": "#F3EEE7",
+        "selected": "#C9A87A",
+        "error": "#EC8A7D"
+      },
+      "action": {
+        "primary": {
+          "bg": "#C9A87A",
+          "bg-hover": "#D4B68C",
+          "bg-pressed": "#B8966A",
+          "text": "#1E1D1A"
+        },
+        "secondary": {
+          "text": "#F3EEE7",
+          "border": "#8A8073",
+          "bg-hover": "#33302B"
+        },
+        "tertiary": {
+          "text": "#C9A87A",
+          "bg-hover": "#2A2723"
+        },
+        "destructive": {
+          "text": "#EC8A7D",
+          "bg": "#EC8A7D",
+          "bg-soft": "#3D221E"
+        },
+        "selected": {
+          "bg": "#C9A87A",
+          "text": "#1E1D1A"
+        },
+        "forest": {
+          "bg": "#C9A87A",
+          "bg-hover": "#D4B68C",
+          "bg-pressed": "#B8966A",
+          "text": "#1E1D1A"
+        }
+      },
+      "focus": {
+        "ring": "#C9A87A",
+        "halo": "#3E3933"
+      },
+      "status": {
+        "success": {
+          "text": "#6CC398",
+          "bg": "#1D3329"
+        },
+        "warning": {
+          "text": "#E0A957",
+          "bg": "#3A2C17"
+        },
+        "danger": {
+          "text": "#EC8A7D",
+          "bg": "#3D221E"
+        },
+        "info": {
+          "text": "#8DB4D4",
+          "bg": "#1C2C38"
+        },
+        "neutral": {
+          "text": "#BEB4A9",
+          "bg": "#2A2723"
+        }
+      },
+      "verified": {
+        "icon": "#C9A87A",
+        "text": "#F3EEE7",
+        "bg": "#2A2723"
+      },
+      "viewer": {
+        "bg": "#1E1D1A",
+        "text": "#F3EEE7",
+        "text-secondary": "#BEB4A9"
+      },
+      "selection": {
+        "bg": "#3E3933"
+      },
+      "overlay": {
+        "scrim": "rgba(0, 0, 0, 0.6)",
         "image": "linear-gradient(to top, rgba(30, 29, 26, 0.72) 0%, rgba(30, 29, 26, 0.35) 55%, rgba(30, 29, 26, 0) 100%)"
       }
     }
@@ -282,6 +423,30 @@ export const tokens = {
   },
   "type": {
     "mobile": {
+      "display-xl": {
+        "fontFamily": [
+          "Spectral",
+          "Spectral Fallback",
+          "Georgia",
+          "serif"
+        ],
+        "fontWeight": 400,
+        "fontSize": 40,
+        "lineHeight": 44,
+        "letterSpacing": "-0.015em"
+      },
+      "display-l": {
+        "fontFamily": [
+          "Spectral",
+          "Spectral Fallback",
+          "Georgia",
+          "serif"
+        ],
+        "fontWeight": 400,
+        "fontSize": 36,
+        "lineHeight": 40,
+        "letterSpacing": "-0.01em"
+      },
       "display": {
         "fontFamily": [
           "Spectral",
@@ -330,6 +495,18 @@ export const tokens = {
         "lineHeight": 24,
         "letterSpacing": "0em"
       },
+      "pull-quote": {
+        "fontFamily": [
+          "Spectral",
+          "Spectral Fallback",
+          "Georgia",
+          "serif"
+        ],
+        "fontWeight": 500,
+        "fontSize": 22,
+        "lineHeight": 30,
+        "letterSpacing": "0em"
+      },
       "body-lg": {
         "fontFamily": [
           "IBM Plex Sans",
@@ -378,6 +555,18 @@ export const tokens = {
         "lineHeight": 20,
         "letterSpacing": "0em"
       },
+      "credit": {
+        "fontFamily": [
+          "IBM Plex Sans",
+          "Plex Fallback",
+          "system-ui",
+          "sans-serif"
+        ],
+        "fontWeight": 400,
+        "fontSize": 13,
+        "lineHeight": 16,
+        "letterSpacing": "0em"
+      },
       "label": {
         "fontFamily": [
           "IBM Plex Sans",
@@ -404,6 +593,30 @@ export const tokens = {
       }
     },
     "desktop": {
+      "display-xl": {
+        "fontFamily": [
+          "Spectral",
+          "Spectral Fallback",
+          "Georgia",
+          "serif"
+        ],
+        "fontWeight": 400,
+        "fontSize": 72,
+        "lineHeight": 76,
+        "letterSpacing": "-0.015em"
+      },
+      "display-l": {
+        "fontFamily": [
+          "Spectral",
+          "Spectral Fallback",
+          "Georgia",
+          "serif"
+        ],
+        "fontWeight": 400,
+        "fontSize": 56,
+        "lineHeight": 60,
+        "letterSpacing": "-0.01em"
+      },
       "display": {
         "fontFamily": [
           "Spectral",
@@ -452,6 +665,18 @@ export const tokens = {
         "lineHeight": 24,
         "letterSpacing": "0em"
       },
+      "pull-quote": {
+        "fontFamily": [
+          "Spectral",
+          "Spectral Fallback",
+          "Georgia",
+          "serif"
+        ],
+        "fontWeight": 500,
+        "fontSize": 28,
+        "lineHeight": 36,
+        "letterSpacing": "0em"
+      },
       "body-lg": {
         "fontFamily": [
           "IBM Plex Sans",
@@ -500,6 +725,18 @@ export const tokens = {
         "lineHeight": 20,
         "letterSpacing": "0em"
       },
+      "credit": {
+        "fontFamily": [
+          "IBM Plex Sans",
+          "Plex Fallback",
+          "system-ui",
+          "sans-serif"
+        ],
+        "fontWeight": 400,
+        "fontSize": 13,
+        "lineHeight": 16,
+        "letterSpacing": "0em"
+      },
       "label": {
         "fontFamily": [
           "IBM Plex Sans",
@@ -541,7 +778,10 @@ export const tokens = {
     "48": 48,
     "56": 56,
     "64": 64,
-    "80": 80
+    "80": 80,
+    "96": 96,
+    "128": 128,
+    "160": 160
   },
   "radius": {
     "ctl": 9999,
@@ -549,7 +789,11 @@ export const tokens = {
     "card": 20,
     "tile": 12,
     "field": 14,
-    "xs": 4
+    "xs": 4,
+    "none": 0,
+    "control": 4,
+    "float": 8,
+    "round": 9999
   },
   "border": {
     "width": {
@@ -607,6 +851,12 @@ export const tokens = {
         0,
         0,
         1
+      ],
+      "exit": [
+        0.4,
+        0,
+        1,
+        1
       ]
     },
     "duration": {
@@ -616,7 +866,9 @@ export const tokens = {
       "page": 200,
       "lift": 220,
       "sheet": 240,
-      "toast": 4000
+      "toast": 4000,
+      "canvas": 0,
+      "tooltip-delay": 400
     }
   },
   "layout": {
@@ -633,12 +885,35 @@ export const tokens = {
       "expanded": 76
     },
     "bottom-nav-height": 64,
-    "side-nav-width": 240
+    "side-nav-width": 240,
+    "columns": {
+      "compact": 4,
+      "md": 8,
+      "lg": 12,
+      "xl": 12,
+      "2xl": 12
+    },
+    "margin": {
+      "compact": 16,
+      "md": 32,
+      "lg": 40,
+      "xl": 64,
+      "2xl": 80
+    },
+    "column-gap": {
+      "compact": 16,
+      "md": 24,
+      "lg": 24,
+      "xl": 32,
+      "2xl": 32
+    },
+    "editorial-max": 1440
   },
   "breakpoint": {
     "md": 768,
     "lg": 1024,
-    "xl": 1280
+    "xl": 1280,
+    "2xl": 1536
   },
   "z": {
     "base": 0,
@@ -653,17 +928,21 @@ export const tokens = {
       "height": {
         "sm": 40,
         "md": 48,
-        "lg": 56
+        "lg": 56,
+        "xl": 56
       },
       "padding-x": {
         "sm": 20,
         "md": 24,
-        "lg": 32
+        "lg": 32,
+        "xl": 32
       },
       "gap": 8
     },
     "icon-button": {
-      "size": 44
+      "size": 44,
+      "size-sm": 32,
+      "size-xs": 24
     },
     "field": {
       "height": 52,
@@ -707,7 +986,9 @@ export const tokens = {
       "max-width": 480
     },
     "sheet": {
-      "max-width": 640
+      "max-width": 640,
+      "side-width": 400,
+      "side-width-wide": 480
     },
     "bubble": {
       "max-width": "75%"
@@ -738,7 +1019,22 @@ export const tokens = {
     "target": {
       "min": 44,
       "gap": 8
+    },
+    "tooltip": {
+      "max-width": 240,
+      "offset": 8
+    },
+    "menu": {
+      "row-height": 32,
+      "min-width": 200
     }
+  },
+  "ratio": {
+    "portrait": "4 / 5",
+    "landscape": "3 / 2",
+    "wide": "16 / 9",
+    "square": "1 / 1",
+    "panorama": "21 / 9"
   }
 } as const;
 

@@ -208,39 +208,149 @@
       "$description": "tatva-website/src/styles/base.css (branch v6) @theme --color-ember-err"
     },
     "ws-green": {
-      "$value": "#1A3830",
+      "$value": "{color.forest}",
       "$type": "color",
-      "$description": "ADDED for the AI Redesign workspace (D-ARD-03). Forest green. Workspace primary action, text on light, dark panels. Ivory on it 10.56:1"
+      "$description": "ADDED for the AI Redesign workspace (D-ARD-03). Forest green. Workspace primary action, text on light, dark panels. Ivory on it 10.56:1. Alias of color.forest since G-01"
     },
     "ws-green-hover": {
-      "$value": "#24463C",
+      "$value": "{color.forest-hover}",
       "$type": "color",
-      "$description": "ADDED for the AI Redesign workspace (D-ARD-03). Workspace primary action hover. Ivory on it 8.65:1"
+      "$description": "ADDED for the AI Redesign workspace (D-ARD-03). Workspace primary action hover. Ivory on it 8.65:1. Alias of color.forest-hover since G-01"
     },
     "ws-ivory": {
-      "$value": "#F0EAD6",
+      "$value": "{color.ivory-ws}",
       "$type": "color",
-      "$description": "ADDED for the AI Redesign workspace (D-ARD-03). Warm ivory. Workspace page, canvas and panels. ws-green on it 10.56:1"
+      "$description": "ADDED for the AI Redesign workspace (D-ARD-03). Warm ivory. Workspace page, canvas and panels. ws-green on it 10.56:1. Alias of color.ivory-ws since G-01"
     },
     "ws-ivory-2": {
-      "$value": "#E6DFC8",
+      "$value": "{color.ivory-ws-2}",
       "$type": "color",
-      "$description": "ADDED for the AI Redesign workspace (D-ARD-03). Workspace sunken areas and image placeholders. On ws-green 9.53:1"
+      "$description": "ADDED for the AI Redesign workspace (D-ARD-03). Workspace sunken areas and image placeholders. On ws-green 9.53:1. Alias of color.ivory-ws-2 since G-01"
     },
     "ws-gold": {
-      "$value": "#C9A87A",
+      "$value": "{color.gold}",
       "$type": "color",
-      "$description": "ADDED for the AI Redesign workspace (D-ARD-03). Antique gold. Accents, lines and selected states on ws-green only (5.67:1). Never text on light (1.86:1 on ivory), never white text on gold (2.24:1)"
+      "$description": "ADDED for the AI Redesign workspace (D-ARD-03). Antique gold. Accents, lines and selected states on ws-green only (5.67:1). Never text on light (1.86:1 on ivory), never white text on gold (2.24:1). Alias of color.gold since G-01"
     },
     "ws-gold-deep": {
-      "$value": "#9C7B4C",
+      "$value": "{color.gold-deep}",
       "$type": "color",
-      "$description": "ADDED for the AI Redesign workspace (D-ARD-03). Selected borders and focus on ws-ivory, 3.26:1. Non-text UI only (WCAG 1.4.11, 3:1)"
+      "$description": "ADDED for the AI Redesign workspace (D-ARD-03). Selected borders and focus on ws-ivory, 3.26:1. Non-text UI only (WCAG 1.4.11, 3:1). Alias of color.gold-deep since G-01"
     },
     "ws-ink-2": {
+      "$value": "{color.forest-ink-2}",
+      "$type": "color",
+      "$description": "ADDED for the AI Redesign workspace (D-ARD-03). Workspace secondary text. On ws-ivory 5.63:1. Alias of color.forest-ink-2 since G-01"
+    },
+    "forest": {
+      "$value": "#1A3830",
+      "$type": "color",
+      "$description": "G-01 (04_DESIGN_SYSTEM.md 4.1): brand name for the forest set; ws-green is kept as an alias for one release"
+    },
+    "forest-hover": {
+      "$value": "#24463C",
+      "$type": "color",
+      "$description": "G-01 (04_DESIGN_SYSTEM.md 4.1): brand name for the forest set; ws-green-hover is kept as an alias for one release"
+    },
+    "ivory-ws": {
+      "$value": "#F0EAD6",
+      "$type": "color",
+      "$description": "G-01 (04_DESIGN_SYSTEM.md 4.1): brand name for the forest set; ws-ivory is kept as an alias for one release"
+    },
+    "ivory-ws-2": {
+      "$value": "#E6DFC8",
+      "$type": "color",
+      "$description": "G-01 (04_DESIGN_SYSTEM.md 4.1): brand name for the forest set; ws-ivory-2 is kept as an alias for one release"
+    },
+    "gold": {
+      "$value": "#C9A87A",
+      "$type": "color",
+      "$description": "G-01 (04_DESIGN_SYSTEM.md 4.1): brand name for the forest set; ws-gold is kept as an alias for one release"
+    },
+    "gold-deep": {
+      "$value": "#9C7B4C",
+      "$type": "color",
+      "$description": "G-01 (04_DESIGN_SYSTEM.md 4.1): brand name for the forest set; ws-gold-deep is kept as an alias for one release"
+    },
+    "forest-ink-2": {
       "$value": "#4E5F57",
       "$type": "color",
-      "$description": "ADDED for the AI Redesign workspace (D-ARD-03). Workspace secondary text. On ws-ivory 5.63:1"
+      "$description": "G-01 (04_DESIGN_SYSTEM.md 4.1): brand name for the forest set; ws-ink-2 is kept as an alias for one release"
+    },
+    "dark-sunken": {
+      "$value": "#161513",
+      "$type": "color",
+      "$description": "[PROPOSED] G-01 (04_DESIGN_SYSTEM.md 4.4) dark set: bg-sunken (no text on it). Used by theme.dark only (D-G-09, shipped off)"
+    },
+    "dark-raised": {
+      "$value": "#33302B",
+      "$type": "color",
+      "$description": "[PROPOSED] G-01 (04_DESIGN_SYSTEM.md 4.4) dark set: surface-raised. Used by theme.dark only (D-G-09, shipped off)"
+    },
+    "dark-text3": {
+      "$value": "#A89E92",
+      "$type": "color",
+      "$description": "[PROPOSED] G-01 (04_DESIGN_SYSTEM.md 4.4) dark set: text-tertiary. Used by theme.dark only (D-G-09, shipped off)"
+    },
+    "dark-disabled": {
+      "$value": "#6E675E",
+      "$type": "color",
+      "$description": "[PROPOSED] G-01 (04_DESIGN_SYSTEM.md 4.4) dark set: text-disabled (exempt, needs a reason line). Used by theme.dark only (D-G-09, shipped off)"
+    },
+    "dark-control": {
+      "$value": "#8A8073",
+      "$type": "color",
+      "$description": "[PROPOSED] G-01 (04_DESIGN_SYSTEM.md 4.4) dark set: border-control. Used by theme.dark only (D-G-09, shipped off)"
+    },
+    "gold-hover": {
+      "$value": "#D4B68C",
+      "$type": "color",
+      "$description": "[PROPOSED] G-01 (04_DESIGN_SYSTEM.md 4.4) dark set: action-primary-bg-hover. Used by theme.dark only (D-G-09, shipped off)"
+    },
+    "gold-pressed": {
+      "$value": "#B8966A",
+      "$type": "color",
+      "$description": "[PROPOSED] G-01 (04_DESIGN_SYSTEM.md 4.4) dark set: action-primary-bg-pressed. Used by theme.dark only (D-G-09, shipped off)"
+    },
+    "dark-ok": {
+      "$value": "#6CC398",
+      "$type": "color",
+      "$description": "[PROPOSED] G-01 (04_DESIGN_SYSTEM.md 4.4) dark set: status-success text. Used by theme.dark only (D-G-09, shipped off)"
+    },
+    "dark-ok-soft": {
+      "$value": "#1D3329",
+      "$type": "color",
+      "$description": "[PROPOSED] G-01 (04_DESIGN_SYSTEM.md 4.4) dark set: status-success fill. Used by theme.dark only (D-G-09, shipped off)"
+    },
+    "dark-warn": {
+      "$value": "#E0A957",
+      "$type": "color",
+      "$description": "[PROPOSED] G-01 (04_DESIGN_SYSTEM.md 4.4) dark set: status-warning text. Used by theme.dark only (D-G-09, shipped off)"
+    },
+    "dark-warn-soft": {
+      "$value": "#3A2C17",
+      "$type": "color",
+      "$description": "[PROPOSED] G-01 (04_DESIGN_SYSTEM.md 4.4) dark set: status-warning fill. Used by theme.dark only (D-G-09, shipped off)"
+    },
+    "dark-err": {
+      "$value": "#EC8A7D",
+      "$type": "color",
+      "$description": "[PROPOSED] G-01 (04_DESIGN_SYSTEM.md 4.4) dark set: status-danger text. Used by theme.dark only (D-G-09, shipped off)"
+    },
+    "dark-err-soft": {
+      "$value": "#3D221E",
+      "$type": "color",
+      "$description": "[PROPOSED] G-01 (04_DESIGN_SYSTEM.md 4.4) dark set: status-danger fill. Used by theme.dark only (D-G-09, shipped off)"
+    },
+    "dark-info": {
+      "$value": "#8DB4D4",
+      "$type": "color",
+      "$description": "[PROPOSED] G-01 (04_DESIGN_SYSTEM.md 4.4) dark set: status-info text. Used by theme.dark only (D-G-09, shipped off)"
+    },
+    "dark-info-soft": {
+      "$value": "#1C2C38",
+      "$type": "color",
+      "$description": "[PROPOSED] G-01 (04_DESIGN_SYSTEM.md 4.4) dark set: status-info fill. Used by theme.dark only (D-G-09, shipped off)"
     }
   },
   "semantic": {
@@ -442,6 +552,28 @@
           "$type": "color",
           "$description": "website .chip-on"
         }
+      },
+      "forest": {
+        "bg": {
+          "$value": "{color.forest}",
+          "$type": "color",
+          "$description": "D-G-11 decided (docs/00_MASTER_PLAN.md section 8.1, founder 24 Nov 2026): the kit action colour, used by @tatva/ui-web fills. Screens outside the kit keep action.primary (bronze) until they move onto the kit"
+        },
+        "bg-hover": {
+          "$value": "{color.forest-hover}",
+          "$type": "color",
+          "$description": "D-G-11 decided (docs/00_MASTER_PLAN.md section 8.1, founder 24 Nov 2026): the kit action colour, used by @tatva/ui-web fills. Screens outside the kit keep action.primary (bronze) until they move onto the kit"
+        },
+        "bg-pressed": {
+          "$value": "{color.forest}",
+          "$type": "color",
+          "$description": "D-G-11 decided (docs/00_MASTER_PLAN.md section 8.1, founder 24 Nov 2026): kit action pressed (ivory text 11.77:1)"
+        },
+        "text": {
+          "$value": "{color.chalk-1}",
+          "$type": "color",
+          "$description": "D-G-11 decided (docs/00_MASTER_PLAN.md section 8.1, founder 24 Nov 2026): the kit action colour, used by @tatva/ui-web fills. Screens outside the kit keep action.primary (bronze) until they move onto the kit"
+        }
       }
     },
     "focus": {
@@ -573,7 +705,7 @@
     }
   },
   "theme": {
-    "$description": "Scoped themes. Each theme mirrors the semantic group leaf for leaf. generate.mjs writes css/tatva-<name>.css scoped under [data-tatva-theme=\"<name>\"]; the phone reads tokens.theme.<name>. ADDED for the AI Redesign workspace (D-ARD-03, prompt 02).",
+    "$description": "Scoped themes. Each theme mirrors the semantic group leaf for leaf. generate.mjs writes css/tatva-<name>.css scoped under [data-tatva-theme=\"<name>\"]; the phone reads tokens.theme.<name>. ADDED for the AI Redesign workspace (D-ARD-03, prompt 02). G-01 adds theme.dark (D-G-09, built and shipped off): written to css/tatva-dark.css under :root[data-theme=\"dark\"] and the prefers-color-scheme media block guarded by :root:not([data-theme=\"light\"]).",
     "workspace": {
       "bg": {
         "page": {
@@ -773,6 +905,28 @@
             "$type": "color",
             "$description": "Workspace value for semantic.action.selected.text"
           }
+        },
+        "forest": {
+          "bg": {
+            "$value": "{color.forest}",
+            "$type": "color",
+            "$description": "Workspace value for semantic.action.forest.bg"
+          },
+          "bg-hover": {
+            "$value": "{color.forest-hover}",
+            "$type": "color",
+            "$description": "Workspace value for semantic.action.forest.bg-hover"
+          },
+          "bg-pressed": {
+            "$value": "{color.forest}",
+            "$type": "color",
+            "$description": "Workspace value for semantic.action.forest.bg-pressed"
+          },
+          "text": {
+            "$value": "{color.ivory-ws}",
+            "$type": "color",
+            "$description": "Workspace value for semantic.action.forest.text"
+          }
         }
       },
       "focus": {
@@ -861,9 +1015,9 @@
           "$description": "Workspace value for semantic.verified.text"
         },
         "bg": {
-          "$value": "{color.ws-ivory-2}",
+          "$value": "{color.chalk-1}",
           "$type": "color",
-          "$description": "Workspace value for semantic.verified.bg"
+          "$description": "Workspace value for semantic.verified.bg. G-01: was ws-ivory-2, where the gold-deep icon measured 2.94:1 (below 3:1 non-text); chalk-1 gives 3.63:1"
         }
       },
       "viewer": {
@@ -900,6 +1054,357 @@
           "$value": "linear-gradient(to top, rgba(30, 29, 26, 0.72) 0%, rgba(30, 29, 26, 0.35) 55%, rgba(30, 29, 26, 0) 100%)",
           "$type": "gradient",
           "$description": "No workspace opinion: same as semantic.overlay.image"
+        }
+      }
+    },
+    "dark": {
+      "bg": {
+        "page": {
+          "$value": "{color.ember-bg}",
+          "$type": "color",
+          "$description": "[PROPOSED] Dark value for semantic.bg.page"
+        },
+        "subtle": {
+          "$value": "{color.ember-bg2}",
+          "$type": "color",
+          "$description": "[PROPOSED] Dark value for semantic.bg.subtle"
+        },
+        "sunken": {
+          "$value": "{color.dark-sunken}",
+          "$type": "color",
+          "$description": "[PROPOSED] Dark value for semantic.bg.sunken"
+        }
+      },
+      "surface": {
+        "card": {
+          "$value": "{color.ember-surface}",
+          "$type": "color",
+          "$description": "[PROPOSED] Dark value for semantic.surface.card"
+        },
+        "raised": {
+          "$value": "{color.dark-raised}",
+          "$type": "color",
+          "$description": "[PROPOSED] Dark value for semantic.surface.raised"
+        },
+        "selected": {
+          "$value": "{color.ember-border}",
+          "$type": "color",
+          "$description": "[PROPOSED] Dark value for semantic.surface.selected"
+        },
+        "inverse": {
+          "$value": "{color.ember-text}",
+          "$type": "color",
+          "$description": "[PROPOSED] Dark value for semantic.surface.inverse"
+        }
+      },
+      "text": {
+        "primary": {
+          "$value": "{color.ember-text}",
+          "$type": "color",
+          "$description": "[PROPOSED] Dark value for semantic.text.primary"
+        },
+        "secondary": {
+          "$value": "{color.ember-text2}",
+          "$type": "color",
+          "$description": "[PROPOSED] Dark value for semantic.text.secondary"
+        },
+        "tertiary": {
+          "$value": "{color.dark-text3}",
+          "$type": "color",
+          "$description": "[PROPOSED] Dark value for semantic.text.tertiary"
+        },
+        "placeholder": {
+          "$value": "{color.dark-text3}",
+          "$type": "color",
+          "$description": "[PROPOSED] Dark value for semantic.text.placeholder"
+        },
+        "disabled": {
+          "$value": "{color.dark-disabled}",
+          "$type": "color",
+          "$description": "[PROPOSED] Dark value for semantic.text.disabled"
+        },
+        "link": {
+          "$value": "{color.gold}",
+          "$type": "color",
+          "$description": "[PROPOSED] Dark value for semantic.text.link"
+        },
+        "on-action": {
+          "$value": "{color.ink-1}",
+          "$type": "color",
+          "$description": "[PROPOSED] Dark value for semantic.text.on-action"
+        },
+        "on-inverse": {
+          "$value": "{color.ink-1}",
+          "$type": "color",
+          "$description": "[PROPOSED] Dark value for semantic.text.on-inverse"
+        },
+        "on-image": {
+          "$value": "{color.white}",
+          "$type": "color",
+          "$description": "[PROPOSED] Dark value for semantic.text.on-image"
+        }
+      },
+      "border": {
+        "subtle": {
+          "$value": "{color.ember-border}",
+          "$type": "color",
+          "$description": "[PROPOSED] Dark value for semantic.border.subtle"
+        },
+        "default": {
+          "$value": "{color.dark-control}",
+          "$type": "color",
+          "$description": "[PROPOSED] Dark value for semantic.border.default"
+        },
+        "control": {
+          "$value": "{color.dark-control}",
+          "$type": "color",
+          "$description": "[PROPOSED] Dark value for semantic.border.control"
+        },
+        "strong": {
+          "$value": "{color.ember-text}",
+          "$type": "color",
+          "$description": "[PROPOSED] Dark value for semantic.border.strong"
+        },
+        "selected": {
+          "$value": "{color.gold}",
+          "$type": "color",
+          "$description": "[PROPOSED] Dark value for semantic.border.selected"
+        },
+        "error": {
+          "$value": "{color.dark-err}",
+          "$type": "color",
+          "$description": "[PROPOSED] Dark value for semantic.border.error"
+        }
+      },
+      "action": {
+        "primary": {
+          "bg": {
+            "$value": "{color.gold}",
+            "$type": "color",
+            "$description": "[PROPOSED] Dark value for semantic.action.primary.bg"
+          },
+          "bg-hover": {
+            "$value": "{color.gold-hover}",
+            "$type": "color",
+            "$description": "[PROPOSED] Dark value for semantic.action.primary.bg-hover"
+          },
+          "bg-pressed": {
+            "$value": "{color.gold-pressed}",
+            "$type": "color",
+            "$description": "[PROPOSED] Dark value for semantic.action.primary.bg-pressed"
+          },
+          "text": {
+            "$value": "{color.ink-1}",
+            "$type": "color",
+            "$description": "[PROPOSED] Dark value for semantic.action.primary.text"
+          }
+        },
+        "secondary": {
+          "text": {
+            "$value": "{color.ember-text}",
+            "$type": "color",
+            "$description": "[PROPOSED] Dark value for semantic.action.secondary.text"
+          },
+          "border": {
+            "$value": "{color.dark-control}",
+            "$type": "color",
+            "$description": "[PROPOSED] Dark value for semantic.action.secondary.border"
+          },
+          "bg-hover": {
+            "$value": "{color.dark-raised}",
+            "$type": "color",
+            "$description": "[PROPOSED] Dark value for semantic.action.secondary.bg-hover"
+          }
+        },
+        "tertiary": {
+          "text": {
+            "$value": "{color.gold}",
+            "$type": "color",
+            "$description": "[PROPOSED] Dark value for semantic.action.tertiary.text"
+          },
+          "bg-hover": {
+            "$value": "{color.ember-surface}",
+            "$type": "color",
+            "$description": "[PROPOSED] Dark value for semantic.action.tertiary.bg-hover"
+          }
+        },
+        "destructive": {
+          "text": {
+            "$value": "{color.dark-err}",
+            "$type": "color",
+            "$description": "[PROPOSED] Dark value for semantic.action.destructive.text"
+          },
+          "bg": {
+            "$value": "{color.dark-err}",
+            "$type": "color",
+            "$description": "[PROPOSED] Dark value for semantic.action.destructive.bg"
+          },
+          "bg-soft": {
+            "$value": "{color.dark-err-soft}",
+            "$type": "color",
+            "$description": "[PROPOSED] Dark value for semantic.action.destructive.bg-soft"
+          }
+        },
+        "selected": {
+          "bg": {
+            "$value": "{color.gold}",
+            "$type": "color",
+            "$description": "[PROPOSED] Dark value for semantic.action.selected.bg"
+          },
+          "text": {
+            "$value": "{color.ink-1}",
+            "$type": "color",
+            "$description": "[PROPOSED] Dark value for semantic.action.selected.text"
+          }
+        },
+        "forest": {
+          "bg": {
+            "$value": "{color.gold}",
+            "$type": "color",
+            "$description": "[PROPOSED] Dark value for semantic.action.forest.bg"
+          },
+          "bg-hover": {
+            "$value": "{color.gold-hover}",
+            "$type": "color",
+            "$description": "[PROPOSED] Dark value for semantic.action.forest.bg-hover"
+          },
+          "bg-pressed": {
+            "$value": "{color.gold-pressed}",
+            "$type": "color",
+            "$description": "[PROPOSED] Dark value for semantic.action.forest.bg-pressed"
+          },
+          "text": {
+            "$value": "{color.ink-1}",
+            "$type": "color",
+            "$description": "[PROPOSED] Dark value for semantic.action.forest.text"
+          }
+        }
+      },
+      "focus": {
+        "ring": {
+          "$value": "{color.gold}",
+          "$type": "color",
+          "$description": "[PROPOSED] Dark value for semantic.focus.ring"
+        },
+        "halo": {
+          "$value": "{color.ember-border}",
+          "$type": "color",
+          "$description": "[PROPOSED] Dark value for semantic.focus.halo"
+        }
+      },
+      "status": {
+        "success": {
+          "text": {
+            "$value": "{color.dark-ok}",
+            "$type": "color",
+            "$description": "[PROPOSED] Dark value for semantic.status.success.text"
+          },
+          "bg": {
+            "$value": "{color.dark-ok-soft}",
+            "$type": "color",
+            "$description": "[PROPOSED] Dark value for semantic.status.success.bg"
+          }
+        },
+        "warning": {
+          "text": {
+            "$value": "{color.dark-warn}",
+            "$type": "color",
+            "$description": "[PROPOSED] Dark value for semantic.status.warning.text"
+          },
+          "bg": {
+            "$value": "{color.dark-warn-soft}",
+            "$type": "color",
+            "$description": "[PROPOSED] Dark value for semantic.status.warning.bg"
+          }
+        },
+        "danger": {
+          "text": {
+            "$value": "{color.dark-err}",
+            "$type": "color",
+            "$description": "[PROPOSED] Dark value for semantic.status.danger.text"
+          },
+          "bg": {
+            "$value": "{color.dark-err-soft}",
+            "$type": "color",
+            "$description": "[PROPOSED] Dark value for semantic.status.danger.bg"
+          }
+        },
+        "info": {
+          "text": {
+            "$value": "{color.dark-info}",
+            "$type": "color",
+            "$description": "[PROPOSED] Dark value for semantic.status.info.text"
+          },
+          "bg": {
+            "$value": "{color.dark-info-soft}",
+            "$type": "color",
+            "$description": "[PROPOSED] Dark value for semantic.status.info.bg"
+          }
+        },
+        "neutral": {
+          "text": {
+            "$value": "{color.ember-text2}",
+            "$type": "color",
+            "$description": "[PROPOSED] Dark value for semantic.status.neutral.text"
+          },
+          "bg": {
+            "$value": "{color.ember-surface}",
+            "$type": "color",
+            "$description": "[PROPOSED] Dark value for semantic.status.neutral.bg"
+          }
+        }
+      },
+      "verified": {
+        "icon": {
+          "$value": "{color.gold}",
+          "$type": "color",
+          "$description": "[PROPOSED] Dark value for semantic.verified.icon"
+        },
+        "text": {
+          "$value": "{color.ember-text}",
+          "$type": "color",
+          "$description": "[PROPOSED] Dark value for semantic.verified.text"
+        },
+        "bg": {
+          "$value": "{color.ember-surface}",
+          "$type": "color",
+          "$description": "[PROPOSED] Dark value for semantic.verified.bg"
+        }
+      },
+      "viewer": {
+        "bg": {
+          "$value": "{color.ember-bg}",
+          "$type": "color",
+          "$description": "[PROPOSED] Dark value for semantic.viewer.bg"
+        },
+        "text": {
+          "$value": "{color.ember-text}",
+          "$type": "color",
+          "$description": "[PROPOSED] Dark value for semantic.viewer.text"
+        },
+        "text-secondary": {
+          "$value": "{color.ember-text2}",
+          "$type": "color",
+          "$description": "[PROPOSED] Dark value for semantic.viewer.text-secondary"
+        }
+      },
+      "selection": {
+        "bg": {
+          "$value": "{color.ember-border}",
+          "$type": "color",
+          "$description": "[PROPOSED] Dark value for semantic.selection.bg"
+        }
+      },
+      "overlay": {
+        "scrim": {
+          "$value": "rgba(0, 0, 0, 0.6)",
+          "$type": "color",
+          "$description": "[PROPOSED] Dark value for semantic.overlay.scrim"
+        },
+        "image": {
+          "$value": "linear-gradient(to top, rgba(30, 29, 26, 0.72) 0%, rgba(30, 29, 26, 0.35) 55%, rgba(30, 29, 26, 0) 100%)",
+          "$type": "gradient",
+          "$description": "Dark value for semantic.overlay.image: same as light (photographs are never dimmed)"
         }
       }
     }
@@ -951,6 +1456,28 @@
   },
   "type": {
     "mobile": {
+      "display-xl": {
+        "$value": {
+          "fontFamily": "{font.family.display}",
+          "fontWeight": 400,
+          "fontSize": "40px",
+          "lineHeight": "44px",
+          "letterSpacing": "-0.015em"
+        },
+        "$type": "typography",
+        "$description": "[PROPOSED] G-01 (04_DESIGN_SYSTEM.md 3): Editorial hero, one per page, website only. Spectral 400 file not shipped yet; renders with the shipped weights until it is"
+      },
+      "display-l": {
+        "$value": {
+          "fontFamily": "{font.family.display}",
+          "fontWeight": 400,
+          "fontSize": "36px",
+          "lineHeight": "40px",
+          "letterSpacing": "-0.01em"
+        },
+        "$type": "typography",
+        "$description": "[PROPOSED] G-01 (04_DESIGN_SYSTEM.md 3): Section openers on editorial pages, collection covers. Spectral 400 file not shipped yet; renders with the shipped weights until it is"
+      },
       "display": {
         "$value": {
           "fontFamily": "{font.family.display}",
@@ -995,6 +1522,17 @@
         "$type": "typography",
         "$description": "doc 44 heading/3 18/24 (SANS); weight 500 because 600 is not shipped lineHeight in px (documented deviation from DTCG number form)"
       },
+      "pull-quote": {
+        "$value": {
+          "fontFamily": "{font.family.display}",
+          "fontWeight": 500,
+          "fontSize": "22px",
+          "lineHeight": "30px",
+          "letterSpacing": "0em"
+        },
+        "$type": "typography",
+        "$description": "[PROPOSED] G-01 (04_DESIGN_SYSTEM.md 3): Editorial quotes, designer statements"
+      },
       "body-lg": {
         "$value": {
           "fontFamily": "{font.family.text}",
@@ -1039,6 +1577,17 @@
         "$type": "typography",
         "$description": "website .caption (0.8125rem/1.25rem) lineHeight in px (documented deviation from DTCG number form)"
       },
+      "credit": {
+        "$value": {
+          "fontFamily": "{font.family.text}",
+          "fontWeight": 400,
+          "fontSize": "13px",
+          "lineHeight": "16px",
+          "letterSpacing": "0em"
+        },
+        "$type": "typography",
+        "$description": "[PROPOSED] G-01 (04_DESIGN_SYSTEM.md 3): Photo credit line under a caption, in text.tertiary"
+      },
       "label": {
         "$value": {
           "fontFamily": "{font.family.text}",
@@ -1063,6 +1612,28 @@
       }
     },
     "desktop": {
+      "display-xl": {
+        "$value": {
+          "fontFamily": "{font.family.display}",
+          "fontWeight": 400,
+          "fontSize": "72px",
+          "lineHeight": "76px",
+          "letterSpacing": "-0.015em"
+        },
+        "$type": "typography",
+        "$description": "[PROPOSED] G-01 (04_DESIGN_SYSTEM.md 3): Editorial hero, one per page, website only. Spectral 400 file not shipped yet; renders with the shipped weights until it is"
+      },
+      "display-l": {
+        "$value": {
+          "fontFamily": "{font.family.display}",
+          "fontWeight": 400,
+          "fontSize": "56px",
+          "lineHeight": "60px",
+          "letterSpacing": "-0.01em"
+        },
+        "$type": "typography",
+        "$description": "[PROPOSED] G-01 (04_DESIGN_SYSTEM.md 3): Section openers on editorial pages, collection covers. Spectral 400 file not shipped yet; renders with the shipped weights until it is"
+      },
       "display": {
         "$value": {
           "fontFamily": "{font.family.display}",
@@ -1107,6 +1678,17 @@
         "$type": "typography",
         "$description": "doc 44 heading/3 18/24 (SANS); weight 500 because 600 is not shipped lineHeight in px (documented deviation from DTCG number form)"
       },
+      "pull-quote": {
+        "$value": {
+          "fontFamily": "{font.family.display}",
+          "fontWeight": 500,
+          "fontSize": "28px",
+          "lineHeight": "36px",
+          "letterSpacing": "0em"
+        },
+        "$type": "typography",
+        "$description": "[PROPOSED] G-01 (04_DESIGN_SYSTEM.md 3): Editorial quotes, designer statements"
+      },
       "body-lg": {
         "$value": {
           "fontFamily": "{font.family.text}",
@@ -1150,6 +1732,17 @@
         },
         "$type": "typography",
         "$description": "website .caption (0.8125rem/1.25rem) lineHeight in px (documented deviation from DTCG number form)"
+      },
+      "credit": {
+        "$value": {
+          "fontFamily": "{font.family.text}",
+          "fontWeight": 400,
+          "fontSize": "13px",
+          "lineHeight": "16px",
+          "letterSpacing": "0em"
+        },
+        "$type": "typography",
+        "$description": "[PROPOSED] G-01 (04_DESIGN_SYSTEM.md 3): Photo credit line under a caption, in text.tertiary"
       },
       "label": {
         "$value": {
@@ -1250,6 +1843,21 @@
       "$value": "80px",
       "$type": "dimension",
       "$description": "figma/01 s3.1 4pt scale (2 to 80)"
+    },
+    "96": {
+      "$value": "96px",
+      "$type": "dimension",
+      "$description": "[PROPOSED] G-01 (04_DESIGN_SYSTEM.md 5): editorial section rhythm, web public pages only"
+    },
+    "128": {
+      "$value": "128px",
+      "$type": "dimension",
+      "$description": "[PROPOSED] G-01 (04_DESIGN_SYSTEM.md 5): editorial section rhythm, web public pages only"
+    },
+    "160": {
+      "$value": "160px",
+      "$type": "dimension",
+      "$description": "[PROPOSED] G-01 (04_DESIGN_SYSTEM.md 5): editorial section rhythm, web public pages only"
     }
   },
   "radius": {
@@ -1282,6 +1890,26 @@
       "$value": "4px",
       "$type": "dimension",
       "$description": "ADDED: website base.css :focus-visible border-radius 4px and .ledger-square 4px. Checkbox, focus outline"
+    },
+    "none": {
+      "$value": "0px",
+      "$type": "dimension",
+      "$description": "G-01 (04_DESIGN_SYSTEM.md 8): square. Images, panels, side sheets, tables"
+    },
+    "control": {
+      "$value": "4px",
+      "$type": "dimension",
+      "$description": "D-G-12 decided (docs/00_MASTER_PLAN.md section 8.1, founder 24 Nov 2026): small controls (buttons, fields, chips, segmented controls, tooltips) in @tatva/ui-web. Shipped names (ctl, field, tile, card, img, xs) keep their values for screens outside the kit"
+    },
+    "float": {
+      "$value": "8px",
+      "$type": "dimension",
+      "$description": "D-G-12 decided (docs/00_MASTER_PLAN.md section 8.1, founder 24 Nov 2026): floating surfaces (dialogs, popovers, menus, toasts)"
+    },
+    "round": {
+      "$value": "9999px",
+      "$type": "dimension",
+      "$description": "G-01 (04_DESIGN_SYSTEM.md 8): circles: avatars, radio dots, switch, status dots"
     }
   },
   "border": {
@@ -1376,6 +2004,16 @@
         ],
         "$type": "cubicBezier",
         "$description": "tatva-website/src/styles/base.css (branch v6) @theme --ease-micro"
+      },
+      "exit": {
+        "$value": [
+          0.4,
+          0,
+          1,
+          1
+        ],
+        "$type": "cubicBezier",
+        "$description": "[PROPOSED] G-01 (04_DESIGN_SYSTEM.md 12): leaving the screen"
       }
     },
     "duration": {
@@ -1413,6 +2051,16 @@
         "$value": "4000ms",
         "$type": "duration",
         "$description": "figma/02 s8.1 toast 4 s"
+      },
+      "canvas": {
+        "$value": "0ms",
+        "$type": "duration",
+        "$description": "[PROPOSED] G-01 (04_DESIGN_SYSTEM.md 12): direct manipulation follows the pointer with no easing"
+      },
+      "tooltip-delay": {
+        "$value": "400ms",
+        "$type": "duration",
+        "$description": "[PROPOSED] G-01 Tooltip shows after 400 ms of hover, at once on keyboard focus"
       }
     }
   },
@@ -1470,6 +2118,92 @@
       "$value": "240px",
       "$type": "dimension",
       "$description": "[PROPOSED] TD admin .rail was 206px; widened for labels plus count badges"
+    },
+    "columns": {
+      "compact": {
+        "$value": 4,
+        "$type": "number",
+        "$description": "[PROPOSED] G-01 (04_DESIGN_SYSTEM.md 7) grid"
+      },
+      "md": {
+        "$value": 8,
+        "$type": "number",
+        "$description": "[PROPOSED] G-01 (04_DESIGN_SYSTEM.md 7) grid"
+      },
+      "lg": {
+        "$value": 12,
+        "$type": "number",
+        "$description": "[PROPOSED] G-01 (04_DESIGN_SYSTEM.md 7) grid"
+      },
+      "xl": {
+        "$value": 12,
+        "$type": "number",
+        "$description": "[PROPOSED] G-01 (04_DESIGN_SYSTEM.md 7) grid"
+      },
+      "2xl": {
+        "$value": 12,
+        "$type": "number",
+        "$description": "[PROPOSED] G-01 (04_DESIGN_SYSTEM.md 7) grid"
+      }
+    },
+    "margin": {
+      "compact": {
+        "$value": "16px",
+        "$type": "dimension",
+        "$description": "[PROPOSED] G-01 (04_DESIGN_SYSTEM.md 7) grid"
+      },
+      "md": {
+        "$value": "32px",
+        "$type": "dimension",
+        "$description": "[PROPOSED] G-01 (04_DESIGN_SYSTEM.md 7) grid"
+      },
+      "lg": {
+        "$value": "40px",
+        "$type": "dimension",
+        "$description": "[PROPOSED] G-01 (04_DESIGN_SYSTEM.md 7) grid"
+      },
+      "xl": {
+        "$value": "64px",
+        "$type": "dimension",
+        "$description": "[PROPOSED] G-01 (04_DESIGN_SYSTEM.md 7) grid"
+      },
+      "2xl": {
+        "$value": "80px",
+        "$type": "dimension",
+        "$description": "[PROPOSED] G-01 (04_DESIGN_SYSTEM.md 7) grid"
+      }
+    },
+    "column-gap": {
+      "compact": {
+        "$value": "16px",
+        "$type": "dimension",
+        "$description": "[PROPOSED] G-01 (04_DESIGN_SYSTEM.md 7) grid"
+      },
+      "md": {
+        "$value": "24px",
+        "$type": "dimension",
+        "$description": "[PROPOSED] G-01 (04_DESIGN_SYSTEM.md 7) grid"
+      },
+      "lg": {
+        "$value": "24px",
+        "$type": "dimension",
+        "$description": "[PROPOSED] G-01 (04_DESIGN_SYSTEM.md 7) grid"
+      },
+      "xl": {
+        "$value": "32px",
+        "$type": "dimension",
+        "$description": "[PROPOSED] G-01 (04_DESIGN_SYSTEM.md 7) grid"
+      },
+      "2xl": {
+        "$value": "32px",
+        "$type": "dimension",
+        "$description": "[PROPOSED] G-01 (04_DESIGN_SYSTEM.md 7) grid"
+      }
+    },
+    "editorial-max": {
+      "$value": "1440px",
+      "$type": "dimension",
+      "$description": "[PROPOSED] G-01 (04_DESIGN_SYSTEM.md 7): editorial pages grow to 1440 at xl and 2xl"
     }
   },
   "breakpoint": {
@@ -1487,6 +2221,11 @@
       "$value": "1280px",
       "$type": "dimension",
       "$description": "website base.css media query"
+    },
+    "2xl": {
+      "$value": "1536px",
+      "$type": "dimension",
+      "$description": "[PROPOSED] G-01 (04_DESIGN_SYSTEM.md 6): editorial pages grow to 1440"
     }
   },
   "z": {
@@ -1538,6 +2277,11 @@
           "$value": "56px",
           "$type": "dimension",
           "$description": "website Button lg h-14"
+        },
+        "xl": {
+          "$value": "{component.button.height.lg}",
+          "$type": "dimension",
+          "$description": "G-01: phone size set on the web (sm, md, lg, xl). Alias of lg (56) until the proposed size remap in 04_DESIGN_SYSTEM.md section 11 is decided"
         }
       },
       "padding-x": {
@@ -1555,6 +2299,11 @@
           "$value": "32px",
           "$type": "dimension",
           "$description": "website Button lg px-8"
+        },
+        "xl": {
+          "$value": "{component.button.padding-x.lg}",
+          "$type": "dimension",
+          "$description": "G-01: alias of lg, as button.height.xl"
         }
       },
       "gap": {
@@ -1568,6 +2317,16 @@
         "$value": "44px",
         "$type": "dimension",
         "$description": "website .icon-round 44px"
+      },
+      "size-sm": {
+        "$value": "32px",
+        "$type": "dimension",
+        "$description": "[PROPOSED] G-01 IconButton 32: pointer-only dense toolbars (WCAG 2.5.8 needs 24 with spacing)"
+      },
+      "size-xs": {
+        "$value": "24px",
+        "$type": "dimension",
+        "$description": "[PROPOSED] G-01 IconButton 24: inline in dense rows, pointer only, always with 8 px spacing"
       }
     },
     "field": {
@@ -1692,6 +2451,16 @@
         "$value": "640px",
         "$type": "dimension",
         "$description": "[PROPOSED] sheets become centred panels at md and above"
+      },
+      "side-width": {
+        "$value": "400px",
+        "$type": "dimension",
+        "$description": "[PROPOSED] G-01 web side sheet (inspectors, detail panels)"
+      },
+      "side-width-wide": {
+        "$value": "480px",
+        "$type": "dimension",
+        "$description": "[PROPOSED] G-01 web side sheet, wide"
       }
     },
     "bubble": {
@@ -1771,6 +2540,58 @@
         "$type": "dimension",
         "$description": "figma/01 s7, doc 44 s4.3"
       }
+    },
+    "tooltip": {
+      "max-width": {
+        "$value": "240px",
+        "$type": "dimension",
+        "$description": "[PROPOSED] G-01 Tooltip (04 section 11)"
+      },
+      "offset": {
+        "$value": "8px",
+        "$type": "dimension",
+        "$description": "[PROPOSED] G-01 Tooltip gap from its trigger"
+      }
+    },
+    "menu": {
+      "row-height": {
+        "$value": "32px",
+        "$type": "dimension",
+        "$description": "[PROPOSED] G-01 Menu row on pointer devices; 44 (target.min) on touch"
+      },
+      "min-width": {
+        "$value": "200px",
+        "$type": "dimension",
+        "$description": "[PROPOSED] G-01 Menu and Popover minimum width"
+      }
+    }
+  },
+  "ratio": {
+    "$description": "G-01 (04_DESIGN_SYSTEM.md 10.1): the fixed image ratio set. Plan drawings and canvases are not image containers",
+    "portrait": {
+      "$value": "4 / 5",
+      "$type": "string",
+      "$description": "Idea tiles, boards, phone feeds, portraits"
+    },
+    "landscape": {
+      "$value": "3 / 2",
+      "$type": "string",
+      "$description": "Room photographs, project covers"
+    },
+    "wide": {
+      "$value": "16 / 9",
+      "$type": "string",
+      "$description": "Video, renders, walkthrough frames"
+    },
+    "square": {
+      "$value": "1 / 1",
+      "$type": "string",
+      "$description": "Products, swatches, materials, avatars"
+    },
+    "panorama": {
+      "$value": "21 / 9",
+      "$type": "string",
+      "$description": "Editorial bands, collection headers on desktop"
     }
   }
 }

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { ActionToast } from '@tatva/ui-web/kit/ActionToast';
 import styles from './studio.module.css';
 
 export const UNDO_TOAST_COPY = {
@@ -21,7 +21,7 @@ export const changedText = (summary: string) =>
     : UNDO_TOAST_COPY['toast.changed'].replace('{summary}', summary.trim().replace(/[.!?]+$/, ''));
 
 /**
- * BF-073 (item 10): after each Apply, "Changed: <summary>." with Undo for eight seconds. It is a
+ * BF-073 (item 10), on the kit ActionToast since G-01: after each Apply, "Changed: <summary>." with Undo for eight seconds. It is a
  * `status` region; the timer waits while the pointer is over it or Undo has keyboard focus, so
  * the button never disappears from under the person. A new change replaces it (a new `key`).
  */
@@ -34,40 +34,19 @@ export function UndoToast({
   onUndo: () => void;
   onDone: () => void;
 }) {
-  const [held, setHeld] = useState(false);
-  const doneRef = useRef(onDone);
-  useEffect(() => {
-    doneRef.current = onDone;
-  });
-  const key = toast?.key ?? null;
-  useEffect(() => {
-    if (key === null || held) return;
-    const t = setTimeout(() => doneRef.current(), UNDO_TOAST_MS);
-    return () => clearTimeout(t);
-  }, [key, held]);
-  if (!toast) return null;
+  // G-01: the kit ActionToast carries the Undo action, the 8 s hold and the status region; the
+  // Studio keeps its own placement classes and the test id.
   return (
-    <div
+    <ActionToast
+      message={toast ? changedText(toast.summary) : null}
+      messageKey={toast?.key ?? null}
+      actionLabel={UNDO_TOAST_COPY['top.undo']}
+      onAction={onUndo}
+      onDone={onDone}
+      durationMs={UNDO_TOAST_MS}
       className={styles.undoToast}
-      role="status"
-      data-testid="undo-toast"
-      onPointerEnter={() => setHeld(true)}
-      onPointerLeave={() => setHeld(false)}
-      onFocus={() => setHeld(true)}
-      onBlur={() => setHeld(false)}
-    >
-      <span>{changedText(toast.summary)}</span>
-      <button
-        type="button"
-        className={styles.undoToastBtn}
-        onClick={() => {
-          setHeld(false);
-          onUndo();
-          onDone();
-        }}
-      >
-        {UNDO_TOAST_COPY['top.undo']}
-      </button>
-    </div>
+      actionClassName={styles.undoToastBtn}
+      testId="undo-toast"
+    />
   );
 }

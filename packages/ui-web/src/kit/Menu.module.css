@@ -1,0 +1,71 @@
+/* Menu and context menu (G-01, 04_DESIGN_SYSTEM.md section 11): level 3, hairline, radius role
+   float (shipped value until D-G-12), rows 32 on pointer devices and 44 on touch. */
+.menu {
+  position: fixed;
+  z-index: var(--tv-z-overlay);
+  min-width: var(--tv-menu-min-width);
+  max-width: var(--tv-dialog-max-width);
+  margin: 0;
+  padding: var(--tv-space-4);
+  list-style: none;
+  border: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  border-radius: var(--tv-radius-float);
+  background: var(--tv-surface-raised);
+  box-shadow: var(--tv-shadow-lift);
+}
+.item {
+  display: flex;
+  align-items: center;
+  gap: var(--tv-space-8);
+  width: 100%;
+  min-height: var(--tv-menu-row-height);
+  padding: 0 var(--tv-space-8);
+  border: 0;
+  border-radius: var(--tv-radius-control);
+  background: transparent;
+  color: var(--tv-text-primary);
+  font-family: var(--tv-font-family-text);
+  font-size: var(--tv-type-small-size);
+  line-height: var(--tv-type-small-line);
+  text-align: start;
+  cursor: pointer;
+}
+@media (pointer: coarse) {
+  .item {
+    min-height: var(--tv-target-min);
+  }
+}
+.item:focus-visible,
+.item:focus {
+  outline: none;
+  background: var(--tv-surface-selected);
+}
+.item:active:not([aria-disabled='true']) {
+  background: var(--tv-bg-sunken);
+}
+.item[aria-disabled='true'] {
+  color: var(--tv-text-disabled);
+  cursor: not-allowed;
+}
+.destructive {
+  color: var(--tv-action-destructive-text);
+}
+.label {
+  flex: 1;
+}
+.hint {
+  color: var(--tv-text-tertiary);
+  font-variant-numeric: var(--tv-type-numeric);
+}
+.icon {
+  display: inline-flex;
+  width: var(--tv-icon-size-sm);
+}
+.separator {
+  height: var(--tv-border-width-hairline);
+  margin: var(--tv-space-4) 0;
+  background: var(--tv-border-subtle);
+}
+.region {
+  display: contents;
+}

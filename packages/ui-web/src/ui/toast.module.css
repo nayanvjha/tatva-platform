@@ -23,7 +23,7 @@
   width: 100%;
   max-width: var(--tv-dialog-max-width);
   padding: var(--tv-space-12) var(--tv-space-16);
-  border-radius: var(--tv-radius-tile);
+  border-radius: var(--tv-radius-float);
   background: var(--tv-surface-inverse);
   color: var(--tv-text-on-inverse);
   box-shadow: var(--tv-shadow-lift);

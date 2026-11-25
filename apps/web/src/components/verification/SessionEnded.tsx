@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef } from 'react';
 import { buttonClass } from '../ui/button-class';
-import ui from '../ui/ui.module.css';
+import ui from '@tatva/ui-web/ui/ui.module.css';
 
 /**
  * "Sign in again to continue" (ADM-03 and ADM-24 "Session ended", PROPOSED): a modal with one

@@ -11,6 +11,7 @@
     "declaration": false,
     "sourceMap": false,
     "incremental": true,
+    "preserveSymlinks": true,
     "plugins": [{ "name": "next" }],
     "paths": { "@/*": ["./src/*"] }
   },

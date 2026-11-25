@@ -295,6 +295,9 @@ importers:
       '@tatva/tokens':
         specifier: workspace:*
         version: link:../../packages/tokens
+      '@tatva/ui-web':
+        specifier: workspace:*
+        version: link:../../packages/ui-web
       lucide-react:
         specifier: ^1.49.0
         version: 1.49.0(@types/react@19.3.0)(react@19.2.3)
@@ -537,6 +540,37 @@ importers:
 
   packages/tokens:
     devDependencies:
+      vitest:
+        specifier: ^3.2.4
+        version: 3.2.7(@types/node@22.20.4)(jsdom@20.0.3)(lightningcss@1.33.0)(terser@5.51.2)(yaml@2.9.1)
+
+  packages/ui-web:
+    dependencies:
+      '@tatva/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@tatva/tokens':
+        specifier: workspace:*
+        version: link:../tokens
+      lucide-react:
+        specifier: ^1.49.0
+        version: 1.49.0(@types/react@19.3.0)(react@19.2.3)
+    devDependencies:
+      eslint-config-next:
+        specifier: 16.3.8
+        version: 16.3.8(@typescript-eslint/parser@8.71.0(eslint@9.39.5)(typescript@5.9.3))(eslint@9.39.5)(typescript@5.9.3)
+      jsdom:
+        specifier: 20.0.3
+        version: 20.0.3
+      next:
+        specifier: 16.3.8
+        version: 16.3.8(@babel/core@7.29.7)(@opentelemetry/api@1.9.1)(@playwright/test@1.63.0)(@types/node@22.20.4)(babel-plugin-react-compiler@1.0.0)(react-dom@19.2.3(react@19.2.3))(react@19.2.3)
+      react:
+        specifier: 19.2.3
+        version: 19.2.3
+      react-dom:
+        specifier: 19.2.3
+        version: 19.2.3(react@19.2.3)
       vitest:
         specifier: ^3.2.4
         version: 3.2.7(@types/node@22.20.4)(jsdom@20.0.3)(lightningcss@1.33.0)(terser@5.51.2)(yaml@2.9.1)

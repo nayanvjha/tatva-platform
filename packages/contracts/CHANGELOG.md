@@ -2,6 +2,12 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## 0.142.0 (24 November 2026, Track G prompt G-01 design system foundation)
+
+- `feature-flags.ts` (additive): `FeatureFlagId` gains `dark_theme`; `FEATURE_FLAGS` gains the
+  `dark_theme` entry (built, backed by `features.dark_theme`, `testingDefault: false`) so the web
+  dark token set stays off in every environment until the founder records D-G-09 as on (seed 078).
+
 ## 0.141.0 (25 November 2026, ARD 13 hardening and staging release)
 
 - `ai.ts`: `AdminAiSettings` gains optional `routes` (`AdminAiRouteChange` per capability, merged into

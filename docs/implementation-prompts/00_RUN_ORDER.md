@@ -20,7 +20,7 @@ Status words: **NOT STARTED**, **IN PROGRESS**, **DONE** (acceptance passed), **
 
 | Prompt | Title | Status | Depends on | Gate | Record |
 |---|---|---|---|---|---|
-| G-01 | Design system foundation: tokens, grid, primitives | NOT STARTED | none | none | |
+| G-01 | Design system foundation: tokens, grid, primitives | DONE WITH GAPS | none | none | 24 Nov 2026, merged into local main in `0efaa843`. Generated token CSS with `--check`; grid, ratio, display, motion and radius tokens; dark set built and off (`features.dark_theme`, seed 078, contracts 0.142.0); one contrast-pairs test for three themes; `@tatva/ui-web` with IconButton, Tooltip, Menu and ContextMenu, Popover, Sheet, ImageFrame, SegmentedControl, Text; Plan Studio Modal, ContextMenu, UndoToast on the kit; token lint 155 to 19. D-G-11 and D-G-12 (decided, section 8.1) switched in the kit only. Gaps: SimpleMenu not moved (D-BF-0620); db seed-count test not run (Docker off); 6 Plan Studio Playwright failures are pre-existing on main. Record: `docs/design-system/G-01-RECORD.md` |
 | G-02 | Tatva icon system and brand marks | NOT STARTED | G-01 | none | |
 | G-03 | Front door: navigation, share links, web errors, images | NOT STARTED | G-01 | none | |
 | G-04 | Website: editorial home, product pages, pricing, onboarding | NOT STARTED | G-01, G-02, G-03 | D-G-01 (default applies) | |
@@ -57,7 +57,7 @@ Add one line per skipped prompt or skipped sub-part: prompt, part, gate, date, w
 
 | Prompt | Part skipped | Gate | Date | Unblocked by |
 |---|---|---|---|---|
-| | | | | |
+| G-01 | `SimpleMenu` onto the kit | D-BF-0620 (it is a sheet, not a menu) | 24 Nov 2026 | A bottom-sheet mode on kit `Sheet` (G-22) |
 
 ## 4. Decision register summary
 
