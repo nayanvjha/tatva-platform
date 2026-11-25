@@ -2,6 +2,18 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## 0.143.0 (25 November 2026, Track G prompt G-10 project spine)
+
+- `project-spine.ts` (new, additive): `ProjectRole`, `ProjectMemberRole`, `ProjectAssetKind`, `ProjectAssetSource`, `ProjectRightsSnapshot`,
+  `ProjectProvenance` (server-written), `ProjectAsset`, `ProjectAssetList`, `ProjectAssetListQuery`, `LibraryQuery`, `ProjectAssetCreate`,
+  `ProjectAssetPatch`, `ProjectMember`, `ProjectMemberList`, `ProjectMemberInvite`, `ProjectMemberPatch`, `SpineProject`, `SpineProjectList`,
+  `SaveToProjectRequest`, `SaveToProjectResult`, `ProjectMembersSetting`.
+- `feature-flags.ts` (additive): `project_spine` (seeded off, on in local and staging).
+- `errors.ts` (additive): `PROJECT_NOT_FOUND` (404), `ASSET_KIND_MISMATCH` (422), `MEMBER_LIMIT_REACHED` (422).
+- `events.ts` (additive): server events `project_asset_added`, `project_member_invited` (never forwarded); `ScreenId` accepts the `HP` prefix (phone project spine screens HP-01 to HP-03).
+
+## 0.142.0 (25 November 2026, Track G prompt G-08 collections phone)
+
 ## 0.148.0 (25 November 2026, Track G prompt G-08 collections phone)
 
 - `feature-flags.ts` (additive): `design_collections_app` (requires `design_collections`; seeded off, on in local and staging).
