@@ -125,6 +125,7 @@ describe('migrations', () => {
       '0077',
       '0079',
       '0080',
+      '0081',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
@@ -215,7 +216,8 @@ describe('seeds', () => {
     // G-13 adds `features.canvas_web`, `canvas.limits` (seed 075).
     // G-14 adds `features.canvas_interior_tools` (seed 076).
     // G-15 adds `features.canvas_export`, `.canvas_comments`, `.canvas_sharing`, `canvas.collab` (seed 077).
-    expect(settingsCount?.n).toBe(143);
+    // G-16 adds `features.canvas_realtime`, `realtime` (seed 078).
+    expect(settingsCount?.n).toBe(145);
     expect(noticeCount?.n).toBe(3);
     const [categories] = await temp.sql<{ active: number; total: number }[]>`
       SELECT count(*) FILTER (WHERE status = 'active')::int AS active, count(*)::int AS total FROM categories`;

@@ -440,3 +440,54 @@
   align-items: center;
   gap: var(--tv-space-8);
 }
+
+/* G-16: people present and the live status (icon and words, never colour alone). */
+.presence {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tv-space-4);
+}
+
+.avatar {
+  display: inline-grid;
+  place-items: center;
+  width: var(--tv-avatar-size-sm);
+  height: var(--tv-avatar-size-sm);
+  border-radius: 50%;
+  color: var(--tv-text-on-inverse);
+  font-size: var(--tv-type-caption-size);
+}
+
+.avatar[data-colour='accent'] {
+  background: var(--tv-color-brand);
+}
+
+.avatar[data-colour='sage'] {
+  background: var(--tv-color-forest-hover);
+}
+
+.avatar[data-colour='clay'] {
+  background: var(--tv-color-gold-deep);
+}
+
+.avatar[data-colour='sky'] {
+  background: var(--tv-color-dark-info);
+}
+
+.avatar[data-colour='rose'] {
+  background: var(--tv-surface-inverse);
+}
+
+.liveChip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tv-space-4);
+  padding: 0 var(--tv-space-8);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  border-radius: var(--tv-radius-control);
+  font-size: var(--tv-type-caption-size);
+}
+
+.liveChip[data-status='paused'] {
+  border-color: var(--tv-text-secondary);
+}

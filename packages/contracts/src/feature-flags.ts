@@ -113,6 +113,8 @@ export const FeatureFlagId = z.enum([
   'canvas_export',
   'canvas_comments',
   'canvas_sharing',
+  // G-16 (0.149.0): live canvas editing through the realtime service (D-G-06: local only).
+  'canvas_realtime',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -726,7 +728,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     built: true,
     backing: [feature('site_editorial')],
     note: 'G-04: the editorial homepage and the /product, /studio, /ai, /pricing, /search and /welcome pages on the public web host. Off: the G-03 interim home stays and those pages answer 404. Sections without real data (stored captures, consented AI demonstrations) are absent, never mocked. Off in production (seed 067), on in local and staging.',
-  },  // G-05: the public collections read routes. Seeded off (seed 068); on in local and staging.
+  }, // G-05: the public collections read routes. Seeded off (seed 068); on in local and staging.
   {
     id: 'design_collections',
     title: 'Design collections',
@@ -735,7 +737,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     built: true,
     backing: [feature('design_collections')],
     note: 'G-05: GET /taxonomy/nodes, /collections, /collections/{slug}, /collections/{slug}/items and /collections/items/{id}. Off answers 404 FEATURE_OFF. Not the `collections` flag, which means Boards (TD-06). Pages come in G-07 (web) and G-08 (phone). Off in production (seed 068).',
-  },  // G-06: the staff Collections workspace. Seeded off (seed 069); on in local and staging.
+  }, // G-06: the staff Collections workspace. Seeded off (seed 069); on in local and staging.
   {
     id: 'design_collections_admin',
     title: 'Collections console',
@@ -744,7 +746,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     built: true,
     backing: [feature('design_collections_admin')],
     note: 'G-06: the console Collections group (Taxonomy, Collections, Ingestion, Tagging, Expiry) and the /admin/collections and /admin/taxonomy/nodes routes. Off answers 404 FEATURE_OFF. Public reads stay behind design_collections. Off in production (seed 069).',
-  },  // G-08: Collections on the phone. Seeded off (seed 071); on in local and staging. Also needs
+  }, // G-08: Collections on the phone. Seeded off (seed 071); on in local and staging. Also needs
   // design_collections for the data.
   {
     id: 'design_collections_app',
@@ -899,9 +901,17 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     requires: ['canvas_web'],
     note: 'G-15: view-only and comment-only links (hashed tokens, expiry, revoke), the shared viewer page, and named versions with restore as a new version. Off answers 404 FEATURE_OFF. Off in production (seed 077).',
   },
-
-
-
+  // G-16: live canvas editing. Seeded off (seed 078); on in local; no service is deployed (D-G-06).
+  {
+    id: 'canvas_realtime',
+    title: 'Canvas live editing',
+    area: 'Web',
+    brief: false,
+    built: true,
+    backing: [feature('canvas_realtime')],
+    requires: ['canvas_web'],
+    note: 'G-16: live edits, cursors and selections through the realtime service (Yjs over Hocuspocus), persisted through the canvas write path. D-G-06: built and tested locally; no Railway service exists, so staging answers 503 on the ticket route and the canvas stays on the save path. Off in production (seed 078).',
+  },
 ];
 
 export const FEATURE_FLAG_BY_ID: ReadonlyMap<FeatureFlagId, FeatureFlagDef> = new Map(

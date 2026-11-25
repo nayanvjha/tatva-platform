@@ -1,12 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { buildCsp, createNonce, imageOriginsFrom } from './lib/csp';
-import {
-  canonicalPath,
-  hostConfigFrom,
-  internalPath,
-  shareKindOf,
-  surfaceFor,
-} from './lib/hosts';
+import { buildCsp, createNonce, imageOriginsFrom, realtimeOriginFrom } from './lib/csp';
+import { canonicalPath, hostConfigFrom, internalPath, shareKindOf, surfaceFor } from './lib/hosts';
 import { MEMBER_SHELL_PATHS } from './lib/member-paths';
 import { sentryIngestOrigin } from './lib/sentry-scrub';
 
@@ -41,6 +35,8 @@ export function proxy(request: NextRequest) {
     imageOrigins: imageOriginsFrom(process.env.IMAGE_ORIGINS, !deployed),
     // G-03: the Sentry ingest host, in connect-src only, and only when a DSN is set.
     reportOrigin: sentryIngestOrigin(process.env.SENTRY_DSN),
+    // G-16: the realtime service, when one is configured (D-G-06: none deployed yet).
+    realtimeOrigin: realtimeOriginFrom(process.env.REALTIME_ORIGIN, !deployed),
   });
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set('x-nonce', nonce);

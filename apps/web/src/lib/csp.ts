@@ -12,6 +12,8 @@ export function buildCsp(
     imageOrigins?: readonly string[];
     /** G-03: the error-reporting ingest origin (Sentry), added to connect-src only. */
     reportOrigin?: string | null;
+    /** G-16: the realtime service's WebSocket origin (`wss://...`), added to connect-src only. */
+    realtimeOrigin?: string | null;
   },
 ): string {
   const images = (options.imageOrigins ?? []).map((o) => ` ${o}`).join('');
@@ -26,7 +28,7 @@ export function buildCsp(
     "font-src 'self'",
     // Web AI helpers: room photos go from the browser straight to the bucket (presigned POST),
     // the same storage host that serves the signed image links.
-    `connect-src 'self'${images}${options.reportOrigin ? ` ${options.reportOrigin}` : ''}`,
+    `connect-src 'self'${images}${options.reportOrigin ? ` ${options.reportOrigin}` : ''}${options.realtimeOrigin ? ` ${options.realtimeOrigin}` : ''}`,
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
@@ -58,4 +60,16 @@ export function imageOriginsFrom(raw: string | undefined, allowHttp: boolean): s
         return false;
       }
     });
+}
+
+/** G-16: `REALTIME_ORIGIN` as a bare ws(s) origin, or null (wss only when deployed). */
+export function realtimeOriginFrom(value: string | undefined, allowPlain: boolean): string | null {
+  if (!value) return null;
+  try {
+    const u = new URL(value.trim());
+    if (u.protocol !== 'wss:' && !(allowPlain && u.protocol === 'ws:')) return null;
+    return `${u.protocol}//${u.host}`;
+  } catch {
+    return null;
+  }
 }
