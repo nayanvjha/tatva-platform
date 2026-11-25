@@ -1,7 +1,6 @@
 'use client';
 
 import type { AdminAiPromptRow, AdminAiSettings, AdminAiSettingsView } from '@tatva/contracts';
-import { CircleCheck } from 'lucide-react';
 import { useState } from 'react';
 import { z } from 'zod';
 import { Button } from '@/components/ui/Button';
@@ -36,7 +35,7 @@ export function PromptCard({
       <h2 className="t-title-3">
         {CAPABILITY_LABEL[row.capability]} {row.version}{' '}
         {row.active ? (
-          <StatusPill tone="success" icon={CircleCheck} label={AI_ADMIN_COPY.active} />
+          <StatusPill tone="success" icon="status-success" label={AI_ADMIN_COPY.active} />
         ) : null}
       </h2>
       <p className="t-small">

@@ -20,7 +20,6 @@ import {
   type DiffRow,
 } from '@/lib/ai-admin-model';
 import { CAPABILITY_LABEL, costText } from '@/lib/ai-model';
-import { CircleCheck, CircleDashed } from 'lucide-react';
 import styles from '../operations.module.css';
 import { ReasonDialog } from '../ReasonDialog';
 
@@ -68,7 +67,7 @@ export function AdapterBadges({ view }: { view: AdminAiSettingsView }) {
           <span>{a.name} </span>
           <StatusPill
             tone={a.set_up ? 'success' : 'neutral'}
-            icon={a.set_up ? CircleCheck : CircleDashed}
+            icon={a.set_up ? 'status-success' : 'status-not-started'}
             label={a.set_up ? AI_ADMIN_COPY.setUp : AI_ADMIN_COPY.notSetUp}
           />
         </li>

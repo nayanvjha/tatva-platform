@@ -87,6 +87,8 @@ export const RAW_SVG_EXEMPT = new Set([
   'apps/web/src/app/console/(app)/studio/catalogue/finishes/page.tsx',
   'apps/web/src/components/ai-helpers/parts.tsx',
   'apps/web/src/components/ai-workspace/SettingsPanel.tsx',
+  // The mask layer draws the user's brush, box and lasso strokes over the picture, not an icon.
+  'apps/web/src/components/ai-workspace/MaskEditor.tsx',
   'apps/web/src/components/plan-studio/Canvas2D.tsx',
   'apps/web/src/components/plan-studio/CompassPicker.tsx',
   'apps/web/src/components/plan-studio/ExportDialog.tsx',
@@ -96,6 +98,8 @@ export const RAW_SVG_EXEMPT = new Set([
   'apps/web/src/components/plan-studio/canvas/SiteLayer.tsx',
   'apps/web/src/components/plan-studio/conversation/pictures.tsx',
   'apps/mobile/src/components/ai-workspace/SettingsPanel.tsx',
+  // Same mask layer on the phone: the user's strokes over the picture, not an icon.
+  'apps/mobile/src/components/ai-workspace/MaskEditor.tsx',
   'apps/mobile/src/components/design/IsoView.tsx',
   'apps/mobile/src/components/design/PlanView.tsx',
   'apps/mobile/src/components/editor/EditorSheets.tsx',

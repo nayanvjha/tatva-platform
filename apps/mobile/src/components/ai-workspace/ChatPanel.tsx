@@ -21,7 +21,7 @@ import {
   type WorkspaceTurnList,
 } from '@tatva/contracts';
 import { uuidV4 } from '@tatva/core';
-import { Check } from 'lucide-react-native';
+import { Icon } from '@tatva/icons/native';
 import { useRef, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { withTurns, type WsResult } from '@/lib/workspace';
@@ -267,7 +267,7 @@ export function ChatPanel({
         >
           <View style={[s.box, useSelection && s.boxOn]}>
             {useSelection ? (
-              <Check size={size.iconSm} color={c.textOnAction} strokeWidth={2} />
+              <Icon name="check" size={size.iconSm} color={c.textOnAction} />
             ) : null}
           </View>
           <WsText variant="label">{t('ws.chat.use_selection')}</WsText>
