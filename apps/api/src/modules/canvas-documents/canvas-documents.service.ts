@@ -2,12 +2,16 @@ import { Inject, Injectable } from '@nestjs/common';
 import { scene } from '@tatva/core';
 import {
   CANVAS_PROPS,
+  NEVER_SERVED_PURPOSES,
   type CanvasDocument,
   type CanvasDocumentCreate,
   type CanvasDocumentFull,
   type CanvasDocumentList,
   type CanvasElement,
   type CanvasImport,
+  type CanvasImportCandidate,
+  type CanvasImportList,
+  type CanvasImportTab,
   type CanvasOp,
   type CanvasOpBatch,
   type CanvasOpResult,
@@ -21,7 +25,8 @@ import { AuditService } from '../../common/audit/audit.service';
 import type { Tx } from '../../common/database/transaction';
 import { ApiError } from '../../common/errors/api-error';
 import { IdempotencyService } from '../../common/idempotency/idempotency.service';
-import { DB } from '../../infra/infra.module';
+import { DB, STORAGE } from '../../infra/infra.module';
+import type { Storage } from '@tatva/storage';
 import type { Runner } from '../conversations/conversation-views';
 import { projectAccess, projectRoleCan, viewableProjects, type ProjectNeed } from '../projects/project-access';
 import { SETTING } from '../settings/keys';
@@ -79,6 +84,7 @@ export class CanvasDocumentsService {
     private readonly settings: SettingsService,
     private readonly idempotency: IdempotencyService,
     private readonly audit: AuditService,
+    @Inject(STORAGE) private readonly storage: Storage,
   ) {}
 
   private get db() {
@@ -230,17 +236,21 @@ export class CanvasDocumentsService {
   }
 
   /** A picture an element may show: the caller's own clean file, or a file of an asset in the document's project. */
-  private async checkFile(tx: Tx, me: string, projectId: string | null, fileId: string): Promise<void> {
+  private async checkFile(tx: Tx, me: string, doc: DocRow, fileId: string, trusted?: ReadonlySet<string>): Promise<void> {
+    if (trusted?.has(fileId)) return;
+    const projectId = doc.project_id;
+    // G-14: a picture already on this document (copy, paste, duplicate) may be placed again.
     const [ok] = (await tx.execute(sql`
       SELECT 1 FROM files f
        WHERE f.id = ${fileId} AND f.deleted_at IS NULL
          AND (f.owner_user_id = ${me}
+              OR EXISTS (SELECT 1 FROM canvas_elements e WHERE e.document_id = ${doc.id} AND e.file_id = f.id AND e.deleted_at IS NULL)
               OR (${projectId}::uuid IS NOT NULL AND EXISTS (
                     SELECT 1 FROM project_assets a WHERE a.project_id = ${projectId} AND a.deleted_at IS NULL AND a.file_id = f.id)))`)) as unknown as unknown[];
     if (!ok) throw new ApiError('NOT_FOUND');
   }
 
-  async applyBatch(actor: UserActor, id: string, batch: CanvasOpBatch): Promise<CanvasOpResult> {
+  async applyBatch(actor: UserActor, id: string, batch: CanvasOpBatch, trusted?: ReadonlySet<string>): Promise<CanvasOpResult> {
     await this.assertOn();
     const limits = await this.limits();
     if (batch.ops.length > limits.ops_per_batch) throw new ApiError('CANVAS_LIMIT_REACHED', { limit: limits.ops_per_batch, what: 'ops_per_batch' });
@@ -272,7 +282,7 @@ export class CanvasDocumentsService {
       if (Number(doc.element_count) + creates > limits.elements_per_document)
         throw new ApiError('CANVAS_LIMIT_REACHED', { limit: limits.elements_per_document, what: 'elements_per_document' });
       let deletedByEditor = 0;
-      for (const o of batch.ops) await this.applyOne(tx, actor.userId, doc, o, next, limits.props_bytes, byId, () => (deletedByEditor += 1));
+      for (const o of batch.ops) await this.applyOne(tx, actor.userId, doc, o, next, limits.props_bytes, byId, () => (deletedByEditor += 1), trusted);
       await tx.execute(sql`UPDATE canvas_documents SET version = ${next} WHERE id = ${id}`);
       if (deletedByEditor && role !== 'owner') {
         await this.audit.write(tx, {
@@ -300,6 +310,7 @@ export class CanvasDocumentsService {
     maxBytes: number,
     byId: Map<string, ElRow>,
     onDelete: () => void,
+    trusted?: ReadonlySet<string>,
   ): Promise<void> {
     const fv = (fields: string[]) => JSON.stringify(Object.fromEntries(fields.map((f) => [f, next])));
     const parentOk = async (parent: string | null) => {
@@ -314,7 +325,7 @@ export class CanvasDocumentsService {
       this.checkProps(e.type, e.props, maxBytes);
       await parentOk(e.parent_id);
       const fileId = typeof e.props.file_id === 'string' ? e.props.file_id : null;
-      if (fileId) await this.checkFile(tx, me, doc.project_id, fileId);
+      if (fileId) await this.checkFile(tx, me, doc, fileId, trusted);
       await tx.execute(sql`
         INSERT INTO canvas_elements (id, document_id, parent_id, type, z, x, y, w, h, rotation, props, file_id, locked,
                                      field_versions, created_by)
@@ -339,8 +350,13 @@ export class CanvasDocumentsService {
     const fields: Record<string, unknown> = o.op === 'reorder' ? { z: o.z } : o.fields;
     if ('props' in fields) {
       this.checkProps(row.type, fields.props as Record<string, unknown>, maxBytes);
-      const fileId = (fields.props as Record<string, unknown>).file_id;
-      if (typeof fileId === 'string' && fileId !== row.file_id) await this.checkFile(tx, me, doc.project_id, fileId);
+      const np = fields.props as Record<string, unknown>;
+      const fileId = np.file_id;
+      if (typeof fileId === 'string' && fileId !== row.file_id) await this.checkFile(tx, me, doc, fileId, trusted);
+      // G-14: an imported credit is locked; the picture's owner keeps their name on it.
+      const op = json<Record<string, unknown>>(row.props) ?? {};
+      if (op.credit_locked === true && (np.credit !== op.credit || np.credit_locked !== true || (typeof fileId === 'string' && fileId !== row.file_id)))
+        throw new ApiError('VALIDATION_FAILED', { issues: [{ path: '$.ops', rule: 'credit_locked' }] });
     }
     if ('parent_id' in fields) {
       await parentOk(fields.parent_id as string | null);
@@ -368,65 +384,301 @@ export class CanvasDocumentsService {
     await tx.execute(sql`UPDATE canvas_elements SET ${sql.join(sets, sql`, `)} WHERE id = ${o.id}`);
   }
 
-  /** An uploaded file or a project asset placed as an image element (G-13: these two sources only). */
+  /** G-14: the interior sources need their own switch on top of the canvas. */
+  private async assertInteriorOn(): Promise<void> {
+    if (!(await this.features.isOn('canvas_interior_tools'))) throw new ApiError('FEATURE_OFF');
+  }
+
+  private async fileSize(fileId: string): Promise<{ w: number; h: number }> {
+    const [f] = (await this.db.execute(sql`SELECT width, height FROM files WHERE id = ${fileId} AND deleted_at IS NULL`)) as unknown as { width: number | null; height: number | null }[];
+    if (!f) throw new ApiError('NOT_FOUND');
+    return { w: f.width ?? 400, h: f.height ?? 300 };
+  }
+
+  /**
+   * One source resolved to the elements it places, under the G-14 rights table (09_CANVAS section 5):
+   * collections need a live collection and a displayable licence, and carry a locked credit; Studio
+   * versions need their owner (or the document's project); uploads are the caller's own; the catalogue
+   * shows only pictures under a live display permission and never a price; plans need their owner or an
+   * active member; project assets come through the document's project; boards need their owner.
+   */
+  private async resolveImport(actor: UserActor, doc: DocRow, body: CanvasImport): Promise<{ elements: Omit<CanvasElement, 'id' | 'z' | 'file_id' | 'version'>[]; trusted: string[] }> {
+    const me = actor.userId;
+    const at = { x: body.x, y: body.y, parent_id: body.parent_id ?? null, rotation: 0, locked: false };
+    const fit = (w: number, h: number, long = 800) => {
+      const k = Math.min(1, long / Math.max(w, h, 1));
+      return { w: Math.round(w * k), h: Math.round(h * k) };
+    };
+    const image = async (fileId: string, props: Record<string, unknown>) => {
+      const size = await this.fileSize(fileId);
+      return { ...at, type: 'image' as const, ...fit(size.w, size.h), props: { file_id: fileId, status: 'ready', ...props } };
+    };
+    switch (body.source) {
+      case 'file': {
+        const [f] = (await this.db.execute(sql`
+          SELECT id, purpose::text AS purpose FROM files
+           WHERE id = ${body.file_id} AND owner_user_id = ${me} AND deleted_at IS NULL`)) as unknown as { id: string; purpose: string }[];
+        if (!f) throw new ApiError('NOT_FOUND');
+        return { elements: [await image(f.id, { made_with_ai: f.purpose === 'ai_output', source: { kind: 'upload', id: f.id } })], trusted: [] };
+      }
+      case 'project_asset': {
+        if (!doc.project_id) throw new ApiError('NOT_FOUND');
+        const [a] = (await this.db.execute(sql`
+          SELECT a.made_with_ai, coalesce(a.file_id, d.file_id, la.file_id, rv.file_id, o.file_id) AS file_id
+            FROM project_assets a
+            LEFT JOIN studio_designs d ON d.id = a.studio_design_id
+            LEFT JOIN library_assets la ON la.id = a.library_asset_id
+            LEFT JOIN redesign_versions rv ON rv.id = a.redesign_version_id
+            LEFT JOIN ai_run_outputs o ON o.id = a.ai_run_output_id
+           WHERE a.id = ${body.asset_id} AND a.project_id = ${doc.project_id} AND a.deleted_at IS NULL`)) as unknown as { made_with_ai: boolean; file_id: string | null }[];
+        if (!a || !a.file_id) throw new ApiError('NOT_FOUND');
+        return { elements: [await image(a.file_id, { made_with_ai: a.made_with_ai, source: { kind: 'project_asset', id: body.asset_id } })], trusted: [a.file_id] };
+      }
+      default:
+        break;
+    }
+    await this.assertInteriorOn();
+    switch (body.source) {
+      case 'collection_item': {
+        const [r] = (await this.db.execute(sql`
+          SELECT ci.made_with_ai, coalesce(d.file_id, la.file_id) AS file_id,
+                 coalesce(l.attribution_text, ld.attribution_text, d.attribution->>'creator') AS credit,
+                 coalesce(l.allowed_display, ld.allowed_display, d.source_kind::text <> 'licensed') AS display,
+                 coalesce(la.status::text = 'published', d.status::text = 'published', false) AS published,
+                 c.status = 'live' AS live
+            FROM collection_items ci
+            JOIN collections c ON c.id = ci.collection_id
+            LEFT JOIN library_assets la ON la.id = ci.library_asset_id
+            LEFT JOIN content_licences l ON l.id = la.licence_id
+            LEFT JOIN studio_designs d ON d.id = ci.studio_design_id
+            LEFT JOIN library_assets lad ON lad.studio_design_id = d.id
+            LEFT JOIN content_licences ld ON ld.id = lad.licence_id
+           WHERE ci.id = ${body.item_id}`)) as unknown as { made_with_ai: boolean; file_id: string | null; credit: string | null; display: boolean; published: boolean; live: boolean }[];
+        if (!r || !r.file_id || !r.live || !r.published || !r.display) throw new ApiError('NOT_FOUND');
+        const props: Record<string, unknown> = { made_with_ai: r.made_with_ai, caption: true, source: { kind: 'collection_item', id: body.item_id } };
+        if (r.credit) Object.assign(props, { credit: r.credit.slice(0, 300), credit_locked: true });
+        return { elements: [await image(r.file_id, props)], trusted: [r.file_id] };
+      }
+      case 'redesign_version': {
+        const [v] = (await this.db.execute(sql`
+          SELECT rv.file_id, rv.made_with_ai FROM redesign_versions rv
+           WHERE rv.id = ${body.version_id}
+             AND (rv.user_id = ${me}
+                  OR (${doc.project_id}::uuid IS NOT NULL AND EXISTS (
+                        SELECT 1 FROM project_assets a WHERE a.project_id = ${doc.project_id} AND a.redesign_version_id = rv.id AND a.deleted_at IS NULL)))`)) as unknown as { file_id: string; made_with_ai: boolean }[];
+        if (!v) throw new ApiError('NOT_FOUND');
+        return { elements: [await image(v.file_id, { made_with_ai: v.made_with_ai, source: { kind: 'redesign_version', id: body.version_id } })], trusted: [v.file_id] };
+      }
+      case 'board_item': {
+        const [b] = (await this.db.execute(sql`
+          SELECT i.kind::text AS kind, i.file_id, i.swatch, i.note_text, i.product_id
+            FROM board_items i JOIN boards b ON b.id = i.board_id
+           WHERE i.id = ${body.item_id} AND b.owner_user_id = ${me} AND b.deleted_at IS NULL`)) as unknown as { kind: string; file_id: string | null; swatch: unknown; note_text: string | null; product_id: string | null }[];
+        if (!b) throw new ApiError('NOT_FOUND');
+        const sw = json<{ hex?: string; name?: string } | null>(b.swatch);
+        if (sw?.hex && /^#[0-9a-f]{6}$/i.test(sw.hex))
+          return { elements: [{ ...at, type: 'swatch', w: 160, h: 200, props: { hex: sw.hex.toLowerCase(), name: (sw.name ?? sw.hex).slice(0, 120) } }], trusted: [] };
+        if (b.product_id) return this.resolveImport(actor, doc, { source: 'catalogue_product', product_id: b.product_id, x: body.x, y: body.y, parent_id: body.parent_id });
+        if (b.file_id) return { elements: [await image(b.file_id, { board_item_id: body.item_id, source: { kind: 'board_item', id: body.item_id } })], trusted: [b.file_id] };
+        if (b.note_text) return { elements: [{ ...at, type: 'sticky', w: 200, h: 200, props: { text: b.note_text } }], trusted: [] };
+        throw new ApiError('NOT_FOUND');
+      }
+      case 'catalogue_product': {
+        const [p] = (await this.db.execute(sql`
+          SELECT p.name,
+                 (SELECT pi.file_id FROM catalogue_product_images pi
+                    JOIN catalogue_source_permissions sp ON sp.id = pi.permission_id
+                   WHERE pi.product_id = p.id AND sp.allow_display AND sp.revoked_at IS NULL
+                     AND (sp.expires_on IS NULL OR sp.expires_on >= current_date)
+                   ORDER BY pi.position LIMIT 1) AS file_id,
+                 (SELECT jsonb_build_object('width_mm', v.width_mm, 'depth_mm', v.depth_mm, 'height_mm', v.height_mm, 'size_provenance', v.size_provenance)
+                    FROM catalogue_variants v WHERE v.product_id = p.id ORDER BY v.code LIMIT 1) AS size
+            FROM catalogue_products p WHERE p.id = ${body.product_id} AND p.status = 'active'`)) as unknown as { name: string; file_id: string | null; size: unknown }[];
+        if (!p) throw new ApiError('NOT_FOUND');
+        const size = json<{ width_mm: number; depth_mm: number; height_mm: number; size_provenance: string } | null>(p.size);
+        const line = size ? scene.sizeLine(size) : null;
+        const props: Record<string, unknown> = { product_id: body.product_id, file_id: p.file_id, name: p.name.slice(0, 120), from: body.match ? 'design' : 'catalogue', caption: true };
+        if (line) props.size_line = line;
+        if (body.match) props.match = body.match;
+        return { elements: [{ ...at, type: 'product', w: 240, h: 320, props }], trusted: p.file_id ? [p.file_id] : [] };
+      }
+      case 'catalogue_finish': {
+        const [f] = (await this.db.execute(sql`
+          SELECT label, family, swatch_hex FROM catalogue_finishes WHERE id = ${body.finish_id} AND swatch_hex IS NOT NULL`)) as unknown as { label: string; family: string | null; swatch_hex: string }[];
+        if (!f) throw new ApiError('NOT_FOUND');
+        const props: Record<string, unknown> = { name: f.label.slice(0, 120), hex: f.swatch_hex.toLowerCase(), finish_id: body.finish_id };
+        if (f.family) props.family = f.family.slice(0, 60);
+        return { elements: [{ ...at, type: 'swatch', w: 160, h: 200, props }], trusted: [] };
+      }
+      case 'plan_snapshot': {
+        const [pl] = (await this.db.execute(sql`
+          SELECT p.title, p.current_version FROM home_plans p
+           WHERE p.id = ${body.plan_id} AND p.deleted_at IS NULL
+             AND (p.owner_user_id = ${me} OR EXISTS (
+                   SELECT 1 FROM plan_members m WHERE m.plan_id = p.id AND m.user_id = ${me} AND m.status = 'active'))`)) as unknown as { title: string; current_version: number }[];
+        if (!pl) throw new ApiError('NOT_FOUND');
+        // The snapshot picture is drawn on the client and uploaded by the caller as a canvas asset.
+        const [f] = (await this.db.execute(sql`
+          SELECT id FROM files WHERE id = ${body.file_id} AND owner_user_id = ${me} AND deleted_at IS NULL AND purpose = 'canvas_asset'`)) as unknown as { id: string }[];
+        if (!f) throw new ApiError('NOT_FOUND');
+        const size = await this.fileSize(f.id);
+        return { elements: [{ ...at, type: 'plan_snapshot', ...fit(size.w, size.h, 600), props: { plan_id: body.plan_id, version: pl.current_version, file_id: f.id, title: pl.title.slice(0, 120) } }], trusted: [] };
+      }
+      case 'palette': {
+        await this.checkFile(this.db as unknown as Tx, me, doc, body.file_id);
+        const [ff] = (await this.db.execute(sql`SELECT dominant_colours FROM file_features WHERE file_id = ${body.file_id}`)) as unknown as { dominant_colours: unknown }[];
+        const colours = json<{ hex: string; weight?: number; role?: string | null }[]>(ff?.dominant_colours ?? '[]') ?? [];
+        const chips = scene.buildPalette(colours.map((c) => ({ hex: c.hex, weight: c.weight, name: null })));
+        if (!chips) throw new ApiError('VALIDATION_FAILED', { issues: [{ path: '$.file_id', rule: 'too_few_colours' }] });
+        return {
+          elements: chips.map((c, i) => ({ ...at, x: body.x + i * 128, type: 'swatch' as const, w: 112, h: 140, props: { hex: c.hex, name: c.name } })),
+          trusted: [],
+        };
+      }
+      default:
+        throw new ApiError('NOT_FOUND');
+    }
+  }
+
+  /** Places an import as one undoable batch on top of its parent's children. */
   async importInto(actor: UserActor, id: string, body: CanvasImport): Promise<CanvasOpResult> {
     await this.assertOn();
     const { doc } = await this.access(this.db, actor.userId, id, 'edit');
-    let fileId: string | null = null;
-    let w = 400;
-    let h = 300;
-    let ai = false;
-    if (body.source === 'file') {
-      const [f] = (await this.db.execute(sql`
-        SELECT id, width, height, purpose::text AS purpose FROM files
-         WHERE id = ${body.file_id} AND owner_user_id = ${actor.userId} AND deleted_at IS NULL`)) as unknown as { id: string; width: number | null; height: number | null; purpose: string }[];
-      if (!f) throw new ApiError('NOT_FOUND');
-      fileId = f.id;
-      w = f.width ?? w;
-      h = f.height ?? h;
-      ai = f.purpose === 'ai_output';
-    } else {
-      if (!doc.project_id) throw new ApiError('NOT_FOUND');
-      const [a] = (await this.db.execute(sql`
-        SELECT a.made_with_ai, coalesce(a.file_id, d.file_id, la.file_id, rv.file_id, o.file_id) AS file_id
-          FROM project_assets a
-          LEFT JOIN studio_designs d ON d.id = a.studio_design_id
-          LEFT JOIN library_assets la ON la.id = a.library_asset_id
-          LEFT JOIN redesign_versions rv ON rv.id = a.redesign_version_id
-          LEFT JOIN ai_run_outputs o ON o.id = a.ai_run_output_id
-         WHERE a.id = ${body.asset_id} AND a.project_id = ${doc.project_id} AND a.deleted_at IS NULL`)) as unknown as { made_with_ai: boolean; file_id: string | null }[];
-      if (!a || !a.file_id) throw new ApiError('NOT_FOUND');
-      fileId = a.file_id;
-      ai = a.made_with_ai;
-      const [f] = (await this.db.execute(sql`SELECT width, height FROM files WHERE id = ${fileId}`)) as unknown as { width: number | null; height: number | null }[];
-      w = f?.width ?? w;
-      h = f?.height ?? h;
-    }
-    // Fit the picture into 800 units on its long side (a target), keeping its proportions.
-    const scale = Math.min(1, 800 / Math.max(w, h));
+    const { elements, trusted } = await this.resolveImport(actor, doc, body);
     const [top] = (await this.db.execute(sql`
       SELECT coalesce(max(z), 0)::float AS z FROM canvas_elements WHERE document_id = ${id} AND deleted_at IS NULL
          AND parent_id IS NOT DISTINCT FROM ${body.parent_id ?? null}`)) as unknown as { z: number }[];
-    return this.applyBatch(actor, id, {
-      base_version: doc.version,
-      ops: [
-        {
-          op: 'create',
-          element: {
-            id: randomUUID(),
-            type: 'image',
-            parent_id: body.parent_id ?? null,
-            z: Number(top?.z ?? 0) + 1,
-            x: body.x,
-            y: body.y,
-            w: Math.round(w * scale),
-            h: Math.round(h * scale),
-            rotation: 0,
-            props: { file_id: fileId, made_with_ai: ai, status: 'ready' },
-            locked: false,
-          },
-        },
-      ],
-    });
+    const z0 = Number(top?.z ?? 0);
+    return this.applyBatch(
+      actor,
+      id,
+      { base_version: doc.version, ops: elements.map((e, i) => ({ op: 'create' as const, element: { ...e, id: randomUUID(), z: z0 + 1 + i } })) },
+      new Set(trusted),
+    );
+  }
+
+  /** G-14: one page of the import panel's tab, only what the caller may place. */
+  async importCandidates(actor: UserActor, id: string, tab: CanvasImportTab): Promise<CanvasImportList> {
+    await this.assertOn();
+    const { doc } = await this.access(this.db, actor.userId, id, 'view');
+    const me = actor.userId;
+    if (tab !== 'uploads' && tab !== 'project_assets') await this.assertInteriorOn();
+    type Row = { id: string; title: string | null; file_id: string | null; hex: string | null; credit: string | null; made_with_ai: boolean | null };
+    let rows: Row[] = [];
+    let source: CanvasImportCandidate['source'] = 'upload';
+    if (tab === 'uploads') {
+      source = 'upload';
+      rows = (await this.db.execute(sql`
+        SELECT id, NULL AS title, id AS file_id, NULL AS hex, NULL AS credit, purpose = 'ai_output' AS made_with_ai FROM files
+         WHERE owner_user_id = ${me} AND deleted_at IS NULL AND purpose IN ('canvas_asset', 'board_photo', 'ai_output') AND upload_completed_at IS NOT NULL
+         ORDER BY created_at DESC LIMIT 60`)) as unknown as Row[];
+    } else if (tab === 'project_assets') {
+      source = 'project_asset';
+      if (doc.project_id)
+        rows = (await this.db.execute(sql`
+          SELECT a.id, a.title, coalesce(a.file_id, d.file_id, la.file_id, rv.file_id, o.file_id) AS file_id, NULL AS hex, NULL AS credit, a.made_with_ai
+            FROM project_assets a
+            LEFT JOIN studio_designs d ON d.id = a.studio_design_id
+            LEFT JOIN library_assets la ON la.id = a.library_asset_id
+            LEFT JOIN redesign_versions rv ON rv.id = a.redesign_version_id
+            LEFT JOIN ai_run_outputs o ON o.id = a.ai_run_output_id
+           WHERE a.project_id = ${doc.project_id} AND a.deleted_at IS NULL
+             AND coalesce(a.file_id, d.file_id, la.file_id, rv.file_id, o.file_id) IS NOT NULL
+           ORDER BY a.created_at DESC LIMIT 60`)) as unknown as Row[];
+    } else if (tab === 'collections') {
+      source = 'collection_item';
+      rows = (await this.db.execute(sql`
+        SELECT ci.id, c.title, coalesce(d.file_id, la.file_id) AS file_id, NULL AS hex,
+               coalesce(l.attribution_text, ld.attribution_text, d.attribution->>'creator') AS credit, ci.made_with_ai
+          FROM collection_items ci
+          JOIN collections c ON c.id = ci.collection_id AND c.status = 'live'
+          LEFT JOIN library_assets la ON la.id = ci.library_asset_id
+          LEFT JOIN content_licences l ON l.id = la.licence_id
+          LEFT JOIN studio_designs d ON d.id = ci.studio_design_id
+          LEFT JOIN library_assets lad ON lad.studio_design_id = d.id
+          LEFT JOIN content_licences ld ON ld.id = lad.licence_id
+         WHERE coalesce(la.status::text = 'published', d.status::text = 'published', false)
+           AND coalesce(l.allowed_display, ld.allowed_display, d.source_kind::text <> 'licensed')
+           AND coalesce(d.file_id, la.file_id) IS NOT NULL
+         ORDER BY c.published_at DESC NULLS LAST, ci.position LIMIT 60`)) as unknown as Row[];
+    } else if (tab === 'studio') {
+      source = 'redesign_version';
+      rows = (await this.db.execute(sql`
+        SELECT rv.id, ('Version ' || rv.number) AS title, rv.file_id, NULL AS hex, NULL AS credit, rv.made_with_ai
+          FROM redesign_versions rv WHERE rv.user_id = ${me} ORDER BY rv.created_at DESC LIMIT 60`)) as unknown as Row[];
+    } else if (tab === 'boards') {
+      source = 'board_item';
+      rows = (await this.db.execute(sql`
+        SELECT i.id, coalesce(i.label_text, i.note_text, i.snapshot->>'title', b.name) AS title, i.file_id, i.swatch->>'hex' AS hex, NULL AS credit, b.made_with_ai
+          FROM board_items i JOIN boards b ON b.id = i.board_id
+         WHERE b.owner_user_id = ${me} AND b.deleted_at IS NULL
+         ORDER BY b.last_edited_at DESC, i.sort_order LIMIT 60`)) as unknown as Row[];
+    } else if (tab === 'catalogue') {
+      const products = (await this.db.execute(sql`
+        SELECT p.id, p.name AS title,
+               (SELECT pi.file_id FROM catalogue_product_images pi JOIN catalogue_source_permissions sp ON sp.id = pi.permission_id
+                 WHERE pi.product_id = p.id AND sp.allow_display AND sp.revoked_at IS NULL AND (sp.expires_on IS NULL OR sp.expires_on >= current_date)
+                 ORDER BY pi.position LIMIT 1) AS file_id,
+               NULL AS hex, NULL AS credit, false AS made_with_ai
+          FROM catalogue_products p WHERE p.status = 'active' ORDER BY p.name LIMIT 40`)) as unknown as Row[];
+      const finishes = (await this.db.execute(sql`
+        SELECT id, label AS title, NULL AS file_id, swatch_hex AS hex, family AS credit, false AS made_with_ai
+          FROM catalogue_finishes WHERE swatch_hex IS NOT NULL ORDER BY family NULLS LAST, label LIMIT 40`)) as unknown as Row[];
+      const map = (r: Row, s: CanvasImportCandidate['source']): CanvasImportCandidate => ({ source: s, id: r.id, title: r.title ?? '', file_id: r.file_id, hex: r.hex, credit: r.credit, made_with_ai: !!r.made_with_ai });
+      return { tab, data: [...products.map((r) => map(r, 'catalogue_product')), ...finishes.map((r) => map(r, 'catalogue_finish'))] };
+    } else if (tab === 'plans') {
+      source = 'plan';
+      rows = (await this.db.execute(sql`
+        SELECT p.id, p.title, NULL AS file_id, NULL AS hex, NULL AS credit, false AS made_with_ai FROM home_plans p
+         WHERE p.deleted_at IS NULL AND (p.owner_user_id = ${me} OR EXISTS (
+               SELECT 1 FROM plan_members m WHERE m.plan_id = p.id AND m.user_id = ${me} AND m.status = 'active'))
+         ORDER BY p.updated_at DESC LIMIT 60`)) as unknown as Row[];
+    }
+    return { tab, data: rows.map((r) => ({ source, id: r.id, title: r.title ?? '', file_id: r.file_id, hex: r.hex, credit: r.credit, made_with_ai: !!r.made_with_ai })) };
+  }
+
+  /**
+   * G-14: a picture on a canvas, served to anyone who may view the document. The file must be on a
+   * live element of that document, and the source's rights are checked again on every read: a
+   * collection item whose collection is no longer live or whose licence no longer allows display, and
+   * a catalogue picture whose permission was revoked or expired, stop showing at once (the element
+   * keeps its place and shows the empty tile).
+   */
+  async fileUrl(actor: UserActor, id: string, fileId: string, variant: 'display' | 'thumb'): Promise<string> {
+    await this.assertOn();
+    await this.access(this.db, actor.userId, id, 'view');
+    const [e] = (await this.db.execute(sql`
+      SELECT e.props FROM canvas_elements e
+       WHERE e.document_id = ${id} AND e.file_id = ${fileId} AND e.deleted_at IS NULL LIMIT 1`)) as unknown as { props: unknown }[];
+    if (!e) throw new ApiError('NOT_FOUND');
+    const props = json<Record<string, unknown>>(e.props) ?? {};
+    const src = props.source as { kind?: string; id?: string } | undefined;
+    if (src?.kind === 'collection_item' && src.id) {
+      const [ok] = (await this.db.execute(sql`
+        SELECT 1 FROM collection_items ci JOIN collections c ON c.id = ci.collection_id AND c.status = 'live'
+          LEFT JOIN library_assets la ON la.id = ci.library_asset_id
+          LEFT JOIN content_licences l ON l.id = la.licence_id
+          LEFT JOIN studio_designs d ON d.id = ci.studio_design_id
+          LEFT JOIN library_assets lad ON lad.studio_design_id = d.id
+          LEFT JOIN content_licences ld ON ld.id = lad.licence_id
+         WHERE ci.id = ${src.id}
+           AND coalesce(la.status::text = 'published', d.status::text = 'published', false)
+           AND coalesce(l.allowed_display, ld.allowed_display, d.source_kind::text <> 'licensed')`)) as unknown as unknown[];
+      if (!ok) throw new ApiError('NOT_FOUND');
+    }
+    if (typeof props.product_id === 'string') {
+      const [ok] = (await this.db.execute(sql`
+        SELECT 1 FROM catalogue_product_images pi JOIN catalogue_source_permissions sp ON sp.id = pi.permission_id
+         WHERE pi.product_id = ${props.product_id} AND pi.file_id = ${fileId}
+           AND sp.allow_display AND sp.revoked_at IS NULL AND (sp.expires_on IS NULL OR sp.expires_on >= current_date)`)) as unknown as unknown[];
+      if (!ok) throw new ApiError('NOT_FOUND');
+    }
+    const [f] = (await this.db.execute(sql`
+      SELECT purpose::text AS purpose, scan_status::text AS scan, exif_stripped, variants FROM files WHERE id = ${fileId} AND deleted_at IS NULL`)) as unknown as { purpose: string; scan: string; exif_stripped: boolean; variants: unknown }[];
+    if (!f || (NEVER_SERVED_PURPOSES as readonly string[]).includes(f.purpose) || f.purpose === 'data_export') throw new ApiError('NOT_FOUND');
+    if (f.scan !== 'clean' || !f.exif_stripped) throw new ApiError('NOT_FOUND');
+    const key = (json<Record<string, string>>(f.variants) ?? {})[variant];
+    if (!key) throw new ApiError('NOT_FOUND');
+    return (await this.storage.signedRead(key, 'image/jpeg')).url;
   }
 }

@@ -1,5 +1,8 @@
 import type { OpenAPIRegistry, ResponseConfig } from '@asteasolutions/zod-to-openapi';
 import {
+  CanvasFileVariant,
+  CanvasImportList,
+  CanvasImportTab,
   CanvasDocument,
   CanvasDocumentCreate,
   CanvasDocumentFull,
@@ -36,4 +39,6 @@ export function registerCanvasDocuments(registry: OpenAPIRegistry, { error, requ
   registry.registerPath({ method: 'delete', path: '/canvas/documents/{id}', operationId: 'deleteCanvasDocument', summary: 'Delete (owner) (G-13)', tags, security, request: { params: one }, responses: { 204: { description: 'Deleted' }, 404: missing } });
   registry.registerPath({ method: 'post', path: '/canvas/documents/{id}/ops', operationId: 'applyCanvasOps', summary: 'A batch of ops against base_version; merged field by field (G-13)', tags, security, request: { params: one, body: json(CanvasOpBatch) }, responses: { 200: ok('Applied', result), 400: error('VALIDATION_FAILED'), 404: missing, 409: error('CANVAS_VERSION_CONFLICT (details.conflicts, details.elements)'), 422: error('CANVAS_LIMIT_REACHED') } });
   registry.registerPath({ method: 'post', path: '/canvas/documents/{id}/import', operationId: 'importIntoCanvas', summary: 'An uploaded file or a project asset placed as an image (G-13)', tags, security, request: { params: one, body: json(CanvasImport) }, responses: { 201: ok('Placed', result), 404: missing, 422: error('CANVAS_LIMIT_REACHED') } });
+  registry.registerPath({ method: 'get', path: '/canvas/documents/{id}/import-candidates', operationId: 'canvasImportCandidates', summary: 'One tab of the import panel (G-14)', tags, security, request: { params: one, query: z.object({ tab: CanvasImportTab }) }, responses: { 200: ok('Candidates', CanvasImportList), 404: missing } });
+  registry.registerPath({ method: 'get', path: '/canvas/documents/{id}/files/{fileId}', operationId: 'canvasFile', summary: 'A picture on the document, rights re-checked (G-14)', tags, security, request: { params: z.object({ id: z.string().uuid(), fileId: z.string().uuid() }), query: z.object({ variant: CanvasFileVariant }) }, responses: { 302: { description: 'Redirect to a short-lived link' }, 404: missing } });
 }

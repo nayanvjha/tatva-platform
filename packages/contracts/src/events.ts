@@ -421,6 +421,12 @@ export const CLIENT_EVENT_PROPS = {
     .strict(),
   /** G-12: a masked edit was sent from the Studio, by action; never the words or the picture. */
   studio_mask_edit_started: z.object({ kind: z.enum(['edit', 'remove']) }).strict(),
+  /** G-14: an item placed on a canvas from the import panel, by tab; never the item. */
+  canvas_import_used: z.object({ tab: z.enum(['collections', 'studio', 'uploads', 'catalogue', 'plans', 'project_assets', 'boards']) }).strict(),
+  /** G-14: Present mode opened, with the number of frames shown. */
+  canvas_present_started: z.object({ frames: z.number().int().min(0).max(500) }).strict(),
+  /** G-14: a Studio version sent to a canvas, new or existing. */
+  studio_sent_to_canvas: z.object({ target: z.enum(['new', 'existing']) }).strict(),
   /** G-07: a public link copied or shared, by what was shared. */
   share_link_copied: z.object({ target: z.enum(['design', 'collection']), method: z.enum(['copy', 'native']) }).strict(),
 } as const;

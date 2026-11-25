@@ -458,3 +458,5 @@ export function boardToElements(
   });
   return { elements, skipped };
 }
+
+export * from './interior';

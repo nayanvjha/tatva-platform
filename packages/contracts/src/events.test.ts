@@ -207,6 +207,9 @@ const ADDITIONS = new Set([
   'project_asset_added',
   'project_member_invited',
   'studio_mask_edit_started',
+  'canvas_import_used',
+  'canvas_present_started',
+  'studio_sent_to_canvas',
 ]);
 
 const registered = [...CLIENT_EVENT_NAMES, ...SERVER_EVENT_NAMES] as string[];

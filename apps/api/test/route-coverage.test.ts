@@ -158,6 +158,8 @@ describe('route coverage', () => {
       'GET /api/v1/boards/suggestion session',
       'GET /api/v1/canvas/documents session',
       'GET /api/v1/canvas/documents/:id session',
+      'GET /api/v1/canvas/documents/:id/files/:fileId session',
+      'GET /api/v1/canvas/documents/:id/import-candidates session',
       'GET /api/v1/canvas/feed optional',
       'GET /api/v1/catalogue/browse optional',
       'GET /api/v1/catalogue/categories optional',
