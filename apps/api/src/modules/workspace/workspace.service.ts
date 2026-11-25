@@ -7,6 +7,7 @@ import {
   AiRunStatus,
   AiStage,
   ConceptChecks,
+  withoutQuality,
   CreateWorkspaceProject,
   PromptAssistRequest,
   type PromptAssistResponse,
@@ -749,7 +750,7 @@ export class WorkspaceService {
         use_returned: progress.use_returned === true,
         concepts: mine.map((o) => {
           const d = directions[Number(o.variant_index)];
-          const checks = ConceptChecks.safeParse(json(o.checks));
+          const checks = ConceptChecks.safeParse(withoutQuality(json(o.checks)));
           return {
             output_id: o.id,
             file_id: o.file_id,

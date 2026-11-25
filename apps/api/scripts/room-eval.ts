@@ -245,7 +245,7 @@ function bitsToSigned64(bits: string): bigint {
 
 export async function sharpImaging(): Promise<Imaging> {
   const sharp = (await import('sharp')).default;
-  const phash = (await import('sharp-phash')).default as (b: Buffer) => Promise<string>;
+  const phash = (await import('sharp-phash')).default as unknown as (b: Buffer) => Promise<string>;
   const MIME: Record<string, AiFileRef['mime']> = {
     jpeg: 'image/jpeg',
     png: 'image/png',
@@ -301,6 +301,7 @@ export interface RoomEvalDeps {
 }
 
 interface Picture {
+  key?: string | null;
   bytes: Uint8Array;
   width: number;
   height: number;
@@ -329,9 +330,11 @@ async function loadInput(
   const sha256 = createHash('sha256').update(bytes).digest('hex');
   if (src.sha256 && src.sha256 !== sha256) throw new Error(`sha256_mismatch:${src.ref}`);
   const info = await deps.imaging.info(bytes);
-  const url = deps.put ? await deps.put(key, bytes, info.mime) : `fake://eval/${key}`;
+  // The extension carries the type, so the staff pair route can sign the input with it.
+  const ext = info.mime === 'image/jpeg' ? 'jpg' : info.mime === 'image/webp' ? 'webp' : 'png';
+  const url = deps.put ? await deps.put(`${key}.${ext}`, bytes, info.mime) : `fake://eval/${key}`;
   urls.set(url, bytes);
-  return { bytes, ...info, sha256, url };
+  return { bytes, ...info, sha256, url, key: deps.put ? `${key}.${ext}` : null };
 }
 
 function editRegion(c: RoomEvalCase, width: number, height: number): RegionMask {
@@ -399,7 +402,11 @@ export async function runCase(deps: RoomEvalDeps, c: RoomEvalCase): Promise<Room
   const now = deps.now ?? Date.now;
   const started = now();
   const urls = new Map<string, Uint8Array>();
-  const prefix = `eval/${SET_VERSION}/${deps.group}/${deps.adapter.name}/${c.id}`;
+  // Opaque: a signed link names the key, so the key never names the provider (blind review).
+  const slot = createHash('sha256')
+    .update(`${deps.group}:${deps.adapter.name}:${c.id}`)
+    .digest('hex');
+  const prefix = `eval/${SET_VERSION}/${deps.group}/${slot.slice(0, 24)}`;
   const failures: { code: FailureCode; source: FailureSource }[] = [];
   const input = await loadInput(deps, c.input, `${prefix}/input`, urls);
   const refs = await Promise.all(
@@ -500,10 +507,12 @@ export async function runCase(deps: RoomEvalDeps, c: RoomEvalCase): Promise<Room
     case_id: c.id,
     kind: c.kind,
     preservation: c.preservation,
+    brief: c.kind === 'edit' ? `${c.brief} ${c.instruction ?? ''}`.trim() : c.brief,
     prompt_version: req.prompt_version,
     compiler_version: compilerVersion,
     instruction_hash: instructionHash,
     seed: req.seed ?? null,
+    input_ref: input.key ?? null,
   };
   let result;
   for (;;) {

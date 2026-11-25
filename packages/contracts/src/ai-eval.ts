@@ -108,7 +108,12 @@ export const OutputQualityChecks = z
     compared_with: z.enum(['input', 'base_master']),
     /** Codes that are facts from the metrics (for example `mask_leak`), never threshold calls. */
     failures: z.array(FailureCode).max(10),
-    segmentation: z.enum(['done', 'skipped_no_key', 'skipped_flag_off', 'skipped_trains_on_inputs']),
+    segmentation: z.enum([
+      'done',
+      'skipped_no_key',
+      'skipped_flag_off',
+      'skipped_trains_on_inputs',
+    ]),
   })
   .strict();
 export type OutputQualityChecks = z.infer<typeof OutputQualityChecks>;
@@ -247,6 +252,8 @@ export const RoomEvalCaseResult = z
     case_id: z.string(),
     kind: z.enum(['redesign', 'edit']),
     preservation: PreservationMode,
+    /** The brief (and edit instruction) from the manifest, shown to raters. */
+    brief: z.string().max(1000),
     status: z.enum(['done', 'failed', 'check_failed']),
     error_code: z.string().max(60).nullable(),
     metrics: QualityMetrics.nullable(),
@@ -258,6 +265,8 @@ export const RoomEvalCaseResult = z
     retries: z.number().int().min(0),
     /** Opaque private-bucket keys of the eval outputs (never shown to members); null on the fake CI run. */
     output_refs: z.array(z.string().max(300)).max(4),
+    /** The private-bucket key of the input picture the outputs are compared with (null on the fake run). */
+    input_ref: z.string().max(300).nullable(),
     prompt_version: z.string().max(60),
     compiler_version: z.string().max(20),
     instruction_hash: z.string().max(80),
