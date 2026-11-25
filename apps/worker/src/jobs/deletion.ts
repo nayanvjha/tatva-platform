@@ -294,6 +294,24 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
       FROM canvas_documents d
      WHERE e.document_id = d.id AND e.created_by = ${userId} AND d.owner_user_id <> ${userId}`;
   await tx`DELETE FROM canvas_documents WHERE owner_user_id = ${userId}`;
+  // G-15 (0080): on other people's canvases their comments keep their rows with no body and no author
+  // (as plan comments); their threads and versions keep their place with no person named; their read
+  // markers and share links go; their exports go and the files are marked for J-15.
+  await tx`
+    UPDATE canvas_comments SET body = NULL, mentions = '{}', deleted_at = coalesce(deleted_at, now()),
+                               author_user_id = NULL
+     WHERE author_user_id = ${userId}`;
+  await tx`UPDATE canvas_comments SET mentions = array_remove(mentions, ${userId}::uuid)
+            WHERE ${userId}::uuid = ANY (mentions)`;
+  await tx`UPDATE canvas_threads SET created_by = NULL WHERE created_by = ${userId}`;
+  await tx`UPDATE canvas_threads SET resolved_by = NULL WHERE resolved_by = ${userId}`;
+  await tx`UPDATE canvas_versions SET made_by = NULL WHERE made_by = ${userId}`;
+  await tx`DELETE FROM canvas_comment_reads WHERE user_id = ${userId}`;
+  await tx`DELETE FROM canvas_shares WHERE created_by = ${userId}`;
+  await tx`
+    UPDATE files SET deleted_at = coalesce(deleted_at, now())
+     WHERE id IN (SELECT file_id FROM canvas_exports WHERE requested_by = ${userId} AND file_id IS NOT NULL)`;
+  await tx`DELETE FROM canvas_exports WHERE requested_by = ${userId}`;
   // MB-3 (prompt 04 section 10, D-MB3-10): the person's boards go whole, their items and shares
   // cascading. A `board` card they posted stays with the conversation (messages are KEEP) and reads
   // "No longer shared" without the board name, because its board no longer exists. Ideas on other

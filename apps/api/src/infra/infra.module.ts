@@ -1,6 +1,6 @@
 import { Global, Inject, Injectable, Module, type OnApplicationShutdown } from '@nestjs/common';
 import { createDb, type DbHandle } from '@tatva/db';
-import { AI_QUEUE, EXPORT_QUEUE, MAINTENANCE_QUEUE, MEDIA_QUEUE, Storage } from '@tatva/storage';
+import { AI_QUEUE, CANVAS_EXPORT_QUEUE, EXPORT_QUEUE, MAINTENANCE_QUEUE, MEDIA_QUEUE, Storage } from '@tatva/storage';
 import { Queue } from 'bullmq';
 import { Redis } from 'ioredis';
 import { FIELD_CRYPTO, FieldCrypto } from '../common/field-crypto';
@@ -13,6 +13,7 @@ export const MEDIA_JOBS = Symbol('MEDIA_JOBS');
 export const MAINTENANCE_JOBS = Symbol('MAINTENANCE_JOBS');
 export const AI_JOBS = Symbol('AI_JOBS');
 export const EXPORT_JOBS = Symbol('EXPORT_JOBS');
+export const CANVAS_EXPORT_JOBS = Symbol('CANVAS_EXPORT_JOBS');
 
 @Injectable()
 class InfraShutdown implements OnApplicationShutdown {
@@ -23,6 +24,7 @@ class InfraShutdown implements OnApplicationShutdown {
     @Inject(MAINTENANCE_JOBS) private readonly maintenance: Queue,
     @Inject(AI_JOBS) private readonly ai: Queue,
     @Inject(EXPORT_JOBS) private readonly exports: Queue,
+    @Inject(CANVAS_EXPORT_JOBS) private readonly canvasExports: Queue,
   ) {}
 
   async onApplicationShutdown(): Promise<void> {
@@ -35,6 +37,7 @@ class InfraShutdown implements OnApplicationShutdown {
       this.maintenance.waitUntilReady(),
       this.ai.waitUntilReady(),
       this.exports.waitUntilReady(),
+      this.canvasExports.waitUntilReady(),
     ]);
     await Promise.allSettled([
       this.db.close(),
@@ -43,6 +46,7 @@ class InfraShutdown implements OnApplicationShutdown {
       this.maintenance.close(),
       this.ai.close(),
       this.exports.close(),
+      this.canvasExports.close(),
     ]);
   }
 }
@@ -137,6 +141,17 @@ class InfraShutdown implements OnApplicationShutdown {
         }),
     },
     {
+      // G-15: canvas exports on their own queue (concurrency 1 in the worker), so a long PDF never
+      // holds board PDFs or plan sheets. Two attempts, as the exports queue.
+      provide: CANVAS_EXPORT_JOBS,
+      inject: [ENV],
+      useFactory: (env: Env): Queue =>
+        new Queue(CANVAS_EXPORT_QUEUE, {
+          connection: { url: env.VALKEY_URL, maxRetriesPerRequest: null },
+          defaultJobOptions: { attempts: 2, removeOnComplete: 100, removeOnFail: 200 },
+        }),
+    },
+    {
       // Verification field encryption and blind index (D-P7-02); keys from the environment.
       provide: FIELD_CRYPTO,
       inject: [ENV],
@@ -153,6 +168,7 @@ class InfraShutdown implements OnApplicationShutdown {
     MAINTENANCE_JOBS,
     AI_JOBS,
     EXPORT_JOBS,
+    CANVAS_EXPORT_JOBS,
     FIELD_CRYPTO,
   ],
 })

@@ -427,6 +427,12 @@ export const CLIENT_EVENT_PROPS = {
   canvas_present_started: z.object({ frames: z.number().int().min(0).max(500) }).strict(),
   /** G-14: a Studio version sent to a canvas, new or existing. */
   studio_sent_to_canvas: z.object({ target: z.enum(['new', 'existing']) }).strict(),
+  /** G-15: an export asked for, by format and scope kind. */
+  canvas_exported: z.object({ format: z.enum(['png', 'jpg', 'pdf']), scope: z.enum(['board', 'frames', 'selection']) }).strict(),
+  /** G-15: a comment posted, new thread or reply; never the words. */
+  canvas_comment_added: z.object({ kind: z.enum(['thread', 'reply']) }).strict(),
+  /** G-15: a share link made, by role. */
+  canvas_shared: z.object({ role: z.enum(['viewer', 'commenter']) }).strict(),
   /** G-07: a public link copied or shared, by what was shared. */
   share_link_copied: z.object({ target: z.enum(['design', 'collection']), method: z.enum(['copy', 'native']) }).strict(),
 } as const;

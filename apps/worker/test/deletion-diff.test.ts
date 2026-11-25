@@ -255,6 +255,20 @@ async function seedEverything(): Promise<void> {
     INSERT INTO canvas_documents (owner_user_id, title) VALUES (${other}, 'Their canvas') RETURNING id`;
   await sql`INSERT INTO canvas_elements (document_id, type, z, x, y, w, h, created_by)
             VALUES (${theirCanvas!.id}, 'sticky', 1, 0, 0, 10, 10, ${erased})`;
+  // G-15 (0080): on the other member's canvas, a thread they started and resolved, a comment, a read
+  // marker, a version they saved, a share link they made (as a former owner) and an export.
+  const [canvasThread] = await sql<{ id: string }[]>`
+    INSERT INTO canvas_threads (document_id, made_on_version, anchor_kind, x, y, created_by, resolved_at, resolved_by)
+    VALUES (${theirCanvas!.id}, 1, 'point', 0, 0, ${erased}, now(), ${erased}) RETURNING id`;
+  await sql`INSERT INTO canvas_comments (thread_id, author_user_id, body, mentions)
+            VALUES (${canvasThread!.id}, ${erased}, 'Lighter grout here', ${`{${erased}}`}::uuid[])`;
+  await sql`INSERT INTO canvas_comment_reads (document_id, user_id) VALUES (${theirCanvas!.id}, ${erased})`;
+  await sql`INSERT INTO canvas_versions (document_id, number, snapshot, element_count, doc_version, made_by)
+            VALUES (${theirCanvas!.id}, 1, '[]'::jsonb, 0, 1, ${erased})`;
+  await sql`INSERT INTO canvas_shares (document_id, token_hash, role, created_by, expires_at)
+            VALUES (${theirCanvas!.id}, ${'c'.repeat(64)}, 'viewer', ${erased}, now() + interval '1 day')`;
+  await sql`INSERT INTO canvas_exports (document_id, requested_by, format, scope, doc_version)
+            VALUES (${theirCanvas!.id}, ${erased}, 'png', '{"kind":"board"}'::jsonb, 1)`;
   // EC-012 stage 1 = DS-037 (0048): a plan room opened in the room designer; the link goes too.
   await sql`INSERT INTO plan_room_links (owner_user_id, plan_id, plan_room_id, design_project_id,
               linked_plan_version, linked_design_version, reviewed_plan_version, reviewed_design_version, base)
