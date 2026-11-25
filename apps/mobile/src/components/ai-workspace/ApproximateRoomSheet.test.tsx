@@ -362,6 +362,22 @@ describe('ApproximateRoomEntry', () => {
     expect(screen.getByTestId('scene-read-first')).toHaveTextContent('Read the room first');
   });
 
+  it('is ready with a done reading before any version exists', () => {
+    wrap(
+      <ApproximateRoomEntry
+        project={wsProject({
+          scene_state: 'on',
+          reading: done,
+          versions: [],
+          current_version_id: null,
+        })}
+        offline={false}
+        create={jest.fn()}
+      />,
+    );
+    expect(isDisabled('scene-entry')).toBe(false);
+  });
+
   it('lists the rooms made with the badge, and opens the room designer', async () => {
     const create = jest.fn(() => Promise.resolve(ok(RESULT)));
     wrap(

@@ -218,7 +218,7 @@ export function ApproximateRoomSheet({
   const issue = sizesIssue(unit, sizes);
   const source = sourceVersionId(project);
   const form = { roomType, name, unit, sizes, camera, openings, furniture, onSite };
-  const request = source ? buildRequest(form, source) : null;
+  const request = buildRequest(form, source);
   const reason: WsKey | null = issue
     ? (`ws.scene.${issue}` as WsKey)
     : !nameOk(name)

@@ -1255,7 +1255,8 @@ const PlanWall = z.enum(['north', 'east', 'south', 'west']);
  */
 export const ApproximateSceneRequest = z
   .object({
-    source_version_id: id,
+    /** The version the reading is of; null for the project's own photo before any version exists. */
+    source_version_id: id.nullable(),
     room_type: RoomType,
     name: z.string().trim().min(1).max(80),
     dimensions: z

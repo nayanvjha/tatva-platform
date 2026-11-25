@@ -69,6 +69,12 @@ describe('ApproximateSceneRequest', () => {
     ).toBe(true);
   });
 
+  it('takes a null version (the project photo before any version)', () => {
+    expect(ApproximateSceneRequest.safeParse({ ...base, source_version_id: null }).success).toBe(
+      true,
+    );
+  });
+
   it('is strict', () => {
     expect(ApproximateSceneRequest.safeParse({ ...base, width_mm: 3600 }).success).toBe(false);
   });
