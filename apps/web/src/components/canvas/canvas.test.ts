@@ -17,7 +17,10 @@ import { clampZoom, commandFor, SHORTCUT_ROWS, ZOOM_MAX, ZOOM_MIN } from './keyb
 
 /** G-13: the canvas keyboard map (every row of the prompt's table), the document state and the menu. */
 const k = (key: string, o: { mod?: boolean; shift?: boolean; code?: string } = {}) =>
-  commandFor({ key, code: o.code, metaKey: o.mod, shiftKey: o.shift }, { mac: true, typing: false });
+  commandFor(
+    { key, code: o.code, metaKey: o.mod, shiftKey: o.shift },
+    { mac: true, typing: false },
+  );
 
 describe('keyboard map', () => {
   it.each([
@@ -64,7 +67,9 @@ describe('keyboard map', () => {
   it('suspends shortcuts while typing (Escape still leaves the field); Ctrl on other systems', () => {
     expect(commandFor({ key: 'r' }, { mac: true, typing: true })).toBeNull();
     expect(commandFor({ key: 'Escape' }, { mac: true, typing: true })).toEqual({ kind: 'escape' });
-    expect(commandFor({ key: 'z', ctrlKey: true }, { mac: false, typing: false })).toEqual({ kind: 'undo' });
+    expect(commandFor({ key: 'z', ctrlKey: true }, { mac: false, typing: false })).toEqual({
+      kind: 'undo',
+    });
     expect(commandFor({ key: 'z', ctrlKey: true }, { mac: true, typing: false })).toBeNull();
   });
 
@@ -127,10 +132,18 @@ describe('document state', () => {
 
   it('a conflict keeps local ops; keep mine resends on their version; keep theirs takes their row', () => {
     let s = change(fromServer(1, [el('a')]), [{ op: 'update', id: 'a', fields: { x: 9 } }]);
-    s = conflicted(beginSave(s).state, { version: 5, conflicts: [{ id: 'a', field: 'x' }], elements: [el('a', { x: 77, version: 4 })] });
+    s = conflicted(beginSave(s).state, {
+      version: 5,
+      conflicts: [{ id: 'a', field: 'x' }],
+      elements: [el('a', { x: 77, version: 4 })],
+    });
     expect(s.status).toBe('conflict');
     expect(beginSave(s).batch).toBeNull();
-    expect(keepMine(s)).toMatchObject({ version: 5, status: 'unsaved', pending: [{ op: 'update', id: 'a', fields: { x: 9 } }] });
+    expect(keepMine(s)).toMatchObject({
+      version: 5,
+      status: 'unsaved',
+      pending: [{ op: 'update', id: 'a', fields: { x: 9 } }],
+    });
     const theirs = keepTheirs(s);
     expect(theirs.scene.get('a')!.x).toBe(77);
     expect(theirs).toMatchObject({ version: 5, pending: [], status: 'saved' });

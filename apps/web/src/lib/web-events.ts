@@ -43,7 +43,11 @@ export type WebEventName =
   | 'collection_filter_applied'
   | 'share_link_copied'
   // G-12: a masked edit sent from the Studio.
-  | 'studio_mask_edit_started';
+  | 'studio_mask_edit_started'
+  // G-14: the canvas import panel, Present mode and Send to Canvas.
+  | 'canvas_import_used'
+  | 'canvas_present_started'
+  | 'studio_sent_to_canvas';
 
 export function webEvent<N extends WebEventName>(
   name: N,

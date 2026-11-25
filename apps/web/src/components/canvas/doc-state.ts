@@ -21,7 +21,11 @@ export interface DocState {
   history: scene.History;
   retries: number;
   status: 'saved' | 'unsaved' | 'saving' | 'offline' | 'conflict';
-  conflict: { fields: { id: string; field: string }[]; theirs: CanvasElement[]; version: number } | null;
+  conflict: {
+    fields: { id: string; field: string }[];
+    theirs: CanvasElement[];
+    version: number;
+  } | null;
 }
 
 export const fromServer = (version: number, elements: readonly CanvasElement[]): DocState => ({
@@ -67,9 +71,16 @@ export function redoStep(s: DocState): DocState {
 }
 
 /** Starts a save: the pending ops move to `sending`. */
-export function beginSave(s: DocState): { state: DocState; batch: { base_version: number; ops: CanvasOp[] } | null } {
-  if (!s.pending.length || s.sending.length || s.status === 'conflict') return { state: s, batch: null };
-  return { state: { ...s, sending: s.pending, pending: [], status: 'saving' }, batch: { base_version: s.version, ops: s.pending } };
+export function beginSave(s: DocState): {
+  state: DocState;
+  batch: { base_version: number; ops: CanvasOp[] } | null;
+} {
+  if (!s.pending.length || s.sending.length || s.status === 'conflict')
+    return { state: s, batch: null };
+  return {
+    state: { ...s, sending: s.pending, pending: [], status: 'saving' },
+    batch: { base_version: s.version, ops: s.pending },
+  };
 }
 
 /** The server applied the batch: take its version; anything changed meanwhile stays pending. */
@@ -80,13 +91,27 @@ export function saved(s: DocState, version: number): DocState {
 /** The save failed (network or 5xx): put the ops back in front; the caller waits `RETRY_MS[retries]`. */
 export function saveFailed(s: DocState): DocState {
   const retries = s.retries + 1;
-  return { ...s, pending: [...s.sending, ...s.pending], sending: [], retries, status: retries > RETRY_MS.length ? 'offline' : 'unsaved' };
+  return {
+    ...s,
+    pending: [...s.sending, ...s.pending],
+    sending: [],
+    retries,
+    status: retries > RETRY_MS.length ? 'offline' : 'unsaved',
+  };
 }
 
-export const retryDelay = (s: DocState): number | null => (s.retries >= 1 && s.retries <= RETRY_MS.length ? RETRY_MS[s.retries - 1]! : null);
+export const retryDelay = (s: DocState): number | null =>
+  s.retries >= 1 && s.retries <= RETRY_MS.length ? RETRY_MS[s.retries - 1]! : null;
 
 /** 409: the same field of the same element changed elsewhere. Local state stays; the dialog decides. */
-export function conflicted(s: DocState, details: { version: number; conflicts: { id: string; field: string }[]; elements: CanvasElement[] }): DocState {
+export function conflicted(
+  s: DocState,
+  details: {
+    version: number;
+    conflicts: { id: string; field: string }[];
+    elements: CanvasElement[];
+  },
+): DocState {
   return {
     ...s,
     pending: [...s.sending, ...s.pending],
@@ -109,7 +134,14 @@ export function keepTheirs(s: DocState): DocState {
   const next = new Map(s.scene);
   for (const e of s.conflict.theirs) next.set(e.id, toScene(e));
   const pending = s.pending.filter((o) => o.op === 'create' || !clash.has(o.id));
-  return { ...s, scene: next, version: s.conflict.version, pending, conflict: null, status: pending.length ? 'unsaved' : 'saved' };
+  return {
+    ...s,
+    scene: next,
+    version: s.conflict.version,
+    pending,
+    conflict: null,
+    status: pending.length ? 'unsaved' : 'saved',
+  };
 }
 
 /** The words for the save state (002 spec 7.4). */

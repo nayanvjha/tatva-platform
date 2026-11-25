@@ -1,9 +1,12 @@
-import { Body, Controller, Delete, Get, Headers, HttpCode, Param, ParseUUIDPipe, Patch, Post, Res } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Headers, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query, Res } from '@nestjs/common';
 import {
   CanvasDocumentCreate,
   CanvasDocumentPatch,
   CanvasImport,
+  CanvasFileVariant,
+  CanvasImportTab,
   CanvasOpBatch,
+  type CanvasImportList,
   type CanvasDocument,
   type CanvasDocumentFull,
   type CanvasDocumentList,
@@ -25,6 +28,8 @@ const L_CREATE = { id: 'canvas.doc.create', limit: 30, windowS: 60, key: 'user' 
 const L_WRITE = { id: 'canvas.doc.write', limit: 30, windowS: 60, key: 'user' } as const;
 const L_OPS = { id: 'canvas.ops', limit: 120, windowS: 60, key: 'user' } as const;
 const L_IMPORT = { id: 'canvas.import', limit: 60, windowS: 60, key: 'user' } as const;
+/** G-14: a board can show a few hundred pictures; 1200 reads a minute (a target). */
+const L_FILE = { id: 'canvas.file', limit: 1200, windowS: 60, key: 'user' } as const;
 
 /**
  * G-13 (API_PLAN section 5): Creative Canvas documents, beside the unrelated `GET /canvas/feed`
@@ -106,5 +111,33 @@ export class CanvasDocumentsController {
     @Body(new ZodPipe(CanvasImport)) body: CanvasImport,
   ): Promise<CanvasOpResult> {
     return this.docs.importInto(actor, id, body);
+  }
+
+  /** G-14: one tab of the import panel (uploads and project assets with the canvas; the rest with the interior tools). */
+  @Get(':id/import-candidates')
+  @Access(MEMBER_READ)
+  @RateLimit(L_READ)
+  candidates(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Query('tab', new ZodPipe(CanvasImportTab)) tab: CanvasImportTab,
+  ): Promise<CanvasImportList> {
+    return this.docs.importCandidates(actor, id, tab);
+  }
+
+  /** G-14: a picture on the document, for any viewer; rights re-checked on every read (302 to a short link). */
+  @Get(':id/files/:fileId')
+  @Access(MEMBER_READ)
+  @RateLimit(L_FILE)
+  async file(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Param('fileId', uuid) fileId: string,
+    @Query('variant', new ZodPipe(CanvasFileVariant)) variant: CanvasFileVariant,
+    @Res() res: Response,
+  ): Promise<void> {
+    const url = await this.docs.fileUrl(actor, id, fileId, variant);
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.redirect(302, url);
   }
 }

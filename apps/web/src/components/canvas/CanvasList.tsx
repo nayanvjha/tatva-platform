@@ -34,7 +34,11 @@ export function CanvasList() {
         </button>
       </div>
       {failed ? <p role="alert">Something went wrong on our side.</p> : null}
-      {docs === null && !failed ? <p role="status" className={styles.muted}>Loading</p> : null}
+      {docs === null && !failed ? (
+        <p role="status" className={styles.muted}>
+          Loading
+        </p>
+      ) : null}
       {docs?.length === 0 ? (
         <EmptyState icon="dashboard" title="No canvases yet" headingLevel={2}>
           Make a canvas to gather pictures, notes and ideas for a room.
@@ -47,8 +51,11 @@ export function CanvasList() {
               <Link href={`/canvas/${d.id}`} className={styles.card}>
                 <strong>{d.title}</strong>
                 <span className={styles.muted}>
-                  {d.kind === 'board_a4' ? 'From a board' : 'Canvas'} · {d.element_count} {d.element_count === 1 ? 'item' : 'items'}
-                  {d.role === 'owner' ? '' : ` · ${d.role === 'editor' ? 'Can edit' : d.role === 'commenter' ? 'Can comment' : 'Can view'}`}
+                  {d.kind === 'board_a4' ? 'From a board' : 'Canvas'} · {d.element_count}{' '}
+                  {d.element_count === 1 ? 'item' : 'items'}
+                  {d.role === 'owner'
+                    ? ''
+                    : ` · ${d.role === 'editor' ? 'Can edit' : d.role === 'commenter' ? 'Can comment' : 'Can view'}`}
                 </span>
               </Link>
             </li>

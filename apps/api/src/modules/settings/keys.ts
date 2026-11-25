@@ -339,6 +339,7 @@ export const SETTING = {
   aiEdit: { key: 'ai.edit', schema: AiEditSetting },
   /** G-13 (seed 075): the Creative Canvas on the web, and its limits (targets). */
   canvasWebFeatures: { key: 'features.canvas_web', schema: FeatureSwitchSetting },
+  canvasInteriorFeatures: { key: 'features.canvas_interior_tools', schema: FeatureSwitchSetting },
   canvasLimits: { key: 'canvas.limits', schema: CanvasLimitsSetting },
   /** SI-002 (seed 056, Report 4; PROPOSED): the configurable index pillar weights (D-SI-04). */
   spatialWeights: { key: 'spatial.weights', schema: SpatialWeightsSetting },

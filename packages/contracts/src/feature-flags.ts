@@ -107,6 +107,8 @@ export const FeatureFlagId = z.enum([
   'studio_workspace_v2',
   // G-13 (0.146.0): the Creative Canvas on the web (not `design_canvas`, the phone room designer).
   'canvas_web',
+  // G-14 (0.147.0): the canvas interior tools (import panel sources, product cards, palettes, presets, Present).
+  'canvas_interior_tools',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -850,6 +852,17 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     built: true,
     backing: [feature('canvas_web')],
     note: 'G-13: /canvas and /canvas/{id} on the web (Konva), the /canvas/documents routes (documents, op batches with field merge, imports), and A4 boards as documents with one frame (J-56, only while on). Not design_canvas (the phone room designer). Off answers 404 FEATURE_OFF. Off in production (seed 075).',
+  },
+  // G-14: the canvas interior tools. Seeded off (seed 076); on in local and staging.
+  {
+    id: 'canvas_interior_tools',
+    title: 'Canvas interior tools',
+    area: 'Web',
+    brief: false,
+    built: true,
+    backing: [feature('canvas_interior_tools')],
+    requires: ['canvas_web'],
+    note: 'G-14: the canvas import panel sources beyond uploads and project assets (collections, Studio versions, catalogue products and finishes, plans, boards), product cards with match labels and no price, palettes from a picture, arrangement presets and Present mode, and Send to Canvas from Studio. Off answers 404 FEATURE_OFF on the new sources. Off in production (seed 076).',
   },
 
 

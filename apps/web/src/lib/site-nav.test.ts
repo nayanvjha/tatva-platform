@@ -122,14 +122,19 @@ describe('editorial website links (G-04)', () => {
       'pricing',
       'help',
     ]);
-    expect(footerItems(on).map((i) => i.href).slice(-3)).toEqual(['/product', '/ai', '/search']);
+    expect(
+      footerItems(on)
+        .map((i) => i.href)
+        .slice(-3),
+    ).toEqual(['/product', '/ai', '/search']);
     expect(footerItems(ALL_ON).map((i) => i.href)).not.toContain('/product');
   });
 
   it('reads the editorial switch from the flags route, off when unread', () => {
     expect(siteFeaturesFrom(flags(['site_editorial']), {}).editorial).toBe(true);
     expect(siteFeaturesFrom(null, {}).editorial).toBe(false);
-    // `/canvas` waits for `canvas_web` (G-13), which is not in the registry.
-    expect(siteFeaturesFrom(flags(FEATURE_FLAGS.map((f) => f.id)), {}).canvas).toBe(false);
+    // `/canvas` follows `canvas_web` (in the registry since G-13): on with it, off without it.
+    expect(siteFeaturesFrom(flags(FEATURE_FLAGS.map((f) => f.id)), {}).canvas).toBe(true);
+    expect(siteFeaturesFrom(flags(['site_editorial']), {}).canvas).toBe(false);
   });
 });
