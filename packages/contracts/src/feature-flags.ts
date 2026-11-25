@@ -83,7 +83,7 @@ export const FeatureFlagId = z.enum([
   'ai_workspace_chat',
   'ai_workspace_segmentation',
   'ai_workspace_scene',
-  // G-01 (0.136.0): web dark theme tokens, built and shipped off (D-G-09).
+  // G-01 (0.142.0): web dark theme tokens, built and shipped off (D-G-09).
   'dark_theme',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
@@ -671,7 +671,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     built: true,
     backing: [feature('dark_theme')],
     testingDefault: false,
-    note: 'G-01: the dark colour tokens (@tatva/tokens css/tatva-dark.css) apply on the web only when this switch is on and the founder records D-G-09 as on. Off means the web sets data-theme="light" on every page, so nothing renders dark. Photos are never inverted or dimmed. Off in every environment (seed 065). The phone has no dark theme yet.',
+    note: 'G-01: the dark colour tokens (@tatva/tokens css/tatva-dark.css) apply on the web only when this switch is on and the founder records D-G-09 as on. Off means the web sets data-theme="light" on every page, so nothing renders dark. Photos are never inverted or dimmed. Off in every environment (seed 078). The phone has no dark theme yet.',
   },
 ];
 

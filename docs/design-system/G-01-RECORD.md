@@ -5,8 +5,8 @@ Run 24 Nov 2026 in one session on branch `claude/ecstatic-cannon-3f6109` (cut fr
 ## Decisions and gates
 
 - **D-G-11 and D-G-12 decided** (`docs/00_MASTER_PLAN.md` section 8.1, recorded on `main` in `a8ad3cac` from the founder's own message of 24 Nov 2026). As G-01 section 3 says, the values are switched **in the kit only**: `radius.control` is 4 px and `radius.float` 8 px; `@tatva/ui-web` uses `control` for buttons, fields, chips, steppers and OTP cells, `float` for dialogs and toasts, `none` for banners, table frames and skeleton blocks, and `round` for avatars, the switch and spinners; kit fills (primary button, filled IconButton, switch on, kit tab indicator) use `action.forest` (new `bg-pressed` added for all three themes). Screens outside the kit keep `action.primary` (bronze) and the shipped radius names until they move onto the kit. The phone is unchanged.
-- **D-G-09:** the dark set is built (`theme.dark`, `css/tatva-dark.css`) and shipped off. `features.dark_theme` (seed 065) is off everywhere and its registry entry has `testingDefault: false`, so staging stays light too. While off, the root layout sets `data-theme="light"` on `<html>`, so neither dark selector can match.
-- Numbers taken: seed **065**, contracts **0.136.0**. No migration. The reservations ledger lagged `main` (ARD had taken seeds 062 to 064 and contracts to 0.135.0); numbers were read from `main` itself.
+- **D-G-09:** the dark set is built (`theme.dark`, `css/tatva-dark.css`) and shipped off. `features.dark_theme` (seed 078) is off everywhere and its registry entry has `testingDefault: false`, so staging stays light too. While off, the root layout sets `data-theme="light"` on `<html>`, so neither dark selector can match.
+- Numbers taken: seed **078**, contracts **0.142.0**. No migration. The reservations ledger lagged `main` (ARD had taken seeds 062 to 064 and contracts to 0.135.0); numbers were read from `main` itself.
 
 ## Measures before and after
 
