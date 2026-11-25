@@ -189,7 +189,7 @@ export class AdminAiReadService {
       month_spend_paise: Math.round(spend),
       routes: routes ?? {},
       providers: providers ?? {},
-      capabilities: (caps ?? {}) as AdminAiSettingsView['capabilities'],
+      capabilities: (caps ?? {}),
       active_prompts: Object.fromEntries(prompts.map((p) => [p.capability, p.version])),
       adapters: this.knownAdapters()
         .filter((a) => AI_PROVIDER_NAME_PATTERN.test(a))
