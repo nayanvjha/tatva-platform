@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { notFound, permanentRedirect } from 'next/navigation';
 import { CardGrid } from '@/components/collections/CollectionCard';
 import { SaveButton } from '@/components/collections/SaveButton';
+import { SaveToProject } from '@/components/collections/SaveToProject';
 import { ShareButton } from '@/components/collections/ShareButton';
 import { ViewBeacon } from '@/components/collections/ViewBeacon';
 import styles from '@/components/collections/collections.module.css';
@@ -93,6 +94,7 @@ export default async function DesignPage({ params }: P) {
       </header>
       <div className={styles.actions}>
         {f.signIn ? <SaveButton itemId={d.item.id} title={d.item.title} source={d.item.source} /> : null}
+        {f.signIn && f.projectSpine ? <SaveToProject itemId={d.item.id} title={d.item.title} /> : null}
         <ShareButton url={`${publicOrigin()}${path}`} title={d.item.title} target="design" />
       </div>
       {d.spec.length ? (

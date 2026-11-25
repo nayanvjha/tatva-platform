@@ -23,6 +23,7 @@ import type { Tx } from '../../common/database/transaction';
 import { ApiError } from '../../common/errors/api-error';
 import { DB } from '../../infra/infra.module';
 import type { Runner } from '../conversations/conversation-views';
+import { projectAccess } from '../projects/project-access';
 import { insertVersionRow, preparePlan, readStoredPlan } from '../plans/plan-store';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
@@ -97,14 +98,19 @@ export class HomeProjectsService {
     return this.settings.get(SETTING.homeProjectLimits.key, SETTING.homeProjectLimits.schema);
   }
 
+  /**
+   * G-10 task 6: every home-project route loads the project through `projectAccess` with need
+   * `owner` and the older NOT_FOUND code, so owners see no change and members keep getting 404 on
+   * these 13 routes (members use the G-10 routes).
+   */
   private async row(runner: Runner, me: string, id: string, lock = false): Promise<ProjectRow> {
+    await projectAccess(runner, me, id, 'owner', { lock, missing: 'NOT_FOUND' });
     const rows = (await runner.execute(sql`
       SELECT hp.id, hp.name, hp.brief, hp.requirements, hp.design, hp.archived_at, hp.updated_at,
              (SELECT count(*)::int FROM home_plans p
                WHERE p.project_id = hp.id AND p.deleted_at IS NULL) AS plan_count
         FROM home_projects hp
-       WHERE hp.id = ${id} AND hp.owner_user_id = ${me} AND hp.deleted_at IS NULL
-       ${lock ? sql`FOR UPDATE OF hp` : sql``}`)) as unknown as ProjectRow[];
+       WHERE hp.id = ${id} AND hp.owner_user_id = ${me} AND hp.deleted_at IS NULL`)) as unknown as ProjectRow[];
     const row = rows[0];
     if (!row) throw new ApiError('NOT_FOUND');
     return row;

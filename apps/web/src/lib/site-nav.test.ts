@@ -21,6 +21,7 @@ const ALL_ON: SiteFeatures = {
   editorial: false,
   flagsRead: true,
   canvas: false,
+  projectSpine: false,
   collections: false,
 };
 const ALL_OFF: SiteFeatures = {
@@ -34,6 +35,7 @@ const ALL_OFF: SiteFeatures = {
   editorial: false,
   flagsRead: false,
   canvas: false,
+  projectSpine: false,
   collections: false,
 };
 

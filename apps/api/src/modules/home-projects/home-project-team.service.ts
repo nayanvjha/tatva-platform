@@ -18,6 +18,7 @@ import { AuditService } from '../../common/audit/audit.service';
 import type { Tx } from '../../common/database/transaction';
 import { ApiError } from '../../common/errors/api-error';
 import { DB } from '../../infra/infra.module';
+import { projectAccess, type ProjectNeed } from '../projects/project-access';
 import { HomeProjectsService } from './home-projects.service';
 
 const iso = (v: string | Date) => new Date(v).toISOString().replace(/\.\d{3}Z$/, '.000Z');
@@ -62,18 +63,19 @@ export class HomeProjectTeamService {
     return this.handle.db;
   }
 
+  /**
+   * G-10: through `projectAccess` (owner, NOT_FOUND as before). The steps read takes `view`, so a
+   * project member sees the checklist; every write stays the owner's.
+   */
   private async own(
     runner: Runner,
     me: string,
     id: string,
     lock = false,
+    need: ProjectNeed = 'owner',
   ): Promise<{ archived: boolean }> {
-    const rows = (await runner.execute(sql`
-      SELECT archived_at FROM home_projects
-       WHERE id = ${id} AND owner_user_id = ${me} AND deleted_at IS NULL
-       ${lock ? sql`FOR UPDATE` : sql``}`)) as unknown as { archived_at: string | Date | null }[];
-    if (!rows[0]) throw new ApiError('NOT_FOUND');
-    return { archived: rows[0].archived_at !== null };
+    const head = await projectAccess(runner, me, id, need, { lock, missing: 'NOT_FOUND' });
+    return { archived: head.archived };
   }
 
   async people(actor: UserActor, projectId: string): Promise<HomeProjectPeople> {
@@ -143,7 +145,7 @@ export class HomeProjectTeamService {
 
   async steps(actor: UserActor, projectId: string): Promise<HomeProjectSteps> {
     await this.projects.assertOn();
-    await this.own(this.db, actor.userId, projectId);
+    await this.own(this.db, actor.userId, projectId, false, 'view');
     return this.list(this.db, projectId);
   }
 

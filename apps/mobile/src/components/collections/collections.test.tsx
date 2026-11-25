@@ -55,6 +55,10 @@ jest.mock('../canvas/SaveToBoard', () => ({
   },
 }));
 jest.mock('@/lib/boards', () => ({ useAppFlags: () => ({ canvas: true, boards: true }) }));
+jest.mock('@/lib/auth', () => ({
+  ...jest.requireActual<object>('@/lib/auth'),
+  useAuth: () => ({ state: { kind: 'signed_out' } }),
+}));
 jest.mock('@/lib/screen-offline', () => ({ useScreenOffline: () => false }));
 jest.mock('@/lib/share', () => ({
   publicUrl: (p: string) => `https://tatva.test${p}`,

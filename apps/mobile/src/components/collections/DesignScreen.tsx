@@ -9,6 +9,9 @@ import { useAppFlags } from '@/lib/boards';
 import { designHref, imageUri, loadItem, saveTarget, webDesignPath } from '@/lib/collections';
 import { featureOn, useFeatures } from '@/lib/features';
 import { useScreenOffline } from '@/lib/screen-offline';
+import { useAuth } from '@/lib/auth';
+import { SPINE_COPY, spineOn } from '@/lib/project-spine';
+import { useSaveToProject } from '../projects/SaveToProject';
 import { publicUrl, shareLink } from '@/lib/share';
 import { color, space } from '@/theme';
 import { Button } from '../Button';
@@ -36,6 +39,9 @@ export function DesignScreen({ id }: { id: string }) {
   const features = useFeatures();
   const offline = useScreenOffline();
   const saver = useSaveToBoard(designHref(id), { toastAction: 'see_board' });
+  // G-10: save into a project, behind `features.project_spine`, for a signed-in member.
+  const signedIn = useAuth().state.kind === 'signed_in';
+  const projectSaver = useSaveToProject(id);
   const [d, setD] = useState<CollectionItemDetail | null>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'gone' | 'error'>('loading');
   const [viewer, setViewer] = useState(false);
@@ -117,6 +123,11 @@ export function DesignScreen({ id }: { id: string }) {
           </Text>
         ) : null}
         {d.summary ? <Text tone="secondary">{d.summary}</Text> : null}
+        {projectSaver.note ? (
+          <Text variant="small" tone="secondary" accessibilityLiveRegion="polite" testID="saved-to-project">
+            {projectSaver.note}
+          </Text>
+        ) : null}
         <View style={styles.row}>
           {flags.boards && target ? (
             <Button
@@ -126,6 +137,16 @@ export function DesignScreen({ id }: { id: string }) {
               disabled={offline}
               reason={offline ? COLLECTIONS.offlineSave : undefined}
               onPress={() => saver.open(target)}
+            />
+          ) : null}
+          {spineOn(features) && signedIn ? (
+            <Button
+              label={SPINE_COPY.saveToProject}
+              variant="secondary"
+              size="md"
+              disabled={offline}
+              reason={offline ? COLLECTIONS.offlineSave : undefined}
+              onPress={projectSaver.open}
             />
           ) : null}
           {url ? (
@@ -188,6 +209,7 @@ export function DesignScreen({ id }: { id: string }) {
         />
       ) : null}
       {saver.sheet}
+      {projectSaver.sheet}
     </>
   );
 }

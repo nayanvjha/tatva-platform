@@ -49,8 +49,9 @@ const verificationReasonCode = z.enum([
  * DS-01 to DS-05 are the design studio screens (26-AI-DESIGN-PLATFORM, D-AID-17). PR-01 to PR-14 are the
  * project record screens (Track A PR-1, D-PR1-18, D-PR1-37).
  */
-// G-08 (0.142.0): `COL` for the phone collections screens.
-export const ScreenId = z.string().regex(/^(A|H|P|M|N|ADM|C|B|AI|ST|DS|PR|COL)-\d{2}$/);
+// G-08 (0.142.0): `COL` for the phone collections screens. G-10 (0.143.0): `HP` for the phone
+// project spine screens (HP-01 Projects, HP-02 a project, HP-03 Library).
+export const ScreenId = z.string().regex(/^(A|H|P|M|N|ADM|C|B|AI|ST|DS|PR|COL|HP)-\d{2}$/);
 const screenOrNull = ScreenId.nullable();
 
 /** The app's own error codes for `error_shown` (no API answer behind them). */
@@ -1023,6 +1024,17 @@ export const SERVER_EVENT_PROPS = {
   plan_execution_approved: z
     .object({ plan_id: id, version: z.number().int().min(1), party: z.enum(['owner', 'reviewer']) })
     .strict(),
+  // G-10 (0.143.0): the project spine. Ids and enums only: never a title, a phone number or a name.
+  project_asset_added: z
+    .object({
+      project_id: id,
+      kind: z.enum(['file', 'studio_design', 'library_asset', 'redesign_version', 'ai_output', 'plan_version', 'canvas_document', 'video_job', 'board', 'product']),
+      source: z.enum(['upload', 'collection', 'studio', 'canvas', 'plan', 'video', 'catalogue', 'board']),
+    })
+    .strict(),
+  project_member_invited: z
+    .object({ project_id: id, role: z.enum(['editor', 'commenter', 'viewer']), pending_account: z.boolean() })
+    .strict(),
 } as const;
 
 export type ServerEventName = keyof typeof SERVER_EVENT_PROPS;
@@ -1101,6 +1113,8 @@ export const SERVER_EVENT_ENTITY: Record<ServerEventName, string | null> = {
   plan_review_submitted: 'plan_id',
   plan_site_visit_recorded: 'plan_id',
   plan_execution_approved: 'plan_id',
+  project_asset_added: 'project_id',
+  project_member_invited: 'project_id',
 };
 
 /**
@@ -1185,6 +1199,8 @@ export const SERVER_EVENT_ACTOR: Record<
   plan_review_submitted: 'user',
   plan_site_visit_recorded: 'user',
   plan_execution_approved: 'user',
+  project_asset_added: 'user',
+  project_member_invited: 'user',
 };
 
 /** Server events kept inside Tatva (`forward_state = never`): staff work is not product analytics. */
