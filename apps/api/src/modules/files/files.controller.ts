@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Logger,
   Delete,
   Get,
   HttpCode,
@@ -38,6 +39,22 @@ const ContentQuery = z
   })
   .strict();
 type ContentQuery = z.infer<typeof ContentQuery>;
+/**
+ * RR-1: what the phone saw when one of the member's own pictures did not show. The native error
+ * text is a short system message (never an address); it is cut to 200 characters.
+ */
+const RenderReport = z
+  .object({
+    variant: z.enum(['display', 'thumb']),
+    stage: z.enum(['load_error', 'retry_exhausted', 'link_failed']),
+    attempt: z.number().int().min(0).max(20),
+    http_status: z.number().int().min(0).max(999).optional(),
+    error: z.string().max(200).optional(),
+    platform: z.enum(['ios', 'android', 'web']),
+    app_version: z.string().max(32).optional(),
+  })
+  .strict();
+type RenderReport = z.infer<typeof RenderReport>;
 const WRITE = { realm: 'app', auth: 'session', states: ['active'], role: 'any' } as const;
 
 /**
@@ -46,6 +63,8 @@ const WRITE = { realm: 'app', auth: 'session', states: ['active'], role: 'any' }
  */
 @Controller('files')
 export class FilesController {
+  private readonly reports = new Logger('FileRender');
+
   constructor(private readonly files: FilesService) {}
 
   @Post()
@@ -128,6 +147,38 @@ export class FilesController {
     res.setHeader('Content-Length', String(bytes.length));
     res.setHeader('Cache-Control', `private, max-age=${maxAgeS}`);
     res.status(200).end(bytes);
+  }
+
+  /**
+   * RR-1: the phone reports a picture of the member's own that did not show, so a failure on a
+   * device is visible in the API logs (no addresses, no image contents). 404 unless it is the
+   * caller's own file. 204, nothing stored.
+   */
+  @Post(':id/render-report')
+  @HttpCode(204)
+  @Access({
+    realm: 'app',
+    auth: 'session',
+    states: ['active', 'suspended', 'deletion_pending'],
+    role: 'any',
+  })
+  @RateLimit({ id: 'L-16-render', limit: 120, windowS: 3_600, key: 'user' })
+  async renderReport(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Body(new ZodPipe(RenderReport)) body: RenderReport,
+  ): Promise<void> {
+    const file = await this.files.ownFileFacts(actor.userId, id);
+    this.reports.warn(
+      {
+        event: 'file_render_failed',
+        file_id: id,
+        purpose: file.purpose,
+        moderation_status: file.moderationStatus,
+        ...body,
+      },
+      'a member picture did not show on the device',
+    );
   }
 
   /** 302 to a 5-minute signed link. The Location header is never logged (logger allow-list). */

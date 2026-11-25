@@ -4,6 +4,8 @@ import { useState } from 'react';
 import { Image } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { PrivateImage } from '@/components/ai/PrivateImage';
+import { reportImageFailure } from '@/lib/private-image-report';
+import { fetchPrivateLink } from '@/lib/private-link-fetch';
 import {
   WS_AUTO_STYLE,
   WS_PROJECT,
@@ -331,28 +333,72 @@ describe('canvas (02-SCREEN-SPECS 4.1)', () => {
     expect(scale()).toBe(1);
   });
 
-  it('a picture that does not load says so and loads again on Retry', async () => {
+  it('a picture that does not load retries once quietly, then says so and loads again', async () => {
+    jest.useFakeTimers();
+    try {
+      wrap(
+        <PrivateImage
+          fileId={WS_PROJECT}
+          label="Photo"
+          style={{}}
+          states={{ failed: 'This picture did not load.', retry: 'Load again' }}
+        />,
+      );
+      await act(async () => {
+        await Promise.resolve();
+      });
+      expect(
+        screen.getByTestId('private-image-loading', { includeHiddenElements: true }),
+      ).toBeTruthy();
+      const links = (fetchPrivateLink as jest.Mock).mock.calls.length;
+      act(() => {
+        fireEvent(screen.UNSAFE_getByType(Image), 'error', { nativeEvent: { error: 'boom' } });
+      });
+      // First failure: no note yet; a fresh link after the pause.
+      expect(screen.queryByText('This picture did not load.')).toBeNull();
+      await act(async () => {
+        jest.advanceTimersByTime(900);
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+      expect((fetchPrivateLink as jest.Mock).mock.calls.length).toBe(links + 1);
+      act(() => {
+        fireEvent(screen.UNSAFE_getByType(Image), 'error', { nativeEvent: { error: 'boom' } });
+      });
+      expect(screen.getByText('This picture did not load.')).toBeTruthy();
+      expect(reportImageFailure).toHaveBeenCalledWith(
+        WS_PROJECT,
+        expect.objectContaining({ stage: 'retry_exhausted', error: 'boom' }),
+      );
+      fireEvent.press(screen.getByRole('button', { name: 'Load again' }));
+      expect(screen.queryByText('This picture did not load.')).toBeNull();
+      await act(async () => {
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+      expect(screen.getByLabelText('Photo')).toBeTruthy();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('never draws the picture before its address exists (RR-1 root cause)', async () => {
+    let resolve: (v: { url: string; expiresAt: number }) => void = () => undefined;
+    (fetchPrivateLink as jest.Mock).mockImplementationOnce(() => new Promise((r) => (resolve = r)));
     wrap(
       <PrivateImage
-        fileId={WS_PROJECT}
+        fileId="33333333-3333-4333-8333-333333333333"
         label="Photo"
         style={{}}
         states={{ failed: 'This picture did not load.', retry: 'Load again' }}
       />,
     );
+    expect(screen.UNSAFE_queryByType(Image)).toBeNull();
     await act(async () => {
+      resolve({ url: 'https://api.test/x.jpg', expiresAt: Date.now() + 300_000 });
       await Promise.resolve();
     });
-    expect(
-      screen.getByTestId('private-image-loading', { includeHiddenElements: true }),
-    ).toBeTruthy();
-    act(() => {
-      fireEvent(screen.UNSAFE_getByType(Image), 'error');
-    });
-    expect(screen.getByText('This picture did not load.')).toBeTruthy();
-    fireEvent.press(screen.getByRole('button', { name: 'Load again' }));
-    expect(screen.queryByText('This picture did not load.')).toBeNull();
-    expect(screen.getByLabelText('Photo')).toBeTruthy();
+    expect(screen.UNSAFE_getByType(Image).props.source).toEqual({ uri: 'https://api.test/x.jpg' });
   });
 
   it('compare mode shows the before and after divider', () => {

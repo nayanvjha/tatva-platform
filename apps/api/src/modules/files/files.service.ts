@@ -360,6 +360,25 @@ export class FilesService {
     return { bytes, contentType: variantType(variant), maxAgeS: exp - now };
   }
 
+  /** RR-1: purpose and moderation of the caller's own live file (404 otherwise). */
+  async ownFileFacts(
+    userId: string,
+    id: string,
+  ): Promise<{ purpose: string; moderationStatus: string }> {
+    const [file] = await this.db.db
+      .select({ purpose: schema.files.purpose, moderationStatus: schema.files.moderationStatus })
+      .from(schema.files)
+      .where(
+        and(
+          eq(schema.files.id, id),
+          eq(schema.files.ownerUserId, userId),
+          isNull(schema.files.deletedAt),
+        ),
+      );
+    if (!file) throw new ApiError('NOT_FOUND');
+    return file;
+  }
+
   private contentSig(id: string, variant: string, exp: number): string {
     return hmacHex(this.env.OTP_HMAC_KEY, `file-content:v1:${id}:${variant}:${exp}`);
   }
