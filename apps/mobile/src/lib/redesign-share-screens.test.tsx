@@ -1,7 +1,7 @@
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import type { RedesignSharing, RedesignVersion } from '@tatva/contracts';
 import { RedesignShareSheet } from '@/components/ai/RedesignShareSheet';
-import { SHARE } from '@/components/ai/redesign-copy';
+import { AI_REVIEW, SHARE } from '@/components/ai/redesign-copy';
 import type * as ApiModule from '@/lib/api';
 import { ApiError } from '@/lib/api';
 import { show } from '@/lib/testing/fixtures';
@@ -205,5 +205,19 @@ describe('EC-018 share this version', () => {
     const sent = calls('POST', `/rooms/versions/${V2}/send`);
     expect(sent.at(-1)![1]!.body).toEqual({ conversation_id: CONV, note: 'What do you think?' });
     expect(screen.getByText(SHARE.sent('TEST FIXTURE Studio'))).toBeTruthy();
+  });
+  it('ARD 13: an image still being checked cannot be shared or sent yet, said in words', async () => {
+    serve();
+    const base = mockRequest.getMockImplementation()!;
+    mockRequest.mockImplementation((path: string, opts?: RequestOpts) =>
+      (opts?.method ?? 'GET') === 'POST' &&
+      (path === `/rooms/versions/${V2}/shares` || path === `/rooms/versions/${V2}/send`)
+        ? Promise.reject(new ApiError('AI_OUTPUT_UNDER_REVIEW', 409, 'x', { state: 'checking' }))
+        : base(path, opts),
+    );
+    await render();
+    await press(SHARE.makeLink);
+    expect(screen.getByText(AI_REVIEW.checking)).toBeTruthy();
+    expect(screen.queryByText(/Works until/)).toBeNull();
   });
 });

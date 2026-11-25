@@ -71,6 +71,7 @@ import {
   madeConcepts,
   newestRunOf,
   refusalOf,
+  reviewOf,
   runErrorLine,
   runView,
   shortDate,
@@ -740,8 +741,18 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
     else setTitle(p.title);
   };
 
+  // ARD 13 (D-ARD-20): an image still being checked can be seen but not shared or downloaded.
+  const review = reviewOf(p, {
+    outputId: conceptSelected?.outputId ?? null,
+    versionId: shownVersion?.id ?? null,
+  });
   const resultBar = (
     <View style={st.resultBar}>
+      {review === 'checking' ? (
+        <WsText variant="caption" tone="secondary" testID="ws-review-checking">
+          {t('ws.review.checking')}
+        </WsText>
+      ) : null}
       {conceptSelected ? (
         conceptSelected.kept ? (
           <WsText variant="caption">{t('ws.canvas.kept')}</WsText>
@@ -776,7 +787,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
           label={t('ws.canvas.share')}
           variant="secondary"
           small
-          disabled={readOnly}
+          disabled={readOnly || review !== undefined}
           onPress={() => setSharing(shownVersion)}
         />
       ) : null}
@@ -786,7 +797,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
           label={t('ws.canvas.export')}
           variant="secondary"
           small
-          disabled={readOnly}
+          disabled={readOnly || review !== undefined}
           onPress={() => setExporting(shownVersion.id)}
         />
       ) : null}

@@ -205,6 +205,11 @@ export function refusalOf(r: { code: string; details: Record<string, unknown> })
     }
     case 'AI_CONSENT_REQUIRED':
       return { kind: 'consent', text: t('ws.err.ai_consent_required') };
+    case 'AI_OUTPUT_UNDER_REVIEW':
+      return {
+        kind: 'message',
+        text: t(r.details.state === 'held' ? 'ws.review.held' : 'ws.review.checking'),
+      };
     case 'AI_RUN_IN_PROGRESS':
       return { kind: 'run_in_progress', text: t('ws.err.ai_run_in_progress') };
     default:
@@ -644,4 +649,27 @@ export function referenceErrorLine(
     if (rule === 'too_small') return t('ws.refs.err_too_small');
   }
   return refusalOf(r).text;
+}
+
+// ---- image check (ARD 13) ------------------------------------------------------------------------
+
+/**
+ * The image check of a concept or a version made from one (D-ARD-20, the web's `reviewOf`):
+ * `checking` until moderation or staff approve it (share and download stay closed), `held` when it
+ * was held (no image). Undefined when approved, or for a version not made in this project's runs.
+ */
+export function reviewOf(
+  p: Pick<WorkspaceProject, 'runs'>,
+  at: { outputId?: string | null; versionId?: string | null },
+): 'checking' | 'held' | undefined {
+  for (const run of p.runs) {
+    for (const c of run.concepts) {
+      if (
+        (at.outputId && c.output_id === at.outputId) ||
+        (at.versionId && c.version_id === at.versionId)
+      )
+        return c.review;
+    }
+  }
+  return undefined;
 }

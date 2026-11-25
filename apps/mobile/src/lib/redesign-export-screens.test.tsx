@@ -223,4 +223,20 @@ describe('EC-R-11 download with "Made with AI" (EC-011a)', () => {
     await press('Try again');
     expect(calls('POST', `/rooms/versions/${id(2)}/exports`)).toHaveLength(2);
   });
+  it('ARD 13: an image still being checked is not downloaded; the sheet says why', async () => {
+    serve([]);
+    const base = mockRequest.getMockImplementation()!;
+    const { ApiError } = jest.requireActual<typeof ApiModule>('@/lib/api');
+    mockRequest.mockImplementation((path: string, opts?: RequestOpts) =>
+      (opts?.method ?? 'GET') === 'POST' && path === `/rooms/versions/${id(2)}/exports`
+        ? Promise.reject(new ApiError('AI_OUTPUT_UNDER_REVIEW', 409, 'x', { state: 'checking' }))
+        : base(path, opts),
+    );
+    show(<RedesignVersions projectId={PROJECT} />);
+    await flush();
+    await press('Download this design');
+    expect(
+      screen.getByText('This image is being checked. You can share it once the check is done.'),
+    ).toBeTruthy();
+  });
 });

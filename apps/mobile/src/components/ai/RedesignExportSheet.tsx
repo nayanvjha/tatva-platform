@@ -9,7 +9,8 @@ import { color, size, space } from '@/theme';
 import { Button } from '../Button';
 import { BottomSheet } from '../Overlays';
 import { Text } from '../Text';
-import { EXPORT } from './redesign-copy';
+import { ApiError } from '@/lib/api';
+import { EXPORT, underReviewLine } from './redesign-copy';
 
 export const EXPORT_POLL_MS = 1000;
 
@@ -17,7 +18,7 @@ type State =
   | { kind: 'starting' }
   | { kind: 'preparing'; exp: RedesignExport }
   | { kind: 'ready'; exp: RedesignExport }
-  | { kind: 'failed' };
+  | { kind: 'failed'; message?: string };
 
 /**
  * EC-011a download (spec EC-R-11; D-EC-11A01 to D-EC-11A06). Opening the sheet asks the server
@@ -45,7 +46,12 @@ export function RedesignExportSheet({
     redesignExportApi.create(id, kind).then(
       (exp) =>
         setState(exp.status === 'ready' ? { kind: 'ready', exp } : { kind: 'preparing', exp }),
-      () => setState({ kind: 'failed' }),
+      (err: unknown) =>
+        setState(
+          err instanceof ApiError && err.code === 'AI_OUTPUT_UNDER_REVIEW'
+            ? { kind: 'failed', message: underReviewLine(err.details) }
+            : { kind: 'failed' },
+        ),
     );
   };
 
@@ -144,7 +150,9 @@ export function RedesignExportSheet({
         ) : (
           <>
             <CircleAlert size={size.iconLg} color={color.dangerText} />
-            <Text variant="body">{EXPORT.failed}</Text>
+            <Text variant="body">
+              {state.kind === 'failed' && state.message ? state.message : EXPORT.failed}
+            </Text>
             {versionId ? <Button label={EXPORT.retry} onPress={() => start(versionId)} /> : null}
             <Button label={EXPORT.done} variant="tertiary" onPress={close} />
           </>
