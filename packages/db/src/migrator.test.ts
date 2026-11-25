@@ -117,7 +117,7 @@ describe('migrations', () => {
       '0069',
       '0070',
       '0071',
-      '0081',
+      '0072',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
@@ -203,7 +203,9 @@ describe('seeds', () => {
     // G-05 adds `collections.min_live_items`, `collections.page_size`, `features.design_collections` (seed 081).
     // G-05 adds `collections.min_live_items`, `collections.page_size`, `features.design_collections` (seed 068).
     // G-06 adds `features.design_collections_admin`, `collections.expiry_warning_days` (seed 082).
-    expect(settingsCount?.n).toBe(124);
+    // G-06 adds `features.design_collections_admin`, `collections.expiry_warning_days` (seed 069).
+    // G-07 adds `collections.trending`, `collections.home_minimums` (seed 070).
+    expect(settingsCount?.n).toBe(126);
     expect(noticeCount?.n).toBe(3);
     const [categories] = await temp.sql<{ active: number; total: number }[]>`
       SELECT count(*) FILTER (WHERE status = 'active')::int AS active, count(*)::int AS total FROM categories`;

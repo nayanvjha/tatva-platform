@@ -39,6 +39,7 @@ const F: SiteFeatures = {
   editorial: true,
   flagsRead: true,
   canvas: false,
+  collections: false,
 };
 
 const real: DemoCandidate = {

@@ -5,7 +5,7 @@ import { AppLimits, SITE_PAGES, sitePageEntries } from './site';
 
 describe('G-04 site contracts', () => {
   it('names the two static sitemap kinds', () => {
-    expect(SitemapKind.options).toEqual(['listings', 'professionals', 'projects', 'pages', 'guides']);
+    expect(SitemapKind.options).toEqual(['listings', 'professionals', 'projects', 'pages', 'guides', 'collections', 'designs']);
   });
 
   it('lists editorial pages only while the editorial site is on, with the words date as lastmod', () => {

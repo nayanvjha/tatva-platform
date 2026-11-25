@@ -122,12 +122,23 @@ export interface Position {
   id: string;
 }
 
+/** Extra columns every card read needs: the room size value and the first live style (07 section 5). */
+export const CARD_COLUMNS = `
+             v.spec -> 'room_size' ->> 'value' AS room_size,
+             (SELECT n.title FROM collection_item_nodes cin JOIN taxonomy_nodes n ON n.id = cin.node_id
+               WHERE cin.item_id = v.item_id AND n.kind = 'styles' AND n.status = 'live'
+               ORDER BY n.position LIMIT 1) AS style_title,
+             (SELECT coalesce(pr.business_name, pr.display_name) FROM professionals pr
+               WHERE pr.id = v.professional_id) AS professional_name`;
+
 export function itemsQuery(
   collectionId: string,
   f: ItemFilters,
   sort: CollectionSort,
   after: Position | null,
   limit: number,
+  /** G-07: numbered pages (unfiltered listings only); ignored with a cursor. */
+  offset = 0,
 ): Built {
   const p = new Params();
   const w = whereFor(p, collectionId, f);
@@ -140,16 +151,14 @@ export function itemsQuery(
   const text = `
     SELECT * FROM (
       SELECT v.item_id, v.design_id, v.title, v.file_id, v.made_with_ai, v.source_kind, v.pinned,
-             v.attribution_text, v.professional_id,
-             (SELECT coalesce(pr.business_name, pr.display_name) FROM professionals pr
-               WHERE pr.id = v.professional_id) AS professional_name,
+             v.attribution_text, v.professional_id,${CARD_COLUMNS},
              ${a} AS k1, ${b} AS k2, ${c} AS k3
         FROM collection_items_visible v
        WHERE ${w.join('\n         AND ')}
     ) s
     ${keyset}
     ORDER BY s.k1, s.k2, s.k3, s.item_id
-    LIMIT ${p.add(limit + 1)}`;
+    LIMIT ${p.add(limit + 1)}${!after && offset > 0 ? ` OFFSET ${p.add(offset)}` : ''}`;
   return { text, params: p.values };
 }
 

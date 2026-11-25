@@ -14,6 +14,8 @@ export function SiteImage({
   fileId,
   alt,
   ratio,
+  ratioMd,
+  ratioLg,
   sizes,
   priority = false,
   rungs,
@@ -23,6 +25,9 @@ export function SiteImage({
   fileId: string;
   alt: string;
   ratio: RatioName;
+  /** G-07: the ratio from 768 px and from 1024 px (G-01 ratio tokens). */
+  ratioMd?: RatioName;
+  ratioLg?: RatioName;
   sizes: string;
   priority?: boolean;
   /** WebP rungs the caller knows exist for this file (MB-2). */
@@ -37,6 +42,8 @@ export function SiteImage({
       sizes={sizes}
       alt={alt}
       ratio={ratio}
+      ratioMd={ratioMd}
+      ratioLg={ratioLg}
       priority={priority}
       focal={focal}
       className={className}

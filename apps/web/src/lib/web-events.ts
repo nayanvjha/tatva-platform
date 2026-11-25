@@ -35,7 +35,13 @@ export type WebEventName =
   | 'site_section_viewed'
   | 'site_cta_clicked'
   | 'site_toggle_used'
-  | 'site_compare_dragged';
+  | 'site_compare_dragged'
+  // G-07: collections.
+  | 'collection_viewed'
+  | 'design_viewed'
+  | 'design_saved'
+  | 'collection_filter_applied'
+  | 'share_link_copied';
 
 export function webEvent<N extends WebEventName>(
   name: N,

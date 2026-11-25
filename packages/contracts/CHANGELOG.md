@@ -2,6 +2,16 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## 0.141.0 (25 November 2026, Track G prompt G-07 collections web)
+
+- `collections.ts` (additive): `CollectionItemsQuery.page`; `CollectionItemCard.slug`, `.chips`; `CollectionItemsResponse.page_count`;
+  `HomeSectionKey`, `NodeTile`, `CollectionsHome`, `DesignViewRequest`, `SaveToBoardRequest`, `SaveToBoardResult`,
+  `TrendingSetting`, `HomeMinimumsSetting`, `designSlug`.
+- `discovery.ts` (additive): `SitemapKind` gains `collections` and `designs`.
+- `events.ts` (additive): `site_nav_clicked.item` gains `collections`; `collection_viewed`, `design_viewed`, `design_saved`, `collection_filter_applied` (`filter_applied` is the discovery event), `share_link_copied`.
+
+## 0.140.0 (25 November 2026, Track G prompt G-06 collections admin)
+
 ## 0.146.0 (25 November 2026, Track G prompt G-06 collections admin)
 
 - `admin-collections.ts` (new): `NodeStatus`, `CollectionStatus`, `AdminTaxonomyNode`, `AdminTaxonomyNodeList`,
