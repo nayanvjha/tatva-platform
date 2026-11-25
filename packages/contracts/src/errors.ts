@@ -299,6 +299,10 @@ export const ERROR_STATUS = {
   MASK_EMPTY: 422,
   MASK_FULL: 422,
   MASK_SIZE: 422,
+  // G-13: an op batch that changes the same field of the same element another writer changed since
+  // `base_version` (`details.conflicts`, `details.version`), and a document at `canvas.limits`.
+  CANVAS_VERSION_CONFLICT: 409,
+  CANVAS_LIMIT_REACHED: 422,
   TAXONOMY_NODE_NOT_FOUND: 404,
   // The write guard on `collection_items` (0071): no displayable licence, a source not published, a
   // member post, an AI concept without the "Made with AI" mark.

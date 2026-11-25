@@ -1227,6 +1227,12 @@ export function ecPublicRoute(path: string, res: ServerResponse): boolean {
       true
     );
   }
+  // G-13: with STUB_CANVAS=on (the canvas run only), the web canvas is on and its routes answer from an
+  // in-memory store (TEST FIXTURES only).
+  if (process.env.STUB_CANVAS === 'on') {
+    if (url.pathname === '/api/v1/app/features')
+      return (ecSend(res, 200, { flags: { ...EC_FEATURES.flags, canvas_web: { state: 'on', missing: [] } } }), true);
+  }
   // G-10: with STUB_SPINE=on (the spine screenshot run only), the member shell and the project spine
   // are on and their reads answer with fixtures; every other spec keeps the shell off.
   if (process.env.STUB_SPINE === 'on') {
@@ -2194,6 +2200,17 @@ createServer((req, res) => {
   }
   // ARD 04A: the workspace routes for a test that set the `e2e_ws` cookie, and the storage upload.
   if (workspaceRoute(req, res, SIGNED_IMAGE)) return;
+  // G-13: the canvas routes for the STUB_CANVAS run (any method, JSON body).
+  if (process.env.STUB_CANVAS === 'on' && req.url?.startsWith('/api/v1/canvas/documents')) {
+    let raw = '';
+    req.on('data', (c: Buffer) => (raw += c.toString()));
+    req.on('end', () => {
+      const r = canvasStub(new URL(req.url!, 'http://stub'), req.method ?? 'GET', raw ? (JSON.parse(raw) as unknown) : null);
+      if (r) json(res, r.status, r.body);
+      else json(res, 404, error('NOT_FOUND'));
+    });
+    return;
+  }
   if (req.url?.startsWith('/img/')) {
     res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'no-store' });
     return res.end(SIGNED_IMAGE);
@@ -2410,5 +2427,65 @@ function spineStub(url: URL): { status: number; body: unknown } | null {
         max: 50,
       },
     };
+  return null;
+}
+
+// G-13: Creative Canvas fixtures for STUB_CANVAS=on. TEST FIXTURES only; documents live in memory.
+const CANVAS_T = '2026-11-25T06:00:00.000Z';
+export const CANVAS_PERF_ID = '00000000-0000-4000-8000-00000000c0de';
+type StubEl = Record<string, unknown> & { id: string };
+const canvasDocs = new Map<string, { title: string; version: number; els: Map<string, StubEl> }>();
+function perfDoc() {
+  const els = new Map<string, StubEl>();
+  for (let i = 0; i < 2000; i++) {
+    const id = `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`;
+    const kind = i % 4;
+    els.set(id, {
+      id,
+      type: kind === 0 ? 'sticky' : kind === 1 ? 'text' : 'shape',
+      parent_id: null,
+      z: i,
+      x: (i % 50) * 220,
+      y: Math.floor(i / 50) * 220,
+      w: 200,
+      h: 160,
+      rotation: 0,
+      props: kind === 0 ? { text: `Note ${i}`, colour: 'sand' } : kind === 1 ? { text: `Label ${i}`, size: 'm' } : { shape: kind === 2 ? 'rectangle' : 'ellipse', fill: 'sage' },
+      locked: false,
+      version: 1,
+      file_id: null,
+    });
+  }
+  return { title: 'Large board', version: 1, els };
+}
+function canvasDocView(id: string, d: { title: string; version: number; els: Map<string, StubEl> }) {
+  return { id, project_id: null, title: d.title, kind: 'infinite', source_board_id: null, version: d.version, role: 'owner', element_count: d.els.size, updated_at: CANVAS_T };
+}
+function canvasStub(url: URL, method: string, body: unknown): { status: number; body: unknown } | null {
+  const p = url.pathname.replace('/api/v1', '');
+  if (!p.startsWith('/canvas/documents')) return null;
+  if (!canvasDocs.has(CANVAS_PERF_ID)) canvasDocs.set(CANVAS_PERF_ID, perfDoc());
+  if (p === '/canvas/documents' && method === 'GET')
+    return { status: 200, body: { data: [...canvasDocs].map(([id, d]) => canvasDocView(id, d)) } };
+  if (p === '/canvas/documents' && method === 'POST') {
+    const id = crypto.randomUUID();
+    canvasDocs.set(id, { title: (body as { title?: string })?.title ?? 'Untitled canvas', version: 1, els: new Map() });
+    return { status: 201, body: canvasDocView(id, canvasDocs.get(id)!) };
+  }
+  const m = /^\/canvas\/documents\/([0-9a-f-]{36})(\/ops)?$/.exec(p);
+  const d = m ? canvasDocs.get(m[1]!) : undefined;
+  if (!m || !d) return { status: 404, body: { error: { code: 'NOT_FOUND', message: 'Not found.', details: {}, request_id: 'e2e' } } };
+  if (!m[2] && method === 'GET') return { status: 200, body: { document: canvasDocView(m[1]!, d), elements: [...d.els.values()] } };
+  if (m[2] && method === 'POST') {
+    const b = body as { ops: { op: string; element?: StubEl; id?: string; fields?: Record<string, unknown>; z?: number }[] };
+    for (const o of b.ops) {
+      if (o.op === 'create' && o.element) d.els.set(o.element.id, { ...o.element, version: 1, file_id: null });
+      if (o.op === 'delete' && o.id) d.els.delete(o.id);
+      if (o.op === 'update' && o.id && d.els.has(o.id)) d.els.set(o.id, { ...d.els.get(o.id)!, ...o.fields });
+      if (o.op === 'reorder' && o.id && d.els.has(o.id)) d.els.set(o.id, { ...d.els.get(o.id)!, z: o.z });
+    }
+    d.version += 1;
+    return { status: 200, body: { version: d.version, merged: false, elements: [] } };
+  }
   return null;
 }

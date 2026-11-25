@@ -1,5 +1,5 @@
 import { mkdirSync } from 'node:fs';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { expectNoSeriousAxe, newProjectFromSample, noSidewaysScroll, openVersions, useWorkspaceStub } from './ai-workspace-helpers';
 
 /**
@@ -9,7 +9,7 @@ import { expectNoSeriousAxe, newProjectFromSample, noSidewaysScroll, openVersion
  * project's width (desktop 1440 captures 1280, 768 and 375 by resizing).
  */
 const SHOTS = process.env.G12_SHOTS;
-const shot = async (page: import('@playwright/test').Page, name: string) => {
+const shot = async (page: Page, name: string) => {
   if (!SHOTS) return;
   mkdirSync(SHOTS, { recursive: true });
   for (const width of [1280, 768, 375]) {

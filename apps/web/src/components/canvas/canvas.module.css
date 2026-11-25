@@ -1,0 +1,280 @@
+/* G-13: the Creative Canvas editor (04 section 11.1: rail 48, outline 280; floating level 2, radius 8). */
+.editor {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  background: var(--tv-bg-page);
+  color: var(--tv-text-primary);
+}
+
+.topBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tv-space-12);
+  min-height: var(--tv-layout-nav-height);
+  padding: var(--tv-space-8) var(--tv-space-16);
+  border-bottom: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tv-space-4);
+  color: var(--tv-text-link);
+}
+
+.title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  margin: 0;
+  font-size: var(--tv-type-body-size);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.topActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tv-space-4);
+}
+
+.iconButton,
+.toolButton,
+.textButton,
+.primary,
+.menuItem,
+.outlineItem {
+  min-height: var(--tv-target-min);
+  border: var(--tv-border-width-hairline) solid transparent;
+  border-radius: var(--tv-radius-control);
+  background: transparent;
+  color: var(--tv-text-primary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.iconButton,
+.toolButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--tv-target-min);
+}
+
+.toolButton[aria-pressed='true'],
+.outlineItem[aria-pressed='true'] {
+  border-color: var(--tv-border-selected);
+  background: var(--tv-surface-selected);
+}
+
+.iconButton:focus-visible,
+.toolButton:focus-visible,
+.textButton:focus-visible,
+.primary:focus-visible,
+.menuItem:focus-visible,
+.outlineItem:focus-visible,
+.stage:focus-visible {
+  outline: var(--tv-border-width-focus) solid var(--tv-focus-ring);
+  outline-offset: var(--tv-border-focus-offset);
+}
+
+.iconButton:disabled {
+  color: var(--tv-text-disabled);
+  cursor: default;
+}
+
+.textButton {
+  padding: 0 var(--tv-space-8);
+  color: var(--tv-text-link);
+}
+
+.primary {
+  padding: 0 var(--tv-space-16);
+  background: var(--tv-color-brand);
+  color: var(--tv-text-on-action);
+}
+
+.zoom,
+.saveState,
+.muted {
+  color: var(--tv-text-secondary);
+  font-size: var(--tv-type-caption-size);
+}
+
+.body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.rail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-4);
+  width: calc(var(--tv-target-min) + 2 * var(--tv-space-2));
+  padding: var(--tv-space-2);
+  border-right: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+}
+
+.stage {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  background: var(--tv-bg-sunken);
+}
+
+.konva {
+  position: absolute;
+  inset: 0;
+}
+
+.outline {
+  width: var(--tv-sheet-side-width);
+  overflow-y: auto;
+  padding: var(--tv-space-12);
+  border-left: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+}
+
+.panelTitle {
+  margin: 0 0 var(--tv-space-8);
+  font-size: var(--tv-type-caption-size);
+  text-transform: uppercase;
+}
+
+.outlineList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.outlineItem {
+  width: 100%;
+  padding: 0 var(--tv-space-8);
+  text-align: left;
+}
+
+.textEdit {
+  position: absolute;
+  left: var(--tv-space-16);
+  top: var(--tv-space-16);
+  width: min(var(--tv-sheet-side-width), 80%);
+  min-height: calc(2 * var(--tv-field-height));
+  padding: var(--tv-space-8);
+  border: var(--tv-border-width-focus) solid var(--tv-border-selected);
+  border-radius: var(--tv-radius-control);
+  background: var(--tv-surface-card);
+  color: var(--tv-text-primary);
+  font: inherit;
+}
+
+.menu {
+  position: absolute;
+  z-index: 2;
+  min-width: var(--tv-menu-min-width);
+  margin: 0;
+  padding: var(--tv-space-4);
+  border-radius: var(--tv-radius-float);
+  background: var(--tv-surface-raised);
+  box-shadow: var(--tv-shadow-lift);
+  list-style: none;
+}
+
+.menuItem {
+  width: 100%;
+  padding: 0 var(--tv-space-12);
+  text-align: left;
+}
+
+.dialog {
+  position: fixed;
+  inset: 10vh var(--tv-space-16) auto;
+  z-index: 10;
+  max-width: var(--tv-dialog-max-width);
+  max-height: 80vh;
+  margin: 0 auto;
+  overflow-y: auto;
+  padding: var(--tv-space-24);
+  border-radius: var(--tv-radius-float);
+  background: var(--tv-surface-raised);
+  box-shadow: var(--tv-shadow-lift);
+}
+
+.dialogActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--tv-space-8);
+}
+
+.sheet {
+  width: 100%;
+  margin-bottom: var(--tv-space-16);
+  border-collapse: collapse;
+  font-size: var(--tv-type-caption-size);
+}
+
+.sheet th,
+.sheet td {
+  padding: var(--tv-space-4) var(--tv-space-8);
+  border-bottom: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  text-align: left;
+}
+
+.banner {
+  padding: var(--tv-space-8) var(--tv-space-16);
+  background: var(--tv-color-chalk-2);
+}
+
+.state {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-12);
+  padding: var(--tv-space-24);
+}
+
+.list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--tv-menu-min-width), 1fr));
+  gap: var(--tv-space-16);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-4);
+  padding: var(--tv-space-16);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  border-radius: var(--tv-radius-card);
+  background: var(--tv-surface-card);
+  color: inherit;
+  text-decoration: none;
+}
+
+/* Below 1024 px the outline folds away; below 768 px the canvas is view and light edit only. */
+@media (max-width: 1023px) {
+  .outline {
+    display: none;
+  }
+}
+
+@media (max-width: 767px) {
+  .rail {
+    width: calc(var(--tv-target-min) + var(--tv-space-2));
+  }
+
+  .topActions .textButton:not(:last-of-type) {
+    display: none;
+  }
+}

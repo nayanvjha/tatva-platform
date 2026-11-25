@@ -37,6 +37,7 @@ export * from './plan';
 export * from './home-projects';
 export * from './project-spine';
 export * from './image-engine';
+export * from './canvas-documents';
 export * from './plan-boq';
 export * from './plan-estimate';
 export * from './plan-ai';

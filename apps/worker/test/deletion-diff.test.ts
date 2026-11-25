@@ -245,6 +245,16 @@ async function seedEverything(): Promise<void> {
             VALUES (${spineProject!.id}, 'board', ${board!.id}, 'board', ${erased})`;
   await sql`INSERT INTO project_assets (project_id, kind, plan_id, source_kind, added_by)
             VALUES (${homeProject!.id}, 'plan_version', ${plan!.id}, 'plan', ${erased})`;
+  // G-13 (0077): the person's own canvas (no project) with an element, and an element they made in
+  // another member's canvas (it passes to that canvas's owner).
+  const [myCanvas] = await sql<{ id: string }[]>`
+    INSERT INTO canvas_documents (owner_user_id, title) VALUES (${erased}, 'My canvas') RETURNING id`;
+  await sql`INSERT INTO canvas_elements (document_id, type, z, x, y, w, h, created_by)
+            VALUES (${myCanvas!.id}, 'shape', 1, 0, 0, 10, 10, ${erased})`;
+  const [theirCanvas] = await sql<{ id: string }[]>`
+    INSERT INTO canvas_documents (owner_user_id, title) VALUES (${other}, 'Their canvas') RETURNING id`;
+  await sql`INSERT INTO canvas_elements (document_id, type, z, x, y, w, h, created_by)
+            VALUES (${theirCanvas!.id}, 'sticky', 1, 0, 0, 10, 10, ${erased})`;
   // EC-012 stage 1 = DS-037 (0048): a plan room opened in the room designer; the link goes too.
   await sql`INSERT INTO plan_room_links (owner_user_id, plan_id, plan_room_id, design_project_id,
               linked_plan_version, linked_design_version, reviewed_plan_version, reviewed_design_version, base)
