@@ -7,6 +7,7 @@
  */
 
 import {
+  workspaceReadingState,
   type AiCapabilityStatus,
   type AiStatus,
   type RedesignVersion,
@@ -52,7 +53,7 @@ import { ConceptStrip } from './ConceptStrip';
 import { ConceptWhy } from './ConceptWhy';
 import { DesignCanvas, type CanvasImage } from './DesignCanvas';
 import { GenerateBar } from './GenerateBar';
-import { IntakeStatus, PhotoIntake, SampleRooms, usePhotoIntake } from './PhotoIntake';
+import { IntakeStatus, PhotoIntake, usePhotoIntake } from './PhotoIntake';
 import { WORKSPACE_SAMPLES } from './samples';
 import { ReadingPanel } from './ReadingPanel';
 import { ReferenceSection } from './ReferenceSlots';
@@ -150,6 +151,25 @@ function useWorkspaceAi() {
   return { status, reload, withConsent, askConsent, sheet: consent.sheet };
 }
 
+/**
+ * RR-2: the photo intake that starts a new design: the saved room becomes a project (with any
+ * settings chosen before it existed), then the project opens. One upload path for the home screen
+ * and the new design screen (`usePhotoIntake` holds the consent-checked pick, upload and check).
+ */
+function useStartIntake(draft: { current: WorkspaceSettings } | null, open: 'push' | 'replace') {
+  return usePhotoIntake(
+    async (setId) => {
+      const created = await workspaceApi.create({ source_photo_set_id: setId });
+      if (!created.ok) return refusalOf(created).text;
+      const settings = draft?.current ?? {};
+      if (Object.keys(settings).length > 0) await workspaceApi.patch(created.data.id, { settings });
+      if (open === 'push') router.push(workspaceHref(created.data.id));
+      else router.replace(workspaceHref(created.data.id));
+    },
+    { idleAfterReady: open === 'push' },
+  );
+}
+
 function WsScreen({ children, testID }: { children: ReactNode; testID?: string }) {
   const insets = useSafeAreaInsets();
   return (
@@ -164,10 +184,15 @@ function WsScreen({ children, testID }: { children: ReactNode; testID?: string }
 
 // ---- home -------------------------------------------------------------------------------------
 
-/** Screen 1: the member's designs, "New design" and the sample rooms. */
+/**
+ * Screen 1 (RR-2): "Let's redesign your space" with "Upload room photo" and "Take a photo" on the
+ * first screen, "Try an example" with the sample rooms, then "Your designs".
+ */
 export function WorkspaceHome() {
   const offline = useIsOffline();
   const toast = useToast();
+  const ai = useWorkspaceAi();
+  const intake = useStartIntake(null, 'push');
   const list = useWorkspaceProjects();
   const [menu, setMenu] = useState<WorkspaceProjectSummary | null>(null);
   const [renaming, setRenaming] = useState<WorkspaceProjectSummary | null>(null);
@@ -179,18 +204,9 @@ export function WorkspaceHome() {
 
   const header = (
     <View style={st.homeHead}>
-      <WsText variant="display" header>
-        {t('ws.home.title')}
-      </WsText>
-      <WsText variant="body" tone="secondary">
-        {t('ws.home.subtitle')}
-      </WsText>
+      <PhotoIntake intake={intake} disabled={readOnly} withConsent={ai.withConsent} page />
       {offline ? <WsNote title={t('ws.state.offline')} /> : null}
       {note ? <WsNote tone="danger" title={note} /> : null}
-      <SampleRooms
-        disabled={readOnly}
-        onPick={(s) => router.push({ pathname: '/ai/workspace', params: { sample: s.file } })}
-      />
       <WsText variant="eyebrow" tone="secondary" header>
         {t('ws.home.recent')}
       </WsText>
@@ -293,20 +309,6 @@ export function WorkspaceHome() {
           ) : null
         }
       />
-      <View style={st.homeFooter}>
-        <WsButton
-          testID="ws-new"
-          label={t('ws.home.new')}
-          disabled={readOnly}
-          hint={readOnly ? t('ws.gen.disabled_offline') : undefined}
-          onPress={() => router.push({ pathname: '/ai/workspace', params: { new: '1' } })}
-        />
-        {readOnly ? (
-          <WsText variant="caption" tone="secondary">
-            {t('ws.gen.disabled_offline')}
-          </WsText>
-        ) : null}
-      </View>
 
       <BottomSheet visible={menu !== null} onClose={() => setMenu(null)} title={menu?.title ?? ''}>
         <WsButton
@@ -374,6 +376,7 @@ export function WorkspaceHome() {
           });
         }}
       />
+      <AIConsentSheet {...ai.sheet} />
     </WsScreen>
   );
 }
@@ -392,13 +395,7 @@ export function WorkspaceStart({ sample }: { sample: string | null }) {
     draftRef.current = draft;
   }, [draft]);
 
-  const intake = usePhotoIntake(async (setId) => {
-    const created = await workspaceApi.create({ source_photo_set_id: setId });
-    if (!created.ok) return refusalOf(created).text;
-    const settings = draftRef.current;
-    if (Object.keys(settings).length > 0) await workspaceApi.patch(created.data.id, { settings });
-    router.replace(workspaceHref(created.data.id));
-  });
+  const intake = useStartIntake(draftRef, 'replace');
 
   // A sample chosen on home goes in at once (consent first).
   const started = useRef(false);
@@ -687,6 +684,23 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
   ) : notSetUp && !sel.image?.ai ? (
     <NotSetUp need="ai_key" />
   ) : null;
+
+  // RR-3: the reading and the approximate room sit inside "More options"; a refused photo still
+  // shows its note in the open, because the member must choose another photo.
+  const readingRefused = workspaceReadingState(p.reading) === 'refused';
+  const readingPanel = (
+    <ReadingPanel
+      reading={p.reading}
+      hasPhoto={!!p.source_photo_set_id || !!p.source_file_id}
+      notSetUp={reading.notSetUp}
+      offline={readOnly}
+      busy={reading.busy}
+      onRetry={reading.retry}
+      onCancel={reading.cancel}
+      onEdit={reading.edit}
+      onChooseAnother={() => router.push({ pathname: '/ai/workspace', params: { new: '1' } })}
+    />
+  );
 
   const limitAt =
     limitRefusal?.resetAt ?? (p.uses.remaining === 0 ? (p.uses.reset_at ?? null) : undefined);
@@ -982,20 +996,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
                   {conceptSelected ? (
                     <ConceptWhy concept={conceptSelected.concept} run={conceptSelected.run} />
                   ) : null}
-                  <ReadingPanel
-                    reading={p.reading}
-                    hasPhoto={!!p.source_photo_set_id || !!p.source_file_id}
-                    notSetUp={reading.notSetUp}
-                    offline={readOnly}
-                    busy={reading.busy}
-                    onRetry={reading.retry}
-                    onCancel={reading.cancel}
-                    onEdit={reading.edit}
-                    onChooseAnother={() =>
-                      router.push({ pathname: '/ai/workspace', params: { new: '1' } })
-                    }
-                  />
-                  <ApproximateRoomEntry project={p} offline={readOnly} create={ws.createScene} />
+                  {readingRefused ? readingPanel : null}
                   <SettingsPanel
                     draft={ws.draft}
                     onChange={(next) => {
@@ -1020,6 +1021,17 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
                         }),
                     }}
                     vastu={p.vastu}
+                    reading={p.reading}
+                    more={
+                      <>
+                        {readingRefused ? null : readingPanel}
+                        <ApproximateRoomEntry
+                          project={p}
+                          offline={readOnly}
+                          create={ws.createScene}
+                        />
+                      </>
+                    }
                     references={
                       p.references_state !== 'off' ? (
                         <ReferenceSection
@@ -1213,13 +1225,6 @@ const st = StyleSheet.create({
     backgroundColor: c.bgSunken,
   },
   more: { width: size.target, height: size.target, alignItems: 'center', justifyContent: 'center' },
-  homeFooter: {
-    gap: space[4],
-    padding: space[16],
-    borderTopWidth: size.hairline,
-    borderColor: c.borderSubtle,
-    backgroundColor: c.bgSubtle,
-  },
   field: {
     ...typography.body,
     color: c.textPrimary,

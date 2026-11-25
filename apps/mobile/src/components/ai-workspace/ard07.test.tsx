@@ -172,6 +172,7 @@ describe('style picker (E.14)', () => {
       const [draft, setDraft] = useState<WorkspaceSettings>({});
       return (
         <SettingsPanel
+          startOpen
           draft={draft}
           onChange={(n) => {
             latest = n;
@@ -248,6 +249,7 @@ describe('room type list (E.15, J.8)', () => {
   it('the settings panel uses it: the room list is not inside any scroller', () => {
     wrap(
       <SettingsPanel
+        startOpen
         draft={{}}
         onChange={jest.fn()}
         roomTypes={workspaceRoomTypeList().items}
@@ -381,6 +383,7 @@ describe('what Tatva remembers (E.17)', () => {
     const onChange = jest.fn<void, [WorkspacePreferences]>();
     wrap(
       <SettingsPanel
+        startOpen
         draft={{}}
         onChange={jest.fn()}
         roomTypes={workspaceRoomTypeList().items}
@@ -446,6 +449,7 @@ describe('Vastu guidance (E.18)', () => {
       const [draft, setDraft] = useState<WorkspaceSettings>({});
       return (
         <SettingsPanel
+          startOpen
           draft={draft}
           onChange={(n) => {
             latest = n;

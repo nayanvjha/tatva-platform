@@ -509,12 +509,13 @@ describe('settings panel placement', () => {
     photo: null,
   };
   it('renders the slot node after Fine-tune, and nothing when the host passes none', async () => {
-    wrap(<SettingsPanel {...base} />);
+    wrap(<SettingsPanel {...base} startOpen />);
     await flush();
     expect(screen.queryByTestId('ws-refs')).toBeNull();
     screen.unmount();
     wrap(
       <SettingsPanel
+        startOpen
         {...base}
         references={
           <ReferenceSlots

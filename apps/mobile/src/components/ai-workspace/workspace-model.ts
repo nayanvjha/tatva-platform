@@ -1,5 +1,6 @@
 import {
   AI_ACTIVE_STATUSES,
+  READING_ROOM_LABELS,
   WORKSPACE_DEFAULT_CONCEPTS,
   WORKSPACE_SEED_MAX,
   type GenerateConceptsRequest,
@@ -11,6 +12,7 @@ import {
   type WorkspaceEdit,
   type WorkspacePreferences,
   type WorkspaceProject,
+  type WorkspaceReading,
   type WorkspaceReference,
   type WorkspaceRun,
   type WorkspaceSettings,
@@ -672,4 +674,50 @@ export function reviewOf(
     }
   }
   return undefined;
+}
+
+// ---- RR-3: the plain room and style line (phone only for now) ------------------------------------
+
+/** The eight ideas under the describe box, in the order the founder gave (RR-3). */
+export const ASK_IDEAS: readonly WsKey[] = [
+  'ws.ask.idea_1',
+  'ws.ask.idea_2',
+  'ws.ask.idea_3',
+  'ws.ask.idea_4',
+  'ws.ask.idea_5',
+  'ws.ask.idea_6',
+  'ws.ask.idea_7',
+  'ws.ask.idea_8',
+];
+
+/** The room type the finished reading saw (the member's edit wins), as words; null when none. */
+export function readingRoomWords(reading: WorkspaceReading | null | undefined): string | null {
+  if (!reading || reading.status !== 'done') return null;
+  const edited = reading.edits?.room_type;
+  const room = edited !== undefined ? edited : (reading.v3?.room_type_guess ?? null);
+  if (!room || room === 'other') return null;
+  const words = READING_ROOM_LABELS[room];
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+/**
+ * The one assumption line over "Change" (RR-3): the room type the member chose, else what the
+ * reading saw, else that the photo decides; the style the member chose, else that the words
+ * decide. It only describes the settings: it never fills them, so the request body is unchanged.
+ */
+export function assumptionLine(
+  s: WorkspaceSettings,
+  names: {
+    room: (value: string) => string | null;
+    style: (id: string) => string | null;
+    reading: WorkspaceReading | null | undefined;
+  },
+): string {
+  const chosenRoom = s.room_type && s.room_type !== 'auto' ? names.room(s.room_type) : null;
+  const room = chosenRoom ?? readingRoomWords(names.reading) ?? t('ws.assume.room_auto');
+  const styleName = s.style_id ? names.style(s.style_id) : null;
+  const style = styleName
+    ? t('ws.assume.style_set', { style: styleName })
+    : t('ws.assume.style_auto');
+  return t('ws.assume.line', { room, style });
 }

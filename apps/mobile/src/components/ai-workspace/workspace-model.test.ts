@@ -90,8 +90,8 @@ describe('stage line', () => {
     );
     expect(stageLine(run())).toBe('Making concept 2 of 3');
     expect(stageLine(run({ of: 1, concept: 1, concepts: [] }))).toBe('Making your design');
-    expect(stageLine(run({ stage: 'saving' }))).toBe('Saving');
-    expect(stageLine(run({ stage: 'preparing_brief' }))).toBe('Preparing the brief');
+    expect(stageLine(run({ stage: 'saving' }))).toBe('Saving your design');
+    expect(stageLine(run({ stage: 'preparing_brief' }))).toBe('Planning your design');
   });
   it('success, partial and failure from the concepts that arrived', () => {
     const three = [1, 2, 3].map((n) => ({
