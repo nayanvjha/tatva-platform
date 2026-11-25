@@ -310,9 +310,9 @@ export const SETTING = {
   collectionsMinLiveItems: { key: 'collections.min_live_items', schema: CollectionsSettings },
   /** G-05 (seed 081): items per page on the collections reads; a target. */
   collectionsPageSize: { key: 'collections.page_size', schema: CollectionsSettings },
-  /** G-06 (seed 069): the console Collections group and admin routes. */
+  /** G-06 (seed 082): the console Collections group and admin routes. */
   designCollectionsAdminFeatures: { key: 'features.design_collections_admin', schema: FeatureSwitchSetting },
-  /** G-06 (seed 069): days ahead the Expiry view warns; a target. */
+  /** G-06 (seed 082): days ahead the Expiry view warns; a target. */
   collectionsExpiryWarningDays: { key: 'collections.expiry_warning_days', schema: ExpiryWarningDaysSetting },
   /** SI-002 (seed 056, Report 4; PROPOSED): the configurable index pillar weights (D-SI-04). */
   spatialWeights: { key: 'spatial.weights', schema: SpatialWeightsSetting },

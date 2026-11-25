@@ -1,7 +1,7 @@
 # G-06 record: collections admin, ingestion and moderation
 
 Date: 25 Nov 2026. Branch `claude/track-g-06-collections-admin`, cut from `main` `b5426658`, in the single Track G session (founder, 25 Nov 2026).
-Prompt: `docs/implementation-prompts/G-06-COLLECTIONS-ADMIN-INGESTION.md`. Numbers taken: seed **069**, contracts **0.140.0**; **no migration**.
+Prompt: `docs/implementation-prompts/G-06-COLLECTIONS-ADMIN-INGESTION.md`. Numbers taken: seed **082**, contracts **0.146.0**; **no migration**.
 
 ## 1. Inspect first
 

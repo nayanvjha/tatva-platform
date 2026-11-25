@@ -91,7 +91,7 @@ export const FeatureFlagId = z.enum([
   'site_editorial',
   // G-05 (0.145.0): collections read routes (not `collections`, which means Boards, TD-06).
   'design_collections',
-  // G-06 (0.140.0): the console Collections group and its admin routes.
+  // G-06 (0.146.0): the console Collections group and its admin routes.
   'design_collections_admin',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;

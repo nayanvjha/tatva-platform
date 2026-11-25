@@ -2,7 +2,7 @@
 
 Records every contract change with date and reason (08 §1.18).
 
-## 0.140.0 (25 November 2026, Track G prompt G-06 collections admin)
+## 0.146.0 (25 November 2026, Track G prompt G-06 collections admin)
 
 - `admin-collections.ts` (new): `NodeStatus`, `CollectionStatus`, `AdminTaxonomyNode`, `AdminTaxonomyNodeList`,
   `TaxonomyNodeCreate`, `TaxonomyNodePatch`, `SpecFieldType`, `SpecField`, `SpecFieldList`, `AdminCollection`,

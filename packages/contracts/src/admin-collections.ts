@@ -2,7 +2,7 @@ import { CollectionKind, SpecValueState, TaxonomyKind } from './collections';
 import { z } from './zod';
 
 /**
- * G-06 (0.140.0): the staff side of collections (API_PLAN section 2, admin rows). Every write takes
+ * G-06 (0.146.0): the staff side of collections (API_PLAN section 2, admin rows). Every write takes
  * `X-Action-Reason` and writes one audit row. The write guard on `collection_items` (0071) answers
  * `LICENCE_NOT_DISPLAYABLE`, `COLLECTION_ITEM_NOT_PUBLISHED`, `COLLECTION_ITEM_NOT_ALLOWED` or
  * `COLLECTION_ITEM_AI_LABEL`; the UI cannot bypass it.
