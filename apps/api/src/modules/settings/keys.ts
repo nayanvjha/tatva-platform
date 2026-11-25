@@ -300,7 +300,7 @@ export const SETTING = {
   darkThemeFeatures: { key: 'features.dark_theme', schema: FeatureSwitchSetting },
   /** G-03 (seed 079): the signed-in web member shell; built, shipped off in every environment. */
   webMemberShellFeatures: { key: 'features.web_member_shell', schema: FeatureSwitchSetting },
-  /** G-04 (seed 067): the editorial public website; off in production, on in local and staging. */
+  /** G-04 (seed 080): the editorial public website; this stored switch decides everywhere. */
   siteEditorialFeatures: { key: 'features.site_editorial', schema: FeatureSwitchSetting },
   /** SI-002 (seed 056, Report 4; PROPOSED): the configurable index pillar weights (D-SI-04). */
   spatialWeights: { key: 'spatial.weights', schema: SpatialWeightsSetting },

@@ -199,7 +199,7 @@ export const WebSignInResult = z
 export type WebSignInResult = z.infer<typeof WebSignInResult>;
 
 /**
- * G-04 (0.138.0): `PATCH /me/roles` answered to the web session cookie. Adding a role rotates the
+ * G-04 (0.144.0): `PATCH /me/roles` answered to the web session cookie. Adding a role rotates the
  * session; the browser gets the new session as cookies, so the token never reaches script (as
  * `WebSignInResult`). Bearer callers (the phone) keep `RoleAddResult`.
  */

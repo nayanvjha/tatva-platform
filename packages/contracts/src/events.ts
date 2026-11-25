@@ -364,7 +364,7 @@ export const CLIENT_EVENT_PROPS = {
         'terms',
         'app_store',
         'google_play',
-        // G-04 (0.138.0): the editorial website's pages.
+        // G-04 (0.144.0): the editorial website's pages.
         'studio_page',
         'product',
         'ai',

@@ -2,7 +2,7 @@
 
 Records every contract change with date and reason (08 §1.18).
 
-## 0.138.0 (24 November 2026, Track G prompt G-04 website)
+## 0.144.0 (24 November 2026, Track G prompt G-04 website)
 
 - `site.ts` (new): `SITE_PAGE_KEYS`, `SITE_SECTION_KEYS`, `SITE_CTA_IDS` (fixed keys for the editorial
   website events), `SITE_PAGES` and `sitePageEntries` (the static pages the `pages` and `guides`

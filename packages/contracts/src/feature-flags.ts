@@ -87,7 +87,7 @@ export const FeatureFlagId = z.enum([
   'dark_theme',
   // G-03 (0.143.0): the signed-in web member shell (rail, /home, /projects, /library, /account).
   'web_member_shell',
-  // G-04 (0.138.0): the editorial website (home, product, Studio, AI, pricing, search, welcome).
+  // G-04 (0.144.0): the editorial website (home, product, Studio, AI, pricing, search, welcome).
   'site_editorial',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
@@ -689,17 +689,20 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     testingDefault: false,
     note: 'G-03: the signed-in web shell (left rail, /home, /projects, /library, /notifications, /account). Shown only when this switch is on and the web host has WEB_MEMBER_SIGNIN=on. Off in every environment (seed 079) until the founder turns it on. Full-screen tools keep their own layouts.',
   },
-  // G-04: the editorial public website. Seeded off (seed 067); like every new feature it reads on in
-  // local and staging (no testingDefault false), so staging shows the new site and production keeps
-  // the G-03 interim home until the founder turns it on.
+  // G-04: the editorial public website. Seeded off (seed 080) and `testingDefault: false`, so the
+  // stored switch decides in every environment. The Track G recovery set that: the staging
+  // environment serves the public domain app.tatvaenvironment.com, so the usual "on in local and
+  // staging" default would have shown the new site to members the moment this deployed. The founder
+  // turns it on, environment by environment.
   {
     id: 'site_editorial',
     title: 'Editorial website',
     area: 'Web',
     brief: false,
     built: true,
+    testingDefault: false,
     backing: [feature('site_editorial')],
-    note: 'G-04: the editorial homepage and the /product, /studio, /ai, /pricing, /search and /welcome pages on the public web host. Off: the G-03 interim home stays and those pages answer 404. Sections without real data (stored captures, consented AI demonstrations) are absent, never mocked. Off in production (seed 067), on in local and staging.',
+    note: 'G-04: the editorial homepage and the /product, /studio, /ai, /pricing, /search and /welcome pages on the public web host. Off: the G-03 interim home stays and those pages answer 404. Sections without real data (stored captures, consented AI demonstrations) are absent, never mocked. Off in every environment until the founder turns it on (seed 080, testingDefault false).',
   },
 ];
 

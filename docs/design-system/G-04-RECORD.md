@@ -1,7 +1,7 @@
 # G-04 record: website (editorial home, product pages, pricing, search, onboarding)
 
 Date: 24 to 25 Nov 2026. Branch `claude/track-g-04-website-d79f22`, cut from `main` `2f0866d6`.
-Prompt: `docs/implementation-prompts/G-04-WEBSITE.md`. Numbers taken: seed **067**, contracts **0.138.0**; no migration.
+Prompt: `docs/implementation-prompts/G-04-WEBSITE.md`. Numbers taken: seed **080**, contracts **0.144.0**; no migration.
 Gate D-G-01 (website host) is DECIDED as the default (master plan 8.1): built in `apps/web` under `src/app/site/**`; `tatva-website` stays live until the founder switches DNS.
 
 Run note: from this prompt on, the founder asked (25 Nov 2026, typed in this session) for every remaining Track G prompt to run in this one session, not a fresh session each. Recorded in `00_RUN_ORDER.md`.
@@ -41,8 +41,11 @@ A homepage or Studio demonstration needs the owner's recorded consent for showca
 
 ## 3. What was built
 
-- **Contracts 0.138.0:** `site.ts` (page, section and CTA keys; `SITE_PAGES` with the date each page's words changed; `sitePageEntries`; `AppLimit`, `AppLimits`); flag `site_editorial`; events `site_section_viewed`, `site_cta_clicked`, `site_toggle_used`, `site_compare_dragged`; `site_nav_clicked` items for the new pages; `SitemapKind` gains `pages` and `guides`; `WebRoleAddResult`; OpenAPI `GET /app/limits`.
-- **Seed 067:** `features.site_editorial` off. The registry entry has no `testingDefault: false`, so local and staging read it on (master plan rule 4); production keeps the G-03 interim home.
+- **Contracts 0.144.0:** `site.ts` (page, section and CTA keys; `SITE_PAGES` with the date each page's words changed; `sitePageEntries`; `AppLimit`, `AppLimits`); flag `site_editorial`; events `site_section_viewed`, `site_cta_clicked`, `site_toggle_used`, `site_compare_dragged`; `site_nav_clicked` items for the new pages; `SitemapKind` gains `pages` and `guides`; `WebRoleAddResult`; OpenAPI `GET /app/limits`.
+- **Seed 080:** `features.site_editorial` off. The registry entry carries `testingDefault: false`, so
+  the stored switch decides in every environment. Set during the Track G recovery (26 Nov 2026):
+  the staging environment serves the public domain, so rule 4's "on in local and staging" would
+  have shown the new site to members on the first deploy. The founder turns it on.
 - **API:** `GET /app/limits` (public, `@RateLimit` `app.limits` 60 per minute per address, cached 60 s, counts and periods only); `GET /seo/sitemap/pages` and `/guides` (listed only while the switch is on, `lastmod` from the words date, never cached); `@WebSession` on the onboarding writes, cookie rotation on role add.
 - **Web, flag off:** nothing changes except the robots list, the header layout rule, the sign-in hand-off (only with the flag on) and the `noindex, follow` rule for `/search`.
 - **Web, flag on:**

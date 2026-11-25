@@ -395,7 +395,7 @@ export type HomeFeed = z.infer<typeof HomeFeed>;
 // Sitemap (SEO-007)
 
 /**
- * G-04 (0.138.0): `pages` (the editorial pages that exist with the current switches) and `guides`
+ * G-04 (0.144.0): `pages` (the editorial pages that exist with the current switches) and `guides`
  * (help pages) join the three database lists. Their `lastmod` is the date the page's words last
  * changed (`SITE_PAGES` in `site.ts`), never a build time.
  */

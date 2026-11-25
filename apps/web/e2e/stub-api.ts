@@ -1354,8 +1354,8 @@ export type WsScenario =
   | 'edits'
   | 'editnotsetup'
   | 'chat'
-  | 'scene';
-  | 'welcome'
+  | 'scene'
+  | 'welcome';
 
 const NOW = () => new Date().toISOString();
 const RESET_AT = '2026-11-30T00:00:00.000Z';

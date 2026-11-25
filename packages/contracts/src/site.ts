@@ -1,7 +1,7 @@
 import { z } from './zod';
 
 /**
- * G-04 (0.138.0): the editorial public website (`docs/05_WEBSITE.md`). Fixed keys for its pages,
+ * G-04 (0.144.0): the editorial public website (`docs/05_WEBSITE.md`). Fixed keys for its pages,
  * sections and calls to action (the `site_*` events carry only these, never an address), the list
  * of pages the `pages` and `guides` sitemaps may name, and the public AI limits read the pricing
  * page shows (`GET /app/limits`).
