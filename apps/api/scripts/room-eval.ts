@@ -975,7 +975,8 @@ async function cliIo(argv: readonly string[]): Promise<MainIo & { close(): Promi
     >`
       SELECT (SELECT sum(cost_paise) FROM ai_runs WHERE created_at >= ${start}::timestamptz)::text AS runs,
              (SELECT sum(reserved_paise) FROM ai_runs WHERE status IN ('queued', 'running', 'partial'))::text AS reserved,
-             (SELECT sum((summary->>'cost_paise')::bigint) FROM ai_eval_runs WHERE created_at >= ${start}::timestamptz)::text AS evals,
+             (SELECT ceil(sum((summary->>'cost_paise')::numeric)) FROM ai_eval_runs
+               WHERE created_at >= ${start}::timestamptz AND jsonb_typeof(summary->'cost_paise') = 'number')::text AS evals,
              (SELECT value FROM settings WHERE key = 'ai.envelope_paise_month') AS envelope`;
     const r = rows[0]!;
     const envelope = typeof r.envelope === 'number' ? r.envelope : Number(r.envelope ?? NaN);

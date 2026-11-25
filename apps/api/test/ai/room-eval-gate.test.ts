@@ -115,3 +115,22 @@ describe('room eval real-run gate', () => {
     expect(await main(['--manifest', 'package.json'], io)).toBe(2);
   });
 });
+
+describe('seed 068 (ARD 12)', () => {
+  it('stores the same judge text and schema the harness sends, inactive, and no threshold', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { join } = await import('node:path');
+    const { ROOM_CHECK_SYSTEM_J1 } = await import('@tatva/ai');
+    const { ROOM_CHECK_JSON_SCHEMA } = await import('@tatva/contracts');
+    const seed = readFileSync(
+      join(__dirname, '../../../../packages/db/seeds/068_ard_quality_evaluation.sql'),
+      'utf8',
+    );
+    const q = (s: string) => s.replace(/'/g, "''");
+    expect(seed).toContain(`'${q(ROOM_CHECK_SYSTEM_J1)}'`);
+    expect(seed).toContain(`'${q(JSON.stringify(ROOM_CHECK_JSON_SCHEMA))}'`);
+    expect(seed).toMatch(/', false\)\nON CONFLICT/);
+    expect(seed).not.toMatch(/—/);
+    expect(seed).not.toMatch(/"enabled"\s*:\s*true/);
+  });
+});

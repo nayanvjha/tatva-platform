@@ -528,14 +528,19 @@ export class AiGatewayService {
   /**
    * The month's spend in paise over `created_at` (21/04 section 9), plus what runs still in flight
    * have reserved (ARD 03C, debt 5): J-30 and J-42 set `reserved_paise` to 0 when a run ends.
+   * ARD 12: plus the month's eval runs (`ai_eval_runs.summary.cost_paise`), so a staging quality
+   * evaluation spends from the same monthly cap as members (decision register, 25 Nov 2026).
    */
   async monthSpend(now = new Date()): Promise<number> {
     const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
-    const rows = await this.db.sql<{ s: string | null; r: string | null }[]>`
+    const rows = await this.db.sql<{ s: string | null; r: string | null; e: string | null }[]>`
       SELECT (SELECT sum(cost_paise) FROM ai_runs WHERE created_at >= ${start.toISOString()}::timestamptz)::text AS s,
              (SELECT sum(reserved_paise) FROM ai_runs
-               WHERE status = ANY (${pgArray([...AI_ACTIVE_STATUSES])}::ai_run_status[]))::text AS r`;
-    return Number(rows[0]?.s ?? 0) + Number(rows[0]?.r ?? 0);
+               WHERE status = ANY (${pgArray([...AI_ACTIVE_STATUSES])}::ai_run_status[]))::text AS r,
+             (SELECT ceil(sum((summary->>'cost_paise')::numeric)) FROM ai_eval_runs
+               WHERE created_at >= ${start.toISOString()}::timestamptz
+                 AND jsonb_typeof(summary->'cost_paise') = 'number')::text AS e`;
+    return Number(rows[0]?.s ?? 0) + Number(rows[0]?.r ?? 0) + Number(rows[0]?.e ?? 0);
   }
 
   /**
