@@ -1,0 +1,197 @@
+import { z } from './zod';
+
+/**
+ * G-05 (0.145.0): collections and the browse taxonomy (`docs/07_COLLECTIONS.md`, migration 0081).
+ * Public reads only here; staff writes are G-06. Every item shown passed the one read rule
+ * (`collection_items_visible`): a live collection inside its dates, a published design, a
+ * displayable licence or an eligible idea, and the "Made with AI" mark on AI concepts.
+ */
+const id = z.uuid();
+const isoInstant = z.iso.datetime({ offset: false });
+const slug = z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/).max(80);
+
+export const TaxonomyKind = z.enum([
+  'rooms',
+  'modular',
+  'surfaces',
+  'homes',
+  'styles',
+  'colours',
+  'materials',
+  'budget',
+  'guides',
+]);
+export type TaxonomyKind = z.infer<typeof TaxonomyKind>;
+
+/** A child node (sub-collection); the tree is two levels deep (07 section 12). */
+export const TaxonomyLeaf = z
+  .object({
+    id,
+    kind: TaxonomyKind,
+    slug,
+    path: z.string(),
+    title: z.string(),
+    description: z.string().nullable(),
+    position: z.number().int(),
+  })
+  .strict();
+export type TaxonomyLeaf = z.infer<typeof TaxonomyLeaf>;
+
+/** One live top-level node with its live children. `path` is `kind/slug[/child]`. */
+export const TaxonomyNode = TaxonomyLeaf.extend({ children: z.array(TaxonomyLeaf) }).strict();
+export type TaxonomyNode = z.infer<typeof TaxonomyNode>;
+
+/** `GET /taxonomy/nodes`: live nodes as a tree, and retired paths with their replacement (301). */
+export const TaxonomyNodeTree = z
+  .object({
+    data: z.array(TaxonomyNode),
+    retired: z.array(z.object({ path: z.string(), replacement_path: z.string().nullable() }).strict()),
+  })
+  .strict();
+export type TaxonomyNodeTree = z.infer<typeof TaxonomyNodeTree>;
+
+export const TaxonomyNodesQuery = z.object({ kind: TaxonomyKind.optional() }).strict();
+export type TaxonomyNodesQuery = z.infer<typeof TaxonomyNodesQuery>;
+
+export const CollectionKind = z.enum(['taxonomy', 'editorial', 'seasonal', 'smart']);
+export type CollectionKind = z.infer<typeof CollectionKind>;
+
+export const COLLECTION_PAGE = { default: 24, max: 48 } as const;
+
+/** `GET /collections`: live collections, newest first, optionally under one node path. */
+export const CollectionListQuery = z
+  .object({
+    node: z.string().regex(/^[a-z]+\/[a-z0-9-]+(\/[a-z0-9-]+)?$/).max(140).optional(),
+    kind: CollectionKind.optional(),
+    cursor: z.string().min(1).max(1024).optional(),
+    limit: z.coerce.number().int().min(1).max(COLLECTION_PAGE.max).optional(),
+  })
+  .strict();
+export type CollectionListQuery = z.infer<typeof CollectionListQuery>;
+
+export const CollectionSummary = z
+  .object({
+    id,
+    slug,
+    title: z.string(),
+    dek: z.string().nullable(),
+    kind: CollectionKind,
+    node_path: z.string().nullable(),
+    cover_file_id: id.nullable(),
+    /** Real count of items that may be shown now. */
+    item_count: z.number().int().min(0),
+    published_at: isoInstant,
+  })
+  .strict();
+export type CollectionSummary = z.infer<typeof CollectionSummary>;
+
+export const CollectionListResponse = z
+  .object({ data: z.array(CollectionSummary), next_cursor: z.string().nullable() })
+  .strict();
+export type CollectionListResponse = z.infer<typeof CollectionListResponse>;
+
+export const RoomSizeBand = z.enum(['small', 'medium', 'large']);
+export const CollectionSort = z.enum(['recommended', 'newest', 'most_saved']);
+export type CollectionSort = z.infer<typeof CollectionSort>;
+
+const slugs = z
+  .union([slug, z.array(slug)])
+  .transform((v) => (Array.isArray(v) ? v : [v]))
+  .pipe(z.array(slug).max(12));
+const boolFlag = z.enum(['true', 'false']).transform((v) => v === 'true');
+
+/**
+ * `GET /collections/{slug}/items` (07 section 6): `node` is a child of the collection's node (or any
+ * node slug); style, colour and material are node slugs of those families. Never a price filter.
+ */
+export const CollectionItemsQuery = z
+  .object({
+    node: slug.optional(),
+    style: slugs.optional(),
+    colour: slugs.optional(),
+    material: slugs.optional(),
+    room_size: RoomSizeBand.optional(),
+    bhk: slug.optional(),
+    home_type: slug.optional(),
+    real_projects_only: boolFlag.optional(),
+    hide_ai: boolFlag.optional(),
+    sort: CollectionSort.optional(),
+    cursor: z.string().min(1).max(1024).optional(),
+    limit: z.coerce.number().int().min(1).max(COLLECTION_PAGE.max).optional(),
+  })
+  .strict();
+export type CollectionItemsQuery = z.infer<typeof CollectionItemsQuery>;
+
+export const SpecValueState = z.enum(['stated', 'staff', 'ai_read']);
+export type SpecValueState = z.infer<typeof SpecValueState>;
+
+/** One card (07 section 5): never a price or a rating. */
+export const CollectionItemCard = z
+  .object({
+    id,
+    design_id: id,
+    title: z.string(),
+    file_id: id,
+    made_with_ai: z.boolean(),
+    /** "Photo: {credit}" source line for licensed and professional items; null for AI originals. */
+    credit: z.string().nullable(),
+    source: z.enum(['professional', 'library', 'ai_concept']),
+    pinned: z.boolean(),
+  })
+  .strict();
+export type CollectionItemCard = z.infer<typeof CollectionItemCard>;
+
+export const FacetOption = z
+  .object({ slug, title: z.string(), count: z.number().int().min(1) })
+  .strict();
+/** Counts by SQL over live items; an option with no item is left out, never shown as 0. */
+export const CollectionFacets = z
+  .object({
+    nodes: z.array(FacetOption),
+    style: z.array(FacetOption),
+    colour: z.array(FacetOption),
+    material: z.array(FacetOption),
+  })
+  .strict();
+export type CollectionFacets = z.infer<typeof CollectionFacets>;
+
+export const CollectionItemsResponse = z
+  .object({
+    data: z.array(CollectionItemCard),
+    next_cursor: z.string().nullable(),
+    facets: CollectionFacets,
+  })
+  .strict();
+export type CollectionItemsResponse = z.infer<typeof CollectionItemsResponse>;
+
+/** `GET /collections/{slug}`: the collection and its first page (same filters as items). */
+export const CollectionDetailResponse = z
+  .object({
+    collection: CollectionSummary,
+    items: CollectionItemsResponse,
+  })
+  .strict();
+export type CollectionDetailResponse = z.infer<typeof CollectionDetailResponse>;
+
+export const SpecValue = z
+  .object({ key: z.string(), label: z.string(), value: z.string(), state: SpecValueState })
+  .strict();
+
+/** `GET /collections/items/{id}` (07 section 8): spec block with states, source, similar by facets. */
+export const CollectionItemDetail = z
+  .object({
+    item: CollectionItemCard,
+    summary: z.string().nullable(),
+    collection: z.object({ slug, title: z.string() }).strict(),
+    nodes: z.array(z.object({ path: z.string(), title: z.string() }).strict()),
+    /** Only values a person stated or staff entered; AI-read values wait for staff (G-06). */
+    spec: z.array(SpecValue),
+    /** "Made with AI" for AI concepts, else the licence or professional credit. */
+    label: z.string(),
+    similar: z.array(CollectionItemCard).max(12),
+  })
+  .strict();
+export type CollectionItemDetail = z.infer<typeof CollectionItemDetail>;
+
+/** Settings (seed 081); both numbers are targets. */
+export const CollectionsSettings = z.number().int().min(1).max(200);

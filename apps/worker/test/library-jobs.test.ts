@@ -225,6 +225,32 @@ describe('J-35 library expiry sweep (D-TC-50)', () => {
   });
 });
 
+// ---- G-05: J-35 also takes expired items out of collections -------------------------------------
+describe('J-35 hides collection items (G-05, 0071)', () => {
+  it('a published library design in a live collection disappears from collection_items_visible once swept', async () => {
+    await externalSwitch(true);
+    const s = await source('tatva_editorial', 'Tatva editorial collections expiry');
+    const lic = await licence(s, { type: 'tatva-assignment' });
+    const x = await published({ sourceId: s, licenceId: lic, assetExpiresAt: iso(60) });
+    const [staff] = await temp.sql<{ id: string }[]>`
+      INSERT INTO staff (email, name, role) VALUES (${`curator-${randomUUID()}@example.test`}, 'Curator', 'ops') RETURNING id`;
+    const [c] = await temp.sql<{ id: string }[]>`
+      INSERT INTO collections (slug, title, status, published_at, created_by_staff_id)
+      VALUES (${`expiry-${randomUUID().slice(0, 8)}`}, 'Living rooms to keep', 'live', now(), ${staff!.id}) RETURNING id`;
+    const [item] = await temp.sql<{ id: string }[]>`
+      INSERT INTO collection_items (collection_id, library_asset_id, position, added_by_staff_id)
+      VALUES (${c!.id}, ${x.asset}, 0, ${staff!.id}) RETURNING id`;
+    const shown = async () =>
+      (await temp.sql`SELECT 1 FROM collection_items_visible WHERE item_id = ${item!.id}`).length;
+    expect(await shown()).toBe(1);
+    await temp.sql`UPDATE library_assets SET expires_at = now() - interval '1 minute' WHERE id = ${x.asset}`;
+    expect((await runLibraryExpirySweep(temp.sql)).expired).toBeGreaterThanOrEqual(1);
+    expect(await shown()).toBe(0);
+    // The row is kept (history); only the read hides it.
+    expect((await temp.sql`SELECT 1 FROM collection_items WHERE id = ${item!.id}`).length).toBe(1);
+  });
+});
+
 // ---- J-34 ---------------------------------------------------------------------------------------
 describe('J-34 licence review, library extension (D-TC-50)', () => {
   it('with the switch on, sends assets on a licence past review back to under_review and hides their designs', async () => {
