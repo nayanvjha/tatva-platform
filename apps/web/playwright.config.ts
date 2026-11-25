@@ -68,6 +68,8 @@ export default defineConfig({
             API_INTERNAL_URL: 'http://127.0.0.1:4100',
             // The stub serves the stand-in signed image links (e2e/stub-api.ts).
             IMAGE_ORIGINS: 'http://127.0.0.1:4100',
+            // G-16: the realtime service the canvas run starts inside the stub.
+            REALTIME_ORIGIN: 'ws://127.0.0.1:4101',
             ...(planStudio ? { PLAN_STUDIO: 'on' } : {}),
             ...(planSimple ? { PLAN_STUDIO_SIMPLE: 'on' } : {}),
             ...(planV2 ? { PLAN_GENERATOR_V2: 'on' } : {}),

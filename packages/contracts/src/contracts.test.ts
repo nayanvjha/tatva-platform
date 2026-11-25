@@ -321,6 +321,7 @@ describe('openapi', () => {
       '/public/images/{fileId}/{variant}',
       '/public/images/{fileId}/{variant}/{v}',
       '/rate-cards',
+      '/realtime/tickets',
       '/reports',
       '/rooms/exports/{exportId}',
       '/rooms/photo-sets',

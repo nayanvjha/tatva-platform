@@ -1312,6 +1312,7 @@ export function ecPublicRoute(path: string, res: ServerResponse): boolean {
             canvas_export: { state: 'on', missing: [] },
             canvas_comments: { state: 'on', missing: [] },
             canvas_sharing: { state: 'on', missing: [] },
+            canvas_realtime: { state: 'on', missing: [] },
           },
         }),
         true
@@ -2320,6 +2321,19 @@ createServer((req, res) => {
   // ARD 04A: the workspace routes for a test that set the `e2e_ws` cookie, and the storage upload.
   if (workspaceRoute(req, res, SIGNED_IMAGE)) return;
   // G-13: the canvas routes for the STUB_CANVAS run (any method, JSON body).
+  // G-16: tickets for the realtime service the canvas run starts in this process, and switches for
+  // the e2e to stop and start it (TEST FIXTURES only).
+  if (
+    process.env.STUB_CANVAS === 'on' &&
+    (req.url === '/api/v1/realtime/tickets' || req.url?.startsWith('/e2e/realtime/'))
+  ) {
+    let raw = '';
+    req.on('data', (c: Buffer) => (raw += c.toString()));
+    req.on('end', () => {
+      void realtimeStub(req.url!, raw).then((r) => json(res, r.status, r.body));
+    });
+    return;
+  }
   if (
     process.env.STUB_CANVAS === 'on' &&
     /^\/api\/v1\/(canvas\/(documents|threads|comments|exports|shares)|shared\/canvas)/.test(
@@ -2747,6 +2761,115 @@ function canvasDocView(
     updated_at: CANVAS_T,
   };
 }
+// G-16: the real realtime service (apps/realtime, built) in this process, on port 4101, with an
+// in-memory API over `canvasDocs`. TEST FIXTURES only: the secret is made per run.
+/** The built service (`pnpm --filter @tatva/realtime build`), loaded at run time. */
+const RT_DIST = '../../realtime/dist/';
+const RT_SECRET = randomBytesB64();
+function randomBytesB64(): string {
+  return Buffer.from(Array.from({ length: 32 }, () => Math.floor(Math.random() * 256))).toString(
+    'base64',
+  );
+}
+let rtServer: { listen: () => Promise<unknown>; destroy: () => Promise<void> } | null = null;
+let rtSign: ((secret: string, payload: object) => string) | null = null;
+async function startRealtime(): Promise<void> {
+  if (rtServer) return;
+  const srv = (await import(RT_DIST + 'server.js')) as unknown as {
+    createRealtimeServer: (o: object) => {
+      server: { listen: () => Promise<unknown>; destroy: () => Promise<void> };
+    };
+  };
+  const tok = (await import(RT_DIST + 'token.js')) as unknown as {
+    signToken: (s: string, p: object) => string;
+  };
+  rtSign = tok.signToken;
+  const api = {
+    load: (id: string) => {
+      const d = canvasDocs.get(id);
+      return Promise.resolve({
+        version: d?.version ?? 1,
+        ydoc_state: null,
+        elements: d ? [...d.els.values()] : [],
+      });
+    },
+    store: (
+      id: string,
+      body: {
+        ops: {
+          op: string;
+          element?: StubEl;
+          id?: string;
+          fields?: Record<string, unknown>;
+          z?: number;
+        }[];
+      },
+    ) => {
+      const d = canvasDocs.get(id);
+      if (!d) return Promise.reject(new Error('missing'));
+      for (const o of body.ops) {
+        if (o.op === 'create' && o.element)
+          d.els.set(o.element.id, { ...o.element, version: 1, file_id: null });
+        if (o.op === 'delete' && o.id) d.els.delete(o.id);
+        if (o.op === 'update' && o.id && d.els.has(o.id))
+          d.els.set(o.id, { ...d.els.get(o.id)!, ...o.fields });
+        if (o.op === 'reorder' && o.id && d.els.has(o.id))
+          d.els.set(o.id, { ...d.els.get(o.id)!, z: o.z });
+      }
+      d.version += 1;
+      return Promise.resolve({ version: d.version, merged: false });
+    },
+  };
+  rtServer = srv.createRealtimeServer({
+    secret: RT_SECRET,
+    api,
+    config: {
+      maxMessageBytes: 1_048_576,
+      maxConnectionsPerDocument: 20,
+      idleDisconnectSeconds: 600,
+      origins: [],
+      debounceMs: 300,
+      maxDebounceMs: 1000,
+    },
+    log: { info: () => undefined, warn: () => undefined },
+    port: 4101,
+  }).server;
+  await rtServer.listen();
+}
+async function realtimeStub(url: string, raw: string): Promise<{ status: number; body: unknown }> {
+  if (url === '/e2e/realtime/stop') {
+    await rtServer?.destroy();
+    rtServer = null;
+    return { status: 200, body: { stopped: true } };
+  }
+  if (url === '/e2e/realtime/start') {
+    await startRealtime();
+    return { status: 200, body: { started: true } };
+  }
+  await startRealtime().catch(() => undefined);
+  const docId = (JSON.parse(raw || '{}') as { document_id?: string }).document_id ?? '';
+  const exp = Math.floor(Date.now() / 1000) + 120;
+  const n = ['Asha', 'Ravi'][Math.floor(Math.random() * 2)]!;
+  return {
+    status: 201,
+    body: {
+      ticket: rtSign!(RT_SECRET, {
+        v: 1,
+        u: '00000000-0000-4000-8000-0000000ce101',
+        d: docId,
+        a: 'edit',
+        n,
+        exp,
+      }),
+      url: 'ws://127.0.0.1:4101',
+      access: 'edit',
+      expires_at: new Date(exp * 1000).toISOString().replace(/\.\d{3}Z$/, '.000Z'),
+      name: n,
+      fallback_after_seconds: 3,
+    },
+  };
+}
+
 // G-15: versions, threads, exports and share links for the canvas run (TEST FIXTURES only; names invented).
 type StubThread = {
   id: string;

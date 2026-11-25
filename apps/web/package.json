@@ -15,6 +15,7 @@
   },
   "dependencies": {
     "@fontsource/noto-sans-devanagari": "5.2.8",
+    "@hocuspocus/provider": "4.8.0",
     "@pdf-lib/fontkit": "1.1.1",
     "@sentry/nextjs": "10.75.3",
     "@tatva/contracts": "workspace:*",
@@ -33,6 +34,7 @@
     "react": "19.2.3",
     "react-dom": "19.2.3",
     "three": "0.187.0",
+    "yjs": "13.6.33",
     "zod": "^4.1.12"
   },
   "devDependencies": {

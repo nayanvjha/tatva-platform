@@ -1680,7 +1680,10 @@ export const designProjects = pgTable('design_projects', {
   approvedAt: tstz('approved_at'),
   /** ARD 03A (0067, D-ARD-02): an AI Redesign workspace project is a `kind = 'workspace'` row. */
   kind: text('kind').notNull().default('design'),
-  workspaceSettings: jsonb('workspace_settings').$type<Record<string, unknown>>().notNull().default({}),
+  workspaceSettings: jsonb('workspace_settings')
+    .$type<Record<string, unknown>>()
+    .notNull()
+    .default({}),
   sourcePhotoSetId: uuid('source_photo_set_id').references(() => roomPhotoSets.id, {
     onDelete: 'set null',
   }),
@@ -3779,7 +3782,10 @@ export const taxonomyNodes = pgTable('taxonomy_nodes', {
   studioCategoryId: uuid('studio_category_id').references(() => studioCategories.id, {
     onDelete: 'set null',
   }),
-  synonyms: text('synonyms').array().notNull().default(sql`'{}'::text[]`),
+  synonyms: text('synonyms')
+    .array()
+    .notNull()
+    .default(sql`'{}'::text[]`),
   createdAt: tstz('created_at').notNull().defaultNow(),
   updatedAt: tstz('updated_at').notNull().defaultNow(),
 });
@@ -3793,7 +3799,9 @@ export const collectionSpecFields = pgTable('collection_spec_fields', {
   key: text('key').notNull(),
   label: text('label').notNull(),
   type: text('type').notNull(),
-  options: jsonb('options').notNull().default(sql`'[]'::jsonb`),
+  options: jsonb('options')
+    .notNull()
+    .default(sql`'[]'::jsonb`),
   position: smallint('position').notNull(),
   createdAt: tstz('created_at').notNull().defaultNow(),
 });
@@ -3835,7 +3843,9 @@ export const collectionItems = pgTable('collection_items', {
     onDelete: 'cascade',
   }),
   position: integer('position').notNull(),
-  spec: jsonb('spec').notNull().default(sql`'{}'::jsonb`),
+  spec: jsonb('spec')
+    .notNull()
+    .default(sql`'{}'::jsonb`),
   madeWithAi: boolean('made_with_ai').notNull().default(false),
   pinned: boolean('pinned').notNull().default(false),
   addedByStaffId: uuid('added_by_staff_id')
@@ -3874,7 +3884,6 @@ export const designViews = pgTable(
   (t) => [primaryKey({ columns: [t.designId, t.viewerKey, t.day] })],
 );
 
-
 /** G-10 (0073): people invited to a home project (roles and status as `plan_members`, 0053). */
 export const projectMembers = pgTable('project_members', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -3902,10 +3911,18 @@ export const projectAssets = pgTable('project_assets', {
     .references(() => homeProjects.id, { onDelete: 'cascade' }),
   kind: text('kind').notNull(),
   fileId: uuid('file_id').references(() => files.id, { onDelete: 'restrict' }),
-  studioDesignId: uuid('studio_design_id').references(() => studioDesigns.id, { onDelete: 'set null' }),
-  libraryAssetId: uuid('library_asset_id').references(() => libraryAssets.id, { onDelete: 'set null' }),
-  redesignVersionId: uuid('redesign_version_id').references(() => redesignVersions.id, { onDelete: 'cascade' }),
-  aiRunOutputId: uuid('ai_run_output_id').references(() => aiRunOutputs.id, { onDelete: 'cascade' }),
+  studioDesignId: uuid('studio_design_id').references(() => studioDesigns.id, {
+    onDelete: 'set null',
+  }),
+  libraryAssetId: uuid('library_asset_id').references(() => libraryAssets.id, {
+    onDelete: 'set null',
+  }),
+  redesignVersionId: uuid('redesign_version_id').references(() => redesignVersions.id, {
+    onDelete: 'cascade',
+  }),
+  aiRunOutputId: uuid('ai_run_output_id').references(() => aiRunOutputs.id, {
+    onDelete: 'cascade',
+  }),
   planId: uuid('plan_id').references(() => homePlans.id, { onDelete: 'cascade' }),
   planVersion: integer('plan_version'),
   planRoomId: text('plan_room_id'),
@@ -3913,7 +3930,9 @@ export const projectAssets = pgTable('project_assets', {
   canvasDocumentId: uuid('canvas_document_id'),
   videoJobId: uuid('video_job_id'),
   boardId: uuid('board_id').references(() => boards.id, { onDelete: 'cascade' }),
-  catalogueProductId: uuid('catalogue_product_id').references(() => catalogueProducts.id, { onDelete: 'set null' }),
+  catalogueProductId: uuid('catalogue_product_id').references(() => catalogueProducts.id, {
+    onDelete: 'set null',
+  }),
   title: text('title'),
   sourceKind: text('source_kind').notNull(),
   madeWithAi: boolean('made_with_ai').notNull().default(false),
@@ -3942,6 +3961,9 @@ export const canvasDocuments = pgTable('canvas_documents', {
   createdAt: tstz('created_at').notNull().defaultNow(),
   updatedAt: tstz('updated_at').notNull().defaultNow(),
   deletedAt: tstz('deleted_at'),
+  // G-16 (0081): the Yjs state the realtime service last saved, and the document version it matches.
+  ydocState: bytea('ydoc_state'),
+  ydocVersion: integer('ydoc_version'),
 });
 
 /** G-13 (0077): one element of a canvas; boxes are relative to the parent group or frame. */
@@ -3950,7 +3972,9 @@ export const canvasElements = pgTable('canvas_elements', {
   documentId: uuid('document_id')
     .notNull()
     .references(() => canvasDocuments.id, { onDelete: 'cascade' }),
-  parentId: uuid('parent_id').references((): AnyPgColumn => canvasElements.id, { onDelete: 'cascade' }),
+  parentId: uuid('parent_id').references((): AnyPgColumn => canvasElements.id, {
+    onDelete: 'cascade',
+  }),
   type: text('type').notNull(),
   z: numeric('z').notNull(),
   x: doublePrecision('x').notNull(),
@@ -3981,7 +4005,10 @@ export const canvasVersions = pgTable('canvas_versions', {
   number: integer('number').notNull(),
   label: text('label'),
   snapshot: jsonb('snapshot').notNull(),
-  fileIds: uuid('file_ids').array().notNull().default(sql`'{}'::uuid[]`),
+  fileIds: uuid('file_ids')
+    .array()
+    .notNull()
+    .default(sql`'{}'::uuid[]`),
   elementCount: integer('element_count').notNull(),
   docVersion: integer('doc_version').notNull(),
   restoredFrom: integer('restored_from'),
@@ -4015,7 +4042,10 @@ export const canvasComments = pgTable('canvas_comments', {
     .references(() => canvasThreads.id, { onDelete: 'cascade' }),
   authorUserId: uuid('author_user_id').references(() => users.id, { onDelete: 'set null' }),
   body: text('body'),
-  mentions: uuid('mentions').array().notNull().default(sql`'{}'::uuid[]`),
+  mentions: uuid('mentions')
+    .array()
+    .notNull()
+    .default(sql`'{}'::uuid[]`),
   createdAt: tstz('created_at').notNull().defaultNow(),
   editedAt: tstz('edited_at'),
   deletedAt: tstz('deleted_at'),

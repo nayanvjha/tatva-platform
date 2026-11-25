@@ -167,6 +167,28 @@ Rollback:
 
 Neither step touches members' plans saved in their browsers, or any table. Never drop tables or delete versions to roll back.
 
+## Realtime canvas service (G-16): proposed, not created
+
+D-G-06 is decided as the default under master plan section 8.1, which also says that no new Railway service is created or deployed without the founder. The code is in `apps/realtime` and is tested locally. Nothing below is applied. Before applying it, write the note that section 13 of the G-16 prompt asks for: what runs, the measured memory, the hosting plan, and how to turn it off.
+
+| Service | Built from | Start | Health check | Variables |
+|---|---|---|---|---|
+| `realtime` (proposed) | `infra/compose/Dockerfile.node` with `APP=realtime` (to be checked: the package is ESM) | `node dist/main.js` | `/healthz` | `PORT`, `API_INTERNAL_URL=http://api.railway.internal:4000`, `REALTIME_SECRET` (the same value as on `api`; `openssl rand -base64 32`), `PUBLIC_ORIGINS` (the web origins), `SENTRY_DSN`, optionally `REALTIME_MAX_MESSAGE_BYTES`, `REALTIME_MAX_CONNECTIONS_PER_DOCUMENT`, `REALTIME_IDLE_DISCONNECT_SECONDS` |
+
+The `web` service needs `REALTIME_ORIGIN` (the service's `wss://` origin) so its Content-Security-Policy allows the connection. The `api` service also needs `REALTIME_SECRET` and `REALTIME_PUBLIC_URL` (for example `wss://<edge domain>/realtime`). Without both, `POST /api/v1/realtime/tickets` answers 503 and the canvas uses the save path.
+
+The edge route, prepared but not added to `infra/railway/Caddyfile` (an unset upstream would stop the edge from starting):
+
+```
+handle_path /realtime* {
+	reverse_proxy {$REALTIME_UPSTREAM}
+}
+```
+
+To turn it off: switch `features.canvas_realtime` off, or unset `REALTIME_PUBLIC_URL` on `api`. Canvases fall back to the save path with no data loss, because Postgres holds every element.
+
+Locally, after `infra/local/up.sh`: set `REALTIME_SECRET` and `REALTIME_PUBLIC_URL=ws://127.0.0.1:1234` for the API, and `API_INTERNAL_URL=http://127.0.0.1:4000` with the same secret in `apps/realtime/.env`, then run `pnpm --filter @tatva/realtime build` and `pnpm --filter @tatva/realtime dev`.
+
 ## Rollback
 
 In Railway, open the service's Deployments and redeploy the previous successful deployment. For a code rollback across services, revert on `main` (staging) or move `production` back to the earlier commit.

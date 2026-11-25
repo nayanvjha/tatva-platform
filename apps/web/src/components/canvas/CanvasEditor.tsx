@@ -25,6 +25,7 @@ import {
 import { CommentsPanel, type Anchor } from './CommentsPanel';
 import { ExportDialog } from './ExportDialog';
 import { ImportPanel } from './ImportPanel';
+import { avatarRow, STATUS_WORDS, useRealtimeCanvas } from './realtime';
 import { ShareDialog } from './ShareDialog';
 import { VersionsPanel } from './VersionsPanel';
 import {
@@ -132,6 +133,8 @@ export interface CanvasFeatures {
   export?: boolean;
   comments?: boolean;
   sharing?: boolean;
+  /** G-16: live editing (needs the realtime service; without it the save path carries on). */
+  realtime?: boolean;
 }
 
 export function CanvasEditor({
@@ -177,6 +180,7 @@ export function CanvasEditor({
   const [pending, setPending] = useState<Anchor | null>(null);
   const [focusThread, setFocusThread] = useState<string | null>(null);
   const pinsRef = useRef<Konva.Layer | null>(null);
+  const presenceRef = useRef<Konva.Layer | null>(null);
   /** G-14 Present mode: the frames in reading order and the one on screen. */
   const [present, setPresent] = useState<{ frames: string[]; at: number } | null>(null);
   const space = useRef(false);
@@ -230,9 +234,55 @@ export function CanvasEditor({
     };
   }, [id, features.comments, threadTick]);
 
+  // G-16: live editing. Remote changes replace the scene (any local change not yet sent is laid on
+  // top and sent next); while live, local ops go to the live document instead of the save path.
+  const onRemote = useCallback(
+    (els: scene.SceneElement[]) =>
+      update((s) => {
+        let sc = scene.sceneFrom(els);
+        try {
+          sc = scene.applyOps(sc, s.pending);
+        } catch {
+          // A pending op that no longer fits the live scene is dropped.
+        }
+        return { ...s, scene: sc };
+      }),
+    [update],
+  );
+  const rt = useRealtimeCanvas(id, !!features.realtime, onRemote);
+  const live = rt.status === 'live';
+  useEffect(() => {
+    if (!live || !doc?.pending.length || doc.sending.length) return;
+    rt.send(doc.pending);
+    update((s) => ({ ...s, pending: [], status: 'saved', retries: 0 }));
+  }, [live, doc, rt, update]);
+  // Leaving live mode for the save path: what the server holds now, then send the difference (mine wins).
+  const wasLive = useRef(false);
+  useEffect(() => {
+    if (live) {
+      wasLive.current = true;
+      return;
+    }
+    if (!wasLive.current || rt.status !== 'paused') return;
+    wasLive.current = false;
+    void readDocument(id).then((r) => {
+      if (!r.ok) return;
+      update((s) => {
+        const ops = scene.diffScenes(scene.byId(r.data.elements), new Map(s.scene));
+        return {
+          ...s,
+          version: r.data.document.version,
+          pending: [...(ops as CanvasOp[])],
+          status: ops.length ? 'unsaved' : 'saved',
+        };
+      });
+    });
+  }, [live, rt.status, id, update]);
+
   // Save loop: about 1 s after the last change; retries 2 s, 5 s, 15 s; a conflict waits for the dialog.
   useEffect(() => {
     if (
+      live ||
       !doc ||
       !doc.pending.length ||
       doc.sending.length ||
@@ -262,7 +312,7 @@ export function CanvasEditor({
       });
     }, wait);
     return () => clearTimeout(t);
-  }, [doc, id, update]);
+  }, [doc, id, update, live]);
 
   // Konva stage.
   useEffect(() => {
@@ -292,6 +342,10 @@ export function CanvasEditor({
       const pins = new K.Layer();
       stage.add(pins);
       pinsRef.current = pins;
+      // G-16: other people's cursors and selections, above the pins.
+      const presence = new K.Layer({ listening: false });
+      stage.add(presence);
+      presenceRef.current = presence;
       stageRef.current = stage;
       layerRef.current = layer;
       trRef.current = tr;
@@ -660,6 +714,84 @@ export function CanvasEditor({
     }
     pins.batchDraw();
   }, [threads, pending, features.comments, present, doc, zoom, stageReady]);
+
+  // G-16: other people's selection outlines and cursors (with their name), in their colour.
+  useEffect(() => {
+    const K = konva.current;
+    const layer = presenceRef.current;
+    if (!K || !layer) return;
+    layer.destroyChildren();
+    if (present || !doc) return void layer.batchDraw();
+    const k = 1 / (stageRef.current?.scaleX() ?? 1);
+    for (const p of rt.others) {
+      const c = colour(p.colour, 'accent');
+      for (const sid of p.selection) {
+        const r = scene.absoluteRect(doc.scene, sid);
+        if (r)
+          layer.add(
+            new K.Rect({
+              x: r.x - 3 * k,
+              y: r.y - 3 * k,
+              width: r.w + 6 * k,
+              height: r.h + 6 * k,
+              stroke: c,
+              strokeWidth: 2 * k,
+              dash: [6 * k, 4 * k],
+            }),
+          );
+      }
+      if (p.cursor) {
+        const g = new K.Group({ x: p.cursor.x, y: p.cursor.y, scaleX: k, scaleY: k });
+        g.add(
+          new K.Line({
+            points: [0, 0, 0, 16, 4, 12, 10, 12],
+            closed: true,
+            fill: c,
+            stroke: colour('white', 'white'),
+            strokeWidth: 1,
+          }),
+        );
+        const tag = new K.Label({ x: 10, y: 14 });
+        tag.add(new K.Tag({ fill: c, cornerRadius: 4 }));
+        tag.add(
+          new K.Text({
+            text: p.name,
+            padding: 4,
+            fontSize: typePx(TYPE.caption, TYPE.body),
+            fill: colour('white', 'white'),
+          }),
+        );
+        g.add(tag);
+        layer.add(g);
+      }
+    }
+    layer.batchDraw();
+  }, [rt.others, doc, present, zoom, stageReady]);
+
+  // G-16: share my cursor (mouse only; touch shares the selection alone) and my selection.
+  const cursorAt = useRef<{ x: number; y: number } | null>(null);
+  useEffect(() => {
+    if (!live) return;
+    rt.setPresence(cursorAt.current, selected);
+  }, [live, selected, rt]);
+  useEffect(() => {
+    const st = stageRef.current;
+    if (!st || !live) return;
+    let last = 0;
+    const move = (ev: Konva.KonvaEventObject<PointerEvent>) => {
+      if (ev.evt.pointerType === 'touch') return;
+      const now = Date.now();
+      if (now - last < 50) return;
+      last = now;
+      const p = st.getRelativePointerPosition();
+      cursorAt.current = p ? { x: Math.round(p.x), y: Math.round(p.y) } : null;
+      rt.setPresence(cursorAt.current, selected);
+    };
+    st.on('pointermove.presence', move);
+    return () => {
+      st.off('pointermove.presence');
+    };
+  }, [live, rt, selected, stageReady]);
 
   // Stage pointer: create with a tool, select by click, pan with the hand or Space, zoom with Mod+wheel.
   useEffect(() => {
@@ -1281,8 +1413,36 @@ export function CanvasEditor({
               Share
             </button>
           ) : null}
+          {rt.status !== 'off' ? (
+            <span className={styles.presence} data-testid="canvas-live">
+              {avatarRow(rt.others).shown.map((p) => (
+                <span
+                  key={p.clientId}
+                  className={styles.avatar}
+                  data-colour={p.colour}
+                  title={p.name}
+                  aria-label={p.name}
+                >
+                  {p.name.slice(0, 1).toUpperCase()}
+                </span>
+              ))}
+              {avatarRow(rt.others).more ? (
+                <span className={styles.muted}>+{avatarRow(rt.others).more}</span>
+              ) : null}
+              <span className={styles.liveChip} data-status={rt.status} role="status">
+                <Icon
+                  name={
+                    rt.status === 'live' ? 'check' : rt.status === 'paused' ? 'pause' : 'refresh'
+                  }
+                  size={16}
+                />{' '}
+                {STATUS_WORDS[rt.status]}
+                {rt.access === 'read' ? ' · view only' : ''}
+              </span>
+            </span>
+          ) : null}
           <span className={styles.saveState} role="status">
-            {doc ? SAVE_WORDS[doc.status] : 'Loading'}
+            {doc ? (live ? 'Saved live' : SAVE_WORDS[doc.status]) : 'Loading'}
           </span>
         </div>
       </header>

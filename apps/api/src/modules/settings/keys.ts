@@ -44,6 +44,7 @@ import {
   AiEditSetting,
   CanvasLimitsSetting,
   CanvasCollabSetting,
+  RealtimeSetting,
   CanvasExportFeatureSetting,
   InterestsLimitsSetting,
   LibraryImportSetting,
@@ -318,15 +319,24 @@ export const SETTING = {
   /** G-05 (seed 068): items per page on the collections reads; a target. */
   collectionsPageSize: { key: 'collections.page_size', schema: CollectionsSettings },
   /** G-06 (seed 069): the console Collections group and admin routes. */
-  designCollectionsAdminFeatures: { key: 'features.design_collections_admin', schema: FeatureSwitchSetting },
+  designCollectionsAdminFeatures: {
+    key: 'features.design_collections_admin',
+    schema: FeatureSwitchSetting,
+  },
   /** G-06 (seed 069): days ahead the Expiry view warns; a target. */
-  collectionsExpiryWarningDays: { key: 'collections.expiry_warning_days', schema: ExpiryWarningDaysSetting },
+  collectionsExpiryWarningDays: {
+    key: 'collections.expiry_warning_days',
+    schema: ExpiryWarningDaysSetting,
+  },
   /** G-07 (seed 070): Trending window, activity threshold and fewest items; targets. */
   collectionsTrending: { key: 'collections.trending', schema: TrendingSetting },
   /** G-07 (seed 070): fewest items per collections home section (07 section 4 targets). */
   collectionsHomeMinimums: { key: 'collections.home_minimums', schema: HomeMinimumsSetting },
   /** G-08 (seed 071): Collections on the phone. */
-  designCollectionsAppFeatures: { key: 'features.design_collections_app', schema: FeatureSwitchSetting },
+  designCollectionsAppFeatures: {
+    key: 'features.design_collections_app',
+    schema: FeatureSwitchSetting,
+  },
   /** G-10 (seed 072): the project spine; off in production, on in local and staging. */
   projectSpineFeatures: { key: 'features.project_spine', schema: FeatureSwitchSetting },
   /** G-10 (seed 072): people on one project besides the owner; a target. */
@@ -348,6 +358,9 @@ export const SETTING = {
   canvasCommentsFeatures: { key: 'features.canvas_comments', schema: FeatureSwitchSetting },
   canvasSharingFeatures: { key: 'features.canvas_sharing', schema: FeatureSwitchSetting },
   canvasCollab: { key: 'canvas.collab', schema: CanvasCollabSetting },
+  // G-16 (seed 078): live canvas editing.
+  canvasRealtimeFeatures: { key: 'features.canvas_realtime', schema: FeatureSwitchSetting },
+  realtime: { key: 'realtime', schema: RealtimeSetting },
   /** SI-002 (seed 056, Report 4; PROPOSED): the configurable index pillar weights (D-SI-04). */
   spatialWeights: { key: 'spatial.weights', schema: SpatialWeightsSetting },
   /** SI-008 (seed 057): architect calibration state and founder sign-off for the index. */

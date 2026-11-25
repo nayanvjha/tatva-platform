@@ -1,0 +1,31 @@
+{
+  "name": "@tatva/realtime",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Canvas realtime relay (G-16, D-G-06): Yjs documents over Hocuspocus, persisted through the API's canvas write path",
+  "type": "module",
+  "main": "dist/main.js",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "dev": "tsc -p tsconfig.build.json --watch --preserveWatchOutput & node --watch --env-file-if-exists=.env dist/main.js",
+    "start": "node dist/main.js",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@hocuspocus/server": "4.8.0",
+    "@sentry/node": "^10.75.3",
+    "@tatva/core": "workspace:*",
+    "pino": "^10.3.1",
+    "yjs": "13.6.33",
+    "zod": "^4.1.12"
+  },
+  "devDependencies": {
+    "@hocuspocus/provider": "4.8.0",
+    "vitest": "^3.2.4"
+  }
+}

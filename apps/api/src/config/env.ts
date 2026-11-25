@@ -118,6 +118,14 @@ export const EnvSchema = z
         .url()
         .transform((v) => v.replace(/\/+$/, '')),
     ),
+    /**
+     * G-16 (D-G-06): the realtime service. REALTIME_SECRET signs tickets and checks the service's own
+     * calls (the same value is set on the service, never sent to clients); REALTIME_PUBLIC_URL is the
+     * WebSocket address members connect to. Both unset (as on staging today): the ticket route
+     * answers 503 and the canvas uses the save path.
+     */
+    REALTIME_SECRET: emptyAsUnset(base64Key),
+    REALTIME_PUBLIC_URL: emptyAsUnset(z.string().regex(/^wss?:\/\/[^\s]+$/)),
     DISCOVERY_CURSOR_KEY: emptyAsUnset(base64Key),
     WEB_FORWARD_SECRET: emptyAsUnset(base64Key),
     WEBSITE_ORIGINS: z
