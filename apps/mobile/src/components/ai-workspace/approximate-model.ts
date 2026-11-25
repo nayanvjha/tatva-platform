@@ -185,7 +185,7 @@ export function openingValue(
 }
 
 export interface SceneForm {
-  versionId: string;
+  versionId: string | null;
   roomType: RoomType;
   name: string;
   unit: SceneUnit;

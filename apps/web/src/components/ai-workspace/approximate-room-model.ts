@@ -212,7 +212,8 @@ export interface SheetForm {
   onSite: boolean;
 }
 
-/** The version the reading is of: the original photo, else the current version. */
+/** The version the reading is of: the original photo, else the current version; null before any
+ * version exists (the reading is then of the project photo itself). */
 export function sourceVersionId(
   p: Pick<WorkspaceProject, 'versions' | 'current_version_id'>,
 ): string | null {
@@ -227,7 +228,7 @@ export const nameOk = (name: string) => {
 /** The route body, or null while a size is missing or out of range or the name is empty. */
 export function buildRequest(
   form: SheetForm,
-  sourceVersion: string,
+  sourceVersion: string | null,
 ): ApproximateSceneRequest | null {
   if (sizesIssue(form.unit, form.sizes) || !nameOk(form.name)) return null;
   return {

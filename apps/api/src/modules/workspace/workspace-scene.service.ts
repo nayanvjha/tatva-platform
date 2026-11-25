@@ -97,9 +97,11 @@ export class WorkspaceSceneService {
   ): Promise<ApproximateSceneResult> {
     checkRawDimensions(rawBody);
     const body = new ZodPipe(ApproximateSceneRequest).transform(rawBody ?? {});
-    const [version] = await this.db.sql<{ id: string }[]>`
-      SELECT id FROM redesign_versions WHERE id = ${body.source_version_id} AND project_id = ${projectId}`;
-    if (!version) throw new ApiError('NOT_FOUND');
+    if (body.source_version_id !== null) {
+      const [version] = await this.db.sql<{ id: string }[]>`
+        SELECT id FROM redesign_versions WHERE id = ${body.source_version_id} AND project_id = ${projectId}`;
+      if (!version) throw new ApiError('NOT_FOUND');
+    }
     const r = await reading();
     if (!r || r.status !== 'done' || r.version !== 3 || !r.v3 || r.refusal) {
       throw invalid('analysis_required');

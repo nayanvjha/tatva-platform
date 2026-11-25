@@ -97,7 +97,7 @@ export function ApproximateRoomEntry({
   if (project.scene_state !== 'on') return null;
   const reading = sceneReading(project);
   const versionId = sceneVersionId(project);
-  const ready = !!reading && !!versionId;
+  const ready = !!reading;
   const rooms = project.scene_projects ?? [];
   const openDesigner = (id: string) => {
     setOpen(false);
@@ -183,7 +183,8 @@ type Phase =
 export interface ApproximateRoomSheetProps {
   /** The done v3 reading with the member's corrections applied. */
   reading: RoomReadingV3;
-  versionId: string;
+  /** Null before any version exists: the reading is then of the project photo itself. */
+  versionId: string | null;
   roomGuess: RoomType | null;
   offline: boolean;
   create: CreateScene;

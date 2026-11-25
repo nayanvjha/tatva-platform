@@ -235,6 +235,14 @@ describe('POST /workspace/projects/:id/scene', () => {
     expect(d.validation!.readiness).toBe('concept_only');
   });
 
+  it('takes a null version: the project photo before any version exists', async () => {
+    const p = await project(ho);
+    const res = await scene(ho.token, p.id, body(p.versionId, { source_version_id: null })).expect(
+      201,
+    );
+    expect(ApproximateSceneResult.parse(res.body).labels.approximate).toBe(true);
+  });
+
   it('is 404 for another member, a foreign version, and a missing project', async () => {
     const p = await project(ho);
     const q = await project(other);
