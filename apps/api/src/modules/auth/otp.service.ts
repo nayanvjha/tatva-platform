@@ -9,7 +9,7 @@ import { AuditService } from '../../common/audit/audit.service';
 import { equalHex, hmacHex, randomOtp } from '../../common/crypto';
 import { ApiError } from '../../common/errors/api-error';
 import { RateLimitService, type Bucket } from '../../common/rate-limit/rate-limit.service';
-import { ENV, type Env } from '../../config/env';
+import { ENV, type Env, productionTestSignInProblem } from '../../config/env';
 import { DB } from '../../infra/infra.module';
 import { SettingsService } from '../settings/settings.service';
 import { SMS_SENDER, type SmsSender } from './sms/sms-sender';
@@ -63,7 +63,14 @@ export class OtpService {
   /** The fixed code for an allow-listed test number (D-P0-01), else null. */
   private testCodeFor(e164: string): string | null {
     const { OTP_TEST_NUMBERS: numbers, OTP_TEST_CODE: code } = this.env;
-    if (!code || this.env.APP_ENV === 'production') return null;
+    if (!code) return null;
+    // C-1: production only for allow-listed numbers until the switch's date; it stops by itself.
+    if (
+      this.env.APP_ENV === 'production' &&
+      productionTestSignInProblem(this.env.OTP_TEST_PRODUCTION_UNTIL, Date.now()) !== null
+    ) {
+      return null;
+    }
     return numbers.some((n) => normalisePhone(n) === e164) ? code : null;
   }
 
@@ -163,6 +170,20 @@ export class OtpService {
         .set({ smsStatus: 'suppressed' })
         .where(eq(schema.otpChallenges.id, id));
       this.logger.log({ phone_last2: phone.slice(-2) }, 'test number: code issued without SMS');
+      if (this.env.APP_ENV === 'production') {
+        // C-1: every production use of the test code is on the audit record (no phone, no code).
+        await this.db.db.transaction((tx) =>
+          this.audit.write(tx, {
+            actor: { actorType: 'system', reason: 'internal test number (OTP_TEST_PRODUCTION_UNTIL)' },
+            action: 'auth.test_code_issued',
+            entityType: 'otp_challenge',
+            entityId: id,
+            after: { purpose: target.purpose, until: this.env.OTP_TEST_PRODUCTION_UNTIL },
+            ip: ip ?? null,
+          }),
+        );
+        this.logger.warn({ phone_last2: phone.slice(-2) }, 'production test sign-in code issued');
+      }
       return { resend_after_s: policy.resend_after_s, expires_in_s: policy.ttl_s };
     }
     try {
