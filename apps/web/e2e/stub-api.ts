@@ -1218,6 +1218,8 @@ export const EC_FEATURES = {
     cost_estimation: { state: 'not_set_up', missing: ['rate_source'] },
     // G-04: the editorial website on, as on staging.
     site_editorial: { state: 'on', missing: [] },
+    // G-06: the console Collections group.
+    design_collections_admin: { state: 'on', missing: [] },
     photo_analysis: { state: 'not_set_up', missing: ['ai_key'] },
   },
 };
@@ -3051,6 +3053,93 @@ createServer((req, res) => {
     // Support never sees the internal target (12 §8.5 item 3).
     const rows = CATEGORIES.map((c) => (role === 'support' ? { ...c, target_count: null } : c));
     return json(res, 200, { data: rows });
+  }
+  // G-06: the console Collections reads (a stand-in launch set: drafts only, nothing live yet).
+  if (req.method === 'GET' && req.url?.startsWith('/api/v1/admin/collections')) {
+    const c1 = {
+      id: '00000000-0000-4000-8000-00000000c0c1',
+      slug: 'pooja-corners-for-small-flats',
+      title: 'Pooja corners for small flats',
+      dek: null,
+      kind: 'editorial',
+      status: 'draft',
+      primary_node_id: null,
+      cover_file_id: null,
+      rule: null,
+      starts_at: null,
+      ends_at: null,
+      published_at: null,
+      unpublished_at: null,
+      item_count: 2,
+      visible_count: 2,
+      updated_at: '2026-11-25T06:00:00.000Z',
+    };
+    const items = [1, 2].map((n) => ({
+      id: `00000000-0000-4000-8000-00000000c1${n}0`,
+      position: n - 1,
+      pinned: n === 1,
+      made_with_ai: false,
+      studio_design_id: `00000000-0000-4000-8000-00000000d1${n}0`,
+      library_asset_id: null,
+      design_id: `00000000-0000-4000-8000-00000000d1${n}0`,
+      title: n === 1 ? 'Teak pooja unit with jaali doors' : 'Marble niche in a living room',
+      file_id: null,
+      visible: true,
+      node_ids: [],
+      spec: {},
+    }));
+    if (req.url === '/api/v1/admin/collections') return json(res, 200, { data: [c1], min_live_items: 12 });
+    if (req.url === '/api/v1/admin/collections/tagging')
+      return json(res, 200, {
+        suggestions: 'not_set_up',
+        data: [
+          {
+            item_id: items[1]!.id,
+            collection_id: c1.id,
+            collection_title: c1.title,
+            title: items[1]!.title,
+            file_id: null,
+            node_ids: [],
+            ai_read_keys: ['material'],
+            ai_read_values: [{ key: 'material', value: 'Marble' }],
+            suggestions: [],
+          },
+        ],
+      });
+    if (req.url === '/api/v1/admin/collections/expiry') return json(res, 200, { warning_days: 30, data: [] });
+    if (req.url === '/api/v1/admin/collections/ingestion')
+      return json(res, 200, {
+        provider: 'fixture_only',
+        imports_allowed: false,
+        sources: [
+          { id: '00000000-0000-4000-8000-00000000e0e1', name: 'Tatva editorial', channel: 'tatva_editorial', status: 'active', licences: 1, assets_total: 2, assets_published: 2, last_import_at: null },
+        ],
+      });
+    if (req.url === `/api/v1/admin/collections/${c1.id}`) return json(res, 200, { collection: c1, items });
+  }
+  if (req.method === 'GET' && req.url === '/api/v1/admin/taxonomy/nodes') {
+    const n = (slug: string, title: string, kind: string, parent: string | null, i: number) => ({
+      id: `00000000-0000-4000-8000-0000000a${String(i).padStart(4, '0')}`,
+      kind,
+      slug,
+      path: parent ? `${kind}/${parent}/${slug}` : `${kind}/${slug}`,
+      parent_id: parent ? '00000000-0000-4000-8000-0000000a0000' : null,
+      title,
+      description: null,
+      seo_title: null,
+      seo_description: null,
+      position: i,
+      status: 'draft',
+      replacement_id: null,
+      synonyms: [],
+      live_items: 0,
+      filed_items: 0,
+      spec_field_count: parent ? 0 : 11,
+    });
+    return json(res, 200, {
+      min_live_items: 12,
+      data: [n('kitchen', 'Kitchen', 'rooms', null, 0), n('l-shaped', 'L-shaped', 'rooms', 'kitchen', 1), n('island', 'Island', 'rooms', 'kitchen', 2), n('wardrobe', 'Wardrobe', 'modular', null, 3)],
+    });
   }
   const url = new URL(req.url ?? '/', 'http://stub');
   if (operationsRoute(url, req.method ?? 'GET', role, scenarioOf(cookie), res)) return;

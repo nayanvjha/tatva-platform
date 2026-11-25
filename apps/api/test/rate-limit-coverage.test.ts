@@ -41,6 +41,9 @@ const TRACK_C = [
   // G-05: the collections reads and the node tree (per-address buckets).
   '/api/v1/collections',
   '/api/v1/taxonomy/nodes',
+  // G-06: the staff Collections workspace (staff writes keep the guard's default, as admin/studio).
+  '/api/v1/admin/collections',
+  '/api/v1/admin/taxonomy/nodes',
 ];
 
 /** Write routes that keep the guard's default on purpose (D-TC-109), each with its reason. */
@@ -124,7 +127,10 @@ describe('Track C rate-limit coverage (D-TC-109)', () => {
     const unexplained = rows
       .filter((r) => WRITE.has(r.route.split(' ')[0]!) && !r.explicit)
       .filter(
-        (r) => !ACCEPTED_DEFAULTS[r.route] && !r.route.split(' ')[1]!.startsWith(STAFF_PREFIX),
+        (r) =>
+          !ACCEPTED_DEFAULTS[r.route] &&
+          !r.route.split(' ')[1]!.startsWith(STAFF_PREFIX) &&
+          !/^\/api\/v1\/admin\/(collections|taxonomy\/nodes)/.test(r.route.split(' ')[1]!),
       )
       .map((r) => r.route);
     expect(unexplained).toEqual([]);

@@ -68,9 +68,10 @@ describe('admin RBAC matrix (P14.7-1)', () => {
     // BF-092 (DS-032, DS-033), plus the 5 rate card routes of BF-131 (DS-058), plus the 21
     // catalogue supply and review routes of EC-004, plus the 9 ingestion and rights routes of
     // EC-005, plus the 6 supplier member and profile routes of EC-017, plus 2 later staff routes
-    // that origin/main a519dbba already had (141 there), plus the 4 blind eval review routes of ARD 12, plus the 4 staff AI reads of ARD 13 (run detail,
-    // metrics, settings, prompts).
-    expect(staffRoutes().length).toBe(149);
+    // that origin/main a519dbba already had, plus the 4 blind eval review routes of ARD 12 and the
+    // 4 staff AI reads of ARD 13 (run detail, metrics, settings, prompts): 149 on origin/main.
+    // G-06 adds the 18 Collections staff routes.
+    expect(staffRoutes().length).toBe(167);
   });
 
   it('answers 401 with no session, and 401 for a member app session, on every staff route', async () => {
@@ -173,5 +174,18 @@ describe('ADMIN-020 prohibited capabilities', () => {
         !/\/catalogue\/suppliers\/:id\/profile\/(publish|send-back)$/.test(r.path),
     );
     expect(editing.map((r) => `${r.method} ${r.path}`)).toEqual([]);
+  });
+});
+
+describe('G-06 Collections roles', () => {
+  it('lets Support read and only Operations and Super admin write', () => {
+    const rows = staffRoutes().filter((r) => /^\/api\/v1\/admin\/(collections|taxonomy\/nodes)/.test(r.path));
+    expect(rows.length).toBe(18);
+    for (const r of rows) {
+      const roles = r.access?.realm === 'admin' && r.access.auth === 'staff' ? [...r.access.staffRoles].sort() : [];
+      expect(roles, `${r.method} ${r.path}`).toEqual(
+        r.method === 'GET' ? ['ops', 'super_admin', 'support'] : ['ops', 'super_admin'],
+      );
+    }
   });
 });

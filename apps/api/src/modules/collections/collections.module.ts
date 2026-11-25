@@ -1,7 +1,12 @@
 import { Module } from '@nestjs/common';
+import { CollectionsAdminController } from './collections-admin.controller';
+import { CollectionsAdminService } from './collections-admin.service';
 import { CollectionsController } from './collections.controller';
 import { CollectionsService } from './collections.service';
 
-/** G-05: collections and the browse taxonomy, public reads (07_COLLECTIONS.md). */
-@Module({ controllers: [CollectionsController], providers: [CollectionsService] })
+/** G-05 public reads and G-06 staff workspace for collections and the browse taxonomy (07_COLLECTIONS.md). */
+@Module({
+  controllers: [CollectionsController, CollectionsAdminController],
+  providers: [CollectionsService, CollectionsAdminService],
+})
 export class CollectionsModule {}
