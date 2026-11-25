@@ -13,6 +13,8 @@ import { useRootBar } from '@/components/AccountAvatar';
 import { AppBar } from '@/components/AppBar';
 import { IdeasFeed } from '@/components/ideas/IdeasFeed';
 import { ProductsHome } from '@/components/products/ProductsHome';
+import { CollectionsHomeView } from '@/components/collections/CollectionsHome';
+import { collectionsAppOn } from '@/lib/collections';
 import { Screen } from '@/components/Screen';
 import { StudioEntry } from '@/components/studio/StudioEntry';
 import { Text } from '@/components/Text';
@@ -35,7 +37,10 @@ export default function CanvasTab() {
   const features = useFeatures();
   const rootBar = useRootBar();
   const products = featureOn(features, 'catalogue');
+  // G-08: order Collections, Ideas, Products, Boards (no founder order recorded); guests see
+  // Collections and Products too.
   const on: CanvasSegment[] = [
+    ...(collectionsAppOn(features) ? (['collections'] as const) : []),
     ...(flags.canvas ? (['ideas'] as const) : []),
     ...(products ? (['products'] as const) : []),
     ...(flags.boards ? (['boards'] as const) : []),
@@ -62,6 +67,13 @@ export default function CanvasTab() {
         />
         <IdeasFeed hero segments={segments} onStuckChange={setStuck} />
       </SafeAreaView>
+    );
+  }
+  if (shown === 'collections') {
+    return (
+      <Screen title={BOARDS.canvas} appBar={rootBar}>
+        <CollectionsHomeView header={segments} />
+      </Screen>
     );
   }
   if (shown === 'products') {

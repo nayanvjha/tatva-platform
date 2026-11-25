@@ -61,6 +61,7 @@ interface ItemRow {
   attribution_text: string | null;
   professional_id: string | null;
   professional_name: string | null;
+  portfolio_image_id?: string | null;
   room_size?: string | null;
   style_title?: string | null;
   k1: number;
@@ -259,6 +260,7 @@ export class CollectionsService {
       source,
       pinned: r.pinned,
       slug: designSlug(r.title),
+      portfolio_image_id: r.portfolio_image_id ?? null,
       // 07 section 5: room size with its measurement label (Estimated: a typed or read size, never
       // site verified here), then the style.
       chips: [r.room_size ? `${r.room_size} · Estimated` : null, r.style_title ?? null].filter(
