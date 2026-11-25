@@ -2,6 +2,22 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## 0.144.0 (24 November 2026, Track G prompt G-04 website)
+
+- `site.ts` (new): `SITE_PAGE_KEYS`, `SITE_SECTION_KEYS`, `SITE_CTA_IDS` (fixed keys for the editorial
+  website events), `SITE_PAGES` and `sitePageEntries` (the static pages the `pages` and `guides`
+  sitemaps name, with the date their words last changed), `AppLimit`, `AppLimits` (`GET /app/limits`).
+- `feature-flags.ts` (additive): `FeatureFlagId` gains `site_editorial`; `FEATURE_FLAGS` gains its
+  entry (built, backed by `features.site_editorial`; seeded off, on in local and staging).
+- `events.ts` (additive): client events `site_section_viewed`, `site_cta_clicked`, `site_toggle_used`,
+  `site_compare_dragged` (fixed keys only, never an address or typed text).
+- `events.ts` (additive): `site_nav_clicked.item` gains `studio_page`, `product`, `ai`, `pricing`, `search`.
+- `discovery.ts` (additive): `SitemapKind` gains `pages` and `guides`.
+- `auth.ts` (additive): `WebRoleAddResult`, the cookie caller's answer to `PATCH /me/roles` (new session
+  as cookies, no token in the body).
+
+## 0.137.0 (24 November 2026, Track G prompt G-03 front door)
+
 ## 0.143.0 (24 November 2026, Track G prompt G-03 front door)
 
 - `feature-flags.ts` (additive): `FeatureFlagId` gains `web_member_shell`; `FEATURE_FLAGS` gains the

@@ -394,7 +394,12 @@ export type HomeFeed = z.infer<typeof HomeFeed>;
 // ---------------------------------------------------------------------------------------------
 // Sitemap (SEO-007)
 
-export const SitemapKind = z.enum(['listings', 'professionals', 'projects']);
+/**
+ * G-04 (0.144.0): `pages` (the editorial pages that exist with the current switches) and `guides`
+ * (help pages) join the three database lists. Their `lastmod` is the date the page's words last
+ * changed (`SITE_PAGES` in `site.ts`), never a build time.
+ */
+export const SitemapKind = z.enum(['listings', 'professionals', 'projects', 'pages', 'guides']);
 export type SitemapKind = z.infer<typeof SitemapKind>;
 
 export const SitemapEntries = z

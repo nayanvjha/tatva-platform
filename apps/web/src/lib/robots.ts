@@ -5,30 +5,27 @@
  */
 export const AI_CRAWLERS = ['GPTBot', 'ClaudeBot', 'CCBot', 'Google-Extended'] as const;
 
-// G-03 (TD-34): no `/discover` routes exist on the web, so none are listed. The member shell paths
-// (`/home`, `/projects`, `/library`, `/notifications`, `/account`) are disallowed and never indexed.
+// G-04: aligned to the routes that exist on the public host. The phone-only paths listed before
+// (`/pro`, `/messages`, `/consultations`, `/updates`, `/following`, `/saved`, `/onboarding`,
+// `/suspended`, `/maintenance`) and `/professionals/*/enquire` and `/consult` have no web page, so
+// they are gone. `/help` is an indexable guide now, so it is no longer turned away. `/search` stays
+// crawlable on purpose: it answers `noindex, follow`, which a crawler can only read if allowed.
 export const DISALLOWED = [
-  '/professionals/*/enquire',
-  '/professionals/*/consult',
   '/api/',
   '/home',
   '/projects',
   '/library',
-  '/pro$',
-  '/pro/',
-  '/messages',
-  '/consultations',
-  '/updates',
-  '/following',
-  '/saved',
   '/account',
   '/notifications',
-  '/onboarding',
   '/sign-in',
   '/welcome',
-  '/help',
-  '/suspended',
-  '/maintenance',
+  '/shared/',
+  '/rooms/',
+  '/studio/plan',
+  '/studio/ai',
+  '/studio/wall',
+  '/supplier',
+  '/products/enquiries',
   '/images/',
 ] as const;
 

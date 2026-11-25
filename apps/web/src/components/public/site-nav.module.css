@@ -106,6 +106,44 @@
   }
 }
 
+/* G-04: links beyond the fourth wait for 1024 px, beyond the fifth for 1280 px; the menu sheet
+   stays until every link fits. */
+.from1024,
+.from1280,
+.from1024Inline {
+  display: none;
+}
+
+/* The menu holder below the width where every link fits (narrow widths included). */
+.until1024,
+.until1280 {
+  display: inline-flex;
+}
+
+@media (min-width: 1024px) {
+  .from1024 {
+    display: list-item;
+  }
+
+  .from1024Inline {
+    display: inline-flex;
+  }
+
+  .until1024 {
+    display: none;
+  }
+}
+
+@media (min-width: 1280px) {
+  .from1280 {
+    display: list-item;
+  }
+
+  .until1280 {
+    display: none;
+  }
+}
+
 /* Footer */
 .footer {
   border-top: var(--tv-border-width-hairline) solid var(--tv-border-subtle);

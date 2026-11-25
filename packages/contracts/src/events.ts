@@ -2,6 +2,7 @@ import { StudioLikeTarget, StudioPostKind } from './community';
 import { ERROR_CODES } from './errors';
 import { LibraryAssetStatus } from './library';
 import { z } from './zod';
+import { SITE_CTA_IDS, SITE_PAGE_KEYS, SITE_SECTION_KEYS } from './site';
 
 /**
  * POST /events (08 §2.15; 13 §2): the client analytics catalogue. Every property has a strict
@@ -363,6 +364,12 @@ export const CLIENT_EVENT_PROPS = {
         'terms',
         'app_store',
         'google_play',
+        // G-04 (0.144.0): the editorial website's pages.
+        'studio_page',
+        'product',
+        'ai',
+        'pricing',
+        'search',
       ]),
       placement: z.enum(['header', 'menu', 'footer', 'home', 'member_rail', 'member_bar']),
     })
@@ -374,6 +381,27 @@ export const CLIENT_EVENT_PROPS = {
       result: z.enum(['shown', 'gone']),
     })
     .strict(),
+  /**
+   * G-04: a section of the editorial website came into view (once per page view). Which page and
+   * section, by fixed key; never the address or anything the visitor typed.
+   */
+  site_section_viewed: z
+    .object({
+      page: z.enum(SITE_PAGE_KEYS),
+      section: z.enum(SITE_SECTION_KEYS),
+    })
+    .strict(),
+  /** G-04: a call to action on the editorial website, by fixed CTA id and page. */
+  site_cta_clicked: z
+    .object({
+      page: z.enum(SITE_PAGE_KEYS),
+      cta: z.enum(SITE_CTA_IDS),
+    })
+    .strict(),
+  /** G-04: the Daylight / Evening toggle on the homepage scene was used. */
+  site_toggle_used: z.object({ mood: z.enum(['daylight', 'evening']) }).strict(),
+  /** G-04: the before and after slider was dragged (once per page view), on which page. */
+  site_compare_dragged: z.object({ page: z.enum(SITE_PAGE_KEYS) }).strict(),
 } as const;
 
 export type ClientEventName = keyof typeof CLIENT_EVENT_PROPS;

@@ -149,6 +149,11 @@ export const JSONLD_ALLOW: Record<string, readonly string[]> = {
   BreadcrumbList: ['@type', 'itemListElement'],
   ListItem: ['@type', 'position', 'name', 'item'],
   Place: ['@type', 'name'],
+  // G-04 (05_WEBSITE 9.2): the homepage's two types, only fields Tatva holds.
+  Organization: ['@type', '@id', 'name', 'url', 'logo', 'areaServed'],
+  WebSite: ['@type', '@id', 'name', 'url', 'publisher', 'potentialAction'],
+  SearchAction: ['@type', 'target', 'query-input'],
+  EntryPoint: ['@type', 'urlTemplate'],
 };
 
 /** Problems in a graph against the allow-list; empty when it passes. */
@@ -221,6 +226,41 @@ export function projectGraph(origin: string, p: PortfolioProjectPublic): Graph {
           { '@type': 'ListItem', position: 1, name: p.professional.display_name, item: profileUrl },
           { '@type': 'ListItem', position: 2, name: p.title, item: url },
         ],
+      },
+    ],
+  };
+}
+
+// ---------------------------------------------------------------------------------------------
+// G-04 editorial pages
+
+/**
+ * 05_WEBSITE 9.2: the homepage's `Organization` and `WebSite` with a `SearchAction` to `/search`.
+ * No ratings, reviews or offers anywhere.
+ */
+export function homeGraph(origin: string): Graph {
+  return {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'Organization',
+        '@id': `${origin}/#organization`,
+        name: 'Tatva',
+        url: `${origin}/`,
+        logo: `${origin}${SHARE_FALLBACK.path}`,
+        areaServed: { '@type': 'Place', name: 'Gurugram' },
+      },
+      {
+        '@type': 'WebSite',
+        '@id': `${origin}/#website`,
+        name: 'Tatva',
+        url: `${origin}/`,
+        publisher: { '@id': `${origin}/#organization` },
+        potentialAction: {
+          '@type': 'SearchAction',
+          target: { '@type': 'EntryPoint', urlTemplate: `${origin}/search?q={search_term_string}` },
+          'query-input': 'required name=search_term_string',
+        },
       },
     ],
   };

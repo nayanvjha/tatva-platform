@@ -20,6 +20,7 @@ import {
   SwitchRole,
   UpdateMe,
   type RoleAddResult,
+  type WebRoleAddResult,
   type ConsentResult,
   type LegalNoticeList,
   type Me,
@@ -33,6 +34,8 @@ import { AccountService } from './account.service';
 import { ConsentService } from './consent.service';
 import { LegalNoticesService } from './legal-notices.service';
 import { MeService } from './me.service';
+import type { ActorRequest } from '../../common/access/access.guard';
+import { setMemberCookies } from '../auth/web-auth.controller';
 
 /** A3 Me, consent (08 §2.2). */
 @Controller()
@@ -44,9 +47,11 @@ export class MeController {
     private readonly account: AccountService,
   ) {}
 
+  /** G-04: also the web session cookie, for the web onboarding name step (`/welcome/name`). */
   @Patch('me')
   @Access({ realm: 'app', auth: 'session', states: ['active'], role: 'any' })
   @RateLimit({ id: 'L-10', limit: 30, windowS: 3600, key: 'user' })
+  @WebSession()
   updateMe(
     @CurrentUser() actor: UserActor,
     @Body(new ZodPipe(UpdateMe)) body: UpdateMe,
@@ -54,13 +59,23 @@ export class MeController {
     return this.account.update(actor.userId, body);
   }
 
+  /**
+   * Adding a role rotates the session. G-04: a web cookie caller (`/welcome/role`) gets the new
+   * session as cookies and no token in the body (`WebRoleAddResult`), as web sign-in does.
+   */
   @Patch('me/roles')
   @Access({ realm: 'app', auth: 'session', states: ['active'], role: 'any' })
-  addRole(
+  @WebSession()
+  async addRole(
     @CurrentUser() actor: UserActor,
     @Body(new ZodPipe(AddRole)) body: AddRole,
-  ): Promise<RoleAddResult> {
-    return this.account.addRole(actor.userId, actor.sessionId, body.add);
+    @Req() req: ActorRequest,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<RoleAddResult | WebRoleAddResult> {
+    const result = await this.account.addRole(actor.userId, actor.sessionId, body.add);
+    if (!req.viaWebCookie) return result;
+    setMemberCookies(res, result.session.token, new Date(result.session.expires_at));
+    return { user: result.user, session: { expires_at: result.session.expires_at } };
   }
 
   @Patch('me/active-role')

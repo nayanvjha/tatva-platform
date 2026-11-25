@@ -25,8 +25,10 @@ export function SiteHeader({ features }: { features: SiteFeatures }) {
         </Link>
         <nav aria-label="Main" className={styles.wide} data-testid="site-nav">
           <ul className={styles.links}>
-            {items.map((i) => (
-              <li key={i.key}>
+            {items.map((i, n) => (
+              // G-04 (05_WEBSITE section 7): 4 links at 768 to 1023 px, 5 at 1024 to 1279 px, all
+              // from 1280 px; the menu sheet holds the rest, so the bar never scrolls sideways.
+              <li key={i.key} className={n >= 5 ? styles.from1280 : n >= 4 ? styles.from1024 : undefined}>
                 <SiteNavLink
                   item={i.key}
                   placement="header"
@@ -41,13 +43,14 @@ export function SiteHeader({ features }: { features: SiteFeatures }) {
         </nav>
         <div className={styles.actions}>
           {/* Web AI helpers: signed-in members only (read from the CSRF cookie in the browser). */}
+          {/* G-04: below 1024 px these two live in the menu sheet, so the bar fits at 768 px. */}
           {features.signIn ? (
-            <span className={styles.wide}>
+            <span className={styles.from1024Inline}>
               <AiNavLink />
             </span>
           ) : null}
           {signIn ? (
-            <span className={styles.wide}>
+            <span className={styles.from1024Inline}>
               <SiteNavLink
                 item="sign_in"
                 placement="header"
@@ -68,17 +71,25 @@ export function SiteHeader({ features }: { features: SiteFeatures }) {
               {START_DESIGNING.label}
             </SiteNavLink>
           </span>
-          {features.productSearch ? (
+          {features.editorial || features.productSearch ? (
             <Link
-              href="/products/search"
+              href={features.editorial ? '/search' : '/products/search'}
               className={styles.narrowIcon}
-              aria-label="Search products"
+              aria-label={features.editorial ? 'Search' : 'Search products'}
               prefetch={false}
             >
               <Icon name="search" size={20} />
             </Link>
           ) : null}
-          <span className={styles.narrow}>
+          <span
+            className={
+              items.length > 5
+                ? styles.until1280
+                : items.length > 4 || signIn || features.signIn
+                  ? styles.until1024
+                  : styles.narrow
+            }
+          >
             <SiteNavSheet items={items} signIn={signIn} start={START_DESIGNING} />
           </span>
         </div>

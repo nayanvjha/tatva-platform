@@ -136,6 +136,7 @@ describe('route coverage', () => {
       'GET /api/v1/ai/status session',
       'GET /api/v1/app/features none',
       'GET /api/v1/app/flags none',
+      'GET /api/v1/app/limits none',
       'GET /api/v1/app/status none',
       'GET /api/v1/auth/sessions session',
       'GET /api/v1/auth/web/status none',
