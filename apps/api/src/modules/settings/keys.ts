@@ -37,6 +37,8 @@ import {
   FeatureSwitchSetting,
   CollectionsSettings,
   ExpiryWarningDaysSetting,
+  TrendingSetting,
+  HomeMinimumsSetting,
   HomeProjectLimitsSetting,
   InterestsLimitsSetting,
   LibraryImportSetting,
@@ -314,6 +316,10 @@ export const SETTING = {
   designCollectionsAdminFeatures: { key: 'features.design_collections_admin', schema: FeatureSwitchSetting },
   /** G-06 (seed 069): days ahead the Expiry view warns; a target. */
   collectionsExpiryWarningDays: { key: 'collections.expiry_warning_days', schema: ExpiryWarningDaysSetting },
+  /** G-07 (seed 070): Trending window, activity threshold and fewest items; targets. */
+  collectionsTrending: { key: 'collections.trending', schema: TrendingSetting },
+  /** G-07 (seed 070): fewest items per collections home section (07 section 4 targets). */
+  collectionsHomeMinimums: { key: 'collections.home_minimums', schema: HomeMinimumsSetting },
   /** SI-002 (seed 056, Report 4; PROPOSED): the configurable index pillar weights (D-SI-04). */
   spatialWeights: { key: 'spatial.weights', schema: SpatialWeightsSetting },
   /** SI-008 (seed 057): architect calibration state and founder sign-off for the index. */

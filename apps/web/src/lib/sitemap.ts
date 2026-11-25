@@ -9,6 +9,9 @@ export const SITEMAP_KINDS: readonly SitemapKind[] = [
   'projects',
   'pages',
   'guides',
+  // G-07
+  'collections',
+  'designs',
 ];
 
 const escapeXml = (s: string) =>

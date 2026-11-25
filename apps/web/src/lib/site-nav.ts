@@ -25,7 +25,9 @@ export type NavKey =
   | 'product'
   | 'ai'
   | 'pricing'
-  | 'search';
+  | 'search'
+  // G-07
+  | 'collections';
 
 export interface NavItem {
   key: NavKey;
@@ -47,6 +49,7 @@ export const START_DESIGNING: NavItem = {
 export function navItems(f: SiteFeatures): NavItem[] {
   const items: (NavItem | false)[] = [
     f.ideas && { key: 'ideas', label: 'Ideas', href: '/ideas' },
+    f.collections && { key: 'collections', label: 'Collections', href: '/collections' },
     f.products && { key: 'products', label: 'Products', href: '/products' },
     f.editorial && { key: 'studio_page', label: 'Studio', href: '/studio' },
     f.plan && { key: 'plan_studio', label: 'Plan a house', href: '/studio/plan' },

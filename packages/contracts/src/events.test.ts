@@ -199,6 +199,11 @@ const ADDITIONS = new Set([
   'site_cta_clicked',
   'site_toggle_used',
   'site_compare_dragged',
+  'collection_viewed',
+  'design_viewed',
+  'design_saved',
+  'collection_filter_applied',
+  'share_link_copied',
 ]);
 
 const registered = [...CLIENT_EVENT_NAMES, ...SERVER_EVENT_NAMES] as string[];

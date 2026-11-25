@@ -147,13 +147,17 @@ export const JSONLD_ALLOW: Record<string, readonly string[]> = {
     'locationCreated',
   ],
   BreadcrumbList: ['@type', 'itemListElement'],
-  ListItem: ['@type', 'position', 'name', 'item'],
+  ListItem: ['@type', 'position', 'name', 'item', 'url'],
   Place: ['@type', 'name'],
   // G-04 (05_WEBSITE 9.2): the homepage's two types, only fields Tatva holds.
   Organization: ['@type', '@id', 'name', 'url', 'logo', 'areaServed'],
   WebSite: ['@type', '@id', 'name', 'url', 'publisher', 'potentialAction'],
   SearchAction: ['@type', 'target', 'query-input'],
   EntryPoint: ['@type', 'urlTemplate'],
+  // G-07 (07 section 13): collection listings and design pages, only fields Tatva holds.
+  CollectionPage: ['@type', '@id', 'name', 'url', 'mainEntity', 'breadcrumb'],
+  ItemList: ['@type', 'itemListElement', 'numberOfItems'],
+  ImageObject: ['@type', 'contentUrl', 'creditText', 'caption'],
 };
 
 /** Problems in a graph against the allow-list; empty when it passes. */
@@ -265,3 +269,60 @@ export function homeGraph(origin: string): Graph {
     ],
   };
 }
+
+/** G-07: breadcrumb items from (name, url) pairs. */
+export function breadcrumb(items: { name: string; url: string }[]): { [k: string]: Json } {
+  return {
+    '@type': 'BreadcrumbList',
+    itemListElement: items.map((x, i) => ({ '@type': 'ListItem', position: i + 1, name: x.name, item: x.url })),
+  };
+}
+
+/** G-07: a collection or node listing: `CollectionPage` with an `ItemList` and the breadcrumb. */
+export function collectionGraph(
+  origin: string,
+  path: string,
+  name: string,
+  items: { name: string; path: string }[],
+  crumbs: { name: string; path: string }[],
+): Graph {
+  const url = `${origin}${path}`;
+  return {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'CollectionPage',
+        '@id': `${url}#page`,
+        name,
+        url,
+        mainEntity: {
+          '@type': 'ItemList',
+          numberOfItems: items.length,
+          itemListElement: items.map((x, i) => ({ '@type': 'ListItem', position: i + 1, name: x.name, url: `${origin}${x.path}` })),
+        },
+        breadcrumb: breadcrumb(crumbs.map((c) => ({ name: c.name, url: `${origin}${c.path}` }))),
+      },
+    ],
+  };
+}
+
+/** G-07: a design page: `CreativeWork` with an `ImageObject` carrying the credit text Tatva holds. */
+export function designGraph(
+  origin: string,
+  path: string,
+  name: string,
+  image: { fileId: string; credit: string | null },
+  crumbs: { name: string; path: string }[],
+): Graph {
+  const url = `${origin}${path}`;
+  const img: { [k: string]: Json } = { '@type': 'ImageObject', contentUrl: `${origin}${imagePath(image.fileId)}` };
+  if (image.credit) img.creditText = image.credit;
+  return {
+    '@context': 'https://schema.org',
+    '@graph': [
+      { '@type': 'CreativeWork', '@id': `${url}#work`, name, url, image: img },
+      breadcrumb(crumbs.map((c) => ({ name: c.name, url: `${origin}${c.path}` }))),
+    ],
+  };
+}
+
