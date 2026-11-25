@@ -32,6 +32,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { CompareSlider } from '@/components/wall-studio/CompareSlider';
 import { SAMPLES } from '@/components/wall-studio/copy';
 import { fileSrc, wallSampleSrc } from '@/components/wall-studio/paths';
+import { ChatPanel } from './ChatPanel';
 import { ContextPanel, type SelectionDetails } from './ContextPanel';
 import { ConceptStrip } from './ConceptStrip';
 import { DesignCanvas, type CanvasImage } from './DesignCanvas';
@@ -43,6 +44,7 @@ import {
   editRefusalOf,
   emptyHistory,
   historyReducer,
+  editStageLine,
   newNonce,
   opsPaint,
   opsToSelection,
@@ -87,12 +89,16 @@ import {
   shortDate,
   stableJson,
   versionKind,
+  conceptOfVersion,
   versionKept,
   versionName,
   type ConceptWhy,
   type Refusal,
 } from './workspace-model';
 import styles from './workspace.module.css';
+
+/** ARD 10: how long Undo stays after a restore. */
+const UNDO_MS = 10_000;
 
 const sampleOf = (file: string | null | undefined) =>
   file ? (SAMPLES.find((s) => s.file === file) ?? null) : null;
@@ -668,6 +674,17 @@ export function ProjectWorkspace({
   });
   const readyRefs = p.references.filter((r) => r.status === 'ready');
 
+  // ---- ARD 10: chat ----
+  // The drawn area stays after edit mode closes; the chat may send it for the version it was
+  // drawn on, when that version is the one on screen.
+  const chatOn = p.chat_state === 'on' || p.chat_state === 'not_set_up';
+  const maskSegRun =
+    p.segments?.state === 'ready' && p.segments.version_id === maskBase ? p.segments.run_id : null;
+  const chatSelection =
+    maskBase && maskBase === baseVersion?.id && opsPaint(mask.present)
+      ? opsToSelection(mask.present, maskSegRun)
+      : null;
+
   const openEdit = (baseId: string) => {
     if (maskBase !== baseId) {
       maskDispatch({ type: 'reset' });
@@ -940,7 +957,12 @@ export function ProjectWorkspace({
   const canvasBody =
     compareTwo && pickedVersions.length === 2 ? (
       <div className={styles.dialogFields} data-view="compare-two">
-        <p className={styles.label}>{t('ws.compare.two')}</p>
+        <p className={styles.label}>
+          {t('ws.versions.compare_with', {
+            a: versionName(pickedVersions[0]!),
+            b: versionName(pickedVersions[1]!),
+          })}
+        </p>
         <div className={styles.stage}>
           <CompareTwo a={pickedVersions[0]!} b={pickedVersions[1]!} />
         </div>
@@ -953,7 +975,7 @@ export function ProjectWorkspace({
               setPicked([]);
             }}
           >
-            {t('ws.compare.close')}
+            {t('ws.versions.compare_close')}
           </button>
         </div>
       </div>
@@ -1160,6 +1182,30 @@ export function ProjectWorkspace({
             why={conceptSelected?.why ?? null}
             keptOf={(v) => versionKept(p, v)}
             editAction={editAction}
+            chat={
+              chatOn ? (
+                <ChatPanel
+                  project={p}
+                  versionId={baseVersion?.id ?? null}
+                  selection={chatSelection}
+                  online={online}
+                  send={ws.sendTurn}
+                  earlier={ws.earlierTurns}
+                  withConsent={(go) => ai.withConsent(go)}
+                  onConsentNeeded={ai.reloadStatus}
+                  onSeeVersion={(versionId) => {
+                    setCompare(false);
+                    setCompareTwo(false);
+                    ws.select({ kind: 'version', versionId });
+                  }}
+                  onSeeDesigns={() => {
+                    setCompare(false);
+                    setCompareTwo(false);
+                    ws.select(null);
+                  }}
+                />
+              ) : null
+            }
             reading={
               <ReadingPanel
                 reading={p.reading}
@@ -1191,14 +1237,20 @@ export function ProjectWorkspace({
                   setVersionBusy(false);
                   if (r.ok) {
                     const prior = previous ? p.versions.find((x) => x.id === previous) : null;
+                    // Undo for 10 seconds: restore the version that was current, from this one.
                     toast(
                       t('ws.versions.restored'),
                       prior
                         ? {
                             label: t('ws.versions.undo_restore'),
-                            onClick: () => void ws.restore(prior.id),
+                            onClick: () =>
+                              void ws.restore(prior.id, v.id).then((u) => {
+                                if (!u.ok && u.code === 'DESIGN_VERSION_CONFLICT')
+                                  setNote(t('ws.versions.conflict'));
+                              }),
                           }
                         : undefined,
+                      { ms: UNDO_MS },
                     );
                   } else
                     setNote(
@@ -1207,20 +1259,37 @@ export function ProjectWorkspace({
                         : refusalOf(r).text,
                     );
                 })(),
-              onDuplicate: (v) =>
+              onBranch: (v) =>
                 void (async () => {
                   setVersionBusy(true);
-                  const r = await ws.duplicate(v.id);
+                  const r = await ws.duplicate(v.id, true);
                   setVersionBusy(false);
                   if (!r.ok) return setNote(refusalOf(r).text);
-                  toastAfterNavigation(t('ws.versions.duplicated'));
-                  router.push(workspacePath(r.data.project_id));
+                  if (r.data.project_id !== p.id) {
+                    // An older server made a new project instead: open it, as Duplicate did.
+                    toastAfterNavigation(t('ws.versions.duplicated'));
+                    return router.push(workspacePath(r.data.project_id));
+                  }
+                  setCompare(false);
+                  setCompareTwo(false);
+                  if (r.data.current_version_id)
+                    ws.select({ kind: 'version', versionId: r.data.current_version_id });
+                  toast(t('ws.versions.branched'));
                 })(),
               onRename: async (v, name) => {
                 const r = await ws.rename(v.id, name);
                 if (!r.ok) setNote(refusalOf(r).text);
                 return r.ok;
               },
+              onKeep: online
+                ? (v) => {
+                    const c = conceptOfVersion(p, v);
+                    if (c)
+                      void ws
+                        .keep(c.output_id)
+                        .then((r) => setNote(r.ok ? null : refusalOf(r).text));
+                  }
+                : null,
               onPick: (v) => {
                 setPicked((list) => {
                   const next = list.includes(v.id)
@@ -1286,21 +1355,6 @@ function CompareSliderTwo({
       help={null}
     />
   );
-}
-
-// ---- ARD 09: the edit's stage line ---------------------------------------------------------------
-
-const EDIT_STAGE_KEYS = {
-  queued: 'ws.edit.stage.queued',
-  preparing_mask: 'ws.edit.stage.preparing_mask',
-  calling_provider: 'ws.edit.stage.calling_provider',
-  compositing: 'ws.edit.stage.compositing',
-  checking: 'ws.edit.stage.checking',
-  saving: 'ws.edit.stage.saving',
-} as const;
-
-function editStageLine(stage: string): string {
-  return t(EDIT_STAGE_KEYS[stage as keyof typeof EDIT_STAGE_KEYS] ?? 'ws.edit.stage.queued');
 }
 
 // ---- selection -----------------------------------------------------------------------------------

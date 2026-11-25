@@ -1117,6 +1117,9 @@ export function ecPublicRoute(path: string, res: ServerResponse): boolean {
 // edit flag on with no edit service. An edit moves one stage per project read; words with "fail"
 // end as CHECK_FAILED (the use is given back), words with "moved" finish after the current version
 // moved. The objects found are a TEST FIXTURE sofa and window.
+// ARD 10: `chat` is a member with the Chat tab on. The stand-in planner reads the words: "floor"
+// plans a floor edit (an edit row that moves one stage per read), "japandi" a generation, "which"
+// or "part" an ask with two options, anything else saves settings. Every reply is a TEST FIXTURE.
 export type WsScenario =
   | 'guest'
   | 'member'
@@ -1126,7 +1129,8 @@ export type WsScenario =
   | 'fail'
   | 'refs'
   | 'edits'
-  | 'editnotsetup';
+  | 'editnotsetup'
+  | 'chat';
 
 const NOW = () => new Date().toISOString();
 const RESET_AT = '2026-11-30T00:00:00.000Z';
@@ -1171,8 +1175,25 @@ interface Version {
   run_id: string | null;
   source_version_id: string | null;
   note: string | null;
+  /** ARD 10: the member's name for the version. */
+  label?: string | null;
   is_current: boolean;
   created_at: string;
+}
+/** ARD 10: a stored chat turn (TEST FIXTURE words). */
+interface Turn {
+  id: string;
+  role: 'member' | 'assistant';
+  text: string;
+  intent: Record<string, unknown> | null;
+  planned_changes: string[] | null;
+  keep?: string[];
+  action?: Record<string, unknown> | null;
+  status: 'planned' | 'queued' | 'done' | 'failed' | 'blocked';
+  run_id: string | null;
+  created_at: string;
+  /** Not sent: the replay key of the member's send. */
+  nonce?: string;
 }
 interface Reference {
   id: string;
@@ -1213,6 +1234,8 @@ interface Project {
   title: string;
   edits: Edit[];
   segments: Segments;
+  /** ARD 10: the chat, oldest first. */
+  turns: Turn[];
   references: Reference[];
   /** ARD 08: how many pictures were ever added (picks the next one's outcome). */
   added: number;
@@ -1325,7 +1348,7 @@ function features(s: State) {
           : s.scenario === 'editnotsetup'
             ? { state: 'not_set_up', missing: ['ai_key'] }
             : off,
-      ai_workspace_chat: off,
+      ai_workspace_chat: s.scenario === 'chat' ? on : off,
       ai_workspace_segmentation: s.scenario === 'edits' ? on : off,
       ai_workspace_scene: off,
     },
@@ -1444,7 +1467,8 @@ function payload(s: State, p: Project) {
     runs,
     references: p.references.map(({ ends: _ends, ...r }) => r),
     references_state: s.scenario === 'refs' ? 'on' : 'off',
-    turns: [],
+    turns: p.turns.slice(-100).map((x) => turnView(p, x)),
+    chat_state: s.scenario === 'chat' ? 'on' : 'off',
     uses: { remaining: s.remaining, limit: 5, reset_at: RESET_AT, period_days: 7 },
     limits: { max_concepts: 4, prompt_max_chars: 1000, max_references: 3, edit_feather_px: 8 },
     edits_state:
@@ -1717,6 +1741,116 @@ function advance(s: State, p: Project) {
   }
 }
 
+/** ARD 10: a reply's status follows the edit or run it started (the API updates the row). */
+function turnView(p: Project, x: Turn) {
+  const { nonce: _n, ...out } = x;
+  const a = x.action as { kind?: string; edit_id?: string; run_id?: string } | null | undefined;
+  if (x.status !== 'queued' || !a) return out;
+  if (a.kind === 'edit') {
+    const e = p.edits.find((y) => y.id === a.edit_id);
+    if (e?.status === 'done')
+      return { ...out, status: 'done', action: { ...a, version_id: e.result_version_id } };
+    if (e && e.status !== 'queued' && e.status !== 'running')
+      return { ...out, status: 'failed', action: { ...a, use_returned: e.use_returned } };
+  }
+  if (a.kind === 'generation') {
+    const r = p.runs.find((y) => y.run_id === a.run_id);
+    if (r && !isActive(r)) return { ...out, status: 'done' };
+  }
+  return out;
+}
+
+/** ARD 10: the stand-in planner (TEST FIXTURE replies chosen by the words, never AI). */
+function planTurn(s: State, p: Project, text: string, versionId: string | null): Turn {
+  const base = {
+    id: randomUUID(),
+    role: 'assistant' as const,
+    run_id: randomUUID(),
+    created_at: NOW(),
+    keep: [] as string[],
+  };
+  if (/which|part/i.test(text))
+    return {
+      ...base,
+      text: 'TEST FIXTURE: which part should change?',
+      intent: {
+        kind: 'ask',
+        question: 'Which part should change?',
+        options: ['The whole floor', 'Only the rug'],
+      },
+      planned_changes: [],
+      action: { kind: 'none' },
+      status: 'done',
+    };
+  if (/floor/i.test(text)) {
+    const on = versionId ?? p.versions.find((v) => v.is_current)?.id ?? p.versions[0]!.id;
+    const edit: Edit = {
+      id: randomUUID(),
+      base_version_id: on,
+      kind: 'material',
+      scope: 'local',
+      instruction: text,
+      status: 'queued',
+      stage: 'queued',
+      run_id: randomUUID(),
+      result_version_id: null,
+      failure_code: null,
+      use_returned: false,
+      current_moved: false,
+      created_at: NOW(),
+      nonce: randomUUID(),
+      ends: 'done',
+    };
+    p.edits.push(edit);
+    return {
+      ...base,
+      text: 'TEST FIXTURE: I will change the floor only.',
+      intent: { kind: 'edit', target: { label: 'floor' }, change: text, edit_kind: 'material' },
+      planned_changes: ['TEST FIXTURE: the floor becomes light oak planks'],
+      keep: ['Sofa', 'Walls', 'Window'],
+      action: { kind: 'edit', edit_id: edit.id, run_id: edit.run_id },
+      status: 'queued',
+    };
+  }
+  if (/japandi/i.test(text)) {
+    const run: Run = {
+      run_id: randomUUID(),
+      status: 'queued',
+      stage: 'queued',
+      concept: null,
+      of: 1,
+      error_code: null,
+      use_returned: false,
+      concepts: [],
+      spec_id: randomUUID(),
+      seed: null,
+      seed_applied: null,
+      brief_source: null,
+      description_dropped: false,
+      references_as_words: 0,
+      created_at: NOW(),
+    };
+    p.runs.push(run);
+    s.remaining = Math.max(0, s.remaining - 1);
+    return {
+      ...base,
+      text: 'TEST FIXTURE: a Japandi restyle with more plants.',
+      intent: { kind: 'generate', direction: text },
+      planned_changes: ['TEST FIXTURE: Japandi furniture and colours', 'TEST FIXTURE: more plants'],
+      action: { kind: 'generation', run_id: run.run_id },
+      status: 'queued',
+    };
+  }
+  return {
+    ...base,
+    text: 'TEST FIXTURE: saved that to your settings.',
+    intent: { kind: 'set_controls', patch: {} },
+    planned_changes: ['TEST FIXTURE: warmer evening light in your settings'],
+    action: { kind: 'settings' },
+    status: 'done',
+  };
+}
+
 function newProject(s: State, setId: string, fileId: string): Project {
   const id = randomUUID();
   const original: Version = {
@@ -1748,6 +1882,7 @@ function newProject(s: State, setId: string, fileId: string): Project {
     added: 0,
     edits: [],
     segments: { state: 'none', run_id: null, version_id: null, items: [] },
+    turns: [],
   };
   s.projects.set(id, p);
   return p;
@@ -2068,6 +2203,48 @@ function route(
     p.segments = { state: 'loading', run_id: run, version_id: b.version_id, items: [] };
     return { status: 202, body: { run_id: run } };
   }
+  // ---- ARD 10: chat turns ----
+  const turns = /^\/workspace\/projects\/([\w-]+)\/turns$/.exec(path);
+  if (turns) {
+    const p = s.projects.get(turns[1]!);
+    if (!p || p.deleted || s.scenario !== 'chat') return { status: 404, body: err('NOT_FOUND') };
+    if (method === 'GET') {
+      const items = [...p.turns].reverse().map((x) => turnView(p, x));
+      return { status: 200, body: { items: items.slice(0, 50), next: null } };
+    }
+    if (method === 'POST') {
+      const b = body as { text?: string; version_id?: string | null; nonce?: string };
+      const words = typeof b.text === 'string' ? b.text.trim() : '';
+      if (!words || words.length > 1000 || !b.nonce || b.nonce.length < 16)
+        return { status: 400, body: err('VALIDATION_FAILED') };
+      const at = p.turns.findIndex((x) => x.nonce === b.nonce);
+      if (at >= 0)
+        return {
+          status: 200,
+          body: {
+            member_turn: turnView(p, p.turns[at]!),
+            assistant_turn: turnView(p, p.turns[at + 1]!),
+          },
+        };
+      const member: Turn = {
+        id: randomUUID(),
+        role: 'member',
+        text: words,
+        intent: null,
+        planned_changes: null,
+        status: 'done',
+        run_id: null,
+        created_at: NOW(),
+        nonce: b.nonce,
+      };
+      const reply = planTurn(s, p, words, b.version_id ?? null);
+      p.turns.push(member, reply);
+      return {
+        status: 200,
+        body: { member_turn: turnView(p, member), assistant_turn: turnView(p, reply) },
+      };
+    }
+  }
   const keep = /^\/workspace\/projects\/([\w-]+)\/versions\/([\w-]+)\/keep$/.exec(path);
   if (keep && method === 'POST') {
     const p = s.projects.get(keep[1]!);
@@ -2112,6 +2289,21 @@ function route(
     const found = findVersion(s, dup[1]!);
     if (!found) return { status: 404, body: err('NOT_FOUND') };
     const [p, v] = found;
+    // ARD 10 Branch: a copy in the same project, made current, under the version it came from.
+    if ((body as { same_project?: boolean } | null)?.same_project) {
+      for (const x of p.versions) x.is_current = false;
+      p.versions.push({
+        ...v,
+        id: randomUUID(),
+        number: p.versions.length + 1,
+        kind: 'copy',
+        source_version_id: v.id,
+        label: null,
+        is_current: true,
+        created_at: NOW(),
+      });
+      return { status: 201, body: versionList(p) };
+    }
     const copy = newProject(s, p.source_photo_set_id, p.source_file_id);
     copy.title = `${p.title} copy`;
     copy.settings = { ...p.settings };
@@ -2130,7 +2322,14 @@ function route(
   if (note && method === 'PATCH') {
     const found = findVersion(s, note[1]!);
     if (!found) return { status: 404, body: err('NOT_FOUND') };
-    found[1].note = (body as { note: string }).note || null;
+    const b = body as { note?: string; label?: string };
+    if (b.note !== undefined) found[1].note = b.note || null;
+    // ARD 10: the name, trimmed, at most 60; empty clears it.
+    if (b.label !== undefined) {
+      const label = b.label.trim();
+      if (label.length > 60) return { status: 400, body: err('VALIDATION_FAILED') };
+      found[1].label = label || null;
+    }
     return { status: 200, body: found[1] };
   }
   // ---- shares and exports ----
