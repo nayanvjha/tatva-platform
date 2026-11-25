@@ -369,16 +369,243 @@ export const AdminAiRunList = z
   .strict();
 export type AdminAiRunList = z.infer<typeof AdminAiRunList>;
 
+/**
+ * ARD 13 (D-ARD-20): a model id a staff route change may name. Letters, digits, dot, dash,
+ * underscore, colon, slash and at; 1 to 120 characters (the `AiRoute.model_id` bound).
+ */
+export const AI_MODEL_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:/@-]{0,119}$/;
+/** ARD 13: a provider name in `ai.providers` and `ai.routes` (registry names are lower case). */
+export const AI_PROVIDER_NAME_PATTERN = /^[a-z][a-z0-9_-]{0,39}$/;
+
+/** ARD 13: one route a staff member sets for a capability (merged into `ai.routes`). */
+export const AdminAiRouteChange = z
+  .object({
+    primary: z.string().regex(AI_PROVIDER_NAME_PATTERN),
+    model_id: z.string().regex(AI_MODEL_ID_PATTERN),
+    region: z
+      .string()
+      .min(1)
+      .max(40)
+      .regex(/^[a-z0-9-]+$/),
+    /** `null` removes the fallback. */
+    fallback: z.string().regex(AI_PROVIDER_NAME_PATTERN).nullable().optional(),
+    fallback_model_id: z.string().regex(AI_MODEL_ID_PATTERN).nullable().optional(),
+  })
+  .strict();
+export type AdminAiRouteChange = z.infer<typeof AdminAiRouteChange>;
+
 export const AdminAiSettings = z
   .object({
     kill_switch: z.boolean().optional(),
     /** DS-042 (D-DS-206): room for every capability, so staff can pause all of them. */
     paused_capabilities: z.array(AiCapability).max(AiCapability.options.length).optional(),
     envelope_paise_month: z.number().int().min(0).nullable().optional(),
+    /**
+     * ARD 13 (D-ARD-20): per-capability route changes, merged into `ai.routes` (capabilities not
+     * named keep their route). The primary must be a registered adapter or carry
+     * `allow_not_set_up: true` (a provider whose key is not on this service yet).
+     */
+    routes: z.partialRecord(AiCapability, AdminAiRouteChange).optional(),
+    /** ARD 13: names the route change may point at although no adapter is registered (no key yet). */
+    allow_not_set_up: z.array(z.string().regex(AI_PROVIDER_NAME_PATTERN)).max(10).optional(),
+    /** ARD 13: provider switches merged into `ai.providers` (never keys). */
+    providers: z
+      .record(
+        z.string().regex(AI_PROVIDER_NAME_PATTERN),
+        z.object({ enabled: z.boolean() }).strict(),
+      )
+      .optional(),
+    /** ARD 13: capability switches merged into `ai.capabilities`. */
+    capabilities: z.partialRecord(AiCapability, z.boolean()).optional(),
+    /** ARD 13: make one stored prompt version the active one of its capability. */
+    prompt_activation: z
+      .object({ capability: AiCapability, version: z.string().min(1).max(40) })
+      .strict()
+      .optional(),
   })
   .strict()
   .refine((v) => Object.keys(v).length > 0, 'empty_patch');
 export type AdminAiSettings = z.infer<typeof AdminAiSettings>;
+
+/** ARD 13: one adapter as the registry of this API process sees it (never a key value). */
+export const AdminAiAdapterState = z.object({ name: z.string(), set_up: z.boolean() }).strict();
+export type AdminAiAdapterState = z.infer<typeof AdminAiAdapterState>;
+
+/** ARD 13: `GET /admin/ai/settings` (ops and super admin read). */
+export const AdminAiSettingsView = z
+  .object({
+    kill_switch: z.boolean(),
+    paused_capabilities: z.array(AiCapability),
+    envelope_paise_month: z.number().int().nullable(),
+    month_spend_paise: z.number().int().min(0),
+    // Declared further down (provider port section); read lazily.
+    routes: z.lazy(() => AiRoutesSetting),
+    providers: z.lazy(() => AiProvidersSetting),
+    capabilities: z.partialRecord(AiCapability, z.boolean()),
+    /** Active prompt version per capability (absent when none is active). */
+    active_prompts: z.partialRecord(AiCapability, z.string()),
+    /** The adapters this API could build from its own variables (the worker reads the same names). */
+    adapters: z.array(AdminAiAdapterState),
+    /** How soon a change reaches running services (the API cache and the worker's per-job read). */
+    pickup: z
+      .object({ api_cache_ms: z.number().int().min(0), worker: z.literal('every_job') })
+      .strict(),
+  })
+  .strict();
+export type AdminAiSettingsView = z.infer<typeof AdminAiSettingsView>;
+
+/** ARD 13: `GET /admin/ai/prompts?capability=`. Prompt text is created only in reviewed seeds. */
+export const AdminAiPromptsQuery = z.object({ capability: AiCapability.optional() }).strict();
+export type AdminAiPromptsQuery = z.infer<typeof AdminAiPromptsQuery>;
+
+export const AdminAiPromptRow = z
+  .object({
+    id,
+    capability: AiCapability,
+    version: z.string(),
+    owner: z.string(),
+    active: z.boolean(),
+    system: z.string(),
+    template: z.string(),
+    created_at: isoInstant,
+  })
+  .strict();
+export type AdminAiPromptRow = z.infer<typeof AdminAiPromptRow>;
+
+export const AdminAiPromptList = z.object({ data: z.array(AdminAiPromptRow) }).strict();
+export type AdminAiPromptList = z.infer<typeof AdminAiPromptList>;
+
+/** ARD 13: one `ai_run_events` row on the staff run detail page. */
+export const AdminAiRunEvent = z
+  .object({
+    id,
+    step: z.string(),
+    started_at: isoInstant,
+    finished_at: isoInstant.nullable(),
+    outcome: z.string().nullable(),
+    provider: z.string().nullable(),
+    latency_ms: z.number().int().nullable(),
+    /** The API request id that queued the job (D-ARD-20: kept in `detail.request_id`). */
+    request_id: z.string().nullable(),
+    /** The event detail with `request_id` removed; never member text, keys or signed links. */
+    detail: z.record(z.string(), z.unknown()),
+  })
+  .strict();
+export type AdminAiRunEvent = z.infer<typeof AdminAiRunEvent>;
+
+export const AdminAiRunDetailOutput = z
+  .object({
+    id,
+    variant_index: z.number().int(),
+    file_id: id.nullable(),
+    kept: z.boolean(),
+    moderation_status: z.string().nullable(),
+    checks: z.record(z.string(), z.unknown()).nullable(),
+    created_at: isoInstant,
+  })
+  .strict();
+export type AdminAiRunDetailOutput = z.infer<typeof AdminAiRunDetailOutput>;
+
+/** ARD 13: `GET /admin/ai/runs/:id` (ops and super admin). */
+export const AdminAiRunDetail = z
+  .object({
+    run: AdminAiRunRow.extend({
+      parent_run_id: id.nullable(),
+      started_at: isoInstant.nullable(),
+      nonce_set: z.boolean(),
+      reserved_paise: z.number().int(),
+    }),
+    /** The request id of the first event that carries one (the request that queued the run). */
+    request_id: z.string().nullable(),
+    /**
+     * Run params: only with `?include=params` and an `X-Access-Reason` (audited `ai.read_params`);
+     * otherwise the list of param keys only.
+     */
+    params: z.record(z.string(), z.unknown()).nullable(),
+    param_keys: z.array(z.string()),
+    events: z.array(AdminAiRunEvent),
+    outputs: z.array(AdminAiRunDetailOutput),
+    links: z
+      .object({
+        project_id: id.nullable(),
+        edit_ids: z.array(id),
+        turn_ids: z.array(id),
+        version_ids: z.array(id),
+      })
+      .strict(),
+  })
+  .strict();
+export type AdminAiRunDetail = z.infer<typeof AdminAiRunDetail>;
+
+export const AdminAiRunDetailQuery = z.object({ include: z.literal('params').optional() }).strict();
+export type AdminAiRunDetailQuery = z.infer<typeof AdminAiRunDetailQuery>;
+
+/**
+ * ARD 13 (D-ARD-20): the one definition of an accepted image. An image output counts as accepted
+ * when it was kept, made the project's current version, used as the base of an edit, or exported.
+ * Cost per accepted image is the sum of `cost_paise` of image runs (`room_redesign`, `room_edit`)
+ * in the window divided by the accepted outputs of those runs.
+ */
+export const ACCEPTED_IMAGE_DEFINITION =
+  'An image output is accepted when it was kept, made the current version, used as an edit base, or exported.';
+
+export const AdminAiMetricsQuery = z
+  .object({
+    from: z.iso.date().optional(),
+    to: z.iso.date().optional(),
+    capability: AiCapability.optional(),
+    provider: z.string().regex(AI_PROVIDER_NAME_PATTERN).optional(),
+  })
+  .strict();
+export type AdminAiMetricsQuery = z.infer<typeof AdminAiMetricsQuery>;
+
+export const AdminAiMetrics = z
+  .object({
+    from: z.iso.date(),
+    to: z.iso.date(),
+    computed_at: isoInstant,
+    totals: z
+      .object({
+        runs: z.number().int(),
+        failed: z.number().int(),
+        failure_rate: z.number().nullable(),
+        retried: z.number().int(),
+        retry_rate: z.number().nullable(),
+      })
+      .strict(),
+    latency: z.array(
+      z
+        .object({
+          capability: AiCapability,
+          provider: z.string().nullable(),
+          runs: z.number().int(),
+          p50_ms: z.number().nullable(),
+          p95_ms: z.number().nullable(),
+        })
+        .strict(),
+    ),
+    failures: z.array(
+      z.object({ error_code: z.string(), runs: z.number().int(), share: z.number() }).strict(),
+    ),
+    runs_per_day: z.array(z.object({ day: z.iso.date(), runs: z.number().int() }).strict()),
+    images: z
+      .object({
+        image_cost_paise: z.number().int(),
+        outputs: z.number().int(),
+        accepted: z.number().int(),
+        cost_per_accepted_paise: z.number().nullable(),
+        definition: z.string(),
+      })
+      .strict(),
+    envelope: z
+      .object({
+        month_spend_paise: z.number().int(),
+        envelope_paise_month: z.number().int().nullable(),
+      })
+      .strict(),
+  })
+  .strict();
+export type AdminAiMetrics = z.infer<typeof AdminAiMetrics>;
 
 // ---------------------------------------------------------------------------------------------
 // Provider port (21/04 section 6.3). Serialisable parts are zod; the adapter interface is TS.
