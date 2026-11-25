@@ -67,6 +67,12 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   // Design Studio Phase 1 (28-DESIGN-STUDIO doc 07).
   studio: 'ST-01',
   'studio/[id]': 'ST-02',
+  // G-08: Collections on the phone (COL-01 to COL-05).
+  collections: 'COL-01',
+  'collections/[family]': 'COL-02',
+  'collections/[family]/[node]': 'COL-03',
+  'collections/c/[slug]': 'COL-04',
+  'designs/[...path]': 'COL-05',
   // TC3.3 (D-TC-46): ST-02 for a library design, on its own route.
   'studio/library/[id]': 'ST-02',
   // TC-2 (TC2.5): ST-03 Studio search.
