@@ -1,5 +1,6 @@
 import { z } from './zod';
 import { AiRunErrorCode, AiRunStatus, type AiStage } from './ai';
+import { RoomType } from './portfolio';
 import { RedesignVersion } from './redesign-versions';
 import {
   type FindingConfidence,
@@ -1223,14 +1224,133 @@ export function chatSuggestions(
   ];
 }
 
-/** P11 replaces this placeholder and adds `POST /workspace/projects/:id/scene`. */
+// ---- approximate room (ARD 11) --------------------------------------------------------------------
+
+/**
+ * ARD 11: the input sanity bounds for "Make an approximate room". They only stop typing slips (a
+ * missing digit, metres typed as millimetres); they are not claims about Indian rooms.
+ */
+export const APPROXIMATE_ROOM_BOUNDS = {
+  width_mm: { min: 1_000, max: 20_000 },
+  depth_mm: { min: 1_000, max: 20_000 },
+  ceiling_height_mm: { min: 2_100, max: 6_000 },
+} as const;
+
+const boundedMm = (b: { min: number; max: number }) => z.number().int().min(b.min).max(b.max);
+
+/** The unit the member typed in; sizes always travel as integer millimetres. */
+export const EnteredUnit = z.enum(['mm', 'cm', 'm', 'ft_in']);
+export type EnteredUnit = z.infer<typeof EnteredUnit>;
+
+/** A reading item reference: `window-0`, `door-1`, `furniture-2` (index in the reading as shown). */
+export const AnalysisRef = z.string().regex(/^(window|door|furniture)-\d{1,2}$/);
+export type AnalysisRef = z.infer<typeof AnalysisRef>;
+
+/** The walls of the room designer plan (same values as `WallSide` in `design.ts`). */
+const PlanWall = z.enum(['north', 'east', 'south', 'west']);
+
+/**
+ * ARD 11: `POST /workspace/projects/:id/scene`. Sizes are only what the member typed (never read
+ * from the photo, the reading text, depth or masks). `camera_wall` is the wall the photo looks at.
+ */
 export const ApproximateSceneRequest = z
   .object({
     source_version_id: id,
+    room_type: RoomType,
     name: z.string().trim().min(1).max(80),
+    dimensions: z
+      .object({
+        width_mm: boundedMm(APPROXIMATE_ROOM_BOUNDS.width_mm),
+        depth_mm: boundedMm(APPROXIMATE_ROOM_BOUNDS.depth_mm),
+        ceiling_height_mm: boundedMm(APPROXIMATE_ROOM_BOUNDS.ceiling_height_mm),
+      })
+      .strict(),
+    entered_unit: EnteredUnit,
+    camera_wall: PlanWall,
+    openings: z
+      .array(
+        z
+          .object({
+            analysis_ref: AnalysisRef,
+            wall: z.union([PlanWall, z.literal('not_in_room')]),
+            include: z.boolean(),
+          })
+          .strict(),
+      )
+      .max(12),
+    furniture: z
+      .array(z.object({ analysis_ref: AnalysisRef, include: z.boolean() }).strict())
+      .max(30),
+    on_site_confirmed: z.boolean().default(false),
   })
-  .catchall(z.unknown());
+  .strict();
 export type ApproximateSceneRequest = z.infer<typeof ApproximateSceneRequest>;
+export type ApproximateSceneRequestInput = z.input<typeof ApproximateSceneRequest>;
+
+/** 422 `VALIDATION_FAILED` reasons of the scene route (`details.reason`). */
+export const ApproximateSceneFailure = z.enum([
+  'analysis_required',
+  'dimensions_required',
+  'dimensions_out_of_range',
+  'wall_assignment_invalid',
+  'could_not_build',
+]);
+export type ApproximateSceneFailure = z.infer<typeof ApproximateSceneFailure>;
+
+/** 201 of the scene route. `placed` and `not_placed` hold reading refs (`furniture-0`). */
+export const ApproximateSceneResult = z
+  .object({
+    design_project_id: id,
+    readiness: z.enum(['concept_only', 'needs_site_verification', 'ready_for_review']),
+    placed: z.array(AnalysisRef).max(30),
+    not_placed: z.array(AnalysisRef).max(30),
+    labels: z.object({ approximate: z.literal(true) }).strict(),
+  })
+  .strict();
+export type ApproximateSceneResult = z.infer<typeof ApproximateSceneResult>;
+
+/** A room designer project made from this workspace project (newest first in the payload). */
+export const WorkspaceSceneProject = z
+  .object({
+    id,
+    title: z.string().min(1).max(80),
+    created_at: isoInstant,
+    readiness: z.enum(['concept_only', 'needs_site_verification', 'ready_for_review']).nullable(),
+  })
+  .strict();
+export type WorkspaceSceneProject = z.infer<typeof WorkspaceSceneProject>;
+
+/** Reading refs in the order both clients list them: windows, then doors, then furniture. */
+export function readingRefs(v3: {
+  windows: readonly unknown[];
+  doors: readonly unknown[];
+  furniture: readonly unknown[];
+}): { windows: AnalysisRef[]; doors: AnalysisRef[]; furniture: AnalysisRef[] } {
+  return {
+    windows: v3.windows.slice(0, 8).map((_, i) => `window-${i}`),
+    doors: v3.doors.slice(0, 6).map((_, i) => `door-${i}`),
+    furniture: v3.furniture.slice(0, 16).map((_, i) => `furniture-${i}`),
+  };
+}
+
+/** Typed sizes to integer millimetres (rounded to the nearest millimetre; the UI shows the result). */
+export function toMillimetres(
+  unit: EnteredUnit,
+  value: number,
+  inches = 0,
+): number {
+  switch (unit) {
+    case 'mm':
+      return Math.round(value);
+    case 'cm':
+      return Math.round(value * 10);
+    case 'm':
+      return Math.round(value * 1000);
+    case 'ft_in':
+      // 1 inch = 25.4 mm exactly (international inch).
+      return Math.round((value * 12 + inches) * 25.4);
+  }
+}
 
 // ---- room reading (ARD 05) -------------------------------------------------------------------------
 
@@ -1384,6 +1504,13 @@ export const WorkspaceProject = WorkspaceProjectSummary.extend({
    * step is off or has no service: input disabled with honest copy), `on`. Absent reads as `off`.
    */
   chat_state: z.enum(['on', 'not_set_up', 'off']).optional(),
+  /**
+   * ARD 11: "Make an approximate room". `on` when flag `ai_workspace_scene` (and the room designer)
+   * is on, else `off` (no entry). Absent reads as `off`.
+   */
+  scene_state: z.enum(['on', 'off']).optional(),
+  /** ARD 11: room designer projects made from this project, newest first (empty while off). */
+  scene_projects: z.array(WorkspaceSceneProject).max(20).optional(),
 }).strict();
 export type WorkspaceProject = z.infer<typeof WorkspaceProject>;
 
