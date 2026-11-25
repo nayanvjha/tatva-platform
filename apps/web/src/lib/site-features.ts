@@ -23,6 +23,8 @@ export interface SiteFeatures {
   editorial: boolean;
   /** G-04: whether the flags could be read at all; feature-dependent sections hide when not. */
   flagsRead: boolean;
+  /** G-07: the public collections pages (`design_collections`, not the Boards flag `collections`). */
+  collections: boolean;
   /** G-04: the Canvas product page (`canvas_web`, G-13); false until that flag exists. */
   canvas: boolean;
 }
@@ -49,6 +51,7 @@ export function siteFeaturesFrom(
     memberShell: signIn && (flags?.flags.web_member_shell?.state ?? 'off') === 'on',
     editorial: (flags?.flags.site_editorial?.state ?? 'off') === 'on',
     flagsRead: flags !== null,
+    collections: on('design_collections') && (flags?.flags.design_collections?.state ?? 'off') === 'on',
     // G-04: `/canvas` exists only once `features.canvas_web` exists (G-13) and is on. It is not
     // in the registry yet, so this is false and there is no page and no link.
     canvas: (flags?.flags as Record<string, { state: string } | undefined> | undefined)?.canvas_web

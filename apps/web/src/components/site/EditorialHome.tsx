@@ -13,6 +13,8 @@ import { homeGraph, profilePath, serializeJsonLd } from '@/lib/seo';
 import type { SiteFeatures } from '@/lib/site-features';
 import { homeChoices } from '@/lib/site-nav';
 import { readShowcase, sceneHasToggle } from '@/lib/site-showcase';
+import { readHome } from '@/lib/web-collections';
+import { CardGrid } from '@/components/collections/CollectionCard';
 import { CaptureBlock } from './CaptureBlock';
 import { SceneToggle } from './SceneToggle';
 import { SiteCompare } from './SiteCompare';
@@ -41,13 +43,17 @@ export function tourModules(f: SiteFeatures): { module: CaptureModule; title: st
  * choices, collections (absent until G-07), product tour, professionals, trust.
  */
 export async function EditorialHome({ features }: { features: SiteFeatures }) {
-  const [showcase, pros, nonce] = await Promise.all([
+  const [showcase, pros, nonce, collectionsHome] = await Promise.all([
     readShowcase(),
     features.flagsRead
       ? publicRead('/professionals?limit=6', ProfessionalList)
       : Promise.resolve({ kind: 'failed' as const, status: 503 }),
     cspNonce(),
+    // G-07 task 12: the collections strip, from the collections home's Recently added (absent below its minimum).
+    features.collections ? readHome() : Promise.resolve(null),
   ]);
+  const strip =
+    collectionsHome?.kind === 'ok' ? collectionsHome.data.sections.find((s) => s.key === 'recent')?.items.slice(0, 8) ?? [] : [];
   const choices = homeChoices(features);
   const tour = tourModules(features).filter((t) => t.live && captureFor(t.module));
   const proList = pros.kind === 'ok' ? pros.data.data.filter((p) => !p.is_sample) : [];
@@ -121,6 +127,17 @@ export async function EditorialHome({ features }: { features: SiteFeatures }) {
           ))}
         </ul>
       </SiteSection>
+
+      {strip.length > 0 ? (
+        <SiteSection page="home" section="collections" className={styles.section} labelledBy="collections-title">
+          <h2 id="collections-title" className="t-title-1">
+            <Link href="/collections" prefetch={false}>
+              Collections
+            </Link>
+          </h2>
+          <CardGrid items={strip} saveOn={features.signIn} label="Collections" />
+        </SiteSection>
+      ) : null}
 
       {tour.length > 0 ? (
         <SiteSection page="home" section="tour" className={styles.section} labelledBy="tour-title">

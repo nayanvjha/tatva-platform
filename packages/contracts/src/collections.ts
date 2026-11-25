@@ -118,6 +118,8 @@ export const CollectionItemsQuery = z
     sort: CollectionSort.optional(),
     cursor: z.string().min(1).max(1024).optional(),
     limit: z.coerce.number().int().min(1).max(COLLECTION_PAGE.max).optional(),
+    /** G-07: numbered pages for crawlable unfiltered listings (07 section 7); not with a cursor. */
+    page: z.coerce.number().int().min(1).max(500).optional(),
   })
   .strict();
 export type CollectionItemsQuery = z.infer<typeof CollectionItemsQuery>;
@@ -137,6 +139,10 @@ export const CollectionItemCard = z
     credit: z.string().nullable(),
     source: z.enum(['professional', 'library', 'ai_concept']),
     pinned: z.boolean(),
+    /** G-07: the address slug from the title (`/designs/{id}/{slug}`). */
+    slug: z.string(),
+    /** G-07: up to two chips (07 section 5): room size with its label, and style. */
+    chips: z.array(z.string()).max(2),
   })
   .strict();
 export type CollectionItemCard = z.infer<typeof CollectionItemCard>;
@@ -160,6 +166,8 @@ export const CollectionItemsResponse = z
     data: z.array(CollectionItemCard),
     next_cursor: z.string().nullable(),
     facets: CollectionFacets,
+    /** G-07: with `page`, the number of pages of the unfiltered listing. */
+    page_count: z.number().int().min(0).nullable(),
   })
   .strict();
 export type CollectionItemsResponse = z.infer<typeof CollectionItemsResponse>;
@@ -195,3 +203,87 @@ export type CollectionItemDetail = z.infer<typeof CollectionItemDetail>;
 
 /** Settings (seed 068); both numbers are targets. */
 export const CollectionsSettings = z.number().int().min(1).max(200);
+
+// ---------------------------------------------------------------------------------------------
+// G-07 (0.141.0): the collections home, design views and save
+
+export const HomeSectionKey = z.enum([
+  'featured',
+  'trending',
+  'recent',
+  'editors_picks',
+  'popular_rooms',
+  'styles',
+  'colours',
+  'materials',
+  'space_saving',
+  'luxury',
+  'seasonal',
+]);
+export type HomeSectionKey = z.infer<typeof HomeSectionKey>;
+
+/** A node tile with its real count of live items. */
+export const NodeTile = z
+  .object({ path: z.string(), title: z.string(), item_count: z.number().int().min(1) })
+  .strict();
+
+/** `GET /collections/home`: only sections that meet their minimum (07 section 4); none is padded. */
+export const CollectionsHome = z
+  .object({
+    sections: z.array(
+      z
+        .object({
+          key: HomeSectionKey,
+          title: z.string(),
+          items: z.array(CollectionItemCard),
+          tiles: z.array(NodeTile),
+          href: z.string().nullable(),
+        })
+        .strict(),
+    ),
+  })
+  .strict();
+export type CollectionsHome = z.infer<typeof CollectionsHome>;
+
+/** `POST /collections/items/{id}/views`: a random id the browser made for this visit (never an IP). */
+export const DesignViewRequest = z
+  .object({ session_id: z.string().regex(/^[A-Za-z0-9_-]{16,64}$/).optional() })
+  .strict();
+export type DesignViewRequest = z.infer<typeof DesignViewRequest>;
+
+/** `POST /collections/items/{id}/save`: to a board the member owns, or a new board by name. */
+export const SaveToBoardRequest = z
+  .object({
+    board_id: z.uuid().optional(),
+    new_board_name: z.string().trim().min(1).max(60).optional(),
+  })
+  .strict()
+  .refine((b) => (b.board_id ? 1 : 0) + (b.new_board_name ? 1 : 0) <= 1, 'one_board');
+export type SaveToBoardRequest = z.infer<typeof SaveToBoardRequest>;
+
+export const SaveToBoardResult = z
+  .object({ board_id: z.uuid(), already_present: z.boolean() })
+  .strict();
+export type SaveToBoardResult = z.infer<typeof SaveToBoardResult>;
+
+export const TrendingSetting = z
+  .object({
+    window_days: z.number().int().min(1).max(60),
+    min_activity: z.number().int().min(1),
+    min_items: z.number().int().min(1),
+  })
+  .strict();
+export const HomeMinimumsSetting = z.record(HomeSectionKey, z.number().int().min(1).max(100));
+
+/** A slug from a title for the design address (lower case, hyphens, at most 60 characters). */
+export function designSlug(title: string): string {
+  return (
+    title
+      .toLowerCase()
+      .normalize('NFKD')
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 60)
+      .replace(/-+$/, '') || 'design'
+  );
+}

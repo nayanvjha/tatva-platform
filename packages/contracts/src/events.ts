@@ -370,6 +370,8 @@ export const CLIENT_EVENT_PROPS = {
         'ai',
         'pricing',
         'search',
+        // G-07 (0.141.0)
+        'collections',
       ]),
       placement: z.enum(['header', 'menu', 'footer', 'home', 'member_rail', 'member_bar']),
     })
@@ -402,6 +404,21 @@ export const CLIENT_EVENT_PROPS = {
   site_toggle_used: z.object({ mood: z.enum(['daylight', 'evening']) }).strict(),
   /** G-04: the before and after slider was dragged (once per page view), on which page. */
   site_compare_dragged: z.object({ page: z.enum(SITE_PAGE_KEYS) }).strict(),
+  /** G-07: a collection, family or node listing opened, by kind; never the address. */
+  collection_viewed: z.object({ kind: z.enum(['home', 'family', 'node', 'collection']) }).strict(),
+  /** G-07: a design detail page opened, by source. */
+  design_viewed: z.object({ source: z.enum(['professional', 'library', 'ai_concept']) }).strict(),
+  /** G-07: a design saved to a board from collections. */
+  design_saved: z.object({ new_board: z.boolean() }).strict(),
+  /**
+   * G-07: a collections filter or sort applied, by which control; never the value typed. Named
+   * `collection_filter_applied` because `filter_applied` is the professionals discovery event.
+   */
+  collection_filter_applied: z
+    .object({ filter: z.enum(['node', 'style', 'colour', 'material', 'room_size', 'bhk', 'home_type', 'real_only', 'hide_ai', 'sort']) })
+    .strict(),
+  /** G-07: a public link copied or shared, by what was shared. */
+  share_link_copied: z.object({ target: z.enum(['design', 'collection']), method: z.enum(['copy', 'native']) }).strict(),
 } as const;
 
 export type ClientEventName = keyof typeof CLIENT_EVENT_PROPS;

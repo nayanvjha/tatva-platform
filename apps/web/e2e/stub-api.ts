@@ -1063,6 +1063,8 @@ export const EC_FEATURES = {
     site_editorial: { state: 'on', missing: [] },
     // G-06: the console Collections group.
     design_collections_admin: { state: 'on', missing: [] },
+    // G-07: the public collections pages.
+    design_collections: { state: 'on', missing: [] },
     photo_analysis: { state: 'not_set_up', missing: ['ai_key'] },
   },
 };
@@ -1101,6 +1103,105 @@ export function registerShare(path: string, status: number, body: unknown): void
   SHARES.set(path, { status, body });
 }
 
+// G-07: a stand-in kitchen collection (30 items, half L-shaped, half island) for the collections pages.
+const C_KITCHEN = {
+  id: '00000000-0000-4000-8000-00000000c7c1',
+  slug: 'kitchens',
+  title: 'Kitchens',
+  dek: null,
+  kind: 'taxonomy',
+  node_path: 'rooms/kitchen',
+  cover_file_id: null,
+  item_count: 30,
+  published_at: '2026-11-20T06:00:00.000Z',
+};
+const C_ITEMS = Array.from({ length: 30 }, (_, i) => {
+  const n = String(i + 1).padStart(2, '0');
+  const title = `Kitchen design ${n}${i % 2 ? ' with an island' : ' in an L shape'}`;
+  return {
+    id: `00000000-0000-4000-8000-0000000c71${n}`,
+    design_id: `00000000-0000-4000-8000-0000000d71${n}`,
+    title,
+    file_id: `00000000-0000-4000-8000-0000000f71${n}`,
+    made_with_ai: i === 29,
+    credit: i === 29 ? null : 'Photo: Tatva Environment',
+    source: i === 29 ? 'ai_concept' : 'library',
+    pinned: i === 0,
+    slug: title.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+    chips: i === 0 ? ['12 x 10 ft · Estimated', 'Japandi'] : [],
+    child: i % 2 ? 'island' : 'l-shaped',
+  };
+});
+const C_NODE = (slug: string, title: string, children: { slug: string; title: string }[] = []) => ({
+  id: `00000000-0000-4000-8000-${slug.padEnd(12, '0').slice(0, 12).replace(/[^0-9a-f]/g, 'a')}`,
+  kind: 'rooms',
+  slug,
+  path: `rooms/${slug}`,
+  title,
+  description: null,
+  position: 0,
+  children: children.map((c, i) => ({ id: `00000000-0000-4000-8000-0000000b000${i}`, kind: 'rooms', slug: c.slug, path: `rooms/${slug}/${c.slug}`, title: c.title, description: null, position: i })),
+});
+
+function collectionsStub(url: URL): { status: number; body: unknown } | null {
+  const p = url.pathname;
+  const card = (x: (typeof C_ITEMS)[number]) => {
+    const { child: _c, ...rest } = x;
+    return rest;
+  };
+  if (p === '/api/v1/taxonomy/nodes')
+    return {
+      status: 200,
+      body: {
+        data: [C_NODE('kitchen', 'Kitchen', [{ slug: 'l-shaped', title: 'L-shaped' }, { slug: 'island', title: 'Island' }])],
+        retired: [{ path: 'rooms/cooking-space', replacement_path: 'rooms/kitchen' }],
+      },
+    };
+  if (p === '/api/v1/collections/home')
+    return { status: 200, body: { sections: [{ key: 'recent', title: 'Recently added', items: C_ITEMS.slice(0, 8).map(card), tiles: [], href: null }] } };
+  if (p === '/api/v1/collections')
+    return { status: 200, body: { data: url.searchParams.get('node') === 'rooms/kitchen' ? [C_KITCHEN] : [], next_cursor: null } };
+  const item = /^\/api\/v1\/collections\/items\/([0-9a-f-]{36})$/.exec(p);
+  if (item) {
+    const x = C_ITEMS.find((i) => i.id === item[1]);
+    if (!x) return { status: 404, body: { error: { code: 'COLLECTION_ITEM_NOT_FOUND', message: 'x', details: {}, request_id: 'e2e' } } };
+    return {
+      status: 200,
+      body: {
+        item: card(x),
+        summary: null,
+        collection: { slug: 'kitchens', title: 'Kitchens' },
+        nodes: [{ path: 'rooms/kitchen', title: 'Kitchen' }],
+        spec: x.pinned ? [{ key: 'layout', label: 'Layout', value: 'L-shaped', state: 'staff' }, { key: 'room_size', label: 'Room size', value: '12 x 10 ft', state: 'staff' }] : [],
+        label: x.made_with_ai ? 'Made with AI' : (x.credit ?? ''),
+        similar: C_ITEMS.filter((i) => i.id !== x.id).slice(0, 4).map(card),
+      },
+    };
+  }
+  if (p === '/api/v1/collections/kitchens/items' || p === '/api/v1/collections/kitchens') {
+    const q = url.searchParams;
+    let list = [...C_ITEMS];
+    const node = q.get('node');
+    if (node) list = list.filter((i) => i.child === node);
+    if (q.get('hide_ai') === 'true') list = list.filter((i) => !i.made_with_ai);
+    if (q.get('sort') === 'newest') list.reverse();
+    const limit = Number(q.get('limit') ?? '24');
+    const page = Number(q.get('page') ?? '0');
+    const start = page > 0 ? (page - 1) * limit : Number(q.get('cursor') ?? '0') || 0;
+    const pageCount = page > 0 ? Math.ceil(list.length / limit) : null;
+    if (page > Math.max(1, pageCount ?? 1)) return { status: 404, body: { error: { code: 'NOT_FOUND', message: 'x', details: {}, request_id: 'e2e' } } };
+    const slice = list.slice(start, start + limit).map(card);
+    const items = {
+      data: slice,
+      next_cursor: page === 0 && start + limit < list.length ? String(start + limit) : null,
+      facets: { nodes: [{ slug: 'l-shaped', title: 'L-shaped', count: 15 }, { slug: 'island', title: 'Island', count: 15 }], style: [{ slug: 'japandi', title: 'Japandi', count: 1 }], colour: [], material: [] },
+      page_count: pageCount,
+    };
+    return { status: 200, body: p.endsWith('/items') ? items : { collection: C_KITCHEN, items } };
+  }
+  return null;
+}
+
 /** Answers the EC guest reads; false when the path is not one of them. */
 export function ecPublicRoute(path: string, res: ServerResponse): boolean {
   const url = new URL(path, 'http://stub');
@@ -1126,6 +1227,10 @@ export function ecPublicRoute(path: string, res: ServerResponse): boolean {
     );
   }
   if (url.pathname === '/api/v1/app/features') return (ecSend(res, 200, EC_FEATURES), true);
+  if (url.pathname.startsWith('/api/v1/collections') || url.pathname === '/api/v1/taxonomy/nodes') {
+    const r = collectionsStub(url);
+    if (r) return (ecSend(res, r.status, r.body), true);
+  }
   // G-04: the pricing page's limit (as seed 030 stores it), popular searches and the search posts.
   if (url.pathname === '/api/v1/app/limits')
     return (ecSend(res, 200, { ai_designs: { count: 5, period_days: 7 }, room_analysis: null }), true);

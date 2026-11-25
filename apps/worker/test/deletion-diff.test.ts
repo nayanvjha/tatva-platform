@@ -154,6 +154,13 @@ async function seedEverything(): Promise<void> {
     INSERT INTO portfolio_images (project_id, file_id) VALUES (${viewProject!.id}, ${cover})
     RETURNING id`;
   await sql`INSERT INTO idea_views (user_id, portfolio_image_id) VALUES (${erased}, ${viewImage!.id})`;
+  // G-07 (0072): a design view of the erased member (an idea design of the viewed photo).
+  const [viewDesign] = await sql<{ id: string }[]>`
+    INSERT INTO studio_designs (source_kind, portfolio_image_id, category_id, title, status, published_at)
+    VALUES ('idea', ${viewImage!.id}, (SELECT id FROM studio_categories ORDER BY sort_order LIMIT 1), 'Viewed room', 'published', now())
+    RETURNING id`;
+  await sql`INSERT INTO design_views (design_id, viewer_key, user_id)
+            VALUES (${viewDesign!.id}, ${`u:${erased}`}, ${erased})`;
   // EC-008: a saved room (photo set) of the erased member.
   await sql`INSERT INTO room_photo_sets (user_id) VALUES (${erased})`;
 

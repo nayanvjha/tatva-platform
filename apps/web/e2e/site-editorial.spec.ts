@@ -55,7 +55,8 @@ test.describe('editorial website (G-04)', () => {
         expect([200, 307, 308], `${h} answered ${res.status()}`).toContain(res.status());
       }
       // Off or not built: never linked.
-      for (const off of ['/canvas', '/studio/ai/workspace', '/collections', '/inspiration'])
+      // G-07: /collections is live on the stub now; /canvas and /inspiration are not built.
+      for (const off of ['/canvas', '/studio/ai/workspace', '/inspiration'])
         expect([...seen]).not.toContain(off);
     });
   }
