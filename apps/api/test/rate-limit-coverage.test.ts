@@ -129,6 +129,24 @@ describe('Track C rate-limit coverage (D-TC-109)', () => {
     }
   });
 
+  it('ARD 13: every workspace route has its own explicit bucket (L-40 reads, L-41 writes)', () => {
+    const ws = rows.filter((r) => r.route.split(' ')[1]!.startsWith('/api/v1/workspace/'));
+    expect(ws.length).toBeGreaterThan(15);
+    const wrong = ws
+      .filter((r) => {
+        const method = r.route.split(' ')[0]!;
+        const path = r.route.split(' ')[1]!;
+        const want = /\/workspace\/(styles|room-types)$/.test(path)
+          ? 'L-WORKSPACE-PUBLIC'
+          : WRITE.has(method)
+            ? 'L-41'
+            : 'L-40';
+        return r.explicit?.id !== want;
+      })
+      .map((r) => `${r.route} ${r.bucket}`);
+    expect(wrong).toEqual([]);
+  });
+
   it('reads every explicit bucket limit from a limits.rate key the settings hold', async () => {
     const [row] = await h.db.sql<{ value: Record<string, unknown> }[]>`
       SELECT value FROM settings WHERE key = 'limits.rate'`;

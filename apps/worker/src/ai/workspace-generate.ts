@@ -60,7 +60,7 @@ import {
 } from './output-checks';
 import { FitRefusal, fitImageRequest } from './fit-request';
 import { aiSettings, jsonValue, pgArray, readSetting } from './settings';
-import type { RunDeps } from './run';
+import { moderateStored, type RunDeps } from './run';
 
 /**
  * ARD 06 (D-ARD-11, D-ARD-12, amendment 8): one workspace generation is ONE `room_redesign` run and
@@ -767,6 +767,7 @@ export async function runWorkspaceGeneration(ctx: WorkspaceRunContext) {
         provider: provider.name,
         model: result.model_id,
       });
+      await moderateStored(deps, runId, saved, `moderating:${i + 1}`, ctx.event);
       const direction = spec.directions[i];
       await sql`
         UPDATE ai_run_outputs SET concept_label = ${direction?.label ?? null}, seed_used = ${result.seed_used},

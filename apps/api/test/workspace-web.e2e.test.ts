@@ -47,7 +47,8 @@ async function photo(
                        variants, scan_status, moderation_status, exif_stripped, upload_completed_at, source_kind)
     VALUES (${id}, ${owner}, ${purpose}::file_purpose, 'private', ${key}, 'image/jpeg', 2048, 2000, 1500,
             ${createHash('sha256').update(id).digest('hex')},
-            ${JSON.stringify({ original: key, display: key, thumb: key })}::jsonb, 'clean', 'pending', true, now(),
+            ${JSON.stringify({ original: key, display: key, thumb: key })}::jsonb, 'clean',
+            ${purpose === 'ai_output' ? 'approved' : 'pending'}::moderation_status, true, now(),
             ${purpose === 'ai_output' ? 'ai_output' : 'user_upload'})`;
   return id;
 }

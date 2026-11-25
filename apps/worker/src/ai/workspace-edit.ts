@@ -28,7 +28,7 @@ import {
 } from '../media/mask-raster';
 import { FitRefusal, fitImageRequest } from './fit-request';
 import { resolveMemberReferences, type ReferenceRunContext } from './reference-analysis';
-import { RunFailure, toResolved } from './run';
+import { moderateStored, RunFailure, toResolved } from './run';
 import { jsonValue } from './settings';
 
 /**
@@ -546,6 +546,7 @@ export async function runRoomEdit(ctx: EditRunContext) {
       model: result.model_id,
       losslessOnly: true,
     });
+    await moderateStored(deps, runId, stored, 'moderating', ctx.event);
     const saved = await sql.begin(async (tx) => {
       await tx`SELECT 1 FROM design_projects WHERE id = ${base.projectId} FOR UPDATE`;
       const [row] = await tx<{ id: string }[]>`

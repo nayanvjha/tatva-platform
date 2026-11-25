@@ -29,6 +29,7 @@ import { ENV, type Env } from '../../config/env';
 import { DB, STORAGE } from '../../infra/infra.module';
 import { ConversationsService } from '../conversations/conversations.service';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
+import { assertAiOutputReleasable } from './output-review';
 
 const iso = (v: string | Date) => new Date(v).toISOString().replace(/\.\d{3}Z$/, '.000Z');
 const firstName = (name: string | null | undefined) => name?.trim().split(/\s+/)[0] || null;
@@ -42,6 +43,9 @@ interface OwnedVersion {
   kind: RedesignVersionKind;
   made_with_ai: boolean;
   title: string;
+  /** ARD 13: the version image's purpose and moderation state (share refusal). */
+  file_purpose: string;
+  file_moderation: string;
 }
 
 interface ImageRow {
@@ -63,6 +67,12 @@ interface ImageRow {
 const FILE_OK = (alias: string) =>
   sql.raw(`${alias}.deleted_at IS NULL AND ${alias}.scan_status = 'clean' AND ${alias}.exif_stripped
            AND ${alias}.moderation_status NOT IN ('flagged', 'removed')`);
+
+/** ARD 13 (D-ARD-20): an AI image is shown to anyone else only once moderation approved it. */
+const AFTER_OK = (alias: string) =>
+  sql.raw(`${alias}.deleted_at IS NULL AND ${alias}.scan_status = 'clean' AND ${alias}.exif_stripped
+           AND ${alias}.moderation_status NOT IN ('flagged', 'removed')
+           AND (${alias}.purpose <> 'ai_output' OR ${alias}.moderation_status = 'approved')`);
 
 /** The columns a shared view reads: the version, its image and its "before" photo. */
 const IMAGE_COLUMNS = sql`
@@ -115,7 +125,8 @@ export class RedesignSharesService {
     lock = false,
   ): Promise<OwnedVersion> {
     const rows = (await tx.execute(sql`
-      SELECT v.id, v.project_id, v.number, v.kind, v.made_with_ai, p.title
+      SELECT v.id, v.project_id, v.number, v.kind, v.made_with_ai, p.title,
+             f.purpose::text AS file_purpose, f.moderation_status::text AS file_moderation
         FROM redesign_versions v
         JOIN design_projects p ON p.id = v.project_id AND p.deleted_at IS NULL
         JOIN files f ON f.id = v.file_id AND f.deleted_at IS NULL
@@ -226,6 +237,7 @@ export class RedesignSharesService {
     const days = REDESIGN_SHARE_EXPIRY_DAYS[body.expiry ?? '30_days'];
     return this.db.transaction(async (tx) => {
       const version = await this.ownVersion(tx, me, versionId, true);
+      assertAiOutputReleasable(version.file_purpose, version.file_moderation);
       const [count] = (await tx.execute(sql`
         SELECT count(*)::int AS n FROM redesign_shares
          WHERE project_id = ${version.project_id} AND kind = 'link' AND revoked_at IS NULL
@@ -290,6 +302,7 @@ export class RedesignSharesService {
     const me = actor.userId;
     return this.db.transaction(async (tx) => {
       const version = await this.ownVersion(tx, me, versionId, true);
+      assertAiOutputReleasable(version.file_purpose, version.file_moderation);
       await tx.execute(sql`
         UPDATE design_projects
            SET approved_redesign_version_id = ${version.id}, approved_by_user_id = ${me},
@@ -344,7 +357,8 @@ export class RedesignSharesService {
     const me = actor.userId;
     if (body.note && screenText(body.note) !== null) throw new ApiError('BLOCKED_TEXT');
     // Owner first: anyone else is 404 before the conversation is looked at.
-    await this.ownVersion(this.db, me, versionId);
+    const owned = await this.ownVersion(this.db, me, versionId);
+    assertAiOutputReleasable(owned.file_purpose, owned.file_moderation);
     try {
       return await this.conversations.shareRedesign(
         actor,
@@ -352,6 +366,7 @@ export class RedesignSharesService {
         versionId,
         async (tx, info) => {
           const version = await this.ownVersion(tx, me, versionId, true);
+          assertAiOutputReleasable(version.file_purpose, version.file_moderation);
           const live = (await tx.execute(sql`
             SELECT id FROM redesign_shares
              WHERE version_id = ${version.id} AND kind = 'conversation'
@@ -411,7 +426,7 @@ export class RedesignSharesService {
         FROM redesign_shares s
         JOIN design_projects p ON p.id = s.project_id AND p.deleted_at IS NULL
         JOIN redesign_versions v ON v.id = s.version_id
-        JOIN files fa ON fa.id = v.file_id AND ${FILE_OK('fa')}
+        JOIN files fa ON fa.id = v.file_id AND ${AFTER_OK('fa')}
         LEFT JOIN files fb ON fb.id = v.original_file_id AND ${FILE_OK('fb')}
        WHERE s.token_hash = ${hashToken(token)} AND s.kind = 'link' AND s.revoked_at IS NULL
          AND s.expires_at > now()
@@ -440,7 +455,7 @@ export class RedesignSharesService {
         JOIN design_projects p ON p.id = s.project_id AND p.deleted_at IS NULL
         JOIN users ou ON ou.id = p.owner_user_id
         JOIN redesign_versions v ON v.id = s.version_id
-        JOIN files fa ON fa.id = v.file_id AND ${FILE_OK('fa')}
+        JOIN files fa ON fa.id = v.file_id AND ${AFTER_OK('fa')}
         LEFT JOIN files fb ON fb.id = v.original_file_id AND ${FILE_OK('fb')}
        WHERE s.id = ${shareId} AND s.conversation_id = ${conversationId}
          AND s.kind = 'conversation' AND s.revoked_at IS NULL

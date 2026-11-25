@@ -23,8 +23,10 @@ export interface StripItem {
   outputId: string | null;
   fileId: string | null;
   kept: boolean;
-  state: 'ready' | 'waiting' | 'failed';
+  state: 'ready' | 'waiting' | 'failed' | 'held';
   label: string;
+  /** ARD 13: `checking` while the image check has not approved it. */
+  review?: 'checking' | 'held';
 }
 
 /** Every concept slot of the runs worth showing, newest run first. */
@@ -38,11 +40,14 @@ export function stripGroups(
       const items: StripItem[] = Array.from({ length: asked }, (_, i) => {
         const c = run.concepts[i];
         const n = i + 1;
-        const state: StripItem['state'] = c?.file_id
-          ? 'ready'
-          : isActiveRun(run)
-            ? 'waiting'
-            : 'failed';
+        const state: StripItem['state'] =
+          c?.review === 'held'
+            ? 'held'
+            : c?.file_id
+              ? 'ready'
+              : isActiveRun(run)
+                ? 'waiting'
+                : 'failed';
         return {
           key: `${run.run_id}-${i}`,
           run,
@@ -52,6 +57,7 @@ export function stripGroups(
           kept: c?.kept ?? false,
           state,
           label: conceptName(c?.concept_label ?? null, n),
+          ...(c?.review ? { review: c.review } : {}),
         };
       });
       return { run, items };
@@ -146,10 +152,15 @@ export function ConceptStrip({
                     // eslint-disable-next-line @next/next/no-img-element
                     <img className={styles.thumbImage} src={fileSrc(item.fileId, 'thumb')} alt="" />
                   ) : (
-                    <span className={styles.thumbWait}>
-                      {item.state === 'waiting'
-                        ? t('ws.concepts.waiting', { n: item.index + 1 })
-                        : t('ws.concepts.failed', { n: item.index + 1 })}
+                    <span
+                      className={styles.thumbWait}
+                      data-held={item.state === 'held' || undefined}
+                    >
+                      {item.state === 'held'
+                        ? t('ws.review.held')
+                        : item.state === 'waiting'
+                          ? t('ws.concepts.waiting', { n: item.index + 1 })
+                          : t('ws.concepts.failed', { n: item.index + 1 })}
                     </span>
                   )}
                   <span className={styles.thumbLabel}>{item.label}</span>

@@ -85,6 +85,7 @@ import {
   newestRunOf,
   referencesAsWords,
   refusalOf,
+  reviewOf,
   runErrorLine,
   runView,
   shortDate,
@@ -879,8 +880,18 @@ export function ProjectWorkspace({
     setNote(r.ok ? null : refusalOf(r).text);
   }
 
+  // ARD 13 (D-ARD-20): an image still being checked can be seen but not shared or downloaded.
+  const review = reviewOf(p, {
+    outputId: conceptSelected?.outputId ?? null,
+    versionId: shownVersion?.id ?? null,
+  });
   const resultBar = (
     <div className={styles.resultBar}>
+      {review === 'checking' ? (
+        <p className={styles.help} role="status" data-testid="ws-review-checking">
+          {t('ws.review.checking')}
+        </p>
+      ) : null}
       {conceptSelected ? (
         conceptSelected.kept ? (
           <span className={styles.badge}>{t('ws.canvas.kept')}</span>
@@ -904,7 +915,7 @@ export function ProjectWorkspace({
         <button
           type="button"
           className={styles.iconButton}
-          disabled={!online}
+          disabled={!online || review !== undefined}
           onClick={() => setSharing(shownVersion)}
         >
           {t('ws.canvas.share')}
@@ -914,7 +925,7 @@ export function ProjectWorkspace({
         <button
           type="button"
           className={styles.iconButton}
-          disabled={!online}
+          disabled={!online || review !== undefined}
           onClick={() => setExporting(shownVersion)}
         >
           {t('ws.canvas.export')}

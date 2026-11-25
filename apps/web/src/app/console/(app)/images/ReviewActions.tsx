@@ -79,7 +79,7 @@ export function ReviewActions({ item, canDecide }: { item: AdminReviewItem; canD
       <button
         type="button"
         className={styles.linkButton}
-        aria-label={`Review ${item.purpose === 'cover' ? 'profile image' : 'portfolio photo'} from ${item.owner_name ?? 'no name yet'}`}
+        aria-label={`Review ${item.purpose === 'cover' ? 'profile image' : item.purpose === 'ai_output' ? 'AI design image' : 'portfolio photo'} from ${item.owner_name ?? 'no name yet'}`}
         aria-disabled={off || undefined}
         title={canDecide ? undefined : 'Requires Ops role'}
         onClick={() => {

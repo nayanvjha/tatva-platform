@@ -51,7 +51,8 @@ export function isReady(
       f.moderationStatus === 'not_applicable' ||
       // ARD 08: an inspiration picture is private and never moderated (J-12 leaves it pending, as
       // `ai_input`); it is ready for its owner once scanned and stripped.
-      ((f.purpose === 'ai_reference' || f.purpose === 'ai_mask') && f.moderationStatus === 'pending'))
+      ((f.purpose === 'ai_reference' || f.purpose === 'ai_mask') &&
+        f.moderationStatus === 'pending'))
   );
 }
 
@@ -307,6 +308,14 @@ export class FilesService {
     const owner = userId !== null && file.ownerUserId === userId;
     if (!owner) throw new ApiError('NOT_FOUND');
     if (file.scanStatus !== 'clean' || !file.exifStripped) throw new ApiError('NOT_FOUND');
+    // ARD 13 (D-ARD-20): an AI image held by moderation or removed by staff is hidden from its owner
+    // too; one still being checked is served to the owner only.
+    if (
+      file.purpose === 'ai_output' &&
+      (file.moderationStatus === 'flagged' || file.moderationStatus === 'removed')
+    ) {
+      throw new ApiError('NOT_FOUND');
+    }
     const key = file.variants[variant];
     if (!key) throw new ApiError('NOT_FOUND');
     const type = variant === 'w400' || variant === 'w800' ? 'image/webp' : 'image/jpeg';

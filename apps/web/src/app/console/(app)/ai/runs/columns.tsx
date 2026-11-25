@@ -16,6 +16,7 @@ export const RUNS_COPY = {
   failed: "We couldn't load AI runs.",
   details: 'Run details',
   close: 'Close details',
+  open: 'Open the full run page',
 } as const;
 
 /**

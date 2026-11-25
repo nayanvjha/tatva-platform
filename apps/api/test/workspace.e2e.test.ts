@@ -586,6 +586,30 @@ describe('generations', () => {
     );
   });
 
+  it('ARD 13: a concept being checked says checking; a held one hides its image; approved says nothing', async () => {
+    const p = await newProject(ho);
+    const run = WorkspaceRun.parse(
+      (await generate(ho.token, p.id, { settings: {}, concepts: 3 }).expect(202)).body,
+    );
+    const outputs = await finish(ho.userId, run.run_id, 3);
+    const statuses = ['approved', 'pending', 'flagged'];
+    for (const [i, status] of statuses.entries()) {
+      await h.db.sql`
+        UPDATE files SET moderation_status = ${status}::moderation_status
+         WHERE id = (SELECT file_id FROM ai_run_outputs WHERE id = ${outputs[i]!})`;
+    }
+    const opened = WorkspaceProject.parse(
+      (await api('get', `/workspace/projects/${p.id}`, ho.token).expect(200)).body,
+    );
+    const concepts = opened.runs.find((r) => r.run_id === run.run_id)!.concepts;
+    expect(concepts[0]!.review).toBeUndefined();
+    expect(concepts[0]!.file_id).not.toBeNull();
+    expect(concepts[1]!.review).toBe('checking');
+    expect(concepts[1]!.file_id).not.toBeNull();
+    expect(concepts[2]!.review).toBe('held');
+    expect(concepts[2]!.file_id).toBeNull();
+  });
+
   it('answers not_set_up before anything is written', async () => {
     const p = await newProject(ho);
     await setting('ai.routes', {

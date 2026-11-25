@@ -17,7 +17,7 @@ import { BottomSheet, Dialog } from '../Overlays';
 import { Banner, Skeleton } from '../States';
 import { Text } from '../Text';
 import { TextField } from '../TextField';
-import { SHARE } from './redesign-copy';
+import { SHARE, underReviewLine } from './redesign-copy';
 
 const day = (iso: string) =>
   new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -104,13 +104,15 @@ export function RedesignShareSheet({
     } catch (err) {
       const code = err instanceof ApiError ? err.code : null;
       const text =
-        code === 'REDESIGN_SHARE_LIMIT_REACHED'
-          ? SHARE.limit
-          : code === 'BLOCKED_TEXT'
-            ? SHARE.sendBlocked
-            : code === 'REDESIGN_SEND_TARGET_INVALID'
-              ? SHARE.sendClosed
-              : SHARE.failed;
+        code === 'AI_OUTPUT_UNDER_REVIEW' && err instanceof ApiError
+          ? underReviewLine(err.details)
+          : code === 'REDESIGN_SHARE_LIMIT_REACHED'
+            ? SHARE.limit
+            : code === 'BLOCKED_TEXT'
+              ? SHARE.sendBlocked
+              : code === 'REDESIGN_SEND_TARGET_INVALID'
+                ? SHARE.sendClosed
+                : SHARE.failed;
       setNotice({ tone: 'danger', text });
     } finally {
       setBusy(false);

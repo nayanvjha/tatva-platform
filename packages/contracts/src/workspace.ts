@@ -721,6 +721,13 @@ export const WorkspaceConcept = z
     /** ARD 06: what stayed (from the spec); `conceptual` shows the "Conceptual" chip. */
     preservation: PreservationMode.nullable(),
     checks: ConceptChecks.nullable(),
+    /**
+     * ARD 13 (D-ARD-20): the image check of this concept. `checking` while moderation or staff
+     * review has not approved it (the owner sees it; share, send and export are refused); `held`
+     * when moderation or staff held it (`file_id` is then null and its use was returned). Absent
+     * once approved.
+     */
+    review: z.enum(['checking', 'held']).optional(),
   })
   .strict();
 export type WorkspaceConcept = z.infer<typeof WorkspaceConcept>;

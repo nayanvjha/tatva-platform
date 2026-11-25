@@ -29,6 +29,8 @@ export interface StoredAiOutput {
   bytes: number;
   width: number;
   height: number;
+  /** ARD 13: the tagged display derivative, the image output moderation checks (as J-12 does). */
+  display: Buffer;
 }
 
 /** `files.size_bytes` is at most 15 MiB (0006 `files_size_ck`). */
@@ -45,10 +47,20 @@ export const masterKey = (masterId: string, ext: 'png' | 'webp' | 'jpg') =>
  */
 export async function encodeMaster(
   bytes: Uint8Array,
-): Promise<{ bytes: Buffer; mime: string; ext: 'png' | 'webp' | 'jpg'; width: number; height: number }> {
+): Promise<{
+  bytes: Buffer;
+  mime: string;
+  ext: 'png' | 'webp' | 'jpg';
+  width: number;
+  height: number;
+}> {
   const src = Buffer.from(bytes);
   const attempts = [
-    { ext: 'png' as const, mime: 'image/png', encode: () => sharp(src).png({ compressionLevel: 9 }) },
+    {
+      ext: 'png' as const,
+      mime: 'image/png',
+      encode: () => sharp(src).png({ compressionLevel: 9 }),
+    },
     { ext: 'webp' as const, mime: 'image/webp', encode: () => sharp(src).webp({ lossless: true }) },
     { ext: 'jpg' as const, mime: 'image/jpeg', encode: () => sharp(src).jpeg({ quality: 95 }) },
   ];
@@ -56,7 +68,13 @@ export async function encodeMaster(
   for (const a of attempts) {
     last = await a.encode().toBuffer({ resolveWithObject: true });
     if (last.data.length <= MAX_FILE_BYTES || a.ext === 'jpg') {
-      return { bytes: last.data, mime: a.mime, ext: a.ext, width: last.info.width, height: last.info.height };
+      return {
+        bytes: last.data,
+        mime: a.mime,
+        ext: a.ext,
+        width: last.info.width,
+        height: last.info.height,
+      };
     }
   }
   throw new Error('master encoding failed');
@@ -147,6 +165,7 @@ export async function storeAiOutput(
       bytes: original.bytes.length,
       width: original.width,
       height: original.height,
+      display: display.bytes,
     };
   } catch (err) {
     for (const key of written) await deps.storage.remove(key).catch(() => undefined);

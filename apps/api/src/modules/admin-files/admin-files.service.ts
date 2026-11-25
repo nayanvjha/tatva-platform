@@ -28,7 +28,12 @@ type FileRow = typeof schema.files.$inferSelect;
  * professional who has a verification case, for the ADM-24 public profile preview. Report
  * targets and access grants join with P10 and P14.
  */
-const REVIEWED = ['cover', 'portfolio'] as const;
+/**
+ * ARD 13 (D-ARD-20, debt 15): AI image outputs join the queue. Under staff review mode
+ * (`MODERATION_PROVIDER = staff_review`) every stored AI image waits here; an automated moderator's
+ * flagged ones wait here too.
+ */
+const REVIEWED = ['cover', 'portfolio', 'ai_output'] as const;
 const WAITING = ['pending', 'flagged'] as const;
 const REVIEW_PAGE = 100;
 const PREVIEWED = ['cover', 'portfolio'] as const;
@@ -123,7 +128,7 @@ export class AdminFilesService {
       inArray(schema.files.moderationStatus, [...WAITING]),
       eq(schema.files.scanStatus, 'clean'),
       isNull(schema.files.deletedAt),
-      or(eq(schema.files.purpose, 'cover'), attached),
+      or(inArray(schema.files.purpose, ['cover', 'ai_output']), attached),
     );
     const rows = await this.db.db
       .select({
@@ -276,6 +281,9 @@ export class AdminFilesService {
       if (current.purpose === 'portfolio') {
         await this.portfolioEffects(tx, id, next, current.moderationStatus === 'flagged');
       }
+      // ARD 13 (D-ARD-20): removing the last visible image of a finished AI run gives its use back.
+      if (current.purpose === 'ai_output' && next === 'removed')
+        await returnAiUseWhenAllHeld(tx, id);
       return { file_id: id, moderation_status: next };
     });
   }
@@ -351,4 +359,51 @@ export class AdminFilesService {
       await this.professionals.refreshMissing(professionalId, tx);
     }
   }
+}
+
+/**
+ * ARD 13 (D-ARD-20): the API side of the worker's `returnUseWhenAllHeld` (same rule, same 03A
+ * marker): when every stored image of the finished run that made `fileId` is now flagged or
+ * removed, the run's use is given back once. Active runs are left to J-30's own finish.
+ */
+export async function returnAiUseWhenAllHeld(tx: Tx, fileId: string): Promise<boolean> {
+  const runs = (await tx.execute(sql`
+    SELECT r.id, r.user_id, r.capability::text AS capability, r.status::text AS status, r.started_at,
+           r.output->>'usage_returned' AS returned,
+           (SELECT count(*)::int FROM ai_run_outputs o WHERE o.run_id = r.id) AS stored,
+           (SELECT count(*)::int FROM ai_run_outputs o JOIN files f ON f.id = o.file_id
+             WHERE o.run_id = r.id AND f.moderation_status IN ('flagged', 'removed')) AS held
+      FROM ai_runs r
+     WHERE r.id = (SELECT run_id FROM ai_run_outputs WHERE file_id = ${fileId} LIMIT 1)
+       FOR UPDATE OF r`)) as unknown as {
+    id: string;
+    user_id: string;
+    capability: string;
+    status: string;
+    started_at: Date | string | null;
+    returned: string | null;
+    stored: number;
+    held: number;
+  }[];
+  const run = runs[0];
+  if (!run || run.returned != null || !run.started_at) return false;
+  if (['queued', 'running', 'partial'].includes(run.status)) return false;
+  if (Number(run.stored) === 0 || Number(run.held) !== Number(run.stored)) return false;
+  const limits = (await tx.execute(sql`
+    SELECT (value->${run.capability}->>'period_days')::int AS days FROM settings WHERE key = 'ai.limits'`)) as unknown as {
+    days: number | null;
+  }[];
+  const periodMs = (limits[0]?.days ?? 30) * 86_400_000;
+  const periodStart = new Date(Math.floor(new Date(run.started_at).getTime() / periodMs) * periodMs)
+    .toISOString()
+    .slice(0, 10);
+  await tx.execute(sql`
+    UPDATE ai_usage SET count = greatest(count - 1, 0)
+     WHERE user_id = ${run.user_id} AND capability = ${run.capability}::ai_capability
+       AND period_start = ${periodStart}::date`);
+  await tx.execute(sql`
+    UPDATE ai_runs SET output = coalesce(output, '{}'::jsonb) || '{"usage_returned": true}'::jsonb,
+           progress = progress || '{"use_returned": true}'::jsonb
+     WHERE id = ${run.id}`);
+  return true;
 }

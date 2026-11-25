@@ -67,6 +67,7 @@ import {
   type ImageModerator,
 } from './media/moderation';
 import { processFile } from './media/process-file';
+import { runAiOutputModerationBackfill } from './media/ai-output-moderation';
 import {
   DisabledPushProvider,
   ExpoPushProvider,
@@ -90,6 +91,8 @@ import { runSizesBackfill, SIZES_BACKFILL_JOB } from './media/sizes-backfill';
 import { createAiRegistry } from '@tatva/ai';
 import {
   AI_QUALITY_CHECK_JOB,
+  AI_OUTPUT_MODERATION_BACKFILL_JOB,
+  type AiOutputModerationBackfillData,
   AI_QUEUE,
   AI_RETENTION_JOB,
   AI_RUN_JOB,
@@ -470,10 +473,11 @@ async function main(): Promise<void> {
   const allowTestHooks = env.APP_ENV === 'local' || env.APP_ENV === 'test';
   // ARD 12: J-43 after J-30 stores image outputs, only while `ai.checks.enabled` is true. A failure
   // to queue is logged and never touches the run.
-  const enqueueQualityChecks = async (runId: string) => {
+  const enqueueQualityChecks = async (runId: string, requestId?: string) => {
     try {
       for (const outputId of await qualityCheckTargets(aiDb.sql, runId)) {
-        await aiQueue.add(AI_QUALITY_CHECK_JOB, { outputId } satisfies AiQualityCheckData, {
+        const data: AiQualityCheckData = requestId ? { outputId, requestId } : { outputId };
+        await aiQueue.add(AI_QUALITY_CHECK_JOB, data, {
           jobId: `j43-${outputId}`,
           priority: 20,
           removeOnComplete: 1_000,
@@ -484,30 +488,65 @@ async function main(): Promise<void> {
       log.warn({ run_id: runId, err: { type: (err as Error).name } }, 'j43 not queued');
     }
   };
-  const ai = new Worker<AiRunData | AiRetentionData | AiTagSuggestData | AiQualityCheckData>(
+  const ai = new Worker<
+    | AiRunData
+    | AiRetentionData
+    | AiTagSuggestData
+    | AiQualityCheckData
+    | AiOutputModerationBackfillData
+  >(
     AI_QUEUE,
     async (job, token) => {
       if (job.name === AI_RUN_JOB) {
-        const { runId } = job.data as AiRunData;
+        const { runId, requestId } = job.data as AiRunData;
+        // ARD 13 (D-ARD-20): one request id from the API request through this job's log lines,
+        // its Sentry scope and every `ai_run_events.detail`.
+        const jobLog = requestId ? log.child({ request_id: requestId }) : log;
         // ARD 03A (debt 10): a full capability moves the job to delayed; the run stays queued.
         const delay = async (ms: number): Promise<never> => {
           await job.moveToDelayed(Date.now() + ms, token);
           throw new DelayedError();
         };
-        const outcome = await runAiJob(
-          { sql: aiDb.sql, storage, registry, log, allowTestHooks, delay },
-          runId,
-        );
-        if (outcome.status === 'done' || outcome.status === 'partial')
-          await enqueueQualityChecks(runId);
-        return outcome;
+        return Sentry.withScope(async (scope) => {
+          if (requestId) scope.setTag('request_id', requestId);
+          scope.setTag('ai_run_id', runId);
+          const outcome = await runAiJob(
+            {
+              sql: aiDb.sql,
+              storage,
+              registry,
+              log: jobLog,
+              allowTestHooks,
+              delay,
+              moderator,
+              ...(requestId ? { requestId } : {}),
+            },
+            runId,
+          );
+          if (outcome.status === 'done' || outcome.status === 'partial')
+            await enqueueQualityChecks(runId, requestId);
+          return outcome;
+        });
       }
       if (job.name === AI_QUALITY_CHECK_JOB) {
-        const { outputId } = job.data as AiQualityCheckData;
+        const { outputId, requestId } = job.data as AiQualityCheckData;
         return runQualityCheck(
-          { sql: aiDb.sql, storage, log, adapters: registry.names() },
+          {
+            sql: aiDb.sql,
+            storage,
+            log: requestId ? log.child({ request_id: requestId }) : log,
+            adapters: registry.names(),
+          },
           outputId,
         );
+      }
+      if (job.name === AI_OUTPUT_MODERATION_BACKFILL_JOB) {
+        const result = await runAiOutputModerationBackfill(
+          { sql: aiDb.sql, storage, moderator, log },
+          job.data as AiOutputModerationBackfillData,
+        );
+        log.info({ job: job.name, ...result }, 'ai output moderation backfill done');
+        return result;
       }
       if (job.name === AI_RETENTION_JOB) {
         const result = await runAiRetention(db.sql, job.data as AiRetentionData);
@@ -663,9 +702,13 @@ async function main(): Promise<void> {
         return { outcome };
       }
       if (job.name === REDESIGN_EXPORT_JOB) {
-        const { export_id } = job.data as RedesignExportData;
-        const outcome = await runRedesignExport({ sql: db.sql, storage, log }, export_id);
-        log.info({ job: job.name, exportId: export_id, outcome }, 'redesign export');
+        const { export_id, request_id } = job.data as RedesignExportData;
+        const exportLog = request_id ? log.child({ request_id }) : log;
+        const outcome = await runRedesignExport(
+          { sql: db.sql, storage, log: exportLog },
+          export_id,
+        );
+        exportLog.info({ job: job.name, exportId: export_id, outcome }, 'redesign export');
         return { outcome };
       }
       if (job.name === SPATIAL_SNAPSHOT_JOB) {

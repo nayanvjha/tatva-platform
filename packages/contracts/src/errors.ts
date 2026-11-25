@@ -99,6 +99,9 @@ export const ERROR_STATUS = {
   DESIGN_VERSION_CONFLICT: 409,
   // EC-011a (D-EC-11A01): only a version made with AI is exported with the mark.
   REDESIGN_EXPORT_NOT_AI: 409,
+  // ARD 13 (D-ARD-20): an AI image not yet approved by moderation (or held) cannot be shared, sent
+  // or exported; `details.state` is `checking` or `held`.
+  AI_OUTPUT_UNDER_REVIEW: 409,
   // Home projects (BF-081 / DS-009): writes inside an archived project
   PROJECT_ARCHIVED: 409,
   // Scene v2 (TB-8): a v1 save over a scene that uses v2-only parts (D-TB-57), and an override of
@@ -304,6 +307,7 @@ export function statusForCode(code: ErrorCode): number {
 export const DEFAULT_ERROR_MESSAGE: Partial<Record<ErrorCode, string>> = {
   VALIDATION_FAILED: 'The request failed validation.',
   WORKSPACE_SCENE_INVALID: 'The approximate room could not be made from this input.',
+  AI_OUTPUT_UNDER_REVIEW: 'This image is being checked. You can share it once the check is done.',
   MALFORMED_JSON: 'The request body is not valid JSON.',
   UNAUTHENTICATED: 'Sign in to continue.',
   SESSION_EXPIRED: 'Your session has ended. Sign in again.',

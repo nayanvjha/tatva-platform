@@ -2,6 +2,19 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## 0.141.0 (25 November 2026, ARD 13 hardening and staging release)
+
+- `ai.ts`: `AdminAiSettings` gains optional `routes` (`AdminAiRouteChange` per capability, merged into
+  `ai.routes`), `allow_not_set_up`, `providers`, `capabilities` and `prompt_activation`;
+  `AI_MODEL_ID_PATTERN`, `AI_PROVIDER_NAME_PATTERN`; new staff read types `AdminAiSettingsView`,
+  `AdminAiAdapterState`, `AdminAiPromptsQuery`, `AdminAiPromptRow`, `AdminAiPromptList`,
+  `AdminAiRunDetail` (with `AdminAiRunEvent`, `AdminAiRunDetailOutput`, `AdminAiRunDetailQuery`),
+  `AdminAiMetricsQuery`, `AdminAiMetrics`, and `ACCEPTED_IMAGE_DEFINITION`.
+- `files.ts`: `AdminReviewItem.purpose` adds `ai_output` (AI images wait in the staff image queue).
+- `errors.ts`: `AI_OUTPUT_UNDER_REVIEW` (409, `details.state` `checking` or `held`).
+- `workspace.ts`: `WorkspaceConcept.review` (optional `checking` or `held`; payload shape changed:
+  phones need the matching EAS update).
+
 ## 0.139.0 (25 November 2026, ARD 11 approximate room)
 
 - `workspace.ts`: `ApproximateSceneRequest` replaces the 03C placeholder (strict; required
