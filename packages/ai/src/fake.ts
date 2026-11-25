@@ -48,6 +48,15 @@ export const FAKE_SAFETY: ProviderSafety = {
 
 /** Fixed outputs per capability (structured capabilities). Clean of prices, measurements and rankings. */
 export const FAKE_OUTPUTS: Record<string, Record<string, unknown>> = {
+  // ARD 12: the eval judge (`room_check` j1), a fixed middle score (local and test only).
+  room_check: {
+    reference_adherence: null,
+    instruction_following: 3,
+    still_my_room: 3,
+    realism: 3,
+    failures: [],
+    notes: 'Fake judge: fixed scores for the pipeline test.',
+  },
   // `RoomAnalysis` (TB-2, D-TB-13); slugs are from the seed 007 vocabulary and the draft styles.
   room_analysis: {
     room_type: 'living',
