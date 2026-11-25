@@ -21,6 +21,7 @@ const ALL_ON: SiteFeatures = {
   editorial: false,
   flagsRead: true,
   canvas: false,
+  collections: false,
 };
 const ALL_OFF: SiteFeatures = {
   ideas: false,
@@ -33,6 +34,7 @@ const ALL_OFF: SiteFeatures = {
   editorial: false,
   flagsRead: false,
   canvas: false,
+  collections: false,
 };
 
 describe('site features from the flags route and this server (G-03)', () => {

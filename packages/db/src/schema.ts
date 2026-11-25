@@ -1811,6 +1811,8 @@ export const M38_COLLECTION_TABLES = [
   'collection_items',
   'collection_item_nodes',
 ] as const;
+/** G-07 (0072): one view per design, viewer and day, for Trending. */
+export const M39_DESIGN_VIEW_TABLES = ['design_views'] as const;
 
 export const ALL_TABLES = [
   ...M1_TABLES,
@@ -1861,6 +1863,7 @@ export const ALL_TABLES = [
   ...M36_AI_ENGINE_TABLES,
   ...M37_SPATIAL_CAPTURE_TABLES,
   ...M38_COLLECTION_TABLES,
+  ...M39_DESIGN_VIEW_TABLES,
 ] as const;
 
 // ---------------------------------------------------------------------------------------------
@@ -3819,5 +3822,20 @@ export const collectionItemNodes = pgTable(
       .references(() => taxonomyNodes.id, { onDelete: 'restrict' }),
   },
   (t) => [primaryKey({ columns: [t.itemId, t.nodeId] })],
+);
+
+/** G-07 (0072): de-duplicated design views (viewer key `u:{user}` or `a:{sha256}`), per day. */
+export const designViews = pgTable(
+  'design_views',
+  {
+    designId: uuid('design_id')
+      .notNull()
+      .references(() => studioDesigns.id, { onDelete: 'cascade' }),
+    viewerKey: text('viewer_key').notNull(),
+    day: date('day').notNull(),
+    userId: uuid('user_id').references(() => users.id, { onDelete: 'cascade' }),
+    viewedAt: tstz('viewed_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.designId, t.viewerKey, t.day] })],
 );
 

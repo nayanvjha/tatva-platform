@@ -10,6 +10,7 @@ import { LIBRARY_HOLDER_USER_ID } from '@tatva/db';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createHarness, type Harness } from './harness';
+import { bearer, memberFactory } from './member';
 
 /**
  * G-05: the public collections reads on the real AppModule and a migrated database: the node tree
@@ -50,9 +51,10 @@ async function libraryDesign(title: string, minutesAgo: number, lic?: string) {
   const f = randomUUID();
   await h.db.sql`
     INSERT INTO files (id, owner_user_id, purpose, storage_key, mime, size_bytes, width, height, scan_status,
-                       moderation_status, exif_stripped, upload_completed_at, source_kind, rights)
+                       moderation_status, exif_stripped, upload_completed_at, source_kind, rights, variants)
     VALUES (${f}, ${LIBRARY_HOLDER_USER_ID}, 'library_asset', ${`files/${f}/original.jpg`}, 'image/jpeg', 1000,
-            2400, 1600, 'clean', 'approved', true, now(), 'tatva_owned', '{"licence_id":"tatva-assignment"}'::jsonb)`;
+            2400, 1600, 'clean', 'approved', true, now(), 'tatva_owned', '{"licence_id":"tatva-assignment"}'::jsonb,
+            ${JSON.stringify({ display: `files/${f}/display.jpg` })}::jsonb)`;
   const at = new Date(Date.now() - minutesAgo * 60_000).toISOString();
   const [d] = await h.db.sql<{ id: string }[]>`
     INSERT INTO studio_designs (source_kind, file_id, category_id, title, attribution, status, published_at)
@@ -286,5 +288,92 @@ describe('rights', () => {
     await get(`/collections/items/${expiring.item}`).expect(404);
     const list = CollectionListResponse.parse((await get('/collections').expect(200)).body);
     expect(list.data[0]!.item_count).toBe(24);
+  });
+});
+
+describe('G-07: home, numbered pages, views, save, sitemaps', () => {
+  it('numbered pages: page 2 differs from page 1; past the last page is 404', async () => {
+    const p1 = CollectionItemsResponse.parse((await get('/collections/kitchens/items?limit=10&page=1').expect(200)).body);
+    const p2 = CollectionItemsResponse.parse((await get('/collections/kitchens/items?limit=10&page=2').expect(200)).body);
+    expect(p1.page_count).toBe(3);
+    expect(p1.data.map((x) => x.id).filter((id) => p2.data.some((y) => y.id === id))).toEqual([]);
+    await get('/collections/kitchens/items?limit=10&page=9').expect(404);
+    expect(p1.data[0]!.slug).toMatch(/^[a-z0-9-]+$/);
+  });
+
+  it('cards carry the room size with its label and the style chip, never a price', async () => {
+    await live('styles', 'japandi');
+    const page = CollectionItemsResponse.parse((await get('/collections/kitchens/items?limit=48').expect(200)).body);
+    const first = page.data.find((x) => x.id === specItem)!;
+    expect(first.chips).toEqual(['12 x 10 ft · Estimated', 'Japandi']);
+    expect(JSON.stringify(page)).not.toMatch(/price|₹|rating/i);
+  });
+
+  it('home: only sections that meet their minimum; Recently added from live items; no Featured', async () => {
+    const home = (await get('/collections/home').expect(200)).body as { sections: { key: string; items: unknown[]; tiles: unknown[] }[] };
+    const keys = home.sections.map((s) => s.key);
+    expect(keys).toContain('recent');
+    expect(keys).not.toContain('featured');
+    expect(keys).not.toContain('trending');
+    // Styles needs 6 live style nodes with items; only Japandi has items, so it is absent.
+    expect(keys).not.toContain('styles');
+  });
+
+  it('views: one per visitor per day; a member counts by id; unknown item 404', async () => {
+    const id = items[2]!;
+    const session = 'abcdefghijklmnop1234';
+    await request(server()).post(`/api/v1/collections/items/${id}/views`).send({ session_id: session }).expect(204);
+    await request(server()).post(`/api/v1/collections/items/${id}/views`).send({ session_id: session }).expect(204);
+    const [n] = await h.db.sql<{ n: number }[]>`SELECT count(*)::int AS n FROM design_views WHERE design_id = ${designs[2]!}`;
+    expect(n!.n).toBe(1);
+    const [row] = await h.db.sql<{ viewer_key: string }[]>`SELECT viewer_key FROM design_views WHERE design_id = ${designs[2]!}`;
+    expect(row!.viewer_key).toMatch(/^a:[0-9a-f]{64}$/);
+    expect(row!.viewer_key).not.toContain(session);
+    await request(server()).post(`/api/v1/collections/items/${randomUUID()}/views`).send({}).expect(404);
+  });
+
+  it('save: signed out 401; to a new board; idempotent retry; to the latest board by default', async () => {
+    const id = items[3]!;
+    await request(server()).post(`/api/v1/collections/items/${id}/save`).send({}).expect(401);
+    await h.db.sql`UPDATE settings SET value = '{"enabled":true}'::jsonb WHERE key = 'features.boards'`;
+    const member = await memberFactory(h, '97106')('Saving Member', 'homeowner');
+    const key = randomUUID();
+    const first = await request(server())
+      .post(`/api/v1/collections/items/${id}/save`)
+      .set(bearer(member.token))
+      .set('Idempotency-Key', key)
+      .send({ new_board_name: 'Kitchen ideas' });
+    expect(first.status, JSON.stringify(first.body)).toBe(200);
+    expect(first.body.already_present).toBe(false);
+    const again = await request(server())
+      .post(`/api/v1/collections/items/${id}/save`)
+      .set(bearer(member.token))
+      .set('Idempotency-Key', key)
+      .send({ new_board_name: 'Kitchen ideas' });
+    expect(again.status, JSON.stringify(again.body)).toBe(200);
+    expect(again.body.board_id).toBe(first.body.board_id);
+    const [boards] = await h.db.sql<{ n: number }[]>`SELECT count(*)::int AS n FROM boards WHERE owner_user_id = ${member.userId}`;
+    expect(boards!.n).toBe(1);
+    const other = await request(server())
+      .post(`/api/v1/collections/items/${items[4]!}/save`)
+      .set(bearer(member.token))
+      .set('Idempotency-Key', randomUUID())
+      .send({});
+    expect(other.status, JSON.stringify(other.body)).toBe(200);
+    expect(other.body.board_id).toBe(first.body.board_id);
+  });
+
+  it('sitemaps: collections and designs list only what may be shown, with real lastmod', async () => {
+    await h.db.sql`UPDATE settings SET value = '2'::jsonb WHERE key = 'collections.min_live_items'`;
+    const col = (await get('/seo/sitemap/collections').expect(200)).body as { entries: { path: string; lastmod: string }[] };
+    const paths = col.entries.map((e) => e.path);
+    expect(paths).toEqual(expect.arrayContaining(['/collections', '/collections/rooms', '/collections/rooms/kitchen', '/collections/rooms/kitchen/l-shaped']));
+    expect(paths).not.toContain('/collections/rooms/bathroom');
+    const des = (await get('/seo/sitemap/designs').expect(200)).body as { entries: { path: string }[] };
+    expect(des.entries.length).toBe(24);
+    expect(des.entries.every((e) => /^\/designs\/[0-9a-f-]{36}\/[a-z0-9-]+$/.test(e.path))).toBe(true);
+    await setOn(false);
+    expect(((await get('/seo/sitemap/designs').expect(200)).body as { entries: unknown[] }).entries).toEqual([]);
+    await setOn(true);
   });
 });

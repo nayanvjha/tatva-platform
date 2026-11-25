@@ -399,7 +399,16 @@ export type HomeFeed = z.infer<typeof HomeFeed>;
  * (help pages) join the three database lists. Their `lastmod` is the date the page's words last
  * changed (`SITE_PAGES` in `site.ts`), never a build time.
  */
-export const SitemapKind = z.enum(['listings', 'professionals', 'projects', 'pages', 'guides']);
+// G-07 (0.147.0): `collections` (live nodes and collections above the thin-page rule) and `designs`.
+export const SitemapKind = z.enum([
+  'listings',
+  'professionals',
+  'projects',
+  'pages',
+  'guides',
+  'collections',
+  'designs',
+]);
 export type SitemapKind = z.infer<typeof SitemapKind>;
 
 export const SitemapEntries = z

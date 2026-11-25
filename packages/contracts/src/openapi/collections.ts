@@ -1,5 +1,9 @@
 import type { OpenAPIRegistry, ResponseConfig } from '@asteasolutions/zod-to-openapi';
 import {
+  CollectionsHome,
+  DesignViewRequest,
+  SaveToBoardRequest,
+  SaveToBoardResult,
   CollectionDetailResponse,
   CollectionItemDetail,
   CollectionItemsQuery,
@@ -91,5 +95,40 @@ export function registerCollections(registry: OpenAPIRegistry, { error, requestI
     tags,
     request: { params: z.object({ id: z.uuid() }) },
     responses: { 200: ok('Item', item), 404: error('FEATURE_OFF, COLLECTION_ITEM_NOT_FOUND'), 429: limited },
+  });
+
+  registry.registerPath({
+    method: 'get',
+    path: '/collections/home',
+    operationId: 'getCollectionsHome',
+    summary: 'Collections home sections that meet their minimum, from real data only (G-07)',
+    tags,
+    responses: { 200: ok('Home', registry.register('CollectionsHome', CollectionsHome)), 404: off, 429: limited },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/collections/items/{id}/views',
+    operationId: 'recordDesignView',
+    summary: 'One de-duplicated detail view for Trending; a visitor sends a random session id, never an IP (G-07)',
+    tags,
+    request: { params: z.object({ id: z.uuid() }), body: { content: { 'application/json': { schema: DesignViewRequest } } } },
+    responses: { 204: { description: 'Recorded' }, 404: error('FEATURE_OFF, COLLECTION_ITEM_NOT_FOUND'), 429: limited },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/collections/items/{id}/save',
+    operationId: 'saveCollectionItem',
+    summary: 'Save a design to a board (named, new, or the latest one); needs an Idempotency-Key (G-07)',
+    tags,
+    security: [{ session: [] }],
+    request: { params: z.object({ id: z.uuid() }), body: { content: { 'application/json': { schema: SaveToBoardRequest } } } },
+    responses: {
+      200: ok('Saved', registry.register('SaveToBoardResult', SaveToBoardResult)),
+      400: error('IDEMPOTENCY_KEY_REQUIRED'),
+      401: error('Signed out'),
+      404: error('FEATURE_OFF, COLLECTION_ITEM_NOT_FOUND, BOARD_ITEM_SOURCE_UNAVAILABLE'),
+      422: error('BOARD_ITEM_KIND_UNAVAILABLE (AI concepts cannot be saved to boards yet)'),
+      429: limited,
+    },
   });
 }
