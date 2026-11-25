@@ -23,16 +23,8 @@ import {
 import { uuidV4 } from '@tatva/core';
 import { Check } from 'lucide-react-native';
 import { useRef, useState } from 'react';
-import {
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  StyleSheet,
-  TextInput,
-  View,
-} from 'react-native';
-import type { WsResult } from '@/lib/workspace';
-import { withTurns } from '@/lib/workspace';
+import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { withTurns, type WsResult } from '@/lib/workspace';
 import { radius, size, space, typography } from '@/theme';
 import { workspaceColor as c } from '@/theme/workspace';
 import {
@@ -158,11 +150,10 @@ export function ChatPanel({
       : undefined;
 
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      style={s.wrap}
-      testID="ws-chat"
-    >
+    // Keyboard avoiding: the sheet's scroll view adjusts its insets for the keyboard
+    // (`automaticallyAdjustKeyboardInsets`) and focusing the box opens the sheet to full, so the
+    // box and Send stay above the keyboard; a second KeyboardAvoidingView here would pad twice.
+    <View style={s.wrap} testID="ws-chat">
       {showEarlier ? (
         <WsButton
           testID="ws-chat-earlier"
@@ -317,7 +308,7 @@ export function ChatPanel({
       <WsText variant="caption" tone="secondary" testID="ws-chat-counter">
         {t('ws.chat.counter', { count, max: TURN_TEXT_MAX })}
       </WsText>
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 
