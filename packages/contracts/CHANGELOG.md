@@ -2,6 +2,18 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## 0.139.0 (25 November 2026, ARD 11 approximate room)
+
+- `workspace.ts`: `ApproximateSceneRequest` replaces the 03C placeholder (strict; required
+  `dimensions` in integer millimetres with the input sanity bounds `APPROXIMATE_ROOM_BOUNDS`,
+  `entered_unit`, `camera_wall`, `openings` max 12, `furniture` max 30, `on_site_confirmed` default
+  false); `EnteredUnit`, `AnalysisRef`, `ApproximateSceneFailure`, `ApproximateSceneResult`,
+  `WorkspaceSceneProject`, `readingRefs`, `toMillimetres`; `WorkspaceProject` gains optional
+  `scene_state` and `scene_projects` (payload shape changed: phones need the matching EAS update).
+- `design.ts`: `SceneOrigin.kind` gains `from_photo` (shared by v1 and v2 scenes).
+- `errors.ts`: `WORKSPACE_SCENE_INVALID` (422, `details.reason`).
+- `feature-flags.ts`: `ai_workspace_scene` is built.
+
 ## 0.135.0 (24 November 2026, ARD 07 design intelligence)
 
 - `style-specs.ts` (new): `StyleSlug`, `StyleSpec`, `STYLE_SPECS` (fifteen Tatva-written specs in the

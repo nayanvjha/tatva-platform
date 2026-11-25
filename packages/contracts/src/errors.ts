@@ -93,6 +93,8 @@ export const ERROR_STATUS = {
   DESIGN_PROJECT_NOT_FOUND: 404,
   DESIGN_SHARE_NOT_FOUND: 404,
   DESIGN_LIMIT_REACHED: 422,
+  // ARD 11: the approximate room could not be made; `details.reason` is an ApproximateSceneFailure.
+  WORKSPACE_SCENE_INVALID: 422,
   DESIGN_ROOM_REQUIRED: 422,
   DESIGN_VERSION_CONFLICT: 409,
   // EC-011a (D-EC-11A01): only a version made with AI is exported with the mark.
@@ -301,6 +303,7 @@ export function statusForCode(code: ErrorCode): number {
  */
 export const DEFAULT_ERROR_MESSAGE: Partial<Record<ErrorCode, string>> = {
   VALIDATION_FAILED: 'The request failed validation.',
+  WORKSPACE_SCENE_INVALID: 'The approximate room could not be made from this input.',
   MALFORMED_JSON: 'The request body is not valid JSON.',
   UNAUTHENTICATED: 'Sign in to continue.',
   SESSION_EXPIRED: 'Your session has ended. Sign in again.',
