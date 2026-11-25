@@ -1500,3 +1500,27 @@ span.readingChip {
   border: var(--tv-border-width-hairline) solid var(--tv-border-control);
   border-radius: var(--tv-radius-ctl);
 }
+
+/* G-12: the Studio mask layer (40 per cent of the selection colour over the picture). */
+.maskStage {
+  position: relative;
+  max-width: 100%;
+  line-height: 0;
+}
+
+.maskImage {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--tv-radius-img);
+}
+
+.maskCanvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  color: var(--tv-border-selected);
+  cursor: crosshair;
+  touch-action: none;
+}

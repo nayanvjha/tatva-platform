@@ -174,6 +174,13 @@ describe('the other routes', () => {
     await request(server()).get(`/api/v1/ai/images/runs/${u.run_id}`).set(bearer(other.token)).expect(404);
   });
 
+  it('G-12: the image routes also take one of the caller\'s own versions, the original included', async () => {
+    const ws = await version(ho.userId);
+    const u = AiImageRun.parse((await post(ho.token, `/ai/images/${ws.version}/upscale`, { factor: 2 }).expect(202)).body);
+    expect(u.capability).toBe('image_upscale');
+    await post(other.token, `/ai/images/${ws.version}/enhance`, { tier: 'basic' }).expect(404);
+  });
+
   it('variations are a child of the version\'s run', async () => {
     const ws = await version(ho.userId);
     const v = AiImageRun.parse((await post(ho.token, `/workspace/projects/${ws.project}/variations`, { version_id: ws.version, count: 3 }).expect(202)).body);

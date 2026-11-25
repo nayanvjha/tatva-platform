@@ -41,7 +41,9 @@ export type WebEventName =
   | 'design_viewed'
   | 'design_saved'
   | 'collection_filter_applied'
-  | 'share_link_copied';
+  | 'share_link_copied'
+  // G-12: a masked edit sent from the Studio.
+  | 'studio_mask_edit_started';
 
 export function webEvent<N extends WebEventName>(
   name: N,

@@ -32,6 +32,7 @@ import { SAMPLES } from '@/components/wall-studio/copy';
 import { fileSrc, wallSampleSrc } from '@/components/wall-studio/paths';
 import { ContextPanel, type SelectionDetails } from './ContextPanel';
 import { ConceptStrip } from './ConceptStrip';
+import { StudioTools } from './StudioTools';
 import { DesignCanvas, type CanvasImage } from './DesignCanvas';
 import { ExportDialog } from './ExportDialog';
 import { GenerateBar } from './GenerateBar';
@@ -706,6 +707,16 @@ export function ProjectWorkspace({
         below={
           <>
             {resultBar}
+            {shownVersion && sel.image ? (
+              <StudioTools
+                key={shownVersion.id}
+                features={features}
+                projectId={p.id}
+                version={shownVersion}
+                image={{ src: sel.image.src, alt: sel.image.alt }}
+                onChanged={ws.reload}
+              />
+            ) : null}
             <ConceptStrip
               project={p}
               selectedOutputId={conceptSelected?.outputId ?? null}

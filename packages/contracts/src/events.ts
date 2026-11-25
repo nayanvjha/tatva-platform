@@ -419,6 +419,8 @@ export const CLIENT_EVENT_PROPS = {
   collection_filter_applied: z
     .object({ filter: z.enum(['node', 'style', 'colour', 'material', 'room_size', 'bhk', 'home_type', 'real_only', 'hide_ai', 'sort']) })
     .strict(),
+  /** G-12: a masked edit was sent from the Studio, by action; never the words or the picture. */
+  studio_mask_edit_started: z.object({ kind: z.enum(['edit', 'remove']) }).strict(),
   /** G-07: a public link copied or shared, by what was shared. */
   share_link_copied: z.object({ target: z.enum(['design', 'collection']), method: z.enum(['copy', 'native']) }).strict(),
 } as const;
