@@ -119,6 +119,8 @@ describe('migrations', () => {
       '0071',
       '0072',
       '0073',
+      '0074',
+      '0075',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
@@ -204,7 +206,8 @@ describe('seeds', () => {
     // G-07 adds `collections.trending`, `collections.home_minimums` (seed 070).
     // G-08 adds `features.design_collections_app` (seed 071).
     // G-10 adds `features.project_spine`, `projects.max_members` (seed 072).
-    expect(settingsCount?.n).toBe(129);
+    // G-11 adds the five `features.image_*` and `ai.edit` (seed 073).
+    expect(settingsCount?.n).toBe(135);
     expect(noticeCount?.n).toBe(3);
     const [categories] = await temp.sql<{ active: number; total: number }[]>`
       SELECT count(*) FILTER (WHERE status = 'active')::int AS active, count(*)::int AS total FROM categories`;
@@ -1968,6 +1971,12 @@ describe('ai platform migration (0020, MB-8)', () => {
       'room_check',
       // SI-008 (0070): Spatial explanations.
       'spatial_explain',
+      // G-11 (0074): the image engine capabilities and the G-18 video value.
+      'image_generate',
+      'image_outpaint',
+      'image_enhance',
+      'image_upscale',
+      'image_to_video',
     ]);
     expect(caps.map((r) => r.v)).not.toContain('measurement');
     const kinds = await temp.sql<{ v: string }[]>`
@@ -2017,6 +2026,10 @@ describe('ai platform migration (0020, MB-8)', () => {
       'reference_analysis',
       'design_spec',
       'design_turn',
+      // G-11 (seed 073): outpaint, enhance and upscale on the room_edit route.
+      'image_outpaint',
+      'image_enhance',
+      'image_upscale',
     ]);
     const earlier = Object.entries(routes!.value).filter(([cap]) => !engine.has(cap));
     expect(earlier.length).toBeGreaterThan(0);
@@ -2400,6 +2413,12 @@ describe('TB-2 seed 020 (room analysis on the fake adapter)', () => {
         // SI-008 (seed 061) and ARD 06 (seed 063, the brief step).
         'spatial_explain',
         'design_spec',
+        // G-11 (seed 073): the image engine.
+        'room_edit',
+        'image_generate',
+        'image_outpaint',
+        'image_enhance',
+        'image_upscale',
       ].sort(),
     );
     expect(p1.every((r) => !r.active)).toBe(true);

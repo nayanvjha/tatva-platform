@@ -290,8 +290,10 @@ describe('workspace feature flags (ARD 03C)', () => {
       requires: ['ai', 'room_upload'],
     });
     expect(flag('ai_workspace').needs).toBeUndefined();
-    for (const id of ['ai_workspace_references', 'ai_workspace_edits', 'ai_workspace_chat'])
+    for (const id of ['ai_workspace_references', 'ai_workspace_chat'])
       expect(flag(id)).toMatchObject({ built: false, requires: ['ai_workspace'] });
+    // G-11 built masked edits: the sub-flag follows `image_edit`.
+    expect(flag('ai_workspace_edits')).toMatchObject({ built: true, follows: 'image_edit', requires: ['ai_workspace'] });
     expect(flag('ai_workspace_segmentation')).toMatchObject({
       built: false,
       requires: ['ai_workspace_edits'],

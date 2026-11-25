@@ -49,7 +49,16 @@ export class RateLimitGuard implements CanActivate {
       policy.key === 'user' && req.userId
         ? `u:${req.userId}`
         : `ip:${clientIp(req, this.forwardSecret)}`;
-    const result = await this.limiter.consume(policy, subject);
+    let result;
+    if (policy.strict) {
+      try {
+        result = await this.limiter.consumeStrict(policy, subject);
+      } catch {
+        throw new ApiError('SERVICE_UNAVAILABLE');
+      }
+    } else {
+      result = await this.limiter.consume(policy, subject);
+    }
     if (!result.allowed) {
       throw new ApiError('RATE_LIMITED', { retry_after_s: result.retryAfterS }, undefined, {
         'Retry-After': String(result.retryAfterS),

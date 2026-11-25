@@ -89,6 +89,14 @@ export class FilesService {
       if (!visits.enabled)
         throw new ApiError('FILE_PURPOSE_NOT_ALLOWED', { purpose: body.purpose });
     }
+    // G-11: a region mask only while masked edits are switched on, PNG only, homeowners (the edit route's role).
+    if (body.purpose === 'ai_mask') {
+      await this.features.assertOn(
+        'image_edit',
+        () => new ApiError('FILE_PURPOSE_NOT_ALLOWED', { purpose: body.purpose }),
+      );
+      if (body.mime !== 'image/png') throw new ApiError('FILE_TYPE_NOT_ALLOWED', { allowed: ['image/png'] });
+    }
     // SI-003: an uploaded plan image only while the confirm-geometry step is switched on.
     if (body.purpose === 'plan_input') {
       await this.features.assertOn(

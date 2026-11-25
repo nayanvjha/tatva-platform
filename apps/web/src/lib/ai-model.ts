@@ -31,6 +31,11 @@ export const CAPABILITY_LABEL: Readonly<Record<AiCapability, string>> = {
   design_turn: 'Redesign chat',
   room_check: 'Output check',
   spatial_explain: 'Spatial explanations',
+  image_generate: 'New picture',
+  image_outpaint: 'Extend picture',
+  image_enhance: 'Improve picture',
+  image_upscale: 'Enlarge picture',
+  image_to_video: 'Video',
 };
 
 /** Run status pills: tone, icon and label, never colour alone. */

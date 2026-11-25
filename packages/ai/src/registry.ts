@@ -30,6 +30,10 @@ export const PHOTO_CAPABILITIES: ReadonlySet<AiCapability> = new Set<AiCapabilit
   'room_segment',
   'room_analysis',
   'reference_analysis',
+  // G-11: outpaint, enhance and upscale send the member's picture too.
+  'image_outpaint',
+  'image_enhance',
+  'image_upscale',
 ]);
 
 /** Whether an adapter with these features may serve a capability (member photos never go to training). */

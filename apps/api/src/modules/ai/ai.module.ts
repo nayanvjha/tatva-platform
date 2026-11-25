@@ -24,6 +24,8 @@ import { RedesignVersionsService } from './redesign-versions.service';
 import { RoomRedesignController } from './redesign.controller';
 import { RoomRedesignService } from './redesign.service';
 import { RoomsController } from './rooms.controller';
+import { ImageEngineController } from './image-engine.controller';
+import { ImageEngineService } from './image-engine.service';
 import { RoomPhotosService } from './rooms.service';
 
 /**
@@ -42,6 +44,7 @@ import { RoomPhotosService } from './rooms.service';
     RoomRedesignController,
     RedesignVersionsController,
     RedesignSharesController,
+    ImageEngineController,
   ],
   providers: [
     AiGatewayService,
@@ -57,6 +60,7 @@ import { RoomPhotosService } from './rooms.service';
     RedesignSharesService,
     DesignBriefService,
     MoodboardService,
+    ImageEngineService,
     // D-EC-02 (EC-003): the fake adapter is registered in local and test only; on staging and
     // production a route naming it answers "not set up", never a made-up result.
     {

@@ -41,7 +41,9 @@ export async function runAiRetention(
                        AND (o.file_id IS NULL OR NOT ai_file_is_owned_by_project(o.file_id)))
           OR (purpose = 'ai_input' AND id IN (SELECT unnest(input_file_ids) FROM ai_runs WHERE id = ${data.runId})
               AND NOT EXISTS (SELECT 1 FROM ai_runs o
-                               WHERE o.id <> ${data.runId} AND o.deleted_at IS NULL AND files.id = ANY (o.input_file_ids))))
+                               WHERE o.id <> ${data.runId} AND o.deleted_at IS NULL AND files.id = ANY (o.input_file_ids)))
+          -- G-11: the run's mask goes with it (the guard keeps it while a live run or edit uses it).
+          OR (purpose = 'ai_mask' AND id = (SELECT mask_file_id FROM ai_runs WHERE id = ${data.runId})))
       RETURNING purpose::text AS purpose`;
     return { inputs: 0, outputs: notMasters(out), deletedRunFiles: 0, historyTrimmed: 0 };
   }
@@ -81,6 +83,12 @@ export async function runAiRetention(
        AND (f.id IN (SELECT file_id FROM d) OR f.id IN (SELECT master_file_id FROM d WHERE master_file_id IS NOT NULL))
        AND NOT ai_file_is_owned_by_project(f.id)
     RETURNING f.purpose::text AS purpose`;
+  // G-11: masks of deleted runs (a live run or edit that uses one keeps it through the guard).
+  await sql`
+    UPDATE files f SET deleted_at = now()
+     WHERE f.purpose = 'ai_mask' AND f.deleted_at IS NULL
+       AND f.id IN (SELECT mask_file_id FROM ai_runs WHERE deleted_at IS NOT NULL AND mask_file_id IS NOT NULL)
+       AND NOT ai_file_is_owned_by_project(f.id)`;
   const history = await sql`
     UPDATE ai_runs SET output = NULL, params = '{}'::jsonb
      WHERE created_at < now() - make_interval(days => ${historyDays})

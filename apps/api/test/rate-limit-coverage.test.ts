@@ -49,6 +49,8 @@ const TRACK_C = [
   '/api/v1/me/projects',
   '/api/v1/me/library',
   '/api/v1/me/project-invites',
+  // G-11: the image engine routes (strict, fail-closed buckets on every spend route).
+  '/api/v1/ai/images',
 ];
 
 /** Write routes that keep the guard's default on purpose (D-TC-109), each with its reason. */
@@ -143,6 +145,23 @@ describe('Track C rate-limit coverage (D-TC-109)', () => {
     for (const route of Object.keys(ACCEPTED_DEFAULTS)) {
       expect(rows.find((r) => r.route === route)?.explicit, route).toBeNull();
     }
+  });
+
+  it('G-11: every image engine spend route has its own strict (fail-closed) bucket', () => {
+    const spend = rows.filter(
+      (r) =>
+        r.route.startsWith('POST ') &&
+        (/\/api\/v1\/ai\/images\//.test(r.route) || /\/workspace\/projects\/:id\/(edits|variations)$/.test(r.route)),
+    );
+    expect(spend.map((r) => r.route).sort()).toEqual([
+      'POST /api/v1/ai/images/:outputId/enhance',
+      'POST /api/v1/ai/images/:outputId/outpaint',
+      'POST /api/v1/ai/images/:outputId/upscale',
+      'POST /api/v1/ai/images/generate',
+      'POST /api/v1/workspace/projects/:id/edits',
+      'POST /api/v1/workspace/projects/:id/variations',
+    ]);
+    for (const r of spend) expect({ route: r.route, strict: r.explicit?.strict }).toEqual({ route: r.route, strict: true });
   });
 
   it('reads every explicit bucket limit from a limits.rate key the settings hold', async () => {

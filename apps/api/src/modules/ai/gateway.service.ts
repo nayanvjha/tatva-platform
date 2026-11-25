@@ -81,12 +81,23 @@ export interface CreateRunInput {
    * fragments are read by version), instead of the active row.
    */
   promptVersion?: string;
+  /** G-11 (0075): the spine project the run is made from (`ai_runs.project_id`). */
+  projectId?: string | null;
+  /** G-11: what the picture should not show; PII stripped before storage. */
+  negativePrompt?: string | null;
+  /** G-11: the member's `ai_mask` file for an edit (`ai_runs.mask_file_id`). */
+  maskFileId?: string | null;
 }
 
 /** ARD 03C (debt 5): capabilities whose runs are image edits, priced before the insert. */
 const IMAGE_CAPABILITIES: ReadonlySet<AiCapability> = new Set<AiCapability>([
   'room_redesign',
   'room_edit',
+  // G-11: priced and held against the envelope before the run exists, as edits are.
+  'image_generate',
+  'image_outpaint',
+  'image_enhance',
+  'image_upscale',
 ]);
 
 export interface CreateRunResult {
@@ -362,6 +373,7 @@ export class AiGatewayService {
 
     const params = stripPiiDeep(input.params ?? {});
     const userText = stripPii(input.userText ?? '').text;
+    const negative = input.negativePrompt ? stripPii(input.negativePrompt).text.slice(0, 1000) : null;
     // ARD 03C (debt 4): the nonce joins the hashed params; the spec id never does.
     const hash = AiGatewayService.inputHash(
       [...files.map((f) => f.sha256!), ...refShas.map((h) => `ref:${h}`)],
@@ -395,13 +407,15 @@ export class AiGatewayService {
         const [row] = await tx<{ id: string }[]>`
         INSERT INTO ai_runs (user_id, capability, parent_run_id, provider, model_id, region, prompt_version,
                              input_hash, input_file_ids, reference_file_ids, params, progress, consent_version,
-                             data_left_india, nonce, seed, spec_id, instruction_hash, reserved_paise)
+                             data_left_india, nonce, seed, spec_id, instruction_hash, reserved_paise,
+                             project_id, negative_prompt, mask_file_id)
         VALUES (${actor.userId}, ${input.capability}::ai_capability, ${input.parentRunId ?? null}, ${route.primary},
                 ${route.model_id}, ${route.region}, ${promptVersion}, ${hash},
                 ${pgArray(input.inputFileIds)}::uuid[], ${pgArray(refIds)}::uuid[], ${JSON.stringify({ ...params, ...(input.specId ? { spec_id: input.specId } : {}), ...(userText ? { user_text: userText } : {}) })}::jsonb,
                 ${JSON.stringify({ stage: 'queued' })}::jsonb, ${consentVersion}, ${dataLeavesIndia(route.region)},
                 ${input.nonce ?? null}, ${input.seed ?? null}, ${input.specId ?? null},
-                ${input.instructionHash ?? null}, ${reserved})
+                ${input.instructionHash ?? null}, ${reserved},
+                ${input.projectId ?? null}, ${negative}, ${input.maskFileId ?? null})
         RETURNING id`;
         return row!.id;
       });

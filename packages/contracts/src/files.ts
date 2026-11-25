@@ -63,7 +63,7 @@ export const SERVER_ONLY_PURPOSES = [
   'plan_export',
   'redesign_export',
   'ai_master',
-  'ai_mask',
+  // G-11: `ai_mask` is open for member upload (masked edits); J-12 keeps it PNG and 0/255.
   'ai_reference',
 ] as const;
 

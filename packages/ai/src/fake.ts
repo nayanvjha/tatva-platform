@@ -5,6 +5,8 @@ import {
   type AiProvider,
   type CostEstimate,
   type ImageEditRequest,
+  type ImageGenerateRequest,
+  type UpscaleRequest,
   type ImageResult,
   type ProviderFeatures,
   type ProviderSafety,
@@ -591,7 +593,7 @@ export const FAKE_LEAK_RGB: readonly [number, number, number] = [255, 0, 255];
  * ARD 03B (D-ARD-08): the fake does everything, exactly (local and test only, D-EC-02).
  */
 export const FAKE_FEATURES: ProviderFeatures = {
-  ops: ['analyseImage', 'generateText', 'editImage', 'segment'],
+  ops: ['analyseImage', 'generateText', 'editImage', 'segment', 'generateImage'],
   mask: 'exact',
   seed: true,
   max_refs: 7,
@@ -843,9 +845,40 @@ export class FakeAdapter implements AiProvider {
   }
 
   /** The fake costs nothing; the basis says so, so a cost report never shows an invented price. */
+  /**
+   * G-11: text to image on the fake (local and test only). A patterned picture per instruction and
+   * concept at the asked aspect (1024 long edge at most); `negative` joins the hash so it is visible
+   * in tests that it reached the call.
+   */
+  async generateImage(req: ImageGenerateRequest): Promise<ImageResult> {
+    const started = Date.now();
+    const base: ImageEditRequest = {
+      capability: req.capability,
+      model_id: req.model_id,
+      prompt_version: req.prompt_version,
+      instruction: `${req.instruction}${req.negative ? ` not:${req.negative}` : ''}`,
+      images: [{ file_id: '00000000-0000-4000-8000-000000000000', url: 'fake:', mime: 'image/png', width: 1024, height: 768, sha256: '0'.repeat(64), role: 'room' }],
+      concepts: req.concepts,
+      ...(req.seed === undefined ? {} : { seed: req.seed }),
+      output: { aspect: req.output?.aspect ?? '4:3', long_edge: req.output?.long_edge ?? 1024 },
+      ...(req.test ? { test: req.test } : {}),
+    };
+    await inject(base);
+    return {
+      concepts: Array.from({ length: req.concepts }, (_, i) => patternedConcept(base, i)),
+      usage: { tokens_in: 0, tokens_out: 0, images_out: req.concepts },
+      provider: 'fake',
+      model_id: req.model_id,
+      region: 'local',
+      latency_ms: Date.now() - started,
+      notes: [],
+      seed_used: req.seed ?? null,
+    };
+  }
+
   estimate(
     _op: AiOperation,
-    _req: StructuredRequest | ImageEditRequest | SegmentRequest,
+    _req: StructuredRequest | ImageEditRequest | SegmentRequest | ImageGenerateRequest | UpscaleRequest,
   ): CostEstimate {
     return { paise: 0, basis: 'fake adapter: no provider price' };
   }

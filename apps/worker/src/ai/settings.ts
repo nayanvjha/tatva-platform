@@ -87,6 +87,14 @@ export const DEFAULT_TIMEOUT_MS: Record<AiCapability, number> = {
   room_check: 120_000,
   // SI-008: runs inline in the API; listed for the record only.
   spatial_explain: 90_000,
+  // G-11 (seed 073, estimates set at build): the image engine steps. Enhance and upscale at the
+  // deterministic tier run in seconds; the AI tiers are image calls like room_edit.
+  image_generate: 300_000,
+  image_outpaint: 300_000,
+  image_enhance: 180_000,
+  image_upscale: 120_000,
+  // G-18's value; no worker path yet.
+  image_to_video: 600_000,
 };
 
 /** One provider call never waits longer than this (prompt 09 section 7). */

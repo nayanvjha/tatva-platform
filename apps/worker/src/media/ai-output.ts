@@ -11,10 +11,15 @@ export interface StoreAiOutputInput {
   ownerUserId: string;
   variantIndex: number;
   concept: ImageConcept;
-  /** The input photo this concept was made from (`files.source_file_id`, traceability). */
-  sourceFileId: string;
+  /** The input photo this concept was made from (`files.source_file_id`, traceability); null for text to image. */
+  sourceFileId: string | null;
   provider: string;
   model: string;
+  /**
+   * G-11: false for the fixed (no AI) enhance and upscale tiers ("Adjusted, no AI", "Enlarged, no
+   * detail added"): no "Made with AI" mark and no AI manifest. Default true.
+   */
+  aiMade?: boolean;
 }
 
 export interface StoredAiOutput {
@@ -77,13 +82,14 @@ export async function storeAiOutput(
   const fileId = randomUUID();
   const masterId = randomUUID();
   const master = await encodeMaster(input.concept.bytes);
-  const tagged = await burnAiTag(Buffer.from(input.concept.bytes));
+  const aiMade = input.aiMade !== false;
+  const tagged = aiMade
+    ? await burnAiTag(Buffer.from(input.concept.bytes))
+    : { image: sharp(Buffer.from(input.concept.bytes)) };
   const xmp = aiXmp({ runId: input.runId, model: input.model, provider: input.provider });
-  const display = await encodeDerivative(
-    () => tagged.image.clone().withXmp(xmp),
-    DERIVATIVES.ai_output,
-  );
-  const thumb = await encodeDerivative(() => tagged.image.clone().withXmp(xmp), DERIVATIVES.thumb);
+  const withManifest = () => (aiMade ? tagged.image.clone().withXmp(xmp) : tagged.image.clone());
+  const display = await encodeDerivative(withManifest, DERIVATIVES.ai_output);
+  const thumb = await encodeDerivative(withManifest, DERIVATIVES.thumb);
   const original = display;
   const variants = {
     original: keys.variant(fileId, 'original'),
@@ -116,7 +122,7 @@ export async function storeAiOutput(
         VALUES (${fileId}, ${input.ownerUserId}, 'ai_output', 'private', ${variants.original}, 'image/jpeg',
                 'image/jpeg', ${original.bytes.length}, ${original.width}, ${original.height}, ${sha},
                 ${JSON.stringify(variants)}::jsonb, ${JSON.stringify(meta)}::jsonb, 'clean', 'pending', true, now(),
-                'ai_output', ${input.sourceFileId}, 'ai_output')`;
+                'ai_output', ${input.sourceFileId}, ${input.sourceFileId === null ? null : 'ai_output'})`;
       await tx`
         INSERT INTO files (id, owner_user_id, purpose, visibility, storage_key, mime, sniffed_mime, size_bytes,
                            width, height, sha256, variants, variants_meta, scan_status, moderation_status,
@@ -125,7 +131,7 @@ export async function storeAiOutput(
                 ${master.mime}, ${master.bytes.length}, ${master.width}, ${master.height}, ${masterSha},
                 ${JSON.stringify({ original: mKey })}::jsonb,
                 ${JSON.stringify({ original: { w: master.width, h: master.height, bytes: master.bytes.length } })}::jsonb,
-                'clean', 'pending', true, now(), 'ai_output', ${input.sourceFileId}, 'ai_output')`;
+                'clean', 'pending', true, now(), 'ai_output', ${input.sourceFileId}, ${input.sourceFileId === null ? null : 'ai_output'})`;
       const [row] = await tx<{ id: string }[]>`
         INSERT INTO ai_run_outputs (run_id, variant_index, file_id, master_file_id)
         VALUES (${input.runId}, ${input.variantIndex}, ${fileId}, ${masterId})
