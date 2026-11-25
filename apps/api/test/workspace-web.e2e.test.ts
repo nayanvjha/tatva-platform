@@ -93,6 +93,20 @@ beforeEach(async () => {
 });
 
 describe('workspace routes with the web cookie', () => {
+  it('ARD 11: reads an own room designer project with the cookie (the approximate room preview)', async () => {
+    await setting('features.design_studio', { enabled: true });
+    const [d] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO design_projects (owner_user_id, title, room_type) VALUES (${m.userId}, 'Web read', 'bedroom')
+      RETURNING id`;
+    const res = await webGet(h, m, `/api/v1/design/projects/${d!.id}`);
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ id: d!.id, title: 'Web read' });
+    const [other] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO design_projects (owner_user_id, title, room_type)
+      SELECT id, 'Not mine', 'bedroom' FROM users WHERE id <> ${m.userId} LIMIT 1 RETURNING id`;
+    if (other) expect((await webGet(h, m, `/api/v1/design/projects/${other.id}`)).status).toBe(404);
+  });
+
   it('reads and writes with the cookie; a wrong CSRF token is refused', async () => {
     const files = [await photo(m.userId), await photo(m.userId)];
     const set = RoomPhotoSet.parse(

@@ -40,7 +40,7 @@ import {
   type SharedDesignV2,
 } from '@tatva/contracts';
 import type { Response } from 'express';
-import { Access } from '../../common/access/access.decorator';
+import { Access, WebSession } from '../../common/access/access.decorator';
 import { CurrentUser, type UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
 import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
@@ -122,8 +122,10 @@ export class DesignController {
     return result.body;
   }
 
+  /** Read-only, so the web may read it with the member cookie (ARD 11: the approximate room preview). */
   @Get('projects/:id')
   @Access(READ)
+  @WebSession()
   get(
     @CurrentUser() actor: UserActor,
     @Param('id', uuid) id: string,
