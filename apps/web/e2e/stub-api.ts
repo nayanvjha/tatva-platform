@@ -1134,14 +1134,25 @@ const C_ITEMS = Array.from({ length: 30 }, (_, i) => {
   };
 });
 const C_NODE = (slug: string, title: string, children: { slug: string; title: string }[] = []) => ({
-  id: `00000000-0000-4000-8000-${slug.padEnd(12, '0').slice(0, 12).replace(/[^0-9a-f]/g, 'a')}`,
+  id: `00000000-0000-4000-8000-${slug
+    .padEnd(12, '0')
+    .slice(0, 12)
+    .replace(/[^0-9a-f]/g, 'a')}`,
   kind: 'rooms',
   slug,
   path: `rooms/${slug}`,
   title,
   description: null,
   position: 0,
-  children: children.map((c, i) => ({ id: `00000000-0000-4000-8000-0000000b000${i}`, kind: 'rooms', slug: c.slug, path: `rooms/${slug}/${c.slug}`, title: c.title, description: null, position: i })),
+  children: children.map((c, i) => ({
+    id: `00000000-0000-4000-8000-0000000b000${i}`,
+    kind: 'rooms',
+    slug: c.slug,
+    path: `rooms/${slug}/${c.slug}`,
+    title: c.title,
+    description: null,
+    position: i,
+  })),
 });
 
 function collectionsStub(url: URL): { status: number; body: unknown } | null {
@@ -1154,18 +1165,53 @@ function collectionsStub(url: URL): { status: number; body: unknown } | null {
     return {
       status: 200,
       body: {
-        data: [C_NODE('kitchen', 'Kitchen', [{ slug: 'l-shaped', title: 'L-shaped' }, { slug: 'island', title: 'Island' }])],
+        data: [
+          C_NODE('kitchen', 'Kitchen', [
+            { slug: 'l-shaped', title: 'L-shaped' },
+            { slug: 'island', title: 'Island' },
+          ]),
+        ],
         retired: [{ path: 'rooms/cooking-space', replacement_path: 'rooms/kitchen' }],
       },
     };
   if (p === '/api/v1/collections/home')
-    return { status: 200, body: { sections: [{ key: 'recent', title: 'Recently added', items: C_ITEMS.slice(0, 8).map(card), tiles: [], href: null }] } };
+    return {
+      status: 200,
+      body: {
+        sections: [
+          {
+            key: 'recent',
+            title: 'Recently added',
+            items: C_ITEMS.slice(0, 8).map(card),
+            tiles: [],
+            href: null,
+          },
+        ],
+      },
+    };
   if (p === '/api/v1/collections')
-    return { status: 200, body: { data: url.searchParams.get('node') === 'rooms/kitchen' ? [C_KITCHEN] : [], next_cursor: null } };
+    return {
+      status: 200,
+      body: {
+        data: url.searchParams.get('node') === 'rooms/kitchen' ? [C_KITCHEN] : [],
+        next_cursor: null,
+      },
+    };
   const item = /^\/api\/v1\/collections\/items\/([0-9a-f-]{36})$/.exec(p);
   if (item) {
     const x = C_ITEMS.find((i) => i.id === item[1]);
-    if (!x) return { status: 404, body: { error: { code: 'COLLECTION_ITEM_NOT_FOUND', message: 'x', details: {}, request_id: 'e2e' } } };
+    if (!x)
+      return {
+        status: 404,
+        body: {
+          error: {
+            code: 'COLLECTION_ITEM_NOT_FOUND',
+            message: 'x',
+            details: {},
+            request_id: 'e2e',
+          },
+        },
+      };
     return {
       status: 200,
       body: {
@@ -1173,9 +1219,16 @@ function collectionsStub(url: URL): { status: number; body: unknown } | null {
         summary: null,
         collection: { slug: 'kitchens', title: 'Kitchens' },
         nodes: [{ path: 'rooms/kitchen', title: 'Kitchen' }],
-        spec: x.pinned ? [{ key: 'layout', label: 'Layout', value: 'L-shaped', state: 'staff' }, { key: 'room_size', label: 'Room size', value: '12 x 10 ft', state: 'staff' }] : [],
+        spec: x.pinned
+          ? [
+              { key: 'layout', label: 'Layout', value: 'L-shaped', state: 'staff' },
+              { key: 'room_size', label: 'Room size', value: '12 x 10 ft', state: 'staff' },
+            ]
+          : [],
         label: x.made_with_ai ? 'Made with AI' : (x.credit ?? ''),
-        similar: C_ITEMS.filter((i) => i.id !== x.id).slice(0, 4).map(card),
+        similar: C_ITEMS.filter((i) => i.id !== x.id)
+          .slice(0, 4)
+          .map(card),
       },
     };
   }
@@ -1190,12 +1243,24 @@ function collectionsStub(url: URL): { status: number; body: unknown } | null {
     const page = Number(q.get('page') ?? '0');
     const start = page > 0 ? (page - 1) * limit : Number(q.get('cursor') ?? '0') || 0;
     const pageCount = page > 0 ? Math.ceil(list.length / limit) : null;
-    if (page > Math.max(1, pageCount ?? 1)) return { status: 404, body: { error: { code: 'NOT_FOUND', message: 'x', details: {}, request_id: 'e2e' } } };
+    if (page > Math.max(1, pageCount ?? 1))
+      return {
+        status: 404,
+        body: { error: { code: 'NOT_FOUND', message: 'x', details: {}, request_id: 'e2e' } },
+      };
     const slice = list.slice(start, start + limit).map(card);
     const items = {
       data: slice,
       next_cursor: page === 0 && start + limit < list.length ? String(start + limit) : null,
-      facets: { nodes: [{ slug: 'l-shaped', title: 'L-shaped', count: 15 }, { slug: 'island', title: 'Island', count: 15 }], style: [{ slug: 'japandi', title: 'Japandi', count: 1 }], colour: [], material: [] },
+      facets: {
+        nodes: [
+          { slug: 'l-shaped', title: 'L-shaped', count: 15 },
+          { slug: 'island', title: 'Island', count: 15 },
+        ],
+        style: [{ slug: 'japandi', title: 'Japandi', count: 1 }],
+        colour: [],
+        material: [],
+      },
       page_count: pageCount,
     };
     return { status: 200, body: p.endsWith('/items') ? items : { collection: C_KITCHEN, items } };
@@ -1210,7 +1275,12 @@ export function ecPublicRoute(path: string, res: ServerResponse): boolean {
   // answers a server error so the error boundary can be seen.
   if (url.pathname === '/api/v1/professionals') {
     if (url.searchParams.get('cursor') === 'e2e-fail')
-      return (ecSend(res, 500, { error: { code: 'INTERNAL_ERROR', message: 'x', details: {}, request_id: 'e2e' } }), true);
+      return (
+        ecSend(res, 500, {
+          error: { code: 'INTERNAL_ERROR', message: 'x', details: {}, request_id: 'e2e' },
+        }),
+        true
+      );
     return (ecSend(res, 200, { data: [], next_cursor: null, meta: null }), true);
   }
   const share = SHARE_READ.exec(url.pathname);
@@ -1222,7 +1292,9 @@ export function ecPublicRoute(path: string, res: ServerResponse): boolean {
       ecSend(
         res,
         ok ? 200 : 404,
-        ok ? {} : { error: { code: 'NOT_FOUND', message: 'Not found.', details: {}, request_id: 'e2e' } },
+        ok
+          ? {}
+          : { error: { code: 'NOT_FOUND', message: 'Not found.', details: {}, request_id: 'e2e' } },
       ),
       true
     );
@@ -1231,7 +1303,16 @@ export function ecPublicRoute(path: string, res: ServerResponse): boolean {
   // in-memory store (TEST FIXTURES only).
   if (process.env.STUB_CANVAS === 'on') {
     if (url.pathname === '/api/v1/app/features')
-      return (ecSend(res, 200, { flags: { ...EC_FEATURES.flags, canvas_web: { state: 'on', missing: [] } } }), true);
+      return (
+        ecSend(res, 200, {
+          flags: {
+            ...EC_FEATURES.flags,
+            canvas_web: { state: 'on', missing: [] },
+            canvas_interior_tools: { state: 'on', missing: [] },
+          },
+        }),
+        true
+      );
   }
   // G-10: with STUB_SPINE=on (the spine screenshot run only), the member shell and the project spine
   // are on and their reads answer with fixtures; every other spec keeps the shell off.
@@ -1239,7 +1320,11 @@ export function ecPublicRoute(path: string, res: ServerResponse): boolean {
     if (url.pathname === '/api/v1/app/features')
       return (
         ecSend(res, 200, {
-          flags: { ...EC_FEATURES.flags, web_member_shell: { state: 'on', missing: [] }, project_spine: { state: 'on', missing: [] } },
+          flags: {
+            ...EC_FEATURES.flags,
+            web_member_shell: { state: 'on', missing: [] },
+            project_spine: { state: 'on', missing: [] },
+          },
         }),
         true
       );
@@ -1253,7 +1338,10 @@ export function ecPublicRoute(path: string, res: ServerResponse): boolean {
   }
   // G-04: the pricing page's limit (as seed 030 stores it), popular searches and the search posts.
   if (url.pathname === '/api/v1/app/limits')
-    return (ecSend(res, 200, { ai_designs: { count: 5, period_days: 7 }, room_analysis: null }), true);
+    return (
+      ecSend(res, 200, { ai_designs: { count: 5, period_days: 7 }, room_analysis: null }),
+      true
+    );
   if (url.pathname === '/api/v1/studio/search/popular')
     return (
       ecSend(res, 200, {
@@ -1299,7 +1387,8 @@ export function ecPublicRoute(path: string, res: ServerResponse): boolean {
 // run and image here is a TEST FIXTURE: the "concepts" are the brand share image served by the
 // stub, never real AI output, and nothing here reaches a real API.
 
-export type WsScenario = 'guest' | 'member' | 'notsetup' | 'limit' | 'consent' | 'fail' | 'welcome' | 'studio';
+export type WsScenario =
+  'guest' | 'member' | 'notsetup' | 'limit' | 'consent' | 'fail' | 'welcome' | 'studio';
 
 const NOW = () => new Date().toISOString();
 const RESET_AT = '2026-11-30T00:00:00.000Z';
@@ -1376,7 +1465,12 @@ interface State {
   /** Every request body the browser sent, for the specs to assert on. */
   calls: { method: string; path: string; body: unknown }[];
   /** G-04 `welcome` scenario: a new member walking web onboarding. */
-  ob?: { consent: boolean; name: string | null; role: 'homeowner' | 'professional' | null; area: boolean };
+  ob?: {
+    consent: boolean;
+    name: string | null;
+    role: 'homeowner' | 'professional' | null;
+    area: boolean;
+  };
 }
 
 const states = new Map<string, State>();
@@ -1397,7 +1491,9 @@ function stateFor(cookie: string): State | null {
       shares: [],
       exports: new Map(),
       calls: [],
-      ...(scenario === 'welcome' ? { ob: { consent: false, name: null, role: null, area: false } } : {}),
+      ...(scenario === 'welcome'
+        ? { ob: { consent: false, name: null, role: null, area: false } }
+        : {}),
     };
     states.set(key, s);
   }
@@ -1449,7 +1545,13 @@ const WELCOME_NOTICE = {
   is_placeholder: false,
   effective_at: '2026-11-01T00:00:00.000Z',
 };
-const WELCOME_PLACE = { id: '00000000-0000-4000-8000-0000000000f2', slug: 'sector-56', name: 'Sector 56', zone: null, sort_order: 1 };
+const WELCOME_PLACE = {
+  id: '00000000-0000-4000-8000-0000000000f2',
+  slug: 'sector-56',
+  name: 'Sector 56',
+  zone: null,
+  sort_order: 1,
+};
 
 /** G-04: a new member's `/me` as each onboarding step is saved. */
 function welcomeMe(ob: NonNullable<State['ob']>) {
@@ -1470,7 +1572,12 @@ function welcomeMe(ob: NonNullable<State['ob']>) {
   };
 }
 
-function welcomeRoute(ob: NonNullable<State['ob']>, method: string, path: string, body: unknown): Reply | null {
+function welcomeRoute(
+  ob: NonNullable<State['ob']>,
+  method: string,
+  path: string,
+  body: unknown,
+): Reply | null {
   const b = (body ?? {}) as Record<string, unknown>;
   if (path === '/me' && method === 'GET') return { status: 200, body: welcomeMe(ob) };
   if (path === '/legal/notices/current') return { status: 200, body: { data: [WELCOME_NOTICE] } };
@@ -1492,7 +1599,9 @@ function welcomeRoute(ob: NonNullable<State['ob']>, method: string, path: string
     return {
       status: 200,
       body: {
-        locality: b.locality_id ? { id: WELCOME_PLACE.id, slug: WELCOME_PLACE.slug, name: WELCOME_PLACE.name } : null,
+        locality: b.locality_id
+          ? { id: WELCOME_PLACE.id, slug: WELCOME_PLACE.slug, name: WELCOME_PLACE.name }
+          : null,
         interest_category_ids: [],
         stage: null,
         home_type: null,
@@ -1526,7 +1635,14 @@ function features(s: State) {
       ai_workspace_scene: off,
       // G-12: the `studio` scenario turns the Studio tools and the G-11 flags on (TEST FIXTURES only).
       ...(s.scenario === 'studio'
-        ? { studio_workspace_v2: on, image_edit: on, image_generate: on, image_outpaint: on, image_enhance: on, image_upscale: on }
+        ? {
+            studio_workspace_v2: on,
+            image_edit: on,
+            image_generate: on,
+            image_outpaint: on,
+            image_enhance: on,
+            image_upscale: on,
+          }
         : {}),
     },
   };
@@ -2205,7 +2321,11 @@ createServer((req, res) => {
     let raw = '';
     req.on('data', (c: Buffer) => (raw += c.toString()));
     req.on('end', () => {
-      const r = canvasStub(new URL(req.url!, 'http://stub'), req.method ?? 'GET', raw ? (JSON.parse(raw) as unknown) : null);
+      const r = canvasStub(
+        new URL(req.url!, 'http://stub'),
+        req.method ?? 'GET',
+        raw ? (JSON.parse(raw) as unknown) : null,
+      );
       if (r) json(res, r.status, r.body);
       else json(res, 404, error('NOT_FOUND'));
     });
@@ -2282,7 +2402,8 @@ createServer((req, res) => {
       node_ids: [],
       spec: {},
     }));
-    if (req.url === '/api/v1/admin/collections') return json(res, 200, { data: [c1], min_live_items: 12 });
+    if (req.url === '/api/v1/admin/collections')
+      return json(res, 200, { data: [c1], min_live_items: 12 });
     if (req.url === '/api/v1/admin/collections/tagging')
       return json(res, 200, {
         suggestions: 'not_set_up',
@@ -2300,16 +2421,27 @@ createServer((req, res) => {
           },
         ],
       });
-    if (req.url === '/api/v1/admin/collections/expiry') return json(res, 200, { warning_days: 30, data: [] });
+    if (req.url === '/api/v1/admin/collections/expiry')
+      return json(res, 200, { warning_days: 30, data: [] });
     if (req.url === '/api/v1/admin/collections/ingestion')
       return json(res, 200, {
         provider: 'fixture_only',
         imports_allowed: false,
         sources: [
-          { id: '00000000-0000-4000-8000-00000000e0e1', name: 'Tatva editorial', channel: 'tatva_editorial', status: 'active', licences: 1, assets_total: 2, assets_published: 2, last_import_at: null },
+          {
+            id: '00000000-0000-4000-8000-00000000e0e1',
+            name: 'Tatva editorial',
+            channel: 'tatva_editorial',
+            status: 'active',
+            licences: 1,
+            assets_total: 2,
+            assets_published: 2,
+            last_import_at: null,
+          },
         ],
       });
-    if (req.url === `/api/v1/admin/collections/${c1.id}`) return json(res, 200, { collection: c1, items });
+    if (req.url === `/api/v1/admin/collections/${c1.id}`)
+      return json(res, 200, { collection: c1, items });
   }
   if (req.method === 'GET' && req.url === '/api/v1/admin/taxonomy/nodes') {
     const n = (slug: string, title: string, kind: string, parent: string | null, i: number) => ({
@@ -2332,7 +2464,12 @@ createServer((req, res) => {
     });
     return json(res, 200, {
       min_live_items: 12,
-      data: [n('kitchen', 'Kitchen', 'rooms', null, 0), n('l-shaped', 'L-shaped', 'rooms', 'kitchen', 1), n('island', 'Island', 'rooms', 'kitchen', 2), n('wardrobe', 'Wardrobe', 'modular', null, 3)],
+      data: [
+        n('kitchen', 'Kitchen', 'rooms', null, 0),
+        n('l-shaped', 'L-shaped', 'rooms', 'kitchen', 1),
+        n('island', 'Island', 'rooms', 'kitchen', 2),
+        n('wardrobe', 'Wardrobe', 'modular', null, 3),
+      ],
     });
   }
   const url = new URL(req.url ?? '/', 'http://stub');
@@ -2357,7 +2494,12 @@ function spineAsset(n: number, o: Record<string, unknown> = {}) {
     kind: 'studio_design',
     ref_id: `00000000-0000-4000-8000-0000000d${String(n).padStart(4, '0')}`,
     plan_version: null,
-    title: ['Sage L-shaped kitchen', 'Walnut island kitchen', 'Teak pooja corner', 'Cane and linen bedroom'][n % 4],
+    title: [
+      'Sage L-shaped kitchen',
+      'Walnut island kitchen',
+      'Teak pooja corner',
+      'Cane and linen bedroom',
+    ][n % 4],
     file_id: null,
     source_kind: 'collection',
     made_with_ai: false,
@@ -2372,10 +2514,26 @@ function spineAsset(n: number, o: Record<string, unknown> = {}) {
 const SPINE_ASSETS = [
   spineAsset(1),
   spineAsset(2),
-  spineAsset(3, { kind: 'plan_version', title: 'Ground floor plan', source_kind: 'plan', credit: null }),
-  spineAsset(4, { kind: 'redesign_version', title: 'Bedroom, version 2', source_kind: 'studio', made_with_ai: true, credit: null }),
+  spineAsset(3, {
+    kind: 'plan_version',
+    title: 'Ground floor plan',
+    source_kind: 'plan',
+    credit: null,
+  }),
+  spineAsset(4, {
+    kind: 'redesign_version',
+    title: 'Bedroom, version 2',
+    source_kind: 'studio',
+    made_with_ai: true,
+    credit: null,
+  }),
   spineAsset(5, { kind: 'board', title: 'Kitchen ideas', source_kind: 'board', credit: null }),
-  spineAsset(6, { kind: 'file', title: 'Site photo, north wall', source_kind: 'upload', credit: null }),
+  spineAsset(6, {
+    kind: 'file',
+    title: 'Site photo, north wall',
+    source_kind: 'upload',
+    credit: null,
+  }),
 ];
 function spineList(data: unknown[]) {
   const counts: Record<string, number> = {};
@@ -2389,9 +2547,36 @@ function spineStub(url: URL): { status: number; body: unknown } | null {
       status: 200,
       body: {
         data: [
-          { id: SPINE_PID, name: 'Our flat in Whitefield', role: 'owner', invite_id: null, cover_file_id: null, asset_count: SPINE_ASSETS.length, last_activity_at: SPINE_T, owner_first_name: 'Asha' },
-          { id: '00000000-0000-4000-8000-00000000a011', name: 'My designs', role: 'owner', invite_id: null, cover_file_id: null, asset_count: 3, last_activity_at: '2026-11-20T06:00:00.000Z', owner_first_name: 'Asha' },
-          { id: '00000000-0000-4000-8000-00000000a012', name: 'Home project', role: 'viewer', invite_id: '00000000-0000-4000-8000-00000000e012', cover_file_id: null, asset_count: 0, last_activity_at: SPINE_T, owner_first_name: 'Ravi' },
+          {
+            id: SPINE_PID,
+            name: 'Our flat in Whitefield',
+            role: 'owner',
+            invite_id: null,
+            cover_file_id: null,
+            asset_count: SPINE_ASSETS.length,
+            last_activity_at: SPINE_T,
+            owner_first_name: 'Asha',
+          },
+          {
+            id: '00000000-0000-4000-8000-00000000a011',
+            name: 'My designs',
+            role: 'owner',
+            invite_id: null,
+            cover_file_id: null,
+            asset_count: 3,
+            last_activity_at: '2026-11-20T06:00:00.000Z',
+            owner_first_name: 'Asha',
+          },
+          {
+            id: '00000000-0000-4000-8000-00000000a012',
+            name: 'Home project',
+            role: 'viewer',
+            invite_id: '00000000-0000-4000-8000-00000000e012',
+            cover_file_id: null,
+            asset_count: 0,
+            last_activity_at: SPINE_T,
+            owner_first_name: 'Ravi',
+          },
         ],
       },
     };
@@ -2399,7 +2584,13 @@ function spineStub(url: URL): { status: number; body: unknown } | null {
     const kind = url.searchParams.get('kind');
     const ai = url.searchParams.get('made_with_ai') === 'true';
     const all = SPINE_ASSETS.filter((a) => !ai || a.made_with_ai);
-    return { status: 200, body: { ...spineList(all.filter((a) => !kind || a.kind === kind)), counts: spineList(all).counts } };
+    return {
+      status: 200,
+      body: {
+        ...spineList(all.filter((a) => !kind || a.kind === kind)),
+        counts: spineList(all).counts,
+      },
+    };
   }
   if (p === `/home-projects/${SPINE_PID}/members`)
     return {
@@ -2407,8 +2598,24 @@ function spineStub(url: URL): { status: number; body: unknown } | null {
       body: {
         owner_first_name: 'Asha',
         data: [
-          { id: '00000000-0000-4000-8000-00000000e001', role: 'editor', status: 'active', first_name: 'Ravi', phone_last4: null, pending_account: false, created_at: SPINE_T },
-          { id: '00000000-0000-4000-8000-00000000e002', role: 'viewer', status: 'invited', first_name: null, phone_last4: '4321', pending_account: true, created_at: SPINE_T },
+          {
+            id: '00000000-0000-4000-8000-00000000e001',
+            role: 'editor',
+            status: 'active',
+            first_name: 'Ravi',
+            phone_last4: null,
+            pending_account: false,
+            created_at: SPINE_T,
+          },
+          {
+            id: '00000000-0000-4000-8000-00000000e002',
+            role: 'viewer',
+            status: 'invited',
+            first_name: null,
+            phone_last4: '4321',
+            pending_account: true,
+            created_at: SPINE_T,
+          },
         ],
         viewer_role: 'owner',
         viewer_member_id: null,
@@ -2421,8 +2628,26 @@ function spineStub(url: URL): { status: number; body: unknown } | null {
       body: {
         project_id: SPINE_PID,
         items: [
-          { id: '00000000-0000-4000-8000-00000000c001', title: 'Measure the kitchen walls', who: null, due_on: null, done: true, done_at: SPINE_T, done_by_first_name: 'Asha', created_at: SPINE_T },
-          { id: '00000000-0000-4000-8000-00000000c002', title: 'Choose the counter stone', who: null, due_on: null, done: false, done_at: null, done_by_first_name: null, created_at: SPINE_T },
+          {
+            id: '00000000-0000-4000-8000-00000000c001',
+            title: 'Measure the kitchen walls',
+            who: null,
+            due_on: null,
+            done: true,
+            done_at: SPINE_T,
+            done_by_first_name: 'Asha',
+            created_at: SPINE_T,
+          },
+          {
+            id: '00000000-0000-4000-8000-00000000c002',
+            title: 'Choose the counter stone',
+            who: null,
+            due_on: null,
+            done: false,
+            done_at: null,
+            done_by_first_name: null,
+            created_at: SPINE_T,
+          },
         ],
         max: 50,
       },
@@ -2431,6 +2656,41 @@ function spineStub(url: URL): { status: number; body: unknown } | null {
 }
 
 // G-13: Creative Canvas fixtures for STUB_CANVAS=on. TEST FIXTURES only; documents live in memory.
+// G-14: import panel candidates by tab (TEST FIXTURES only; the names are invented).
+const CANVAS_CANDIDATES: Record<
+  string,
+  { source: string; id: string; title: string; hex?: string; credit?: string }[]
+> = {
+  catalogue: [
+    {
+      source: 'catalogue_product',
+      id: '00000000-0000-4000-8000-0000000c4001',
+      title: 'Teak dining table',
+    },
+    {
+      source: 'catalogue_finish',
+      id: '00000000-0000-4000-8000-0000000c4101',
+      title: 'Natural oak',
+      hex: '#C8A27A',
+      credit: 'wood',
+    },
+    {
+      source: 'catalogue_finish',
+      id: '00000000-0000-4000-8000-0000000c4102',
+      title: 'Terracotta',
+      hex: '#B5543A',
+      credit: 'tile',
+    },
+  ],
+  boards: [
+    {
+      source: 'board_item',
+      id: '00000000-0000-4000-8000-0000000c4201',
+      title: 'Sage',
+      hex: '#A3B18A',
+    },
+  ],
+};
 const CANVAS_T = '2026-11-25T06:00:00.000Z';
 export const CANVAS_PERF_ID = '00000000-0000-4000-8000-00000000c0de';
 type StubEl = Record<string, unknown> & { id: string };
@@ -2450,7 +2710,12 @@ function perfDoc() {
       w: 200,
       h: 160,
       rotation: 0,
-      props: kind === 0 ? { text: `Note ${i}`, colour: 'sand' } : kind === 1 ? { text: `Label ${i}`, size: 'm' } : { shape: kind === 2 ? 'rectangle' : 'ellipse', fill: 'sage' },
+      props:
+        kind === 0
+          ? { text: `Note ${i}`, colour: 'sand' }
+          : kind === 1
+            ? { text: `Label ${i}`, size: 'm' }
+            : { shape: kind === 2 ? 'rectangle' : 'ellipse', fill: 'sage' },
       locked: false,
       version: 1,
       file_id: null,
@@ -2458,10 +2723,27 @@ function perfDoc() {
   }
   return { title: 'Large board', version: 1, els };
 }
-function canvasDocView(id: string, d: { title: string; version: number; els: Map<string, StubEl> }) {
-  return { id, project_id: null, title: d.title, kind: 'infinite', source_board_id: null, version: d.version, role: 'owner', element_count: d.els.size, updated_at: CANVAS_T };
+function canvasDocView(
+  id: string,
+  d: { title: string; version: number; els: Map<string, StubEl> },
+) {
+  return {
+    id,
+    project_id: null,
+    title: d.title,
+    kind: 'infinite',
+    source_board_id: null,
+    version: d.version,
+    role: 'owner',
+    element_count: d.els.size,
+    updated_at: CANVAS_T,
+  };
 }
-function canvasStub(url: URL, method: string, body: unknown): { status: number; body: unknown } | null {
+function canvasStub(
+  url: URL,
+  method: string,
+  body: unknown,
+): { status: number; body: unknown } | null {
   const p = url.pathname.replace('/api/v1', '');
   if (!p.startsWith('/canvas/documents')) return null;
   if (!canvasDocs.has(CANVAS_PERF_ID)) canvasDocs.set(CANVAS_PERF_ID, perfDoc());
@@ -2469,20 +2751,128 @@ function canvasStub(url: URL, method: string, body: unknown): { status: number; 
     return { status: 200, body: { data: [...canvasDocs].map(([id, d]) => canvasDocView(id, d)) } };
   if (p === '/canvas/documents' && method === 'POST') {
     const id = crypto.randomUUID();
-    canvasDocs.set(id, { title: (body as { title?: string })?.title ?? 'Untitled canvas', version: 1, els: new Map() });
+    canvasDocs.set(id, {
+      title: (body as { title?: string })?.title ?? 'Untitled canvas',
+      version: 1,
+      els: new Map(),
+    });
     return { status: 201, body: canvasDocView(id, canvasDocs.get(id)!) };
+  }
+  // G-14: the import panel lists and the interior imports (finishes, a board swatch, a product card).
+  const g14 = /^\/canvas\/documents\/([0-9a-f-]{36})\/(import-candidates|import)$/.exec(p);
+  const gd = g14 ? canvasDocs.get(g14[1]!) : undefined;
+  if (g14 && gd && g14[2] === 'import-candidates') {
+    const tab = url.searchParams.get('tab') ?? 'uploads';
+    return {
+      status: 200,
+      body: {
+        tab,
+        data: (CANVAS_CANDIDATES[tab] ?? []).map((c) => ({
+          file_id: null,
+          hex: null,
+          credit: null,
+          made_with_ai: false,
+          ...c,
+        })),
+      },
+    };
+  }
+  if (g14 && gd && g14[2] === 'import' && method === 'POST') {
+    const b = body as {
+      source: string;
+      x: number;
+      y: number;
+      finish_id?: string;
+      item_id?: string;
+      product_id?: string;
+    };
+    const at = {
+      parent_id: null,
+      z: gd.els.size + 1,
+      x: b.x,
+      y: b.y,
+      rotation: 0,
+      locked: false,
+      version: 1,
+      file_id: null,
+    };
+    const els: StubEl[] = [];
+    if (b.source === 'catalogue_finish') {
+      const f = CANVAS_CANDIDATES.catalogue!.find((c) => c.id === b.finish_id)!;
+      els.push({
+        id: crypto.randomUUID(),
+        type: 'swatch',
+        ...at,
+        w: 160,
+        h: 200,
+        props: { name: f.title, hex: String(f.hex).toLowerCase(), family: f.credit },
+      });
+    } else if (b.source === 'board_item')
+      els.push({
+        id: crypto.randomUUID(),
+        type: 'swatch',
+        ...at,
+        w: 160,
+        h: 200,
+        props: { name: 'Sage', hex: '#a3b18a' },
+      });
+    else if (b.source === 'catalogue_product')
+      els.push({
+        id: crypto.randomUUID(),
+        type: 'product',
+        ...at,
+        w: 240,
+        h: 320,
+        props: {
+          product_id: b.product_id,
+          file_id: null,
+          name: 'Teak dining table',
+          size_line: '180 x 90 x 75 cm · Estimated',
+          from: 'catalogue',
+          caption: true,
+        },
+      });
+    else
+      return {
+        status: 404,
+        body: {
+          error: { code: 'NOT_FOUND', message: 'Not found.', details: {}, request_id: 'e2e' },
+        },
+      };
+    for (const e of els) gd.els.set(e.id, e);
+    gd.version += 1;
+    return { status: 201, body: { version: gd.version, merged: false, elements: els } };
   }
   const m = /^\/canvas\/documents\/([0-9a-f-]{36})(\/ops)?$/.exec(p);
   const d = m ? canvasDocs.get(m[1]!) : undefined;
-  if (!m || !d) return { status: 404, body: { error: { code: 'NOT_FOUND', message: 'Not found.', details: {}, request_id: 'e2e' } } };
-  if (!m[2] && method === 'GET') return { status: 200, body: { document: canvasDocView(m[1]!, d), elements: [...d.els.values()] } };
+  if (!m || !d)
+    return {
+      status: 404,
+      body: { error: { code: 'NOT_FOUND', message: 'Not found.', details: {}, request_id: 'e2e' } },
+    };
+  if (!m[2] && method === 'GET')
+    return {
+      status: 200,
+      body: { document: canvasDocView(m[1]!, d), elements: [...d.els.values()] },
+    };
   if (m[2] && method === 'POST') {
-    const b = body as { ops: { op: string; element?: StubEl; id?: string; fields?: Record<string, unknown>; z?: number }[] };
+    const b = body as {
+      ops: {
+        op: string;
+        element?: StubEl;
+        id?: string;
+        fields?: Record<string, unknown>;
+        z?: number;
+      }[];
+    };
     for (const o of b.ops) {
-      if (o.op === 'create' && o.element) d.els.set(o.element.id, { ...o.element, version: 1, file_id: null });
+      if (o.op === 'create' && o.element)
+        d.els.set(o.element.id, { ...o.element, version: 1, file_id: null });
       if (o.op === 'delete' && o.id) d.els.delete(o.id);
-      if (o.op === 'update' && o.id && d.els.has(o.id)) d.els.set(o.id, { ...d.els.get(o.id)!, ...o.fields });
-      if (o.op === 'reorder' && o.id && d.els.has(o.id)) d.els.set(o.id, { ...d.els.get(o.id)!, z: o.z });
+      if (o.op === 'update' && o.id && d.els.has(o.id))
+        d.els.set(o.id, { ...d.els.get(o.id)!, ...o.fields });
+      if (o.op === 'reorder' && o.id && d.els.has(o.id))
+        d.els.set(o.id, { ...d.els.get(o.id)!, z: o.z });
     }
     d.version += 1;
     return { status: 200, body: { version: d.version, merged: false, elements: [] } };

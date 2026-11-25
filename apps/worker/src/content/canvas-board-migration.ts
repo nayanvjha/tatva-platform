@@ -56,7 +56,7 @@ export async function runCanvasBoardMigration(sql: Sql): Promise<BoardMigrationR
         LEFT JOIN studio_designs sd ON sd.id = i.studio_design_id
         LEFT JOIN ai_run_outputs o ON o.id = i.ai_run_output_id
        WHERE i.board_id = ${b.board_id} AND i.id IN (SELECT jsonb_array_elements_text(${JSON.stringify(itemIds)}::jsonb)::uuid)`;
-    const map = new Map(items.map((i) => [i.id, { kind: (i.kind === 'product' ? 'product' : 'image') as 'image' | 'product', file_id: i.file_id, product_id: i.product_id }]));
+    const map = new Map(items.map((i) => [i.id, { kind: i.kind === 'product' ? ('product' as const) : ('image' as const), file_id: i.file_id, product_id: i.product_id }]));
     const { elements, skipped } = scene.boardToElements(PAGE[b.orientation], placements, map, randomUUID);
     await sql.begin(async (tx) => {
       const [d] = await tx<{ id: string }[]>`

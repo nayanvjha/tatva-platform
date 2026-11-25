@@ -83,10 +83,17 @@ describe('exactly one typed column per kind', () => {
       file: { file_id: fileId },
       board: { board_id: boardId },
       plan_version: { plan_id: planId },
-      canvas_document: { canvas_document_id: randomUUID() },
+      canvas_document: { canvas_document_id: canvasId },
       video_job: { video_job_id: randomUUID() },
     })[kind];
   const remove = (id: string) => temp.sql`DELETE FROM project_assets WHERE id = ${id}`;
+  // G-13 (0077) links the column to `canvas_documents`, so the asset needs a real document.
+  let canvasId = '';
+  beforeAll(async () => {
+    const [d] = await temp.sql<{ id: string }[]>`
+      INSERT INTO canvas_documents (project_id, owner_user_id, title) VALUES (${project}, ${owner}, 'Board') RETURNING id`;
+    canvasId = d!.id;
+  });
 
   it.each(['file', 'board', 'plan_version', 'canvas_document', 'video_job'] as const)(
     '%s: its own column is accepted; none, or a second column, is refused',

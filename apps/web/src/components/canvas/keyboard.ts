@@ -3,7 +3,8 @@
  * table. Cmd on macOS, Ctrl elsewhere (`mod`). Shortcuts are suspended while a text field has focus
  * (`typing`); browser zoom keys are only taken while the canvas has focus (the caller only listens there).
  */
-export type CanvasTool = 'select' | 'hand' | 'frame' | 'text' | 'sticky' | 'rectangle' | 'ellipse' | 'line' | 'arrow';
+export type CanvasTool =
+  'select' | 'hand' | 'frame' | 'text' | 'sticky' | 'rectangle' | 'ellipse' | 'line' | 'arrow';
 
 export type CanvasCommand =
   | { kind: 'tool'; tool: CanvasTool }
@@ -24,7 +25,12 @@ export type CanvasCommand =
   | { kind: 'grid' }
   | { kind: 'snap' }
   | { kind: 'shortcuts' }
-  | { kind: 'escape' };
+  | { kind: 'escape' }
+  // G-14: menu only (no key of their own).
+  | { kind: 'preset'; preset: 'grid' | 'hero_four' | 'triptych' }
+  | { kind: 'edit_in_studio' }
+  | { kind: 'palette' }
+  | { kind: 'present' };
 
 export interface KeyLike {
   key: string;
@@ -46,8 +52,10 @@ export function commandFor(e: KeyLike, o: { mac: boolean; typing: boolean }): Ca
     if (k === 'x') return { kind: 'cut' };
     if (k === 'd') return { kind: 'duplicate' };
     if (k === 'g') return { kind: e.shiftKey ? 'ungroup' : 'group' };
-    if (k === ']' || e.code === 'BracketRight') return { kind: 'arrange', move: e.shiftKey ? 'front' : 'forward' };
-    if (k === '[' || e.code === 'BracketLeft') return { kind: 'arrange', move: e.shiftKey ? 'back' : 'backward' };
+    if (k === ']' || e.code === 'BracketRight')
+      return { kind: 'arrange', move: e.shiftKey ? 'front' : 'forward' };
+    if (k === '[' || e.code === 'BracketLeft')
+      return { kind: 'arrange', move: e.shiftKey ? 'back' : 'backward' };
     if (k === 'k' && e.shiftKey) return { kind: 'lock' };
     if (k === '=' || k === '+') return { kind: 'zoom', to: 'in' };
     if (k === '-') return { kind: 'zoom', to: 'out' };
@@ -56,9 +64,12 @@ export function commandFor(e: KeyLike, o: { mac: boolean; typing: boolean }): Ca
     if (k === '"') return { kind: 'snap' };
     return null;
   }
-  if (e.shiftKey && (e.code === 'Digit1' || k === '1' || k === '!')) return { kind: 'zoom', to: 'fit' };
-  if (e.shiftKey && (e.code === 'Digit2' || k === '2' || k === '@')) return { kind: 'zoom', to: 'selection' };
-  if (e.shiftKey && (e.code === 'Digit0' || k === '0' || k === ')')) return { kind: 'zoom', to: '100' };
+  if (e.shiftKey && (e.code === 'Digit1' || k === '1' || k === '!'))
+    return { kind: 'zoom', to: 'fit' };
+  if (e.shiftKey && (e.code === 'Digit2' || k === '2' || k === '@'))
+    return { kind: 'zoom', to: 'selection' };
+  if (e.shiftKey && (e.code === 'Digit0' || k === '0' || k === ')'))
+    return { kind: 'zoom', to: '100' };
   if (k === 'v') return { kind: 'tool', tool: 'select' };
   if (k === 'h') return { kind: 'tool', tool: 'hand' };
   if (k === 'f') return { kind: 'tool', tool: 'frame' };
@@ -95,10 +106,22 @@ export const SHORTCUT_ROWS: { action: string; keys: string; other: string }[] = 
   { action: 'To front, to back', keys: 'Mod+Shift+], Mod+Shift+[', other: 'Context menu' },
   { action: 'Lock, unlock', keys: 'Mod+Shift+K', other: 'Context menu' },
   { action: 'Zoom in, out', keys: 'Mod+=, Mod+minus; Mod+wheel', other: 'Zoom buttons' },
-  { action: 'Zoom to fit, to selection, to 100 per cent', keys: 'Shift+1, Shift+2, Shift+0', other: 'Zoom buttons' },
+  {
+    action: 'Zoom to fit, to selection, to 100 per cent',
+    keys: 'Shift+1, Shift+2, Shift+0',
+    other: 'Zoom buttons',
+  },
   { action: 'Select all', keys: 'Mod+A', other: 'Context menu' },
-  { action: 'Nudge', keys: 'Arrows (1), Shift+arrows (10)', other: 'Drag with the mouse or a finger' },
-  { action: 'Toggle grid, toggle snap', keys: "Mod+', Mod+Shift+'", other: 'Snapping also shows guides while you drag' },
+  {
+    action: 'Nudge',
+    keys: 'Arrows (1), Shift+arrows (10)',
+    other: 'Drag with the mouse or a finger',
+  },
+  {
+    action: 'Toggle grid, toggle snap',
+    keys: "Mod+', Mod+Shift+'",
+    other: 'Snapping also shows guides while you drag',
+  },
   { action: 'Shortcut sheet', keys: '?', other: 'Help button' },
   { action: 'Escape', keys: 'Escape', other: 'Clear selection, leave text, cancel tool' },
 ];

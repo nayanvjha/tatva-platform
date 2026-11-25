@@ -28,7 +28,12 @@ import { IdempotencyService } from '../../common/idempotency/idempotency.service
 import { DB, STORAGE } from '../../infra/infra.module';
 import type { Storage } from '@tatva/storage';
 import type { Runner } from '../conversations/conversation-views';
-import { projectAccess, projectRoleCan, viewableProjects, type ProjectNeed } from '../projects/project-access';
+import {
+  projectAccess,
+  projectRoleCan,
+  viewableProjects,
+  type ProjectNeed,
+} from '../projects/project-access';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
@@ -100,7 +105,13 @@ export class CanvasDocumentsService {
   }
 
   /** The document and the caller's role, or NOT_FOUND (deleted, a stranger, a role below `need`). */
-  private async access(runner: Runner, me: string, id: string, need: ProjectNeed, lock = false): Promise<{ doc: DocRow; role: ProjectRole }> {
+  private async access(
+    runner: Runner,
+    me: string,
+    id: string,
+    need: ProjectNeed,
+    lock = false,
+  ): Promise<{ doc: DocRow; role: ProjectRole }> {
     const [doc] = (await runner.execute(sql`
       SELECT d.id, d.project_id, d.owner_user_id, d.title, d.kind, d.source_board_id, d.version, d.updated_at,
              (SELECT count(*)::int FROM canvas_elements e WHERE e.document_id = d.id AND e.deleted_at IS NULL) AS element_count
@@ -109,7 +120,9 @@ export class CanvasDocumentsService {
     if (!doc) throw new ApiError('NOT_FOUND');
     if (doc.project_id) {
       try {
-        const head = await projectAccess(runner, me, doc.project_id, need, { missing: 'NOT_FOUND' });
+        const head = await projectAccess(runner, me, doc.project_id, need, {
+          missing: 'NOT_FOUND',
+        });
         return { doc, role: head.role };
       } catch {
         throw new ApiError('NOT_FOUND');
@@ -172,7 +185,9 @@ export class CanvasDocumentsService {
     await this.assertOn();
     return this.db.transaction(async (tx) => {
       if (body.home_project_id) {
-        const head = await projectAccess(tx, actor.userId, body.home_project_id, 'edit', { lock: true });
+        const head = await projectAccess(tx, actor.userId, body.home_project_id, 'edit', {
+          lock: true,
+        });
         if (head.archived) throw new ApiError('PROJECT_ARCHIVED');
       }
       return this.idempotency.run(
@@ -181,7 +196,9 @@ export class CanvasDocumentsService {
         async () => {
           const [d] = (await tx.execute(sql`
             INSERT INTO canvas_documents (project_id, owner_user_id, title)
-            VALUES (${body.home_project_id ?? null}, ${actor.userId}, ${body.title}) RETURNING id`)) as unknown as { id: string }[];
+            VALUES (${body.home_project_id ?? null}, ${actor.userId}, ${body.title}) RETURNING id`)) as unknown as {
+            id: string;
+          }[];
           if (body.home_project_id) {
             await tx.execute(sql`
               INSERT INTO project_assets (project_id, kind, canvas_document_id, title, source_kind, provenance, added_by)
@@ -190,7 +207,12 @@ export class CanvasDocumentsService {
               ON CONFLICT DO NOTHING`);
           }
           const { doc, role } = await this.access(tx, actor.userId, d!.id, 'view');
-          return { status: 201, resourceType: 'canvas_document', resourceId: d!.id, body: this.view(doc, role) };
+          return {
+            status: 201,
+            resourceType: 'canvas_document',
+            resourceId: d!.id,
+            body: this.view(doc, role),
+          };
         },
         async (_t, id) => {
           const { doc, role } = await this.access(tx, actor.userId, id, 'view');
@@ -213,7 +235,9 @@ export class CanvasDocumentsService {
     return this.db.transaction(async (tx) => {
       await this.access(tx, actor.userId, id, 'edit', true);
       await tx.execute(sql`UPDATE canvas_documents SET title = ${title} WHERE id = ${id}`);
-      await tx.execute(sql`UPDATE project_assets SET title = ${title} WHERE canvas_document_id = ${id} AND deleted_at IS NULL`);
+      await tx.execute(
+        sql`UPDATE project_assets SET title = ${title} WHERE canvas_document_id = ${id} AND deleted_at IS NULL`,
+      );
       const { doc, role } = await this.access(tx, actor.userId, id, 'view');
       return this.view(doc, role);
     });
@@ -224,19 +248,35 @@ export class CanvasDocumentsService {
     await this.db.transaction(async (tx) => {
       await this.access(tx, actor.userId, id, 'owner', true);
       await tx.execute(sql`UPDATE canvas_documents SET deleted_at = now() WHERE id = ${id}`);
-      await tx.execute(sql`UPDATE project_assets SET deleted_at = now() WHERE canvas_document_id = ${id} AND deleted_at IS NULL`);
+      await tx.execute(
+        sql`UPDATE project_assets SET deleted_at = now() WHERE canvas_document_id = ${id} AND deleted_at IS NULL`,
+      );
     });
   }
 
   /** Props checked per type and size (16 KB, `canvas.limits.props_bytes`). */
-  private checkProps(type: CanvasElement['type'], props: Record<string, unknown>, maxBytes: number) {
+  private checkProps(
+    type: CanvasElement['type'],
+    props: Record<string, unknown>,
+    maxBytes: number,
+  ) {
     const parsed = CANVAS_PROPS[type].safeParse(props);
-    if (!parsed.success) throw new ApiError('VALIDATION_FAILED', { issues: [{ path: '$.props', rule: `props_${type}` }] });
-    if (Buffer.byteLength(JSON.stringify(props)) > maxBytes) throw new ApiError('CANVAS_LIMIT_REACHED', { limit: maxBytes, what: 'props_bytes' });
+    if (!parsed.success)
+      throw new ApiError('VALIDATION_FAILED', {
+        issues: [{ path: '$.props', rule: `props_${type}` }],
+      });
+    if (Buffer.byteLength(JSON.stringify(props)) > maxBytes)
+      throw new ApiError('CANVAS_LIMIT_REACHED', { limit: maxBytes, what: 'props_bytes' });
   }
 
   /** A picture an element may show: the caller's own clean file, or a file of an asset in the document's project. */
-  private async checkFile(tx: Tx, me: string, doc: DocRow, fileId: string, trusted?: ReadonlySet<string>): Promise<void> {
+  private async checkFile(
+    tx: Tx,
+    me: string,
+    doc: DocRow,
+    fileId: string,
+    trusted?: ReadonlySet<string>,
+  ): Promise<void> {
     if (trusted?.has(fileId)) return;
     const projectId = doc.project_id;
     // G-14: a picture already on this document (copy, paste, duplicate) may be placed again.
@@ -250,13 +290,25 @@ export class CanvasDocumentsService {
     if (!ok) throw new ApiError('NOT_FOUND');
   }
 
-  async applyBatch(actor: UserActor, id: string, batch: CanvasOpBatch, trusted?: ReadonlySet<string>): Promise<CanvasOpResult> {
+  async applyBatch(
+    actor: UserActor,
+    id: string,
+    batch: CanvasOpBatch,
+    trusted?: ReadonlySet<string>,
+  ): Promise<CanvasOpResult> {
     await this.assertOn();
     const limits = await this.limits();
-    if (batch.ops.length > limits.ops_per_batch) throw new ApiError('CANVAS_LIMIT_REACHED', { limit: limits.ops_per_batch, what: 'ops_per_batch' });
+    if (batch.ops.length > limits.ops_per_batch)
+      throw new ApiError('CANVAS_LIMIT_REACHED', {
+        limit: limits.ops_per_batch,
+        what: 'ops_per_batch',
+      });
     return this.db.transaction(async (tx) => {
       const { doc, role } = await this.access(tx, actor.userId, id, 'edit', true);
-      if (batch.base_version > doc.version) throw new ApiError('VALIDATION_FAILED', { issues: [{ path: '$.base_version', rule: 'ahead_of_server' }] });
+      if (batch.base_version > doc.version)
+        throw new ApiError('VALIDATION_FAILED', {
+          issues: [{ path: '$.base_version', rule: 'ahead_of_server' }],
+        });
       const touched = [...new Set(batch.ops.map((o) => (o.op === 'create' ? o.element.id : o.id)))];
       const rows = (await tx.execute(sql`
         SELECT ${ELEMENT_COLUMNS} FROM canvas_elements
@@ -266,23 +318,44 @@ export class CanvasDocumentsService {
       const changedSince = new Map<string, Set<string>>();
       for (const r of rows) {
         const fv = json<Record<string, number>>(r.field_versions) ?? {};
-        const changed = new Set(Object.entries(fv).filter(([, v]) => v > batch.base_version).map(([k]) => k));
+        const changed = new Set(
+          Object.entries(fv)
+            .filter(([, v]) => v > batch.base_version)
+            .map(([k]) => k),
+        );
         if (changed.size) changedSince.set(r.id, changed);
       }
-      const clash = scene.conflicts(batch.ops as scene.SceneOp[], changedSince);
+      const clash = scene.conflicts(batch.ops, changedSince);
       if (clash.length) {
         throw new ApiError('CANVAS_VERSION_CONFLICT', {
           version: doc.version,
           conflicts: clash,
-          elements: clash.map((c) => byId.get(c.id)).filter((r): r is ElRow => !!r && !r.deleted_at).map((r) => this.element(r)),
+          elements: clash
+            .map((c) => byId.get(c.id))
+            .filter((r): r is ElRow => !!r && !r.deleted_at)
+            .map((r) => this.element(r)),
         });
       }
       const next = doc.version + 1;
       const creates = batch.ops.filter((o) => o.op === 'create').length;
       if (Number(doc.element_count) + creates > limits.elements_per_document)
-        throw new ApiError('CANVAS_LIMIT_REACHED', { limit: limits.elements_per_document, what: 'elements_per_document' });
+        throw new ApiError('CANVAS_LIMIT_REACHED', {
+          limit: limits.elements_per_document,
+          what: 'elements_per_document',
+        });
       let deletedByEditor = 0;
-      for (const o of batch.ops) await this.applyOne(tx, actor.userId, doc, o, next, limits.props_bytes, byId, () => (deletedByEditor += 1), trusted);
+      for (const o of batch.ops)
+        await this.applyOne(
+          tx,
+          actor.userId,
+          doc,
+          o,
+          next,
+          limits.props_bytes,
+          byId,
+          () => (deletedByEditor += 1),
+          trusted,
+        );
       await tx.execute(sql`UPDATE canvas_documents SET version = ${next} WHERE id = ${id}`);
       if (deletedByEditor && role !== 'owner') {
         await this.audit.write(tx, {
@@ -297,7 +370,11 @@ export class CanvasDocumentsService {
         SELECT ${ELEMENT_COLUMNS} FROM canvas_elements
          WHERE document_id = ${id} AND deleted_at IS NULL
            AND id IN (SELECT jsonb_array_elements_text(${JSON.stringify(touched)}::jsonb)::uuid)`)) as unknown as ElRow[];
-      return { version: next, merged: batch.base_version < doc.version, elements: after.map((r) => this.element(r)) };
+      return {
+        version: next,
+        merged: batch.base_version < doc.version,
+        elements: after.map((r) => this.element(r)),
+      };
     });
   }
 
@@ -312,16 +389,25 @@ export class CanvasDocumentsService {
     onDelete: () => void,
     trusted?: ReadonlySet<string>,
   ): Promise<void> {
-    const fv = (fields: string[]) => JSON.stringify(Object.fromEntries(fields.map((f) => [f, next])));
+    const fv = (fields: string[]) =>
+      JSON.stringify(Object.fromEntries(fields.map((f) => [f, next])));
     const parentOk = async (parent: string | null) => {
       if (!parent) return;
       const [p] = (await tx.execute(sql`
-        SELECT type FROM canvas_elements WHERE id = ${parent} AND document_id = ${doc.id} AND deleted_at IS NULL`)) as unknown as { type: string }[];
-      if (!p || (p.type !== 'group' && p.type !== 'frame')) throw new ApiError('VALIDATION_FAILED', { issues: [{ path: '$.ops', rule: 'bad_parent' }] });
+        SELECT type FROM canvas_elements WHERE id = ${parent} AND document_id = ${doc.id} AND deleted_at IS NULL`)) as unknown as {
+        type: string;
+      }[];
+      if (!p || (p.type !== 'group' && p.type !== 'frame'))
+        throw new ApiError('VALIDATION_FAILED', {
+          issues: [{ path: '$.ops', rule: 'bad_parent' }],
+        });
     };
     if (o.op === 'create') {
       const e = o.element;
-      if (byId.has(e.id)) throw new ApiError('VALIDATION_FAILED', { issues: [{ path: '$.ops', rule: 'element_exists' }] });
+      if (byId.has(e.id))
+        throw new ApiError('VALIDATION_FAILED', {
+          issues: [{ path: '$.ops', rule: 'element_exists' }],
+        });
       this.checkProps(e.type, e.props, maxBytes);
       await parentOk(e.parent_id);
       const fileId = typeof e.props.file_id === 'string' ? e.props.file_id : null;
@@ -352,11 +438,19 @@ export class CanvasDocumentsService {
       this.checkProps(row.type, fields.props as Record<string, unknown>, maxBytes);
       const np = fields.props as Record<string, unknown>;
       const fileId = np.file_id;
-      if (typeof fileId === 'string' && fileId !== row.file_id) await this.checkFile(tx, me, doc, fileId, trusted);
+      if (typeof fileId === 'string' && fileId !== row.file_id)
+        await this.checkFile(tx, me, doc, fileId, trusted);
       // G-14: an imported credit is locked; the picture's owner keeps their name on it.
       const op = json<Record<string, unknown>>(row.props) ?? {};
-      if (op.credit_locked === true && (np.credit !== op.credit || np.credit_locked !== true || (typeof fileId === 'string' && fileId !== row.file_id)))
-        throw new ApiError('VALIDATION_FAILED', { issues: [{ path: '$.ops', rule: 'credit_locked' }] });
+      if (
+        op.credit_locked === true &&
+        (np.credit !== op.credit ||
+          np.credit_locked !== true ||
+          (typeof fileId === 'string' && fileId !== row.file_id))
+      )
+        throw new ApiError('VALIDATION_FAILED', {
+          issues: [{ path: '$.ops', rule: 'credit_locked' }],
+        });
     }
     if ('parent_id' in fields) {
       await parentOk(fields.parent_id as string | null);
@@ -366,7 +460,8 @@ export class CanvasDocumentsService {
             SELECT id, parent_id FROM canvas_elements WHERE id = ${fields.parent_id as string}
             UNION ALL SELECT c.id, c.parent_id FROM canvas_elements c JOIN up ON c.id = up.parent_id)
           SELECT 1 FROM up WHERE id = ${o.id} LIMIT 1`)) as unknown as unknown[];
-        if (cycle) throw new ApiError('VALIDATION_FAILED', { issues: [{ path: '$.ops', rule: 'cycle' }] });
+        if (cycle)
+          throw new ApiError('VALIDATION_FAILED', { issues: [{ path: '$.ops', rule: 'cycle' }] });
       }
     }
     const sets: SQL[] = [];
@@ -390,7 +485,9 @@ export class CanvasDocumentsService {
   }
 
   private async fileSize(fileId: string): Promise<{ w: number; h: number }> {
-    const [f] = (await this.db.execute(sql`SELECT width, height FROM files WHERE id = ${fileId} AND deleted_at IS NULL`)) as unknown as { width: number | null; height: number | null }[];
+    const [f] = (await this.db.execute(
+      sql`SELECT width, height FROM files WHERE id = ${fileId} AND deleted_at IS NULL`,
+    )) as unknown as { width: number | null; height: number | null }[];
     if (!f) throw new ApiError('NOT_FOUND');
     return { w: f.width ?? 400, h: f.height ?? 300 };
   }
@@ -402,24 +499,53 @@ export class CanvasDocumentsService {
    * shows only pictures under a live display permission and never a price; plans need their owner or an
    * active member; project assets come through the document's project; boards need their owner.
    */
-  private async resolveImport(actor: UserActor, doc: DocRow, body: CanvasImport): Promise<{ elements: Omit<CanvasElement, 'id' | 'z' | 'file_id' | 'version'>[]; trusted: string[] }> {
+  private async resolveImport(
+    actor: UserActor,
+    doc: DocRow,
+    body: CanvasImport,
+  ): Promise<{
+    elements: Omit<CanvasElement, 'id' | 'z' | 'file_id' | 'version'>[];
+    trusted: string[];
+  }> {
     const me = actor.userId;
-    const at = { x: body.x, y: body.y, parent_id: body.parent_id ?? null, rotation: 0, locked: false };
+    const at = {
+      x: body.x,
+      y: body.y,
+      parent_id: body.parent_id ?? null,
+      rotation: 0,
+      locked: false,
+    };
     const fit = (w: number, h: number, long = 800) => {
       const k = Math.min(1, long / Math.max(w, h, 1));
       return { w: Math.round(w * k), h: Math.round(h * k) };
     };
     const image = async (fileId: string, props: Record<string, unknown>) => {
       const size = await this.fileSize(fileId);
-      return { ...at, type: 'image' as const, ...fit(size.w, size.h), props: { file_id: fileId, status: 'ready', ...props } };
+      return {
+        ...at,
+        type: 'image' as const,
+        ...fit(size.w, size.h),
+        props: { file_id: fileId, status: 'ready', ...props },
+      };
     };
     switch (body.source) {
       case 'file': {
         const [f] = (await this.db.execute(sql`
           SELECT id, purpose::text AS purpose FROM files
-           WHERE id = ${body.file_id} AND owner_user_id = ${me} AND deleted_at IS NULL`)) as unknown as { id: string; purpose: string }[];
+           WHERE id = ${body.file_id} AND owner_user_id = ${me} AND deleted_at IS NULL`)) as unknown as {
+          id: string;
+          purpose: string;
+        }[];
         if (!f) throw new ApiError('NOT_FOUND');
-        return { elements: [await image(f.id, { made_with_ai: f.purpose === 'ai_output', source: { kind: 'upload', id: f.id } })], trusted: [] };
+        return {
+          elements: [
+            await image(f.id, {
+              made_with_ai: f.purpose === 'ai_output',
+              source: { kind: 'upload', id: f.id },
+            }),
+          ],
+          trusted: [],
+        };
       }
       case 'project_asset': {
         if (!doc.project_id) throw new ApiError('NOT_FOUND');
@@ -430,9 +556,20 @@ export class CanvasDocumentsService {
             LEFT JOIN library_assets la ON la.id = a.library_asset_id
             LEFT JOIN redesign_versions rv ON rv.id = a.redesign_version_id
             LEFT JOIN ai_run_outputs o ON o.id = a.ai_run_output_id
-           WHERE a.id = ${body.asset_id} AND a.project_id = ${doc.project_id} AND a.deleted_at IS NULL`)) as unknown as { made_with_ai: boolean; file_id: string | null }[];
+           WHERE a.id = ${body.asset_id} AND a.project_id = ${doc.project_id} AND a.deleted_at IS NULL`)) as unknown as {
+          made_with_ai: boolean;
+          file_id: string | null;
+        }[];
         if (!a || !a.file_id) throw new ApiError('NOT_FOUND');
-        return { elements: [await image(a.file_id, { made_with_ai: a.made_with_ai, source: { kind: 'project_asset', id: body.asset_id } })], trusted: [a.file_id] };
+        return {
+          elements: [
+            await image(a.file_id, {
+              made_with_ai: a.made_with_ai,
+              source: { kind: 'project_asset', id: body.asset_id },
+            }),
+          ],
+          trusted: [a.file_id],
+        };
       }
       default:
         break;
@@ -453,34 +590,95 @@ export class CanvasDocumentsService {
             LEFT JOIN studio_designs d ON d.id = ci.studio_design_id
             LEFT JOIN library_assets lad ON lad.studio_design_id = d.id
             LEFT JOIN content_licences ld ON ld.id = lad.licence_id
-           WHERE ci.id = ${body.item_id}`)) as unknown as { made_with_ai: boolean; file_id: string | null; credit: string | null; display: boolean; published: boolean; live: boolean }[];
-        if (!r || !r.file_id || !r.live || !r.published || !r.display) throw new ApiError('NOT_FOUND');
-        const props: Record<string, unknown> = { made_with_ai: r.made_with_ai, caption: true, source: { kind: 'collection_item', id: body.item_id } };
+           WHERE ci.id = ${body.item_id}`)) as unknown as {
+          made_with_ai: boolean;
+          file_id: string | null;
+          credit: string | null;
+          display: boolean;
+          published: boolean;
+          live: boolean;
+        }[];
+        if (!r || !r.file_id || !r.live || !r.published || !r.display)
+          throw new ApiError('NOT_FOUND');
+        const props: Record<string, unknown> = {
+          made_with_ai: r.made_with_ai,
+          caption: true,
+          source: { kind: 'collection_item', id: body.item_id },
+        };
         if (r.credit) Object.assign(props, { credit: r.credit.slice(0, 300), credit_locked: true });
         return { elements: [await image(r.file_id, props)], trusted: [r.file_id] };
       }
       case 'redesign_version': {
         const [v] = (await this.db.execute(sql`
-          SELECT rv.file_id, rv.made_with_ai FROM redesign_versions rv
+          SELECT rv.file_id, rv.made_with_ai, rv.project_id FROM redesign_versions rv
            WHERE rv.id = ${body.version_id}
              AND (rv.user_id = ${me}
                   OR (${doc.project_id}::uuid IS NOT NULL AND EXISTS (
-                        SELECT 1 FROM project_assets a WHERE a.project_id = ${doc.project_id} AND a.redesign_version_id = rv.id AND a.deleted_at IS NULL)))`)) as unknown as { file_id: string; made_with_ai: boolean }[];
+                        SELECT 1 FROM project_assets a WHERE a.project_id = ${doc.project_id} AND a.redesign_version_id = rv.id AND a.deleted_at IS NULL)))`)) as unknown as {
+          file_id: string;
+          made_with_ai: boolean;
+          project_id: string;
+        }[];
         if (!v) throw new ApiError('NOT_FOUND');
-        return { elements: [await image(v.file_id, { made_with_ai: v.made_with_ai, source: { kind: 'redesign_version', id: body.version_id } })], trusted: [v.file_id] };
+        return {
+          elements: [
+            await image(v.file_id, {
+              made_with_ai: v.made_with_ai,
+              source: { kind: 'redesign_version', id: body.version_id, project_id: v.project_id },
+            }),
+          ],
+          trusted: [v.file_id],
+        };
       }
       case 'board_item': {
         const [b] = (await this.db.execute(sql`
           SELECT i.kind::text AS kind, i.file_id, i.swatch, i.note_text, i.product_id
             FROM board_items i JOIN boards b ON b.id = i.board_id
-           WHERE i.id = ${body.item_id} AND b.owner_user_id = ${me} AND b.deleted_at IS NULL`)) as unknown as { kind: string; file_id: string | null; swatch: unknown; note_text: string | null; product_id: string | null }[];
+           WHERE i.id = ${body.item_id} AND b.owner_user_id = ${me} AND b.deleted_at IS NULL`)) as unknown as {
+          kind: string;
+          file_id: string | null;
+          swatch: unknown;
+          note_text: string | null;
+          product_id: string | null;
+        }[];
         if (!b) throw new ApiError('NOT_FOUND');
         const sw = json<{ hex?: string; name?: string } | null>(b.swatch);
         if (sw?.hex && /^#[0-9a-f]{6}$/i.test(sw.hex))
-          return { elements: [{ ...at, type: 'swatch', w: 160, h: 200, props: { hex: sw.hex.toLowerCase(), name: (sw.name ?? sw.hex).slice(0, 120) } }], trusted: [] };
-        if (b.product_id) return this.resolveImport(actor, doc, { source: 'catalogue_product', product_id: b.product_id, x: body.x, y: body.y, parent_id: body.parent_id });
-        if (b.file_id) return { elements: [await image(b.file_id, { board_item_id: body.item_id, source: { kind: 'board_item', id: body.item_id } })], trusted: [b.file_id] };
-        if (b.note_text) return { elements: [{ ...at, type: 'sticky', w: 200, h: 200, props: { text: b.note_text } }], trusted: [] };
+          return {
+            elements: [
+              {
+                ...at,
+                type: 'swatch',
+                w: 160,
+                h: 200,
+                props: { hex: sw.hex.toLowerCase(), name: (sw.name ?? sw.hex).slice(0, 120) },
+              },
+            ],
+            trusted: [],
+          };
+        if (b.product_id)
+          return this.resolveImport(actor, doc, {
+            source: 'catalogue_product',
+            product_id: b.product_id,
+            x: body.x,
+            y: body.y,
+            parent_id: body.parent_id,
+          });
+        if (b.file_id)
+          return {
+            elements: [
+              await image(b.file_id, {
+                board_item_id: body.item_id,
+                source: { kind: 'board_item', id: body.item_id },
+              }),
+            ],
+            trusted: [b.file_id],
+          };
+        if (b.note_text)
+          return {
+            elements: [{ ...at, type: 'sticky', w: 200, h: 200, props: { text: b.note_text } }],
+            trusted: [],
+          };
         throw new ApiError('NOT_FOUND');
       }
       case 'catalogue_product': {
@@ -493,20 +691,46 @@ export class CanvasDocumentsService {
                    ORDER BY pi.position LIMIT 1) AS file_id,
                  (SELECT jsonb_build_object('width_mm', v.width_mm, 'depth_mm', v.depth_mm, 'height_mm', v.height_mm, 'size_provenance', v.size_provenance)
                     FROM catalogue_variants v WHERE v.product_id = p.id ORDER BY v.code LIMIT 1) AS size
-            FROM catalogue_products p WHERE p.id = ${body.product_id} AND p.status = 'active'`)) as unknown as { name: string; file_id: string | null; size: unknown }[];
+            FROM catalogue_products p WHERE p.id = ${body.product_id} AND p.status = 'active'`)) as unknown as {
+          name: string;
+          file_id: string | null;
+          size: unknown;
+        }[];
         if (!p) throw new ApiError('NOT_FOUND');
-        const size = json<{ width_mm: number; depth_mm: number; height_mm: number; size_provenance: string } | null>(p.size);
+        const size = json<{
+          width_mm: number;
+          depth_mm: number;
+          height_mm: number;
+          size_provenance: string;
+        } | null>(p.size);
         const line = size ? scene.sizeLine(size) : null;
-        const props: Record<string, unknown> = { product_id: body.product_id, file_id: p.file_id, name: p.name.slice(0, 120), from: body.match ? 'design' : 'catalogue', caption: true };
+        const props: Record<string, unknown> = {
+          product_id: body.product_id,
+          file_id: p.file_id,
+          name: p.name.slice(0, 120),
+          from: body.match ? 'design' : 'catalogue',
+          caption: true,
+        };
         if (line) props.size_line = line;
         if (body.match) props.match = body.match;
-        return { elements: [{ ...at, type: 'product', w: 240, h: 320, props }], trusted: p.file_id ? [p.file_id] : [] };
+        return {
+          elements: [{ ...at, type: 'product', w: 240, h: 320, props }],
+          trusted: p.file_id ? [p.file_id] : [],
+        };
       }
       case 'catalogue_finish': {
         const [f] = (await this.db.execute(sql`
-          SELECT label, family, swatch_hex FROM catalogue_finishes WHERE id = ${body.finish_id} AND swatch_hex IS NOT NULL`)) as unknown as { label: string; family: string | null; swatch_hex: string }[];
+          SELECT label, family, swatch_hex FROM catalogue_finishes WHERE id = ${body.finish_id} AND swatch_hex IS NOT NULL`)) as unknown as {
+          label: string;
+          family: string | null;
+          swatch_hex: string;
+        }[];
         if (!f) throw new ApiError('NOT_FOUND');
-        const props: Record<string, unknown> = { name: f.label.slice(0, 120), hex: f.swatch_hex.toLowerCase(), finish_id: body.finish_id };
+        const props: Record<string, unknown> = {
+          name: f.label.slice(0, 120),
+          hex: f.swatch_hex.toLowerCase(),
+          finish_id: body.finish_id,
+        };
         if (f.family) props.family = f.family.slice(0, 60);
         return { elements: [{ ...at, type: 'swatch', w: 160, h: 200, props }], trusted: [] };
       }
@@ -515,23 +739,60 @@ export class CanvasDocumentsService {
           SELECT p.title, p.current_version FROM home_plans p
            WHERE p.id = ${body.plan_id} AND p.deleted_at IS NULL
              AND (p.owner_user_id = ${me} OR EXISTS (
-                   SELECT 1 FROM plan_members m WHERE m.plan_id = p.id AND m.user_id = ${me} AND m.status = 'active'))`)) as unknown as { title: string; current_version: number }[];
+                   SELECT 1 FROM plan_members m WHERE m.plan_id = p.id AND m.user_id = ${me} AND m.status = 'active'))`)) as unknown as {
+          title: string;
+          current_version: number;
+        }[];
         if (!pl) throw new ApiError('NOT_FOUND');
         // The snapshot picture is drawn on the client and uploaded by the caller as a canvas asset.
         const [f] = (await this.db.execute(sql`
-          SELECT id FROM files WHERE id = ${body.file_id} AND owner_user_id = ${me} AND deleted_at IS NULL AND purpose = 'canvas_asset'`)) as unknown as { id: string }[];
+          SELECT id FROM files WHERE id = ${body.file_id} AND owner_user_id = ${me} AND deleted_at IS NULL AND purpose = 'canvas_asset'`)) as unknown as {
+          id: string;
+        }[];
         if (!f) throw new ApiError('NOT_FOUND');
         const size = await this.fileSize(f.id);
-        return { elements: [{ ...at, type: 'plan_snapshot', ...fit(size.w, size.h, 600), props: { plan_id: body.plan_id, version: pl.current_version, file_id: f.id, title: pl.title.slice(0, 120) } }], trusted: [] };
+        return {
+          elements: [
+            {
+              ...at,
+              type: 'plan_snapshot',
+              ...fit(size.w, size.h, 600),
+              props: {
+                plan_id: body.plan_id,
+                version: pl.current_version,
+                file_id: f.id,
+                title: pl.title.slice(0, 120),
+              },
+            },
+          ],
+          trusted: [],
+        };
       }
       case 'palette': {
         await this.checkFile(this.db as unknown as Tx, me, doc, body.file_id);
-        const [ff] = (await this.db.execute(sql`SELECT dominant_colours FROM file_features WHERE file_id = ${body.file_id}`)) as unknown as { dominant_colours: unknown }[];
-        const colours = json<{ hex: string; weight?: number; role?: string | null }[]>(ff?.dominant_colours ?? '[]') ?? [];
-        const chips = scene.buildPalette(colours.map((c) => ({ hex: c.hex, weight: c.weight, name: null })));
-        if (!chips) throw new ApiError('VALIDATION_FAILED', { issues: [{ path: '$.file_id', rule: 'too_few_colours' }] });
+        const [ff] = (await this.db.execute(
+          sql`SELECT dominant_colours FROM file_features WHERE file_id = ${body.file_id}`,
+        )) as unknown as { dominant_colours: unknown }[];
+        const colours =
+          json<{ hex: string; weight?: number; role?: string | null }[]>(
+            ff?.dominant_colours ?? '[]',
+          ) ?? [];
+        const chips = scene.buildPalette(
+          colours.map((c) => ({ hex: c.hex, weight: c.weight, name: null })),
+        );
+        if (!chips)
+          throw new ApiError('VALIDATION_FAILED', {
+            issues: [{ path: '$.file_id', rule: 'too_few_colours' }],
+          });
         return {
-          elements: chips.map((c, i) => ({ ...at, x: body.x + i * 128, type: 'swatch' as const, w: 112, h: 140, props: { hex: c.hex, name: c.name } })),
+          elements: chips.map((c, i) => ({
+            ...at,
+            x: body.x + i * 128,
+            type: 'swatch' as const,
+            w: 112,
+            h: 140,
+            props: { hex: c.hex, name: c.name },
+          })),
           trusted: [],
         };
       }
@@ -547,23 +808,42 @@ export class CanvasDocumentsService {
     const { elements, trusted } = await this.resolveImport(actor, doc, body);
     const [top] = (await this.db.execute(sql`
       SELECT coalesce(max(z), 0)::float AS z FROM canvas_elements WHERE document_id = ${id} AND deleted_at IS NULL
-         AND parent_id IS NOT DISTINCT FROM ${body.parent_id ?? null}`)) as unknown as { z: number }[];
+         AND parent_id IS NOT DISTINCT FROM ${body.parent_id ?? null}`)) as unknown as {
+      z: number;
+    }[];
     const z0 = Number(top?.z ?? 0);
     return this.applyBatch(
       actor,
       id,
-      { base_version: doc.version, ops: elements.map((e, i) => ({ op: 'create' as const, element: { ...e, id: randomUUID(), z: z0 + 1 + i } })) },
+      {
+        base_version: doc.version,
+        ops: elements.map((e, i) => ({
+          op: 'create' as const,
+          element: { ...e, id: randomUUID(), z: z0 + 1 + i },
+        })),
+      },
       new Set(trusted),
     );
   }
 
   /** G-14: one page of the import panel's tab, only what the caller may place. */
-  async importCandidates(actor: UserActor, id: string, tab: CanvasImportTab): Promise<CanvasImportList> {
+  async importCandidates(
+    actor: UserActor,
+    id: string,
+    tab: CanvasImportTab,
+  ): Promise<CanvasImportList> {
     await this.assertOn();
     const { doc } = await this.access(this.db, actor.userId, id, 'view');
     const me = actor.userId;
     if (tab !== 'uploads' && tab !== 'project_assets') await this.assertInteriorOn();
-    type Row = { id: string; title: string | null; file_id: string | null; hex: string | null; credit: string | null; made_with_ai: boolean | null };
+    type Row = {
+      id: string;
+      title: string | null;
+      file_id: string | null;
+      hex: string | null;
+      credit: string | null;
+      made_with_ai: boolean | null;
+    };
     let rows: Row[] = [];
     let source: CanvasImportCandidate['source'] = 'upload';
     if (tab === 'uploads') {
@@ -624,8 +904,22 @@ export class CanvasDocumentsService {
       const finishes = (await this.db.execute(sql`
         SELECT id, label AS title, NULL AS file_id, swatch_hex AS hex, family AS credit, false AS made_with_ai
           FROM catalogue_finishes WHERE swatch_hex IS NOT NULL ORDER BY family NULLS LAST, label LIMIT 40`)) as unknown as Row[];
-      const map = (r: Row, s: CanvasImportCandidate['source']): CanvasImportCandidate => ({ source: s, id: r.id, title: r.title ?? '', file_id: r.file_id, hex: r.hex, credit: r.credit, made_with_ai: !!r.made_with_ai });
-      return { tab, data: [...products.map((r) => map(r, 'catalogue_product')), ...finishes.map((r) => map(r, 'catalogue_finish'))] };
+      const map = (r: Row, s: CanvasImportCandidate['source']): CanvasImportCandidate => ({
+        source: s,
+        id: r.id,
+        title: r.title ?? '',
+        file_id: r.file_id,
+        hex: r.hex,
+        credit: r.credit,
+        made_with_ai: !!r.made_with_ai,
+      });
+      return {
+        tab,
+        data: [
+          ...products.map((r) => map(r, 'catalogue_product')),
+          ...finishes.map((r) => map(r, 'catalogue_finish')),
+        ],
+      };
     } else if (tab === 'plans') {
       source = 'plan';
       rows = (await this.db.execute(sql`
@@ -634,7 +928,18 @@ export class CanvasDocumentsService {
                SELECT 1 FROM plan_members m WHERE m.plan_id = p.id AND m.user_id = ${me} AND m.status = 'active'))
          ORDER BY p.updated_at DESC LIMIT 60`)) as unknown as Row[];
     }
-    return { tab, data: rows.map((r) => ({ source, id: r.id, title: r.title ?? '', file_id: r.file_id, hex: r.hex, credit: r.credit, made_with_ai: !!r.made_with_ai })) };
+    return {
+      tab,
+      data: rows.map((r) => ({
+        source,
+        id: r.id,
+        title: r.title ?? '',
+        file_id: r.file_id,
+        hex: r.hex,
+        credit: r.credit,
+        made_with_ai: !!r.made_with_ai,
+      })),
+    };
   }
 
   /**
@@ -644,12 +949,19 @@ export class CanvasDocumentsService {
    * a catalogue picture whose permission was revoked or expired, stop showing at once (the element
    * keeps its place and shows the empty tile).
    */
-  async fileUrl(actor: UserActor, id: string, fileId: string, variant: 'display' | 'thumb'): Promise<string> {
+  async fileUrl(
+    actor: UserActor,
+    id: string,
+    fileId: string,
+    variant: 'display' | 'thumb',
+  ): Promise<string> {
     await this.assertOn();
     await this.access(this.db, actor.userId, id, 'view');
     const [e] = (await this.db.execute(sql`
       SELECT e.props FROM canvas_elements e
-       WHERE e.document_id = ${id} AND e.file_id = ${fileId} AND e.deleted_at IS NULL LIMIT 1`)) as unknown as { props: unknown }[];
+       WHERE e.document_id = ${id} AND e.file_id = ${fileId} AND e.deleted_at IS NULL LIMIT 1`)) as unknown as {
+      props: unknown;
+    }[];
     if (!e) throw new ApiError('NOT_FOUND');
     const props = json<Record<string, unknown>>(e.props) ?? {};
     const src = props.source as { kind?: string; id?: string } | undefined;
@@ -674,8 +986,18 @@ export class CanvasDocumentsService {
       if (!ok) throw new ApiError('NOT_FOUND');
     }
     const [f] = (await this.db.execute(sql`
-      SELECT purpose::text AS purpose, scan_status::text AS scan, exif_stripped, variants FROM files WHERE id = ${fileId} AND deleted_at IS NULL`)) as unknown as { purpose: string; scan: string; exif_stripped: boolean; variants: unknown }[];
-    if (!f || (NEVER_SERVED_PURPOSES as readonly string[]).includes(f.purpose) || f.purpose === 'data_export') throw new ApiError('NOT_FOUND');
+      SELECT purpose::text AS purpose, scan_status::text AS scan, exif_stripped, variants FROM files WHERE id = ${fileId} AND deleted_at IS NULL`)) as unknown as {
+      purpose: string;
+      scan: string;
+      exif_stripped: boolean;
+      variants: unknown;
+    }[];
+    if (
+      !f ||
+      (NEVER_SERVED_PURPOSES as readonly string[]).includes(f.purpose) ||
+      f.purpose === 'data_export'
+    )
+      throw new ApiError('NOT_FOUND');
     if (f.scan !== 'clean' || !f.exif_stripped) throw new ApiError('NOT_FOUND');
     const key = (json<Record<string, string>>(f.variants) ?? {})[variant];
     if (!key) throw new ApiError('NOT_FOUND');

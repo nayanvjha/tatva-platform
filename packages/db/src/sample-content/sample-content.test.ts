@@ -312,6 +312,11 @@ describe('STAGING_FEATURES (D-FO-05)', () => {
         design_turn: false,
         room_check: false,
         spatial_explain: false,
+        // G-11 (seed 073): the four image engine switches, always off.
+        image_generate: false,
+        image_outpaint: false,
+        image_enhance: false,
+        image_upscale: false,
       },
     });
 
@@ -342,6 +347,11 @@ describe('STAGING_FEATURES (D-FO-05)', () => {
         design_turn: false,
         room_check: false,
         spatial_explain: false,
+        // G-11 (seed 073): the four image engine switches, always off.
+        image_generate: false,
+        image_outpaint: false,
+        image_enhance: false,
+        image_upscale: false,
       },
     });
     const audits = await temp.sql<{ key: string }[]>`

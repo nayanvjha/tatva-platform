@@ -158,7 +158,8 @@ describe('ops and the field merge', () => {
   });
 
   it('an editor\'s deletions write one audit row per batch', async () => {
-    const [{ version }] = await h.db.sql<{ version: number }[]>`SELECT version FROM canvas_documents WHERE id = ${doc}`;
+    const [row] = await h.db.sql<{ version: number }[]>`SELECT version FROM canvas_documents WHERE id = ${doc}`;
+    const version = row!.version;
     await as(editor.token).post(`/canvas/documents/${doc}/ops`, { base_version: version, ops: [{ op: 'delete', id: el.id }] }).expect(200);
     const audit = await h.db.sql<{ action: string }[]>`SELECT action FROM audit_log WHERE entity_id = ${doc}`;
     expect(audit.map((a) => a.action)).toEqual(['canvas.elements_delete']);
