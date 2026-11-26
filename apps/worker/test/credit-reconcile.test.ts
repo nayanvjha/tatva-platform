@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { createTempDatabase } from '@tatva/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { chargeRun } from '../src/ai/credits';
@@ -7,7 +8,7 @@ import { newRun, newUser } from './ard-helpers';
 /** G-24 gap: the saved reconciliation query returns nothing when the books agree, and names a mismatch. */
 type TempDb = Awaited<ReturnType<typeof createTempDatabase>>;
 let temp: TempDb;
-const query = readFileSync(new URL('../../../infra/load/sql/credit-reconcile.sql', import.meta.url), 'utf8');
+const query = readFileSync(join(__dirname, '../../../infra/load/sql/credit-reconcile.sql'), 'utf8');
 
 beforeAll(async () => {
   temp = await createTempDatabase();
