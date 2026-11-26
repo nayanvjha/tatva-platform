@@ -77,6 +77,8 @@ import { RoomAnalysisService } from '../ai/capabilities/room-analysis';
 import { RoomRedesignService } from '../ai/redesign.service';
 import { AI_REGISTRY } from '../ai/registry.token';
 import { RoomPhotosService } from '../ai/rooms.service';
+import { projectAccess } from '../projects/project-access';
+import { versionMeta, withMeta } from './version-meta';
 import { iso, isoOrNull, pgArray } from '../ai/sql-values';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { WorkspaceSceneService } from './workspace-scene.service';
@@ -348,6 +350,17 @@ export class WorkspaceService {
     const body = parseBody(CreateWorkspaceProject, rawBody);
     if (body.from_redesign_run_id)
       return this.handOff(actor, body.from_redesign_run_id, body.title);
+    const homeProjectId = body.home_project_id ?? null;
+    if (homeProjectId) {
+      // G-12 gap: the picker exists only with `studio_workspace_v2`; checked before any saved room
+      // is made, and again under a row lock inside the transaction.
+      if (!(await this.features.isOn('studio_workspace_v2'))) {
+        throw new ApiError('VALIDATION_FAILED', {
+          issues: [{ path: '$.home_project_id', rule: 'not_available' }],
+        });
+      }
+      await this.homeProjectFor(this.db.db, actor, homeProjectId, false);
+    }
 
     let setId: string;
     if (body.source_photo_set_id) {
@@ -371,8 +384,9 @@ export class WorkspaceService {
     const roomType: RoomType = reading ?? 'other';
     const title = body.title ?? defaultTitle(fromRoomType(roomType));
 
-    const result = await this.db.db.transaction((tx) =>
-      this.idempotency.run(
+    const result = await this.db.db.transaction(async (tx) => {
+      if (homeProjectId) await this.homeProjectFor(tx, actor, homeProjectId, true);
+      return this.idempotency.run(
         tx,
         { userId: actor.userId, scope: 'POST /workspace/projects', key, body },
         async () => {
@@ -383,15 +397,46 @@ export class WorkspaceService {
                     ${setId}, ${sourceFileId}, now())
             RETURNING id`)) as unknown as { id: string }[];
           const id = rows[0]!.id;
+          if (homeProjectId) {
+            // G-12 gap: link, never move (as canvas create): the room photo becomes a `file` asset
+            // of the home project with `source_kind 'studio'` (a member upload is 'upload'), which
+            // is how deleting the design finds it again. Provenance keeps to the existing keys.
+            const provenance = JSON.stringify({ origin: 'studio', linked_by: 'member' });
+            const linked = (await tx.execute(dsql`
+              INSERT INTO project_assets (project_id, kind, file_id, title, source_kind, provenance, added_by)
+              VALUES (${homeProjectId}, 'file', ${sourceFileId}, ${title.slice(0, 120)}, 'studio',
+                      ${provenance}::jsonb, ${actor.userId})
+              ON CONFLICT DO NOTHING
+              RETURNING id`)) as unknown as { id: string }[];
+            if (linked.length > 0) {
+              await tx.execute(dsql`
+                UPDATE home_projects SET last_activity_at = now(), updated_at = updated_at
+                 WHERE id = ${homeProjectId}`);
+            }
+          }
           return { status: 201, resourceType: 'workspace_project', resourceId: id, body: id };
         },
         (_type, id) => Promise.resolve(id),
-      ),
-    );
+      );
+    });
     return {
       status: result.status,
       project: await this.payload(actor, await this.own(actor, result.body)),
     };
+  }
+
+  /**
+   * G-12 gap: the home project a new design is added to. Edit rights (owner or editor) or 404
+   * PROJECT_NOT_FOUND; an archived project is 409 PROJECT_ARCHIVED (`projectAccess`, as canvas).
+   */
+  private async homeProjectFor(
+    runner: Parameters<typeof projectAccess>[0],
+    actor: UserActor,
+    homeProjectId: string,
+    lock: boolean,
+  ): Promise<void> {
+    const head = await projectAccess(runner, actor.userId, homeProjectId, 'edit', { lock });
+    if (head.archived) throw new ApiError('PROJECT_ARCHIVED');
   }
 
   private async handOff(
@@ -462,10 +507,23 @@ export class WorkspaceService {
   async remove(actor: UserActor, projectId: string): Promise<void> {
     await this.assertWorkspaceOn();
     await this.own(actor, projectId);
-    // Soft delete; runs and files follow the retention rules (03A, D-ARD-04).
-    await this.db.sql`
-      UPDATE design_projects SET deleted_at = now(), updated_at = now()
-       WHERE id = ${projectId} AND owner_user_id = ${actor.userId} AND deleted_at IS NULL`;
+    // Soft delete; runs and files follow the retention rules (03A, D-ARD-04). G-12 gap: the room
+    // photo links Studio made in home projects go with it, unless another live design of this
+    // member still starts from that photo (an upload of the same photo is 'upload' and stays).
+    await this.db.sql.begin(async (tx) => {
+      const [gone] = await tx<{ source_file_id: string | null }[]>`
+        UPDATE design_projects SET deleted_at = now(), updated_at = now()
+         WHERE id = ${projectId} AND owner_user_id = ${actor.userId} AND deleted_at IS NULL
+        RETURNING source_file_id`;
+      if (!gone?.source_file_id) return;
+      await tx`
+        UPDATE project_assets a SET deleted_at = now()
+         WHERE a.kind = 'file' AND a.source_kind = 'studio' AND a.deleted_at IS NULL
+           AND a.file_id = ${gone.source_file_id} AND a.added_by = ${actor.userId}
+           AND NOT EXISTS (SELECT 1 FROM design_projects d
+                            WHERE d.owner_user_id = ${actor.userId} AND d.deleted_at IS NULL
+                              AND d.kind = 'workspace' AND d.source_file_id = ${gone.source_file_id})`;
+    });
   }
 
   /**
@@ -987,6 +1045,7 @@ export class WorkspaceService {
     const readingP = this.readingOf(actor, row);
     const [
       timeline,
+      meta,
       runs,
       references,
       turns,
@@ -1005,6 +1064,10 @@ export class WorkspaceService {
       sceneState,
     ] = await Promise.all([
       this.versions.listFor(actor.userId, row.id),
+      // G-12 gap: the history line rides only with the Studio switch (the phone's strict schema).
+      this.features
+        .isOn('studio_workspace_v2')
+        .then((on) => (on ? versionMeta(this.db.sql, row.id) : null)),
       this.runs(row.id),
       this.references.list(row.id),
       this.turns.list(row.id),
@@ -1031,7 +1094,7 @@ export class WorkspaceService {
       settings: this.draft(row),
       source_photo_set_id: row.source_photo_set_id,
       source_file_id: row.source_file_id,
-      versions: timeline.items,
+      versions: meta ? withMeta(timeline.items, meta) : timeline.items,
       runs,
       references: referencesState === 'off' ? [] : references.map(toWorkspaceReference),
       turns: chatState === 'off' ? [] : turns,

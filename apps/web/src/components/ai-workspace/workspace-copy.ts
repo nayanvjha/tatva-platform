@@ -485,6 +485,11 @@ export const WS = {
   'ws.versions.rename_cancel': 'Cancel',
   'ws.versions.rename_too_long': 'Use 60 characters or fewer.',
   'ws.versions.renamed': 'Name saved',
+  'ws.versions.asked': 'You asked: {text}',
+  'ws.versions.model': 'Model: {model}',
+  'ws.home_project.label': 'Add to a home project',
+  'ws.home_project.none': 'None',
+  'ws.home_project.help': 'Your room photo is added to the project, so everyone on it can see where this design started.',
   // ARD 13 (D-ARD-20): the image check of an AI output.
   'ws.review.checking': 'This image is being checked. You can share it once the check is done.',
   'ws.review.held': 'This image was held by our safety check. Nothing was used up.',

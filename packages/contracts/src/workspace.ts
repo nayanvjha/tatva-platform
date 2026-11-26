@@ -1525,6 +1525,13 @@ export const CreateWorkspaceProject = z
     source_file_id: id.optional(),
     from_redesign_run_id: id.optional(),
     title: z.string().trim().min(1).max(80).optional(),
+    /**
+     * G-12 gap (behind `studio_workspace_v2`): the home project to add the new design to. The caller
+     * needs edit rights there (else 404 PROJECT_NOT_FOUND); an archived project is 409
+     * PROJECT_ARCHIVED. The room photo is linked into it as a `file` asset in the same transaction.
+     * Not with a hand-off (`from_redesign_run_id`), which reuses an existing project.
+     */
+    home_project_id: id.optional(),
   })
   .strict()
   .refine(
@@ -1533,7 +1540,11 @@ export const CreateWorkspaceProject = z
         (v) => v !== undefined,
       ).length === 1,
     { message: 'exactly_one_source' },
-  );
+  )
+  .refine((b) => !(b.home_project_id && b.from_redesign_run_id), {
+    message: 'home_project_with_handoff',
+    path: ['home_project_id'],
+  });
 export type CreateWorkspaceProject = z.infer<typeof CreateWorkspaceProject>;
 
 /** `PATCH /workspace/projects/:id`: at least one key. */

@@ -9,6 +9,9 @@
  * made current), Rename inline (the label, 60 characters), Keep for a concept not kept yet, and
  * share or download while those flags are on.
  * ARD 06: a concept is stored as an unkept version, so each concept version says "Kept" or "Not kept".
+ * G-12 gap (`history`, behind `studio_workspace_v2`): each row also shows the member's own words
+ * the version was made from ("You asked: ...", already cut to about 80 characters by the API) and
+ * the model that made it. A line is left out when the payload has nothing for it.
  */
 
 import { REDESIGN_LABEL_MAX, type RedesignVersion } from '@tatva/contracts';
@@ -66,6 +69,7 @@ export function VersionList({
   readOnly,
   actions,
   keptOf,
+  history = false,
 }: {
   versions: readonly RedesignVersion[];
   currentId: string | null;
@@ -76,6 +80,8 @@ export function VersionList({
   actions: VersionActions;
   /** ARD 06: a concept version's Kept or Not kept tag (null: no tag). */
   keptOf?: (v: RedesignVersion) => boolean | null;
+  /** G-12 gap: show each version's instruction summary and model. */
+  history?: boolean;
 }) {
   if (versions.length === 0) return <p className={styles.help}>{t('ws.versions.empty')}</p>;
   const tree = nest(versionTree(versions));
@@ -91,6 +97,7 @@ export function VersionList({
       readOnly={readOnly}
       actions={actions}
       kept={keptOf?.(item.node.version) ?? null}
+      history={history}
     >
       {item.children.length > 0 ? (
         <ul className={styles.versions} data-branch="">
@@ -120,6 +127,7 @@ function VersionRow({
   readOnly,
   actions,
   kept,
+  history,
   children,
 }: {
   v: RedesignVersion;
@@ -130,6 +138,7 @@ function VersionRow({
   readOnly: boolean;
   actions: VersionActions;
   kept: boolean | null;
+  history: boolean;
   children?: ReactNode;
 }) {
   const id = useId();
@@ -175,6 +184,16 @@ function VersionRow({
               </span>
             ) : null}
           </p>
+          {history && v.instruction_summary ? (
+            <p className={styles.meta} data-version-asked="">
+              {t('ws.versions.asked', { text: v.instruction_summary })}
+            </p>
+          ) : null}
+          {history && v.model ? (
+            <p className={styles.meta} data-version-model="">
+              {t('ws.versions.model', { model: v.model.model_id })}
+            </p>
+          ) : null}
           {saved && !renaming ? (
             <p className={styles.meta} role="status">
               {t('ws.versions.renamed')}

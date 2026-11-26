@@ -7,6 +7,7 @@ import {
   RedesignVersion,
   RedesignVersionList,
   PromptAssistResponse,
+  SpineProjectList,
   StartEditResponse,
   StartSegmentsResponse,
   WorkspaceProject,
@@ -53,6 +54,10 @@ export const listProjects = (before?: string | null, o: Opts = {}) =>
     { signal: o.signal },
     o.f,
   );
+
+/** G-12 gap: the member's home projects for "Add to a home project" (`GET /me/projects`). */
+export const listHomeProjects = (o: Opts = {}) =>
+  memberFetch('/me/projects', SpineProjectList, { signal: o.signal }, o.f);
 
 export const createProject = (body: CreateWorkspaceProject, key = newKey(), o: Opts = {}) =>
   memberFetch(

@@ -41,6 +41,7 @@ export function ContextPanel({
   editAction = null,
   chat = null,
   scene = null,
+  history = false,
 }: {
   versions: readonly RedesignVersion[];
   currentId: string | null;
@@ -64,6 +65,8 @@ export function ContextPanel({
    * nothing while `scene_state` is off).
    */
   scene?: ReactNode;
+  /** G-12 gap: the Versions tab shows each version's instruction summary and model. */
+  history?: boolean;
 }) {
   const prefix = useId();
   const [chosen, setTab] = useState<'chat' | 'versions' | 'details'>('versions');
@@ -102,6 +105,7 @@ export function ContextPanel({
             readOnly={readOnly}
             actions={actions}
             keptOf={keptOf}
+            history={history}
           />
         ) : details ? (
           <div className={styles.dialogFields}>

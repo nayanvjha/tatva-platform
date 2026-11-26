@@ -15,6 +15,7 @@ import {
   type EditKind,
   type EditRegionRequest,
   type RedesignVersion,
+  type SpineProject,
   type WorkspaceProject,
   type WorkspaceSettings,
   type WorkspaceUses,
@@ -72,7 +73,18 @@ import { WORKSPACE_PATH, workspacePath, workspaceSamplePath } from './paths';
 import { WorkspaceFrame, type WorkspaceCtx } from './WorkspaceFrame';
 import { GuestHome, WorkspaceHome } from './WorkspaceHome';
 import { NARROW_QUERY, WorkspaceShell, useMedia } from './WorkspaceShell';
-import { createProject, newKey, promptAssist, updateProject } from './workspace-client';
+import {
+  HomeProjectPicker,
+  newProjectBody,
+  pickableProjects,
+} from './HomeProjectPicker';
+import {
+  createProject,
+  listHomeProjects,
+  newKey,
+  promptAssist,
+  updateProject,
+} from './workspace-client';
 import { t } from './workspace-copy';
 import {
   activeRunOf,
@@ -281,9 +293,31 @@ export function StartWorkspace({
   useEffect(() => {
     draftRef.current = draft;
   }, [draft]);
+  // G-12 gap: "Add to a home project" (Studio only). Read through a ref: the project is made from
+  // the intake callback, after the photo is in, with whatever is chosen then.
+  const studio = featureState(features, 'studio_workspace_v2') === 'on';
+  const [homeProjects, setHomeProjects] = useState<SpineProject[] | null>(null);
+  const [homeProject, setHomeProject] = useState<string | null>(null);
+  const homeRef = useRef<string | null>(null);
+  useEffect(() => {
+    homeRef.current = homeProjects ? homeProject : null;
+  }, [homeProject, homeProjects]);
+  useEffect(() => {
+    if (!studio) return;
+    const ctl = new AbortController();
+    void listHomeProjects({ signal: ctl.signal }).then((r) => {
+      if (ctl.signal.aborted || !r.ok) return;
+      const list = pickableProjects(r.data.data);
+      setHomeProjects(list);
+      // Gaps pass decision: "None" is chosen until the member picks a project, because a pick shares
+      // the room photo with everyone on that project. The most recently active project is listed first.
+      setHomeProject(null);
+    });
+    return () => ctl.abort();
+  }, [studio]);
 
   const intake = useIntake(async (setId) => {
-    const created = await createProject({ source_photo_set_id: setId });
+    const created = await createProject(newProjectBody(setId, studio, homeRef.current));
     if (!created.ok) return setError(refusalOf(created).text);
     const settings = draftRef.current;
     if (Object.keys(settings).length > 0) await updateProject(created.data.id, { settings });
@@ -369,6 +403,14 @@ export function StartWorkspace({
                   ai.withConsent(() => void uploadSample(file));
                 }}
               />
+              {studio ? (
+                <HomeProjectPicker
+                  projects={homeProjects}
+                  value={homeProject}
+                  onChange={setHomeProject}
+                  disabled={!online || busy}
+                />
+              ) : null}
             </>
           }
         />
@@ -1207,6 +1249,7 @@ export function ProjectWorkspace({
             details={details}
             why={conceptSelected?.why ?? null}
             keptOf={(v) => versionKept(p, v)}
+            history={featureState(features, 'studio_workspace_v2') === 'on'}
             editAction={editAction}
             chat={
               chatOn ? (

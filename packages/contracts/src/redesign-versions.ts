@@ -16,6 +16,8 @@ export const RedesignVersionKind = z.enum(['original', 'ai_redesign', 'copy', 'a
 export type RedesignVersionKind = z.infer<typeof RedesignVersionKind>;
 
 export const REDESIGN_NOTE_MAX = 500;
+/** G-12 gap: the history line's instruction summary is cut at this many characters (plus an ellipsis). */
+export const VERSION_SUMMARY_MAX = 80;
 /** ARD 10 (canonical amendment 18): a version's short name, "Version N" when absent. */
 export const REDESIGN_LABEL_MAX = 60;
 
@@ -44,6 +46,18 @@ export const RedesignVersion = z
     label: z.string().max(REDESIGN_LABEL_MAX).nullable().optional(),
     is_current: z.boolean(),
     created_at: isoInstant,
+    /**
+     * G-12 gap (workspace payload only): the member's own words this version was made from (the
+     * edit instruction or the description), whitespace collapsed and cut to about 80 characters.
+     * Absent or null when nothing was written (an original, a copy, an empty description).
+     */
+    instruction_summary: z.string().min(1).max(VERSION_SUMMARY_MAX + 1).nullable().optional(),
+    /** G-12 gap (workspace payload only): the model of the run that made an AI version. */
+    model: z
+      .object({ provider: z.string().max(80).nullable(), model_id: z.string().max(160) })
+      .strict()
+      .nullable()
+      .optional(),
   })
   .strict();
 export type RedesignVersion = z.infer<typeof RedesignVersion>;
