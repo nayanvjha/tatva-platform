@@ -83,7 +83,7 @@ Branch `claude/track-g-14-canvas-interior`, cut from `main` `32cf3dc3` on 25 Nov
 - **API tests not written for these sources:** collection item, catalogue product and Studio version. The code is in place, but their database fixtures (staff, licences, makers, sources, permissions) are large. These are the next tests to write.
 - **Import route bookkeeping:**
   - No `project_assets` provenance row is written for imports from outside the project.
-  - No idempotency key on the import route. A retried import places the item twice.
+  - Idempotency key on the import route: BUILT in the gaps pass. With an `Idempotency-Key` the new elements get ids derived from the key, so a retried import answers the same elements and places nothing twice; the web client sends one key per placement. Test: `apps/api/test/canvas-documents.e2e.test.ts`.
 - **Product cards:**
   - The maker name is not shown.
   - Missing menu items: View product, Swap for similar, Show match label detail.

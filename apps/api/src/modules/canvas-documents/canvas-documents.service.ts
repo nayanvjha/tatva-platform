@@ -19,7 +19,7 @@ import {
 } from '@tatva/contracts';
 import type { DbHandle } from '@tatva/db';
 import { sql, type SQL } from 'drizzle-orm';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import type { UserActor } from '../../common/access/current-user.decorator';
 import { AuditService } from '../../common/audit/audit.service';
 import type { Tx } from '../../common/database/transaction';
@@ -802,9 +802,27 @@ export class CanvasDocumentsService {
   }
 
   /** Places an import as one undoable batch on top of its parent's children. */
-  async importInto(actor: UserActor, id: string, body: CanvasImport): Promise<CanvasOpResult> {
+  async importInto(actor: UserActor, id: string, body: CanvasImport, key?: string): Promise<CanvasOpResult> {
     await this.assertOn();
     const { doc } = await this.access(this.db, actor.userId, id, 'edit');
+    // G-14 gap: with an Idempotency-Key the new elements get ids derived from it, so a retried import
+    // finds its own elements and answers them again instead of placing the item twice.
+    const k = key?.trim();
+    if (k !== undefined && !/^[0-9a-f-]{36}$/i.test(k)) throw new ApiError('IDEMPOTENCY_KEY_REQUIRED');
+    const idFor = (i: number) => (k ? derivedUuid(`${actor.userId}|${id}|${k}|${i}`) : randomUUID());
+    if (k) {
+      const again = (await this.db.execute(sql`
+        SELECT ${ELEMENT_COLUMNS} FROM canvas_elements
+         WHERE document_id = ${id} AND id = ${idFor(0)}::uuid`)) as unknown as ElRow[];
+      if (again.length) {
+        const all = (await this.db.execute(sql`
+          SELECT ${ELEMENT_COLUMNS} FROM canvas_elements
+           WHERE document_id = ${id} AND id IN (SELECT jsonb_array_elements_text(${JSON.stringify(
+             Array.from({ length: 64 }, (_, i) => idFor(i)),
+           )}::jsonb)::uuid)`)) as unknown as ElRow[];
+        return { version: doc.version, merged: false, elements: all.map((r) => this.element(r)) };
+      }
+    }
     const { elements, trusted } = await this.resolveImport(actor, doc, body);
     const [top] = (await this.db.execute(sql`
       SELECT coalesce(max(z), 0)::float AS z FROM canvas_elements WHERE document_id = ${id} AND deleted_at IS NULL
@@ -819,7 +837,7 @@ export class CanvasDocumentsService {
         base_version: doc.version,
         ops: elements.map((e, i) => ({
           op: 'create' as const,
-          element: { ...e, id: randomUUID(), z: z0 + 1 + i },
+          element: { ...e, id: idFor(i), z: z0 + 1 + i },
         })),
       },
       new Set(trusted),
@@ -1008,4 +1026,11 @@ export class CanvasDocumentsService {
     if (!key) throw new ApiError('NOT_FOUND');
     return (await this.storage.signedRead(key, 'image/jpeg')).url;
   }
+}
+
+/** A stable uuid (version 4 layout) from a string: the same import key always gives the same ids. */
+function derivedUuid(seed: string): string {
+  const h = createHash('sha256').update(seed).digest('hex');
+  const v = ((parseInt(h[16]!, 16) & 0x3) | 0x8).toString(16);
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-${v}${h.slice(17, 20)}-${h.slice(20, 32)}`;
 }

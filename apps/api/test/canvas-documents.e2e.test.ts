@@ -155,6 +155,15 @@ describe('ops and the field merge', () => {
     await as(editor.token).post(`/canvas/documents/${doc}/import`, { source: 'file', file_id: f, x: 0, y: 0 }).expect(404);
     const [own] = await h.db.sql<{ v: boolean }[]>`SELECT ai_file_is_owned_by_project(${f}) AS v`;
     expect(own!.v).toBe(true);
+    // G-14 gap: the same Idempotency-Key places the item once and answers the same element again.
+    const key = randomUUID();
+    const count = async () => (await h.db.sql<{ n: number }[]>`SELECT count(*)::int AS n FROM canvas_elements WHERE document_id = ${doc}`)[0]!.n;
+    const first = CanvasOpResult.parse((await as(owner.token).post(`/canvas/documents/${doc}/import`, { source: 'file', file_id: f, x: 20, y: 20 }, key).expect(201)).body);
+    const n = await count();
+    const again = CanvasOpResult.parse((await as(owner.token).post(`/canvas/documents/${doc}/import`, { source: 'file', file_id: f, x: 20, y: 20 }, key).expect(201)).body);
+    expect(await count()).toBe(n);
+    expect(again.elements.map((e) => e.id)).toEqual(first.elements.map((e) => e.id));
+    await as(owner.token).post(`/canvas/documents/${doc}/import`, { source: 'file', file_id: f, x: 0, y: 0 }, 'not-a-key').expect(400);
   });
 
   it('an editor\'s deletions write one audit row per batch', async () => {

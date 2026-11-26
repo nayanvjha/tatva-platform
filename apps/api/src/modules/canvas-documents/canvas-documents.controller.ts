@@ -109,8 +109,9 @@ export class CanvasDocumentsController {
     @CurrentUser() actor: UserActor,
     @Param('id', uuid) id: string,
     @Body(new ZodPipe(CanvasImport)) body: CanvasImport,
+    @Headers('idempotency-key') key: string | undefined,
   ): Promise<CanvasOpResult> {
-    return this.docs.importInto(actor, id, body);
+    return this.docs.importInto(actor, id, body, key);
   }
 
   /** G-14: one tab of the import panel (uploads and project assets with the canvas; the rest with the interior tools). */
