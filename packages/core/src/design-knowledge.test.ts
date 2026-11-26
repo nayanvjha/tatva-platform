@@ -36,6 +36,17 @@ describe('T2-2 palette roles', () => {
     expect(paletteRoles(greys).find((c) => c.name === 'Charcoal')?.role).toBe('accent');
   });
 
+  it('never names the same colour twice in the why line', () => {
+    const why = paletteWhy([
+      { hex: '#ffffff', name: 'white' },
+      { hex: '#f2efe9', name: 'white' },
+      { hex: '#c8b59a', name: 'beige' },
+    ]);
+    expect(why).toContain('White on the walls');
+    expect(why.match(/White/g)).toHaveLength(1);
+    expect(why).toContain('Beige');
+  });
+
   it('reads temperature', () => {
     expect(temperatureOf('#C9603A')).toBe('warm');
     expect(temperatureOf('#3A6EA5')).toBe('cool');
@@ -55,6 +66,11 @@ describe('T2-2 palette roles', () => {
 describe('T2-2 material cards', () => {
   it('covers every material tag in the taxonomy with a local option and a band, no rupees', () => {
     for (const slug of [
+      'birch',
+      'linen',
+      'wool',
+      'ceramic',
+      'iron',
       'brass',
       'cane',
       'concrete',
@@ -70,7 +86,7 @@ describe('T2-2 material cards', () => {
     ]) {
       const note = materialNote(slug, slug);
       expect(MATERIAL_CARDS[slug]).toBeDefined();
-      expect(note).toMatch(/^[A-Z][a-z]+, [^:]+: /);
+      expect(note).toMatch(/^[A-Z][a-z]+( [a-z]+)?, [^:]+: /);
       expect(note).toContain('Local: ');
       expect(note).toMatch(/(Economy|Mid|Premium) budget\.$/);
       expect(note).not.toMatch(/₹|Rs\.?\s?\d|INR/);
@@ -80,7 +96,7 @@ describe('T2-2 material cards', () => {
   });
 
   it('falls back for an unknown material', () => {
-    expect(materialNote('bamboo', 'Bamboo')).toMatch(/^Bamboo: /);
+    expect(materialNote('bakelite', 'Bakelite')).toMatch(/^Bakelite: /);
   });
 });
 

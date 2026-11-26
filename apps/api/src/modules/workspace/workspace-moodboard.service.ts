@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { BRIEF_ROOM_LABEL, type ConceptDesignReport, type RoomType } from '@tatva/contracts';
-import { MATERIAL_CARDS, materialNote, paletteWhy, type NoteSection } from '@tatva/core';
+import { hexToLab, MATERIAL_CARDS, materialNote, paletteWhy, type NoteSection } from '@tatva/core';
 import { type DbHandle } from '@tatva/db';
 import type { UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
@@ -15,7 +15,7 @@ const NAME_MAX = 60;
 function cardFor(line: string): string | null {
   const text = line.toLowerCase();
   for (const [slug, card] of Object.entries(MATERIAL_CARDS)) {
-    if (new RegExp(`\\b${card.name.toLowerCase()}\\b`).test(text)) return slug;
+    if (new RegExp(`\\b(${card.name.toLowerCase()}|${slug})\\b`).test(text)) return slug;
   }
   return null;
 }
@@ -52,16 +52,33 @@ export class WorkspaceMoodboardService {
       {
         name: boardName(roomType, report),
         room_type: roomType,
-        colours: report.palette.map((c) => ({
-          hex: c.hex.toLowerCase(),
-          name: c.name.slice(0, 40),
-        })),
+        colours: swatchNames(report.palette),
         notes: notesFor(report),
         source_run_id: outputId,
       },
       key,
     );
   }
+}
+
+/**
+ * Swatch names: capitalised, and a repeated name ("white", "white") told apart as lighter or
+ * deeper than the first, so the board and the palette note never say the same name twice.
+ */
+export function swatchNames(palette: readonly { hex: string; name: string }[]) {
+  const seen = new Map<string, number>();
+  return palette.map((c) => {
+    const hex = c.hex.toLowerCase();
+    const base = c.name.trim().charAt(0).toUpperCase() + c.name.trim().slice(1);
+    const key = base.toLowerCase();
+    const L = hexToLab(hex)[0];
+    const first = seen.get(key);
+    if (first === undefined) {
+      seen.set(key, L);
+      return { hex, name: base.slice(0, 40) };
+    }
+    return { hex, name: `${base}, ${L > first ? 'lighter' : 'deeper'}`.slice(0, 40) };
+  });
 }
 
 export function boardName(roomType: RoomType | null, report: ConceptDesignReport): string {
@@ -75,7 +92,7 @@ export function boardName(roomType: RoomType | null, report: ConceptDesignReport
 export function notesFor(report: ConceptDesignReport): { text: string; section: NoteSection }[] {
   const notes: { text: string; section: NoteSection }[] = [];
   if (report.palette.length > 0)
-    notes.push({ text: paletteWhy(report.palette), section: 'palette' });
+    notes.push({ text: paletteWhy(swatchNames(report.palette)), section: 'palette' });
   const seen = new Set<string>();
   for (const m of report.materials.slice(0, 5)) {
     const slug = cardFor(m.text);
@@ -98,10 +115,13 @@ export function notesFor(report: ConceptDesignReport): { text: string; section: 
       text: `Lighting in layers. ${light.join(' ')}`.slice(0, 500),
       section: 'direction',
     });
-  const changes = report.changes.map((c) => c.text);
-  const head = `${report.summary}`;
+  // The summary and the first three changes; the full list stays in Design details.
+  const changes = report.changes
+    .slice(0, 3)
+    .map((c) => c.text.replace(/\s*\(#[0-9a-f]{6}\)/gi, ''));
+  const head = report.summary;
   notes.push({
-    text: (changes.length ? `${head} Changes: ${changes.join('; ')}.` : head).slice(0, 500),
+    text: (changes.length ? `${head} Main changes: ${changes.join('; ')}.` : head).slice(0, 360),
     section: 'direction',
   });
   return notes;

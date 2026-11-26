@@ -91,9 +91,16 @@ export function paletteWhy(colours: readonly PaletteColour[]): string {
   if (colours.length === 0) return '';
   const roled = paletteRoles(colours);
   const pick = (r: PaletteRole) => roled.filter((c) => c.role === r).map((c) => c.name);
-  const main = pick('main')[0];
-  const second = pick('secondary')[0];
-  const accent = pick('accent')[0];
+  const cap = (n: string | undefined) => (n ? n.charAt(0).toUpperCase() + n.slice(1) : n);
+  const main = cap(pick('main')[0]);
+  const second0 = cap(pick('secondary')[0]);
+  const accent0 = cap(pick('accent')[0]);
+  // A palette may name two colours alike ("white", "white"): say each name once.
+  const second = second0 && second0.toLowerCase() !== main?.toLowerCase() ? second0 : undefined;
+  const accent =
+    accent0 && ![main, second].some((n) => n?.toLowerCase() === accent0.toLowerCase())
+      ? accent0
+      : undefined;
   const temps = colours.map((c) => temperatureOf(c.hex));
   const warm = temps.filter((t) => t === 'warm').length;
   const cool = temps.filter((t) => t === 'cool').length;
@@ -111,7 +118,7 @@ export function paletteWhy(colours: readonly PaletteColour[]): string {
       : 'The colours are close in lightness: add texture (cane, linen, grain) so it is not flat.';
   const parts = [
     main ? `${main} on the walls` : null,
-    second ? `${second} on fabrics and rugs` : null,
+    second ? `${second} on fabrics and rugs` : second0 ? 'a near shade on fabrics and rugs' : null,
     accent ? `${accent} as the small accent` : null,
   ].filter(Boolean);
   const split = parts.length
@@ -234,6 +241,150 @@ export const MATERIAL_CARDS: Readonly<Record<string, MaterialCard>> = {
     pairs: 'oak-look, white, one accent colour',
     avoid: 'high-gloss in sunny rooms (shows marks)',
     local: 'Indian laminate brands, 1 mm',
+    band: 'Economy',
+  },
+  birch: {
+    name: 'Birch',
+    finish: 'pale, clear matte',
+    use: 'shelving, a bed frame, a light dining table',
+    pairs: 'white, wool, black metal',
+    avoid: 'yellowing gloss varnish',
+    local: 'birch-look ply or rubberwood',
+    band: 'Mid',
+  },
+  ash: {
+    name: 'Ash',
+    finish: 'whitewashed or natural matte',
+    use: 'chairs, open shelves, a bench',
+    pairs: 'linen, stone, soft grey',
+    avoid: 'dark stains that hide the grain',
+    local: 'rubberwood or ash-look veneer',
+    band: 'Mid',
+  },
+  sheesham: {
+    name: 'Sheesham',
+    finish: 'natural oil or honey polish',
+    use: 'a sideboard, bed, coffee table',
+    pairs: 'cane, brass, block-print cotton',
+    avoid: 'pairing with another strong wood grain',
+    local: 'Rajasthan and Punjab sheesham makers',
+    band: 'Mid',
+  },
+  linen: {
+    name: 'Linen',
+    finish: 'washed, natural slub',
+    use: 'curtains, cushion covers, a sofa slipcover',
+    pairs: 'oak, cane, lime plaster',
+    avoid: 'sunny windows without a lining (fades)',
+    local: 'Indian linen and linen-cotton blends',
+    band: 'Mid',
+  },
+  cotton: {
+    name: 'Cotton',
+    finish: 'handloom or block print',
+    use: 'bedding, cushions, a dhurrie',
+    pairs: 'teak, cane, terracotta',
+    avoid: 'too many busy prints in one room',
+    local: 'handloom and block-print cotton',
+    band: 'Economy',
+  },
+  wool: {
+    name: 'Wool',
+    finish: 'flat weave or low pile',
+    use: 'a rug, a throw',
+    pairs: 'birch, oak, linen',
+    avoid: 'deep pile in humid, dusty rooms',
+    local: 'Bhadohi or Panipat rugs',
+    band: 'Mid',
+  },
+  jute: {
+    name: 'Jute',
+    finish: 'natural, braided',
+    use: 'a rug, baskets, a pendant shade',
+    pairs: 'teak, cotton, terracotta',
+    avoid: 'damp floors',
+    local: 'Bengal jute',
+    band: 'Economy',
+  },
+  velvet: {
+    name: 'Velvet',
+    finish: 'soft sheen',
+    use: 'one accent chair or cushions',
+    pairs: 'brass, walnut, deep green',
+    avoid: 'a whole sofa in a dusty, sunny room',
+    local: 'cotton velvet from Indian mills',
+    band: 'Mid',
+  },
+  leather: {
+    name: 'Leather',
+    finish: 'aniline or semi-aniline',
+    use: 'a lounge chair, a bench seat',
+    pairs: 'walnut, wool, black metal',
+    avoid: 'direct sun all day',
+    local: 'Kanpur or Chennai leather, or good leatherette',
+    band: 'Premium',
+  },
+  ceramic: {
+    name: 'Ceramic',
+    finish: 'matte glaze',
+    use: 'lamps, vases, a backsplash or bathroom wall',
+    pairs: 'oak, linen, terracotta',
+    avoid: 'glossy tiles on a sunny feature wall',
+    local: 'Khurja pottery and Indian tile makers',
+    band: 'Economy',
+  },
+  limestone: {
+    name: 'Limestone',
+    finish: 'honed',
+    use: 'a floor, a window sill, a console top',
+    pairs: 'oak, linen, brass',
+    avoid: 'kitchen tops (it stains)',
+    local: 'Kota or Jaisalmer stone',
+    band: 'Mid',
+  },
+  stone: {
+    name: 'Stone',
+    finish: 'honed or leathered',
+    use: 'a floor, a counter, a feature wall',
+    pairs: 'warm wood, linen, brass',
+    avoid: 'too many stone types in one room',
+    local: 'Kota, Jaisalmer or Indian granite',
+    band: 'Mid',
+  },
+  glass: {
+    name: 'Glass',
+    finish: 'clear or fluted',
+    use: 'shutters, a partition, a side table',
+    pairs: 'black metal, oak, stone',
+    avoid: 'glass tops where children play',
+    local: 'toughened or fluted glass from local glaziers',
+    band: 'Mid',
+  },
+  iron: {
+    name: 'Black metal',
+    finish: 'powder-coated matte',
+    use: 'lamp frames, legs, a shelf bracket',
+    pairs: 'oak, concrete, linen',
+    avoid: 'bare iron near the sea (rust)',
+    local: 'powder-coated MS from local fabricators',
+    band: 'Economy',
+  },
+  plaster: {
+    name: 'Lime plaster',
+    finish: 'soft limewash',
+    use: 'a feature wall or the whole room',
+    pairs: 'teak, cane, terracotta',
+    avoid: 'wet walls behind a shower',
+    local: 'Indian lime plaster or textured emulsion',
+    band: 'Mid',
+  },
+  bamboo: {
+    name: 'Bamboo',
+    finish: 'natural, clear sealed',
+    use: 'blinds, a screen, a pendant',
+    pairs: 'cotton, terracotta, teak',
+    avoid: 'wet areas without sealing',
+    local: 'North-east Indian bamboo craft',
     band: 'Economy',
   },
   veneer: {
