@@ -165,6 +165,8 @@ export const CanvasElement = z
     ...box,
     props: z.record(z.string(), z.unknown()),
     locked: z.boolean(),
+    /** Hidden layer: not drawn, left out of exports and the shared viewer. Sent only when true. */
+    hidden: z.boolean().optional(),
     version: z.number().int().min(1),
     file_id: id.nullable(),
   })
@@ -221,6 +223,7 @@ const elementCreate = z
     ...box,
     props: z.record(z.string(), z.unknown()),
     locked: z.boolean(),
+    hidden: z.boolean().optional(),
   })
   .strict();
 
@@ -237,6 +240,7 @@ export const CanvasOp = z.discriminatedUnion('op', [
           ...box,
           props: z.record(z.string(), z.unknown()),
           locked: z.boolean(),
+          hidden: z.boolean(),
         })
         .partial()
         .strict()

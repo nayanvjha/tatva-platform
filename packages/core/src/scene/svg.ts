@@ -285,11 +285,17 @@ export function canvasSvg(
     }
     return false;
   };
+  // A hidden element is not drawn, nor anything inside it.
+  const shown = (id: string): boolean => {
+    for (let cur: string | null = id; cur; cur = byId.get(cur)?.parent_id ?? null)
+      if (byId.get(cur)?.hidden === true) return false;
+    return true;
+  };
   const body: string[] = [];
   for (const s of drawOrder(sc)) {
     const e = byId.get(s.id);
     const a = absoluteRect(sc, s.id);
-    if (!e || !a || !within(e.id)) continue;
+    if (!e || !a || !within(e.id) || !shown(e.id)) continue;
     if (a.x > rect.x + rect.w || a.y > rect.y + rect.h || a.x + a.w < rect.x || a.y + a.h < rect.y)
       continue;
     body.push(elementSvg(e, a, opts.images));

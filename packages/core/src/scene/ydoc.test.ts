@@ -22,6 +22,7 @@ const el = (id: string, o: Partial<LiveElement> = {}): LiveElement => ({
   rotation: 0,
   props: { shape: 'rectangle' },
   locked: false,
+  hidden: false,
   file_id: null,
   ...o,
 });
@@ -61,6 +62,20 @@ describe('ydoc mapping', () => {
     });
     expect(ops[3]).toEqual({ op: 'delete', id: 'g' });
     expect(diffScenes(after, after)).toEqual([]);
+  });
+
+  it('carries hidden: diffs a hide, treats missing as shown, creates shown elements without it', () => {
+    const before = byId([el('a'), el('b', { hidden: undefined })]);
+    const after = byId([el('a', { hidden: true }), el('b', { hidden: false }), el('c')]);
+    const ops = diffScenes(before, after);
+    expect(ops).toEqual([
+      { op: 'create', element: expect.not.objectContaining({ hidden: expect.anything() }) },
+      { op: 'update', id: 'a', fields: { hidden: true } },
+    ]);
+    const doc = new Y.Doc();
+    sceneToYDoc(doc, [el('a')]);
+    applyOpsToYDoc(doc, [{ op: 'update', id: 'a', fields: { hidden: true } }], 'me');
+    expect(yDocToElements(doc)[0]).toMatchObject({ id: 'a', hidden: true });
   });
 
   it('local ops land in the document; a delete takes descendants', () => {

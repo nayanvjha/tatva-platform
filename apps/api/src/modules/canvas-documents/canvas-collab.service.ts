@@ -209,7 +209,7 @@ export class CanvasCollabService {
       const ids = new Map(snap.map((e) => [e.id, randomUUID()]));
       const fv = JSON.stringify(
         Object.fromEntries(
-          ['parent_id', 'z', 'x', 'y', 'w', 'h', 'rotation', 'props', 'locked'].map((f) => [
+          ['parent_id', 'z', 'x', 'y', 'w', 'h', 'rotation', 'props', 'locked', 'hidden'].map((f) => [
             f,
             next,
           ]),
@@ -226,10 +226,10 @@ export class CanvasCollabService {
             ).length > 0
           : false;
         await tx.execute(sql`
-          INSERT INTO canvas_elements (id, document_id, parent_id, type, z, x, y, w, h, rotation, props, file_id, locked, field_versions, created_by)
+          INSERT INTO canvas_elements (id, document_id, parent_id, type, z, x, y, w, h, rotation, props, file_id, locked, hidden, field_versions, created_by)
           VALUES (${ids.get(e.id)!}, ${id}, ${e.parent_id ? (ids.get(e.parent_id) ?? null) : null}, ${e.type}, ${e.z}, ${e.x}, ${e.y},
                   ${e.w}, ${e.h}, ${e.rotation}, ${JSON.stringify(e.props)}::jsonb, ${fileOk ? e.file_id : null}, ${e.locked},
-                  ${fv}::jsonb, ${actor.userId})`);
+                  ${e.hidden === true}, ${fv}::jsonb, ${actor.userId})`);
       }
       await tx.execute(sql`UPDATE canvas_documents SET version = ${next} WHERE id = ${id}`);
       const saved = await this.saveSnapshot(tx, doc, actor.userId, null, number, next);
@@ -699,7 +699,17 @@ export class CanvasCollabService {
     )) as unknown as { title: string; version: number }[];
     const rows = (await this.db.execute(sql`
       SELECT ${ELEMENT_COLUMNS} FROM canvas_elements WHERE document_id = ${s.document_id} AND deleted_at IS NULL`)) as unknown as ElRow[];
-    const elements = rows.map((r) => {
+    // Hidden layers, and what sits inside a hidden group or frame, are not served.
+    const gone = new Set(rows.filter((r) => r.hidden).map((r) => r.id));
+    for (let grew = gone.size > 0; grew; ) {
+      grew = false;
+      for (const r of rows)
+        if (!gone.has(r.id) && r.parent_id && gone.has(r.parent_id)) {
+          gone.add(r.id);
+          grew = true;
+        }
+    }
+    const elements = rows.filter((r) => !gone.has(r.id)).map((r) => {
       const e = this.docs.element(r);
       return {
         ...e,

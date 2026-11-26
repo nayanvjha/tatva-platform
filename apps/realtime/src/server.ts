@@ -190,6 +190,7 @@ function toLive(e: Record<string, unknown>): scene.LiveElement {
     rotation: Number(e.rotation ?? 0),
     props: (e.props as Record<string, unknown>) ?? {},
     locked: e.locked === true,
+    hidden: e.hidden === true,
     file_id: (e.file_id as string | null) ?? null,
   };
 }

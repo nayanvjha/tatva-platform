@@ -146,3 +146,18 @@ describe('job', () => {
     expect(kept).toEqual({ deleted: false });
   });
 });
+
+describe('hidden layers', () => {
+  it('a hidden group and what is inside it are left out of the export', async () => {
+    const g = await insert(el({ type: 'group', x: 3000, y: 0, w: 200, h: 200 }));
+    await insert(el({ parent_id: g, x: 0, y: 0, w: 200, h: 200 }));
+    const lone = await insert(el({ x: 3500, y: 0 }));
+    await temp.sql`UPDATE canvas_elements SET hidden = true WHERE id IN (${g}, ${lone})`;
+    const png = await exportRow('png', { kind: 'board' }, 1);
+    expect(await runCanvasExport({ sql: temp.sql, storage }, png)).toBe('ready');
+    const [p] = await temp.sql<{ key: string }[]>`SELECT f.storage_key AS key FROM canvas_exports e JOIN files f ON f.id = e.file_id WHERE e.id = ${png}`;
+    // Only the two frames (0 to 1300 wide) and the margin: nothing at x 3000 or beyond.
+    expect((await sharp(objects.get(p!.key)).metadata()).width).toBe(1300 + 48);
+    await temp.sql`UPDATE canvas_elements SET deleted_at = now() WHERE id IN (${g}, ${lone}) OR parent_id = ${g}`;
+  });
+});

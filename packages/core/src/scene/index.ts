@@ -32,6 +32,8 @@ export interface SceneElement {
   rotation: number;
   props: Record<string, unknown>;
   locked: boolean;
+  /** Not drawn, not hit and left out of exports and the shared viewer (with what is inside it). */
+  hidden?: boolean;
   version: number;
 }
 
@@ -48,6 +50,7 @@ export const UPDATABLE = [
   'rotation',
   'props',
   'locked',
+  'hidden',
 ] as const;
 export type UpdatableField = (typeof UPDATABLE)[number];
 
@@ -387,7 +390,9 @@ export function inverseOps(before: Scene, ops: readonly SceneOp[]): SceneOp[] {
       const el = scene.get(o.id)!;
       const fields = o.op === 'reorder' ? { z: o.z } : o.fields;
       const prev: Record<string, unknown> = {};
-      for (const k of Object.keys(fields)) prev[k] = el[k as UpdatableField];
+      // `hidden` is optional on the element: undo writes false, never undefined (JSON would drop it).
+      for (const k of Object.keys(fields))
+        prev[k] = k === 'hidden' ? el.hidden === true : el[k as UpdatableField];
       inv.unshift({ op: 'update', id: o.id, fields: prev });
     }
     scene = applyOps(scene, [o]);

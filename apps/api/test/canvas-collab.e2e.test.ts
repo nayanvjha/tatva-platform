@@ -188,6 +188,17 @@ describe('share links', () => {
     const s = SharedCanvas.parse((await anon.get(`/shared/canvas/${link.token}`).expect(200)).body);
     expect(s).toMatchObject({ title: 'Living room', role: 'viewer', threads: null });
     expect(s.elements.every((e) => !('source' in e.props))).toBe(true);
+    // Hidden layers, and what sits inside a hidden group, are not served to the shared viewer.
+    const [g] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO canvas_elements (document_id, type, z, x, y, w, h, props, hidden, created_by)
+      VALUES (${doc}, 'group', 50, 0, 0, 10, 10, '{}'::jsonb, true, ${owner.userId}) RETURNING id`;
+    const [k] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO canvas_elements (document_id, parent_id, type, z, x, y, w, h, props, created_by)
+      VALUES (${doc}, ${g!.id}, 'shape', 1, 0, 0, 10, 10, '{"shape":"rectangle"}'::jsonb, ${owner.userId}) RETURNING id`;
+    const s2 = SharedCanvas.parse((await anon.get(`/shared/canvas/${link.token}`).expect(200)).body);
+    expect(s2.elements.map((e) => e.id)).toEqual(expect.not.arrayContaining([g!.id, k!.id]));
+    expect(s2.elements).toHaveLength(s.elements.length);
+    await h.db.sql`DELETE FROM canvas_elements WHERE id IN (${k!.id}, ${g!.id})`;
     await as(stranger.token).post(`/shared/canvas/${link.token}/threads`, { anchor: { kind: 'point', x: 0, y: 0 }, body: 'Hi' }).expect(403);
   });
 

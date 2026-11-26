@@ -154,6 +154,14 @@ describe('undo, redo and clipboard', () => {
     expect(h.past).toHaveLength(UNDO_CAP);
   });
 
+  it('undoing a hide writes hidden: false, even when the element had no hidden field', () => {
+    const before = sceneFrom([el('a')]);
+    const ops: SceneOp[] = [{ op: 'update', id: 'a', fields: { hidden: true } }];
+    const inv = inverseOps(before, ops);
+    expect(inv).toEqual([{ op: 'update', id: 'a', fields: { hidden: false } }]);
+    expect(applyOps(applyOps(before, ops), inv).get('a')!.hidden).toBe(false);
+  });
+
   it('copies a group with its children and pastes with new ids, offset and remapped parents', () => {
     const s = sceneFrom([el('g', { type: 'group', x: 10, y: 10 }), el('a', { parent_id: 'g', x: 1 })]);
     const data = copyToClipboard(s, ['g']);

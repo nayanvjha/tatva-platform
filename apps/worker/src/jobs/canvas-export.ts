@@ -80,6 +80,21 @@ async function loadImages(deps: CanvasExportDeps, els: readonly CanvasElement[],
   return out;
 }
 
+/**
+ * Hidden layers are left out (`AND NOT hidden`); what sat inside a hidden group or frame is left out
+ * too. A live row whose parent is not in the list can only be under a hidden one (a delete removes
+ * the whole subtree), so those rows are dropped until none remain.
+ */
+export function shownOnly(els: CanvasElement[]): CanvasElement[] {
+  let out = els;
+  for (;;) {
+    const ids = new Set(out.map((e) => e.id));
+    const next = out.filter((e) => !e.parent_id || ids.has(e.parent_id));
+    if (next.length === out.length) return out;
+    out = next;
+  }
+}
+
 export async function runCanvasExport(deps: CanvasExportDeps, exportId: string, maxPixels = 40_000_000): Promise<Outcome> {
   const { sql, storage } = deps;
   const [row] = await sql<Row[]>`
@@ -88,11 +103,13 @@ export async function runCanvasExport(deps: CanvasExportDeps, exportId: string, 
      RETURNING id, document_id, requested_by, format, scope, scale`;
   if (!row) return 'skipped';
   try {
-    const els = (
-      await sql<(Omit<CanvasElement, 'z'> & { z: string })[]>`
-        SELECT id, type, parent_id, z, x, y, w, h, rotation, props, locked, version, file_id FROM canvas_elements
-         WHERE document_id = ${row.document_id} AND deleted_at IS NULL`
-    ).map((e) => ({ ...e, z: Number(e.z), rotation: Number(e.rotation) })) as CanvasElement[];
+    const els = shownOnly(
+      (
+        await sql<(Omit<CanvasElement, 'z'> & { z: string })[]>`
+          SELECT id, type, parent_id, z, x, y, w, h, rotation, props, locked, version, file_id FROM canvas_elements
+           WHERE document_id = ${row.document_id} AND deleted_at IS NULL AND NOT hidden`
+      ).map((e) => ({ ...e, z: Number(e.z), rotation: Number(e.rotation) })) as CanvasElement[],
+    );
     if (!els.length) throw new CanvasExportError('empty');
     const scope = row.scope.kind === 'board' ? { kind: 'board' as const } : { kind: row.scope.kind, ids: row.scope.ids };
     const pages = exportPages(els, scope);

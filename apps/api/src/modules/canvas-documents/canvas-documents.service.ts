@@ -66,13 +66,14 @@ export interface ElRow {
   rotation: number;
   props: unknown;
   locked: boolean;
+  hidden: boolean;
   version: number;
   file_id: string | null;
   field_versions: unknown;
   deleted_at: string | Date | null;
 }
 
-export const ELEMENT_COLUMNS = sql`id, type, parent_id, z, x, y, w, h, rotation, props, locked, version, file_id, field_versions, deleted_at`;
+export const ELEMENT_COLUMNS = sql`id, type, parent_id, z, x, y, w, h, rotation, props, locked, hidden, version, file_id, field_versions, deleted_at`;
 
 /**
  * G-13 (API_PLAN section 5, 09_CANVAS section 7): Creative Canvas documents. A document in a spine
@@ -160,6 +161,8 @@ export class CanvasDocumentsService {
       rotation: Number(r.rotation),
       props: json<Record<string, unknown>>(r.props) ?? {},
       locked: r.locked,
+      // Only when true, so responses for shown elements stay as they were.
+      ...(r.hidden ? { hidden: true } : {}),
       version: r.version,
       file_id: r.file_id,
     };
@@ -434,10 +437,11 @@ export class CanvasDocumentsService {
       if (fileId) await this.checkFile(tx, me, doc, fileId, trusted);
       await tx.execute(sql`
         INSERT INTO canvas_elements (id, document_id, parent_id, type, z, x, y, w, h, rotation, props, file_id, locked,
-                                     field_versions, created_by)
+                                     hidden, field_versions, created_by)
         VALUES (${e.id}, ${doc.id}, ${e.parent_id}, ${e.type}, ${e.z}, ${e.x}, ${e.y}, ${e.w}, ${e.h}, ${e.rotation},
                 ${JSON.stringify(e.props)}::jsonb, ${fileId}, ${e.locked},
-                ${fv(['parent_id', 'z', 'x', 'y', 'w', 'h', 'rotation', 'props', 'locked'])}::jsonb, ${me})`);
+                ${e.hidden ?? false},
+                ${fv(['parent_id', 'z', 'x', 'y', 'w', 'h', 'rotation', 'props', 'locked', 'hidden'])}::jsonb, ${me})`);
       return;
     }
     const row = byId.get(o.id);
@@ -490,7 +494,7 @@ export class CanvasDocumentsService {
         sets.push(sql`props = ${JSON.stringify(v)}::jsonb`);
         const fid = (v as Record<string, unknown>).file_id;
         if (typeof fid === 'string' || fid === null) sets.push(sql`file_id = ${fid}`);
-      } else if (['parent_id', 'z', 'x', 'y', 'w', 'h', 'rotation', 'locked'].includes(k)) {
+      } else if (['parent_id', 'z', 'x', 'y', 'w', 'h', 'rotation', 'locked', 'hidden'].includes(k)) {
         sets.push(sql`${sql.identifier(k)} = ${v as string | number | boolean | null}`);
       }
     }

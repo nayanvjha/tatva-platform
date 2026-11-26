@@ -189,6 +189,35 @@ describe('ops and the field merge', () => {
   });
 });
 
+describe('hidden layers', () => {
+  it('hides by an update op for every reader, then shows again; a shown element carries no hidden field', async () => {
+    const doc = CanvasDocument.parse((await as(owner.token).post('/canvas/documents', { title: 'Hide', home_project_id: projectId }, randomUUID()).expect(201)).body).id;
+    const el = shape();
+    await as(owner.token).post(`/canvas/documents/${doc}/ops`, { base_version: 1, ops: [{ op: 'create', element: el }] }).expect(200);
+    const before = CanvasDocumentFull.parse((await as(viewer.token).get(`/canvas/documents/${doc}`).expect(200)).body);
+    expect(before.elements[0]).not.toHaveProperty('hidden');
+    const v = before.document.version;
+    const hid = CanvasOpResult.parse(
+      (await as(editor.token).post(`/canvas/documents/${doc}/ops`, { base_version: v, ops: [{ op: 'update', id: el.id, fields: { hidden: true } }] }).expect(200)).body,
+    );
+    expect(hid.elements[0]).toMatchObject({ id: el.id, hidden: true });
+    const read = CanvasDocumentFull.parse((await as(viewer.token).get(`/canvas/documents/${doc}`).expect(200)).body);
+    expect(read.elements.find((e) => e.id === el.id)).toMatchObject({ hidden: true });
+    // A stale batch hiding again clashes on the hidden field, like any other field.
+    const clash = await as(owner.token).post(`/canvas/documents/${doc}/ops`, { base_version: v, ops: [{ op: 'update', id: el.id, fields: { hidden: false } }] }).expect(409);
+    expect(ErrorEnvelope.parse(clash.body).error.details).toMatchObject({ conflicts: [{ id: el.id, field: 'hidden' }] });
+    await as(owner.token).post(`/canvas/documents/${doc}/ops`, { base_version: hid.version, ops: [{ op: 'update', id: el.id, fields: { hidden: false } }] }).expect(200);
+    const shown = CanvasDocumentFull.parse((await as(viewer.token).get(`/canvas/documents/${doc}`).expect(200)).body);
+    expect(shown.elements.find((e) => e.id === el.id)).not.toHaveProperty('hidden');
+    // Created hidden, kept hidden.
+    const h2 = shape({ hidden: true });
+    const r2 = CanvasOpResult.parse(
+      (await as(editor.token).post(`/canvas/documents/${doc}/ops`, { base_version: shown.document.version, ops: [{ op: 'create', element: h2 }] }).expect(200)).body,
+    );
+    expect(r2.elements.find((e) => e.id === h2.id)).toMatchObject({ hidden: true });
+  });
+});
+
 describe('a member\'s own canvas without a project', () => {
   it('is the owner\'s alone', async () => {
     const d = CanvasDocument.parse((await as(viewer.token).post('/canvas/documents', { title: 'Mine' }, randomUUID()).expect(201)).body);

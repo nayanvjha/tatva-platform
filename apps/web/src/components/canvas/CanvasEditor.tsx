@@ -12,7 +12,7 @@ import type { IconName } from '@tatva/icons';
 import type Konva from 'konva';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { webEvent } from '@/lib/web-events';
 import {
   canvasFileSrc,
@@ -34,7 +34,7 @@ import {
   marqueeSelect,
   normRect,
 } from './geometry';
-import { hiddenClosure, loadHidden, saveHidden, toggleHidden, withoutHidden } from './layers';
+import { hiddenClosure, toggleHiddenOps, withoutHidden } from './layers';
 import { LayersPanel } from './LayersPanel';
 import {
   pendingWriter,
@@ -205,12 +205,7 @@ export function CanvasEditor({
   const space = useRef(false);
   /** G-14 fix: true once Konva has loaded, so the drawing and pointer effects run after it (a load race in G-13). */
   const [stageReady, setStageReady] = useState(false);
-  /** G-13 gap close: layers hidden on this device, the grid and marquee layers, and kept changes. */
-  const [hidden, setHidden] = useState<Set<string>>(() => loadHidden(id));
-  const hiddenRef = useRef<Set<string>>(hidden);
-  useEffect(() => {
-    hiddenRef.current = hidden;
-  }, [hidden]);
+  /** G-13 gap close: the grid and marquee layers, and kept changes. */
   const gridRef = useRef<Konva.Shape | null>(null);
   const marqueeRef = useRef<Konva.Layer | null>(null);
   /** When a marquee ended: the click that follows it must not clear the selection. */
@@ -273,18 +268,20 @@ export function CanvasEditor({
     if (!keepReady || !doc) return;
     void keep.current?.(doc);
   }, [doc, keepReady]);
-  useEffect(() => saveHidden(id, hidden), [id, hidden]);
-  const onToggleHidden = useCallback((hid: string) => {
-    setHidden((h) => {
-      const next = toggleHidden(h, hid);
+  // Hide and show are saved element changes (they undo); a hidden element leaves the selection.
+  const onToggleHidden = useCallback(
+    (hid: string) => {
       const sc = docRef.current?.scene;
-      if (sc) {
-        const gone = hiddenClosure(sc, next);
-        setSelected((cur) => cur.filter((x) => !gone.has(x)));
-      }
-      return next;
-    });
-  }, []);
+      if (sc) apply(toggleHiddenOps(sc, hid));
+    },
+    [apply],
+  );
+  // Hidden here, by undo or by someone else: what is hidden cannot stay selected.
+  const hiddenNow = useMemo(() => (doc ? hiddenClosure(doc.scene) : new Set<string>()), [doc]);
+  useEffect(() => {
+    if (!hiddenNow.size) return;
+    setSelected((cur) => (cur.some((x) => hiddenNow.has(x)) ? cur.filter((x) => !hiddenNow.has(x)) : cur));
+  }, [hiddenNow]);
 
   const canEdit = meta?.role === 'owner' || meta?.role === 'editor';
   const canComment = !!features.comments && (canEdit || meta?.role === 'commenter');
@@ -484,7 +481,7 @@ export function CanvasEditor({
     const visible = scene.visibleIds(doc.scene, viewport());
     const nodes = new Map<string, Konva.Group>();
     // Hidden layers are not drawn, so they are not hit either; they stay in the document.
-    const drawn = withoutHidden(doc.scene, hidden);
+    const drawn = withoutHidden(doc.scene);
     dragFrom.current = { lead: null, at: new Map() };
     for (const e of scene.drawOrder(drawn)) {
       const parent = e.parent_id ? nodes.get(e.parent_id) : undefined;
@@ -806,7 +803,7 @@ export function CanvasEditor({
     );
     tr.moveToTop();
     layer.batchDraw();
-  }, [doc, selected, canEdit, tool, snapOn, grid, apply, viewport, id, stageReady, hidden]);
+  }, [doc, selected, canEdit, tool, snapOn, grid, apply, viewport, id, stageReady]);
 
   // G-13 gap close: show or hide the grid.
   useEffect(() => {
@@ -996,7 +993,7 @@ export function CanvasEditor({
       if (Math.max(r.w, r.h) * st.scaleX() < 4) return;
       // The click that follows this pointerup would clear the selection: skip it once.
       suppressClick.current = Date.now();
-      const picked = marqueeSelect(withoutHidden(docRef.current.scene, hiddenRef.current), r);
+      const picked = marqueeSelect(withoutHidden(docRef.current.scene), r);
       const shift = ev.evt.shiftKey;
       setSelected((cur) => (shift ? [...new Set([...cur, ...picked])] : picked));
       setAnnounce(`${picked.length} selected`);
@@ -1360,7 +1357,7 @@ export function CanvasEditor({
           return zoomTo(c.to);
         case 'select_all':
           return setSelected(
-            scene.childrenOf(withoutHidden(d.scene, hiddenRef.current), null).map((e) => e.id),
+            scene.childrenOf(withoutHidden(d.scene), null).map((e) => e.id),
           );
         case 'nudge':
           if (!write) return;
@@ -1822,7 +1819,6 @@ export function CanvasEditor({
           <LayersPanel
             sc={doc?.scene ?? new Map()}
             selected={selected}
-            hidden={hidden}
             canEdit={!!canEdit}
             onSelect={(x) => setSelected([x])}
             onToggleHidden={onToggleHidden}

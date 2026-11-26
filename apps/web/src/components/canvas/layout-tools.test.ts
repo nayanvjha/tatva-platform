@@ -10,15 +10,8 @@ import {
   marqueeSelect,
   normRect,
 } from './geometry';
-import {
-  hiddenClosure,
-  layerRows,
-  loadHidden,
-  moveLayer,
-  saveHidden,
-  toggleHidden,
-  withoutHidden,
-} from './layers';
+import { change, fromServer } from './doc-state';
+import { hiddenClosure, layerRows, moveLayer, toggleHiddenOps, withoutHidden } from './layers';
 
 /** G-13 gap close: the Layers panel model, the inspector's fields and the editor's geometry. */
 const el = (id: string, o: Partial<scene.SceneElement> = {}): scene.SceneElement => ({
@@ -47,7 +40,7 @@ const base = () =>
 
 describe('layers', () => {
   it('lists top to bottom, children under their container, with the ends marked', () => {
-    const rows = layerRows(base(), new Set());
+    const rows = layerRows(base());
     expect(rows.map((r) => [r.id, r.depth])).toEqual([
       ['b', 0],
       ['a', 0],
@@ -60,17 +53,20 @@ describe('layers', () => {
   });
 
   it('hides a container with everything in it; hidden elements stay in the document', () => {
-    const sc = base();
-    const hidden = new Set(['frame']);
-    expect([...hiddenClosure(sc, hidden)].sort()).toEqual(['child', 'frame']);
-    const drawn = withoutHidden(sc, hidden);
+    const sc = scene.applyOps(base(), toggleHiddenOps(base(), 'frame'));
+    expect(sc.get('frame')!.hidden).toBe(true);
+    expect([...hiddenClosure(sc)].sort()).toEqual(['child', 'frame']);
+    const drawn = withoutHidden(sc);
     expect([...drawn.keys()].sort()).toEqual(['a', 'b']);
     expect(sc.size).toBe(4);
-    expect(layerRows(sc, hidden).find((r) => r.id === 'child')!.hidden).toBe(true);
+    const child = layerRows(sc).find((r) => r.id === 'child')!;
+    expect(child).toMatchObject({ hidden: true, ownHidden: false });
+    expect(layerRows(sc).find((r) => r.id === 'frame')).toMatchObject({ hidden: true, ownHidden: true });
     // Not drawn means not hit: the hit test on the drawn scene misses the hidden frame.
     expect(scene.hitTest(drawn, 15, 15)).toBeNull();
     expect(scene.hitTest(sc, 15, 15)).toBe('child');
-    expect(toggleHidden(toggleHidden(hidden, 'a'), 'a')).toEqual(hidden);
+    expect(toggleHiddenOps(sc, 'frame')).toEqual([{ op: 'update', id: 'frame', fields: { hidden: false } }]);
+    expect(toggleHiddenOps(sc, 'gone')).toEqual([]);
   });
 
   it('moves up and down with reorder ops that apply and undo like any change', () => {
@@ -78,7 +74,7 @@ describe('layers', () => {
     const up = moveLayer(sc, 'a', 'up');
     expect(up).toEqual([{ op: 'reorder', id: 'a', z: 4 }]);
     const after = scene.applyOps(sc, up);
-    expect(layerRows(after, new Set()).map((r) => r.id)[0]).toBe('a');
+    expect(layerRows(after).map((r) => r.id)[0]).toBe('a');
     const undo = scene.inverseOps(sc, up);
     expect(scene.applyOps(after, undo).get('a')!.z).toBe(2);
     expect(moveLayer(sc, 'b', 'up')).toEqual([]);
@@ -95,32 +91,13 @@ describe('layers', () => {
     expect(new Set(zs).size).toBe(3);
   });
 
-  it('keeps the hidden set per canvas on the device, and survives broken storage', () => {
-    const mem = new Map<string, string>();
-    const s = {
-      getItem: (k: string) => mem.get(k) ?? null,
-      setItem: (k: string, v: string) => void mem.set(k, v),
-      removeItem: (k: string) => void mem.delete(k),
-    };
-    saveHidden('doc1', new Set(['a', 'b']), s);
-    expect(loadHidden('doc1', s)).toEqual(new Set(['a', 'b']));
-    expect(loadHidden('doc2', s)).toEqual(new Set());
-    saveHidden('doc1', new Set(), s);
-    expect(mem.size).toBe(0);
-    mem.set('tatva.canvas.hidden.doc3', '{not json');
-    expect(loadHidden('doc3', s)).toEqual(new Set());
-    const broken = {
-      getItem: () => {
-        throw new Error('blocked');
-      },
-      setItem: () => {
-        throw new Error('full');
-      },
-      removeItem: () => undefined,
-    };
-    expect(loadHidden('doc1', broken)).toEqual(new Set());
-    expect(() => saveHidden('doc1', new Set(['a']), broken)).not.toThrow();
-    expect(loadHidden('doc1', null)).toEqual(new Set());
+  it('hiding is a saved change: it queues an update op and undo queues hidden: false', () => {
+    const s0 = fromServer(3, [{ ...el('a'), file_id: null }]);
+    const s1 = change(s0, toggleHiddenOps(s0.scene, 'a'));
+    expect(s1.scene.get('a')!.hidden).toBe(true);
+    expect(s1.pending).toEqual([{ op: 'update', id: 'a', fields: { hidden: true } }]);
+    expect(s1.history.past.at(-1)!.undo).toEqual([{ op: 'update', id: 'a', fields: { hidden: false } }]);
+    expect(withoutHidden(s1.scene).has('a')).toBe(false);
   });
 });
 

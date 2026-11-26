@@ -26,9 +26,21 @@ const FIELDS = [
   'rotation',
   'props',
   'locked',
+  'hidden',
   'file_id',
 ] as const;
-const UPDATABLE = ['parent_id', 'z', 'x', 'y', 'w', 'h', 'rotation', 'props', 'locked'] as const;
+const UPDATABLE = [
+  'parent_id',
+  'z',
+  'x',
+  'y',
+  'w',
+  'h',
+  'rotation',
+  'props',
+  'locked',
+  'hidden',
+] as const;
 
 /** An element as the realtime layer carries it (the G-13 row without its per-row version). */
 export type LiveElement = Omit<SceneElement, 'version'> & { file_id?: string | null };
@@ -40,7 +52,8 @@ const mapClassOf = (doc: Y.Doc) => elementsOf(doc).constructor as unknown as Map
 
 function toYMap(e: LiveElement, MapCtor: MapClass): Y.Map<unknown> {
   const m = new MapCtor();
-  for (const f of FIELDS) m.set(f, f === 'file_id' ? (e.file_id ?? null) : e[f]);
+  for (const f of FIELDS)
+    m.set(f, f === 'file_id' ? (e.file_id ?? null) : f === 'hidden' ? e.hidden === true : e[f]);
   return m;
 }
 
@@ -74,6 +87,7 @@ export function yDocToElements(doc: Y.Doc): (SceneElement & { file_id: string | 
       rotation: Number(g('rotation') ?? 0),
       props: (g('props') as Record<string, unknown>) ?? {},
       locked: g('locked') === true,
+      hidden: g('hidden') === true,
       version: 1,
       file_id: (g('file_id') as string | null) ?? null,
     });
@@ -145,15 +159,19 @@ export function diffScenes(
     return d;
   };
   for (const e of created.sort((a, b) => depth(a) - depth(b))) {
-    const { file_id: _f, ...el } = e;
+    const { file_id: _f, hidden, ...el } = e;
     void _f;
-    ops.push({ op: 'create', element: el });
+    // A shown element is created without the field, so an API that predates it still accepts it.
+    ops.push({ op: 'create', element: hidden === true ? { ...el, hidden: true } : el });
   }
   for (const [id, a] of after) {
     const b = before.get(id);
     if (!b) continue;
     const fields: Record<string, unknown> = {};
-    for (const f of UPDATABLE) if (!same(a[f], b[f])) fields[f] = a[f];
+    for (const f of UPDATABLE)
+      if (f === 'hidden') {
+        if ((a.hidden === true) !== (b.hidden === true)) fields.hidden = a.hidden === true;
+      } else if (!same(a[f], b[f])) fields[f] = a[f];
     if (Object.keys(fields).length) ops.push({ op: 'update', id, fields });
   }
   for (const [id, b] of before) {

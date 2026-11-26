@@ -3988,6 +3988,7 @@ export const canvasElements = pgTable('canvas_elements', {
   assetId: uuid('asset_id').references(() => projectAssets.id, { onDelete: 'set null' }),
   fileId: uuid('file_id').references(() => files.id, { onDelete: 'restrict' }),
   locked: boolean('locked').notNull().default(false),
+  hidden: boolean('hidden').notNull().default(false),
   version: integer('version').notNull().default(1),
   fieldVersions: jsonb('field_versions').notNull().default({}),
   createdBy: uuid('created_by')

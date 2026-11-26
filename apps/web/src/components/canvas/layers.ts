@@ -6,10 +6,9 @@ import { scene } from '@tatva/core';
  * children. Moving up and down uses the same fractional `z` reorder ops as Bring forward and Send
  * backward, so it saves and undoes like any other change.
  *
- * Hide and show: the element model has no hidden field and the API checks props strictly, so a hidden
- * mark cannot travel in the document without a contracts change. Hidden is kept on this device, per
- * canvas (`localStorage`); a hidden element is not drawn and not hit, but it stays in the document,
- * and exports and the shared viewer still draw it.
+ * Hide and show: `hidden` is an element field (migration 0086), set by an update op, so it saves,
+ * undoes and reaches every viewer. A hidden element, and everything inside a hidden container, is
+ * not drawn and not hit, but it stays in the document; exports and the shared viewer leave it out.
  */
 export interface LayerRow {
   id: string;
@@ -17,7 +16,10 @@ export interface LayerRow {
   label: string;
   type: scene.ElementType;
   locked: boolean;
+  /** Hidden itself or inside a hidden container. */
   hidden: boolean;
+  /** Hidden itself (what the Hide and Show button toggles). */
+  ownHidden: boolean;
   ai: boolean;
   /** Whether Move up and Move down can act (not already at the top or bottom of its siblings). */
   canUp: boolean;
@@ -34,13 +36,14 @@ export function elementLabel(e: scene.SceneElement): string {
   return raw.slice(0, 40) || e.type;
 }
 
-export function layerRows(sc: scene.Scene, hidden: ReadonlySet<string>): LayerRow[] {
+export function layerRows(sc: scene.Scene): LayerRow[] {
   const out: LayerRow[] = [];
   const walk = (parent: string | null, depth: number, parentHidden: boolean) => {
     const sib = scene.childrenOf(sc, parent);
     for (let i = sib.length - 1; i >= 0; i--) {
       const e = sib[i]!;
-      const isHidden = parentHidden || hidden.has(e.id);
+      const own = e.hidden === true;
+      const isHidden = parentHidden || own;
       out.push({
         id: e.id,
         depth,
@@ -48,6 +51,7 @@ export function layerRows(sc: scene.Scene, hidden: ReadonlySet<string>): LayerRo
         type: e.type,
         locked: e.locked,
         hidden: isHidden,
+        ownHidden: own,
         ai: !!e.props.made_with_ai,
         canUp: i < sib.length - 1,
         canDown: i > 0,
@@ -59,22 +63,26 @@ export function layerRows(sc: scene.Scene, hidden: ReadonlySet<string>): LayerRo
   return out;
 }
 
-/** The hidden ids and everything inside them. */
-export function hiddenClosure(sc: scene.Scene, hidden: ReadonlySet<string>): Set<string> {
+/** The hidden elements and everything inside them. */
+export function hiddenClosure(sc: scene.Scene): Set<string> {
   const out = new Set<string>();
-  for (const id of hidden)
-    if (sc.has(id)) for (const x of [id, ...scene.descendantsOf(sc, id)]) out.add(x);
+  for (const e of sc.values())
+    if (e.hidden === true) for (const x of [e.id, ...scene.descendantsOf(sc, e.id)]) out.add(x);
   return out;
 }
 
 /** The scene without hidden elements (what is drawn and hit). */
-export function withoutHidden(
-  sc: scene.Scene,
-  hidden: ReadonlySet<string>,
-): Map<string, scene.SceneElement> {
-  if (!hidden.size) return new Map(sc);
-  const gone = hiddenClosure(sc, hidden);
+export function withoutHidden(sc: scene.Scene): Map<string, scene.SceneElement> {
+  const gone = hiddenClosure(sc);
+  if (!gone.size) return new Map(sc);
   return new Map([...sc].filter(([id]) => !gone.has(id)));
+}
+
+/** The op that hides a shown element or shows a hidden one; empty when it is not in the scene. */
+export function toggleHiddenOps(sc: scene.Scene, id: string): scene.SceneOp[] {
+  const el = sc.get(id);
+  if (!el) return [];
+  return [{ op: 'update', id, fields: { hidden: el.hidden !== true } }];
 }
 
 /** Ops to move a layer one step up (drawn later) or down among its siblings; empty at the ends. */
@@ -92,46 +100,4 @@ export function moveLayer(sc: scene.Scene, id: string, dir: 'up' | 'down'): scen
     return z2 === null ? renum : [...renum, { op: 'reorder', id, z: z2 }];
   }
   return [{ op: 'reorder', id, z }];
-}
-
-/** Toggles one id in the hidden set (a new set). */
-export function toggleHidden(hidden: ReadonlySet<string>, id: string): Set<string> {
-  const next = new Set(hidden);
-  if (next.has(id)) next.delete(id);
-  else next.add(id);
-  return next;
-}
-
-type StorageLike = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
-const hiddenKey = (docId: string) => `tatva.canvas.hidden.${docId}`;
-const storage = (): StorageLike | null => {
-  try {
-    return typeof window === 'undefined' ? null : window.localStorage;
-  } catch {
-    return null;
-  }
-};
-
-/** The hidden set kept on this device for one canvas; empty when storage is off or unreadable. */
-export function loadHidden(docId: string, s: StorageLike | null = storage()): Set<string> {
-  try {
-    const raw = s?.getItem(hiddenKey(docId));
-    const v: unknown = raw ? JSON.parse(raw) : [];
-    return new Set(Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
-  } catch {
-    return new Set();
-  }
-}
-
-export function saveHidden(
-  docId: string,
-  hidden: ReadonlySet<string>,
-  s: StorageLike | null = storage(),
-): void {
-  try {
-    if (!hidden.size) s?.removeItem(hiddenKey(docId));
-    else s?.setItem(hiddenKey(docId), JSON.stringify([...hidden]));
-  } catch {
-    // Storage full or blocked: hidden lasts while the tab is open.
-  }
 }

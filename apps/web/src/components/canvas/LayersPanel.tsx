@@ -11,8 +11,8 @@ import styles from './canvas.module.css';
 /**
  * G-13 gap close: the right-hand panel when nothing else is open. The inspector (one element: x, y,
  * width, height, rotation; one op on blur or Enter), the align and distribute buttons (two or more),
- * then the Layers list top to bottom: select on click, hide or show (kept on this device), move up
- * and move down. Every change is one op batch through `apply`, so it saves and undoes as usual.
+ * then the Layers list top to bottom: select on click, hide or show, move up and move down. Every
+ * change, hiding included, is one op batch through `apply`, so it saves, undoes and reaches everyone.
  */
 const ALIGN: { how: scene.Align; label: string; icon: IconName }[] = [
   { how: 'left', label: 'Align left', icon: 'align-start-vertical' },
@@ -34,7 +34,6 @@ const FIELDS: { field: BoxField; label: string }[] = [
 export function LayersPanel({
   sc,
   selected,
-  hidden,
   canEdit,
   onSelect,
   onToggleHidden,
@@ -42,13 +41,12 @@ export function LayersPanel({
 }: {
   sc: scene.Scene;
   selected: string[];
-  hidden: ReadonlySet<string>;
   canEdit: boolean;
   onSelect: (id: string) => void;
   onToggleHidden: (id: string) => void;
   apply: (ops: scene.SceneOp[]) => void;
 }) {
-  const rows = layerRows(sc, hidden);
+  const rows = layerRows(sc);
   const sel = selected.filter((s) => sc.has(s));
   const one = sel.length === 1 ? sc.get(sel[0]!) : undefined;
   return (
@@ -112,18 +110,18 @@ export function LayersPanel({
               {r.ai ? ' · Made with AI' : ''}
               {r.hidden ? ' · hidden' : ''}
             </button>
-            <button
-              type="button"
-              className={styles.iconButton}
-              aria-pressed={hidden.has(r.id)}
-              title={hidden.has(r.id) ? `Show ${r.label}` : `Hide ${r.label}`}
-              aria-label={hidden.has(r.id) ? `Show ${r.label}` : `Hide ${r.label}`}
-              onClick={() => onToggleHidden(r.id)}
-            >
-              <Icon name={hidden.has(r.id) ? 'show' : 'hide'} size={16} />
-            </button>
             {canEdit ? (
               <>
+                <button
+                  type="button"
+                  className={styles.iconButton}
+                  aria-pressed={r.ownHidden}
+                  title={r.ownHidden ? `Show ${r.label}` : `Hide ${r.label}`}
+                  aria-label={r.ownHidden ? `Show ${r.label}` : `Hide ${r.label}`}
+                  onClick={() => onToggleHidden(r.id)}
+                >
+                  <Icon name={r.ownHidden ? 'show' : 'hide'} size={16} />
+                </button>
                 <button
                   type="button"
                   className={styles.iconButton}
@@ -149,7 +147,7 @@ export function LayersPanel({
           </li>
         ))}
       </ul>
-      <p className={styles.muted}>Hidden layers stay hidden on this device only.</p>
+      <p className={styles.muted}>Hidden layers are hidden for everyone and left out of exports.</p>
     </aside>
   );
 }
