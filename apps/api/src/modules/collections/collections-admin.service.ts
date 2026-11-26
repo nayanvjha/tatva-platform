@@ -331,7 +331,7 @@ export class CollectionsAdminService {
     const r = await this.db.sql<Row[]>`
       SELECT i.id, i.position, i.pinned, i.made_with_ai, i.studio_design_id, i.library_asset_id, i.spec,
              d.id AS design_id, d.title, coalesce(d.file_id, pi.file_id) AS file_id,
-             EXISTS (SELECT 1 FROM collection_items_visible v WHERE v.item_id = i.id)
+             EXISTS (SELECT 1 FROM collection_items_listed v WHERE v.item_id = i.id)
                OR (c.status <> 'live' AND EXISTS (
                      SELECT 1 FROM studio_designs dd WHERE dd.id = d.id AND dd.status = 'published')) AS visible,
              coalesce((SELECT array_agg(node_id) FROM collection_item_nodes WHERE item_id = i.id), '{}') AS node_ids
@@ -616,7 +616,7 @@ export class CollectionsAdminService {
     const r = await this.db.sql<Row[]>`
       SELECT i.id AS item_id, c.id AS collection_id, c.title AS collection_title, d.title,
              least(la.expires_at, l.expires_at) AS expires_at,
-             CASE WHEN EXISTS (SELECT 1 FROM collection_items_visible v WHERE v.item_id = i.id) THEN 'expiring' ELSE 'hidden' END AS state
+             CASE WHEN EXISTS (SELECT 1 FROM collection_items_listed v WHERE v.item_id = i.id) THEN 'expiring' ELSE 'hidden' END AS state
         FROM collection_items i
         JOIN collections c ON c.id = i.collection_id
         LEFT JOIN library_assets la0 ON la0.id = i.library_asset_id
@@ -624,7 +624,7 @@ export class CollectionsAdminService {
         LEFT JOIN library_assets la ON la.studio_design_id = d.id
         LEFT JOIN content_licences l ON l.id = la.licence_id
        WHERE c.status IN ('live', 'scheduled')
-         AND (NOT EXISTS (SELECT 1 FROM collection_items_visible v WHERE v.item_id = i.id)
+         AND (NOT EXISTS (SELECT 1 FROM collection_items_listed v WHERE v.item_id = i.id)
               OR least(la.expires_at, l.expires_at) <= now() + make_interval(days => ${days}))
        ORDER BY state, expires_at NULLS LAST`;
     return {

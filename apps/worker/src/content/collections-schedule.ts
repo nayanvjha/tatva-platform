@@ -72,7 +72,8 @@ export async function runCollectionsSchedule(sql: Sql, now = new Date()): Promis
     (tx) => tx<{ id: string }[]>`
       SELECT c.id FROM collections c WHERE c.status = 'live'
          AND (c.starts_at IS NULL OR c.starts_at <= ${at}::timestamptz)
-         AND (SELECT count(*) FROM collection_items_visible v WHERE v.collection_id = c.id) < ${min}
+         -- 0085: counted by the licence rules only; a picture still being processed takes nothing down.
+         AND (SELECT count(*) FROM collection_items_listed v WHERE v.collection_id = c.id) < ${min}
        ORDER BY c.id FOR UPDATE OF c SKIP LOCKED`,
     'unpublished',
     'collections.unpublish',

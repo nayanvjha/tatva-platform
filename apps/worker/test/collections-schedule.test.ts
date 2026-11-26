@@ -94,6 +94,23 @@ describe('J-49 collections schedule', () => {
     expect((await audits(c!.id))[0]!.reason).toContain('thin-page rule');
   });
 
+  it('0085: keeps a live collection whose pictures are still being processed', async () => {
+    const [c] = await temp.sql<{ id: string }[]>`
+      INSERT INTO collections (slug, title, status, published_at, created_by_staff_id)
+      VALUES ('processing-rooms', 'Processing rooms', 'live', now(), ${staff}) RETURNING id`;
+    await libraryItem(c!.id);
+    await libraryItem(c!.id);
+    // Both pictures lose their display variant (as before J-12 has made it): hidden from the public,
+    // but the licence rules still hold, so J-49 takes nothing down.
+    await temp.sql`
+      UPDATE files SET variants = '{}'::jsonb
+       WHERE id IN (SELECT file_id FROM collection_items_visible WHERE collection_id = ${c!.id})`;
+    const [{ n }] = await temp.sql<{ n: number }[]>`SELECT count(*)::int AS n FROM collection_items_visible WHERE collection_id = ${c!.id}`;
+    expect(n).toBe(0);
+    expect((await runCollectionsSchedule(temp.sql)).thin).toBe(0);
+    expect(await status(c!.id)).toBe('live');
+  });
+
   it('leaves a seasonal collection alone before its season starts', async () => {
     const [c] = await temp.sql<{ id: string }[]>`
       INSERT INTO collections (slug, title, kind, status, published_at, starts_at, ends_at, created_by_staff_id)
