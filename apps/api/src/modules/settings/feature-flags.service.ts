@@ -62,6 +62,16 @@ export const KEYED_PROVIDERS: readonly {
 const capabilitiesOf = (def: FeatureFlagDef): AiCapability[] =>
   def.backing.filter((b) => b.key === 'ai.capabilities').map((b) => b.field as AiCapability);
 
+/** The capabilities of the flags a flag requires (one level), for a flag that owns none. */
+const requiredCapabilities = (def: FeatureFlagDef): AiCapability[] => [
+  ...new Set(
+    (def.requires ?? []).flatMap((id) => {
+      const req = FEATURE_FLAGS.find((f) => f.id === id);
+      return req ? capabilitiesOf(req) : [];
+    }),
+  ),
+];
+
 /**
  * EC-003: the one place that answers which features are on in this environment (registry in
  * `@tatva/contracts`), for `GET /app/features`, the console's Feature status page and route checks
@@ -144,7 +154,11 @@ export class FeatureFlagsService {
         // in `ai.capabilities` is runnable here. A capability switched off (for example plan_render
         // with no image provider) does not hold back the ones that can run; its own route still
         // refuses with "not set up" if called.
-        const caps = capabilitiesOf(def);
+        // RR: a flag that owns no capability of its own (redesign_variations: "several redesign
+        // versions") is set up when the flags it requires are; before, an empty list always
+        // answered not set up, so variations stayed off while ai_redesign was on.
+        const caps =
+          capabilitiesOf(def).length > 0 ? capabilitiesOf(def) : requiredCapabilities(def);
         const on = caps.filter((c) => stored.get(`ai.capabilities#${c}`) === true);
         const check = on.length > 0 ? on : caps;
         return check.length > 0 && check.every(runnable);
