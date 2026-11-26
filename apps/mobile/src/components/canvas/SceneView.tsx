@@ -33,6 +33,8 @@ export function SceneView(props: SceneViewProps) {
 }
 
 function Node({ e, ...props }: SceneViewProps & { e: scene.SceneElement }) {
+  // G-17 gap: a hidden layer (hidden on the web, saved for everyone) is not drawn, nor what it holds.
+  if (e.hidden) return null;
   const p = e.props;
   const children = scene.childrenOf(props.sc, e.id);
   const parent = e.parent_id ? props.sc.get(e.parent_id) : undefined;

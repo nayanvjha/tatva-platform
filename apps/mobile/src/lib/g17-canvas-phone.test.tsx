@@ -3,7 +3,7 @@ import { render, screen, waitFor } from '@testing-library/react-native';
 import { BoardCanvasSwitch } from '@/components/canvas/BoardCanvasSwitch';
 import { SceneView } from '@/components/canvas/SceneView';
 import { alignOps, beginSave, change, conflicted, distributeOps, fromServer, redo, retryDelay, saved, saveFailed, undo } from './canvas/doc';
-import { clampZoom, fitRect, hitTest, snapAngle, toCanvas, zoomAt } from './canvas/viewport';
+import { clampZoom, fitRect, hitTest, isHidden, snapAngle, toCanvas, zoomAt } from './canvas/viewport';
 import { EDGE_GUARD, HANDLE_TARGET, TAP_SLOP } from './editor/gestures';
 
 /**
@@ -70,6 +70,14 @@ describe('viewport and gesture rules', () => {
     expect(hitTest(sc, { x: 10, y: 10 })).toBe('back');
     expect(hitTest(sc, { x: 310, y: 10 })).toBe('g');
     expect(hitTest(sc, { x: 900, y: 900 })).toBeNull();
+  });
+
+  it('G-17 gap: never hits a hidden layer or anything inside a hidden group', () => {
+    const sc = scene.sceneFrom([el('back', { z: 1 }), el('front', { z: 2, hidden: true }), el('g', { type: 'group', z: 3, x: 300, props: {}, hidden: true }), el('kid', { parent_id: 'g', x: 0 })]);
+    expect(hitTest(sc, { x: 10, y: 10 })).toBe('back');
+    expect(hitTest(sc, { x: 310, y: 10 })).toBeNull();
+    expect(isHidden(sc, 'kid')).toBe(true);
+    expect(isHidden(sc, 'back')).toBe(false);
   });
 });
 

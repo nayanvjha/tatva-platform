@@ -56,7 +56,7 @@ Mobile type check, lint and the core tests also ran (see the technical report).
 
 - **Founder phone walk** (section 11 step 3) and the **pan and zoom figures on the low-end Android phone** (step 4). Both need a build, which waits for the founder to ask.
 - **TD-55 (Reanimated).** Not measured, so not spiked. Gestures run on the JS thread through react-native-gesture-handler. No native module was added.
-- **Layers:** no rename or hide. **Comments:** pins are not drawn on the canvas, and a new comment goes at the view centre, not at a long-press spot.
+- **Layers:** the phone now leaves out layers hidden on the web (not drawn, not hit; gaps pass, test in `g17-canvas-phone.test.tsx`). The phone itself still has no rename or hide control. **Comments:** pins are not drawn on the canvas, and a new comment goes at the view centre, not at a long-press spot.
 - **Events:** only `canvas_comment_added`. Edit events with `platform` are not sent yet.
 - **Edge cases:** no "Waiting for a check" placeholder for held uploads. Large documents are not paged. There is no handling for a low memory warning.
 - **Other:** no expo-image cache; no canvas list inside a project; no reduced-motion check for animated zoom (zoom is not animated today).

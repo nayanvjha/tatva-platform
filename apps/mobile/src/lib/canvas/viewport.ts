@@ -34,10 +34,18 @@ export function visibleRect(v: View, w: number, h: number): scene.Rect {
 }
 
 /** The top-most element under a canvas point (children before parents, by z), or null. */
+/** G-17 gap: an element someone hid (on the web), or one inside a hidden group or frame. */
+export function isHidden(sc: Map<string, scene.SceneElement>, id: string): boolean {
+  for (let e = sc.get(id), n = 0; e && n < 64; e = e.parent_id ? sc.get(e.parent_id) : undefined, n++)
+    if (e.hidden) return true;
+  return false;
+}
+
 export function hitTest(sc: Map<string, scene.SceneElement>, p: { x: number; y: number }): string | null {
   const order = scene.drawOrder(sc);
   for (let i = order.length - 1; i >= 0; i--) {
     const e = order[i]!;
+    if (isHidden(sc, e.id)) continue;
     const r = scene.absoluteRect(sc, e.id);
     if (r && p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h) return scene.selectable(sc, e.id);
   }
