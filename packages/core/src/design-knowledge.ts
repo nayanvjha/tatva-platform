@@ -469,8 +469,9 @@ const label = (
 
 /**
  * Lays a made-with-AI board out on a portrait page, so it never opens as a blank canvas: title,
- * palette with each colour's job, why the palette works, a card per material in two columns, then
- * the direction notes. Sections with nothing in them are skipped.
+ * the concept summary, palette with each colour's job, why the palette works, a card per material
+ * in two or three columns, then the direction notes. Sections with nothing in them are skipped; a
+ * note that would run off the page stays in the item tray.
  */
 export function composeMoodboardCanvas(input: ComposeInput): CanvasDoc {
   const page = PAGE.portrait;
@@ -485,6 +486,25 @@ export function composeMoodboardCanvas(input: ComposeInput): CanvasDoc {
     y += 30;
   }
   y += 4;
+
+  // The concept ("other" notes: the design summary) comes first, under the title.
+  for (const n of input.notes.filter((x) => x.section === 'other')) {
+    const h = noteHeight(n.text, w);
+    if (y + h > page.h - m) break;
+    out.push({
+      id: placementId(`item:${n.itemId}`),
+      kind: 'item',
+      item_id: n.itemId,
+      x: m,
+      y,
+      w,
+      h,
+      crop: null,
+      keep_proportions: false,
+      caption: false,
+    });
+    y += h + 10;
+  }
 
   if (input.swatches.length > 0) {
     out.push(label('palette', 'COLOUR PALETTE', { x: m, y, w, h: 16 }, 'eyebrow', 'bronze'));
@@ -546,7 +566,7 @@ export function composeMoodboardCanvas(input: ComposeInput): CanvasDoc {
   for (const n of notes('palette')) full(n);
 
   const materials = notes('material');
-  const rest = [...notes('direction'), ...notes('other')];
+  const rest = [...notes('direction')];
   if (materials.length > 0) {
     y += 4;
     out.push(
@@ -590,9 +610,15 @@ function grid(
   const colW = Math.floor((w - gap * (cols - 1)) / cols);
   const cells = [...materials];
   let used = 0;
+  // The first direction note may take the free cell of the last row, but only when it is no taller
+  // there than the materials beside it (a long note in a narrow cell would push the row off).
   if (cells.length % cols !== 0 && rest.length > 0) {
-    cells.push(rest[0]!);
-    used = 1;
+    const lastRow = cells.slice(cells.length - (cells.length % cols));
+    const rowH = Math.max(...lastRow.map((n) => noteHeight(n.text, colW)));
+    if (noteHeight(rest[0]!.text, colW) <= rowH) {
+      cells.push(rest[0]!);
+      used = 1;
+    }
   }
   const placed: Cell[] = [];
   let y = top;

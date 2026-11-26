@@ -496,8 +496,11 @@ describe('workspace generate (ARD 06, compiler 2)', () => {
       '#111111',
     ]);
     const notes = items.filter((i) => i.kind === 'note');
-    expect(notes[0]).toMatchObject({ section: 'palette' });
-    expect(notes[0]!.note_text).toMatch(/^Why this palette: /);
+    // The concept summary first, then why the palette works.
+    expect(notes[0]).toMatchObject({ section: 'other' });
+    expect(notes[0]!.note_text).toContain('Calm Stone');
+    expect(notes[1]).toMatchObject({ section: 'palette' });
+    expect(notes[1]!.note_text).toMatch(/^Why this palette: /);
     // The concept's material lines with their cards (Teak, Cane): local option and budget band.
     const mats = notes.filter((n) => n.section === 'material').map((n) => n.note_text!);
     expect(mats).toHaveLength(2);

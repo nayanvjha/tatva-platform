@@ -77,7 +77,7 @@ export function swatchNames(palette: readonly { hex: string; name: string }[]) {
       seen.set(key, L);
       return { hex, name: base.slice(0, 40) };
     }
-    return { hex, name: `${base}, ${L > first ? 'lighter' : 'deeper'}`.slice(0, 40) };
+    return { hex, name: `${base} (${L > first ? 'lighter' : 'deeper'})`.slice(0, 40) };
   });
 }
 
@@ -91,10 +91,19 @@ export function boardName(roomType: RoomType | null, report: ConceptDesignReport
 /** Notes in board order with their sections; each within the 500-character note limit. */
 export function notesFor(report: ConceptDesignReport): { text: string; section: NoteSection }[] {
   const notes: { text: string; section: NoteSection }[] = [];
+  // The summary and the first three changes; the full list stays in Design details.
+  const changes = report.changes
+    .slice(0, 3)
+    .map((c) => c.text.replace(/\s*\(#[0-9a-f]{6}\)/gi, ''));
+  const head = report.summary;
+  notes.push({
+    text: (changes.length ? `${head} Main changes: ${changes.join('; ')}.` : head).slice(0, 360),
+    section: 'other',
+  });
   if (report.palette.length > 0)
     notes.push({ text: paletteWhy(swatchNames(report.palette)), section: 'palette' });
   const seen = new Set<string>();
-  for (const m of report.materials.slice(0, 5)) {
+  for (const m of report.materials.slice(0, 4)) {
     const slug = cardFor(m.text);
     if (slug && seen.has(slug)) continue;
     if (slug) seen.add(slug);
@@ -115,14 +124,5 @@ export function notesFor(report: ConceptDesignReport): { text: string; section: 
       text: `Lighting in layers. ${light.join(' ')}`.slice(0, 500),
       section: 'direction',
     });
-  // The summary and the first three changes; the full list stays in Design details.
-  const changes = report.changes
-    .slice(0, 3)
-    .map((c) => c.text.replace(/\s*\(#[0-9a-f]{6}\)/gi, ''));
-  const head = report.summary;
-  notes.push({
-    text: (changes.length ? `${head} Main changes: ${changes.join('; ')}.` : head).slice(0, 360),
-    section: 'direction',
-  });
   return notes;
 }
