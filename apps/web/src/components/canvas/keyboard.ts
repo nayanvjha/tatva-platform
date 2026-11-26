@@ -37,6 +37,7 @@ export type CanvasCommand =
   | { kind: 'escape' }
   // G-14: menu only (no key of their own).
   | { kind: 'preset'; preset: 'grid' | 'hero_four' | 'triptych' }
+  | { kind: 'title_block' }
   | { kind: 'edit_in_studio' }
   | { kind: 'palette' }
   | { kind: 'present' };

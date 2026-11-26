@@ -89,7 +89,7 @@ Branch `claude/track-g-14-canvas-interior`, cut from `main` `32cf3dc3` on 25 Nov
   - Missing menu items: View product, Swap for similar, Show match label detail.
   - "No longer listed": BUILT in the gaps pass. The document read adds `notices` for product cards whose product was retired ("No longer listed") or whose catalogue picture permission was withdrawn ("Picture no longer available"). Test: `apps/api/test/canvas-documents.e2e.test.ts`.
 - **Licences:** for catalogue product pictures, see the notice above. A withdrawn Collections or library licence on a plain image still does not show "No longer available". The picture stops loading (the file route refuses it) and the empty tile shows.
-- **Not built:** texture fill, and the presentation frame preset (title block, project name, date, notes).
+- **Presentation frame preset:** BUILT in the gaps pass. "Add title block" on a frame's menu adds the frame name, the canvas name, today's date and a notes box along its bottom, in one undoable step (`titleBlockOps`, test in `layout-tools.test.ts`). Texture fill is still not built.
 - **Plans:** "Open plan" and "Newer version available" are not built. A plan snapshot is 2D only.
 - **Import panel:**
   - Collections search and filters, and palettes from Collections colour families, are not built.

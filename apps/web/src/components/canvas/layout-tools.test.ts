@@ -208,3 +208,18 @@ describe('geometry', () => {
     expect(dragDuplicateOps(sc, ['missing'], 1, 1, () => 'x').ops).toEqual([]);
   });
 });
+
+describe('titleBlockOps (G-14 gap)', () => {
+  it('adds four children inside the frame, above its other children, with the frame name and date', async () => {
+    const { titleBlockOps } = await import('./geometry');
+    let n = 0;
+    const ops = titleBlockOps({ id: 'f', w: 1600, h: 1000, props: { name: 'Kitchen plan' } }, 7, { project: 'Sharma home', date: '27 November 2026' }, () => `id${n++}`);
+    expect(ops).toHaveLength(4);
+    expect(ops.every((o) => o.element.parent_id === 'f' && o.element.z > 7)).toBe(true);
+    expect(ops.map((o) => o.element.props.text)).toEqual(['Kitchen plan', 'Sharma home', '27 November 2026', 'Notes']);
+    for (const o of ops) {
+      expect(o.element.x + o.element.w).toBeLessThanOrEqual(1600);
+      expect(o.element.y + o.element.h).toBeLessThanOrEqual(1000);
+    }
+  });
+});

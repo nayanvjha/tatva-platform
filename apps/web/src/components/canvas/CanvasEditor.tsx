@@ -33,6 +33,7 @@ import {
   gridLines,
   marqueeSelect,
   normRect,
+  titleBlockOps,
 } from './geometry';
 import { hiddenClosure, toggleHiddenOps, withoutHidden } from './layers';
 import { LayersPanel } from './LayersPanel';
@@ -1382,6 +1383,13 @@ export function CanvasEditor({
           if (!write || !f || f.type !== 'frame') return;
           return apply(scene.arrangeOps(f, scene.childrenOf(d.scene, f.id), c.preset));
         }
+        case 'title_block': {
+          const f = sel.length === 1 ? d.scene.get(sel[0]!) : undefined;
+          if (!write || !f || f.type !== 'frame') return;
+          const top = scene.childrenOf(d.scene, f.id).reduce((z, c) => Math.max(z, c.z), 0);
+          const date = new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' });
+          return apply(titleBlockOps(f, top, { project: meta?.title ?? 'Canvas', date }));
+        }
         case 'edit_in_studio': {
           const el = sel.length === 1 ? d.scene.get(sel[0]!) : undefined;
           const src = el?.props.source as { kind?: string; project_id?: string } | undefined;
@@ -2005,6 +2013,8 @@ export function menuItems(
             label: 'Arrange as three panels',
             command: { kind: 'preset', preset: 'triptych' } as CanvasCommand,
           },
+          // G-14 gap: the presentation frame preset.
+          { label: 'Add title block', command: { kind: 'title_block' } as CanvasCommand },
         ]
       : []),
     ...(src?.kind === 'redesign_version' && src.project_id
