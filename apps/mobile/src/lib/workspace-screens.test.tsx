@@ -744,6 +744,32 @@ describe('project states (03-FLOWS-AND-STATES)', () => {
   });
 });
 
+describe('T2-3: Make the moodboard', () => {
+  it('makes a board from the selected concept and opens it', async () => {
+    const run = wsRun({
+      run_id: wsId(20),
+      status: 'done',
+      stage: 'done',
+      concept: 1,
+      of: 1,
+      concepts: [wsConcept(1)],
+    });
+    serve(
+      { project: wsProject({ runs: [run] }) },
+      { 'POST /workspace/projects/': () => Promise.resolve({ board_id: wsId(77) }) },
+    );
+    await openProject();
+    await press(screen.getByTestId('ws-more'));
+    await press(screen.getByTestId('ws-make-moodboard'));
+    await flush();
+    const post = mockRequest.mock.calls.find(
+      ([path, o]) => o?.method === 'POST' && String(path).endsWith('/moodboard'),
+    );
+    expect(post).toBeTruthy();
+    expect(mockPush).toHaveBeenCalledWith({ pathname: '/boards/[id]', params: { id: wsId(77) } });
+  });
+});
+
 describe('RR-4: the result row', () => {
   const done = (over: Partial<Parameters<typeof wsRun>[0]> = {}) =>
     wsRun({

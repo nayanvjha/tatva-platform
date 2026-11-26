@@ -768,6 +768,10 @@ export const WS = {
   'ws.scene.yours': 'Rooms made from this photo',
   'ws.scene.nothing_placed': 'Nothing yet.',
   'ws.details.open': 'Design details',
+  // T2-3: a composed moodboard board from this concept.
+  'ws.moodboard.make': 'Make the moodboard',
+  'ws.moodboard.making': 'Making the moodboard',
+  'ws.moodboard.failed': 'The moodboard could not be made. Try again.',
   'ws.details.title': 'Design details',
   'ws.details.loading': 'Getting the design details',
   'ws.details.failed': 'The design details could not be loaded. Try again.',

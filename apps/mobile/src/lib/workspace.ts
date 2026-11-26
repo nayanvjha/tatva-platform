@@ -14,6 +14,7 @@ import {
   WorkspaceRun,
   ConceptDesignReport,
   ConceptSimilarProducts,
+  SavedMoodboardBoard,
   WorkspaceRoomOptions,
   type UpdateWorkspaceRoomOptions,
   WorkspaceStyleList,
@@ -183,6 +184,21 @@ export const workspaceApi = {
       screenId: WS_SCREEN.project,
       signal: o.signal,
     }),
+  /**
+   * T2-3: "Make the moodboard" from one concept: a private made-with-AI board, composed (palette
+   * with each colour's job, material cards, lighting). No AI call. One key per press.
+   */
+  conceptMoodboard: async (id: string, outputId: string, pressId: string) => {
+    const action = `ws-moodboard:${id}:${outputId}:${pressId}`;
+    const r = await call(`/workspace/projects/${enc(id)}/concepts/${enc(outputId)}/moodboard`, {
+      method: 'POST',
+      schema: SavedMoodboardBoard,
+      idempotencyKey: keys.keyFor(action),
+      screenId: WS_SCREEN.project,
+    });
+    if (r.ok) keys.release(action);
+    return r;
+  },
   /** RR-7: similar real catalogue products for one concept (empty when none match; no price). */
   conceptProducts: (id: string, outputId: string, o: Opts = {}) =>
     call(`/workspace/projects/${enc(id)}/concepts/${enc(outputId)}/products`, {

@@ -543,6 +543,20 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
   const [historyOpen, setHistoryOpen] = useState(false);
   // AIA-5: the concept whose "Design details" sheet is open (its output id), else null.
   const [detailsFor, setDetailsFor] = useState<string | null>(null);
+  // T2-3: "Make the moodboard" from the selected concept; opens the board once made.
+  const moodToast = useToast();
+  const [makingBoard, setMakingBoard] = useState(false);
+  const makeMoodboard = (outputId: string) => {
+    if (makingBoard) return;
+    setMakingBoard(true);
+    void workspaceApi
+      .conceptMoodboard(projectId, outputId, outputId)
+      .then((r) => {
+        if (r.ok) router.push({ pathname: '/boards/[id]', params: { id: r.data.board_id } });
+        else moodToast(t('ws.moodboard.failed'));
+      })
+      .finally(() => setMakingBoard(false));
+  };
   const loadDetails = useCallback(
     (signal: AbortSignal) => workspaceApi.conceptReport(projectId, detailsFor ?? '', { signal }),
     [projectId, detailsFor],
@@ -882,6 +896,11 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
         onAll={p.versions.length > 0 ? () => setHistoryOpen(true) : undefined}
         onDetails={
           sel.image?.ai && target?.outputId ? () => setDetailsFor(target.outputId) : undefined
+        }
+        moodboard={
+          sel.image?.ai && target?.outputId
+            ? { busy: makingBoard, onMake: () => makeMoodboard(target.outputId!) }
+            : undefined
         }
       />
     );
