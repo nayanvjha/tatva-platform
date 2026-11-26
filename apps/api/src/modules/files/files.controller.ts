@@ -61,6 +61,18 @@ const RenderReport = z
   })
   .strict();
 type RenderReport = z.infer<typeof RenderReport>;
+
+/**
+ * RR-9: the phone's native error text is free text; an image loader can quote the address it
+ * failed on. Any web address, signed path or signature parameter is removed before it is logged.
+ */
+export function scrubRenderError(text: string | undefined): string | undefined {
+  if (text === undefined) return undefined;
+  return text
+    .replace(/https?:\/\/\S+/gi, '[address]')
+    .replace(/\S*\/files\/[0-9a-f-]{36}\/content\S*/gi, '[address]')
+    .replace(/\b(sig|exp|x-amz-[a-z-]+|token|signature)=[^\s&]+/gi, '$1=[removed]');
+}
 const WRITE = { realm: 'app', auth: 'session', states: ['active'], role: 'any' } as const;
 
 /**
@@ -180,6 +192,7 @@ export class FilesController {
       purpose: file.purpose,
       moderation_status: file.moderationStatus,
       ...body,
+      ...(body.error !== undefined ? { error: scrubRenderError(body.error) } : {}),
     };
     if (body.stage === 'rendered') {
       this.reports.log(
