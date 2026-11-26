@@ -177,6 +177,26 @@ function keyNumber(key: string | null | undefined): number {
 }
 
 /**
+ * RR-9 (compiler 9 and later): the room's picks in this project's own order. The first pick is one
+ * of the room's first three (rotated by the project key, as before, so a bedroom still leads warm and
+ * an office professional); the room's other picks follow in an order shuffled by the same key, so the
+ * second and third concepts also differ between projects. AIA-0 section 10 found every bedroom with
+ * 3 concepts got the same three styles: rotating only the first three of a list and taking three
+ * always gave the same set, in one of three orders. Deterministic: the same key gives the same order.
+ */
+function projectOrder(picks: readonly string[], key: string | null | undefined): string[] {
+  const head = picks.slice(0, ROTATE_AMONG);
+  if (!head.length) return [];
+  const first = head[keyNumber(key) % head.length]!;
+  const rest = picks
+    .filter((x) => x !== first)
+    .map((x, i) => ({ x, i, n: key ? keyNumber(`${key}:${x}`) : i }))
+    .sort((a, b) => a.n - b.n || a.i - b.i)
+    .map((r) => r.x);
+  return [first, ...rest];
+}
+
+/**
  * AIA-3 (W6): Auto style resolution for compiler 7. Deterministic: the same inputs give the same
  * styles. Order: styles the person kept on this project (most recent first), then the room type's
  * own picks (the setting, else the reading's guess; `AUTO_ROOM_STYLES`, the first three rotated by
@@ -211,7 +231,9 @@ export function resolveAutoStylesV2(
   );
   const head = picks.slice(0, ROTATE_AMONG);
   const shift = head.length ? keyNumber(o.key) % head.length : 0;
-  const roomOrder = [...head.slice(shift), ...head.slice(0, shift), ...picks.slice(ROTATE_AMONG)];
+  const roomOrder = v3
+    ? projectOrder(picks, o.key)
+    : [...head.slice(shift), ...head.slice(0, shift), ...picks.slice(ROTATE_AMONG)];
   const ordered = [
     ...(preferences?.liked_styles ?? []),
     ...roomOrder,
