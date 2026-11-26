@@ -269,6 +269,20 @@ export class WorkspaceEditsService {
       });
       runId = started.runId;
     } catch (err) {
+      // RR-9: a double press with the same nonce that lost the race answers the first press's edit
+      // (its run holds the edit id) and leaves no second edit row.
+      if (err instanceof ApiError && err.code === 'AI_RUN_IN_PROGRESS') {
+        const [first] = await this.db.sql<{ edit_id: string; run_id: string }[]>`
+          SELECT params->>'edit_id' AS edit_id, id AS run_id FROM ai_runs
+           WHERE user_id = ${actor.userId} AND capability = 'room_edit' AND nonce = ${body.nonce}
+             AND params->>'project_id' = ${projectId} AND params->>'edit_id' <> ${editId}
+             AND deleted_at IS NULL
+           ORDER BY created_at DESC LIMIT 1`;
+        if (first?.edit_id) {
+          await this.db.sql`DELETE FROM workspace_edits WHERE id = ${editId} AND run_id IS NULL`;
+          return { edit_id: first.edit_id, run_id: first.run_id, replayed: true };
+        }
+      }
       const code = err instanceof ApiError ? err.code : 'INTERNAL';
       await this.db.sql`
         UPDATE workspace_edits SET status = 'refused', failure_code = ${String(code).slice(0, 64)}
