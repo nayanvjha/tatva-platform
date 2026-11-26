@@ -262,14 +262,14 @@ describe('compiler v8 preservation', () => {
     expect(compile(withDirections(base()), FAKE_FEATURES, opts(8)).instruction).toMatchSnapshot();
   });
 
-  it('the c8 map: no measurement, money or em dash; seed 081 stores it and e5, inactive', () => {
+  it('the c8 map: no measurement, money or em dash; seed 082 stores it and e5, inactive', () => {
     for (const k of FRAGMENT_KEYS_V8) {
       expect(MEASUREMENT_RE.test(DEFAULT_FRAGMENTS_V8[k]), k).toBe(false);
       expect(MONEY_RE.test(DEFAULT_FRAGMENTS_V8[k]), k).toBe(false);
       expect(DEFAULT_FRAGMENTS_V8[k]).not.toMatch(/—/);
     }
     const sql = readFileSync(
-      join(__dirname, '..', '..', '..', 'db', 'seeds', '081_aia_designed_strict.sql'),
+      join(__dirname, '..', '..', '..', 'db', 'seeds', '082_aia_designed_strict.sql'),
       'utf8',
     );
     const c8 = /'c8',[\s\S]*?'(\{"kind":"compiler_fragments"[\s\S]*?\})', false\)/.exec(sql);

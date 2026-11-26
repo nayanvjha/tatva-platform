@@ -2,7 +2,7 @@
 
 Records every contract change with date and reason (08 §1.18).
 
-## 0.151.0 (26 November 2026, AIA-4 and AIA-5, AI Interior Architect)
+## 0.152.0 (26 November 2026, AIA-4 and AIA-5, AI Interior Architect)
 
 - `ai.ts` (additive): `AiWorkspaceSettings.output_long_edge` (optional, 512 to 4096; absent keeps 1024).
 - `workspace.ts` (additive): `DesignReportStatus`, `DesignReportColour`, `DesignReportLine`, `ConceptDesignReport` for the new

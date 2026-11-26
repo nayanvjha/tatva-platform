@@ -1,7 +1,7 @@
-// AIA compiler v8 and edit e5 (after AIA-1..3): writes seed 081 from the built ai package, so the
+// AIA compiler v8 and edit e5 (after AIA-1..3): writes seed 082 from the built ai package, so the
 // seed JSON equals DEFAULT_FRAGMENTS_V8 and the e5 edit fragments (tests keep them equal).
 // Run: pnpm --filter @tatva/contracts build && pnpm --filter @tatva/ai build &&
-//      node packages/db/scripts/gen-aia2-seed.mjs > packages/db/seeds/081_aia_designed_strict.sql
+//      node packages/db/scripts/gen-aia2-seed.mjs > packages/db/seeds/082_aia_designed_strict.sql
 import { createRequire } from 'node:module';
 const req = createRequire(import.meta.url);
 const { DEFAULT_FRAGMENTS_V8, FRAGMENT_KEYS_V8 } = req('../../ai/dist/prompt-engine/fragments.js');

@@ -121,7 +121,7 @@ export const WORKSPACE_COMPILER_VERSION_V7 = 7;
 /**
  * Compiler 8 (v7 plus window grilles, frames and wall appliances kept, and a strict mode that still
  * styles soft furnishings and declutters), used only while `room_redesign c8` is the active prompt
- * row (seed 081 leaves it inactive; switching c7 back on is the undo). AIA-3 Auto styles carry on.
+ * row (seed 082 leaves it inactive; switching c7 back on is the undo). AIA-3 Auto styles carry on.
  */
 export const WORKSPACE_PROMPT_VERSION_V8 = 'c8';
 export const WORKSPACE_COMPILER_VERSION_V8 = 8;
