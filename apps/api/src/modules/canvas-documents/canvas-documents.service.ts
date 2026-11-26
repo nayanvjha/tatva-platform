@@ -856,7 +856,7 @@ export class CanvasDocumentsService {
       z: number;
     }[];
     const z0 = Number(top?.z ?? 0);
-    return this.applyBatch(
+    const result = await this.applyBatch(
       actor,
       id,
       {
@@ -868,6 +868,46 @@ export class CanvasDocumentsService {
       },
       new Set(trusted),
     );
+    if (doc.project_id) await this.recordProvenance(actor.userId, doc.project_id, id, body);
+    return result;
+  }
+
+  /**
+   * G-14 gap: an item brought into a project's canvas from outside the project (a Collections design,
+   * a catalogue product, a Studio version) is listed in the project's assets too, with where it came
+   * from. Only for a member who may edit the project; a canvas editor who is not one places the item
+   * on the canvas only. A second import of the same item adds nothing (the assets' unique indexes).
+   */
+  private async recordProvenance(me: string, projectId: string, canvasId: string, body: CanvasImport): Promise<void> {
+    const provenance = JSON.stringify({ origin: 'canvas_import', canvas_document_id: canvasId, linked_by: 'member' });
+    await this.db.transaction(async (tx) => {
+      try {
+        const head = await projectAccess(tx, me, projectId, 'edit');
+        if (head.archived) return;
+      } catch {
+        return;
+      }
+      if (body.source === 'catalogue_product') {
+        await tx.execute(sql`
+          INSERT INTO project_assets (project_id, kind, catalogue_product_id, source_kind, provenance, added_by)
+          VALUES (${projectId}, 'product', ${body.product_id}, 'catalogue', ${provenance}::jsonb, ${me})
+          ON CONFLICT DO NOTHING`);
+      } else if (body.source === 'redesign_version') {
+        await tx.execute(sql`
+          INSERT INTO project_assets (project_id, kind, redesign_version_id, source_kind, provenance, added_by)
+          VALUES (${projectId}, 'redesign_version', ${body.version_id}, 'studio', ${provenance}::jsonb, ${me})
+          ON CONFLICT DO NOTHING`);
+      } else if (body.source === 'collection_item') {
+        await tx.execute(sql`
+          INSERT INTO project_assets (project_id, kind, studio_design_id, library_asset_id, source_kind, provenance, added_by)
+          SELECT ${projectId}, CASE WHEN ci.studio_design_id IS NOT NULL THEN 'studio_design' ELSE 'library_asset' END,
+                 ci.studio_design_id, CASE WHEN ci.studio_design_id IS NULL THEN ci.library_asset_id END,
+                 'collection', ${provenance}::jsonb, ${me}
+            FROM collection_items ci
+           WHERE ci.id = ${body.item_id} AND (ci.studio_design_id IS NOT NULL OR ci.library_asset_id IS NOT NULL)
+          ON CONFLICT DO NOTHING`);
+      }
+    });
   }
 
   /** G-14: one page of the import panel's tab, only what the caller may place. */

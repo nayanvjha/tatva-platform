@@ -38,7 +38,7 @@ The "Done in" column is filled as each gap closes.
 | G-13 | Align buttons, grid and snap, marquee, Alt+drag duplicate, Shift axis | DONE | 6ed48f96 |
 | G-13 | Unsaved ops kept on the device across a reload (IndexedDB) | DONE | 6ed48f96 |
 | G-14 | Idempotency key on the import route | DONE | 81183bd6 |
-| G-14 | Provenance row for imports from outside the project | BUILD | |
+| G-14 | Provenance row for imports from outside the project | DONE | (this commit) |
 | G-14 | Product card maker name, "No longer listed", licence "No longer available" | DONE for catalogue products; plain licensed images still open | 4e3e34bc |
 | G-14 | Presentation frame preset | DONE | (this commit) |
 | G-14 | API tests for collection item, product and Studio version sources | BUILD | |

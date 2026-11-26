@@ -175,9 +175,19 @@ describe('ops and the field merge', () => {
     await as(owner.token).post(`/canvas/documents/${doc}/ops`, { base_version: row!.version, ops: [{ op: 'create', element: card }] }).expect(200);
     const before = CanvasDocumentFull.parse((await as(owner.token).get(`/canvas/documents/${doc}`).expect(200)).body);
     expect(before.notices).toBeUndefined();
+    // G-14 gap: a product imported into a project's canvas is listed once in the project's assets.
+    await setFlag('features.canvas_interior_tools', true);
+    h.settings.invalidate();
+    const imported = await as(owner.token).post(`/canvas/documents/${doc}/import`, { source: 'catalogue_product', product_id: p!.id, x: 0, y: 0 }, randomUUID());
+    expect(imported.status).toBe(201);
+    await as(owner.token).post(`/canvas/documents/${doc}/import`, { source: 'catalogue_product', product_id: p!.id, x: 40, y: 0 }, randomUUID()).expect(201);
+    const assets = await h.db.sql<{ source_kind: string; provenance: { origin: string } }[]>`
+      SELECT source_kind, provenance FROM project_assets WHERE catalogue_product_id = ${p!.id} AND deleted_at IS NULL`;
+    expect(assets).toEqual([{ source_kind: 'catalogue', provenance: { origin: 'canvas_import', canvas_document_id: doc, linked_by: 'member' } }]);
     await h.db.sql`UPDATE catalogue_products SET status = 'retired' WHERE id = ${p!.id}`;
     const after = CanvasDocumentFull.parse((await as(owner.token).get(`/canvas/documents/${doc}`).expect(200)).body);
-    expect(after.notices).toEqual([{ element_id: card.id, reason: 'product_retired' }]);
+    expect(after.notices).toContainEqual({ element_id: card.id, reason: 'product_retired' });
+    expect(after.notices!.every((n) => n.reason === 'product_retired')).toBe(true);
   });
 
   it('an editor\'s deletions write one audit row per batch', async () => {

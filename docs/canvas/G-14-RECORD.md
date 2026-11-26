@@ -82,7 +82,7 @@ Branch `claude/track-g-14-canvas-interior`, cut from `main` `32cf3dc3` on 25 Nov
 
 - **API tests not written for these sources:** collection item, catalogue product and Studio version. The code is in place, but their database fixtures (staff, licences, makers, sources, permissions) are large. These are the next tests to write.
 - **Import route bookkeeping:**
-  - No `project_assets` provenance row is written for imports from outside the project.
+  - Provenance: BUILT in the gaps pass. A Collections design, catalogue product or Studio version imported into a project's canvas is listed once in the project's assets, with `provenance.origin = canvas_import`, when the importer may edit the project. Test: `apps/api/test/canvas-documents.e2e.test.ts`.
   - Idempotency key on the import route: BUILT in the gaps pass. With an `Idempotency-Key` the new elements get ids derived from the key, so a retried import answers the same elements and places nothing twice; the web client sends one key per placement. Test: `apps/api/test/canvas-documents.e2e.test.ts`.
 - **Product cards:**
   - Maker name: BUILT in the gaps pass (`props.maker`, written at import, drawn as "by {maker}").
