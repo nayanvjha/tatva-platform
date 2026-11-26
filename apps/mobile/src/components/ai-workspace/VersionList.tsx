@@ -62,7 +62,8 @@ export function VersionList({
   currentId: string | null;
   selectedId: string | null;
   onView: (v: RedesignVersion) => void;
-  onAll: () => void;
+  /** RR-4: absent on the project screen, where "All versions" sits in the result row's More. */
+  onAll?: () => void;
 }) {
   const list = versionsNewestFirst(versions);
   return (
@@ -133,7 +134,7 @@ export function VersionList({
           ) : null}
         </View>
       ) : null}
-      {list.length > 0 ? (
+      {list.length > 0 && onAll ? (
         <WsButton label={t('ws.versions.all')} variant="tertiary" small onPress={onAll} />
       ) : null}
     </View>

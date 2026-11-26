@@ -37,6 +37,7 @@ export function DesignCanvas({
   overlay,
   empty,
   below,
+  corner,
 }: {
   image: CanvasImage | null;
   /** The member's photo, for compare. */
@@ -47,6 +48,8 @@ export function DesignCanvas({
   empty?: ReactNode;
   /** Inside the canvas bottom edge: the concept strip. */
   below?: ReactNode;
+  /** RR-4: on the picture, top right: "Compare with original" (shown in compare too, to close it). */
+  corner?: ReactNode;
 }) {
   const [zoom, setZoom] = useState({ scale: 1, x: 0, y: 0 });
   const [base, setBase] = useState({ scale: 1, x: 0, y: 0 });
@@ -169,6 +172,7 @@ export function DesignCanvas({
           </View>
         </GestureDetector>
       )}
+      {image && corner ? <View style={s.corner}>{corner}</View> : null}
       {overlay ? <View style={s.overlay}>{overlay}</View> : null}
       {below ? <View style={s.below}>{below}</View> : null}
     </View>
@@ -189,6 +193,13 @@ const s = StyleSheet.create({
     paddingVertical: space[2],
     borderRadius: radius.xs,
     backgroundColor: c.surfaceInverse,
+  },
+  corner: {
+    position: 'absolute',
+    top: space[8],
+    right: space[8],
+    borderRadius: radius.ctl,
+    backgroundColor: c.surfaceCard,
   },
   overlay: { position: 'absolute', left: space[8], right: space[8], top: space[40] },
   below: { backgroundColor: c.bgSubtle },

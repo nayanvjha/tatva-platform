@@ -65,6 +65,7 @@ export function WsButton({
   hint,
   testID,
   accessibilityLabel,
+  expanded,
 }: {
   label: string;
   onPress: () => void;
@@ -77,6 +78,8 @@ export function WsButton({
   hint?: string;
   testID?: string;
   accessibilityLabel?: string;
+  /** RR-4: a button that opens or closes a row (the result row's More). */
+  expanded?: boolean;
 }) {
   const primary = variant === 'primary';
   const fg = disabled ? c.textDisabled : primary ? c.textOnAction : c.textPrimary;
@@ -86,7 +89,11 @@ export function WsButton({
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityHint={hint}
-      accessibilityState={{ disabled: disabled || busy, busy }}
+      accessibilityState={{
+        disabled: disabled || busy,
+        busy,
+        ...(expanded !== undefined ? { expanded } : {}),
+      }}
       // Disabled stays focusable so the reason can be read (screen spec 3.8).
       disabled={disabled || busy}
       onPress={onPress}

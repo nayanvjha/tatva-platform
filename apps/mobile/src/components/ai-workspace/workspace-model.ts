@@ -676,6 +676,81 @@ export function reviewOf(
   return undefined;
 }
 
+// ---- RR-4: the result row (phone only for now) ---------------------------------------------------
+
+/**
+ * Success words ("Your design is ready") only for a finished run that holds at least one concept
+ * whose picture is stored (it has a file id). A run that says `done` with no stored picture is a
+ * failure, never a success (00-RR-ROADMAP section 4).
+ */
+export function successShown(run: WorkspaceRun | null | undefined): boolean {
+  if (!run || isActiveRun(run)) return false;
+  const v = runView(run);
+  return (v === 'success' || v === 'partial_final') && madeConcepts(run).length > 0;
+}
+
+/** The design the result row acts on: a stored concept, or a version that is not the photo. */
+export interface ResultTarget {
+  /** The concept's output id (what Keep takes); null for a version not made from a concept here. */
+  outputId: string | null;
+  /** Kept (saved as a version). A version with no concept in this project's runs counts as saved. */
+  saved: boolean;
+  /** The version to share or download once saved (null until the list holds it). */
+  version: RedesignVersion | null;
+}
+
+export function resultTarget(
+  p: Pick<WorkspaceProject, 'runs' | 'versions'>,
+  at: { concept?: WorkspaceConcept | null; version?: RedesignVersion | null },
+): ResultTarget | null {
+  if (at.concept) {
+    // A concept without a stored picture is never a result (no Save, no success words).
+    if (!at.concept.file_id) return null;
+    const vid = at.concept.version_id;
+    return {
+      outputId: at.concept.output_id,
+      saved: at.concept.kept,
+      version: vid ? (p.versions.find((v) => v.id === vid) ?? null) : null,
+    };
+  }
+  const v = at.version;
+  if (!v || v.kind === 'original') return null;
+  const cpt = p.runs.flatMap((r) => r.concepts).find((c) => c.version_id === v.id);
+  return { outputId: cpt?.output_id ?? null, saved: cpt ? cpt.kept : true, version: v };
+}
+
+export interface ResultActions {
+  /** The first place: Save design (keeps the concept), or Saved (then Share and Download). */
+  save: 'save' | 'saved' | null;
+  share: boolean;
+  download: boolean;
+  refine: boolean;
+  moreLike: boolean;
+}
+
+/**
+ * Which result actions show (RR-4). Share and Download only once saved and only while their
+ * switches are on; Refine only while chat is on; More like this only on an AI picture.
+ */
+export function resultActions(i: {
+  target: ResultTarget | null;
+  aiImage: boolean;
+  sharingOn: boolean;
+  exportsOn: boolean;
+  chatOn: boolean;
+}): ResultActions {
+  const t0 = i.target;
+  const saved = !!t0 && (t0.saved || t0.outputId === null);
+  const v = saved ? (t0?.version ?? null) : null;
+  return {
+    save: !t0 ? null : saved ? 'saved' : 'save',
+    share: !!v && i.sharingOn && v.kind !== 'original',
+    download: !!v && i.exportsOn && v.made_with_ai,
+    refine: i.chatOn && i.aiImage,
+    moreLike: i.aiImage && !!t0,
+  };
+}
+
 // ---- RR-3: the plain room and style line (phone only for now) ------------------------------------
 
 /** The eight ideas under the describe box, in the order the founder gave (RR-3). */

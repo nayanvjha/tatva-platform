@@ -18,6 +18,8 @@ import { WsText } from './ws-kit';
 
 /** The canvas share of the height on a phone (spec section 7, "about 55 percent"). */
 export const CANVAS_SHARE = 0.55;
+/** RR-4: while a generated design shows, the picture takes more of the height. */
+export const RESULT_CANVAS_SHARE = 0.62;
 /** The settings column on a tablet (02-SCREEN-SPECS section 2, design proposal). */
 const SIDE_COLUMN = 360;
 
@@ -63,20 +65,25 @@ export function WorkspaceShell({
   notes,
   settings,
   generate,
+  canvasShare = CANVAS_SHARE,
 }: {
   topBar: ReactNode;
   canvas: ReactNode;
-  strip?: ReactNode;
+  /** RR-4: may take the sheet controls (the result row's Refine with AI opens the sheet). */
+  strip?: ReactNode | ((controls: ShellControls) => ReactNode);
   notes?: ReactNode;
   settings: (controls: ShellControls) => ReactNode;
   generate: ReactNode;
+  /** The canvas share of the phone height (RR-4: larger while a result shows). */
+  canvasShare?: number;
 }) {
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const [snap, setSnap] = useState<SheetSnap>('peek');
   const openFull = useCallback(() => setSnap('full'), []);
   const tablet = width >= breakpoint.md;
-  const canvasHeight = Math.round((height - insets.top - insets.bottom) * CANVAS_SHARE);
+  const canvasHeight = Math.round((height - insets.top - insets.bottom) * canvasShare);
+  const stripNode = typeof strip === 'function' ? strip({ openFull }) : strip;
 
   if (tablet)
     return (
@@ -97,7 +104,7 @@ export function WorkspaceShell({
           </View>
           <View style={s.main}>
             <View style={s.flex}>{canvas}</View>
-            {strip ? <View style={s.strip}>{strip}</View> : null}
+            {stripNode ? <View style={s.strip}>{stripNode}</View> : null}
             {notes ? <View style={s.notes}>{notes}</View> : null}
           </View>
         </View>
@@ -108,7 +115,7 @@ export function WorkspaceShell({
     <View style={[s.root, { paddingTop: insets.top }]} testID="ws-shell">
       {topBar}
       <View style={{ height: canvasHeight }}>{canvas}</View>
-      {strip ? <View style={s.strip}>{strip}</View> : null}
+      {stripNode ? <View style={s.strip}>{stripNode}</View> : null}
       <ScrollView style={s.flex} contentContainerStyle={s.notes}>
         {notes}
       </ScrollView>

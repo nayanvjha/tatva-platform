@@ -58,10 +58,11 @@ import { WORKSPACE_SAMPLES } from './samples';
 import { ReadingPanel } from './ReadingPanel';
 import { ReferenceSection } from './ReferenceSlots';
 import { useRegionEdit } from './RegionEdit';
+import { ResultActionRow } from './ResultActions';
 import { SettingsPanel, type ImproveFn } from './SettingsPanel';
 import { StageIndicator } from './StageIndicator';
 import { VersionHistory, VersionList } from './VersionList';
-import { WorkspaceShell, WorkspaceTopBar } from './WorkspaceShell';
+import { RESULT_CANVAS_SHARE, WorkspaceShell, WorkspaceTopBar } from './WorkspaceShell';
 import { t } from './workspace-copy';
 import {
   activeRunOf,
@@ -72,10 +73,13 @@ import {
   madeConcepts,
   newestRunOf,
   refusalOf,
+  resultActions,
+  resultTarget,
   reviewOf,
   runErrorLine,
   runView,
   shortDate,
+  successShown,
   versionName,
   type Refusal,
 } from './workspace-model';
@@ -521,6 +525,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
   const { roomTypes, styleLoad } = useWorkspaceData();
   const [refusal, setRefusal] = useState<Refusal | null>(null);
   const [sending, setSending] = useState(false);
+  const [keeping, setKeeping] = useState(false);
   const [compare, setCompare] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [sharing, setSharing] = useState<RedesignVersion | null>(null);
@@ -667,11 +672,8 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
         </WsText>
       </View>
     ) : null;
-  const finishedHere =
-    newest &&
-    !isActiveRun(newest) &&
-    watched.includes(newest.run_id) &&
-    runView(newest) !== 'failure';
+  // RR-4: the success words only once a concept picture is stored (it has a file id).
+  const finishedHere = newest && watched.includes(newest.run_id) && successShown(newest);
   const overlay = active ? (
     <StageIndicator
       run={active}
@@ -727,12 +729,23 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
     return { ok: false, quiet: !!r.aborted };
   };
 
-  async function keep() {
-    if (!conceptSelected) return;
-    const r = await ws.keep(conceptSelected.outputId);
+  // RR-4: Save design is the existing Keep, sent once per press (no second call while waiting).
+  async function keep(outputId: string) {
+    if (keeping) return;
+    setKeeping(true);
+    const r = await ws.keep(outputId);
+    setKeeping(false);
     if (r.ok) void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setNote(r.ok ? null : refusalOf(r).text);
   }
+
+  // RR-4: "More like this" is the Generate path with a new design asked for (`regenerate`, as Try
+  // again), the same saved choices and a new press id; it uses one use and only runs on a press.
+  const moreLike = () => {
+    if (gen.action === 'none' || gen.action === 'sign_in') return;
+    setRefusal(null);
+    ai.withConsent(() => void doGenerate(true));
+  };
 
   const savedLine = titleSaved
     ? t('ws.shell.title_saved')
@@ -760,67 +773,76 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
     outputId: conceptSelected?.outputId ?? null,
     versionId: shownVersion?.id ?? null,
   });
-  const resultBar = (
-    <View style={st.resultBar}>
-      {review === 'checking' ? (
-        <WsText variant="caption" tone="secondary" testID="ws-review-checking">
-          {t('ws.review.checking')}
-        </WsText>
-      ) : null}
-      {conceptSelected ? (
-        conceptSelected.kept ? (
-          <WsText variant="caption">{t('ws.canvas.kept')}</WsText>
-        ) : (
-          <WsButton
-            testID="ws-keep"
-            label={t('ws.canvas.keep')}
-            small
-            disabled={readOnly}
-            onPress={() => void keep()}
-          />
-        )
-      ) : null}
-      {sel.image?.ai && p.source_file_id ? (
-        <WsButton
-          testID="ws-compare"
-          label={
-            compare
-              ? t('ws.compare.close')
-              : parentVersion
-                ? t('ws.edit.compare_previous')
-                : t('ws.canvas.compare')
-          }
-          variant="secondary"
-          small
-          onPress={() => setCompare((v) => !v)}
-        />
-      ) : null}
-      {shownVersion && sharingOn && shownVersion.kind !== 'original' ? (
-        <WsButton
-          testID="ws-share"
-          label={t('ws.canvas.share')}
-          variant="secondary"
-          small
-          disabled={readOnly || review !== undefined}
-          onPress={() => setSharing(shownVersion)}
-        />
-      ) : null}
-      {shownVersion && exportsOn && shownVersion.made_with_ai ? (
-        <WsButton
-          testID="ws-export"
-          label={t('ws.canvas.export')}
-          variant="secondary"
-          small
-          disabled={readOnly || review !== undefined}
-          onPress={() => setExporting(shownVersion.id)}
-        />
-      ) : null}
-    </View>
-  );
+  // RR-4: what the result row acts on, and which of its actions show.
+  const target = resultTarget(p, {
+    concept: conceptSelected?.concept ?? null,
+    version: shownVersion,
+  });
+  const actions = resultActions({
+    target,
+    aiImage: !!sel.image?.ai,
+    sharingOn,
+    exportsOn,
+    chatOn: p.chat_state === 'on',
+  });
+  const targetVersion = target?.version ?? null;
+  const editEntry =
+    editTarget && p.edits_state !== 'off' && !editPieces.open
+      ? {
+          notSetUp: p.edits_state === 'not_set_up',
+          onEdit: () => {
+            setCompare(false);
+            edit.start(editTarget);
+          },
+        }
+      : undefined;
+  const resultRow = (controls: { openFull: () => void }) =>
+    editPieces.open ? null : (
+      <ResultActionRow
+        actions={actions}
+        readOnly={readOnly}
+        review={review}
+        saving={keeping}
+        moreLike={{ disabled: gen.disabled, line: gen.line }}
+        edit={editEntry}
+        onSave={() => {
+          if (target?.outputId) void keep(target.outputId);
+        }}
+        onShare={() => {
+          if (targetVersion) setSharing(targetVersion);
+        }}
+        onDownload={() => {
+          if (targetVersion) setExporting(targetVersion.id);
+        }}
+        onRefine={() => {
+          setSheetTab('chat');
+          controls.openFull();
+        }}
+        onMoreLike={moreLike}
+        onAll={p.versions.length > 0 ? () => setHistoryOpen(true) : undefined}
+      />
+    );
+  const compareButton =
+    sel.image?.ai && p.source_file_id ? (
+      <WsButton
+        testID="ws-compare"
+        label={
+          compare
+            ? t('ws.compare.close')
+            : parentVersion
+              ? t('ws.edit.compare_previous')
+              : t('ws.canvas.compare_original')
+        }
+        variant="secondary"
+        small
+        onPress={() => setCompare((v) => !v)}
+      />
+    ) : null;
 
   return (
     <>
       <WorkspaceShell
+        canvasShare={sel.image?.ai && !editPieces.open ? RESULT_CANVAS_SHARE : undefined}
         topBar={
           <WorkspaceTopBar
             onBack={() => (router.canGoBack() ? router.back() : router.replace('/ai/workspace'))}
@@ -850,6 +872,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
               image={sel.image}
               beforeFileId={parentVersion?.file_id ?? p.source_file_id}
               compare={compare}
+              corner={compareButton}
               overlay={editPieces.overlay ?? overlay}
               empty={
                 <WsText variant="small" tone="secondary">
@@ -874,35 +897,25 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
             />
           )
         }
-        strip={
-          <VersionList
-            versions={p.versions}
-            runs={p.runs}
-            currentId={p.current_version_id}
-            selectedId={shownVersion?.id ?? null}
-            edit={
-              editTarget && p.edits_state !== 'off' && !editPieces.open
-                ? {
-                    notSetUp: p.edits_state === 'not_set_up',
-                    onEdit: () => {
-                      setCompare(false);
-                      edit.start(editTarget);
-                    },
-                  }
-                : undefined
-            }
-            onView={(v) => {
-              setCompare(false);
-              ws.select(
-                v.kind === 'original' ? { kind: 'original' } : { kind: 'version', versionId: v.id },
-              );
-            }}
-            onAll={() => setHistoryOpen(true)}
-          />
-        }
+        strip={resultRow}
         notes={
           <>
-            {resultBar}
+            {/* RR-4: the version thumbnails sit below the result row; Change one part and All
+                versions moved into the row's More. */}
+            <VersionList
+              versions={p.versions}
+              runs={p.runs}
+              currentId={p.current_version_id}
+              selectedId={shownVersion?.id ?? null}
+              onView={(v) => {
+                setCompare(false);
+                ws.select(
+                  v.kind === 'original'
+                    ? { kind: 'original' }
+                    : { kind: 'version', versionId: v.id },
+                );
+              }}
+            />
             {readOnly ? <WsNote title={t('ws.state.offline')} testID="ws-offline" /> : null}
             {ws.refresh === 'stopped' || ws.refresh === 'stalled' ? (
               <WsNote
@@ -1243,7 +1256,6 @@ const st = StyleSheet.create({
     borderWidth: size.hairline,
     borderColor: c.borderSubtle,
   },
-  resultBar: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },
   titleInput: { ...typography.title3, color: c.textPrimary, paddingVertical: space[4] },
   photoRow: { flexDirection: 'row', alignItems: 'center', gap: space[12] },
   tabs: { paddingBottom: space[12] },
