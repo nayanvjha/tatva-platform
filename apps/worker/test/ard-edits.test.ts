@@ -394,6 +394,34 @@ describe('room_edit e6 (personal items, AIA-6)', () => {
   });
 });
 
+describe('room_edit e7 (doors and small wall items, AIA-7)', () => {
+  it('with e7 active the edit keeps each door face and the wall items too, and records e7', async () => {
+    await temp.sql.begin(async (tx) => {
+      await tx`UPDATE ai_prompts SET active = false WHERE capability = 'room_edit'`;
+      await tx`UPDATE ai_prompts SET active = true WHERE capability = 'room_edit' AND version = 'e7'`;
+    });
+    try {
+      const base = await photoVersion();
+      const { runId } = await edit(base, {});
+      const out = await runAiJob(deps(), runId);
+      expect(out.status).toBe('done');
+      const said = fake.seen[0]!.instruction;
+      expect(said).toContain('family photos, posters and banners');
+      expect(said).toContain(
+        'Every door keeps its shape, panels or flush face, covering, colour and handle',
+      );
+      expect(said).toContain('mirrors, wall clocks, wall shelves, hooks and hanging rails');
+      const [r] = await temp.sql<
+        { output: unknown }[]
+      >`SELECT output FROM ai_runs WHERE id = ${runId}`;
+      expect(JSON.stringify(r!.output)).toContain('"compiler_version":"e7"');
+    } finally {
+      await temp.sql`UPDATE ai_prompts SET active = false WHERE capability = 'room_edit'`;
+      await temp.sql`UPDATE ai_prompts SET active = true WHERE capability = 'room_edit' AND version = 'e1'`;
+    }
+  });
+});
+
 describe('room_edit failures leave the base untouched and return the use', () => {
   for (const fail of ['policy', '5xx', 'timeout'] as const) {
     it(`fail ${fail}`, async () => {

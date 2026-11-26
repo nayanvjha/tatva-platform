@@ -134,12 +134,25 @@ export const WORKSPACE_COMPILER_VERSION_V8 = 8;
  */
 export const WORKSPACE_PROMPT_VERSION_V9 = 'c9';
 export const WORKSPACE_COMPILER_VERSION_V9 = 9;
+/**
+ * AIA-7: compiler 10 (v9 plus each door the reading saw kept with its face and covering, and small
+ * wall-mounted and hanging items such as mirrors, clocks, shelves, hooks and switchboards kept in
+ * strict and flexible), used only while `room_redesign c10` is the active prompt row (seed 086
+ * leaves it inactive; switching c9 back on is the undo).
+ */
+export const WORKSPACE_PROMPT_VERSION_V10 = 'c10';
+export const WORKSPACE_COMPILER_VERSION_V10 = 10;
 
 /** The prompt and compiler a new workspace generation records, from the active prompt row. */
 export function workspaceCompiler(activePrompt: string | null): {
   promptVersion: string;
-  compilerVersion: 4 | 5 | 6 | 7 | 8 | 9;
+  compilerVersion: 4 | 5 | 6 | 7 | 8 | 9 | 10;
 } {
+  if (activePrompt === WORKSPACE_PROMPT_VERSION_V10)
+    return {
+      promptVersion: WORKSPACE_PROMPT_VERSION_V10,
+      compilerVersion: WORKSPACE_COMPILER_VERSION_V10,
+    };
   if (activePrompt === WORKSPACE_PROMPT_VERSION_V9)
     return {
       promptVersion: WORKSPACE_PROMPT_VERSION_V9,

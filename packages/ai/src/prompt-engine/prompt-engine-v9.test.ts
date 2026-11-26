@@ -10,6 +10,7 @@ import {
   AUTO_ROOM_STYLES_V3,
   DEFAULT_EDIT_FRAGMENTS,
   DEFAULT_EDIT_FRAGMENTS_V5,
+  DEFAULT_EDIT_FRAGMENTS_V6,
   DEFAULT_FRAGMENTS_V8,
   DEFAULT_FRAGMENTS_V9,
   EDIT_FRAGMENT_KEYS_V6,
@@ -417,7 +418,7 @@ describe('compiler v9: limits, older versions, seed 084', () => {
     };
     expect(parsed.compiler_version).toBe('e6');
     expect(Object.keys(parsed.fragments).sort()).toEqual([...EDIT_FRAGMENT_KEYS_V6].sort());
-    expect(parsed.fragments).toEqual(DEFAULT_EDIT_FRAGMENTS);
+    expect(parsed.fragments).toEqual(DEFAULT_EDIT_FRAGMENTS_V6);
     expect(editVersionFrom(parsed)).toBe('e6');
     expect(sql).not.toMatch(/—/);
     expect(sql).not.toMatch(/, true\)/);
