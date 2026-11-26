@@ -303,9 +303,9 @@ describe('POST /ai/moodboards/{id}/save-as-board (D-TB-28, 22/10:339)', () => {
     // T2-2: why the palette works, a card per material, then the direction with the one line.
     expect(items.map((i) => i.note_text).filter(Boolean)).toEqual([
       expect.stringMatching(/^Why this palette: .*about 60, 30 and 10/),
-      expect.stringMatching(/^Oak, .* Where: .* Local option: .* Budget: Mid\.$/),
-      expect.stringMatching(/^Cane, .* Budget: Economy\.$/),
-      expect.stringMatching(/^Brass, .* Budget: Mid\.$/),
+      expect.stringMatching(/^Oak, .*: .* Local: .* Mid budget\.$/),
+      expect.stringMatching(/^Cane, .* Economy budget\.$/),
+      expect.stringMatching(/^Brass, .* Mid budget\.$/),
       expect.stringMatching(new RegExp(`^Furniture direction: .*${mood.one_line.slice(0, 20)}`)),
     ]);
     const sections = await h.db.sql<{ section: string | null }[]>`

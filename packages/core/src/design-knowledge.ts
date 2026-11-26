@@ -99,23 +99,23 @@ export function paletteWhy(colours: readonly PaletteColour[]): string {
   const cool = temps.filter((t) => t === 'cool').length;
   const mood =
     warm > cool
-      ? 'Mostly warm tones: cosy, and kind to Indian daylight and warm lamps.'
+      ? 'Warm tones: cosy in Indian daylight and warm lamps.'
       : cool > warm
-        ? 'Mostly cool tones: calm and fresh; add warm wood so it does not feel cold.'
-        : 'Mostly soft neutrals: calm, so the materials do the talking.';
+        ? 'Cool tones: calm and fresh; add warm wood so it does not feel cold.'
+        : 'Soft neutrals: calm, so the materials do the talking.';
   const ls = colours.map((c) => hexToLab(c.hex)[0]);
   const range = Math.max(...ls) - Math.min(...ls);
   const contrast =
     range >= 40
-      ? 'A clear light-to-dark step gives the room depth.'
-      : 'The colours are close in lightness, so add texture (cane, linen, grain) to avoid a flat look.';
+      ? 'A clear light-to-dark step gives depth.'
+      : 'The colours are close in lightness: add texture (cane, linen, grain) so it is not flat.';
   const parts = [
-    main ? `${main} leads on the walls` : null,
-    second ? `${second} carries fabrics, rugs and the floor tone` : null,
-    accent ? `${accent} is the small accent the eye lands on` : null,
+    main ? `${main} on the walls` : null,
+    second ? `${second} on fabrics and rugs` : null,
+    accent ? `${accent} as the small accent` : null,
   ].filter(Boolean);
   const split = parts.length
-    ? `Why this palette: ${parts.join('; ')} (a common designer's split of about 60, 30 and 10).`
+    ? `Why this palette: ${parts.join(', ')} (about 60, 30 and 10, a common designer's split).`
     : 'Why this palette:';
   return `${split} ${mood} ${contrast}`.slice(0, 500);
 }
@@ -254,10 +254,9 @@ export function materialNote(slug: string, fallbackName: string): string {
     return `${fallbackName}: use it where it is seen and touched, in one or two places, so it reads as a choice.`;
   }
   return [
-    `${m.name}, ${m.finish}.`,
-    `Where: ${m.use}.`,
-    `Pairs with ${m.pairs}. Avoid ${m.avoid}.`,
-    `Local option: ${m.local}. Budget: ${m.band}.`,
+    `${m.name}, ${m.finish}: ${m.use}.`,
+    `With ${m.pairs}; avoid ${m.avoid}.`,
+    `Local: ${m.local}. ${m.band} budget.`,
   ]
     .join(' ')
     .slice(0, 500);
@@ -294,9 +293,9 @@ const NOTE_PAD = 12;
 /** Height that fits the note text at width w, estimated like the phone's NoteFace. */
 export function noteHeight(text: string, w: number): number {
   const perLine = Math.max(1, Math.floor((w - NOTE_PAD * 2) / (NOTE_TYPE * 0.5)));
-  // Word wrap loses part of a line now and then: allow one spare line for longer text.
-  const lines = Math.ceil(text.length / perLine) + (text.length > perLine * 2 ? 1 : 0);
-  return Math.ceil(NOTE_PAD * 2 + lines * NOTE_TYPE * LEADING + 4);
+  // Word wrap loses part of a line now and then: allow about a tenth more.
+  const lines = Math.max(1, Math.ceil((text.length * 1.1) / perLine));
+  return Math.ceil(NOTE_PAD * 2 + lines * NOTE_TYPE * LEADING + 2);
 }
 
 const label = (
@@ -329,19 +328,19 @@ export function composeMoodboardCanvas(input: ComposeInput): CanvasDoc {
   const out: Placement[] = [];
   let y = m;
   out.push(label('title', input.title, { x: m, y, w, h: 44 }, 'title'));
-  y += 48;
+  y += 46;
   if (input.subtitle && input.subtitle.trim()) {
     out.push(label('subtitle', input.subtitle, { x: m, y, w, h: 22 }, 'body', 'graphite'));
     y += 30;
   }
-  y += 8;
+  y += 4;
 
   if (input.swatches.length > 0) {
     out.push(label('palette', 'COLOUR PALETTE', { x: m, y, w, h: 16 }, 'eyebrow', 'bronze'));
     y += 24;
     const n = input.swatches.length;
     const gap = 12;
-    const side = Math.min(84, Math.floor((w - gap * (n - 1)) / n));
+    const side = Math.min(60, Math.floor((w - gap * (n - 1)) / n));
     const roled = paletteRoles(input.swatches);
     input.swatches.forEach((s, i) => {
       const x = m + i * (side + gap);
@@ -361,13 +360,13 @@ export function composeMoodboardCanvas(input: ComposeInput): CanvasDoc {
         label(
           `role:${s.itemId}`,
           roled[i]!.label,
-          { x, y: y + side + 30, w: side, h: 36 },
+          { x, y: y + side + 26, w: Math.max(side, 84), h: 30 },
           'caption',
           'graphite',
         ),
       );
     });
-    y += side + 30 + 40;
+    y += side + 26 + 32;
   }
 
   const notes = (section: NoteSection) => input.notes.filter((n) => n.section === section);
@@ -391,32 +390,79 @@ export function composeMoodboardCanvas(input: ComposeInput): CanvasDoc {
     const h = noteHeight(n.text, w);
     if (y + h > bottom) return;
     note(n, m, y, w, h);
-    y += h + 12;
+    y += h + 10;
   };
   for (const n of notes('palette')) full(n);
 
   const materials = notes('material');
   const rest = [...notes('direction'), ...notes('other')];
   if (materials.length > 0) {
-    y += 8;
+    y += 4;
     out.push(
       label('materials', 'MATERIALS AND WHERE THEY GO', { x: m, y, w, h: 16 }, 'eyebrow', 'bronze'),
     );
     y += 24;
-    const gap = 12;
-    const cols = materials.length >= 3 ? 3 : 2;
-    const colW = Math.floor((w - gap * (cols - 1)) / cols);
-    // The direction note takes a free cell of the last row when there is one.
-    const cells: { itemId: string; text: string }[] = [...materials];
-    if (cells.length % cols !== 0 && rest.length > 0) cells.push(rest.shift()!);
-    for (let i = 0; i < cells.length; i += cols) {
-      const row = cells.slice(i, i + cols);
-      const h = Math.max(...row.map((n) => noteHeight(n.text, colW)));
-      if (y + h > bottom) break;
-      row.forEach((n, j) => note(n, m + j * (colW + gap), y, colW, h));
-      y += h + gap;
-    }
+    // Two or three columns, whichever puts more notes on the page (then the shorter page).
+    const tries = [2, 3].map((cols) => grid(cols, materials, rest, y));
+    const best = tries.sort((a, b) => b.placed.length - a.placed.length || a.y - b.y)[0]!;
+    for (const p of best.placed) note(p, p.x, p.y, p.w, p.h);
+    y = best.y;
+    rest.splice(0, best.used);
   }
   for (const n of rest) full(n);
   return { orientation: 'portrait', background: 'ivory', placements: out };
+}
+
+interface Cell {
+  itemId: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/**
+ * Materials in `cols` columns from `top`; the first direction note takes a free cell of the last
+ * row, then the rest go full width. Returns what fits above the page margin and the next y.
+ */
+function grid(
+  cols: number,
+  materials: readonly { itemId: string; text: string }[],
+  rest: readonly { itemId: string; text: string }[],
+  top: number,
+): { placed: Cell[]; y: number; used: number } {
+  const page = PAGE.portrait;
+  const m = 24;
+  const w = page.w - m * 2;
+  const gap = 10;
+  const bottom = page.h - m;
+  const colW = Math.floor((w - gap * (cols - 1)) / cols);
+  const cells = [...materials];
+  let used = 0;
+  if (cells.length % cols !== 0 && rest.length > 0) {
+    cells.push(rest[0]!);
+    used = 1;
+  }
+  const placed: Cell[] = [];
+  let y = top;
+  for (let i = 0; i < cells.length; i += cols) {
+    const row = cells.slice(i, i + cols);
+    const h = Math.max(...row.map((n) => noteHeight(n.text, colW)));
+    if (y + h > bottom) {
+      if (used && i + cols >= cells.length) used = 0;
+      break;
+    }
+    row.forEach((n, j) =>
+      placed.push({ itemId: n.itemId, x: m + j * (colW + gap), y, w: colW, h }),
+    );
+    y += h + gap;
+  }
+  for (const n of rest.slice(used)) {
+    const h = noteHeight(n.text, w);
+    if (y + h > bottom) break;
+    placed.push({ itemId: n.itemId, x: m, y, w, h });
+    y += h + 10;
+    used += 1;
+  }
+  return { placed, y, used };
 }

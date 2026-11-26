@@ -658,6 +658,7 @@ describe('route coverage', () => {
       'POST /api/v1/supplier/imports/:id/run session',
       'POST /api/v1/supplier/imports/preview session',
       'POST /api/v1/workspace/projects session',
+      'POST /api/v1/workspace/projects/:id/concepts/:outputId/moodboard session',
       'POST /api/v1/workspace/projects/:id/edits session',
       'POST /api/v1/workspace/projects/:id/generations session',
       'POST /api/v1/workspace/projects/:id/masked-edits session',

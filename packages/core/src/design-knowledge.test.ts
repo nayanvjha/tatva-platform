@@ -45,7 +45,7 @@ describe('T2-2 palette roles', () => {
   it('explains the palette in one note within the note limit, with "about" on the split', () => {
     const why = paletteWhy(FOUNDER);
     expect(why.startsWith('Why this palette:')).toBe(true);
-    expect(why).toContain('Soft Limestone leads on the walls');
+    expect(why).toContain('Soft Limestone on the walls');
     expect(why).toContain('about 60, 30 and 10');
     expect(why.length).toBeLessThanOrEqual(500);
     expect(why).not.toMatch(/—/);
@@ -70,9 +70,9 @@ describe('T2-2 material cards', () => {
     ]) {
       const note = materialNote(slug, slug);
       expect(MATERIAL_CARDS[slug]).toBeDefined();
-      expect(note).toContain('Where:');
-      expect(note).toContain('Local option:');
-      expect(note).toMatch(/Budget: (Economy|Mid|Premium)\./);
+      expect(note).toMatch(/^[A-Z][a-z]+, [^:]+: /);
+      expect(note).toContain('Local: ');
+      expect(note).toMatch(/(Economy|Mid|Premium) budget\.$/);
       expect(note).not.toMatch(/₹|Rs\.?\s?\d|INR/);
       expect(note.length).toBeLessThanOrEqual(500);
       expect(note).not.toMatch(/—/);
@@ -131,6 +131,36 @@ describe('T2-2 composed canvas', () => {
       (p) => p.kind === 'item' && ['n1', 'n2', 'n3'].includes(p.item_id),
     );
     expect(new Set(mats.map((p) => p.x)).size).toBe(3);
+  });
+
+  it('fits the staging board of 26 Nov: five colours, four materials and the direction', () => {
+    const five = [
+      { hex: '#e8dcc8', name: 'Warm Linen' },
+      { hex: '#c9a77c', name: 'Pale Oak' },
+      { hex: '#b5694a', name: 'Soft Terracotta' },
+      { hex: '#7d8467', name: 'Muted Sage' },
+      { hex: '#f4ead5', name: 'Evening Cream' },
+    ];
+    const live = composeMoodboardCanvas({
+      title: 'Living room moodboard',
+      swatches: five.map((c, i) => ({ itemId: `s${i}`, ...c })),
+      notes: [
+        { itemId: 'p', text: paletteWhy(five), section: 'palette' },
+        ...['oak', 'cane', 'terracotta', 'brass'].map((m, i) => ({
+          itemId: `m${i}`,
+          text: materialNote(m, m),
+          section: 'material' as const,
+        })),
+        {
+          itemId: 'd',
+          text: 'Furniture direction: Sofa, Coffee table, Side table, Armchair. Warm, calm living room of oak and cane, built around the existing sofa, with soft light tones for brighter evenings.',
+          section: 'direction',
+        },
+      ],
+    });
+    const items = live.placements.filter((p) => p.kind === 'item');
+    expect(items).toHaveLength(11);
+    for (const p of live.placements) expect(p.y + p.h).toBeLessThanOrEqual(842 - 24);
   });
 
   it('never hangs a note off the page, even with six colours and five materials', () => {

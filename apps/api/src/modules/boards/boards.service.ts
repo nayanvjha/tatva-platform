@@ -358,7 +358,7 @@ export class BoardsService {
             placed.push({
               id: item!.id,
               kind: 'colour_swatch',
-              swatch: { hex: c.hex, name: c.name } as ItemRow['swatch'],
+              swatch: { hex: c.hex, name: c.name },
               note_text: null,
               snapshot: {},
             });
