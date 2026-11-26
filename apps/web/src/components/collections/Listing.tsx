@@ -11,6 +11,7 @@ import { designPath, filterQuery, filtersFromSearch, isFiltered, pageFrom, readI
 import { CardGrid } from './CollectionCard';
 import { Filters } from './Filters';
 import { Pager } from './Pager';
+import { ShowMoreGrid } from './ShowMore';
 import { ListingBeacon } from './ViewBeacon';
 import styles from './collections.module.css';
 
@@ -62,7 +63,8 @@ export async function CollectionListing({
   if (res.kind !== 'ok') throw new Error(`collection items ${res.kind === 'failed' ? res.status : res.kind}`);
   const items = res.data.data;
   const nonce = await cspNonce();
-  const nextHref = res.data.next_cursor && !page ? `${path}?${filterQuery(filtersFromSearch(sp), { cursor: res.data.next_cursor })}` : null;
+  // Filtered listings page by cursor: "Show more" adds the next page in place (G-07 gap).
+  const byCursor = !page;
   return (
     <div className={styles.page}>
       <script
@@ -94,15 +96,22 @@ export async function CollectionListing({
             Clear filters
           </Link>
         </div>
+      ) : byCursor ? (
+        <ShowMoreGrid
+          key={filterQuery(f, { limit: 24 })}
+          items={items}
+          saveOn={features.signIn}
+          label={title}
+          slug={collection.slug}
+          apiQuery={filterQuery(f, { limit: 24 })}
+          path={path}
+          pageQuery={filterQuery(filtersFromSearch(sp))}
+          nextCursor={res.data.next_cursor}
+        />
       ) : (
         <CardGrid items={items} saveOn={features.signIn} label={title} />
       )}
       {page ? <Pager base={path} page={page} count={res.data.page_count ?? 1} /> : null}
-      {nextHref ? (
-        <Link href={nextHref} prefetch={false} data-testid="show-more">
-          Show more
-        </Link>
-      ) : null}
     </div>
   );
 }

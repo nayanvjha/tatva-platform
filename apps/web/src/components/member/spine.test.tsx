@@ -110,6 +110,23 @@ describe('helpers', () => {
     expect(lib.assetMeta(asset({ available: false }))).toEqual(['From Collections', 'Photo: Tatva Environment', 'No longer available']);
   });
 
+  it('draws private pictures through the project signed read, and offers Make cover on pictures only', () => {
+    const upload = asset({ kind: 'file', source_kind: 'upload', credit: null });
+    expect(lib.showsMemberPicture(upload)).toBe(true);
+    expect(lib.showsMemberPicture(asset())).toBe(false);
+    expect(lib.showsMemberPicture(asset({ kind: 'ai_output', available: false }))).toBe(false);
+    expect(lib.memberImageSrc(upload, 'thumb')).toBe(`/api/v1/home-projects/${PID}/assets/${upload.id}/image?variant=thumb`);
+    expect(lib.coverImageSrc(PID, 'display')).toBe(`/api/v1/home-projects/${PID}/cover/image?variant=display`);
+    const html = renderToStaticMarkup(<AssetCard asset={upload} onMakeCover={() => undefined} />);
+    expect(html).toContain(`/api/v1/home-projects/${PID}/assets/${upload.id}/image?variant=display`);
+    expect(html).toContain('Make cover');
+    expect(renderToStaticMarkup(<AssetCard asset={upload} onMakeCover={() => undefined} isCover />)).toContain('Project cover');
+    expect(renderToStaticMarkup(<AssetCard asset={asset({ kind: 'plan_version', file_id: null })} onMakeCover={() => undefined} />)).not.toContain(
+      'Make cover',
+    );
+    expect(renderToStaticMarkup(<AssetCard asset={upload} />)).not.toContain('Make cover');
+  });
+
   it('has no placeholder actions on a card', () => {
     const html = renderToStaticMarkup(<AssetCard asset={asset()} />);
     expect(html).not.toMatch(/Open in Studio|Send to Canvas|Animate/);

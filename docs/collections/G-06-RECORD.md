@@ -43,8 +43,8 @@ Screenshots: `docs/collections/G-06-shots/` (list, builder, taxonomy, ingestion,
 
 ## 5. Gaps
 
-- Drag to reorder is not built; the buttons and typed position are the full alternative (and the only way for now).
+- **Built (26 Nov 2026, gap pass):** drag to reorder in the builder: a handle per row, by pointer (touch too) or keyboard (Space picks up, arrows move, Space drops, Escape cancels, spoken status); the buttons and typed position stay; saved through the existing reorder route with "Save order". Test: `apps/web/src/app/console/collections-screens.test.tsx` (written, not run in this pass).
 - Collection preview at 375 and 1280 widths with the G-07 card waits for G-07; the builder shows a plain list.
-- Spec fields per item are edited through the API (`PATCH .../items/:itemId` with `spec` and `node_ids`); the console offers the confirm step and pin, not a full spec form yet.
+- **Built (26 Nov 2026, gap pass):** "Edit details" per item: tick the nodes it is filed under and fill the spec fields of those nodes (plus any value it already holds), saved with a reason through the existing `PATCH .../items/:itemId`; only changed values are sent, as staff values, and an emptied value is removed. Test: `apps/web/src/app/console/collections-screens.test.tsx` (written, not run in this pass).
 - No real provider import (none on file); no tag suggestions (tagging off).
 - Console screens at 375 px are recorded but the console is not designed for phones.

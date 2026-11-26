@@ -2,7 +2,7 @@ import type { CollectionItemCard } from '@tatva/contracts';
 import { Icon } from '@tatva/icons/web';
 import Link from 'next/link';
 import { SiteImage } from '@/components/images/SiteImage';
-import { designPath } from '@/lib/web-collections';
+import { designPath } from '@/lib/collections-query';
 import { SaveButton } from './SaveButton';
 import styles from './collections.module.css';
 

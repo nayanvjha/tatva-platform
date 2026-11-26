@@ -2,14 +2,13 @@
 
 import { ProjectMember, SpineProjectList, type SpineProject } from '@tatva/contracts';
 import { Icon } from '@tatva/icons/web';
-import { buttonClass } from '@tatva/ui-web';
+import { buttonClass, ImageFrame } from '@tatva/ui-web';
 import { EmptyState } from '@tatva/ui-web/states/EmptyState';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { SiteImage } from '@/components/images/SiteImage';
 import { memberFetch } from '@/lib/member-api';
 import { signInFor } from '@/lib/member-shell';
-import { activityLabel, ROLE_LABEL } from '@/lib/project-spine';
+import { activityLabel, coverImageSrc, ROLE_LABEL } from '@/lib/project-spine';
 import styles from './spine.module.css';
 
 type State = { kind: 'loading' } | { kind: 'ready'; data: SpineProject[] } | { kind: 'failed' };
@@ -93,7 +92,14 @@ export function SpineProjects() {
                 ) : (
                   <Link href={`/projects/${p.id}`} className={styles.cardLink}>
                     {p.cover_file_id ? (
-                      <SiteImage fileId={p.cover_file_id} alt="" ratio="landscape" sizes="(min-width: 768px) 33vw, 50vw" />
+                      <ImageFrame
+                        src={coverImageSrc(p.id, 'display')}
+                        srcSet={`${coverImageSrc(p.id, 'thumb')} 640w, ${coverImageSrc(p.id, 'display')} 2048w`}
+                        sizes="(min-width: 768px) 33vw, 50vw"
+                        alt=""
+                        ratio="landscape"
+                        missingIcon={<Icon name="project" size={24} />}
+                      />
                     ) : (
                       <span className={styles.tile} aria-hidden="true">
                         <Icon name="project" size={32} />

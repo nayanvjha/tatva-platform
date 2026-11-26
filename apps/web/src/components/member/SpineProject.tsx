@@ -3,6 +3,7 @@
 import {
   HomeProjectSteps,
   ProjectAssetList,
+  ProjectCoverResult,
   ProjectMember,
   ProjectMemberList,
   SpineProjectList,
@@ -109,6 +110,14 @@ export function SpineProject({ id }: { id: string }) {
     }
   };
 
+  const makeCover = async (a: ProjectAsset) => {
+    const r = await memberFetch(`/home-projects/${id}/assets/${a.id}/cover`, ProjectCoverResult, { method: 'POST', body: {} });
+    if (r.ok) {
+      setHead({ kind: 'ready', project: { ...p, cover_file_id: r.data.cover_file_id } });
+      setNotice(`${a.title} is now the project cover.`);
+    } else setNotice('That picture could not be made the cover.');
+  };
+
   const invite = async (form: HTMLFormElement) => {
     const data = new FormData(form);
     const r = await memberFetch(`/home-projects/${id}/members`, ProjectMember, {
@@ -156,7 +165,13 @@ export function SpineProject({ id }: { id: string }) {
             Save designs from Collections into this project, and your plans and room versions will join them.
           </EmptyState>
         ) : (
-          <AssetGrid assets={assets} label={`Items in ${p.name}`} onRemove={canEdit ? (a) => void remove(a) : undefined} />
+          <AssetGrid
+            assets={assets}
+            label={`Items in ${p.name}`}
+            onRemove={canEdit ? (a) => void remove(a) : undefined}
+            onMakeCover={canEdit ? (a) => void makeCover(a) : undefined}
+            coverFileId={p.cover_file_id}
+          />
         )}
         {cursor ? (
           <button type="button" className={buttonClass('secondary', 'md')} onClick={() => void load(cursor)}>

@@ -9,6 +9,8 @@ import {
   type ProjectAssetListQuery,
   type ProjectAssetPatch,
   type ProjectAssetSource,
+  type ProjectCoverResult,
+  type ProjectImageQuery,
   type ProjectRole,
   type SaveToProjectResult,
   type SpineProjectList,
@@ -24,9 +26,16 @@ import { ApiError } from '../../common/errors/api-error';
 import { IdempotencyService } from '../../common/idempotency/idempotency.service';
 import { DB } from '../../infra/infra.module';
 import type { Runner } from '../conversations/conversation-views';
+import { FilesService } from '../files/files.service';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { projectAccess, viewableProjects } from './project-access';
 import { snapshotRights } from './project-rights';
+
+/** Kinds whose asset is a picture (may be the cover); the private ones are drawn through the signed read. */
+const PICTURE_KINDS: ReadonlySet<ProjectAssetKind> = new Set(['file', 'studio_design', 'library_asset', 'redesign_version', 'ai_output']);
+const PRIVATE_PICTURE_KINDS: ReadonlySet<ProjectAssetKind> = new Set(['file', 'redesign_version', 'ai_output']);
+/** The signed picture link lives two minutes (the page asks again on the next load). */
+export const PROJECT_IMAGE_TTL_S = 120;
 
 const iso = (v: string | Date) => new Date(v).toISOString().replace(/\.\d{3}Z$/, '.000Z');
 const firstName = (name: string | null | undefined) => name?.trim().split(/\s+/)[0] || null;
@@ -133,6 +142,7 @@ export class ProjectAssetsService {
     private readonly idempotency: IdempotencyService,
     private readonly audit: AuditService,
     private readonly events: ServerEventsService,
+    private readonly files: FilesService,
   ) {}
 
   private get db() {
@@ -554,6 +564,77 @@ export class ProjectAssetsService {
     });
   }
 
+  /** A signed link, or PROJECT_NOT_FOUND for any refusal (the file's own reasons are not revealed). */
+  private async sign(readerUserId: string | null, fileId: string, variant: ProjectImageQuery['variant']): Promise<string> {
+    try {
+      return await this.files.signedUrlForReader(readerUserId, fileId, variant, PROJECT_IMAGE_TTL_S);
+    } catch (err) {
+      if (err instanceof ApiError) throw new ApiError('PROJECT_NOT_FOUND');
+      throw err;
+    }
+  }
+
+  /**
+   * G-10 gap: the picture of an upload, room version or AI image in this project, as a short
+   * signed link, for someone on the project (checked on every read). Anything else, including an
+   * asset of another project, a removed asset or a file that may not be served, is 404.
+   */
+  async assetImage(actor: UserActor, projectId: string, assetId: string, variant: ProjectImageQuery['variant']): Promise<string> {
+    await this.assertOn();
+    await projectAccess(this.db, actor.userId, projectId, 'view');
+    const [row] = (await this.db.execute(sql`
+      ${SELECT_ASSETS} WHERE a.id = ${assetId} AND a.project_id = ${projectId} AND a.deleted_at IS NULL`)) as unknown as AssetRow[];
+    if (!row || !row.available || !row.shown_file_id || !PRIVATE_PICTURE_KINDS.has(row.kind)) throw new ApiError('PROJECT_NOT_FOUND');
+    return this.sign(actor.userId, row.shown_file_id, variant);
+  }
+
+  /** The project's cover, read the same way: only while a live picture of the project shows it. */
+  async coverImage(actor: UserActor, projectId: string, variant: ProjectImageQuery['variant']): Promise<string> {
+    await this.assertOn();
+    await projectAccess(this.db, actor.userId, projectId, 'view');
+    const [row] = (await this.db.execute(sql`
+      SELECT x.shown_file_id
+        FROM (${SELECT_ASSETS} WHERE a.project_id = ${projectId} AND a.deleted_at IS NULL) x
+        JOIN home_projects hp ON hp.id = ${projectId} AND hp.cover_file_id = x.shown_file_id
+       WHERE x.available AND x.kind IN ('file', 'studio_design', 'library_asset', 'redesign_version', 'ai_output')
+       LIMIT 1`)) as unknown as { shown_file_id: string }[];
+    if (!row) throw new ApiError('PROJECT_NOT_FOUND');
+    return this.sign(null, row.shown_file_id, variant);
+  }
+
+  /**
+   * G-10 gap: "Make cover" (owner or editor). The asset must be a live picture everyone on the
+   * project may see (an AI image still being checked or held is refused), else
+   * ASSET_KIND_MISMATCH. One audit row.
+   */
+  async setCover(actor: UserActor, projectId: string, assetId: string): Promise<ProjectCoverResult> {
+    await this.assertOn();
+    return this.db.transaction(async (tx) => {
+      const head = await projectAccess(tx, actor.userId, projectId, 'edit', { lock: true });
+      if (head.archived) throw new ApiError('PROJECT_ARCHIVED');
+      const [row] = (await tx.execute(sql`
+        ${SELECT_ASSETS} WHERE a.id = ${assetId} AND a.project_id = ${projectId} AND a.deleted_at IS NULL`)) as unknown as AssetRow[];
+      if (!row) throw new ApiError('PROJECT_NOT_FOUND');
+      if (!PICTURE_KINDS.has(row.kind) || !row.available || !row.shown_file_id) throw new ApiError('ASSET_KIND_MISMATCH');
+      const fileId = row.shown_file_id;
+      try {
+        await this.files.signedUrlForReader(null, fileId, 'thumb', PROJECT_IMAGE_TTL_S);
+      } catch (err) {
+        if (err instanceof ApiError) throw new ApiError('ASSET_KIND_MISMATCH');
+        throw err;
+      }
+      await tx.execute(sql`UPDATE home_projects SET cover_file_id = ${fileId}, updated_at = updated_at WHERE id = ${projectId}`);
+      await this.audit.write(tx, {
+        actor: { actorType: 'user', actorId: actor.userId },
+        action: 'project.cover_set',
+        entityType: 'home_project',
+        entityId: projectId,
+        after: { asset_id: assetId, kind: row.kind },
+      });
+      return { project_id: projectId, cover_file_id: fileId, cover_asset_id: assetId };
+    });
+  }
+
   async update(actor: UserActor, projectId: string, assetId: string, body: ProjectAssetPatch): Promise<ProjectAsset> {
     await this.assertOn();
     return this.db.transaction(async (tx) => {
@@ -579,6 +660,12 @@ export class ProjectAssetsService {
          WHERE id = ${assetId} AND project_id = ${projectId} AND deleted_at IS NULL
         RETURNING kind`)) as unknown as { kind: string }[];
       if (!rows.length) throw new ApiError('PROJECT_NOT_FOUND');
+      // A cover no live picture in the project shows any more is cleared with it.
+      await tx.execute(sql`
+        UPDATE home_projects hp SET cover_file_id = NULL, updated_at = updated_at
+         WHERE hp.id = ${projectId} AND hp.cover_file_id IS NOT NULL
+           AND NOT EXISTS (SELECT 1 FROM (${SELECT_ASSETS} WHERE a.project_id = ${projectId} AND a.deleted_at IS NULL) x
+                            WHERE x.available AND x.shown_file_id = hp.cover_file_id)`);
       await this.audit.write(tx, {
         actor: { actorType: 'user', actorId: actor.userId },
         action: 'project_asset.remove',

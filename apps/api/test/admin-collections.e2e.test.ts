@@ -46,9 +46,10 @@ async function libraryDesign(title: string, display = true) {
   const f = randomUUID();
   await h.db.sql`
     INSERT INTO files (id, owner_user_id, purpose, storage_key, mime, size_bytes, width, height, scan_status,
-                       moderation_status, exif_stripped, upload_completed_at, source_kind, rights)
+                       moderation_status, exif_stripped, upload_completed_at, source_kind, rights, variants)
     VALUES (${f}, ${LIBRARY_HOLDER_USER_ID}, 'library_asset', ${`files/${f}/o.jpg`}, 'image/jpeg', 1, 2000, 1500, 'clean',
-            'approved', true, now(), 'tatva_owned', '{"licence_id":"tatva-assignment"}'::jsonb)`;
+            'approved', true, now(), 'tatva_owned', '{"licence_id":"tatva-assignment"}'::jsonb,
+            ${JSON.stringify({ display: `files/${f}/display.jpg` })}::jsonb)`;
   const [d] = await h.db.sql<{ id: string }[]>`
     INSERT INTO studio_designs (source_kind, file_id, category_id, title, attribution, status, published_at)
     VALUES ('licensed', ${f}, (SELECT id FROM studio_categories WHERE slug = 'pooja-corners'), ${title},

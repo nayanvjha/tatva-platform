@@ -79,8 +79,8 @@ Prompt: `docs/implementation-prompts/G-10-PROJECT-SPINE.md`. Numbers reserved: m
 
 ## 4. Gaps and decisions left
 
-- **Private pictures**: uploads, room versions and AI images show their kind's icon on the web and the phone, because the member shell has no signed image route yet. Library and Collections designs show their picture. A later prompt (G-12 Studio workspace is the natural place) should add the signed read.
-- **Cover**: `home_projects.cover_file_id` exists and is shown when set, but nothing sets it yet (no "make cover" action, to avoid a half-built control).
+- **Built on the web (26 Nov 2026, gap pass):** private pictures (uploads, room versions, AI images) show in the web spine through `GET /home-projects/{id}/assets/{assetId}/image` (302 to a two-minute signed link, project access checked on every read, 404 with no address for anyone not on the project, the file's own serving rules kept, an AI image still being checked shown only to its owner). The phone still shows the kind's icon. Test: `apps/api/test/project-pictures.e2e.test.ts`.
+- **Built (26 Nov 2026, gap pass):** "Make cover" on a picture asset (`POST /home-projects/{id}/assets/{assetId}/cover`, owner or editor, audited `project.cover_set`, rate limited); the cover is read through `GET /home-projects/{id}/cover/image` and is cleared when its asset is removed. Web only; the phone has no Make cover yet. Test: `apps/api/test/project-pictures.e2e.test.ts`.
 - **People list**: the new People section lists `project_members` only; the older `GET /home-projects/{id}/people` (plan members) is unchanged and is still what the spine-off phone screen shows.
 - **Backfill on real data**: J-55 has not run against staging or the founder's data (no deploy). Counts will be in the worker log line `project spine backfill completed` once the switch is on somewhere.
 - **API_PLAN deviation**: asset and invite routes use role `any` instead of "HOMEOWNER", for the reason in section 2.

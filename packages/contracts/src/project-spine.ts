@@ -196,6 +196,20 @@ export type SpineProject = z.infer<typeof SpineProject>;
 export const SpineProjectList = z.object({ data: z.array(SpineProject) }).strict();
 export type SpineProjectList = z.infer<typeof SpineProjectList>;
 
+/**
+ * G-10 gap: `GET /home-projects/{id}/assets/{assetId}/image` and `GET /home-projects/{id}/cover/image`
+ * answer a short 302 to a signed picture link, for someone on the project only. The two picture
+ * sizes a card or a cover draws.
+ */
+export const ProjectImageQuery = z.object({ variant: z.enum(['display', 'thumb']).default('display') }).strict();
+export type ProjectImageQuery = z.infer<typeof ProjectImageQuery>;
+
+/** `POST /home-projects/{id}/assets/{assetId}/cover` (owner or editor): the project's cover now. */
+export const ProjectCoverResult = z
+  .object({ project_id: z.uuid(), cover_file_id: z.uuid(), cover_asset_id: z.uuid() })
+  .strict();
+export type ProjectCoverResult = z.infer<typeof ProjectCoverResult>;
+
 /** `POST /collections/items/:id/save-to-project`: the picker's choice. */
 export const SaveToProjectRequest = z.object({ project_id: z.uuid() }).strict();
 export type SaveToProjectRequest = z.infer<typeof SaveToProjectRequest>;

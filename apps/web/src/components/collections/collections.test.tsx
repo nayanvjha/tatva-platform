@@ -7,6 +7,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: 
 
 const { CollectionCard } = await import('./CollectionCard');
 const { listingMetadata } = await import('./Listing');
+const { ShowMoreGrid, showMoreHref, appendCards } = await import('./ShowMore');
 const web = await import('@/lib/web-collections');
 const seo = await import('@/lib/seo');
 
@@ -79,5 +80,23 @@ describe('structured data (07 section 13)', () => {
       expect(seo.serializeJsonLd(g)).not.toMatch(/AggregateRating|Review|Offer|price/);
     }
     expect(seo.serializeJsonLd(g2)).toContain('"creditText":"Photo: Tatva"');
+  });
+});
+
+describe('"Show more" in place (G-07 gap)', () => {
+  it('keeps the filters in the no-script link and never shows a card twice', () => {
+    expect(showMoreHref('/collections/rooms/kitchen', 'style=japandi', 'c2')).toBe('/collections/rooms/kitchen?style=japandi&cursor=c2');
+    expect(showMoreHref('/collections/rooms/kitchen', '', 'c2')).toBe('/collections/rooms/kitchen?cursor=c2');
+    const a = card();
+    const b = card({ id: '00000000-0000-4000-8000-0000000000a2' });
+    expect(appendCards([a], [a, b]).map((c) => c.id)).toEqual([a.id, b.id]);
+  });
+
+  it('draws the first page with a real link to the next one, and none on the last page', () => {
+    const props = { label: 'Kitchens', saveOn: false, slug: 'kitchens', apiQuery: 'style=japandi&limit=24', path: '/collections/rooms/kitchen', pageQuery: 'style=japandi' };
+    const html = renderToStaticMarkup(<ShowMoreGrid {...props} items={[card()]} nextCursor="c2" />);
+    expect(html).toContain('href="/collections/rooms/kitchen?style=japandi&amp;cursor=c2"');
+    expect(html).toContain('data-testid="show-more"');
+    expect(renderToStaticMarkup(<ShowMoreGrid {...props} items={[card()]} nextCursor={null} />)).not.toContain('show-more');
   });
 });

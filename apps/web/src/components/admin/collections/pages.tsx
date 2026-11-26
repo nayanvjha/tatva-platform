@@ -63,7 +63,15 @@ export function CollectionsListView({
   );
 }
 
-export function CollectionBuilderView({ detail, canEdit }: { detail: AdminCollectionDetail; canEdit: boolean }) {
+export function CollectionBuilderView({
+  detail,
+  canEdit,
+  nodes = [],
+}: {
+  detail: AdminCollectionDetail;
+  canEdit: boolean;
+  nodes?: AdminTaxonomyNode[];
+}) {
   const c = detail.collection;
   return (
     <>
@@ -76,7 +84,7 @@ export function CollectionBuilderView({ detail, canEdit }: { detail: AdminCollec
       {detail.items.length === 0 ? (
         <p>No items yet. Add a published design by its Studio design id.</p>
       ) : null}
-      <BuilderItems collectionId={c.id} items={detail.items} canEdit={canEdit} />
+      <BuilderItems collectionId={c.id} items={detail.items} canEdit={canEdit} nodes={nodes} />
     </>
   );
 }

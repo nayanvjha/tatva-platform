@@ -17,10 +17,12 @@ import {
   ProjectAssetCreate,
   ProjectAssetListQuery,
   ProjectAssetPatch,
+  ProjectImageQuery,
   ProjectMemberInvite,
   ProjectMemberPatch,
   type ProjectAsset,
   type ProjectAssetList,
+  type ProjectCoverResult,
   type ProjectMember,
   type ProjectMemberList,
   type SpineProjectList,
@@ -41,6 +43,8 @@ const L_LIST = { id: 'projects.assets.list', limit: 120, windowS: 60, key: 'user
 const L_WRITE = { id: 'projects.assets.write', limit: 60, windowS: 60, key: 'user' } as const;
 const L_INVITE = { id: 'projects.members.invite', limit: 20, windowS: 60, key: 'user' } as const;
 const L_MEMBERS = { id: 'projects.members.write', limit: 60, windowS: 60, key: 'user' } as const;
+/** Picture reads: a grid draws up to 24 at once, so 600 a minute per member (a target). */
+const L_IMAGE = { id: 'projects.assets.image', limit: 600, windowS: 60, key: 'user' } as const;
 
 /**
  * G-10 (API_PLAN section 3): project assets, members, invitations, the member's project list and
@@ -124,6 +128,48 @@ export class ProjectsController {
     @Param('assetId', uuid) assetId: string,
   ): Promise<void> {
     await this.assets.remove(actor, id, assetId);
+  }
+
+  /** G-10 gap: 302 to a two-minute signed picture link, for someone on the project only (else 404). */
+  @Get('home-projects/:id/assets/:assetId/image')
+  @Access(MEMBER_READ)
+  @RateLimit(L_IMAGE)
+  async image(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Param('assetId', uuid) assetId: string,
+    @Query(new ZodPipe(ProjectImageQuery)) q: ProjectImageQuery,
+    @Res() res: Response,
+  ): Promise<void> {
+    const url = await this.assets.assetImage(actor, id, assetId, q.variant);
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.redirect(302, url);
+  }
+
+  @Post('home-projects/:id/assets/:assetId/cover')
+  @Access(MEMBER_WRITE)
+  @RateLimit(L_WRITE)
+  @HttpCode(200)
+  cover(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Param('assetId', uuid) assetId: string,
+  ): Promise<ProjectCoverResult> {
+    return this.assets.setCover(actor, id, assetId);
+  }
+
+  @Get('home-projects/:id/cover/image')
+  @Access(MEMBER_READ)
+  @RateLimit(L_IMAGE)
+  async coverImage(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Query(new ZodPipe(ProjectImageQuery)) q: ProjectImageQuery,
+    @Res() res: Response,
+  ): Promise<void> {
+    const url = await this.assets.coverImage(actor, id, q.variant);
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.redirect(302, url);
   }
 
   @Get('home-projects/:id/members')

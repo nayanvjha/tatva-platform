@@ -324,6 +324,30 @@ export class FilesService {
   }
 
   /**
+   * G-10 gap: a short signed link for a reader the caller has already shown may see this picture
+   * (someone on the project it sits in). The same servable rules as the owner's link; on top, an
+   * AI image still being checked stays with its owner (D-ARD-20), so others get 404 until it is
+   * approved. A null reader is "anyone on the project" (a cover everyone there sees). Never logged.
+   */
+  async signedUrlForReader(
+    readerUserId: string | null,
+    id: string,
+    variant: 'display' | 'thumb',
+    ttlSeconds: number,
+  ): Promise<string> {
+    const file = await this.servable(id);
+    const other = file.ownerUserId !== readerUserId;
+    if (other && file.purpose === 'ai_output' && file.moderationStatus !== 'approved')
+      throw new ApiError('NOT_FOUND');
+    // A picture moderation holds (flagged or removed) is never shown to anyone else.
+    if (other && (file.moderationStatus === 'flagged' || file.moderationStatus === 'removed'))
+      throw new ApiError('NOT_FOUND');
+    const key = file.variants[variant];
+    if (!key) throw new ApiError('NOT_FOUND');
+    return (await this.storage.signedRead(key, variantType(variant), ttlSeconds)).url;
+  }
+
+  /**
    * LIVE-03: the owner's 5-minute link for the phone, as data. `url` is the storage link (as the
    * 302 route gives); `path` is the same picture on this API (`GET /files/{id}/content`, signed with
    * an expiry), so the phone loads the bytes from the API host it already trusts, as public images

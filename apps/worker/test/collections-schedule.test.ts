@@ -37,9 +37,10 @@ async function libraryItem(collection: string) {
   const f = randomUUID();
   await temp.sql`
     INSERT INTO files (id, owner_user_id, purpose, storage_key, mime, size_bytes, scan_status, moderation_status,
-                       exif_stripped, upload_completed_at, source_kind, rights)
+                       exif_stripped, upload_completed_at, source_kind, rights, variants)
     VALUES (${f}, ${LIBRARY_HOLDER_USER_ID}, 'library_asset', ${`k/${f}`}, 'image/jpeg', 1, 'clean', 'approved', true, now(),
-            'tatva_owned', '{"licence_id":"tatva-assignment"}'::jsonb)`;
+            'tatva_owned', '{"licence_id":"tatva-assignment"}'::jsonb,
+            ${JSON.stringify({ display: `k/${f}/display` })}::jsonb)`;
   const [d] = await temp.sql<{ id: string }[]>`
     INSERT INTO studio_designs (source_kind, file_id, category_id, title, attribution, status, published_at)
     VALUES ('licensed', ${f}, (SELECT id FROM studio_categories WHERE slug = 'dining'), 'A dining room',

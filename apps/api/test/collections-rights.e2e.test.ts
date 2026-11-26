@@ -38,9 +38,10 @@ describe('launch rights check (G-09)', () => {
     const f = randomUUID();
     await h.db.sql`
       INSERT INTO files (id, owner_user_id, purpose, storage_key, mime, size_bytes, scan_status, moderation_status, exif_stripped,
-                         upload_completed_at, source_kind, rights)
+                         upload_completed_at, source_kind, rights, variants)
       VALUES (${f}, ${LIBRARY_HOLDER_USER_ID}, 'library_asset', ${`files/${f}/o.jpg`}, 'image/jpeg', 1, 'clean', 'approved', true, now(),
-              'tatva_owned', '{"licence_id":"tatva-assignment"}'::jsonb)`;
+              'tatva_owned', '{"licence_id":"tatva-assignment"}'::jsonb,
+              ${JSON.stringify({ display: `files/${f}/display.jpg` })}::jsonb)`;
     const [d] = await h.db.sql<{ id: string }[]>`
       INSERT INTO studio_designs (source_kind, file_id, category_id, title, attribution, status, published_at)
       VALUES ('licensed', ${f}, (SELECT id FROM studio_categories WHERE slug = 'pooja-corners'), 'A teak pooja unit',

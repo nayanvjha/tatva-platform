@@ -289,6 +289,30 @@ describe('rights', () => {
     const list = CollectionListResponse.parse((await get('/collections').expect(200)).body);
     expect(list.data[0]!.item_count).toBe(24);
   });
+
+  it('G-07 gap: an item whose picture has no display variant yet is left out of every read until it is ready', async () => {
+    const d = await libraryDesign('Picture still processing', 2);
+    const [it] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO collection_items (collection_id, studio_design_id, position, added_by_staff_id)
+      VALUES (${collectionId}, ${d.design}, 98, ${staffId}) RETURNING id`;
+    await h.db.sql`UPDATE files SET variants = '{}'::jsonb WHERE id = ${d.file}`;
+    const ids = async () =>
+      CollectionItemsResponse.parse((await get('/collections/kitchens/items?limit=48').expect(200)).body).data.map((x) => x.id);
+    const count = async () => CollectionListResponse.parse((await get('/collections').expect(200)).body).data[0]!.item_count;
+    expect(await ids()).not.toContain(it!.id);
+    await get(`/collections/items/${it!.id}`).expect(404);
+    expect(await count()).toBe(24);
+    // A thumbnail alone is not enough: the card draws `display`.
+    await h.db.sql`UPDATE files SET variants = ${JSON.stringify({ thumb: `files/${d.file}/thumb.jpg` })}::jsonb WHERE id = ${d.file}`;
+    expect(await ids()).not.toContain(it!.id);
+    // Once J-12 has made the display variant it shows with no staff step.
+    await h.db.sql`UPDATE files SET variants = ${JSON.stringify({ display: `files/${d.file}/display.jpg` })}::jsonb WHERE id = ${d.file}`;
+    expect(await ids()).toContain(it!.id);
+    await get(`/collections/items/${it!.id}`).expect(200);
+    expect(await count()).toBe(25);
+    // Leave the collection as the later cases expect it.
+    await h.db.sql`DELETE FROM collection_items WHERE id = ${it!.id}`;
+  });
 });
 
 describe('G-07: home, numbered pages, views, save, sitemaps', () => {

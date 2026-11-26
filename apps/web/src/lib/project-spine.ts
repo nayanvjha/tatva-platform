@@ -58,9 +58,35 @@ export const ROLE_LABEL: Record<ProjectRole, string> = {
 /** Kinds whose picture is a public library or Collections image (the others are private files). */
 const PUBLIC_PICTURE: ReadonlySet<ProjectAssetKind> = new Set(['studio_design', 'library_asset']);
 
+/** Kinds whose picture is a member's private file, drawn through the project's signed read. */
+const MEMBER_PICTURE: ReadonlySet<ProjectAssetKind> = new Set(['file', 'redesign_version', 'ai_output']);
+
 /** Whether the card may draw the asset's picture through the public image route. */
 export function showsPicture(a: ProjectAsset): boolean {
   return a.available && a.file_id !== null && PUBLIC_PICTURE.has(a.kind);
+}
+
+/** Whether the card draws a private picture through the project's signed read (G-10 gap). */
+export function showsMemberPicture(a: ProjectAsset): boolean {
+  return a.available && a.file_id !== null && MEMBER_PICTURE.has(a.kind);
+}
+
+/** Whether "Make cover" applies: any picture the card shows. */
+export function canBeCover(a: ProjectAsset): boolean {
+  return showsPicture(a) || showsMemberPicture(a);
+}
+
+/**
+ * The project's signed picture read (`GET /home-projects/{id}/assets/{assetId}/image`): a short
+ * 302 for someone on the project, 404 for anyone else. Same origin, so the session cookie goes.
+ */
+export function memberImageSrc(a: Pick<ProjectAsset, 'project_id' | 'id'>, variant: 'thumb' | 'display'): string {
+  return `/api/v1/home-projects/${a.project_id}/assets/${a.id}/image?variant=${variant}`;
+}
+
+/** The project cover, read the same way (`GET /home-projects/{id}/cover/image`). */
+export function coverImageSrc(projectId: string, variant: 'thumb' | 'display'): string {
+  return `/api/v1/home-projects/${projectId}/cover/image?variant=${variant}`;
 }
 
 /** Where an asset opens on the web, or null when nothing can open it there yet (no placeholder link; boards open on the phone). */

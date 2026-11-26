@@ -58,7 +58,7 @@ Section availability today: on staging every node is draft (G-05), so the collec
 
 ## 5. Gaps
 
-- "Show more" moves to the next page by cursor rather than appending in place.
+- **Built (26 Nov 2026, gap pass):** "Show more" on a filtered listing adds the next page below the cards in place by the cursor (the address stays the first page; the link still works without script; focus moves to the first new card). Test: `apps/web/src/components/collections/collections.test.tsx` (written, not run in this pass).
 - No guide routes (no guide content exists).
-- Items whose image has no processed `display` variant show the missing-image frame (the read view does not check variants; a later migration can).
+- **Built (26 Nov 2026, gap pass):** migration **0085** makes `collection_items_visible` require the photo's `display` variant, so an item whose picture is not processed yet is left out of pages, counts, the thin-page rule, home, Trending and the sitemap until J-12 makes it (the builder then shows such an item as "Hidden now", and the Expiry page lists it as hidden). Test: `apps/api/test/collections.e2e.test.ts` ("an item whose picture has no display variant yet...").
 - Open in Studio and Create variation are left for G-12; save to project for G-10 and G-12.

@@ -23,7 +23,7 @@ vi.mock('@/lib/admin-session', () => ({
 
 const { navFor, COLLECTIONS_GROUP } = await import('@/components/admin/nav');
 const views = await import('@/components/admin/collections/pages');
-const { BuilderItems } = await import('@/components/admin/collections/CollectionActions');
+const { BuilderItems, moveTo, dropIndex, specPatch } = await import('@/components/admin/collections/CollectionActions');
 const { default: CollectionsPage } = await import('./(app)/collections/page');
 const { default: TaggingPage } = await import('./(app)/collections/tagging/page');
 const { default: IngestionPage } = await import('./(app)/collections/ingestion/page');
@@ -229,5 +229,101 @@ describe('reorder without dragging (WCAG 2.5.7)', () => {
     const undo = [...host.querySelectorAll('button')].find((b) => b.textContent === 'Undo')!;
     act(() => undo.click());
     expect(order()).toEqual(['1', '2', '3']);
+  });
+});
+
+describe('drag to reorder and item details (G-06 gaps)', () => {
+  let host: HTMLDivElement;
+  let root: Root;
+  beforeEach(() => {
+    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+    host = document.createElement('div');
+    document.body.appendChild(host);
+    root = createRoot(host);
+  });
+  afterEach(() => {
+    act(() => root.unmount());
+    host.remove();
+  });
+  const order = () => [...host.querySelectorAll('[data-item]')].map((li) => li.getAttribute('data-item')!.slice(-1));
+  const key = (el: Element, k: string) =>
+    act(() => {
+      el.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));
+    });
+
+  it('moves by index and finds the drop row from the rows\' middles', () => {
+    expect(moveTo(['a', 'b', 'c'], 0, 2)).toEqual(['b', 'c', 'a']);
+    expect(moveTo(['a', 'b', 'c'], 2, -5)).toEqual(['c', 'a', 'b']);
+    expect(moveTo(['a', 'b', 'c'], 1, 1)).toEqual(['a', 'b', 'c']);
+    // Rows at 10, 30, 50: dragging the first below the middle of the second lands it second.
+    expect(dropIndex([10, 30, 50], 35, 0)).toBe(1);
+    expect(dropIndex([10, 30, 50], 60, 0)).toBe(2);
+    expect(dropIndex([10, 30, 50], 5, 2)).toBe(0);
+  });
+
+  it('the keyboard drag: Space picks up, arrows move, Space drops; Escape puts it back', () => {
+    act(() => root.render(<BuilderItems collectionId="c" items={[item(1), item(2), item(3)]} canEdit />));
+    const handle = () => host.querySelectorAll<HTMLButtonElement>('[data-testid="drag-handle"]');
+    expect(handle()).toHaveLength(3);
+    key(handle()[0]!, ' ');
+    expect(handle()[0]!.getAttribute('aria-pressed')).toBe('true');
+    expect(host.querySelector('[role="status"]')!.textContent).toContain('picked up');
+    key(handle()[0]!, 'ArrowDown');
+    expect(order()).toEqual(['2', '1', '3']);
+    key(handle()[1]!, 'ArrowDown');
+    expect(order()).toEqual(['2', '3', '1']);
+    key(handle()[2]!, ' ');
+    expect(host.querySelector('[role="status"]')!.textContent).toContain('dropped at number 3');
+    expect([...host.querySelectorAll('button')].some((b) => b.textContent === 'Save order')).toBe(true);
+    key(handle()[0]!, ' ');
+    key(handle()[0]!, 'ArrowDown');
+    expect(order()).toEqual(['3', '2', '1']);
+    key(handle()[1]!, 'Escape');
+    expect(order()).toEqual(['2', '3', '1']);
+  });
+
+  it('Support sees no drag handle and no details form', () => {
+    act(() => root.render(<BuilderItems collectionId="c" items={[item(1), item(2)]} canEdit={false} />));
+    expect(host.querySelectorAll('[data-testid="drag-handle"]')).toHaveLength(0);
+    expect([...host.querySelectorAll('button')].some((b) => b.textContent === 'Edit details')).toBe(false);
+  });
+
+  it('the details form sends only changed values as staff values, null to clear, and nodes when changed', () => {
+    const it0 = {
+      node_ids: ['n1'],
+      spec: {
+        countertop: { value: 'Quartz', state: 'stated' as const },
+        layout: { value: 'l-shaped', state: 'staff' as const },
+        room_size: { value: '12 x 10 ft', state: 'ai_read' as const, band: 'medium' },
+      },
+    };
+    const same = {
+      countertop: { value: 'Quartz', band: '' },
+      layout: { value: 'l-shaped', band: '' },
+      room_size: { value: '12 x 10 ft', band: 'medium' },
+    };
+    expect(specPatch(it0, ['n1'], same)).toEqual({});
+    expect(
+      specPatch(it0, ['n1', 'n2'], { ...same, layout: { value: '', band: '' }, room_size: { value: '12 x 10 ft', band: 'large' }, sink: { value: ' Single bowl ', band: '' } }),
+    ).toEqual({
+      node_ids: ['n1', 'n2'],
+      spec: {
+        layout: null,
+        room_size: { value: '12 x 10 ft', state: 'staff', band: 'large' },
+        sink: { value: 'Single bowl', state: 'staff' },
+      },
+    });
+  });
+
+  it('Edit details opens the form with the item\'s current values and their state', () => {
+    const it1 = { ...item(1), spec: { countertop: { value: 'Quartz', state: 'stated' as const } } };
+    act(() => root.render(<BuilderItems collectionId="c" items={[it1]} canEdit nodes={[]} />));
+    const open = [...host.querySelectorAll('button')].find((b) => b.textContent === 'Edit details')!;
+    act(() => open.click());
+    const form = host.querySelector('[data-testid="spec-form"]')!;
+    expect(form.querySelector<HTMLInputElement>('input#spec-00000000-0000-4000-8000-000000000001-countertop')!.value).toBe('Quartz');
+    expect(form.textContent).toContain('Stated by the source');
+    // The shared Button marks disabled with aria-disabled (06 section 12.7), not the attribute.
+    expect([...form.querySelectorAll('button')].find((b) => b.textContent === 'Save details')!.getAttribute('aria-disabled')).toBe('true');
   });
 });

@@ -6,6 +6,8 @@ import {
   ProjectAssetList,
   ProjectAssetListQuery,
   ProjectAssetPatch,
+  ProjectCoverResult,
+  ProjectImageQuery,
   ProjectMember,
   ProjectMemberInvite,
   ProjectMemberList,
@@ -110,6 +112,46 @@ export function registerProjects(registry: OpenAPIRegistry, { error, requestIdHe
     security,
     request: { params: projectAsset },
     responses: { 204: { description: 'Removed' }, 404: missing, 409: error('PROJECT_ARCHIVED'), 429: limited },
+  });
+  const signed = {
+    description: 'A short signed picture link (two minutes); never cached',
+    headers: { ...requestIdHeader, Location: { schema: { type: 'string' as const }, description: 'Signed picture address' } },
+  };
+  registry.registerPath({
+    method: 'get',
+    path: '/home-projects/{id}/assets/{assetId}/image',
+    operationId: 'readProjectAssetImage',
+    summary: 'The picture of an upload, room version or AI image, for someone on the project (view) (G-10)',
+    tags,
+    security,
+    request: { params: projectAsset, query: ProjectImageQuery },
+    responses: { 302: signed, 400: error('VALIDATION_FAILED'), 404: missing, 429: limited },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/home-projects/{id}/assets/{assetId}/cover',
+    operationId: 'setProjectCover',
+    summary: 'Make this picture the project cover (owner or editor) (G-10)',
+    tags,
+    security,
+    request: { params: projectAsset },
+    responses: {
+      200: ok('Cover', registry.register('ProjectCoverResult', ProjectCoverResult)),
+      404: missing,
+      409: error('PROJECT_ARCHIVED'),
+      422: error('ASSET_KIND_MISMATCH'),
+      429: limited,
+    },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/home-projects/{id}/cover/image',
+    operationId: 'readProjectCoverImage',
+    summary: 'The project cover picture, for someone on the project (view) (G-10)',
+    tags,
+    security,
+    request: { params: project, query: ProjectImageQuery },
+    responses: { 302: signed, 400: error('VALIDATION_FAILED'), 404: missing, 429: limited },
   });
   registry.registerPath({
     method: 'get',

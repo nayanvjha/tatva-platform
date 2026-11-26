@@ -4,15 +4,17 @@ import {
   AdminCollection,
   AdminCollectionDetail,
   AdminTaxonomyNode,
+  SpecFieldList,
   type AdminCollectionItem,
+  type SpecField,
 } from '@tatva/contracts';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { ReasonDialog } from '@/components/admin/ReasonDialog';
 import styles from '@/components/admin/console.module.css';
 import builder from './builder.module.css';
 import { Button } from '@/components/ui/Button';
-import { adminSend, writeError } from '@/lib/admin-client';
+import { adminRead, adminSend, writeError } from '@/lib/admin-client';
 
 /** A write behind the reason dialog: the reason goes to the audit log (08 section 4.1). */
 function useReasonWrite() {
@@ -195,46 +197,166 @@ export function CollectionControls({ collection }: { collection: AdminCollection
   );
 }
 
+/** The order with the item at `from` moved to `to` (both clamped to the list). */
+export function moveTo(order: string[], from: number, to: number): string[] {
+  const target = Math.max(0, Math.min(order.length - 1, to));
+  if (from < 0 || from >= order.length || target === from) return order;
+  const next = [...order];
+  const [x] = next.splice(from, 1);
+  next.splice(target, 0, x!);
+  return next;
+}
+
 /**
- * The builder's item list. Order changes by buttons (Move up, Move down) or by typing a position:
- * the keyboard and single-pointer alternative to dragging (WCAG 2.5.7). Each save sends the order
- * this screen showed, so a change by someone else answers "changed first" instead of overwriting.
+ * Where a dragged row lands: the number of other rows whose middle is above the pointer. `mids`
+ * are the rows' vertical middles in the current order; the dragged row (`from`) is not counted.
  */
-export function BuilderItems({ collectionId, items, canEdit }: { collectionId: string; items: AdminCollectionItem[]; canEdit: boolean }) {
+export function dropIndex(mids: number[], y: number, from: number): number {
+  return mids.filter((m, i) => i !== from && m < y).length;
+}
+
+/**
+ * The builder's item list. Order changes by dragging a row's handle (pointer, or the keyboard:
+ * Space picks it up, the arrow keys move it, Space drops it and Escape puts it back), by the
+ * buttons (Move up, Move down) or by typing a position: the buttons and the typed position are the
+ * single-pointer alternative to dragging (WCAG 2.5.7). Nothing is saved until "Save order"; each
+ * save sends the order this screen showed, so a change by someone else answers "changed first"
+ * instead of overwriting.
+ */
+export function BuilderItems({
+  collectionId,
+  items,
+  canEdit,
+  nodes = [],
+}: {
+  collectionId: string;
+  items: AdminCollectionItem[];
+  canEdit: boolean;
+  /** Draft and live taxonomy nodes, for each item's details form. */
+  nodes?: AdminTaxonomyNode[];
+}) {
   const router = useRouter();
   const [order, setOrder] = useState(items.map((i) => i.id));
   const [reasonOpen, setReasonOpen] = useState(false);
   const [designId, setDesignId] = useState('');
+  const [lifted, setLifted] = useState<{ id: string; before: string[]; by: 'pointer' | 'keys' } | null>(null);
+  const [announce, setAnnounce] = useState('');
+  const [editing, setEditing] = useState<string | null>(null);
+  const rowEls = useRef(new Map<string, HTMLLIElement>());
   const w = useReasonWrite();
   const byId = new Map(items.map((i) => [i.id, i]));
   const changed = order.join() !== items.map((i) => i.id).join();
-  const move = (from: number, to: number) => {
-    if (to < 0 || to >= order.length) return;
-    const next = [...order];
-    const [x] = next.splice(from, 1);
-    next.splice(to, 0, x!);
-    setOrder(next);
+  const name = (id: string) => byId.get(id)?.title ?? 'Untitled design';
+  const move = (from: number, to: number) => setOrder((o) => moveTo(o, from, to));
+
+  const onPointerDown = (e: PointerEvent<HTMLButtonElement>, id: string) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    setLifted({ id, before: order, by: 'pointer' });
   };
+  // While a row is lifted by the pointer, follow the pointer on the window: the list reorders as
+  // it moves, which would drop a capture held by the handle.
+  const pointerId = lifted?.by === 'pointer' ? lifted.id : null;
+  useEffect(() => {
+    if (!pointerId) return;
+    const onMove = (e: globalThis.PointerEvent) => {
+      setOrder((o) => {
+        const mids = o.map((x) => {
+          const r = rowEls.current.get(x)?.getBoundingClientRect();
+          return r ? r.top + r.height / 2 : 0;
+        });
+        const from = o.indexOf(pointerId);
+        return moveTo(o, from, dropIndex(mids, e.clientY, from));
+      });
+    };
+    const onUp = () => {
+      setLifted(null);
+      setOrder((o) => {
+        setAnnounce(`${name(pointerId)} is now number ${o.indexOf(pointerId) + 1} of ${o.length}. Save order to keep it.`);
+        return o;
+      });
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+    return () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `name` reads the same items for this lift
+  }, [pointerId]);
+  const onHandleKey = (e: KeyboardEvent<HTMLButtonElement>, id: string) => {
+    const at = order.indexOf(id);
+    if (e.key === ' ' || e.key === 'Enter') {
+      e.preventDefault();
+      if (lifted?.id === id) {
+        setLifted(null);
+        setAnnounce(`${name(id)} dropped at number ${at + 1} of ${order.length}. Save order to keep it.`);
+      } else {
+        setLifted({ id, before: order, by: 'keys' });
+        setAnnounce(`${name(id)} picked up at number ${at + 1}. Use the arrow keys to move it, Space to drop it, Escape to cancel.`);
+      }
+    } else if (lifted?.id === id && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+      e.preventDefault();
+      const to = Math.max(0, Math.min(order.length - 1, at + (e.key === 'ArrowUp' ? -1 : 1)));
+      move(at, to);
+      setAnnounce(`${name(id)} moved to number ${to + 1} of ${order.length}.`);
+    } else if (lifted?.id === id && e.key === 'Escape') {
+      e.preventDefault();
+      setOrder(lifted.before);
+      setLifted(null);
+      setAnnounce(`Move cancelled. ${name(id)} is back at number ${lifted.before.indexOf(id) + 1}.`);
+    }
+  };
+
   return (
     <div className={styles.stack}>
+      <p className="visually-hidden" role="status" aria-live="assertive">
+        {announce}
+      </p>
       <ol className={builder.items} data-testid="builder-items">
         {order.map((id, i) => {
           const it = byId.get(id)!;
+          const title = it.title ?? 'item';
           return (
-            <li key={id} className={builder.row} data-item={id}>
-              <span>
-                {i + 1}. {it.title ?? 'Untitled design'} {it.pinned ? '· Pinned' : ''} {it.visible ? '' : '· Hidden now'}
+            <li
+              key={id}
+              ref={(el) => {
+                if (el) rowEls.current.set(id, el);
+                else rowEls.current.delete(id);
+              }}
+              className={`${builder.row} ${lifted?.id === id ? builder.lifted : ''}`}
+              data-item={id}
+            >
+              <span className={builder.rowStart}>
+                {canEdit ? (
+                  <button
+                    type="button"
+                    className={builder.handle}
+                    aria-label={`Drag ${title} to reorder. Press Space to pick it up.`}
+                    aria-pressed={lifted?.id === id}
+                    data-testid="drag-handle"
+                    onPointerDown={(e) => onPointerDown(e, id)}
+                    onKeyDown={(e) => onHandleKey(e, id)}
+                  >
+                    <span aria-hidden="true">⋮⋮</span>
+                  </button>
+                ) : null}
+                <span>
+                  {i + 1}. {it.title ?? 'Untitled design'} {it.pinned ? '· Pinned' : ''} {it.visible ? '' : '· Hidden now'}
+                </span>
               </span>
               {canEdit ? (
                 <span className={styles.rowActions}>
-                  <Button size="sm" variant="tertiary" onClick={() => move(i, i - 1)} disabled={i === 0} aria-label={`Move ${it.title ?? 'item'} up`}>
+                  <Button size="sm" variant="tertiary" onClick={() => move(i, i - 1)} disabled={i === 0} aria-label={`Move ${title} up`}>
                     Move up
                   </Button>
-                  <Button size="sm" variant="tertiary" onClick={() => move(i, i + 1)} disabled={i === order.length - 1} aria-label={`Move ${it.title ?? 'item'} down`}>
+                  <Button size="sm" variant="tertiary" onClick={() => move(i, i + 1)} disabled={i === order.length - 1} aria-label={`Move ${title} down`}>
                     Move down
                   </Button>
                   <label className={styles.ctl}>
-                    <span className="visually-hidden">Position of {it.title ?? 'item'}</span>
+                    <span className="visually-hidden">Position of {title}</span>
                     <input
                       type="number"
                       min={1}
@@ -244,6 +366,15 @@ export function BuilderItems({ collectionId, items, canEdit }: { collectionId: s
                       className={builder.position}
                     />
                   </label>
+                  <Button
+                    size="sm"
+                    variant="tertiary"
+                    aria-expanded={editing === id}
+                    aria-controls={`spec-${id}`}
+                    onClick={() => setEditing(editing === id ? null : id)}
+                  >
+                    {editing === id ? 'Close details' : 'Edit details'}
+                  </Button>
                   <ReasonButton
                     variant="tertiary"
                     act={{
@@ -266,6 +397,9 @@ export function BuilderItems({ collectionId, items, canEdit }: { collectionId: s
                     }}
                   />
                 </span>
+              ) : null}
+              {canEdit && editing === id ? (
+                <ItemSpecForm collectionId={collectionId} item={it} nodes={nodes} onDone={() => setEditing(null)} />
               ) : null}
             </li>
           );
@@ -318,6 +452,186 @@ export function BuilderItems({ collectionId, items, canEdit }: { collectionId: s
             () => {
               setReasonOpen(false);
               router.refresh();
+            },
+          )
+        }
+      />
+    </div>
+  );
+}
+
+type SpecValue = AdminCollectionItem['spec'][string];
+type Draft = Record<string, { value: string; band: string }>;
+const BANDS = ['small', 'medium', 'large'] as const;
+
+/**
+ * The PATCH body for the details form: the full `node_ids` when they changed, and only the spec
+ * keys whose value changed (an emptied value is null, which removes it). A changed value is saved
+ * as checked by staff; untouched values keep their state (a member's stated value stays stated).
+ */
+export function specPatch(
+  item: Pick<AdminCollectionItem, 'node_ids' | 'spec'>,
+  nodeIds: string[],
+  draft: Draft,
+): { node_ids?: string[]; spec?: Record<string, { value: string; state: 'staff'; band?: 'small' | 'medium' | 'large' } | null> } {
+  const out: ReturnType<typeof specPatch> = {};
+  if ([...nodeIds].sort().join() !== [...item.node_ids].sort().join()) out.node_ids = nodeIds;
+  const spec: NonNullable<ReturnType<typeof specPatch>['spec']> = {};
+  for (const [key, d] of Object.entries(draft)) {
+    const was: SpecValue | undefined = item.spec[key];
+    const value = d.value.trim();
+    const band = (BANDS as readonly string[]).includes(d.band) ? (d.band as (typeof BANDS)[number]) : undefined;
+    if (!value) {
+      if (was) spec[key] = null;
+      continue;
+    }
+    if (was && was.value === value && (was.band ?? '') === (band ?? '')) continue;
+    spec[key] = { value: value.slice(0, 200), state: 'staff', ...(band ? { band } : {}) };
+  }
+  if (Object.keys(spec).length) out.spec = spec;
+  return out;
+}
+
+const STATE_WORDS: Record<SpecValue['state'], string> = {
+  stated: 'Stated by the source',
+  staff: 'Checked by staff',
+  ai_read: 'AI suggestion, not checked',
+};
+
+/**
+ * G-06 gap: one item's nodes and spec values, saved through `PATCH .../items/{itemId}` with a
+ * reason. The fields are the spec fields of the nodes ticked here (read from the taxonomy), plus
+ * any value the item already holds.
+ */
+export function ItemSpecForm({
+  collectionId,
+  item,
+  nodes,
+  onDone,
+}: {
+  collectionId: string;
+  item: AdminCollectionItem;
+  nodes: AdminTaxonomyNode[];
+  onDone: () => void;
+}) {
+  const [nodeIds, setNodeIds] = useState(item.node_ids);
+  const [fields, setFields] = useState<Record<string, SpecField[]>>({});
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [draft, setDraft] = useState<Draft>(() =>
+    Object.fromEntries(Object.entries(item.spec).map(([k, v]) => [k, { value: v.value, band: v.band ?? '' }])),
+  );
+  const [open, setOpen] = useState(false);
+  const w = useReasonWrite();
+  const requested = useRef(new Set<string>());
+  useEffect(() => {
+    for (const id of nodeIds) {
+      if (requested.current.has(id)) continue;
+      requested.current.add(id);
+      adminRead(`/taxonomy/nodes/${id}/spec-fields`, SpecFieldList)
+        .then((r) => setFields((f) => ({ ...f, [id]: r.data })))
+        .catch(() => setLoadFailed(true));
+    }
+  }, [nodeIds]);
+  const byKey = new Map<string, SpecField>();
+  for (const id of nodeIds) for (const f of fields[id] ?? []) if (!byKey.has(f.key)) byKey.set(f.key, f);
+  for (const k of Object.keys(item.spec))
+    if (!byKey.has(k)) byKey.set(k, { key: k, label: k.replace(/_/g, ' '), type: 'text', options: [] });
+  const patch = specPatch(item, nodeIds, draft);
+  const dirty = Object.keys(patch).length > 0;
+  const kinds = [...new Set(nodes.map((n) => n.kind))];
+  const set = (key: string, part: Partial<Draft[string]>) =>
+    setDraft((d) => ({ ...d, [key]: { value: d[key]?.value ?? '', band: d[key]?.band ?? '', ...part } }));
+  return (
+    <div className={builder.spec} id={`spec-${item.id}`} data-testid="spec-form">
+      <details>
+        <summary>Filed under ({nodeIds.length})</summary>
+        {kinds.map((kind) => (
+          <fieldset key={kind} className={builder.nodes}>
+            <legend>{kind}</legend>
+            {nodes
+              .filter((n) => n.kind === kind && (n.status !== 'retired' || nodeIds.includes(n.id)))
+              .map((n) => (
+                <label key={n.id} className={styles.ctl}>
+                  <input
+                    type="checkbox"
+                    checked={nodeIds.includes(n.id)}
+                    onChange={(e) =>
+                      setNodeIds((ids) => (e.target.checked ? [...ids, n.id].slice(0, 20) : ids.filter((x) => x !== n.id)))
+                    }
+                  />
+                  {n.parent_id ? `${n.path}` : n.title}
+                  {n.status === 'draft' ? ' (draft)' : ''}
+                </label>
+              ))}
+          </fieldset>
+        ))}
+      </details>
+      {loadFailed ? <p>Some spec fields could not be loaded. Reload to try again.</p> : null}
+      {byKey.size === 0 ? <p>No spec fields for these nodes yet. Add them on the Taxonomy page.</p> : null}
+      {[...byKey.values()].map((f) => {
+        const current = item.spec[f.key];
+        const d = draft[f.key] ?? { value: '', band: '' };
+        const inputId = `spec-${item.id}-${f.key}`;
+        return (
+          <div key={f.key} className={builder.field}>
+            <label htmlFor={inputId}>{f.label}</label>
+            {f.type === 'enum' && f.options.length ? (
+              <select id={inputId} value={d.value} onChange={(e) => set(f.key, { value: e.target.value })}>
+                <option value="">Not set</option>
+                {[...new Set([...f.options, ...(d.value ? [d.value] : [])])].map((o) => (
+                  <option key={o} value={o}>
+                    {o}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <input
+                id={inputId}
+                value={d.value}
+                maxLength={200}
+                inputMode={f.type === 'number_mm' ? 'numeric' : undefined}
+                onChange={(e) => set(f.key, { value: e.target.value })}
+              />
+            )}
+            {f.key === 'room_size' ? (
+              <select aria-label={`${f.label} band`} value={d.band} onChange={(e) => set(f.key, { band: e.target.value })}>
+                <option value="">No band</option>
+                {BANDS.map((b) => (
+                  <option key={b} value={b}>
+                    {b[0]!.toUpperCase() + b.slice(1)}
+                  </option>
+                ))}
+              </select>
+            ) : null}
+            <span className={styles.roleLine}>{current ? STATE_WORDS[current.state] : 'Not set'}</span>
+          </div>
+        );
+      })}
+      <div className={styles.actions}>
+        <Button size="sm" onClick={() => setOpen(true)} disabled={!dirty}>
+          Save details
+        </Button>
+        <Button size="sm" variant="tertiary" onClick={onDone}>
+          Cancel
+        </Button>
+      </div>
+      <ReasonDialog
+        open={open}
+        title="Save these details?"
+        body="Changed values are saved as checked by staff and can show on the public page."
+        confirmLabel="Save details"
+        confirmLoadingLabel="Saving"
+        level="R"
+        submitting={w.submitting}
+        error={w.error}
+        onClose={() => setOpen(false)}
+        onConfirm={(reason) =>
+          void w.run(
+            (r) => adminSend('PATCH', `/collections/${collectionId}/items/${item.id}`, patch, AdminCollectionDetail, r),
+            reason,
+            () => {
+              setOpen(false);
+              onDone();
             },
           )
         }
