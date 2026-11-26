@@ -64,6 +64,20 @@ describe('credits on J-30 (G-24)', () => {
     // The same run finishing again (a retried completion) is not charged twice.
     await chargeRun(temp.sql, { id, user_id: owner, capability: 'room_redesign', credit_price: 2 });
     expect(await balance()).toBe(3);
+    // G-24 gap: one charge event, ids and amount only, never forwarded; the retry wrote no second one.
+    const events = await temp.sql<{ props: unknown; forward_state: string }[]>`
+      SELECT props, forward_state FROM analytics_events WHERE name = 'credits_charged' AND entity_id = ${id}`;
+    expect(events).toEqual([{ props: { run_id: id, capability: 'room_redesign', amount: 2 }, forward_state: 'never' }]);
+    // The AI role can write the event inside its own transaction (migration 0084); rolled back after.
+    const undo = new Error('undo');
+    await expect(
+      temp.sql.begin(async (tx) => {
+        await tx`SET LOCAL ROLE tatva_ai`;
+        await tx`INSERT INTO analytics_events (event_id, name, schema_version, source, actor_type, user_id, entity_id, props, occurred_at, forward_state)
+                 VALUES (gen_random_uuid(), 'credits_charged', 1, 'server', 'system', ${owner}, ${id}, '{}'::jsonb, now(), 'never')`;
+        throw undo;
+      }),
+    ).rejects.toBe(undo);
   });
 
   it('charges nothing for a run that fails, and nothing for a free run', async () => {

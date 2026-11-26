@@ -28,6 +28,8 @@ import { NTF, type InAppCopy } from '../notifications/catalogue';
 import { NotificationService } from '../notifications/notification.service';
 import type { PushInput } from '@tatva/core';
 import { AccountActionsService } from './account-actions.service';
+import { refundRunAfterTakedown } from '../credits/refund';
+import { ServerEventsService } from '../../common/analytics/server-events.service';
 
 export type HideTarget =
   'message' | 'portfolio_project' | 'portfolio_image' | 'board' | 'ai_output' | 'library_design';
@@ -63,6 +65,7 @@ export class ModerationService {
     private readonly audit: AuditService,
     private readonly notifications: NotificationService,
     private readonly actions: AccountActionsService,
+    private readonly events: ServerEventsService,
   ) {}
 
   // -------------------------------------------------------------------------------------------
@@ -303,10 +306,19 @@ export class ModerationService {
             sql`UPDATE files SET moderation_status = 'removed' WHERE id = ${o.file_id}`,
           );
         }
+        // G-24 gap: the run's credits go back once no picture from it is left to the member.
+        const refund = await refundRunAfterTakedown(tx, id);
+        if (refund) {
+          await this.events.write(tx, { system: true, subjectUserId: refund.userId }, 'credits_refunded', {
+            run_id: refund.runId,
+            amount: refund.amount,
+          });
+        }
+        const refunded = refund?.amount ?? 0;
         return {
           subjectUserId: o.owner,
           before: { file_moderation_status: o.file_status },
-          after: { file_moderation_status: o.file_id ? 'removed' : null },
+          after: { file_moderation_status: o.file_id ? 'removed' : null, ...(refunded ? { credits_refunded: refunded } : {}) },
           notice: {
             copy: NTF.contentHidden('AI design', reasonCode, null),
             entity: { type: 'ai_output', id },

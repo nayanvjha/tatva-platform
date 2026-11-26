@@ -1,3 +1,4 @@
+import { EVENT_SCHEMA_VERSION, SERVER_EVENT_PROPS } from '@tatva/contracts';
 import type { Sql, TransactionSql } from 'postgres';
 
 /**
@@ -32,5 +33,12 @@ export async function chargeRun(
   if (!written.length) return 0;
   await tx`UPDATE credit_accounts SET balance = ${balance - amount} WHERE user_id = ${run.user_id}`;
   await tx`UPDATE ai_runs SET credits_charged = ${amount} WHERE id = ${run.id}`;
+  // G-24 gap: the charge as a system event (ids and amount only), never forwarded.
+  const props = SERVER_EVENT_PROPS.credits_charged.parse({ run_id: run.id, capability: run.capability, amount });
+  await tx`
+    INSERT INTO analytics_events (event_id, name, schema_version, source, actor_type, user_id, entity_id,
+                                  props, occurred_at, forward_state)
+    VALUES (gen_random_uuid(), 'credits_charged', ${EVENT_SCHEMA_VERSION.credits_charged}, 'server', 'system',
+            ${run.user_id}, ${run.id}, ${JSON.stringify(props)}::jsonb, now(), 'never')`;
   return amount;
 }

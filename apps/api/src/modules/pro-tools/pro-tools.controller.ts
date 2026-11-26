@@ -60,6 +60,8 @@ const AI_WRITE = {
   key: 'user',
   limitSetting: 'ai_write_per_min',
 } as const;
+/** TD-10 (G-26 gap): a route that starts a paid AI run fails closed (503) when the rate store is down. */
+const AI_SPEND = { ...AI_WRITE, strict: true } as const;
 
 /**
  * TB-11 professional tools (D-TB-103). `GET /conversations/:id/pro-tools` always answers, with every
@@ -82,7 +84,7 @@ export class ProToolsController {
 
   @Post('conversations/:id/pro-tools/:tool/drafts')
   @Access(PROFESSIONAL)
-  @RateLimit(AI_WRITE)
+  @RateLimit(AI_SPEND)
   @HttpCode(202)
   async draft(
     @CurrentUser() actor: UserActor,

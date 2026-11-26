@@ -1,5 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
+  EVENT_SCHEMA_VERSION,
+  SERVER_EVENT_PROPS,
   type AiCapability,
   type CreditBalance,
   type CreditGrantCreate,
@@ -12,6 +14,7 @@ import type { DbHandle } from '@tatva/db';
 import { sql } from 'drizzle-orm';
 import type { TransactionSql } from 'postgres';
 import type { StaffActor } from '../../common/access/current-user.decorator';
+import { ServerEventsService } from '../../common/analytics/server-events.service';
 import { AuditService } from '../../common/audit/audit.service';
 import { ApiError } from '../../common/errors/api-error';
 import { DB } from '../../infra/infra.module';
@@ -48,6 +51,7 @@ export class CreditsService {
     @Inject(DB) private readonly db: DbHandle,
     private readonly settings: SettingsService,
     private readonly audit: AuditService,
+    private readonly events: ServerEventsService,
   ) {}
 
   async enabled(): Promise<boolean> {
@@ -99,6 +103,14 @@ export class CreditsService {
       if (given.length) {
         balance += starter;
         await tx`UPDATE credit_accounts SET balance = ${balance} WHERE user_id = ${userId}`;
+        // G-24 gap: the starter grant as a system event, written in this postgres.js transaction
+        // (the events service takes the Drizzle one). Never forwarded, like the worker's own events.
+        const props = SERVER_EVENT_PROPS.credits_granted.parse({ user_id: userId, kind: 'starter', amount: starter });
+        await tx`
+          INSERT INTO analytics_events (event_id, name, schema_version, source, actor_type, user_id, entity_id,
+                                        props, occurred_at, forward_state)
+          VALUES (gen_random_uuid(), 'credits_granted', ${EVENT_SCHEMA_VERSION.credits_granted}, 'server', 'system',
+                  ${userId}, ${userId}, ${JSON.stringify(props)}::jsonb, now(), 'never')`;
       }
     }
     const [h] = await tx<{ held: number }[]>`
@@ -164,6 +176,7 @@ export class CreditsService {
         before: { balance: before },
         after: { balance: after, amount: body.amount, ledger_id: inserted[0]!.id },
       });
+      await this.events.write(tx, { staffId: staff.staffId }, 'credits_granted', { user_id: userId, kind, amount: body.amount });
     });
     return this.balance(userId);
   }

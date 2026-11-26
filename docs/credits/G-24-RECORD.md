@@ -65,9 +65,9 @@ On GitHub `main` after G-23, 26 Nov 2026, in the single Track G session. Migrati
 
 - **Payments and plans** (MVP-D-002).
 - **Video pricing** (G-18 skipped).
-- **Automatic refunds** on a later takedown: the `refund` kind and the ledger support it, but no takedown hook writes one yet.
-- **Analytics events** (`credits_charged` and the others) are registered in contracts but not emitted yet.
+- **Automatic refunds** on a later takedown: BUILT in the gaps pass. When staff take down the last visible picture of a charged run, `refundRunAfterTakedown` (`apps/api/src/modules/credits/refund.ts`) gives the run's credits back in the same transaction as the takedown, once per run. A run with a picture still visible is not refunded. Test: `apps/api/test/credits.e2e.test.ts` (refund after a takedown).
+- **Analytics events:** BUILT in the gaps pass. `credits_charged` is written by the worker with the charge, `credits_refunded` with a takedown refund, and `credits_granted` with a staff grant or revoke and the starter grant. Ids and amounts only. Migration 0084 lets the AI role insert analytics rows (insert only). Tests: `apps/worker/test/g24-credits.test.ts`, `packages/db/src/credits-events-grant.test.ts`.
 - **Phone:** no balance chip or price line in the app; needs a build, which the founder asks for.
-- **Console:** no credits page or person panel. The full page is G-25; the routes exist.
-- **Reconciliation query** `infra/load/sql/credit-reconcile.sql`: not written.
+- **Console:** the credits page was built in G-25 (`/credits`).
+- **Reconciliation query:** BUILT in the gaps pass, `infra/load/sql/credit-reconcile.sql` (read only; an empty result means the books agree). Test: `apps/worker/test/credit-reconcile.test.ts`.
 - **OpenAPI** register for the credits module: not done.

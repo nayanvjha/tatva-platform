@@ -69,6 +69,8 @@ const AI_WRITE = {
   key: 'user',
   limitSetting: 'ai_write_per_min',
 } as const;
+/** TD-10 (G-26 gap): a route that starts a paid AI run fails closed (503) when the rate store is down. */
+const AI_SPEND = { ...AI_WRITE, strict: true } as const;
 
 /**
  * Batch A24 (MB-8 T14, prompt 09 section 8.4). `GET /ai/status` always answers (with `enabled:
@@ -232,7 +234,7 @@ export class AiController {
    */
   @Post('room-analysis')
   @Access(HOMEOWNER)
-  @RateLimit(AI_WRITE)
+  @RateLimit(AI_SPEND)
   @HttpCode(202)
   async createRoomAnalysis(
     @CurrentUser() actor: UserActor,
@@ -264,7 +266,7 @@ export class AiController {
    */
   @Post('briefs')
   @Access(HOMEOWNER)
-  @RateLimit(AI_WRITE)
+  @RateLimit(AI_SPEND)
   @HttpCode(202)
   async createBrief(
     @CurrentUser() actor: UserActor,
@@ -293,7 +295,7 @@ export class AiController {
   /** TB-3 AI moodboard (MB-9 T13, D-TB-26): from one brief or one room reading; 202 with the run. */
   @Post('moodboards')
   @Access(HOMEOWNER)
-  @RateLimit(AI_WRITE)
+  @RateLimit(AI_SPEND)
   @HttpCode(202)
   async createMoodboard(
     @CurrentUser() actor: UserActor,
@@ -309,7 +311,7 @@ export class AiController {
   /** One replacement in one facet: a child run that counts as a use (D-TB-27). */
   @Post('moodboards/:runId/swap')
   @Access(HOMEOWNER)
-  @RateLimit(AI_WRITE)
+  @RateLimit(AI_SPEND)
   @HttpCode(202)
   async swapMoodboardItem(
     @CurrentUser() actor: UserActor,

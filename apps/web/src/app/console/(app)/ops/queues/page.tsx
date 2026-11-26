@@ -1,6 +1,7 @@
-import { AdminQueues } from '@tatva/contracts';
+import { AdminJobFailureList, AdminQueues } from '@tatva/contracts';
 import type { Metadata } from 'next';
 import styles from '@/components/admin/console.module.css';
+import { JobFailuresPanel } from '@/components/admin/g26/JobFailuresPanel';
 import { PageHeader } from '@/components/admin/PageHeader';
 import { PageState } from '@/components/admin/PageState';
 import { adminGet } from '@/lib/admin-api';
@@ -13,20 +14,23 @@ const age = (s: number | null) => (s === null ? 'None waiting' : s < 120 ? `${s}
 
 /**
  * G-25: background job queues, read only (`GET /admin/ops/queues`): waiting, running, delayed and
- * failed counts, the oldest wait, and the latest failed jobs by class and ids only. Retry, discard
- * and alerts are G-26 (recorded split). Ops and super admin.
+ * failed counts, the oldest wait, and the latest failed jobs by class and ids only. G-26: the
+ * dead-letter list with retry and discard (JobFailuresPanel). Ops and super admin.
  */
 export default async function QueuesPage() {
   const me = await requireStaff();
   if (me.role === 'support')
     return <PageState eyebrow="AI and media" title="This page is for Ops" action={{ href: '/', label: 'Back to Today' }} code="STAFF_ROLE_REQUIRED">Queues show background jobs; support work is elsewhere.</PageState>;
-  const res = await adminGet('/ops/queues', AdminQueues);
+  const [res, failures] = await Promise.all([
+    adminGet('/ops/queues', AdminQueues),
+    adminGet('/ops/job-failures?status=open&limit=50', AdminJobFailureList),
+  ]);
   if (!res.ok && res.status === 401) await signInAgain(res.ended ?? null);
   if (!res.ok || !res.data.available)
     return <PageState eyebrow="AI and media" title="Queue counts are unavailable" action={{ href: '/ops/queues', label: 'Try again' }} code="QUEUES_UNAVAILABLE">The job store did not answer. Nothing is shown rather than zeros.</PageState>;
   return (
     <>
-      <PageHeader eyebrow="AI and media" title="Queues" description={`Checked ${new Date(res.data.checked_at).toLocaleTimeString('en-IN')}. Read only: retrying and discarding jobs come later.`} />
+      <PageHeader eyebrow="AI and media" title="Queues" description={`Checked ${new Date(res.data.checked_at).toLocaleTimeString('en-IN')}. Counts are read only. Failed jobs that used every try are listed below to retry or discard.`} />
       <table className={styles.table} data-testid="queues">
         <caption className={styles.srOnly}>Background job queues</caption>
         <thead>
@@ -52,7 +56,9 @@ export default async function QueuesPage() {
           ))}
         </tbody>
       </table>
-      {res.data.queues.some((q) => q.failed_recent.length) ? <h2>Latest failed jobs</h2> : null}
+      <h2>Failed jobs waiting for a look</h2>
+      {failures.ok ? <JobFailuresPanel initial={failures.data} /> : <p>The failed-jobs list could not be read. Try again.</p>}
+      {res.data.queues.some((q) => q.failed_recent.length) ? <h2>Latest failed jobs in the job store</h2> : null}
       {res.data.queues
         .filter((q) => q.failed_recent.length)
         .map((q) => (

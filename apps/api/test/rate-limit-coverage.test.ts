@@ -77,6 +77,8 @@ interface Row {
   explicit: RateLimitPolicy | null;
 }
 let rows: Row[];
+/** Every route in the app (TD-10 checks routes outside the Track C prefixes). */
+let allRows: Row[];
 
 beforeAll(async () => {
   h = await createHarness({ valkeyDb: 10 });
@@ -91,10 +93,9 @@ beforeAll(async () => {
       .getControllers()
       .flatMap((w) => (w.metatype ? [[w.metatype.name, w.metatype] as const] : [])),
   );
-  rows = h.app
+  allRows = h.app
     .get(RouteCatalogue)
     .routes()
-    .filter((r) => TRACK_C.some((p) => r.path === p || r.path.startsWith(`${p}/`)))
     .map((r) => {
       // eslint-disable-next-line @typescript-eslint/no-unsafe-function-type -- Nest's own target type
       const type = controllers.get(r.controller)! as Function;
@@ -116,6 +117,10 @@ beforeAll(async () => {
       };
     })
     .sort((a, b) => a.route.localeCompare(b.route));
+  rows = allRows.filter((r) => {
+    const path = r.route.split(' ')[1]!;
+    return TRACK_C.some((p) => path === p || path.startsWith(`${p}/`));
+  });
 });
 
 afterAll(async () => {
@@ -186,6 +191,27 @@ describe('Track C rate-limit coverage (D-TC-109)', () => {
       'POST /api/v1/workspace/projects/:id/variations',
     ]);
     for (const r of spend) expect({ route: r.route, strict: r.explicit?.strict }).toEqual({ route: r.route, strict: true });
+  });
+
+  it('TD-10 (G-26 gap): every route that starts a paid AI run fails closed', () => {
+    const spend = [
+      'POST /api/v1/ai/room-analysis',
+      'POST /api/v1/ai/briefs',
+      'POST /api/v1/ai/moodboards',
+      'POST /api/v1/ai/moodboards/:runId/swap',
+      'POST /api/v1/rooms/redesigns',
+      'POST /api/v1/rooms/redesigns/:runId/revise',
+      'POST /api/v1/workspace/projects/:id/generations',
+      'POST /api/v1/workspace/projects/:id/prompt-assist',
+      'POST /api/v1/workspace/projects/:id/references',
+      'POST /api/v1/workspace/projects/:id/edits',
+      'POST /api/v1/workspace/projects/:id/segments',
+      'POST /api/v1/conversations/:id/pro-tools/:tool/drafts',
+    ];
+    for (const route of spend) {
+      const row = allRows.find((r) => r.route === route);
+      expect({ route, found: Boolean(row), strict: row?.explicit?.strict }).toEqual({ route, found: true, strict: true });
+    }
   });
 
   it('reads every explicit bucket limit from a limits.rate key the settings hold', async () => {

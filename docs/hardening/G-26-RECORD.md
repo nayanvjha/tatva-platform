@@ -36,9 +36,10 @@ On GitHub `main` after G-25, 26 Nov 2026, in the single Track G session. Migrati
 
 ## 3. Not done (listed)
 
-- **Purge and alerts:** no retention purge job for `job_failures` (the setting `ops.job_failures.retention_days` exists); no threshold alerts (task 3).
+- **Purge:** BUILT in the gaps pass. A daily job (`apps/worker/src/jobs/job-failures-purge.ts`) deletes handled rows older than `ops.job_failures.retention_days`. Open rows are never purged, so an unseen failure cannot vanish. Test: `apps/worker/test/job-failures-purge.test.ts`.
+- **Alerts:** no threshold alerts yet (task 3). They need an alert channel the founder chooses.
 - **Queues:** J-36 and J-40 not moved to an `ingest` queue, and the J-23 interval is not re-read (TD-15, TD-16).
-- **Rate limits:** no fail-closed audit of AI create routes (TD-10). The image engine routes already use strict buckets (G-11); the rest were not re-checked.
+- **Rate limits (TD-10):** BUILT in the gaps pass. The twelve routes that start a paid AI run (room analysis, briefs, moodboards and swap, redesigns and revise, workspace generations, prompt assist, references, edits, segments, pro tool drafts) use a strict bucket, so they answer 503 when the rate store is down. Test: `apps/api/test/rate-limit-coverage.test.ts` (TD-10).
 - **Code tidy-ups not done:**
   - Shared policies migration (TD-08).
   - OpenAPI register files (TD-09).
@@ -46,4 +47,4 @@ On GitHub `main` after G-25, 26 Nov 2026, in the single Track G session. Migrati
   - Foreign-key index audit (TD-03).
 - **Web:** error boundary audit (TD-31, TD-65); leftovers and env tidy (TD-38, TD-39, TD-58, TD-61); jsdom and zod 3 (TD-42).
 - **Data safety and local storage:** PITR and Redis state, and the restore drill run (TD-64). The steps are written in `storage-restore.md`; the state must be read from Railway by the founder. Local SeaweedFS repair (TD-70) not done.
-- **Console screen:** the failed-jobs list is not yet on the Queues page. The routes exist and the Queues page shows the latest failed jobs from BullMQ.
+- **Console screen:** BUILT in the gaps pass. The Queues page lists the failed jobs waiting for a look, with Retry and Discard (reason required; switch `admin_job_failures`). Test: `apps/web/src/components/admin/g26/job-failures-panel.test.tsx`.

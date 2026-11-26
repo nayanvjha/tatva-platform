@@ -3,6 +3,7 @@ import { CreditBalance, CreditLedgerPage } from '@tatva/contracts';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { UserActor } from '../src/common/access/current-user.decorator';
+import { ModerationService } from '../src/modules/admin-ops/moderation.service';
 import { AiGatewayService } from '../src/modules/ai/gateway.service';
 import { createHarness, type Harness } from './harness';
 import { bearer, memberFactory } from './member';
@@ -132,5 +133,45 @@ describe('the gateway check (409 INSUFFICIENT_CREDITS)', () => {
     const free = await gateway.createRun(actor(ho.userId), { capability: 'design_brief', inputFileIds: [], userText: 'A third brief' });
     const [r2] = await h.db.sql<{ credit_price: number | null }[]>`SELECT credit_price FROM ai_runs WHERE id = ${free.runId}`;
     expect(r2!.credit_price).toBeNull();
+  });
+});
+
+describe('refund after a takedown (G-24 gap)', () => {
+  const outFile = async (): Promise<string> => {
+    const id = randomUUID();
+    const key = `files/${id}/display.jpg`;
+    await h.db.sql`
+      INSERT INTO files (id, owner_user_id, purpose, visibility, storage_key, mime, size_bytes, width, height, sha256,
+                         variants, scan_status, moderation_status, exif_stripped, upload_completed_at, source_kind)
+      VALUES (${id}, ${ho.userId}, 'ai_output'::file_purpose, 'private', ${key}, 'image/jpeg', 100, 10, 10, ${'c'.repeat(64)},
+              ${JSON.stringify({ original: key, display: key, thumb: key })}::jsonb, 'clean', 'approved', true, now(), 'ai_output')`;
+    return id;
+  };
+  it('refunds the charge once, only when no picture from the run is left', async () => {
+    await setting('features.credits', { enabled: true });
+    await h.db.sql`UPDATE credit_prices SET credits = 2 WHERE capability = 'design_brief'`;
+    await h.db.sql`UPDATE credit_accounts SET balance = 5 WHERE user_id = ${ho.userId}`;
+    const { runId } = await gateway.createRun(actor(ho.userId), { capability: 'design_brief', inputFileIds: [], userText: 'A brief to take down' });
+    await h.db.sql`UPDATE ai_runs SET status = 'done', finished_at = now(), credits_charged = 2 WHERE id = ${runId}`;
+    await h.db.sql`UPDATE credit_accounts SET balance = 3 WHERE user_id = ${ho.userId}`;
+    const outs: string[] = [];
+    for (const i of [0, 1]) {
+      const [o] = await h.db.sql<{ id: string }[]>`
+        INSERT INTO ai_run_outputs (run_id, variant_index, file_id) VALUES (${runId}, ${i}, ${await outFile()}) RETURNING id`;
+      outs.push(o!.id);
+    }
+    const moderation = h.app.get(ModerationService);
+    const balance = async () => (await h.db.sql<{ balance: number }[]>`SELECT balance FROM credit_accounts WHERE user_id = ${ho.userId}`)[0]!.balance;
+    // One of two pictures removed: the member still has one, so nothing comes back.
+    await h.db.db.transaction((tx) => moderation.hideTarget(tx, 'ai_output', outs[0]!, 'other'));
+    expect(await balance()).toBe(3);
+    // The last one removed: the charge comes back once, even if the takedown is repeated.
+    const change = await h.db.db.transaction((tx) => moderation.hideTarget(tx, 'ai_output', outs[1]!, 'other'));
+    expect(change.after).toMatchObject({ credits_refunded: 2 });
+    await h.db.db.transaction((tx) => moderation.hideTarget(tx, 'ai_output', outs[1]!, 'other'));
+    expect(await balance()).toBe(5);
+    const rows = await h.db.sql<{ kind: string; amount: number }[]>`
+      SELECT kind, amount FROM credit_ledger WHERE ai_run_id = ${runId} AND kind = 'refund'`;
+    expect(rows).toEqual([{ kind: 'refund', amount: 2 }]);
   });
 });

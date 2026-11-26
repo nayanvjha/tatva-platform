@@ -38,6 +38,7 @@ import {
 } from './jobs/redesign-export';
 import { runFirstReplyStats } from './jobs/first-reply';
 import { ANALYTICS_RETENTION_JOB, runAnalyticsRetention } from './jobs/analytics-retention';
+import { JOB_FAILURES_PURGE_JOB, runJobFailuresPurge } from './jobs/job-failures-purge';
 import { runStudioColourFamilies, STUDIO_COLOUR_FAMILIES_JOB } from './jobs/studio-colour-families';
 import { runStudioSearchPopular, STUDIO_SEARCH_POPULAR_JOB } from './jobs/studio-search-popular';
 import {
@@ -237,6 +238,8 @@ async function main(): Promise<void> {
     [LEAD_ERASURE_JOB, SCHEDULE.daily],
     // P15: analytics retention (13 months; unlinked guest ids after 30 days).
     [ANALYTICS_RETENTION_JOB, SCHEDULE.daily],
+    // G-26 gap: handled dead-letter rows older than ops.job_failures.retention_days; open rows stay.
+    [JOB_FAILURES_PURGE_JOB, SCHEDULE.daily],
     // EC-020 (D-EC-2003): supplier sheets held by old failed, cancelled or trial imports.
     [CATALOGUE_HELD_SHEET_SWEEP_JOB, SCHEDULE.daily],
     // TC-4b J-37: popular Studio search chips and chip pairs (D-TC-66, D-TC-67).
@@ -430,6 +433,11 @@ async function main(): Promise<void> {
       if (job.name === CATALOGUE_HELD_SHEET_SWEEP_JOB) {
         const result = await runCatalogueHeldSheetSweep(db.sql);
         log.info({ job: job.name, ...result }, 'held catalogue sheets cleared');
+        return result;
+      }
+      if (job.name === JOB_FAILURES_PURGE_JOB) {
+        const result = await runJobFailuresPurge(db.sql);
+        log.info({ job: job.name, ...result }, 'handled job failures purged');
         return result;
       }
       if (job.name === ANALYTICS_RETENTION_JOB) {
