@@ -62,6 +62,7 @@ import { useRegionEdit } from './RegionEdit';
 import { ResultActionRow } from './ResultActions';
 import { DesignDetailsSheet } from './DesignDetails';
 import { SettingsPanel, type ImproveFn } from './SettingsPanel';
+import { useRoomOptions } from './useRoomOptions';
 import { StageIndicator } from './StageIndicator';
 import { VersionHistory, VersionList } from './VersionList';
 import { RESULT_CANVAS_SHARE, WorkspaceShell, WorkspaceTopBar } from './WorkspaceShell';
@@ -82,7 +83,7 @@ import {
   runView,
   shortDate,
   successShown,
-  versionName,
+  versionTitle,
   type Refusal,
 } from './workspace-model';
 import { WsButton, WsNote, WsSegmented, WsText } from './ws-kit';
@@ -546,6 +547,11 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
     (signal: AbortSignal) => workspaceApi.conceptReport(projectId, detailsFor ?? '', { signal }),
     [projectId, detailsFor],
   );
+  // RR-7: the concept's similar real products (the section shows only when there are some).
+  const loadSimilar = useCallback(
+    (signal: AbortSignal) => workspaceApi.conceptProducts(projectId, detailsFor ?? '', { signal }),
+    [projectId, detailsFor],
+  );
   // ARD 09: "Change one part" (region edit mode); its selection lives here, not in the sheet.
   const edit = useRegionEdit({
     ws,
@@ -564,6 +570,18 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
     loadEarlier: ws.olderTurns,
     askConsent: ai.askConsent,
   });
+
+  // RR-8: the budget band and the wall's direction (a new route; the payload is unchanged). Loaded
+  // again when the saved Vastu switch, room type or Vastu lines change.
+  const room = useRoomOptions(
+    projectId,
+    [
+      ws.project?.settings.vastu ?? 'off',
+      ws.project?.settings.room_type ?? 'auto',
+      (ws.project?.vastu?.lines ?? []).join('|'),
+    ].join('#'),
+    offline || ws.cachedAt !== null,
+  );
 
   const p = ws.project;
   const active = p ? activeRunOf(p) : null;
@@ -633,7 +651,12 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
     if (!p || sending) return;
     setSending(true);
     setRefusal(null);
-    const body = generateRequest(ws.draft, { cap, seedSupported: p.seed_supported, regenerate });
+    const body = generateRequest(ws.draft, {
+      cap,
+      seedSupported: p.seed_supported,
+      regenerate,
+      budgetBand: room.bandForRequest,
+    });
     const r = await ws.generate(body, uuidV4());
     setSending(false);
     if (r.ok) {
@@ -673,6 +696,11 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
   // RR-5: while chat is on, the Chat tab puts the composer in the sheet footer.
   const chatFooter = p.chat_state === 'on' && sheetTab === 'chat';
   const chatVersionId = conceptSelected?.concept.version_id ?? editTarget?.id ?? null;
+  // RR-6: version names from labels the payload already carries ("Version 1: Calm Teak").
+  const styleName = (slug: string) =>
+    styleLoad.items.find((x) => x.slug === slug)?.display_name ?? null;
+  const nameOf = (v: RedesignVersion) =>
+    versionTitle(v, { versions: p.versions, runs: p.runs, edits: p.edits, styleName });
   const chatSelection =
     edit.drawn && edit.drawn.versionId === chatVersionId ? edit.drawn.selection : null;
   const chatTarget = { versionId: chatVersionId, selection: chatSelection };
@@ -941,7 +969,9 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
               versions={p.versions}
               runs={p.runs}
               currentId={p.current_version_id}
-              selectedId={shownVersion?.id ?? null}
+              selectedId={chatVersionId}
+              nameOf={nameOf}
+              use={{ disabled: readOnly, run: ws.restore }}
               onView={(v) => {
                 setCompare(false);
                 ws.select(
@@ -1077,6 +1107,10 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
                         }),
                     }}
                     vastu={p.vastu}
+                    vastuFacing={room.facing}
+                    // Shown only once the room options route answered, so an older server
+                    // never gets a budget it would refuse.
+                    budget={room.options ? { value: room.band, onChange: room.setBand } : undefined}
                     reading={p.reading}
                     more={
                       <>
@@ -1157,7 +1191,17 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
         />
       ) : null}
       {detailsFor ? (
-        <DesignDetailsSheet visible onClose={() => setDetailsFor(null)} load={loadDetails} />
+        <DesignDetailsSheet
+          visible
+          onClose={() => setDetailsFor(null)}
+          load={loadDetails}
+          loadProducts={loadSimilar}
+          onOpenProduct={(id) => {
+            // Close the sheet first so the product page never opens under a modal.
+            setDetailsFor(null);
+            router.push({ pathname: '/products/[id]', params: { id } });
+          }}
+        />
       ) : null}
       <BottomSheet
         visible={historyOpen}
@@ -1168,7 +1212,8 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
         <VersionHistory
           versions={p.versions}
           currentId={p.current_version_id}
-          selectedId={shownVersion?.id ?? null}
+          selectedId={chatVersionId}
+          nameOf={nameOf}
           readOnly={readOnly}
           onView={(v) => {
             setCompare(false);
@@ -1203,6 +1248,8 @@ type Resolved =
 
 /** What the canvas shows: the explicit choice if it still exists, else the newest result, else the photo. */
 export function resolveSelection(p: WorkspaceProject, s: Selection | null): Resolved {
+  const name = (v: RedesignVersion) =>
+    versionTitle(v, { versions: p.versions, runs: p.runs, edits: p.edits });
   const original: Resolved = {
     kind: 'original',
     image: p.source_file_id
@@ -1240,7 +1287,7 @@ export function resolveSelection(p: WorkspaceProject, s: Selection | null): Reso
           version: v,
           image: {
             fileId: v.file_id,
-            label: v.made_with_ai ? `${versionName(v)}. ${t('ws.canvas.ai_mark')}` : versionName(v),
+            label: v.made_with_ai ? `${name(v)}. ${t('ws.canvas.ai_mark')}` : name(v),
             ai: v.made_with_ai,
             ...(v.kind === 'ai_edit' ? { chip: t('ws.canvas.ai_edit_chip') } : {}),
           },

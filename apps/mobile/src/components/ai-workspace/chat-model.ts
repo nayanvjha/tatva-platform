@@ -14,7 +14,13 @@ import {
 } from '@tatva/contracts';
 import type { Selection } from '@/lib/workspace';
 import { t } from './workspace-copy';
-import { isActiveRun, madeConcepts, shortDate, successShown } from './workspace-model';
+import {
+  isActiveRun,
+  madeConcepts,
+  shortDate,
+  successShown,
+  versionOrdinal,
+} from './workspace-model';
 
 /** The project payload carries the latest 100 turns; older ones come from `GET .../turns`. */
 export const PAYLOAD_TURNS = 100;
@@ -28,8 +34,9 @@ export function chatChips(reading: RoomReadingV3 | null | undefined): string[] {
   );
 }
 
+/** RR-6: the highest number members see (the original photo is not a numbered version). */
 export const highestVersionNumber = (p: Pick<WorkspaceProject, 'versions'>) =>
-  p.versions.reduce((n, v) => Math.max(n, v.number), 0);
+  p.versions.filter((v) => v.kind !== 'original').length;
 
 /**
  * RR-5: the project has a result to refine (a stored AI picture: a concept with a file id, or a
@@ -113,7 +120,9 @@ export function chatAction(
               return {
                 fileId: c.file_id!,
                 label: version
-                  ? t('ws.chat.picture_version', { number: version.number })
+                  ? t('ws.chat.picture_version', {
+                      number: versionOrdinal(version, p.versions) ?? version.number,
+                    })
                   : t('ws.chat.picture_design', { number: i + 1 }),
                 select: { kind: 'concept', runId: run.run_id, outputId: c.output_id },
               };
@@ -137,13 +146,17 @@ export function chatAction(
     return {
       ...none,
       line: t('ws.chat.action_done'),
-      seeVersion: made ? { id: made.id, number: made.number } : null,
+      seeVersion: made
+        ? { id: made.id, number: versionOrdinal(made, p.versions) ?? made.number }
+        : null,
       done: true,
       pictures: made
         ? [
             {
               fileId: made.file_id,
-              label: t('ws.chat.picture_version', { number: made.number }),
+              label: t('ws.chat.picture_version', {
+                number: versionOrdinal(made, p.versions) ?? made.number,
+              }),
               select: { kind: 'version', versionId: made.id },
             },
           ]

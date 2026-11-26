@@ -13,6 +13,9 @@ import {
   WorkspaceRoomTypeList,
   WorkspaceRun,
   ConceptDesignReport,
+  ConceptSimilarProducts,
+  WorkspaceRoomOptions,
+  type UpdateWorkspaceRoomOptions,
   WorkspaceStyleList,
   workspaceRoomTypeList,
   type AddWorkspaceReference,
@@ -178,6 +181,29 @@ export const workspaceApi = {
     call(`/workspace/projects/${enc(id)}/concepts/${enc(outputId)}/report`, {
       schema: ConceptDesignReport,
       screenId: WS_SCREEN.project,
+      signal: o.signal,
+    }),
+  /** RR-7: similar real catalogue products for one concept (empty when none match; no price). */
+  conceptProducts: (id: string, outputId: string, o: Opts = {}) =>
+    call(`/workspace/projects/${enc(id)}/concepts/${enc(outputId)}/products`, {
+      schema: ConceptSimilarProducts,
+      screenId: WS_SCREEN.project,
+      signal: o.signal,
+    }),
+  /** RR-8: the budget band, the wall's direction and the Vastu guidance for that wall. */
+  roomOptions: (id: string, o: Opts = {}) =>
+    call(`/workspace/projects/${enc(id)}/room-options`, {
+      schema: WorkspaceRoomOptions,
+      screenId: WS_SCREEN.project,
+      signal: o.signal,
+    }),
+  /** RR-8: set or clear the budget band or the wall's direction (null clears). */
+  setRoomOptions: (id: string, body: UpdateWorkspaceRoomOptions, o: Opts = {}) =>
+    call(`/workspace/projects/${enc(id)}/room-options`, {
+      method: 'PATCH',
+      body,
+      schema: WorkspaceRoomOptions,
+      screenId: WS_SCREEN.settings,
       signal: o.signal,
     }),
   /** ARD 05: start the room reading, or read again with a new nonce. */

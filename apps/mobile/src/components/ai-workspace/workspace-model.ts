@@ -17,6 +17,7 @@ import {
   type WorkspaceRun,
   type WorkspaceSettings,
   type WorkspaceUses,
+  type WorkspaceBudgetBand,
 } from '@tatva/contracts';
 import { featureState, type Features } from '@/lib/features';
 import { t, type WsKey } from './workspace-copy';
@@ -397,12 +398,26 @@ export function parseSeed(raw: string): number | null | 'invalid' {
 /** `POST /workspace/projects/:id/generations` body from the draft. */
 export function generateRequest(
   s: WorkspaceSettings,
-  input: { cap: number; seedSupported: boolean; regenerate: boolean },
+  input: {
+    cap: number;
+    seedSupported: boolean;
+    regenerate: boolean;
+    /**
+     * RR-8: the budget band chosen on this screen (null: "Not set"); undefined sends no key, so
+     * the request is byte for byte what it was before and the server uses the saved band.
+     */
+    budgetBand?: WorkspaceBudgetBand | null;
+  },
 ): GenerateConceptsRequest {
   const concepts = effectiveConcepts(s, input.cap);
   const settings: WorkspaceSettings = { ...withoutPreferences(s), concepts };
   if (!input.seedSupported) delete settings.seed;
-  return { settings, concepts, regenerate: input.regenerate };
+  return {
+    settings,
+    concepts,
+    regenerate: input.regenerate,
+    ...(input.budgetBand !== undefined ? { budget_band: input.budgetBand } : {}),
+  };
 }
 
 // ---- the Generate bar ------------------------------------------------------------------------------
@@ -523,6 +538,79 @@ export function versionKept(
 }
 
 /** Versions newest first for the list. */
+/** RR-6: what a version name may draw on, all already in the project payload. */
+export interface VersionNameContext {
+  versions: readonly RedesignVersion[];
+  runs?: readonly Pick<WorkspaceRun, 'concepts'>[];
+  edits?: readonly Pick<WorkspaceEdit, 'result_version_id' | 'instruction'>[];
+  /** A style slug's display name (from the style list); else the slug's words. */
+  styleName?: (slug: string) => string | null | undefined;
+}
+
+/**
+ * RR-6: the number members see. The original photo has none; the first design after it is
+ * Version 1, then 2 and so on in the order they were made (the stored `number` counts the photo).
+ */
+export function versionOrdinal(
+  v: Pick<RedesignVersion, 'id' | 'kind' | 'number'>,
+  versions: readonly Pick<RedesignVersion, 'id' | 'kind' | 'number'>[],
+): number | null {
+  if (v.kind === 'original') return null;
+  const made = versions.filter((x) => x.kind !== 'original').sort((a, b) => a.number - b.number);
+  const i = made.findIndex((x) => x.id === v.id);
+  return i >= 0 ? i + 1 : v.number;
+}
+
+/** The concept a version was made for (its `version_id`, else the same picture). */
+function conceptOfVersion(
+  v: Pick<RedesignVersion, 'id' | 'file_id'>,
+  runs: readonly Pick<WorkspaceRun, 'concepts'>[],
+): WorkspaceConcept | null {
+  for (const run of runs)
+    for (const cpt of run.concepts)
+      if (cpt.version_id === v.id || (cpt.file_id !== null && cpt.file_id === v.file_id))
+        return cpt;
+  return null;
+}
+
+const shortWords = (s: string, max: number) => {
+  const one = s.replace(/\s+/g, ' ').trim();
+  return one.length <= max ? one : `${one.slice(0, max - 3).trimEnd()}...`;
+};
+
+/** What a version is about, from labels the payload already carries, or null. */
+function versionAbout(v: RedesignVersion, ctx: VersionNameContext): string | null {
+  const cpt = conceptOfVersion(v, ctx.runs ?? []);
+  if (cpt?.concept_label?.trim()) return cpt.concept_label.trim();
+  if (cpt?.style_slug) return ctx.styleName?.(cpt.style_slug) || slugWords(cpt.style_slug);
+  if (v.kind === 'ai_edit') {
+    const e = (ctx.edits ?? []).find((x) => x.result_version_id === v.id);
+    if (e?.instruction.trim())
+      return t('ws.versions.edit_named', { words: shortWords(e.instruction, 32) });
+  }
+  if (v.kind === 'copy' && v.source_version_id) {
+    const src = ctx.versions.find((x) => x.id === v.source_version_id);
+    if (src) return t('ws.versions.copy_of', { name: versionTitle(src, ctx, false) });
+  }
+  if (v.note?.trim()) return v.note.trim();
+  return null;
+}
+
+/**
+ * RR-6: a version's name in the history, the strip and the chat: the member's own name when they
+ * gave one; "Original room" for the photo; else "Version 1: <concept label or style>", or just
+ * "Version 1" when nothing names it. `about` false gives "Version 1" alone (for "copy of").
+ */
+export function versionTitle(v: RedesignVersion, ctx: VersionNameContext, about = true): string {
+  if (v.label?.trim()) return v.label.trim();
+  if (v.kind === 'original') return t('ws.versions.original_room');
+  const number = versionOrdinal(v, ctx.versions) ?? v.number;
+  const name = about ? versionAbout(v, ctx) : null;
+  return name
+    ? t('ws.versions.version_named', { number, name })
+    : t('ws.versions.version_n', { number });
+}
+
 export const versionsNewestFirst = (vs: readonly RedesignVersion[]) =>
   [...vs].sort((a, b) => b.number - a.number);
 

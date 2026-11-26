@@ -430,7 +430,7 @@ describe('stage, concepts and versions', () => {
         />
       </SafeAreaProvider>,
     );
-    expect(screen.getByRole('button', { name: 'AI image 1, Current' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'AI image 1, In use' })).toBeTruthy();
     fireEvent.press(screen.getByRole('button', { name: 'All versions' }));
     expect(onAll).toHaveBeenCalled();
   });

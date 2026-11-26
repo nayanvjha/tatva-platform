@@ -16,6 +16,11 @@ import {
   WorkspaceRun,
 } from '../workspace';
 import { PatchWorkspaceReading } from '../room-photos';
+import {
+  ConceptSimilarProducts,
+  UpdateWorkspaceRoomOptions,
+  WorkspaceRoomOptions,
+} from '../workspace-rr';
 import { z } from '../zod';
 
 interface Helpers {
@@ -198,6 +203,49 @@ export function registerWorkspace(registry: OpenAPIRegistry, { error, requestIdH
     request: { params: z.object({ id: z.uuid(), outputId: z.uuid() }) },
     responses: {
       200: ok('The design report', registry.register('ConceptDesignReport', ConceptDesignReport)),
+      ...common,
+    },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/workspace/projects/{id}/concepts/{outputId}/products',
+    operationId: 'getWorkspaceConceptProducts',
+    summary:
+      'Similar real products for one concept: approved, listed catalogue products that share its style or a material, never the demo templates, no price (RR-7)',
+    tags: ['Workspace'],
+    security: member,
+    request: { params: z.object({ id: z.uuid(), outputId: z.uuid() }) },
+    responses: {
+      200: ok(
+        'Up to six similar products; empty when none match or product matching is off',
+        registry.register('ConceptSimilarProducts', ConceptSimilarProducts),
+      ),
+      ...common,
+    },
+  });
+  const roomOptions = registry.register('WorkspaceRoomOptions', WorkspaceRoomOptions);
+  registry.registerPath({
+    method: 'get',
+    path: '/workspace/projects/{id}/room-options',
+    operationId: 'getWorkspaceRoomOptions',
+    summary:
+      'The budget band, the wall direction the member gave and the Vastu guidance for that wall (RR-8)',
+    tags: ['Workspace'],
+    security: member,
+    request: { params: projectId },
+    responses: { 200: ok('The room options', roomOptions), ...common },
+  });
+  registry.registerPath({
+    method: 'patch',
+    path: '/workspace/projects/{id}/room-options',
+    operationId: 'updateWorkspaceRoomOptions',
+    summary: 'Set or clear the budget band or the wall direction (RR-8); never read from the photo',
+    tags: ['Workspace'],
+    security: member,
+    request: { params: projectId, body: json(UpdateWorkspaceRoomOptions) },
+    responses: {
+      200: ok('The room options', roomOptions),
+      400: error('VALIDATION_FAILED'),
       ...common,
     },
   });

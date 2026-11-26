@@ -2,7 +2,9 @@ import { Module } from '@nestjs/common';
 import { AiModule } from '../ai/ai.module';
 import { BoardsModule } from '../boards/boards.module';
 import { DesignModule } from '../design/design.module';
+import { CatalogueModule } from '../catalogue/catalogue.module';
 import { TaxonomyModule } from '../taxonomy/taxonomy.module';
+import { ConceptProductsService } from './concept-products';
 import { WorkspaceController } from './workspace.controller';
 import { PromptAssistService } from './prompt-assist';
 import { WorkspaceService } from './workspace.service';
@@ -19,7 +21,7 @@ import { WorkspaceMoodboardService } from './workspace-moodboard.service';
  * saved-room services and the gateway from `AiModule`; it calls no provider itself.
  */
 @Module({
-  imports: [AiModule, TaxonomyModule, DesignModule, BoardsModule],
+  imports: [AiModule, TaxonomyModule, DesignModule, BoardsModule, CatalogueModule],
   controllers: [WorkspaceController, WorkspaceMoodboardController],
   providers: [
     WorkspaceService,
@@ -30,6 +32,7 @@ import { WorkspaceMoodboardService } from './workspace-moodboard.service';
     WorkspaceTurnsService,
     WorkspaceSceneService,
     WorkspaceMoodboardService,
+    ConceptProductsService,
   ],
   exports: [WorkspaceStylesService],
 })

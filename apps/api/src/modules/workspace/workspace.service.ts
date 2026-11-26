@@ -26,6 +26,9 @@ import {
   applyReadingEdits,
   styleSpec,
   type ConceptDesignReport,
+  type ConceptSimilarProducts,
+  UpdateWorkspaceRoomOptions,
+  type WorkspaceRoomOptions,
   RoomFindingDetails,
   RoomProvenance,
   RoomReadingV3,
@@ -89,6 +92,8 @@ import { bridgeInstruction } from './bridge-instruction';
 import { PromptAssistService } from './prompt-assist';
 import { WorkspaceTurnsService } from './workspace-turns.service';
 import { rememberKeep, storedPreferences, vastuPanel } from './preferences';
+import { ConceptProductsService } from './concept-products';
+import { ROOM_OPTION_KEYS, storedRoomOptions, wallGuidance, withBudgetWords } from './room-options';
 import { WorkspaceStylesService } from './workspace-styles.service';
 import { WorkspaceEditsService, segmentLabels } from './workspace-edits.service';
 import { WorkspaceReferencesService, toWorkspaceReference } from './workspace-references.service';
@@ -285,6 +290,7 @@ export class WorkspaceService {
     private readonly edits: WorkspaceEditsService,
     private readonly turns: WorkspaceTurnsService,
     private readonly scenes: WorkspaceSceneService,
+    private readonly conceptProducts: ConceptProductsService,
   ) {}
 
   /** 404 unless `ai_workspace` is on; every route calls it first. */
@@ -548,11 +554,29 @@ export class WorkspaceService {
         issues: [{ path: '$.source_photo_set_id', rule: 'no_photo' }],
       });
     }
-    await this.db.sql.begin((tx) => this.saveDraft(tx, projectId, body.settings));
+    // RR-8: the band asked for now (null: none), else the one saved in the room options. A request
+    // from an older app has no key, so it uses the saved band (none unless the member chose one).
+    const band =
+      body.budget_band !== undefined
+        ? body.budget_band
+        : storedRoomOptions(json(project.workspace_settings)).budget_band;
+    await this.db.sql.begin(async (tx) => {
+      await this.saveDraft(tx, projectId, body.settings);
+      if (body.budget_band !== undefined)
+        await this.saveRoomOptions(tx, projectId, { budget_band: body.budget_band });
+    });
 
     const resolved = resolveWorkspaceSettings(body.settings);
     // Personal details are stripped before the spec is stored or sent (as the gateway does).
     const promptText = stripPii(resolved.prompt_text).text;
+    // RR-8: the band's words follow the member's words in the brief and picture prompt only; the
+    // saved draft and the redesign row's display request keep the member's own words.
+    const limits = await this.limits();
+    const specText = withBudgetWords(
+      promptText,
+      band,
+      Math.min(limits.prompt_max_chars, WORKSPACE_PROMPT_MAX),
+    );
     let styleName: string | null = null;
     let styleSlug: string | null = null;
     if (resolved.style_id) {
@@ -570,7 +594,7 @@ export class WorkspaceService {
     // ARD 07: the stored preferences are frozen into the spec (the draft never carries them in).
     const content = {
       ...resolved,
-      prompt_text: promptText,
+      prompt_text: specText,
       concepts: body.concepts,
       // ARD 08: the project's ready references (rows are the truth; a draft's list is not used).
       references: refs.references,
@@ -902,6 +926,9 @@ export class WorkspaceService {
       UPDATE design_projects
          SET workspace_settings = ${JSON.stringify(settings)}::jsonb
                || jsonb_strip_nulls(jsonb_build_object('reading_run_id', workspace_settings->'reading_run_id'))
+               || jsonb_strip_nulls(jsonb_build_object(
+                    'budget_band', workspace_settings->'budget_band',
+                    'wall_facing', workspace_settings->'wall_facing'))
                || CASE WHEN ${keepPrefs}::boolean AND workspace_settings ? 'preferences'
                        THEN jsonb_build_object('preferences', workspace_settings->'preferences')
                        ELSE '{}'::jsonb END,
@@ -915,9 +942,13 @@ export class WorkspaceService {
   }
 
   private draft(row: ProjectRow): WorkspaceSettings {
-    // ARD 05: `reading_run_id` is the server-owned reading link, never part of the draft.
-    const { reading_run_id: _link, ...stored } =
+    // ARD 05: `reading_run_id` is the server-owned reading link, never part of the draft. RR-8: so
+    // are the room options (budget band, wall direction).
+    const { reading_run_id: _link, ...rest } =
       json<Record<string, unknown>>(row.workspace_settings) ?? {};
+    const stored = Object.fromEntries(
+      Object.entries(rest).filter(([k]) => !(ROOM_OPTION_KEYS as readonly string[]).includes(k)),
+    );
     const parsed = WorkspaceSettings.safeParse(stored);
     return parsed.success ? parsed.data : {};
   }
@@ -1129,20 +1160,123 @@ export class WorkspaceService {
     const draft = this.draft(row);
     if (draft.vastu !== 'on') return null;
     const roomType = draft.room_type ?? 'auto';
-    let guess: RoomType | null = null;
-    if (roomType === 'auto') {
-      const kind = readingRoomKind(readingWithEdits(reading));
-      guess =
-        (kind && kind.kind !== 'office' ? kind.kind : null) ??
-        storedRoomType(
-          row.source_photo_set_id
-            ? await readingRoomType(this.db.sql, row.source_photo_set_id)
-            : null,
-        ) ??
-        storedRoomType(row.room_type);
-      if (guess === 'other') guess = null;
+    return vastuPanel(roomType, roomType === 'auto' ? await this.roomGuess(row, reading) : null);
+  }
+
+  /**
+   * The room an Auto room type stands for: the project's own finished reading (any source, the
+   * member's corrections applied, a bed or cot confirming a weak bedroom guess), then the saved
+   * room's reading, then the project's stored room type. Null when none says.
+   */
+  private async roomGuess(
+    row: ProjectRow,
+    reading: WorkspaceReading | null,
+  ): Promise<RoomType | null> {
+    const kind = readingRoomKind(readingWithEdits(reading));
+    const guess =
+      (kind && kind.kind !== 'office' ? kind.kind : null) ??
+      storedRoomType(
+        row.source_photo_set_id
+          ? await readingRoomType(this.db.sql, row.source_photo_set_id)
+          : null,
+      ) ??
+      storedRoomType(row.room_type);
+    return guess === 'other' ? null : guess;
+  }
+
+  // ---- RR-8: room options (budget band, wall direction, Vastu for that wall) ----------------------
+
+  /** `GET /workspace/projects/:id/room-options`. */
+  async roomOptions(actor: UserActor, projectId: string): Promise<WorkspaceRoomOptions> {
+    await this.assertWorkspaceOn();
+    return this.roomOptionsOf(actor, await this.own(actor, projectId));
+  }
+
+  /** `PATCH /workspace/projects/:id/room-options`: set or clear the band or the wall direction. */
+  async updateRoomOptions(
+    actor: UserActor,
+    projectId: string,
+    rawBody: unknown,
+  ): Promise<WorkspaceRoomOptions> {
+    await this.assertWorkspaceOn();
+    await this.own(actor, projectId);
+    const body = parseBody(UpdateWorkspaceRoomOptions, rawBody);
+    await this.db.sql.begin((tx) => this.saveRoomOptions(tx, projectId, body));
+    return this.roomOptionsOf(actor, await this.own(actor, projectId));
+  }
+
+  /** Merges the given options into `workspace_settings` (null clears one); the draft is untouched. */
+  private async saveRoomOptions(
+    tx: TransactionSql,
+    projectId: string,
+    o: { budget_band?: string | null; wall_facing?: string | null },
+  ): Promise<void> {
+    for (const key of ROOM_OPTION_KEYS) {
+      const value = o[key];
+      if (value === undefined) continue;
+      await tx`
+        UPDATE design_projects
+           SET workspace_settings = CASE WHEN ${value}::text IS NULL
+                 THEN coalesce(workspace_settings, '{}'::jsonb) - ${key}::text
+                 ELSE coalesce(workspace_settings, '{}'::jsonb) || jsonb_build_object(${key}::text, ${value}::text)
+               END,
+               updated_at = now()
+         WHERE id = ${projectId}`;
     }
-    return vastuPanel(roomType, guess);
+  }
+
+  private async roomOptionsOf(actor: UserActor, row: ProjectRow): Promise<WorkspaceRoomOptions> {
+    const stored = storedRoomOptions(json(row.workspace_settings));
+    const draft = this.draft(row);
+    let vastu: WorkspaceRoomOptions['vastu'] = null;
+    if (draft.vastu === 'on') {
+      const roomType = draft.room_type ?? 'auto';
+      const guess =
+        roomType === 'auto'
+          ? await this.roomGuess(row, await this.readingOf(actor, row).catch(() => null))
+          : null;
+      vastu = wallGuidance(roomType, guess, stored.wall_facing);
+    }
+    return { budget_band: stored.budget_band, wall_facing: stored.wall_facing, vastu };
+  }
+
+  // ---- RR-7: similar real products for a concept ---------------------------------------------
+
+  /**
+   * `GET /workspace/projects/:id/concepts/:outputId/products`. 404 for a concept outside this
+   * member's project; an empty list when nothing real matches or matching is off.
+   */
+  async conceptSimilarProducts(
+    actor: UserActor,
+    projectId: string,
+    outputId: string,
+  ): Promise<ConceptSimilarProducts> {
+    await this.assertWorkspaceOn();
+    const row = await this.own(actor, projectId);
+    const [o] = await this.db.sql<{ variant_index: number; spec: unknown }[]>`
+      SELECT o.variant_index, s.spec
+        FROM ai_run_outputs o
+        JOIN room_redesigns r ON r.run_id = o.run_id
+        JOIN ai_runs a ON a.id = o.run_id AND a.deleted_at IS NULL
+        LEFT JOIN workspace_specs s ON s.id = a.spec_id
+       WHERE o.id = ${outputId} AND r.project_id = ${projectId} AND r.user_id = ${actor.userId}`;
+    if (!o) throw new ApiError('NOT_FOUND');
+    const parsed = GenerationSpec.safeParse(json(o.spec));
+    const spec = parsed.success ? parsed.data : null;
+    const index = Number(o.variant_index) || 0;
+    const directions = spec?.directions ?? [];
+    const direction = directions.find((d) => d.index === index + 1) ?? directions[index] ?? null;
+    const roomType = spec?.room_type ?? this.draft(row).room_type ?? 'auto';
+    const room =
+      roomType === 'auto'
+        ? await this.roomGuess(row, await this.readingOf(actor, row).catch(() => null))
+        : toRoomType(roomType);
+    const products = await this.conceptProducts.similar({
+      room,
+      direction,
+      styleSlug: spec?.style_slug ?? null,
+    });
+    return { output_id: outputId, products, price_display: 'not_shown' };
   }
 
   /**

@@ -138,6 +138,7 @@ describe('chat model', () => {
     expect(chatRefusalOf(fail(400, 'VALIDATION_FAILED'))).toEqual({ kind: 'failed' });
   });
 
+  // RR-6: the original photo has no number, so after one design the next edit is version 2.
   it('action line: edit numbers the next version and names the part, selection and whole', () => {
     const p = project();
     const edit = (target: object, kind = 'material') =>
@@ -149,11 +150,11 @@ describe('chat model', () => {
         }),
         p,
       ).line;
-    expect(edit({ label: 'floor' })).toBe('Making version 3: about the floor only');
-    expect(edit({ region: 'selection' })).toBe('Making version 3: about your selection only');
+    expect(edit({ label: 'floor' })).toBe('Making version 2: about the floor only');
+    expect(edit({ region: 'selection' })).toBe('Making version 2: about your selection only');
     expect(
       chatAction(reply(2, { status: 'queued', intent: null, action: { kind: 'edit' } }), p).line,
-    ).toBe('Making version 3: the whole picture');
+    ).toBe('Making version 2: the whole picture');
     expect(chatAction(reply(2, { action: { kind: 'settings' } }), p).line).toBe(
       t('ws.chat.action_settings'),
     );
@@ -215,7 +216,7 @@ describe('ChatPanel', () => {
     expect(screen.getByText(t('ws.chat.what_stays'))).toBeTruthy();
     expect(screen.getByText('• The walls')).toBeTruthy();
     expect(screen.getByTestId('ws-chat-action')).toHaveTextContent(
-      'Making version 3: about the floor only',
+      'Making version 2: about the floor only',
     );
     expect(screen.getByTestId('ws-chat-input').props.value).toBe('');
   });
@@ -271,7 +272,7 @@ describe('ChatPanel', () => {
         onSeeVersion={onSeeVersion}
       />,
     );
-    fireEvent.press(screen.getByRole('button', { name: 'See version 3' }));
+    fireEvent.press(screen.getByRole('button', { name: 'See version 2' }));
     expect(onSeeVersion).toHaveBeenCalledWith(v3.id);
   });
 

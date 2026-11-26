@@ -1749,7 +1749,71 @@ describe('RR-5: chat first on the phone', () => {
     });
     await openProject();
     expect(screen.getByRole('button', { name: 'Compare with original' })).toBeTruthy();
-    await press(screen.getByRole('button', { name: 'Version 2' }));
+    // RR-6: the first design after the original photo is "Version 1" (the strip says the same).
+    await press(screen.getByTestId('ws-chat-picture'));
     expect(screen.getByRole('button', { name: 'Compare with previous' })).toBeTruthy();
+  });
+});
+
+describe('RR-6, RR-7, RR-8 on the project screen', () => {
+  const roomOptions = {
+    budget_band: null,
+    wall_facing: null,
+    vastu: null,
+  };
+
+  it('RR-8: the budget band is saved and the next Generate carries it; nothing else changes', async () => {
+    serve(
+      {},
+      {
+        [`GET /workspace/projects/${WS_PROJECT}/room-options`]: () => Promise.resolve(roomOptions),
+        [`PATCH /workspace/projects/${WS_PROJECT}/room-options`]: (o) =>
+          Promise.resolve({ ...roomOptions, ...(o?.body as object) }),
+        [`POST /workspace/projects/${WS_PROJECT}/generations`]: () =>
+          Promise.resolve(wsRun({ run_id: wsId(21), status: 'queued', stage: 'queued' })),
+      },
+    );
+    await openProject();
+    await openMore();
+    expect(screen.getByText('Budget (optional)')).toBeTruthy();
+    expect(screen.queryByText(/₹|rupee|lakh/i)).toBeNull();
+    await press(screen.getByRole('radio', { name: 'Mid' }));
+    expect(calls('PATCH', `/workspace/projects/${WS_PROJECT}/room-options`)[0]![1]!.body).toEqual({
+      budget_band: 'mid',
+    });
+    await press(screen.getByRole('button', { name: 'Generate' }));
+    const body = calls('POST', `/workspace/projects/${WS_PROJECT}/generations`)[0]![1]!.body as {
+      budget_band?: string;
+    };
+    expect(body.budget_band).toBe('mid');
+  });
+
+  it('RR-6: "Use this version" on the strip restores the selected version (no copy is made)', async () => {
+    const photo = wsVersion(1, { kind: 'original', made_with_ai: false, run_id: null });
+    const a = wsVersion(2);
+    const b = wsVersion(3);
+    serve(
+      {
+        project: wsProject({ versions: [photo, a, b], current_version_id: a.id }),
+      },
+      {
+        [`POST /rooms/versions/${b.id}/restore`]: () =>
+          Promise.resolve({
+            project_id: WS_PROJECT,
+            project_title: 'Room',
+            current_version_id: b.id,
+            items: [photo, a, { ...b, is_current: true }],
+          }),
+      },
+    );
+    await openProject();
+    await press(screen.getByRole('button', { name: 'Version 2' }));
+    expect(screen.getByText('Selected: Version 2')).toBeTruthy();
+    await press(screen.getByTestId('ws-version-use'));
+    const restores = calls('POST', `/rooms/versions/${b.id}/restore`);
+    expect(restores).toHaveLength(1);
+    expect(restores[0]![1]!.body).toEqual({ expected_current_version_id: a.id });
+    expect(calls('POST', '/rooms/versions/')).toHaveLength(1);
+    expect(screen.getByText('Selected: Version 2, In use')).toBeTruthy();
   });
 });
