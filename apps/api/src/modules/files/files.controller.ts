@@ -40,18 +40,24 @@ const ContentQuery = z
   .strict();
 type ContentQuery = z.infer<typeof ContentQuery>;
 /**
- * RR-1: what the phone saw when one of the member's own pictures did not show. The native error
- * text is a short system message (never an address); it is cut to 200 characters.
+ * RR-1: what the phone saw for one of the member's own pictures: a failure (with the short native
+ * error text, never an address) or, once per picture per app session, that it was drawn. Lets a
+ * device result be proven from the API log. `update_id` is the running EAS update (null on the
+ * embedded bundle).
  */
 const RenderReport = z
   .object({
     variant: z.enum(['display', 'thumb']),
-    stage: z.enum(['load_error', 'retry_exhausted', 'link_failed']),
+    stage: z.enum(['load_error', 'retry_exhausted', 'link_failed', 'rendered']),
     attempt: z.number().int().min(0).max(20),
     http_status: z.number().int().min(0).max(999).optional(),
     error: z.string().max(200).optional(),
+    duration_ms: z.number().int().min(0).max(600_000).optional(),
+    width: z.number().int().min(0).max(20_000).optional(),
+    height: z.number().int().min(0).max(20_000).optional(),
     platform: z.enum(['ios', 'android', 'web']),
     app_version: z.string().max(32).optional(),
+    update_id: z.string().max(64).nullable().optional(),
   })
   .strict();
 type RenderReport = z.infer<typeof RenderReport>;
@@ -150,8 +156,8 @@ export class FilesController {
   }
 
   /**
-   * RR-1: the phone reports a picture of the member's own that did not show, so a failure on a
-   * device is visible in the API logs (no addresses, no image contents). 404 unless it is the
+   * RR-1: the phone reports a picture of the member's own that did not show, or that it was
+   * drawn, so a device result is visible in the API logs (no addresses, no image contents). 404 unless it is the
    * caller's own file. 204, nothing stored.
    */
   @Post(':id/render-report')
@@ -169,16 +175,23 @@ export class FilesController {
     @Body(new ZodPipe(RenderReport)) body: RenderReport,
   ): Promise<void> {
     const file = await this.files.ownFileFacts(actor.userId, id);
-    this.reports.warn(
-      {
-        event: 'file_render_failed',
-        file_id: id,
-        purpose: file.purpose,
-        moderation_status: file.moderationStatus,
-        ...body,
-      },
-      'a member picture did not show on the device',
-    );
+    const facts = {
+      file_id: id,
+      purpose: file.purpose,
+      moderation_status: file.moderationStatus,
+      ...body,
+    };
+    if (body.stage === 'rendered') {
+      this.reports.log(
+        { event: 'file_render_ok', ...facts },
+        'a member picture was drawn on the device',
+      );
+    } else {
+      this.reports.warn(
+        { event: 'file_render_failed', ...facts },
+        'a member picture did not show on the device',
+      );
+    }
   }
 
   /** 302 to a 5-minute signed link. The Location header is never logged (logger allow-list). */

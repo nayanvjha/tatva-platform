@@ -396,6 +396,31 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
   };
 
   /** One `ai_run_events` row (P13 reads them); a failed write never fails the run. */
+  /**
+   * RR-1: an error that is neither a RunFailure nor a provider error used to end the run as a bare
+   * INTERNAL with no trace. Log its type and a short message (addresses removed) so the cause can be
+   * found; never the request, the prompt or a stack with data.
+   */
+  const mapAndLog = (err: unknown): RunFailure => {
+    if (!(err instanceof RunFailure) && !(err instanceof AiProviderError)) {
+      const e = err as { name?: unknown; message?: unknown; code?: unknown } | null;
+      deps.log.warn(
+        {
+          run_id: runId,
+          capability: cap,
+          error_name: typeof e?.name === 'string' ? e.name.slice(0, 60) : typeof err,
+          error_code: typeof e?.code === 'string' ? e.code.slice(0, 60) : undefined,
+          error_message:
+            typeof e?.message === 'string'
+              ? e.message.replace(/https?:\/\/\S+/g, '[address]').slice(0, 200)
+              : undefined,
+        },
+        'ai run unexpected error',
+      );
+    }
+    return mapError(err);
+  };
+
   const event = async (
     step: string,
     at: number,
@@ -691,7 +716,7 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
         progress,
         attempt,
         modelFor,
-        mapError,
+        mapError: mapAndLog,
       });
     }
 
@@ -712,7 +737,7 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
         progress,
         attempt,
         modelFor,
-        mapError,
+        mapError: mapAndLog,
         allowTestHooks: deps.allowTestHooks === true,
       };
       return await (cap === 'room_edit' ? runRoomEdit(ctx) : runRoomSegment(ctx));
@@ -743,7 +768,7 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
         progress,
         attempt,
         resolveImages,
-        mapError,
+        mapError: mapAndLog,
         allowTestHooks: deps.allowTestHooks === true,
       });
     }
@@ -844,7 +869,7 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
           stored += 1;
           if (stored < n) await sql`UPDATE ai_runs SET status = 'partial' WHERE id = ${runId}`;
         } catch (err) {
-          const f = mapError(err);
+          const f = mapAndLog(err);
           // Finished concepts are kept whatever ends the run (21/04 section 6.2).
           if (err instanceof FitRefusal) runNotes.push(err.note);
           return await finish({
@@ -1038,7 +1063,7 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
       cost,
     });
   } catch (err) {
-    const f = mapError(err);
+    const f = mapAndLog(err);
     return finish({ status: f.status, error_code: f.code });
   }
 }

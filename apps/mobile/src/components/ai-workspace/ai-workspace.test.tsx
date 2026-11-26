@@ -8,7 +8,7 @@ import { useState } from 'react';
 import { Image, Text } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { PrivateImage } from '@/components/ai/PrivateImage';
-import { reportImageFailure } from '@/lib/private-image-report';
+import { reportImageDrawn, reportImageFailure } from '@/lib/private-image-report';
 import { fetchPrivateLink } from '@/lib/private-link-fetch';
 import {
   WS_AUTO_STYLE,
@@ -533,6 +533,32 @@ describe('canvas (02-SCREEN-SPECS 4.1)', () => {
       await Promise.resolve();
     });
     expect(screen.UNSAFE_getByType(Image).props.source).toEqual({ uri: 'https://api.test/x.jpg' });
+  });
+
+  it('reports a drawn picture with its size (device proof in the API log)', async () => {
+    wrap(
+      <PrivateImage
+        fileId="44444444-4444-4444-8444-444444444444"
+        label="Photo"
+        style={{}}
+        states={{ failed: 'This picture did not load.', retry: 'Load again' }}
+      />,
+    );
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    act(() => {
+      fireEvent(screen.UNSAFE_getByType(Image), 'load', {
+        nativeEvent: { source: { width: 1536, height: 2048 } },
+      });
+    });
+    expect(reportImageDrawn).toHaveBeenCalledWith(
+      '44444444-4444-4444-8444-444444444444',
+      'display',
+      expect.objectContaining({ attempt: 0, width: 1536, height: 2048 }),
+    );
+    expect(screen.queryByTestId('private-image-loading')).toBeNull();
   });
 
   it('compare mode shows the before and after divider', () => {

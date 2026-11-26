@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Image, StyleSheet, View, type ImageStyle, type StyleProp } from 'react-native';
 import { Button } from '@/components/Button';
 import { Text } from '@/components/Text';
-import { reportImageFailure } from '@/lib/private-image-report';
+import { reportImageDrawn, reportImageFailure } from '@/lib/private-image-report';
 import { usePrivateLink } from '@/lib/private-link';
 import { space } from '@/theme';
 
@@ -67,6 +67,11 @@ export function PrivateImage({
         : 'loading';
 
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // When this address started loading, for the drawn report's duration.
+  const started = useRef<{ url: string; at: number } | null>(null);
+  useEffect(() => {
+    if (url) started.current = { url, at: Date.now() };
+  }, [url]);
   useEffect(
     () => () => {
       if (timer.current) clearTimeout(timer.current);
@@ -94,6 +99,11 @@ export function PrivateImage({
       onLoad={(e) => {
         setOutcome({ url, phase: 'ready' });
         const src = e.nativeEvent?.source;
+        reportImageDrawn(fileId, variant, {
+          attempt,
+          ...(started.current?.url === url ? { durationMs: Date.now() - started.current.at } : {}),
+          ...(src?.width && src.height ? { width: src.width, height: src.height } : {}),
+        });
         if (onSize && src?.width && src.height) onSize(src.width, src.height);
       }}
       onError={(e) => {
