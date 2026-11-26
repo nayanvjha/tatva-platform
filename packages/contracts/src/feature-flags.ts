@@ -115,6 +115,8 @@ export const FeatureFlagId = z.enum([
   'canvas_sharing',
   // G-16 (0.149.0): live canvas editing through the realtime service (D-G-06: local only).
   'canvas_realtime',
+  // G-17 (0.150.0): the canvas editor in the app (off keeps the A4 board editor).
+  'canvas_phone',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -909,6 +911,17 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('canvas_realtime')],
     requires: ['canvas_web'],
     note: 'G-16: live edits, cursors and selections through the realtime service (Yjs over Hocuspocus), persisted through the canvas write path. D-G-06: built and tested locally; no Railway service exists, so staging answers 503 on the ticket route and the canvas stays on the save path. Off in production (seed 078).',
+  },
+  // G-17: the canvas on the phone. Seeded off (seed 079); on in local and staging.
+  {
+    id: 'canvas_phone',
+    title: 'Canvas on the phone',
+    area: 'Ideas and boards',
+    brief: false,
+    built: true,
+    backing: [feature('canvas_phone')],
+    requires: ['canvas_web'],
+    note: 'G-17: the app opens canvases (and A4 boards that J-56 moved into canvases) in the canvas editor: pan, zoom, select, move, resize, rotate, layers, align, comments, versions, present, offline saving. Off keeps the A4 board editor exactly as before. Off in production (seed 079).',
   },
 ];
 
