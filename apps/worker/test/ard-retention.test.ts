@@ -162,3 +162,63 @@ describe('J-15 guard (D-ARD-04)', () => {
     expect(storage.removed.some((k) => k.includes(lone))).toBe(true);
   });
 });
+
+describe('RR-9: AI eval pictures (LIVE-01 F-4)', () => {
+  /** A bucket listing with ages, as the worker's `Storage.listOlder` answers it. */
+  function evalStore(objects: Record<string, number>) {
+    const now = Date.now();
+    const removed: string[] = [];
+    return {
+      removed,
+      listOlder: vi.fn(async (prefix: string, before: Date, max = 1000) =>
+        Object.entries(objects)
+          .filter(([k, days]) => k.startsWith(prefix) && now - days * 86_400_000 < before.getTime())
+          .map(([k]) => k)
+          .slice(0, max),
+      ),
+      remove: vi.fn(async (key: string) => {
+        removed.push(key);
+      }),
+    };
+  }
+
+  it('the daily sweep removes eval pictures older than unkept_output_days, and only those', async () => {
+    const store = evalStore({
+      'eval/room-image/v1/room-eval-2026-11-25-bea100ed/slot-1/input.jpg': 31,
+      'eval/room-image/v1/room-eval-2026-11-25-bea100ed/slot-1/output-0.png': 31,
+      'eval/room-image/v1/room-eval-2026-11-26-aaaa0000/slot-1/output-0.png': 5,
+    });
+    const r = await runAiRetention(temp.sql, {}, store);
+    expect(r.evalImages).toBe(2);
+    expect(store.listOlder).toHaveBeenCalledWith('eval/', expect.any(Date), 500);
+    expect(store.removed.sort()).toEqual([
+      'eval/room-image/v1/room-eval-2026-11-25-bea100ed/slot-1/input.jpg',
+      'eval/room-image/v1/room-eval-2026-11-25-bea100ed/slot-1/output-0.png',
+    ]);
+  });
+
+  it('follows ai.retention_days; a run purge and a sweep without a store touch no eval picture', async () => {
+    await setting(temp.sql, 'ai.retention_days', { input_days: 7, unkept_output_days: 3 });
+    try {
+      const store = evalStore({ 'eval/plan/v1/x/output-0.png': 5 });
+      expect((await runAiRetention(temp.sql, {}, store)).evalImages).toBe(1);
+      const untouched = evalStore({ 'eval/plan/v1/y/output-0.png': 400 });
+      const runId = await newRun(temp.sql, owner, 'room_redesign', { status: 'done' });
+      expect((await runAiRetention(temp.sql, { runId }, untouched)).evalImages).toBeUndefined();
+      expect((await runAiRetention(temp.sql, {})).evalImages).toBeUndefined();
+      expect(untouched.remove).not.toHaveBeenCalled();
+    } finally {
+      await setting(temp.sql, 'ai.retention_days', { input_days: 7, unkept_output_days: 30 });
+    }
+  });
+
+  it('ai_input and unkept ai_output retention still work with the eval sweep on', async () => {
+    const input = await newFile(temp.sql, owner, 'ai_input', { daysOld: 9 });
+    const out = await newFile(temp.sql, owner, 'ai_output', { daysOld: 40 });
+    const runId = await newRun(temp.sql, owner, 'room_redesign', { status: 'done' });
+    await output(runId, 0, out, null, 40);
+    await runAiRetention(temp.sql, {}, evalStore({}));
+    expect(await fileDeleted(temp.sql, input)).toBe(true);
+    expect(await fileDeleted(temp.sql, out)).toBe(true);
+  });
+});
