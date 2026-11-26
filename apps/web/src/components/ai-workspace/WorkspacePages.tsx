@@ -53,6 +53,7 @@ import {
   type EditRefusal,
 } from './mask-model';
 import { ExportDialog } from './ExportDialog';
+import { useCreditLine } from '../credits/credits-client';
 import { GenerateBar } from './GenerateBar';
 import { IntakeStatus, PhotoInput, PhotoIntake, SampleRooms, useIntake } from './PhotoIntake';
 import { ReadingPanel } from './ReadingPanel';
@@ -437,6 +438,8 @@ export function ProjectWorkspace({
   features: AppFeatures;
   id: string;
 }) {
+  // G-24: the price line from the API (none while credits are off).
+  const creditLine = useCreditLine('room_redesign');
   const router = useRouter();
   const online = useOnline();
   const toast = useToast();
@@ -1145,7 +1148,7 @@ export function ProjectWorkspace({
         }
         generate={
           editing ? null : (
-            <GenerateBar state={gen} onPress={press} wordsOnly={referencesAsWords(p)} />
+            <GenerateBar state={gen} onPress={press} wordsOnly={referencesAsWords(p)} credits={creditLine} />
           )
         }
         banner={

@@ -417,6 +417,9 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
   // EC-008: the person's saved rooms go (their photos were marked deleted just above); room
   // findings cascade with the runs.
   await tx`DELETE FROM room_photo_sets WHERE user_id = ${userId}`;
+  // G-24: the credit history goes before the runs it names, then the balance.
+  await tx`DELETE FROM credit_ledger WHERE user_id = ${userId}`;
+  await tx`DELETE FROM credit_accounts WHERE user_id = ${userId}`;
   await tx`DELETE FROM ai_runs WHERE user_id = ${userId}`;
   await tx`DELETE FROM ai_usage WHERE user_id = ${userId}`;
   // EC-017 (D-EC-1710): the person's "Ask the supplier" enquiries go whole (messages cascade). A

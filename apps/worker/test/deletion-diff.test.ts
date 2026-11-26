@@ -387,6 +387,10 @@ async function seedEverything(): Promise<void> {
   await sql`INSERT INTO redesign_exports (version_id, project_id, requested_by_user_id, status, stage, file_id)
             VALUES (${version!.id}, ${project!.id}, ${erased}, 'ready', 'ready', ${png!.id})`;
   await sql`INSERT INTO ai_usage (user_id, capability, period_start) VALUES (${erased}, 'design_brief', current_date)`;
+  // G-24 (0082): their balance and their credit history go with the account.
+  await sql`INSERT INTO credit_accounts (user_id, balance) VALUES (${erased}, 3)`;
+  await sql`INSERT INTO credit_ledger (user_id, kind, amount, balance_after, idempotency_key)
+            VALUES (${erased}, 'starter', 3, 3, 'starter')`;
   // EC-018 (0065): their redesign links and named approval go with the project; the checklist steps
   // they wrote or ticked go with their home project.
   await sql`INSERT INTO redesign_shares (project_id, version_id, kind, token_hash, expires_at, created_by)

@@ -1997,6 +1997,8 @@ export const aiRuns = pgTable('ai_runs', {
   negativePrompt: text('negative_prompt'),
   maskFileId: uuid('mask_file_id').references(() => files.id, { onDelete: 'restrict' }),
   creditsCharged: integer('credits_charged').notNull().default(0),
+  // G-24 (0082): the credit price shown when the run was asked for; the charge uses it.
+  creditPrice: integer('credit_price'),
 });
 
 export const aiRunOutputs = pgTable('ai_run_outputs', {
@@ -4105,4 +4107,41 @@ export const canvasShares = pgTable('canvas_shares', {
   expiresAt: tstz('expires_at').notNull(),
   revokedAt: tstz('revoked_at'),
   lastUsedAt: tstz('last_used_at'),
+});
+
+/** G-24 (0082): one credit balance per member, never below zero. */
+export const creditAccounts = pgTable('credit_accounts', {
+  userId: uuid('user_id')
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  balance: integer('balance').notNull().default(0),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
+/** G-24 (0082): every credit change; append-only (UPDATE refused by trigger). */
+export const creditLedger = pgTable('credit_ledger', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  kind: text('kind').notNull(),
+  amount: integer('amount').notNull(),
+  balanceAfter: integer('balance_after').notNull(),
+  capability: aiCapability('capability'),
+  aiRunId: uuid('ai_run_id').references(() => aiRuns.id, { onDelete: 'set null' }),
+  staffId: uuid('staff_id').references(() => staff.id, { onDelete: 'set null' }),
+  reason: text('reason'),
+  idempotencyKey: text('idempotency_key').notNull(),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+});
+
+/** G-24 (0082): credits per AI capability, staff-edited; provisional until a live run cost exists. */
+export const creditPrices = pgTable('credit_prices', {
+  capability: aiCapability('capability').primaryKey(),
+  credits: integer('credits').notNull(),
+  provisional: boolean('provisional').notNull().default(true),
+  basis: text('basis').notNull(),
+  updatedBy: uuid('updated_by').references(() => staff.id, { onDelete: 'set null' }),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
 });

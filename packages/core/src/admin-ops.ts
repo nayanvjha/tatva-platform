@@ -234,6 +234,42 @@ export const ADMIN_OPS_ROUTES: readonly AdminRoute[] = [
     reason: 'C1',
     audit: ['settings.update'],
   },
+  // G-24: credits. A person's balance and ledger is a read with an access reason (as the person
+  // record); a grant or revoke is super admin only, C1 and audited `credits.grant` or `credits.revoke`;
+  // prices are read by ops and changed by super admin only (C1, audited `credits.price_update`).
+  // Rows 105 and 106 sit outside the 08 section 5 numbering, like 101 to 104.
+  {
+    row: 105,
+    method: 'GET',
+    path: '/admin/credits/{id}',
+    grants: { ops: 'A', support: 'A', super_admin: 'A' },
+    reason: 'AR',
+    audit: ['credits.view'],
+  },
+  {
+    row: 105,
+    method: 'POST',
+    path: '/admin/credits/{id}/grants',
+    grants: { ops: 'D', support: 'D', super_admin: 'A' },
+    reason: 'C1',
+    audit: ['credits.grant', 'credits.revoke'],
+  },
+  {
+    row: 106,
+    method: 'GET',
+    path: '/admin/credits/prices',
+    grants: { ops: 'A', support: 'D', super_admin: 'A' },
+    reason: 'none',
+    audit: [],
+  },
+  {
+    row: 106,
+    method: 'PUT',
+    path: '/admin/credits/prices/{capability}',
+    grants: { ops: 'D', support: 'D', super_admin: 'A' },
+    reason: 'C1',
+    audit: ['credits.price_update'],
+  },
 ];
 
 export interface AdminCliCommand {

@@ -126,6 +126,8 @@ export const FeatureFlagId = z.enum([
   // G-23 (0.155.0): professional exports from Plan Studio.
   'plan_export_ifc',
   'plan_export_boq_xlsx',
+  // G-24 (0.156.0): credit balances, charging and staff grants (no payments: MVP-D-002).
+  'credits',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -995,6 +997,19 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('plan_export_boq_xlsx')],
     requires: ['plan_generation'],
     note: 'G-23: the BOQ as an XLSX workbook (a summary and one sheet per floor; quantities as numbers; no prices), written in the browser by a dependency-free writer; the precision sentence in row 1. Off in production.',
+  },
+  // G-24: seeded off (seed 088); the stored switch decides everywhere (testingDefault false), so staging
+  // testers are not blocked from AI runs until staff give them credits.
+  {
+    id: 'credits',
+    title: 'Credits for AI runs',
+    area: 'Room photo and AI',
+    brief: false,
+    built: true,
+    backing: [feature('credits')],
+    requires: ['ai'],
+    testingDefault: false,
+    note: 'G-24 (D-G-10 default): a credit balance per member; AI runs with a price are refused when the available balance is short (409 INSUFFICIENT_CREDITS) and charged once when they finish with something stored; failed or empty runs are not charged; staff grant and revoke with a reason (super admin, audited). Prices per capability are provisional until live runs. No payments (MVP-D-002): the plans page says payments are not set up yet.',
   },
 ];
 

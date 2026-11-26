@@ -19,11 +19,14 @@ export function GenerateBar({
   state,
   onPress,
   wordsOnly = 0,
+  credits = null,
 }: {
   state: GenState;
   onPress: () => void;
   /** ARD 08: the newest run's `references_as_words`. */
   wordsOnly?: number;
+  /** G-24: "Uses 2 credits. You have 5." from the API while credits are on; null hides it. */
+  credits?: string | null;
 }) {
   const lineId = useId();
   const press = useRef(onPress);
@@ -62,6 +65,11 @@ export function GenerateBar({
       {state.line ? (
         <p id={lineId} className={styles.genLine} role="status" aria-live="polite">
           {state.line}
+        </p>
+      ) : null}
+      {credits ? (
+        <p className={styles.genLine} data-note="credits">
+          {credits}
         </p>
       ) : null}
       {wordsOnly > 0 ? (

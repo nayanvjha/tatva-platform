@@ -314,6 +314,10 @@ export const ERROR_STATUS = {
   CANVAS_COMMENT_NOT_ALLOWED: 403,
   CANVAS_SHARE_REVOKED: 404,
   CANVAS_VERSION_NOT_FOUND: 404,
+  // G-24: a run asked for with fewer available credits than its price (`details.price`,
+  // `details.available`); a revoke larger than the balance.
+  INSUFFICIENT_CREDITS: 409,
+  CREDITS_BELOW_ZERO: 422,
   TAXONOMY_NODE_NOT_FOUND: 404,
   // The write guard on `collection_items` (0071): no displayable licence, a source not published, a
   // member post, an AI concept without the "Made with AI" mark.

@@ -40,8 +40,8 @@ function sources(dir: string): string[] {
 }
 
 describe('every audited staff action (ADMIN-006)', () => {
-  it('lists the 25 actions of the matrix and the CLI (PR1.4 added project.list and project.view)', () => {
-    expect(ACTIONS).toHaveLength(25);
+  it('lists the 29 actions of the matrix and the CLI (PR1.4 added project.list and project.view; G-24 the four credits actions)', () => {
+    expect(ACTIONS).toHaveLength(29);
   });
 
   it('is written by the API', () => {

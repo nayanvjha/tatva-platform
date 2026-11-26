@@ -1,3 +1,4 @@
+import { fxBasis, inrPerUsd } from './fx';
 import Anthropic from '@anthropic-ai/sdk';
 import {
   AiProviderError,
@@ -67,7 +68,6 @@ const PRICES: Readonly<Record<string, { input: number; output: number }>> = {
   'claude-sonnet-5-5': { input: 2, output: 10 },
   'claude-haiku-5-5': { input: 0.1, output: 0.5 },
 };
-const RUPEES_PER_USD = 95.71;
 /** Room for adaptive thinking on top of the visible answer (thinking counts against `max_tokens`). */
 const THINKING_HEADROOM = 8000;
 
@@ -231,8 +231,8 @@ export class AnthropicAdapter implements AiProvider {
     const tokensOut = r.max_output_tokens + THINKING_HEADROOM;
     const usd = (tokensIn * price.input + tokensOut * price.output) / 1_000_000;
     return {
-      paise: Math.ceil(usd * RUPEES_PER_USD * 100),
-      basis: `anthropic ${r.model_id}: USD ${price.input}/${price.output} per M tokens in/out (pricing page, read 20 Nov 2026) at 95.71 INR/USD; upper estimate`,
+      paise: Math.ceil(usd * inrPerUsd() * 100),
+      basis: `anthropic ${r.model_id}: USD ${price.input}/${price.output} per M tokens in/out (pricing page, read 20 Nov 2026) at ${fxBasis()}; upper estimate`,
     };
   }
 

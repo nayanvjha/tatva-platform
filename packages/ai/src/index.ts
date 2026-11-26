@@ -10,6 +10,7 @@ export * from './pii';
 export * from './png';
 export * from './redact';
 export * from './registry';
+export * from './fx';
 export * from './validate';
 export * from './licence';
 export * from './fake-pro';

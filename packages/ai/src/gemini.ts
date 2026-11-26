@@ -1,3 +1,4 @@
+import { fxBasis, inrPerUsd } from './fx';
 import {
   AiProviderError,
   type AiOperation,
@@ -91,7 +92,6 @@ const IMAGE_PRICES: Readonly<
   'gemini-3.1-flash-lite-image': { k1: 0.0336, k2: 0.0336, k4: 0.0336, inputPerM: 0.25 },
   'gemini-2.5-flash-image': { k1: 0.039, k2: 0.039, k4: 0.039, inputPerM: 0.3 },
 };
-const RUPEES_PER_USD = 95.71;
 /** Input tokens counted per input image (upper estimate: the size of one 1K output image). */
 const TOKENS_PER_INPUT_IMAGE = 1290;
 
@@ -326,8 +326,8 @@ export class GeminiAdapter implements AiProvider {
     const tokensIn = r.images.length * TOKENS_PER_INPUT_IMAGE + Math.ceil(r.instruction.length / 4);
     const usd = r.concepts * (perImage + (tokensIn * price.inputPerM) / 1_000_000);
     return {
-      paise: Math.ceil(usd * RUPEES_PER_USD * 100),
-      basis: `gemini ${r.model_id}: USD ${perImage} per ${line} output image, USD ${price.inputPerM} per M input tokens (pricing page, read 23 Nov 2026) at 95.71 INR/USD; upper estimate`,
+      paise: Math.ceil(usd * inrPerUsd() * 100),
+      basis: `gemini ${r.model_id}: USD ${perImage} per ${line} output image, USD ${price.inputPerM} per M input tokens (pricing page, read 23 Nov 2026) at ${fxBasis()}; upper estimate`,
     };
   }
 

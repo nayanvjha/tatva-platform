@@ -1,3 +1,4 @@
+import { fxBasis, inrPerUsd } from './fx';
 import {
   AiProviderError,
   type AiOperation,
@@ -92,7 +93,6 @@ export const FAL_FEATURES: ProviderFeatures = {
 
 /** USD 0.005 per request (model page: "Your request will cost $0.005 per request.", read 23 Nov 2026). */
 const USD_PER_REQUEST = 0.005;
-const RUPEES_PER_USD = 95.71;
 
 interface FalImage {
   url?: string;
@@ -253,8 +253,8 @@ export class FalAdapter implements AiProvider {
     const r = req as SegmentRequest;
     const calls = Math.max(1, r.labels.length);
     return {
-      paise: Math.ceil(calls * USD_PER_REQUEST * RUPEES_PER_USD * 100),
-      basis: `fal ${r.model_id}: USD 0.005 per request x ${calls} (model page, read 23 Nov 2026) at 95.71 INR/USD; estimate`,
+      paise: Math.ceil(calls * USD_PER_REQUEST * inrPerUsd() * 100),
+      basis: `fal ${r.model_id}: USD 0.005 per request x ${calls} (model page, read 23 Nov 2026) at ${fxBasis()}; estimate`,
     };
   }
 

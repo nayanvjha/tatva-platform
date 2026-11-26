@@ -25,9 +25,11 @@ import {
   type AiRegistry,
   type JsonSchema,
   type ValidationOutcome,
+  setInrPerUsd,
 } from '@tatva/ai';
 import type { Storage } from '@tatva/storage';
 import type { Sql } from 'postgres';
+import { chargeRun } from './credits';
 import { storeAiOutput, type StoredAiOutput } from '../media/ai-output';
 import { moderateAiOutput } from '../media/ai-output-moderation';
 import type { ImageModerator } from '../media/moderation';
@@ -138,6 +140,8 @@ interface RunRow {
   negative_prompt: string | null;
   project_id: string | null;
   data_left_india: boolean | null;
+  /** G-24 (0082): the credit price stored when the run was asked for. */
+  credit_price?: number | null;
 }
 
 /** One input or reference file as stored; signed again for every provider attempt (debt 9). */
@@ -299,7 +303,7 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
   const [run] = await sql<RunRow[]>`
     SELECT id, user_id, capability, status, prompt_version, model_id, input_file_ids,
            reference_file_ids, params, cancel_requested_at, deleted_at, started_at,
-           mask_file_id, negative_prompt, project_id, data_left_india
+           mask_file_id, negative_prompt, project_id, data_left_india, credit_price
       FROM ai_runs WHERE id = ${runId}`;
   if (!run || run.deleted_at || (AI_TERMINAL_STATUSES as readonly string[]).includes(run.status)) {
     return { status: 'skipped' };
@@ -307,6 +311,9 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
   const started = Date.now();
   const cap = run.capability;
   const op = OPERATION[cap];
+  // G-24 (TD-22): every cost estimate in this run converts at the rate in settings.
+  const [fx] = await sql<{ value: unknown }[]>`SELECT value FROM settings WHERE key = 'ai.fx.inr_per_usd'`;
+  setInrPerUsd(jsonValue<{ inr_per_usd?: number }>(fx?.value)?.inr_per_usd);
   const params = jsonValue<Record<string, unknown>>(run.params) ?? {};
   const inputIds = parseUuidArray(run.input_file_ids);
   const refIds = run.reference_file_ids ? parseUuidArray(run.reference_file_ids) : [];
@@ -363,6 +370,10 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
       }
       // A run that never started was never counted: nothing was used up either.
       useReturned = (wasActive || alreadyReturned) && nothingMade;
+      // G-24: a run that ends done with something the member can use is charged its credit price,
+      // once, in this transaction; anything else charges nothing.
+      if (fields.status === 'done' && wasActive && !nothingMade)
+        await chargeRun(tx, { id: runId, user_id: run.user_id, capability: cap, credit_price: run.credit_price ?? null });
       const baseOutput =
         fields.output === undefined ? null : (fields.output as Record<string, unknown> | null);
       const markedOutput =

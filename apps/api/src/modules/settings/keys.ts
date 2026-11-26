@@ -1,4 +1,6 @@
 import {
+  AiFxSetting,
+  CreditsSetting,
   PlanInputSetting,
   CatalogueImportLimitsSetting,
   PlanCommentLimitsSetting,
@@ -373,6 +375,10 @@ export const SETTING = {
   // G-23 (seed 087): professional exports (the web reads its own variables; these are the console record).
   planExportIfcFeatures: { key: 'features.plan_export_ifc', schema: FeatureSwitchSetting },
   planExportBoqXlsxFeatures: { key: 'features.plan_export_boq_xlsx', schema: FeatureSwitchSetting },
+  // G-24 (seed 088): credits, the starter grant, and the INR per USD rate for every estimate (TD-22).
+  creditsFeatures: { key: 'features.credits', schema: FeatureSwitchSetting },
+  credits: { key: 'credits', schema: CreditsSetting },
+  aiFx: { key: 'ai.fx.inr_per_usd', schema: AiFxSetting },
   realtime: { key: 'realtime', schema: RealtimeSetting },
   /** SI-002 (seed 056, Report 4; PROPOSED): the configurable index pillar weights (D-SI-04). */
   spatialWeights: { key: 'spatial.weights', schema: SpatialWeightsSetting },

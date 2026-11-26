@@ -19,6 +19,7 @@ import {
   stripPii,
   stripPiiDeep,
   type AiUse,
+  setInrPerUsd,
 } from '@tatva/ai';
 import { type DbHandle } from '@tatva/db';
 import { AI_RUN_JOB, type AiRunData } from '@tatva/storage';
@@ -31,6 +32,7 @@ import { AI_JOBS, DB } from '../../infra/infra.module';
 import { LegalNoticesService } from '../me/legal-notices.service';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
+import { CreditsService } from '../credits/credits.service';
 import { libraryAiRefusals } from './library-guard';
 import { AI_REGISTRY } from './registry.token';
 import { iso, pgArray } from './sql-values';
@@ -146,6 +148,8 @@ export class AiGatewayService {
     private readonly notices: LegalNoticesService,
     @Inject(ENV) private readonly env: Env,
     @Optional() @Inject(AI_REGISTRY) private readonly registry?: AiRegistry,
+    /** G-24: the credit check before a run (absent in older unit tests: no check). */
+    @Optional() private readonly credits?: CreditsService,
   ) {}
 
   /**
@@ -198,6 +202,9 @@ export class AiGatewayService {
     capability: AiCapability,
   ): Promise<{ route: AiRoute; consentVersion: string }> {
     await this.assertEnabled();
+    // G-24 (TD-22): every estimate converts at the rate in settings.
+    const fx = await this.settings.getOptional(SETTING.aiFx.key, SETTING.aiFx.schema).catch(() => undefined);
+    setInrPerUsd(fx?.inr_per_usd);
     const caps = (await this.capabilitiesOn()) as Record<string, boolean> | undefined;
     if (!caps?.[capability]) throw new ApiError('AI_DISABLED', { reason: 'capability_off' });
     const [kill, paused, routes, providers] = await Promise.all([
@@ -456,18 +463,22 @@ export class AiGatewayService {
         if ((active?.n ?? 0) >= maxActive) {
           throw new ApiError('AI_RUN_IN_PROGRESS', { reason: 'max_active', limit: maxActive });
         }
+        // G-24: with credits on, a priced run is refused when the available balance is short; the
+        // price shown now is stored on the run and is what the worker charges when it finishes.
+        const creditPrice = this.credits ? await this.credits.checkForRun(tx, actor.userId, input.capability) : null;
         const [row] = await tx<{ id: string }[]>`
         INSERT INTO ai_runs (user_id, capability, parent_run_id, provider, model_id, region, prompt_version,
                              input_hash, input_file_ids, reference_file_ids, params, progress, consent_version,
                              data_left_india, nonce, seed, spec_id, instruction_hash, reserved_paise,
-                             project_id, negative_prompt, mask_file_id, base_version_id)
+                             project_id, negative_prompt, mask_file_id, base_version_id, credit_price)
         VALUES (${actor.userId}, ${input.capability}::ai_capability, ${input.parentRunId ?? null}, ${route.primary},
                 ${route.model_id}, ${route.region}, ${promptVersion}, ${hash},
                 ${pgArray(input.inputFileIds)}::uuid[], ${pgArray(refIds)}::uuid[], ${JSON.stringify({ ...params, ...(input.specId ? { spec_id: input.specId } : {}), ...(userText ? { user_text: userText } : {}) })}::jsonb,
                 ${JSON.stringify({ stage: 'queued' })}::jsonb, ${consentVersion}, ${dataLeavesIndia(route.region)},
                 ${input.nonce ?? null}, ${input.seed ?? null}, ${input.specId ?? null},
                 ${input.instructionHash ?? null}, ${reserved},
-                ${input.projectId ?? null}, ${negative}, ${input.maskFileId ?? null}, ${input.baseVersionId ?? null})
+                ${input.projectId ?? null}, ${negative}, ${input.maskFileId ?? null}, ${input.baseVersionId ?? null},
+                ${creditPrice})
         RETURNING id`;
         return row!.id;
       });

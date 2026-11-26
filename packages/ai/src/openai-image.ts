@@ -1,3 +1,4 @@
+import { fxBasis, inrPerUsd } from './fx';
 import {
   AiProviderError,
   type AiOperation,
@@ -95,7 +96,6 @@ const PRICE = {
 } as const;
 const IMAGE_TOKENS_USD_PER_M = 8;
 const TOKENS_PER_INPUT_IMAGE = 1600;
-const RUPEES_PER_USD = 95.71;
 
 interface OpenAiImageReply {
   data?: { b64_json?: string }[];
@@ -259,8 +259,8 @@ export class OpenAiImageAdapter implements AiProvider {
       r.concepts * perImage +
       (inputImages * TOKENS_PER_INPUT_IMAGE * IMAGE_TOKENS_USD_PER_M) / 1_000_000;
     return {
-      paise: Math.ceil(usd * RUPEES_PER_USD * 100),
-      basis: `openai-image ${r.model_id}: USD ${perImage} per ${size} ${quality} image (gpt-image-2 table, image guide, read 23 Nov 2026), input images at USD 8 per M image tokens (pricing page, read 23 Nov 2026, 1600 tokens each estimated) at 95.71 INR/USD; estimate`,
+      paise: Math.ceil(usd * inrPerUsd() * 100),
+      basis: `openai-image ${r.model_id}: USD ${perImage} per ${size} ${quality} image (gpt-image-2 table, image guide, read 23 Nov 2026), input images at USD 8 per M image tokens (pricing page, read 23 Nov 2026, 1600 tokens each estimated) at ${fxBasis()}; estimate`,
     };
   }
 

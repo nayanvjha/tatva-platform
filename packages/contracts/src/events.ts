@@ -1049,6 +1049,16 @@ export const SERVER_EVENT_PROPS = {
   project_member_invited: z
     .object({ project_id: id, role: z.enum(['editor', 'commenter', 'viewer']), pending_account: z.boolean() })
     .strict(),
+  /** G-24: credits charged for a finished run (ids and amount only). */
+  credits_charged: z
+    .object({ run_id: id, capability: z.string().regex(/^[a-z_]{1,40}$/), amount: z.number().int().min(0).max(10_000) })
+    .strict(),
+  /** G-24: credits given back for a run. */
+  credits_refunded: z.object({ run_id: id, amount: z.number().int().min(0).max(10_000) }).strict(),
+  /** G-24: a staff grant or revoke, or a starter grant (the member's id; never the reason). */
+  credits_granted: z
+    .object({ user_id: id, kind: z.enum(['grant', 'revoke', 'starter']), amount: z.number().int().min(-100_000).max(100_000) })
+    .strict(),
 } as const;
 
 export type ServerEventName = keyof typeof SERVER_EVENT_PROPS;
@@ -1129,6 +1139,9 @@ export const SERVER_EVENT_ENTITY: Record<ServerEventName, string | null> = {
   plan_execution_approved: 'plan_id',
   project_asset_added: 'project_id',
   project_member_invited: 'project_id',
+  credits_charged: 'run_id',
+  credits_refunded: 'run_id',
+  credits_granted: 'user_id',
 };
 
 /**
@@ -1215,6 +1228,9 @@ export const SERVER_EVENT_ACTOR: Record<
   plan_execution_approved: 'user',
   project_asset_added: 'user',
   project_member_invited: 'user',
+  credits_charged: 'system',
+  credits_refunded: 'system',
+  credits_granted: 'staff_or_system',
 };
 
 /** Server events kept inside Tatva (`forward_state = never`): staff work is not product analytics. */

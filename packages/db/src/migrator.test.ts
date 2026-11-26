@@ -127,6 +127,7 @@ describe('migrations', () => {
       '0079',
       '0080',
       '0081',
+      '0082',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
@@ -222,7 +223,8 @@ describe('seeds', () => {
     // G-21 adds `features.plan_input`, `plans.input` (seed 083).
     // G-22 adds `features.plan_tape_measure`, `.plan_ceilings`, `.plan_saved_cameras` (seed 085).
     // G-23 adds `features.plan_export_ifc`, `.plan_export_boq_xlsx` (seed 087).
-    expect(settingsCount?.n).toBe(153);
+    // G-24 adds `features.credits`, `credits`, `ai.fx.inr_per_usd` (seed 088).
+    expect(settingsCount?.n).toBe(156);
     expect(noticeCount?.n).toBe(3);
     const [categories] = await temp.sql<{ active: number; total: number }[]>`
       SELECT count(*) FILTER (WHERE status = 'active')::int AS active, count(*)::int AS total FROM categories`;
@@ -4712,5 +4714,46 @@ describe('0065 sharing and projects (EC-018, D-EC-1802 to D-EC-1808)', () => {
     ).rejects.toThrow(/home_project_steps_done_ck/);
     await temp.sql`INSERT INTO home_project_steps (project_id, position, title, who, due_on, created_by)
                    VALUES (${p!.id}, 0, 'Soil test', 'Engineer', '2027-01-15', ${user!.id})`;
+  });
+});
+
+describe('0082 credits (G-24)', () => {
+  it('keeps the ledger append-only, signs and staff rows checked, one charge per key, balance never below zero', async () => {
+    const [u] = await temp.sql<{ id: string }[]>`INSERT INTO users (phone) VALUES ('+919000024001') RETURNING id`;
+    const [staff] = await temp.sql<{ id: string }[]>`
+      INSERT INTO staff (email, name, role) VALUES ('g24-admin@example.test', 'Admin', 'super_admin') RETURNING id`;
+    const user = u!.id;
+    await temp.sql`INSERT INTO credit_accounts (user_id, balance) VALUES (${user}, 5)`;
+    await expect(temp.sql`UPDATE credit_accounts SET balance = -1 WHERE user_id = ${user}`).rejects.toThrow(/credit_accounts_balance_ck/);
+    const [row] = await temp.sql<{ id: string }[]>`
+      INSERT INTO credit_ledger (user_id, kind, amount, balance_after, staff_id, reason, idempotency_key)
+      VALUES (${user}, 'grant', 5, 5, ${staff!.id}, 'Founder test credits', 'grant:1') RETURNING id`;
+    await expect(temp.sql`UPDATE credit_ledger SET amount = 50 WHERE id = ${row!.id}`).rejects.toThrow(/append-only/);
+    // A grant needs staff and a reason; a charge takes away and names its run.
+    await expect(
+      temp.sql`INSERT INTO credit_ledger (user_id, kind, amount, balance_after, idempotency_key) VALUES (${user}, 'grant', 5, 10, 'grant:2')`,
+    ).rejects.toThrow(/credit_ledger_staff_ck/);
+    await expect(
+      temp.sql`INSERT INTO credit_ledger (user_id, kind, amount, balance_after, idempotency_key) VALUES (${user}, 'charge', 2, 3, 'charge:x')`,
+    ).rejects.toThrow(/credit_ledger_(sign|run)_ck/);
+    const [run] = await temp.sql<{ id: string }[]>`
+      INSERT INTO ai_runs (user_id, capability, prompt_version, input_hash, consent_version, data_left_india, credit_price)
+      VALUES (${user}, 'room_redesign', 'p1', ${'a'.repeat(64)}, 'v1', false, 2) RETURNING id`;
+    await temp.sql`INSERT INTO credit_ledger (user_id, kind, amount, balance_after, ai_run_id, idempotency_key)
+                   VALUES (${user}, 'charge', -2, 3, ${run!.id}, ${`charge:${run!.id}`})`;
+    await expect(
+      temp.sql`INSERT INTO credit_ledger (user_id, kind, amount, balance_after, ai_run_id, idempotency_key)
+               VALUES (${user}, 'charge', -2, 1, ${run!.id}, ${`charge:${run!.id}`})`,
+    ).rejects.toThrow(/credit_ledger_key_uq/);
+    await expect(
+      temp.sql`INSERT INTO credit_ledger (user_id, kind, amount, balance_after, ai_run_id, idempotency_key)
+               VALUES (${user}, 'charge', -9, -4, ${run!.id}, 'charge:y')`,
+    ).rejects.toThrow(/credit_ledger_balance_ck/);
+    // Seed 088: provisional prices for the picture capabilities only.
+    const prices = await temp.sql<{ capability: string; credits: number; provisional: boolean }[]>`
+      SELECT capability::text AS capability, credits, provisional FROM credit_prices ORDER BY capability`;
+    expect(prices.every((p) => p.provisional)).toBe(true);
+    expect(prices.find((p) => p.capability === 'room_redesign')?.credits).toBe(2);
+    expect(prices.some((p) => p.capability === 'design_brief')).toBe(false);
   });
 });
