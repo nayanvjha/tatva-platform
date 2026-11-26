@@ -1141,7 +1141,8 @@ export const SERVER_EVENT_ENTITY: Record<ServerEventName, string | null> = {
   project_member_invited: 'project_id',
   credits_charged: 'run_id',
   credits_refunded: 'run_id',
-  credits_granted: 'user_id',
+  // The member is the row's user_id; the entity is never another member (analytics privacy scan).
+  credits_granted: null,
 };
 
 /**

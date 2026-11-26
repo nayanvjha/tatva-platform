@@ -110,7 +110,7 @@ export class CreditsService {
           INSERT INTO analytics_events (event_id, name, schema_version, source, actor_type, user_id, entity_id,
                                         props, occurred_at, forward_state)
           VALUES (gen_random_uuid(), 'credits_granted', ${EVENT_SCHEMA_VERSION.credits_granted}, 'server', 'system',
-                  ${userId}, ${userId}, ${JSON.stringify(props)}::jsonb, now(), 'never')`;
+                  ${userId}, NULL, ${JSON.stringify(props)}::jsonb, now(), 'never')`;
       }
     }
     const [h] = await tx<{ held: number }[]>`

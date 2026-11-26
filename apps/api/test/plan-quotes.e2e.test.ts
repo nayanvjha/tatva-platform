@@ -297,7 +297,9 @@ describe('linking (DS-058 item 7)', () => {
     expect(list.data.some((l) => l.id === linkId)).toBe(false);
     const money = await h.db.sql<{ table_name: string }[]>`
       SELECT table_name FROM information_schema.tables
-       WHERE table_schema = 'public' AND table_name ~ '(payment|ledger|invoice|escrow|deposit)'`;
+       WHERE table_schema = 'public' AND table_name ~ '(payment|ledger|invoice|escrow|deposit)'
+         -- G-24: AI credits are a usage allowance, not money (no payments until MVP-D-002).
+         AND table_name <> 'credit_ledger'`;
     expect(money).toEqual([]);
   });
 });

@@ -366,6 +366,8 @@ export const SETTING = {
   canvasCollab: { key: 'canvas.collab', schema: CanvasCollabSetting },
   // G-16 (seed 078): live canvas editing.
   canvasRealtimeFeatures: { key: 'features.canvas_realtime', schema: FeatureSwitchSetting },
+  // G-17: the phone canvas editor (read by the app through /app/features).
+  canvasPhoneFeatures: { key: 'features.canvas_phone', schema: FeatureSwitchSetting },
   // G-21 (seed 083): plan input from drawings; band cut-offs and reading caps.
   planInputFeatures: { key: 'features.plan_input', schema: FeatureSwitchSetting },
   plansInput: { key: 'plans.input', schema: PlanInputSetting },
