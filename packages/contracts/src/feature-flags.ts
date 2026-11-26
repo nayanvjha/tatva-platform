@@ -123,6 +123,9 @@ export const FeatureFlagId = z.enum([
   'plan_tape_measure',
   'plan_ceilings',
   'plan_saved_cameras',
+  // G-23 (0.155.0): professional exports from Plan Studio.
+  'plan_export_ifc',
+  'plan_export_boq_xlsx',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -971,6 +974,27 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('plan_saved_cameras')],
     requires: ['plan_generation'],
     note: 'G-22: "Save this view" in 3D keeps named views with the plan (optional cameras on PlanScene, still plan-2), to go back to or remove; an undoable plan change. Off in production.',
+  },
+  // G-23: web flags (PLAN_EXPORT_IFC, PLAN_EXPORT_BOQ_XLSX); on in local and staging, off in production.
+  {
+    id: 'plan_export_ifc',
+    title: 'Plan IFC4 export',
+    area: 'House plans',
+    brief: false,
+    built: true,
+    backing: [feature('plan_export_ifc')],
+    requires: ['plan_generation'],
+    note: 'G-23 (D-G-08 decided under 8.1): IFC4 written in the browser from the plan (planIfc in @tatva/design, no runtime dependency): storeys, walls with openings and hosted doors and windows, spaces with net floor area, floor slabs, furniture boxes, Pset_TatvaProvenance, the precision sentence in the header. Read back with web-ifc 0.0.79 in the worker tests. Off in production.',
+  },
+  {
+    id: 'plan_export_boq_xlsx',
+    title: 'Plan BOQ spreadsheet',
+    area: 'House plans',
+    brief: false,
+    built: true,
+    backing: [feature('plan_export_boq_xlsx')],
+    requires: ['plan_generation'],
+    note: 'G-23: the BOQ as an XLSX workbook (a summary and one sheet per floor; quantities as numbers; no prices), written in the browser by a dependency-free writer; the precision sentence in row 1. Off in production.',
   },
 ];
 

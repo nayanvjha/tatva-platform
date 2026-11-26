@@ -48,6 +48,10 @@ export interface SpatialFlags {
   cameras?: boolean;
   /** G-22 (`features.plan_tape_measure`): running dimensions along every wall in 2D. */
   runningDims?: boolean;
+  /** G-23 (`features.plan_export_ifc`): the IFC4 export. */
+  exportIfc?: boolean;
+  /** G-23 (`features.plan_export_boq_xlsx`): the BOQ spreadsheet export. */
+  exportXlsx?: boolean;
 }
 
 /** SI-007: the simulation controls, held by the editor (it owns the overlay the canvas draws). */

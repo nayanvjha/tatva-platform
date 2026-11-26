@@ -30,6 +30,9 @@ export const WEB_FLAG_VARS = {
   plan_tape_measure: 'PLAN_TAPE_MEASURE',
   plan_ceilings: 'PLAN_CEILINGS',
   plan_saved_cameras: 'PLAN_SAVED_CAMERAS',
+  // G-23: professional exports.
+  plan_export_ifc: 'PLAN_EXPORT_IFC',
+  plan_export_boq_xlsx: 'PLAN_EXPORT_BOQ_XLSX',
 } as const satisfies Partial<Record<FeatureFlagId, string>>;
 
 export type WebFlag = keyof typeof WEB_FLAG_VARS;

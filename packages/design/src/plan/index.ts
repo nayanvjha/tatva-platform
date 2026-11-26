@@ -18,6 +18,7 @@ export * from './reading';
 export * from './reading-apply';
 export * from './pdf-vector';
 export * from './view3d-extras';
+export * from './ifc';
 export * from '../dxf/read';
 export * from './room-link';
 export * from './upgrade';

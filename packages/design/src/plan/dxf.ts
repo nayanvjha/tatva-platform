@@ -1,4 +1,4 @@
-import type { PlanSceneAny, PlanLevel, PlanScene } from '@tatva/contracts';
+import { PLAN_PRECISION_SENTENCE, type PlanSceneAny, type PlanLevel, type PlanScene } from '@tatva/contracts';
 import { furnitureBlocks } from '../dxf/furniture';
 import { type DxfLayerName, standardLayers } from '../dxf/layers';
 import { dimension, dxfDocument, type DxfWriter } from '../dxf/writer';
@@ -199,6 +199,8 @@ function document(
     `${scene.name}: ${levelName}`,
     `Status: ${options.status ?? 'not given'}`,
     PLAN_DXF_DISCLAIMER,
+    // G-23: the precision sentence in the title block notes.
+    PLAN_PRECISION_SENTENCE,
   ];
   const height = bounds.maxY - bounds.minY;
   const notesTop = -SIDE_MARGIN_MM;

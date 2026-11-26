@@ -15,9 +15,11 @@ import {
   type PlanOpening,
   type PlanScene,
   type PlanSource,
+  PLAN_PRECISION_SENTENCE,
   type QuotationUnit,
   QUOTATION_UNIT_LABEL,
 } from '@tatva/contracts';
+import { writeXlsx, type XlsxCell } from '../export/xlsx';
 import type { Point } from '../geometry';
 import { MM_PER_FOOT, MM_PER_INCH } from '../units';
 import { weakestState } from '../validate';
@@ -724,4 +726,64 @@ export function boqCsv(boq: PlanBoq): string {
   }
   for (const l of boq.home_lines) rows.push(lineRow('', 'Whole home', l));
   return rows.map((row) => row.map(csvCell).join(',')).join('\r\n') + '\r\n';
+}
+
+/**
+ * G-23: the BOQ as an XLSX workbook. A summary sheet (the precision sentence in row 1, the plan,
+ * the time, every item added up across the home) then one sheet per floor with a line per item and
+ * room. Columns: item code, description, unit, quantity (a number), room, source (how the length was
+ * got, and the caution when a length was estimated or read from an image), formula. No price, rate or
+ * amount (D-EC-0601). A floor with no rooms says "No rooms".
+ */
+export function boqXlsx(boq: PlanBoq): Uint8Array<ArrayBuffer> {
+  const head = ['Item code', 'Description', 'Unit', 'Quantity', 'Room', 'Source', 'Formula'];
+  const source = (l: BoqLine) => {
+    const s = l.depends_on_state ? STATE_TEXT[l.depends_on_state] : 'Count';
+    return l.caution ? `${s}. ${BOQ_CAUTION_TEXT}` : s;
+  };
+  const row = (room: string, l: BoqLine): XlsxCell[] => [
+    l.id,
+    `${BOQ_CATEGORY_LABEL[l.category]}: ${l.item}`,
+    QUOTATION_UNIT_LABEL[l.unit],
+    l.quantity,
+    room,
+    source(l),
+    l.formula,
+  ];
+  const floors = new Map<string, XlsxCell[][]>();
+  for (const r of boq.rooms) {
+    const key = r.level_name ?? 'Plan';
+    const rows = floors.get(key) ?? [];
+    if (r.status !== 'measured') rows.push(['', r.status === 'not_closed' ? 'Room not closed' : 'Could not measure', '', null, r.room_name, r.reason ?? '', '']);
+    else for (const l of r.lines) rows.push(row(r.room_name, l));
+    floors.set(key, rows);
+  }
+  if (!floors.size) floors.set('Plan', []);
+  const totals = new Map<string, { item: string; unit: string; quantity: number }>();
+  for (const l of [...boq.rooms.flatMap((r) => (r.status === 'measured' ? r.lines : [])), ...boq.home_lines]) {
+    const key = `${l.category}|${l.item}|${l.unit}`;
+    const t = totals.get(key) ?? { item: `${BOQ_CATEGORY_LABEL[l.category]}: ${l.item}`, unit: QUOTATION_UNIT_LABEL[l.unit], quantity: 0 };
+    t.quantity = Math.round((t.quantity + l.quantity) * 100) / 100;
+    totals.set(key, t);
+  }
+  const summary: XlsxCell[][] = [
+    [PLAN_PRECISION_SENTENCE],
+    [boq.title],
+    [`Worked out ${boq.generated_at}`],
+    [BOQ_DISCLAIMER],
+    ...boq.notes.map((n) => [n]),
+    [],
+    ['Description', 'Unit', 'Quantity, whole home'],
+    ...[...totals.values()].map((t) => [t.item, t.unit, t.quantity]),
+    ...(boq.home_lines.length ? [[], ['Whole-home items'], head, ...boq.home_lines.map((l) => row('Whole home', l))] : []),
+  ];
+  const widths = [28, 46, 10, 12, 22, 40, 60];
+  return writeXlsx([
+    { name: 'Summary', rows: summary, widths: [60, 12, 20] },
+    ...[...floors.entries()].map(([name, rows]) => ({
+      name,
+      rows: [[PLAN_PRECISION_SENTENCE], head, ...(rows.length ? rows : [['', 'No rooms']])],
+      widths,
+    })),
+  ]);
 }

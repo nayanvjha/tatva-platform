@@ -2,6 +2,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import type { PlanFurniture, PlanScene } from '@tatva/contracts';
 import DxfParser from 'dxf-parser';
+import { PLAN_PRECISION_SENTENCE } from '@tatva/contracts';
 import { describe, expect, it } from 'vitest';
 import { DXF_LAYERS, outlineSegments, sceneToDxf } from '../export-dxf';
 import { footprint, type Point, rotatePoint } from '../geometry';
@@ -213,6 +214,7 @@ describe('plan DXF read back by the parser', () => {
       'Villa: Ground floor',
       'Status: Rule checked',
       PLAN_DXF_DISCLAIMER,
+      PLAN_PRECISION_SENTENCE,
     ]);
   });
 

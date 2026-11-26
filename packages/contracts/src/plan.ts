@@ -1831,3 +1831,10 @@ export const PlanInputSetting = z
   .strict()
   .refine((s) => s.band_low < s.band_high, { message: 'band_low_below_high' });
 export type PlanInputSetting = z.infer<typeof PlanInputSetting>;
+
+/**
+ * G-23 (12_FLOORPLAN_3D section 1): the precision sentence every plan export carries in its title
+ * block, header or first row. Held once here and imported everywhere.
+ */
+export const PLAN_PRECISION_SENTENCE =
+  'Tatva plans and 3D models are conceptual. They are not engineering-grade drawings, not structural or services designs, and not fit for approval or construction without a registered professional checking them.';

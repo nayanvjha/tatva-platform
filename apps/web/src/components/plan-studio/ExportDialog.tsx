@@ -1,8 +1,10 @@
 'use client';
 
-import type { PlanScene, PlanStatusStep } from '@tatva/contracts';
+import { PLAN_PRECISION_SENTENCE, type PlanScene, type PlanStatusStep } from '@tatva/contracts';
 import {
   boqCsv,
+  boqXlsx,
+  planIfc,
   PLAN_DXF_LAYERS,
   planBoq,
   planDxfByLevel,
@@ -39,6 +41,8 @@ export function dxfStatus(files: number, skipped: number): string {
   if (!skipped) return head;
   return `${head} ${skipped} ${skipped === 1 ? 'wall' : 'walls'} could not be drawn.`;
 }
+const NO_PRO = { ifc: false, xlsx: false, confirmed: true };
+
 export function ExportDialog({
   open,
   onClose,
@@ -49,6 +53,7 @@ export function ExportDialog({
   sheets = null,
   planId,
   onOpenProject,
+  pro = NO_PRO,
 }: {
   open: boolean;
   onClose: () => void;
@@ -64,6 +69,8 @@ export function ExportDialog({
   planId?: string;
   /** BF-080: "Open a project file" opens the file as a new design. */
   onOpenProject?: (p: OpenedProject) => void;
+  /** G-23: IFC4 and the BOQ spreadsheet, each behind its switch; `confirmed` marks the IFC header. */
+  pro?: { ifc: boolean; xlsx: boolean; confirmed: boolean };
 }) {
   const [msg, setMsg] = useState<string | null>(null);
   const multi = plan.levels.length > 1;
@@ -242,6 +249,50 @@ export function ExportDialog({
             prices.
           </span>
         </button>
+        {pro.xlsx ? (
+          <button
+            type="button"
+            className={styles.card}
+            onClick={() => {
+              download(
+                `${fileBase}-boq.xlsx`,
+                'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                boqXlsx(boq()),
+              );
+              setMsg('BOQ spreadsheet downloaded.');
+            }}
+          >
+            <span className={styles.cardTitle}>BOQ spreadsheet (XLSX)</span>
+            <span className={styles.caption}>
+              Opens in Excel, Google Sheets or LibreOffice. A summary and one sheet per floor.
+              Quantities only, no prices.
+            </span>
+          </button>
+        ) : null}
+        {pro.ifc ? (
+          <button
+            type="button"
+            className={styles.card}
+            onClick={() => {
+              try {
+                download(
+                  `${fileBase}.ifc`,
+                  'application/x-step',
+                  planIfc(plan, { generated_at: new Date().toISOString(), confirmed: pro.confirmed }),
+                );
+                setMsg('IFC4 file downloaded.');
+              } catch {
+                setMsg('This plan could not be turned into IFC. Save it and try again.');
+              }
+            }}
+          >
+            <span className={styles.cardTitle}>IFC4 model</span>
+            <span className={styles.caption}>
+              For BIM software: floors, walls, doors, windows, rooms and furniture as boxes.
+            </span>
+          </button>
+        ) : null}
+        {pro.ifc || pro.xlsx ? <p className={styles.caption}>{PLAN_PRECISION_SENTENCE}</p> : null}
         <button type="button" className={styles.card} onClick={boqSheet}>
           <span className={styles.cardTitle}>BOQ sheet (print)</span>
           <span className={styles.caption}>

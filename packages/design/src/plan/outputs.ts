@@ -1,4 +1,4 @@
-import type { MeasurementState, PlanScene, PlanWall, WallKind } from '@tatva/contracts';
+import { type MeasurementState, PLAN_PRECISION_SENTENCE, type PlanScene, type PlanWall, type WallKind } from '@tatva/contracts';
 import type { Point } from '../geometry';
 import { weakestState } from '../validate';
 import { analysePlan, interiorPoint, type PlanAnalysis, pointAt } from './analyse';
@@ -402,7 +402,8 @@ export function planSvg(
   const an = analysePlan(scene, options.levelId);
   const b = planBounds(plan, 1_500);
   const w = b.maxX - b.minX;
-  const h = b.maxY - b.minY + (options.title ? 1_400 : 0);
+  // G-23: a third title line carries the precision sentence.
+  const h = b.maxY - b.minY + (options.title ? 1_800 : 0);
   const parts: string[] = [];
   parts.push(
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${b.minX} ${b.minY} ${w} ${h}" width="${Math.round(w / 10)}" height="${Math.round(h / 10)}" font-family="Helvetica, Arial, sans-serif">`,
@@ -502,8 +503,11 @@ export function planSvg(
     const facing = plan.facing ? `Entrance faces ${plan.facing}` : 'Orientation not given';
     parts.push(
       `<text x="${b.minX + 300}" y="${y + 700}" font-size="200" fill="#5C5A54">${esc(`${facing}. Status: ${options.status ?? 'not checked'}. Lengths in mm. Concept drawing: not for construction until professionally reviewed and site verified. Made in Tatva Plan Studio.`)}</text>`,
+      `<text x="${b.minX + 300}" y="${y + 1100}" font-size="160" fill="#5C5A54">${esc(PLAN_PRECISION_SENTENCE)}</text>`,
     );
   }
+  // G-23: the precision sentence also travels as the drawing's description, title or not.
+  parts.splice(1, 0, `<desc>${esc(PLAN_PRECISION_SENTENCE)}</desc>`);
   parts.push('</svg>');
   return parts.join('');
 }

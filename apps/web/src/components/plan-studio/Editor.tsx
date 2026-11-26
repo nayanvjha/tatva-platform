@@ -1811,6 +1811,13 @@ export function Editor({
       <ExportDialog
         open={exportOpen}
         onClose={() => setExportOpen(false)}
+        // G-23: IFC4 and the BOQ spreadsheet, behind their switches; the IFC says "Not confirmed" for
+        // an uploaded plan that has not passed the confirm step.
+        pro={{
+          ifc: spatial.exportIfc === true,
+          xlsx: spatial.exportXlsx === true,
+          confirmed: doc.origin.kind !== 'uploaded' || !doc.walls.some((w) => w.length.source === 'extracted'),
+        }}
         plan={doc}
         levelId={activeLevel}
         status={status}
