@@ -2,7 +2,7 @@ import { type Queue, Worker } from 'bullmq';
 import request from 'supertest';
 import { MAINTENANCE_JOBS } from '../src/infra/infra.module';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { AdminAiSpend, AdminAuditPage, AdminQueues } from '@tatva/contracts';
+import { AdminAiSpend, AdminAuditPage, AdminProviderHealth, AdminQueues } from '@tatva/contracts';
 import { createHarness, type Harness } from './harness';
 import { ADMIN_ORIGIN, staffSession } from './staff-session';
 
@@ -118,5 +118,23 @@ describe('console reads (G-25)', () => {
       const body = JSON.stringify((await get(superAdmin, path).expect(200)).body);
       for (const k of keys) expect(body.includes(k)).toBe(false);
     }
+  });
+});
+
+describe('provider check (G-25 gap)', () => {
+  const post = (cookie: string, path: string) =>
+    request(h.app.getHttpServer()).post(`/api/v1/admin${path}`).set('Origin', ADMIN_ORIGIN).set('Cookie', cookie).set('X-Action-Reason', encodeURIComponent('Provider check after an outage'));
+  it('checks a registered adapter once a minute, audits it, and refuses support and unknown names', async () => {
+    const first = AdminProviderHealth.parse((await post(ops, '/ai/providers/fake/health').expect(200)).body);
+    expect(first).toMatchObject({ provider: 'fake', ok: true, cached: false });
+    const again = AdminProviderHealth.parse((await post(ops, '/ai/providers/fake/health').expect(200)).body);
+    expect(again.cached).toBe(true);
+    const rows = await h.db.sql<{ after: { provider: string } }[]>`
+      SELECT after FROM audit_log WHERE action = 'ai.provider_health'`;
+    // The reused answer writes no second row: only a real check is recorded.
+    expect(rows.map((r) => r.after.provider)).toEqual(['fake']);
+    await post(support, '/ai/providers/fake/health').expect(403);
+    await post(ops, '/ai/providers/nobody/health').expect(404);
+    await post(ops, '/ai/providers/Bad%20Name/health').expect(404);
   });
 });

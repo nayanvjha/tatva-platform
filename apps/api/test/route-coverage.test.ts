@@ -412,6 +412,7 @@ describe('route coverage', () => {
       'PATCH /api/v1/workspace/projects/:id/reading session',
       'PATCH /api/v1/workspace/projects/:id/references/:refId session',
       'POST /api/v1/admin/ai/eval-runs/:id/ratings staff',
+      'POST /api/v1/admin/ai/providers/:name/health staff',
       'POST /api/v1/admin/ai/settings staff',
       'POST /api/v1/admin/auth/2fa none',
       'POST /api/v1/admin/auth/2fa/enrol none',

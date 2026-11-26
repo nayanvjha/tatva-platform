@@ -77,6 +77,15 @@ export class AiRegistry {
     return [...this.adapters.keys()];
   }
 
+  /**
+   * G-25 gap: the console's provider check. Each adapter's own `health()` looks a model up (no
+   * prompt, no member data, no tokens). Null for a name that is not registered here.
+   */
+  async health(name: string): Promise<{ ok: boolean; latency_ms: number } | null> {
+    const a = this.adapters.get(name);
+    return a ? a.health() : null;
+  }
+
   /** Throws `AiProviderError('refused', 'no_adapter')` when the route or its adapter is missing or disabled. */
   resolve(
     capability: AiCapability,

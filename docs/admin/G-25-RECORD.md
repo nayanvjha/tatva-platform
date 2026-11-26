@@ -43,5 +43,5 @@ On GitHub `main` after G-24, 26 Nov 2026, in the single Track G session. Contrac
   - Usage analytics.
   - The person record additions.
   - The catalogue "used in" counts.
-- **No provider health check button.**
+- **Provider check:** BUILT in the gaps pass. AI settings has a "Check" per set-up provider (`POST /admin/ai/providers/{name}/health`, route matrix row 111, ops and super admin, reason required, audited `ai.provider_health`). It looks one model up with the stored key, sends no prompt, keeps the answer for a minute, and is limited to six a minute per staff member. Test: `apps/api/test/admin-console.e2e.test.ts`.
 - **Not run:** Playwright and screenshots.

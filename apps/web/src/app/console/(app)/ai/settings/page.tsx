@@ -1,6 +1,7 @@
 import { AdminAiSettingsView } from '@tatva/contracts';
 import type { Metadata } from 'next';
 import { AiSettingsEditor } from '@/components/admin/ai/AiSettingsEditor';
+import { ProviderHealth } from '@/components/admin/g25/ProviderHealth';
 import { PageHeader } from '@/components/admin/PageHeader';
 import { PageState } from '@/components/admin/PageState';
 import { adminGet } from '@/lib/admin-api';
@@ -33,7 +34,10 @@ export default async function AiSettingsPage() {
     <>
       <PageHeader eyebrow="Waiting on us" title={AI_ADMIN_COPY.settingsTitle} />
       {res.ok ? (
-        <AiSettingsEditor initial={res.data} canWrite={me.role === 'super_admin'} />
+        <>
+          <AiSettingsEditor initial={res.data} canWrite={me.role === 'super_admin'} />
+          <ProviderHealth providers={res.data.adapters.filter((a) => a.set_up).map((a) => a.name)} />
+        </>
       ) : (
         <PageState
           eyebrow="AI settings"

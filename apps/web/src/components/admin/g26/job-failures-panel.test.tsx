@@ -59,3 +59,13 @@ describe('JobFailuresPanel', () => {
     expect(buttons().some((b) => !b.disabled)).toBe(true);
   });
 });
+
+describe('ProviderHealth (G-25 gap)', () => {
+  it('needs a reason before Check works, and says when nothing is set up', async () => {
+    const { ProviderHealth } = await import('../g25/ProviderHealth');
+    act(() => root.render(<ProviderHealth providers={[]} />));
+    expect(host.textContent).toContain('No provider is set up');
+    act(() => root.render(<ProviderHealth providers={['anthropic']} />));
+    expect(buttons().every((b) => b.disabled)).toBe(true);
+  });
+});

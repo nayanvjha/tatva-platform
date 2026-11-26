@@ -6,11 +6,13 @@ import type {
   AdminJobFailure,
   AdminJobFailureList,
   AdminJobFailureQuery,
+  AdminProviderHealth,
   AdminQueues,
   AiCapability,
 } from '@tatva/contracts';
 import { ApiError } from '../../common/errors/api-error';
-import { fxBasis } from '@tatva/ai';
+import { fxBasis, type AiRegistry } from '@tatva/ai';
+import { AI_REGISTRY } from '../ai/registry.token';
 import type { DbHandle } from '@tatva/db';
 import type { Queue } from 'bullmq';
 import { sql } from 'drizzle-orm';
@@ -55,7 +57,39 @@ export class AdminConsoleService {
     @Inject(AI_JOBS) private readonly ai: Queue,
     @Inject(EXPORT_JOBS) private readonly exports: Queue,
     @Inject(CANVAS_EXPORT_JOBS) private readonly canvasExports: Queue,
+    @Inject(AI_REGISTRY) private readonly registry: AiRegistry,
   ) {}
+
+  /** G-25 gap: the last provider check per name, reused for a minute so repeat clicks cost nothing. */
+  private readonly lastHealth = new Map<string, AdminProviderHealth & { at: number }>();
+
+  async providerHealth(staff: StaffActor, name: string, reason: string): Promise<AdminProviderHealth> {
+    const prev = this.lastHealth.get(name);
+    if (prev && Date.now() - prev.at < 60_000) {
+      const { at: _at, ...rest } = prev;
+      return { ...rest, cached: true };
+    }
+    const r = await this.registry.health(name);
+    if (!r) throw new ApiError('NOT_FOUND');
+    const out: AdminProviderHealth = {
+      provider: name,
+      ok: r.ok,
+      latency_ms: Math.max(0, Math.round(r.latency_ms)),
+      checked_at: new Date().toISOString(),
+      cached: false,
+    };
+    this.lastHealth.set(name, { ...out, at: Date.now() });
+    await this.db.db.transaction((tx) =>
+      this.audit.write(tx, {
+        actor: { actorType: 'staff', actorId: staff.staffId, reason },
+        action: 'ai.provider_health',
+        entityType: 'ai_provider',
+        entityId: null,
+        after: { provider: name, ok: out.ok, latency_ms: out.latency_ms },
+      }),
+    );
+    return out;
+  }
 
   async spend(): Promise<AdminAiSpend> {
     const rows = await this.db.sql<

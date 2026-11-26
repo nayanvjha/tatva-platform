@@ -228,3 +228,15 @@ export type AdminJobFailureQuery = z.infer<typeof AdminJobFailureQuery>;
 
 /** `ops.job_failures` (seed 089): how long handled and open dead-letter rows are kept. */
 export const JobFailuresSetting = z.object({ retention_days: z.number().int().min(7).max(365) }).strict();
+
+/** G-25 gap: `POST /admin/ai/providers/{name}/health`, a model lookup only; repeat clicks within a minute reuse the answer. */
+export const AdminProviderHealth = z
+  .object({
+    provider: z.string(),
+    ok: z.boolean(),
+    latency_ms: z.number().int().min(0),
+    checked_at: z.string(),
+    cached: z.boolean(),
+  })
+  .strict();
+export type AdminProviderHealth = z.infer<typeof AdminProviderHealth>;

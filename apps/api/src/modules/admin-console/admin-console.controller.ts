@@ -6,6 +6,7 @@ import {
   type AdminJobFailure,
   type AdminJobFailureList,
   AdminJobFailureQuery,
+  type AdminProviderHealth,
   type AdminQueues,
 } from '@tatva/contracts';
 import { ApiError } from '../../common/errors/api-error';
@@ -21,6 +22,12 @@ const uuid = new ParseUUIDPipe({ exceptionFactory: () => new ApiError('NOT_FOUND
 const L_ACT = { id: 'admin.job_failures.act', limit: 60, windowS: 3600, key: 'user' } as const;
 const staff = (method: 'GET' | 'POST', path: string) => Access({ realm: 'admin', auth: 'staff', staffRoles: rolesFor(method, path) });
 const L_QUEUES = { id: 'admin.queues.read', limit: 60, windowS: 60, key: 'user' } as const;
+/** G-25 gap: a provider check is a live call with a stored key; a few a minute per staff member. */
+const L_HEALTH = { id: 'admin.ai.provider_health', limit: 6, windowS: 60, key: 'user' } as const;
+const providerName = (v: string) => {
+  if (!/^[a-z0-9_-]{1,40}$/.test(v)) throw new ApiError('NOT_FOUND');
+  return v;
+};
 
 /** G-25: console reads (route matrix rows 107 to 109). Read-only; no key value in any answer. */
 @Controller('admin')
@@ -74,5 +81,18 @@ export class AdminConsoleController {
   @HttpCode(200)
   discard(@CurrentStaff() actor: StaffActor, @Param('id', uuid) id: string, @ActionReason('C1') reason: string): Promise<AdminJobFailure> {
     return this.console_.handleFailure(actor, id, 'discard', reason);
+  }
+
+  @Post('ai/providers/:name/health')
+  @staff('POST', '/admin/ai/providers/{name}/health')
+  @RateLimit(L_HEALTH)
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  providerHealth(
+    @CurrentStaff() actor: StaffActor,
+    @Param('name') name: string,
+    @ActionReason('R') reason: string,
+  ): Promise<AdminProviderHealth> {
+    return this.console_.providerHealth(actor, providerName(name), reason);
   }
 }

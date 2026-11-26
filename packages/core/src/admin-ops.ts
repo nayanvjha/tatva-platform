@@ -321,6 +321,15 @@ export const ADMIN_OPS_ROUTES: readonly AdminRoute[] = [
     reason: 'C1',
     audit: ['job_failure.discard'],
   },
+  // G-25 gap: the provider check (a model lookup with the stored key; no prompt). Ops and super admin.
+  {
+    row: 111,
+    method: 'POST',
+    path: '/admin/ai/providers/{name}/health',
+    grants: { ops: 'A', support: 'D', super_admin: 'A' },
+    reason: 'R',
+    audit: ['ai.provider_health'],
+  },
 ];
 
 export interface AdminCliCommand {
