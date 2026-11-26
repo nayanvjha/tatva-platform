@@ -350,6 +350,8 @@ export const SETTING = {
   /** G-11 (seed 073): composite feather and aspect tolerance; estimates. */
   aiEdit: { key: 'ai.edit', schema: AiEditSetting },
   /** G-13 (seed 075): the Creative Canvas on the web, and its limits (targets). */
+  // G-12 (seed 074): the Studio workspace tools.
+  studioWorkspaceV2Features: { key: 'features.studio_workspace_v2', schema: FeatureSwitchSetting },
   canvasWebFeatures: { key: 'features.canvas_web', schema: FeatureSwitchSetting },
   canvasInteriorFeatures: { key: 'features.canvas_interior_tools', schema: FeatureSwitchSetting },
   canvasLimits: { key: 'canvas.limits', schema: CanvasLimitsSetting },

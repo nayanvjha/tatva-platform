@@ -224,8 +224,9 @@ describe('GET /admin/features (EC-A-01, EC-A-10)', () => {
       adapter_built: true,
       allowed_here: true,
       enabled_in_settings: false,
-      // ARD 03B (seed 055): gemini is the fallback of the room_edit route.
-      used_by: ['room_edit'],
+      // ARD 03B (seed 055): gemini is the fallback of the room_edit route; G-11 (seed 073) puts
+      // outpaint and enhance on the same route.
+      used_by: ['image_enhance', 'image_outpaint', 'room_edit'],
     });
     expect(status.providers.find((p) => p.name === 'openai')?.key_configured).toBe(false);
     // ARD 03B: the new adapters' rows, with no key in the test env.
@@ -235,7 +236,8 @@ describe('GET /admin/features (EC-A-01, EC-A-10)', () => {
       adapter_built: true,
       allowed_here: false,
       enabled_in_settings: true,
-      used_by: ['room_edit'],
+      // G-11 (seed 073): outpaint, enhance and upscale share the room_edit route.
+      used_by: ['image_enhance', 'image_outpaint', 'image_upscale', 'room_edit'],
     });
     expect(status.providers.find((p) => p.name === 'fal')).toEqual({
       name: 'fal',

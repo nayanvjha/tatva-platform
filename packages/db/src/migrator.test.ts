@@ -2037,6 +2037,8 @@ describe('ai platform migration (0020, MB-8)', () => {
       'reference_analysis',
       'design_spec',
       'design_turn',
+      // ARD 12 (seed 068): the quality check route.
+      'room_check',
       // G-11 (seed 073): outpaint, enhance and upscale on the room_edit route.
       'image_outpaint',
       'image_enhance',
@@ -2044,7 +2046,7 @@ describe('ai platform migration (0020, MB-8)', () => {
     ]);
     const earlier = Object.entries(routes!.value).filter(([cap]) => !engine.has(cap));
     expect(earlier.length).toBeGreaterThan(0);
-    expect(earlier.every(([, r]) => r.primary === 'fake')).toBe(true);
+    expect(earlier.filter(([, r]) => r.primary !== 'fake').map(([c]) => c)).toEqual([]);
     expect(routes!.value.room_edit).toEqual({
       primary: 'openai-image',
       model_id: 'gpt-image-2',

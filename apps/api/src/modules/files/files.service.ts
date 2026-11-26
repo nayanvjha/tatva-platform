@@ -406,6 +406,14 @@ export class FilesService {
     }
     if (file.purpose === 'data_export') throw new ApiError('STEP_UP_REQUIRED');
     if (file.scanStatus !== 'clean' || !file.exifStripped) throw new ApiError('NOT_FOUND');
+    // D-ARD-20: an AI image held by moderation (flagged or removed) is served to nobody, the owner
+    // included; one still being checked stays with its owner. (Lost when LIVE-03 moved the checks
+    // here; the ai-output-review e2e caught it.)
+    if (
+      file.purpose === 'ai_output' &&
+      (file.moderationStatus === 'flagged' || file.moderationStatus === 'removed')
+    )
+      throw new ApiError('NOT_FOUND');
     return file;
   }
 

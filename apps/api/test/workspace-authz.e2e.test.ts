@@ -202,6 +202,15 @@ const GATED_FIRST: Record<string, string> = {
   'POST /api/v1/ai/moodboards/:runId/save-as-board': 'moodboard capability off (ai-moodboard.e2e)',
   'POST /api/v1/ai/moodboards/:runId/swap': 'moodboard capability off (ai-moodboard.e2e)',
   'PATCH /api/v1/ai/briefs/:runId': 'design_brief capability off (ai-brief.e2e)',
+  // G-11: the image engine routes answer 404 FEATURE_OFF while their image_* switch is off (as here);
+  // their owner checks are in image-engine.e2e.
+  'POST /api/v1/workspace/projects/:id/masked-edits': 'image_edit off (image-engine.e2e)',
+  'GET /api/v1/workspace/projects/:id/masked-edits/:editId': 'image_edit off (image-engine.e2e)',
+  'POST /api/v1/workspace/projects/:id/variations': 'image_generate off (image-engine.e2e)',
+  'POST /api/v1/ai/images/:outputId/outpaint': 'image_outpaint off (image-engine.e2e)',
+  'POST /api/v1/ai/images/:outputId/enhance': 'image_enhance off (image-engine.e2e)',
+  'POST /api/v1/ai/images/:outputId/upscale': 'image_upscale off (image-engine.e2e)',
+  'GET /api/v1/ai/images/runs/:runId': 'image engine off (image-engine.e2e)',
 };
 
 const build = (path: string, pick: (param: string) => string) =>
