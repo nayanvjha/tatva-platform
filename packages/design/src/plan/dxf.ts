@@ -12,6 +12,7 @@ import { DEFAULT_LEVEL_ID, DEFAULT_LEVEL_NAME, levelView, planLevel, stateOfSour
 import { planBounds, wallBands, type Bounds } from './outputs';
 import { stairGeometry } from './stairs';
 import { upgradePlan } from './upgrade';
+import { runningDimensionLines } from './view3d-extras';
 import { PLAN_RULES_VERSION } from './validate';
 import { levelVoids } from './voids';
 
@@ -59,6 +60,10 @@ export interface PlanDxfOptions {
   /** The status step label the caller shows (`STEP_LABEL[status]`); the engine never works out
    * status itself here. Written in the notes. */
   status?: string;
+  /** G-23: also write the running dimensions (every wall's length, the overall width and depth)
+   * on their own DIMENSIONS layer, as the G-22 "Wall lengths" switch draws them on screen. Off by
+   * default, and the file is then byte for byte what it was before. */
+  runningDims?: boolean;
 }
 
 export interface PlanDxfFile {
@@ -174,6 +179,7 @@ function levelFile(
   );
   const dxf = document(scene, bounds, level.name, options, furniture.blocks, (w) => {
     levelEntities(w, scene, view, level, an, P);
+    if (options.runningDims) runningDimensionEntities(w, an, P);
     furniture.draw(w);
   });
   return {
@@ -212,7 +218,7 @@ function document(
       },
       max: { x: bounds.maxX + SIDE_MARGIN_MM, y: height + SIDE_MARGIN_MM },
     },
-    layers: standardLayers(PLAN_DXF_LAYERS),
+    layers: standardLayers(options.runningDims ? [...PLAN_DXF_LAYERS, 'DIMENSIONS'] : PLAN_DXF_LAYERS),
     blocks: blocks ?? undefined,
     entities: (w) => {
       draw(w);
@@ -349,6 +355,18 @@ function levelEntities(
     w.text('NOTES', at, n.text, NOTE_SIZE_MM[n.size], (360 - n.rotation_deg) % 360);
   }
 }
+
+/** G-23: the running dimensions on DIMENSIONS, placed in plan coordinates before the y flip so each
+ * line keeps its side of the wall; an estimated wall's length reads " est." (D-DS-214). */
+function runningDimensionEntities(w: DxfWriter, an: PlanAnalysis, P: (p: Point) => Point) {
+  for (const d of runningDimensionLines(an)) {
+    const g = d.wall_id ? an.walls.get(d.wall_id) : undefined;
+    const est = d.kind === 'wall' ? (g ? estimated(g.wall.length.source) : false) : anyEstimated(an);
+    dimension(w, P(d.la), P(d.lb), `${mm(d.value_mm)}${est ? ' est.' : ''}`, undefined, 'DIMENSIONS');
+  }
+}
+
+const anyEstimated = (an: PlanAnalysis) => [...an.walls.values()].some((g) => estimated(g.wall.length.source));
 
 /** Exterior walls: walls of kind `exterior` and walls on an outer outline, each dimensioned along
  * its own direction (angled walls too), on the side away from the building (D-DS-214). */

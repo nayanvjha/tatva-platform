@@ -29,6 +29,8 @@ import styles from './studio.module.css';
  */
 
 /** "WALLS, OPENINGS, ... and STAIRS": the plan DXF layers, from the engine's list. */
+/** G-23: said on the DXF card when the running dimensions go into the file. */
+export const DXF_RUNNING_DIMS_CAPTION = 'Wall lengths are on their own layer, DIMENSIONS.';
 export const DXF_LAYER_CAPTION = `Millimetres. Layers ${PLAN_DXF_LAYERS.slice(0, -1).join(', ')} and ${PLAN_DXF_LAYERS[PLAN_DXF_LAYERS.length - 1]}. Opens in AutoCAD and most CAD tools.`;
 
 export const DXF_ERROR =
@@ -69,8 +71,9 @@ export function ExportDialog({
   planId?: string;
   /** BF-080: "Open a project file" opens the file as a new design. */
   onOpenProject?: (p: OpenedProject) => void;
-  /** G-23: IFC4 and the BOQ spreadsheet, each behind its switch; `confirmed` marks the IFC header. */
-  pro?: { ifc: boolean; xlsx: boolean; confirmed: boolean };
+  /** G-23: IFC4 and the BOQ spreadsheet, each behind its switch; `confirmed` marks the IFC header.
+   * `runningDims`: the DXF also carries the running dimensions (the "Wall lengths" switch is on). */
+  pro?: { ifc: boolean; xlsx: boolean; confirmed: boolean; runningDims?: boolean };
 }) {
   const [msg, setMsg] = useState<string | null>(null);
   const multi = plan.levels.length > 1;
@@ -85,7 +88,10 @@ export function ExportDialog({
   /** DS-062: every floor's DXF (`only`: one floor), downloaded in turn. */
   const dxf = (only?: string) => {
     try {
-      const files = planDxfByLevel(plan, { status: STEP_LABEL[status] }).filter(
+      const files = planDxfByLevel(plan, {
+        status: STEP_LABEL[status],
+        ...(pro.runningDims ? { runningDims: true } : {}),
+      }).filter(
         (f) => !only || f.level_id === only,
       );
       for (const f of files) {
@@ -216,6 +222,7 @@ export function ExportDialog({
               : levelHasWalls(level.id)
                 ? DXF_LAYER_CAPTION
                 : `${EMPTY_FLOOR_CAPTION}. ${DXF_LAYER_CAPTION}`}
+            {pro.runningDims ? ` ${DXF_RUNNING_DIMS_CAPTION}` : ''}
           </span>
         </button>
         <button type="button" className={styles.card} onClick={() => void png()}>

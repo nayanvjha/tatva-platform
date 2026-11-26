@@ -16,6 +16,8 @@
  * | ROOMS     | 8 grey       | CONTINUOUS | Room outlines with the room name and area text (plan only)      |
  * | STAIRS    | 6 magenta    | CONTINUOUS | Stairs with treads, walking line, arrow and UP or DN; floor     |
  * |           |              |            | openings (dashed with a cross)                                  |
+ * | DIMENSIONS| 2 yellow     | CONTINUOUS | Running dimensions: every wall's length and the overall width   |
+ * |           |              |            | and depth (plan only, written only when asked for, G-23)        |
  *
  * TB-10's seven layers keep their colours (D-TB-90); ROOMS keeps PS-1's colour 8 (D-PS-09);
  * STAIRS is new (colour 6, a drawing choice). PS-1's TEXT layer is retired: plan room labels go
@@ -86,6 +88,12 @@ export const DXF_LAYER_STANDARD = [
     color: 6,
     linetype: 'CONTINUOUS',
     meaning: 'Stairs with treads, walking line, arrow and UP or DN; floor openings',
+  },
+  {
+    name: 'DIMENSIONS',
+    color: 2,
+    linetype: 'CONTINUOUS',
+    meaning: 'Running dimensions along every wall and the overall width and depth (plan only, on request)',
   },
 ] as const satisfies readonly DxfLayerDef[];
 

@@ -1,8 +1,9 @@
-import type { PlanCamera, PlanScene } from '@tatva/contracts';
+import type { MeasurementState, PlanCamera, PlanScene } from '@tatva/contracts';
 import { cityGeo } from '../solar/geo';
 import { sunPosition } from '../solar/position';
 import type { Point } from '../geometry';
-import type { PlanAnalysis } from './analyse';
+import type { PlanAnalysis, WallGeom } from './analyse';
+import { stateOfSource } from './model';
 import { resolveNorth } from './vastu/north';
 
 /**
@@ -131,6 +132,8 @@ export interface RunningDim {
   offset: number;
   value_mm: number;
   kind: 'wall' | 'overall';
+  /** The wall measured (wall lines only), so an export can mark an estimated length. */
+  wall_id?: string;
 }
 
 /** One line per wall (its centre-line length), and the floor's overall width and depth. */
@@ -140,7 +143,7 @@ export function runningDimensions(an: Pick<PlanAnalysis, 'walls'>, offsetMm = 60
   const ys: number[] = [];
   for (const w of an.walls.values()) {
     if (w.length_mm < 300) continue;
-    out.push({ a: w.a, b: w.b, offset: w.wall.thickness_mm / 2 + 150, value_mm: Math.round(w.length_mm), kind: 'wall' });
+    out.push({ a: w.a, b: w.b, offset: w.wall.thickness_mm / 2 + 150, value_mm: Math.round(w.length_mm), kind: 'wall', wall_id: w.wall.id });
     xs.push(w.a.x, w.b.x);
     ys.push(w.a.y, w.b.y);
   }
@@ -150,6 +153,137 @@ export function runningDimensions(an: Pick<PlanAnalysis, 'walls'>, offsetMm = 60
     out.push({ a: { x: x0, y: y1 }, b: { x: x0, y: y0 }, offset: offsetMm * 2, value_mm: Math.round(y1 - y0), kind: 'overall' });
   }
   return out;
+}
+
+/** A running dimension with its drawn line: `offset` to the left of a to b, in plan coordinates. */
+export interface RunningDimLine extends RunningDim {
+  la: Point;
+  lb: Point;
+}
+
+/** The lines `runningDimensions` describes, placed (the 2D canvas and the DXF export draw these). */
+export function runningDimensionLines(an: Pick<PlanAnalysis, 'walls'>, offsetMm = 600): RunningDimLine[] {
+  return runningDimensions(an, offsetMm).map((d) => {
+    const L = Math.hypot(d.b.x - d.a.x, d.b.y - d.a.y) || 1;
+    const n = { x: -(d.b.y - d.a.y) / L, y: (d.b.x - d.a.x) / L };
+    return {
+      ...d,
+      la: { x: d.a.x + n.x * d.offset, y: d.a.y + n.y * d.offset },
+      lb: { x: d.b.x + n.x * d.offset, y: d.b.y + n.y * d.offset },
+    };
+  });
+}
+
+/**
+ * G-22 tape measure extras: the clear distance between two parallel walls (face to face), and the
+ * area of a shape drawn with the tape. Nothing in the plan changes.
+ */
+
+/** How far outside a wall's face a picked point may sit and still pick that wall (a drawing choice). */
+export const WALL_PICK_MM = 50;
+/** Walls within this angle of each other count as parallel (a drawing choice). */
+export const PARALLEL_TOL_DEG = 1;
+
+/** The wall whose band (centre line plus or minus half its thickness) holds `p`, nearest first. */
+export function wallUnderPoint(an: Pick<PlanAnalysis, 'walls'>, p: Point, pickMm = WALL_PICK_MM): WallGeom | null {
+  let best: { g: WallGeom; d: number } | null = null;
+  for (const g of an.walls.values()) {
+    if (g.length_mm <= 0) continue;
+    const t = (p.x - g.a.x) * g.dir.x + (p.y - g.a.y) * g.dir.y;
+    if (t < -pickMm || t > g.length_mm + pickMm) continue;
+    const d = Math.abs(-g.dir.y * (p.x - g.a.x) + g.dir.x * (p.y - g.a.y));
+    if (d > g.wall.thickness_mm / 2 + pickMm) continue;
+    if (!best || d < best.d) best = { g, d };
+  }
+  return best?.g ?? null;
+}
+
+export type WallClear =
+  | { ok: true; clear_mm: number; centre_mm: number; a: Point; b: Point; wall_ids: [string, string] }
+  | { ok: false; reason: 'no_wall' | 'same_wall' | 'not_parallel' | 'no_overlap' | 'touching' };
+
+export const WALL_CLEAR_WORDS: Record<Exclude<WallClear, { ok: true }>['reason'], string> = {
+  no_wall: 'Click on a wall at each end to measure between two walls.',
+  same_wall: 'Both points are on the same wall. Click on a second wall.',
+  not_parallel: 'These two walls are not parallel, so there is no single clear distance.',
+  no_overlap: 'These walls do not face each other. Pick two walls that run side by side.',
+  touching: 'These walls touch, so there is no clear space between them.',
+};
+
+/**
+ * The clear distance between the facing faces of the walls under `p` and `q`: the centre lines'
+ * distance less half of each wall's thickness. `a` and `b` are the two face points square across
+ * from the middle of the walls' shared run.
+ */
+export function clearBetweenWalls(an: Pick<PlanAnalysis, 'walls'>, p: Point, q: Point): WallClear {
+  const ga = wallUnderPoint(an, p);
+  const gb = wallUnderPoint(an, q);
+  if (!ga || !gb) return { ok: false, reason: 'no_wall' };
+  if (ga.wall.id === gb.wall.id) return { ok: false, reason: 'same_wall' };
+  const cross = ga.dir.x * gb.dir.y - ga.dir.y * gb.dir.x;
+  if (Math.abs(cross) > Math.sin((PARALLEL_TOL_DEG * Math.PI) / 180)) return { ok: false, reason: 'not_parallel' };
+  const n = { x: -ga.dir.y, y: ga.dir.x };
+  const along = (v: Point) => (v.x - ga.a.x) * ga.dir.x + (v.y - ga.a.y) * ga.dir.y;
+  const tb = [along(gb.a), along(gb.b)];
+  const t0 = Math.max(0, Math.min(...tb));
+  const t1 = Math.min(ga.length_mm, Math.max(...tb));
+  if (t1 - t0 <= 0) return { ok: false, reason: 'no_overlap' };
+  const signed = (gb.a.x - ga.a.x) * n.x + (gb.a.y - ga.a.y) * n.y;
+  const centre = Math.abs(signed);
+  const clear = centre - ga.wall.thickness_mm / 2 - gb.wall.thickness_mm / 2;
+  if (clear <= 0) return { ok: false, reason: 'touching' };
+  const side = Math.sign(signed) || 1;
+  const t = (t0 + t1) / 2;
+  const mid = { x: ga.a.x + ga.dir.x * t, y: ga.a.y + ga.dir.y * t };
+  const fa = (ga.wall.thickness_mm / 2) * side;
+  const fb = (centre - gb.wall.thickness_mm / 2) * side;
+  return {
+    ok: true,
+    clear_mm: Math.round(clear),
+    centre_mm: Math.round(centre),
+    a: { x: mid.x + n.x * fa, y: mid.y + n.y * fa },
+    b: { x: mid.x + n.x * fb, y: mid.y + n.y * fb },
+    wall_ids: [ga.wall.id, gb.wall.id],
+  };
+}
+
+/** A shape drawn with the tape closes on itself when its last point is this near the first. */
+export const SHAPE_CLOSE_MM = 50;
+
+/**
+ * The area of the shape the tape's points draw, in square millimetres, closed back to the first
+ * point. Null for fewer than three corners or a shape with no area. A shape that crosses itself
+ * gives its net (shoelace) area.
+ */
+export function shapeAreaMm2(points: readonly Point[]): number | null {
+  const pts = [...points];
+  if (pts.length >= 2) {
+    const f = pts[0]!;
+    const l = pts[pts.length - 1]!;
+    if (Math.hypot(l.x - f.x, l.y - f.y) <= SHAPE_CLOSE_MM) pts.pop();
+  }
+  if (pts.length < 3) return null;
+  let s = 0;
+  for (let i = 0; i < pts.length; i++) {
+    const a = pts[i]!;
+    const b = pts[(i + 1) % pts.length]!;
+    s += a.x * b.y - b.x * a.y;
+  }
+  const area = Math.abs(s / 2);
+  return area > 0 ? Math.round(area) : null;
+}
+
+/** The weakest measurement state of the walls (estimated, calibrated, site verified): how sure a
+ * length measured on this plan can be. A plan with no walls reads estimated. */
+export function weakestWallState(an: Pick<PlanAnalysis, 'walls'>): MeasurementState {
+  const order: MeasurementState[] = ['estimated', 'calibrated', 'site_verified'];
+  let k = order.length - 1;
+  let any = false;
+  for (const g of an.walls.values()) {
+    any = true;
+    k = Math.min(k, order.indexOf(stateOfSource(g.wall.length.source)));
+  }
+  return any ? order[k]! : 'estimated';
 }
 
 /** The saved views of a plan (G-22; optional on `PlanScene`), oldest first. */

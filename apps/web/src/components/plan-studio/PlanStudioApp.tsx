@@ -6,6 +6,7 @@ import {
   applyPlanReading,
   applyPlanCommands,
   createBlankPlan,
+  type PlanReading,
   UPLOAD_PRECISION_LABEL,
   parseLength,
   type VastuEngineVersion,
@@ -28,6 +29,7 @@ import { HOME_COPY, HomeAsk } from './HomeAsk';
 import type { SpatialFlags } from './SpatialSection';
 import { download, safeFileName } from './format';
 import { Modal } from './Modal';
+import { ReadingTurnStep } from './ReadingTurnStep';
 import { type PlanMode, readMode, writeMode } from './prefs';
 import { type OpenedProject, OpenProjectFile } from './ProjectFileActions';
 import { downloadProject } from './project-file';
@@ -721,14 +723,29 @@ function UploadStart({
   const [error, setError] = useState<string | null>(null);
   // G-21: a multi-page PDF is offered page by page; the chosen page is read again.
   const [pdf, setPdf] = useState<{ file: File; pages: number; page: number } | null>(null);
+  // G-21: a DXF reading waiting in the rotate step.
+  const [turn, setTurn] = useState<{ reading: PlanReading; name: string } | null>(null);
 
   const blank = (name: string) => ({
     ...createBlankPlan(name.replace(/\.[a-z]+$/i, '').slice(0, 60) || 'Uploaded plan'),
     origin: { kind: 'uploaded' as const, variant: null, seed: null, edited: false },
   });
 
+  const placeReading = (reading: PlanReading, name: string) => {
+    const placed = applyPlanReading(blank(name), reading);
+    const scale = reading.mm_per_unit
+      ? ''
+      : ' The drawing did not say its units, so set the scale by marking one length you know.';
+    onDone(
+      placed.plan,
+      null,
+      `${UPLOAD_PRECISION_LABEL} Read ${placed.walls} walls and ${placed.openings} doors and windows from ${name}.${scale}`,
+    );
+  };
+
   const load = async (f: File, page?: number) => {
     setError(null);
+    setTurn(null);
     const r = await loadPlanFile(f, setStage, { planInput, ...(page ? { page } : {}) });
     if (!r.ok) {
       setStage(null);
@@ -736,16 +753,10 @@ function UploadStart({
       return;
     }
     if ('dxf' in r) {
-      // G-21: a DXF becomes walls, doors and windows at once, in millimetres when its units are known.
-      const placed = applyPlanReading(blank(r.name), r.dxf);
-      const scale = r.dxf.mm_per_unit
-        ? ''
-        : ' The drawing did not say its units, so set the scale by marking one length you know.';
-      onDone(
-        placed.plan,
-        null,
-        `${UPLOAD_PRECISION_LABEL} Read ${placed.walls} walls and ${placed.openings} doors and windows from ${r.name}.${scale}`,
-      );
+      // G-21: a DXF is read into walls, doors and windows; the rotate step comes first (Straighten
+      // and quarter turns), then they are placed, in millimetres when its units are known.
+      setStage(null);
+      setTurn({ reading: r.dxf, name: r.name });
       return;
     }
     if (planInput && r.image.pages && r.image.pages > 1 && !page) {
@@ -789,6 +800,15 @@ function UploadStart({
           })()
         }
       />
+      {turn ? (
+        <ReadingTurnStep
+          key={turn.name}
+          reading={turn.reading}
+          name={turn.name}
+          onUse={(rd) => placeReading(rd, turn.name)}
+          onCancel={() => setTurn(null)}
+        />
+      ) : null}
       {pdf ? (
         <div className={styles.row}>
           <label className={styles.field}>
@@ -816,7 +836,7 @@ function UploadStart({
       {error ? <p className={styles.error}>{error}</p> : null}
       <p className={styles.caption}>
         {planInput
-          ? 'A DXF opens with its walls and doors placed. A PDF drawn on a computer has its lines read; a scan or photo goes through Find walls. Then set the scale and check what is marked Check this or Not sure.'
+          ? 'A DXF is read first, so you can straighten or turn it, then its walls and doors are placed. A PDF drawn on a computer has its lines read; a scan or photo goes through Find walls. Then set the scale and check what is marked Check this or Not sure.'
           : 'Next: click two ends of a length printed on the plan and type it (Calibrate). Then trace with the Wall tool, or try Find walls (experimental).'}
       </p>
     </>

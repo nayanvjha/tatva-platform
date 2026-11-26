@@ -125,6 +125,7 @@ describe('layer standard (DS-062)', () => {
       ...DXF_LAYERS.map((l) => l.name),
       'ROOMS',
       'STAIRS',
+      'DIMENSIONS',
     ]);
     for (const l of DXF_LAYER_STANDARD) expect(l.meaning.length).toBeGreaterThan(10);
     expect(DXF_LINETYPES.map((l) => l.name)).toEqual(['CONTINUOUS', 'DASHED']);

@@ -46,7 +46,7 @@ Branch `claude/track-g-22-plan-tools` (continued), on GitHub `main` after G-22, 
 ## 4. Not done (gaps)
 
 - **Server-side IFC and XLSX jobs** (tasks 1, 3, 5, 9, 10): not built; see the decision above.
-- **Running dimensions in DXF** (task 7): not added. The G-22 switch draws them on screen only.
+- **Running dimensions in DXF** (task 7): **built (gap close-out, 26 Nov 2026).** `PlanDxfOptions.runningDims` writes `runningDimensionLines` (from `view3d-extras.ts`, the same lines the 2D canvas draws) on a new standard layer DIMENSIONS (colour 2), with " est." on estimated lengths. The export dialog passes it only when the `plan_tape_measure` switch and the "Wall lengths" toggle are both on, and says so on the DXF card. Off by default, the file is byte for byte as before (the existing DXF and golden tests pass unchanged; no fixture was regenerated). Tests: `packages/design/src/dxf/running-dims.test.ts`; `dxf.test.ts` lists the new layer in the standard.
 - **PDF sheets and the spatial snapshot:** not checked for the sentence. Both are server exports with their own disclaimers.
 - **Rate columns:** none. No published rate card is attached anywhere yet.
 - **Evidence not run:** Playwright, the desktop viewer check, and screenshots at 375, 768 and 1280 px.

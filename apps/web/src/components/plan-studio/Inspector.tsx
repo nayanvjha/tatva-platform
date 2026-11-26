@@ -54,6 +54,7 @@ import {
 } from './format';
 import { AddFurnitureEntry, FurniturePanel } from './FurniturePanels';
 import { SitePanel } from './SitePanel';
+import { CeilingHeightField } from './CeilingHeightField';
 import { OpenInRoomDesigner, type RoomDesignerAccess } from './account/OpenInRoomDesigner';
 import { KitchenLayoutCards, WET_NOTE, WetAreasToggle } from './WetAreasPanel';
 import type { KitchenPick } from './wet-overlay';
@@ -144,6 +145,7 @@ export function Inspector({
   kitchenPick = null,
   onKitchenPick = () => {},
   roomDesigner = null,
+  ceilings = false,
 }: {
   plan: PlanScene;
   analysis: PlanAnalysis;
@@ -172,6 +174,8 @@ export function Inspector({
   onKitchenPick?: (pick: KitchenPick | null) => void;
   /** EC-012 stage 1 (DS-037): open a room in the phone room designer; null when sign-in is off. */
   roomDesigner?: RoomDesignerAccess | null;
+  /** G-22 (`features.plan_ceilings`): the room's own ceiling height field. */
+  ceilings?: boolean;
 }) {
   // Single-item panels are PS-1's; two or more items get the summary panel (DS-028).
   const selection = singleItem(set);
@@ -261,6 +265,15 @@ export function Inspector({
             ))}
           </select>
         </label>
+        {ceilings ? (
+          <CeilingHeightField
+            key={room.id}
+            value={room.ceiling_height_mm}
+            fallbackMm={plan.wall_height.value_mm}
+            units={units}
+            onCommit={(mm) => run({ type: 'update_room', id: room.id, ceiling_height_mm: mm })}
+          />
+        ) : null}
         {g.polygon ? (
           <table className={styles.table}>
             <tbody>

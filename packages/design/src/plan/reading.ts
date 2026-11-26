@@ -309,3 +309,92 @@ export function roomTypeHint(text: string): RoomType | null {
   for (const [re, type] of ROOM_WORDS) if (re.test(text)) return type;
   return null;
 }
+
+/**
+ * G-21: rotated drawings. A drawing scanned or exported at an angle reads with every wall leaning
+ * the same way. `dominantWallAngle` finds that lean from the read walls (each weighted by its
+ * length; walls at right angles agree, so the angle is taken over a quarter turn), and
+ * `rotateReading` turns the whole reading about its middle, so "Straighten" turns it by minus the
+ * lean and the quarter turns put the drawing's top where the person wants it. Openings keep their
+ * places because they are held as distances along their walls.
+ */
+
+/** Below this lean (degrees) a reading counts as straight already (a drawing choice). */
+export const STRAIGHT_TOL_DEG = 0.5;
+
+/**
+ * The dominant wall angle in degrees, from -45 (inclusive) to 45 (exclusive): how far the main walls
+ * lean from the sheet's axes. Null when there are no walls with a length.
+ */
+export function dominantWallAngle(walls: readonly Pick<ReadWall, 'a' | 'b'>[]): number | null {
+  let c = 0;
+  let s = 0;
+  for (const w of walls) {
+    const dx = w.b.x - w.a.x;
+    const dy = w.b.y - w.a.y;
+    const L = Math.hypot(dx, dy);
+    if (L === 0) continue;
+    const t = 4 * Math.atan2(dy, dx);
+    c += L * Math.cos(t);
+    s += L * Math.sin(t);
+  }
+  if (Math.hypot(c, s) < 1e-9) return null;
+  let deg = (Math.atan2(s, c) * 180) / Math.PI / 4;
+  if (deg >= 45) deg -= 90;
+  if (deg < -45) deg += 90;
+  // `+ 0` turns a negative zero into zero.
+  return Math.round(deg * 100) / 100 + 0;
+}
+
+/** The middle of the reading's walls (and labels when there are no walls). */
+function readingCentre(r: Pick<PlanReading, 'walls' | 'labels'>): { x: number; y: number } {
+  const pts = r.walls.length ? r.walls.flatMap((w) => [w.a, w.b]) : r.labels.map((l) => l.at);
+  if (!pts.length) return { x: 0, y: 0 };
+  const xs = pts.map((p) => p.x);
+  const ys = pts.map((p) => p.y);
+  return { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2 };
+}
+
+/**
+ * The reading turned by `deg` degrees about its middle (positive turns x towards y). Quarter turns
+ * are exact (coordinates swap, no rounding), so four of them give back the same reading. Walls'
+ * thickness and confidence, openings and warnings are unchanged.
+ */
+export function rotateReading(r: PlanReading, deg: number): PlanReading {
+  const q = Math.round(deg / 90);
+  const quarter = Math.abs(deg - q * 90) < 1e-9;
+  if (quarter && ((q % 4) + 4) % 4 === 0) return r;
+  const o = readingCentre(r);
+  let turn: (p: { x: number; y: number }) => { x: number; y: number };
+  if (quarter) {
+    const k = ((q % 4) + 4) % 4;
+    turn = (p) => {
+      const dx = p.x - o.x;
+      const dy = p.y - o.y;
+      if (k === 1) return { x: o.x - dy, y: o.y + dx };
+      if (k === 2) return { x: o.x - dx, y: o.y - dy };
+      return { x: o.x + dy, y: o.y - dx };
+    };
+  } else {
+    const t = (deg * Math.PI) / 180;
+    const cos = Math.cos(t);
+    const sin = Math.sin(t);
+    turn = (p) => {
+      const dx = p.x - o.x;
+      const dy = p.y - o.y;
+      return { x: o.x + dx * cos - dy * sin, y: o.y + dx * sin + dy * cos };
+    };
+  }
+  return {
+    ...r,
+    walls: r.walls.map((w) => ({ ...w, a: turn(w.a), b: turn(w.b) })),
+    labels: r.labels.map((l) => ({ ...l, at: turn(l.at) })),
+  };
+}
+
+/** The reading turned so its dominant walls run along the sheet's axes (unchanged when straight). */
+export function straightenReading(r: PlanReading): { reading: PlanReading; turned_deg: number } {
+  const lean = dominantWallAngle(r.walls);
+  if (lean === null || Math.abs(lean) < STRAIGHT_TOL_DEG) return { reading: r, turned_deg: 0 };
+  return { reading: rotateReading(r, -lean), turned_deg: -lean };
+}

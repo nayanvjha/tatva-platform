@@ -125,6 +125,9 @@ export type PlanCommand =
       /** BF-071 (D-BF-0715): this room's own finishes (each overrides the plan `style`); a key
        * left out keeps its value. */
       finishes?: Partial<PlanRoomFinishes>;
+      /** G-22: this room's own ceiling height in millimetres (2,100 to 6,000, the `PlanRoom`
+       * bounds); null clears it, so the room takes the plan's clear height again. */
+      ceiling_height_mm?: number | null;
     }
   | { type: 'move_room_anchor'; id: string; x_mm: number; y_mm: number }
   | { type: 'remove_room'; id: string }
@@ -465,6 +468,11 @@ export function cleanPlanReferences(before: PlanScene, after: PlanScene): PlanSc
 /** The contract's coordinate range (`coord` in `plan.ts`): plus or minus 200 m. */
 const SHEET_LIMIT_MM = 200_000;
 
+/** G-22: the room ceiling height bounds, the same as `PlanRoom.ceiling_height_mm` in the contract
+ * (a saved plan outside them would not load). */
+export const CEILING_MIN_MM = 2_100;
+export const CEILING_MAX_MM = 6_000;
+
 /**
  * DS-014 (DS-016 BUG-06): a command may not leave a node, room label or column outside the
  * sheet the contract accepts, or the editor would hold a plan the API refuses on save.
@@ -735,11 +743,27 @@ function applyRaw(plan: PlanScene, c: PlanCommand): PlanScene {
     }
     case 'update_room': {
       needRoom(plan, c.id);
+      const ceiling = c.ceiling_height_mm;
+      if (ceiling !== undefined && ceiling !== null) {
+        if (!Number.isFinite(ceiling) || ceiling < CEILING_MIN_MM || ceiling > CEILING_MAX_MM)
+          throw new PlanCommandError(
+            `A ceiling height must be from ${CEILING_MIN_MM.toLocaleString('en-IN')} mm to ${CEILING_MAX_MM.toLocaleString('en-IN')} mm.`,
+          );
+      }
+      const withCeiling = (x: PlanRoom): PlanRoom => {
+        if (ceiling === undefined) return x;
+        if (ceiling === null) {
+          const rest = { ...x };
+          delete rest.ceiling_height_mm;
+          return rest;
+        }
+        return { ...x, ceiling_height_mm: Math.round(ceiling) };
+      };
       return {
         ...plan,
         rooms: plan.rooms.map((x) =>
           x.id === c.id
-            ? {
+            ? withCeiling({
                 ...x,
                 ...(c.name !== undefined ? { name: c.name.trim().slice(0, 40) || x.name } : {}),
                 ...(c.room_type ? { type: c.room_type } : {}),
@@ -754,7 +778,7 @@ function applyRaw(plan: PlanScene, c: PlanCommand): PlanScene {
                       },
                     }
                   : {}),
-              }
+              })
             : x,
         ),
       };

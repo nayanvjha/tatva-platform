@@ -84,6 +84,7 @@ import { ColumnSizeEntry, type ColumnSizeText, readColumnSize } from './ColumnSi
 import { ExportDialog } from './ExportDialog';
 import { GetDrawingsDialog } from './GetDrawingsDialog';
 import { len, lenBoth, STEP_LABEL, type Units } from './format';
+import { TapeExtrasLines } from './TapeExtrasLines';
 import { Inspector } from './Inspector';
 import { LevelBar } from './LevelBar';
 import { LevelPartInspector } from './LevelPartInspector';
@@ -1672,6 +1673,7 @@ export function Editor({
           {measurePts.length > 2 ? (
             <strong>{`Total ${lenBoth(measureTotal(measurePts))}`}</strong>
           ) : null}
+          {spatial.runningDims ? <TapeExtrasLines analysis={analysis} points={measurePts} /> : null}
           <div className={styles.row}>
             <button type="button" className={styles.btn} onClick={keepMeasure}>
               Keep as dimension
@@ -1817,6 +1819,8 @@ export function Editor({
           ifc: spatial.exportIfc === true,
           xlsx: spatial.exportXlsx === true,
           confirmed: doc.origin.kind !== 'uploaded' || !doc.walls.some((w) => w.length.source === 'extracted'),
+          // G-23: with the "Wall lengths" switch on, the DXF carries the running dimensions too.
+          runningDims: spatial.runningDims === true && wallDims,
         }}
         plan={doc}
         levelId={activeLevel}
@@ -2505,6 +2509,7 @@ export function Editor({
             kitchenPick={kitchenPick}
             onKitchenPick={setKitchenPick}
             roomDesigner={account.roomDesigner}
+            ceilings={spatial.ceilings === true}
           />
         </aside>
       </div>
