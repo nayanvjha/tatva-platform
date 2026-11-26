@@ -12,7 +12,7 @@ import {
   type SegmentRequest,
   type SegmentResult,
 } from '@tatva/contracts';
-import { compileEdit, editFragmentsFrom, editVersionFrom } from '@tatva/ai';
+import { cleanKeepList, compileEdit, editFragmentsFrom, editVersionFrom } from '@tatva/ai';
 import sharp from 'sharp';
 import { storeAiOutput } from '../media/ai-output';
 import { CompositeError, aspectMatches, compositeEdit } from '../media/composite';
@@ -396,6 +396,8 @@ export async function runRoomEdit(ctx: EditRunContext) {
             bounds,
             referenceRole: reference ? refRole : null,
             version: editVersion,
+            // RR-5: the chat keep list (e3 states it; e1 and e2 ignore it).
+            keepList: cleanKeepList(Array.isArray(params.keep_list) ? params.keep_list : []),
           },
           fragments,
         );

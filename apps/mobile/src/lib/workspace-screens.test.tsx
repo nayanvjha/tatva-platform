@@ -29,6 +29,7 @@ import {
   wsProject,
   wsRun,
   wsStyles,
+  wsTurn,
   wsVersion,
 } from '@/lib/testing/workspace-fixtures';
 
@@ -1633,5 +1634,113 @@ describe('ARD 08 inspiration pictures on the phone', () => {
     expect(screen.getByTestId('ws-generate-words-only').props.children).toBe(
       '2 references were used as words only',
     );
+  });
+});
+
+describe('RR-5: chat first on the phone', () => {
+  const done = () =>
+    wsRun({
+      run_id: wsId(20),
+      status: 'done',
+      stage: 'done',
+      concept: 1,
+      of: 1,
+      concepts: [wsConcept(1)],
+    });
+  const checked = (name: string) =>
+    (screen.getByRole('radio', { name }).props as { accessibilityState: { checked?: boolean } })
+      .accessibilityState.checked;
+
+  it('with a result and chat on, the sheet opens on Chat with the composer in the footer', async () => {
+    serve({ project: wsProject({ chat_state: 'on', runs: [done()] }) });
+    await openProject();
+    expect(checked('Chat')).toBe(true);
+    expect(screen.getByTestId('ws-chat-composer')).toBeTruthy();
+    expect(screen.getByTestId('ws-chat-input')).toBeTruthy();
+    expect(screen.queryByTestId('ws-generate-bar')).toBeNull();
+    expect(
+      screen.getByText(
+        'Keep improving this design by chatting. Each message makes a new version from the one on screen.',
+      ),
+    ).toBeTruthy();
+    // Settings is one tap away, with Generate back in the footer.
+    await press(screen.getByRole('radio', { name: 'Settings' }));
+    expect(checked('Settings')).toBe(true);
+    expect(screen.getByTestId('ws-generate-bar')).toBeTruthy();
+    expect(screen.queryByTestId('ws-chat-composer')).toBeNull();
+  });
+
+  it('before any result the sheet opens on Settings (today)', async () => {
+    serve({ project: wsProject({ chat_state: 'on' }) });
+    await openProject();
+    expect(checked('Settings')).toBe(true);
+    expect(screen.getByTestId('ws-generate-bar')).toBeTruthy();
+    // Chat still works one tap away, with the composer in the footer.
+    await press(screen.getByRole('radio', { name: 'Chat' }));
+    expect(screen.getByTestId('ws-chat-composer')).toBeTruthy();
+  });
+
+  it('while chat is not set up: Settings first and the one-piece chat (today)', async () => {
+    serve({ project: wsProject({ chat_state: 'not_set_up', runs: [done()] }) });
+    await openProject();
+    expect(checked('Settings')).toBe(true);
+    expect(screen.getByTestId('ws-generate-bar')).toBeTruthy();
+    await press(screen.getByRole('radio', { name: 'Chat' }));
+    expect(screen.getByTestId('ws-chat-not-set-up')).toBeTruthy();
+    expect(screen.getByTestId('ws-generate-bar')).toBeTruthy();
+  });
+
+  it('the composer sends the version on screen; the words typed stay across tabs', async () => {
+    const v1 = wsVersion(1, { kind: 'original', made_with_ai: false, is_current: true });
+    serve(
+      {
+        project: wsProject({
+          chat_state: 'on',
+          versions: [v1],
+          current_version_id: v1.id,
+          runs: [done()],
+        }),
+      },
+      { [`POST /workspace/projects/${WS_PROJECT}/turns`]: () => new Promise(() => undefined) },
+    );
+    await openProject();
+    fireEvent.changeText(screen.getByTestId('ws-chat-input'), 'Make the sofa beige');
+    await press(screen.getByRole('radio', { name: 'Settings' }));
+    await press(screen.getByRole('radio', { name: 'Chat' }));
+    expect(screen.getByTestId('ws-chat-input').props.value).toBe('Make the sofa beige');
+    await press(screen.getByTestId('ws-chat-send'));
+    const sent = calls('POST', `/workspace/projects/${WS_PROJECT}/turns`);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]![1]!.body).toMatchObject({ text: 'Make the sofa beige' });
+  });
+
+  it('a picture in the thread shows that version on the canvas', async () => {
+    const v1 = wsVersion(1, { kind: 'original', made_with_ai: false, is_current: true });
+    const v2 = wsVersion(2, { kind: 'ai_edit', source_version_id: v1.id });
+    serve({
+      project: wsProject({
+        chat_state: 'on',
+        versions: [v1, v2],
+        current_version_id: v1.id,
+        runs: [done()],
+        turns: [
+          wsTurn(1, { role: 'member', text: 'Make the sofa beige' }),
+          wsTurn(2, {
+            status: 'done',
+            intent: {
+              kind: 'edit',
+              target: { label: 'sofa' },
+              change: 'beige',
+              edit_kind: 'colour',
+            } as never,
+            action: { kind: 'edit', version_id: v2.id },
+          }),
+        ],
+      }),
+    });
+    await openProject();
+    expect(screen.getByRole('button', { name: 'Compare with original' })).toBeTruthy();
+    await press(screen.getByRole('button', { name: 'Version 2' }));
+    expect(screen.getByRole('button', { name: 'Compare with previous' })).toBeTruthy();
   });
 });

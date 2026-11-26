@@ -9,6 +9,12 @@
  * ("Nothing was used up." when true), blocked reply (its own words), not set up, limit reached,
  * offline (input off, the unsent words kept here), consent needed, send failed (Try again with the
  * same nonce, so a lost answer never makes a second turn).
+ *
+ * RR-5 (chat first): the state lives in `useChat`, so the screen can show the thread in the sheet
+ * and the composer in the sheet's pinned footer (visible at peek height). A turn that made a
+ * version shows its thumbnail (tap shows it on the canvas); one progress bubble follows the real run
+ * or edit stage; a failed turn whose use was given back offers Try again (a new turn, so nothing is
+ * charged twice). `ChatPanel` keeps the earlier one-piece layout for every other caller.
  */
 
 import {
@@ -24,7 +30,8 @@ import { uuidV4 } from '@tatva/core';
 import { Check } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
-import { withTurns, type WsResult } from '@/lib/workspace';
+import { PrivateImage } from '@/components/ai/PrivateImage';
+import { withTurns, type Selection, type WsResult } from '@/lib/workspace';
 import { radius, size, space, typography } from '@/theme';
 import { workspaceColor as c } from '@/theme/workspace';
 import {
@@ -34,6 +41,9 @@ import {
   chatChips,
   chatLimitLine,
   chatRefusalOf,
+  retryWords,
+  workingTurnId,
+  type ChatAction,
   type ChatRefusal,
 } from './chat-model';
 import { editStageLine } from './edit-model';
@@ -52,23 +62,31 @@ export interface ChatPanelProps {
   loadEarlier: (before: string | null) => Promise<WsResult<WorkspaceTurnList>>;
   onSeeVersion: (versionId: string) => void;
   onSeeDesigns: () => void;
+  /** RR-5: a thumbnail in the thread was tapped (shows that version or concept on the canvas). */
+  onSelect?: (s: Selection) => void;
   /** Opens the AI consent sheet; `run` goes after "Agree and continue". */
   askConsent: (run: () => void, onCancel?: () => void) => void;
   onFocus?: () => void;
 }
 
-export function ChatPanel({
-  project: p,
-  versionId,
-  offline,
-  selection,
-  send,
-  loadEarlier,
-  onSeeVersion,
-  onSeeDesigns,
-  askConsent,
-  onFocus,
-}: ChatPanelProps) {
+/** Where a send goes: the version on screen and the drawn area, read at send time. */
+export interface ChatTarget {
+  versionId: string | null;
+  selection: MaskSelection | null;
+}
+
+export interface ChatInput {
+  project: WorkspaceProject | null;
+  offline: boolean;
+  send: (body: CreateTurnRequest) => Promise<WsResult<CreateTurnResponse>>;
+  loadEarlier: (before: string | null) => Promise<WsResult<WorkspaceTurnList>>;
+  askConsent: (run: () => void, onCancel?: () => void) => void;
+}
+
+export type ChatState = ReturnType<typeof useChat>;
+
+/** RR-5: the chat's state and sends, shared by the thread and the composer. */
+export function useChat({ project: p, offline, send, loadEarlier, askConsent }: ChatInput) {
   const [text, setText] = useState('');
   const [useSelection, setUseSelection] = useState(false);
   const [pending, setPending] = useState<string | null>(null);
@@ -79,27 +97,28 @@ export function ChatPanel({
   /** The nonce of a send whose answer was lost: a resend of the same words reuses it. */
   const nonce = useRef<{ text: string; value: string } | null>(null);
 
-  const notSetUp = p.chat_state === 'not_set_up' || refusal?.kind === 'not_set_up';
+  const payloadTurns = p?.turns ?? [];
+  const notSetUp = p?.chat_state === 'not_set_up' || refusal?.kind === 'not_set_up';
   const limited = refusal?.kind === 'limit';
   const sending = pending !== null;
   const inputOff = offline || notSetUp || sending;
-  const turns = withTurns(earlier, p.turns);
+  const turns = withTurns(earlier, payloadTurns);
   const lastAssistant = [...turns].reverse().find((x) => x.role === 'assistant') ?? null;
   const count = text.length;
   const canSend = !inputOff && !limited && text.trim().length > 0 && count <= TURN_TEXT_MAX;
   const showEarlier =
-    cursor === undefined ? p.turns.length >= PAYLOAD_TURNS : cursor !== null && cursor !== '';
+    cursor === undefined ? payloadTurns.length >= PAYLOAD_TURNS : cursor !== null && cursor !== '';
 
-  async function submit(words: string) {
+  async function submit(words: string, target: ChatTarget) {
     const body = words.trim();
     if (!body || sending || offline || notSetUp) return;
     const n = nonce.current?.text === body ? nonce.current.value : uuidV4();
     nonce.current = { text: body, value: n };
     const req: CreateTurnRequest = {
       text: body,
-      version_id: versionId,
+      version_id: target.versionId,
       nonce: n,
-      ...(useSelection && selection ? { selection } : {}),
+      ...(useSelection && target.selection ? { selection: target.selection } : {}),
     };
     setPending(body);
     setRefusal(null);
@@ -117,11 +136,11 @@ export function ChatPanel({
     setRefusal(why);
     // Words typed in the box stay there; an option button's words go into it for a resend.
     if (!text.trim()) setText(body);
-    if (why.kind === 'consent') askConsent(() => void submit(body));
+    if (why.kind === 'consent') askConsent(() => void submit(body, target));
   }
 
   async function showOlder() {
-    if (loadingEarlier) return;
+    if (loadingEarlier || !p) return;
     setLoadingEarlier(true);
     let before = cursor ?? null;
     let found: WorkspaceTurn[] = [];
@@ -149,27 +168,103 @@ export function ChatPanel({
       ? t('ws.chat.not_set_up')
       : undefined;
 
+  return {
+    text,
+    setText,
+    useSelection,
+    setUseSelection,
+    pending,
+    refusal,
+    loadingEarlier,
+    offline,
+    notSetUp,
+    limited,
+    sending,
+    inputOff,
+    turns,
+    lastAssistant,
+    count,
+    canSend,
+    showEarlier,
+    offlineOrState,
+    submit,
+    showOlder,
+    askConsent,
+  };
+}
+
+export function ChatPanel({
+  project: p,
+  versionId,
+  offline,
+  selection,
+  send,
+  loadEarlier,
+  onSeeVersion,
+  onSeeDesigns,
+  onSelect,
+  askConsent,
+  onFocus,
+}: ChatPanelProps) {
+  const chat = useChat({ project: p, offline, send, loadEarlier, askConsent });
+  const target = { versionId, selection };
   return (
     // Keyboard avoiding: the sheet's scroll view adjusts its insets for the keyboard
     // (`automaticallyAdjustKeyboardInsets`) and focusing the box opens the sheet to full, so the
     // box and Send stay above the keyboard; a second KeyboardAvoidingView here would pad twice.
     <View style={s.wrap} testID="ws-chat">
-      {showEarlier ? (
+      <ChatThread
+        chat={chat}
+        project={p}
+        target={target}
+        onSeeVersion={onSeeVersion}
+        onSeeDesigns={onSeeDesigns}
+        onSelect={onSelect}
+      />
+      <ChatComposer chat={chat} target={target} onFocus={onFocus} />
+    </View>
+  );
+}
+
+/** RR-5: the messages, pictures, progress and notes (the sheet body). */
+export function ChatThread({
+  chat,
+  project: p,
+  target,
+  onSeeVersion,
+  onSeeDesigns,
+  onSelect,
+  refine = false,
+}: {
+  chat: ChatState;
+  project: WorkspaceProject;
+  target: ChatTarget;
+  onSeeVersion: (versionId: string) => void;
+  onSeeDesigns: () => void;
+  onSelect?: (s: Selection) => void;
+  /** Chat first (a result exists): the empty line says the chat improves this design. */
+  refine?: boolean;
+}) {
+  const { turns, pending, refusal, offline } = chat;
+  const working = workingTurnId(turns, p);
+  return (
+    <View style={s.wrap} testID="ws-chat-thread">
+      {chat.showEarlier ? (
         <WsButton
           testID="ws-chat-earlier"
           label={t('ws.chat.earlier')}
           variant="tertiary"
           small
-          busy={loadingEarlier}
+          busy={chat.loadingEarlier}
           disabled={offline}
-          onPress={() => void showOlder()}
+          onPress={() => void chat.showOlder()}
         />
       ) : null}
 
-      {turns.length === 0 && !sending ? (
+      {turns.length === 0 && !chat.sending ? (
         <View style={s.empty}>
           <WsText variant="body" tone="secondary">
-            {t('ws.chat.empty')}
+            {refine ? t('ws.chat.refine_empty') : t('ws.chat.empty')}
           </WsText>
           <View style={s.chips}>
             {chatChips(p.reading?.v3).map((chip) => (
@@ -177,7 +272,7 @@ export function ChatPanel({
                 key={chip}
                 accessibilityRole="button"
                 accessibilityLabel={chip}
-                onPress={() => setText(chip)}
+                onPress={() => chat.setText(chip)}
                 style={s.chip}
                 testID="ws-chat-chip"
               >
@@ -197,11 +292,14 @@ export function ChatPanel({
               key={turn.id}
               turn={turn}
               project={p}
-              latest={turn.id === lastAssistant?.id}
-              disabled={inputOff || limited}
-              onOption={(o) => void submit(o)}
+              latest={turn.id === chat.lastAssistant?.id}
+              working={turn.id === working}
+              disabled={chat.inputOff || chat.limited}
+              retry={retryWords(turns, turn.id, p)}
+              onOption={(o) => void chat.submit(o, target)}
               onSeeVersion={onSeeVersion}
               onSeeDesigns={onSeeDesigns}
+              onSelect={onSelect}
             />
           ),
         )}
@@ -227,7 +325,7 @@ export function ChatPanel({
               label={t('ws.chat.retry')}
               variant="secondary"
               small
-              onPress={() => askConsent(() => void submit(text))}
+              onPress={() => chat.askConsent(() => void chat.submit(chat.text, target))}
             />
           }
         />
@@ -244,29 +342,47 @@ export function ChatPanel({
               variant="secondary"
               small
               disabled={offline}
-              onPress={() => void submit(text)}
+              onPress={() => void chat.submit(chat.text, target)}
             />
           }
         />
       ) : null}
-      {offlineOrState ? (
+      {chat.offlineOrState ? (
         <WsNote
           testID={offline ? 'ws-chat-offline' : 'ws-chat-not-set-up'}
-          title={offlineOrState}
+          title={chat.offlineOrState}
         />
       ) : null}
+    </View>
+  );
+}
 
-      {selection ? (
+/** RR-5: the selection tick, the box, Send and the counter (the sheet footer in chat first). */
+export function ChatComposer({
+  chat,
+  target,
+  onFocus,
+  placeholder,
+}: {
+  chat: ChatState;
+  target: ChatTarget;
+  onFocus?: () => void;
+  placeholder?: string;
+}) {
+  const { inputOff, canSend, sending, offlineOrState } = chat;
+  return (
+    <View style={s.composer} testID="ws-chat-composer">
+      {target.selection ? (
         <Pressable
           testID="ws-chat-use-selection"
           accessibilityRole="checkbox"
           accessibilityLabel={t('ws.chat.use_selection')}
-          accessibilityState={{ checked: useSelection, disabled: inputOff }}
-          onPress={inputOff ? undefined : () => setUseSelection((v) => !v)}
+          accessibilityState={{ checked: chat.useSelection, disabled: inputOff }}
+          onPress={inputOff ? undefined : () => chat.setUseSelection((v) => !v)}
           style={s.toggle}
         >
-          <View style={[s.box, useSelection && s.boxOn]}>
-            {useSelection ? (
+          <View style={[s.box, chat.useSelection && s.boxOn]}>
+            {chat.useSelection ? (
               <Check size={size.iconSm} color={c.textOnAction} strokeWidth={2} />
             ) : null}
           </View>
@@ -280,10 +396,10 @@ export function ChatPanel({
           accessibilityLabel={t('ws.chat.input_label')}
           accessibilityHint={offlineOrState}
           accessibilityState={{ disabled: inputOff }}
-          value={text}
-          onChangeText={setText}
+          value={chat.text}
+          onChangeText={chat.setText}
           editable={!inputOff}
-          placeholder={t('ws.chat.placeholder')}
+          placeholder={placeholder ?? t('ws.chat.placeholder')}
           placeholderTextColor={c.textTertiary}
           maxLength={TURN_TEXT_MAX}
           multiline
@@ -297,7 +413,7 @@ export function ChatPanel({
           accessibilityHint={offlineOrState}
           accessibilityState={{ disabled: !canSend, busy: sending }}
           disabled={!canSend}
-          onPress={() => void submit(text)}
+          onPress={() => void chat.submit(chat.text, target)}
           style={[s.send, !canSend && s.sendOff]}
         >
           <WsText variant="label" tone={canSend ? 'onInverse' : 'tertiary'}>
@@ -306,7 +422,7 @@ export function ChatPanel({
         </Pressable>
       </View>
       <WsText variant="caption" tone="secondary" testID="ws-chat-counter">
-        {t('ws.chat.counter', { count, max: TURN_TEXT_MAX })}
+        {t('ws.chat.counter', { count: chat.count, max: TURN_TEXT_MAX })}
       </WsText>
     </View>
   );
@@ -325,22 +441,49 @@ function MemberBubble({ text, note }: { text: string; note?: string }) {
   );
 }
 
+/** RR-5: the one progress bubble, from the real run stage or the edit stage (never a timer). */
+function ProgressBubble({ action }: { action: ChatAction }) {
+  return (
+    <View style={s.progress} testID="ws-chat-progress">
+      {action.run ? (
+        <StageIndicator run={action.run} />
+      ) : action.edit ? (
+        <WsText variant="small" tone="secondary" live testID="ws-chat-edit-stage">
+          {editStageLine(action.edit)}
+        </WsText>
+      ) : (
+        <WsText variant="small" tone="secondary" live testID="ws-chat-working">
+          {t('ws.chat.working')}
+        </WsText>
+      )}
+    </View>
+  );
+}
+
 function AssistantReply({
   turn,
   project,
   latest,
+  working,
   disabled,
+  retry,
   onOption,
   onSeeVersion,
   onSeeDesigns,
+  onSelect,
 }: {
   turn: WorkspaceTurn;
   project: WorkspaceProject;
   latest: boolean;
+  /** RR-5: this turn holds the thread's one progress bubble. */
+  working: boolean;
   disabled: boolean;
+  /** RR-5: the member words Try again sends again, only when nothing would be charged twice. */
+  retry: string | null;
   onOption: (o: string) => void;
   onSeeVersion: (id: string) => void;
   onSeeDesigns: () => void;
+  onSelect?: (s: Selection) => void;
 }) {
   const action = chatAction(turn, project);
   const options = latest ? askOptions(turn) : [];
@@ -397,11 +540,35 @@ function AssistantReply({
           {action.line}
         </WsText>
       ) : null}
-      {action.run ? <StageIndicator run={action.run} /> : null}
-      {action.edit ? (
-        <WsText variant="small" tone="secondary" live testID="ws-chat-edit-stage">
-          {editStageLine(action.edit)}
-        </WsText>
+      {working ? <ProgressBubble action={action} /> : null}
+      {action.pictures.length > 0 ? (
+        <View style={s.pictures} testID="ws-chat-pictures">
+          {action.pictures.map((pic) => (
+            <Pressable
+              key={pic.fileId}
+              testID="ws-chat-picture"
+              accessibilityRole="button"
+              accessibilityLabel={pic.label}
+              accessibilityHint={t('ws.chat.picture_hint')}
+              onPress={() => {
+                if (onSelect) onSelect(pic.select);
+                else if (pic.select.kind === 'version') onSeeVersion(pic.select.versionId);
+                else onSeeDesigns();
+              }}
+              style={s.picture}
+            >
+              <PrivateImage
+                fileId={pic.fileId}
+                variant="thumb"
+                style={s.pictureImage}
+                label={pic.label}
+              />
+              <WsText variant="caption" tone="secondary">
+                {pic.label}
+              </WsText>
+            </Pressable>
+          ))}
+        </View>
       ) : null}
       {action.seeVersion ? (
         <WsButton
@@ -431,6 +598,16 @@ function AssistantReply({
               {t('ws.chat.use_returned')}
             </WsText>
           ) : null}
+          {retry ? (
+            <WsButton
+              testID="ws-chat-turn-retry"
+              label={t('ws.chat.retry')}
+              variant="secondary"
+              small
+              disabled={disabled}
+              onPress={() => onOption(retry)}
+            />
+          ) : null}
         </View>
       ) : null}
     </View>
@@ -439,6 +616,7 @@ function AssistantReply({
 
 const s = StyleSheet.create({
   wrap: { gap: space[12], paddingVertical: space[8] },
+  composer: { gap: space[8] },
   empty: { gap: space[8] },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },
   chip: {
@@ -468,6 +646,19 @@ const s = StyleSheet.create({
     borderColor: c.borderSubtle,
   },
   points: { gap: space[4] },
+  progress: {
+    padding: space[8],
+    borderRadius: radius.tile,
+    backgroundColor: c.bgSubtle,
+  },
+  pictures: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },
+  picture: { gap: space[4], minWidth: size.target, minHeight: size.target },
+  pictureImage: {
+    width: space[80] + space[24],
+    height: space[80],
+    borderRadius: radius.xs,
+    backgroundColor: c.bgSunken,
+  },
   toggle: { flexDirection: 'row', alignItems: 'center', gap: space[8], minHeight: size.target },
   box: {
     width: space[24],

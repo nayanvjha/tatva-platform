@@ -502,6 +502,14 @@ export const WS = {
   'ws.chat.retry': 'Try again',
   'ws.chat.earlier': 'Show earlier messages',
   'ws.chat.option_hint': 'Choose one, or type your own answer',
+  // RR-5: chat first, pictures and progress in the thread.
+  'ws.chat.picture_version': 'Version {number}',
+  'ws.chat.picture_design': 'Design {number}',
+  'ws.chat.picture_hint': 'Shows it on the picture above',
+  'ws.chat.working': 'Starting your change',
+  'ws.chat.refine_placeholder': 'Say what to change next, for example: make the sofa beige',
+  'ws.chat.refine_empty':
+    'Keep improving this design by chatting. Each message makes a new version from the one on screen.',
   'ws.refpanel.title': 'References',
   'ws.refpanel.empty': 'No references yet.',
   'ws.refpanel.used_as': 'Used for {name}',

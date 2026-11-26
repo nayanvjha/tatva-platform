@@ -66,6 +66,7 @@ export function WorkspaceShell({
   settings,
   generate,
   canvasShare = CANVAS_SHARE,
+  footerAvoidsKeyboard = false,
 }: {
   topBar: ReactNode;
   canvas: ReactNode;
@@ -73,9 +74,12 @@ export function WorkspaceShell({
   strip?: ReactNode | ((controls: ShellControls) => ReactNode);
   notes?: ReactNode;
   settings: (controls: ShellControls) => ReactNode;
-  generate: ReactNode;
+  /** RR-5: may take the sheet controls (the chat composer in the footer opens the sheet). */
+  generate: ReactNode | ((controls: ShellControls) => ReactNode);
   /** The canvas share of the phone height (RR-4: larger while a result shows). */
   canvasShare?: number;
+  /** RR-5: the footer holds a text box (the chat composer), so it rises above the keyboard. */
+  footerAvoidsKeyboard?: boolean;
 }) {
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -84,6 +88,7 @@ export function WorkspaceShell({
   const tablet = width >= breakpoint.md;
   const canvasHeight = Math.round((height - insets.top - insets.bottom) * canvasShare);
   const stripNode = typeof strip === 'function' ? strip({ openFull }) : strip;
+  const generateNode = typeof generate === 'function' ? generate({ openFull }) : generate;
 
   if (tablet)
     return (
@@ -99,7 +104,7 @@ export function WorkspaceShell({
               {settings({ openFull })}
             </ScrollView>
             <View style={[s.sideFooter, { paddingBottom: Math.max(space[16], insets.bottom) }]}>
-              {generate}
+              {generateNode}
             </View>
           </View>
           <View style={s.main}>
@@ -119,7 +124,12 @@ export function WorkspaceShell({
       <ScrollView style={s.flex} contentContainerStyle={s.notes}>
         {notes}
       </ScrollView>
-      <WorkspaceSheet snap={snap} onSnap={setSnap} footer={generate}>
+      <WorkspaceSheet
+        snap={snap}
+        onSnap={setSnap}
+        footer={generateNode}
+        footerAvoidsKeyboard={footerAvoidsKeyboard}
+      >
         {settings({ openFull })}
       </WorkspaceSheet>
     </View>

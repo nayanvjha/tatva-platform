@@ -10,13 +10,14 @@ import {
   TURN_SACRED_QUESTION,
   TURN_SEGMENTS_STARTED,
   TURN_UNKNOWN_LABEL_QUESTION,
+  turnKeptQuestion,
   workspaceTurn,
   type CallModel,
   type TurnFacts,
   type TurnTools,
 } from './workspace-turn';
 import { TURN_GUARD_REPLY } from './turn-guard';
-import { TURN_PROMPT_T1 } from './turn-prompt';
+import { TURN_PROMPT_T1, TURN_PROMPT_T2 } from './turn-prompt';
 
 const facts = (over: Partial<TurnFacts> = {}): TurnFacts => ({
   labels: ['bed', 'floor', 'walls', 'sofa'],
@@ -398,5 +399,59 @@ describe('workspaceTurn keep (ARD 10 staging smoke)', () => {
     });
     expect(out.intent.kind).toBe('ask');
     expect(out.keep).toEqual([]);
+  });
+});
+
+describe('RR-5: the keep list and t2', () => {
+  it('an edit of a kept item becomes a question and queues nothing', async () => {
+    const t = tools();
+    const out = await workspaceTurn({
+      facts: facts({ keepList: ['wall colour', 'floor'] }),
+      injection: false,
+      call: model(FLOOR),
+      tools: t,
+      memberWords: 'make it more luxurious',
+    });
+    expect(out.intent.kind).toBe('ask');
+    expect(out.reply).toBe(turnKeptQuestion('floor'));
+    expect(out.detail).toContain('kept_item');
+    expect(t.queue_edit).not.toHaveBeenCalled();
+    expect(out.reply).not.toMatch(/—/);
+  });
+  it('without a keep list (t1) the same edit queues as before', async () => {
+    const t = tools();
+    const out = await workspaceTurn({
+      facts: facts(),
+      injection: false,
+      call: model(FLOOR),
+      tools: t,
+    });
+    expect(out.status).toBe('queued');
+    expect(t.queue_edit).toHaveBeenCalledTimes(1);
+  });
+  it('an edit of an item that is not kept still queues', async () => {
+    const t = tools();
+    const out = await workspaceTurn({
+      facts: facts({ keepList: ['wall colour'] }),
+      injection: false,
+      call: model(FLOOR),
+      tools: t,
+    });
+    expect(out.status).toBe('queued');
+  });
+  it('seed 079 stores the t2 prompt, inactive, with the same TurnStep schema', () => {
+    const seed = readFileSync(
+      join(__dirname, '../../../../../packages/db/seeds/079_rr5_chat_keep_list.sql'),
+      'utf8',
+    );
+    const q = (s: string) => s.replace(/'/g, "''");
+    expect(seed).toContain(
+      `('design_turn', 't2', 'CTO', '${q(TURN_PROMPT_T2.system)}', '${q(TURN_PROMPT_T2.template)}',`,
+    );
+    expect(seed).toContain(`'${q(JSON.stringify(TURN_STEP_JSON_SCHEMA))}', false)`);
+    expect(seed).not.toMatch(/—/);
+    expect(TURN_PROMPT_T2.system).toContain('keep_list');
+    expect(TURN_PROMPT_T2.system).toContain('what_stays');
+    expect(TURN_PROMPT_T2.system).not.toBe(TURN_PROMPT_T1.system);
   });
 });

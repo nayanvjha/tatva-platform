@@ -454,3 +454,28 @@ describe('compiler 5 workspace runs (LIVE-02)', () => {
     expect((compile1.detail as { fragments: string }).fragments).toBe('c5');
   });
 });
+
+describe('compiler 6 workspace runs (RR-5)', () => {
+  it('records compiler 6, reads the c6 fragments and states the chat keep list', async () => {
+    await setting(temp.sql, 'ai.capabilities', { room_redesign: true, design_spec: false });
+    const run = async (params: Record<string, unknown>) => {
+      const r = await workspaceRun(params, {
+        prompt_text: 'More luxurious, but do not change the floor',
+        concepts: 1,
+      });
+      await temp.sql`UPDATE ai_runs SET prompt_version = 'c6' WHERE id = ${r.id}`;
+      expect((await runAiJob(deps(), r.id)).status).toBe('done');
+      const [row] = await temp.sql<{ compiler_version: string; prompt_version: string }[]>`
+        SELECT s.compiler_version, s.prompt_version FROM workspace_specs s
+          JOIN ai_runs a ON a.spec_id = s.id WHERE a.id = ${r.id}`;
+      const compile1 = (await events(r.id)).find((e) => e.step === 'compile:1')!;
+      return { row, detail: compile1.detail as { fragments: string; instruction_hash: string } };
+    };
+    const plain = await run({ compiler_version: 6 });
+    const kept = await run({ compiler_version: 6, keep_list: ['wall colour', 'floor'] });
+    expect(kept.row).toEqual({ compiler_version: '6', prompt_version: 'c6' });
+    expect(kept.detail.fragments).toBe('c6');
+    // The keep list changes the instruction; without one, compiler 6 says what compiler 5 says.
+    expect(kept.detail.instruction_hash).not.toBe(plain.detail.instruction_hash);
+  });
+});

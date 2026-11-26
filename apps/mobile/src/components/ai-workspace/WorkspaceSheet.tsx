@@ -20,6 +20,8 @@ import {
   AccessibilityInfo,
   Animated,
   BackHandler,
+  Keyboard,
+  Platform,
   Pressable,
   StyleSheet,
   View,
@@ -81,6 +83,7 @@ export function WorkspaceSheet({
   onSnap,
   children,
   footer,
+  footerAvoidsKeyboard = false,
   testID = 'ws-sheet',
 }: {
   snap: SheetSnap;
@@ -88,6 +91,11 @@ export function WorkspaceSheet({
   children: ReactNode;
   /** Pinned under the content at every snap point (the Generate bar). */
   footer: ReactNode;
+  /**
+   * RR-5: the footer is a text box (the chat composer). On iOS it rises by the keyboard height while
+   * the keyboard shows; Android resizes the window itself (`softwareKeyboardLayoutMode` resize).
+   */
+  footerAvoidsKeyboard?: boolean;
   testID?: string;
 }) {
   const { height } = useWindowDimensions();
@@ -99,6 +107,21 @@ export function WorkspaceSheet({
   const offsetFor = (s: SheetSnap) => full - heights[s];
 
   const reduceMotion = useReducedMotion();
+
+  const [keyboardShown, setKeyboard] = useState(0);
+  const lift = footerAvoidsKeyboard && Platform.OS === 'ios';
+  const keyboard = lift ? keyboardShown : 0;
+  useEffect(() => {
+    if (!lift) return;
+    const show = Keyboard.addListener('keyboardWillShow', (e) =>
+      setKeyboard(Math.round(e.endCoordinates.height)),
+    );
+    const hide = Keyboard.addListener('keyboardWillHide', () => setKeyboard(0));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, [lift]);
 
   const [y] = useState(() => new Animated.Value(offsetFor(snap)));
   useEffect(() => {
@@ -205,7 +228,10 @@ export function WorkspaceSheet({
         onLayout={(e) => setFooterH(Math.round(e.nativeEvent.layout.height))}
         style={[
           s.footer,
-          { paddingBottom: Math.max(space[16], insets.bottom), bottom: full - heights[snap] },
+          {
+            paddingBottom: keyboard > 0 ? space[8] : Math.max(space[16], insets.bottom),
+            bottom: full - heights[snap] + keyboard,
+          },
         ]}
       >
         {footer}

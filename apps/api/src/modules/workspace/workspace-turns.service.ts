@@ -32,6 +32,7 @@ import { iso } from '../ai/sql-values';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
+import { keepFromMessages, mergeKeep } from './keep-list';
 import { WorkspaceEditsService, segmentLabels } from './workspace-edits.service';
 import {
   TURN_STRICTER,
@@ -48,6 +49,12 @@ import {
 
 /** The planning prompt row's version (seed 067). The service reads the active row. */
 export const TURN_PROMPT_VERSION = 't1';
+/**
+ * RR-5: while `design_turn t2` (seed 079) is the active row, the context also names the original
+ * photo, the current version's id and brief, What stays and the keep list, and the keep list goes to
+ * the image step. With t1 active the context and the image steps are exactly as before.
+ */
+export const TURN_PROMPT_VERSION_T2 = 't2';
 /** One planning call never waits longer than this (ESTIMATE, as the other inline steps). */
 export const TURN_TIMEOUT_MS = 25_000;
 /** Output cap (ESTIMATE): one TurnStep is at most about 600 tokens. */
@@ -109,7 +116,11 @@ interface TurnSqlRow {
 export interface TurnHooks {
   project: WorkspaceProjectContext;
   reading: () => Promise<WorkspaceReading | null>;
-  generate: (body: GenerateConceptsRequest) => Promise<{ runId: string }>;
+  /** RR-5: `keepList` is what the member asked to keep unchanged (the compiler states it). */
+  generate: (
+    body: GenerateConceptsRequest,
+    opts?: { keepList?: string[] },
+  ) => Promise<{ runId: string }>;
   saveSettings: (settings: WorkspaceSettings) => Promise<void>;
   styleId: (slugOrId: string) => Promise<string | null>;
 }
@@ -117,6 +128,8 @@ export interface TurnHooks {
 export interface WorkspaceProjectContext {
   id: string;
   currentVersionId: string | null;
+  /** RR-5: the member's own photo (`design_projects.source_file_id`), null for a photo-set project. */
+  sourceFileId?: string | null;
   settings: WorkspaceSettings;
   versions: RedesignVersion[];
   maxConcepts: number;
@@ -221,7 +234,8 @@ export class WorkspaceTurnsService {
     const keep = Array.isArray(stored?.keep)
       ? (stored.keep as unknown[]).filter((k): k is string => typeof k === 'string').slice(0, 8)
       : [];
-    const { keep: _k, ...actionRaw } = stored ?? {};
+    // RR-5: `keep_list` is the conversation's keep list, stored for the next turn, not shown.
+    const { keep: _k, keep_list: _kl, ...actionRaw } = stored ?? {};
     const parsedAction = stored ? TurnAction.safeParse(actionRaw) : null;
     let action = parsedAction?.success ? parsedAction.data : null;
     let status = r.status as WorkspaceTurn['status'];
@@ -279,6 +293,39 @@ export class WorkspaceTurnsService {
     };
   }
 
+  /**
+   * RR-5: the name and brief of a version, for the planner: a concept's label and its spec summary,
+   * or what an AI edit was asked to change. Words only, cut short; never a picture.
+   */
+  private async versionBrief(
+    v: RedesignVersion,
+  ): Promise<{ name: string | null; brief: string | null } | null> {
+    if (!v.run_id && v.kind !== 'ai_edit') return null;
+    const [concept, change] = await Promise.all([
+      v.run_id
+        ? this.db.sql<{ concept_label: string | null; summary: string | null }[]>`
+            SELECT o.concept_label, s.spec->>'explanation_summary' AS summary
+              FROM ai_run_outputs o
+              JOIN ai_runs r ON r.id = o.run_id
+              LEFT JOIN workspace_specs s ON s.id = r.spec_id
+             WHERE o.run_id = ${v.run_id} AND o.file_id = ${v.file_id}
+             LIMIT 1`
+        : Promise.resolve([]),
+      v.kind === 'ai_edit'
+        ? this.db.sql<{ instruction: string }[]>`
+            SELECT instruction FROM workspace_edits WHERE result_version_id = ${v.id} LIMIT 1`
+        : Promise.resolve([]),
+    ]);
+    const words = (x: string | null | undefined, max: number) =>
+      x ? stripPii(x).text.replace(/\s+/g, ' ').trim().slice(0, max) || null : null;
+    const name = words(concept[0]?.concept_label, 64);
+    const brief = words(
+      change[0]?.instruction ? `Changed: ${change[0].instruction}` : concept[0]?.summary,
+      300,
+    );
+    return name || brief ? { name, brief } : null;
+  }
+
   // ---- send ----------------------------------------------------------------------------------------
 
   private async replay(
@@ -324,7 +371,7 @@ export class WorkspaceTurnsService {
     if (body.version_id && !base) throw new ApiError('NOT_FOUND');
 
     // ---- context, read with plain queries outside any transaction (H.1) ------------------------
-    const [reading, segments, refs, active, history, workspace, routes, providers, prompt] =
+    const [reading, segments, refs, active, history, workspace, routes, providers, prompt, kept] =
       await Promise.all([
         hooks.reading().catch(() => null),
         this.edits.segments(actor, base?.id ?? null).catch(() => null),
@@ -345,6 +392,11 @@ export class WorkspaceTurnsService {
         this.db.sql<{ version: string; system: string; template: string; schema: unknown }[]>`
           SELECT version, system, template, schema FROM ai_prompts
            WHERE capability = 'design_turn' AND active LIMIT 1`,
+        // RR-5: the keep list the last assistant turn stored (it outlives the 8-turn window).
+        this.db.sql<{ keep_list: unknown }[]>`
+          SELECT action->'keep_list' AS keep_list FROM workspace_turns
+           WHERE project_id = ${project.id} AND role = 'assistant' AND action ? 'keep_list'
+           ORDER BY created_at DESC, id DESC LIMIT 1`,
       ]);
     if (!prompt[0]) throw new ApiError('AI_DISABLED', { reason: 'not_set_up' });
     const promptRow = prompt[0];
@@ -355,6 +407,7 @@ export class WorkspaceTurnsService {
       throw new ApiError('AI_DISABLED', { reason: 'no_adapter' });
     }
     const contextTurns = workspace?.chat_context_turns ?? CHAT_CONTEXT_TURNS;
+    const t2 = promptRow.version === TURN_PROMPT_VERSION_T2;
     const v3 = reading?.v3 ?? null;
     const labels = [...new Set([...segmentLabels(v3), 'walls'])];
     const segLabels =
@@ -395,6 +448,20 @@ export class WorkspaceTurnsService {
 
     const memberWords = stripPii(body.text).text.trim();
     const injection = turnInjectionSuspected(memberWords);
+    // RR-5: the conversation's keep list after this message. Stored lists win; a conversation from
+    // before RR-5 is read from its member messages (the last 50), oldest first.
+    const storedKeep = json<unknown>(kept[0]?.keep_list);
+    const previousKeep = Array.isArray(storedKeep)
+      ? storedKeep.filter((k): k is string => typeof k === 'string')
+      : keepFromMessages(
+          history
+            .filter((t) => t.role === 'member')
+            .map((t) => stripPii(t.text).text)
+            .reverse(),
+        );
+    const keepList = injection ? previousKeep : mergeKeep(previousKeep, memberWords);
+    if (t2) facts.keepList = keepList;
+    const brief = t2 && base ? await this.versionBrief(base).catch(() => null) : null;
     const furniture = v3?.furniture ?? [];
     const context = {
       settings: project.settings,
@@ -444,6 +511,30 @@ export class WorkspaceTurnsService {
         })),
       uses_left: usesStatus.remaining ?? null,
       edit_uses_left: edits.remaining ?? null,
+      // RR-5 (t2 only, so the t1 context stays byte-identical): what persists across the chat.
+      ...(t2
+        ? {
+            original_photo: {
+              file_id: project.sourceFileId ?? base?.original_file_id ?? null,
+            },
+            // The same key as t1's, with the id, the name and the brief added.
+            current_version: base
+              ? {
+                  id: base.id,
+                  number: base.number,
+                  kind: base.kind,
+                  name: base.label ?? brief?.name ?? null,
+                  brief: brief?.brief ?? null,
+                  made_from_version: base.source_version_id
+                    ? (project.versions.find((v) => v.id === base.source_version_id)?.number ??
+                      null)
+                    : null,
+                }
+              : null,
+            what_stays: project.settings.preservation ?? 'strict',
+            keep_list: keepList,
+          }
+        : {}),
     };
     // The member's words are quoted between fixed markers, last, as data (security 1).
     const userText = turnUserText(promptRow.template, context, memberWords);
@@ -513,7 +604,10 @@ export class WorkspaceTurnsService {
             intent.concepts ?? project.settings.concepts ?? 3,
             project.maxConcepts,
           );
-          const { runId } = await hooks.generate({ settings, concepts: n, regenerate: false });
+          const { runId } = await hooks.generate(
+            { settings, concepts: n, regenerate: false },
+            t2 ? { keepList } : undefined,
+          );
           return { ok: true, action: { kind: 'generation', run_id: runId } };
         } catch (err) {
           const f = apiFailure(err);
@@ -532,13 +626,18 @@ export class WorkspaceTurnsService {
               : target.kind === 'segment' && segments?.run_id
                 ? { kind: 'segment' as const, segment_run_id: segments.run_id, label: target.label }
                 : undefined;
-          const out = await this.edits.start(actor, project.id, {
-            base_version_id: base!.id,
-            kind: target.kind === 'whole' ? 'lighting' : intent.edit_kind,
-            instruction: intent.change,
-            ...(selection ? { selection } : {}),
-            nonce: subNonce('edit'),
-          });
+          const out = await this.edits.start(
+            actor,
+            project.id,
+            {
+              base_version_id: base!.id,
+              kind: target.kind === 'whole' ? 'lighting' : intent.edit_kind,
+              instruction: intent.change,
+              ...(selection ? { selection } : {}),
+              nonce: subNonce('edit'),
+            },
+            t2 ? { keepList } : undefined,
+          );
           return { ok: true, action: { kind: 'edit', run_id: out.run_id, edit_id: out.edit_id } };
         } catch (err) {
           const f = apiFailure(err);
@@ -612,7 +711,7 @@ export class WorkspaceTurnsService {
                                      created_at)
         VALUES (${project.id}, ${me}, 'assistant', ${outcome.reply.slice(0, 2000)},
                 ${JSON.stringify(outcome.intent)}::jsonb, ${JSON.stringify(outcome.planned_changes)}::jsonb,
-                ${JSON.stringify({ ...outcome.action, keep: outcome.keep })}::jsonb, ${outcome.status},
+                ${JSON.stringify({ ...outcome.action, keep: outcome.keep, keep_list: keepList })}::jsonb, ${outcome.status},
                 ${run!.id}, clock_timestamp())
         RETURNING id`;
       // Fair use of the planning step (`ai.limits.design_turn`); never a picture use (D-ARD-12).

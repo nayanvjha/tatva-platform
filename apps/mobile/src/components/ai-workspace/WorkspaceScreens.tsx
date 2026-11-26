@@ -48,7 +48,8 @@ import { useReadingControls } from '@/lib/workspace-reading';
 import { radius, size, space, typography } from '@/theme';
 import { workspaceColor as c } from '@/theme/workspace';
 import { ApproximateRoomEntry } from './ApproximateRoomSheet';
-import { ChatPanel } from './ChatPanel';
+import { ChatComposer, ChatPanel, ChatThread, useChat } from './ChatPanel';
+import { chatFirst } from './chat-model';
 import { ConceptStrip } from './ConceptStrip';
 import { ConceptWhy } from './ConceptWhy';
 import { DesignCanvas, type CanvasImage } from './DesignCanvas';
@@ -534,8 +535,9 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
   const [titleSaved, setTitleSaved] = useState(false);
   const [watched, setWatched] = useState<string[]>([]);
   const [openedRunning, setOpenedRunning] = useState<string | null | undefined>(undefined);
-  // ARD 10: the sheet's tab (Settings or Chat) and the full version history sheet.
-  const [sheetTab, setSheetTab] = useState<'settings' | 'chat'>('settings');
+  // ARD 10: the sheet's tab (Settings or Chat) and the full version history sheet. RR-5: until the
+  // member picks a tab, the sheet opens on Chat once there is a result and chat is on.
+  const [tabChoice, setSheetTab] = useState<'settings' | 'chat' | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
   // ARD 09: "Change one part" (region edit mode); its selection lives here, not in the sheet.
   const edit = useRegionEdit({
@@ -545,6 +547,15 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
     askConsent: ai.askConsent,
     reloadAi: ai.reload,
     onCompare: () => setCompare(true),
+  });
+  // RR-5: the chat's state lives here, so the thread sits in the sheet and the composer in its
+  // pinned footer (visible at peek height).
+  const chat = useChat({
+    project: ws.project ?? null,
+    offline: offline || ws.cachedAt !== null,
+    send: ws.sendTurn,
+    loadEarlier: ws.olderTurns,
+    askConsent: ai.askConsent,
   });
 
   const p = ws.project;
@@ -649,9 +660,23 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
   const editPieces = edit.pieces(p);
   // ARD 10: the Chat tab, only while `chat_state` is on or not set up (absent or off: no tab).
   const chatShown = p.chat_state === 'on' || p.chat_state === 'not_set_up';
+  // RR-5: chat first once there is a result (only while chat is on; otherwise Settings first).
+  const refineFirst = chatFirst(p);
+  const sheetTab = tabChoice ?? (refineFirst ? 'chat' : 'settings');
+  // RR-5: while chat is on, the Chat tab puts the composer in the sheet footer.
+  const chatFooter = p.chat_state === 'on' && sheetTab === 'chat';
   const chatVersionId = conceptSelected?.concept.version_id ?? editTarget?.id ?? null;
   const chatSelection =
     edit.drawn && edit.drawn.versionId === chatVersionId ? edit.drawn.selection : null;
+  const chatTarget = { versionId: chatVersionId, selection: chatSelection };
+  const seeVersion = (versionId: string) => {
+    setCompare(false);
+    ws.select({ kind: 'version', versionId });
+  };
+  const seeDesigns = () => {
+    setCompare(false);
+    ws.select(null);
+  };
   // ARD 09: an AI edit compares with the version it was made from, else with the photo.
   const parentVersion =
     shownVersion?.kind === 'ai_edit' && shownVersion.source_version_id
@@ -981,8 +1006,22 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
                   />
                 </View>
               ) : null}
-              {chatShown ? (
-                // Kept mounted while the Settings tab shows, so unsent words stay.
+              {chatFooter ? (
+                <ChatThread
+                  chat={chat}
+                  project={p}
+                  target={chatTarget}
+                  refine={refineFirst}
+                  onSeeVersion={seeVersion}
+                  onSeeDesigns={seeDesigns}
+                  onSelect={(next) => {
+                    setCompare(false);
+                    ws.select(next);
+                  }}
+                />
+              ) : chatShown && p.chat_state !== 'on' ? (
+                // Not set up: today's one-piece chat. Kept mounted while the Settings tab shows,
+                // so unsent words stay (while chat is on, the words live in `useChat` above).
                 <View style={sheetTab === 'chat' ? null : st.hidden}>
                   <ChatPanel
                     project={p}
@@ -993,14 +1032,8 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
                     loadEarlier={ws.olderTurns}
                     askConsent={ai.askConsent}
                     onFocus={openFull}
-                    onSeeVersion={(versionId) => {
-                      setCompare(false);
-                      ws.select({ kind: 'version', versionId });
-                    }}
-                    onSeeDesigns={() => {
-                      setCompare(false);
-                      ws.select(null);
-                    }}
+                    onSeeVersion={seeVersion}
+                    onSeeDesigns={seeDesigns}
                   />
                 </View>
               ) : null}
@@ -1082,13 +1115,21 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
             </>
           )
         }
-        generate={
+        generate={({ openFull }) =>
           editPieces.open ? (
             editPieces.footer
+          ) : chatFooter ? (
+            <ChatComposer
+              chat={chat}
+              target={chatTarget}
+              onFocus={openFull}
+              placeholder={refineFirst ? t('ws.chat.refine_placeholder') : undefined}
+            />
           ) : (
             <GenerateBar state={gen} onPress={press} wordsOnly={newest?.references_as_words} />
           )
         }
+        footerAvoidsKeyboard={chatFooter && !editPieces.open}
       />
       {sharingOn ? (
         <RedesignShareSheet

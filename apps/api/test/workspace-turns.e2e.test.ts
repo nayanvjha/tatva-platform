@@ -7,7 +7,9 @@ import {
   WorkspaceTurnList,
 } from '@tatva/contracts';
 import request from 'supertest';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import type { AiRegistry } from '@tatva/ai';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AI_REGISTRY } from '../src/modules/ai/registry.token';
 import { createHarness, type Harness } from './harness';
 import { bearer, memberFactory } from './member';
 
@@ -432,5 +434,154 @@ describe('POST /workspace/projects/:id/turns', () => {
     );
     expect(second.items).toHaveLength(2);
     expect(second.next).toBeNull();
+  });
+});
+
+describe('RR-5: the chat remembers (design_turn t2, c6, e3 from seed 079)', () => {
+  // One active row per capability (`ai_prompts_active_uq`): switch everything off, then one on.
+  const activate = async (on: boolean) => {
+    await h.db.sql`
+      UPDATE ai_prompts SET active = false
+       WHERE capability IN ('design_turn', 'room_redesign', 'room_edit')`;
+    await h.db.sql`
+      UPDATE ai_prompts SET active = true
+       WHERE (capability = 'design_turn' AND version = ${on ? 't2' : 't1'})
+          OR (capability = 'room_redesign' AND version = ${on ? 'c6' : 'c4'})
+          OR (capability = 'room_edit' AND version = ${on ? 'e3' : 'e1'})`;
+  };
+  let before: { capability: string; version: string }[] = [];
+  beforeAll(async () => {
+    before = await h.db.sql<{ capability: string; version: string }[]>`
+      SELECT capability::text AS capability, version FROM ai_prompts
+       WHERE active AND capability IN ('design_turn', 'room_redesign', 'room_edit')`;
+  });
+  beforeEach(async () => {
+    await activate(true);
+  });
+  afterAll(async () => {
+    await h.db.sql`
+      UPDATE ai_prompts SET active = false WHERE capability IN ('design_turn', 'room_redesign', 'room_edit')`;
+    for (const r of before)
+      await h.db.sql`
+        UPDATE ai_prompts SET active = true
+         WHERE capability = ${r.capability}::ai_capability AND version = ${r.version}`;
+  });
+
+  const runParams = async (id: string) =>
+    (
+      await h.db.sql<{ params: Record<string, unknown>; prompt_version: string }[]>`
+        SELECT params, prompt_version FROM ai_runs WHERE id = ${id}`
+    )[0]!;
+  const storedKeep = async (turnId: string) =>
+    (
+      await h.db.sql<{ keep_list: unknown }[]>`
+        SELECT action->'keep_list' AS keep_list FROM workspace_turns WHERE id = ${turnId}`
+    )[0]!.keep_list;
+
+  it('stores the keep list, passes it to a restyle and an edit, and names the photo and version', async () => {
+    const p = await project(ho);
+    await segmented(ho, p);
+    const registry = h.app.get<AiRegistry>(AI_REGISTRY);
+    const fake = registry.resolve('design_turn', routes, providers as never).primary;
+    const spy = vi.spyOn(fake, 'generateText');
+
+    const first = CreateTurnResponse.parse(
+      (await turn(ho, p.id, say(p.versionId, 'Keep the wall colour exactly the same')).expect(200))
+        .body,
+    ).assistant_turn;
+    expect(await storedKeep(first.id)).toEqual(['wall colour']);
+    const plan = await runParams(first.run_id!);
+    expect(plan.prompt_version).toBe('t2');
+    // The context names the original photo (an id, never the bytes), the current version id,
+    // What stays and the keep list.
+    const sent = spy.mock.calls.at(-1)![0];
+    expect(sent.prompt_version).toBe('t2');
+    expect(sent.images).toEqual([]);
+    const line = sent.user_text.split('\n').find((l) => l.startsWith('Context: '))!;
+    const ctx = JSON.parse(line.slice('Context: '.length)) as Record<string, unknown>;
+    const [photo] = await h.db.sql<{ file_id: string }[]>`
+      SELECT file_id FROM redesign_versions WHERE id = ${p.versionId}`;
+    expect(ctx.original_photo).toEqual({ file_id: photo!.file_id });
+    expect(ctx.current_version).toMatchObject({ id: p.versionId, number: 1 });
+    expect(ctx.what_stays).toBe('strict');
+    expect(ctx.keep_list).toEqual(['wall colour']);
+
+    // A restyle from the next message carries the list to the image step (compiler 6).
+    const restyle = CreateTurnResponse.parse(
+      (
+        await turn(
+          ho,
+          p.id,
+          say(p.versionId, 'make it Japandi, more luxurious but do not change the floor'),
+        ).expect(200)
+      ).body,
+    ).assistant_turn;
+    expect(restyle.action).toMatchObject({ kind: 'generation' });
+    expect(await storedKeep(restyle.id)).toEqual(['wall colour', 'floor']);
+    const gen = await runParams(restyle.action!.run_id!);
+    expect(gen.prompt_version).toBe('c6');
+    expect(gen.params).toMatchObject({ compiler_version: 6, keep_list: ['wall colour', 'floor'] });
+    await h.db.sql`UPDATE ai_runs SET status = 'done' WHERE id = ${restyle.action!.run_id!}`;
+
+    // Many turns later (beyond the 8-turn window) the stored list is still read.
+    for (let i = 0; i < 10; i += 1)
+      await h.db.sql`
+        INSERT INTO workspace_turns (project_id, user_id, role, text, status)
+        VALUES (${p.id}, ${ho.userId}, 'member', 'nice', 'done')`;
+    const edit = CreateTurnResponse.parse(
+      (await turn(ho, p.id, say(p.versionId, 'change the sofa to beige')).expect(200)).body,
+    ).assistant_turn;
+    expect(edit.action).toMatchObject({ kind: 'edit' });
+    const e = await runParams(edit.action!.run_id!);
+    expect(e.params.keep_list).toEqual(['wall colour', 'floor']);
+    expect(spy.mock.calls.at(-1)![0].user_text).toContain('"keep_list":["wall colour","floor"]');
+    // The payload's turns carry no keep_list key (contracts unchanged).
+    const payload = WorkspaceProject.parse(
+      (await api('get', `/workspace/projects/${p.id}`, ho.token).expect(200)).body,
+    );
+    expect(JSON.stringify(payload.turns)).not.toContain('keep_list');
+    spy.mockRestore();
+  });
+
+  it('an edit of a kept part asks first; "change the floor now" lets it go', async () => {
+    const p = await project(ho);
+    await segmented(ho, p);
+    // The fake planner reads "do not change the floor" as an edit of the floor; code keeps it.
+    const asked = CreateTurnResponse.parse(
+      (await turn(ho, p.id, say(p.versionId, 'do not change the floor')).expect(200)).body,
+    ).assistant_turn;
+    expect(asked.intent).toMatchObject({ kind: 'ask' });
+    expect(asked.text).toBe(
+      'You asked me to keep the floor the same, so I have left it as it is. If you want it changed now, say "change the floor now".',
+    );
+    expect(await storedKeep(asked.id)).toEqual(['floor']);
+    expect(await h.db.sql`SELECT id FROM workspace_edits WHERE project_id = ${p.id}`).toHaveLength(
+      0,
+    );
+    const released = CreateTurnResponse.parse(
+      (await turn(ho, p.id, say(p.versionId, 'change the floor now to light oak')).expect(200))
+        .body,
+    ).assistant_turn;
+    expect(released).toMatchObject({ status: 'queued', action: { kind: 'edit' } });
+    expect(await storedKeep(released.id)).toEqual([]);
+  });
+
+  it('with t1 active the keep list is stored but not sent to the image step', async () => {
+    await activate(false);
+    const p = await project(ho);
+    const a = CreateTurnResponse.parse(
+      (
+        await turn(
+          ho,
+          p.id,
+          say(p.versionId, 'make it Japandi but do not change the floor'),
+        ).expect(200)
+      ).body,
+    ).assistant_turn;
+    expect(await storedKeep(a.id)).toEqual(['floor']);
+    const gen = await runParams(a.action!.run_id!);
+    expect(gen.prompt_version).toBe('c4');
+    expect(gen.params.keep_list).toBeUndefined();
+    expect((await runParams(a.run_id!)).prompt_version).toBe('t1');
   });
 });

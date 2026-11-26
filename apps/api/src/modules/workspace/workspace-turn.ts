@@ -17,6 +17,7 @@ import {
   WORKSPACE_TURN_MEMBER_END,
   WORKSPACE_TURN_MEMBER_MARKER,
 } from '@tatva/ai';
+import { keptTarget } from './keep-list';
 import { TURN_GUARD_REPLY, guardWorkspaceReply, type TurnGuardReason } from './turn-guard';
 
 /**
@@ -83,6 +84,12 @@ export const TURN_CONSENT_REPLY = 'To make this change, allow Tatva to use AI on
 export const TURN_SACRED_QUESTION =
   'That looks like a pooja or religious object, so Tatva keeps it exactly as it is. If you want it changed, say so in your own words, for example "move the idol to the left".';
 export const TURN_ACTION_FAILED_REPLY = 'I could not start that change. Nothing was used up.';
+/**
+ * RR-5: a planned edit of something the member asked to keep the same (the keep list) becomes this
+ * question; nothing is queued. Saying "change the floor now" lets it go.
+ */
+export const turnKeptQuestion = (item: string) =>
+  `You asked me to keep the ${item} the same, so I have left it as it is. If you want it changed now, say "change the ${item} now".`;
 export const turnLimitReply = (resetAt?: string) =>
   resetAt
     ? `You have used all your picture changes for now. You can make more from ${new Date(
@@ -137,6 +144,11 @@ export interface TurnFacts {
   activeImage: ('room_redesign' | 'room_edit')[];
   /** Numbers the reply may state (concept count, uses left, version numbers). */
   allowedNumbers: number[];
+  /**
+   * RR-5: what the member asked to keep unchanged in this conversation, after this message (only
+   * while the `design_turn t2` prompt is active; absent keeps the t1 behaviour).
+   */
+  keepList?: string[];
 }
 
 export type ToolFailure = 'busy' | 'not_set_up' | 'limit' | 'consent' | 'invalid' | 'failed';
@@ -394,6 +406,18 @@ export async function workspaceTurn(input: WorkspaceTurnInput): Promise<Workspac
       reply = TURN_SACRED_QUESTION;
       keep = [];
       detail.push('sacred_kept');
+    }
+  }
+
+  // RR-5: an edit of something the member keeps becomes a question (their later words let it go).
+  if (f.keepList?.length && intent.kind === 'edit' && 'label' in intent.target) {
+    const kept = keptTarget(f.keepList, intent.target.label);
+    if (kept) {
+      const question = turnKeptQuestion(kept);
+      intent = askIntent(question.slice(0, 200));
+      reply = question;
+      keep = [];
+      detail.push('kept_item');
     }
   }
 

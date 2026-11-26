@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { aiOutputReview } from '../ai/output-review';
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { INJECTION_RE, stripPii, type AiRegistry } from '@tatva/ai';
+import { INJECTION_RE, cleanKeepList, stripPii, type AiRegistry } from '@tatva/ai';
 import {
   type ApproximateSceneResult,
   AiRunErrorCode,
@@ -95,12 +95,24 @@ export const WORKSPACE_COMPILER_VERSION = 4;
  */
 export const WORKSPACE_PROMPT_VERSION_V5 = 'c5';
 export const WORKSPACE_COMPILER_VERSION_V5 = 5;
+/**
+ * RR-5: compiler 6 (v5 plus the chat keep list in the preservation section), used only while
+ * `room_redesign c6` is the active prompt row (seed 079 leaves it inactive; switching c5 back on is
+ * the undo).
+ */
+export const WORKSPACE_PROMPT_VERSION_V6 = 'c6';
+export const WORKSPACE_COMPILER_VERSION_V6 = 6;
 
 /** The prompt and compiler a new workspace generation records, from the active prompt row. */
 export function workspaceCompiler(activePrompt: string | null): {
   promptVersion: string;
-  compilerVersion: 4 | 5;
+  compilerVersion: 4 | 5 | 6;
 } {
+  if (activePrompt === WORKSPACE_PROMPT_VERSION_V6)
+    return {
+      promptVersion: WORKSPACE_PROMPT_VERSION_V6,
+      compilerVersion: WORKSPACE_COMPILER_VERSION_V6,
+    };
   return activePrompt === WORKSPACE_PROMPT_VERSION_V5
     ? { promptVersion: WORKSPACE_PROMPT_VERSION_V5, compilerVersion: WORKSPACE_COMPILER_VERSION_V5 }
     : { promptVersion: WORKSPACE_PROMPT_VERSION, compilerVersion: WORKSPACE_COMPILER_VERSION };
@@ -396,6 +408,8 @@ export class WorkspaceService {
     actor: UserActor,
     projectId: string,
     rawBody: unknown,
+    /** RR-5 (chat only, server side): what the member asked to keep unchanged in the chat. */
+    opts: { keepList?: string[] } = {},
   ): Promise<{ run: WorkspaceRun; replayed: boolean }> {
     await this.assertWorkspaceOn();
     const project = await this.own(actor, projectId);
@@ -436,11 +450,18 @@ export class WorkspaceService {
       style_slug: styleSlug,
       preferences: storedPreferences(json(project.workspace_settings)),
     };
-    // A double press with the same settings dedupes; Try again (`regenerate`) is always new.
+    // RR-5: the chat keep list rides in the run params (not the spec); an empty list changes nothing.
+    const keepList = cleanKeepList(opts.keepList);
+    // A double press with the same settings dedupes; Try again (`regenerate`) is always new. A
+    // different keep list is a different request.
     const nonce = body.regenerate
       ? randomUUID()
       : createHash('sha256')
-          .update(JSON.stringify(sortKeys(content)))
+          .update(
+            JSON.stringify(
+              sortKeys(keepList.length ? { ...content, keep_list: keepList } : content),
+            ),
+          )
           .digest('hex');
     // Checked here so a bad control never reaches the worker (the worker builds the stored spec).
     GenerationSpec.parse({
@@ -470,6 +491,7 @@ export class WorkspaceService {
         reading_run_id: readingRunId,
         style_name: styleName,
         references_as_words: refs.asWords,
+        ...(keepList.length ? { keep_list: keepList } : {}),
       },
       ...(refs.images.length ? { memberReferences: refs.images } : {}),
       promptVersion: compiler.promptVersion,
@@ -595,13 +617,14 @@ export class WorkspaceService {
       project: {
         id: row.id,
         currentVersionId: row.current_version_id,
+        sourceFileId: row.source_file_id,
         settings: this.draft(row),
         versions: timeline.items,
         maxConcepts: limits.max_concepts,
       },
       reading: () => this.readingOf(actor, row),
-      generate: async (request) => {
-        const { run } = await this.generate(actor, projectId, request);
+      generate: async (request, opts) => {
+        const { run } = await this.generate(actor, projectId, request, opts);
         return { runId: run.run_id };
       },
       saveSettings: async (settings) => {

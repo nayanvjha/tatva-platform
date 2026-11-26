@@ -12,8 +12,9 @@ import {
   type WorkspaceRun,
   type WorkspaceTurn,
 } from '@tatva/contracts';
+import type { Selection } from '@/lib/workspace';
 import { t } from './workspace-copy';
-import { isActiveRun, shortDate } from './workspace-model';
+import { isActiveRun, madeConcepts, shortDate, successShown } from './workspace-model';
 
 /** The project payload carries the latest 100 turns; older ones come from `GET .../turns`. */
 export const PAYLOAD_TURNS = 100;
@@ -30,6 +31,29 @@ export function chatChips(reading: RoomReadingV3 | null | undefined): string[] {
 export const highestVersionNumber = (p: Pick<WorkspaceProject, 'versions'>) =>
   p.versions.reduce((n, v) => Math.max(n, v.number), 0);
 
+/**
+ * RR-5: the project has a result to refine (a stored AI picture: a concept with a file id, or a
+ * version that is not the photo).
+ */
+export const hasResult = (p: Pick<WorkspaceProject, 'versions' | 'runs'>): boolean =>
+  p.versions.some((v) => v.kind !== 'original') || p.runs.some((r) => successShown(r));
+
+/**
+ * RR-5: chat first. Once there is a result and chat is on, the sheet opens on Chat with the
+ * composer at peek height. While chat is not on, today's layout stays (Settings first).
+ */
+export const chatFirst = (p: Pick<WorkspaceProject, 'versions' | 'runs' | 'chat_state'>): boolean =>
+  p.chat_state === 'on' && hasResult(p);
+
+/** RR-5: one picture in the thread: a stored version or concept a turn made. */
+export interface ChatPicture {
+  fileId: string;
+  /** "Version 3", "Design 2". */
+  label: string;
+  /** What tapping it shows on the canvas. */
+  select: Selection;
+}
+
 export interface ChatAction {
   /** "Making version 8: about the floor only", "Making new designs", "Saved to your settings...". */
   line: string | null;
@@ -45,6 +69,10 @@ export interface ChatAction {
   failed: boolean;
   /** "Nothing was used up." */
   returned: boolean;
+  /** RR-5: the pictures this turn made (a finished edit's version, a finished run's concepts). */
+  pictures: ChatPicture[];
+  /** RR-5: the turn's image step is still working (one progress bubble, from the real stage). */
+  working: boolean;
 }
 
 /** What the action line under one assistant reply says, from the turn and the live payload. */
@@ -61,6 +89,8 @@ export function chatAction(
     done: false,
     failed: false,
     returned: false,
+    pictures: [],
+    working: false,
   };
   if (turn.role !== 'assistant') return none;
   const a = turn.action ?? null;
@@ -73,12 +103,31 @@ export function chatAction(
   const done = turn.status === 'done';
 
   if (a.kind === 'generation') {
+    const pictures: ChatPicture[] =
+      done && run
+        ? madeConcepts(run)
+            .filter((c) => c.file_id && c.review !== 'held')
+            .slice(0, 4)
+            .map((c, i) => {
+              const version = c.version_id ? p.versions.find((v) => v.id === c.version_id) : null;
+              return {
+                fileId: c.file_id!,
+                label: version
+                  ? t('ws.chat.picture_version', { number: version.number })
+                  : t('ws.chat.picture_design', { number: i + 1 }),
+                select: { kind: 'concept', runId: run.run_id, outputId: c.output_id },
+              };
+            })
+        : [];
+    const activeRun = run && isActiveRun(run) ? run : null;
     return {
       ...none,
       line: done ? t('ws.chat.action_done') : t('ws.chat.action_generation'),
-      run: run && isActiveRun(run) ? run : null,
+      run: activeRun,
       seeDesigns: done,
       done,
+      pictures,
+      working: !done && (activeRun !== null || !run),
     };
   }
 
@@ -90,6 +139,15 @@ export function chatAction(
       line: t('ws.chat.action_done'),
       seeVersion: made ? { id: made.id, number: made.number } : null,
       done: true,
+      pictures: made
+        ? [
+            {
+              fileId: made.file_id,
+              label: t('ws.chat.picture_version', { number: made.number }),
+              select: { kind: 'version', versionId: made.id },
+            },
+          ]
+        : [],
     };
   }
   const number = highestVersionNumber(p) + 1;
@@ -101,7 +159,50 @@ export function chatAction(
     line = t('ws.chat.action_edit_selection', { number });
   else line = t('ws.chat.action_edit_whole', { number });
   const activeEdit = edit && (edit.status === 'queued' || edit.status === 'running') ? edit : null;
-  return { ...none, line, edit: activeEdit, run: run && isActiveRun(run) ? run : null };
+  return {
+    ...none,
+    line,
+    edit: activeEdit,
+    run: run && isActiveRun(run) ? run : null,
+    working: activeEdit !== null || !edit,
+  };
+}
+
+/**
+ * RR-5: the one turn whose image step is working, newest first (the thread shows one progress
+ * bubble, under that turn).
+ */
+export function workingTurnId(
+  turns: readonly WorkspaceTurn[],
+  p: Pick<WorkspaceProject, 'versions' | 'runs' | 'edits'>,
+): string | null {
+  for (let i = turns.length - 1; i >= 0; i -= 1) {
+    const turn = turns[i]!;
+    if (turn.role === 'assistant' && chatAction(turn, p).working) return turn.id;
+  }
+  return null;
+}
+
+/**
+ * RR-5: the member words a failed turn answered, for Try again. Only when the failure gave its use
+ * back (or used none), so a retry never charges twice; null otherwise.
+ */
+export function retryWords(
+  turns: readonly WorkspaceTurn[],
+  turnId: string,
+  p: Pick<WorkspaceProject, 'versions' | 'runs' | 'edits'>,
+): string | null {
+  const at = turns.findIndex((x) => x.id === turnId);
+  const turn = turns[at];
+  if (!turn || turn.role !== 'assistant') return null;
+  const action = chatAction(turn, p);
+  if (!action.failed || !action.returned) return null;
+  for (let i = at - 1; i >= 0; i -= 1) {
+    const prev = turns[i]!;
+    if (prev.role === 'member') return prev.text.trim() || null;
+    if (prev.role === 'assistant') return null;
+  }
+  return null;
 }
 
 /** The ask options of a turn (buttons that send), or none. */
