@@ -1,8 +1,17 @@
 'use client';
 
 import type {
+  AddWorkspaceReference,
+  CreateTurnRequest,
+  CreateTurnResponse,
+  WorkspaceTurnList,
+  EditRegionRequest,
+  StartEditResponse,
+  StartSegmentsRequest,
+  StartSegmentsResponse,
   GenerateConceptsRequest,
   PatchWorkspaceReading,
+  PatchWorkspaceReference,
   RedesignVersionList,
   StartWorkspaceReading,
   WorkspacePreferences,
@@ -13,15 +22,22 @@ import type {
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { MemberResult } from '@/lib/member-api';
 import {
+  addReference as postReference,
   cancelRun,
+  deleteReference,
   duplicateVersion,
   editReading as patchReading,
   keepConcept,
+  patchReference as sendReferencePatch,
   readProject,
-  renameVersion as patchVersionNote,
+  listTurns,
+  renameVersion as patchVersionLabel,
+  sendTurn as postTurn,
   restoreVersion,
   startGeneration,
   startReading as postReading,
+  startEdit as postEdit,
+  startSegments as postSegments,
   updateProject,
 } from './workspace-client';
 import {
@@ -49,6 +65,12 @@ import {
  * - ARD 07: `settings.preferences` is the server's. The draft never holds it, so routine saves and
  *   generations leave it out (the server keeps the stored value); `editPreferences` is the only
  *   write that sends it, with the latest draft, at once. Every PATCH answer brings the Vastu panel.
+ * - ARD 08: the inspiration pictures are rows on the server (`references`), never in the draft.
+ *   Add, change role, try again and remove each answer with the project (remove with 204); the
+ *   same poller keeps reading while a picture is `pending` or `analysing`.
+ * - ARD 09: a region edit and the tap-to-select search answer 202 and nothing else; their progress
+ *   comes with the project (`edits[]`, `segments`), so a started one reads at once and the same
+ *   poller keeps reading while an edit is queued or running or the objects are loading.
  */
 
 type Fetcher = typeof fetch;
@@ -80,9 +102,22 @@ export interface WorkspaceProjectHook {
   setTitle: (title: string) => Promise<MemberResult<WorkspaceProject>>;
   generate: (body: GenerateConceptsRequest, key: string) => Promise<MemberResult<unknown>>;
   keep: (outputId: string) => Promise<MemberResult<WorkspaceProject>>;
-  restore: (versionId: string) => Promise<MemberResult<RedesignVersionList>>;
-  duplicate: (versionId: string) => Promise<MemberResult<RedesignVersionList>>;
-  rename: (versionId: string, note: string) => Promise<MemberResult<unknown>>;
+  /** `expected` overrides the current version the caller thinks it moves from (Undo). */
+  restore: (
+    versionId: string,
+    expected?: string | null,
+  ) => Promise<MemberResult<RedesignVersionList>>;
+  /** ARD 10: `sameProject` is Branch (the copy joins this project and becomes current). */
+  duplicate: (
+    versionId: string,
+    sameProject?: boolean,
+  ) => Promise<MemberResult<RedesignVersionList>>;
+  /** ARD 10: the version's name (`label`). */
+  rename: (versionId: string, label: string) => Promise<MemberResult<unknown>>;
+  /** ARD 10: send a chat message; the two turns join the project and it is read again at once. */
+  sendTurn: (body: CreateTurnRequest) => Promise<MemberResult<CreateTurnResponse>>;
+  /** ARD 10: a page of older messages ("Show earlier messages"). */
+  earlierTurns: (before: string | null) => Promise<MemberResult<WorkspaceTurnList>>;
   /** ARD 05: start the room reading, or read again (a new nonce). */
   startReading: (body: StartWorkspaceReading) => Promise<MemberResult<WorkspaceReading>>;
   /** ARD 05: the person's correction to the reading. */
@@ -91,6 +126,19 @@ export interface WorkspaceProjectHook {
   cancelReading: () => Promise<MemberResult<unknown>>;
   /** ARD 07: the explicit preferences edit (remove a chip, or Clear), sent with the latest draft. */
   editPreferences: (next: WorkspacePreferences) => Promise<MemberResult<WorkspaceProject>>;
+  /** ARD 08: attach an uploaded inspiration picture (its reading starts on the server). */
+  addReference: (body: AddWorkspaceReference) => Promise<MemberResult<WorkspaceProject>>;
+  /** ARD 08: change a picture's role, or read a failed picture again (`{ retry: true }`). */
+  patchReference: (
+    refId: string,
+    body: PatchWorkspaceReference,
+  ) => Promise<MemberResult<WorkspaceProject>>;
+  /** ARD 08: remove a picture (the server deletes the file too). */
+  removeReference: (refId: string) => Promise<MemberResult<unknown>>;
+  /** ARD 09: start a region edit (the nonce is in the body). */
+  startEdit: (body: EditRegionRequest) => Promise<MemberResult<StartEditResponse>>;
+  /** ARD 09: find the tap-to-select objects of a version. */
+  startSegments: (body: StartSegmentsRequest) => Promise<MemberResult<StartSegmentsResponse>>;
 }
 
 const transient = (r: Failed) => r.status === 0 || r.status >= 500;
@@ -397,8 +445,11 @@ export function useWorkspaceProject(
   }, []);
 
   const restore = useCallback(
-    async (versionId: string) => {
-      const expected = projectRef.current?.current_version_id ?? null;
+    async (versionId: string, expectedOverride?: string | null) => {
+      const expected =
+        expectedOverride !== undefined
+          ? expectedOverride
+          : (projectRef.current?.current_version_id ?? null);
       const r = await write((signal) => restoreVersion(versionId, expected, { signal, f }));
       if (!alive.current) return r;
       if (r.ok) withVersions(r.data);
@@ -409,13 +460,19 @@ export function useWorkspaceProject(
   );
 
   const duplicate = useCallback(
-    (versionId: string) => write((signal) => duplicateVersion(versionId, { signal, f })),
-    [f, write],
+    async (versionId: string, sameProject = false) => {
+      const r = await write((signal) => duplicateVersion(versionId, sameProject, { signal, f }));
+      // A branch stays in this project: its answer is this project's versions.
+      if (r.ok && sameProject && alive.current && r.data.project_id === projectRef.current?.id)
+        withVersions(r.data);
+      return r;
+    },
+    [f, write, withVersions],
   );
 
   const rename = useCallback(
-    async (versionId: string, note: string) => {
-      const r = await write((signal) => patchVersionNote(versionId, note, { signal, f }));
+    async (versionId: string, label: string) => {
+      const r = await write((signal) => patchVersionLabel(versionId, label, { signal, f }));
       const p = projectRef.current;
       if (r.ok && alive.current && p) {
         const merged = { ...p, versions: p.versions.map((v) => (v.id === r.data.id ? r.data : v)) };
@@ -425,6 +482,28 @@ export function useWorkspaceProject(
       return r;
     },
     [f, write],
+  );
+
+  const sendTurn = useCallback(
+    async (body: CreateTurnRequest) => {
+      const r = await write((signal) => postTurn(projectId, body, { signal, f }));
+      const p = projectRef.current;
+      if (r.ok && alive.current && p) {
+        // Shown at once; the read that follows brings the run or edit the reply started.
+        const fresh = [r.data.member_turn, r.data.assistant_turn];
+        const ids = new Set(fresh.map((x) => x.id));
+        apply({ ...p, turns: [...(p.turns ?? []).filter((x) => !ids.has(x.id)), ...fresh] });
+        reload();
+      }
+      return r;
+    },
+    [projectId, f, write, apply, reload],
+  );
+
+  const earlierTurns = useCallback(
+    (before: string | null) =>
+      write((signal) => listTurns(projectId, { before, limit: 50 }, { signal, f })),
+    [projectId, f, write],
   );
 
   const withReading = useCallback(
@@ -502,7 +581,73 @@ export function useWorkspaceProject(
     [projectId, f, write],
   );
 
+  /** A fresh project from a reference write: keep the draft, restart the poller from 2 s. */
+  const withReferences = useCallback(
+    (next: WorkspaceProject) => {
+      apply(next);
+      failures.current = 0;
+      delay.current = null;
+      signatureSince.current = Date.now();
+      schedule();
+    },
+    [apply, schedule],
+  );
+
+  const addReference = useCallback(
+    async (body: AddWorkspaceReference) => {
+      const r = await write((signal) => postReference(projectId, body, { signal, f }));
+      if (r.ok && alive.current) withReferences(r.data);
+      return r;
+    },
+    [projectId, f, write, withReferences],
+  );
+
+  const patchReference = useCallback(
+    async (refId: string, body: PatchWorkspaceReference) => {
+      const r = await write((signal) => sendReferencePatch(projectId, refId, body, { signal, f }));
+      if (r.ok && alive.current) withReferences(r.data);
+      return r;
+    },
+    [projectId, f, write, withReferences],
+  );
+
+  const removeReference = useCallback(
+    async (refId: string) => {
+      const r = await write((signal) => deleteReference(projectId, refId, { signal, f }));
+      const p = projectRef.current;
+      if (alive.current && p && (r.ok || r.status === 404))
+        withReferences({ ...p, references: p.references.filter((x) => x.id !== refId) });
+      return r;
+    },
+    [projectId, f, write, withReferences],
+  );
+
+  const startEdit = useCallback(
+    async (body: EditRegionRequest) => {
+      const r = await write((signal) => postEdit(projectId, body, { signal, f }));
+      if (r.ok && alive.current) reload();
+      return r;
+    },
+    [projectId, f, write, reload],
+  );
+
+  const startSegments = useCallback(
+    async (body: StartSegmentsRequest) => {
+      const r = await write((signal) => postSegments(projectId, body, { signal, f }));
+      if (r.ok && alive.current) reload();
+      return r;
+    },
+    [projectId, f, write, reload],
+  );
+
   return {
+    sendTurn,
+    earlierTurns,
+    startEdit,
+    startSegments,
+    addReference,
+    patchReference,
+    removeReference,
     editPreferences,
     status,
     project,

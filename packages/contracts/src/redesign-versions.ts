@@ -11,10 +11,13 @@ const id = z.uuid();
  * makes a new project (D-EC-1103), and a note is the only thing that changes on a version.
  */
 
-export const RedesignVersionKind = z.enum(['original', 'ai_redesign', 'copy']);
+/** ARD 09: `ai_edit` is a region edit of its `source_version_id` (0067 allows it). */
+export const RedesignVersionKind = z.enum(['original', 'ai_redesign', 'copy', 'ai_edit']);
 export type RedesignVersionKind = z.infer<typeof RedesignVersionKind>;
 
 export const REDESIGN_NOTE_MAX = 500;
+/** ARD 10 (canonical amendment 18): a version's short name, "Version N" when absent. */
+export const REDESIGN_LABEL_MAX = 60;
 
 const Note = z
   .string()
@@ -37,6 +40,8 @@ export const RedesignVersion = z
     run_id: id.nullable(),
     source_version_id: id.nullable(),
     note: z.string().max(REDESIGN_NOTE_MAX).nullable(),
+    /** ARD 10: the member's name for the version (`redesign_versions.label`); null shows "Version N". */
+    label: z.string().max(REDESIGN_LABEL_MAX).nullable().optional(),
     is_current: z.boolean(),
     created_at: isoInstant,
   })
@@ -64,8 +69,20 @@ export const RestoreRedesignVersion = z
   .strict();
 export type RestoreRedesignVersion = z.infer<typeof RestoreRedesignVersion>;
 
-/** `PATCH /rooms/versions/{versionId}`: the person's own note; an empty note clears it. */
-export const UpdateRedesignVersion = z.object({ note: Note }).strict();
+const Label = z
+  .string()
+  .trim()
+  .max(REDESIGN_LABEL_MAX)
+  .refine((s) => !/[<>]/.test(s), { message: 'no_markup' });
+
+/**
+ * `PATCH /rooms/versions/{versionId}`: the person's own note and (ARD 10) the version's name; an
+ * empty value clears it. At least one key.
+ */
+export const UpdateRedesignVersion = z
+  .object({ note: Note.optional(), label: Label.optional() })
+  .strict()
+  .refine((b) => b.note !== undefined || b.label !== undefined, { message: 'nothing_to_change' });
 export type UpdateRedesignVersion = z.infer<typeof UpdateRedesignVersion>;
 
 /** `POST /rooms/versions/{versionId}/duplicate`: a new project starting from this version. */
@@ -78,6 +95,12 @@ export const DuplicateRedesignVersion = z
       .max(120)
       .refine((s) => !/[<>]/.test(s), { message: 'no_markup' })
       .optional(),
+    /**
+     * ARD 10: Branch. True adds a `copy` of the version to the same project (its parent is the
+     * version) and makes it current, so the history shows a branch; absent or false makes a new
+     * project as before (D-EC-1103).
+     */
+    same_project: z.boolean().optional(),
   })
   .strict();
 export type DuplicateRedesignVersion = z.input<typeof DuplicateRedesignVersion>;

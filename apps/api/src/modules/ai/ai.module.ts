@@ -4,6 +4,10 @@ import { ENV, type Env } from '../../config/env';
 import { MeModule } from '../me/me.module';
 import { SafetyModule } from '../safety/safety.module';
 import { AdminAiController } from './admin-ai.controller';
+import { AdminAiEvalController } from './admin-ai-eval.controller';
+import { AdminAiEvalService } from './admin-ai-eval.service';
+import { AdminAiReadService } from './admin-ai-read.service';
+import { AiMetricsService } from './metrics.service';
 import { AiController } from './ai.controller';
 import { BoardsModule } from '../boards/boards.module';
 import { CatalogueModule } from '../catalogue/catalogue.module';
@@ -40,6 +44,7 @@ import { RoomPhotosService } from './rooms.service';
   controllers: [
     AiController,
     AdminAiController,
+    AdminAiEvalController,
     RoomsController,
     RoomRedesignController,
     RedesignVersionsController,
@@ -48,6 +53,9 @@ import { RoomPhotosService } from './rooms.service';
   ],
   providers: [
     AiGatewayService,
+    AdminAiEvalService,
+    AdminAiReadService,
+    AiMetricsService,
     AiRunsService,
     AiContextService,
     AiIntakeService,

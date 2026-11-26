@@ -11,7 +11,10 @@ export const DEFAULT_OUTPUT_CHECKS: AiOutputChecksSetting = {
   min_short_edge: 512,
   aspect_tolerance: 0.03,
   blank_stddev_min: 4,
-  min_change_hamming: 6,
+  // ARD 12 (decision 25 Nov 2026, 06-EVALUATION/02-BASELINE-2026-11-25): re-encodes of the Tatva
+  // samples move the hash 0 to 2 bits, a recolour that keeps the layout 3 to 6 bits, so 6 would
+  // discard Strict designs as "unchanged"; 3 still catches the photo sent back. Synthetic evidence.
+  min_change_hamming: 3,
 };
 
 export interface OutputCheckResult {
@@ -30,14 +33,25 @@ export async function perceptualHash(bytes: Uint8Array): Promise<bigint> {
 
 /**
  * Decodes the provider's bytes with sharp and checks: short edge >= `min_short_edge`; for strict and
- * flexible, |aspect_out / aspect_in - 1| <= `aspect_tolerance`; not blank (luminance standard
+ * flexible, |aspect_out / aspect_asked - 1| <= `aspect_tolerance` (the input's own shape when no
+ * aspect was asked); not blank (luminance standard
  * deviation >= `blank_stddev_min`); not the input (phash hamming distance to the input display >=
  * `min_change_hamming`; skipped, and passed, when no input hash could be made). Undecodable bytes
  * fail every check.
  */
 export async function checkOutput(
   bytes: Uint8Array,
-  input: { width: number; height: number; phash: bigint | null },
+  input: {
+    width: number;
+    height: number;
+    phash: bigint | null;
+    /**
+     * ARD 12: the width over height the request asked for (the supported aspect nearest the photo).
+     * The aspect check compares with it, because a provider can only return supported shapes: a
+     * 644 by 1000 photo asked for 2:3 is 3.5 percent off its own shape by design, not a fault.
+     */
+    requestedAspect?: number | null;
+  },
   mode: PreservationMode,
   s: AiOutputChecksSetting = DEFAULT_OUTPUT_CHECKS,
 ): Promise<OutputCheckResult> {
@@ -65,11 +79,27 @@ export async function checkOutput(
     return fail;
   }
   const size = Math.min(width, height) >= s.min_short_edge;
+  const target = input.requestedAspect ?? input.width / input.height;
   const aspect =
-    mode === 'conceptual' ||
-    Math.abs(width / height / (input.width / input.height) - 1) <= s.aspect_tolerance;
+    mode === 'conceptual' || Math.abs(width / height / target - 1) <= s.aspect_tolerance;
   const blank = stdev >= s.blank_stddev_min;
   const unchanged = input.phash === null || hamming(hash, input.phash) >= s.min_change_hamming;
   const checks = { size, aspect, blank, unchanged };
   return { checks, ok: size && aspect && blank && unchanged, phash: hash, width, height };
+}
+
+/** ARD 08: `ai.workspace.reference_copy_hamming` default (seed 065; an estimate, P12 calibrates). */
+export const DEFAULT_REFERENCE_COPY_HAMMING = 12;
+
+/**
+ * ARD 08 (task 16): an output closer than `minHamming` bits to any reference picture is a copy of it.
+ * Catches whole and near copies only; a copied sofa in a new room is not caught (known limit).
+ */
+export function copiedReference(
+  output: bigint | null,
+  references: readonly bigint[],
+  minHamming: number,
+): boolean {
+  if (output === null) return false;
+  return references.some((r) => hamming(output, r) < minHamming);
 }

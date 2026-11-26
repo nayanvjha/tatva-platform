@@ -9,6 +9,7 @@ import { past24h, waitText } from '@/lib/admin-list';
 const PURPOSE: Record<AdminReviewItem['purpose'], string> = {
   cover: 'Profile image',
   portfolio: 'Portfolio photo',
+  ai_output: 'AI design image',
 };
 
 /** Project status pills, the app's `portfolio.*` StatusPill keys (tone, icon and label). */

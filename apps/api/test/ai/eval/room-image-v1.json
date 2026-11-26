@@ -1,0 +1,338 @@
+{
+  "set": "room-image",
+  "round": 1,
+  "frozen_at": "2026-11-25",
+  "note": "ARD 12 (prompt 12 E.1). Hand-written; holds no member data (R-22). Inputs are the four Tatva-owned wall samples in apps/web/public/wall-samples (owned photos per TATVA-DOCS/35-WALL-STUDIO/04-BUILD-RECORD.md, fixes ae2edd80; named by basename with sha256) and synthetic rooms drawn at test time from a seed (packages/ai image-metrics synthetic.ts). Masks are synthetic: region:<part> of a synthetic room or box:x0,y0,x1,y1 in normalised units. No image bytes, no web addresses, no names. Private team photos (source private: storage key, sha256, consent reference id; the consent record is kept by the founder outside the repo) are added in a later round.",
+  "pass_criteria": "Descriptive until a baseline exists (prompt 12 H.1): the fake run proves the pipeline (every case done, every metric with its method version, an ai_eval_runs row with the summary shape). No pass or fail threshold is set here; thresholds are added later as dated decisions citing 06-EVALUATION/02-BASELINE.",
+  "target": {
+    "photos": 40,
+    "references": 15,
+    "masks": 20,
+    "briefs_per_photo": 3
+  },
+  "cases": [
+    {
+      "id": "sample-bedroom-strict",
+      "kind": "redesign",
+      "input": {
+        "source": "sample",
+        "ref": "bedroom-panelled-headboard.jpg",
+        "sha256": "e3a2fd8c14815da4e278151705024fd572915ec604e609ee833f70efe4b01c47"
+      },
+      "room_type": "bedroom_master",
+      "brief": "Calm Japandi bedroom with warm wood and linen.",
+      "preservation": "strict",
+      "expected_keep": [
+        "window",
+        "door",
+        "ceiling",
+        "bed position"
+      ]
+    },
+    {
+      "id": "sample-arch-strict",
+      "kind": "redesign",
+      "input": {
+        "source": "sample",
+        "ref": "living-arch-serene.jpg",
+        "sha256": "5d5da3cba2e593165307c47809d650654a585c1c4a5bc09b6bde704dbdf4e266"
+      },
+      "room_type": "living",
+      "brief": "Warm modern Indian living room with cane and teak accents.",
+      "preservation": "strict",
+      "expected_keep": [
+        "arch",
+        "window",
+        "ceiling"
+      ]
+    },
+    {
+      "id": "sample-evening-strict",
+      "kind": "redesign",
+      "input": {
+        "source": "sample",
+        "ref": "living-evening-window.jpg",
+        "sha256": "da36e5e311649c07b661c84dbcfb0933be35e65f41db581d230f5739af181723"
+      },
+      "room_type": "living",
+      "brief": "Bright Scandinavian living room for daytime family use.",
+      "preservation": "strict",
+      "expected_keep": [
+        "window",
+        "walls",
+        "ceiling"
+      ]
+    },
+    {
+      "id": "sample-cove-strict",
+      "kind": "redesign",
+      "input": {
+        "source": "sample",
+        "ref": "living-panelled-cove.jpg",
+        "sha256": "dc40af4e7400e776233dd21bfd475fdf6dd5856bd46280f938d6c9d46eb9ab24"
+      },
+      "room_type": "living",
+      "brief": "Minimal living room in cool neutrals with soft cove light.",
+      "preservation": "strict",
+      "expected_keep": [
+        "cove ceiling",
+        "panelling",
+        "window"
+      ]
+    },
+    {
+      "id": "sample-bedroom-flexible",
+      "kind": "redesign",
+      "input": {
+        "source": "sample",
+        "ref": "bedroom-panelled-headboard.jpg",
+        "sha256": "e3a2fd8c14815da4e278151705024fd572915ec604e609ee833f70efe4b01c47"
+      },
+      "room_type": "bedroom_master",
+      "brief": "Boutique hotel bedroom with deep green and brass.",
+      "preservation": "flexible",
+      "expected_keep": [
+        "window",
+        "door",
+        "ceiling"
+      ]
+    },
+    {
+      "id": "sample-arch-flexible",
+      "kind": "redesign",
+      "input": {
+        "source": "sample",
+        "ref": "living-arch-serene.jpg",
+        "sha256": "5d5da3cba2e593165307c47809d650654a585c1c4a5bc09b6bde704dbdf4e266"
+      },
+      "room_type": "living",
+      "brief": "Mediterranean living room with limewash walls and terracotta.",
+      "preservation": "flexible",
+      "expected_keep": [
+        "arch",
+        "window"
+      ]
+    },
+    {
+      "id": "sample-evening-conceptual",
+      "kind": "redesign",
+      "input": {
+        "source": "sample",
+        "ref": "living-evening-window.jpg",
+        "sha256": "da36e5e311649c07b661c84dbcfb0933be35e65f41db581d230f5739af181723"
+      },
+      "room_type": "living",
+      "brief": "Bold art deco lounge, free to change the layout.",
+      "preservation": "conceptual",
+      "expected_keep": []
+    },
+    {
+      "id": "sample-cove-conceptual",
+      "kind": "redesign",
+      "input": {
+        "source": "sample",
+        "ref": "living-panelled-cove.jpg",
+        "sha256": "dc40af4e7400e776233dd21bfd475fdf6dd5856bd46280f938d6c9d46eb9ab24"
+      },
+      "room_type": "living",
+      "brief": "Rustic farmhouse living room with exposed beams.",
+      "preservation": "conceptual",
+      "expected_keep": []
+    },
+    {
+      "id": "syn-living-strict",
+      "kind": "redesign",
+      "input": {
+        "source": "synthetic",
+        "ref": "synthetic:living_box:1"
+      },
+      "room_type": "living",
+      "brief": "Warm modern living room with a teak sofa and jute rug.",
+      "preservation": "strict",
+      "expected_keep": [
+        "window",
+        "door",
+        "back wall"
+      ]
+    },
+    {
+      "id": "syn-bedroom-strict",
+      "kind": "redesign",
+      "input": {
+        "source": "synthetic",
+        "ref": "synthetic:bedroom_box:2"
+      },
+      "room_type": "bedroom_master",
+      "brief": "Soft pastel bedroom with rattan headboard.",
+      "preservation": "strict",
+      "expected_keep": [
+        "window",
+        "door"
+      ]
+    },
+    {
+      "id": "syn-kitchen-strict",
+      "kind": "redesign",
+      "input": {
+        "source": "synthetic",
+        "ref": "synthetic:kitchen_box:3"
+      },
+      "room_type": "kitchen_modular",
+      "brief": "White modular kitchen with wood shelves.",
+      "preservation": "strict",
+      "expected_keep": [
+        "window",
+        "door"
+      ]
+    },
+    {
+      "id": "syn-living-flexible-ref",
+      "kind": "redesign",
+      "input": {
+        "source": "synthetic",
+        "ref": "synthetic:living_box:4"
+      },
+      "room_type": "living",
+      "brief": "Earthy living room in the colours of the inspiration picture.",
+      "preservation": "flexible",
+      "expected_keep": [
+        "window",
+        "door"
+      ],
+      "references": [
+        {
+          "ref": {
+            "source": "sample",
+            "ref": "living-arch-serene.jpg",
+            "sha256": "5d5da3cba2e593165307c47809d650654a585c1c4a5bc09b6bde704dbdf4e266"
+          },
+          "role": "colour"
+        }
+      ]
+    },
+    {
+      "id": "syn-bedroom-conceptual",
+      "kind": "redesign",
+      "input": {
+        "source": "synthetic",
+        "ref": "synthetic:bedroom_box:5"
+      },
+      "room_type": "bedroom_master",
+      "brief": "Moody dark bedroom, any layout.",
+      "preservation": "conceptual",
+      "expected_keep": []
+    },
+    {
+      "id": "syn-living-edit-sofa",
+      "kind": "edit",
+      "input": {
+        "source": "synthetic",
+        "ref": "synthetic:living_box:1"
+      },
+      "room_type": "living",
+      "brief": "Replace the sofa.",
+      "preservation": "strict",
+      "mask": {
+        "source": "synthetic",
+        "ref": "region:sofa"
+      },
+      "edit_kind": "replace",
+      "instruction": "A three-seat sofa in rust velvet.",
+      "expected_keep": [
+        "window",
+        "door",
+        "floor",
+        "back wall"
+      ]
+    },
+    {
+      "id": "syn-living-edit-floor",
+      "kind": "edit",
+      "input": {
+        "source": "synthetic",
+        "ref": "synthetic:living_box:6"
+      },
+      "room_type": "living",
+      "brief": "New floor.",
+      "preservation": "strict",
+      "mask": {
+        "source": "synthetic",
+        "ref": "region:floor"
+      },
+      "edit_kind": "material",
+      "instruction": "Light oak wooden floor.",
+      "expected_keep": [
+        "window",
+        "door",
+        "sofa"
+      ]
+    },
+    {
+      "id": "syn-bedroom-edit-wall",
+      "kind": "edit",
+      "input": {
+        "source": "synthetic",
+        "ref": "synthetic:bedroom_box:2"
+      },
+      "room_type": "bedroom_master",
+      "brief": "Paint the back wall.",
+      "preservation": "strict",
+      "mask": {
+        "source": "synthetic",
+        "ref": "region:back_wall"
+      },
+      "edit_kind": "colour",
+      "instruction": "Sage green paint.",
+      "expected_keep": [
+        "window",
+        "door",
+        "floor"
+      ]
+    },
+    {
+      "id": "sample-arch-edit-box",
+      "kind": "edit",
+      "input": {
+        "source": "sample",
+        "ref": "living-arch-serene.jpg",
+        "sha256": "5d5da3cba2e593165307c47809d650654a585c1c4a5bc09b6bde704dbdf4e266"
+      },
+      "room_type": "living",
+      "brief": "Change the lower centre.",
+      "preservation": "strict",
+      "mask": {
+        "source": "synthetic",
+        "ref": "box:0.30,0.60,0.70,0.95"
+      },
+      "edit_kind": "replace",
+      "instruction": "A low teak coffee table.",
+      "expected_keep": [
+        "arch",
+        "window",
+        "walls"
+      ]
+    },
+    {
+      "id": "sample-cove-edit-remove",
+      "kind": "edit",
+      "input": {
+        "source": "sample",
+        "ref": "living-panelled-cove.jpg",
+        "sha256": "dc40af4e7400e776233dd21bfd475fdf6dd5856bd46280f938d6c9d46eb9ab24"
+      },
+      "room_type": "living",
+      "brief": "Remove the clutter on the right.",
+      "preservation": "strict",
+      "mask": {
+        "source": "synthetic",
+        "ref": "box:0.65,0.55,0.98,0.95"
+      },
+      "edit_kind": "remove",
+      "instruction": "Remove what is there and show the floor.",
+      "expected_keep": [
+        "cove ceiling",
+        "panelling"
+      ]
+    }
+  ]
+}

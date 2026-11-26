@@ -1,6 +1,6 @@
 /*
  * 02-SCREEN-SPECS.md section 3.1 "Photo" and the canvas empty state (section 4.1) on the phone:
- * "Take a photo" and "Choose from photos" (the AI room photo pickers in `lib/room-photo.ts`), the
+ * RR-2 "Upload room photo" and "Take a photo" (the AI room photo pickers in `lib/room-photo.ts`), the
  * four bundled sample rooms, a real upload percentage with Cancel, the offline queue, the photo
  * check with one retry, the warnings with "Use it anyway" or "Choose another photo", and the
  * refusal lines. The steps live in `lib/photo-intake.ts`, shared with the room photo screen (AI-02).
@@ -47,7 +47,10 @@ const refusalText = (r: PhotoResult) => {
 export function usePhotoIntake(
   /** Gets the saved room's id; answers an error line when the next step failed. */
   onReady: (setId: string) => Promise<string | void> | string | void,
+  /** RR-2: back to the start once `onReady` succeeded (the home screen stays mounted under the project). */
+  opts: { idleAfterReady?: boolean } = {},
 ) {
+  const idleAfterReady = opts.idleAfterReady ?? false;
   const offline = useIsOffline();
   const [state, setState] = useState<IntakeState>({ k: 'idle' });
   const ctrl = useRef<AbortController | null>(null);
@@ -57,10 +60,14 @@ export function usePhotoIntake(
     ready.current = onReady;
   });
   useEffect(() => () => ctrl.current?.abort(), []);
-  const handOn = useCallback(async (setId: string) => {
-    const problem = await ready.current(setId);
-    if (problem) setState({ k: 'error', text: problem });
-  }, []);
+  const handOn = useCallback(
+    async (setId: string) => {
+      const problem = await ready.current(setId);
+      if (problem) setState({ k: 'error', text: problem });
+      else if (idleAfterReady) setState({ k: 'idle' });
+    },
+    [idleAfterReady],
+  );
 
   const upload = useCallback(
     async (picked: PickedImage, sample?: WorkspaceSample) => {
@@ -181,13 +188,16 @@ export type Intake = ReturnType<typeof usePhotoIntake>;
 export function SampleRooms({
   onPick,
   disabled,
+  title = t('ws.home.samples_title'),
 }: {
   onPick: (s: WorkspaceSample) => void;
   disabled: boolean;
+  /** RR-2: the start screen says "Try an example". */
+  title?: string;
 }) {
   return (
     <View style={s.samples}>
-      <WsText variant="label">{t('ws.home.samples_title')}</WsText>
+      <WsText variant="label">{title}</WsText>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.row}>
         {WORKSPACE_SAMPLES.map((sm) => (
           <Pressable
@@ -213,48 +223,58 @@ export function SampleRooms({
   );
 }
 
-/** The canvas body while there is no photo: the three steps, the photo buttons and the samples. */
+/**
+ * RR-2: the simple start while there is no photo: "Let's redesign your space", "Upload room photo"
+ * (the photo library) and "Take a photo" on the first screen, then "Try an example" with the sample
+ * rooms. Used on the workspace home (`page`, the large headline) and on the empty canvas of a new
+ * design. Every button goes through the host's consent step first.
+ */
 export function PhotoIntake({
   intake,
   disabled,
   withConsent,
+  page = false,
 }: {
   intake: Intake;
   disabled: boolean;
   withConsent: (run: () => void) => void;
+  /** The first screen of Room redesign: the headline in the large size. */
+  page?: boolean;
 }) {
   const st = intake.state;
   const busy = st.k === 'uploading' || st.k === 'checking' || st.k === 'saving';
   if (busy || st.k === 'queued') return <IntakeStatus intake={intake} />;
   return (
     <View style={s.empty} testID="ws-intake">
-      <WsText variant="title2" header>
-        {t('ws.canvas.empty_title')}
+      <WsText variant={page ? 'display' : 'title2'} header>
+        {t('ws.start.title')}
       </WsText>
-      <WsText variant="small" tone="secondary">
-        {[t('ws.canvas.step_1'), t('ws.canvas.step_2'), t('ws.canvas.step_3')]
-          .map((x, i) => `${i + 1}. ${x}`)
-          .join('   ')}
+      <WsText variant="body" tone="secondary">
+        {t('ws.start.body')}
       </WsText>
       <IntakeStatus intake={intake} />
-      <View style={s.buttons}>
+      <View style={s.stack}>
         <WsButton
-          label={t('ws.photo.camera')}
-          icon="camera"
-          small
-          disabled={disabled}
-          onPress={() => withConsent(() => void intake.pick('camera'))}
-        />
-        <WsButton
-          label={t('ws.photo.library')}
+          testID="ws-upload"
+          label={t('ws.start.upload')}
           icon="gallery"
-          variant="secondary"
-          small
           disabled={disabled}
           onPress={() => withConsent(() => void intake.pick('library'))}
         />
+        <WsButton
+          testID="ws-camera"
+          label={t('ws.start.camera')}
+          icon="camera"
+          variant="secondary"
+          disabled={disabled}
+          onPress={() => withConsent(() => void intake.pick('camera'))}
+        />
       </View>
-      <SampleRooms disabled={disabled} onPick={(sm) => withConsent(() => void intake.sample(sm))} />
+      <SampleRooms
+        title={t('ws.start.examples')}
+        disabled={disabled}
+        onPick={(sm) => withConsent(() => void intake.sample(sm))}
+      />
     </View>
   );
 }
@@ -334,6 +354,7 @@ export function IntakeStatus({ intake }: { intake: Intake }) {
 const s = StyleSheet.create({
   empty: { gap: space[12] },
   buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },
+  stack: { gap: space[8] },
   samples: { gap: space[8] },
   row: { gap: space[8] },
   sample: { width: space[80] + space[16], gap: space[4] },

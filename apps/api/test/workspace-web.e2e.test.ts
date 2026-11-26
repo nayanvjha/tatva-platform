@@ -3,6 +3,7 @@ import {
   CSRF_HEADER,
   ErrorEnvelope,
   RedesignExport,
+  RedesignVersion,
   RedesignVersionList,
   RoomPhotoSet,
   WorkspaceProject,
@@ -46,7 +47,8 @@ async function photo(
                        variants, scan_status, moderation_status, exif_stripped, upload_completed_at, source_kind)
     VALUES (${id}, ${owner}, ${purpose}::file_purpose, 'private', ${key}, 'image/jpeg', 2048, 2000, 1500,
             ${createHash('sha256').update(id).digest('hex')},
-            ${JSON.stringify({ original: key, display: key, thumb: key })}::jsonb, 'clean', 'pending', true, now(),
+            ${JSON.stringify({ original: key, display: key, thumb: key })}::jsonb, 'clean',
+            ${purpose === 'ai_output' ? 'approved' : 'pending'}::moderation_status, true, now(),
             ${purpose === 'ai_output' ? 'ai_output' : 'user_upload'})`;
   return id;
 }
@@ -92,6 +94,20 @@ beforeEach(async () => {
 });
 
 describe('workspace routes with the web cookie', () => {
+  it('ARD 11: reads an own room designer project with the cookie (the approximate room preview)', async () => {
+    await setting('features.design_studio', { enabled: true });
+    const [d] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO design_projects (owner_user_id, title, room_type) VALUES (${m.userId}, 'Web read', 'bedroom')
+      RETURNING id`;
+    const res = await webGet(h, m, `/api/v1/design/projects/${d!.id}`);
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ id: d!.id, title: 'Web read' });
+    const [other] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO design_projects (owner_user_id, title, room_type)
+      SELECT id, 'Not mine', 'bedroom' FROM users WHERE id <> ${m.userId} LIMIT 1 RETURNING id`;
+    if (other) expect((await webGet(h, m, `/api/v1/design/projects/${other.id}`)).status).toBe(404);
+  });
+
   it('reads and writes with the cookie; a wrong CSRF token is refused', async () => {
     const files = [await photo(m.userId), await photo(m.userId)];
     const set = RoomPhotoSet.parse(
@@ -215,5 +231,61 @@ describe('versions and exports with the web cookie (web parity)', () => {
       code((await badCsrf('delete', `/api/v1/rooms/exports/${made.id}`).expect(403)).body),
     ).toBe('CSRF_REJECTED');
     await write('delete', `/api/v1/rooms/exports/${made.id}`).expect(204);
+  });
+
+  it('ARD 10: renames with a label, branches in the same project, and the turns route checks CSRF', async () => {
+    const p = await project();
+    const path = `/api/v1/rooms/versions/${p.v2}`;
+    expect(code((await badCsrf('patch', path).send({ label: 'Warm' }).expect(403)).body)).toBe(
+      'CSRF_REJECTED',
+    );
+    const renamed = RedesignVersion.parse(
+      (await write('patch', path).send({ label: '  Warm evening  ' }).expect(200)).body,
+    );
+    expect(renamed.label).toBe('Warm evening');
+    await write('patch', path)
+      .send({ label: 'x'.repeat(61) })
+      .expect(400);
+    await write('patch', path).send({}).expect(400);
+    const cleared = RedesignVersion.parse(
+      (await write('patch', path).send({ label: '' }).expect(200)).body,
+    );
+    expect(cleared.label).toBeNull();
+    // Branch: a copy of version 1 in the same project, parent version 1, now current.
+    const branched = RedesignVersionList.parse(
+      (
+        await write('post', `/api/v1/rooms/versions/${p.v1}/duplicate`)
+          .send({ same_project: true })
+          .expect(201)
+      ).body,
+    );
+    expect(branched.project_id).toBe(p.id);
+    const copy = branched.items.at(-1)!;
+    expect(copy).toMatchObject({
+      kind: 'copy',
+      number: 3,
+      source_version_id: p.v1,
+      is_current: true,
+    });
+    // A second branch of the same version is another row (copies share the file).
+    const again = RedesignVersionList.parse(
+      (
+        await write('post', `/api/v1/rooms/versions/${p.v1}/duplicate`)
+          .send({ same_project: true })
+          .expect(201)
+      ).body,
+    );
+    expect(again.items).toHaveLength(4);
+    const turns = `/api/v1/workspace/projects/${p.id}/turns`;
+    expect(
+      code(
+        (
+          await badCsrf('post', turns)
+            .send({ text: 'hi', version_id: null, nonce: 'n'.repeat(20) })
+            .expect(403)
+        ).body,
+      ),
+    ).toBe('CSRF_REJECTED');
+    await webGet(h, m, turns).expect(200);
   });
 });

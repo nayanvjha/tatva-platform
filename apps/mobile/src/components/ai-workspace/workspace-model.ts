@@ -1,13 +1,19 @@
 import {
   AI_ACTIVE_STATUSES,
+  READING_ROOM_LABELS,
   WORKSPACE_DEFAULT_CONCEPTS,
   WORKSPACE_SEED_MAX,
   type GenerateConceptsRequest,
   type PreservationMode,
   type RedesignVersion,
+  type ReferenceAnalysis,
+  type ReferenceRefusal,
   type WorkspaceConcept,
+  type WorkspaceEdit,
   type WorkspacePreferences,
   type WorkspaceProject,
+  type WorkspaceReading,
+  type WorkspaceReference,
   type WorkspaceRun,
   type WorkspaceSettings,
   type WorkspaceUses,
@@ -201,6 +207,11 @@ export function refusalOf(r: { code: string; details: Record<string, unknown> })
     }
     case 'AI_CONSENT_REQUIRED':
       return { kind: 'consent', text: t('ws.err.ai_consent_required') };
+    case 'AI_OUTPUT_UNDER_REVIEW':
+      return {
+        kind: 'message',
+        text: t(r.details.state === 'held' ? 'ws.review.held' : 'ws.review.checking'),
+      };
     case 'AI_RUN_IN_PROGRESS':
       return { kind: 'run_in_progress', text: t('ws.err.ai_run_in_progress') };
     default:
@@ -284,8 +295,10 @@ export const sameDraft = (a: WorkspaceSettings, b: WorkspaceSettings) =>
  * edit (remove a chip, Clear) sends it.
  */
 export function withoutPreferences(s: WorkspaceSettings): WorkspaceSettings {
-  if (!('preferences' in s)) return s;
-  const { preferences: _dropped, ...rest } = s;
+  if (!('preferences' in s) && !('references' in s)) return s;
+  // ARD 08: `settings.references` is server-owned too (the reference rows are the truth), so the
+  // phone never writes it back.
+  const { preferences: _dropped, references: _rows, ...rest } = s;
   return rest;
 }
 
@@ -478,6 +491,8 @@ export function generateState(i: GenInput): GenState {
 
 /** A version's name: its note until P10 adds `label`, else "Original photo" or the AI kind. */
 export function versionName(v: RedesignVersion): string {
+  // ARD 10: the member's name (`label`) first; a note was the name before labels existed.
+  if (v.label?.trim()) return v.label.trim();
   if (v.note) return v.note;
   if (v.kind === 'original') return t('ws.versions.original');
   return `${versionKind(v)} ${v.number}`;
@@ -486,6 +501,7 @@ export function versionName(v: RedesignVersion): string {
 export function versionKind(v: RedesignVersion): string {
   if (v.kind === 'original') return t('ws.versions.original');
   if (v.kind === 'copy') return t('ws.versions.kind_copy');
+  if (v.kind === 'ai_edit') return t('ws.versions.kind_ai_edit');
   return t('ws.versions.kind_ai_redesign');
 }
 
@@ -533,11 +549,175 @@ export function runSignature(run: WorkspaceRun | null): string {
 export const readingActive = (p: Pick<WorkspaceProject, 'reading'>) =>
   !!p.reading && ['queued', 'running', 'partial'].includes(p.reading.status);
 
-/** What the poller watches: the active run and the reading, so either change resets the backoff. */
-export function pollSignature(p: WorkspaceProject): string {
-  const r = p.reading;
-  return `${runSignature(activeRunOf(p))}|${r ? `${r.run_id}|${r.status}` : ''}`;
+/** ARD 08: a reference picture still being read (`pending` or `analysing`). */
+export const referenceReading = (r: Pick<WorkspaceReference, 'status'>) =>
+  r.status === 'pending' || r.status === 'analysing';
+
+/** ARD 08: any reference picture of the project is still being read. */
+// A payload shaped before ARD 08 (no `references`) reads as none being read.
+export const referencesActive = (p: Partial<Pick<WorkspaceProject, 'references'>>) =>
+  (p.references ?? []).some(referenceReading);
+
+// ---- ARD 09: region edits and tap-to-select objects -------------------------------------------
+
+export const editActive = (e: Pick<WorkspaceEdit, 'status'>) =>
+  e.status === 'queued' || e.status === 'running';
+
+/** Edits newest first (the API sends them so; sorted again so the screen never depends on it). */
+export const editsNewestFirst = (p: Partial<Pick<WorkspaceProject, 'edits'>>) =>
+  [...(p.edits ?? [])].sort((a, b) => b.created_at.localeCompare(a.created_at));
+
+export const activeEditOf = (p: Partial<Pick<WorkspaceProject, 'edits'>>) =>
+  editsNewestFirst(p).find(editActive) ?? null;
+
+/** The poller keeps reading while an edit is queued or running, or objects are being found. */
+export const editsBusy = (p: Partial<Pick<WorkspaceProject, 'edits' | 'segments'>>) =>
+  !!activeEditOf(p) || p.segments?.state === 'loading';
+
+/** ARD 09: what the poller watches for the edits: each edit's stage and the objects state. */
+export function editsSignature(p: Partial<Pick<WorkspaceProject, 'edits' | 'segments'>>): string {
+  const edits = (p.edits ?? [])
+    .filter(editActive)
+    .map((e) => `${e.id}:${e.status}:${e.stage}`)
+    .join(',');
+  const s = p.segments;
+  return `${edits}|${s ? `${s.state}:${s.run_id ?? ''}` : ''}`;
 }
 
-/** The poller runs while a design run or the room reading is active. */
-export const pollBusy = (p: WorkspaceProject) => !!activeRunOf(p) || readingActive(p);
+/**
+ * What the poller watches: the active run, the reading and (ARD 08) each reference's status, so any
+ * change resets the backoff.
+ */
+export function pollSignature(p: WorkspaceProject): string {
+  const r = p.reading;
+  const refs = (p.references ?? []).map((x) => `${x.id}:${x.status}`).join(',');
+  return `${runSignature(activeRunOf(p))}|${r ? `${r.run_id}|${r.status}` : ''}|${refs}|${editsSignature(p)}`;
+}
+
+/**
+ * The poller runs while a design run, the room reading, (ARD 08) a reference reading or (ARD 09) a
+ * region edit or an object search is active.
+ */
+export const pollBusy = (p: WorkspaceProject) =>
+  !!activeRunOf(p) || readingActive(p) || referencesActive(p) || editsBusy(p);
+
+// ---- ARD 08: inspiration pictures ------------------------------------------------------------------
+
+/** The smallest short edge the server accepts for a reference picture (prompt 08 task 8). */
+export const REFERENCE_MIN_EDGE = 640;
+
+/** The plain reason a refused reference shows. */
+export const REFUSAL_KEYS: Record<ReferenceRefusal, WsKey> = {
+  person: 'ws.refs.refused_person',
+  document: 'ws.refs.refused_document',
+  not_an_interior: 'ws.refs.refused_not_interior',
+};
+
+/** Up to 3 words from what was read: the style words first, then the materials. */
+export function referenceWords(a: ReferenceAnalysis | null): string[] {
+  if (!a) return [];
+  return [...a.style_words, ...a.materials].slice(0, 3).map((w) => w.replace(/-/g, ' '));
+}
+
+/** "1 reference was used as words only" under Generate, or null when none was. */
+export function wordsOnlyLine(n: number | null | undefined): string | null {
+  if (!n || n <= 0) return null;
+  return n === 1 ? t('ws.refs.words_only_one') : t('ws.refs.words_only_many', { n });
+}
+
+const ruleOf = (details: Record<string, unknown>): string | null => {
+  for (const k of ['issues', 'fields']) {
+    const list = details[k];
+    if (!Array.isArray(list)) continue;
+    for (const item of list as unknown[]) {
+      const rule = (item as { rule?: unknown } | null)?.rule;
+      if (typeof rule === 'string') return rule;
+    }
+  }
+  return null;
+};
+
+/** Plain words for a failed reference add, upload, role change, retry or remove. */
+export function referenceErrorLine(
+  r: { code: string; details: Record<string, unknown> },
+  max: number,
+): string {
+  if (r.code === 'FILE_PURPOSE_NOT_ALLOWED') return t('ws.refs.not_set_up');
+  if (r.code === 'AI_DISABLED' && r.details.reason === 'not_set_up') return t('ws.refs.not_set_up');
+  if (r.code === 'VALIDATION_FAILED') {
+    const rule = ruleOf(r.details);
+    if (rule === 'reference_limit') return t('ws.refs.full', { max });
+    if (rule === 'duplicate') return t('ws.refs.err_duplicate');
+    if (rule === 'too_small') return t('ws.refs.err_too_small');
+  }
+  return refusalOf(r).text;
+}
+
+// ---- image check (ARD 13) ------------------------------------------------------------------------
+
+/**
+ * The image check of a concept or a version made from one (D-ARD-20, the web's `reviewOf`):
+ * `checking` until moderation or staff approve it (share and download stay closed), `held` when it
+ * was held (no image). Undefined when approved, or for a version not made in this project's runs.
+ */
+export function reviewOf(
+  p: Pick<WorkspaceProject, 'runs'>,
+  at: { outputId?: string | null; versionId?: string | null },
+): 'checking' | 'held' | undefined {
+  for (const run of p.runs) {
+    for (const c of run.concepts) {
+      if (
+        (at.outputId && c.output_id === at.outputId) ||
+        (at.versionId && c.version_id === at.versionId)
+      )
+        return c.review;
+    }
+  }
+  return undefined;
+}
+
+// ---- RR-3: the plain room and style line (phone only for now) ------------------------------------
+
+/** The eight ideas under the describe box, in the order the founder gave (RR-3). */
+export const ASK_IDEAS: readonly WsKey[] = [
+  'ws.ask.idea_1',
+  'ws.ask.idea_2',
+  'ws.ask.idea_3',
+  'ws.ask.idea_4',
+  'ws.ask.idea_5',
+  'ws.ask.idea_6',
+  'ws.ask.idea_7',
+  'ws.ask.idea_8',
+];
+
+/** The room type the finished reading saw (the member's edit wins), as words; null when none. */
+export function readingRoomWords(reading: WorkspaceReading | null | undefined): string | null {
+  if (!reading || reading.status !== 'done') return null;
+  const edited = reading.edits?.room_type;
+  const room = edited !== undefined ? edited : (reading.v3?.room_type_guess ?? null);
+  if (!room || room === 'other') return null;
+  const words = READING_ROOM_LABELS[room];
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+/**
+ * The one assumption line over "Change" (RR-3): the room type the member chose, else what the
+ * reading saw, else that the photo decides; the style the member chose, else that the words
+ * decide. It only describes the settings: it never fills them, so the request body is unchanged.
+ */
+export function assumptionLine(
+  s: WorkspaceSettings,
+  names: {
+    room: (value: string) => string | null;
+    style: (id: string) => string | null;
+    reading: WorkspaceReading | null | undefined;
+  },
+): string {
+  const chosenRoom = s.room_type && s.room_type !== 'auto' ? names.room(s.room_type) : null;
+  const room = chosenRoom ?? readingRoomWords(names.reading) ?? t('ws.assume.room_auto');
+  const styleName = s.style_id ? names.style(s.style_id) : null;
+  const style = styleName
+    ? t('ws.assume.style_set', { style: styleName })
+    : t('ws.assume.style_auto');
+  return t('ws.assume.line', { room, style });
+}

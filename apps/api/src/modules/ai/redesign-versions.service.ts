@@ -23,6 +23,7 @@ interface VersionRow {
   run_id: string | null;
   source_version_id: string | null;
   note: string | null;
+  label: string | null;
   created_at: Date;
 }
 
@@ -67,12 +68,24 @@ export class RedesignVersionsService {
     return this.timeline(actor.userId, version.project_id);
   }
 
-  async note(actor: UserActor, versionId: string, note: string): Promise<RedesignVersion> {
+  /** The note and (ARD 10) the label; an empty value clears it, an absent key keeps it. */
+  async note(
+    actor: UserActor,
+    versionId: string,
+    patch: { note?: string; label?: string },
+  ): Promise<RedesignVersion> {
     await this.features.assertOn('ai_redesign');
     const version = await this.own(actor.userId, versionId);
-    await this.db.sql`
-      UPDATE redesign_versions SET note = ${note === '' ? null : note}, note_updated_at = now()
-       WHERE id = ${version.id}`;
+    if (patch.note !== undefined) {
+      await this.db.sql`
+        UPDATE redesign_versions SET note = ${patch.note === '' ? null : patch.note}, note_updated_at = now()
+         WHERE id = ${version.id}`;
+    }
+    if (patch.label !== undefined) {
+      await this.db.sql`
+        UPDATE redesign_versions SET label = ${patch.label === '' ? null : patch.label}
+         WHERE id = ${version.id}`;
+    }
     const list = await this.timeline(actor.userId, version.project_id);
     return list.items.find((v) => v.id === version.id)!;
   }
@@ -85,6 +98,25 @@ export class RedesignVersionsService {
   ): Promise<RedesignVersionList> {
     await this.features.assertOn('ai_redesign');
     const version = await this.own(actor.userId, versionId);
+    if (body.same_project) {
+      // ARD 10 Branch: a copy in the same project, its parent the version, made current.
+      await this.db.sql.begin(async (tx) => {
+        await tx`SELECT id FROM design_projects WHERE id = ${version.project_id} FOR UPDATE`;
+        await this.add(tx, {
+          projectId: version.project_id,
+          userId: actor.userId,
+          kind: 'copy',
+          fileId: version.file_id,
+          originalFileId: version.original_file_id,
+          madeWithAi: version.made_with_ai,
+          runId: version.run_id,
+          sourceVersionId: version.id,
+          note: version.note,
+          makeCurrent: true,
+        });
+      });
+      return this.timeline(actor.userId, version.project_id);
+    }
     const projectId = await this.db.sql.begin(async (tx) => {
       const [source] = await tx<
         {
@@ -159,8 +191,13 @@ export class RedesignVersionsService {
     },
   ): Promise<string> {
     await tx`SELECT 1 FROM design_projects WHERE id = ${v.projectId} FOR UPDATE`;
-    const [existing] = await tx<{ id: string }[]>`
-      SELECT id FROM redesign_versions WHERE project_id = ${v.projectId} AND file_id = ${v.fileId}`;
+    // ARD 10: a same-project branch (`copy`) shares its parent's file, so it is always a new row.
+    const [existing] =
+      v.kind === 'copy'
+        ? []
+        : await tx<{ id: string }[]>`
+      SELECT id FROM redesign_versions
+       WHERE project_id = ${v.projectId} AND file_id = ${v.fileId} AND kind <> 'copy'`;
     let id = existing?.id;
     if (!id) {
       const [row] = await tx<{ id: string }[]>`
@@ -193,7 +230,7 @@ export class RedesignVersionsService {
   ): Promise<{ id: string; original_file_id: string } | null> {
     const [row] = await tx<{ id: string; original_file_id: string }[]>`
       SELECT id, original_file_id FROM redesign_versions
-       WHERE project_id = ${projectId} AND file_id = ${fileId}`;
+       WHERE project_id = ${projectId} AND file_id = ${fileId} AND kind <> 'copy'`;
     return row ?? null;
   }
 
@@ -202,7 +239,7 @@ export class RedesignVersionsService {
   private async own(userId: string, versionId: string): Promise<VersionRow> {
     const [row] = await this.db.sql<VersionRow[]>`
       SELECT v.id, v.project_id, v.number, v.kind, v.file_id, v.original_file_id, v.made_with_ai,
-             v.run_id, v.source_version_id, v.note, v.created_at
+             v.run_id, v.source_version_id, v.note, v.label, v.created_at
         FROM redesign_versions v
         JOIN design_projects p ON p.id = v.project_id AND p.deleted_at IS NULL
        WHERE v.id = ${versionId} AND p.owner_user_id = ${userId}`;
@@ -217,7 +254,7 @@ export class RedesignVersionsService {
     if (!p) throw new ApiError('NOT_FOUND');
     const rows = await this.db.sql<VersionRow[]>`
       SELECT v.id, v.project_id, v.number, v.kind, v.file_id, v.original_file_id, v.made_with_ai,
-             v.run_id, v.source_version_id, v.note, v.created_at
+             v.run_id, v.source_version_id, v.note, v.label, v.created_at
         FROM redesign_versions v
         JOIN files f ON f.id = v.file_id AND f.deleted_at IS NULL
        WHERE v.project_id = ${projectId}
@@ -237,6 +274,7 @@ export class RedesignVersionsService {
         run_id: r.run_id,
         source_version_id: r.source_version_id,
         note: r.note,
+        label: r.label,
         is_current: r.id === p.current,
         created_at: new Date(r.created_at).toISOString(),
       })),

@@ -19,6 +19,7 @@ import {
   type RoomReadingV3,
 } from '@tatva/contracts';
 import { FAKE_ASSISTANT_DEFAULT, fakeAssistantStep } from './fake-assistant';
+import { WORKSPACE_TURN_MEMBER_END, fakeWorkspaceTurn } from './fake-workspace';
 import {
   fakePlanBriefDraft,
   fakePlanEditStep,
@@ -49,6 +50,15 @@ export const FAKE_SAFETY: ProviderSafety = {
 
 /** Fixed outputs per capability (structured capabilities). Clean of prices, measurements and rankings. */
 export const FAKE_OUTPUTS: Record<string, Record<string, unknown>> = {
+  // ARD 12: the eval judge (`room_check` j1), a fixed middle score (local and test only).
+  room_check: {
+    reference_adherence: null,
+    instruction_following: 3,
+    still_my_room: 3,
+    realism: 3,
+    failures: [],
+    notes: 'Fake judge: fixed scores for the pipeline test.',
+  },
   // `RoomAnalysis` (TB-2, D-TB-13); slugs are from the seed 007 vocabulary and the draft styles.
   room_analysis: {
     room_type: 'living',
@@ -440,13 +450,66 @@ function moodboard(req: StructuredRequest): Record<string, unknown> | undefined 
   return { ...board, [key]: list };
 }
 
+/**
+ * ARD 08: a deterministic reading per picture, keyed by its sha256. Intake fixtures: `ok.png` reads as
+ * a warm palette with teak and cane; `person.png`, `document.png` and `not-a-room.png` are refused.
+ * Any other picture gets a palette and words picked from its sha256, so tests reach every state
+ * without a key. Items follow the pictures in order (the worker copies the file ids by position).
+ */
+export function fakeReferenceAnalysis(req: StructuredRequest): Record<string, unknown> {
+  const items = req.images.map((img) => {
+    const fixture = intakeFixture(img.sha256);
+    const refusal =
+      fixture?.refusal === 'person'
+        ? 'person'
+        : fixture?.refusal === 'document'
+          ? 'document'
+          : fixture?.refusal === 'not_a_room'
+            ? 'not_an_interior'
+            : null;
+    const h = createHash('sha256').update(`ref:${img.sha256}`).digest();
+    const hex = (i: number) =>
+      `#${[h[i]!, h[i + 1]!, h[i + 2]!].map((b) => b.toString(16).padStart(2, '0')).join('')}`;
+    const warm = fixture?.name === 'ok';
+    const MATERIALS = ['teak', 'cane', 'linen', 'brass', 'terracotta', 'marble', 'oak', 'jute'];
+    const FURNITURE = ['sofa', 'armchair', 'coffee-table', 'side-table', 'console', 'bench'];
+    const STYLES = ['japandi', 'modern-indian', 'scandinavian', 'minimal', 'biophilic'];
+    const pick = <T>(xs: readonly T[], i: number) => xs[h[i]! % xs.length]!;
+    const analysis = {
+      palette: warm ? ['#c8a27a', '#8b5a2b', '#efe6d8'] : [hex(0), hex(3), hex(6)],
+      materials: refusal
+        ? []
+        : warm
+          ? ['teak', 'cane']
+          : [...new Set([pick(MATERIALS, 9), pick(MATERIALS, 10)])],
+      furniture: refusal ? [] : warm ? ['sofa', 'coffee-table'] : [pick(FURNITURE, 11)],
+      lighting: refusal ? [] : ['warm-lamps'],
+      style_words: refusal ? [] : warm ? ['warm', 'natural'] : ['calm'],
+      style_match: refusal ? null : warm ? 'modern-indian' : pick(STYLES, 12),
+      composition: { view: 'wide', height: 'eye_level' },
+      mood: refusal ? [] : ['cosy'],
+      contains_people: refusal === 'person',
+      contains_text: refusal === 'document',
+      contains_logo_or_brand: false,
+      refusal,
+      notes: [],
+      flags: { injection_suspected: false },
+    };
+    return { file_id: img.file_id, analysis };
+  });
+  return { items };
+}
+
 function structured(req: StructuredRequest, started: number): StructuredResult {
   const output = (req.user_text.includes('[[fake:output]]')
     ? safeParse(req.user_text)
     : undefined) ??
     (req.capability === 'room_analysis' ? roomAnalysis(req) : undefined) ??
+    (req.capability === 'reference_analysis' ? fakeReferenceAnalysis(req) : undefined) ??
     (req.capability === 'moodboard' ? moodboard(req) : undefined) ??
     (req.capability === 'design_assistant' ? fakeAssistantStep(req.user_text) : undefined) ??
+    // ARD 10: the workspace chat planner.
+    (req.capability === 'design_turn' ? fakeWorkspaceTurn(req.user_text) : undefined) ??
     (req.capability === 'pro_brief' ? fakeProBrief(req.user_text) : undefined) ??
     (req.capability === 'boq_draft' ? fakeQuotation(req.user_text) : undefined) ??
     (req.capability === 'client_update' ? fakeClientUpdate(req.user_text) : undefined) ??
@@ -574,8 +637,11 @@ export function fakePromptAssist(userText: string): Record<string, unknown> {
 
 /** Test hook: `[[fake:output]]{...json...}` in the user text makes the fake return that JSON (eval harness). */
 function safeParse(text: string): unknown {
-  const raw = text.split('[[fake:output]]')[1];
+  let raw = text.split('[[fake:output]]')[1];
   if (raw === undefined) return undefined;
+  // ARD 10: the workspace chat quotes the member's words between markers; the plant ends at the end marker.
+  if (raw.endsWith(WORKSPACE_TURN_MEMBER_END))
+    raw = raw.slice(0, -WORKSPACE_TURN_MEMBER_END.length);
   try {
     return JSON.parse(raw);
   } catch {

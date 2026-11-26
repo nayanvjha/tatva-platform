@@ -164,7 +164,8 @@ export const EnvSchema = z
     /**
      * Test sign-in (D-P0-01): comma-separated phone numbers that receive `OTP_TEST_CODE` instead
      * of a random code, with no SMS sent. Every other rule (hashing, attempts, lockout, rate
-     * limits, consent) still applies. Local, test and staging only; production refuses it.
+     * limits, consent) still applies. Local, test and staging freely; production only with
+     * `OTP_TEST_PRODUCTION_UNTIL` (C-1, founder requirement 7).
      */
     OTP_TEST_NUMBERS: z
       .string()
@@ -178,6 +179,16 @@ export const EnvSchema = z
     OTP_TEST_CODE: z
       .string()
       .regex(/^\d{6}$/, 'must be 6 digits')
+      .optional(),
+    /**
+     * C-1: the last day (YYYY-MM-DD, UTC) on which production accepts the fixed test code, and only
+     * for the allow-listed internal numbers. Absent means production refuses test sign-in. It may be
+     * at most 31 days ahead when the API starts, so it always runs out; real customers still get
+     * real SMS (msg91 stays required).
+     */
+    OTP_TEST_PRODUCTION_UNTIL: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/, 'must be YYYY-MM-DD')
       .optional(),
     MSG91_AUTH_KEY: z.string().min(10).optional(),
     MSG91_OTP_TEMPLATE_ID: z.string().min(5).optional(),
@@ -196,11 +207,17 @@ export const EnvSchema = z
     }
     if (env.OTP_TEST_NUMBERS.length > 0 || env.OTP_TEST_CODE) {
       if (env.APP_ENV === 'production') {
-        ctx.addIssue({
-          code: 'custom',
-          path: ['OTP_TEST_NUMBERS'],
-          message: 'test sign-in is refused in production',
-        });
+        const reason = productionTestSignInProblem(env.OTP_TEST_PRODUCTION_UNTIL, Date.now());
+        if (reason) {
+          ctx.addIssue({ code: 'custom', path: ['OTP_TEST_NUMBERS'], message: reason });
+        }
+        if (env.OTP_TEST_NUMBERS.length > 5) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['OTP_TEST_NUMBERS'],
+            message: 'at most 5 internal numbers in production',
+          });
+        }
       }
       if (env.OTP_TEST_NUMBERS.length === 0 || !env.OTP_TEST_CODE) {
         ctx.addIssue({
@@ -229,6 +246,16 @@ export const EnvSchema = z
           break;
         }
       }
+    }
+    if (
+      env.OTP_TEST_PRODUCTION_UNTIL &&
+      (env.APP_ENV !== 'production' || env.OTP_TEST_NUMBERS.length === 0)
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['OTP_TEST_PRODUCTION_UNTIL'],
+        message: 'only for production, together with OTP_TEST_NUMBERS and OTP_TEST_CODE',
+      });
     }
     if (env.SMS_PROVIDER === 'disabled' && env.APP_ENV === 'production') {
       ctx.addIssue({
@@ -401,3 +428,27 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
 }
 
 export const ENV = Symbol('ENV');
+
+const MAX_PRODUCTION_TEST_DAYS = 31;
+
+/** End of the given UTC day in ms, or null when the date is not a real calendar date. */
+export function endOfUtcDay(day: string): number | null {
+  const start = Date.parse(`${day}T00:00:00Z`);
+  if (Number.isNaN(start) || new Date(start).toISOString().slice(0, 10) !== day) return null;
+  return start + 86_400_000;
+}
+
+/**
+ * C-1: why production may not use test sign-in right now, or null when it may. The switch must be
+ * named, a real date, not past, and at most 31 days ahead.
+ */
+export function productionTestSignInProblem(until: string | undefined, now: number): string | null {
+  if (!until) return 'test sign-in is refused in production unless OTP_TEST_PRODUCTION_UNTIL is set';
+  const end = endOfUtcDay(until);
+  if (end === null) return 'OTP_TEST_PRODUCTION_UNTIL is not a real date';
+  if (end <= now) return 'OTP_TEST_PRODUCTION_UNTIL has passed';
+  if (end - now > (MAX_PRODUCTION_TEST_DAYS + 1) * 86_400_000) {
+    return `OTP_TEST_PRODUCTION_UNTIL may be at most ${MAX_PRODUCTION_TEST_DAYS} days ahead`;
+  }
+  return null;
+}

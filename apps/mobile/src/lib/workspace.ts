@@ -1,6 +1,11 @@
 import {
+  ApproximateSceneResult,
+  CreateTurnResponse,
   PromptAssistResponse,
+  WorkspaceTurnList,
   RedesignVersion,
+  StartEditResponse,
+  StartSegmentsResponse,
   RedesignVersionList,
   WorkspaceProject,
   WorkspaceProjectList,
@@ -9,9 +14,15 @@ import {
   WorkspaceRun,
   WorkspaceStyleList,
   workspaceRoomTypeList,
+  type AddWorkspaceReference,
+  type ApproximateSceneRequest,
+  type CreateTurnRequest,
   type CreateWorkspaceProject,
+  type EditRegionRequest,
+  type StartSegmentsRequest,
   type GenerateConceptsRequest,
   type PatchWorkspaceReading,
+  type PatchWorkspaceReference,
   type PromptAssistRequest,
   type StartWorkspaceReading,
   type UpdateWorkspaceSettings,
@@ -19,6 +30,7 @@ import {
   type WorkspacePreferences,
   type WorkspaceSettings,
   type WorkspaceStyleItem,
+  type WorkspaceTurn,
 } from '@tatva/contracts';
 import { IdempotencyKeys } from '@tatva/core';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -49,6 +61,28 @@ import { readCache, writeCache } from './offline-cache';
 const enc = encodeURIComponent;
 const NoContent = z.undefined();
 const keys = new IdempotencyKeys();
+
+/**
+ * ARD 09: the project payload, read tolerantly. A server (or a 24 h offline copy) from before
+ * ARD 09 has no edit fields; they read as "Change one part" off, no edits and no objects, so the
+ * screen still opens instead of failing to parse.
+ */
+export const ProjectPayload = z.preprocess((v) => {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return v;
+  const o = v as Record<string, unknown>;
+  const limits =
+    o.limits && typeof o.limits === 'object'
+      ? { edit_feather_px: 0, ...(o.limits as Record<string, unknown>) }
+      : o.limits;
+  return {
+    edits_state: 'off',
+    edits: [],
+    edit_uses: {},
+    segments: { state: 'off', run_id: null, version_id: null, items: [] },
+    ...o,
+    limits,
+  };
+}, WorkspaceProject) as unknown as z.ZodType<WorkspaceProject>;
 
 export const WS_SCREEN = { home: 'WS-1', project: 'WS-2', settings: 'WS-3', versions: 'WS-4.8' };
 
@@ -94,7 +128,7 @@ export const workspaceApi = {
     const r = await call('/workspace/projects', {
       method: 'POST',
       body,
-      schema: WorkspaceProject,
+      schema: ProjectPayload,
       idempotencyKey: keys.keyFor(action),
       screenId: WS_SCREEN.home,
     });
@@ -103,7 +137,7 @@ export const workspaceApi = {
   },
   get: (id: string, o: Opts = {}) =>
     call(`/workspace/projects/${enc(id)}`, {
-      schema: WorkspaceProject,
+      schema: ProjectPayload,
       screenId: WS_SCREEN.project,
       signal: o.signal,
     }),
@@ -111,7 +145,7 @@ export const workspaceApi = {
     call(`/workspace/projects/${enc(id)}`, {
       method: 'PATCH',
       body,
-      schema: WorkspaceProject,
+      schema: ProjectPayload,
       screenId: WS_SCREEN.settings,
       signal: o.signal,
     }),
@@ -176,10 +210,97 @@ export const workspaceApi = {
       screenId: WS_SCREEN.settings,
       signal: o.signal,
     }),
+  /** ARD 08: attach an uploaded `ai_reference` picture; answers the whole project. */
+  addReference: (id: string, body: AddWorkspaceReference, o: Opts = {}) =>
+    call(`/workspace/projects/${enc(id)}/references`, {
+      method: 'POST',
+      body,
+      schema: ProjectPayload,
+      screenId: WS_SCREEN.settings,
+      signal: o.signal,
+    }),
+  /** ARD 08: change a reference's role (no new reading), or `{ retry: true }` to read it again. */
+  patchReference: (id: string, refId: string, body: PatchWorkspaceReference, o: Opts = {}) =>
+    call(`/workspace/projects/${enc(id)}/references/${enc(refId)}`, {
+      method: 'PATCH',
+      body,
+      schema: ProjectPayload,
+      screenId: WS_SCREEN.settings,
+      signal: o.signal,
+    }),
+  /** ARD 08: remove a reference (the server deletes its picture too). */
+  removeReference: (id: string, refId: string, o: Opts = {}) =>
+    call(`/workspace/projects/${enc(id)}/references/${enc(refId)}`, {
+      method: 'DELETE',
+      schema: NoContent,
+      screenId: WS_SCREEN.settings,
+      signal: o.signal,
+    }),
+  /**
+   * ARD 09: one region edit. The body carries its own `nonce` (a fresh one per press; a resend after
+   * a lost answer reuses it), so the server replays the same edit instead of making a second one.
+   */
+  startEdit: (id: string, body: EditRegionRequest, o: Opts = {}) =>
+    call(`/workspace/projects/${enc(id)}/edits`, {
+      method: 'POST',
+      body,
+      schema: StartEditResponse,
+      screenId: WS_SCREEN.project,
+      signal: o.signal,
+    }),
+  /** ARD 09: find the objects of a version for tap-to-select (404 while segmentation is off). */
+  startSegments: (id: string, body: StartSegmentsRequest, o: Opts = {}) =>
+    call(`/workspace/projects/${enc(id)}/segments`, {
+      method: 'POST',
+      body,
+      schema: StartSegmentsResponse,
+      screenId: WS_SCREEN.project,
+      signal: o.signal,
+    }),
+  /**
+   * ARD 10: one chat message. The body carries its own `nonce` (new per send, reused on a resend of
+   * the same message), so a lost answer never makes a second turn. Busy and provider failure are a
+   * 200 with a `blocked` or `failed` assistant turn, not an error.
+   */
+  sendTurn: (id: string, body: CreateTurnRequest, o: Opts = {}) =>
+    call(`/workspace/projects/${enc(id)}/turns`, {
+      method: 'POST',
+      body,
+      schema: CreateTurnResponse,
+      screenId: WS_SCREEN.project,
+      signal: o.signal,
+    }),
+  /**
+   * ARD 11: "Make an approximate room". Sizes are only what the member typed; the answer names the
+   * new room designer project and which furniture refs were placed.
+   */
+  createScene: (id: string, body: ApproximateSceneRequest, o: Opts = {}) =>
+    call(`/workspace/projects/${enc(id)}/scene`, {
+      method: 'POST',
+      body,
+      schema: ApproximateSceneResult,
+      screenId: WS_SCREEN.project,
+      signal: o.signal,
+    }),
+  /** ARD 10: older turns for "Show earlier messages" (newest first, `next` cursor). */
+  turns: (id: string, q: { before?: string | null; limit?: number } = {}, o: Opts = {}) => {
+    const params = [
+      q.before ? `before=${enc(q.before)}` : null,
+      q.limit ? `limit=${q.limit}` : null,
+    ].filter(Boolean);
+    return call(
+      `/workspace/projects/${enc(id)}/turns${params.length ? `?${params.join('&')}` : ''}`,
+      {
+        schema: WorkspaceTurnList,
+        screenId: WS_SCREEN.project,
+        signal: o.signal,
+      },
+    );
+  },
   keep: (id: string, outputId: string, o: Opts = {}) =>
     call(`/workspace/projects/${enc(id)}/versions/${enc(outputId)}/keep`, {
       method: 'POST',
-      schema: WorkspaceProject,
+      schema: ProjectPayload,
       screenId: WS_SCREEN.project,
       signal: o.signal,
     }),
@@ -210,11 +331,12 @@ export const workspaceApi = {
     if (r.ok) keys.release(action);
     return r;
   },
-  duplicate: async (versionId: string, o: Opts = {}) => {
-    const action = `ws-duplicate:${versionId}`;
+  /** ARD 10: Branch adds a `copy` to the same project and makes it current. */
+  branch: async (versionId: string, o: Opts = {}) => {
+    const action = `ws-branch:${versionId}`;
     const r = await call(`/rooms/versions/${enc(versionId)}/duplicate`, {
       method: 'POST',
-      body: {},
+      body: { same_project: true },
       schema: RedesignVersionList,
       idempotencyKey: keys.keyFor(action),
       screenId: WS_SCREEN.versions,
@@ -223,11 +345,11 @@ export const workspaceApi = {
     if (r.ok) keys.release(action);
     return r;
   },
-  /** P10 switches this to `label`; until then the name is the version note. */
-  rename: (versionId: string, note: string, o: Opts = {}) =>
+  /** ARD 10: the version's name (`label`, 60 characters; an empty one clears it). */
+  rename: (versionId: string, label: string, o: Opts = {}) =>
     call(`/rooms/versions/${enc(versionId)}`, {
       method: 'PATCH',
-      body: { note },
+      body: { label },
       schema: RedesignVersion,
       screenId: WS_SCREEN.versions,
       signal: o.signal,
@@ -406,8 +528,19 @@ export interface WorkspaceProjectHook {
   generate: (body: GenerateConceptsRequest, pressId: string) => Promise<WsResult<WorkspaceRun>>;
   keep: (outputId: string) => Promise<WsResult<WorkspaceProject>>;
   restore: (versionId: string) => Promise<WsResult<RedesignVersionList>>;
-  duplicate: (versionId: string) => Promise<WsResult<RedesignVersionList>>;
-  rename: (versionId: string, note: string) => Promise<WsResult<RedesignVersion>>;
+  /** ARD 10: Branch (a copy in the same project, made current and selected). */
+  branch: (versionId: string) => Promise<WsResult<RedesignVersionList>>;
+  /** ARD 10: rename with `label`. */
+  rename: (versionId: string, label: string) => Promise<WsResult<RedesignVersion>>;
+  /**
+   * ARD 10: send one chat message; the two turns join the payload at once and the one poller reads
+   * the project again to follow what the turn started (no chat poller).
+   */
+  sendTurn: (body: CreateTurnRequest) => Promise<WsResult<CreateTurnResponse>>;
+  /** ARD 10: a page of older turns ("Show earlier messages"). */
+  olderTurns: (before: string | null) => Promise<WsResult<WorkspaceTurnList>>;
+  /** ARD 11: make an approximate room; the project is read again after a success (`scene_projects`). */
+  createScene: (body: ApproximateSceneRequest) => Promise<WsResult<ApproximateSceneResult>>;
   /** ARD 05: start the room reading, or read again (a new nonce). */
   startReading: (body: StartWorkspaceReading) => Promise<WsResult<WorkspaceReading>>;
   /** ARD 05: the person's correction to the reading. */
@@ -419,6 +552,33 @@ export interface WorkspaceProjectHook {
    * sends `settings.preferences`; every routine save and Generate leaves it out.
    */
   setPreferences: (prefs: WorkspacePreferences) => Promise<WsResult<WorkspaceProject>>;
+  /** ARD 08: attach an uploaded inspiration picture; the poller then follows its reading. */
+  addReference: (body: AddWorkspaceReference) => Promise<WsResult<WorkspaceProject>>;
+  /** ARD 08: change a reference's role, or read it again (`{ retry: true }`). */
+  patchReference: (
+    refId: string,
+    body: PatchWorkspaceReference,
+  ) => Promise<WsResult<WorkspaceProject>>;
+  /** ARD 08: remove a reference and its picture. */
+  removeReference: (refId: string) => Promise<WsResult<undefined>>;
+  /** ARD 09: start a region edit; the poller then follows its stages. */
+  startEdit: (body: EditRegionRequest) => Promise<WsResult<StartEditResponse>>;
+  /** ARD 09: find the objects of a version for tap-to-select; the poller follows it. */
+  startSegments: (body: StartSegmentsRequest) => Promise<WsResult<StartSegmentsResponse>>;
+}
+
+/** ARD 10: turns merged by id (a newer copy wins), oldest first. */
+export function withTurns(
+  base: readonly WorkspaceTurn[],
+  more: readonly WorkspaceTurn[],
+): WorkspaceTurn[] {
+  const byId = new Map<string, WorkspaceTurn>();
+  for (const x of [...base, ...more]) byId.set(x.id, x);
+  return [...byId.values()].sort(
+    (a, b) =>
+      a.created_at.localeCompare(b.created_at) ||
+      (a.role === b.role ? 0 : a.role === 'member' ? -1 : 1),
+  );
 }
 
 const transient = (r: WsFailure) => r.status === 0 || r.status >= 500;
@@ -426,6 +586,8 @@ const asleep = (s: AppStateStatus) => s === 'background' || s === 'inactive';
 
 /**
  * One open AI Redesign project (04B E.State), the same contract as the web hook (04A):
+ * - ARD 09: also keeps polling while a region edit is queued or running or objects are being found
+ *   (`pollBusy`), with no second poller.
  * - Reads `GET /workspace/projects/:id`; polls only while a run is active: 2 s, then doubling to
  *   15 s; back to 2 s when the run's stage or concept count changes; stops when no run is active.
  * - Sleeps while the app is in the background or inactive (`AppState`) and while the phone is
@@ -553,7 +715,7 @@ export function useWorkspaceProject(projectId: string): WorkspaceProjectHook {
     if (transient(r)) {
       // Offline at open: the last copy, read-only.
       if (!projectRef.current && r.status === 0) {
-        const cached = await readCache(projectCacheKey(projectId), WorkspaceProject);
+        const cached = await readCache(projectCacheKey(projectId), ProjectPayload);
         if (!alive.current || mine !== seq.current) return;
         if (cached) {
           apply(cached.value);
@@ -795,14 +957,22 @@ export function useWorkspaceProject(projectId: string): WorkspaceProjectHook {
     [write, withVersions, reload],
   );
 
-  const duplicate = useCallback(
-    (versionId: string) => write((signal) => workspaceApi.duplicate(versionId, { signal })),
-    [write],
+  const branch = useCallback(
+    async (versionId: string) => {
+      const r = await write((signal) => workspaceApi.branch(versionId, { signal }));
+      if (r.ok && alive.current) {
+        withVersions(r.data);
+        if (r.data.current_version_id)
+          select({ kind: 'version', versionId: r.data.current_version_id });
+      }
+      return r;
+    },
+    [write, withVersions],
   );
 
   const rename = useCallback(
-    async (versionId: string, note: string) => {
-      const r = await write((signal) => workspaceApi.rename(versionId, note, { signal }));
+    async (versionId: string, label: string) => {
+      const r = await write((signal) => workspaceApi.rename(versionId, label, { signal }));
       const p = projectRef.current;
       if (r.ok && alive.current && p) {
         const merged = { ...p, versions: p.versions.map((v) => (v.id === r.data.id ? r.data : v)) };
@@ -882,7 +1052,128 @@ export function useWorkspaceProject(projectId: string): WorkspaceProjectHook {
     [projectId, write, takeSaved],
   );
 
+  /**
+   * ARD 08: a reference answer carries the whole project; its references are taken and the poller
+   * restarts from 2 s while one is being read. Runs keep the poller's copy (as `takeSaved`).
+   */
+  const takeReferences = useCallback(
+    (saved: WorkspaceProject) => {
+      const p = projectRef.current;
+      apply(
+        p
+          ? {
+              ...p,
+              references: saved.references,
+              references_state: saved.references_state,
+              updated_at: saved.updated_at,
+            }
+          : saved,
+      );
+      failures.current = 0;
+      delay.current = null;
+      signatureSince.current = Date.now();
+      schedule();
+    },
+    [apply, schedule],
+  );
+
+  const addReference = useCallback(
+    async (body: AddWorkspaceReference) => {
+      const r = await write((signal) => workspaceApi.addReference(projectId, body, { signal }));
+      if (r.ok && alive.current) takeReferences(r.data);
+      return r;
+    },
+    [projectId, write, takeReferences],
+  );
+
+  const patchReference = useCallback(
+    async (refId: string, body: PatchWorkspaceReference) => {
+      const r = await write((signal) =>
+        workspaceApi.patchReference(projectId, refId, body, { signal }),
+      );
+      if (r.ok && alive.current) takeReferences(r.data);
+      return r;
+    },
+    [projectId, write, takeReferences],
+  );
+
+  const removeReference = useCallback(
+    async (refId: string) => {
+      const r = await write((signal) => workspaceApi.removeReference(projectId, refId, { signal }));
+      const p = projectRef.current;
+      if (r.ok && alive.current && p) {
+        apply({ ...p, references: p.references.filter((x) => x.id !== refId) });
+        schedule();
+      }
+      return r;
+    },
+    [projectId, write, apply, schedule],
+  );
+
+  /** ARD 09: after a 202 the poller restarts from 2 s and reads at once to show the first stage. */
+  const followNew = useCallback(() => {
+    failures.current = 0;
+    delay.current = null;
+    signatureSince.current = Date.now();
+    if (!offlineRef.current && !asleep(appState.current)) void read();
+  }, [read]);
+
+  const startEdit = useCallback(
+    async (body: EditRegionRequest) => {
+      const r = await write((signal) => workspaceApi.startEdit(projectId, body, { signal }));
+      if (r.ok && alive.current) followNew();
+      return r;
+    },
+    [projectId, write, followNew],
+  );
+
+  const startSegments = useCallback(
+    async (body: StartSegmentsRequest) => {
+      const r = await write((signal) => workspaceApi.startSegments(projectId, body, { signal }));
+      if (r.ok && alive.current) followNew();
+      return r;
+    },
+    [projectId, write, followNew],
+  );
+
+  const sendTurn = useCallback(
+    async (body: CreateTurnRequest) => {
+      const r = await write((signal) => workspaceApi.sendTurn(projectId, body, { signal }));
+      if (r.ok && alive.current) {
+        const p = projectRef.current;
+        if (p)
+          apply({ ...p, turns: withTurns(p.turns, [r.data.member_turn, r.data.assistant_turn]) });
+        followNew();
+      }
+      return r;
+    },
+    [projectId, write, apply, followNew],
+  );
+
+  const olderTurns = useCallback(
+    (before: string | null) =>
+      write((signal) => workspaceApi.turns(projectId, { before, limit: 50 }, { signal })),
+    [projectId, write],
+  );
+
+  const createScene = useCallback(
+    async (body: ApproximateSceneRequest) => {
+      const r = await write((signal) => workspaceApi.createScene(projectId, body, { signal }));
+      if (r.ok && alive.current) reload();
+      return r;
+    },
+    [projectId, write, reload],
+  );
+
   return {
+    sendTurn,
+    olderTurns,
+    createScene,
+    startEdit,
+    startSegments,
+    addReference,
+    patchReference,
+    removeReference,
     setPreferences,
     status,
     project,
@@ -898,7 +1189,7 @@ export function useWorkspaceProject(projectId: string): WorkspaceProjectHook {
     generate,
     keep,
     restore,
-    duplicate,
+    branch,
     rename,
     startReading,
     editReading,

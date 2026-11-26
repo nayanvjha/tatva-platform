@@ -147,18 +147,42 @@ describe('Track C rate-limit coverage (D-TC-109)', () => {
     }
   });
 
+  it('ARD 13: every workspace route has its own explicit bucket (L-40 reads, L-41 writes)', () => {
+    // G-11's image engine spend routes under /workspace carry their own strict buckets (next test).
+    const ws = rows.filter(
+      (r) =>
+        r.route.split(' ')[1]!.startsWith('/api/v1/workspace/') &&
+        !/\/workspace\/projects\/:id\/(masked-edits|variations)(\/|$)/.test(r.route),
+    );
+    expect(ws.length).toBeGreaterThan(15);
+    const wrong = ws
+      .filter((r) => {
+        const method = r.route.split(' ')[0]!;
+        const path = r.route.split(' ')[1]!;
+        const want = /\/workspace\/(styles|room-types)$/.test(path)
+          ? 'L-WORKSPACE-PUBLIC'
+          : WRITE.has(method)
+            ? 'L-41'
+            : 'L-40';
+        return r.explicit?.id !== want;
+      })
+      .map((r) => `${r.route} ${r.bucket}`);
+    expect(wrong).toEqual([]);
+
+  });
+
   it('G-11: every image engine spend route has its own strict (fail-closed) bucket', () => {
     const spend = rows.filter(
       (r) =>
         r.route.startsWith('POST ') &&
-        (/\/api\/v1\/ai\/images\//.test(r.route) || /\/workspace\/projects\/:id\/(edits|variations)$/.test(r.route)),
+        (/\/api\/v1\/ai\/images\//.test(r.route) || /\/workspace\/projects\/:id\/(masked-edits|variations)$/.test(r.route)),
     );
     expect(spend.map((r) => r.route).sort()).toEqual([
       'POST /api/v1/ai/images/:outputId/enhance',
       'POST /api/v1/ai/images/:outputId/outpaint',
       'POST /api/v1/ai/images/:outputId/upscale',
       'POST /api/v1/ai/images/generate',
-      'POST /api/v1/workspace/projects/:id/edits',
+      'POST /api/v1/workspace/projects/:id/masked-edits',
       'POST /api/v1/workspace/projects/:id/variations',
     ]);
     for (const r of spend) expect({ route: r.route, strict: r.explicit?.strict }).toEqual({ route: r.route, strict: true });

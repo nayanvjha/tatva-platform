@@ -15,13 +15,24 @@ import { type DbHandle, LIBRARY_HOLDER_USER_ID, schema } from '@tatva/db';
 import { keys, PROCESS_FILE_JOB, type ProcessFileData, type Storage } from '@tatva/storage';
 import type { Queue } from 'bullmq';
 import { and, eq, isNull, or, sql } from 'drizzle-orm';
+import { equalHex, hmacHex } from '../../common/crypto';
 import { ApiError } from '../../common/errors/api-error';
+import { ENV, type Env } from '../../config/env';
 import { DB, MEDIA_JOBS, STORAGE } from '../../infra/infra.module';
 import { SETTING } from '../settings/keys';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { SettingsService } from '../settings/settings.service';
 
 type FileRow = typeof schema.files.$inferSelect;
+
+/** LIVE-03: a content link lives at most this long (the signed read is 5 minutes). */
+const CONTENT_MAX_LIFE_S = 600;
+/** LIVE-03: the largest variant the API streams (originals stay on signed storage links). */
+const CONTENT_MAX_BYTES = 25_000_000;
+
+function variantType(variant: string): string {
+  return variant === 'w400' || variant === 'w800' ? 'image/webp' : 'image/jpeg';
+}
 
 /** Purposes that need the professional role held (08 §2.7 purpose rules). */
 // BF-141 / DS-055: `site_photo` (a wall photo on a site visit) is a professional's upload; it is
@@ -30,13 +41,29 @@ const PROFESSIONAL_PURPOSES = new Set(['cover', 'portfolio', 'verification', 'si
 /** Never sent to Rekognition: they never become public (10 §6.2 step 7). */
 // SI-003: an uploaded plan image is private to its owner and never shown to anyone else, so it is
 // not moderated (as `site_photo`).
-const NOT_MODERATED = new Set(['verification', 'message', 'data_export', 'site_photo', 'plan_input']);
+const NOT_MODERATED = new Set([
+  'verification',
+  'message',
+  'data_export',
+  'site_photo',
+  'plan_input',
+]);
 
-export function isReady(f: Pick<FileRow, 'scanStatus' | 'exifStripped' | 'moderationStatus'>) {
+/** ARD 09: an uploaded region mask is at most 2 MiB (an estimate; a 2048 px grey PNG is far less). */
+export const AI_MASK_MAX_BYTES = 2 * 1024 * 1024;
+
+export function isReady(
+  f: Pick<FileRow, 'scanStatus' | 'exifStripped' | 'moderationStatus'> & { purpose?: string },
+) {
   return (
     f.scanStatus === 'clean' &&
     f.exifStripped &&
-    (f.moderationStatus === 'approved' || f.moderationStatus === 'not_applicable')
+    (f.moderationStatus === 'approved' ||
+      f.moderationStatus === 'not_applicable' ||
+      // ARD 08: an inspiration picture is private and never moderated (J-12 leaves it pending, as
+      // `ai_input`); it is ready for its owner once scanned and stripped.
+      ((f.purpose === 'ai_reference' || f.purpose === 'ai_mask') &&
+        f.moderationStatus === 'pending'))
   );
 }
 
@@ -65,6 +92,7 @@ export class FilesService {
     @Inject(MEDIA_JOBS) private readonly media: Queue<ProcessFileData>,
     private readonly settings: SettingsService,
     private readonly features: FeatureFlagsService,
+    @Inject(ENV) private readonly env: Env,
   ) {}
 
   async create(userId: string, body: CreateFile): Promise<CreateFileResult> {
@@ -72,6 +100,12 @@ export class FilesService {
     // `ai.capabilities.room_analysis` or `room_redesign` (ARD 03C) are on; size and types from `ai.intake`. Private, moderation
     // left pending by J-12 (D-MB2-11), deleted by J-31 after `ai.retention_days.input_days`.
     if (body.purpose === 'ai_input') return this.createAiInput(userId, body);
+    // ARD 08: a member inspiration picture, opened while `features.ai`, `ai_workspace_references` and
+    // `room_upload` are on (independent of `room_analysis`); same size and types as `ai.intake`.
+    if (body.purpose === 'ai_reference') return this.createAiInput(userId, body, 'reference');
+    // ARD 09: an uploaded region mask (canonical PNG, white = edit), while `features.ai`,
+    // `ai_workspace_edits` and `room_upload` are on; PNG only, at most AI_MASK_MAX_BYTES. Private.
+    if (body.purpose === 'ai_mask') return this.createAiMask(userId, body);
     // Server-only purposes (data_export, ai_input, ai_output), and board_photo until the own-photo
     // moderation policy exists (OD-12, D-MB2-04).
     if ((SERVER_ONLY_PURPOSES as readonly string[]).includes(body.purpose)) {
@@ -89,14 +123,8 @@ export class FilesService {
       if (!visits.enabled)
         throw new ApiError('FILE_PURPOSE_NOT_ALLOWED', { purpose: body.purpose });
     }
-    // G-11: a region mask only while masked edits are switched on, PNG only, homeowners (the edit route's role).
-    if (body.purpose === 'ai_mask') {
-      await this.features.assertOn(
-        'image_edit',
-        () => new ApiError('FILE_PURPOSE_NOT_ALLOWED', { purpose: body.purpose }),
-      );
-      if (body.mime !== 'image/png') throw new ApiError('FILE_TYPE_NOT_ALLOWED', { allowed: ['image/png'] });
-    }
+    // G-11's member mask upload is not offered: `ai_mask` stays server-only (ARD 09 sends selections
+    // as vectors and draws the mask on the server).
     // G-13: a Creative Canvas picture only while the web canvas is switched on.
     if (body.purpose === 'canvas_asset') {
       await this.features.assertOn(
@@ -129,7 +157,33 @@ export class FilesService {
     return this.record(userId, body);
   }
 
-  private async createAiInput(userId: string, body: CreateFile): Promise<CreateFileResult> {
+  private async createAiMask(userId: string, body: CreateFile): Promise<CreateFileResult> {
+    const flag = await this.settings.get(SETTING.aiFeatures.key, SETTING.aiFeatures.schema);
+    const open =
+      flag.enabled &&
+      (await this.features.isOn('ai_workspace_edits')) &&
+      (await this.features.isOn('room_upload'));
+    if (!open) throw new ApiError('FILE_PURPOSE_NOT_ALLOWED', { purpose: body.purpose });
+    const held = await this.db.db
+      .select({ role: schema.userRoles.role })
+      .from(schema.userRoles)
+      .where(and(eq(schema.userRoles.userId, userId), eq(schema.userRoles.role, 'homeowner')));
+    if (held.length === 0)
+      throw new ApiError('FILE_PURPOSE_NOT_ALLOWED', { purpose: body.purpose });
+    if (body.size_bytes > AI_MASK_MAX_BYTES) {
+      throw new ApiError('FILE_TOO_LARGE', { max_bytes: AI_MASK_MAX_BYTES });
+    }
+    if (body.mime !== 'image/png') {
+      throw new ApiError('FILE_TYPE_NOT_ALLOWED', { allowed: ['image/png'] });
+    }
+    return this.record(userId, body);
+  }
+
+  private async createAiInput(
+    userId: string,
+    body: CreateFile,
+    kind: 'room' | 'reference' = 'room',
+  ): Promise<CreateFileResult> {
     const [flag, capabilities, intake] = await Promise.all([
       this.settings.get(SETTING.aiFeatures.key, SETTING.aiFeatures.schema),
       this.settings.getOptional(SETTING.aiCapabilities.key, SETTING.aiCapabilities.schema),
@@ -138,11 +192,15 @@ export class FilesService {
     // EC-003: `room_upload` is the sub-switch for AI photo uploads, under `features.ai`.
     // ARD 03C (debt 11): a redesign needs a photo too, so either photo capability opens uploads;
     // a room reading switched off no longer blocks the workspace and Wall Studio.
-    if (
-      !flag.enabled ||
-      !(capabilities?.room_analysis || capabilities?.room_redesign) ||
-      !(await this.features.isOn('room_upload'))
-    ) {
+    const open =
+      kind === 'reference'
+        ? flag.enabled &&
+          (await this.features.isOn('ai_workspace_references')) &&
+          (await this.features.isOn('room_upload'))
+        : flag.enabled &&
+          !!(capabilities?.room_analysis || capabilities?.room_redesign) &&
+          (await this.features.isOn('room_upload'));
+    if (!open) {
       throw new ApiError('FILE_PURPOSE_NOT_ALLOWED', { purpose: body.purpose });
     }
     const held = await this.db.db
@@ -257,6 +315,85 @@ export class FilesService {
     id: string,
     variant: FileVariantQuery['variant'],
   ): Promise<string> {
+    const file = await this.servable(id);
+    const owner = userId !== null && file.ownerUserId === userId;
+    if (!owner) throw new ApiError('NOT_FOUND');
+    const key = file.variants[variant];
+    if (!key) throw new ApiError('NOT_FOUND');
+    return (await this.storage.signedRead(key, variantType(variant))).url;
+  }
+
+  /**
+   * LIVE-03: the owner's 5-minute link for the phone, as data. `url` is the storage link (as the
+   * 302 route gives); `path` is the same picture on this API (`GET /files/{id}/content`, signed with
+   * an expiry), so the phone loads the bytes from the API host it already trusts, as public images
+   * are. Neither the iOS redirect with a bearer header nor a direct storage link showed on iOS.
+   */
+  async signedLink(
+    userId: string,
+    id: string,
+    variant: FileVariantQuery['variant'],
+  ): Promise<{ url: string; path: string; expiresAt: Date }> {
+    const file = await this.servable(id);
+    if (file.ownerUserId !== userId) throw new ApiError('NOT_FOUND');
+    const key = file.variants[variant];
+    if (!key) throw new ApiError('NOT_FOUND');
+    const { url, expiresAt } = await this.storage.signedRead(key, variantType(variant));
+    const exp = Math.floor(expiresAt.getTime() / 1000);
+    const sig = this.contentSig(id, variant, exp);
+    return {
+      url,
+      path: `/files/${id}/content?variant=${variant}&exp=${exp}&sig=${sig}`,
+      expiresAt,
+    };
+  }
+
+  /**
+   * LIVE-03: the bytes behind a `path` from `signedLink`. No session: the signature (keyed by the
+   * server's OTP HMAC key with its own label) names the file, the variant and the expiry, and the
+   * file must still be servable. A wrong, expired or too-long signature answers 404.
+   */
+  async content(
+    id: string,
+    variant: FileVariantQuery['variant'],
+    exp: number,
+    sig: string,
+  ): Promise<{ bytes: Buffer; contentType: string; maxAgeS: number }> {
+    const now = Math.floor(Date.now() / 1000);
+    if (exp <= now || exp > now + CONTENT_MAX_LIFE_S) throw new ApiError('NOT_FOUND');
+    if (!equalHex(sig, this.contentSig(id, variant, exp))) throw new ApiError('NOT_FOUND');
+    const file = await this.servable(id);
+    const key = file.variants[variant];
+    if (!key) throw new ApiError('NOT_FOUND');
+    const bytes = await this.storage.read(key, CONTENT_MAX_BYTES);
+    return { bytes, contentType: variantType(variant), maxAgeS: exp - now };
+  }
+
+  /** RR-1: purpose and moderation of the caller's own live file (404 otherwise). */
+  async ownFileFacts(
+    userId: string,
+    id: string,
+  ): Promise<{ purpose: string; moderationStatus: string }> {
+    const [file] = await this.db.db
+      .select({ purpose: schema.files.purpose, moderationStatus: schema.files.moderationStatus })
+      .from(schema.files)
+      .where(
+        and(
+          eq(schema.files.id, id),
+          eq(schema.files.ownerUserId, userId),
+          isNull(schema.files.deletedAt),
+        ),
+      );
+    if (!file) throw new ApiError('NOT_FOUND');
+    return file;
+  }
+
+  private contentSig(id: string, variant: string, exp: number): string {
+    return hmacHex(this.env.OTP_HMAC_KEY, `file-content:v1:${id}:${variant}:${exp}`);
+  }
+
+  /** A live, scanned, EXIF-stripped file whose purpose may be served at all (else 404). */
+  private async servable(id: string): Promise<FileRow> {
     const [file] = await this.db.db
       .select()
       .from(schema.files)
@@ -268,13 +405,8 @@ export class FilesService {
       throw new ApiError('NOT_FOUND');
     }
     if (file.purpose === 'data_export') throw new ApiError('STEP_UP_REQUIRED');
-    const owner = userId !== null && file.ownerUserId === userId;
-    if (!owner) throw new ApiError('NOT_FOUND');
     if (file.scanStatus !== 'clean' || !file.exifStripped) throw new ApiError('NOT_FOUND');
-    const key = file.variants[variant];
-    if (!key) throw new ApiError('NOT_FOUND');
-    const type = variant === 'w400' || variant === 'w800' ? 'image/webp' : 'image/jpeg';
-    return (await this.storage.signedRead(key, type)).url;
+    return file;
   }
 
   /** Soft delete; J-15 purges the objects within 24 hours (08 §2.7). Idempotent. */

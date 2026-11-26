@@ -1,25 +1,38 @@
 import {
+  ApproximateSceneResult,
+  HEADER,
   RedesignExport,
   RedesignShareCreated,
   RedesignSharing,
   RedesignVersion,
   RedesignVersionList,
   PromptAssistResponse,
+  StartEditResponse,
+  StartSegmentsResponse,
   WorkspaceProject,
   WorkspaceProjectList,
   WorkspaceReading,
   WorkspaceRoomTypeList,
   WorkspaceRun,
   WorkspaceStyleList,
+  CreateTurnResponse,
+  WorkspaceTurnList,
+  type AddWorkspaceReference,
+  type ApproximateSceneRequest,
+  type CreateTurnRequest,
   type CreateWorkspaceProject,
+  type EditRegionRequest,
+  type StartSegmentsRequest,
   type GenerateConceptsRequest,
   type PatchWorkspaceReading,
+  type PatchWorkspaceReference,
   type PromptAssistRequest,
   type StartWorkspaceReading,
   type RedesignShareExpiry,
   type UpdateWorkspaceSettings,
 } from '@tatva/contracts';
 import { memberFetch } from '@/lib/member-api';
+import { PreviewProject } from './approximate-room-model';
 
 /**
  * AI Redesign workspace: the browser side of the workspace routes (ARD 03C) and the existing
@@ -115,6 +128,63 @@ export const keepConcept = (id: string, outputId: string, o: Opts = {}) =>
     o.f,
   );
 
+// ---- ARD 08: member inspiration pictures ------------------------------------------------------
+
+/** Attach an uploaded `ai_reference` picture; the answer is the whole project. */
+export const addReference = (id: string, body: AddWorkspaceReference, o: Opts = {}) =>
+  memberFetch(
+    `/workspace/projects/${enc(id)}/references`,
+    WorkspaceProject,
+    { method: 'POST', body, signal: o.signal },
+    o.f,
+  );
+
+/** Change the role (no new reading) or read a failed picture again (`{ retry: true }`). */
+export const patchReference = (
+  id: string,
+  refId: string,
+  body: PatchWorkspaceReference,
+  o: Opts = {},
+) =>
+  memberFetch(
+    `/workspace/projects/${enc(id)}/references/${enc(refId)}`,
+    WorkspaceProject,
+    { method: 'PATCH', body, signal: o.signal },
+    o.f,
+  );
+
+/** Remove the reference; the server deletes the picture too (204). */
+export const deleteReference = (id: string, refId: string, o: Opts = {}) =>
+  memberFetch(
+    `/workspace/projects/${enc(id)}/references/${enc(refId)}`,
+    null,
+    { method: 'DELETE', signal: o.signal },
+    o.f,
+  );
+
+// ---- ARD 09: change one part ---------------------------------------------------------------------
+
+/**
+ * Start a region edit (202 `{ edit_id, run_id }`). The body's `nonce` is the replay key: one fresh
+ * nonce per press, the same one again when the press is resent after a network error.
+ */
+export const startEdit = (id: string, body: EditRegionRequest, o: Opts = {}) =>
+  memberFetch(
+    `/workspace/projects/${enc(id)}/edits`,
+    StartEditResponse,
+    { method: 'POST', body, signal: o.signal },
+    o.f,
+  );
+
+/** Find the tap-to-select objects of a version (202 `{ run_id }`); progress comes with the project. */
+export const startSegments = (id: string, body: StartSegmentsRequest, o: Opts = {}) =>
+  memberFetch(
+    `/workspace/projects/${enc(id)}/segments`,
+    StartSegmentsResponse,
+    { method: 'POST', body, signal: o.signal },
+    o.f,
+  );
+
 /** Public (D-ARD-14): a guest reads these too. */
 export const readStyles = (o: Opts = {}) =>
   memberFetch('/workspace/styles', WorkspaceStyleList, { signal: o.signal }, o.f);
@@ -131,22 +201,64 @@ export const restoreVersion = (versionId: string, expected: string | null, o: Op
     o.f,
   );
 
-export const duplicateVersion = (versionId: string, o: Opts = {}) =>
+/**
+ * Duplicate a version. ARD 10 Branch: `sameProject` adds a `copy` of it to the same project (made
+ * current) and answers with that project's versions; without it a new project is made as before.
+ */
+export const duplicateVersion = (versionId: string, sameProject = false, o: Opts = {}) =>
   memberFetch(
     `/rooms/versions/${enc(versionId)}/duplicate`,
     RedesignVersionList,
-    { method: 'POST', body: {}, headers: { 'Idempotency-Key': newKey() }, signal: o.signal },
+    {
+      method: 'POST',
+      body: sameProject ? { same_project: true } : {},
+      headers: { 'Idempotency-Key': newKey() },
+      signal: o.signal,
+    },
     o.f,
   );
 
-/** P10 switches this to `label` when it extends the route; until then the name is the note. */
-export const renameVersion = (versionId: string, note: string, o: Opts = {}) =>
+/** ARD 10: the version's name (`label`, trimmed, at most 60; empty clears it). */
+export const renameVersion = (versionId: string, label: string, o: Opts = {}) =>
   memberFetch(
     `/rooms/versions/${enc(versionId)}`,
     RedesignVersion,
-    { method: 'PATCH', body: { note }, signal: o.signal },
+    { method: 'PATCH', body: { label }, signal: o.signal },
     o.f,
   );
+
+// ---- ARD 10: chat turns --------------------------------------------------------------------------
+
+/**
+ * Send one chat message (200 `{ member_turn, assistant_turn }`). The body's `nonce` is the replay
+ * key: a fresh one per send, the same one again when that send is retried after a network error.
+ * A busy or failed image step is a 200 with a `blocked` or `failed` reply, not an error.
+ */
+export const sendTurn = (id: string, body: CreateTurnRequest, o: Opts = {}) =>
+  memberFetch(
+    `/workspace/projects/${enc(id)}/turns`,
+    CreateTurnResponse,
+    { method: 'POST', body, signal: o.signal },
+    o.f,
+  );
+
+/** ARD 10: older messages for "Show earlier messages" (newest first, `next` cursor). */
+export const listTurns = (
+  id: string,
+  q: { before?: string | null; limit?: number } = {},
+  o: Opts = {},
+) => {
+  const params = new URLSearchParams();
+  if (q.before) params.set('before', q.before);
+  if (q.limit) params.set('limit', String(q.limit));
+  const qs = params.toString();
+  return memberFetch(
+    `/workspace/projects/${enc(id)}/turns${qs ? `?${qs}` : ''}`,
+    WorkspaceTurnList,
+    { signal: o.signal },
+    o.f,
+  );
+};
 
 // ---- shares (EC-018) and exports (EC-011a) -------------------------------------------------------
 
@@ -184,3 +296,23 @@ export const createExport = (versionId: string, o: Opts = {}) =>
 
 export const readExport = (exportId: string, o: Opts = {}) =>
   memberFetch(`/rooms/exports/${enc(exportId)}`, RedesignExport, { signal: o.signal }, o.f);
+
+// ---- ARD 11: make an approximate room ------------------------------------------------------------
+
+/** `POST /workspace/projects/:id/scene` (201 `ApproximateSceneResult`); 422 reasons in `details.reason`. */
+export const createScene = (id: string, body: ApproximateSceneRequest, o: Opts = {}) =>
+  memberFetch(
+    `/workspace/projects/${enc(id)}/scene`,
+    ApproximateSceneResult,
+    { method: 'POST', body, signal: o.signal },
+    o.f,
+  );
+
+/** The created room for the read-only plan preview (v2 scenes; only the drawn fields are read). */
+export const readScenePreview = (designProjectId: string, o: Opts = {}) =>
+  memberFetch(
+    `/design/projects/${enc(designProjectId)}`,
+    PreviewProject,
+    { headers: { [HEADER.sceneVersions]: '2' }, signal: o.signal },
+    o.f,
+  );

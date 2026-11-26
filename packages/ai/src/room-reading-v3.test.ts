@@ -10,7 +10,7 @@ import {
 } from '@tatva/contracts';
 import { describe, expect, it } from 'vitest';
 import { FAKE_OUTPUTS, FAKE_ROOM_V3, FakeAdapter } from './fake';
-import { OUTPUT_HOOKS, roomReadingV3Issues } from './hooks';
+import { OUTPUT_COPIES, OUTPUT_HOOKS, alignConfidenceBands, roomReadingV3Issues } from './hooks';
 import { INTAKE_FIXTURES } from './intake-fixtures';
 import { validateOutput, type JsonSchema } from './validate';
 
@@ -62,6 +62,32 @@ describe('roomReadingV3Issues', () => {
       floor: { ...FAKE_ROOM_V3.floor, confidence: { level: 'high', score: 0.3 } },
     });
     expect(rules(o)).toEqual(['confidence_band']);
+  });
+
+  it('ARD 12: the copy step aligns an edge score to its word, so "low" with 0.4 no longer blocks', () => {
+    const o = v3Output({
+      ...FAKE_ROOM_V3,
+      materials: FAKE_ROOM_V3.materials.map((m, i) =>
+        i === 0 ? { ...m, confidence: { level: 'low' as const, score: 0.4 } } : m,
+      ),
+      floor: { ...FAKE_ROOM_V3.floor, confidence: { level: 'high', score: 0.3 } },
+    });
+    expect(rules(o)).toContain('confidence_band');
+    const copied = OUTPUT_COPIES.room_analysis!(o, {}) as typeof o;
+    expect(OUTPUT_HOOKS.room_analysis!(copied)).toEqual([]);
+    expect(copied.v3.materials[0]!.confidence).toEqual({ level: 'low', score: 0.39 });
+    expect(copied.v3.floor.confidence).toEqual({ level: 'high', score: 0.7 });
+    // The original is untouched and a measurement still blocks after the copy.
+    expect(o.v3.floor.confidence.score).toBe(0.3);
+    const measured = v3Output({ ...FAKE_ROOM_V3, uncertainty_notes: ['A 3 m wide window'] });
+    expect(rules(OUTPUT_COPIES.room_analysis!(measured, {}))).toEqual(['measurement']);
+    expect(alignConfidenceBands({ level: 'medium', score: 0.9 })).toEqual({
+      level: 'medium',
+      score: 0.69,
+    });
+    expect(OUTPUT_COPIES.room_analysis!({ room_type: 'living' }, {})).toEqual({
+      room_type: 'living',
+    });
   });
 
   it('reserved_filled: a filled extensions.depth is blocked', () => {

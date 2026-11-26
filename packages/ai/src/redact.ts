@@ -20,6 +20,9 @@ export const AI_LOG_KEYS = [
   'error_code',
   'stage',
   'job',
+  // ARD 13 (D-ARD-20): the per-stage line carries the event outcome and the API request id.
+  'outcome',
+  'request_id',
 ] as const;
 type AiLogKey = (typeof AI_LOG_KEYS)[number];
 

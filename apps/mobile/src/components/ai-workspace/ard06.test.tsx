@@ -106,11 +106,11 @@ describe('stage words come from the run only', () => {
   const line = () => screen.getByTestId('ws-stage-line').props.children as string;
   it.each([
     [{ status: 'queued', stage: 'queued', concept: null, of: null }, 'Waiting to start'],
-    [{ stage: 'preparing_brief', concept: null, of: null }, 'Preparing the brief'],
+    [{ stage: 'preparing_brief', concept: null, of: null }, 'Planning your design'],
     [{ stage: 'generating', concept: 2, of: 3 }, 'Making concept 2 of 3'],
     [{ stage: 'generating', concept: null, of: null }, 'Making your design'],
     [{ stage: 'checking' }, 'Checking the result'],
-    [{ stage: 'saving' }, 'Saving'],
+    [{ stage: 'saving' }, 'Saving your design'],
   ] as const)('%j says %s', (over, words) => {
     wrap(<StageIndicator run={wsRun(over)} />);
     expect(line()).toBe(words);

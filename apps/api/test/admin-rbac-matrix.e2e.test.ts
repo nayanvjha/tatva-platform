@@ -67,10 +67,10 @@ describe('admin RBAC matrix (P14.7-1)', () => {
     // plus the read-only Feature status of EC-003, plus the 10 staff catalogue and finish routes of
     // BF-092 (DS-032, DS-033), plus the 5 rate card routes of BF-131 (DS-058), plus the 21
     // catalogue supply and review routes of EC-004, plus the 9 ingestion and rights routes of
-    // EC-005, plus the 6 supplier member and profile routes of EC-017. G-06 (25 Nov 2026) counted
-    // 159 on a real app: 141 before G-06 (two later staff routes had not been added to this count),
-    // plus the 18 Collections routes.
-    expect(staffRoutes().length).toBe(159);
+    // EC-005, plus the 6 supplier member and profile routes of EC-017, plus 2 later staff routes
+    // (141 on origin/main a519dbba), plus the 4 blind eval review routes of ARD 12, the 4 staff AI
+    // reads of ARD 13 (run detail, metrics, settings, prompts), and the 18 Collections routes of G-06.
+    expect(staffRoutes().length).toBe(167);
   });
 
   it('answers 401 with no session, and 401 for a member app session, on every staff route', async () => {

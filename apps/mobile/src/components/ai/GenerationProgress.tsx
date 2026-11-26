@@ -19,15 +19,18 @@ function stepIndex(stage: AiProgress['stage']): number {
     case 'queued':
       return -1;
     case 'checking_photo':
+    case 'preparing_mask':
       return 0;
     case 'preparing_brief':
     case 'generating':
     case 'concept':
+    case 'calling_provider':
       return 1;
     case 'validating':
     case 'storing':
     case 'checking':
     case 'saving':
+    case 'compositing':
       return 2;
   }
 }

@@ -93,6 +93,23 @@ export const DEFAULT_FRAGMENTS_V3: CompilerFragmentsV3 = {
   ...ROOM_LOGIC_TEXT,
 };
 
+/**
+ * ARD 08: the compiler v4 fragment keys (`ai_prompts ('room_redesign','c4')`): every c3 key plus the
+ * fixed reference rule. Words only.
+ */
+export const FRAGMENT_KEYS_V4 = [...FRAGMENT_KEYS_V3, 'references.rules'] as const;
+export type CompilerFragmentsV4 = CompilerFragmentsV3 & Record<'references.rules', string>;
+
+export const REFERENCE_RULES_TEXT =
+  'The extra images are inspiration only. Use their colours, materials or furniture as described. ' +
+  'Do not copy their room, walls, windows, view or objects one to one. The first image is the room ' +
+  'to redesign.';
+
+export const DEFAULT_FRAGMENTS_V4: CompilerFragmentsV4 = {
+  ...DEFAULT_FRAGMENTS_V3,
+  'references.rules': REFERENCE_RULES_TEXT,
+};
+
 /** The fragment map from a stored prompt row's schema, or null when it is not a full map. */
 export function fragmentsFromSchema(schema: unknown): CompilerFragments | null {
   return readFragments(schema, FRAGMENT_KEYS) as CompilerFragments | null;
@@ -101,6 +118,11 @@ export function fragmentsFromSchema(schema: unknown): CompilerFragments | null {
 /** ARD 07: the c3 fragment map (every c2 key plus the room logic keys), or null. */
 export function fragmentsV3FromSchema(schema: unknown): CompilerFragmentsV3 | null {
   return readFragments(schema, FRAGMENT_KEYS_V3) as CompilerFragmentsV3 | null;
+}
+
+/** ARD 08: the c4 fragment map (every c3 key plus the reference rule), or null. */
+export function fragmentsV4FromSchema(schema: unknown): CompilerFragmentsV4 | null {
+  return readFragments(schema, FRAGMENT_KEYS_V4) as CompilerFragmentsV4 | null;
 }
 
 function readFragments(schema: unknown, keys: readonly string[]): Record<string, string> | null {
@@ -113,4 +135,45 @@ function readFragments(schema: unknown, keys: readonly string[]): Record<string,
     out[k] = v;
   }
   return out;
+}
+
+/**
+ * LIVE-02 (F-2, decision register 25 Nov 2026): the compiler v5 fragment keys
+ * (`ai_prompts ('room_redesign','c5')`): every c4 key plus the camera rule and the sacred object
+ * rules. Words only.
+ */
+export const FRAGMENT_KEYS_V5 = [
+  ...FRAGMENT_KEYS_V4,
+  'preservation.camera',
+  'preservation.sacred',
+  'preservation.sacred.asked',
+  'preservation.sacred.named',
+] as const;
+export type CompilerFragmentsV5 = CompilerFragmentsV4 &
+  Record<
+    | 'preservation.camera'
+    | 'preservation.sacred'
+    | 'preservation.sacred.asked'
+    | 'preservation.sacred.named',
+    string
+  >;
+
+export const PRESERVATION_V5_TEXT = {
+  'preservation.camera':
+    'Keep the camera exactly as in the room photo: the same position, height, angle, framing, zoom and field of view, so the new picture lines up with the photo. Do not pull back, zoom in, crop, widen or turn the view. Every window and wall keeps its place, shape, size and panes; do not narrow, widen, move or cover a window, and do not add or remove walls or wall panels.',
+  'preservation.sacred':
+    'Religious and devotional objects are never removed, replaced, moved or restyled: deity idols and murtis, pooja units and pooja items, wall niches that hold idols, pictures of gods, diyas and lamps, bells, kalash, rangoli and similar objects stay exactly where and as they are.',
+  'preservation.sacred.asked':
+    "The homeowner's words mention a religious or devotional object: change it only as their words describe, with respect, and keep every other religious or devotional object exactly where and as it is.",
+  'preservation.sacred.named': 'In this room photo that includes {objects}.',
+} as const;
+
+export const DEFAULT_FRAGMENTS_V5: CompilerFragmentsV5 = {
+  ...DEFAULT_FRAGMENTS_V4,
+  ...PRESERVATION_V5_TEXT,
+};
+
+/** LIVE-02: the c5 fragment map (every c4 key plus the camera and sacred rules), or null. */
+export function fragmentsV5FromSchema(schema: unknown): CompilerFragmentsV5 | null {
+  return readFragments(schema, FRAGMENT_KEYS_V5) as CompilerFragmentsV5 | null;
 }

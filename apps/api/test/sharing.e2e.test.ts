@@ -42,13 +42,17 @@ const api = (method: 'get' | 'post' | 'patch' | 'delete', path: string, token?: 
   return token ? r.set(bearer(token)).set('Idempotency-Key', randomUUID()) : r;
 };
 
-/** A clean, EXIF-stripped image file with a display copy, as the media jobs leave it. */
+/**
+ * A clean, EXIF-stripped image file with a display copy, as the media jobs leave it. ARD 13: an AI
+ * image is shared only once moderation approved it, so `ai_output` rows are written approved.
+ */
 async function file(owner: string, purpose: 'ai_input' | 'ai_output'): Promise<string> {
   const key = `files/${randomUUID()}`;
   const [row] = await h.db.sql<{ id: string }[]>`
     INSERT INTO files (owner_user_id, purpose, visibility, storage_key, mime, size_bytes, scan_status,
                        exif_stripped, moderation_status, variants, source_kind)
-    VALUES (${owner}, ${purpose}, 'private', ${key}, 'image/jpeg', 10, 'clean', true, 'pending',
+    VALUES (${owner}, ${purpose}, 'private', ${key}, 'image/jpeg', 10, 'clean', true,
+            ${purpose === 'ai_output' ? 'approved' : 'pending'}::moderation_status,
             ${JSON.stringify({ display: `${key}/display.jpg`, thumb: `${key}/thumb.jpg` })}::jsonb,
             ${purpose === 'ai_output' ? 'ai_output' : 'user_upload'})
     RETURNING id`;
@@ -189,7 +193,7 @@ describe('share links for one redesign version (spec 6.11, D-EC-1802)', () => {
     const link = await makeLink(ho.token, p.v2);
     await h.db.sql`UPDATE files SET moderation_status = 'removed' WHERE id = ${p.made}`;
     await api('get', `/rooms/shared/${link.token}`).expect(404);
-    await h.db.sql`UPDATE files SET moderation_status = 'pending' WHERE id = ${p.made}`;
+    await h.db.sql`UPDATE files SET moderation_status = 'approved' WHERE id = ${p.made}`;
     await setting('features.flags', { overrides: { sharing: false } });
     await api('get', `/rooms/shared/${link.token}`).expect(404);
     await api('post', `/rooms/versions/${p.v2}/shares`, ho.token).send({}).expect(404);

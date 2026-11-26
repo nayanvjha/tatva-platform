@@ -49,6 +49,7 @@ const run = (over: Partial<WorkspaceRun> = {}): WorkspaceRun => ({
   seed_applied: null,
   brief_source: null,
   description_dropped: false,
+  references_as_words: 0,
   created_at: '2026-11-23T10:00:00.000Z',
   ...over,
 });
@@ -89,8 +90,8 @@ describe('stage line', () => {
     );
     expect(stageLine(run())).toBe('Making concept 2 of 3');
     expect(stageLine(run({ of: 1, concept: 1, concepts: [] }))).toBe('Making your design');
-    expect(stageLine(run({ stage: 'saving' }))).toBe('Saving');
-    expect(stageLine(run({ stage: 'preparing_brief' }))).toBe('Preparing the brief');
+    expect(stageLine(run({ stage: 'saving' }))).toBe('Saving your design');
+    expect(stageLine(run({ stage: 'preparing_brief' }))).toBe('Planning your design');
   });
   it('success, partial and failure from the concepts that arrived', () => {
     const three = [1, 2, 3].map((n) => ({
@@ -229,7 +230,9 @@ describe('settings', () => {
   });
   it('the request carries the settings and the capped concept count', () => {
     const cap = conceptCap(
-      { limits: { max_concepts: 4, prompt_max_chars: 1000, max_references: 3 } },
+      {
+        limits: { max_concepts: 4, prompt_max_chars: 1000, max_references: 3, edit_feather_px: 6 },
+      },
       features({ redesign_variations: 'on' }),
     );
     expect(cap).toBe(4);

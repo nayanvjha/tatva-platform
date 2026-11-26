@@ -10,9 +10,18 @@
  * `prompt_assist` and the device is online), with one level of Undo. ARD 07: the style cards
  * (`StylePicker`) and the wrapping room type list (`RoomTypePicker`), and in Fine-tune "What Tatva
  * remembers for this room" (when the host passes `memory`) and the optional Vastu switch and panel.
- * Not rendered: reference slots (P08). No control without an effect.
+ * ARD 08: the reference slots after Fine-tune when the host passes `references` (the project's
+ * `references_state` is not `off`). No control without an effect.
+ *
+ * RR-3 layout ("Upload, describe, generate"): first the large "What would you like to change about
+ * this room?" box with eight idea chips that fill it, then one plain line for the room type and
+ * style ("Living room, style chosen from your words. Change") that opens the two pickers, then the
+ * photo, then ONE folded "More options" holding the host's extras (reading, approximate room), What
+ * stays, Fine-tune (concepts and seed included), Preferences, Vastu and Inspiration. Nothing was
+ * removed and the defaults are the same (What stays is Strict); the request body is unchanged.
  */
 
+import { Icon } from '@tatva/icons/native';
 import type {
   CameraChoice,
   CameraDirection,
@@ -20,11 +29,11 @@ import type {
   CameraLens,
   PreservationMode,
   WorkspacePreferences,
+  WorkspaceReading,
   WorkspaceRoomTypeItem,
   WorkspaceSettings,
   WorkspaceVastu,
 } from '@tatva/contracts';
-import { Icon } from '@tatva/icons/native';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import Svg, { Circle, Line, Path, Rect } from 'react-native-svg';
@@ -32,10 +41,12 @@ import type { StyleLoad } from '@/lib/workspace';
 import { radius, size, space, typography } from '@/theme';
 import { workspaceAccent, workspaceColor as c } from '@/theme/workspace';
 import { PreferencesSection, VastuSection } from './DesignMemory';
-import { RoomTypePicker } from './RoomTypePicker';
+import { RoomTypePicker, roomChoices } from './RoomTypePicker';
 import { StylePicker } from './StylePicker';
 import { t, type WsKey } from './workspace-copy';
 import {
+  ASK_IDEAS,
+  assumptionLine,
   effectiveConcepts,
   overrideCount,
   parseSeed,
@@ -112,7 +123,7 @@ const MANUAL_DEFAULT: CameraChoice = {
   lens: 'normal',
 };
 
-export { roomChoices } from './RoomTypePicker';
+export { roomChoices };
 
 const stays = (): ChipOption<PreservationMode>[] => [
   { value: 'strict', label: t('ws.stays.strict') },
@@ -180,6 +191,10 @@ export function SettingsPanel({
   readingDone = false,
   memory,
   vastu,
+  references,
+  reading,
+  more,
+  startOpen = false,
 }: {
   draft: WorkspaceSettings;
   onChange: (next: WorkspaceSettings) => void;
@@ -207,8 +222,24 @@ export function SettingsPanel({
   };
   /** ARD 07: `project.vastu`, the panel shown while the switch is on (omitted: switch only). */
   vastu?: WorkspaceVastu | null;
+  /**
+   * ARD 08: the "Inspiration (optional)" section (`ReferenceSlots`), placed after Fine-tune where
+   * prompt 02 reserved it; omitted while `references_state` is `off` (not rendered).
+   */
+  references?: ReactNode;
+  /** RR-3: the project's room reading, for the room words in the assumption line. */
+  reading?: WorkspaceReading | null;
+  /** RR-3: extra pieces shown first inside "More options" (the reading panel, the approximate room). */
+  more?: ReactNode;
+  /** RR-3: start with "More options" and the room and style pickers open (tests and tablets). */
+  startOpen?: boolean;
 }) {
   const [fineOpen, setFineOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(startOpen);
+  // Once opened, "More options" stays mounted while folded, so an inspiration upload or a typed
+  // seed is not lost when the member folds it again.
+  const [moreSeen, setMoreSeen] = useState(startOpen);
+  const [assumeOpen, setAssumeOpen] = useState(startOpen);
   const [prompt, setPrompt] = useState(draft.prompt ?? '');
   const [improving, setImproving] = useState(false);
   const [improveError, setImproveError] = useState(false);
@@ -229,6 +260,14 @@ export function SettingsPanel({
 
   const styleName = (slug: string) =>
     styleLoad.items.find((st) => st.slug === slug)?.display_name ?? slug.replace(/-/g, ' ');
+  // RR-3: the plain line in place of the two pickers; it describes the settings, never fills them.
+  const assumed = assumptionLine(draft, {
+    room: (v) => roomChoices(roomTypes).find((o) => o.value === v)?.label ?? null,
+    style: (id) => styleLoad.items.find((st) => st.id === id)?.display_name ?? null,
+    reading,
+  });
+  const moreChanged =
+    changed + (preservation === 'strict' ? 0 : 1) + (draft.vastu === 'on' ? 1 : 0);
 
   const applyPrompt = (text: string) => {
     const capped = text.slice(0, promptMax);
@@ -261,6 +300,13 @@ export function SettingsPanel({
     } else if (!r.quiet) setImproveError(true);
   };
 
+  /** RR-3: an idea chip fills the box with its words (typed words are replaced, as with Undo). */
+  const pickIdea = (text: string) => {
+    setUndoText(null);
+    setImproveError(false);
+    applyPrompt(text);
+  };
+
   const undoImprove = () => {
     if (undoText === null) return;
     applyPrompt(undoText);
@@ -270,41 +316,23 @@ export function SettingsPanel({
 
   return (
     <View testID="ws-settings">
-      <WsSection title={t('ws.photo.title')}>{photo}</WsSection>
-
-      <WsSection title={t('ws.room.title')}>
-        <RoomTypePicker
-          roomTypes={roomTypes}
-          value={draft.room_type}
-          onChange={(v) => set({ room_type: v })}
-          disabled={disabled}
-        />
-      </WsSection>
-
-      <WsSection title={t('ws.style.title')}>
-        <StylePicker
-          styleLoad={styleLoad}
-          value={draft.style_id ?? null}
-          onChange={(id) => set({ style_id: id })}
-          disabled={disabled}
-          readingDone={readingDone}
-        />
-      </WsSection>
-
-      <WsSection title={t('ws.describe.title')}>
+      <View style={k.ask}>
+        <WsText variant="title3" header>
+          {t('ws.ask.title')}
+        </WsText>
         <TextInput
           testID="ws-prompt"
-          accessibilityLabel={t('ws.describe.title')}
+          accessibilityLabel={t('ws.ask.title')}
           accessibilityHint={t('ws.describe.counter', { n: prompt.length, max: promptMax })}
           value={prompt}
           maxLength={promptMax}
           multiline
-          placeholder={t('ws.describe.placeholder')}
+          placeholder={t('ws.ask.placeholder')}
           placeholderTextColor={c.textTertiary}
           editable={!disabled}
           onFocus={onPromptFocus}
           onChangeText={onPrompt}
-          style={k.prompt}
+          style={[k.prompt, k.promptLarge]}
         />
         <WsText variant="caption" tone="secondary" live={nearLimit}>
           {t('ws.describe.counter', { n: prompt.length, max: promptMax })}
@@ -318,6 +346,26 @@ export function SettingsPanel({
             {t('ws.err.validation_failed')}
           </WsText>
         ) : null}
+        <View
+          style={k.ideas}
+          accessibilityRole="list"
+          accessibilityLabel={t('ws.ask.ideas')}
+          testID="ws-ideas"
+        >
+          {ASK_IDEAS.map((key) => (
+            <Pressable
+              key={key}
+              testID={`ws-idea-${key.slice(-1)}`}
+              accessibilityRole="button"
+              accessibilityLabel={t('ws.ask.idea_label', { idea: t(key) })}
+              accessibilityState={{ disabled }}
+              onPress={disabled ? undefined : () => pickIdea(t(key))}
+              style={({ pressed }) => [k.idea, disabled && k.ideaOff, pressed && k.ideaPressed]}
+            >
+              <WsText variant="small">{t(key)}</WsText>
+            </Pressable>
+          ))}
+        </View>
         {improve ? (
           <View style={k.improveRow}>
             <WsButton
@@ -355,220 +403,306 @@ export function SettingsPanel({
             {t('ws.describe.improve_error')}
           </WsText>
         ) : null}
-      </WsSection>
+      </View>
 
-      <WsSection title={t('ws.stays.title')}>
-        <WsSegmented
-          label={t('ws.stays.title')}
-          options={stays()}
-          value={preservation}
-          onChange={(v) => onChange(withPreservation(draft, v))}
-          disabled={disabled}
-        />
-        <Help>{t(`ws.stays.${preservation}_help` as WsKey)}</Help>
-      </WsSection>
+      <View style={k.assume}>
+        <Pressable
+          testID="ws-assume"
+          accessibilityRole="button"
+          accessibilityState={{ expanded: assumeOpen }}
+          accessibilityLabel={t('ws.assume.label', { line: assumed })}
+          onPress={() => setAssumeOpen((v) => !v)}
+          style={k.assumeRow}
+        >
+          <View style={k.assumeText}>
+            <WsText variant="small" tone="secondary" testID="ws-assume-line">
+              {assumed}
+            </WsText>
+          </View>
+          <WsText variant="label">
+            {assumeOpen ? t('ws.assume.done') : t('ws.assume.change')}
+          </WsText>
+        </Pressable>
+        {assumeOpen ? (
+          <View testID="ws-assume-pickers">
+            <WsSection title={t('ws.room.title')}>
+              <RoomTypePicker
+                roomTypes={roomTypes}
+                value={draft.room_type}
+                onChange={(v) => set({ room_type: v })}
+                disabled={disabled}
+              />
+            </WsSection>
+
+            <WsSection title={t('ws.style.title')}>
+              <StylePicker
+                styleLoad={styleLoad}
+                value={draft.style_id ?? null}
+                onChange={(id) => set({ style_id: id })}
+                disabled={disabled}
+                readingDone={readingDone}
+              />
+            </WsSection>
+          </View>
+        ) : null}
+      </View>
+
+      <WsSection title={t('ws.photo.title')}>{photo}</WsSection>
 
       <View style={k.fine}>
         <Pressable
-          testID="ws-fine-toggle"
+          testID="ws-more-toggle"
           accessibilityRole="button"
-          accessibilityState={{ expanded: fineOpen }}
+          accessibilityState={{ expanded: moreOpen }}
           accessibilityLabel={
-            changed > 0
-              ? `${t('ws.fine.title')}, ${t('ws.settings.changed', { n: changed })}`
-              : t('ws.fine.title')
+            moreChanged > 0
+              ? `${t('ws.more.title')}, ${t('ws.settings.changed', { n: moreChanged })}`
+              : t('ws.more.title')
           }
-          onPress={() => setFineOpen((v) => !v)}
+          accessibilityHint={t('ws.more.hint')}
+          onPress={() => {
+            setMoreSeen(true);
+            setMoreOpen((v) => !v);
+          }}
           style={k.fineHead}
         >
-          <WsText variant="eyebrow" tone="secondary">
-            {changed > 0
-              ? `${t('ws.fine.title')} · ${t('ws.settings.changed', { n: changed })}`
-              : t('ws.fine.title')}
+          <WsText variant="label">
+            {moreChanged > 0
+              ? `${t('ws.more.title')} · ${t('ws.settings.changed', { n: moreChanged })}`
+              : t('ws.more.title')}
           </WsText>
-          {fineOpen ? (
+          {moreOpen ? (
             <Icon name="chevron-up" size={size.iconMd} color={c.textSecondary} />
           ) : (
             <Icon name="chevron-down" size={size.iconMd} color={c.textSecondary} />
           )}
         </Pressable>
-        {fineOpen ? (
-          <View style={k.fineBody}>
-            {changed > 0 ? (
-              <WsButton
-                label={t('ws.settings.reset')}
-                variant="tertiary"
-                small
+        {moreSeen ? (
+          <View testID="ws-more" style={moreOpen ? k.moreBody : k.hidden}>
+            {more ?? null}
+            <WsSection title={t('ws.stays.title')}>
+              <WsSegmented
+                label={t('ws.stays.title')}
+                options={stays()}
+                value={preservation}
+                onChange={(v) => onChange(withPreservation(draft, v))}
                 disabled={disabled}
-                onPress={() => {
-                  setSeedText('');
-                  onChange(resetFineTune(draft));
-                }}
               />
-            ) : null}
-            <FineRow
-              title={t('ws.fine.time.title')}
-              help={t('ws.fine.time.auto_help')}
-              choices={TIME}
-              value={draft.lighting?.time_of_day ?? AUTO}
-              onChange={(v) => set({ lighting: { ...draft.lighting, time_of_day: v } })}
-              disabled={disabled}
-            />
-            <FineRow
-              title={t('ws.fine.lights.title')}
-              help={t('ws.fine.lights.auto_help')}
-              choices={LIGHTS}
-              value={draft.lighting?.fixtures ?? AUTO}
-              onChange={(v) => set({ lighting: { ...draft.lighting, fixtures: v } })}
-              disabled={disabled}
-            />
-            <FineRow
-              title={t('ws.fine.furnishing.title')}
-              help={t('ws.fine.furnishing.auto_help')}
-              choices={FURNISHING}
-              value={draft.furnishing ?? AUTO}
-              onChange={(v) => set({ furnishing: v })}
-              disabled={disabled}
-            />
-            <FineRow
-              title={t('ws.fine.plants.title')}
-              help={t('ws.fine.plants.auto_help')}
-              choices={PLANTS}
-              value={draft.plants ?? AUTO}
-              onChange={(v) => set({ plants: v })}
-              disabled={disabled}
-            />
-            <FineRow
-              title={t('ws.fine.decor.title')}
-              help={t('ws.fine.decor.auto_help')}
-              choices={DECOR}
-              value={draft.accessories ?? AUTO}
-              onChange={(v) => set({ accessories: v })}
-              disabled={disabled}
-            />
-            <FineRow
-              title={t('ws.fine.floor.title')}
-              help={t('ws.fine.floor.auto_help')}
-              choices={FLOOR}
-              value={draft.materials?.floor ?? AUTO}
-              onChange={(v) =>
-                set({ materials: { ...draft.materials, floor: v === AUTO ? null : v } })
-              }
-              disabled={disabled}
-            />
-            <FineRow
-              title={t('ws.fine.walls.title')}
-              help={t('ws.fine.walls.auto_help')}
-              choices={WALLS}
-              value={draft.materials?.walls ?? AUTO}
-              onChange={(v) =>
-                set({ materials: { ...draft.materials, walls: v === AUTO ? null : v } })
-              }
-              disabled={disabled}
-            />
-            <FineRow
-              title={t('ws.fine.mood.title')}
-              help={t('ws.fine.mood.auto_help')}
-              choices={MOOD}
-              value={draft.colour_mood ?? AUTO}
-              onChange={(v) => set({ colour_mood: v })}
-              disabled={disabled}
-            />
-
-            <View style={k.fineRow}>
-              <WsText variant="label">{t('ws.fine.camera.title')}</WsText>
-              {preservation === 'strict' ? (
-                <Help>{t('ws.fine.camera.strict_note')}</Help>
-              ) : (
-                <>
-                  <WsSegmented
-                    label={t('ws.fine.camera.title')}
-                    options={[
-                      { value: 'auto', label: auto() },
-                      { value: 'manual', label: t('ws.fine.camera.manual') },
-                    ]}
-                    value={camera.mode}
+              <Help>{t(`ws.stays.${preservation}_help` as WsKey)}</Help>
+            </WsSection>
+            <View style={k.fine}>
+              <Pressable
+                testID="ws-fine-toggle"
+                accessibilityRole="button"
+                accessibilityState={{ expanded: fineOpen }}
+                accessibilityLabel={
+                  changed > 0
+                    ? `${t('ws.fine.title')}, ${t('ws.settings.changed', { n: changed })}`
+                    : t('ws.fine.title')
+                }
+                onPress={() => setFineOpen((v) => !v)}
+                style={k.fineHead}
+              >
+                <WsText variant="eyebrow" tone="secondary">
+                  {changed > 0
+                    ? `${t('ws.fine.title')} · ${t('ws.settings.changed', { n: changed })}`
+                    : t('ws.fine.title')}
+                </WsText>
+                {fineOpen ? (
+                  <Icon name="chevron-up"
+                    size={size.iconMd}
+                    color={c.textSecondary}
+                  />
+                ) : (
+                  <Icon name="chevron-down"
+                    size={size.iconMd}
+                    color={c.textSecondary}
+                  />
+                )}
+              </Pressable>
+              {fineOpen ? (
+                <View style={k.fineBody}>
+                  {changed > 0 ? (
+                    <WsButton
+                      label={t('ws.settings.reset')}
+                      variant="tertiary"
+                      small
+                      disabled={disabled}
+                      onPress={() => {
+                        setSeedText('');
+                        onChange(resetFineTune(draft));
+                      }}
+                    />
+                  ) : null}
+                  <FineRow
+                    title={t('ws.fine.time.title')}
+                    help={t('ws.fine.time.auto_help')}
+                    choices={TIME}
+                    value={draft.lighting?.time_of_day ?? AUTO}
+                    onChange={(v) => set({ lighting: { ...draft.lighting, time_of_day: v } })}
+                    disabled={disabled}
+                  />
+                  <FineRow
+                    title={t('ws.fine.lights.title')}
+                    help={t('ws.fine.lights.auto_help')}
+                    choices={LIGHTS}
+                    value={draft.lighting?.fixtures ?? AUTO}
+                    onChange={(v) => set({ lighting: { ...draft.lighting, fixtures: v } })}
+                    disabled={disabled}
+                  />
+                  <FineRow
+                    title={t('ws.fine.furnishing.title')}
+                    help={t('ws.fine.furnishing.auto_help')}
+                    choices={FURNISHING}
+                    value={draft.furnishing ?? AUTO}
+                    onChange={(v) => set({ furnishing: v })}
+                    disabled={disabled}
+                  />
+                  <FineRow
+                    title={t('ws.fine.plants.title')}
+                    help={t('ws.fine.plants.auto_help')}
+                    choices={PLANTS}
+                    value={draft.plants ?? AUTO}
+                    onChange={(v) => set({ plants: v })}
+                    disabled={disabled}
+                  />
+                  <FineRow
+                    title={t('ws.fine.decor.title')}
+                    help={t('ws.fine.decor.auto_help')}
+                    choices={DECOR}
+                    value={draft.accessories ?? AUTO}
+                    onChange={(v) => set({ accessories: v })}
+                    disabled={disabled}
+                  />
+                  <FineRow
+                    title={t('ws.fine.floor.title')}
+                    help={t('ws.fine.floor.auto_help')}
+                    choices={FLOOR}
+                    value={draft.materials?.floor ?? AUTO}
                     onChange={(v) =>
-                      set({ camera: v === 'auto' ? { mode: 'auto' } : MANUAL_DEFAULT })
+                      set({ materials: { ...draft.materials, floor: v === AUTO ? null : v } })
                     }
                     disabled={disabled}
                   />
-                  {camera.mode === 'auto' ? (
-                    <Help>{t('ws.fine.camera.auto_help')}</Help>
-                  ) : (
-                    <CameraManual
-                      camera={camera}
-                      onChange={(cam) => set({ camera: cam })}
+                  <FineRow
+                    title={t('ws.fine.walls.title')}
+                    help={t('ws.fine.walls.auto_help')}
+                    choices={WALLS}
+                    value={draft.materials?.walls ?? AUTO}
+                    onChange={(v) =>
+                      set({ materials: { ...draft.materials, walls: v === AUTO ? null : v } })
+                    }
+                    disabled={disabled}
+                  />
+                  <FineRow
+                    title={t('ws.fine.mood.title')}
+                    help={t('ws.fine.mood.auto_help')}
+                    choices={MOOD}
+                    value={draft.colour_mood ?? AUTO}
+                    onChange={(v) => set({ colour_mood: v })}
+                    disabled={disabled}
+                  />
+
+                  <View style={k.fineRow}>
+                    <WsText variant="label">{t('ws.fine.camera.title')}</WsText>
+                    {preservation === 'strict' ? (
+                      <Help>{t('ws.fine.camera.strict_note')}</Help>
+                    ) : (
+                      <>
+                        <WsSegmented
+                          label={t('ws.fine.camera.title')}
+                          options={[
+                            { value: 'auto', label: auto() },
+                            { value: 'manual', label: t('ws.fine.camera.manual') },
+                          ]}
+                          value={camera.mode}
+                          onChange={(v) =>
+                            set({ camera: v === 'auto' ? { mode: 'auto' } : MANUAL_DEFAULT })
+                          }
+                          disabled={disabled}
+                        />
+                        {camera.mode === 'auto' ? (
+                          <Help>{t('ws.fine.camera.auto_help')}</Help>
+                        ) : (
+                          <CameraManual
+                            camera={camera}
+                            onChange={(cam) => set({ camera: cam })}
+                            disabled={disabled}
+                          />
+                        )}
+                      </>
+                    )}
+                  </View>
+
+                  <View style={k.fineRow}>
+                    <WsText variant="label">{t('ws.fine.concepts.title')}</WsText>
+                    <ConceptsStepper
+                      value={effectiveConcepts(draft, cap)}
+                      cap={cap}
+                      disabled={disabled}
+                      onChange={(n) => set({ concepts: n })}
+                    />
+                    <Help>
+                      {cap <= 1 ? t('ws.fine.concepts.fixed') : t('ws.fine.concepts.help')}
+                    </Help>
+                  </View>
+
+                  {seedShown ? (
+                    <View style={k.fineRow}>
+                      <WsText variant="label">{t('ws.fine.seed.title')}</WsText>
+                      <View style={k.seedRow}>
+                        <TextInput
+                          testID="ws-seed"
+                          accessibilityLabel={t('ws.fine.seed.title')}
+                          keyboardType="number-pad"
+                          value={seedText}
+                          placeholder={t('ws.fine.seed.placeholder')}
+                          placeholderTextColor={c.textTertiary}
+                          editable={!disabled}
+                          onChangeText={(v) => {
+                            setSeedText(v);
+                            const n = parseSeed(v);
+                            if (n !== 'invalid') set({ seed: n });
+                          }}
+                          style={[k.prompt, k.seed]}
+                        />
+                        <WsButton
+                          label={t('ws.fine.seed.randomise')}
+                          variant="secondary"
+                          small
+                          disabled={disabled}
+                          onPress={() => {
+                            const n = Math.floor(Math.random() * 1_000_000_000);
+                            setSeedText(String(n));
+                            set({ seed: n });
+                          }}
+                        />
+                      </View>
+                      <WsText variant="small" tone={seed === 'invalid' ? 'danger' : 'secondary'}>
+                        {seed === 'invalid' ? t('ws.fine.seed.invalid') : t('ws.fine.seed.help')}
+                      </WsText>
+                    </View>
+                  ) : null}
+
+                  {memory ? (
+                    <PreferencesSection
+                      preferences={memory.preferences}
+                      styleName={styleName}
+                      onChange={memory.onChange}
                       disabled={disabled}
                     />
-                  )}
-                </>
-              )}
-            </View>
+                  ) : null}
 
-            <View style={k.fineRow}>
-              <WsText variant="label">{t('ws.fine.concepts.title')}</WsText>
-              <ConceptsStepper
-                value={effectiveConcepts(draft, cap)}
-                cap={cap}
-                disabled={disabled}
-                onChange={(n) => set({ concepts: n })}
-              />
-              <Help>{cap <= 1 ? t('ws.fine.concepts.fixed') : t('ws.fine.concepts.help')}</Help>
-            </View>
-
-            {seedShown ? (
-              <View style={k.fineRow}>
-                <WsText variant="label">{t('ws.fine.seed.title')}</WsText>
-                <View style={k.seedRow}>
-                  <TextInput
-                    testID="ws-seed"
-                    accessibilityLabel={t('ws.fine.seed.title')}
-                    keyboardType="number-pad"
-                    value={seedText}
-                    placeholder={t('ws.fine.seed.placeholder')}
-                    placeholderTextColor={c.textTertiary}
-                    editable={!disabled}
-                    onChangeText={(v) => {
-                      setSeedText(v);
-                      const n = parseSeed(v);
-                      if (n !== 'invalid') set({ seed: n });
-                    }}
-                    style={[k.prompt, k.seed]}
-                  />
-                  <WsButton
-                    label={t('ws.fine.seed.randomise')}
-                    variant="secondary"
-                    small
+                  <VastuSection
+                    on={draft.vastu === 'on'}
+                    onToggle={(on) => set({ vastu: on ? 'on' : 'off' })}
+                    vastu={vastu}
                     disabled={disabled}
-                    onPress={() => {
-                      const n = Math.floor(Math.random() * 1_000_000_000);
-                      setSeedText(String(n));
-                      set({ seed: n });
-                    }}
                   />
                 </View>
-                <WsText variant="small" tone={seed === 'invalid' ? 'danger' : 'secondary'}>
-                  {seed === 'invalid' ? t('ws.fine.seed.invalid') : t('ws.fine.seed.help')}
-                </WsText>
-              </View>
-            ) : null}
-
-            {memory ? (
-              <PreferencesSection
-                preferences={memory.preferences}
-                styleName={styleName}
-                onChange={memory.onChange}
-                disabled={disabled}
-              />
-            ) : null}
-
-            <VastuSection
-              on={draft.vastu === 'on'}
-              onToggle={(on) => set({ vastu: on ? 'on' : 'off' })}
-              vastu={vastu}
-              disabled={disabled}
-            />
+              ) : null}
+            </View>
+            {references ?? null}
           </View>
         ) : null}
       </View>
@@ -757,7 +891,27 @@ const k = StyleSheet.create({
     backgroundColor: c.surfaceCard,
     textAlignVertical: 'top',
   },
+  ask: { gap: space[8], paddingVertical: space[12] },
+  promptLarge: { minHeight: size.textArea * 1.6 },
+  ideas: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },
+  idea: {
+    minHeight: size.target,
+    justifyContent: 'center',
+    paddingHorizontal: size.chipPadX,
+    paddingVertical: space[4],
+    borderRadius: radius.ctl,
+    borderWidth: size.hairline,
+    borderColor: c.borderControl,
+    backgroundColor: c.surfaceCard,
+  },
+  ideaOff: { opacity: 0.6 },
+  ideaPressed: { backgroundColor: c.selectedBg, borderColor: c.borderSelected },
+  assume: { gap: space[8], paddingVertical: space[4] },
+  assumeRow: { flexDirection: 'row', alignItems: 'center', gap: space[12], minHeight: size.target },
+  assumeText: { flex: 1 },
   fine: { paddingVertical: space[12] },
+  moreBody: { gap: space[4] },
+  hidden: { display: 'none' },
   fineHead: {
     flexDirection: 'row',
     alignItems: 'center',

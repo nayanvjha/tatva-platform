@@ -7,6 +7,7 @@
  */
 
 import {
+  workspaceReadingState,
   type AiCapabilityStatus,
   type AiStatus,
   type RedesignVersion,
@@ -46,16 +47,20 @@ import {
 import { useReadingControls } from '@/lib/workspace-reading';
 import { radius, size, space, typography } from '@/theme';
 import { workspaceColor as c } from '@/theme/workspace';
+import { ApproximateRoomEntry } from './ApproximateRoomSheet';
+import { ChatPanel } from './ChatPanel';
 import { ConceptStrip } from './ConceptStrip';
 import { ConceptWhy } from './ConceptWhy';
 import { DesignCanvas, type CanvasImage } from './DesignCanvas';
 import { GenerateBar } from './GenerateBar';
-import { IntakeStatus, PhotoIntake, SampleRooms, usePhotoIntake } from './PhotoIntake';
+import { IntakeStatus, PhotoIntake, usePhotoIntake } from './PhotoIntake';
 import { WORKSPACE_SAMPLES } from './samples';
 import { ReadingPanel } from './ReadingPanel';
+import { ReferenceSection } from './ReferenceSlots';
+import { useRegionEdit } from './RegionEdit';
 import { SettingsPanel, type ImproveFn } from './SettingsPanel';
 import { StageIndicator } from './StageIndicator';
-import { VersionList } from './VersionList';
+import { VersionHistory, VersionList } from './VersionList';
 import { WorkspaceShell, WorkspaceTopBar } from './WorkspaceShell';
 import { t } from './workspace-copy';
 import {
@@ -67,13 +72,14 @@ import {
   madeConcepts,
   newestRunOf,
   refusalOf,
+  reviewOf,
   runErrorLine,
   runView,
   shortDate,
   versionName,
   type Refusal,
 } from './workspace-model';
-import { WsButton, WsNote, WsText } from './ws-kit';
+import { WsButton, WsNote, WsSegmented, WsText } from './ws-kit';
 
 export const workspaceHref = (id: string) =>
   ({ pathname: '/ai/workspace/[projectId]', params: { projectId: id } }) as const;
@@ -145,6 +151,25 @@ function useWorkspaceAi() {
   return { status, reload, withConsent, askConsent, sheet: consent.sheet };
 }
 
+/**
+ * RR-2: the photo intake that starts a new design: the saved room becomes a project (with any
+ * settings chosen before it existed), then the project opens. One upload path for the home screen
+ * and the new design screen (`usePhotoIntake` holds the consent-checked pick, upload and check).
+ */
+function useStartIntake(draft: { current: WorkspaceSettings } | null, open: 'push' | 'replace') {
+  return usePhotoIntake(
+    async (setId) => {
+      const created = await workspaceApi.create({ source_photo_set_id: setId });
+      if (!created.ok) return refusalOf(created).text;
+      const settings = draft?.current ?? {};
+      if (Object.keys(settings).length > 0) await workspaceApi.patch(created.data.id, { settings });
+      if (open === 'push') router.push(workspaceHref(created.data.id));
+      else router.replace(workspaceHref(created.data.id));
+    },
+    { idleAfterReady: open === 'push' },
+  );
+}
+
 function WsScreen({ children, testID }: { children: ReactNode; testID?: string }) {
   const insets = useSafeAreaInsets();
   return (
@@ -159,10 +184,15 @@ function WsScreen({ children, testID }: { children: ReactNode; testID?: string }
 
 // ---- home -------------------------------------------------------------------------------------
 
-/** Screen 1: the member's designs, "New design" and the sample rooms. */
+/**
+ * Screen 1 (RR-2): "Let's redesign your space" with "Upload room photo" and "Take a photo" on the
+ * first screen, "Try an example" with the sample rooms, then "Your designs".
+ */
 export function WorkspaceHome() {
   const offline = useIsOffline();
   const toast = useToast();
+  const ai = useWorkspaceAi();
+  const intake = useStartIntake(null, 'push');
   const list = useWorkspaceProjects();
   const [menu, setMenu] = useState<WorkspaceProjectSummary | null>(null);
   const [renaming, setRenaming] = useState<WorkspaceProjectSummary | null>(null);
@@ -174,18 +204,9 @@ export function WorkspaceHome() {
 
   const header = (
     <View style={st.homeHead}>
-      <WsText variant="display" header>
-        {t('ws.home.title')}
-      </WsText>
-      <WsText variant="body" tone="secondary">
-        {t('ws.home.subtitle')}
-      </WsText>
+      <PhotoIntake intake={intake} disabled={readOnly} withConsent={ai.withConsent} page />
       {offline ? <WsNote title={t('ws.state.offline')} /> : null}
       {note ? <WsNote tone="danger" title={note} /> : null}
-      <SampleRooms
-        disabled={readOnly}
-        onPick={(s) => router.push({ pathname: '/ai/workspace', params: { sample: s.file } })}
-      />
       <WsText variant="eyebrow" tone="secondary" header>
         {t('ws.home.recent')}
       </WsText>
@@ -288,20 +309,6 @@ export function WorkspaceHome() {
           ) : null
         }
       />
-      <View style={st.homeFooter}>
-        <WsButton
-          testID="ws-new"
-          label={t('ws.home.new')}
-          disabled={readOnly}
-          hint={readOnly ? t('ws.gen.disabled_offline') : undefined}
-          onPress={() => router.push({ pathname: '/ai/workspace', params: { new: '1' } })}
-        />
-        {readOnly ? (
-          <WsText variant="caption" tone="secondary">
-            {t('ws.gen.disabled_offline')}
-          </WsText>
-        ) : null}
-      </View>
 
       <BottomSheet visible={menu !== null} onClose={() => setMenu(null)} title={menu?.title ?? ''}>
         <WsButton
@@ -369,6 +376,7 @@ export function WorkspaceHome() {
           });
         }}
       />
+      <AIConsentSheet {...ai.sheet} />
     </WsScreen>
   );
 }
@@ -387,13 +395,7 @@ export function WorkspaceStart({ sample }: { sample: string | null }) {
     draftRef.current = draft;
   }, [draft]);
 
-  const intake = usePhotoIntake(async (setId) => {
-    const created = await workspaceApi.create({ source_photo_set_id: setId });
-    if (!created.ok) return refusalOf(created).text;
-    const settings = draftRef.current;
-    if (Object.keys(settings).length > 0) await workspaceApi.patch(created.data.id, { settings });
-    router.replace(workspaceHref(created.data.id));
-  });
+  const intake = useStartIntake(draftRef, 'replace');
 
   // A sample chosen on home goes in at once (consent first).
   const started = useRef(false);
@@ -527,6 +529,18 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
   const [titleSaved, setTitleSaved] = useState(false);
   const [watched, setWatched] = useState<string[]>([]);
   const [openedRunning, setOpenedRunning] = useState<string | null | undefined>(undefined);
+  // ARD 10: the sheet's tab (Settings or Chat) and the full version history sheet.
+  const [sheetTab, setSheetTab] = useState<'settings' | 'chat'>('settings');
+  const [historyOpen, setHistoryOpen] = useState(false);
+  // ARD 09: "Change one part" (region edit mode); its selection lives here, not in the sheet.
+  const edit = useRegionEdit({
+    ws,
+    online: !offline,
+    withConsent: ai.withConsent,
+    askConsent: ai.askConsent,
+    reloadAi: ai.reload,
+    onCompare: () => setCompare(true),
+  });
 
   const p = ws.project;
   const active = p ? activeRunOf(p) : null;
@@ -623,6 +637,21 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
   const exportsOn = featureState(features, 'design_exports') === 'on';
   const conceptSelected = sel.kind === 'concept' ? sel : null;
   const shownVersion = sel.kind === 'version' ? sel.version : null;
+  // ARD 09: the version "Change one part" works on (the original photo is a version too).
+  const editTarget =
+    shownVersion ??
+    (sel.kind === 'original' ? p.versions.find((v) => v.kind === 'original') : null);
+  const editPieces = edit.pieces(p);
+  // ARD 10: the Chat tab, only while `chat_state` is on or not set up (absent or off: no tab).
+  const chatShown = p.chat_state === 'on' || p.chat_state === 'not_set_up';
+  const chatVersionId = conceptSelected?.concept.version_id ?? editTarget?.id ?? null;
+  const chatSelection =
+    edit.drawn && edit.drawn.versionId === chatVersionId ? edit.drawn.selection : null;
+  // ARD 09: an AI edit compares with the version it was made from, else with the photo.
+  const parentVersion =
+    shownVersion?.kind === 'ai_edit' && shownVersion.source_version_id
+      ? (p.versions.find((v) => v.id === shownVersion.source_version_id) ?? null)
+      : null;
 
   const failedPanel =
     newest && lastFailed && ws.selected === null ? (
@@ -655,6 +684,23 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
   ) : notSetUp && !sel.image?.ai ? (
     <NotSetUp need="ai_key" />
   ) : null;
+
+  // RR-3: the reading and the approximate room sit inside "More options"; a refused photo still
+  // shows its note in the open, because the member must choose another photo.
+  const readingRefused = workspaceReadingState(p.reading) === 'refused';
+  const readingPanel = (
+    <ReadingPanel
+      reading={p.reading}
+      hasPhoto={!!p.source_photo_set_id || !!p.source_file_id}
+      notSetUp={reading.notSetUp}
+      offline={readOnly}
+      busy={reading.busy}
+      onRetry={reading.retry}
+      onCancel={reading.cancel}
+      onEdit={reading.edit}
+      onChooseAnother={() => router.push({ pathname: '/ai/workspace', params: { new: '1' } })}
+    />
+  );
 
   const limitAt =
     limitRefusal?.resetAt ?? (p.uses.remaining === 0 ? (p.uses.reset_at ?? null) : undefined);
@@ -709,8 +755,18 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
     else setTitle(p.title);
   };
 
+  // ARD 13 (D-ARD-20): an image still being checked can be seen but not shared or downloaded.
+  const review = reviewOf(p, {
+    outputId: conceptSelected?.outputId ?? null,
+    versionId: shownVersion?.id ?? null,
+  });
   const resultBar = (
     <View style={st.resultBar}>
+      {review === 'checking' ? (
+        <WsText variant="caption" tone="secondary" testID="ws-review-checking">
+          {t('ws.review.checking')}
+        </WsText>
+      ) : null}
       {conceptSelected ? (
         conceptSelected.kept ? (
           <WsText variant="caption">{t('ws.canvas.kept')}</WsText>
@@ -727,7 +783,13 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
       {sel.image?.ai && p.source_file_id ? (
         <WsButton
           testID="ws-compare"
-          label={compare ? t('ws.compare.close') : t('ws.canvas.compare')}
+          label={
+            compare
+              ? t('ws.compare.close')
+              : parentVersion
+                ? t('ws.edit.compare_previous')
+                : t('ws.canvas.compare')
+          }
           variant="secondary"
           small
           onPress={() => setCompare((v) => !v)}
@@ -739,7 +801,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
           label={t('ws.canvas.share')}
           variant="secondary"
           small
-          disabled={readOnly}
+          disabled={readOnly || review !== undefined}
           onPress={() => setSharing(shownVersion)}
         />
       ) : null}
@@ -749,7 +811,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
           label={t('ws.canvas.export')}
           variant="secondary"
           small
-          disabled={readOnly}
+          disabled={readOnly || review !== undefined}
           onPress={() => setExporting(shownVersion.id)}
         />
       ) : null}
@@ -781,28 +843,36 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
           />
         }
         canvas={
-          <DesignCanvas
-            image={sel.image}
-            beforeFileId={p.source_file_id}
-            compare={compare}
-            overlay={overlay}
-            empty={
-              <WsText variant="small" tone="secondary">
-                {t('ws.canvas.empty_body')}
-              </WsText>
-            }
-            below={
-              <ConceptStrip
-                project={p}
-                selectedOutputId={conceptSelected?.outputId ?? null}
-                onSelect={(item) => {
-                  setCompare(false);
-                  if (item.outputId)
-                    ws.select({ kind: 'concept', runId: item.run.run_id, outputId: item.outputId });
-                }}
-              />
-            }
-          />
+          editPieces.open ? (
+            editPieces.canvas
+          ) : (
+            <DesignCanvas
+              image={sel.image}
+              beforeFileId={parentVersion?.file_id ?? p.source_file_id}
+              compare={compare}
+              overlay={editPieces.overlay ?? overlay}
+              empty={
+                <WsText variant="small" tone="secondary">
+                  {t('ws.canvas.empty_body')}
+                </WsText>
+              }
+              below={
+                <ConceptStrip
+                  project={p}
+                  selectedOutputId={conceptSelected?.outputId ?? null}
+                  onSelect={(item) => {
+                    setCompare(false);
+                    if (item.outputId)
+                      ws.select({
+                        kind: 'concept',
+                        runId: item.run.run_id,
+                        outputId: item.outputId,
+                      });
+                  }}
+                />
+              }
+            />
+          )
         }
         strip={
           <VersionList
@@ -810,18 +880,24 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
             runs={p.runs}
             currentId={p.current_version_id}
             selectedId={shownVersion?.id ?? null}
+            edit={
+              editTarget && p.edits_state !== 'off' && !editPieces.open
+                ? {
+                    notSetUp: p.edits_state === 'not_set_up',
+                    onEdit: () => {
+                      setCompare(false);
+                      edit.start(editTarget);
+                    },
+                  }
+                : undefined
+            }
             onView={(v) => {
               setCompare(false);
               ws.select(
                 v.kind === 'original' ? { kind: 'original' } : { kind: 'version', versionId: v.id },
               );
             }}
-            onAll={() =>
-              router.push({
-                pathname: '/ai/workspace/history/[projectId]',
-                params: { projectId: p.id },
-              })
-            }
+            onAll={() => setHistoryOpen(true)}
           />
         }
         notes={
@@ -874,71 +950,132 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
             {note ? <WsNote title={note} /> : null}
           </>
         }
-        settings={({ openFull }) => (
-          <>
-            {conceptSelected ? (
-              <ConceptWhy concept={conceptSelected.concept} run={conceptSelected.run} />
-            ) : null}
-            <ReadingPanel
-              reading={p.reading}
-              hasPhoto={!!p.source_photo_set_id || !!p.source_file_id}
-              notSetUp={reading.notSetUp}
-              offline={readOnly}
-              busy={reading.busy}
-              onRetry={reading.retry}
-              onCancel={reading.cancel}
-              onEdit={reading.edit}
-              onChooseAnother={() =>
-                router.push({ pathname: '/ai/workspace', params: { new: '1' } })
-              }
-            />
-            <SettingsPanel
-              draft={ws.draft}
-              onChange={(next) => {
-                setTitleSaved(false);
-                if (refusal?.kind === 'message') setRefusal(null);
-                ws.saveDraft(next);
-              }}
-              roomTypes={roomTypes}
-              styleLoad={styleLoad}
-              cap={cap}
-              promptMax={p.limits.prompt_max_chars}
-              seedShown={p.seed_supported}
-              disabled={readOnly}
-              onPromptFocus={openFull}
-              improve={p.prompt_assist && !readOnly ? improve : undefined}
-              readingDone={p.reading?.status === 'done'}
-              memory={{
-                preferences: p.settings.preferences,
-                onChange: (prefs) =>
-                  void ws.setPreferences(prefs).then((r) => {
-                    setNote(r.ok ? null : refusalOf(r).text);
-                  }),
-              }}
-              vastu={p.vastu}
-              photo={
-                p.source_file_id ? (
-                  <View style={st.photoRow}>
-                    <PrivateImage
-                      fileId={p.source_file_id}
-                      variant="thumb"
-                      style={st.thumb}
-                      label={t('ws.photo.alt')}
-                    />
-                    <WsText variant="caption" tone="secondary">
-                      {t('ws.photo.ready')}
-                    </WsText>
-                  </View>
-                ) : (
-                  <WsText variant="small" tone="secondary">
-                    {t('ws.gen.need_photo')}
-                  </WsText>
-                )
-              }
-            />
-          </>
-        )}
-        generate={<GenerateBar state={gen} onPress={press} />}
+        settings={({ openFull }) =>
+          editPieces.open ? (
+            editPieces.settings(openFull)
+          ) : (
+            <>
+              {chatShown ? (
+                <View style={st.tabs}>
+                  <WsSegmented
+                    label={t('ws.shell.context')}
+                    options={[
+                      { value: 'settings', label: t('ws.shell.settings') },
+                      { value: 'chat', label: t('ws.chat.title') },
+                    ]}
+                    value={sheetTab}
+                    onChange={setSheetTab}
+                  />
+                </View>
+              ) : null}
+              {chatShown ? (
+                // Kept mounted while the Settings tab shows, so unsent words stay.
+                <View style={sheetTab === 'chat' ? null : st.hidden}>
+                  <ChatPanel
+                    project={p}
+                    versionId={chatVersionId}
+                    offline={readOnly}
+                    selection={chatSelection}
+                    send={ws.sendTurn}
+                    loadEarlier={ws.olderTurns}
+                    askConsent={ai.askConsent}
+                    onFocus={openFull}
+                    onSeeVersion={(versionId) => {
+                      setCompare(false);
+                      ws.select({ kind: 'version', versionId });
+                    }}
+                    onSeeDesigns={() => {
+                      setCompare(false);
+                      ws.select(null);
+                    }}
+                  />
+                </View>
+              ) : null}
+              {chatShown && sheetTab === 'chat' ? null : (
+                <>
+                  {conceptSelected ? (
+                    <ConceptWhy concept={conceptSelected.concept} run={conceptSelected.run} />
+                  ) : null}
+                  {readingRefused ? readingPanel : null}
+                  <SettingsPanel
+                    draft={ws.draft}
+                    onChange={(next) => {
+                      setTitleSaved(false);
+                      if (refusal?.kind === 'message') setRefusal(null);
+                      ws.saveDraft(next);
+                    }}
+                    roomTypes={roomTypes}
+                    styleLoad={styleLoad}
+                    cap={cap}
+                    promptMax={p.limits.prompt_max_chars}
+                    seedShown={p.seed_supported}
+                    disabled={readOnly}
+                    onPromptFocus={openFull}
+                    improve={p.prompt_assist && !readOnly ? improve : undefined}
+                    readingDone={p.reading?.status === 'done'}
+                    memory={{
+                      preferences: p.settings.preferences,
+                      onChange: (prefs) =>
+                        void ws.setPreferences(prefs).then((r) => {
+                          setNote(r.ok ? null : refusalOf(r).text);
+                        }),
+                    }}
+                    vastu={p.vastu}
+                    reading={p.reading}
+                    more={
+                      <>
+                        {readingRefused ? null : readingPanel}
+                        <ApproximateRoomEntry
+                          project={p}
+                          offline={readOnly}
+                          create={ws.createScene}
+                        />
+                      </>
+                    }
+                    references={
+                      p.references_state !== 'off' ? (
+                        <ReferenceSection
+                          project={p}
+                          offline={readOnly}
+                          withConsent={ai.withConsent}
+                          addReference={ws.addReference}
+                          patchReference={ws.patchReference}
+                          removeReference={ws.removeReference}
+                        />
+                      ) : undefined
+                    }
+                    photo={
+                      p.source_file_id ? (
+                        <View style={st.photoRow}>
+                          <PrivateImage
+                            fileId={p.source_file_id}
+                            variant="thumb"
+                            style={st.thumb}
+                            label={t('ws.photo.alt')}
+                          />
+                          <WsText variant="caption" tone="secondary">
+                            {t('ws.photo.ready')}
+                          </WsText>
+                        </View>
+                      ) : (
+                        <WsText variant="small" tone="secondary">
+                          {t('ws.gen.need_photo')}
+                        </WsText>
+                      )
+                    }
+                  />
+                </>
+              )}
+            </>
+          )
+        }
+        generate={
+          editPieces.open ? (
+            editPieces.footer
+          ) : (
+            <GenerateBar state={gen} onPress={press} wordsOnly={newest?.references_as_words} />
+          )
+        }
       />
       {sharingOn ? (
         <RedesignShareSheet
@@ -955,6 +1092,28 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
           onClose={() => setExporting(null)}
         />
       ) : null}
+      <BottomSheet
+        visible={historyOpen}
+        onClose={() => setHistoryOpen(false)}
+        title={t('ws.versions.title')}
+        tabletPanel
+      >
+        <VersionHistory
+          versions={p.versions}
+          currentId={p.current_version_id}
+          selectedId={shownVersion?.id ?? null}
+          readOnly={readOnly}
+          onView={(v) => {
+            setCompare(false);
+            ws.select(
+              v.kind === 'original' ? { kind: 'original' } : { kind: 'version', versionId: v.id },
+            );
+          }}
+          restore={ws.restore}
+          branch={ws.branch}
+          rename={ws.rename}
+        />
+      </BottomSheet>
       <AIConsentSheet {...ai.sheet} />
     </>
   );
@@ -1016,6 +1175,7 @@ export function resolveSelection(p: WorkspaceProject, s: Selection | null): Reso
             fileId: v.file_id,
             label: v.made_with_ai ? `${versionName(v)}. ${t('ws.canvas.ai_mark')}` : versionName(v),
             ai: v.made_with_ai,
+            ...(v.kind === 'ai_edit' ? { chip: t('ws.canvas.ai_edit_chip') } : {}),
           },
         }
       : null;
@@ -1065,13 +1225,6 @@ const st = StyleSheet.create({
     backgroundColor: c.bgSunken,
   },
   more: { width: size.target, height: size.target, alignItems: 'center', justifyContent: 'center' },
-  homeFooter: {
-    gap: space[4],
-    padding: space[16],
-    borderTopWidth: size.hairline,
-    borderColor: c.borderSubtle,
-    backgroundColor: c.bgSubtle,
-  },
   field: {
     ...typography.body,
     color: c.textPrimary,
@@ -1093,4 +1246,6 @@ const st = StyleSheet.create({
   resultBar: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },
   titleInput: { ...typography.title3, color: c.textPrimary, paddingVertical: space[4] },
   photoRow: { flexDirection: 'row', alignItems: 'center', gap: space[12] },
+  tabs: { paddingBottom: space[12] },
+  hidden: { display: 'none' },
 });

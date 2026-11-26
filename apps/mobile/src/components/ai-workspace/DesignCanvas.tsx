@@ -22,6 +22,8 @@ export interface CanvasImage {
   label: string;
   /** "AI image" chip (generated pictures only). */
   ai: boolean;
+  /** ARD 09: the chip's words when not "AI image" ("AI edit" on an edited version). */
+  chip?: string;
 }
 
 export const ZOOM_MIN = 1;
@@ -160,7 +162,7 @@ export function DesignCanvas({
                 accessibilityLabel={t('ws.canvas.ai_mark')}
               >
                 <WsText variant="caption" tone="onInverse">
-                  {t('ws.canvas.ai_chip')}
+                  {image.chip ?? t('ws.canvas.ai_chip')}
                 </WsText>
               </View>
             ) : null}

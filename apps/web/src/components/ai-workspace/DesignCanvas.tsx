@@ -36,6 +36,7 @@ export function DesignCanvas({
   empty,
   overlay,
   below,
+  editor,
 }: {
   image: CanvasImage | null;
   /** The original photo, for compare. */
@@ -47,7 +48,13 @@ export function DesignCanvas({
   overlay?: ReactNode;
   /** Under the image: result actions and the concept strip. */
   below?: ReactNode;
+  /**
+   * ARD 09: region edit mode. The mask editor draws its own stage (the base picture with the mask
+   * layer) and its tools in place of the zoomable picture.
+   */
+  editor?: ReactNode;
 }) {
+  if (editor) return <>{editor}</>;
   if (!image)
     return (
       <>

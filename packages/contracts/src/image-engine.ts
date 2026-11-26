@@ -16,7 +16,7 @@ const words = (max: number) => z.string().trim().min(1).max(max);
 /** Where a result goes as well as its own place: a spine project the member can edit. */
 const homeProject = { home_project_id: id.optional() };
 
-/** `POST /workspace/projects/{id}/edits`: change one part of a version (a masked edit). */
+/** `POST /workspace/projects/{id}/masked-edits` (G-11): change one part of a version (a masked edit). */
 export const WorkspaceEditCreate = z
   .object({
     base_version_id: id,

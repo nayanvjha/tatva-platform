@@ -91,6 +91,44 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         phase: 'MB-8',
         roles: ['ops'],
       },
+      {
+        // ARD 12 (prompt 12 E): eval runs and the blind A/B review, next to AI runs. Ops and Super
+        // admin only, as the API.
+        href: '/ai/eval',
+        label: 'AI eval',
+        icon: 'checklist',
+        screen: 'ADM-21',
+        phase: 'ARD-12',
+        roles: ['ops'],
+      },
+      {
+        // ARD 13 (prompt 13 E "Observability" 4): AI metrics computed from the runs. Ops and Super
+        // admin, as the API.
+        href: '/ai/metrics',
+        label: 'AI metrics',
+        icon: 'ai',
+        screen: 'ADM-21',
+        phase: 'ARD-13',
+        roles: ['ops'],
+      },
+      {
+        // ARD 13: AI routes, providers, features and the cap. Ops read; Super admin saves.
+        href: '/ai/settings',
+        label: 'AI settings',
+        icon: 'settings',
+        screen: 'ADM-21',
+        phase: 'ARD-13',
+        roles: ['ops'],
+      },
+      {
+        // ARD 13: stored prompt versions; Super admin chooses the active one.
+        href: '/ai/prompts',
+        label: 'AI prompts',
+        icon: 'document',
+        screen: 'ADM-21',
+        phase: 'ARD-13',
+        roles: ['ops'],
+      },
     ],
   },
   {

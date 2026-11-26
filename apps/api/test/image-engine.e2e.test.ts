@@ -129,12 +129,12 @@ describe('masked edits', () => {
       home.id ?? (await h.db.sql<{ id: string }[]>`INSERT INTO home_projects (owner_user_id, name) VALUES (${ho.userId}, 'Our flat') RETURNING id`)[0]!.id;
     const key = randomUUID();
     const body = { base_version_id: ws.version, mask_file_id: mask, kind: 'material', scope: 'local', instruction: 'A teak wardrobe', negative: 'clutter', home_project_id: projectId };
-    const first = WorkspaceEditView.parse((await post(ho.token, `/workspace/projects/${ws.project}/edits`, body, key).expect(202)).body);
+    const first = WorkspaceEditView.parse((await post(ho.token, `/workspace/projects/${ws.project}/masked-edits`, body, key).expect(202)).body);
     expect(first).toMatchObject({ status: 'queued', base_version_id: ws.version, kind: 'material' });
     const [run] = await h.db.sql<{ mask_file_id: string; negative_prompt: string; project_id: string; credits_charged: number; capability: string }[]>`
       SELECT mask_file_id, negative_prompt, project_id, credits_charged, capability::text FROM ai_runs WHERE id = ${first.run_id}`;
     expect(run).toEqual({ mask_file_id: mask, negative_prompt: 'clutter', project_id: projectId, credits_charged: 0, capability: 'room_edit' });
-    const again = await post(ho.token, `/workspace/projects/${ws.project}/edits`, body, key).expect(202);
+    const again = await post(ho.token, `/workspace/projects/${ws.project}/masked-edits`, body, key).expect(202);
     expect(again.headers['idempotent-replayed']).toBe('true');
     expect(again.body.id).toBe(first.id);
     const read = WorkspaceEditView.parse(
@@ -147,13 +147,13 @@ describe('masked edits', () => {
     const ws = await version(ho.userId);
     const base = { base_version_id: ws.version, kind: 'colour', scope: 'local', instruction: 'Sage walls' };
     const square = await file(ho.userId, 'ai_mask', 500, 500);
-    expect(codeOf((await post(ho.token, `/workspace/projects/${ws.project}/edits`, { ...base, mask_file_id: square }).expect(422)).body)).toBe('MASK_SIZE');
+    expect(codeOf((await post(ho.token, `/workspace/projects/${ws.project}/masked-edits`, { ...base, mask_file_id: square }).expect(422)).body)).toBe('MASK_SIZE');
     const empty = await file(ho.userId, 'ai_mask', 800, 600, { mask_refused: 'MASK_EMPTY' });
-    expect(codeOf((await post(ho.token, `/workspace/projects/${ws.project}/edits`, { ...base, mask_file_id: empty }).expect(422)).body)).toBe('MASK_EMPTY');
+    expect(codeOf((await post(ho.token, `/workspace/projects/${ws.project}/masked-edits`, { ...base, mask_file_id: empty }).expect(422)).body)).toBe('MASK_EMPTY');
     const theirs = await file(other.userId, 'ai_mask', 800, 600);
-    await post(ho.token, `/workspace/projects/${ws.project}/edits`, { ...base, mask_file_id: theirs }).expect(404);
-    await post(other.token, `/workspace/projects/${ws.project}/edits`, { ...base, scope: 'whole' }).expect(404);
-    await post(ho.token, `/workspace/projects/${ws.project}/edits`, { ...base }).expect(400);
+    await post(ho.token, `/workspace/projects/${ws.project}/masked-edits`, { ...base, mask_file_id: theirs }).expect(404);
+    await post(other.token, `/workspace/projects/${ws.project}/masked-edits`, { ...base, scope: 'whole' }).expect(404);
+    await post(ho.token, `/workspace/projects/${ws.project}/masked-edits`, { ...base }).expect(400);
   });
 });
 

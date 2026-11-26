@@ -208,9 +208,9 @@ describe('workspace generate (ARD 06, compiler 2)', () => {
     const first = WorkspaceRun.parse((await generate(ho.token, p.id, body).expect(202)).body);
     const [a] = await h.db.sql<{ prompt_version: string; params: unknown }[]>`
       SELECT prompt_version, params FROM ai_runs WHERE id = ${first.run_id}`;
-    // ARD 07: workspace runs use compiler 3 and the c3 fragments.
-    expect(a!.prompt_version).toBe('c3');
-    expect(JSON.stringify(a!.params)).toContain('"compiler_version":3');
+    // ARD 08: workspace runs use compiler 4 and the c4 fragments.
+    expect(a!.prompt_version).toBe('c4');
+    expect(JSON.stringify(a!.params)).toContain('"compiler_version":4');
     const again = await generate(ho.token, p.id, body).expect(202);
     expect(again.headers['idempotent-replayed']).toBe('true');
     expect(WorkspaceRun.parse(again.body).run_id).toBe(first.run_id);
@@ -219,6 +219,36 @@ describe('workspace generate (ARD 06, compiler 2)', () => {
       (await generate(ho.token, p.id, { ...body, regenerate: true }).expect(202)).body,
     );
     expect(fresh.run_id).not.toBe(first.run_id);
+  });
+
+  it('LIVE-02: with c5 the active room_redesign prompt, runs record c5 and compiler 5', async () => {
+    const p = await newProject(ho);
+    const was = await h.db.sql<{ version: string }[]>`
+      SELECT version FROM ai_prompts WHERE capability = 'room_redesign' AND active`;
+    await h.db.sql.begin(async (tx) => {
+      await tx`UPDATE ai_prompts SET active = false WHERE capability = 'room_redesign' AND active`;
+      await tx`UPDATE ai_prompts SET active = true WHERE capability = 'room_redesign' AND version = 'c5'`;
+    });
+    try {
+      const run = WorkspaceRun.parse(
+        (
+          await generate(ho.token, p.id, {
+            settings: { prompt: 'Calm Scandinavian', preservation: 'strict' },
+            concepts: 1,
+          }).expect(202)
+        ).body,
+      );
+      const [a] = await h.db.sql<{ prompt_version: string; params: unknown }[]>`
+        SELECT prompt_version, params FROM ai_runs WHERE id = ${run.run_id}`;
+      expect(a!.prompt_version).toBe('c5');
+      expect(JSON.stringify(a!.params)).toContain('"compiler_version":5');
+      await h.db.sql`UPDATE ai_runs SET status = 'cancelled' WHERE id = ${run.run_id}`;
+    } finally {
+      await h.db.sql`UPDATE ai_prompts SET active = false WHERE capability = 'room_redesign'`;
+      if (was[0])
+        await h.db.sql`UPDATE ai_prompts SET active = true
+                        WHERE capability = 'room_redesign' AND version = ${was[0].version}`;
+    }
   });
 
   it('quota, consent and not set up answer before anything is written', async () => {

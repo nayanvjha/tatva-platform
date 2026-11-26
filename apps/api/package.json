@@ -15,6 +15,7 @@
     "lint": "NODE_OPTIONS=--max-old-space-size=4096 eslint .",
     "test": "vitest run",
     "eval:plan": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/plan-eval.ts",
+    "eval:room": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/room-eval.ts",
     "staff:bootstrap": "node dist/cli/staff-bootstrap.js",
     "staff:cli": "node dist/cli/staff.js",
     "verification:cli": "node dist/cli/verification.js",
@@ -57,6 +58,8 @@
     "@types/express": "^5.0.6",
     "@types/supertest": "^7.2.1",
     "pino-pretty": "^13.1.2",
+    "sharp": "^0.35.5",
+    "sharp-phash": "2.2.0",
     "supertest": "^7.3.0",
     "unplugin-swc": "^2.0.0",
     "vitest": "^3.2.4"

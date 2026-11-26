@@ -42,7 +42,7 @@ export function registerImageEngine(registry: OpenAPIRegistry, { error, requestI
 
   registry.registerPath({
     method: 'post',
-    path: '/workspace/projects/{id}/edits',
+    path: '/workspace/projects/{id}/masked-edits',
     operationId: 'createWorkspaceEdit',
     summary: 'Change one part of a version (masked) or all of it; a new ai_edit version when done (G-11)',
     tags,
@@ -52,7 +52,7 @@ export function registerImageEngine(registry: OpenAPIRegistry, { error, requestI
   });
   registry.registerPath({
     method: 'get',
-    path: '/workspace/projects/{id}/edits/{editId}',
+    path: '/workspace/projects/{id}/masked-edits/{editId}',
     operationId: 'getWorkspaceEdit',
     summary: 'One edit; its state follows its run (G-11)',
     tags,

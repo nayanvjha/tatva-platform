@@ -107,6 +107,9 @@ export interface OutputRow {
   variant_index: number;
   checks: Record<string, unknown> | string | null;
   version_id: string | null;
+  /** ARD 13: the image file's purpose and moderation state (concept `review`). */
+  file_purpose: string | null;
+  file_moderation: string | null;
 }
 
 export async function runOutputs(sql: Sql, runIds: string[]): Promise<OutputRow[]> {
@@ -114,8 +117,10 @@ export async function runOutputs(sql: Sql, runIds: string[]): Promise<OutputRow[
   return sql<OutputRow[]>`
     SELECT o.id, o.run_id, o.file_id, o.concept_label, o.kept, o.seed_used, o.variant_index, o.checks,
            (SELECT v.id FROM redesign_versions v
-             WHERE v.run_id = o.run_id AND v.file_id = o.file_id LIMIT 1) AS version_id
+             WHERE v.run_id = o.run_id AND v.file_id = o.file_id LIMIT 1) AS version_id,
+           f.purpose::text AS file_purpose, f.moderation_status::text AS file_moderation
       FROM ai_run_outputs o
+      LEFT JOIN files f ON f.id = o.file_id
      WHERE o.run_id = ANY (${pgArray(runIds)}::uuid[])
      ORDER BY o.run_id, o.variant_index`;
 }
@@ -151,27 +156,6 @@ export async function projectReferences(sql: Sql, projectId: string): Promise<Re
       FROM workspace_references
      WHERE project_id = ${projectId} AND deleted_at IS NULL
      ORDER BY created_at`;
-}
-
-export interface TurnRow {
-  id: string;
-  role: string;
-  text: string;
-  intent: unknown;
-  planned_changes: unknown;
-  status: string;
-  run_id: string | null;
-  created_at: Date | string;
-}
-
-/** The latest 100 turns, oldest first. */
-export async function projectTurns(sql: Sql, projectId: string): Promise<TurnRow[]> {
-  return sql<TurnRow[]>`
-    SELECT * FROM (
-      SELECT id, role, text, intent, planned_changes, status, run_id, created_at
-        FROM workspace_turns WHERE project_id = ${projectId}
-       ORDER BY created_at DESC LIMIT 100
-    ) t ORDER BY created_at`;
 }
 
 /** The room type a saved room's reading found (`RoomAnalysis.room_type`), if it is done. */

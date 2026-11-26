@@ -3,9 +3,10 @@
 /*
  * Screen 3 "Settings panel" in 02-SCREEN-SPECS.md: Photo, Room type, Style, Describe, What stays and
  * the folded Fine-tune group, every control bound to `WorkspaceSettings` (sent whole as the draft and
- * as `GenerateConceptsRequest.settings`). Not rendered here: References (P08, flag
- * `ai_workspace_references`); the Seed row only when the payload says the image service applies
- * seeds (`seed_supported`). ARD 06: Improve rewrites the describe box through prompt-assist (only
+ * as `GenerateConceptsRequest.settings`). ARD 08: "Inspiration (optional)" after Fine-tune, only when
+ * the page passes `references` (the project's `references_state` is not `off`); its pictures are
+ * rows on the server, not draft settings. The Seed row only when the payload says the image service
+ * applies seeds (`seed_supported`). ARD 06: Improve rewrites the describe box through prompt-assist (only
  * when the page passes `improve`, that is `prompt_assist` is true and the page is online), with one
  * level of Undo. No control without an effect.
  */
@@ -25,6 +26,7 @@ import { Icon } from '@tatva/icons/web';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { PreferencesSection, VastuSection } from './FineTuneMemory';
 import { RadioGroup, type Choice } from './RadioGroup';
+import { ReferenceSlots, type ReferenceControl } from './ReferenceSlots';
 import { RoomTypePicker } from './RoomTypePicker';
 import { StylePicker, type StyleLoad } from './StylePicker';
 import { t, type WsKey } from './workspace-copy';
@@ -163,6 +165,7 @@ export function SettingsPanel({
   readingDone = false,
   memory = null,
   vastu,
+  references = null,
 }: {
   draft: WorkspaceSettings;
   onChange: (next: WorkspaceSettings) => void;
@@ -189,6 +192,8 @@ export function SettingsPanel({
    * out (a guest or a project not made yet), null shows the toggle with no panel from the server yet.
    */
   vastu?: WorkspaceVastu | null;
+  /** ARD 08: the Inspiration section, or null when `references_state` is `off` (not rendered). */
+  references?: ReferenceControl | null;
 }) {
   const ids = useId();
   const [improving, setImproving] = useState(false);
@@ -587,6 +592,12 @@ export function SettingsPanel({
           ) : null}
         </div>
       </section>
+
+      {references ? (
+        <Section title={t('ws.refs.title')} id={`${ids}-refs`}>
+          <ReferenceSlots control={references} disabled={disabled} online={!disabled} />
+        </Section>
+      ) : null}
     </div>
   );
 }

@@ -179,6 +179,9 @@ const openProject = async () => {
   show(<WorkspaceProjectRoute />);
   await flush();
 };
+// RR-3: room type and style open from the assumption line, the rest from "More options".
+const openChange = () => press(screen.getByTestId('ws-assume'));
+const openMore = () => press(screen.getByTestId('ws-more-toggle'));
 const generateLine = () =>
   screen.queryByTestId('ws-generate-line')?.props.children as string | undefined;
 
@@ -195,16 +198,71 @@ beforeEach(() => {
 });
 
 describe('workspace home (02-SCREEN-SPECS 1)', () => {
-  it('empty: no designs yet, the four samples and New design', async () => {
+  it('RR-2 empty: the simple start, upload and camera on the first screen, the examples, no designs yet', async () => {
     serve({}, { 'GET /workspace/projects': () => Promise.resolve({ items: [], next: null }) });
     show(<WorkspaceIndexRoute />);
     await flush();
-    expect(screen.getByTestId('ws-home-empty')).toBeTruthy();
-    expect(screen.getByText('No designs yet')).toBeTruthy();
+    expect(screen.getByText("Let's redesign your space")).toBeTruthy();
+    expect(
+      screen.getByText(
+        'Upload a photo of your room and let AI help you imagine something beautiful.',
+      ),
+    ).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Upload room photo' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Take a photo' })).toBeTruthy();
+    expect(screen.getByText('Try an example')).toBeTruthy();
     for (const label of ['Living room wall', 'Bedroom wall', 'Panelled wall', 'Arched living wall'])
       expect(screen.getByRole('button', { name: label })).toBeTruthy();
-    await press(screen.getByTestId('ws-new'));
-    expect(mockPush).toHaveBeenCalledWith({ pathname: '/ai/workspace', params: { new: '1' } });
+    expect(screen.getByText('Your designs')).toBeTruthy();
+    expect(screen.getByTestId('ws-home-empty')).toBeTruthy();
+    expect(screen.getByText('No designs yet')).toBeTruthy();
+    expect(screen.queryByTestId('ws-new')).toBeNull();
+  });
+
+  it('RR-2: an example on the first screen goes through the same intake and opens the new design', async () => {
+    mockSample.mockResolvedValue({ uri: 'file:///s.jpg', width: 10, height: 10 });
+    mockIntake.mockResolvedValue({
+      kind: 'checked',
+      fileId: wsId(3),
+      result: 'good',
+      room: { setId: wsId(2), lowResolution: false },
+    });
+    serve(
+      {},
+      {
+        'GET /workspace/projects': () => Promise.resolve({ items: [], next: null }),
+        'POST /workspace/projects': () => Promise.resolve(wsProject()),
+      },
+    );
+    show(<WorkspaceIndexRoute />);
+    await flush();
+    await press(screen.getByRole('button', { name: 'Bedroom wall' }));
+    await flush(20);
+    expect(mockIntake).toHaveBeenCalledTimes(1);
+    expect(calls('POST', '/workspace/projects')[0]![1]!.body).toEqual({
+      source_photo_set_id: wsId(2),
+    });
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: '/ai/workspace/[projectId]',
+      params: { projectId: WS_PROJECT },
+    });
+    // Back on the first screen, the buttons are there again (no stuck "Checking your photo").
+    expect(screen.getByRole('button', { name: 'Upload room photo' })).toBeTruthy();
+  });
+
+  it('RR-2: consent comes before the photo picker on the first screen', async () => {
+    serve(
+      {
+        ai: status({
+          consent: { required: true, given_at: null, notice_id: wsId(99), notice_version: '1' },
+        }),
+      },
+      { 'GET /workspace/projects': () => Promise.resolve({ items: [], next: null }) },
+    );
+    show(<WorkspaceIndexRoute />);
+    await flush();
+    await press(screen.getByRole('button', { name: 'Upload room photo' }));
+    expect(screen.getByText('Before we use AI')).toBeTruthy();
   });
 
   it('lists projects with the running note and opens one', async () => {
@@ -381,10 +439,10 @@ describe('project states (03-FLOWS-AND-STATES)', () => {
     expect(screen.getByRole('button', { name: 'Generating' })).toBeTruthy();
   });
 
-  it('saving: the stage says Saving', async () => {
+  it('saving: the stage says Saving your design', async () => {
     serve({ project: wsProject({ runs: [wsRun({ stage: 'saving', concepts: [wsConcept(1)] })] }) });
     await openProject();
-    expect(screen.getByTestId('ws-stage-line').props.children).toBe('Saving');
+    expect(screen.getByTestId('ws-stage-line').props.children).toBe('Saving your design');
   });
 
   it('success: the concept on the canvas with the AI chip, and keep calls the keep route', async () => {
@@ -484,6 +542,7 @@ describe('project states (03-FLOWS-AND-STATES)', () => {
     expect(screen.getByText(NOT_SET_UP.body.ai_key)).toBeTruthy();
     expect(generateLine()).toBe('Not set up yet');
     expect(isDisabled(screen.getByRole('button', { name: 'Generate' }))).toBe(true);
+    await openMore();
     expect(isDisabled(screen.getByRole('radio', { name: 'Flexible' }))).toBe(false);
   });
 
@@ -625,15 +684,34 @@ describe('project states (03-FLOWS-AND-STATES)', () => {
     expect(screen.queryByTestId('ws-export')).toBeNull();
   });
 
-  it('"All versions" opens the history route', async () => {
+  it('"All versions" opens the full history sheet (ARD 10)', async () => {
     const v = wsVersion(1, { is_current: true });
     serve({ project: wsProject({ versions: [v], current_version_id: v.id }) });
     await openProject();
     await press(screen.getByRole('button', { name: 'All versions' }));
-    expect(mockPush).toHaveBeenCalledWith({
+    expect(screen.getByTestId('ws-history')).toBeTruthy();
+    expect(screen.getByTestId(`ws-history-row-${v.id}`)).toBeTruthy();
+    expect(mockPush).not.toHaveBeenCalledWith({
       pathname: '/ai/workspace/history/[projectId]',
       params: { projectId: WS_PROJECT },
     });
+  });
+
+  it('ARD 10: the Chat tab shows only while chat_state is on or not set up', async () => {
+    serve({ project: wsProject({ chat_state: 'on' }) });
+    await openProject();
+    await press(screen.getByRole('radio', { name: 'Chat' }));
+    expect(screen.getByTestId('ws-chat-input')).toBeTruthy();
+    expect(
+      screen.getByText('Tell me what to change. I will say what I plan before anything changes.'),
+    ).toBeTruthy();
+  });
+
+  it('ARD 10: no Chat tab while chat_state is off or absent', async () => {
+    serve({ project: wsProject({ chat_state: 'off' }) });
+    await openProject();
+    expect(screen.queryByRole('radio', { name: 'Chat' })).toBeNull();
+    expect(screen.queryByTestId('ws-chat')).toBeNull();
   });
 
   it('refresh stopped: 5 failed reads show Check again', async () => {
@@ -1079,6 +1157,7 @@ describe('ARD 07 design intelligence on the phone', () => {
       },
     );
     await openProject();
+    await openChange();
     const japandi = styles.find((s) => s.slug === 'japandi')!;
     expect(screen.getByLabelText(japandi.swatch_label)).toBeTruthy();
     await press(screen.getByRole('radio', { name: japandi.display_name }));
@@ -1096,6 +1175,7 @@ describe('ARD 07 design intelligence on the phone', () => {
     expect(gen.settings.style_id).toBe(japandi.id);
     expect('preferences' in gen.settings).toBe(false);
     // The kept preferences still show after Generate (the server kept them).
+    await openMore();
     await press(screen.getByTestId('ws-fine-toggle'));
     expect(screen.getByRole('button', { name: 'Remove Japandi' })).toBeTruthy();
   });
@@ -1112,6 +1192,7 @@ describe('ARD 07 design intelligence on the phone', () => {
       },
     );
     await openProject();
+    await openChange();
     expect(screen.getByText('Styles did not load')).toBeTruthy();
     expect(screen.getByTestId('ws-style-auto')).toBeTruthy();
     await press(screen.getByRole('button', { name: 'Retry' }));
@@ -1135,6 +1216,7 @@ describe('ARD 07 design intelligence on the phone', () => {
       },
     );
     await openProject();
+    await openMore();
     await press(screen.getByTestId('ws-fine-toggle'));
     await press(screen.getByRole('button', { name: 'Remove light oak' }));
     const first = patches()[0]!;
@@ -1180,6 +1262,7 @@ describe('ARD 07 design intelligence on the phone', () => {
       },
     );
     await openProject();
+    await openMore();
     await press(screen.getByTestId('ws-fine-toggle'));
     const toggle = () => screen.getByRole('switch', { name: 'Show Vastu guidance (optional)' });
     expect(screen.queryByTestId('ws-vastu-panel')).toBeNull();
@@ -1192,6 +1275,7 @@ describe('ARD 07 design intelligence on the phone', () => {
 
     // A room type with no common guidance: the empty line, the footer, and Turn off.
     lines = [];
+    await openChange();
     await press(screen.getByRole('radio', { name: 'Balcony' }));
     await debounce();
     expect(screen.getByText('No common Vastu guidance for this room type')).toBeTruthy();
@@ -1200,5 +1284,117 @@ describe('ARD 07 design intelligence on the phone', () => {
     await debounce();
     expect(patches().at(-1)).toEqual({ room_type: 'balcony', vastu: 'off' });
     expect(screen.queryByTestId('ws-vastu-panel')).toBeNull();
+  });
+});
+
+describe('ARD 08 inspiration pictures on the phone', () => {
+  const GET = `/workspace/projects/${WS_PROJECT}`;
+  const REF = {
+    id: wsId(201),
+    file_id: wsId(221),
+    role: 'style' as const,
+    status: 'analysing' as const,
+    analysis: null,
+    created_at: '2026-11-24T10:00:00.000Z',
+  };
+  const tick = async (ms: number) => {
+    act(() => {
+      jest.advanceTimersByTime(ms);
+    });
+    await flush();
+  };
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it('off: the Inspiration section is not rendered', async () => {
+    serve({ project: wsProject({ references_state: 'off' }) });
+    await openProject();
+    expect(screen.queryByTestId('ws-refs')).toBeNull();
+  });
+
+  it('the one poller follows a reference being read and stops once it is ready', async () => {
+    jest.useFakeTimers();
+    let reads = 0;
+    serve({
+      project: () => {
+        reads += 1;
+        return wsProject({
+          references_state: 'on',
+          references: [reads < 3 ? REF : { ...REF, status: 'failed' as const }],
+        });
+      },
+    });
+    await openProject();
+    await openMore();
+    expect(screen.getByText('Inspiration (optional)')).toBeTruthy();
+    expect(screen.getByText('Reading this picture')).toBeTruthy();
+    await tick(2_000);
+    expect(calls('GET', GET).filter(([p]) => p === GET)).toHaveLength(2);
+    await tick(4_000);
+    expect(calls('GET', GET).filter(([p]) => p === GET)).toHaveLength(3);
+    expect(screen.getByText('We could not read this picture. It will not be used.')).toBeTruthy();
+    await tick(60_000);
+    expect(calls('GET', GET).filter(([p]) => p === GET)).toHaveLength(3);
+  });
+
+  it('Try again sends { retry: true } and the poller starts again', async () => {
+    jest.useFakeTimers();
+    const failed = wsProject({
+      references_state: 'on',
+      references: [{ ...REF, status: 'failed' }],
+    });
+    serve(
+      { project: failed },
+      {
+        [`PATCH ${GET}/references/${REF.id}`]: () =>
+          Promise.resolve(wsProject({ references_state: 'on', references: [REF] })),
+      },
+    );
+    await openProject();
+    await openMore();
+    await press(screen.getByRole('button', { name: 'Try again' }));
+    const patch = calls('PATCH', `${GET}/references/`);
+    expect(patch).toHaveLength(1);
+    expect(patch[0]![1]!.body).toEqual({ retry: true });
+    expect(screen.getByText('Reading this picture')).toBeTruthy();
+    await tick(2_000);
+    expect(calls('GET', GET).filter(([p]) => p === GET)).toHaveLength(2);
+  });
+
+  it('Remove sends DELETE and the slot goes', async () => {
+    const ready = wsProject({
+      references_state: 'on',
+      references: [{ ...REF, status: 'failed' }],
+    });
+    serve({ project: ready }, { [`DELETE ${GET}/references/${REF.id}`]: () => Promise.resolve() });
+    await openProject();
+    await openMore();
+    await press(screen.getByRole('button', { name: 'Remove reference 1' }));
+    expect(calls('DELETE', `${GET}/references/`)).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: 'Remove reference 1' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Add an inspiration photo' })).toBeTruthy();
+  });
+
+  it('the latest run used 2 references as words only: the line under Generate', async () => {
+    serve({
+      project: wsProject({
+        runs: [
+          wsRun({ status: 'done', stage: 'done', references_as_words: 2 }),
+          wsRun({
+            run_id: wsId(21),
+            status: 'done',
+            stage: 'done',
+            references_as_words: 0,
+            created_at: '2026-11-22T10:00:00.000Z',
+          }),
+        ],
+      }),
+    });
+    await openProject();
+    expect(screen.getByTestId('ws-generate-words-only').props.children).toBe(
+      '2 references were used as words only',
+    );
   });
 });

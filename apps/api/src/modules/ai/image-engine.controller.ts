@@ -42,7 +42,7 @@ const L_READ = { id: 'L-40', limit: 120, windowS: 60, key: 'user', limitSetting:
 export class ImageEngineController {
   constructor(private readonly engine: ImageEngineService) {}
 
-  @Post('workspace/projects/:id/edits')
+  @Post('workspace/projects/:id/masked-edits')
   @Access(HOMEOWNER)
   @RateLimit(L_EDIT)
   @HttpCode(202)
@@ -58,7 +58,7 @@ export class ImageEngineController {
     return edit;
   }
 
-  @Get('workspace/projects/:id/edits/:editId')
+  @Get('workspace/projects/:id/masked-edits/:editId')
   @Access(READ)
   @RateLimit(L_READ)
   getEdit(

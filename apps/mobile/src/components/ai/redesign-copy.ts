@@ -96,7 +96,12 @@ export const VERSIONS = {
   title: 'Your versions',
   open: 'See all versions',
   version: (n: number) => `Version ${n}`,
-  kind: { original: 'Your photo', ai_redesign: 'AI design', copy: 'Copy' } as const,
+  kind: {
+    original: 'Your photo',
+    ai_redesign: 'AI design',
+    copy: 'Copy',
+    ai_edit: 'AI edit',
+  } as const,
   current: 'Current',
   selected: 'selected',
   makeCurrent: 'Make this the current version',
@@ -250,3 +255,14 @@ export const WORKSPACE_START = {
   title: 'AI Redesign',
   sub: 'Turn a photo of your room into designs you can refine and keep.',
 };
+
+/** ARD 13 (D-ARD-20): an AI image not yet approved by the image check, or held by it. */
+export const AI_REVIEW = {
+  checking: 'This image is being checked. You can share it once the check is done.',
+  held: 'This image was held by our safety check. Nothing was used up.',
+} as const;
+
+/** The line for an `AI_OUTPUT_UNDER_REVIEW` refusal (`details.state` is `checking` or `held`). */
+export function underReviewLine(details: Record<string, unknown>): string {
+  return details.state === 'held' ? AI_REVIEW.held : AI_REVIEW.checking;
+}

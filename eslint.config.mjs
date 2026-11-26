@@ -98,6 +98,9 @@ export const RAW_SVG_EXEMPT = new Set([
   // G-03: the top view of a shared room design (a plan drawing).
   'apps/web/src/components/sharing/DesignPlanDrawing.tsx',
   'apps/mobile/src/components/ai-workspace/SettingsPanel.tsx',
+  // ARD 09: the region mask painted over the photo (a picture, not an icon).
+  'apps/web/src/components/ai-workspace/MaskEditor.tsx',
+  'apps/mobile/src/components/ai-workspace/MaskEditor.tsx',
   'apps/mobile/src/components/design/IsoView.tsx',
   'apps/mobile/src/components/design/PlanView.tsx',
   'apps/mobile/src/components/editor/EditorSheets.tsx',

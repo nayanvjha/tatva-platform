@@ -2,6 +2,12 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## 0.150.0 (26 November 2026, integration of GitHub main with Track G G-01 to G-16)
+
+- No new schemas. The Track G versions 0.138.0 to 0.149.0 below and the ARD versions up to 0.141.0 were cut in parallel;
+  the combined package is 0.150.0. `ai_workspace_edits` keeps the ARD 09 definition (built, no `follows`), so the
+  live change-one-part feature is not tied to `image_edit`.
+
 ## 0.146.0 (25 November 2026, Track G prompt G-13 Creative Canvas engine)
 
 - `canvas-documents.ts` (new): `CanvasElementType`, `CanvasColour`, `CANVAS_PROPS` (per type), `CanvasElement`, `CanvasDocument`,
@@ -106,6 +112,31 @@ Records every contract change with date and reason (08 §1.18).
 - `feature-flags.ts` (additive): `FeatureFlagId` gains `dark_theme`; `FEATURE_FLAGS` gains the
   `dark_theme` entry (built, backed by `features.dark_theme`, `testingDefault: false`) so the web
   dark token set stays off in every environment until the founder records D-G-09 as on (seed 065).
+
+## 0.141.0 (25 November 2026, ARD 13 hardening and staging release)
+
+- `ai.ts`: `AdminAiSettings` gains optional `routes` (`AdminAiRouteChange` per capability, merged into
+  `ai.routes`), `allow_not_set_up`, `providers`, `capabilities` and `prompt_activation`;
+  `AI_MODEL_ID_PATTERN`, `AI_PROVIDER_NAME_PATTERN`; new staff read types `AdminAiSettingsView`,
+  `AdminAiAdapterState`, `AdminAiPromptsQuery`, `AdminAiPromptRow`, `AdminAiPromptList`,
+  `AdminAiRunDetail` (with `AdminAiRunEvent`, `AdminAiRunDetailOutput`, `AdminAiRunDetailQuery`),
+  `AdminAiMetricsQuery`, `AdminAiMetrics`, and `ACCEPTED_IMAGE_DEFINITION`.
+- `files.ts`: `AdminReviewItem.purpose` adds `ai_output` (AI images wait in the staff image queue).
+- `errors.ts`: `AI_OUTPUT_UNDER_REVIEW` (409, `details.state` `checking` or `held`).
+- `workspace.ts`: `WorkspaceConcept.review` (optional `checking` or `held`; payload shape changed:
+  phones need the matching EAS update).
+
+## 0.139.0 (25 November 2026, ARD 11 approximate room)
+
+- `workspace.ts`: `ApproximateSceneRequest` replaces the 03C placeholder (strict; required
+  `dimensions` in integer millimetres with the input sanity bounds `APPROXIMATE_ROOM_BOUNDS`,
+  `entered_unit`, `camera_wall`, `openings` max 12, `furniture` max 30, `on_site_confirmed` default
+  false); `EnteredUnit`, `AnalysisRef`, `ApproximateSceneFailure`, `ApproximateSceneResult`,
+  `WorkspaceSceneProject`, `readingRefs`, `toMillimetres`; `WorkspaceProject` gains optional
+  `scene_state` and `scene_projects` (payload shape changed: phones need the matching EAS update).
+- `design.ts`: `SceneOrigin.kind` gains `from_photo` (shared by v1 and v2 scenes).
+- `errors.ts`: `WORKSPACE_SCENE_INVALID` (422, `details.reason`).
+- `feature-flags.ts`: `ai_workspace_scene` is built.
 
 ## 0.135.0 (24 November 2026, ARD 07 design intelligence)
 

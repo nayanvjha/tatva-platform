@@ -218,7 +218,14 @@ describe('AI runs list (MB-8 T18)', () => {
 
   it('nav: AI runs sits under Reports for Ops and Super admin, never for Support', () => {
     const ops = navFor('ops')[0]!.items.map((i) => i.label);
-    expect(ops.slice(ops.indexOf('Reports'))).toEqual(['Reports', 'AI runs']);
+    expect(ops.slice(ops.indexOf('Reports'))).toEqual([
+      'Reports',
+      'AI runs',
+      'AI eval',
+      'AI metrics',
+      'AI settings',
+      'AI prompts',
+    ]);
     expect(navFor('super_admin')[0]!.items.map((i) => i.href)).toContain('/ai/runs');
     expect(navFor('support').flatMap((g) => g.items.map((i) => i.label))).not.toContain('AI runs');
   });

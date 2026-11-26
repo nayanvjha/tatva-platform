@@ -508,6 +508,22 @@ const READS: Record<string, unknown> = {
     ],
     next_cursor: null,
   },
+  // ARD 12: the eval runs list, one fake run with two pairs (the same row as e2e/eval-fixtures.ts,
+  // which the review spec uses for the browser calls; kept inline so this file has no imports).
+  '/api/v1/admin/ai/eval-runs': {
+    data: [
+      {
+        id: id(121),
+        capability: 'room_redesign',
+        set_version: 'room-image/v1',
+        created_at: '2026-11-25T06:00:00.000Z',
+        case_count: 2,
+        pair_count: 2,
+        rated_by_me: 0,
+        real: false,
+      },
+    ],
+  },
 };
 
 // ADM-03 queue rows (route 6), relative to the time of the request. The pending count (3, one
@@ -1039,6 +1055,147 @@ function operationsRoute(
   return false;
 }
 
+// ARD 13: the staff AI controls reads (run detail, metrics, settings, prompts). Writes are browser
+// calls intercepted by the specs. No key value appears anywhere: adapters carry set_up only.
+const AI_SETTINGS_VIEW = {
+  kill_switch: false,
+  paused_capabilities: [],
+  envelope_paise_month: 1_500_000,
+  month_spend_paise: 32_400,
+  routes: {
+    room_analysis: { primary: 'anthropic', model_id: 'claude-sonnet-5-5', region: 'global' },
+    room_redesign: { primary: 'gemini', model_id: 'gemini-nano-banana-2.1', region: 'global' },
+  },
+  providers: { anthropic: { enabled: true }, gemini: { enabled: true } },
+  capabilities: { room_analysis: true, room_redesign: true, room_edit: false },
+  active_prompts: { room_redesign: 'c4' },
+  adapters: [
+    { name: 'anthropic', set_up: true },
+    { name: 'gemini', set_up: false },
+    { name: 'openai-image', set_up: false },
+  ],
+  pickup: { api_cache_ms: 30_000, worker: 'every_job' },
+};
+const AI_REQUEST_ID = '11111111-2222-4333-8444-555555555555';
+function aiRunDetail(n: number) {
+  return {
+    run: {
+      ...aiRun(n, 'room_redesign', 'done', { images_out: 2, cost_paise: 120 }),
+      parent_run_id: null,
+      started_at: '2026-10-26T09:30:01.000Z',
+      nonce_set: true,
+      reserved_paise: 0,
+    },
+    request_id: AI_REQUEST_ID,
+    params: null,
+    param_keys: ['controls', 'prompt'],
+    events: [
+      {
+        id: id(n + 300),
+        step: 'provider',
+        started_at: '2026-10-26T09:30:02.000Z',
+        finished_at: '2026-10-26T09:30:04.000Z',
+        outcome: 'ok',
+        provider: 'fake',
+        latency_ms: 2000,
+        request_id: AI_REQUEST_ID,
+        detail: { attempt: 1 },
+      },
+      {
+        id: id(n + 301),
+        step: 'storing',
+        started_at: '2026-10-26T09:30:04.000Z',
+        finished_at: '2026-10-26T09:30:04.500Z',
+        outcome: 'ok',
+        provider: null,
+        latency_ms: 500,
+        request_id: AI_REQUEST_ID,
+        detail: {},
+      },
+    ],
+    outputs: [
+      {
+        id: id(n + 400),
+        variant_index: 0,
+        file_id: id(n + 401),
+        kept: true,
+        moderation_status: 'pending',
+        checks: { size: true, aspect: true },
+        created_at: '2026-10-26T09:30:04.500Z',
+      },
+    ],
+    links: { project_id: id(n + 500), edit_ids: [], turn_ids: [], version_ids: [id(n + 501)] },
+  };
+}
+function aiMetrics(url: URL) {
+  return {
+    from: url.searchParams.get('from') ?? '2026-10-27',
+    to: url.searchParams.get('to') ?? '2026-11-25',
+    computed_at: '2026-11-25T10:00:00.000Z',
+    totals: { runs: 40, failed: 4, failure_rate: 0.1, retried: 2, retry_rate: 0.05 },
+    latency: [
+      { capability: 'room_analysis', provider: 'anthropic', runs: 30, p50_ms: 4200, p95_ms: 9100 },
+    ],
+    failures: [{ error_code: 'PROVIDER_TIMEOUT', runs: 4, share: 0.1 }],
+    runs_per_day: [{ day: '2026-11-24', runs: 12 }],
+    images: {
+      image_cost_paise: 0,
+      outputs: 0,
+      accepted: 0,
+      cost_per_accepted_paise: null,
+      definition:
+        'An image output is accepted when it was kept, made the current version, used as an edit base, or exported.',
+    },
+    envelope: { month_spend_paise: 32_400, envelope_paise_month: 1_500_000 },
+  };
+}
+const AI_PROMPTS = [
+  { v: 'c4', active: true, n: 610 },
+  { v: 'c3', active: false, n: 611 },
+].map((p) => ({
+  id: id(p.n),
+  capability: 'room_redesign',
+  version: p.v,
+  owner: 'ard',
+  active: p.active,
+  system: `System text for ${p.v}.`,
+  template: `Template text for ${p.v}.`,
+  created_at: '2026-11-24T00:00:00.000Z',
+}));
+
+/** Answers the ARD 13 AI controls reads; false when the request is not one of them. */
+function aiControlsRoute(
+  url: URL,
+  method: string,
+  role: 'super_admin' | 'ops' | 'support',
+  res: ServerResponse,
+): boolean {
+  if (method !== 'GET') return false;
+  const p = url.pathname;
+  const detail = /^\/api\/v1\/admin\/ai\/runs\/([0-9a-f-]{36})$/.exec(p);
+  if (
+    !detail &&
+    !['/api/v1/admin/ai/metrics', '/api/v1/admin/ai/settings', '/api/v1/admin/ai/prompts'].includes(
+      p,
+    )
+  )
+    return false;
+  if (role === 'support') {
+    json(res, 403, error('STAFF_ROLE_REQUIRED'));
+    return true;
+  }
+  if (detail) {
+    if (detail[1] !== id(81)) json(res, 404, error('NOT_FOUND'));
+    else json(res, 200, aiRunDetail(81));
+  } else if (p.endsWith('/metrics')) json(res, 200, aiMetrics(url));
+  else if (p.endsWith('/settings')) json(res, 200, AI_SETTINGS_VIEW);
+  else {
+    const cap = url.searchParams.get('capability');
+    json(res, 200, { data: AI_PROMPTS.filter((r) => !cap || r.capability === cap) });
+  }
+  return true;
+}
+
 // EC-021 (D-EC-2102): stand-in answers for the guest reads behind the home design ecosystem pages
 // (products, the products search and a category). They mirror staging on 21 Nov 2026, where the
 // catalogue is on and empty: no supplier has a written permission on file yet, so no product is
@@ -1391,8 +1548,35 @@ export function ecPublicRoute(path: string, res: ServerResponse): boolean {
 // run and image here is a TEST FIXTURE: the "concepts" are the brand share image served by the
 // stub, never real AI output, and nothing here reaches a real API.
 
+// ARD 08: `refs` is a member with inspiration pictures on. The n-th picture added reads as ready,
+// refused (a person) and failed (Try again then reads it as ready), all TEST FIXTURES.
+// ARD 09: `edits` is a member with "Change one part" and tap to select on; `editnotsetup` has the
+// edit flag on with no edit service. An edit moves one stage per project read; words with "fail"
+// end as CHECK_FAILED (the use is given back), words with "moved" finish after the current version
+// moved. The objects found are a TEST FIXTURE sofa and window.
+// ARD 10: `chat` is a member with the Chat tab on. The stand-in planner reads the words: "floor"
+// plans a floor edit (an edit row that moves one stage per read), "japandi" a generation, "which"
+// or "part" an ask with two options, anything else saves settings. Every reply is a TEST FIXTURE.
+// ARD 11: `scene` is a member with "Make an approximate room" on and a done room reading (a TEST
+// FIXTURE: a window on the far wall, a door on the left, a bed and a wardrobe). The stand-in scene
+// route checks the sizes, puts each included opening at a typical size (window 1200 mm, door 900 mm)
+// and answers `wall_assignment_invalid` when they do not fit on one wall; it places the bed and
+// lists every other piece as not placed. It never reads a number from the reading.
 export type WsScenario =
-  'guest' | 'member' | 'notsetup' | 'limit' | 'consent' | 'fail' | 'welcome' | 'studio';
+  | 'guest'
+  | 'member'
+  | 'notsetup'
+  | 'limit'
+  | 'consent'
+  | 'fail'
+  | 'refs'
+  | 'edits'
+  | 'editnotsetup'
+  | 'chat'
+  | 'scene'
+  // G-12: the Studio tools and the G-11 flags on.
+  | 'welcome'
+  | 'studio';
 
 const NOW = () => new Date().toISOString();
 const RESET_AT = '2026-11-30T00:00:00.000Z';
@@ -1423,25 +1607,96 @@ interface Run {
   seed_applied: boolean | null;
   brief_source: 'brief' | 'controls' | null;
   description_dropped: boolean;
+  references_as_words: number;
   created_at: string;
 }
 interface Version {
   id: string;
   project_id: string;
   number: number;
-  kind: 'original' | 'ai_redesign' | 'copy';
+  kind: 'original' | 'ai_redesign' | 'copy' | 'ai_edit';
   file_id: string;
   original_file_id: string;
   made_with_ai: boolean;
   run_id: string | null;
   source_version_id: string | null;
   note: string | null;
+  /** ARD 10: the member's name for the version. */
+  label?: string | null;
   is_current: boolean;
   created_at: string;
+}
+/** ARD 10: a stored chat turn (TEST FIXTURE words). */
+interface Turn {
+  id: string;
+  role: 'member' | 'assistant';
+  text: string;
+  intent: Record<string, unknown> | null;
+  planned_changes: string[] | null;
+  keep?: string[];
+  action?: Record<string, unknown> | null;
+  status: 'planned' | 'queued' | 'done' | 'failed' | 'blocked';
+  run_id: string | null;
+  created_at: string;
+  /** Not sent: the replay key of the member's send. */
+  nonce?: string;
+}
+interface Reference {
+  id: string;
+  file_id: string;
+  role: string;
+  status: 'pending' | 'analysing' | 'ready' | 'refused' | 'failed';
+  analysis: unknown;
+  created_at: string;
+  /** What the stand-in reading ends as. */
+  ends: 'ready' | 'refused' | 'failed';
+}
+interface Edit {
+  id: string;
+  base_version_id: string;
+  kind: string;
+  scope: 'local' | 'whole';
+  instruction: string;
+  status: 'queued' | 'running' | 'done' | 'failed' | 'refused' | 'cancelled';
+  stage: string;
+  run_id: string;
+  result_version_id: string | null;
+  failure_code: string | null;
+  use_returned: boolean;
+  current_moved: boolean;
+  created_at: string;
+  /** Not sent: the replay key and how the stand-in ends. */
+  nonce: string;
+  ends: 'done' | 'failed' | 'moved';
+}
+interface Segments {
+  state: 'off' | 'not_set_up' | 'none' | 'loading' | 'ready' | 'failed';
+  run_id: string | null;
+  version_id: string | null;
+  items: unknown[];
+}
+/** ARD 11: a room made by the stand-in scene route (TEST FIXTURE geometry). */
+interface SceneRoom {
+  id: string;
+  title: string;
+  created_at: string;
+  width: number;
+  depth: number;
+  openings: { kind: 'door' | 'window'; wall: string; offset_mm: number; width: number }[];
+  objects: { label: string; x_mm: number; y_mm: number; width_mm: number; depth_mm: number }[];
 }
 interface Project {
   id: string;
   title: string;
+  /** ARD 11: rooms made from this project, oldest first. */
+  scenes: SceneRoom[];
+  edits: Edit[];
+  segments: Segments;
+  /** ARD 10: the chat, oldest first. */
+  turns: Turn[];
+  references: Reference[];
+  /** ARD 08: how many pictures were ever added (picks the next one's outcome). */
+  added: number;
   settings: Record<string, unknown>;
   source_file_id: string;
   source_photo_set_id: string;
@@ -1463,6 +1718,8 @@ interface State {
   signedIn: boolean;
   consentGiven: boolean;
   remaining: number;
+  /** ARD 09: uses left in the room_edit bucket. */
+  editRemaining: number;
   projects: Map<string, Project>;
   shares: Share[];
   exports: Map<string, number>;
@@ -1491,6 +1748,7 @@ function stateFor(cookie: string): State | null {
       signedIn: scenario !== 'guest',
       consentGiven: scenario !== 'consent',
       remaining: scenario === 'limit' ? 0 : 5,
+      editRemaining: 10,
       projects: new Map(),
       shares: [],
       exports: new Map(),
@@ -1632,11 +1890,16 @@ function features(s: State) {
       sharing: on,
       design_exports: on,
       ai_workspace: on,
-      ai_workspace_references: off,
-      ai_workspace_edits: off,
-      ai_workspace_chat: off,
-      ai_workspace_segmentation: off,
-      ai_workspace_scene: off,
+      ai_workspace_references: s.scenario === 'refs' ? on : off,
+      ai_workspace_edits:
+        s.scenario === 'edits'
+          ? on
+          : s.scenario === 'editnotsetup'
+            ? { state: 'not_set_up', missing: ['ai_key'] }
+            : off,
+      ai_workspace_chat: s.scenario === 'chat' ? on : off,
+      ai_workspace_segmentation: s.scenario === 'edits' ? on : off,
+      ai_workspace_scene: s.scenario === 'scene' ? on : off,
       // G-12: the `studio` scenario turns the Studio tools and the G-11 flags on (TEST FIXTURES only).
       ...(s.scenario === 'studio'
         ? {
@@ -1762,12 +2025,37 @@ function payload(s: State, p: Project) {
     source_file_id: p.source_file_id,
     versions: p.versions,
     runs,
-    references: [],
-    turns: [],
+    references: p.references.map(({ ends: _ends, ...r }) => r),
+    references_state: s.scenario === 'refs' ? 'on' : 'off',
+    turns: p.turns.slice(-100).map((x) => turnView(p, x)),
+    chat_state: s.scenario === 'chat' ? 'on' : 'off',
     uses: { remaining: s.remaining, limit: 5, reset_at: RESET_AT, period_days: 7 },
-    limits: { max_concepts: 4, prompt_max_chars: 1000, max_references: 3 },
+    limits: { max_concepts: 4, prompt_max_chars: 1000, max_references: 3, edit_feather_px: 8 },
+    edits_state:
+      s.scenario === 'edits' ? 'on' : s.scenario === 'editnotsetup' ? 'not_set_up' : 'off',
+    edits: [...p.edits]
+      .sort((a, b) => b.created_at.localeCompare(a.created_at))
+      .slice(0, 20)
+      .map(({ nonce: _n, ends: _e, ...e }) => e),
+    edit_uses: { remaining: s.editRemaining, limit: 10, reset_at: RESET_AT, period_days: 7 },
+    segments:
+      s.scenario === 'edits'
+        ? p.segments
+        : {
+            state: s.scenario === 'editnotsetup' ? 'not_set_up' : 'off',
+            run_id: null,
+            version_id: null,
+            items: [],
+          },
     seed_supported: false,
-    reading: null,
+    reading: s.scenario === 'scene' ? sceneReading() : null,
+    scene_state: s.scenario === 'scene' ? 'on' : 'off',
+    scene_projects: [...p.scenes].reverse().map((r) => ({
+      id: r.id,
+      title: r.title,
+      created_at: r.created_at,
+      readiness: 'concept_only',
+    })),
     // ARD 06: Improve can run for a signed-in member (not while AI is not set up).
     prompt_assist: s.scenario !== 'notsetup',
     // ARD 07: the Vastu panel only when the person turned it on.
@@ -1817,7 +2105,348 @@ const CONCEPT_FIXTURES = [
  * "checking" (the concept and its unkept version arrive after the check), then saving, then done
  * (or failed).
  */
+/** ARD 11: a done room reading v3 (TEST FIXTURE words, never AI output). */
+function sceneReading() {
+  const c = (level: 'high' | 'medium' | 'low', score: number) => ({ level, score });
+  const v3 = {
+    room_type_guess: 'bedroom',
+    space_impression: 'medium',
+    walls: [],
+    windows: [
+      {
+        kind: 'window',
+        wall: 'back',
+        horizontal: 'right',
+        box: [0.6, 0.2, 0.8, 0.5],
+        covering: null,
+        confidence: c('high', 0.8),
+      },
+    ],
+    doors: [
+      {
+        kind: 'door',
+        wall: 'left',
+        horizontal: 'left',
+        box: [0.05, 0.1, 0.15, 0.9],
+        covering: null,
+        confidence: c('medium', 0.5),
+      },
+    ],
+    ceiling: { type: 'flat', finish: null, fixtures: [], confidence: c('medium', 0.5) },
+    floor: { material: null, finish: 'matte', pattern: null, confidence: c('high', 0.7) },
+    features: [],
+    furniture: [
+      { category: 'bed', material: null, condition: 'good', box: null, confidence: c('high', 0.9) },
+      {
+        category: 'wardrobe',
+        material: null,
+        condition: 'good',
+        box: null,
+        confidence: c('high', 0.9),
+      },
+    ],
+    materials: [],
+    lighting: {
+      sources: [],
+      natural_light_direction: 'from_left',
+      time_of_day_guess: 'day',
+      confidence: c('high', 0.8),
+    },
+    camera: {
+      height: 'eye_level',
+      lens: 'wide',
+      position: 'corner',
+      horizon_y: 0.46,
+      confidence: c('medium', 0.6),
+    },
+    occlusions: [],
+    relationships: [],
+    field_confidence: {
+      room_type: c('high', 0.9),
+      walls: c('high', 0.8),
+      openings: c('high', 0.75),
+      ceiling: c('medium', 0.5),
+      floor: c('high', 0.78),
+      furniture: c('high', 0.85),
+      lighting: c('high', 0.8),
+      camera: c('medium', 0.6),
+    },
+    uncertainty_notes: [],
+    extensions: { segmentation: null, depth: null },
+  };
+  return {
+    run_id: '00000000-0000-4000-8000-00000000e311',
+    status: 'done',
+    version: 3,
+    prompt_version: 'p3',
+    v3,
+    findings: null,
+    edits: {},
+    summary: ['TEST FIXTURE: a bedroom seen at eye level from a corner.'],
+    provenance: null,
+    refusal: null,
+    error_code: null,
+    use_returned: false,
+    can_retry: false,
+  };
+}
+
+const SCENE_BOUNDS = {
+  width_mm: [1_000, 20_000],
+  depth_mm: [1_000, 20_000],
+  ceiling_height_mm: [2_100, 6_000],
+} as const;
+
+/** ARD 11: the stand-in `POST /workspace/projects/:id/scene` (TEST FIXTURE geometry). */
+function makeScene(p: Project, body: unknown): Reply {
+  const b = (body ?? {}) as {
+    name?: string;
+    dimensions?: Record<string, number>;
+    openings?: { analysis_ref: string; wall: string; include: boolean }[];
+    furniture?: { analysis_ref: string; include: boolean }[];
+    source_version_id?: string;
+  };
+  const bad = (reason: string, extra: Record<string, unknown> = {}): Reply => ({
+    status: 422,
+    body: err('WORKSPACE_SCENE_INVALID', { reason, ...extra }),
+  });
+  if (!p.versions.some((v) => v.id === b.source_version_id))
+    return { status: 404, body: err('NOT_FOUND') };
+  const d = b.dimensions;
+  if (!d || SCENE_BOUNDS_KEYS.some((k) => typeof d[k] !== 'number'))
+    return bad('dimensions_required');
+  if (SCENE_BOUNDS_KEYS.some((k) => d[k]! < SCENE_BOUNDS[k][0] || d[k]! > SCENE_BOUNDS[k][1]))
+    return bad('dimensions_out_of_range');
+  const W = d.width_mm!;
+  const D = d.depth_mm!;
+  const openings: SceneRoom['openings'] = [];
+  const placed: string[] = [];
+  const byWall = new Map<string, { ref: string; kind: 'door' | 'window'; width: number }[]>();
+  for (const o of b.openings ?? []) {
+    if (!o.include || o.wall === 'not_in_room') continue;
+    const kind = o.analysis_ref.startsWith('window') ? 'window' : 'door';
+    const list = byWall.get(o.wall) ?? [];
+    list.push({ ref: o.analysis_ref, kind, width: kind === 'window' ? 1_200 : 900 });
+    byWall.set(o.wall, list);
+  }
+  for (const [wall, list] of byWall) {
+    const length = wall === 'north' || wall === 'south' ? W : D;
+    const total = list.reduce((a, o) => a + o.width, 0) + 100 * (list.length - 1);
+    if (total > length) return bad('wall_assignment_invalid', { analysis_ref: list.at(-1)!.ref });
+    let at = Math.round((length - total) / 2);
+    for (const o of list) {
+      openings.push({ kind: o.kind, wall, offset_mm: at, width: o.width });
+      placed.push(o.ref);
+      at += o.width + 100;
+    }
+  }
+  const objects: SceneRoom['objects'] = [];
+  const notPlaced: string[] = [];
+  for (const f of b.furniture ?? []) {
+    if (!f.include) continue;
+    if (f.analysis_ref === 'furniture-0' && W >= 2_000 && D >= 2_400) {
+      objects.push({
+        label: 'Demo bed',
+        x_mm: W / 2,
+        y_mm: D / 2,
+        width_mm: 1_600,
+        depth_mm: 2_000,
+      });
+      placed.push(f.analysis_ref);
+    } else notPlaced.push(f.analysis_ref);
+  }
+  const room: SceneRoom = {
+    id: randomUUID(),
+    title: b.name ?? 'Room',
+    created_at: NOW(),
+    width: W,
+    depth: D,
+    openings,
+    objects,
+  };
+  p.scenes.push(room);
+  return {
+    status: 201,
+    body: {
+      design_project_id: room.id,
+      readiness: 'concept_only',
+      placed,
+      not_placed: notPlaced,
+      labels: { approximate: true },
+    },
+  };
+}
+const SCENE_BOUNDS_KEYS = ['width_mm', 'depth_mm', 'ceiling_height_mm'] as const;
+
+/** ARD 11: `GET /design/projects/:id` for a stand-in room (only the fields the preview reads). */
+function sceneProject(s: State, id: string): Reply | null {
+  for (const p of s.projects.values()) {
+    const r = p.scenes.find((x) => x.id === id);
+    if (!r) continue;
+    const m = (v: number) => ({ value_mm: v, state: 'estimated', source: 'typed_by_user' });
+    return {
+      status: 200,
+      body: {
+        id: r.id,
+        title: r.title,
+        scene: {
+          schema_version: 2,
+          room: {
+            width: m(r.width),
+            depth: m(r.depth),
+            openings: r.openings.map((o, i) => ({
+              id: `opening-${i}`,
+              kind: o.kind,
+              wall: o.wall,
+              offset_mm: o.offset_mm,
+              width: { value_mm: o.width, state: 'estimated', source: 'assumed' },
+            })),
+          },
+          objects: r.objects.map((o, i) => ({ id: `object-${i}`, rotation_deg: 0, ...o })),
+          origin: { kind: 'from_photo' },
+        },
+      },
+    };
+  }
+  return null;
+}
+
+/** ARD 08: a TEST FIXTURE reading of a member inspiration picture. */
+function refAnalysis(refusal: 'person' | null) {
+  return {
+    palette: ['#f2ead8', '#8a5a3b', '#2f4a3a', '#c9a227'],
+    materials: ['light-oak', 'cane'],
+    furniture: ['low-sofa'],
+    lighting: ['warm'],
+    style_words: ['calm', 'earthy'],
+    style_match: null,
+    composition: { view: 'wide', height: 'eye_level' },
+    mood: ['calm'],
+    contains_people: refusal === 'person',
+    contains_text: false,
+    contains_logo_or_brand: false,
+    refusal,
+    notes: [],
+    flags: { injection_suspected: false },
+  };
+}
+
+/** ARD 08: each project read moves a picture one step: pending, analysing, then its end. */
+function advanceRefs(p: Project) {
+  for (const r of p.references) {
+    if (r.status === 'pending') r.status = 'analysing';
+    else if (r.status === 'analysing') {
+      r.status = r.ends;
+      r.analysis =
+        r.ends === 'ready'
+          ? refAnalysis(null)
+          : r.ends === 'refused'
+            ? refAnalysis('person')
+            : null;
+    }
+  }
+}
+
+/** ARD 09: a TEST FIXTURE hit grid (96 columns) that is on inside a normalised box. */
+function fixtureGrid(x0: number, y0: number, x1: number, y1: number) {
+  const cols = 96;
+  const rows = 72;
+  const runs: number[] = [];
+  let on = false;
+  let count = 0;
+  for (let r = 0; r < rows; r++)
+    for (let c = 0; c < cols; c++) {
+      const x = (c + 0.5) / cols;
+      const y = (r + 0.5) / rows;
+      const v = x >= x0 && x <= x1 && y >= y0 && y <= y1;
+      if (v === on) count += 1;
+      else {
+        runs.push(count);
+        on = v;
+        count = 1;
+      }
+    }
+  runs.push(count);
+  return { cols, rows, runs };
+}
+
+const EDIT_STAGES = [
+  'queued',
+  'preparing_mask',
+  'calling_provider',
+  'compositing',
+  'checking',
+  'saving',
+] as const;
+
+/** ARD 09: each project read moves an edit one stage, and the object search to ready. */
+function advanceEdits(s: State, p: Project) {
+  if (p.segments.state === 'loading')
+    p.segments = {
+      ...p.segments,
+      state: 'ready',
+      items: [
+        {
+          label: 'sofa',
+          file_id: randomUUID(),
+          score: 0.9,
+          bounds: { x0: 0.1, y0: 0.5, x1: 0.5, y1: 0.95 },
+          hit_grid: fixtureGrid(0.1, 0.5, 0.5, 0.95),
+        },
+        {
+          label: 'window',
+          file_id: randomUUID(),
+          score: 0.8,
+          bounds: { x0: 0.6, y0: 0.05, x1: 0.95, y1: 0.45 },
+          hit_grid: fixtureGrid(0.6, 0.05, 0.95, 0.45),
+        },
+      ],
+    };
+  for (const e of p.edits) {
+    if (e.status !== 'queued' && e.status !== 'running') continue;
+    const at = EDIT_STAGES.indexOf(e.stage as (typeof EDIT_STAGES)[number]);
+    if (e.ends === 'failed' && e.stage === 'checking') {
+      Object.assign(e, {
+        status: 'failed',
+        stage: 'failed',
+        failure_code: 'CHECK_FAILED',
+        use_returned: true,
+      });
+      s.editRemaining += 1;
+    } else if (at >= 0 && at < EDIT_STAGES.length - 1) {
+      Object.assign(e, { status: 'running', stage: EDIT_STAGES[at + 1] });
+    } else {
+      const moved = e.ends === 'moved';
+      const id = randomUUID();
+      const base = p.versions.find((v) => v.id === e.base_version_id)!;
+      if (!moved) for (const v of p.versions) v.is_current = false;
+      p.versions.push({
+        id,
+        project_id: p.id,
+        number: p.versions.length + 1,
+        kind: 'ai_edit',
+        file_id: randomUUID(),
+        original_file_id: base.original_file_id,
+        made_with_ai: true,
+        run_id: e.run_id,
+        source_version_id: base.id,
+        note: null,
+        is_current: !moved,
+        created_at: NOW(),
+      });
+      Object.assign(e, {
+        status: 'done',
+        stage: 'done',
+        result_version_id: id,
+        current_moved: moved,
+      });
+    }
+  }
+}
+
 function advance(s: State, p: Project) {
+  advanceRefs(p);
+  advanceEdits(s, p);
   for (const r of p.runs) {
     if (!isActive(r)) continue;
     const of = r.of ?? 1;
@@ -1885,6 +2514,116 @@ function advance(s: State, p: Project) {
   }
 }
 
+/** ARD 10: a reply's status follows the edit or run it started (the API updates the row). */
+function turnView(p: Project, x: Turn) {
+  const { nonce: _n, ...out } = x;
+  const a = x.action as { kind?: string; edit_id?: string; run_id?: string } | null | undefined;
+  if (x.status !== 'queued' || !a) return out;
+  if (a.kind === 'edit') {
+    const e = p.edits.find((y) => y.id === a.edit_id);
+    if (e?.status === 'done')
+      return { ...out, status: 'done', action: { ...a, version_id: e.result_version_id } };
+    if (e && e.status !== 'queued' && e.status !== 'running')
+      return { ...out, status: 'failed', action: { ...a, use_returned: e.use_returned } };
+  }
+  if (a.kind === 'generation') {
+    const r = p.runs.find((y) => y.run_id === a.run_id);
+    if (r && !isActive(r)) return { ...out, status: 'done' };
+  }
+  return out;
+}
+
+/** ARD 10: the stand-in planner (TEST FIXTURE replies chosen by the words, never AI). */
+function planTurn(s: State, p: Project, text: string, versionId: string | null): Turn {
+  const base = {
+    id: randomUUID(),
+    role: 'assistant' as const,
+    run_id: randomUUID(),
+    created_at: NOW(),
+    keep: [] as string[],
+  };
+  if (/which|part/i.test(text))
+    return {
+      ...base,
+      text: 'TEST FIXTURE: which part should change?',
+      intent: {
+        kind: 'ask',
+        question: 'Which part should change?',
+        options: ['The whole floor', 'Only the rug'],
+      },
+      planned_changes: [],
+      action: { kind: 'none' },
+      status: 'done',
+    };
+  if (/floor/i.test(text)) {
+    const on = versionId ?? p.versions.find((v) => v.is_current)?.id ?? p.versions[0]!.id;
+    const edit: Edit = {
+      id: randomUUID(),
+      base_version_id: on,
+      kind: 'material',
+      scope: 'local',
+      instruction: text,
+      status: 'queued',
+      stage: 'queued',
+      run_id: randomUUID(),
+      result_version_id: null,
+      failure_code: null,
+      use_returned: false,
+      current_moved: false,
+      created_at: NOW(),
+      nonce: randomUUID(),
+      ends: 'done',
+    };
+    p.edits.push(edit);
+    return {
+      ...base,
+      text: 'TEST FIXTURE: I will change the floor only.',
+      intent: { kind: 'edit', target: { label: 'floor' }, change: text, edit_kind: 'material' },
+      planned_changes: ['TEST FIXTURE: the floor becomes light oak planks'],
+      keep: ['Sofa', 'Walls', 'Window'],
+      action: { kind: 'edit', edit_id: edit.id, run_id: edit.run_id },
+      status: 'queued',
+    };
+  }
+  if (/japandi/i.test(text)) {
+    const run: Run = {
+      run_id: randomUUID(),
+      status: 'queued',
+      stage: 'queued',
+      concept: null,
+      of: 1,
+      error_code: null,
+      use_returned: false,
+      concepts: [],
+      spec_id: randomUUID(),
+      seed: null,
+      seed_applied: null,
+      brief_source: null,
+      description_dropped: false,
+      references_as_words: 0,
+      created_at: NOW(),
+    };
+    p.runs.push(run);
+    s.remaining = Math.max(0, s.remaining - 1);
+    return {
+      ...base,
+      text: 'TEST FIXTURE: a Japandi restyle with more plants.',
+      intent: { kind: 'generate', direction: text },
+      planned_changes: ['TEST FIXTURE: Japandi furniture and colours', 'TEST FIXTURE: more plants'],
+      action: { kind: 'generation', run_id: run.run_id },
+      status: 'queued',
+    };
+  }
+  return {
+    ...base,
+    text: 'TEST FIXTURE: saved that to your settings.',
+    intent: { kind: 'set_controls', patch: {} },
+    planned_changes: ['TEST FIXTURE: warmer evening light in your settings'],
+    action: { kind: 'settings' },
+    status: 'done',
+  };
+}
+
 function newProject(s: State, setId: string, fileId: string): Project {
   const id = randomUUID();
   const original: Version = {
@@ -1912,6 +2651,12 @@ function newProject(s: State, setId: string, fileId: string): Project {
     updated_at: NOW(),
     last_opened_at: null,
     deleted: false,
+    references: [],
+    added: 0,
+    edits: [],
+    segments: { state: 'none', run_id: null, version_id: null, items: [] },
+    turns: [],
+    scenes: [],
   };
   s.projects.set(id, p);
   return p;
@@ -1987,6 +2732,22 @@ function route(
         },
       },
     };
+  const fileStatus = /^\/files\/([\w-]+)\/status$/.exec(path);
+  if (fileStatus && method === 'GET')
+    return {
+      status: 200,
+      body: {
+        file_id: fileStatus[1],
+        purpose: 'ai_reference',
+        scan_status: 'clean',
+        moderation_status: 'not_applicable',
+        exif_stripped: true,
+        ready: true,
+        width: 1600,
+        height: 1200,
+      },
+    };
+  if (/^\/files\/[\w-]+$/.test(path) && method === 'DELETE') return { status: 204 };
   const complete = /^\/files\/([\w-]+)\/complete$/.exec(path);
   if (complete && method === 'POST')
     return {
@@ -2074,6 +2835,62 @@ function route(
       return { status: 204 };
     }
   }
+  // ---- ARD 11: make an approximate room ----
+  const scene = /^\/workspace\/projects\/([\w-]+)\/scene$/.exec(path);
+  if (scene && method === 'POST') {
+    const p = s.projects.get(scene[1]!);
+    if (!p || p.deleted || s.scenario !== 'scene') return { status: 404, body: err('NOT_FOUND') };
+    return makeScene(p, body);
+  }
+  const design = /^\/design\/projects\/([\w-]+)$/.exec(path);
+  if (design && method === 'GET') {
+    return sceneProject(s, design[1]!) ?? { status: 404, body: err('NOT_FOUND') };
+  }
+  // ---- ARD 08: member inspiration pictures ----
+  const refs = /^\/workspace\/projects\/([\w-]+)\/references$/.exec(path);
+  if (refs && method === 'POST') {
+    const p = s.projects.get(refs[1]!);
+    if (!p || p.deleted) return { status: 404, body: err('NOT_FOUND') };
+    if (s.scenario !== 'refs')
+      return { status: 503, body: err('AI_DISABLED', { reason: 'not_set_up' }) };
+    if (p.references.length >= 3)
+      return {
+        status: 422,
+        body: err('VALIDATION_FAILED', { issues: [{ path: 'file_id', rule: 'reference_limit' }] }),
+      };
+    const b = body as { file_id: string; role: string };
+    const ends = (['ready', 'refused', 'failed'] as const)[p.added % 3]!;
+    p.added += 1;
+    p.references.push({
+      id: randomUUID(),
+      file_id: b.file_id,
+      role: b.role,
+      status: 'pending',
+      analysis: null,
+      created_at: NOW(),
+      ends,
+    });
+    return { status: 201, body: payload(s, p) };
+  }
+  const oneRef = /^\/workspace\/projects\/([\w-]+)\/references\/([\w-]+)$/.exec(path);
+  if (oneRef) {
+    const p = s.projects.get(oneRef[1]!);
+    const r = p?.references.find((x) => x.id === oneRef[2]);
+    if (!p || !r) return { status: 404, body: err('NOT_FOUND') };
+    if (method === 'PATCH') {
+      const b = body as { role?: string; retry?: true };
+      if (b.role) r.role = b.role;
+      if (b.retry && r.status === 'failed') {
+        r.status = 'pending';
+        r.ends = 'ready';
+      }
+      return { status: 200, body: payload(s, p) };
+    }
+    if (method === 'DELETE') {
+      p.references = p.references.filter((x) => x.id !== r.id);
+      return { status: 204 };
+    }
+  }
   const gen = /^\/workspace\/projects\/([\w-]+)\/generations$/.exec(path);
   if (gen && method === 'POST') {
     const p = s.projects.get(gen[1]!);
@@ -2104,10 +2921,118 @@ function route(
       seed_applied: null,
       brief_source: null,
       description_dropped: false,
+      // ARD 08: the stand-in image service takes no pictures, so ready ones go as words.
+      references_as_words: p.references.filter((r) => r.status === 'ready').length,
       created_at: NOW(),
     };
     p.runs.push(run);
     return { status: 202, body: run };
+  }
+  // ---- ARD 09: change one part and tap to select ----
+  const edits = /^\/workspace\/projects\/([\w-]+)\/edits$/.exec(path);
+  if (edits && method === 'POST') {
+    const p = s.projects.get(edits[1]!);
+    if (!p || p.deleted || s.scenario === 'member') return { status: 404, body: err('NOT_FOUND') };
+    if (s.scenario === 'editnotsetup')
+      return { status: 503, body: err('AI_DISABLED', { reason: 'not_set_up' }) };
+    const b = body as {
+      base_version_id: string;
+      kind: string;
+      instruction: string;
+      selection?: unknown;
+      nonce: string;
+    };
+    const replay = p.edits.find((e) => e.nonce === b.nonce);
+    if (replay) return { status: 202, body: { edit_id: replay.id, run_id: replay.run_id } };
+    if (!p.versions.some((v) => v.id === b.base_version_id))
+      return { status: 404, body: err('NOT_FOUND') };
+    if (!s.consentGiven) return { status: 403, body: err('AI_CONSENT_REQUIRED') };
+    if (s.editRemaining <= 0)
+      return { status: 429, body: err('AI_LIMIT_REACHED', { reset_at: RESET_AT }) };
+    if (p.edits.some((e) => e.status === 'queued' || e.status === 'running'))
+      return { status: 409, body: err('AI_RUN_IN_PROGRESS', { capability: 'room_edit' }) };
+    if (b.kind !== 'lighting' && !b.selection)
+      return {
+        status: 400,
+        body: err('VALIDATION_FAILED', {
+          issues: [{ path: '$.selection', rule: 'selection_required' }],
+        }),
+      };
+    s.editRemaining -= 1;
+    const edit: Edit = {
+      id: randomUUID(),
+      base_version_id: b.base_version_id,
+      kind: b.kind,
+      scope: b.selection ? 'local' : 'whole',
+      instruction: b.instruction,
+      status: 'queued',
+      stage: 'queued',
+      run_id: randomUUID(),
+      result_version_id: null,
+      failure_code: null,
+      use_returned: false,
+      current_moved: false,
+      created_at: NOW(),
+      nonce: b.nonce,
+      ends: /fail/i.test(b.instruction)
+        ? 'failed'
+        : /moved/i.test(b.instruction)
+          ? 'moved'
+          : 'done',
+    };
+    p.edits.push(edit);
+    return { status: 202, body: { edit_id: edit.id, run_id: edit.run_id } };
+  }
+  const segs = /^\/workspace\/projects\/([\w-]+)\/segments$/.exec(path);
+  if (segs && method === 'POST') {
+    const p = s.projects.get(segs[1]!);
+    if (!p || p.deleted || s.scenario !== 'edits') return { status: 404, body: err('NOT_FOUND') };
+    const b = body as { version_id: string };
+    const run = randomUUID();
+    p.segments = { state: 'loading', run_id: run, version_id: b.version_id, items: [] };
+    return { status: 202, body: { run_id: run } };
+  }
+  // ---- ARD 10: chat turns ----
+  const turns = /^\/workspace\/projects\/([\w-]+)\/turns$/.exec(path);
+  if (turns) {
+    const p = s.projects.get(turns[1]!);
+    if (!p || p.deleted || s.scenario !== 'chat') return { status: 404, body: err('NOT_FOUND') };
+    if (method === 'GET') {
+      const items = [...p.turns].reverse().map((x) => turnView(p, x));
+      return { status: 200, body: { items: items.slice(0, 50), next: null } };
+    }
+    if (method === 'POST') {
+      const b = body as { text?: string; version_id?: string | null; nonce?: string };
+      const words = typeof b.text === 'string' ? b.text.trim() : '';
+      if (!words || words.length > 1000 || !b.nonce || b.nonce.length < 16)
+        return { status: 400, body: err('VALIDATION_FAILED') };
+      const at = p.turns.findIndex((x) => x.nonce === b.nonce);
+      if (at >= 0)
+        return {
+          status: 200,
+          body: {
+            member_turn: turnView(p, p.turns[at]!),
+            assistant_turn: turnView(p, p.turns[at + 1]!),
+          },
+        };
+      const member: Turn = {
+        id: randomUUID(),
+        role: 'member',
+        text: words,
+        intent: null,
+        planned_changes: null,
+        status: 'done',
+        run_id: null,
+        created_at: NOW(),
+        nonce: b.nonce,
+      };
+      const reply = planTurn(s, p, words, b.version_id ?? null);
+      p.turns.push(member, reply);
+      return {
+        status: 200,
+        body: { member_turn: turnView(p, member), assistant_turn: turnView(p, reply) },
+      };
+    }
   }
   const keep = /^\/workspace\/projects\/([\w-]+)\/versions\/([\w-]+)\/keep$/.exec(path);
   if (keep && method === 'POST') {
@@ -2153,6 +3078,21 @@ function route(
     const found = findVersion(s, dup[1]!);
     if (!found) return { status: 404, body: err('NOT_FOUND') };
     const [p, v] = found;
+    // ARD 10 Branch: a copy in the same project, made current, under the version it came from.
+    if ((body as { same_project?: boolean } | null)?.same_project) {
+      for (const x of p.versions) x.is_current = false;
+      p.versions.push({
+        ...v,
+        id: randomUUID(),
+        number: p.versions.length + 1,
+        kind: 'copy',
+        source_version_id: v.id,
+        label: null,
+        is_current: true,
+        created_at: NOW(),
+      });
+      return { status: 201, body: versionList(p) };
+    }
     const copy = newProject(s, p.source_photo_set_id, p.source_file_id);
     copy.title = `${p.title} copy`;
     copy.settings = { ...p.settings };
@@ -2171,7 +3111,14 @@ function route(
   if (note && method === 'PATCH') {
     const found = findVersion(s, note[1]!);
     if (!found) return { status: 404, body: err('NOT_FOUND') };
-    found[1].note = (body as { note: string }).note || null;
+    const b = body as { note?: string; label?: string };
+    if (b.note !== undefined) found[1].note = b.note || null;
+    // ARD 10: the name, trimmed, at most 60; empty clears it.
+    if (b.label !== undefined) {
+      const label = b.label.trim();
+      if (label.length > 60) return { status: 400, body: err('VALIDATION_FAILED') };
+      found[1].label = label || null;
+    }
     return { status: 200, body: found[1] };
   }
   // ---- shares and exports ----
@@ -2496,6 +3443,7 @@ createServer((req, res) => {
   }
   const url = new URL(req.url ?? '/', 'http://stub');
   if (operationsRoute(url, req.method ?? 'GET', role, scenarioOf(cookie), res)) return;
+  if (aiControlsRoute(url, req.method ?? 'GET', role, res)) return;
   if (req.method === 'GET' && url.pathname === '/api/v1/admin/verifications') {
     if (role === 'support') return json(res, 403, error('STAFF_ROLE_REQUIRED'));
     if (url.searchParams.get('q') === 'stub-error') return json(res, 500, error('INTERNAL_ERROR'));

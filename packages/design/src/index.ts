@@ -43,3 +43,5 @@ export * from './solar';
 export * from './spatial';
 // SI-003: plan capture (scale maths and the confirm-geometry gate).
 export * from './capture';
+// ARD 11: approximate room from a photo reading and typed sizes.
+export * from './from-photo';

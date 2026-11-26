@@ -1,5 +1,6 @@
 export * from './fake';
 export * from './fake-assistant';
+export * from './fake-workspace';
 export * from './fake-plan';
 export * from './hooks';
 export * from './http';
@@ -19,3 +20,5 @@ export * from './gemini';
 export * from './openai-image';
 export * from './fal';
 export * from './prompt-engine';
+export * from './image-metrics';
+export * from './room-check';

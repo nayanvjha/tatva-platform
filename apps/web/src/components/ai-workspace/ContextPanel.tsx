@@ -2,8 +2,8 @@
 
 /*
  * Context panel (02-SCREEN-SPECS 4.2): "Your room" (the room reading, ARD 05) above the tabs
- * Versions and Details. Chat (flag `ai_workspace_chat`)
- * is added by P10 and is not rendered here. Details shows the selection's name and kind and the
+ * Versions and Details. ARD 10: a Chat tab first when the page passes `chat` (the project's
+ * `chat_state` is `on` or `not_set_up`; absent or `off` shows no tab). Details shows the selection's name and kind and the
  * plain maturity words. ARD 06: a selected concept with `why` lines shows "Why this design" above
  * the tabs: the lines, the palette chips, "Brief made from your choices" when the directions were
  * made in code, and the "Conceptual idea" chip. Nothing is shown for older runs (no `why`).
@@ -23,6 +23,8 @@ export interface SelectionDetails {
   name: string;
   kind: string;
   ai: boolean;
+  /** ARD 09: a region edit ("One part changed by AI"). */
+  edit?: boolean;
 }
 
 export function ContextPanel({
@@ -36,6 +38,9 @@ export function ContextPanel({
   reading,
   why = null,
   keptOf,
+  editAction = null,
+  chat = null,
+  scene = null,
 }: {
   versions: readonly RedesignVersion[];
   currentId: string | null;
@@ -50,19 +55,32 @@ export function ContextPanel({
   why?: ConceptWhy | null;
   /** ARD 06: a version's Kept or Not kept tag (null: no tag). */
   keptOf?: (v: RedesignVersion) => boolean | null;
+  /** ARD 09: "Change one part" on the selected version (null: not offered). */
+  editAction?: ReactNode;
+  /** ARD 10: the Chat tab's body (null: no Chat tab). */
+  chat?: ReactNode;
+  /**
+   * ARD 11: "Make an approximate room" under the reading (`ApproximateRoomPanel`, which shows
+   * nothing while `scene_state` is off).
+   */
+  scene?: ReactNode;
 }) {
   const prefix = useId();
-  const [tab, setTab] = useState<'versions' | 'details'>('versions');
+  const [chosen, setTab] = useState<'chat' | 'versions' | 'details'>('versions');
+  const tab = chosen === 'chat' && !chat ? 'versions' : chosen;
   return (
     <div>
       {reading}
+      {scene}
       {why ? <WhyThisDesign why={why} /> : null}
+      {editAction ? <div className={styles.section}>{editAction}</div> : null}
       <Tabs
         label={t('ws.shell.context')}
         idPrefix={prefix}
         value={tab}
         onChange={setTab}
         tabs={[
+          ...(chat ? [{ key: 'chat' as const, label: t('ws.chat.title') }] : []),
           { key: 'versions', label: t('ws.versions.title') },
           { key: 'details', label: detailsLabel },
         ]}
@@ -73,7 +91,9 @@ export function ContextPanel({
         aria-labelledby={tabId(prefix, tab)}
         className={styles.section}
       >
-        {tab === 'versions' ? (
+        {tab === 'chat' ? (
+          chat
+        ) : tab === 'versions' ? (
           <VersionList
             versions={versions}
             currentId={currentId}
@@ -87,7 +107,11 @@ export function ContextPanel({
           <div className={styles.dialogFields}>
             <p className={styles.label}>{details.name}</p>
             <p className={styles.meta}>{details.kind}</p>
-            {details.ai ? <p className={styles.help}>{t('ws.level.ai_image_help')}</p> : null}
+            {details.ai ? (
+              <p className={styles.help}>
+                {details.edit ? t('ws.level.ai_edit_help') : t('ws.level.ai_image_help')}
+              </p>
+            ) : null}
           </div>
         ) : (
           <p className={styles.help}>{t('ws.versions.empty')}</p>

@@ -408,7 +408,7 @@ export function StudioTools({
             </button>
           </div>
           <div
-            className={styles.maskStage}
+            className={styles.studioMaskStage}
             tabIndex={0}
             aria-label={`${image.alt}. Paint the part to change.`}
           >
@@ -417,12 +417,12 @@ export function StudioTools({
               ref={imgRef}
               src={image.src}
               alt={image.alt}
-              className={styles.maskImage}
+              className={styles.studioMaskImage}
               crossOrigin="anonymous"
             />
             <canvas
               ref={canvasRef}
-              className={styles.maskCanvas}
+              className={styles.studioMaskCanvas}
               data-testid="mask-canvas"
               onPointerDown={(e) => {
                 e.currentTarget.setPointerCapture(e.pointerId);

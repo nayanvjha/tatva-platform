@@ -14,13 +14,18 @@ import {
   Res,
 } from '@nestjs/common';
 import type {
+  ApproximateSceneResult,
   WorkspaceProject,
   WorkspaceReading,
   WorkspaceProjectList,
   WorkspaceRoomTypeList,
   WorkspaceRun,
   PromptAssistResponse,
+  StartEditResponse,
+  StartSegmentsResponse,
   WorkspaceStyleList,
+  CreateTurnResponse,
+  WorkspaceTurnList,
 } from '@tatva/contracts';
 import type { Response } from 'express';
 import { Access, Public, WebSession } from '../../common/access/access.decorator';
@@ -61,9 +66,8 @@ const L_WORKSPACE_PUBLIC = {
  * ARD 03C: the AI Redesign workspace (D-ARD-01). Every member route is HOMEOWNER, accepts the web
  * member cookie (CSRF on writes) and answers 404 while `ai_workspace` is off. Bodies are checked in
  * the service after the flag and the owner, so a switched-off or foreign project is always 404.
- * The room reading routes are ARD 05. Not here yet (added with their engines, no stubs): references
- * (P08), edits and segments (P09),
- * turns (P10), scene (P11).
+ * The room reading routes are ARD 05; references are ARD 08; edits and segments are ARD 09. Turns are
+ * ARD 10. The approximate room (scene) is ARD 11.
  */
 @Controller('workspace')
 export class WorkspaceController {
@@ -167,6 +171,151 @@ export class WorkspaceController {
     @Param('versionId', uuid) versionId: string,
   ): Promise<WorkspaceProject> {
     return this.workspace.keep(actor, id, versionId);
+  }
+
+  /**
+   * ARD 08: add an own inspiration picture (`ai_reference`) with a role. 201 with the project; the
+   * picture is read by `reference_analysis`. 404 while `ai_workspace_references` is off or for a
+   * foreign project or file; 422 `reference_limit`, `duplicate`, `too_small`; 503 `AI_DISABLED`.
+   */
+  @Post('projects/:id/references')
+  @Access(HOMEOWNER)
+  @WebSession()
+  @RateLimit(AI_WRITE)
+  @HttpCode(201)
+  addReference(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Body() body: unknown,
+  ): Promise<WorkspaceProject> {
+    return this.workspace.addReference(actor, id, body);
+  }
+
+  /** ARD 08: change a reference's role, or read a failed one again (`retry`). 200 with the project. */
+  @Patch('projects/:id/references/:refId')
+  @Access(HOMEOWNER)
+  @WebSession()
+  @RateLimit(AI_WRITE)
+  patchReference(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Param('refId', uuid) refId: string,
+    @Body() body: unknown,
+  ): Promise<WorkspaceProject> {
+    return this.workspace.patchReference(actor, id, refId, body);
+  }
+
+  /** ARD 08: remove a reference; its picture is deleted in the same request. */
+  @Delete('projects/:id/references/:refId')
+  @Access(HOMEOWNER)
+  @WebSession()
+  @RateLimit(AI_WRITE)
+  @HttpCode(204)
+  async removeReference(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Param('refId', uuid) refId: string,
+  ): Promise<void> {
+    await this.workspace.removeReference(actor, id, refId);
+  }
+
+  /**
+   * ARD 09: change one part. 202 `{ edit_id, run_id }` (`Idempotent-Replayed` on the same nonce).
+   * 404 while `ai_workspace_edits` is off or for a foreign project, version, segment run or mask;
+   * 503 `AI_DISABLED`; 403 `AI_CONSENT_REQUIRED`; 429 `AI_LIMIT_REACHED`; 409 `AI_RUN_IN_PROGRESS`;
+   * 400 `VALIDATION_FAILED` (`selection_required`, `mask_empty`, `mask_too_large_for_local`,
+   * `mask_size_mismatch`).
+   */
+  @Post('projects/:id/edits')
+  @Access(HOMEOWNER)
+  @WebSession()
+  @RateLimit(AI_WRITE)
+  @HttpCode(202)
+  async startEdit(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Body() body: unknown,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<StartEditResponse> {
+    const { edit_id, run_id, replayed } = await this.workspace.startEdit(actor, id, body);
+    res.setHeader('Location', `/api/v1/workspace/projects/${id}`);
+    if (replayed) res.setHeader('Idempotent-Replayed', 'true');
+    return { edit_id, run_id };
+  }
+
+  /**
+   * ARD 09: find objects for tap-to-select on a version. 202 `{ run_id }`; a done run for the same
+   * version and labels is answered again. 404 while `ai_workspace_segmentation` is off; 503 not set up.
+   */
+  @Post('projects/:id/segments')
+  @Access(HOMEOWNER)
+  @WebSession()
+  @RateLimit(AI_WRITE)
+  @HttpCode(202)
+  async startSegments(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Body() body: unknown,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<StartSegmentsResponse> {
+    const { run_id, replayed } = await this.workspace.startSegments(actor, id, body);
+    res.setHeader('Location', `/api/v1/workspace/projects/${id}`);
+    if (replayed) res.setHeader('Idempotent-Replayed', 'true');
+    return { run_id };
+  }
+
+  /**
+   * ARD 10: one chat message. 200 `{ member_turn, assistant_turn }` (`Idempotent-Replayed` on the
+   * same nonce). 404 while `ai_workspace_chat` is off or for a foreign project or version; 400
+   * `VALIDATION_FAILED`; 503 `AI_DISABLED`; 403 `AI_CONSENT_REQUIRED`; 429 `AI_LIMIT_REACHED`. A
+   * busy image step or a provider failure is a 200 whose assistant turn says so.
+   */
+  @Post('projects/:id/turns')
+  @Access(HOMEOWNER)
+  @WebSession()
+  @RateLimit(AI_WRITE)
+  @HttpCode(200)
+  async createTurn(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Body() body: unknown,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<CreateTurnResponse> {
+    const { response, replayed } = await this.workspace.createTurn(actor, id, body);
+    if (replayed) res.setHeader('Idempotent-Replayed', 'true');
+    return response;
+  }
+
+  /** ARD 10: earlier chat turns, newest first (`before` cursor, `limit` up to 50). */
+  @Get('projects/:id/turns')
+  @Access(HOMEOWNER)
+  @WebSession()
+  @RateLimit(AI_READ)
+  listTurns(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Query() query: unknown,
+  ): Promise<WorkspaceTurnList> {
+    return this.workspace.listTurns(actor, id, query);
+  }
+
+  /**
+   * ARD 11: "Make an approximate room". 201 `ApproximateSceneResult`. 404 while `ai_workspace_scene`
+   * or `design_canvas` is off, or for a foreign project or version; 422 `WORKSPACE_SCENE_INVALID`
+   * with `details.reason` (`analysis_required`, `dimensions_required`, `dimensions_out_of_range`,
+   * `wall_assignment_invalid`, `could_not_build`); 400 for a malformed body; 429 (L-41).
+   */
+  @Post('projects/:id/scene')
+  @Access(HOMEOWNER)
+  @WebSession()
+  @RateLimit(AI_WRITE)
+  @HttpCode(201)
+  createScene(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Body() body: unknown,
+  ): Promise<ApproximateSceneResult> {
+    return this.workspace.createScene(actor, id, body);
   }
 
   /**

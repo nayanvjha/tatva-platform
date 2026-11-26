@@ -24,7 +24,8 @@ export type AccessKind =
   | 'person_phone'
   | 'report_message'
   | 'report'
-  | 'held_image';
+  | 'held_image'
+  | 'ai_params';
 
 const RECORD_HELP = `This is recorded with your name each time you open private details. ${NO_ID_HERE}`;
 
@@ -106,6 +107,14 @@ const DIALOG: Record<
   report: {
     title: 'Why are you opening this report?',
     confirm: 'Open report',
+    presets: AI_OUTPUT_PRESETS,
+    help: RECORD_HELP,
+  },
+  /** ARD 13: the params of one AI run on the run detail page (can hold member text). */
+  ai_params: {
+    title: 'Why are you opening these run params?',
+    body: "The params can hold the member's own words about their room.",
+    confirm: 'Show params',
     presets: AI_OUTPUT_PRESETS,
     help: RECORD_HELP,
   },

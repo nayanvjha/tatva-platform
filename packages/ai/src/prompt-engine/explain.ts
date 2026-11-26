@@ -6,6 +6,7 @@ import {
   styleSpec,
   type ConceptDirection,
   type ExplanationLine,
+  type ReferenceAnalysis,
   type RoomLogicKey,
   type SpecPreferences,
   type StyleSpec,
@@ -147,6 +148,8 @@ export interface GroundingContext {
   style: StyleSpec | null;
   preferences: SpecPreferences | null | undefined;
   roomLogicKeys: readonly RoomLogicKey[];
+  /** ARD 08: the usable references' readings in role order (`reference[n].*`). */
+  references?: readonly ReferenceAnalysis[];
 }
 
 const valueText = (v: unknown): string => {
@@ -163,16 +166,28 @@ const present = (v: unknown) =>
 
 /** The text a cite path points at, or null when it does not resolve to a present field. */
 export function resolveCite(path: string, ctx: GroundingContext): string | null {
-  const m = /^(direction|style|room|preferences)(?:\.([a-z_]+)(?:\[([0-9])\])?)?$/.exec(path);
+  const m =
+    /^(direction|style|room|preferences|reference\[([0-2])\])(?:\.([a-z_]+)(?:\[([0-9])\])?)?$/.exec(
+      path,
+    );
   if (!m) return null;
-  const [, root, field, index] = m;
+  const [, rootRaw, refIndex, field, index] = m;
+  const root = refIndex !== undefined ? 'reference' : rootRaw;
   if (root === 'room') {
     if (!field) return null;
     const key = ctx.roomLogicKeys.find((k) => k === `logic.${field}` || k === `room.${field}`);
     return key ? ROOM_LOGIC_TEXT[key].toLowerCase() : null;
   }
   const base: unknown =
-    root === 'direction' ? ctx.direction : root === 'style' ? ctx.style : ctx.preferences;
+    root === 'reference'
+      ? ctx.references?.[Number(refIndex)]
+      : root === 'direction'
+        ? ctx.direction
+        : root === 'style'
+          ? ctx.style
+          : ctx.preferences;
+  // ARD 08: a reference's own notes are never grounds for a line.
+  if (root === 'reference' && field === 'notes') return null;
   if (!present(base)) return null;
   if (!field) return valueText(base);
   let v = (base as Record<string, unknown>)[field];
@@ -220,12 +235,14 @@ export function groundExplanation(
   roomLogicKeys: readonly RoomLogicKey[],
   lines: readonly ExplanationLine[],
   roomType: WorkspaceRoomType = 'auto',
+  references: readonly ReferenceAnalysis[] = [],
 ): { lines: ExplanationLine[]; removed: number } {
   const ctx: GroundingContext = {
     direction,
     style: spec ?? styleSpec(direction?.style_slug ?? null),
     preferences,
     roomLogicKeys,
+    references,
   };
   const kept = lines.filter((l) => lineGrounded(l, ctx)).slice(0, 4);
   const removed = lines.length - kept.length;

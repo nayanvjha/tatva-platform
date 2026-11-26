@@ -53,7 +53,7 @@ export async function startEdit(
   const wait = o.wait ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
   let r: MemberResult<WorkspaceEditView>;
   for (let i = 0; ; i++) {
-    r = await memberFetch(`/workspace/projects/${enc(projectId)}/edits`, WorkspaceEditView, {
+    r = await memberFetch(`/workspace/projects/${enc(projectId)}/masked-edits`, WorkspaceEditView, {
       method: 'POST',
       body,
       headers: { 'Idempotency-Key': k },
@@ -64,7 +64,7 @@ export async function startEdit(
 }
 
 export const readEdit = (projectId: string, editId: string) =>
-  memberFetch(`/workspace/projects/${enc(projectId)}/edits/${enc(editId)}`, WorkspaceEditView);
+  memberFetch(`/workspace/projects/${enc(projectId)}/masked-edits/${enc(editId)}`, WorkspaceEditView);
 
 export const readImageRun = (runId: string) => memberFetch(`/ai/images/runs/${enc(runId)}`, AiImageRun);
 

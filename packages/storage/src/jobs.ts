@@ -118,6 +118,12 @@ export const AI_QUEUE = 'ai';
 export const AI_RUN_JOB = 'j30-ai-run';
 export interface AiRunData {
   runId: string;
+  /**
+   * ARD 13 (D-ARD-20): the API request id that queued the run. The worker binds it to its log lines
+   * and Sentry scope and writes it into each `ai_run_events.detail.request_id`. Absent on jobs
+   * queued before ARD 13 and by schedulers.
+   */
+  requestId?: string;
 }
 /** J-31: AI retention (inputs after `input_days`, unkept outputs after `unkept_output_days`, deleted runs). */
 export const AI_RETENTION_JOB = 'j31-ai-retention';
@@ -127,6 +133,26 @@ export interface AiRetentionData {
 }
 /** J-32: usage period reset (removes `ai_usage` rows of ended periods). */
 export const AI_USAGE_RESET_JOB = 'j32-ai-usage-reset';
+/**
+ * ARD 12 J-43: output quality checks (`ai.checks.enabled`, false by default). jobId `j43-{outputId}`,
+ * low priority, queued by the worker after J-30 stores image outputs. Informational only.
+ */
+export const AI_QUALITY_CHECK_JOB = 'j43-ai-quality-check';
+export interface AiQualityCheckData {
+  outputId: string;
+  /** ARD 13: carried from the J-30 job that stored the output. */
+  requestId?: string;
+}
+/**
+ * ARD 13 (D-ARD-20): one-off backfill that moderates `ai_output` files still `pending` from before
+ * output moderation existed (jobId `ai-output-moderation-backfill`, queued by hand with the worker
+ * CLI). Each file goes through the configured moderator exactly as J-30 does now.
+ */
+export const AI_OUTPUT_MODERATION_BACKFILL_JOB = 'ai-output-moderation-backfill';
+export interface AiOutputModerationBackfillData {
+  /** At most this many files per run (default 200). */
+  limit?: number;
+}
 /** Tag suggestions (OD-05: invisible, `ai.tagging.enabled` false by default). jobId `tag-suggest-{fileId}`. */
 export const AI_TAG_SUGGEST_JOB = 'ai-tag-suggest';
 export interface AiTagSuggestData {
@@ -178,6 +204,8 @@ export interface SpatialSnapshotData {
 export const REDESIGN_EXPORT_JOB = 'j41-redesign-export';
 export interface RedesignExportData {
   export_id: string;
+  /** ARD 13: the API request id that queued the export. */
+  request_id?: string;
 }
 
 /**

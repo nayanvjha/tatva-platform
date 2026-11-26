@@ -1,4 +1,5 @@
 import {
+  STYLE_SPECS,
   styleSpec,
   type ConceptDesign,
   type ExplanationLine,
@@ -142,7 +143,40 @@ export interface ControlsOptions {
   currentStyles?: readonly string[];
 }
 
-/** The candidate styles for a spec: the chosen style, else Auto's top picks. */
+/** Extra names a person may use for a library style (whole words; never a bare "minimal"). */
+const STYLE_ALIASES: Partial<Record<string, string[]>> = {
+  scandinavian: ['scandi', 'nordic'],
+  'mid-century-modern': ['mid century', 'midcentury', 'mid-century'],
+  minimal: ['minimalist', 'minimalistic'],
+  'art-deco': ['deco'],
+};
+/** Slugs whose own words are too common to count as naming the style. */
+const WEAK_SLUGS = new Set(['minimal']);
+
+/**
+ * LIVE-02: the library styles the person's own words name, in the order they appear (for example
+ * "Bright Scandinavian living room" names Scandinavian). With Auto, these become the candidates, so
+ * concept names and looks follow the style the person asked for.
+ */
+export function namedStyles(words: string | null | undefined): StyleSpec[] {
+  const text = ` ${(words ?? '').toLowerCase().replace(/[^a-z0-9]+/g, ' ')} `;
+  const found: { s: StyleSpec; at: number }[] = [];
+  for (const s of STYLE_SPECS) {
+    const names = [
+      s.display_name.toLowerCase(),
+      ...(WEAK_SLUGS.has(s.slug) ? [] : [s.slug.replace(/-/g, ' ')]),
+      ...(STYLE_ALIASES[s.slug] ?? []),
+    ].map((n) => ` ${n.replace(/[^a-z0-9]+/g, ' ').trim()} `);
+    const at = Math.min(
+      ...names.map((n) => text.indexOf(n)).filter((i) => i >= 0),
+      Number.POSITIVE_INFINITY,
+    );
+    if (Number.isFinite(at)) found.push({ s, at });
+  }
+  return found.sort((a, b) => a.at - b.at).map((x) => x.s);
+}
+
+/** The candidate styles for a spec: the chosen style, else styles the words name, else Auto's picks. */
 export function candidateStyles(
   base: GenerationSpec,
   count: number,
@@ -151,6 +185,8 @@ export function candidateStyles(
   const chosen = styleSpec(base.style_slug ?? null);
   if (chosen) return [chosen];
   if (base.style_id) return [];
+  const named = namedStyles(base.prompt_text).slice(0, Math.max(1, count));
+  if (named.length) return named;
   return resolveAutoStyles(
     o.reading ?? null,
     base.preferences,

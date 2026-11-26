@@ -1,9 +1,15 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { workspaceRoomTypeList, type WorkspaceSettings } from '@tatva/contracts';
+import {
+  workspaceRoomTypeList,
+  type WorkspaceReading,
+  type WorkspaceSettings,
+} from '@tatva/contracts';
 import { useState } from 'react';
-import { Image } from 'react-native';
+import { Image, Text } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { PrivateImage } from '@/components/ai/PrivateImage';
+import { reportImageFailure } from '@/lib/private-image-report';
+import { fetchPrivateLink } from '@/lib/private-link-fetch';
 import {
   WS_AUTO_STYLE,
   WS_PROJECT,
@@ -19,7 +25,15 @@ import { GenerateBar } from './GenerateBar';
 import { SettingsPanel } from './SettingsPanel';
 import { StageIndicator } from './StageIndicator';
 import { VersionList } from './VersionList';
-import { generateRequest, generateState, type GenInput } from './workspace-model';
+import {
+  ASK_IDEAS,
+  assumptionLine,
+  generateRequest,
+  generateState,
+  readingRoomWords,
+  type GenInput,
+} from './workspace-model';
+import { t } from './workspace-copy';
 
 // ARD 04B: the phone workspace components. Every control changes the request body (acceptance 4):
 // each test below changes one control and checks the `GenerateConceptsRequest` built from the
@@ -42,11 +56,15 @@ function Panel({
   cap = 4,
   seedShown = false,
   disabled = false,
+  reading,
+  more,
 }: {
   initial?: WorkspaceSettings;
   cap?: number;
   seedShown?: boolean;
   disabled?: boolean;
+  reading?: WorkspaceReading | null;
+  more?: React.ReactNode;
 }) {
   const [draft, setDraft] = useState<WorkspaceSettings>(initial);
   return (
@@ -67,13 +85,28 @@ function Panel({
       seedShown={seedShown}
       disabled={disabled}
       photo={null}
+      reading={reading}
+      more={more}
     />
   );
 }
+/** A finished reading that saw `room` (only the fields the assumption line reads). */
+const readingSaw = (room: string, edited?: string | null) =>
+  ({
+    status: 'done',
+    v3: { room_type_guess: room },
+    edits: edited === undefined ? {} : { room_type: edited },
+  }) as unknown as WorkspaceReading;
 const body = (cap = 4, seedSupported = false) =>
   generateRequest(latest, { cap, seedSupported, regenerate: false });
 const radio = (name: string) => fireEvent.press(screen.getByRole('radio', { name }));
-const openFine = () => fireEvent.press(screen.getByTestId('ws-fine-toggle'));
+// RR-3: room type and style sit behind the assumption line's "Change", the rest behind "More options".
+const openChange = () => fireEvent.press(screen.getByTestId('ws-assume'));
+const openMore = () => fireEvent.press(screen.getByTestId('ws-more-toggle'));
+const openFine = () => {
+  openMore();
+  fireEvent.press(screen.getByTestId('ws-fine-toggle'));
+};
 
 beforeEach(() => {
   latest = {};
@@ -83,12 +116,14 @@ beforeEach(() => {
 describe('settings panel: every control changes the request body (02-SCREEN-SPECS 3)', () => {
   it('room type', () => {
     wrap(<Panel />);
+    openChange();
     radio('Pooja room or corner');
     expect(body().settings.room_type).toBe('pooja');
   });
 
   it('style', () => {
     wrap(<Panel />);
+    openChange();
     radio('Japandi');
     expect(body().settings.style_id).toBe('00000000-0000-4000-8000-0000000000aa');
   });
@@ -110,6 +145,7 @@ describe('settings panel: every control changes the request body (02-SCREEN-SPEC
         }}
       />,
     );
+    openMore();
     radio('Strict');
     expect(body().settings.preservation).toBe('strict');
     expect(body().settings.camera).toEqual({ mode: 'auto' });
@@ -197,8 +233,108 @@ describe('settings panel: every control changes the request body (02-SCREEN-SPEC
 
   it('offline: controls read but do not change', () => {
     wrap(<Panel disabled />);
+    openChange();
     radio('Pooja room or corner');
     expect(latest).toEqual({});
+  });
+});
+
+describe('RR-3 describe first, everything else behind More options', () => {
+  it('the first thing is the large question box; pickers and the rest are folded away', () => {
+    wrap(<Panel />);
+    expect(screen.getByText('What would you like to change about this room?')).toBeTruthy();
+    expect(screen.getByTestId('ws-prompt').props.accessibilityLabel).toBe(
+      'What would you like to change about this room?',
+    );
+    // Room type (14 chips), Style, What stays and Fine-tune are not on the screen.
+    expect(screen.queryByTestId('ws-room')).toBeNull();
+    expect(screen.queryByRole('radio', { name: 'Japandi' })).toBeNull();
+    expect(screen.queryByRole('radio', { name: 'Strict' })).toBeNull();
+    expect(screen.queryByTestId('ws-fine-toggle')).toBeNull();
+    const more = screen.getByTestId('ws-more-toggle');
+    expect(more.props.accessibilityState).toEqual({ expanded: false });
+    expect(more.props.accessibilityLabel).toBe('More options');
+  });
+
+  it('shows the eight ideas; a tap fills the box and the words go in the request', () => {
+    wrap(<Panel />);
+    expect(ASK_IDEAS).toHaveLength(8);
+    for (const key of ASK_IDEAS) expect(screen.getByText(t(key))).toBeTruthy();
+    fireEvent.press(
+      screen.getByRole('button', { name: 'Use this idea: Make the room look more spacious' }),
+    );
+    expect(screen.getByTestId('ws-prompt').props.value).toBe('Make the room look more spacious');
+    expect(body().settings.prompt).toBe('Make the room look more spacious');
+    fireEvent.press(screen.getByTestId('ws-idea-8'));
+    expect(body().settings.prompt).toBe('Make it beautiful on a limited budget');
+  });
+
+  it('ideas do nothing while offline', () => {
+    wrap(<Panel disabled />);
+    fireEvent.press(screen.getByTestId('ws-idea-1'));
+    expect(latest).toEqual({});
+  });
+
+  it('the assumption line: what the reading saw, style from the words, and Change opens the pickers', () => {
+    wrap(<Panel reading={readingSaw('living')} />);
+    expect(screen.getByTestId('ws-assume-line').props.children).toBe(
+      'Living room, style chosen from your words.',
+    );
+    fireEvent.press(screen.getByRole('button', { name: /^Room and style: .* Change$/ }));
+    expect(screen.getByTestId('ws-room')).toBeTruthy();
+    radio('Pooja room or corner');
+    radio('Japandi');
+    expect(screen.getByTestId('ws-assume-line').props.children).toBe(
+      'Pooja room or corner, Japandi style.',
+    );
+  });
+
+  it('the line only describes: the reading never fills the room type in the request', () => {
+    wrap(<Panel reading={readingSaw('kitchen')} />);
+    fireEvent.changeText(screen.getByTestId('ws-prompt'), 'Brighter');
+    expect(body().settings.room_type).toBeUndefined();
+    expect(body().settings.style_id).toBeUndefined();
+  });
+
+  it('opening Change and More options changes nothing in the request; What stays stays Strict', () => {
+    wrap(<Panel />);
+    openChange();
+    openMore();
+    expect(latest).toEqual({});
+    expect(screen.getByRole('radio', { name: 'Strict', checked: true })).toBeTruthy();
+    // The body is the one an untouched draft always sent (no field added by the new layout).
+    expect(body()).toEqual(
+      generateRequest({}, { cap: 4, seedSupported: false, regenerate: false }),
+    );
+    expect('preservation' in body().settings).toBe(false);
+  });
+
+  it('More options holds the host extras (reading, approximate room) and keeps them mounted', () => {
+    wrap(<Panel more={<Text testID="host-extra">Your room</Text>} />);
+    expect(screen.queryByTestId('host-extra')).toBeNull();
+    openMore();
+    expect(screen.getByTestId('host-extra')).toBeTruthy();
+    expect(screen.getByTestId('ws-fine-toggle')).toBeTruthy();
+    openMore();
+    expect(screen.queryByTestId('host-extra')).toBeNull();
+    expect(screen.getByTestId('host-extra', { includeHiddenElements: true })).toBeTruthy();
+  });
+
+  it('More options says how many folded settings differ from the defaults', () => {
+    wrap(<Panel initial={{ preservation: 'flexible', plants: 'lush', vastu: 'on' }} />);
+    expect(screen.getByTestId('ws-more-toggle').props.accessibilityLabel).toBe(
+      'More options, 3 changed',
+    );
+  });
+
+  it('assumptionLine and readingRoomWords read only finished readings, the edit first', () => {
+    const names = { room: () => null, style: () => null };
+    expect(assumptionLine({}, { ...names, reading: null })).toBe(
+      'Room type read from your photo, style chosen from your words.',
+    );
+    expect(readingRoomWords(readingSaw('bedroom', 'pooja'))).toBe('Pooja room');
+    expect(readingRoomWords(readingSaw('other'))).toBeNull();
+    expect(readingRoomWords({ ...readingSaw('living'), status: 'running' })).toBeNull();
   });
 });
 
@@ -331,28 +467,72 @@ describe('canvas (02-SCREEN-SPECS 4.1)', () => {
     expect(scale()).toBe(1);
   });
 
-  it('a picture that does not load says so and loads again on Retry', async () => {
+  it('a picture that does not load retries once quietly, then says so and loads again', async () => {
+    jest.useFakeTimers();
+    try {
+      wrap(
+        <PrivateImage
+          fileId={WS_PROJECT}
+          label="Photo"
+          style={{}}
+          states={{ failed: 'This picture did not load.', retry: 'Load again' }}
+        />,
+      );
+      await act(async () => {
+        await Promise.resolve();
+      });
+      expect(
+        screen.getByTestId('private-image-loading', { includeHiddenElements: true }),
+      ).toBeTruthy();
+      const links = (fetchPrivateLink as jest.Mock).mock.calls.length;
+      act(() => {
+        fireEvent(screen.UNSAFE_getByType(Image), 'error', { nativeEvent: { error: 'boom' } });
+      });
+      // First failure: no note yet; a fresh link after the pause.
+      expect(screen.queryByText('This picture did not load.')).toBeNull();
+      await act(async () => {
+        jest.advanceTimersByTime(900);
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+      expect((fetchPrivateLink as jest.Mock).mock.calls.length).toBe(links + 1);
+      act(() => {
+        fireEvent(screen.UNSAFE_getByType(Image), 'error', { nativeEvent: { error: 'boom' } });
+      });
+      expect(screen.getByText('This picture did not load.')).toBeTruthy();
+      expect(reportImageFailure).toHaveBeenCalledWith(
+        WS_PROJECT,
+        expect.objectContaining({ stage: 'retry_exhausted', error: 'boom' }),
+      );
+      fireEvent.press(screen.getByRole('button', { name: 'Load again' }));
+      expect(screen.queryByText('This picture did not load.')).toBeNull();
+      await act(async () => {
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+      expect(screen.getByLabelText('Photo')).toBeTruthy();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('never draws the picture before its address exists (RR-1 root cause)', async () => {
+    let resolve: (v: { url: string; expiresAt: number }) => void = () => undefined;
+    (fetchPrivateLink as jest.Mock).mockImplementationOnce(() => new Promise((r) => (resolve = r)));
     wrap(
       <PrivateImage
-        fileId={WS_PROJECT}
+        fileId="33333333-3333-4333-8333-333333333333"
         label="Photo"
         style={{}}
         states={{ failed: 'This picture did not load.', retry: 'Load again' }}
       />,
     );
+    expect(screen.UNSAFE_queryByType(Image)).toBeNull();
     await act(async () => {
+      resolve({ url: 'https://api.test/x.jpg', expiresAt: Date.now() + 300_000 });
       await Promise.resolve();
     });
-    expect(
-      screen.getByTestId('private-image-loading', { includeHiddenElements: true }),
-    ).toBeTruthy();
-    act(() => {
-      fireEvent(screen.UNSAFE_getByType(Image), 'error');
-    });
-    expect(screen.getByText('This picture did not load.')).toBeTruthy();
-    fireEvent.press(screen.getByRole('button', { name: 'Load again' }));
-    expect(screen.queryByText('This picture did not load.')).toBeNull();
-    expect(screen.getByLabelText('Photo')).toBeTruthy();
+    expect(screen.UNSAFE_getByType(Image).props.source).toEqual({ uri: 'https://api.test/x.jpg' });
   });
 
   it('compare mode shows the before and after divider', () => {

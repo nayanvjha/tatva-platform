@@ -15,12 +15,14 @@ import {
   adapterAllowedFor,
   aiAdapterNames,
   dataLeavesIndia,
+  effectiveRoute,
   stripPii,
   stripPiiDeep,
   type AiUse,
 } from '@tatva/ai';
 import { type DbHandle } from '@tatva/db';
 import { AI_RUN_JOB, type AiRunData } from '@tatva/storage';
+import { currentRequestId } from '../../common/request-context';
 import type { Queue } from 'bullmq';
 import type { UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
@@ -50,6 +52,14 @@ export interface CreateRunInput {
    * call. Their sha256s go into the input hash too.
    */
   referenceFileIds?: string[];
+  /**
+   * ARD 08: member inspiration pictures (at most three), checked separately from the catalogue path:
+   * the actor's own `ai_reference` file, clean, not deleted, with a sha256 and a live
+   * `workspace_references` row in `memberReferencesProjectId`. Stored in `params.member_references`,
+   * so the dedupe hash includes them.
+   */
+  memberReferences?: { file_id: string; role: string }[];
+  memberReferencesProjectId?: string;
   /** Structured choices (style, keep list, intensity, answers). PII is stripped before storage. */
   params?: Record<string, unknown>;
   /** Free text the person typed (notes, brief answers). PII is stripped before storage. */
@@ -81,12 +91,14 @@ export interface CreateRunInput {
    * fragments are read by version), instead of the active row.
    */
   promptVersion?: string;
-  /** G-11 (0075): the spine project the run is made from (`ai_runs.project_id`). */
+  /** G-11 (0076): the spine project the run is made from (`ai_runs.project_id`). */
   projectId?: string | null;
   /** G-11: what the picture should not show; PII stripped before storage. */
   negativePrompt?: string | null;
   /** G-11: the member's `ai_mask` file for an edit (`ai_runs.mask_file_id`). */
   maskFileId?: string | null;
+  /** ARD 09: the version a region edit starts from (`ai_runs.base_version_id`). */
+  baseVersionId?: string;
 }
 
 /** ARD 03C (debt 5): capabilities whose runs are image edits, priced before the insert. */
@@ -142,11 +154,27 @@ export class AiGatewayService {
    * provider answers `AI_DISABLED` with reason `not_set_up`, and the app shows "Not set up yet".
    */
   setUp(route: AiRoute | undefined, capability?: AiCapability): boolean {
-    return (
-      !!route &&
-      aiAdapterNames(this.env.APP_ENV, this.env).includes(route.primary) &&
-      // ARD 03B (D-ARD-09): an adapter that may train on inputs is never set up for member photos.
-      (capability === undefined || adapterAllowedFor(route.primary, capability))
+    return this.runnableRoute(route, capability) !== null;
+  }
+
+  /**
+   * LIVE-02 (F-5): the route as it will run here: the primary when its adapter has a key, else a
+   * fallback that has one (with the fallback's model). Null when neither can run. ARD 03B (D-ARD-09):
+   * an adapter that may train on inputs is never set up for member photos. `providers`, when given,
+   * also requires the adapter to be switched on in `ai.providers`.
+   */
+  runnableRoute(
+    route: AiRoute | undefined,
+    capability?: AiCapability,
+    providers?: Record<string, { enabled: boolean } | undefined>,
+  ): AiRoute | null {
+    const here = aiAdapterNames(this.env.APP_ENV, this.env);
+    return effectiveRoute(
+      route,
+      (name) =>
+        here.includes(name) &&
+        (capability === undefined || adapterAllowedFor(name, capability)) &&
+        (providers === undefined || providers[name]?.enabled === true),
     );
   }
 
@@ -180,10 +208,18 @@ export class AiGatewayService {
     ]);
     if (kill || paused.includes(capability))
       throw new ApiError('AI_DISABLED', { reason: kill ? 'paused' : 'capability_paused' });
-    const route = routes[capability];
-    if (!route || !providers[route.primary]?.enabled)
+    const stored = routes[capability];
+    if (
+      !stored ||
+      !(
+        providers[stored.primary]?.enabled ||
+        (stored.fallback && providers[stored.fallback]?.enabled)
+      )
+    )
       throw new ApiError('AI_DISABLED', { reason: 'no_adapter' });
-    if (!this.setUp(route, capability)) throw new ApiError('AI_DISABLED', { reason: 'not_set_up' });
+    // LIVE-02: a set-up, switched-on fallback serves when the primary has no key here.
+    const route = this.runnableRoute(stored, capability, providers);
+    if (!route) throw new ApiError('AI_DISABLED', { reason: 'not_set_up' });
     const consent = await this.consent(actor.userId);
     if (!consent.current || !consent.noticeVersion) throw new ApiError('AI_CONSENT_REQUIRED');
     return { route, consentVersion: consent.noticeVersion };
@@ -370,13 +406,29 @@ export class AiGatewayService {
       throw new ApiError('NOT_FOUND');
     }
     const refShas = refIds.map((r) => refs.find((f) => f.id === r)!.sha256!);
+    const members = input.memberReferences ?? [];
+    const memberShas = await this.checkMemberReferences(
+      actor.userId,
+      members,
+      input.memberReferencesProjectId,
+      use,
+    );
 
-    const params = stripPiiDeep(input.params ?? {});
+    const params = {
+      ...stripPiiDeep(input.params ?? {}),
+      ...(members.length
+        ? { member_references: members.map((m) => ({ file_id: m.file_id, role: m.role })) }
+        : {}),
+    };
     const userText = stripPii(input.userText ?? '').text;
     const negative = input.negativePrompt ? stripPii(input.negativePrompt).text.slice(0, 1000) : null;
     // ARD 03C (debt 4): the nonce joins the hashed params; the spec id never does.
     const hash = AiGatewayService.inputHash(
-      [...files.map((f) => f.sha256!), ...refShas.map((h) => `ref:${h}`)],
+      [
+        ...files.map((f) => f.sha256!),
+        ...refShas.map((h) => `ref:${h}`),
+        ...memberShas.map((h, i) => `mref:${h}:${members[i]!.role}`),
+      ],
       input.nonce ? { ...params, nonce: input.nonce } : params,
       userText,
     );
@@ -408,14 +460,14 @@ export class AiGatewayService {
         INSERT INTO ai_runs (user_id, capability, parent_run_id, provider, model_id, region, prompt_version,
                              input_hash, input_file_ids, reference_file_ids, params, progress, consent_version,
                              data_left_india, nonce, seed, spec_id, instruction_hash, reserved_paise,
-                             project_id, negative_prompt, mask_file_id)
+                             project_id, negative_prompt, mask_file_id, base_version_id)
         VALUES (${actor.userId}, ${input.capability}::ai_capability, ${input.parentRunId ?? null}, ${route.primary},
                 ${route.model_id}, ${route.region}, ${promptVersion}, ${hash},
                 ${pgArray(input.inputFileIds)}::uuid[], ${pgArray(refIds)}::uuid[], ${JSON.stringify({ ...params, ...(input.specId ? { spec_id: input.specId } : {}), ...(userText ? { user_text: userText } : {}) })}::jsonb,
                 ${JSON.stringify({ stage: 'queued' })}::jsonb, ${consentVersion}, ${dataLeavesIndia(route.region)},
                 ${input.nonce ?? null}, ${input.seed ?? null}, ${input.specId ?? null},
                 ${input.instructionHash ?? null}, ${reserved},
-                ${input.projectId ?? null}, ${negative}, ${input.maskFileId ?? null})
+                ${input.projectId ?? null}, ${negative}, ${input.maskFileId ?? null}, ${input.baseVersionId ?? null})
         RETURNING id`;
         return row!.id;
       });
@@ -428,11 +480,47 @@ export class AiGatewayService {
       }
       throw err;
     }
-    await this.queue.add(AI_RUN_JOB, { runId } satisfies AiRunData, {
-      jobId: `j30-${runId}`,
-      priority: input.priority === 'background' ? 10 : 1,
-    });
+    // ARD 13 (D-ARD-20): the request id travels to the worker's logs, Sentry scope and run events.
+    const requestId = currentRequestId();
+    await this.queue.add(
+      AI_RUN_JOB,
+      { runId, ...(requestId ? { requestId } : {}) } satisfies AiRunData,
+      {
+        jobId: `j30-${runId}`,
+        priority: input.priority === 'background' ? 10 : 1,
+      },
+    );
     return { runId, replayed: false };
+  }
+
+  /**
+   * ARD 08: the member reference path (never the catalogue rule): each file is the actor's own
+   * `ai_reference`, clean, not deleted, with a sha256, and a live `workspace_references` row in the
+   * project points at it. The licence and training rule apply as for inputs. 404 on any miss.
+   */
+  private async checkMemberReferences(
+    userId: string,
+    members: { file_id: string; role: string }[],
+    projectId: string | undefined,
+    use: AiUse,
+  ): Promise<string[]> {
+    if (members.length === 0) return [];
+    const ids = members.map((m) => m.file_id);
+    if (members.length > 3 || !projectId || new Set(ids).size !== ids.length) {
+      throw new ApiError('NOT_FOUND');
+    }
+    if ((await libraryAiRefusals(this.db, ids, use)).size > 0) {
+      throw new ApiError('AI_INPUT_NOT_ALLOWED', { reason: 'licence' });
+    }
+    const rows = await this.db.sql<{ id: string; sha256: string | null }[]>`
+      SELECT f.id, f.sha256 FROM files f
+       WHERE f.id = ANY (${pgArray(ids)}::uuid[]) AND f.owner_user_id = ${userId}
+         AND f.purpose = 'ai_reference' AND f.scan_status = 'clean' AND f.deleted_at IS NULL
+         AND EXISTS (SELECT 1 FROM workspace_references w
+                      WHERE w.file_id = f.id AND w.project_id = ${projectId}
+                        AND w.user_id = ${userId} AND w.deleted_at IS NULL)`;
+    if (rows.length !== ids.length || rows.some((r) => !r.sha256)) throw new ApiError('NOT_FOUND');
+    return ids.map((i) => rows.find((r) => r.id === i)!.sha256!);
   }
 
   /**
@@ -485,14 +573,29 @@ export class AiGatewayService {
   /**
    * The month's spend in paise over `created_at` (21/04 section 9), plus what runs still in flight
    * have reserved (ARD 03C, debt 5): J-30 and J-42 set `reserved_paise` to 0 when a run ends.
+   * ARD 12: plus the month's eval runs (`ai_eval_runs.summary.cost_paise`), so a staging quality
+   * evaluation spends from the same monthly cap as members (decision register, 25 Nov 2026).
+   * LIVE-02 (F-3): a summary stored as a JSON string (staging row 4172ad2a) is parsed and counted,
+   * unless an object row of the same group, capability and provider exists (4172ad2a is a duplicate
+   * write of e0235bcf's round), so that round is not counted twice.
    */
   async monthSpend(now = new Date()): Promise<number> {
     const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
-    const rows = await this.db.sql<{ s: string | null; r: string | null }[]>`
+    const rows = await this.db.sql<{ s: string | null; r: string | null; e: string | null }[]>`
       SELECT (SELECT sum(cost_paise) FROM ai_runs WHERE created_at >= ${start.toISOString()}::timestamptz)::text AS s,
              (SELECT sum(reserved_paise) FROM ai_runs
-               WHERE status = ANY (${pgArray([...AI_ACTIVE_STATUSES])}::ai_run_status[]))::text AS r`;
-    return Number(rows[0]?.s ?? 0) + Number(rows[0]?.r ?? 0);
+               WHERE status = ANY (${pgArray([...AI_ACTIVE_STATUSES])}::ai_run_status[]))::text AS r,
+             (SELECT ceil(sum((n.s->>'cost_paise')::numeric)) FROM (
+                SELECT e.capability, e.provider, jsonb_typeof(e.summary) = 'string' AS was_text,
+                       CASE WHEN jsonb_typeof(e.summary) = 'string' AND left(e.summary #>> '{}', 1) = '{'
+                            THEN (e.summary #>> '{}')::jsonb ELSE e.summary END AS s
+                  FROM ai_eval_runs e WHERE e.created_at >= ${start.toISOString()}::timestamptz) n
+               WHERE jsonb_typeof(n.s->'cost_paise') = 'number'
+                 AND NOT (n.was_text AND EXISTS (
+                       SELECT 1 FROM ai_eval_runs o
+                        WHERE jsonb_typeof(o.summary) = 'object' AND o.summary->>'group' = n.s->>'group'
+                          AND o.capability = n.capability AND o.provider = n.provider)))::text AS e`;
+    return Number(rows[0]?.s ?? 0) + Number(rows[0]?.r ?? 0) + Number(rows[0]?.e ?? 0);
   }
 
   /**
@@ -513,7 +616,11 @@ export class AiGatewayService {
       const resolved = this.registry.resolve(input.capability, routes, providers);
       const params = input.params ?? {};
       const concepts = Number(params.concepts ?? 1);
-      const images = [...input.inputFileIds, ...(input.referenceFileIds ?? [])];
+      const images = [
+        ...input.inputFileIds,
+        ...(input.referenceFileIds ?? []),
+        ...(input.memberReferences ?? []).map((m) => m.file_id),
+      ];
       // A representative request: only the counts, the model and the instruction length are priced.
       const req = {
         model_id: resolved.modelId,

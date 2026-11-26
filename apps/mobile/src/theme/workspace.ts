@@ -71,3 +71,12 @@ export const workspaceColor = {
 export const workspaceAccent = {
   gold: tokens.color['ws-gold'],
 } as const;
+
+/**
+ * ARD 09: the two luminance values of the region edit mask layer (an SVG `Mask`: white shows the
+ * tint, black hides it). Never shown as colours; the tint itself is the overlay scrim.
+ */
+export const workspaceMask = {
+  show: tokens.color.white,
+  hide: '#000000',
+} as const;

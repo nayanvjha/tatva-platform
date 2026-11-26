@@ -1,19 +1,30 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Image, StyleSheet, View, type ImageStyle, type StyleProp } from 'react-native';
 import { Button } from '@/components/Button';
 import { Text } from '@/components/Text';
-import { API_BASE_URL } from '@/lib/config';
-import { sessionStore } from '@/lib/session/store';
+import { reportImageFailure } from '@/lib/private-image-report';
+import { usePrivateLink } from '@/lib/private-link';
 import { space } from '@/theme';
+
+/** RR-1: one quiet retry with a fresh link before the member sees "did not load". */
+const AUTO_RETRY_DELAY_MS = 800;
 
 /**
  * One of the member's own private images by file id (an `ai_input` photo or an `ai_output`
- * variation), through `GET /files/{id}`, the owner's short-lived private link, as the owner view of
- * a document photo does. Nothing is cached to a public image network.
+ * variation), from the owner's short-lived link (`GET /files/{id}/link`, LIVE-03), loaded with no
+ * Authorization header. Nothing is cached to a public image network.
  *
- * ARD 04B: with `states`, the image also shows a loading ground until it arrives, and on an error a
- * note with a retry button (the canvas, `ws.canvas.image_failed` and `ws.canvas.image_retry`).
- * Without `states` it renders exactly as before.
+ * RR-1 (root cause of "This picture did not load."): the `<Image>` used to mount before its address
+ * existed. React Native turns a missing source into a source with no URI and still asks the native
+ * loader for it, which fails and fires `onError`; that late error marked the picture failed and
+ * unmounted it, sometimes before the real address was even requested. Now the `<Image>` mounts only
+ * with a real address, is keyed by that address (an error from an older address cannot land), and
+ * a failure gets one quiet retry with a fresh link before the note shows. Every failure is reported
+ * to the API (`POST /files/{id}/render-report`) so device failures are visible.
+ *
+ * ARD 04B: with `states`, a loading ground shows until the picture arrives, and on an error a note
+ * with a retry button (`ws.canvas.image_failed`, `ws.canvas.image_retry`). Without `states` only
+ * the picture renders.
  */
 export function PrivateImage({
   fileId,
@@ -34,54 +45,78 @@ export function PrivateImage({
   /** The picture's own size once it has loaded (the canvas uses it for the compare frame). */
   onSize?: (width: number, height: number) => void;
 }) {
-  const [token, setToken] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
-  const [phase, setPhase] = useState<'loading' | 'ready' | 'failed'>('loading');
-  useEffect(() => {
-    let active = true;
-    sessionStore
-      .get()
-      .then((t) => active && setToken(t))
-      .catch(() => undefined);
-    return () => {
-      active = false;
-    };
-  }, []);
+  // Per picture: whether the quiet retry has been used, and the outcome for one address.
   const [shown, setShown] = useState(`${fileId}:${variant}`);
+  const [autoRetried, setAutoRetried] = useState(false);
+  const [outcome, setOutcome] = useState<{ url: string; phase: 'ready' | 'failed' } | null>(null);
   if (shown !== `${fileId}:${variant}`) {
     setShown(`${fileId}:${variant}`);
-    setPhase('loading');
+    setAutoRetried(false);
+    setOutcome(null);
+    setAttempt(0);
   }
+  const link = usePrivateLink(fileId, variant, attempt);
+  const url = link.url;
+  const phase: 'loading' | 'ready' | 'failed' = link.failed
+    ? 'failed'
+    : !url
+      ? 'loading'
+      : outcome?.url === url
+        ? outcome.phase
+        : 'loading';
 
-  const image = (
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (timer.current) clearTimeout(timer.current);
+    },
+    [],
+  );
+  const reportedLinkFailure = useRef<string | null>(null);
+  useEffect(() => {
+    const key = `${fileId}:${variant}:${attempt}`;
+    if (link.failed && reportedLinkFailure.current !== key) {
+      reportedLinkFailure.current = key;
+      reportImageFailure(fileId, { variant, stage: 'link_failed', attempt });
+    }
+  }, [link.failed, fileId, variant, attempt]);
+
+  const image = url ? (
     <Image
-      key={states ? `${fileId}:${attempt}` : undefined}
-      source={
-        token
-          ? {
-              uri: `${API_BASE_URL}/files/${fileId}?variant=${variant}${attempt ? `&r=${attempt}` : ''}`,
-              headers: { Authorization: `Bearer ${token}` },
-            }
-          : undefined
-      }
+      key={url}
+      source={{ uri: url }}
       style={states ? StyleSheet.absoluteFill : style}
       resizeMode={resizeMode}
       accessible
       accessibilityLabel={label}
       accessibilityIgnoresInvertColors
-      onLoad={
-        states || onSize
-          ? (e) => {
-              setPhase('ready');
-              const src = e.nativeEvent?.source;
-              if (onSize && src?.width && src.height) onSize(src.width, src.height);
-            }
-          : undefined
-      }
-      onError={states ? () => setPhase('failed') : undefined}
+      onLoad={(e) => {
+        setOutcome({ url, phase: 'ready' });
+        const src = e.nativeEvent?.source;
+        if (onSize && src?.width && src.height) onSize(src.width, src.height);
+      }}
+      onError={(e) => {
+        const native = e.nativeEvent as { error?: string; responseCode?: number } | undefined;
+        const retrying = !autoRetried;
+        reportImageFailure(fileId, {
+          variant,
+          stage: retrying ? 'load_error' : 'retry_exhausted',
+          attempt,
+          ...(native?.responseCode ? { httpStatus: native.responseCode } : {}),
+          ...(native?.error ? { error: String(native.error) } : {}),
+        });
+        if (retrying) {
+          setAutoRetried(true);
+          timer.current = setTimeout(() => setAttempt((a) => a + 1), AUTO_RETRY_DELAY_MS);
+          return;
+        }
+        setOutcome({ url, phase: 'failed' });
+      }}
     />
-  );
-  if (!states) return image;
+  ) : null;
+
+  if (!states) return image ?? <View style={style} />;
   return (
     <View style={style} testID="private-image">
       {phase === 'failed' ? null : image}
@@ -99,7 +134,7 @@ export function PrivateImage({
             size="sm"
             fullWidth={false}
             onPress={() => {
-              setPhase('loading');
+              setOutcome(null);
               setAttempt((a) => a + 1);
             }}
           />

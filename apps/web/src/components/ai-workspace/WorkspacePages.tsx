@@ -12,13 +12,15 @@ import {
   workspaceReadingState,
   type AiCapabilityStatus,
   type AppFeatures,
+  type EditKind,
+  type EditRegionRequest,
   type RedesignVersion,
   type WorkspaceProject,
   type WorkspaceSettings,
   type WorkspaceUses,
 } from '@tatva/contracts';
 import { useRouter } from 'next/navigation';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
 import type { AiContext } from '@/components/ai-helpers/AiFrame';
 import { featureState, needsConsent } from '@/components/ai-helpers/ai-model';
 import { signInHref } from '@/components/sharing/return-path';
@@ -30,10 +32,26 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { CompareSlider } from '@/components/wall-studio/CompareSlider';
 import { SAMPLES } from '@/components/wall-studio/copy';
 import { fileSrc, wallSampleSrc } from '@/components/wall-studio/paths';
+import { ChatPanel } from './ChatPanel';
+import { ApproximateRoomPanel } from './ApproximateRoomSheet';
 import { ContextPanel, type SelectionDetails } from './ContextPanel';
 import { ConceptStrip } from './ConceptStrip';
 import { StudioTools } from './StudioTools';
 import { DesignCanvas, type CanvasImage } from './DesignCanvas';
+import { EditBar, editBarState } from './EditBar';
+import { MaskEditor } from './MaskEditor';
+import {
+  editActive,
+  editFailureLines,
+  editRefusalOf,
+  emptyHistory,
+  historyReducer,
+  editStageLine,
+  newNonce,
+  opsPaint,
+  opsToSelection,
+  type EditRefusal,
+} from './mask-model';
 import { ExportDialog } from './ExportDialog';
 import { GenerateBar } from './GenerateBar';
 import { IntakeStatus, PhotoInput, PhotoIntake, SampleRooms, useIntake } from './PhotoIntake';
@@ -52,7 +70,7 @@ import {
 import { WORKSPACE_PATH, workspacePath, workspaceSamplePath } from './paths';
 import { WorkspaceFrame, type WorkspaceCtx } from './WorkspaceFrame';
 import { GuestHome, WorkspaceHome } from './WorkspaceHome';
-import { WorkspaceShell } from './WorkspaceShell';
+import { NARROW_QUERY, WorkspaceShell, useMedia } from './WorkspaceShell';
 import { createProject, newKey, promptAssist, updateProject } from './workspace-client';
 import { t } from './workspace-copy';
 import {
@@ -66,17 +84,24 @@ import {
   isActiveRun,
   madeConcepts,
   newestRunOf,
+  referencesAsWords,
   refusalOf,
+  reviewOf,
   runErrorLine,
   runView,
   shortDate,
+  stableJson,
   versionKind,
+  conceptOfVersion,
   versionKept,
   versionName,
   type ConceptWhy,
   type Refusal,
 } from './workspace-model';
 import styles from './workspace.module.css';
+
+/** ARD 10: how long Undo stays after a restore. */
+const UNDO_MS = 10_000;
 
 const sampleOf = (file: string | null | undefined) =>
   file ? (SAMPLES.find((s) => s.file === file) ?? null) : null;
@@ -431,6 +456,32 @@ export function ProjectWorkspace({
   const [titleSaved, setTitleSaved] = useState(false);
   const [watched, setWatched] = useState<string[]>([]);
   const [openedRunning, setOpenedRunning] = useState<string | null | undefined>(undefined);
+  // ARD 09: change one part. The marks, words and type are kept while the mode is closed, so a
+  // failed edit can be tried again on the same base without drawing again.
+  const narrowScreen = useMedia(NARROW_QUERY);
+  const [editing, setEditing] = useState<{ baseId: string } | null>(null);
+  const [maskBase, setMaskBase] = useState<string | null>(null);
+  const [mask, maskDispatch] = useReducer(historyReducer, undefined, emptyHistory);
+  const [editKind, setEditKind] = useState<EditKind>('material');
+  const [editWords, setEditWords] = useState('');
+  const [editRef, setEditRef] = useState<string | null>(null);
+  const [editSending, setEditSending] = useState(false);
+  const [editRefusal, setEditRefusal] = useState<EditRefusal | null>(null);
+  const [segmentsFailed, setSegmentsFailed] = useState(false);
+  const [watchEdit, setWatchEdit] = useState<string | null>(null);
+  const [shownEdit, setShownEdit] = useState<string | null>(null);
+  const editNonce = useRef<{ key: string; body: string } | null>(null);
+  const watchedEdit = ws.project?.edits?.find((e) => e.id === watchEdit) ?? null;
+  // A finished edit of this visit becomes the shown version, unless the current version moved.
+  if (
+    watchedEdit?.status === 'done' &&
+    watchedEdit.result_version_id &&
+    !watchedEdit.current_moved &&
+    shownEdit !== watchedEdit.id
+  ) {
+    setShownEdit(watchedEdit.id);
+    ws.select({ kind: 'version', versionId: watchedEdit.result_version_id });
+  }
 
   const p = ws.project;
   const active = p ? activeRunOf(p) : null;
@@ -596,14 +647,252 @@ export function ProjectWorkspace({
       : null;
   const shownVersion = sel.kind === 'version' ? sel.version : null;
 
+  // ---- ARD 09: change one part ----
+  const editsOn = p.edits_state !== 'off';
+  const activeEdit = (p.edits ?? []).find(editActive) ?? null;
+  const baseVersion: RedesignVersion | null =
+    shownVersion ??
+    (conceptSelected?.versionId
+      ? (p.versions.find((v) => v.id === conceptSelected.versionId) ?? null)
+      : null) ??
+    (sel.kind === 'original' ? (p.versions.find((v) => v.kind === 'original') ?? null) : null);
+  const editBase = editing ? (p.versions.find((v) => v.id === editing.baseId) ?? null) : null;
+  const segRunId =
+    p.segments?.state === 'ready' && p.segments.version_id === editing?.baseId
+      ? p.segments.run_id
+      : null;
+  const editSelection = opsToSelection(mask.present, segRunId);
+  const hasSelection = editSelection !== null && opsPaint(mask.present);
+  const editLimitAt = editRefusal?.kind === 'limit' ? editRefusal.resetAt : undefined;
+  const editState = editBarState({
+    editsState: p.edits_state === 'not_set_up' ? 'not_set_up' : 'on',
+    online,
+    submitting: editSending,
+    busy: activeEdit !== null,
+    kind: editKind,
+    hasSelection,
+    instruction: editWords,
+    uses: p.edit_uses ?? null,
+    ...(editLimitAt !== undefined ? { limitAt: editLimitAt } : {}),
+  });
+  const readyRefs = p.references.filter((r) => r.status === 'ready');
+
+  // ---- ARD 10: chat ----
+  // The drawn area stays after edit mode closes; the chat may send it for the version it was
+  // drawn on, when that version is the one on screen.
+  const chatOn = p.chat_state === 'on' || p.chat_state === 'not_set_up';
+  const maskSegRun =
+    p.segments?.state === 'ready' && p.segments.version_id === maskBase ? p.segments.run_id : null;
+  const chatSelection =
+    maskBase && maskBase === baseVersion?.id && opsPaint(mask.present)
+      ? opsToSelection(mask.present, maskSegRun)
+      : null;
+
+  const openEdit = (baseId: string) => {
+    if (maskBase !== baseId) {
+      maskDispatch({ type: 'reset' });
+      setMaskBase(baseId);
+      setSegmentsFailed(false);
+    }
+    setEditRefusal(null);
+    setCompare(false);
+    setCompareTwo(false);
+    setEditing({ baseId });
+  };
+
+  async function sendEdit() {
+    if (!editing || editSending) return;
+    const selection = opsToSelection(mask.present, segRunId);
+    const draftBody = {
+      base_version_id: editing.baseId,
+      kind: editKind,
+      instruction: editWords.trim(),
+      ...(selection && hasSelection ? { selection } : {}),
+      ...(editRef && readyRefs.some((r) => r.id === editRef) ? { reference_ids: [editRef] } : {}),
+    };
+    // One nonce per press; the same nonce again only when this same edit is resent after a
+    // network error (the server then answers with the edit it already started).
+    const sig = stableJson(draftBody);
+    if (!editNonce.current || editNonce.current.body !== sig)
+      editNonce.current = { key: newNonce(), body: sig };
+    const body: EditRegionRequest = { ...draftBody, nonce: editNonce.current.key };
+    setEditSending(true);
+    setEditRefusal(null);
+    const r = await ws.startEdit(body);
+    setEditSending(false);
+    if (r.ok) {
+      editNonce.current = null;
+      setWatchEdit(r.data.edit_id);
+      setEditing(null);
+      return;
+    }
+    if (r.status !== 0) editNonce.current = null;
+    const why = editRefusalOf(r);
+    setEditRefusal(why);
+    if (why.kind === 'consent') ai.reloadStatus();
+  }
+  const pressEdit = () => ai.withConsent(() => void sendEdit());
+
+  const findObjects = async () => {
+    if (!editing) return;
+    setSegmentsFailed(false);
+    const r = await ws.startSegments({ version_id: editing.baseId });
+    if (!r.ok) setSegmentsFailed(true);
+  };
+
+  const editBar = editing ? (
+    <EditBar
+      state={editState}
+      kind={editKind}
+      onKind={(k) => {
+        setEditKind(k);
+        if (editRefusal?.kind === 'selection') setEditRefusal(null);
+      }}
+      instruction={editWords}
+      onInstruction={setEditWords}
+      max={p.limits.prompt_max_chars}
+      references={readyRefs}
+      referenceId={editRef}
+      onReference={setEditRef}
+      error={editRefusal && editRefusal.kind !== 'limit' ? editRefusal.text : null}
+      onApply={pressEdit}
+      onCancel={() => {
+        setEditing(null);
+        setEditRefusal(null);
+      }}
+    />
+  ) : null;
+
+  const editStagePanel = activeEdit ? (
+    <div
+      className={styles.stagePanel}
+      role="status"
+      aria-live="polite"
+      data-edit-stage={activeEdit.stage}
+    >
+      <p>{editStageLine(activeEdit.stage)}</p>
+      <p className={styles.meta}>
+        {activeEdit.scope === 'whole' ? t('ws.edit.whole_scope') : t('ws.edit.rest_kept')}
+      </p>
+    </div>
+  ) : null;
+
+  const resultOf = (id: string | null) =>
+    id ? (p.versions.find((v) => v.id === id) ?? null) : null;
+  const editOutcome = (() => {
+    const e = watchedEdit;
+    if (!e || editActive(e) || editing) return null;
+    if (e.status === 'done') {
+      const result = resultOf(e.result_version_id);
+      if (!result) return null;
+      if (e.current_moved && shownEdit !== e.id)
+        return (
+          <Banner
+            key="edit-ready"
+            tone="neutral"
+            title={t('ws.edit.ready_not_current')}
+            action={
+              <div>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    setShownEdit(e.id);
+                    setCompare(false);
+                    setCompareTwo(false);
+                    ws.select({ kind: 'version', versionId: result.id });
+                  }}
+                >
+                  {t('ws.edit.show_it')}
+                </Button>
+              </div>
+            }
+          />
+        );
+      const base = resultOf(result.source_version_id ?? e.base_version_id);
+      return (
+        <Banner
+          key="edit-done"
+          tone="neutral"
+          title={t('ws.edit.done')}
+          action={
+            base ? (
+              <div>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  data-edit-action="compare-edit"
+                  onClick={() => {
+                    setPicked([base.id, result.id]);
+                    setCompareTwo(true);
+                  }}
+                >
+                  {t('ws.edit.compare_previous')}
+                </Button>
+              </div>
+            ) : undefined
+          }
+        />
+      );
+    }
+    if (e.status === 'cancelled') return null;
+    const [first, ...rest] = editFailureLines(e);
+    return (
+      <Banner
+        key="edit-failed"
+        tone="danger"
+        title={first}
+        message={rest.length ? rest.join(' ') : undefined}
+        action={
+          <div>
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={!online}
+              onClick={() => {
+                setWatchEdit(null);
+                openEdit(e.base_version_id);
+              }}
+            >
+              {t('ws.edit.retry')}
+            </Button>
+          </div>
+        }
+      />
+    );
+  })();
+
+  const editAction =
+    editsOn && baseVersion && !editing ? (
+      <button
+        type="button"
+        className={styles.iconButton}
+        data-edit-action="edit-region"
+        disabled={!online}
+        onClick={() => openEdit(baseVersion.id)}
+      >
+        {t('ws.canvas.edit_region')}
+      </button>
+    ) : null;
+
   async function keep() {
     if (!conceptSelected) return;
     const r = await ws.keep(conceptSelected.outputId);
     setNote(r.ok ? null : refusalOf(r).text);
   }
 
+  // ARD 13 (D-ARD-20): an image still being checked can be seen but not shared or downloaded.
+  const review = reviewOf(p, {
+    outputId: conceptSelected?.outputId ?? null,
+    versionId: shownVersion?.id ?? null,
+  });
   const resultBar = (
     <div className={styles.resultBar}>
+      {review === 'checking' ? (
+        <p className={styles.help} role="status" data-testid="ws-review-checking">
+          {t('ws.review.checking')}
+        </p>
+      ) : null}
       {conceptSelected ? (
         conceptSelected.kept ? (
           <span className={styles.badge}>{t('ws.canvas.kept')}</span>
@@ -627,7 +916,7 @@ export function ProjectWorkspace({
         <button
           type="button"
           className={styles.iconButton}
-          disabled={!online}
+          disabled={!online || review !== undefined}
           onClick={() => setSharing(shownVersion)}
         >
           {t('ws.canvas.share')}
@@ -637,7 +926,7 @@ export function ProjectWorkspace({
         <button
           type="button"
           className={styles.iconButton}
-          disabled={!online}
+          disabled={!online || review !== undefined}
           onClick={() => setExporting(shownVersion)}
         >
           {t('ws.canvas.export')}
@@ -651,6 +940,7 @@ export function ProjectWorkspace({
         name: versionName(shownVersion),
         kind: versionKind(shownVersion),
         ai: shownVersion.made_with_ai,
+        edit: shownVersion.kind === 'ai_edit',
       }
     : conceptSelected
       ? { name: conceptSelected.label, kind: t('ws.versions.kind_ai_redesign'), ai: true }
@@ -680,7 +970,12 @@ export function ProjectWorkspace({
   const canvasBody =
     compareTwo && pickedVersions.length === 2 ? (
       <div className={styles.dialogFields} data-view="compare-two">
-        <p className={styles.label}>{t('ws.compare.two')}</p>
+        <p className={styles.label}>
+          {t('ws.versions.compare_with', {
+            a: versionName(pickedVersions[0]!),
+            b: versionName(pickedVersions[1]!),
+          })}
+        </p>
         <div className={styles.stage}>
           <CompareTwo a={pickedVersions[0]!} b={pickedVersions[1]!} />
         </div>
@@ -693,7 +988,7 @@ export function ProjectWorkspace({
               setPicked([]);
             }}
           >
-            {t('ws.compare.close')}
+            {t('ws.versions.compare_close')}
           </button>
         </div>
       </div>
@@ -702,7 +997,35 @@ export function ProjectWorkspace({
         image={sel.image}
         before={before}
         compare={compare}
-        overlay={overlay}
+        overlay={editStagePanel ?? overlay}
+        editor={
+          editing && editBase ? (
+            <MaskEditor
+              key={editBase.id}
+              src={fileSrc(editBase.file_id)}
+              alt={versionName(editBase)}
+              history={mask}
+              dispatch={maskDispatch}
+              segments={
+                p.segments && segmentsFailed && p.segments.state !== 'loading'
+                  ? { ...p.segments, state: 'not_set_up', items: [] }
+                  : (p.segments ?? null)
+              }
+              baseVersionId={editBase.id}
+              onFindObjects={online ? () => void findObjects() : null}
+              onWhole={() => {
+                setEditKind('lighting');
+                maskDispatch({ type: 'clear' });
+              }}
+              featherPx={p.limits.edit_feather_px}
+              aiChip={
+                editBase.kind === 'ai_edit' ? 'ai_edit' : editBase.made_with_ai ? 'ai_image' : null
+              }
+              disabled={editSending}
+              note={narrowScreen ? editBar : null}
+            />
+          ) : null
+        }
         empty={<p className={styles.help}>{t('ws.canvas.empty_body')}</p>}
         below={
           <>
@@ -758,48 +1081,73 @@ export function ProjectWorkspace({
           </>
         }
         saved={savedLine}
+        modeKey={editing ? 'edit' : 'design'}
         settings={
-          <SettingsPanel
-            draft={ws.draft}
-            onChange={(next) => {
-              setTitleSaved(false);
-              if (refusal?.kind === 'message') setRefusal(null);
-              ws.saveDraft(next);
-            }}
-            roomTypes={roomTypes}
-            styleLoad={styleLoad}
-            onRetryStyles={retryStyles}
-            readingDone={['done', 'partly_read'].includes(workspaceReadingState(p.reading))}
-            memory={{
-              preferences: p.settings.preferences ?? null,
-              onEdit: async (next) => (await ws.editPreferences(next)).ok,
-            }}
-            vastu={p.vastu}
-            cap={cap}
-            promptMax={p.limits.prompt_max_chars}
-            seedShown={p.seed_supported}
-            disabled={!online}
-            improve={improve}
-            promptNote={descriptionDropped(p) ? t('ws.describe.not_used') : null}
-            photo={
-              p.source_file_id ? (
-                <div className={styles.row}>
-                  {/* A private image through the API; never next/image. */}
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    className={styles.versionThumb}
-                    src={fileSrc(p.source_file_id, 'thumb')}
-                    alt={t('ws.photo.alt')}
-                  />
-                  <span className={styles.meta}>{t('ws.photo.ready')}</span>
-                </div>
-              ) : (
-                <p className={styles.help}>{t('ws.gen.need_photo')}</p>
-              )
-            }
-          />
+          editing ? (
+            narrowScreen ? (
+              <p className={styles.help}>{t('ws.edit.help')}</p>
+            ) : (
+              editBar
+            )
+          ) : (
+            <SettingsPanel
+              draft={ws.draft}
+              onChange={(next) => {
+                setTitleSaved(false);
+                if (refusal?.kind === 'message') setRefusal(null);
+                ws.saveDraft(next);
+              }}
+              roomTypes={roomTypes}
+              styleLoad={styleLoad}
+              onRetryStyles={retryStyles}
+              readingDone={['done', 'partly_read'].includes(workspaceReadingState(p.reading))}
+              memory={{
+                preferences: p.settings.preferences ?? null,
+                onEdit: async (next) => (await ws.editPreferences(next)).ok,
+              }}
+              vastu={p.vastu}
+              references={
+                p.references_state === 'off'
+                  ? null
+                  : {
+                      items: p.references,
+                      state: p.references_state,
+                      max: p.limits.max_references,
+                      add: ws.addReference,
+                      patch: ws.patchReference,
+                      remove: ws.removeReference,
+                    }
+              }
+              cap={cap}
+              promptMax={p.limits.prompt_max_chars}
+              seedShown={p.seed_supported}
+              disabled={!online}
+              improve={improve}
+              promptNote={descriptionDropped(p) ? t('ws.describe.not_used') : null}
+              photo={
+                p.source_file_id ? (
+                  <div className={styles.row}>
+                    {/* A private image through the API; never next/image. */}
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      className={styles.versionThumb}
+                      src={fileSrc(p.source_file_id, 'thumb')}
+                      alt={t('ws.photo.alt')}
+                    />
+                    <span className={styles.meta}>{t('ws.photo.ready')}</span>
+                  </div>
+                ) : (
+                  <p className={styles.help}>{t('ws.gen.need_photo')}</p>
+                )
+              }
+            />
+          )
         }
-        generate={<GenerateBar state={gen} onPress={press} />}
+        generate={
+          editing ? null : (
+            <GenerateBar state={gen} onPress={press} wordsOnly={referencesAsWords(p)} />
+          )
+        }
         banner={
           <Notes
             items={[
@@ -838,6 +1186,10 @@ export function ProjectWorkspace({
                 <Banner key="refusal" tone="danger" title={refusal.text} />
               ),
               note && <Banner key="note" tone="neutral" title={note} />,
+              editOutcome,
+              editing && editRefusal?.kind === 'limit' && (
+                <Banner key="edit-limit" tone="neutral" title={editRefusal.text} />
+              ),
             ]}
           />
         }
@@ -852,6 +1204,39 @@ export function ProjectWorkspace({
             details={details}
             why={conceptSelected?.why ?? null}
             keptOf={(v) => versionKept(p, v)}
+            editAction={editAction}
+            chat={
+              chatOn ? (
+                <ChatPanel
+                  project={p}
+                  versionId={baseVersion?.id ?? null}
+                  selection={chatSelection}
+                  online={online}
+                  send={ws.sendTurn}
+                  earlier={ws.earlierTurns}
+                  withConsent={(go) => ai.withConsent(go)}
+                  onConsentNeeded={ai.reloadStatus}
+                  onSeeVersion={(versionId) => {
+                    setCompare(false);
+                    setCompareTwo(false);
+                    ws.select({ kind: 'version', versionId });
+                  }}
+                  onSeeDesigns={() => {
+                    setCompare(false);
+                    setCompareTwo(false);
+                    ws.select(null);
+                  }}
+                />
+              ) : null
+            }
+            scene={
+              <ApproximateRoomPanel
+                project={p}
+                online={online}
+                photoSrc={p.source_file_id ? fileSrc(p.source_file_id, 'thumb') : null}
+                onCreated={ws.reload}
+              />
+            }
             reading={
               <ReadingPanel
                 reading={p.reading}
@@ -883,14 +1268,20 @@ export function ProjectWorkspace({
                   setVersionBusy(false);
                   if (r.ok) {
                     const prior = previous ? p.versions.find((x) => x.id === previous) : null;
+                    // Undo for 10 seconds: restore the version that was current, from this one.
                     toast(
                       t('ws.versions.restored'),
                       prior
                         ? {
                             label: t('ws.versions.undo_restore'),
-                            onClick: () => void ws.restore(prior.id),
+                            onClick: () =>
+                              void ws.restore(prior.id, v.id).then((u) => {
+                                if (!u.ok && u.code === 'DESIGN_VERSION_CONFLICT')
+                                  setNote(t('ws.versions.conflict'));
+                              }),
                           }
                         : undefined,
+                      { ms: UNDO_MS },
                     );
                   } else
                     setNote(
@@ -899,20 +1290,37 @@ export function ProjectWorkspace({
                         : refusalOf(r).text,
                     );
                 })(),
-              onDuplicate: (v) =>
+              onBranch: (v) =>
                 void (async () => {
                   setVersionBusy(true);
-                  const r = await ws.duplicate(v.id);
+                  const r = await ws.duplicate(v.id, true);
                   setVersionBusy(false);
                   if (!r.ok) return setNote(refusalOf(r).text);
-                  toastAfterNavigation(t('ws.versions.duplicated'));
-                  router.push(workspacePath(r.data.project_id));
+                  if (r.data.project_id !== p.id) {
+                    // An older server made a new project instead: open it, as Duplicate did.
+                    toastAfterNavigation(t('ws.versions.duplicated'));
+                    return router.push(workspacePath(r.data.project_id));
+                  }
+                  setCompare(false);
+                  setCompareTwo(false);
+                  if (r.data.current_version_id)
+                    ws.select({ kind: 'version', versionId: r.data.current_version_id });
+                  toast(t('ws.versions.branched'));
                 })(),
               onRename: async (v, name) => {
                 const r = await ws.rename(v.id, name);
                 if (!r.ok) setNote(refusalOf(r).text);
                 return r.ok;
               },
+              onKeep: online
+                ? (v) => {
+                    const c = conceptOfVersion(p, v);
+                    if (c)
+                      void ws
+                        .keep(c.output_id)
+                        .then((r) => setNote(r.ok ? null : refusalOf(r).text));
+                  }
+                : null,
               onPick: (v) => {
                 setPicked((list) => {
                   const next = list.includes(v.id)
@@ -987,6 +1395,8 @@ type Resolved =
       kind: 'concept';
       image: CanvasImage;
       outputId: string;
+      /** The concept's stored (unkept) version: the base of "Change one part". */
+      versionId: string | null;
       kept: boolean;
       label: string;
       why: ConceptWhy | null;
@@ -1018,6 +1428,7 @@ export function resolveSelection(p: WorkspaceProject, s: Selection | null): Reso
             ai: 'ai_image',
           },
           outputId: c.output_id,
+          versionId: c.version_id,
           kept: c.kept,
           label,
           why: conceptWhy(run, c),
@@ -1035,7 +1446,7 @@ export function resolveSelection(p: WorkspaceProject, s: Selection | null): Reso
           image: {
             src: fileSrc(v.file_id),
             alt: v.made_with_ai ? `${versionName(v)}. ${t('ws.canvas.ai_mark')}` : versionName(v),
-            ai: v.made_with_ai ? 'ai_image' : null,
+            ai: v.kind === 'ai_edit' ? 'ai_edit' : v.made_with_ai ? 'ai_image' : null,
           },
         }
       : null;

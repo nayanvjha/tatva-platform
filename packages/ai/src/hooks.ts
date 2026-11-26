@@ -592,9 +592,59 @@ export function copyDesignSpec(output: unknown, params: Record<string, unknown>)
   };
 }
 
+/**
+ * ARD 08: the `reference_analysis` hook, per item: no measurement, no money figure, no brand in any
+ * string, and the refusal must agree with what was seen (`contains_people` needs `refusal: 'person'`).
+ * Paths are `$.items[i]...`, so J-30 can mark only the failing pictures.
+ */
+export function referenceAnalysisIssues(output: unknown): BusinessViolation[] {
+  const items = (output as { items?: unknown } | null)?.items;
+  if (!Array.isArray(items)) return [];
+  const issues: BusinessViolation[] = [];
+  items.forEach((item, i) => {
+    const base = `$.items[${i}]`;
+    const a = (item as { analysis?: Record<string, unknown> } | null)?.analysis;
+    if (!a || typeof a !== 'object') return;
+    issues.push(...measurementIssues(a, `${base}.analysis`));
+    for (const { path, text } of strings(a, `${base}.analysis`, [])) {
+      if (MONEY_RE.test(text)) issues.push({ path, rule: 'money' });
+      if (BRAND_RE.test(text)) issues.push({ path, rule: 'brand' });
+    }
+    if (a.contains_people === true && a.refusal !== 'person')
+      issues.push({ path: `${base}.analysis.refusal`, rule: 'refusal_inconsistent' });
+  });
+  return issues;
+}
+
+/**
+ * ARD 08: code decides which picture each item belongs to: items are matched to the files sent, in
+ * order (`params.member_references`), and cut to that count; the model never picks a file id.
+ */
+export function copyReferenceAnalysis(output: unknown, params: Record<string, unknown>): unknown {
+  const o = output as { items?: unknown } | null;
+  const sent = Array.isArray(params.member_references)
+    ? (params.member_references as { file_id?: unknown }[])
+        .map((r) => r?.file_id)
+        .filter((x): x is string => typeof x === 'string')
+    : [];
+  if (!o || !Array.isArray(o.items) || sent.length === 0) return output;
+  return {
+    ...o,
+    items: o.items
+      .slice(0, sent.length)
+      .map((it, i): unknown =>
+        it && typeof it === 'object'
+          ? { ...(it as Record<string, unknown>), file_id: sent[i] }
+          : it,
+      ),
+  };
+}
+
 export const OUTPUT_HOOKS: Partial<Record<AiCapability, OutputHook>> = {
   // ARD 06: the design brief and Improve.
   design_spec: designSpecIssues,
+  // ARD 08: member reference readings.
+  reference_analysis: referenceAnalysisIssues,
   // ARD 05: a p3 reading (with `v3`) gets the v3 rules; p1 and p2 keep the measurement check.
   room_analysis: (output) =>
     output && typeof output === 'object' && 'v3' in output
@@ -623,8 +673,37 @@ export const OUTPUT_HOOKS: Partial<Record<AiCapability, OutputHook>> = {
  */
 export type OutputCopy = (output: unknown, params: Record<string, unknown>) => unknown;
 
+/**
+ * ARD 12 (carried from 11): a room reading's confidence is a word plus an internal score used only
+ * for ordering (screens show the word). A score on the edge of its word's band (for example "low"
+ * with 0.4) is a data slip, not a policy breach: the word wins and the score is moved to the
+ * nearest value inside the band. Measurements and every other v3 rule still block. Returns a new
+ * value; anything that is not a `{ level, score }` object is copied as is.
+ */
+export function alignConfidenceBands(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(alignConfidenceBands);
+  if (!value || typeof value !== 'object') return value;
+  const o = value as Record<string, unknown>;
+  if (
+    (o.level === 'high' || o.level === 'medium' || o.level === 'low') &&
+    typeof o.score === 'number' &&
+    Number.isFinite(o.score)
+  ) {
+    if (confidenceBandMatches(o.level, o.score)) return { ...o };
+    const clamp = (lo: number, hi: number) => Math.min(hi, Math.max(lo, o.score as number));
+    const score =
+      o.level === 'high' ? clamp(0.7, 1) : o.level === 'medium' ? clamp(0.4, 0.69) : clamp(0, 0.39);
+    return { ...o, score };
+  }
+  return Object.fromEntries(Object.entries(o).map(([k, v]) => [k, alignConfidenceBands(v)]));
+}
+
 export const OUTPUT_COPIES: Partial<Record<AiCapability, OutputCopy>> = {
+  // ARD 12: a v3 reading's confidence scores are aligned to their words before the v3 rules run.
+  room_analysis: (output) =>
+    output && typeof output === 'object' && 'v3' in output ? alignConfidenceBands(output) : output,
   design_spec: (output, params) => copyDesignSpec(output, params),
+  reference_analysis: (output, params) => copyReferenceAnalysis(output, params),
   design_brief: (output, params) => {
     const expected = params.expected_timeline;
     const o = output as { sections?: Record<string, unknown> } | null;

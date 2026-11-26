@@ -257,6 +257,11 @@ export function refusalOf(r: { code: string; details: Record<string, unknown> })
     }
     case 'AI_CONSENT_REQUIRED':
       return { kind: 'consent', text: t('ws.err.ai_consent_required') };
+    case 'AI_OUTPUT_UNDER_REVIEW':
+      return {
+        kind: 'message',
+        text: t(r.details.state === 'held' ? 'ws.review.held' : 'ws.review.checking'),
+      };
     case 'AI_RUN_IN_PROGRESS':
       return { kind: 'run_in_progress', text: t('ws.err.ai_run_in_progress') };
     default:
@@ -547,22 +552,79 @@ export function generateState(i: GenInput): GenState {
 
 // ---- versions --------------------------------------------------------------------------------------
 
-/** A version's name: its note until P10 adds `label`, else "Original photo" or the AI kind. */
-export function versionName(v: RedesignVersion): string {
-  if (v.note) return v.note;
-  if (v.kind === 'original') return t('ws.versions.original');
-  return `${versionKind(v)} ${v.number}`;
+/** ARD 10: a version's name: the member's `label`, else "Version N" (never the note). */
+export function versionName(v: Pick<RedesignVersion, 'label' | 'number'>): string {
+  const label = v.label?.trim();
+  return label ? label : t('ws.versions.version_n', { number: v.number });
 }
 
-export function versionKind(v: RedesignVersion): string {
-  if (v.kind === 'original') return t('ws.versions.original');
+/** The kind chip: Photo, AI image, AI edit or Copy. */
+export function versionKind(v: Pick<RedesignVersion, 'kind'>): string {
+  if (v.kind === 'original') return t('ws.versions.kind_original');
   if (v.kind === 'copy') return t('ws.versions.kind_copy');
+  if (v.kind === 'ai_edit') return t('ws.versions.kind_ai_edit');
   return t('ws.versions.kind_ai_redesign');
 }
 
 /** Versions newest first for the list. */
 export const versionsNewestFirst = (vs: readonly RedesignVersion[]) =>
   [...vs].sort((a, b) => b.number - a.number);
+
+export interface VersionNode {
+  version: RedesignVersion;
+  depth: number;
+}
+
+/**
+ * ARD 10: the history as a tree, flattened in display order. A version sits under its
+ * `source_version_id` parent (an edit or a branch); a version whose parent is not in the list is a
+ * root. Siblings and roots are newest first. A cycle in bad data cannot loop: each version is
+ * placed once.
+ */
+export function versionTree(vs: readonly RedesignVersion[]): VersionNode[] {
+  const ids = new Set(vs.map((v) => v.id));
+  const children = new Map<string, RedesignVersion[]>();
+  const roots: RedesignVersion[] = [];
+  for (const v of versionsNewestFirst(vs)) {
+    const parent = v.source_version_id;
+    if (parent && parent !== v.id && ids.has(parent)) {
+      const list = children.get(parent) ?? [];
+      list.push(v);
+      children.set(parent, list);
+    } else roots.push(v);
+  }
+  const out: VersionNode[] = [];
+  const placed = new Set<string>();
+  const walk = (v: RedesignVersion, depth: number) => {
+    if (placed.has(v.id)) return;
+    placed.add(v.id);
+    out.push({ version: v, depth });
+    for (const c of children.get(v.id) ?? []) walk(c, depth + 1);
+  };
+  for (const r of roots) walk(r, 0);
+  // Anything left (only a parent cycle) is listed flat at the end.
+  for (const v of versionsNewestFirst(vs)) walk(v, 0);
+  return out;
+}
+
+/** ARD 06: the concept (and its output id) a version was made from, for Keep. */
+export function conceptOfVersion(
+  p: Pick<WorkspaceProject, 'runs'>,
+  v: Pick<RedesignVersion, 'id'>,
+): WorkspaceConcept | null {
+  for (const run of p.runs) for (const c of run.concepts) if (c.version_id === v.id) return c;
+  return null;
+}
+
+/** A version's time on its row ("25 Nov, 4:05 pm"). */
+export function versionTime(iso: string): string {
+  return new Date(iso).toLocaleString('en-IN', {
+    day: 'numeric',
+    month: 'short',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+}
 
 // ---- polling ---------------------------------------------------------------------------------------
 
@@ -587,11 +649,81 @@ export function runSignature(run: WorkspaceRun | null): string {
 export const readingActive = (p: Pick<WorkspaceProject, 'reading'>) =>
   !!p.reading && ['queued', 'running', 'partial'].includes(p.reading.status);
 
-/** What the poller watches: the active run and the reading, so either change resets the backoff. */
+/** ARD 08: an inspiration picture is still waiting to be read, or being read. */
+export const referencesActive = (p: Pick<WorkspaceProject, 'references'>) =>
+  (p.references ?? []).some((r) => r.status === 'pending' || r.status === 'analysing');
+
+/**
+ * What the poller watches: the active run, the reading and the inspiration pictures being read,
+ * so any change resets the backoff.
+ */
+/** ARD 09: a region edit that is still waiting or being made. */
+export const editsActive = (p: Pick<WorkspaceProject, 'edits'>) =>
+  (p.edits ?? []).some((e) => e.status === 'queued' || e.status === 'running');
+
+/** ARD 09: tap-to-select objects being found for the current version. */
+export const segmentsActive = (p: Pick<WorkspaceProject, 'segments'>) =>
+  p.segments?.state === 'loading';
+
 export function pollSignature(p: WorkspaceProject): string {
   const r = p.reading;
-  return `${runSignature(activeRunOf(p))}|${r ? `${r.run_id}|${r.status}` : ''}`;
+  const refs = (p.references ?? []).map((x) => `${x.id}:${x.status}`).join(',');
+  const edits = (p.edits ?? [])
+    .filter((e) => e.status === 'queued' || e.status === 'running')
+    .map((e) => `${e.id}:${e.status}:${e.stage}`)
+    .join(',');
+  const seg = p.segments ? `${p.segments.state}:${p.segments.run_id ?? ''}` : '';
+  const turns = (p.turns ?? [])
+    .filter((x) => x.status === 'queued' || x.status === 'planned')
+    .map((x) => `${x.id}:${x.status}`)
+    .join(',');
+  return `${runSignature(activeRunOf(p))}|${r ? `${r.run_id}|${r.status}` : ''}|${refs}|${edits}|${seg}|${turns}`;
 }
 
-/** The poller runs while a design run or the room reading is active. */
-export const pollBusy = (p: WorkspaceProject) => !!activeRunOf(p) || readingActive(p);
+/**
+ * The poller runs while a design run, the room reading, a picture reading, a region edit (ARD 09)
+ * or the tap-to-select search is active.
+ */
+export const pollBusy = (p: WorkspaceProject) =>
+  !!activeRunOf(p) ||
+  readingActive(p) ||
+  referencesActive(p) ||
+  editsActive(p) ||
+  segmentsActive(p) ||
+  turnsActive(p);
+
+/**
+ * ARD 10: a chat reply whose action is still planned or queued keeps the same poller reading (no
+ * chat poller of its own), so its line moves to done or failed when the server says so.
+ */
+export const turnsActive = (p: Pick<WorkspaceProject, 'turns'>) =>
+  (p.turns ?? []).some(
+    (x) => x.role === 'assistant' && (x.status === 'queued' || x.status === 'planned'),
+  );
+
+/** ARD 08: references the newest run used as words only (the generate bar says so). */
+export const referencesAsWords = (p: Pick<WorkspaceProject, 'runs'>) =>
+  newestRunOf(p)?.references_as_words ?? 0;
+
+// ---- image check (ARD 13) ------------------------------------------------------------------------
+
+/**
+ * The image check of a concept or a version made from one (D-ARD-20): `checking` until moderation
+ * or staff approve it (share, send and download stay closed), `held` when it was held (no image).
+ * Undefined when approved, or for a version not made in this project's runs.
+ */
+export function reviewOf(
+  p: Pick<WorkspaceProject, 'runs'>,
+  at: { outputId?: string | null; versionId?: string | null },
+): 'checking' | 'held' | undefined {
+  for (const run of p.runs) {
+    for (const c of run.concepts) {
+      if (
+        (at.outputId && c.output_id === at.outputId) ||
+        (at.versionId && c.version_id === at.versionId)
+      )
+        return c.review;
+    }
+  }
+  return undefined;
+}

@@ -57,7 +57,10 @@ export const FilePurpose = z.enum([
 ]);
 export type FilePurpose = z.infer<typeof FilePurpose>;
 
-/** Purposes a client may never create (403 `FILE_PURPOSE_NOT_ALLOWED`). */
+/**
+ * Purposes a client may never create (403 `FILE_PURPOSE_NOT_ALLOWED`). `ai_reference` (ARD 08) and
+ * `ai_mask` (ARD 09) stay listed: the files service opens them on their own gated paths first.
+ */
 export const SERVER_ONLY_PURPOSES = [
   'data_export',
   'canvas_export',
@@ -152,7 +155,8 @@ export type AdminFileLink = z.infer<typeof AdminFileLink>;
 export const AdminReviewItem = z
   .object({
     file_id: z.uuid(),
-    purpose: z.enum(['cover', 'portfolio']),
+    /** ARD 13: `ai_output` (AI Redesign images) waits in the same queue (D-ARD-20). */
+    purpose: z.enum(['cover', 'portfolio', 'ai_output']),
     moderation_status: z.enum(['pending', 'flagged']),
     owner_user_id: z.uuid(),
     owner_name: z.string().nullable(),

@@ -123,6 +123,7 @@ describe('migrations', () => {
       '0075',
       '0076',
       '0077',
+      '0078',
       '0079',
       '0080',
       '0081',
@@ -2423,6 +2424,8 @@ describe('TB-2 seed 020 (room analysis on the fake adapter)', () => {
         // SI-008 (seed 061) and ARD 06 (seed 063, the brief step).
         'spatial_explain',
         'design_spec',
+        // ARD 08 (seed 065): member reference pictures.
+        'reference_analysis',
         // G-11 (seed 073): the image engine.
         'room_edit',
         'image_generate',

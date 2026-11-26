@@ -31,6 +31,7 @@ import { Findings } from './Findings';
 import { BenchSizer } from './BenchSizer';
 import { ExportSheet } from './ExportSheet';
 import { Inspector } from './Inspector';
+import { ApproximateBanner, ApproximateLabel } from './ApproximateBanner';
 import { IsoView } from './IsoView';
 import { PlanView } from './PlanView';
 import { RoomFinishes } from './RoomFinishes';
@@ -236,6 +237,7 @@ export function DesignEditor({
       }
     >
       {editable ? null : <Banner tone="info" title={DS.viewOnly} />}
+      <ApproximateBanner scene={scene} />
       {message ? <Banner tone={message.tone} title={message.text} /> : null}
       <ExportSheet
         projectId={project.id}
@@ -291,6 +293,7 @@ export function DesignEditor({
         </View>
       ) : (
         <View style={styles.group}>
+          <ApproximateLabel scene={scene} />
           <IsoView scene={scene} turn={turn} selectedId={selected} />
           <Button
             label="Turn the view"

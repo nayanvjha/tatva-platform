@@ -3,8 +3,30 @@ import {
   type AiCapability,
   type AiProvider,
   type AiProvidersSetting,
+  type AiRoute,
   type AiRoutesSetting,
 } from '@tatva/contracts';
+
+/**
+ * LIVE-02 (F-5): the route that can actually run. When the primary adapter cannot run here (no key,
+ * switched off, or not allowed member photos) but the fallback can, the fallback serves as the
+ * primary with its own model, and there is no further fallback. Null when neither can run. A route
+ * with a runnable primary is returned unchanged.
+ */
+export function effectiveRoute(
+  route: AiRoute | undefined,
+  runnable: (adapter: string) => boolean,
+): AiRoute | null {
+  if (!route) return null;
+  if (runnable(route.primary)) return route;
+  if (route.fallback && runnable(route.fallback))
+    return {
+      primary: route.fallback,
+      model_id: route.fallback_model_id ?? route.model_id,
+      region: route.region,
+    };
+  return null;
+}
 
 /**
  * Routing (prompt 09 section 7): `ai.routes` names the primary and optional fallback adapter per
@@ -71,8 +93,16 @@ export class AiRegistry {
       return a && featuresAllow(a.features, capability) ? a : undefined;
     };
     const primary = pick(route.primary);
-    if (!primary) throw new AiProviderError('refused', 'no_adapter');
     const fallback = pick(route.fallback);
+    // LIVE-02: a set-up fallback serves when the primary cannot run (with the fallback's model).
+    if (!primary) {
+      if (!fallback) throw new AiProviderError('refused', 'no_adapter');
+      return {
+        primary: fallback,
+        modelId: route.fallback_model_id ?? route.model_id,
+        region: route.region,
+      };
+    }
     return {
       primary,
       ...(fallback ? { fallback, fallbackModelId: route.fallback_model_id ?? route.model_id } : {}),

@@ -42,7 +42,10 @@ const MODERATED = new Set(['cover', 'portfolio']);
  * `files_not_moderated_ck` allows `not_applicable` only for verification, message and export
  * (D-MB2-11).
  */
-const UNDECIDED = new Set(['board_photo', 'ai_input', 'ai_output', 'canvas_asset']);
+// ARD 08: member inspiration pictures (`ai_reference`) are private like `ai_input`.
+// ARD 09: uploaded region masks (`ai_mask`) are private and never shown to anyone.
+// G-13: Creative Canvas pictures (`canvas_asset`) are private, moderated like member photos.
+const UNDECIDED = new Set(['board_photo', 'ai_input', 'ai_output', 'ai_reference', 'ai_mask', 'canvas_asset']);
 /**
  * Track C Part 3 (TC3.4): a library file stays `pending` (private by constraint) until staff approve
  * the asset; the approve move sets `approved` (D-TC-42). Held reasons turn it `flagged`.

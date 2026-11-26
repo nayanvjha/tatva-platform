@@ -6,9 +6,12 @@ import {
   type StyleSlug,
   type RedesignVersion,
   type WorkspaceConcept,
+  type WorkspaceEdit,
+  type WorkspaceSegment,
   type WorkspaceProject,
   type WorkspaceRun,
   type WorkspaceStyleItem,
+  type WorkspaceTurn,
 } from '@tatva/contracts';
 
 /**
@@ -32,6 +35,7 @@ export const wsRun = (over: Partial<WorkspaceRun> = {}): WorkspaceRun => ({
   seed_applied: null,
   brief_source: null,
   description_dropped: false,
+  references_as_words: 0,
   created_at: '2026-11-23T10:00:00.000Z',
   ...over,
 });
@@ -87,11 +91,16 @@ export const wsProject = (over: Partial<WorkspaceProject> = {}): WorkspaceProjec
   references: [],
   turns: [],
   uses: { remaining: 5, limit: 5, reset_at: '2026-11-26T00:00:00.000Z', period_days: 7 },
-  limits: { max_concepts: 4, prompt_max_chars: 1000, max_references: 3 },
+  limits: { max_concepts: 4, prompt_max_chars: 1000, max_references: 3, edit_feather_px: 6 },
   seed_supported: false,
   reading: null,
   prompt_assist: false,
   vastu: null,
+  references_state: 'off',
+  edits_state: 'off',
+  edits: [],
+  edit_uses: {},
+  segments: { state: 'off', run_id: null, version_id: null, items: [] },
   ...over,
 });
 
@@ -123,3 +132,74 @@ export const wsStyles = (): WorkspaceStyleItem[] =>
   STYLE_SLUGS.map((slug, i) => wsStyle(i + 1, {}, slug));
 
 export const WS_AUTO_STYLE = { ...AUTO_STYLE_CARD };
+
+/** ARD 09: one region edit in the payload shape (TEST FIXTURE). */
+export const wsEdit = (over: Partial<WorkspaceEdit> = {}): WorkspaceEdit => ({
+  id: wsId(200),
+  base_version_id: wsId(81),
+  kind: 'colour',
+  scope: 'local',
+  instruction: 'make the sofa deep olive',
+  status: 'running',
+  stage: 'calling_provider',
+  run_id: wsId(201),
+  result_version_id: null,
+  failure_code: null,
+  use_returned: false,
+  current_moved: false,
+  created_at: '2026-11-24T10:00:00.000Z',
+  ...over,
+});
+
+/**
+ * ARD 09: one tap-to-select object whose hit grid is "on" inside the given cell box of a 4 x 3 grid
+ * (TEST FIXTURE).
+ */
+export const wsSegment = (
+  label: string,
+  cells: { c0: number; r0: number; c1: number; r1: number },
+  n = 1,
+): WorkspaceSegment => {
+  const cols = 4;
+  const rows = 3;
+  const runs: number[] = [];
+  let on = false;
+  let count = 0;
+  for (let r = 0; r < rows; r++)
+    for (let c = 0; c < cols; c++) {
+      const v = c >= cells.c0 && c <= cells.c1 && r >= cells.r0 && r <= cells.r1;
+      if (v === on) count += 1;
+      else {
+        runs.push(count);
+        on = v;
+        count = 1;
+      }
+    }
+  runs.push(count);
+  return {
+    label,
+    file_id: wsId(220 + n),
+    score: 0.9,
+    bounds: {
+      x0: cells.c0 / cols,
+      y0: cells.r0 / rows,
+      x1: (cells.c1 + 1) / cols,
+      y1: (cells.r1 + 1) / rows,
+    },
+    hit_grid: { cols, rows, runs },
+  };
+};
+
+/** ARD 10: one chat turn in the payload shape (TEST FIXTURE, not AI output). */
+export const wsTurn = (n: number, over: Partial<WorkspaceTurn> = {}): WorkspaceTurn => ({
+  id: wsId(300 + n),
+  role: 'assistant',
+  text: 'I will change the floor to light oak.',
+  intent: null,
+  planned_changes: null,
+  action: null,
+  status: 'done',
+  run_id: null,
+  created_at: `2026-11-24T10:${String(n).padStart(2, '0')}:00.000Z`,
+  ...over,
+});

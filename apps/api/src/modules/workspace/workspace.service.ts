@@ -1,11 +1,14 @@
 import { createHash, randomUUID } from 'node:crypto';
+import { aiOutputReview } from '../ai/output-review';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { INJECTION_RE, stripPii, type AiRegistry } from '@tatva/ai';
 import {
+  type ApproximateSceneResult,
   AiRunErrorCode,
   AiRunStatus,
   AiStage,
   ConceptChecks,
+  withoutQuality,
   CreateWorkspaceProject,
   PromptAssistRequest,
   type PromptAssistResponse,
@@ -22,7 +25,6 @@ import {
   mergeReadingEdits,
   summariseRoomReading,
   RoomType,
-  TurnIntent,
   UpdateWorkspaceSettings,
   WORKSPACE_MAX_CONCEPTS,
   WORKSPACE_MAX_REFERENCES,
@@ -41,13 +43,13 @@ import {
   type WorkspaceProjectList,
   type WorkspaceProjectSummary,
   type WorkspaceReading,
-  type WorkspaceReference,
   type WorkspaceRoomType,
   type WorkspaceRoomTypeList,
   type WorkspaceRun,
   type WorkspaceStyleList,
   type WorkspaceVastu,
-  type WorkspaceTurn,
+  type CreateTurnResponse,
+  type WorkspaceTurnList,
   type WorkspaceUses,
 } from '@tatva/contracts';
 import { type DbHandle } from '@tatva/db';
@@ -67,29 +69,49 @@ import { AI_REGISTRY } from '../ai/registry.token';
 import { RoomPhotosService } from '../ai/rooms.service';
 import { iso, isoOrNull, pgArray } from '../ai/sql-values';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
+import { WorkspaceSceneService } from './workspace-scene.service';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
 import { TaxonomyService } from '../taxonomy/taxonomy.service';
 import { bridgeInstruction } from './bridge-instruction';
 import { PromptAssistService } from './prompt-assist';
+import { WorkspaceTurnsService } from './workspace-turns.service';
 import { rememberKeep, storedPreferences, vastuPanel } from './preferences';
 import { WorkspaceStylesService } from './workspace-styles.service';
+import { WorkspaceEditsService, segmentLabels } from './workspace-edits.service';
+import { WorkspaceReferencesService, toWorkspaceReference } from './workspace-references.service';
 
 /**
  * ARD 07: workspace runs use compiler 3 and read the `room_redesign c3` fragments by version
  * (06 runs recorded c2 and compiler 2, and re-compile identically).
  */
-export const WORKSPACE_PROMPT_VERSION = 'c3';
-export const WORKSPACE_COMPILER_VERSION = 3;
+export const WORKSPACE_PROMPT_VERSION = 'c4';
+/** ARD 08: compiler 4 (v3 plus reference guidance and reference pictures with roles). */
+export const WORKSPACE_COMPILER_VERSION = 4;
+/**
+ * LIVE-02 (F-2): compiler 5 (v4 plus the camera rule and the sacred object rules), used only while
+ * `room_redesign c5` is the active prompt row (seed 069 leaves it inactive; staging switches it in a
+ * recorded transaction, and switching c4 back on is the undo).
+ */
+export const WORKSPACE_PROMPT_VERSION_V5 = 'c5';
+export const WORKSPACE_COMPILER_VERSION_V5 = 5;
+
+/** The prompt and compiler a new workspace generation records, from the active prompt row. */
+export function workspaceCompiler(activePrompt: string | null): {
+  promptVersion: string;
+  compilerVersion: 4 | 5;
+} {
+  return activePrompt === WORKSPACE_PROMPT_VERSION_V5
+    ? { promptVersion: WORKSPACE_PROMPT_VERSION_V5, compilerVersion: WORKSPACE_COMPILER_VERSION_V5 }
+    : { promptVersion: WORKSPACE_PROMPT_VERSION, compilerVersion: WORKSPACE_COMPILER_VERSION };
+}
 import {
   firstSetRedesign,
   listProjects,
   mainPhoto,
   ownProject,
   projectOutput,
-  projectReferences,
   projectRuns,
-  projectTurns,
   readingRoomType,
   redesignSource,
   runOutputs,
@@ -176,6 +198,10 @@ export class WorkspaceService {
     @Inject(AI_REGISTRY) private readonly registry: AiRegistry,
     private readonly assist: PromptAssistService,
     private readonly styleLibrary: WorkspaceStylesService,
+    private readonly references: WorkspaceReferencesService,
+    private readonly edits: WorkspaceEditsService,
+    private readonly turns: WorkspaceTurnsService,
+    private readonly scenes: WorkspaceSceneService,
   ) {}
 
   /** 404 unless `ai_workspace` is on; every route calls it first. */
@@ -399,13 +425,14 @@ export class WorkspaceService {
       styleName = style.name;
       styleSlug = style.slug;
     }
+    const refs = await this.references.forGeneration(projectId, resolved.preservation);
     // ARD 07: the stored preferences are frozen into the spec (the draft never carries them in).
     const content = {
       ...resolved,
       prompt_text: promptText,
       concepts: body.concepts,
-      // References arrive with P08; until then a draft's references are not sent.
-      references: [],
+      // ARD 08: the project's ready references (rows are the truth; a draft's list is not used).
+      references: refs.references,
       style_slug: styleSlug,
       preferences: storedPreferences(json(project.workspace_settings)),
     };
@@ -431,18 +458,21 @@ export class WorkspaceService {
       styleName,
     );
     const readingRunId = await this.readingRunId(project);
+    const compiler = workspaceCompiler(await this.gateway.promptVersion('room_redesign'));
     const started = await this.redesigns.startForWorkspace(actor, {
       projectId,
       setId: project.source_photo_set_id,
       workspaceParams: {
-        compiler_version: WORKSPACE_COMPILER_VERSION,
+        compiler_version: compiler.compilerVersion,
         workspace: true,
         controls: content,
         nonce,
         reading_run_id: readingRunId,
         style_name: styleName,
+        references_as_words: refs.asWords,
       },
-      promptVersion: WORKSPACE_PROMPT_VERSION,
+      ...(refs.images.length ? { memberReferences: refs.images } : {}),
+      promptVersion: compiler.promptVersion,
       choices: {
         description: promptText,
         style_id: content.style_id,
@@ -460,7 +490,7 @@ export class WorkspaceService {
         event: 'workspace.generation',
         project_id: projectId,
         run_id: runId,
-        compiler_version: WORKSPACE_COMPILER_VERSION,
+        compiler_version: compiler.compilerVersion,
         concepts: content.concepts,
         replayed: started.replayed,
       }),
@@ -483,6 +513,133 @@ export class WorkspaceService {
     return this.payload(actor, await this.own(actor, projectId));
   }
 
+  // ---- references (ARD 08) ----------------------------------------------------------------------
+
+  /** `POST /workspace/projects/:id/references`: 201 with the project. */
+  async addReference(
+    actor: UserActor,
+    projectId: string,
+    body: unknown,
+  ): Promise<WorkspaceProject> {
+    await this.assertWorkspaceOn();
+    await this.own(actor, projectId);
+    await this.references.add(actor, projectId, body);
+    return this.payload(actor, await this.own(actor, projectId));
+  }
+
+  /** `PATCH /workspace/projects/:id/references/:refId`: 200 with the project. */
+  async patchReference(
+    actor: UserActor,
+    projectId: string,
+    refId: string,
+    body: unknown,
+  ): Promise<WorkspaceProject> {
+    await this.assertWorkspaceOn();
+    await this.own(actor, projectId);
+    await this.references.patch(actor, projectId, refId, body);
+    return this.payload(actor, await this.own(actor, projectId));
+  }
+
+  /** `DELETE /workspace/projects/:id/references/:refId`: 204. */
+  async removeReference(actor: UserActor, projectId: string, refId: string): Promise<void> {
+    await this.assertWorkspaceOn();
+    await this.own(actor, projectId);
+    await this.references.remove(actor, projectId, refId);
+  }
+
+  /**
+   * ARD 09: `POST /workspace/projects/:id/edits`. 202 `{ edit_id, run_id }`; the same nonce answers
+   * the same edit (`replayed`). Flag and owner first (404), then the edits service order.
+   */
+  async startEdit(
+    actor: UserActor,
+    projectId: string,
+    body: unknown,
+  ): Promise<{ edit_id: string; run_id: string; replayed: boolean }> {
+    await this.assertWorkspaceOn();
+    await this.own(actor, projectId);
+    return this.edits.start(actor, projectId, body);
+  }
+
+  /** ARD 09: `POST /workspace/projects/:id/segments`. Labels default to the room reading's. */
+  async startSegments(
+    actor: UserActor,
+    projectId: string,
+    body: unknown,
+  ): Promise<{ run_id: string; replayed: boolean }> {
+    await this.assertWorkspaceOn();
+    const row = await this.own(actor, projectId);
+    return this.edits.startSegments(actor, projectId, body, async () => {
+      const reading = await this.readingOf(actor, row).catch(() => null);
+      return segmentLabels(reading?.v3 ?? null);
+    });
+  }
+
+  /**
+   * ARD 10: `POST /workspace/projects/:id/turns`. Flag and owner first (404), then the turn service.
+   * The generation and the settings save reuse this service's own `generate` and `update`, so a chat
+   * turn and a button press make the same rows.
+   */
+  async createTurn(
+    actor: UserActor,
+    projectId: string,
+    body: unknown,
+  ): Promise<{ response: CreateTurnResponse; replayed: boolean }> {
+    await this.assertWorkspaceOn();
+    const row = await this.own(actor, projectId);
+    const [timeline, limits] = await Promise.all([
+      this.versions.listFor(actor.userId, row.id),
+      this.limits(),
+    ]);
+    return this.turns.create(actor, body, {
+      project: {
+        id: row.id,
+        currentVersionId: row.current_version_id,
+        settings: this.draft(row),
+        versions: timeline.items,
+        maxConcepts: limits.max_concepts,
+      },
+      reading: () => this.readingOf(actor, row),
+      generate: async (request) => {
+        const { run } = await this.generate(actor, projectId, request);
+        return { runId: run.run_id };
+      },
+      saveSettings: async (settings) => {
+        await this.update(actor, projectId, { settings });
+      },
+      styleId: async (slugOrId) => {
+        const [s] = await this.db.sql<{ id: string }[]>`
+          SELECT id FROM styles
+           WHERE (slug::text = ${slugOrId.toLowerCase()} OR id::text = ${slugOrId})
+             AND ((spec IS NOT NULL AND status <> 'inactive') OR status = 'active')
+           LIMIT 1`;
+        return s?.id ?? null;
+      },
+    });
+  }
+
+  /**
+   * ARD 11: `POST /workspace/projects/:id/scene`. Flag `ai_workspace_scene` (with `ai_workspace` and
+   * `design_canvas`) and owner first (404), then `WorkspaceSceneService.create`. No AI call.
+   */
+  async createScene(
+    actor: UserActor,
+    projectId: string,
+    body: unknown,
+  ): Promise<ApproximateSceneResult> {
+    await this.assertWorkspaceOn();
+    await this.scenes.assertOn();
+    const row = await this.own(actor, projectId);
+    return this.scenes.create(actor, row.id, body, () => this.readingOf(actor, row));
+  }
+
+  /** ARD 10: `GET /workspace/projects/:id/turns`. */
+  async listTurns(actor: UserActor, projectId: string, query: unknown): Promise<WorkspaceTurnList> {
+    await this.assertWorkspaceOn();
+    await this.own(actor, projectId);
+    return this.turns.page(projectId, query);
+  }
+
   // ---- helpers ---------------------------------------------------------------------------------
 
   private async limits(): Promise<WorkspaceLimits> {
@@ -494,6 +651,7 @@ export class WorkspaceService {
       max_concepts: stored?.max_concepts ?? WORKSPACE_MAX_CONCEPTS,
       prompt_max_chars: stored?.prompt_max_chars ?? WORKSPACE_PROMPT_MAX,
       max_references: stored?.max_references ?? WORKSPACE_MAX_REFERENCES,
+      edit_feather_px: stored?.edit_feather_px ?? 8,
     };
   }
 
@@ -611,10 +769,12 @@ export class WorkspaceService {
         use_returned: progress.use_returned === true,
         concepts: mine.map((o) => {
           const d = directions[Number(o.variant_index)];
-          const checks = ConceptChecks.safeParse(json(o.checks));
+          const checks = ConceptChecks.safeParse(withoutQuality(json(o.checks)));
+          // ARD 13 (D-ARD-20): checking shows the image with "being checked"; held hides it.
+          const review = aiOutputReview(o.file_purpose, o.file_moderation);
           return {
             output_id: o.id,
-            file_id: o.file_id,
+            file_id: review === 'held' ? null : o.file_id,
             concept_label: o.concept_label,
             kept: o.kept,
             version_id: o.version_id,
@@ -624,6 +784,7 @@ export class WorkspaceService {
             palette: (d?.palette ?? []).slice(0, 6),
             preservation: spec.success ? spec.data.preservation : null,
             checks: checks.success ? checks.data : null,
+            ...(review ? { review } : {}),
           };
         }),
         spec_id: r.spec_id,
@@ -638,6 +799,10 @@ export class WorkspaceService {
                 : seedSupported,
         brief_source: briefSource,
         description_dropped: params.description_dropped === true,
+        references_as_words: Math.min(
+          WORKSPACE_MAX_REFERENCES,
+          Math.max(0, Number(params.references_as_words ?? 0) || 0),
+        ),
         created_at: iso(r.created_at),
       };
     });
@@ -659,22 +824,47 @@ export class WorkspaceService {
   }
 
   private async payload(actor: UserActor, row: ProjectRow): Promise<WorkspaceProject> {
-    const [timeline, runs, references, turns, uses, limits, seedSupported, reading, assist, vastu] =
-      await Promise.all([
-        this.versions.listFor(actor.userId, row.id),
-        this.runs(row.id),
-        projectReferences(this.db.sql, row.id),
-        projectTurns(this.db.sql, row.id),
-        this.uses(actor),
-        this.limits(),
-        this.seedSupported(),
-        this.readingOf(actor, row),
-        this.gateway
-          .capabilityStatus(actor, 'design_spec')
-          .then((s) => s.enabled)
-          .catch(() => false),
-        this.vastu(row),
-      ]);
+    const [
+      timeline,
+      runs,
+      references,
+      turns,
+      uses,
+      limits,
+      seedSupported,
+      reading,
+      assist,
+      vastu,
+      referencesState,
+      editsState,
+      edits,
+      editUses,
+      segments,
+      chatState,
+      sceneState,
+    ] = await Promise.all([
+      this.versions.listFor(actor.userId, row.id),
+      this.runs(row.id),
+      this.references.list(row.id),
+      this.turns.list(row.id),
+      this.uses(actor),
+      this.limits(),
+      this.seedSupported(),
+      this.readingOf(actor, row),
+      this.gateway
+        .capabilityStatus(actor, 'design_spec')
+        .then((s) => s.enabled)
+        .catch(() => false),
+      this.vastu(row),
+      this.references.state(actor),
+      this.edits.state(actor),
+      this.edits.list(row.id),
+      this.edits.uses(actor),
+      this.edits.segments(actor, row.current_version_id),
+      this.turns.state(actor),
+      this.scenes.state(),
+    ]);
+    const sceneProjects = sceneState === 'on' ? await this.scenes.list(actor.userId, row.id) : [];
     return {
       ...this.summary(row),
       settings: this.draft(row),
@@ -682,35 +872,22 @@ export class WorkspaceService {
       source_file_id: row.source_file_id,
       versions: timeline.items,
       runs,
-      references: references.map((r): WorkspaceReference => ({
-        id: r.id,
-        file_id: r.file_id,
-        role: r.role as WorkspaceReference['role'],
-        status: r.analysis_status as WorkspaceReference['status'],
-        analysis: json<Record<string, unknown>>(r.analysis),
-        created_at: iso(r.created_at),
-      })),
-      turns: turns.map((t): WorkspaceTurn => {
-        const intent = TurnIntent.safeParse(json(t.intent));
-        const planned = json<unknown>(t.planned_changes);
-        return {
-          id: t.id,
-          role: t.role as WorkspaceTurn['role'],
-          text: t.text,
-          intent: intent.success ? intent.data : null,
-          planned_changes:
-            Array.isArray(planned) && planned.every((p) => typeof p === 'string') ? planned : null,
-          status: t.status as WorkspaceTurn['status'],
-          run_id: t.run_id,
-          created_at: iso(t.created_at),
-        };
-      }),
+      references: referencesState === 'off' ? [] : references.map(toWorkspaceReference),
+      turns: chatState === 'off' ? [] : turns,
       uses,
       limits,
       seed_supported: seedSupported,
       reading,
       prompt_assist: assist,
       vastu,
+      references_state: referencesState,
+      edits_state: editsState,
+      edits: editsState === 'off' ? [] : edits,
+      edit_uses: editUses,
+      segments,
+      chat_state: chatState,
+      scene_state: sceneState,
+      scene_projects: sceneProjects,
     };
   }
 

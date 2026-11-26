@@ -91,7 +91,7 @@ export class ImageEngineService {
     };
   }
 
-  /** `POST /workspace/projects/{id}/edits`: a masked (or whole) edit of a version. */
+  /** `POST /workspace/projects/{id}/masked-edits` (G-11; ARD 09 owns `/edits`): a masked (or whole) edit of a version. */
   async createEdit(actor: UserActor, projectId: string, body: WorkspaceEditCreate, key: string | undefined): Promise<{ edit: WorkspaceEditView; replayed: boolean }> {
     await this.on('image_edit');
     await this.gateway.preflight(actor, 'room_edit');
@@ -129,7 +129,7 @@ export class ImageEngineService {
       const run = await this.gateway.createRun(actor, {
         capability: 'room_edit',
         inputFileIds: [version.file_id],
-        params: { instruction: body.instruction, edit_id: edit!.id, base_version_id: version.id, kind: body.kind, scope: body.scope, concepts: 1 },
+        params: { engine: 'g11', instruction: body.instruction, edit_id: edit!.id, base_version_id: version.id, kind: body.kind, scope: body.scope, concepts: 1 },
         nonce: key,
         projectId: homeProject,
         negativePrompt: body.negative ?? null,

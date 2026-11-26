@@ -24,6 +24,14 @@ import {
 import {
   DEFAULT_FRAGMENTS,
   DEFAULT_FRAGMENTS_V3,
+  DEFAULT_FRAGMENTS_V4,
+  DEFAULT_FRAGMENTS_V5,
+  aspectRatioOf,
+  fragmentsV4FromSchema,
+  fragmentsV5FromSchema,
+  usableReferences,
+  type CompilerFragmentsV4,
+  type CompilerFragmentsV5,
   OUTPUT_COPIES,
   OUTPUT_HOOKS,
   briefStyleText,
@@ -46,10 +54,16 @@ import {
   type ResolvedRoute,
 } from '@tatva/ai';
 import { storeAiOutput } from '../media/ai-output';
-import { checkOutput, DEFAULT_OUTPUT_CHECKS, perceptualHash } from './output-checks';
+import {
+  checkOutput,
+  copiedReference,
+  DEFAULT_OUTPUT_CHECKS,
+  DEFAULT_REFERENCE_COPY_HAMMING,
+  perceptualHash,
+} from './output-checks';
 import { FitRefusal, fitImageRequest } from './fit-request';
-import { aiSettings, jsonValue, readSetting } from './settings';
-import type { RunDeps } from './run';
+import { aiSettings, jsonValue, pgArray, readSetting } from './settings';
+import { moderateStored, type RunDeps } from './run';
 
 /**
  * ARD 06 (D-ARD-11, D-ARD-12, amendment 8): one workspace generation is ONE `room_redesign` run and
@@ -84,6 +98,8 @@ export interface WorkspaceRunContext {
     sha256: string;
   }[];
   refIds: string[];
+  /** ARD 08: member reference pictures resolved after the products (`params.member_references`). */
+  memberCount?: number;
   test: StructuredRequest['test'] | undefined;
   finish: (fields: {
     status: AiRunStatus;
@@ -176,6 +192,13 @@ export function briefUserText(
   return { text: lines.filter(Boolean).join('\n').slice(0, 8000), dropped: said.dropped };
 }
 
+/**
+ * LIVE-02: concept names follow each concept's own style (LIVE-01 named a Scandinavian concept
+ * "Festive Cane Gathering"). Code-owned words in the brief request, not a prompt row.
+ */
+export const CONCEPT_NAME_LINE =
+  "Concept names: name each concept after its own style and look in two to four plain words (a Scandinavian concept gets a calm Scandinavian name); never use festival, occasion or another style's words unless the person's words ask for them.";
+
 /** ARD 07: the style specs, room logic keys and preferences the p2 brief follows. */
 function briefV3Lines(
   base: GenerationSpec,
@@ -185,7 +208,9 @@ function briefV3Lines(
   const candidates = candidateStyles(base, base.concepts, { reading, currentStyles });
   const p = base.preferences;
   return [
-    briefStyleText(candidates, !base.style_slug),
+    // LIVE-02: one style the person's words name reads as chosen (every concept follows it).
+    briefStyleText(candidates, !base.style_slug && candidates.length > 1),
+    CONCEPT_NAME_LINE,
     `Room logic keys (cite as room.<last word>): ${specRoomLogic(base, reading).join(', ') || 'none'}.`,
     p && (p.liked_materials.length || p.avoid_materials.length)
       ? `Preferences: liked materials ${p.liked_materials.join(', ') || 'none'}; avoid ${p.avoid_materials.join(', ') || 'none'}.`
@@ -397,6 +422,7 @@ async function groundBrief(
       keys,
       d.why,
       base.room_type,
+      usableReferences(base).map((r) => r.analysis),
     );
     removed += g.removed;
     return { ...d, why: g.lines };
@@ -444,8 +470,19 @@ async function testBytes(
   kind: unknown,
   concept: ImageConcept,
   inputBytes: Buffer | null,
+  referenceBytes: Buffer | null = null,
 ): Promise<ImageConcept> {
   const sharp = (await import('sharp')).default;
+  // ARD 08: the concept comes back as the first reference picture (the copy check must catch it).
+  if (kind === 'reference' && referenceBytes) {
+    const meta = await sharp(referenceBytes).metadata();
+    return {
+      bytes: referenceBytes,
+      mime: 'image/jpeg',
+      width: meta.width ?? concept.width,
+      height: meta.height ?? concept.height,
+    };
+  }
   if (kind === 'blank') {
     const bytes = await sharp({
       create: { width: concept.width, height: concept.height, channels: 3, background: '#808080' },
@@ -500,7 +537,8 @@ export async function runWorkspaceGeneration(ctx: WorkspaceRunContext) {
   const draft = GenerationSpec.safeParse({
     spec_version: GENERATION_SPEC_VERSION,
     ...controls,
-    references: [],
+    // ARD 08: the API froze the ready references (with readings) into the controls.
+    references: Array.isArray(controls.references) ? controls.references : [],
     directions: [],
     nonce,
     reading_run_id: readingRunId,
@@ -509,25 +547,51 @@ export async function runWorkspaceGeneration(ctx: WorkspaceRunContext) {
   const base = draft.data;
   const n = base.concepts;
 
-  const compilerVersion: 2 | 3 = params.compiler_version === 3 ? 3 : 2;
+  const compilerVersion: 2 | 3 | 4 | 5 =
+    params.compiler_version === 5
+      ? 5
+      : params.compiler_version === 4
+        ? 4
+        : params.compiler_version === 3
+          ? 3
+          : 2;
+  // The brief, Auto styles and grounding are v3's for compiler 3 and 4.
+  const briefVersion: 2 | 3 = compilerVersion >= 3 ? 3 : 2;
   const [settingsRow, concurrency, fragRow, reading, currentStyles] = await Promise.all([
     readSetting(sql, 'ai.workspace', AiWorkspaceSettings).catch(() => undefined),
     aiSettings.concurrency(sql),
     sql<{ schema: unknown }[]>`
       SELECT schema FROM ai_prompts WHERE capability = 'room_redesign' AND version = ${ctx.promptVersion}`,
     readRoomFacts(ctx, readingRunId),
-    compilerVersion === 3 ? readCurrentStyles(ctx, readingRunId) : Promise.resolve([]),
+    briefVersion === 3 ? readCurrentStyles(ctx, readingRunId) : Promise.resolve([]),
   ]);
   const checksSetting = settingsRow?.output_checks ?? DEFAULT_OUTPUT_CHECKS;
   const promptMax = settingsRow?.prompt_max_chars ?? 1000;
   const storedSchema = jsonValue(fragRow[0]?.schema ?? null);
   const stored =
-    compilerVersion === 3 ? fragmentsV3FromSchema(storedSchema) : fragmentsFromSchema(storedSchema);
-  const fragments: CompilerFragments | CompilerFragmentsV3 =
-    stored ?? (compilerVersion === 3 ? DEFAULT_FRAGMENTS_V3 : DEFAULT_FRAGMENTS);
+    compilerVersion === 5
+      ? fragmentsV5FromSchema(storedSchema)
+      : compilerVersion === 4
+        ? fragmentsV4FromSchema(storedSchema)
+        : compilerVersion === 3
+          ? fragmentsV3FromSchema(storedSchema)
+          : fragmentsFromSchema(storedSchema);
+  const fragments:
+    CompilerFragments | CompilerFragmentsV3 | CompilerFragmentsV4 | CompilerFragmentsV5 =
+    stored ??
+    (compilerVersion === 5
+      ? DEFAULT_FRAGMENTS_V5
+      : compilerVersion === 4
+        ? DEFAULT_FRAGMENTS_V4
+        : compilerVersion === 3
+          ? DEFAULT_FRAGMENTS_V3
+          : DEFAULT_FRAGMENTS);
 
   // 1. Brief step (amendment 8: inline because the run has no spec yet).
-  const brief = await briefStep(ctx, base, reading, styleName, { compilerVersion, currentStyles });
+  const brief = await briefStep(ctx, base, reading, styleName, {
+    compilerVersion: briefVersion,
+    currentStyles,
+  });
   const said = sanitizeUserWords(base.prompt_text, promptMax);
   const spec: GenerationSpec = {
     ...base,
@@ -538,6 +602,24 @@ export async function runWorkspaceGeneration(ctx: WorkspaceRunContext) {
   };
   const features: ProviderFeatures = route.primary.features;
   const products = ctx.refIds.length;
+  // ARD 08 (task 15): a reference goes as a picture only when J-30 resolved it and the adapter takes
+  // references without training on inputs; otherwise it is words only, with an event note.
+  const memberIds = new Set(
+    ctx.resolved.slice(1 + products, 1 + products + (ctx.memberCount ?? 0)).map((r) => r.file_id),
+  );
+  const pictureOk = features.max_refs > 0 && !features.trains_on_inputs;
+  let toWords = 0;
+  spec.references = spec.references.map((r) => {
+    if (r.as_image && (!pictureOk || !r.file_id || !memberIds.has(r.file_id))) {
+      toWords += 1;
+      return { ...r, as_image: false };
+    }
+    return r;
+  });
+  if (toWords > 0)
+    await ctx.event('references', Date.now(), 'words_only', {
+      detail: { words_only: toWords, max_refs: features.max_refs },
+    });
   const compiled: CompileResult[] = [];
   for (let i = 0; i < n; i++) {
     const at = Date.now();
@@ -583,6 +665,31 @@ export async function runWorkspaceGeneration(ctx: WorkspaceRunContext) {
   } catch {
     deps.log.warn({ run_id: runId }, 'workspace input not read for the change check');
   }
+
+  // ARD 08 (task 16): the perceptual hash of every reference picture the spec uses, for the copy
+  // check. A picture that cannot be read is skipped (logged), never a failed run.
+  const refHashes: bigint[] = [];
+  let firstRefBytes: Buffer | null = null;
+  const refFileIds = spec.references
+    .map((r) => r.file_id)
+    .filter((x): x is string => typeof x === 'string');
+  if (refFileIds.length > 0) {
+    const files = await sql<{ id: string; storage_key: string; variants: unknown }[]>`
+      SELECT id, storage_key, variants FROM files
+       WHERE id = ANY (${pgArray(refFileIds)}::uuid[]) AND owner_user_id = ${ctx.userId}
+         AND purpose = 'ai_reference'`;
+    for (const f of files) {
+      try {
+        const v = jsonValue<Record<string, string> | null>(f.variants) ?? {};
+        const bytes = await deps.storage.read(v.display ?? f.storage_key, 30 * 1024 * 1024);
+        firstRefBytes ??= bytes;
+        refHashes.push(await perceptualHash(bytes));
+      } catch {
+        deps.log.warn({ run_id: runId }, 'workspace reference not read for the copy check');
+      }
+    }
+  }
+  const copyHamming = settingsRow?.reference_copy_hamming ?? DEFAULT_REFERENCE_COPY_HAMMING;
 
   const baseSeed =
     typeof params.seed === 'number' && Number.isInteger(params.seed) ? params.seed : null;
@@ -648,20 +755,29 @@ export async function runWorkspaceGeneration(ctx: WorkspaceRunContext) {
       let concept = result.concepts[0];
       if (!concept) return { ...out, code: 'EMPTY_OUTPUT' };
       if (testOutput[String(i + 1)])
-        concept = await testBytes(testOutput[String(i + 1)], concept, inputBytes);
+        concept = await testBytes(testOutput[String(i + 1)], concept, inputBytes, firstRefBytes);
 
       await ctx.progress({ stage: 'checking', concept: i + 1, of: n });
       const checkAt = Date.now();
       const checked = await checkOutput(
         concept.bytes,
-        { width: photo.width, height: photo.height, phash: inputHash },
+        {
+          width: photo.width,
+          height: photo.height,
+          phash: inputHash,
+          requestedAspect: aspectRatioOf(req?.output?.aspect),
+        },
         spec.preservation,
         checksSetting,
       );
-      await ctx.event(`check:${i + 1}`, checkAt, checked.ok ? 'ok' : 'CHECK_FAILED', {
-        detail: { checks: checked.checks },
+      const copied = copiedReference(checked.phash, refHashes, copyHamming);
+      const checks: ConceptChecks =
+        refHashes.length > 0 ? { ...checked.checks, copied_reference: copied } : checked.checks;
+      const ok = checked.ok && !copied;
+      await ctx.event(`check:${i + 1}`, checkAt, ok ? 'ok' : 'CHECK_FAILED', {
+        detail: { checks },
       });
-      if (!checked.ok) return { ...out, code: 'CHECK_FAILED' };
+      if (!ok) return { ...out, code: 'CHECK_FAILED' };
 
       await ctx.progress({ stage: 'saving', concept: i + 1, of: n });
       const storeAt = Date.now();
@@ -674,10 +790,11 @@ export async function runWorkspaceGeneration(ctx: WorkspaceRunContext) {
         provider: provider.name,
         model: result.model_id,
       });
+      await moderateStored(deps, runId, saved, `moderating:${i + 1}`, ctx.event);
       const direction = spec.directions[i];
       await sql`
         UPDATE ai_run_outputs SET concept_label = ${direction?.label ?? null}, seed_used = ${result.seed_used},
-               checks = ${JSON.stringify(checked.checks satisfies ConceptChecks)}::jsonb
+               checks = ${JSON.stringify(checks)}::jsonb
          WHERE id = ${saved.outputId}`;
       const versionId = await addVersion(sql, {
         projectId,
@@ -762,11 +879,13 @@ async function addVersion(
   return sql.begin(async (tx) => {
     await tx`SELECT 1 FROM design_projects WHERE id = ${v.projectId} FOR UPDATE`;
     const [existing] = await tx<{ id: string }[]>`
-      SELECT id FROM redesign_versions WHERE project_id = ${v.projectId} AND file_id = ${v.fileId}`;
+      SELECT id FROM redesign_versions
+       WHERE project_id = ${v.projectId} AND file_id = ${v.fileId} AND kind <> 'copy'`;
     if (existing) return existing.id;
     const [source] = await tx<{ id: string; original_file_id: string }[]>`
       SELECT id, original_file_id FROM redesign_versions
-       WHERE project_id = ${v.projectId} AND file_id = ${v.sourceFileId}`;
+       WHERE project_id = ${v.projectId} AND file_id = ${v.sourceFileId}
+       ORDER BY (kind = 'copy'), number LIMIT 1`;
     const [row] = await tx<{ id: string }[]>`
       INSERT INTO redesign_versions
         (project_id, user_id, number, kind, file_id, original_file_id, made_with_ai, run_id,

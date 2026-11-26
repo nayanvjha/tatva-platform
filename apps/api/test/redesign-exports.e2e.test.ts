@@ -111,7 +111,9 @@ describe('EC-011a redesign exports', () => {
     });
     const job = await jobs.getJob(`j41-${exp.id}`);
     expect(job?.name).toBe(REDESIGN_EXPORT_JOB);
-    expect(job?.data).toEqual({ export_id: exp.id });
+    // ARD 13: the API request id travels with the job (D-ARD-20).
+    expect(job?.data).toMatchObject({ export_id: exp.id });
+    expect(job?.data.request_id).toMatch(/^[0-9a-f-]{36}$/);
     const again = await api('post', `/rooms/versions/${aiVersion}/exports`, ho.token)
       .send({ kind: 'image' })
       .expect(200);
