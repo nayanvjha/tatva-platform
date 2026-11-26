@@ -479,3 +479,81 @@ describe('compiler 6 workspace runs (RR-5)', () => {
     expect(kept.detail.instruction_hash).not.toBe(plain.detail.instruction_hash);
   });
 });
+
+describe('compiler 7 workspace runs (AIA-2 and AIA-3)', () => {
+  const specFor = async (runId: string) => {
+    const [row] = await temp.sql<
+      { spec: unknown; compiler_version: string; prompt_version: string }[]
+    >`
+      SELECT s.spec, s.compiler_version, s.prompt_version FROM workspace_specs s
+        JOIN ai_runs a ON a.spec_id = s.id WHERE a.id = ${runId}`;
+    const spec = GenerationSpec.parse(
+      typeof row!.spec === 'string' ? JSON.parse(row!.spec) : row!.spec,
+    );
+    return { ...row!, spec };
+  };
+  const run7 = async (over: Record<string, unknown>, ctl: Record<string, unknown>) => {
+    const r = await workspaceRun({ compiler_version: 7, ...over }, ctl);
+    await temp.sql`UPDATE ai_runs SET prompt_version = 'c7' WHERE id = ${r.id}`;
+    expect((await runAiJob(deps(), r.id)).status).toBe('done');
+    return r;
+  };
+
+  it('records compiler 7, reads the c7 fragments, and Auto with no words gives two different room styles', async () => {
+    await setting(temp.sql, 'ai.capabilities', { room_redesign: true, design_spec: false });
+    const ctl = { room_type: 'auto', prompt_text: '', colour_mood: 'auto', concepts: 2 };
+    const r = await run7({}, ctl);
+    const { spec, compiler_version, prompt_version } = await specFor(r.id);
+    expect({ compiler_version, prompt_version }).toEqual({
+      compiler_version: '7',
+      prompt_version: 'c7',
+    });
+    const compile1 = (await events(r.id)).find((e) => e.step === 'compile:1')!;
+    expect((compile1.detail as { fragments: string }).fragments).toBe('c7');
+    const slugs = spec.directions.map((d) => d.style_slug);
+    expect(new Set(slugs).size).toBe(2);
+    expect(slugs).not.toContain('contemporary-indian');
+    // The same controls on compiler 6 still give the ARD 07 Auto (unchanged for old prompts).
+    const old = await workspaceRun({ compiler_version: 6 }, ctl);
+    await temp.sql`UPDATE ai_runs SET prompt_version = 'c6' WHERE id = ${old.id}`;
+    expect((await runAiJob(deps(), old.id)).status).toBe('done');
+    const [o] = await temp.sql<{ spec: unknown }[]>`
+      SELECT s.spec FROM workspace_specs s JOIN ai_runs a ON a.spec_id = s.id WHERE a.id = ${old.id}`;
+    const oldSpec = GenerationSpec.parse(
+      typeof o!.spec === 'string' ? JSON.parse(o!.spec) : o!.spec,
+    );
+    expect(oldSpec.directions[0]!.style_slug).toBe('contemporary-indian');
+  });
+
+  it('with the brief step on, every concept still gets its own library style', async () => {
+    await setting(temp.sql, 'ai.capabilities', {
+      room_analysis: true,
+      design_brief: false,
+      room_redesign: true,
+      moodboard: false,
+      design_spec: true,
+    });
+    const r = await run7({}, { room_type: 'pooja', prompt_text: '', concepts: 3 });
+    const { spec } = await specFor(r.id);
+    const slugs = spec.directions.map((d) => d.style_slug);
+    expect(slugs.every((x) => typeof x === 'string')).toBe(true);
+    expect(new Set(slugs).size).toBe(3);
+  });
+
+  it('"More like this" (regenerate) on the same project gives a style not shown before', async () => {
+    await setting(temp.sql, 'ai.capabilities', { room_redesign: true, design_spec: false });
+    const ctl = { room_type: 'bedroom_master', prompt_text: '', colour_mood: 'auto', concepts: 1 };
+    const first = await run7({}, ctl);
+    const shown = (await specFor(first.id)).spec.directions.map((d) => d.style_slug);
+    const again = await run7(
+      { project_id: first.projectId, nonce: 'b'.repeat(64), regenerate: true },
+      ctl,
+    );
+    const next = (await specFor(again.id)).spec.directions.map((d) => d.style_slug);
+    expect(next).toHaveLength(1);
+    expect(shown).not.toContain(next[0]);
+    // Without regenerate the same controls on the same project give the same style (deterministic).
+    const same = await run7({ project_id: first.projectId, nonce: 'c'.repeat(64) }, ctl);
+    expect((await specFor(same.id)).spec.directions.map((d) => d.style_slug)).toEqual(shown);
+  });
+});

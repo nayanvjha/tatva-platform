@@ -312,6 +312,33 @@ describe('room_edit success (ARD 09)', () => {
   });
 });
 
+describe('room_edit e4 (AIA-2)', () => {
+  it('with e4 active the edit keeps the fixed elements too, and records e4', async () => {
+    await temp.sql.begin(async (tx) => {
+      await tx`UPDATE ai_prompts SET active = false WHERE capability = 'room_edit'`;
+      await tx`UPDATE ai_prompts SET active = true WHERE capability = 'room_edit' AND version = 'e4'`;
+    });
+    try {
+      const base = await photoVersion();
+      const { runId } = await edit(base, {});
+      const out = await runAiJob(deps(), runId);
+      expect(out.status).toBe('done');
+      const said = fake.seen[0]!.instruction;
+      expect(said).toContain('Religious and devotional objects');
+      expect(said).toContain('Keep the camera position, angle, framing');
+      expect(said).toContain('wall vents and ventilators, wall or window air conditioners');
+      expect(said).toContain('Do not add a false ceiling');
+      const [r] = await temp.sql<
+        { output: unknown }[]
+      >`SELECT output FROM ai_runs WHERE id = ${runId}`;
+      expect(JSON.stringify(r!.output)).toContain('"compiler_version":"e4"');
+    } finally {
+      await temp.sql`UPDATE ai_prompts SET active = false WHERE capability = 'room_edit'`;
+      await temp.sql`UPDATE ai_prompts SET active = true WHERE capability = 'room_edit' AND version = 'e1'`;
+    }
+  });
+});
+
 describe('room_edit failures leave the base untouched and return the use', () => {
   for (const fail of ['policy', '5xx', 'timeout'] as const) {
     it(`fail ${fail}`, async () => {

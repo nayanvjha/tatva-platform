@@ -6,6 +6,7 @@ import { FAKE_FEATURES, FAKE_ROOM_V3 } from '../fake';
 import { MEASUREMENT_RE, MONEY_RE } from '../hooks';
 import {
   DEFAULT_EDIT_FRAGMENTS,
+  DEFAULT_EDIT_FRAGMENTS_V3,
   DEFAULT_FRAGMENTS_V5,
   DEFAULT_FRAGMENTS_V6,
   EDIT_FRAGMENT_KEYS_V3,
@@ -121,7 +122,8 @@ describe('compiler v6', () => {
     };
     expect(parsed.compiler_version).toBe('e3');
     expect(Object.keys(parsed.fragments).sort()).toEqual([...EDIT_FRAGMENT_KEYS_V3].sort());
-    expect(parsed.fragments).toEqual(DEFAULT_EDIT_FRAGMENTS);
+    // AIA-2: the defaults gained the e4 key, so the seed is compared with the e3 keys only.
+    expect(parsed.fragments).toEqual(DEFAULT_EDIT_FRAGMENTS_V3);
     expect(editVersionFrom(parsed)).toBe('e3');
     expect(sql).not.toMatch(/—/);
     expect(sql).not.toMatch(/, true\)/);

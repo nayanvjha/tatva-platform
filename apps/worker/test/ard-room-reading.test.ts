@@ -160,3 +160,51 @@ describe('J-30 v3 reading on the fake adapter (acceptance 3)', () => {
     expect(events.find((e) => e.step === 'store')!.outcome).toBe('ok');
   });
 });
+
+describe('AIA-1 (W1): a reading that counted wall vents as openings is stored, not blocked', () => {
+  /** The model's v2 list counts two high wall vents the v3 lists do not hold. */
+  class VentCountingFake extends FakeAdapter {
+    override async analyseImage(req: Parameters<FakeAdapter['analyseImage']>[0]) {
+      const res = await super.analyseImage(req);
+      const out = res.output as { details?: { openings?: unknown[] } };
+      if (out.details?.openings)
+        out.details.openings = [
+          ...out.details.openings,
+          { kind: 'ventilator', confidence: 'medium' },
+          { kind: 'ventilator', confidence: 'medium' },
+        ];
+      return res;
+    }
+  }
+
+  it('ends done; the stored v2 openings are rebuilt from the v3 windows and doors', async () => {
+    await temp.sql`UPDATE ai_prompts SET active = false WHERE capability = 'room_analysis'`;
+    const fileId = crypto.randomUUID();
+    await temp.sql`
+      INSERT INTO files (id, owner_user_id, purpose, visibility, storage_key, mime, size_bytes, width, height, sha256,
+                         variants, scan_status, moderation_status, exif_stripped, upload_completed_at, source_kind)
+      VALUES (${fileId}, ${owner}, 'ai_input', 'private', ${`files/${fileId}/display.png`}, 'image/png', 100, 16, 16,
+              ${ok.sha256}, ${JSON.stringify({ display: `files/${fileId}/display.png` })}::jsonb, 'clean',
+              'pending', true, now(), 'user_upload')`;
+    const runId = await newRun(temp.sql, owner, 'room_analysis', { inputs: [fileId] });
+    await temp.sql`UPDATE ai_runs SET prompt_version = 'p3' WHERE id = ${runId}`;
+    const deps: RunDeps = {
+      sql: temp.sql,
+      storage: new MemoryStorage().asStorage(),
+      registry: new AiRegistry([new VentCountingFake()]),
+      log,
+      sleep: () => Promise.resolve(),
+      allowTestHooks: true,
+    };
+    expect(await runAiJob(deps, runId)).toMatchObject({ status: 'done' });
+    const [f] = await temp.sql<{ details: unknown }[]>`
+      SELECT details FROM room_findings WHERE run_id = ${runId}`;
+    const details = RoomFindingDetails.parse(
+      typeof f!.details === 'string' ? JSON.parse(f!.details) : f!.details,
+    );
+    expect(details.openings).toEqual(deriveRoomFindings(FAKE_ROOM_V3).openings);
+    const events = await temp.sql<{ step: string; outcome: string }[]>`
+      SELECT step, outcome FROM ai_run_events WHERE run_id = ${runId} ORDER BY started_at, id`;
+    expect(events.find((e) => e.step === 'validate')!.outcome).toBe('ok');
+  });
+});

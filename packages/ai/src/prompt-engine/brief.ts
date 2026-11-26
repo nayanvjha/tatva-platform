@@ -8,7 +8,7 @@ import {
   type RoomReadingV3,
   type StyleSpec,
 } from '@tatva/contracts';
-import { resolveAutoStyles } from './auto-styles';
+import { resolveAutoStyles, resolveAutoStylesV2 } from './auto-styles';
 import { groundExplanation } from './explain';
 import { choiceSentences } from './sections';
 import { specRoomLogic } from './sections-v3';
@@ -141,6 +141,12 @@ export interface ControlsOptions {
   reading?: RoomReadingV3 | null;
   /** The reading's current-style guess (`RoomAnalysis.current_style`), when there is one. */
   currentStyles?: readonly string[];
+  /**
+   * AIA-3 (compiler 7 only): Auto uses `resolveAutoStylesV2` (room-type picks, one different
+   * library style per concept). `avoid` holds the styles already shown on the project for "More
+   * like this"; `key` is the project id. Absent: the ARD 07 resolution, unchanged.
+   */
+  autoStyles?: { avoid?: readonly string[]; key?: string | null } | null;
 }
 
 /** Extra names a person may use for a library style (whole words; never a bare "minimal"). */
@@ -187,6 +193,14 @@ export function candidateStyles(
   if (base.style_id) return [];
   const named = namedStyles(base.prompt_text).slice(0, Math.max(1, count));
   if (named.length) return named;
+  if (o.autoStyles)
+    return resolveAutoStylesV2(o.reading ?? null, base.preferences, base.room_type, count, {
+      currentStyles: o.currentStyles,
+      avoid: o.autoStyles.avoid,
+      key: o.autoStyles.key,
+    })
+      .map((x) => styleSpec(x))
+      .filter((x): x is StyleSpec => !!x);
   return resolveAutoStyles(
     o.reading ?? null,
     base.preferences,
@@ -243,4 +257,34 @@ export function briefStyleText(candidates: readonly StyleSpec[], auto: boolean):
         `- ${s.slug}: ${s.display_name}. ${s.summary} Palette ${s.palette.join(' ')}. Materials ${s.materials.join(', ')}. Furniture: ${s.furniture_language.join('; ')}. Light: ${s.lighting_approach.join('; ')}. Textures ${s.textures.join(', ')}. Avoid: ${s.avoid.join('; ')}. India: ${s.indian_context.join(' ')}`,
     ),
   ].join('\n');
+}
+
+/**
+ * AIA-3 (W6, compiler 7 only): under Auto, every concept gets its own library style. A brief answer
+ * that gave two concepts the same style (or none) has the later one replaced by the next unused
+ * candidate's code direction (`directionFromSpec`), so its name, palette and materials match its
+ * style. A chosen style (every concept follows it) is returned unchanged. The caller grounds the
+ * why lines again.
+ */
+export function distinctConceptStyles(
+  concepts: readonly ConceptDesign[],
+  base: GenerationSpec,
+  candidates: readonly StyleSpec[],
+  roomKeys: readonly RoomLogicKey[],
+): ConceptDesign[] {
+  if (base.style_slug || base.style_id || candidates.length < 2) return [...concepts];
+  const used = new Set<string>();
+  return concepts.map((c) => {
+    if (c.style_slug && !used.has(c.style_slug)) {
+      used.add(c.style_slug);
+      return c;
+    }
+    const next =
+      candidates.find(
+        (s) => !used.has(s.slug) && !concepts.some((x) => x !== c && x.style_slug === s.slug),
+      ) ?? candidates.find((s) => !used.has(s.slug));
+    if (!next) return c;
+    used.add(next.slug);
+    return directionFromSpec(next, 0, c.index, roomKeys, base);
+  });
 }

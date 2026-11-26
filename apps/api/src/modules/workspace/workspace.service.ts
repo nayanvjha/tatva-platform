@@ -102,12 +102,24 @@ export const WORKSPACE_COMPILER_VERSION_V5 = 5;
  */
 export const WORKSPACE_PROMPT_VERSION_V6 = 'c6';
 export const WORKSPACE_COMPILER_VERSION_V6 = 6;
+/**
+ * AIA-2 and AIA-3: compiler 7 (v6 plus the room function, fixed-element and framing rules, and the
+ * room-type Auto styles with one different style per concept), used only while `room_redesign c7`
+ * is the active prompt row (seed 080 leaves it inactive; switching c6 back on is the undo).
+ */
+export const WORKSPACE_PROMPT_VERSION_V7 = 'c7';
+export const WORKSPACE_COMPILER_VERSION_V7 = 7;
 
 /** The prompt and compiler a new workspace generation records, from the active prompt row. */
 export function workspaceCompiler(activePrompt: string | null): {
   promptVersion: string;
-  compilerVersion: 4 | 5 | 6;
+  compilerVersion: 4 | 5 | 6 | 7;
 } {
+  if (activePrompt === WORKSPACE_PROMPT_VERSION_V7)
+    return {
+      promptVersion: WORKSPACE_PROMPT_VERSION_V7,
+      compilerVersion: WORKSPACE_COMPILER_VERSION_V7,
+    };
   if (activePrompt === WORKSPACE_PROMPT_VERSION_V6)
     return {
       promptVersion: WORKSPACE_PROMPT_VERSION_V6,
@@ -492,6 +504,10 @@ export class WorkspaceService {
         style_name: styleName,
         references_as_words: refs.asWords,
         ...(keepList.length ? { keep_list: keepList } : {}),
+        // AIA-3 (compiler 7 only): "More like this" asks the worker for a look not shown before.
+        ...(compiler.compilerVersion === WORKSPACE_COMPILER_VERSION_V7 && body.regenerate
+          ? { regenerate: true }
+          : {}),
       },
       ...(refs.images.length ? { memberReferences: refs.images } : {}),
       promptVersion: compiler.promptVersion,

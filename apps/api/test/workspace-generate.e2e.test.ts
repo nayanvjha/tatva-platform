@@ -251,6 +251,42 @@ describe('workspace generate (ARD 06, compiler 2)', () => {
     }
   });
 
+  it('AIA-2: with c7 the active room_redesign prompt, runs record c7 and compiler 7; regenerate is marked', async () => {
+    const p = await newProject(ho);
+    const was = await h.db.sql<{ version: string }[]>`
+      SELECT version FROM ai_prompts WHERE capability = 'room_redesign' AND active`;
+    const [seeded] = await h.db.sql<{ active: boolean }[]>`
+      SELECT active FROM ai_prompts WHERE capability = 'room_redesign' AND version = 'c7'`;
+    // Seed 080 holds c7 inactive.
+    expect(seeded).toEqual({ active: false });
+    await h.db.sql.begin(async (tx) => {
+      await tx`UPDATE ai_prompts SET active = false WHERE capability = 'room_redesign' AND active`;
+      await tx`UPDATE ai_prompts SET active = true WHERE capability = 'room_redesign' AND version = 'c7'`;
+    });
+    try {
+      const body = { settings: { preservation: 'strict' }, concepts: 1 };
+      const run = WorkspaceRun.parse((await generate(ho.token, p.id, body).expect(202)).body);
+      const [a] = await h.db.sql<{ prompt_version: string; params: unknown }[]>`
+        SELECT prompt_version, params FROM ai_runs WHERE id = ${run.run_id}`;
+      expect(a!.prompt_version).toBe('c7');
+      expect(JSON.stringify(a!.params)).toContain('"compiler_version":7');
+      expect(JSON.stringify(a!.params)).not.toContain('"regenerate"');
+      await h.db.sql`UPDATE ai_runs SET status = 'cancelled' WHERE id = ${run.run_id}`;
+      const more = WorkspaceRun.parse(
+        (await generate(ho.token, p.id, { ...body, regenerate: true }).expect(202)).body,
+      );
+      const [b] = await h.db.sql<{ params: unknown }[]>`
+        SELECT params FROM ai_runs WHERE id = ${more.run_id}`;
+      expect(JSON.stringify(b!.params)).toContain('"regenerate":true');
+      await h.db.sql`UPDATE ai_runs SET status = 'cancelled' WHERE id = ${more.run_id}`;
+    } finally {
+      await h.db.sql`UPDATE ai_prompts SET active = false WHERE capability = 'room_redesign'`;
+      if (was[0])
+        await h.db.sql`UPDATE ai_prompts SET active = true
+                        WHERE capability = 'room_redesign' AND version = ${was[0].version}`;
+    }
+  });
+
   it('quota, consent and not set up answer before anything is written', async () => {
     const p = await newProject(other);
     await setting('ai.limits', { room_redesign: { count: 0, period_days: 7, warn_at: 0 } });

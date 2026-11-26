@@ -198,7 +198,7 @@ describe('room photo sets (EC-008)', () => {
     await api('get', `/rooms/photo-sets/${set.id}`, ho.token).expect(404);
   });
 
-  it('reads all photos main view first, after every photo passed its check', async () => {
+  it('reads all photos main view first (AIA-1: an unchecked clean photo no longer blocks)', async () => {
     const [a, b] = await Promise.all([photo(ho.token, 'ok'), photo(ho.token, 'ok')]);
     const set = RoomPhotoSet.parse(
       (
@@ -208,10 +208,7 @@ describe('room photo sets (EC-008)', () => {
       ).body,
     );
     await check(ho.token, a).expect(200);
-    const early = await api('post', `/rooms/photo-sets/${set.id}/reading`, ho.token).send({});
-    expect(early.status).toBe(422);
-    expect(code(early.body).code).toBe('FILE_NOT_READY');
-    await check(ho.token, b).expect(200);
+    // AIA-1: b has no intake check yet, but it is the member's own clean, stripped photo.
     const res = await api('post', `/rooms/photo-sets/${set.id}/reading`, ho.token)
       .send({})
       .expect(202);

@@ -40,7 +40,7 @@ const api = (method: 'get' | 'post' | 'patch', path: string, token: string) => {
 };
 
 /** A clean `ai_input` photo with a passed intake check, as the intake route leaves it. */
-async function photo(owner: string): Promise<string> {
+async function photo(owner: string, opts: { intake?: boolean } = {}): Promise<string> {
   const id = randomUUID();
   const key = `files/${id}/display.jpg`;
   await h.db.sql`
@@ -50,6 +50,7 @@ async function photo(owner: string): Promise<string> {
             ${createHash('sha256').update(id).digest('hex')},
             ${JSON.stringify({ original: key, display: key, thumb: key })}::jsonb, 'clean', 'pending', true, now(),
             'user_upload')`;
+  if (opts.intake === false) return id;
   await h.db.sql`
     INSERT INTO ai_runs (user_id, capability, status, provider, model_id, region, prompt_version, input_hash,
                          input_file_ids, params, output, consent_version, data_left_india, finished_at)
@@ -59,8 +60,11 @@ async function photo(owner: string): Promise<string> {
   return id;
 }
 
-async function newProject(m: { token: string; userId: string }): Promise<WorkspaceProject> {
-  const files = [await photo(m.userId), await photo(m.userId)];
+async function newProject(
+  m: { token: string; userId: string },
+  opts: { intake?: boolean } = {},
+): Promise<WorkspaceProject> {
+  const files = [await photo(m.userId, opts), await photo(m.userId, opts)];
   const set = RoomPhotoSet.parse(
     (await api('post', '/rooms/photo-sets', m.token).send({ file_ids: files }).expect(201)).body,
   );
@@ -195,6 +199,41 @@ describe('workspace reading', () => {
       { nonce: string }[]
     >`SELECT nonce FROM ai_runs WHERE id = ${r2.run_id}`;
     expect(stored!.nonce).toBe(nonce);
+  });
+
+  it('AIA-1 (W2): reads a fresh own photo whose moderation is pending and has no intake check', async () => {
+    const p = await newProject(ho, { intake: false });
+    const [f] = await h.db.sql<{ moderation_status: string; scan_status: string }[]>`
+      SELECT moderation_status::text AS moderation_status, scan_status::text AS scan_status
+        FROM files WHERE id = ${p.source_file_id}`;
+    expect(f).toEqual({ moderation_status: 'pending', scan_status: 'clean' });
+    const res = await start(ho.token, p.id).expect(202);
+    expect(WorkspaceReading.parse(res.body)).toMatchObject({ status: 'queued', version: 3 });
+  });
+
+  it('AIA-1 (W2): still refuses a flagged, removed, unscanned or unstripped photo, and other people', async () => {
+    const cases: [string, string][] = [
+      ["moderation_status = 'flagged'", 'moderation'],
+      ["moderation_status = 'removed'", 'moderation'],
+      ["scan_status = 'pending'", 'not_scanned'],
+      ['exif_stripped = false', 'not_stripped'],
+    ];
+    for (const [change, reason] of cases) {
+      const p = await newProject(ho, { intake: false });
+      await h.db.sql.unsafe(
+        `UPDATE files SET ${change} WHERE id IN (
+           SELECT file_id FROM room_photo_set_files WHERE set_id = $1)`,
+        [p.source_photo_set_id],
+      );
+      const res = await start(ho.token, p.id);
+      expect(res.status).toBe(422);
+      expect(ErrorEnvelope.parse(res.body).error).toMatchObject({
+        code: 'FILE_NOT_READY',
+        details: { reason },
+      });
+    }
+    const mine = await newProject(ho, { intake: false });
+    expect((await start(other.token, mine.id)).status).toBe(404);
   });
 
   it('a done current reading shows v3, words and summary, and is not read again', async () => {

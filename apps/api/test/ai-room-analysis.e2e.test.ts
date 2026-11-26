@@ -232,11 +232,51 @@ describe('POST /ai/room-analysis (MB-9 T06)', () => {
     });
   });
 
-  it('needs a passed check, and accept_warnings after a warning', async () => {
+  it('AIA-1: reads an own clean, EXIF-stripped photo whose moderation is pending, with no check', async () => {
     const unchecked = await photo(ho.token, 'ok');
-    expect(code((await post(ho.token, { file_id: unchecked }).expect(422)).body).code).toBe(
-      'FILE_NOT_READY',
-    );
+    const [f] = await h.db.sql<{ moderation_status: string }[]>`
+      SELECT moderation_status::text AS moderation_status FROM files WHERE id = ${unchecked}`;
+    expect(f!.moderation_status).toBe('pending');
+    const res = await post(ho.token, { file_id: unchecked }).expect(202);
+    expect(AiRun.parse(res.body).capability).toBe('room_analysis');
+  });
+
+  it('AIA-1: still refuses an unscanned, blocked, unstripped, flagged or removed photo', async () => {
+    const cases: [string, string][] = [
+      ["scan_status = 'pending'", 'not_scanned'],
+      ["scan_status = 'blocked'", 'blocked'],
+      ['exif_stripped = false', 'not_stripped'],
+      ["moderation_status = 'flagged'", 'moderation'],
+      ["moderation_status = 'removed'", 'moderation'],
+    ];
+    for (const [change, reason] of cases) {
+      const fileId = await photo(ho.token, 'ok');
+      await h.db.sql.unsafe(`UPDATE files SET ${change} WHERE id = $1`, [fileId]);
+      const res = await post(ho.token, { file_id: fileId }).expect(422);
+      expect(code(res.body)).toMatchObject({ code: 'FILE_NOT_READY', details: { reason } });
+    }
+    // An approved photo reads as before.
+    const approved = await photo(ho.token, 'ok');
+    await h.db.sql`UPDATE files SET moderation_status = 'approved' WHERE id = ${approved}`;
+    await post(ho.token, { file_id: approved }).expect(202);
+  });
+
+  it('AIA-1: a photo whose newest intake check refused it stays refused', async () => {
+    const fileId = await photo(ho.token, 'ok');
+    await h.db.sql`
+      INSERT INTO ai_runs (user_id, capability, status, provider, model_id, region, prompt_version, input_hash,
+                           input_file_ids, params, output, consent_version, data_left_india, finished_at)
+      VALUES (${ho.userId}, 'room_analysis', 'unclear_photo', 'fake', 'fake-vision-1', 'local', 'p1',
+              ${sha(Buffer.from(`refused:${fileId}`))}, ${`{${fileId}}`}::uuid[], '{"stage":"intake"}'::jsonb,
+              '{"refusal":"not_a_room","warnings":[]}'::jsonb, 'ai-processing-0', false, now())`;
+    const res = await post(ho.token, { file_id: fileId }).expect(422);
+    expect(code(res.body)).toMatchObject({
+      code: 'FILE_NOT_READY',
+      details: { reason: 'photo_refused' },
+    });
+  });
+
+  it('accept_warnings after a warning', async () => {
     const dark = await checked(ho.token, 'too-dark');
     expect(code((await post(ho.token, { file_id: dark }).expect(422)).body)).toMatchObject({
       code: 'AI_PHOTO_UNCLEAR',

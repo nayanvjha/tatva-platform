@@ -200,3 +200,57 @@ export const DEFAULT_FRAGMENTS_V6: CompilerFragmentsV6 = {
 export function fragmentsV6FromSchema(schema: unknown): CompilerFragmentsV6 | null {
   return readFragments(schema, FRAGMENT_KEYS_V6) as CompilerFragmentsV6 | null;
 }
+
+/**
+ * AIA-2 (W3, W4, W5): the compiler v7 fragment keys (`ai_prompts ('room_redesign','c7')`): every c6
+ * key plus the room function rules, the fixed-element rules and the framing rule. Words only, never a
+ * measurement. The `{room}`, `{items}` placeholders are filled from the settings and the room reading.
+ */
+export const FRAGMENT_KEYS_V7 = [
+  ...FRAGMENT_KEYS_V6,
+  'preservation.frame',
+  'preservation.function',
+  'preservation.function.asked',
+  'preservation.function.unknown',
+  'preservation.function.room',
+  'preservation.function.furniture',
+  'preservation.fixed',
+  'preservation.fixed.conceptual',
+  'preservation.fixed.named',
+] as const;
+export type FragmentKeyV7 = (typeof FRAGMENT_KEYS_V7)[number];
+export type CompilerFragmentsV7 = CompilerFragmentsV6 &
+  Record<Exclude<FragmentKeyV7, keyof CompilerFragmentsV6>, string>;
+
+/**
+ * The c7 texts. `preservation.frame` replaces the c5 camera rule in compiler 7 (it adds the crop,
+ * horizon and "nothing new from outside the frame" rules, and applies in every mode); the c5 key
+ * stays in the map so the c6 rows read the same.
+ */
+export const PRESERVATION_V7_TEXT = {
+  'preservation.frame':
+    'Keep the camera exactly as in the room photo: the same position, height, angle, zoom, framing, crop and horizon line. Do not zoom out, pull back, lower, raise, turn or widen the view or show more floor, ceiling or wall; nothing new enters from outside the frame. Every window and wall keeps its place, shape, size and panes.',
+  'preservation.function':
+    "Keep the room's use and the kind of each main piece of furniture: a bed stays a bed, a cot a cot, desks and chairs stay desks and chairs, a wardrobe a wardrobe, a projector screen stays. Restyle them; never swap one for another kind, such as a sofa, daybed or TV unit.",
+  'preservation.function.asked':
+    "The homeowner's words ask to change the room's use or furniture: change only what their words describe, and keep every other main piece as the same kind of piece.",
+  'preservation.function.unknown':
+    'The room type was not given and the room was not read: keep the use the photo shows, such as a bedroom, a study or a classroom, with the same kinds of furniture. Never turn it into a living room unless the photo shows one.',
+  'preservation.function.room': 'This room is a {room} and stays a {room}.',
+  'preservation.function.furniture': 'Its main furniture is {items}.',
+  'preservation.fixed':
+    "Fixed elements stay exactly as they are in place, shape, size and design: doors and their style, windows with frames, grilles and bars, wall vents, wall or window AC units, ceiling fans, switchboards and sockets, mounted equipment such as projector screens and wall TVs, beams, columns and the ceiling profile. No false ceiling, cove or new ceiling lights unless the homeowner's words ask.",
+  'preservation.fixed.conceptual':
+    "Doors, windows with their grilles, wall vents, AC units, ceiling fans, switchboards, mounted equipment, beams, columns and the ceiling profile keep their places; only their finishes may change. No false ceiling unless the homeowner's words ask for one.",
+  'preservation.fixed.named': 'Here they include {items}.',
+} as const;
+
+export const DEFAULT_FRAGMENTS_V7: CompilerFragmentsV7 = {
+  ...DEFAULT_FRAGMENTS_V6,
+  ...PRESERVATION_V7_TEXT,
+};
+
+/** AIA-2: the c7 fragment map (every c6 key plus the function, fixed-element and framing rules), or null. */
+export function fragmentsV7FromSchema(schema: unknown): CompilerFragmentsV7 | null {
+  return readFragments(schema, FRAGMENT_KEYS_V7) as CompilerFragmentsV7 | null;
+}

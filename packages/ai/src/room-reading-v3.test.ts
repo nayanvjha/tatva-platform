@@ -10,7 +10,13 @@ import {
 } from '@tatva/contracts';
 import { describe, expect, it } from 'vitest';
 import { FAKE_OUTPUTS, FAKE_ROOM_V3, FakeAdapter } from './fake';
-import { OUTPUT_COPIES, OUTPUT_HOOKS, alignConfidenceBands, roomReadingV3Issues } from './hooks';
+import {
+  OUTPUT_COPIES,
+  OUTPUT_HOOKS,
+  alignConfidenceBands,
+  rebuildOpeningsFromV3,
+  roomReadingV3Issues,
+} from './hooks';
 import { INTAKE_FIXTURES } from './intake-fixtures';
 import { validateOutput, type JsonSchema } from './validate';
 
@@ -98,9 +104,52 @@ describe('roomReadingV3Issues', () => {
     expect(rules(o)).toEqual(['reserved_filled']);
   });
 
-  it('count_mismatch: v2 openings must equal v3 windows plus doors', () => {
+  it('AIA-1: a v2 openings count that differs from v3 no longer blocks; the copy rebuilds it', () => {
     const o = { ...v3Output(), details: { ...deriveRoomFindings(FAKE_ROOM_V3), openings: [] } };
-    expect(rules(o)).toEqual(['count_mismatch']);
+    expect(rules(o)).toEqual([]);
+    expect(OUTPUT_HOOKS.room_analysis!(o)).toEqual([]);
+    const copied = OUTPUT_COPIES.room_analysis!(o, {}) as typeof o;
+    expect(copied.details.openings).toEqual(deriveRoomFindings(FAKE_ROOM_V3).openings);
+    // The original is untouched.
+    expect(o.details.openings).toEqual([]);
+  });
+
+  it('AIA-1: wall vents the model counted as openings are dropped from v2, so the reading stands', () => {
+    const vents = [
+      { kind: 'ventilator' as const, confidence: 'medium' as const },
+      { kind: 'ventilator' as const, confidence: 'low' as const },
+    ];
+    const derived = deriveRoomFindings(FAKE_ROOM_V3);
+    const o = { ...v3Output(), details: { ...derived, openings: [...derived.openings, ...vents] } };
+    expect(o.details.openings.length).toBe(
+      FAKE_ROOM_V3.windows.length + FAKE_ROOM_V3.doors.length + 2,
+    );
+    expect(rules(o)).toEqual([]);
+    const copied = OUTPUT_COPIES.room_analysis!(o, {}) as typeof o;
+    expect(copied.details.openings).toEqual(derived.openings);
+    expect(copied.details.openings.length).toBe(
+      FAKE_ROOM_V3.windows.length + FAKE_ROOM_V3.doors.length,
+    );
+    // The schema and every hook rule pass after the copy, so the run would store the reading.
+    expect(OUTPUT_HOOKS.room_analysis!(copied)).toEqual([]);
+    expect(RoomAnalysisV3.safeParse(copied).success).toBe(true);
+    // More than ten v2 openings (a schema miss before) is cut to the v3 list too.
+    const many = {
+      ...o,
+      details: { ...derived, openings: Array.from({ length: 14 }, () => vents[0]!) },
+    };
+    expect((OUTPUT_COPIES.room_analysis!(many, {}) as typeof o).details.openings).toEqual(
+      derived.openings,
+    );
+  });
+
+  it('AIA-1: other rules still block after the openings copy', () => {
+    const o = v3Output({ ...FAKE_ROOM_V3, uncertainty_notes: ['A 3 m wide window on the left'] });
+    expect(
+      OUTPUT_HOOKS.room_analysis!(OUTPUT_COPIES.room_analysis!(o, {})).map((i) => i.rule),
+    ).toEqual(['measurement']);
+    expect(rebuildOpeningsFromV3({ room_type: 'living' })).toEqual({ room_type: 'living' });
+    expect(rebuildOpeningsFromV3(null)).toBeNull();
   });
 
   it('a p1 or p2 output keeps the measurement check only', () => {

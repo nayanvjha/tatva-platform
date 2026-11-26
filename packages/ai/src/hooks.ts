@@ -443,8 +443,13 @@ function bandIssues(value: unknown, path: string, out: BusinessViolation[]): Bus
 /**
  * ARD 05: the room reading v3 hook. No measurement anywhere (strings only, so boxes and scores
  * pass), plus `box_range` (a box outside 0 to 1 or inverted), `confidence_band` (word and score
- * disagree), `reserved_filled` (any non-null `extensions` value) and `count_mismatch` (the v2
- * `details.openings` count differs from the v3 windows plus doors, at most 10).
+ * disagree) and `reserved_filled` (any non-null `extensions` value).
+ *
+ * AIA-1 (W1): the old `count_mismatch` rule (v2 `details.openings` had to equal the v3 windows plus
+ * doors) no longer exists. The model reasonably counts high wall vents as openings, and that rule
+ * blocked every such reading. The v3 windows and doors lists are the truth: the copy step
+ * (`OUTPUT_COPIES.room_analysis`, `rebuildOpeningsFromV3`) rebuilds `details.openings` from them
+ * before any check, and the worker stores the v2 findings derived from v3.
  */
 export function roomReadingV3Issues(output: unknown): BusinessViolation[] {
   const issues = measurementIssues(output);
@@ -473,12 +478,32 @@ export function roomReadingV3Issues(output: unknown): BusinessViolation[] {
     for (const [k, v] of Object.entries(ext))
       if (v !== null) issues.push({ path: `$.v3.extensions.${k}`, rule: 'reserved_filled' });
   }
-  const details = o.details as { openings?: unknown } | undefined;
-  const windows = Array.isArray(v3.windows) ? v3.windows.length : 0;
-  const doors = Array.isArray(v3.doors) ? v3.doors.length : 0;
-  if (Array.isArray(details?.openings) && details.openings.length !== Math.min(windows + doors, 10))
-    issues.push({ path: '$.details.openings', rule: 'count_mismatch' });
   return issues;
+}
+
+/**
+ * AIA-1 (W1): a v3 reading's v2 `details.openings`, rebuilt from the v3 windows then doors (at most
+ * 10, the kind and the confidence word), the same list `deriveRoomFindings` gives. The model's own
+ * v2 list (which may count wall vents) is replaced, so old builds always see a list that agrees with
+ * v3. An output without `details`, or whose v3 lists are not arrays, is returned unchanged; a
+ * malformed entry is copied as it is so the schema check still sees it. Returns a new object.
+ */
+export function rebuildOpeningsFromV3(output: unknown): unknown {
+  if (!output || typeof output !== 'object') return output;
+  const o = output as Record<string, unknown>;
+  const v3 = o.v3 as Record<string, unknown> | undefined;
+  const details = o.details as Record<string, unknown> | undefined;
+  if (!v3 || typeof v3 !== 'object' || !details || typeof details !== 'object') return output;
+  if (!Array.isArray(v3.windows) || !Array.isArray(v3.doors)) return output;
+  const openings = [...(v3.windows as unknown[]), ...(v3.doors as unknown[])]
+    .slice(0, 10)
+    .map((x) => {
+      const item = x as { kind?: unknown; confidence?: { level?: unknown } } | null;
+      return item && typeof item === 'object'
+        ? { kind: item.kind, confidence: item.confidence?.level }
+        : x;
+    });
+  return { ...o, details: { ...details, openings } };
 }
 
 /** SI-008: words no Spatial explanation uses until calibration and the founder's sign-off. */
@@ -700,8 +725,11 @@ export function alignConfidenceBands(value: unknown): unknown {
 
 export const OUTPUT_COPIES: Partial<Record<AiCapability, OutputCopy>> = {
   // ARD 12: a v3 reading's confidence scores are aligned to their words before the v3 rules run.
+  // AIA-1 (W1): then its v2 openings are rebuilt from the v3 windows and doors.
   room_analysis: (output) =>
-    output && typeof output === 'object' && 'v3' in output ? alignConfidenceBands(output) : output,
+    output && typeof output === 'object' && 'v3' in output
+      ? rebuildOpeningsFromV3(alignConfidenceBands(output))
+      : output,
   design_spec: (output, params) => copyDesignSpec(output, params),
   reference_analysis: (output, params) => copyReferenceAnalysis(output, params),
   design_brief: (output, params) => {

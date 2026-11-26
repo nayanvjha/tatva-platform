@@ -808,7 +808,8 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
         params.compiler_version === 3 ||
         params.compiler_version === 4 ||
         params.compiler_version === 5 ||
-        params.compiler_version === 6)
+        params.compiler_version === 6 ||
+        params.compiler_version === 7)
     ) {
       return await runWorkspaceGeneration({
         deps,
