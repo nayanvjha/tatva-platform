@@ -320,6 +320,10 @@ export class AiRunsService {
         FROM ai_runs WHERE true
          ${q.capability ? this.db.sql`AND capability = ${q.capability}::ai_capability` : this.db.sql``}
          ${q.status ? this.db.sql`AND status = ${q.status}::ai_run_status` : this.db.sql``}
+         ${q.provider ? this.db.sql`AND provider = ${q.provider}` : this.db.sql``}
+         ${q.from ? this.db.sql`AND created_at >= (${q.from}::date)::timestamp AT TIME ZONE 'Asia/Kolkata'` : this.db.sql``}
+         ${q.to ? this.db.sql`AND created_at < (${q.to}::date + 1)::timestamp AT TIME ZONE 'Asia/Kolkata'` : this.db.sql``}
+         ${q.left_india ? this.db.sql`AND data_left_india = ${q.left_india === 'yes'}` : this.db.sql``}
          ${after ? this.db.sql`AND (created_at, id) < (${String(after.k[0])}::timestamptz, ${after.id})` : this.db.sql``}
        ORDER BY created_at DESC, id DESC LIMIT ${limit + 1}`;
     const page = rows.slice(0, limit);

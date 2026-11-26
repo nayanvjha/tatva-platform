@@ -343,6 +343,11 @@ export const AdminAiRunsQuery = z
   .object({
     capability: AiCapability.optional(),
     status: AiRunStatus.optional(),
+    /** G-25 gap: run monitoring filters (provider name, a date range in India time, data left India). */
+    provider: z.string().regex(/^[a-z0-9_-]{1,40}$/).optional(),
+    from: z.iso.date().optional(),
+    to: z.iso.date().optional(),
+    left_india: z.enum(['yes', 'no']).optional(),
     include: z.literal('output').optional(),
     cursor: z.string().max(512).optional(),
     limit: z.coerce.number().int().min(1).max(100).optional(),

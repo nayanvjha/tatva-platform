@@ -398,6 +398,21 @@ describe('staff (C.5)', () => {
     expect(audit!.n).toBe(1);
   });
 
+  it('G-25 gap: narrows runs by capability, provider, date and data left India', async () => {
+    await flag(true);
+    await gateway.createRun(actor(ho.userId), { capability: 'room_analysis', inputFileIds: [], params: { s: 2 } });
+    const list = async (q: string) =>
+      AdminAiRunList.parse((await request(server()).get(`/api/v1/admin/ai/runs?${q}`).set('Cookie', staffCookie).expect(200)).body).data;
+    const today = new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10);
+    expect((await list('capability=room_analysis')).every((r) => r.capability === 'room_analysis')).toBe(true);
+    expect((await list('provider=fake')).length).toBeGreaterThan(0);
+    expect(await list('provider=nobody')).toEqual([]);
+    expect((await list(`from=${today}&to=${today}`)).length).toBeGreaterThan(0);
+    expect(await list('to=2000-01-01')).toEqual([]);
+    expect((await list('left_india=no')).every((r) => r.data_left_india === false)).toBe(true);
+    await request(server()).get('/api/v1/admin/ai/runs?from=yesterday').set('Cookie', staffCookie).expect(400);
+  });
+
   it('a super admin sets the kill switch with a reason; the member status reads paused', async () => {
     await flag(true);
     await request(server())

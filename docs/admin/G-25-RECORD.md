@@ -36,7 +36,7 @@ On GitHub `main` after G-24, 26 Nov 2026, in the single Track G session. Contrac
 - **Navigation:** not fully regrouped into the five groups of 14_ADMIN section 2. Two groups were added, and every old URL is unchanged.
 - **Missing pages and parts:**
   - Error pages per group.
-  - Run monitoring filters and run detail additions.
+  - Run monitoring filters: BUILT in the gaps pass (capability, provider, a date range in India time, data left India; `GET /admin/ai/runs`, test in `apps/api/test/ai.e2e.test.ts`). Run detail additions are still open.
   - Video jobs page (G-18 skipped).
   - Homepage curation with the two-person hero publish (`curation_slots`).
   - The all-images list and its moderation queue.

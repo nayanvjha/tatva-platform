@@ -1,4 +1,4 @@
-import { AdminAiRunList, AiRunStatus, type AdminAiRunsQuery } from '@tatva/contracts';
+import { AdminAiRunList, AdminAiRunsQuery, AiCapability, AiRunStatus } from '@tatva/contracts';
 import type { Metadata } from 'next';
 import { AiOutputGate } from '@/components/admin/ai/AiOutputGate';
 import { AiProvenanceBlock, RunStatusPill } from '@/components/admin/ai/AiParts';
@@ -54,12 +54,18 @@ export default async function AiRunsPage({
   const cursor = param(sp.cursor);
   const selected = param(sp.run);
   const query: Pick<AdminAiRunsQuery, 'status' | 'cursor'> = { status, cursor };
-  const res = await adminGet(hrefWith('/ai/runs', { ...query, limit: 50 }), AdminAiRunList);
+  // G-25 gap: the run monitoring filters; a value that does not parse is dropped, never sent.
+  const pick = <K extends 'capability' | 'provider' | 'from' | 'to' | 'left_india'>(k: K) => {
+    const v = AdminAiRunsQuery.shape[k].safeParse(param(sp[k]) || undefined);
+    return v.success ? (v.data as AdminAiRunsQuery[K]) : undefined;
+  };
+  const filters = { capability: pick('capability'), provider: pick('provider'), from: pick('from'), to: pick('to'), left_india: pick('left_india') };
+  const res = await adminGet(hrefWith('/ai/runs', { ...query, ...filters, limit: 50 }), AdminAiRunList);
   if (!res.ok && res.status === 401) await signInAgain(res.ended ?? null);
   const rows = res.ok ? res.data.data : [];
   const run = selected ? rows.find((r) => r.id === selected) : undefined;
   const here = (extra: Record<string, string | undefined> = {}) =>
-    hrefWith('/ai/runs', { status, cursor, ...extra });
+    hrefWith('/ai/runs', { status, cursor, ...filters, ...extra });
 
   return (
     <>
@@ -89,11 +95,49 @@ export default async function AiRunsPage({
         label="Filter AI runs"
         current={status ?? 'all'}
         tabs={TABS.map((t) => ({
-          href: hrefWith('/ai/runs', { status: t.value }),
+          href: hrefWith('/ai/runs', { status: t.value, ...filters }),
           label: t.label,
           value: t.value ?? 'all',
         }))}
       />
+      <form method="get" action="/ai/runs" className={styles.actions} aria-label="Narrow AI runs" data-testid="run-filters">
+        {status ? <input type="hidden" name="status" value={status} /> : null}
+        <label>
+          <span>Capability</span>
+          <select name="capability" defaultValue={filters.capability ?? ''}>
+            <option value="">Any</option>
+            {AiCapability.options.map((c) => (
+              <option key={c} value={c}>
+                {CAPABILITY_LABEL[c] ?? c}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          <span>Provider</span>
+          <input name="provider" defaultValue={filters.provider ?? ''} placeholder="anthropic" pattern="[a-z0-9_-]{1,40}" />
+        </label>
+        <label>
+          <span>From</span>
+          <input type="date" name="from" defaultValue={filters.from ?? ''} />
+        </label>
+        <label>
+          <span>To</span>
+          <input type="date" name="to" defaultValue={filters.to ?? ''} />
+        </label>
+        <label>
+          <span>Data left India</span>
+          <select name="left_india" defaultValue={filters.left_india ?? ''}>
+            <option value="">Either</option>
+            <option value="yes">Yes</option>
+            <option value="no">No</option>
+          </select>
+        </label>
+        <button type="submit">Apply</button>
+        <ButtonLink href={hrefWith('/ai/runs', { status })} size="sm" variant="secondary">
+          Clear filters
+        </ButtonLink>
+      </form>
       <DataTable
         caption={RUNS_COPY.caption}
         columns={runColumns()}
@@ -102,7 +146,7 @@ export default async function AiRunsPage({
         rowHref={(r) => here({ run: r.id })}
         state={res.ok ? 'ready' : 'error'}
         empty={
-          status
+          status || Object.values(filters).some(Boolean)
             ? { kind: 'filtered', title: RUNS_COPY.filtered }
             : { kind: 'cleared', title: RUNS_COPY.empty, line: RUNS_COPY.emptyLine }
         }
@@ -111,9 +155,9 @@ export default async function AiRunsPage({
           res.ok && (cursor || res.data.next_cursor)
             ? {
                 range: null,
-                prevHref: cursor ? hrefWith('/ai/runs', { status }) : null,
+                prevHref: cursor ? hrefWith('/ai/runs', { status, ...filters }) : null,
                 nextHref: res.data.next_cursor
-                  ? hrefWith('/ai/runs', { status, cursor: res.data.next_cursor })
+                  ? hrefWith('/ai/runs', { status, ...filters, cursor: res.data.next_cursor })
                   : null,
               }
             : undefined
