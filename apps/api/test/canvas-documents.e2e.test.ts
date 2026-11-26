@@ -166,6 +166,20 @@ describe('ops and the field merge', () => {
     await as(owner.token).post(`/canvas/documents/${doc}/import`, { source: 'file', file_id: f, x: 0, y: 0 }, 'not-a-key').expect(400);
   });
 
+  it('G-14 gap: a product card says when its product left the catalogue', async () => {
+    const [m] = await h.db.sql<{ id: string }[]>`INSERT INTO catalogue_makers (slug, name) VALUES ('g14-maker', 'G14 Maker') RETURNING id`;
+    const [p] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO catalogue_products (maker_id, slug, name, category) VALUES (${m!.id}, 'g14-bed', 'G14 Bed', 'bed') RETURNING id`;
+    const [row] = await h.db.sql<{ version: number }[]>`SELECT version FROM canvas_documents WHERE id = ${doc}`;
+    const card = { ...shape(), type: 'product', w: 240, h: 320, props: { product_id: p!.id, name: 'G14 Bed', maker: 'G14 Maker' } };
+    await as(owner.token).post(`/canvas/documents/${doc}/ops`, { base_version: row!.version, ops: [{ op: 'create', element: card }] }).expect(200);
+    const before = CanvasDocumentFull.parse((await as(owner.token).get(`/canvas/documents/${doc}`).expect(200)).body);
+    expect(before.notices).toBeUndefined();
+    await h.db.sql`UPDATE catalogue_products SET status = 'retired' WHERE id = ${p!.id}`;
+    const after = CanvasDocumentFull.parse((await as(owner.token).get(`/canvas/documents/${doc}`).expect(200)).body);
+    expect(after.notices).toEqual([{ element_id: card.id, reason: 'product_retired' }]);
+  });
+
   it('an editor\'s deletions write one audit row per batch', async () => {
     const [row] = await h.db.sql<{ version: number }[]>`SELECT version FROM canvas_documents WHERE id = ${doc}`;
     const version = row!.version;

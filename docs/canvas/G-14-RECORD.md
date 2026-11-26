@@ -85,10 +85,10 @@ Branch `claude/track-g-14-canvas-interior`, cut from `main` `32cf3dc3` on 25 Nov
   - No `project_assets` provenance row is written for imports from outside the project.
   - Idempotency key on the import route: BUILT in the gaps pass. With an `Idempotency-Key` the new elements get ids derived from the key, so a retried import answers the same elements and places nothing twice; the web client sends one key per placement. Test: `apps/api/test/canvas-documents.e2e.test.ts`.
 - **Product cards:**
-  - The maker name is not shown.
+  - Maker name: BUILT in the gaps pass (`props.maker`, written at import, drawn as "by {maker}").
   - Missing menu items: View product, Swap for similar, Show match label detail.
-  - A retired product does not show "No longer listed".
-- **Licences:** a withdrawn licence does not show "No longer available". The picture stops loading (the file route refuses it) and the empty tile shows.
+  - "No longer listed": BUILT in the gaps pass. The document read adds `notices` for product cards whose product was retired ("No longer listed") or whose catalogue picture permission was withdrawn ("Picture no longer available"). Test: `apps/api/test/canvas-documents.e2e.test.ts`.
+- **Licences:** for catalogue product pictures, see the notice above. A withdrawn Collections or library licence on a plain image still does not show "No longer available". The picture stops loading (the file route refuses it) and the empty tile shows.
 - **Not built:** texture fill, and the presentation frame preset (title block, project name, date, notes).
 - **Plans:** "Open plan" and "Newer version available" are not built. A plan snapshot is 2D only.
 - **Import panel:**

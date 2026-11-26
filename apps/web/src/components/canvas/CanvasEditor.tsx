@@ -171,6 +171,8 @@ export function CanvasEditor({
   const guidesRef = useRef<Konva.Layer | null>(null);
   const konva = useRef<typeof Konva | null>(null);
   const images = useRef(new Map<string, HTMLImageElement>());
+  // G-14 gap: product cards whose product left the catalogue or whose picture was withdrawn.
+  const notices = useRef(new Map<string, 'product_retired' | 'picture_withdrawn'>());
   const [doc, setDoc] = useState<DocState | null>(null);
   const docRef = useRef<DocState | null>(null);
   const [meta, setMeta] = useState<{
@@ -245,6 +247,7 @@ export function CanvasEditor({
       if (!live) return;
       if (!r.ok) return setFailed(true);
       const s = fromServer(r.data.document.version, r.data.elements);
+      notices.current = new Map((r.data.notices ?? []).map((n) => [n.element_id, n.reason]));
       docRef.current = s;
       setDoc(s);
       setMeta({
@@ -636,9 +639,11 @@ export function CanvasEditor({
             from: p.from === 'design' ? 'design' : 'catalogue',
             match: (p.match as scene.MatchLabel | undefined) ?? null,
           });
+          const notice = notices.current.get(e.id);
           const lines = [
             typeof p.name === 'string' ? p.name : 'Product',
-            label,
+            typeof p.maker === 'string' ? `by ${p.maker}` : null,
+            notice ? productNotice(notice) : label,
             typeof p.size_line === 'string' ? p.size_line : null,
           ].filter((x): x is string => !!x);
           lines.forEach((t, i) =>
@@ -2082,3 +2087,8 @@ function ContextMenu({
 /** Errors from the op route, for tests. */
 export const conflictOf = (body: unknown) => ErrorEnvelope.safeParse(body);
 export type { CanvasOp };
+
+/** G-14 gap: the line a product card shows when its source changed after it was placed. */
+export function productNotice(reason: 'product_retired' | 'picture_withdrawn'): string {
+  return reason === 'product_retired' ? 'No longer listed' : 'Picture no longer available';
+}

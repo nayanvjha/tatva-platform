@@ -6,6 +6,7 @@ import {
   type CanvasDocument,
   type CanvasDocumentCreate,
   type CanvasDocumentFull,
+  type CanvasElementNotice,
   type CanvasDocumentList,
   type CanvasElement,
   type CanvasImport,
@@ -227,7 +228,26 @@ export class CanvasDocumentsService {
     const { doc, role } = await this.access(this.db, actor.userId, id, 'view');
     const rows = (await this.db.execute(sql`
       SELECT ${ELEMENT_COLUMNS} FROM canvas_elements WHERE document_id = ${id} AND deleted_at IS NULL ORDER BY z, id`)) as unknown as ElRow[];
-    return { document: this.view(doc, role), elements: rows.map((r) => this.element(r)) };
+    const notices = (await this.db.execute(sql`
+      SELECT e.id AS element_id,
+             CASE WHEN p.status = 'retired' THEN 'product_retired' ELSE 'picture_withdrawn' END AS reason
+        FROM canvas_elements e
+        JOIN catalogue_products p ON p.id = (e.props->>'product_id')::uuid
+       WHERE e.document_id = ${id} AND e.deleted_at IS NULL AND e.type = 'product'
+         AND (e.props->>'product_id') ~ '^[0-9a-f-]{36}$'
+         AND (p.status = 'retired'
+              OR ((e.props->>'file_id') IS NOT NULL AND NOT EXISTS (
+                    SELECT 1 FROM catalogue_product_images pi
+                      JOIN catalogue_source_permissions sp ON sp.id = pi.permission_id
+                     WHERE pi.product_id = p.id AND pi.file_id::text = e.props->>'file_id'
+                       AND sp.allow_display AND sp.revoked_at IS NULL
+                       AND (sp.expires_on IS NULL OR sp.expires_on >= current_date))))
+       ORDER BY e.id`)) as unknown as CanvasElementNotice[];
+    return {
+      document: this.view(doc, role),
+      elements: rows.map((r) => this.element(r)),
+      ...(notices.length ? { notices } : {}),
+    };
   }
 
   async rename(actor: UserActor, id: string, title: string): Promise<CanvasDocument> {
@@ -683,7 +703,7 @@ export class CanvasDocumentsService {
       }
       case 'catalogue_product': {
         const [p] = (await this.db.execute(sql`
-          SELECT p.name,
+          SELECT p.name, (SELECT m.name FROM catalogue_makers m WHERE m.id = p.maker_id) AS maker,
                  (SELECT pi.file_id FROM catalogue_product_images pi
                     JOIN catalogue_source_permissions sp ON sp.id = pi.permission_id
                    WHERE pi.product_id = p.id AND sp.allow_display AND sp.revoked_at IS NULL
@@ -693,6 +713,7 @@ export class CanvasDocumentsService {
                     FROM catalogue_variants v WHERE v.product_id = p.id ORDER BY v.code LIMIT 1) AS size
             FROM catalogue_products p WHERE p.id = ${body.product_id} AND p.status = 'active'`)) as unknown as {
           name: string;
+          maker: string | null;
           file_id: string | null;
           size: unknown;
         }[];
@@ -708,6 +729,7 @@ export class CanvasDocumentsService {
           product_id: body.product_id,
           file_id: p.file_id,
           name: p.name.slice(0, 120),
+          ...(p.maker ? { maker: p.maker.slice(0, 120) } : {}),
           from: body.match ? 'design' : 'catalogue',
           caption: true,
         };

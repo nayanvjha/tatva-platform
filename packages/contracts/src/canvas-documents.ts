@@ -130,6 +130,8 @@ export const CANVAS_PROPS = {
       crop: z.unknown().optional(),
       caption: z.boolean().optional(),
       name: text(120).optional(),
+      /** G-14 gap: the maker's name, shown under the product name. */
+      maker: text(120).optional(),
       size_line: text(120).optional(),
       match: CanvasMatchLabel.optional(),
       from: z.enum(['design', 'catalogue']).optional(),
@@ -184,8 +186,18 @@ export const CanvasDocument = z
   .strict();
 export type CanvasDocument = z.infer<typeof CanvasDocument>;
 
+/**
+ * G-14 gap: product cards whose source changed after they were placed. `product_retired`: the
+ * product left the catalogue ("No longer listed"); `picture_withdrawn`: the maker withdrew the
+ * picture's permission ("Picture no longer available"). Worked out on every read; never stored.
+ */
+export const CanvasElementNotice = z
+  .object({ element_id: id, reason: z.enum(['product_retired', 'picture_withdrawn']) })
+  .strict();
+export type CanvasElementNotice = z.infer<typeof CanvasElementNotice>;
+
 export const CanvasDocumentFull = z
-  .object({ document: CanvasDocument, elements: z.array(CanvasElement) })
+  .object({ document: CanvasDocument, elements: z.array(CanvasElement), notices: z.array(CanvasElementNotice).optional() })
   .strict();
 export type CanvasDocumentFull = z.infer<typeof CanvasDocumentFull>;
 
