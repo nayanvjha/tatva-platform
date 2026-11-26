@@ -9,6 +9,7 @@ import {
 import {
   AiRun,
   type AiCapability,
+  BoardCanvasView,
   BoardDetail,
   DESIGN_BRIEF_JSON_SCHEMA,
   ErrorEnvelope,
@@ -299,11 +300,75 @@ describe('POST /ai/moodboards/{id}/save-as-board (D-TB-28, 22/10:339)', () => {
     const items = await h.db.sql<{ kind: string; note_text: string | null }[]>`
       SELECT kind::text AS kind, note_text FROM board_items WHERE board_id = ${res.body.board_id} ORDER BY sort_order`;
     expect(items.filter((i) => i.kind === 'colour_swatch')).toHaveLength(mood.colours.length);
+    // T2-2: why the palette works, a card per material, then the direction with the one line.
     expect(items.map((i) => i.note_text).filter(Boolean)).toEqual([
-      'Materials: Oak, Cane, Brass',
-      expect.stringMatching(/^Furniture direction: /),
-      mood.one_line,
+      expect.stringMatching(/^Why this palette: .*about 60, 30 and 10/),
+      expect.stringMatching(/^Oak, .* Where: .* Local option: .* Budget: Mid\.$/),
+      expect.stringMatching(/^Cane, .* Budget: Economy\.$/),
+      expect.stringMatching(/^Brass, .* Budget: Mid\.$/),
+      expect.stringMatching(new RegExp(`^Furniture direction: .*${mood.one_line.slice(0, 20)}`)),
     ]);
+    const sections = await h.db.sql<{ section: string | null }[]>`
+      SELECT snapshot->>'section' AS section FROM board_items
+       WHERE board_id = ${res.body.board_id} AND kind = 'note' ORDER BY sort_order`;
+    expect(sections.map((s) => s.section)).toEqual([
+      'palette',
+      'material',
+      'material',
+      'material',
+      'direction',
+    ]);
+
+    // T2-2: the canvas opens laid out (never a blank page) and nothing is stored until a save.
+    const canvas = BoardCanvasView.parse(
+      (
+        await request(server())
+          .get(`/api/v1/boards/${res.body.board_id}/canvas`)
+          .set(bearer(ho.token))
+          .expect(200)
+      ).body,
+    );
+    expect(canvas.canvas.version).toBe(0);
+    expect(canvas.canvas.orientation).toBe('portrait');
+    const placed = new Set(
+      canvas.canvas.placements.flatMap((p) => (p.kind === 'item' ? [p.item_id] : [])),
+    );
+    expect(placed.size).toBe(canvas.items.length);
+    expect(
+      canvas.canvas.placements.some(
+        (p) => p.kind === 'label' && p.text === 'Living room moodboard',
+      ),
+    ).toBe(true);
+    const [stored] = await h.db.sql<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM board_canvases WHERE board_id = ${res.body.board_id}`;
+    expect(stored!.n).toBe(0);
+    // The phone's first save of that layout is an ordinary PUT against version 0.
+    await request(server())
+      .put(`/api/v1/boards/${res.body.board_id}/canvas`)
+      .set(bearer(ho.token))
+      .send({
+        base_version: 0,
+        orientation: canvas.canvas.orientation,
+        background: canvas.canvas.background,
+        placements: canvas.canvas.placements,
+      })
+      .expect(200);
+    // A saved empty page on an AI board opens laid out again (the founder's 26 Nov board).
+    await request(server())
+      .put(`/api/v1/boards/${res.body.board_id}/canvas`)
+      .set(bearer(ho.token))
+      .send({ base_version: 1, orientation: 'landscape', background: 'ivory', placements: [] })
+      .expect(200);
+    const reopened = BoardCanvasView.parse(
+      (
+        await request(server())
+          .get(`/api/v1/boards/${res.body.board_id}/canvas`)
+          .set(bearer(ho.token))
+          .expect(200)
+      ).body,
+    );
+    expect(reopened.canvas.version).toBe(2);
+    expect(reopened.canvas.placements.length).toBeGreaterThan(canvas.items.length);
     const [count] = await h.db.sql<{ n: number }[]>`
       SELECT count(*)::int AS n FROM boards WHERE owner_user_id = ${ho.userId} AND made_with_ai`;
     expect(count!.n).toBeGreaterThanOrEqual(1);

@@ -20,7 +20,7 @@ import type {
   UpdateBoard,
   UpdateBoardItem,
 } from '@tatva/contracts';
-import { screenText, validateBoardName } from '@tatva/core';
+import { screenText, validateBoardName, type NoteSection } from '@tatva/core';
 import { blockedBetweenSql, imagePublicSql, type schema } from '@tatva/db';
 import type { Storage } from '@tatva/storage';
 import { sql } from 'drizzle-orm';
@@ -302,7 +302,8 @@ export class BoardsService {
       name: string;
       room_type: RoomType | null;
       colours: { hex: string; name: string }[];
-      notes: string[];
+      /** T2-2: each note may carry its moodboard section, kept in the item snapshot. */
+      notes: (string | { text: string; section: NoteSection })[];
       source_run_id: string;
     },
     key: string | undefined,
@@ -317,7 +318,10 @@ export class BoardsService {
     if (input.colours.length + input.notes.length > limits.items_per_board) {
       throw new ApiError('BOARD_ITEM_LIMIT_REACHED', { limit: limits.items_per_board });
     }
-    for (const n of input.notes) await this.noteLength(n);
+    const notes = input.notes.map((n) =>
+      typeof n === 'string' ? { text: n, section: null } : { text: n.text, section: n.section },
+    );
+    for (const n of notes) await this.noteLength(n.text);
     return this.db.transaction((tx) =>
       this.idempotency.run(
         tx,
@@ -346,9 +350,12 @@ export class BoardsService {
               VALUES (${boardId}, 'colour_swatch', ${JSON.stringify({ hex: c.hex, name: c.name })}::jsonb,
                       ${JSON.stringify({ made_with_ai: true })}::jsonb, ${sort++}, ${me})`);
           }
-          for (const n of input.notes) {
+          for (const n of notes) {
+            const snapshot = n.section
+              ? { made_with_ai: true, section: n.section }
+              : { made_with_ai: true };
             await tx.execute(sql`INSERT INTO board_items (board_id, kind, note_text, snapshot, sort_order, added_by_user_id)
-              VALUES (${boardId}, 'note', ${n}, ${JSON.stringify({ made_with_ai: true })}::jsonb, ${sort++}, ${me})`);
+              VALUES (${boardId}, 'note', ${n.text}, ${JSON.stringify(snapshot)}::jsonb, ${sort++}, ${me})`);
           }
           await this.events.write(tx, { userId: me, role: actor.activeRole }, 'board_created', {
             board_id: boardId,

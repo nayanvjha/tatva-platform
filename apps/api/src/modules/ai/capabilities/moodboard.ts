@@ -8,6 +8,7 @@ import {
   type SaveMoodboardAsBoard,
   type SwapMoodboardItem,
 } from '@tatva/contracts';
+import { materialNote, paletteWhy } from '@tatva/core';
 import { type DbHandle } from '@tatva/db';
 import type { UserActor } from '../../../common/access/current-user.decorator';
 import { ApiError } from '../../../common/errors/api-error';
@@ -214,11 +215,25 @@ export class MoodboardService {
         name: body.name ?? `${roomType ? BRIEF_ROOM_LABEL[roomType] : 'AI'} moodboard`,
         room_type: roomType,
         colours: board.colours,
+        // T2-2: the board explains itself: why the palette works, a card per material (finish,
+        // where, pairs, avoid, local option, budget band), then the direction. Each note carries
+        // its section so the canvas can be composed (`composeMoodboardCanvas`).
         notes: [
-          `Materials: ${board.materials.map(name).join(', ')}`,
-          `Furniture direction: ${board.furniture_direction.map(name).join(', ')}`,
-          board.one_line,
-        ].filter((n) => n.trim().length > 0),
+          { text: paletteWhy(board.colours), section: 'palette' as const },
+          ...board.materials.map((m) => ({
+            text: materialNote(m, name(m)),
+            section: 'material' as const,
+          })),
+          {
+            text: [
+              `Furniture direction: ${board.furniture_direction.map(name).join(', ')}.`,
+              board.one_line,
+            ]
+              .filter((n) => n.trim().length > 0)
+              .join(' '),
+            section: 'direction' as const,
+          },
+        ].filter((n) => n.text.trim().length > 0),
         source_run_id: run.id,
       },
       key,

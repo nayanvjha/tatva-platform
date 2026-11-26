@@ -88,9 +88,15 @@ export function AiHub() {
   // EC-008 (spec 12.4 item 1): while reading is not set up, the card still opens AI-02, where the
   // photos are saved in a room (`room_upload`) and the screen says reading is not ready.
   const uploadOnly = notSetUp && featureState(features, 'room_upload') === 'on';
+  // ARD 04B: the AI Redesign workspace (D-ARD-01), shown while `ai_workspace` is not off. It opens
+  // the projects list; consent is asked at the photo or at Generate, where something is sent.
+  const showWorkspace = role === 'homeowner' && !suspended && featureOn(features, 'ai_workspace');
+  // T2-1: with the workspace on it is the one way in to a room design; the older photo and wall
+  // cards (reading only, then a moodboard) are hidden so nobody lands in the path without a design.
   const showStart =
     role === 'homeowner' &&
     !suspended &&
+    !showWorkspace &&
     (!!reading?.enabled || (!!status?.paused && !!reading) || uploadOnly);
   const startReason = offline ? START.offline : status?.paused ? START.paused : null;
   function onStart() {
@@ -108,14 +114,14 @@ export function AiHub() {
   }
   // Wall Studio: "Design your wall" opens the photo step and goes straight to the redesign setup.
   const showWall =
-    role === 'homeowner' && !suspended && (!!live?.enabled || (!!status?.paused && !!live));
+    role === 'homeowner' &&
+    !suspended &&
+    !showWorkspace &&
+    (!!live?.enabled || (!!status?.paused && !!live));
   function onWall() {
     if (needsConsent) consent.openFirstUse();
     else router.push({ pathname: '/ai/room-photo', params: { intent: 'redesign' } });
   }
-  // ARD 04B: the AI Redesign workspace (D-ARD-01), shown while `ai_workspace` is not off. It opens
-  // the projects list; consent is asked at the photo or at Generate, where something is sent.
-  const showWorkspace = role === 'homeowner' && !suspended && featureOn(features, 'ai_workspace');
   const designsTitle = role === 'professional' ? HUB.myDesignsPro : HUB.myDesigns;
 
   return (

@@ -996,6 +996,46 @@ describe('EC-008 room photos and findings', () => {
     await flush(20);
   }
 
+  it('T2-1: a read room has "Generate my design with AI" as the main action', async () => {
+    await openReading({
+      'GET /rooms/readings/': () => Promise.resolve(findings()),
+      'GET /app/features': () =>
+        Promise.resolve({
+          flags: {
+            ai_redesign: { state: 'on', missing: [] },
+            ai_workspace: { state: 'off', missing: [] },
+          },
+        }),
+    });
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('reading-generate-design'));
+      await Promise.resolve();
+    });
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: '/ai/redesign/[id]',
+      params: { id: 'new', set: SET },
+    });
+    resetFeatures();
+  });
+
+  it('T2-1: with the workspace on, Generate opens the room as a workspace project', async () => {
+    await openReading({
+      'GET /rooms/readings/': () => Promise.resolve(findings()),
+      'GET /app/features': () =>
+        Promise.resolve({ flags: { ai_workspace: { state: 'on', missing: [] } } }),
+      'POST /workspace/projects': () => Promise.resolve({ id: 'proj-1' }),
+    });
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('reading-generate-design'));
+      await Promise.resolve();
+    });
+    await flush(10);
+    expect(calls('POST', '/workspace/projects')[0]?.[1]?.body).toEqual({
+      source_photo_set_id: SET,
+    });
+    resetFeatures();
+  });
+
   it('findings: confidence as words, where it came from, and no measurement anywhere', async () => {
     await openReading({ 'GET /rooms/readings/': () => Promise.resolve(findings()) });
     expect(screen.getByRole('header', { name: 'What Tatva noticed' })).toBeTruthy();

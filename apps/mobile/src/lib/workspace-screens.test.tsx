@@ -763,8 +763,8 @@ describe('RR-4: the result row', () => {
     expect(row).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Save design' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'More like this' })).toBeTruthy();
-    // Nothing to group yet (no versions, no Change one part on a concept): no More button.
-    expect(screen.queryByRole('button', { name: 'More for this design' })).toBeNull();
+    // AIA-5: the design report ("Design details") is grouped under More, so More shows, closed.
+    expect(screen.getByRole('button', { name: 'More for this design' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Compare with original' })).toBeTruthy();
     // Grouped, not shown at first: Change one part, All versions, Share, Download.
     expect(screen.queryByTestId('ws-more-menu')).toBeNull();
@@ -1108,6 +1108,15 @@ describe('entry points and redirects (04B)', () => {
     await flush();
     await press(screen.getByTestId('ai-start-workspace'));
     expect(mockPush).toHaveBeenCalledWith('/ai/workspace');
+  });
+
+  it('T2-1: with ai_workspace on, the hub has one way in to a room design', async () => {
+    serve();
+    show(<AiHub />);
+    await flush();
+    expect(screen.getByText('Design my room with AI')).toBeTruthy();
+    expect(screen.queryByTestId('ai-start-room-photo')).toBeNull();
+    expect(screen.queryByTestId('ai-start-wall')).toBeNull();
   });
 
   it('the AI hub hides the card while ai_workspace is off', async () => {

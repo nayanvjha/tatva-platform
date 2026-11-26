@@ -21,9 +21,10 @@ import { AI_UNDO_MS, aiApi, isTestAnswer, roomRunCacheKey, useAiStatus } from '@
 import { useIsOffline } from '@/lib/connection';
 import { featureState, useFeatures } from '@/lib/features';
 import { readCache, writeCache } from '@/lib/offline-cache';
+import { workspaceApi } from '@/lib/workspace';
 import { color, radius, size, space } from '@/theme';
 import { runErrorText } from './copy';
-import { REDESIGN } from './redesign-copy';
+import { GENERATE_FROM_READING } from './redesign-copy';
 import { RoomFindings } from './RoomFindings';
 import { AITag } from './AITag';
 import { READING, ROOMS, roomName, slugName, TEST_ANSWER } from './room-copy';
@@ -119,7 +120,10 @@ export function RoomReading({ id, fileId, uri }: { id: string; fileId?: string; 
   const offline = useIsOffline();
   const toast = useToast();
   const { status } = useAiStatus();
-  const redesignOn = featureState(useFeatures(), 'ai_redesign') !== 'off';
+  const readingFeatures = useFeatures();
+  const redesignOn = featureState(readingFeatures, 'ai_redesign') !== 'off';
+  const workspaceOn = featureState(readingFeatures, 'ai_workspace') !== 'off';
+  const [opening, setOpening] = useState(false);
   // EC-009: the saved room this reading came from, once its findings say (EC-008).
   const [roomSet, setRoomSet] = useState<string | null>(null);
   const onFindings = useCallback((f: { set_id: string | null }) => setRoomSet(f.set_id), []);
@@ -397,20 +401,42 @@ export function RoomReading({ id, fileId, uri }: { id: string; fileId?: string; 
     </View>
   );
 
+  // T2-1: the design is the main action, not a row among four. With the workspace on, the saved
+  // room becomes a workspace project (as from the photo step); otherwise the redesign setup opens.
+  const canGenerate = !!roomSet && (workspaceOn || redesignOn) && finished && !unclear;
+  function generate() {
+    if (!roomSet || opening) return;
+    const legacy = () =>
+      router.push({ pathname: '/ai/redesign/[id]', params: { id: 'new', set: roomSet } });
+    if (!workspaceOn) return legacy();
+    setOpening(true);
+    void workspaceApi
+      .create({ source_photo_set_id: roomSet })
+      .then((r) => {
+        if (r.ok)
+          router.push({ pathname: '/ai/workspace/[projectId]', params: { projectId: r.data.id } });
+        else if (redesignOn) legacy();
+      })
+      .finally(() => setOpening(false));
+  }
   const whatNext = (
     <View>
+      {canGenerate ? (
+        <View style={{ gap: space[8], paddingBottom: space[16] }}>
+          <Button
+            testID="reading-generate-design"
+            label={GENERATE_FROM_READING.label}
+            loading={opening}
+            onPress={generate}
+          />
+          <Text variant="small" tone="secondary">
+            {GENERATE_FROM_READING.sub}
+          </Text>
+        </View>
+      ) : null}
       <Text variant="eyebrow" tone="tertiary">
         {READING.whatNext}
       </Text>
-      {roomSet && redesignOn && finished && !unclear ? (
-        <ListRow
-          title={REDESIGN.entry}
-          supporting={REDESIGN.entrySub}
-          onPress={() =>
-            router.push({ pathname: '/ai/redesign/[id]', params: { id: 'new', set: roomSet } })
-          }
-        />
-      ) : null}
       <ListRow
         icon="people"
         title={READING.findPros}

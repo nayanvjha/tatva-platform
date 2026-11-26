@@ -9,7 +9,13 @@ import type {
   PutBoardCanvas,
   SharedBoardCanvas,
 } from '@tatva/contracts';
-import { cleanCanvas, screenText, type CanvasDoc } from '@tatva/core';
+import {
+  cleanCanvas,
+  composeMoodboardCanvas,
+  screenText,
+  type CanvasDoc,
+  type NoteSection,
+} from '@tatva/core';
 import type { Storage } from '@tatva/storage';
 import { sql } from 'drizzle-orm';
 import type { UserActor } from '../../common/access/current-user.decorator';
@@ -23,7 +29,7 @@ import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
 import { BoardAccess } from './board-access';
 import { SharesService } from './shares.service';
-import { loadItems, toItem, type BoardRow } from './views';
+import { loadItems, toItem, type BoardRow, type ItemRow } from './views';
 
 interface CanvasRow {
   version: number;
@@ -72,17 +78,25 @@ export class CanvasService {
     viewer: string,
     boardId: string,
     stored: CanvasRow | null,
+    composeAs: string | null = null,
   ): Promise<{ canvas: BoardCanvas; items: BoardItem[]; dropped: number }> {
     const rows = await loadItems(runner, viewer, [boardId]);
     const items: BoardItem[] = [];
     for (const r of rows) items.push(await toItem(r, this.storage));
-    const doc: CanvasDoc = stored
-      ? {
-          orientation: stored.orientation,
-          background: stored.background,
-          placements: stored.placements,
-        }
-      : { orientation: 'landscape', background: 'ivory', placements: [] };
+    // T2-2: a made-with-AI board whose page is empty opens laid out (title, palette with each
+    // colour's job, why notes, material cards), never as a blank page. Nothing is stored until the
+    // member's first save, which is a normal PUT against the same version.
+    const empty = !stored || stored.placements.length === 0;
+    const doc: CanvasDoc =
+      composeAs !== null && empty && rows.length > 0
+        ? composed(composeAs, rows)
+        : stored
+          ? {
+              orientation: stored.orientation,
+              background: stored.background,
+              placements: stored.placements,
+            }
+          : { orientation: 'landscape', background: 'ivory', placements: [] };
     const clean = cleanCanvas(doc, new Set(items.map((i) => i.id)));
     return {
       canvas: {
@@ -109,7 +123,13 @@ export class CanvasService {
       SETTING.boardExport.key,
       SETTING.boardExport.schema,
     );
-    const built = await this.build(runner, actor.userId, board.id, stored);
+    const built = await this.build(
+      runner,
+      actor.userId,
+      board.id,
+      stored,
+      board.made_with_ai ? board.name : null,
+    );
     return {
       canvas: built.canvas,
       board_name: board.name,
@@ -330,4 +350,23 @@ export function copyName(name: string): string {
   const room = NAME_MAX - COPY_SUFFIX.length;
   const base = chars.length > room ? chars.slice(0, room).join('').trimEnd() : name;
   return `${base}${COPY_SUFFIX}`;
+}
+
+const SECTIONS: readonly NoteSection[] = ['palette', 'material', 'direction', 'other'];
+
+/** The composed page for an AI board's items (T2-2), in the items' saved order. */
+function composed(title: string, rows: ItemRow[]): CanvasDoc {
+  const swatches: { itemId: string; hex: string; name: string }[] = [];
+  const notes: { itemId: string; text: string; section: NoteSection }[] = [];
+  for (const r of rows) {
+    if ((r.kind === 'colour_swatch' || r.kind === 'material_swatch') && r.swatch) {
+      if (swatches.length < 6)
+        swatches.push({ itemId: r.id, hex: r.swatch.hex, name: r.swatch.name });
+    } else if (r.kind === 'note' && r.note_text) {
+      const raw = (r.snapshot as { section?: unknown }).section;
+      const section = SECTIONS.find((x) => x === raw) ?? 'other';
+      notes.push({ itemId: r.id, text: r.note_text, section });
+    }
+  }
+  return composeMoodboardCanvas({ title, swatches, notes });
 }
