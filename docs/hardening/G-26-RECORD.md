@@ -44,7 +44,7 @@ On GitHub `main` after G-25, 26 Nov 2026, in the single Track G session. Migrati
   - Shared policies migration (TD-08).
   - OpenAPI register files (TD-09).
   - Generic schema parity test (TD-02).
-  - Foreign-key index audit (TD-03).
+  - Foreign-key index audit (TD-03): DONE as a report in the gaps pass (`docs/hardening/TD-03-FK-INDEX-AUDIT.md`, query `infra/load/sql/fk-index-audit.sql`). No index migration: indexes on large tables must be built by hand with CONCURRENTLY.
 - **Web:** error boundary audit (TD-31, TD-65); leftovers and env tidy (TD-38, TD-39, TD-58, TD-61); jsdom and zod 3 (TD-42).
 - **Data safety and local storage:** PITR and Redis state, and the restore drill run (TD-64). The steps are written in `storage-restore.md`; the state must be read from Railway by the founder. Local SeaweedFS repair (TD-70) not done.
 - **Console screen:** BUILT in the gaps pass. The Queues page lists the failed jobs waiting for a look, with Retry and Discard (reason required; switch `admin_job_failures`). Test: `apps/web/src/components/admin/g26/job-failures-panel.test.tsx`.
