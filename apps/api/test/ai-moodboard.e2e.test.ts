@@ -319,16 +319,19 @@ describe('POST /ai/moodboards/{id}/save-as-board (D-TB-28, 22/10:339)', () => {
       'direction',
     ]);
 
-    // T2-2: the canvas opens laid out (never a blank page) and nothing is stored until a save.
-    const canvas = BoardCanvasView.parse(
-      (
-        await request(server())
-          .get(`/api/v1/boards/${res.body.board_id}/canvas`)
-          .set(bearer(ho.token))
-          .expect(200)
-      ).body,
-    );
-    expect(canvas.canvas.version).toBe(0);
+    // T2-2: the board is composed and stored as version 1, so the canvas, Present and the PDF
+    // export all start from the same laid-out page.
+    const canvasOf = async () =>
+      BoardCanvasView.parse(
+        (
+          await request(server())
+            .get(`/api/v1/boards/${res.body.board_id}/canvas`)
+            .set(bearer(ho.token))
+            .expect(200)
+        ).body,
+      );
+    const canvas = await canvasOf();
+    expect(canvas.canvas.version).toBe(1);
     expect(canvas.canvas.orientation).toBe('portrait');
     const placed = new Set(
       canvas.canvas.placements.flatMap((p) => (p.kind === 'item' ? [p.item_id] : [])),
@@ -339,39 +342,49 @@ describe('POST /ai/moodboards/{id}/save-as-board (D-TB-28, 22/10:339)', () => {
         (p) => p.kind === 'label' && p.text === 'Living room moodboard',
       ),
     ).toBe(true);
-    const [stored] = await h.db.sql<{ n: number }[]>`
+    const [stored] = await h.db.sql<{ version: number; n: number }[]>`
+      SELECT version, jsonb_array_length(placements)::int AS n FROM board_canvases
+       WHERE board_id = ${res.body.board_id}`;
+    expect(stored).toEqual({ version: 1, n: canvas.canvas.placements.length });
+    // A member who clears the page gets an empty page back, now and on the next open.
+    const cleared = await request(server())
+      .put(`/api/v1/boards/${res.body.board_id}/canvas`)
+      .set(bearer(ho.token))
+      .send({ base_version: 1, orientation: 'portrait', background: 'ivory', placements: [] })
+      .expect(200);
+    expect(BoardCanvasView.parse(cleared.body).canvas.placements).toEqual([]);
+    expect((await canvasOf()).canvas.placements).toEqual([]);
+
+    // An older AI board (saved before T2-2: no canvas row) opens composed, without a write.
+    await h.db.sql`DELETE FROM board_canvases WHERE board_id = ${res.body.board_id}`;
+    const older = await canvasOf();
+    expect(older.canvas.version).toBe(0);
+    expect(older.canvas.placements.length).toBeGreaterThan(older.items.length);
+    const [none] = await h.db.sql<{ n: number }[]>`
       SELECT count(*)::int AS n FROM board_canvases WHERE board_id = ${res.body.board_id}`;
-    expect(stored!.n).toBe(0);
-    // The phone's first save of that layout is an ordinary PUT against version 0.
-    await request(server())
-      .put(`/api/v1/boards/${res.body.board_id}/canvas`)
-      .set(bearer(ho.token))
-      .send({
-        base_version: 0,
-        orientation: canvas.canvas.orientation,
-        background: canvas.canvas.background,
-        placements: canvas.canvas.placements,
-      })
-      .expect(200);
-    // A saved empty page on an AI board opens laid out again (the founder's 26 Nov board).
-    await request(server())
-      .put(`/api/v1/boards/${res.body.board_id}/canvas`)
-      .set(bearer(ho.token))
-      .send({ base_version: 1, orientation: 'landscape', background: 'ivory', placements: [] })
-      .expect(200);
-    const reopened = BoardCanvasView.parse(
+    expect(none!.n).toBe(0);
+    const [count] = await h.db.sql<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM boards WHERE owner_user_id = ${ho.userId} AND made_with_ai`;
+    expect(count!.n).toBeGreaterThanOrEqual(1);
+  });
+
+  it('T2-2: a board the member made (not AI) still opens as an empty landscape page', async () => {
+    const made = await postJson('/boards', ho.token, { name: 'My own board' }).expect(201);
+    const boardId = (made.body as { id: string }).id;
+    await postJson(`/boards/${boardId}/items`, ho.token, {
+      kind: 'note',
+      note_text: 'Keep it calm',
+    }).expect(201);
+    const view = BoardCanvasView.parse(
       (
         await request(server())
-          .get(`/api/v1/boards/${res.body.board_id}/canvas`)
+          .get(`/api/v1/boards/${boardId}/canvas`)
           .set(bearer(ho.token))
           .expect(200)
       ).body,
     );
-    expect(reopened.canvas.version).toBe(2);
-    expect(reopened.canvas.placements.length).toBeGreaterThan(canvas.items.length);
-    const [count] = await h.db.sql<{ n: number }[]>`
-      SELECT count(*)::int AS n FROM boards WHERE owner_user_id = ${ho.userId} AND made_with_ai`;
-    expect(count!.n).toBeGreaterThanOrEqual(1);
+    expect(view.canvas.orientation).toBe('landscape');
+    expect(view.canvas.placements).toEqual([]);
   });
 
   it('keeps a custom name, respects the board limit, and is 404 for another person', async () => {

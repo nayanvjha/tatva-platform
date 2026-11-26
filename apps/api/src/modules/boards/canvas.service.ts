@@ -83,10 +83,12 @@ export class CanvasService {
     const rows = await loadItems(runner, viewer, [boardId]);
     const items: BoardItem[] = [];
     for (const r of rows) items.push(await toItem(r, this.storage));
-    // T2-2: a made-with-AI board whose page is empty opens laid out (title, palette with each
-    // colour's job, why notes, material cards), never as a blank page. Nothing is stored until the
-    // member's first save, which is a normal PUT against the same version.
-    const empty = !stored || stored.placements.length === 0;
+    // T2-2: an older made-with-AI board (saved before boards were composed at creation) opens laid
+    // out rather than blank while its page was never arranged: no row, or an empty row from the
+    // phone's first autosave (version 1 at most). Nothing is stored here; the member's next save is
+    // a normal PUT against the same version. Only `get` asks for this, so a PUT answer and the
+    // export job see exactly what is stored.
+    const empty = !stored || (stored.placements.length === 0 && stored.version <= 1);
     const doc: CanvasDoc =
       composeAs !== null && empty && rows.length > 0
         ? composed(composeAs, rows)
@@ -117,6 +119,7 @@ export class CanvasService {
     actor: UserActor,
     board: BoardRow,
     stored: CanvasRow | null,
+    compose = false,
   ): Promise<BoardCanvasView> {
     const limits = await this.access.limits();
     const exportSetting = await this.settings.get(
@@ -128,7 +131,7 @@ export class CanvasService {
       actor.userId,
       board.id,
       stored,
-      board.made_with_ai ? board.name : null,
+      compose && board.made_with_ai ? board.name : null,
     );
     return {
       canvas: built.canvas,
@@ -148,7 +151,7 @@ export class CanvasService {
   async get(actor: UserActor, boardId: string): Promise<BoardCanvasView> {
     await this.access.assertOn();
     const board = await this.access.owned(this.db, actor.userId, boardId);
-    return this.view(this.db, actor, board, await this.row(this.db, boardId));
+    return this.view(this.db, actor, board, await this.row(this.db, boardId), true);
   }
 
   /** Placement ids are unique within a canvas (D-A4-24); the cap is the policy number (D-A4-06). */
@@ -355,7 +358,10 @@ export function copyName(name: string): string {
 const SECTIONS: readonly NoteSection[] = ['palette', 'material', 'direction', 'other'];
 
 /** The composed page for an AI board's items (T2-2), in the items' saved order. */
-function composed(title: string, rows: ItemRow[]): CanvasDoc {
+export function composed(
+  title: string,
+  rows: Pick<ItemRow, 'id' | 'kind' | 'swatch' | 'note_text' | 'snapshot'>[],
+): CanvasDoc {
   const swatches: { itemId: string; hex: string; name: string }[] = [];
   const notes: { itemId: string; text: string; section: NoteSection }[] = [];
   for (const r of rows) {

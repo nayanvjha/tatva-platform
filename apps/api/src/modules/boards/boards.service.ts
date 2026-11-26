@@ -36,6 +36,7 @@ import { CatalogueBrowseService } from '../catalogue/catalogue-browse.service';
 import { LibraryReader } from '../library/library-reader';
 import type { Runner } from '../conversations/conversation-views';
 import { BoardAccess } from './board-access';
+import { composed } from './canvas.service';
 import {
   BOARD_COLUMNS,
   colourFamilies,
@@ -46,6 +47,7 @@ import {
   toCard,
   toItem,
   type BoardRow,
+  type ItemRow,
   readDetails,
   readExtras,
   readProducts,
@@ -345,18 +347,45 @@ export class BoardsService {
             RETURNING id`)) as unknown as { id: string }[];
           const boardId = row!.id;
           let sort = 0;
+          // T2-2: the items as inserted, for the composed page written below.
+          const placed: Parameters<typeof composed>[1] = [];
           for (const c of input.colours) {
-            await tx.execute(sql`INSERT INTO board_items (board_id, kind, swatch, snapshot, sort_order, added_by_user_id)
+            const [item] =
+              (await tx.execute(sql`INSERT INTO board_items (board_id, kind, swatch, snapshot, sort_order, added_by_user_id)
               VALUES (${boardId}, 'colour_swatch', ${JSON.stringify({ hex: c.hex, name: c.name })}::jsonb,
-                      ${JSON.stringify({ made_with_ai: true })}::jsonb, ${sort++}, ${me})`);
+                      ${JSON.stringify({ made_with_ai: true })}::jsonb, ${sort++}, ${me})
+              RETURNING id`)) as unknown as { id: string }[];
+            placed.push({
+              id: item!.id,
+              kind: 'colour_swatch',
+              swatch: { hex: c.hex, name: c.name } as ItemRow['swatch'],
+              note_text: null,
+              snapshot: {},
+            });
           }
           for (const n of notes) {
             const snapshot = n.section
               ? { made_with_ai: true, section: n.section }
               : { made_with_ai: true };
-            await tx.execute(sql`INSERT INTO board_items (board_id, kind, note_text, snapshot, sort_order, added_by_user_id)
-              VALUES (${boardId}, 'note', ${n.text}, ${JSON.stringify(snapshot)}::jsonb, ${sort++}, ${me})`);
+            const [item] =
+              (await tx.execute(sql`INSERT INTO board_items (board_id, kind, note_text, snapshot, sort_order, added_by_user_id)
+              VALUES (${boardId}, 'note', ${n.text}, ${JSON.stringify(snapshot)}::jsonb, ${sort++}, ${me})
+              RETURNING id`)) as unknown as { id: string }[];
+            placed.push({
+              id: item!.id,
+              kind: 'note',
+              swatch: null,
+              note_text: n.text,
+              snapshot: snapshot as ItemRow['snapshot'],
+            });
           }
+          // T2-2: the page is composed now and stored as version 1, so the canvas, Present, the
+          // PDF export and copies all start from the same laid-out page, never a blank one.
+          const doc = composed(name, placed);
+          await tx.execute(sql`
+            INSERT INTO board_canvases (board_id, version, orientation, background, placements, updated_by_user_id)
+            VALUES (${boardId}, 1, ${doc.orientation}, ${doc.background},
+                    ${JSON.stringify(doc.placements)}::jsonb, ${me})`);
           await this.events.write(tx, { userId: me, role: actor.activeRole }, 'board_created', {
             board_id: boardId,
             has_room: Boolean(input.room_type),
