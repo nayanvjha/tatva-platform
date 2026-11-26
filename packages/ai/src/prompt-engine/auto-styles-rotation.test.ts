@@ -82,7 +82,12 @@ const cases: Case[] = [
     roomType: 'auto',
     lead: AUTO_ROOM_STYLES_V3.study_home_office.slice(0, 3),
   },
-  { name: 'seminar room', reading: SEMINAR, roomType: 'auto', lead: AUTO_OFFICE_STYLES.slice(0, 3) },
+  {
+    name: 'seminar room',
+    reading: SEMINAR,
+    roomType: 'auto',
+    lead: AUTO_OFFICE_STYLES.slice(0, 3),
+  },
 ];
 
 describe('RR-9 Auto style rotation (compiler 9 table)', () => {

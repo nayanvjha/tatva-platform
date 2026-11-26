@@ -30,7 +30,13 @@ async function version(p: string, n: number, file: string, original: string): Pr
 }
 
 /** An output row for a done run, created `days` ago, with an optional master. */
-async function output(runId: string, index: number, file: string, master: string | null, days: number) {
+async function output(
+  runId: string,
+  index: number,
+  file: string,
+  master: string | null,
+  days: number,
+) {
   await temp.sql`
     INSERT INTO ai_run_outputs (run_id, variant_index, file_id, master_file_id, created_at)
     VALUES (${runId}, ${index}, ${file}, ${master}, now() - make_interval(days => ${days}))`;
@@ -127,7 +133,10 @@ describe('J-31 by reference (D-ARD-04)', () => {
     const p = await project();
     const photo = await newFile(temp.sql, owner, 'ai_input');
     await version(p, 1, photo, photo);
-    const runId = await newRun(temp.sql, owner, 'room_redesign', { status: 'done', inputs: [photo] });
+    const runId = await newRun(temp.sql, owner, 'room_redesign', {
+      status: 'done',
+      inputs: [photo],
+    });
     const used = await newFile(temp.sql, owner, 'ai_output');
     const usedMaster = await newFile(temp.sql, owner, 'ai_master');
     const loose = await newFile(temp.sql, owner, 'ai_output');
@@ -156,7 +165,10 @@ describe('J-15 guard (D-ARD-04)', () => {
     expect(r.kept).toBeGreaterThanOrEqual(1);
     expect(await fileDeleted(temp.sql, photo)).toBe(false);
     expect(storage.removed.filter((k) => k.includes(photo))).toEqual([]);
-    expect(warn).toHaveBeenCalledWith({ fileId: photo, reason: 'still_referenced' }, 'file purge skipped');
+    expect(warn).toHaveBeenCalledWith(
+      { fileId: photo, reason: 'still_referenced' },
+      'file purge skipped',
+    );
     const [gone] = await temp.sql`SELECT 1 FROM files WHERE id = ${lone}`;
     expect(gone).toBeUndefined();
     expect(storage.removed.some((k) => k.includes(lone))).toBe(true);
@@ -170,14 +182,19 @@ describe('RR-9: AI eval pictures (LIVE-01 F-4)', () => {
     const removed: string[] = [];
     return {
       removed,
-      listOlder: vi.fn(async (prefix: string, before: Date, max = 1000) =>
-        Object.entries(objects)
-          .filter(([k, days]) => k.startsWith(prefix) && now - days * 86_400_000 < before.getTime())
-          .map(([k]) => k)
-          .slice(0, max),
+      listOlder: vi.fn((prefix: string, before: Date, max = 1000) =>
+        Promise.resolve(
+          Object.entries(objects)
+            .filter(
+              ([k, days]) => k.startsWith(prefix) && now - days * 86_400_000 < before.getTime(),
+            )
+            .map(([k]) => k)
+            .slice(0, max),
+        ),
       ),
-      remove: vi.fn(async (key: string) => {
+      remove: vi.fn((key: string) => {
         removed.push(key);
+        return Promise.resolve();
       }),
     };
   }

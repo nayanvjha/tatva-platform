@@ -210,7 +210,11 @@ export class Storage {
         Key: key,
         ResponseContentType: contentType,
         ResponseCacheControl: 'private, no-store',
-        ...(attach ? { ResponseContentDisposition: attach } : contentType.startsWith('image/') ? {} : { ResponseContentDisposition: 'attachment' }),
+        ...(attach
+          ? { ResponseContentDisposition: attach }
+          : contentType.startsWith('image/')
+            ? {}
+            : { ResponseContentDisposition: 'attachment' }),
       }),
       { expiresIn: ttlSeconds },
     );

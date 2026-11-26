@@ -16,9 +16,9 @@ describe('RR-9: render report error text', () => {
   });
 
   it('keeps plain error text and an absent error as they are', () => {
-    expect(scrubRenderError('The operation couldn’t be completed. (NSURLErrorDomain error -1001.)')).toBe(
-      'The operation couldn’t be completed. (NSURLErrorDomain error -1001.)',
-    );
+    expect(
+      scrubRenderError('The operation couldn’t be completed. (NSURLErrorDomain error -1001.)'),
+    ).toBe('The operation couldn’t be completed. (NSURLErrorDomain error -1001.)');
     expect(scrubRenderError(undefined)).toBeUndefined();
   });
 });

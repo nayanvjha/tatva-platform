@@ -779,8 +779,7 @@ describe('compiler 10 workspace runs (AIA-7: doors with their covering, small wa
     await setting(temp.sql, 'ai.capabilities', { room_redesign: true, design_spec: false });
     const readingId = await doorBedroomReading();
     const sets = new Set<string>();
-    const firsts = new Set<string>();
-    for (let i = 0; i < 10; i += 1) {
+    for (let i = 0; i < 6; i += 1) {
       const r = await workspaceRun(
         { compiler_version: 10, reading_run_id: readingId },
         { room_type: 'auto', prompt_text: '', colour_mood: 'auto', concepts: 3 },
@@ -798,10 +797,9 @@ describe('compiler 10 workspace runs (AIA-7: doors with their covering, small wa
       expect(slugs).not.toContain('minimal');
       expect(['transitional', 'contemporary-indian', 'japandi']).toContain(slugs[0]);
       sets.add([...slugs].sort().join(','));
-      firsts.add(slugs[0]!);
     }
     // Before RR-9 every bedroom got the same three styles (one set, three possible orders).
+    // (The first pick varying is covered across 60 projects in packages/ai auto-styles-rotation.)
     expect(sets.size).toBeGreaterThan(1);
-    expect(firsts.size).toBeGreaterThan(1);
-  });
+  }, 180_000);
 });

@@ -127,9 +127,9 @@ describe('listOlder (RR-9, eval picture sweep)', () => {
     ];
     const sent: { Prefix?: string; ContinuationToken?: string; Bucket?: string }[] = [];
     (s as unknown as { client: { send: (c: { input: never }) => Promise<unknown> } }).client.send =
-      async (c) => {
+      (c) => {
         sent.push(c.input);
-        return pages[sent.length - 1];
+        return Promise.resolve(pages[sent.length - 1]);
       };
     const cut = new Date('2026-10-28T00:00:00Z');
     expect(await s.listOlder('eval/', cut)).toEqual(['eval/a/1.png', 'eval/b/1.png']);
