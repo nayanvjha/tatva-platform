@@ -57,6 +57,14 @@ The spike is the shipped renderer: `apps/web/e2e/canvas-perf.spec.ts` is folded 
 
 ## 5. Not built yet, and why
 
-- Layers panel, inspector (x, y, w, h fields), Hide and show, alignment buttons, grid and snap buttons, marquee selection, Alt+drag duplicate, Shift-axis drag, and IndexedDB storage of unsaved ops: not built in this session. The keyboard and the context menu cover the commands that exist; the shortcut sheet lists only what works. IndexedDB matters for "Saved on this device" surviving a reload; today it survives only while the tab is open.
+- Gap close (26 Nov 2026), built behind `canvas_web`, unit tested; browser tests updated, not run:
+  - Built: Layers panel (top to bottom, select on click, move up and down as reorder ops). `layout-tools.test.ts`.
+  - Built: inspector (x, y, width, height, rotation; one op on blur or Enter). `layout-tools.test.ts`.
+  - Built: align (left, centre, right, top, middle, bottom) and distribute across and down. `layout-tools.test.ts`.
+  - Built: Grid and Snap buttons, a drawn grid, marquee by dragging on empty canvas, Alt+drag duplicate, Shift+drag one axis. `layout-tools.test.ts`.
+  - Built: unsaved ops kept in IndexedDB per canvas, with "Restore unsaved changes" or "Discard" on load. `pending-store.test.ts`.
+  - Built: the shortcut sheet lists the new drags. `canvas.test.ts`.
+  - Partly built: Hide and show. Hidden layers are not drawn and not hit, but the mark is kept on this device only (`localStorage`), not in the document, so it does not undo, does not reach other people, and exports and the shared viewer still draw hidden layers. Saving it needs an optional `hidden` prop in `CANVAS_PROPS` (contracts; every props schema is strict and the API rejects unknown keys).
+  - Not checked: the Konva draw path is not covered by a unit test (no canvas in jsdom); the browser specs `canvas.spec.ts`, `canvas-interior.spec.ts` and `canvas-realtime.spec.ts` were updated for the Layers panel but not run.
 - Konva's built-in text editing is not used; a plain text box over the stage edits text and stickies.
 - The canvas product page (G-04 `/canvas` marketing page) is unchanged; `/canvas` is now the member list when the flag is on.

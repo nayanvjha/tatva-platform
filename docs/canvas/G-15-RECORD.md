@@ -125,6 +125,6 @@ No stop-and-explain point was reached: the G-13 element rows restore as new rows
   - On the shared page, a comment link takes a general comment (pinned at the canvas origin), not a pin placed on the drawing.
   - Touch long press then "Comment" is not built; the C tool and the Comments panel work on touch through the rail.
   - Mentions do not notify through email or push; they are in-app only, as plan comments.
-- **Shared viewer:** it draws on the light theme only, and its pictures are the display rung.
+- **Shared viewer:** built (26 Nov 2026): it draws on the dark theme when the page is dark, by the G-01 `dark_theme` rules (light while the switch is off). `pending-store.test.ts`. Its pictures are still the display rung.
 - **Two older dialogs:** the Plan Studio and AI workspace export and share dialogs are not moved onto the canvas dialogs (TD-36 open).
 - **Not checked:** the founder's phone walk; a browser test of the shared viewer page.

@@ -76,7 +76,7 @@ describe('keyboard map', () => {
 
   it('the sheet lists every G-13 row with a non-keyboard way; zoom stays within 5 to 800 per cent', () => {
     // Hide and show waits for the layers panel (G-14); it is absent, not a placeholder.
-    expect(SHORTCUT_ROWS).toHaveLength(22);
+    expect(SHORTCUT_ROWS).toHaveLength(25);
     expect(SHORTCUT_ROWS.some((r) => /Hide/.test(r.action))).toBe(false);
     expect(SHORTCUT_ROWS.every((r) => r.other.length > 0)).toBe(true);
     expect(SHORTCUT_ROWS.some((r) => /Comment/.test(r.action))).toBe(true);

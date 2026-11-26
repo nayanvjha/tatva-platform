@@ -4,7 +4,12 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { SharedCanvasComments } from '@/components/canvas/SharedCanvasComments';
-import { SHARED_CANVAS_PALETTE, sharedFileSrc } from '@/components/canvas/shared-canvas';
+import {
+  SHARED_CANVAS_PALETTE,
+  SHARED_CANVAS_PALETTE_DARK,
+  sharedFileSrc,
+} from '@/components/canvas/shared-canvas';
+import canvasStyles from '@/components/canvas/canvas.module.css';
 import { SHARE_TOKEN } from '@/components/sharing/share-check';
 import styles from '@/components/sharing/design-share.module.css';
 import { publicRead } from '@/lib/public-api';
@@ -44,9 +49,11 @@ export default async function SharedCanvasRoute({
       .filter((f): f is string => !!f)
       .map((f) => [f, sharedFileSrc(token, f)] as const),
   );
-  const svg = c.elements.length
-    ? scene.canvasSvg(c.elements, page!.rect, { scale: 1, images, palette: SHARED_CANVAS_PALETTE })
-    : null;
+  // G-15 gap close: drawn on both themes; CSS shows the one the page is on (G-01 dark_theme rules).
+  const draw = (palette: scene.CanvasPalette) =>
+    scene.canvasSvg(c.elements, page!.rect, { scale: 1, images, palette });
+  const svg = c.elements.length ? draw(SHARED_CANVAS_PALETTE) : null;
+  const svgDark = c.elements.length ? draw(SHARED_CANVAS_PALETTE_DARK) : null;
   return (
     <article className={styles.page} data-testid="canvas-share-view">
       <p className={styles.banner} role="note">
@@ -55,14 +62,20 @@ export default async function SharedCanvasRoute({
           : 'Shared with you to look at. You cannot change it.'}
       </p>
       <h1 className="t-title-1">{c.title}</h1>
-      {svg ? (
-        // The SVG is built from escaped text by the shared renderer (no markup from the canvas passes through).
-        <div
-          className={styles.canvasView}
-          role="img"
-          aria-label={`The canvas ${c.title}`}
-          dangerouslySetInnerHTML={{ __html: svg }}
-        />
+      {svg && svgDark ? (
+        <div role="img" aria-label={`The canvas ${c.title}`}>
+          {/* The SVG is built from escaped text by the shared renderer (no markup from the canvas passes through). */}
+          <div
+            className={`${styles.canvasView} ${canvasStyles.sharedLight}`}
+            data-theme-drawing="light"
+            dangerouslySetInnerHTML={{ __html: svg }}
+          />
+          <div
+            className={`${styles.canvasView} ${canvasStyles.sharedDark}`}
+            data-theme-drawing="dark"
+            dangerouslySetInnerHTML={{ __html: svgDark }}
+          />
+        </div>
       ) : (
         <p className={styles.meta}>This canvas is empty.</p>
       )}

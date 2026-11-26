@@ -26,6 +26,23 @@ import { CommentsPanel, type Anchor } from './CommentsPanel';
 import { ExportDialog } from './ExportDialog';
 import { ImportPanel } from './ImportPanel';
 import { avatarRow, STATUS_WORDS, useRealtimeCanvas } from './realtime';
+import {
+  axisLock,
+  dragDuplicateOps,
+  GRID_STEP,
+  gridLines,
+  marqueeSelect,
+  normRect,
+} from './geometry';
+import { hiddenClosure, loadHidden, saveHidden, toggleHidden, withoutHidden } from './layers';
+import { LayersPanel } from './LayersPanel';
+import {
+  pendingWriter,
+  readPending,
+  restore,
+  shouldOffer,
+  type PendingRecord,
+} from './pending-store';
 import { ShareDialog } from './ShareDialog';
 import { VersionsPanel } from './VersionsPanel';
 import {
@@ -186,6 +203,26 @@ export function CanvasEditor({
   const space = useRef(false);
   /** G-14 fix: true once Konva has loaded, so the drawing and pointer effects run after it (a load race in G-13). */
   const [stageReady, setStageReady] = useState(false);
+  /** G-13 gap close: layers hidden on this device, the grid and marquee layers, and kept changes. */
+  const [hidden, setHidden] = useState<Set<string>>(() => loadHidden(id));
+  const hiddenRef = useRef<Set<string>>(hidden);
+  useEffect(() => {
+    hiddenRef.current = hidden;
+  }, [hidden]);
+  const gridRef = useRef<Konva.Shape | null>(null);
+  const marqueeRef = useRef<Konva.Layer | null>(null);
+  /** When a marquee ended: the click that follows it must not clear the selection. */
+  const suppressClick = useRef(0);
+  const marqueeFrom = useRef<{ x: number; y: number } | null>(null);
+  /** Where each dragged node started (the transformer drags the whole selection) and the lead node. */
+  const dragFrom = useRef<{ lead: string | null; at: Map<string, { x: number; y: number }> }>({
+    lead: null,
+    at: new Map(),
+  });
+  /** Unsaved changes found on this device at load, waiting for Restore or Discard. */
+  const [offer, setOffer] = useState<PendingRecord | null>(null);
+  /** Writes to the device begin once the load has decided about kept changes. */
+  const [keepReady, setKeepReady] = useState(false);
 
   const update = useCallback((fn: (s: DocState) => DocState) => {
     const cur = docRef.current;
@@ -199,7 +236,12 @@ export function CanvasEditor({
   // Load.
   useEffect(() => {
     let live = true;
-    void readDocument(id).then((r) => {
+    // Kept changes are looked up alongside the read; a device store that never answers counts as none.
+    const keptRead = Promise.race([
+      readPending(id),
+      new Promise<null>((done) => setTimeout(() => done(null), 1500)),
+    ]);
+    void Promise.all([readDocument(id), keptRead]).then(([r, kept]) => {
       if (!live) return;
       if (!r.ok) return setFailed(true);
       const s = fromServer(r.data.document.version, r.data.elements);
@@ -210,11 +252,36 @@ export function CanvasEditor({
         role: r.data.document.role,
         project_id: r.data.document.project_id,
       });
+      const editable = r.data.document.role === 'owner' || r.data.document.role === 'editor';
+      if (editable && shouldOffer(kept, r.data.document.version)) setOffer(kept);
+      else setKeepReady(true);
     });
     return () => {
       live = false;
     };
   }, [id]);
+
+  // G-13 gap close: changes not yet saved are kept on this device (IndexedDB) until they save.
+  const keep = useRef<ReturnType<typeof pendingWriter> | null>(null);
+  useEffect(() => {
+    keep.current = pendingWriter(id);
+  }, [id]);
+  useEffect(() => {
+    if (!keepReady || !doc) return;
+    void keep.current?.(doc);
+  }, [doc, keepReady]);
+  useEffect(() => saveHidden(id, hidden), [id, hidden]);
+  const onToggleHidden = useCallback((hid: string) => {
+    setHidden((h) => {
+      const next = toggleHidden(h, hid);
+      const sc = docRef.current?.scene;
+      if (sc) {
+        const gone = hiddenClosure(sc, next);
+        setSelected((cur) => cur.filter((x) => !gone.has(x)));
+      }
+      return next;
+    });
+  }, []);
 
   const canEdit = meta?.role === 'owner' || meta?.role === 'editor';
   const canComment = !!features.comments && (canEdit || meta?.role === 'commenter');
@@ -283,6 +350,7 @@ export function CanvasEditor({
   useEffect(() => {
     if (
       live ||
+      offer ||
       !doc ||
       !doc.pending.length ||
       doc.sending.length ||
@@ -312,7 +380,7 @@ export function CanvasEditor({
       });
     }, wait);
     return () => clearTimeout(t);
-  }, [doc, id, update, live]);
+  }, [doc, id, update, live, offer]);
 
   // Konva stage.
   useEffect(() => {
@@ -336,8 +404,41 @@ export function CanvasEditor({
         keepRatio: false,
       });
       layer.add(tr);
+      // G-13 gap close: the grid sits under the elements and draws only the lines on screen.
+      const gridLayer = new K.Layer({ listening: false });
+      const gridShape = new K.Shape({
+        visible: false,
+        listening: false,
+        sceneFunc: (ctx, shape) => {
+          const st = shape.getStage();
+          if (!st) return;
+          const k = st.scaleX();
+          const view = { x: -st.x() / k, y: -st.y() / k, w: st.width() / k, h: st.height() / k };
+          const g = gridLines(view, GRID_STEP);
+          ctx.beginPath();
+          for (const x of g.xs) {
+            ctx.moveTo(x, view.y);
+            ctx.lineTo(x, view.y + view.h);
+          }
+          for (const y of g.ys) {
+            ctx.moveTo(view.x, y);
+            ctx.lineTo(view.x + view.w, y);
+          }
+          const ink = shape.stroke();
+          if (!ink) return;
+          ctx.setAttr('strokeStyle', ink);
+          ctx.setAttr('lineWidth', 1 / k);
+          ctx.stroke();
+        },
+      });
+      gridLayer.add(gridShape);
+      gridRef.current = gridShape;
+      stage.add(gridLayer);
       stage.add(layer);
       stage.add(guides);
+      const marquee = new K.Layer({ listening: false });
+      stage.add(marquee);
+      marqueeRef.current = marquee;
       // G-15: comment pins sit above the elements; the server export never draws them.
       const pins = new K.Layer();
       stage.add(pins);
@@ -379,7 +480,10 @@ export function CanvasEditor({
     for (const n of layer.getChildren((c) => c !== tr)) n.destroy();
     const visible = scene.visibleIds(doc.scene, viewport());
     const nodes = new Map<string, Konva.Group>();
-    for (const e of scene.drawOrder(doc.scene)) {
+    // Hidden layers are not drawn, so they are not hit either; they stay in the document.
+    const drawn = withoutHidden(doc.scene, hidden);
+    dragFrom.current = { lead: null, at: new Map() };
+    for (const e of scene.drawOrder(drawn)) {
       const parent = e.parent_id ? nodes.get(e.parent_id) : undefined;
       const g = new K.Group({
         id: e.id,
@@ -603,18 +707,32 @@ export function CanvasEditor({
       g.setAttr('height', e.h);
       (parent ?? layer).add(g);
       nodes.set(e.id, g);
-      g.on('dragmove', () => {
+      g.on('dragstart', () => {
+        dragFrom.current.lead ??= e.id;
+        dragFrom.current.at.set(e.id, { x: e.x, y: e.y });
+      });
+      g.on('dragmove', (ev) => {
+        // Shift+drag keeps to one axis (before snapping, which then only moves along that axis).
+        const from = dragFrom.current.at.get(e.id);
+        const shift = !!(ev.evt as MouseEvent | undefined)?.shiftKey;
+        const lockAxis = () => {
+          if (!from || !shift) return;
+          const l = axisLock(g.x() - from.x, g.y() - from.y);
+          g.position({ x: from.x + l.dx, y: from.y + l.dy });
+        };
+        lockAxis();
         const guides = guidesRef.current;
         if (!guides || !snapOn) return;
         guides.destroyChildren();
-        const others = [...doc.scene.values()]
+        const others = [...drawn.values()]
           .filter((o) => o.id !== e.id && !o.parent_id)
           .map((o) => ({ x: o.x, y: o.y, w: o.w, h: o.h }));
         const s = scene.snap({ x: g.x(), y: g.y(), w: e.w, h: e.h }, others, {
           zoom: stageRef.current?.scaleX() ?? 1,
-          grid: grid ? 20 : null,
+          grid: grid ? GRID_STEP : null,
         });
         g.position({ x: g.x() + s.dx, y: g.y() + s.dy });
+        lockAxis();
         for (const gl of s.guides)
           guides.add(
             new K.Line({
@@ -625,8 +743,30 @@ export function CanvasEditor({
           );
         guides.batchDraw();
       });
-      g.on('dragend', () => {
+      g.on('dragend', (ev) => {
         guidesRef.current?.destroyChildren();
+        const drag = dragFrom.current;
+        const from = drag.at.get(e.id);
+        const lead = drag.lead === e.id;
+        drag.at.delete(e.id);
+        if (!drag.at.size) drag.lead = null;
+        if ((ev.evt as MouseEvent | undefined)?.altKey) {
+          // The transformer drags every selected node: only the lead makes the copies, once.
+          if (!from || !lead) return;
+          // Alt+drag: a copy lands where the drag ended; the original stays (one undo step).
+          const dx = Math.round(g.x()) - from.x;
+          const dy = Math.round(g.y()) - from.y;
+          const ids = (selected.includes(e.id) ? selected : [e.id]).filter(
+            (x) => !doc.scene.get(x)?.parent_id,
+          );
+          const dup = dragDuplicateOps(doc.scene, ids, dx, dy, () => crypto.randomUUID());
+          g.position({ x: from.x, y: from.y });
+          if (dup.ops.length) {
+            apply(dup.ops);
+            setSelected(dup.created);
+          }
+          return;
+        }
         apply([{ op: 'update', id: e.id, fields: { x: Math.round(g.x()), y: Math.round(g.y()) } }]);
       });
       g.on('transformend', () => {
@@ -661,7 +801,16 @@ export function CanvasEditor({
     );
     tr.moveToTop();
     layer.batchDraw();
-  }, [doc, selected, canEdit, tool, snapOn, grid, apply, viewport, id, stageReady]);
+  }, [doc, selected, canEdit, tool, snapOn, grid, apply, viewport, id, stageReady, hidden]);
+
+  // G-13 gap close: show or hide the grid.
+  useEffect(() => {
+    const g = gridRef.current;
+    if (!g) return;
+    g.visible(grid && !present);
+    g.stroke(tok('--tv-border-subtle') || colour('muted', 'muted'));
+    g.getLayer()?.batchDraw();
+  }, [grid, present, zoom, stageReady]);
 
   // G-15: one numbered pin per open thread (and the pin being placed), above everything.
   useEffect(() => {
@@ -802,8 +951,54 @@ export function CanvasEditor({
       const pos = st.getRelativePointerPosition() ?? { x: 0, y: 0 };
       return { x: Math.round(pos.x), y: Math.round(pos.y) };
     };
+    // G-13 gap close: dragging on empty stage with the Select tool draws a marquee.
+    st.off('pointerdown.marquee pointermove.marquee pointerup.marquee');
+    st.on('pointerdown.marquee', (ev: Konva.KonvaEventObject<PointerEvent>) => {
+      if (ev.target !== st || tool !== 'select' || space.current) return;
+      if (ev.evt.pointerType === 'touch' || ev.evt.button !== 0) return;
+      marqueeFrom.current = st.getRelativePointerPosition();
+    });
+    st.on('pointermove.marquee', () => {
+      const K = konva.current;
+      const m = marqueeRef.current;
+      const p = st.getRelativePointerPosition();
+      const from = marqueeFrom.current;
+      if (!from || !K || !m || !p) return;
+      const r = normRect(from, p);
+      const k = 1 / st.scaleX();
+      m.destroyChildren();
+      m.add(
+        new K.Rect({
+          x: r.x,
+          y: r.y,
+          width: r.w,
+          height: r.h,
+          stroke: colour('accent', 'accent'),
+          strokeWidth: k,
+          dash: [4 * k, 4 * k],
+        }),
+      );
+      m.batchDraw();
+    });
+    st.on('pointerup.marquee', (ev: Konva.KonvaEventObject<PointerEvent>) => {
+      const p = st.getRelativePointerPosition();
+      const from = marqueeFrom.current;
+      marqueeFrom.current = null;
+      marqueeRef.current?.destroyChildren();
+      marqueeRef.current?.batchDraw();
+      if (!from || !p || !docRef.current) return;
+      const r = normRect(from, p);
+      if (Math.max(r.w, r.h) * st.scaleX() < 4) return;
+      // The click that follows this pointerup would clear the selection: skip it once.
+      suppressClick.current = Date.now();
+      const picked = marqueeSelect(withoutHidden(docRef.current.scene, hiddenRef.current), r);
+      const shift = ev.evt.shiftKey;
+      setSelected((cur) => (shift ? [...new Set([...cur, ...picked])] : picked));
+      setAnnounce(`${picked.length} selected`);
+    });
     st.off('click tap');
     st.on('click tap', (ev) => {
+      if (Date.now() - suppressClick.current < 400) return;
       // A right click also ends in a click event; the context menu handles it.
       if ((ev.evt as MouseEvent).button === 2) return;
       setMenu(null);
@@ -1159,7 +1354,9 @@ export function CanvasEditor({
         case 'zoom':
           return zoomTo(c.to);
         case 'select_all':
-          return setSelected(scene.childrenOf(d.scene, null).map((e) => e.id));
+          return setSelected(
+            scene.childrenOf(withoutHidden(d.scene, hiddenRef.current), null).map((e) => e.id),
+          );
         case 'nudge':
           if (!write) return;
           return apply(
@@ -1286,7 +1483,6 @@ export function CanvasEditor({
       </div>
     );
 
-  const outline = doc ? scene.drawOrder(doc.scene) : [];
   return (
     <div className={styles.editor} data-presenting={present ? 'true' : undefined}>
       <header className={styles.topBar}>
@@ -1336,6 +1532,26 @@ export function CanvasEditor({
           </button>
           <button type="button" className={styles.textButton} onClick={() => zoomTo('fit')}>
             Fit
+          </button>
+          <button
+            type="button"
+            className={styles.textButton}
+            aria-pressed={grid}
+            onClick={() => setGrid((g) => !g)}
+            title="Show grid (Mod+')"
+            data-testid="canvas-grid"
+          >
+            Grid
+          </button>
+          <button
+            type="button"
+            className={styles.textButton}
+            aria-pressed={snapOn}
+            onClick={() => setSnapOn((v) => !v)}
+            title="Snap (Mod+Shift+')"
+            data-testid="canvas-snap"
+          >
+            Snap
           </button>
           <button
             type="button"
@@ -1598,40 +1814,15 @@ export function CanvasEditor({
             onClose={() => setAdding(false)}
           />
         ) : (
-          <aside className={styles.outline} aria-label="Outline">
-            <h2 className={styles.panelTitle}>Outline</h2>
-            {outline.length === 0 ? (
-              <p className={styles.muted}>
-                Nothing here yet. Pick a tool and click the canvas, or drop a picture.
-              </p>
-            ) : null}
-            <ul className={styles.outlineList}>
-              {outline.map((e) => (
-                <li
-                  key={e.id}
-                  style={{
-                    paddingLeft: `${scene.absoluteRect(doc!.scene, e.id) && e.parent_id ? 12 : 0}px`,
-                  }}
-                >
-                  <button
-                    type="button"
-                    className={styles.outlineItem}
-                    aria-pressed={selected.includes(e.id)}
-                    onClick={() => setSelected([e.id])}
-                  >
-                    {(typeof e.props.name === 'string'
-                      ? e.props.name
-                      : typeof e.props.text === 'string'
-                        ? e.props.text
-                        : e.type
-                    ).slice(0, 40) || e.type}
-                    {e.locked ? ' · locked' : ''}
-                    {e.props.made_with_ai ? ' · Made with AI' : ''}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </aside>
+          <LayersPanel
+            sc={doc?.scene ?? new Map()}
+            selected={selected}
+            hidden={hidden}
+            canEdit={!!canEdit}
+            onSelect={(x) => setSelected([x])}
+            onToggleHidden={onToggleHidden}
+            apply={apply}
+          />
         )}
       </div>
       <p className="visually-hidden" aria-live="polite">
@@ -1659,6 +1850,52 @@ export function CanvasEditor({
           projectId={meta?.project_id ?? null}
           onClose={() => setDialog(null)}
         />
+      ) : null}
+      {offer ? (
+        <div
+          role="alertdialog"
+          aria-modal="true"
+          aria-labelledby="restore-title"
+          className={styles.dialog}
+          data-testid="canvas-restore"
+        >
+          <h2 id="restore-title">Changes on this device were not saved</h2>
+          <p>
+            {offer.ops.length} change{offer.ops.length === 1 ? '' : 's'} from{' '}
+            {new Date(offer.saved_at).toLocaleString('en-IN')} did not reach Tatva before the page
+            closed.
+          </p>
+          <div className={styles.dialogActions}>
+            <button
+              type="button"
+              className={styles.textButton}
+              onClick={() => {
+                setOffer(null);
+                setKeepReady(true);
+              }}
+            >
+              Discard
+            </button>
+            <button
+              type="button"
+              className={styles.primary}
+              autoFocus
+              onClick={() => {
+                const cur = docRef.current;
+                const next = cur ? restore(cur, offer) : null;
+                if (next) {
+                  docRef.current = next;
+                  setDoc(next);
+                } else
+                  setAnnounce('Those changes no longer fit this canvas, so they were discarded.');
+                setOffer(null);
+                setKeepReady(true);
+              }}
+            >
+              Restore unsaved changes
+            </button>
+          </div>
+        </div>
       ) : null}
       {doc?.status === 'conflict' && doc.conflict ? (
         <div

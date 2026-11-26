@@ -64,16 +64,17 @@ test('list, new canvas, draw with keys and the rail, undo, shortcuts, menu, save
   await page.getByRole('button', { name: 'Sticky note (N)' }).click();
   await stage.click({ position: { x: 500, y: 150 } });
   await page.getByLabel('Edit text').fill('Brass handles');
-  await page.getByRole('heading', { level: 2, name: 'Outline' }).click();
-  await expect(page.locator('aside[aria-label="Outline"] li')).toHaveCount(3);
+  await page.getByRole('heading', { level: 2, name: 'Layers' }).click();
+  await expect(page.locator('aside[aria-label="Layers"] li')).toHaveCount(3);
   await expect(page.getByRole('status').filter({ hasText: /^Saved$/ })).toBeVisible({
     timeout: 10_000,
   });
-  await page.locator('aside[aria-label="Outline"] li button').nth(1).click();
+  // Layers list top to bottom: sticky, rectangle, frame. Select the rectangle.
+  await page.locator('aside[aria-label="Layers"] li').nth(1).getByRole('button').first().click();
   await shot(page, 'selection');
   await stage.focus();
   await page.keyboard.press('Control+z');
-  await expect(page.locator('aside[aria-label="Outline"] li').first()).toBeVisible();
+  await expect(page.locator('aside[aria-label="Layers"] li').first()).toBeVisible();
   await page.keyboard.press('Shift+?');
   await expect(page.getByRole('dialog', { name: 'Keyboard shortcuts' })).toBeVisible();
   await shot(page, 'shortcuts');
@@ -121,12 +122,10 @@ test('performance: pan and zoom a 2,000-element document (frames per second reco
     for (let i = 0; i < 20; i++) await page.mouse.wheel(0, i < 10 ? -100 : 100);
     await page.keyboard.up('Control');
   });
-  test
-    .info()
-    .annotations.push({
-      type: 'g13_perf',
-      description: JSON.stringify({ elements: 2000, pan_fps: pan, zoom_fps: zoom }),
-    });
+  test.info().annotations.push({
+    type: 'g13_perf',
+    description: JSON.stringify({ elements: 2000, pan_fps: pan, zoom_fps: zoom }),
+  });
   process.stdout.write(
     `${JSON.stringify({ g13_perf: { elements: 2000, pan_fps: pan, zoom_fps: zoom } })}\n`,
   );

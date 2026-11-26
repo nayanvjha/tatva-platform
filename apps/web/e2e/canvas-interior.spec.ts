@@ -74,9 +74,13 @@ test('import panel, product card, swatches, preset, Present', async ({ page }, i
   await expect(panel.getByRole('status')).toHaveText('Sage added.');
   await shot(page, 'import-panel');
   await panel.getByRole('button', { name: 'Close' }).click();
-  await expect(page.locator('aside[aria-label="Outline"] li')).toHaveCount(4);
+  await expect(page.locator('aside[aria-label="Layers"] li')).toHaveCount(4);
   // The frame's menu offers the presets.
-  await page.locator('aside[aria-label="Outline"] li button').first().click();
+  await page
+    .locator('aside[aria-label="Layers"]')
+    .getByRole('button', { name: /^Frame/ })
+    .first()
+    .click();
   await stage.click({ position: { x: 100, y: 100 }, button: 'right' });
   await expect(page.getByRole('menuitem', { name: 'Arrange as grid' })).toBeVisible();
   await page.keyboard.press('Escape');

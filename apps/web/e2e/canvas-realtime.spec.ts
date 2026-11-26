@@ -72,7 +72,7 @@ test('two people edit one canvas live; the service stops and comes back', async 
   await sa.focus();
   await a.keyboard.press('r');
   await sa.click({ position: { x: 300, y: 300 } });
-  await expect(b.locator('aside[aria-label="Outline"] li')).toHaveCount(2, { timeout: 10_000 });
+  await expect(b.locator('aside[aria-label="Layers"] li')).toHaveCount(2, { timeout: 10_000 });
   await sa.hover({ position: { x: 500, y: 400 } });
   await expect(b.getByTestId('canvas-live').locator('[title]')).toHaveCount(1);
   await shot(b, 'live');
@@ -86,7 +86,7 @@ test('two people edit one canvas live; the service stops and comes back', async 
   await a.keyboard.press('n');
   await sa.click({ position: { x: 600, y: 200 } });
   await a.getByLabel('Edit text').fill('Saved anyway');
-  await a.getByRole('heading', { level: 2, name: 'Outline' }).click();
+  await a.getByRole('heading', { level: 2, name: 'Layers' }).click();
   await expect(a.getByRole('status').filter({ hasText: /^Saved$/ })).toBeVisible({
     timeout: 10_000,
   });
@@ -98,5 +98,5 @@ test('two people edit one canvas live; the service stops and comes back', async 
     timeout: 30_000,
   });
   await b.reload();
-  await expect(b.locator('aside[aria-label="Outline"] li')).toHaveCount(3, { timeout: 15_000 });
+  await expect(b.locator('aside[aria-label="Layers"] li')).toHaveCount(3, { timeout: 15_000 });
 });

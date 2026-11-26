@@ -100,7 +100,7 @@ export function commandFor(e: KeyLike, o: { mac: boolean; typing: boolean }): Ca
   return null;
 }
 
-/** The shortcut sheet rows (the prompt's table, G-13 rows only; comments come with G-15). */
+/** The shortcut sheet rows: only what works (G-13 table, the G-15 comment pin, the gap-close drags). */
 export const SHORTCUT_ROWS: { action: string; keys: string; other: string }[] = [
   { action: 'Select tool', keys: 'V', other: 'Tool rail' },
   { action: 'Hand (pan)', keys: 'H, or hold Space', other: 'Tool rail' },
@@ -132,8 +132,15 @@ export const SHORTCUT_ROWS: { action: string; keys: string; other: string }[] = 
   {
     action: 'Toggle grid, toggle snap',
     keys: "Mod+', Mod+Shift+'",
-    other: 'Snapping also shows guides while you drag',
+    other: 'Grid and Snap buttons; snapping shows guides while you drag',
   },
+  {
+    action: 'Select several',
+    keys: 'Drag on empty canvas; Shift+click adds',
+    other: 'Context menu, Select all',
+  },
+  { action: 'Duplicate while dragging', keys: 'Alt+drag', other: 'Context menu, Duplicate' },
+  { action: 'Drag along one axis', keys: 'Shift+drag', other: 'Position fields in the panel' },
   { action: 'Shortcut sheet', keys: '?', other: 'Help button' },
   { action: 'Escape', keys: 'Escape', other: 'Clear selection, leave text, cancel tool' },
 ];

@@ -491,3 +491,88 @@
 .liveChip[data-status='paused'] {
   border-color: var(--tv-text-secondary);
 }
+
+/* G-15 gap close: the shared viewer draws on both themes and shows one, by the same two rules as
+   tatva-dark.css (G-01). While dark_theme is off, <html> carries data-theme="light": light shows. */
+.sharedDark {
+  display: none;
+}
+
+:global(:root[data-theme='dark']) .sharedLight {
+  display: none;
+}
+
+:global(:root[data-theme='dark']) .sharedDark {
+  display: block;
+}
+
+@media (prefers-color-scheme: dark) {
+  :global(:root:not([data-theme='light'])) .sharedLight {
+    display: none;
+  }
+
+  :global(:root:not([data-theme='light'])) .sharedDark {
+    display: block;
+  }
+}
+
+/* G-13 gap close: layers rows, the inspector and the align buttons. */
+.layerRow {
+  display: flex;
+  align-items: center;
+  gap: var(--tv-space-2);
+}
+
+.layerRow .outlineItem {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.layerRow[data-hidden='true'] .outlineItem {
+  color: var(--tv-text-secondary);
+}
+
+.inspector {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--tv-space-8);
+  margin: 0 0 var(--tv-space-16);
+}
+
+.inspector label {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-2);
+  font-size: var(--tv-type-caption-size);
+  color: var(--tv-text-secondary);
+}
+
+.inspector input {
+  min-height: var(--tv-target-min);
+  padding: 0 var(--tv-space-8);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-control);
+  border-radius: var(--tv-radius-control);
+  background: var(--tv-surface-card);
+  color: var(--tv-text-primary);
+  font: inherit;
+}
+
+.inspector input:focus-visible {
+  outline: var(--tv-border-width-focus) solid var(--tv-focus-ring);
+  outline-offset: var(--tv-border-focus-offset);
+}
+
+.alignBar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tv-space-2);
+  margin: 0 0 var(--tv-space-16);
+}
+
+.restoreActions {
+  display: flex;
+  gap: var(--tv-space-8);
+}
