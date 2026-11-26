@@ -24,30 +24,30 @@ The "Done in" column is filled as each gap closes.
 | G-07 | "Show more" appends in place | DONE | 339a758f |
 | G-07 | Missing display variant check | DONE (migration 0085) | 339a758f |
 | G-07 | Guide routes | FOUNDER (no guide content) | |
-| G-08 | Pull to refresh on the phone listing | DONE in code (needs a build to check) | (this commit) |
+| G-08 | Pull to refresh on the phone listing | DONE in code (needs a build to check) | e2dba989 |
 | G-08 | Universal links | FOUNDER (D-RW-10 domain) | |
 | G-09 | Launch content | FOUNDER (people, licences, image key) | |
 | G-10 | Signed read for private pictures in the member shell | DONE (web; phone still shows icons) | 339a758f |
 | G-10 | "Make cover" action | DONE (web) | 339a758f |
 | G-11 | Text to image, prices, eval set, third upscale adapter | FOUNDER (D-EC-03 key, vendor docs, licensed fixtures) | |
-| G-12 | Spine link on create (project picker) | BUILD | |
-| G-12 | History metadata per version | BUILD | |
+| G-12 | Spine link on create (project picker) | DONE (starts on None; links the room photo) | 37ce5134 |
+| G-12 | History metadata per version | DONE | 37ce5134 |
 | G-12 | References panel, prompts, assets, export to project, phone parity | FOUNDER or PHONE (references need compiler-2; phone needs a build) | |
 | G-13 | Layers panel with hide and show | DONE (hide saved for everyone, migration 0086) | 6ed48f96, 773a223a |
 | G-13 | Inspector x, y, w, h fields | DONE | 6ed48f96 |
 | G-13 | Align buttons, grid and snap, marquee, Alt+drag duplicate, Shift axis | DONE | 6ed48f96 |
 | G-13 | Unsaved ops kept on the device across a reload (IndexedDB) | DONE | 6ed48f96 |
 | G-14 | Idempotency key on the import route | DONE | 81183bd6 |
-| G-14 | Provenance row for imports from outside the project | DONE | (this commit) |
+| G-14 | Provenance row for imports from outside the project | DONE | 57ed301c |
 | G-14 | Product card maker name, "No longer listed", licence "No longer available" | DONE for catalogue products; plain licensed images still open | 4e3e34bc |
-| G-14 | Presentation frame preset | DONE | (this commit) |
+| G-14 | Presentation frame preset | DONE | b977614a |
 | G-14 | API tests for collection item, product and Studio version sources | BUILD | |
 | G-14 | Texture fill, Collections search in the panel, drag from panel | BUILD (later pass) | |
 | G-15 | Shared viewer dark theme | DONE | 6ed48f96 |
 | G-15 | Mentions by email or push | FOUNDER (notification policy) | |
 | G-16 | Realtime service deploy | FOUNDER (D-G-06) | |
 | G-16 | "Canvas deleted" live notice, comments push | BUILD (needs the service to check) | |
-| G-17 | Layer rename and hide on the phone, comment pins, edit events | PHONE (code BUILD) | |
+| G-17 | Layer rename and hide on the phone, comment pins, edit events | PARTLY DONE: the phone leaves out layers hidden on the web; rename, hide control, pins and events still open | 80ce31a4 |
 | G-18 to G-20 | Video | SKIP | |
 | G-21 | Rotate step for rotated drawings | DONE for DXF; PDF and image readings still open | 45765484 |
 | G-21 | AI room suggestions | FOUNDER (consent wording, key) | |
