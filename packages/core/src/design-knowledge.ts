@@ -444,9 +444,10 @@ const NOTE_PAD = 12;
 /** Height that fits the note text at width w, estimated like the phone's NoteFace. */
 export function noteHeight(text: string, w: number): number {
   const perLine = Math.max(1, Math.floor((w - NOTE_PAD * 2) / (NOTE_TYPE * 0.5)));
-  // Word wrap loses part of a line now and then: allow about a tenth more.
-  const lines = Math.max(1, Math.ceil((text.length * 1.1) / perLine));
-  return Math.ceil(NOTE_PAD * 2 + lines * NOTE_TYPE * LEADING + 2);
+  // Exactly the phone's own line estimate (NoteFace), so the phone never folds the text; real
+  // glyphs are narrower than this estimate, so the text always fits.
+  const lines = Math.max(1, Math.ceil(text.length / perLine));
+  return Math.ceil(NOTE_PAD * 2 + lines * NOTE_TYPE * LEADING);
 }
 
 const label = (
@@ -461,7 +462,9 @@ const label = (
   ...box,
   caption: false,
   text: text.trim().slice(0, 80) || ' ',
-  font: size === 'title' || size === 'heading' ? 'spectral' : 'plex',
+  // IBM Plex Sans for every label: the PDF export drew a Spectral title with broken glyphs
+  // (staging export of 27 Nov).
+  font: 'plex',
   size,
   colour,
   align: 'left',
@@ -509,12 +512,14 @@ export function composeMoodboardCanvas(input: ComposeInput): CanvasDoc {
   if (input.swatches.length > 0) {
     out.push(label('palette', 'COLOUR PALETTE', { x: m, y, w, h: 16 }, 'eyebrow', 'bronze'));
     y += 24;
+    // One cell per colour across the page: the square, then the name and hex the canvas draws
+    // under it, then the colour's job, all within the cell so neighbours never overprint.
     const n = input.swatches.length;
-    const gap = 12;
-    const side = Math.min(60, Math.floor((w - gap * (n - 1)) / n));
+    const pitch = Math.min(96, Math.floor(w / n));
+    const side = Math.min(60, pitch - 12);
     const roled = paletteRoles(input.swatches);
     input.swatches.forEach((s, i) => {
-      const x = m + i * (side + gap);
+      const x = m + i * pitch;
       out.push({
         id: placementId(`item:${s.itemId}`),
         kind: 'item',
@@ -531,13 +536,13 @@ export function composeMoodboardCanvas(input: ComposeInput): CanvasDoc {
         label(
           `role:${s.itemId}`,
           roled[i]!.label,
-          { x, y: y + side + 26, w: Math.max(side, 84), h: 30 },
+          { x, y: y + side + 32, w: pitch - 8, h: 36 },
           'caption',
           'graphite',
         ),
       );
     });
-    y += side + 26 + 32;
+    y += side + 32 + 40;
   }
 
   const notes = (section: NoteSection) => input.notes.filter((n) => n.section === section);

@@ -135,6 +135,26 @@ describe('T2-2 composed canvas', () => {
     expect(doc.orientation).toBe('portrait');
   });
 
+  it('palette labels stay inside their own cell (no overprint), six colours too', () => {
+    const six = [
+      ...FOUNDER,
+      { hex: '#3F5A4A', name: 'Deep Green' },
+      { hex: '#D9C3A0', name: 'Jute' },
+    ];
+    const d = composeMoodboardCanvas({
+      title: 'T',
+      swatches: six.map((c, i) => ({ itemId: `s${i}`, ...c })),
+      notes: [],
+    });
+    const roles = d.placements
+      .filter((p) => p.kind === 'label' && p.size === 'caption')
+      .sort((a, b) => a.x - b.x);
+    expect(roles).toHaveLength(6);
+    for (let i = 1; i < roles.length; i++)
+      expect(roles[i - 1]!.x + roles[i - 1]!.w).toBeLessThanOrEqual(roles[i]!.x);
+    for (const p of d.placements) if (p.kind === 'label') expect(p.font).toBe('plex');
+  });
+
   it('is stable for the same items (the same ids on every open)', () => {
     const again = composeMoodboardCanvas({ title: 'Living room moodboard', swatches, notes });
     expect(again).toEqual(doc);
