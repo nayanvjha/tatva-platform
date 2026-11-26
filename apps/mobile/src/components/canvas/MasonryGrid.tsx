@@ -68,6 +68,8 @@ export function MasonryGrid({
   onEmptySecondary,
   nested = false,
   onScroll,
+  onRefresh,
+  refreshing = false,
 }: {
   items: readonly MasonryItem[];
   status: MasonryStatus;
@@ -101,6 +103,9 @@ export function MasonryGrid({
   nested?: boolean;
   /** The list's scroll events (C-01 sticky segments and search); throttled to one per frame. */
   onScroll?: (e: NativeSyntheticEvent<NativeScrollEvent>) => void;
+  /** G-08 gap: pull to refresh reloads the first page; absent, the list has no refresh control. */
+  onRefresh?: () => void;
+  refreshing?: boolean;
 }) {
   const win = useWindowDimensions();
   const width = widthProp ?? win.width;
@@ -232,6 +237,7 @@ export function MasonryGrid({
       renderItem={({ item: cols, index }) => renderBatch(cols, `batch-${index}`)}
       onScroll={onScroll}
       scrollEventThrottle={onScroll ? 16 : undefined}
+      {...(onRefresh ? { onRefresh, refreshing } : {})}
     />
   );
 }

@@ -53,6 +53,7 @@ export function CollectionList({
   const [status, setStatus] = useState<MasonryStatus>('loading');
   const [offline, setOffline] = useState(false);
   const [sheet, setSheet] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
 
   const first = useCallback(
     (f: Filters) =>
@@ -210,6 +211,11 @@ export function CollectionList({
         header={header}
         offline={offline}
         onEndReached={() => void more()}
+        refreshing={refreshing}
+        onRefresh={() => {
+          setRefreshing(true);
+          void first(filters).finally(() => setRefreshing(false));
+        }}
         onRetry={() => {
           if (!items.length) setStatus('loading');
           void (items.length ? more() : first(filters));

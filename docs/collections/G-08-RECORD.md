@@ -21,7 +21,7 @@ Prompt: `docs/implementation-prompts/G-08-COLLECTIONS-PHONE.md`. Numbers taken: 
 
 ## 3. Gaps
 
-- Pull to refresh on the listing is not added (the masonry grid has no refresh control today); "Try again" reloads.
+- Pull to refresh on the listing: BUILT in the gaps pass (the masonry grid takes an optional `onRefresh`; the collection listing reloads its first page). Test: `MasonryGrid.test.tsx`. Reaches phones with the next build.
 - Home cards with photo count and BHK and type chips: collections items are single images today (no home tours yet), so the counts are not drawn.
 - Products with match labels: no product is linked to a collection item yet, so only "Find similar products".
 - Universal links from the web host: not configured in the app.

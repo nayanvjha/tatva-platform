@@ -24,7 +24,7 @@ The "Done in" column is filled as each gap closes.
 | G-07 | "Show more" appends in place | DONE | 339a758f |
 | G-07 | Missing display variant check | DONE (migration 0085) | 339a758f |
 | G-07 | Guide routes | FOUNDER (no guide content) | |
-| G-08 | Pull to refresh on the phone listing | PHONE (code BUILD) | |
+| G-08 | Pull to refresh on the phone listing | DONE in code (needs a build to check) | (this commit) |
 | G-08 | Universal links | FOUNDER (D-RW-10 domain) | |
 | G-09 | Launch content | FOUNDER (people, licences, image key) | |
 | G-10 | Signed read for private pictures in the member shell | DONE (web; phone still shows icons) | 339a758f |
