@@ -1,6 +1,6 @@
 # G-23 record: professional exports (IFC4, BOQ spreadsheet, precision sentence)
 
-Branch `claude/track-g-22-plan-tools` (continued), on GitHub `main` after G-22, 26 Nov 2026, in the single Track G session. Seed 086 (two switches off), contracts 0.155.0, no migration.
+Branch `claude/track-g-22-plan-tools` (continued), on GitHub `main` after G-22, 26 Nov 2026, in the single Track G session. Seed 087 (two switches off; 086 went to AIA-7), contracts 0.155.0, no migration.
 
 ## 1. Decisions (under master plan 8.1)
 
