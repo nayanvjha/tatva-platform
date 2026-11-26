@@ -101,6 +101,13 @@ describe('GET /app/features (EC-003)', () => {
     await h.db
       .sql`UPDATE settings SET value = value || '{"plan_render":true}' WHERE key = 'ai.capabilities'`;
     expect((await features()).plan_ai).toEqual({ state: 'not_set_up', missing: ['ai_key'] });
+    // A flag that owns no capability (several redesign versions) is set up exactly when the
+    // flag it requires is: room_redesign runnable on the fake here, so both answer "on".
+    await h.db
+      .sql`UPDATE settings SET value = value || '{"room_redesign":true}' WHERE key = 'ai.capabilities'`;
+    const v = await features();
+    expect(v.ai_redesign?.state).toBe('on');
+    expect(v.redesign_variations).toEqual({ state: 'on', missing: [] });
     // Not built stays off whatever an override says.
     await overrides({ editor_3d: true });
     const g = await features();
