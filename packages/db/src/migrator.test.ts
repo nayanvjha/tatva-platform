@@ -220,7 +220,7 @@ describe('seeds', () => {
     // G-16 adds `features.canvas_realtime`, `realtime` (seed 078).
     // G-17 adds `features.canvas_phone` (seed 081).
     // G-21 adds `features.plan_input`, `plans.input` (seed 083).
-    // G-22 adds `features.plan_tape_measure`, `.plan_ceilings`, `.plan_saved_cameras` (seed 084).
+    // G-22 adds `features.plan_tape_measure`, `.plan_ceilings`, `.plan_saved_cameras` (seed 085).
     expect(settingsCount?.n).toBe(151);
     expect(noticeCount?.n).toBe(3);
     const [categories] = await temp.sql<{ active: number; total: number }[]>`

@@ -366,7 +366,7 @@ export const SETTING = {
   // G-21 (seed 083): plan input from drawings; band cut-offs and reading caps.
   planInputFeatures: { key: 'features.plan_input', schema: FeatureSwitchSetting },
   plansInput: { key: 'plans.input', schema: PlanInputSetting },
-  // G-22 (seed 084): Plan Studio tools (the web reads its own variables; these are the console record).
+  // G-22 (seed 085): Plan Studio tools (the web reads its own variables; these are the console record).
   planTapeMeasureFeatures: { key: 'features.plan_tape_measure', schema: FeatureSwitchSetting },
   planCeilingsFeatures: { key: 'features.plan_ceilings', schema: FeatureSwitchSetting },
   planSavedCamerasFeatures: { key: 'features.plan_saved_cameras', schema: FeatureSwitchSetting },

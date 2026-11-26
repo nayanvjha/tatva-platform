@@ -1,6 +1,6 @@
 # G-22 record: Plan editor and 3D gaps
 
-Branch `claude/track-g-22-plan-tools`, cut from GitHub `main` after G-21 on 26 Nov 2026, in the single Track G session. Seed 084 (three switches off), contracts 0.154.0, no migration. `PlanScene` stays `plan-2`: both new fields are optional.
+Branch `claude/track-g-22-plan-tools`, cut from GitHub `main` after G-21 on 26 Nov 2026, in the single Track G session. Seed 085 (three switches off; 084 went to AIA-6), contracts 0.154.0, no migration. `PlanScene` stays `plan-2`: both new fields are optional.
 
 ## 1. Inspect-first answers
 

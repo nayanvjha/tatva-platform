@@ -1,4 +1,4 @@
--- Seed 084 (G-22, Track G Plan Studio tools; 12_FLOORPLAN_3D sections 5 and 6). Idempotent; new keys
+-- Seed 085 (G-22, Track G Plan Studio tools; 12_FLOORPLAN_3D sections 5 and 6). Idempotent; new keys
 -- only. Plan Studio reads its own switches from the web server's variables (PLAN_TAPE_MEASURE,
 -- PLAN_CEILINGS, PLAN_SAVED_CAMERAS; registry default on in local and staging, off in production);
 -- these rows are the console's record of the same switches, stored off.
