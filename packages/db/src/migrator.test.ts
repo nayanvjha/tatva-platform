@@ -218,7 +218,7 @@ describe('seeds', () => {
     // G-14 adds `features.canvas_interior_tools` (seed 076).
     // G-15 adds `features.canvas_export`, `.canvas_comments`, `.canvas_sharing`, `canvas.collab` (seed 077).
     // G-16 adds `features.canvas_realtime`, `realtime` (seed 078).
-    // G-17 adds `features.canvas_phone` (seed 079).
+    // G-17 adds `features.canvas_phone` (seed 081).
     expect(settingsCount?.n).toBe(146);
     expect(noticeCount?.n).toBe(3);
     const [categories] = await temp.sql<{ active: number; total: number }[]>`

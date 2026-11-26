@@ -34,7 +34,7 @@ const strip = ({ file_id: _f, ...rest }: CanvasElement): scene.SceneElement => r
 export function fromServer(version: number, elements: readonly CanvasElement[], pending: CanvasOp[] = []): PhoneDoc {
   let sc = scene.sceneFrom(elements.map(strip));
   try {
-    sc = scene.applyOps(sc, pending as scene.SceneOp[]);
+    sc = scene.applyOps(sc, pending);
   } catch {
     pending = [];
   }

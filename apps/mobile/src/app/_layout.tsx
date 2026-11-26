@@ -82,6 +82,11 @@ function RootLayout() {
                     name="boards/[id]/canvas"
                     options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }}
                   />
+                  {/* G-17: a canvas by id, full screen. */}
+                  <Stack.Screen
+                    name="canvases/[id]"
+                    options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }}
+                  />
                   <Stack.Screen
                     name="boards/[id]/present"
                     options={{ presentation: 'fullScreenModal', animation: 'fade' }}

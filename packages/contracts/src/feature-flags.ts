@@ -912,7 +912,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     requires: ['canvas_web'],
     note: 'G-16: live edits, cursors and selections through the realtime service (Yjs over Hocuspocus), persisted through the canvas write path. D-G-06: built and tested locally; no Railway service exists, so staging answers 503 on the ticket route and the canvas stays on the save path. Off in production (seed 078).',
   },
-  // G-17: the canvas on the phone. Seeded off (seed 079); on in local and staging.
+  // G-17: the canvas on the phone. Seeded off (seed 081); on in local and staging.
   {
     id: 'canvas_phone',
     title: 'Canvas on the phone',
@@ -921,7 +921,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     built: true,
     backing: [feature('canvas_phone')],
     requires: ['canvas_web'],
-    note: 'G-17: the app opens canvases (and A4 boards that J-56 moved into canvases) in the canvas editor: pan, zoom, select, move, resize, rotate, layers, align, comments, versions, present, offline saving. Off keeps the A4 board editor exactly as before. Off in production (seed 079).',
+    note: 'G-17: the app opens canvases (and A4 boards that J-56 moved into canvases) in the canvas editor: pan, zoom, select, move, resize, rotate, layers, align, comments, versions, present, offline saving. Off keeps the A4 board editor exactly as before. Off in production (seed 081).',
   },
 ];
 
