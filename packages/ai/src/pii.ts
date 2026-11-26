@@ -40,6 +40,19 @@ export function stripPii(text: string): {
 
 /** A whole-string UUID (a run, board or file id in params) is an id, never a phone number. */
 const UUID_VALUE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/**
+ * RR-1: a whole-string hex value of 16 to 128 characters with at least one letter is a machine hash
+ * or nonce (a sha256 run nonce, a dashless UUID), never a phone number. Without this, a nonce with
+ * 8 digits in a row was rewritten to "[number removed]", grew past 64 characters, failed the
+ * worker's GenerationSpec check and ended the run as INTERNAL (staging runs 61999e92, d2c0e26f).
+ * A digits-only value is not exempt, so a typed phone number is still removed.
+ */
+const HEX_TOKEN_VALUE = /^(?=[0-9a-f]*[a-f])[0-9a-f]{16,128}$/i;
+
+/** Whether a params string is an id or machine token that must pass through unchanged. */
+export function isMachineToken(value: string): boolean {
+  return UUID_VALUE.test(value) || HEX_TOKEN_VALUE.test(value);
+}
 
 /**
  * Applies `stripPii` to every string value of a params object, recursively (arrays and objects). A value
@@ -47,8 +60,7 @@ const UUID_VALUE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
  * brief run id in moodboard params rewritten to "[number removed]").
  */
 export function stripPiiDeep<T>(value: T): T {
-  if (typeof value === 'string')
-    return (UUID_VALUE.test(value) ? value : stripPii(value).text) as T;
+  if (typeof value === 'string') return (isMachineToken(value) ? value : stripPii(value).text) as T;
   if (Array.isArray(value)) return value.map((v: unknown) => stripPiiDeep(v)) as T;
   if (value && typeof value === 'object') {
     return Object.fromEntries(

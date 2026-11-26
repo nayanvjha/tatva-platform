@@ -232,6 +232,19 @@ describe('pii strip (MB-8 T07)', () => {
     expect(stripPiiDeep({ brief_run_id: id, ids: [id] })).toEqual({ brief_run_id: id, ids: [id] });
     expect(stripPiiDeep({ note: `${id} call 98765 43210` }).note).toContain(REDACTED_PHONE);
   });
+
+  it('keeps a hex nonce or hash with a digit run, still strips digits-only and typed numbers (RR-1)', () => {
+    // The staging nonce shape that failed runs 61999e92 and d2c0e26f: 8 digits in a row inside hex.
+    const nonce = '9b1ca69aee2a8bd19454170b59ba8b80dfe56425ea835f46e0559fa7c2c3a806';
+    const dashless = '082625a69669415bb0845e7a4bc808ff';
+    const out = stripPiiDeep({ nonce, controls: { nonce }, list: [dashless] });
+    expect(out).toEqual({ nonce, controls: { nonce }, list: [dashless] });
+    expect(out.nonce).toHaveLength(64);
+    // A phone number alone, or inside text next to a hash, is still removed.
+    expect(stripPiiDeep({ phone: '9876543210' }).phone).toBe(REDACTED_PHONE);
+    expect(stripPiiDeep({ phone: '98765432101234567' }).phone).toBe(REDACTED_PHONE);
+    expect(stripPiiDeep({ note: `${nonce} call 98765 43210` }).note).toContain(REDACTED_PHONE);
+  });
 });
 
 describe('redact (MB-8 T20)', () => {
