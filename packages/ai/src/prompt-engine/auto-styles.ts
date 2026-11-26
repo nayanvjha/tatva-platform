@@ -2,10 +2,12 @@ import { createHash } from 'node:crypto';
 import {
   STYLE_SPECS,
   fromRoomType,
+  type RoomReadingV3,
   type RoomType,
   type SpecPreferences,
   type WorkspaceRoomType,
 } from '@tatva/contracts';
+import { readingRoomKind } from './room-kind';
 
 /**
  * ARD 07 (task 9): Auto style resolution. Each spec scores +3 when its best room types include the
@@ -86,6 +88,67 @@ export const AUTO_ROOM_STYLES: Readonly<Record<WorkspaceRoomType, readonly strin
   multi_purpose: ['scandinavian', 'industrial', 'biophilic'],
 };
 
+/**
+ * AIA-6: the room-type first picks for compiler 9. After c8 on staging, Auto with no words gave the
+ * founder's bedrooms Minimalist (a reading of "bedroom" is a guest bedroom here, whose AIA-3 list led
+ * with Minimalist), and they looked bare and grey. A bedroom now leads with warm, layered styles
+ * (Contemporary Indian, Japandi, Transitional, Mid-century Modern) and Minimalist is never among a
+ * bedroom's first picks. A study leads with Mid-century Modern and Transitional. Auto with nothing
+ * known also starts warm. Other rooms keep their AIA-3 picks. Every slug is a library style.
+ */
+export const AUTO_ROOM_STYLES_V3: Readonly<Record<WorkspaceRoomType, readonly string[]>> = {
+  ...AUTO_ROOM_STYLES,
+  auto: [
+    'transitional',
+    'contemporary-indian',
+    'mid-century-modern',
+    'japandi',
+    'modern-indian',
+    'scandinavian',
+  ],
+  bedroom_master: [
+    'contemporary-indian',
+    'japandi',
+    'transitional',
+    'mid-century-modern',
+    'contemporary-luxury',
+  ],
+  bedroom_guest: [
+    'transitional',
+    'contemporary-indian',
+    'japandi',
+    'mid-century-modern',
+    'scandinavian',
+  ],
+  bedroom_kids: ['scandinavian', 'mid-century-modern', 'biophilic', 'transitional'],
+  study_home_office: [
+    'mid-century-modern',
+    'transitional',
+    'japandi',
+    'industrial',
+    'scandinavian',
+    'biophilic',
+  ],
+  multi_purpose: ['transitional', 'scandinavian', 'mid-century-modern', 'industrial'],
+};
+
+/**
+ * AIA-6: the first picks for an office, seminar room or classroom (the reading's room kind
+ * `office`, which the room types do not have): professional, durable styles.
+ */
+export const AUTO_OFFICE_STYLES: readonly string[] = [
+  'transitional',
+  'contemporary-classic',
+  'mid-century-modern',
+  'industrial',
+];
+
+const BEDROOM_TYPES: readonly WorkspaceRoomType[] = [
+  'bedroom_master',
+  'bedroom_guest',
+  'bedroom_kids',
+];
+
 /** How many of a room's first picks the project key rotates among (so two bedrooms can differ). */
 const ROTATE_AMONG = 3;
 
@@ -99,6 +162,12 @@ export interface AutoStylesV2Options {
   avoid?: readonly string[];
   /** A stable key (the project id): rotates the room's first picks, so projects differ. */
   key?: string | null;
+  /**
+   * AIA-6 (compiler 9): `v3` uses `AUTO_ROOM_STYLES_V3`, and with room type Auto the reading's room
+   * kind (`readingRoomKind`: a bed makes a bedroom, a projector screen an office); Minimalist is
+   * never a bedroom's first pick unless the member kept it. Absent: the AIA-3 table, unchanged.
+   */
+  table?: 'v2' | 'v3';
 }
 
 /** A stable small number from a key (0 when there is none). */
@@ -116,20 +185,30 @@ function keyNumber(key: string | null | undefined): number {
  * different, so each concept gets its own library style.
  */
 export function resolveAutoStylesV2(
-  reading: { room_type_guess: RoomType | null } | null | undefined,
+  reading: { room_type_guess: RoomType | null } | RoomReadingV3 | null | undefined,
   preferences: SpecPreferences | null | undefined,
   roomType: WorkspaceRoomType,
   count: number,
   o: AutoStylesV2Options = {},
 ): string[] {
-  const room =
-    roomType === 'auto' && reading?.room_type_guess
-      ? fromRoomType(reading.room_type_guess)
-      : roomType;
+  const v3 = o.table === 'v3';
+  const kind =
+    v3 && roomType === 'auto' && reading && 'furniture' in reading
+      ? readingRoomKind(reading)
+      : null;
+  const room: WorkspaceRoomType =
+    kind && kind.kind !== 'office'
+      ? fromRoomType(kind.kind)
+      : roomType === 'auto' && reading?.room_type_guess
+        ? fromRoomType(reading.room_type_guess)
+        : roomType;
   const library = new Set(STYLE_SPECS.map((s) => s.slug as string));
   const disliked = new Set(preferences?.disliked_styles ?? []);
   const avoid = new Set(o.avoid ?? []);
-  const picks = AUTO_ROOM_STYLES[room].filter((x) => library.has(x));
+  const table = v3 ? AUTO_ROOM_STYLES_V3[room] : AUTO_ROOM_STYLES[room];
+  const picks = (kind?.kind === 'office' ? AUTO_OFFICE_STYLES : table).filter((x) =>
+    library.has(x),
+  );
   const head = picks.slice(0, ROTATE_AMONG);
   const shift = head.length ? keyNumber(o.key) % head.length : 0;
   const roomOrder = [...head.slice(shift), ...head.slice(0, shift), ...picks.slice(ROTATE_AMONG)];
@@ -142,5 +221,16 @@ export function resolveAutoStylesV2(
   const unique = [...new Set(ordered)];
   const fresh = unique.filter((x) => !avoid.has(x));
   const seen = unique.filter((x) => avoid.has(x));
-  return [...fresh, ...seen].slice(0, Math.max(0, count));
+  const out = [...fresh, ...seen];
+  // AIA-6: a bedroom never leads with Minimalist unless the member kept it on this project.
+  if (
+    v3 &&
+    kind?.kind !== 'office' &&
+    BEDROOM_TYPES.includes(room) &&
+    out[0] === 'minimal' &&
+    !(preferences?.liked_styles ?? []).includes('minimal') &&
+    out.length > 1
+  )
+    out.push(out.shift()!);
+  return out.slice(0, Math.max(0, count));
 }

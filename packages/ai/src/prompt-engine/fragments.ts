@@ -308,3 +308,85 @@ export const DEFAULT_FRAGMENTS_V8: CompilerFragmentsV8 = {
 export function fragmentsV8FromSchema(schema: unknown): CompilerFragmentsV8 | null {
   return readFragments(schema, FRAGMENT_KEYS_V8) as CompilerFragmentsV8 | null;
 }
+
+/**
+ * AIA-6 (compiler v9, `ai_prompts ('room_redesign','c9')`, after compiler 8 on staging): every c8
+ * key plus
+ * - `preservation.strict9`: strict keeps each main piece's type, size and place and only restyles it
+ *   (finish, upholstery, cover, bedding): a fabric wardrobe never becomes a built-in, a cot stays a
+ *   cot or bed, a desk a desk; the room still looks designed (replaces `preservation.strict.styled`);
+ * - `preservation.flexible9`: flexible may replace a piece only with one of the same type and a
+ *   similar footprint (replaces `preservation.flexible`);
+ * - `preservation.soft9`: v8's soft furnishing rule in fewer words, art only on bare walls;
+ * - `preservation.function9` (strict and flexible) and `preservation.function9.conceptual`
+ *   (conceptual may change furniture types, the room keeps its use);
+ * - `preservation.function.room9`: the room named, from the setting or the reading's room kind;
+ * - `preservation.fixed.windows9`: v8's fixed-element rule (grilles, frames, wall appliances) in
+ *   fewer words;
+ * - `preservation.personal`, `.personal.asked`, `.personal.named`: personal and sentimental items
+ *   stay like sacred objects in every mode unless the member's words name them;
+ * - `preservation.keepsakes9`: v5's sacred rule and the personal rule in one sentence, used when the
+ *   member's words name neither (so both fit the 3800-character instruction); `.personal.named`
+ *   then names the sacred and personal objects the reading saw together;
+ * - `room.bedroom9`, `room.bedroom_guest9`, `room.office9`: room logic lines without "nothing
+ *   personal on display", and one for a seminar room or office the reading saw.
+ * Words only, never a measurement.
+ */
+export const FRAGMENT_KEYS_V9 = [
+  ...FRAGMENT_KEYS_V8,
+  'preservation.strict9',
+  'preservation.flexible9',
+  'preservation.soft9',
+  'preservation.function9',
+  'preservation.function9.conceptual',
+  'preservation.function.room9',
+  'preservation.fixed.windows9',
+  'preservation.personal',
+  'preservation.personal.asked',
+  'preservation.personal.named',
+  'preservation.keepsakes9',
+  'room.bedroom9',
+  'room.bedroom_guest9',
+  'room.office9',
+] as const;
+export type FragmentKeyV9 = (typeof FRAGMENT_KEYS_V9)[number];
+export type CompilerFragmentsV9 = CompilerFragmentsV8 &
+  Record<Exclude<FragmentKeyV9, keyof CompilerFragmentsV8>, string>;
+
+export const PRESERVATION_V9_TEXT = {
+  'preservation.strict9':
+    'Keep the architecture and every main piece of furniture with the same type, size and place; only restyle it: finish, upholstery, cover or bedding. A fabric wardrobe stays freestanding, at most with a new cover, never a built-in; a cot stays a cot or bed; a desk stays a desk. Style notes on furniture mean finishes, not new pieces. Still make the room look designed: refinish the walls and floor within the style.',
+  'preservation.flexible9':
+    'Keep the identity of the room: the openings and the camera framing stay. Furniture may move, and a piece may be replaced only by one of the same type and a similar footprint: a bed by a bed, a freestanding wardrobe by a freestanding wardrobe, never a built-in. Finishes and decor are free to change.',
+  'preservation.soft9':
+    'Restyle what is soft and movable: the bed made with styled bedding, never rumpled; cushions, a throw, a rug, curtains on the existing windows, lamps, plants, art only on bare walls. Clear loose clothes, bags, cables and clutter.',
+  'preservation.function9':
+    "Keep the room's use and each main piece's type: a bed stays a bed, a cot a cot; desks, chairs, a wardrobe and a projector screen stay; never a sofa, daybed or TV unit instead.",
+  'preservation.function9.conceptual':
+    "Keep the room's use: a bedroom keeps a bed, a study or office its desks and screen. Other pieces may change type to suit the idea.",
+  'preservation.function.room9': 'This is a {room}; it stays one.',
+  'preservation.fixed.windows9':
+    'Fixed elements stay exactly as they are: doors; windows, their frames in the same material and colour; grilles and bars in the same pattern, arched or straight, never a plain frame, glass or shutters; wall vents; window and wall AC units, coolers and geysers; ceiling fans; switchboards; projector screens, wall TVs and other mounted equipment; beams, columns and the ceiling profile. No false ceiling, cove or new ceiling lights unless asked.',
+  'preservation.personal':
+    "Personal and sentimental items stay exactly where and as they are, never removed, replaced, moved, covered or restyled: photo walls and collages, family photos, posters and banners, certificates, children's drawings, personal wall hangings and trophies.",
+  'preservation.personal.asked':
+    "The homeowner's words mention a personal item: change only what their words describe and keep every other personal item exactly as it is.",
+  'preservation.personal.named': 'In this photo they include {items}.',
+  'preservation.keepsakes9':
+    "Religious and devotional objects and personal keepsakes stay exactly where and as they are, never removed, replaced, moved, covered or restyled: deity idols and murtis, pooja units and items, wall niches that hold idols, pictures of gods, diyas and lamps, bells, kalash and rangoli; photo walls and collages, family photos, posters and banners, certificates, children's drawings, personal wall hangings and trophies.",
+  'room.bedroom9':
+    'This is a bedroom: the bed is the focus, storage stays and bedside light is soft.',
+  'room.bedroom_guest9': 'This is a guest bedroom: a simple, welcoming bed and a little storage.',
+  'room.office9':
+    'This is a seminar room or office: desks and chairs stay facing the screen, light is even, and finishes are durable and professional.',
+} as const;
+
+export const DEFAULT_FRAGMENTS_V9: CompilerFragmentsV9 = {
+  ...DEFAULT_FRAGMENTS_V8,
+  ...PRESERVATION_V9_TEXT,
+};
+
+/** AIA-6: the c9 fragment map (every c8 key plus the per-piece, personal-item and room rules), or null. */
+export function fragmentsV9FromSchema(schema: unknown): CompilerFragmentsV9 | null {
+  return readFragments(schema, FRAGMENT_KEYS_V9) as CompilerFragmentsV9 | null;
+}

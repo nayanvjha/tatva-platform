@@ -7,6 +7,7 @@ import { GEMINI_FEATURES } from '../gemini';
 import { MEASUREMENT_RE, MONEY_RE } from '../hooks';
 import {
   DEFAULT_EDIT_FRAGMENTS,
+  DEFAULT_EDIT_FRAGMENTS_V5,
   DEFAULT_FRAGMENTS_V7,
   DEFAULT_FRAGMENTS_V8,
   EDIT_FRAGMENT_KEYS_V5,
@@ -283,7 +284,8 @@ describe('compiler v8 preservation', () => {
     };
     expect(parsed.compiler_version).toBe('e5');
     expect(Object.keys(parsed.fragments).sort()).toEqual([...EDIT_FRAGMENT_KEYS_V5].sort());
-    expect(parsed.fragments).toEqual(DEFAULT_EDIT_FRAGMENTS);
+    // AIA-6: e6 adds a key to the defaults; seed 082 holds the e5 keys only.
+    expect(parsed.fragments).toEqual(DEFAULT_EDIT_FRAGMENTS_V5);
     expect(editVersionFrom(parsed)).toBe('e5');
     expect(sql).not.toMatch(/—/);
     expect(sql).not.toMatch(/, true\)/);
