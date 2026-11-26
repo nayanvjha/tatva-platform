@@ -4,7 +4,7 @@ Records every contract change with date and reason (08 §1.18).
 
 ## 0.160.0 (27 November 2026, RR-6 to RR-8, Room Redesign v2)
 
-- 0.159.0 is held by the unpushed `claude/track-g-gaps` branch, so this takes 0.160.0. Additive only; `WorkspaceProject`,
+- Follows 0.159.0 (Track G gaps). Additive only; `WorkspaceProject`,
   `WorkspaceRun`, `WorkspaceConcept`, `WorkspaceSettings` and the versions payload are unchanged (installed phones parse
   them strictly).
 - `workspace.ts` (additive): `WorkspaceBudgetBand` (`simple`, `mid`, `premium`; words only, no amounts) and an optional,
