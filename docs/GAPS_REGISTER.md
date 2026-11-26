@@ -16,7 +16,7 @@ The "Done in" column is filled as each gap closes.
 | G-02, G-03, G-04, G-08, G-10, G-12, G-17 | Founder phone walks | PHONE | |
 | G-03 | Phone design share link points at the web page | DONE (reaches phones with the next build) | 0a1022ea |
 | G-04 | Showcase scenes, captures, professionals strip | FOUNDER (consented content, staging capture run) | |
-| G-04 | Pricing words for a non one-day period | BUILD (check) | |
+| G-04 | Pricing words for a non one-day period | NO CHANGE NEEDED: the page already says "daily limit" only for a one-day period and "5 every 7 days" otherwise, read from the stored setting | |
 | G-05 | Forward migration on real data copy | FOUNDER | |
 | G-06 | Drag to reorder collection items | DONE | 339a758f |
 | G-06 | Spec form in the console | DONE | 339a758f |
@@ -41,7 +41,7 @@ The "Done in" column is filled as each gap closes.
 | G-14 | Provenance row for imports from outside the project | DONE | 57ed301c |
 | G-14 | Product card maker name, "No longer listed", licence "No longer available" | DONE for catalogue products; plain licensed images still open | 4e3e34bc |
 | G-14 | Presentation frame preset | DONE | b977614a |
-| G-14 | API tests for collection item, product and Studio version sources | BUILD | |
+| G-14 | API tests for collection item, product and Studio version sources | PARTLY DONE: a catalogue product import is now tested (provenance and notices); collection item and Studio version still untested | 57ed301c |
 | G-14 | Texture fill, Collections search in the panel, drag from panel | BUILD (later pass) | |
 | G-15 | Shared viewer dark theme | DONE | 6ed48f96 |
 | G-15 | Mentions by email or push | FOUNDER (notification policy) | |

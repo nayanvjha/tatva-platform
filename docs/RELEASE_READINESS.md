@@ -132,3 +132,15 @@ Proposed production state for all: **off**, until the founder decides per featur
 | Credit prices are provisional estimates | Founder and staff | G-24 |
 | The phone has not been walked for G-08, G-12, G-17 or G-27 | Founder | Records |
 | The realtime flag is on in staging without its service | Engineering | G-16 |
+
+## 10. Gaps pass (26 and 27 Nov 2026)
+
+After the founder asked to "complete the gaps left in each prompt", every gap in the records was sorted in `docs/GAPS_REGISTER.md` into: buildable now, waiting on the founder, needing a phone build, or skipped with video. The buildable ones were built, each with its commit in the register.
+
+- **New migrations:** 0084 (the AI role may write analytics rows, insert only), 0085 (a collection item needs a ready picture to show; the automatic takedown still counts by licence only), 0086 (hidden canvas layers).
+- **Behaviour that is not behind a switch:**
+  - The twelve routes that start a paid AI run now answer 503 when the rate store is down, instead of letting the run through.
+  - A staff takedown of the last picture of a charged run refunds its credits. Credits are off in production, so nothing is charged or refunded there today.
+  - Collection items whose picture is still being processed are left out of public pages.
+- **New staff tools:** the failed-jobs list with Retry and Discard on Queues, AI run filters, and the provider check on AI settings.
+- **Still open:** everything marked FOUNDER or PHONE in the register, and the BUILD rows left for a later pass (texture fill, Collections search in the canvas import panel, homepage curation, all-images moderation, usage analytics).
