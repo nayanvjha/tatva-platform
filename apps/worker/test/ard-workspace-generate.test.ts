@@ -25,7 +25,9 @@ const log = { info: vi.fn(), warn: vi.fn() };
 class CountingFake extends FakeAdapter {
   inFlight = 0;
   peak = 0;
+  requests: ImageEditRequest[] = [];
   override async editImage(req: ImageEditRequest) {
+    this.requests.push(req);
     this.inFlight += 1;
     this.peak = Math.max(this.peak, this.inFlight);
     try {
@@ -555,5 +557,71 @@ describe('compiler 7 workspace runs (AIA-2 and AIA-3)', () => {
     // Without regenerate the same controls on the same project give the same style (deterministic).
     const same = await run7({ project_id: first.projectId, nonce: 'c'.repeat(64) }, ctl);
     expect((await specFor(same.id)).spec.directions.map((d) => d.style_slug)).toEqual(shown);
+  });
+});
+
+describe('compiler 8 workspace runs (windows, wall appliances, a strict that still designs; AIA-4 size)', () => {
+  const run8 = async (over: Record<string, unknown>, ctl: Record<string, unknown>) => {
+    const r = await workspaceRun({ compiler_version: 8, ...over }, ctl);
+    await temp.sql`UPDATE ai_runs SET prompt_version = 'c8' WHERE id = ${r.id}`;
+    expect((await runAiJob(deps(), r.id)).status).toBe('done');
+    return r;
+  };
+
+  it('records compiler 8, reads the c8 fragments, keeps grilles and appliances, styles strict, and keeps AIA-3 Auto', async () => {
+    await setting(temp.sql, 'ai.capabilities', { room_redesign: true, design_spec: false });
+    fake.requests = [];
+    const ctl = { room_type: 'auto', prompt_text: '', colour_mood: 'auto', concepts: 2 };
+    const r = await run8({}, ctl);
+    const [row] = await temp.sql<
+      { spec: unknown; compiler_version: string; prompt_version: string }[]
+    >`
+      SELECT s.spec, s.compiler_version, s.prompt_version FROM workspace_specs s
+        JOIN ai_runs a ON a.spec_id = s.id WHERE a.id = ${r.id}`;
+    expect({ c: row!.compiler_version, p: row!.prompt_version }).toEqual({ c: '8', p: 'c8' });
+    const compile1 = (await events(r.id)).find((e) => e.step === 'compile:1')!;
+    expect((compile1.detail as { fragments: string }).fragments).toBe('c8');
+    const said = fake.requests[0]!.instruction;
+    expect(said).toContain('grilles and bars in the same pattern, arched or straight');
+    expect(said).toContain('window and wall AC units, coolers and geysers');
+    expect(said).toContain('the bed made with styled bedding, never rumpled');
+    expect(said).toContain('Clear loose clothes, bags, cables and clutter');
+    expect(said.length).toBeLessThanOrEqual(3800);
+    // AIA-3 carries on: two concepts, two different library styles, not the old single default.
+    const spec = GenerationSpec.parse(
+      typeof row!.spec === 'string' ? JSON.parse(row!.spec) : row!.spec,
+    );
+    const slugs = spec.directions.map((d) => d.style_slug);
+    expect(new Set(slugs).size).toBe(2);
+    expect(slugs).not.toContain('contemporary-indian');
+    // No output size setting: the 1024 of before.
+    expect(fake.requests.every((q) => q.output?.long_edge === 1024)).toBe(true);
+  });
+
+  it('ai.workspace.output_long_edge asks for a larger output (any compiler); absent stays 1024', async () => {
+    await setting(temp.sql, 'ai.capabilities', { room_redesign: true, design_spec: false });
+    const [w] = await temp.sql<
+      { value: unknown }[]
+    >`SELECT value FROM settings WHERE key = 'ai.workspace'`;
+    const before = (typeof w?.value === 'string' ? JSON.parse(w.value) : w?.value) as Record<
+      string,
+      unknown
+    >;
+    try {
+      await setting(temp.sql, 'ai.workspace', { ...before, output_long_edge: 2048 });
+      fake.requests = [];
+      await run8({}, { room_type: 'bedroom_master', prompt_text: '', concepts: 1 });
+      expect(fake.requests[0]!.output?.long_edge).toBe(2048);
+      fake.requests = [];
+      const r7 = await workspaceRun(
+        { compiler_version: 7 },
+        { room_type: 'bedroom_master', prompt_text: '', concepts: 1 },
+      );
+      await temp.sql`UPDATE ai_runs SET prompt_version = 'c7' WHERE id = ${r7.id}`;
+      expect((await runAiJob(deps(), r7.id)).status).toBe('done');
+      expect(fake.requests[0]!.output?.long_edge).toBe(2048);
+    } finally {
+      await setting(temp.sql, 'ai.workspace', before);
+    }
   });
 });

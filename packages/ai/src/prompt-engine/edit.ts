@@ -23,7 +23,13 @@ export const EDIT_COMPILER_VERSION_V3 = 'e3';
  * are unless the homeowner's words ask to change one).
  */
 export const EDIT_COMPILER_VERSION_V4 = 'e4';
-export type EditCompilerVersion = 'e1' | 'e2' | 'e3' | 'e4';
+/**
+ * AIA (after AIA-1..3): e5 is e4 plus the window and wall appliance rule (grilles and bars keep
+ * their pattern, frames their material and colour, never a plain frame or shutters instead; window
+ * and wall AC units, coolers and geysers stay unless the homeowner's words ask).
+ */
+export const EDIT_COMPILER_VERSION_V5 = 'e5';
+export type EditCompilerVersion = 'e1' | 'e2' | 'e3' | 'e4' | 'e5';
 
 export const EDIT_FRAGMENT_KEYS = [
   'edit.rules',
@@ -50,7 +56,9 @@ export const EDIT_FRAGMENT_KEYS_V2 = [
 export const EDIT_FRAGMENT_KEYS_V3 = [...EDIT_FRAGMENT_KEYS_V2, 'edit.keep.list'] as const;
 /** AIA-2: the e4 keys (every e3 key plus the fixed-element rule). */
 export const EDIT_FRAGMENT_KEYS_V4 = [...EDIT_FRAGMENT_KEYS_V3, 'edit.keep.fixed'] as const;
-export type EditFragmentKey = (typeof EDIT_FRAGMENT_KEYS_V4)[number];
+/** AIA: the e5 keys (every e4 key plus the window and wall appliance rule). */
+export const EDIT_FRAGMENT_KEYS_V5 = [...EDIT_FRAGMENT_KEYS_V4, 'edit.keep.windows'] as const;
+export type EditFragmentKey = (typeof EDIT_FRAGMENT_KEYS_V5)[number];
 export type EditFragments = Record<EditFragmentKey, string>;
 
 export const DEFAULT_EDIT_FRAGMENTS: EditFragments = {
@@ -84,12 +92,21 @@ export const DEFAULT_EDIT_FRAGMENTS: EditFragments = {
     'The homeowner asked to keep these exactly as they are, with the same colour, material, pattern, shape and place: {items}.',
   'edit.keep.fixed':
     "These fixed elements stay exactly as they are, in the same place, shape, size and design, unless the homeowner's words below ask to change that element: every door and its style, every window with its frame, grilles and bars, wall vents and ventilators, wall or window air conditioners, ceiling fans, switchboards and sockets, mounted equipment such as projector screens and wall-mounted TVs, beams and columns, and the ceiling profile. Do not add a false ceiling, a cove or new ceiling lights unless the words ask for them.",
+  'edit.keep.windows':
+    "Window grilles and bars keep their exact pattern, arched or straight, and window frames keep their material and colour; never replace a grille with a plain frame, glass or shutters. Window and wall AC units, coolers and geysers stay where and as they are, unless the homeowner's words below ask to change them.",
 };
 
 /** The e1 fragments only (seed 066 stores these; a test keeps them equal). */
 export const DEFAULT_EDIT_FRAGMENTS_V1: Record<(typeof EDIT_FRAGMENT_KEYS)[number], string> =
   Object.fromEntries(EDIT_FRAGMENT_KEYS.map((k) => [k, DEFAULT_EDIT_FRAGMENTS[k]])) as Record<
     (typeof EDIT_FRAGMENT_KEYS)[number],
+    string
+  >;
+
+/** AIA-2: the e4 fragments only (seed 080 stores these; a test keeps them equal). */
+export const DEFAULT_EDIT_FRAGMENTS_V4: Record<(typeof EDIT_FRAGMENT_KEYS_V4)[number], string> =
+  Object.fromEntries(EDIT_FRAGMENT_KEYS_V4.map((k) => [k, DEFAULT_EDIT_FRAGMENTS[k]])) as Record<
+    (typeof EDIT_FRAGMENT_KEYS_V4)[number],
     string
   >;
 
@@ -122,10 +139,10 @@ export interface EditCompileInput {
   maxChars?: number;
   /**
    * The stored prompt's compiler version (`e1` when absent); `e2` adds the sacred and camera rules;
-   * `e3` adds the keep list too; `e4` adds the fixed-element rule.
+   * `e3` adds the keep list too; `e4` adds the fixed-element rule; `e5` the window and appliance rule.
    */
   version?: EditCompilerVersion;
-  /** RR-5, e3 and e4: what the member asked in the chat to keep unchanged. */
+  /** RR-5, e3 to e5: what the member asked in the chat to keep unchanged. */
   keepList?: readonly string[] | null;
 }
 
@@ -168,7 +185,8 @@ export function compileEdit(
     local && input.maskMode === 'none' && input.bounds
       ? regionWords(input.bounds, input.label)
       : null;
-  const v4 = input.version === EDIT_COMPILER_VERSION_V4;
+  const v5 = input.version === EDIT_COMPILER_VERSION_V5;
+  const v4 = input.version === EDIT_COMPILER_VERSION_V4 || v5;
   const v3 = input.version === EDIT_COMPILER_VERSION_V3 || v4;
   const v2 = input.version === EDIT_COMPILER_VERSION_V2 || v3;
   const keep = v3 ? cleanKeepList(input.keepList) : [];
@@ -179,6 +197,7 @@ export function compileEdit(
     v2 ? fragments['edit.keep.camera'] : '',
     v2 ? fragments['edit.keep.sacred'] : '',
     v4 ? fragments['edit.keep.fixed'] : '',
+    v5 ? fragments['edit.keep.windows'] : '',
     keep.length ? fragments['edit.keep.list'].replace('{items}', keepListWords(keep)) : '',
     local && input.maskMode !== 'none' ? fragments['edit.region.mask'] : '',
     region ? fragments['edit.region.words'].replace('{region}', region) : '',
@@ -195,13 +214,15 @@ export function compileEdit(
   return {
     instruction,
     instruction_hash: createHash('sha256').update(instruction).digest('hex'),
-    compiler_version: v4
-      ? EDIT_COMPILER_VERSION_V4
-      : v3
-        ? EDIT_COMPILER_VERSION_V3
-        : v2
-          ? EDIT_COMPILER_VERSION_V2
-          : EDIT_COMPILER_VERSION,
+    compiler_version: v5
+      ? EDIT_COMPILER_VERSION_V5
+      : v4
+        ? EDIT_COMPILER_VERSION_V4
+        : v3
+          ? EDIT_COMPILER_VERSION_V3
+          : v2
+            ? EDIT_COMPILER_VERSION_V2
+            : EDIT_COMPILER_VERSION,
     injection_suspected: words.injection,
     region_words: region,
   };
@@ -214,7 +235,7 @@ export function editFragmentsFrom(schema: unknown): EditFragments {
       ? ((schema as { fragments?: Record<string, unknown> }).fragments ?? {})
       : {};
   const out = { ...DEFAULT_EDIT_FRAGMENTS };
-  for (const k of EDIT_FRAGMENT_KEYS_V4) {
+  for (const k of EDIT_FRAGMENT_KEYS_V5) {
     const v = f[k];
     if (typeof v === 'string' && v) out[k] = v;
   }
@@ -223,18 +244,20 @@ export function editFragmentsFrom(schema: unknown): EditFragments {
 
 /**
  * LIVE-02: the compiler version a stored `room_edit` prompt row names (`e1` unless it says `e2`, or
- * RR-5 `e3`, or AIA-2 `e4`).
+ * RR-5 `e3`, or AIA-2 `e4`, or `e5`).
  */
 export function editVersionFrom(schema: unknown): EditCompilerVersion {
   const v =
     schema && typeof schema === 'object' && 'compiler_version' in schema
       ? (schema as { compiler_version?: unknown }).compiler_version
       : undefined;
-  return v === EDIT_COMPILER_VERSION_V4
-    ? EDIT_COMPILER_VERSION_V4
-    : v === EDIT_COMPILER_VERSION_V3
-      ? EDIT_COMPILER_VERSION_V3
-      : v === EDIT_COMPILER_VERSION_V2
-        ? EDIT_COMPILER_VERSION_V2
-        : EDIT_COMPILER_VERSION;
+  return v === EDIT_COMPILER_VERSION_V5
+    ? EDIT_COMPILER_VERSION_V5
+    : v === EDIT_COMPILER_VERSION_V4
+      ? EDIT_COMPILER_VERSION_V4
+      : v === EDIT_COMPILER_VERSION_V3
+        ? EDIT_COMPILER_VERSION_V3
+        : v === EDIT_COMPILER_VERSION_V2
+          ? EDIT_COMPILER_VERSION_V2
+          : EDIT_COMPILER_VERSION;
 }

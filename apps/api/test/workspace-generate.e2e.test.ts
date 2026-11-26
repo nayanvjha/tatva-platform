@@ -1,5 +1,11 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { ErrorEnvelope, RoomPhotoSet, WorkspaceProject, WorkspaceRun } from '@tatva/contracts';
+import {
+  ConceptDesignReport,
+  ErrorEnvelope,
+  RoomPhotoSet,
+  WorkspaceProject,
+  WorkspaceRun,
+} from '@tatva/contracts';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createHarness, type Harness } from './harness';
@@ -285,6 +291,99 @@ describe('workspace generate (ARD 06, compiler 2)', () => {
         await h.db.sql`UPDATE ai_prompts SET active = true
                         WHERE capability = 'room_redesign' AND version = ${was[0].version}`;
     }
+  });
+
+  it('with c8 the active room_redesign prompt, runs record c8 and compiler 8; regenerate is marked', async () => {
+    const p = await newProject(ho);
+    const was = await h.db.sql<{ version: string }[]>`
+      SELECT version FROM ai_prompts WHERE capability = 'room_redesign' AND active`;
+    const seeded = await h.db.sql<{ capability: string; active: boolean }[]>`
+      SELECT capability, active FROM ai_prompts
+       WHERE (capability = 'room_redesign' AND version = 'c8') OR (capability = 'room_edit' AND version = 'e5')
+       ORDER BY capability::text DESC`;
+    // Seed 081 holds c8 and e5 inactive.
+    expect(seeded).toEqual([
+      { capability: 'room_redesign', active: false },
+      { capability: 'room_edit', active: false },
+    ]);
+    await h.db.sql.begin(async (tx) => {
+      await tx`UPDATE ai_prompts SET active = false WHERE capability = 'room_redesign' AND active`;
+      await tx`UPDATE ai_prompts SET active = true WHERE capability = 'room_redesign' AND version = 'c8'`;
+    });
+    try {
+      const body = { settings: { preservation: 'strict' }, concepts: 1 };
+      const run = WorkspaceRun.parse((await generate(ho.token, p.id, body).expect(202)).body);
+      const [a] = await h.db.sql<{ prompt_version: string; params: unknown }[]>`
+        SELECT prompt_version, params FROM ai_runs WHERE id = ${run.run_id}`;
+      expect(a!.prompt_version).toBe('c8');
+      expect(JSON.stringify(a!.params)).toContain('"compiler_version":8');
+      await h.db.sql`UPDATE ai_runs SET status = 'cancelled' WHERE id = ${run.run_id}`;
+      const more = WorkspaceRun.parse(
+        (await generate(ho.token, p.id, { ...body, regenerate: true }).expect(202)).body,
+      );
+      const [b] = await h.db.sql<{ params: unknown }[]>`
+        SELECT params FROM ai_runs WHERE id = ${more.run_id}`;
+      expect(JSON.stringify(b!.params)).toContain('"regenerate":true');
+      await h.db.sql`UPDATE ai_runs SET status = 'cancelled' WHERE id = ${more.run_id}`;
+    } finally {
+      await h.db.sql`UPDATE ai_prompts SET active = false WHERE capability = 'room_redesign'`;
+      if (was[0])
+        await h.db.sql`UPDATE ai_prompts SET active = true
+                        WHERE capability = 'room_redesign' AND version = ${was[0].version}`;
+    }
+  });
+
+  it('AIA-5: the design report of a concept, from the stored spec; 404 for another member', async () => {
+    const p = await newProject(ho);
+    const run = WorkspaceRun.parse(
+      (
+        await generate(ho.token, p.id, {
+          settings: { preservation: 'strict' },
+          concepts: 2,
+        }).expect(202)
+      ).body,
+    );
+    const outputs = await workerResult(ho.userId, p.id, run.run_id, ['Warm Teak', 'Calm Stone']);
+    const report = ConceptDesignReport.parse(
+      (
+        await api(
+          'get',
+          `/workspace/projects/${p.id}/concepts/${outputs[1]}/report`,
+          ho.token,
+        ).expect(200)
+      ).body,
+    );
+    expect(report.output_id).toBe(outputs[1]);
+    expect(report.concept_label).toBe('Calm Stone');
+    expect(report.preservation).toBe('strict');
+    expect(report.summary).toContain('Calm Stone');
+    expect(report.palette.map((c) => c.hex)).toEqual(['#efe8dc', '#c8a27a', '#111111']);
+    expect(report.palette.every((c) => c.share === null)).toBe(true);
+    expect(report.materials.map((m) => m.text)).toEqual(['Teak', 'Cane']);
+    expect(report.lighting.ambient).toEqual(['Warm lamps']);
+    expect(report.kept[0]).toEqual({
+      text: 'Walls, windows, doors, the ceiling, every main piece of furniture and where it stands are kept.',
+      status: 'existing',
+    });
+    expect(report.changes.map((c) => c.text)).toContain('Low seating');
+    // Compiler 2 spec: no soft-furnishing change line (that is compiler 8's strict rule).
+    expect(report.changes.map((c) => c.text).join(' ')).not.toContain('styled bedding');
+    expect(JSON.stringify(report)).not.toMatch(/₹|Rs\.?\s?\d|—/);
+    // Another member, another project's output, or an unknown id: 404.
+    await api(
+      'get',
+      `/workspace/projects/${p.id}/concepts/${outputs[1]}/report`,
+      other.token,
+    ).expect(404);
+    const q = await newProject(ho);
+    await api('get', `/workspace/projects/${q.id}/concepts/${outputs[1]}/report`, ho.token).expect(
+      404,
+    );
+    await api(
+      'get',
+      `/workspace/projects/${p.id}/concepts/${randomUUID()}/report`,
+      ho.token,
+    ).expect(404);
   });
 
   it('quota, consent and not set up answer before anything is written', async () => {

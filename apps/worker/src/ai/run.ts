@@ -31,7 +31,14 @@ import type { Sql } from 'postgres';
 import { storeAiOutput, type StoredAiOutput } from '../media/ai-output';
 import { moderateAiOutput } from '../media/ai-output-moderation';
 import type { ImageModerator } from '../media/moderation';
-import { IMAGE_ENGINE_CAPS, isDeterministic, runDeterministic, runProviderImage, syncEdit, type EngineContext } from './image-engine';
+import {
+  IMAGE_ENGINE_CAPS,
+  isDeterministic,
+  runDeterministic,
+  runProviderImage,
+  syncEdit,
+  type EngineContext,
+} from './image-engine';
 import { FitRefusal, fitImageRequest } from './fit-request';
 import { JSON_ONLY, malformedReason, runWorkspaceGeneration } from './workspace-generate';
 import { resolveMemberReferences, runReferenceAnalysis } from './reference-analysis';
@@ -515,7 +522,9 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
 
   // G-11: the image engine. Its edit row follows the run whatever ends it. A room_edit run is G-11's
   // only when its API marked it (`engine: 'g11'`); every other room_edit run is ARD 09's region edit.
-  const engine = IMAGE_ENGINE_CAPS.has(cap) && (cap !== 'room_edit' || (params as { engine?: unknown }).engine === 'g11');
+  const engine =
+    IMAGE_ENGINE_CAPS.has(cap) &&
+    (cap !== 'room_edit' || (params as { engine?: unknown }).engine === 'g11');
   const engineCtx: EngineContext | null = engine
     ? {
         sql,
@@ -809,7 +818,8 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
         params.compiler_version === 4 ||
         params.compiler_version === 5 ||
         params.compiler_version === 6 ||
-        params.compiler_version === 7)
+        params.compiler_version === 7 ||
+        params.compiler_version === 8)
     ) {
       return await runWorkspaceGeneration({
         deps,

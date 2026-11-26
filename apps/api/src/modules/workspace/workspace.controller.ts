@@ -15,6 +15,7 @@ import {
 } from '@nestjs/common';
 import type {
   ApproximateSceneResult,
+  ConceptDesignReport,
   WorkspaceProject,
   WorkspaceReading,
   WorkspaceProjectList,
@@ -284,6 +285,23 @@ export class WorkspaceController {
     const { response, replayed } = await this.workspace.createTurn(actor, id, body);
     if (replayed) res.setHeader('Idempotent-Replayed', 'true');
     return response;
+  }
+
+  /**
+   * AIA-5: "Design details" of one concept: summary, palette with hex codes, materials, lighting
+   * layers, what stays as it is and what is proposed. Built from stored data only (no AI call, no
+   * price). 404 for a concept outside this member's project or while the workspace is off.
+   */
+  @Get('projects/:id/concepts/:outputId/report')
+  @Access(HOMEOWNER)
+  @WebSession()
+  @RateLimit(AI_READ)
+  conceptReport(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Param('outputId', uuid) outputId: string,
+  ): Promise<ConceptDesignReport> {
+    return this.workspace.conceptReport(actor, id, outputId);
   }
 
   /** ARD 10: earlier chat turns, newest first (`before` cursor, `limit` up to 50). */

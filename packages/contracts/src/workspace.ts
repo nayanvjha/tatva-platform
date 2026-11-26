@@ -1559,3 +1559,63 @@ export const GenerateConceptsRequest = z
 export type GenerateConceptsRequest = z.infer<typeof GenerateConceptsRequest>;
 
 // `GET /workspace/styles`: ARD 07 moved the list (`WorkspaceStyleList`) to `style-specs.ts`.
+
+// ---- AIA-5: the design report of one concept ---------------------------------------------------
+
+/** AIA-5: whether a report line is something already in the room or a proposed change. */
+export const DesignReportStatus = z.enum(['existing', 'proposed']);
+export type DesignReportStatus = z.infer<typeof DesignReportStatus>;
+
+/**
+ * AIA-5: one colour of the concept's palette. `share` is the 60/30/10 part only when the style
+ * library states one (it states none today, so it is null); `use` says where the colour goes, from
+ * a why line that cites it, else a suggestion by lightness (`suggested` true).
+ */
+export const DesignReportColour = z
+  .object({
+    hex: Hex,
+    name: z.string().min(1).max(40),
+    share: z.union([z.literal(60), z.literal(30), z.literal(10)]).nullable(),
+    use: z.string().min(1).max(200),
+    suggested: z.boolean(),
+  })
+  .strict();
+export type DesignReportColour = z.infer<typeof DesignReportColour>;
+
+export const DesignReportLine = z
+  .object({ text: z.string().min(1).max(200), status: DesignReportStatus })
+  .strict();
+export type DesignReportLine = z.infer<typeof DesignReportLine>;
+
+/**
+ * AIA-5: `GET /workspace/projects/:id/concepts/:outputId/report`. Built only from what the run
+ * already stored (the spec's direction, the style library, the room reading, the keep list); no
+ * new AI call and no price (no catalogue data is linked to a concept). A new route rather than a
+ * new key on `WorkspaceConcept`, because installed builds parse `WorkspaceRun` strictly.
+ */
+export const ConceptDesignReport = z
+  .object({
+    output_id: id,
+    concept_label: z.string().max(64).nullable(),
+    style_slug: z.string().max(80).nullable(),
+    style_name: z.string().max(40).nullable(),
+    preservation: PreservationMode.nullable(),
+    /** One or two sentences. */
+    summary: z.string().min(1).max(400),
+    palette: z.array(DesignReportColour).max(6),
+    materials: z.array(DesignReportLine).max(10),
+    lighting: z
+      .object({
+        ambient: z.array(z.string().min(1).max(200)).max(3),
+        task: z.array(z.string().min(1).max(200)).max(3),
+        accent: z.array(z.string().min(1).max(200)).max(3),
+      })
+      .strict(),
+    /** What stays as it is in the room (fixed elements, furniture, sacred objects, the keep list). */
+    kept: z.array(DesignReportLine).max(16),
+    /** What the concept proposes to change (every line `proposed`). */
+    changes: z.array(DesignReportLine).max(12),
+    notes: z.array(z.string().min(1).max(200)).max(6),
+  })
+  .strict();
+export type ConceptDesignReport = z.infer<typeof ConceptDesignReport>;

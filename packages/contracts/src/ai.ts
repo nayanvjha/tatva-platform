@@ -862,7 +862,9 @@ export interface ImageResult {
 export const ProviderFeatures = z
   .object({
     /** G-11: `generateImage` (text to image) and `upscale` join only where the vendor documents them. */
-    ops: z.array(z.enum(['analyseImage', 'generateText', 'editImage', 'segment', 'generateImage', 'upscale'])),
+    ops: z.array(
+      z.enum(['analyseImage', 'generateText', 'editImage', 'segment', 'generateImage', 'upscale']),
+    ),
     mask: z.enum(['exact', 'guidance', 'none']),
     seed: z.boolean(),
     max_refs: z.number().int().min(0),
@@ -937,7 +939,8 @@ export const CostEstimate = z
   .strict();
 export type CostEstimate = z.infer<typeof CostEstimate>;
 
-export type AiOperation = 'analyseImage' | 'generateText' | 'editImage' | 'segment' | 'generateImage' | 'upscale';
+export type AiOperation =
+  'analyseImage' | 'generateText' | 'editImage' | 'segment' | 'generateImage' | 'upscale';
 
 /**
  * Adapter failure. `kind` drives the J-30 retry and failover rules: only `rate_limited` and
@@ -997,7 +1000,8 @@ export interface AiProvider {
   upscale?(req: UpscaleRequest): Promise<ImageResult>;
   estimate(
     op: AiOperation,
-    req: StructuredRequest | ImageEditRequest | SegmentRequest | ImageGenerateRequest | UpscaleRequest,
+    req:
+      StructuredRequest | ImageEditRequest | SegmentRequest | ImageGenerateRequest | UpscaleRequest,
   ): CostEstimate;
   health(): Promise<{ ok: boolean; latency_ms: number }>;
 }
@@ -1122,6 +1126,12 @@ export const AiWorkspaceSettings = z
     reference_copy_hamming: z.number().int().min(0).max(64).optional(),
     /** ARD 10: earlier chat turns sent back to the planning model (seed 067: 8). */
     chat_context_turns: z.number().int().min(0).max(30).optional(),
+    /**
+     * AIA-4: the long edge a workspace redesign asks the image service for (Gemini `imageSize`:
+     * up to 1024 is 1K, up to 2048 is 2K). Capped by the adapter's `max_long_edge`. Absent: 1024,
+     * the size before AIA-4 (results 896x1200 for a 3:4 photo).
+     */
+    output_long_edge: z.number().int().min(512).max(4096).optional(),
   })
   .strict();
 export type AiWorkspaceSettings = z.infer<typeof AiWorkspaceSettings>;

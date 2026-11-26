@@ -2,6 +2,13 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## 0.151.0 (26 November 2026, AIA-4 and AIA-5, AI Interior Architect)
+
+- `ai.ts` (additive): `AiWorkspaceSettings.output_long_edge` (optional, 512 to 4096; absent keeps 1024).
+- `workspace.ts` (additive): `DesignReportStatus`, `DesignReportColour`, `DesignReportLine`, `ConceptDesignReport` for the new
+  route `GET /workspace/projects/{id}/concepts/{outputId}/report`. `WorkspaceConcept` and `WorkspaceRun` are unchanged, so
+  installed builds keep parsing them.
+
 ## 0.150.0 (26 November 2026, integration of GitHub main with Track G G-01 to G-16)
 
 - No new schemas. The Track G versions 0.138.0 to 0.149.0 below and the ARD versions up to 0.141.0 were cut in parallel;

@@ -396,6 +396,7 @@ describe('openapi', () => {
       '/verification/requirements',
       '/workspace/projects',
       '/workspace/projects/{id}',
+      '/workspace/projects/{id}/concepts/{outputId}/report',
       '/workspace/projects/{id}/generations',
       '/workspace/projects/{id}/masked-edits',
       '/workspace/projects/{id}/masked-edits/{editId}',

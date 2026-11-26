@@ -254,3 +254,57 @@ export const DEFAULT_FRAGMENTS_V7: CompilerFragmentsV7 = {
 export function fragmentsV7FromSchema(schema: unknown): CompilerFragmentsV7 | null {
   return readFragments(schema, FRAGMENT_KEYS_V7) as CompilerFragmentsV7 | null;
 }
+
+/**
+ * Compiler v8 (`ai_prompts ('room_redesign','c8')`, after AIA-1..3): every c7 key plus
+ * - `preservation.strict.styled`: the strict rule for compiler 8 (replaces `preservation.strict`,
+ *   which stays in the map so the c7 rows read the same): keep the furniture pieces and where they
+ *   stand, and still make the room look designed in the chosen style;
+ * - `preservation.soft`: strict only, what is soft and movable is restyled (bedding made, cushions,
+ *   throws, rugs, curtains or blinds on the existing windows, lamps, plants, wall art) and the floor
+ *   is cleared of loose clutter;
+ * - `preservation.frame8` and `preservation.function8`: v7's framing and function rules in fewer
+ *   words (the window rule moved into the fixed-element rule), so the longer v8 section fits the
+ *   3800-character instruction;
+ * - `preservation.fixed.windows`: the fixed-element rule for strict and flexible (replaces
+ *   `preservation.fixed` in compiler 8): grilles and bars keep their pattern, frames their material
+ *   and colour, and window or wall AC units, coolers and geysers stay;
+ * - `preservation.fixed.named8`: what the reading saw, window grilles and wall appliances included.
+ * Words only, never a measurement.
+ */
+export const FRAGMENT_KEYS_V8 = [
+  ...FRAGMENT_KEYS_V7,
+  'preservation.strict.styled',
+  'preservation.soft',
+  'preservation.frame8',
+  'preservation.function8',
+  'preservation.fixed.windows',
+  'preservation.fixed.named8',
+] as const;
+export type FragmentKeyV8 = (typeof FRAGMENT_KEYS_V8)[number];
+export type CompilerFragmentsV8 = CompilerFragmentsV7 &
+  Record<Exclude<FragmentKeyV8, keyof CompilerFragmentsV7>, string>;
+
+export const PRESERVATION_V8_TEXT = {
+  'preservation.strict.styled':
+    'Keep the architecture, every main piece of furniture and where it stands, yet make the room look designed in the chosen style, not just tidied: refinish the walls and the floor within the style.',
+  'preservation.soft':
+    'Restyle what is soft and movable: the bed made with styled bedding, never rumpled, cushions, a throw, a rug, curtains or blinds on the existing windows, lamps, plants and art on clear walls. Clear loose clothes, bags, cables and clutter from the floor and surfaces.',
+  'preservation.frame8':
+    'Keep the camera exactly as in the room photo: the same position, height, angle, zoom, framing, crop and horizon. Do not zoom out, pull back, lower, raise, turn or widen the view; nothing new enters from outside the frame.',
+  'preservation.function8':
+    "Keep the room's use and the kind of each main piece: a bed stays a bed, a cot a cot; desks, chairs, a wardrobe and a projector screen stay. Restyle them; never swap one for another kind, such as a sofa, daybed or TV unit.",
+  'preservation.fixed.windows':
+    'Fixed elements stay exactly as they are in place, shape, size and design: doors; windows with frames of the same material and colour; grilles and bars in the same pattern, arched or straight, never a plain frame, glass or shutters instead; wall vents; window and wall AC units, coolers and geysers; ceiling fans; switchboards; projector screens, wall TVs and other mounted equipment; beams, columns and the ceiling profile. No false ceiling, cove or new ceiling lights unless asked.',
+  'preservation.fixed.named8': 'Here they include {items}.',
+} as const;
+
+export const DEFAULT_FRAGMENTS_V8: CompilerFragmentsV8 = {
+  ...DEFAULT_FRAGMENTS_V7,
+  ...PRESERVATION_V8_TEXT,
+};
+
+/** The c8 fragment map (every c7 key plus the styled strict, soft, window and appliance rules), or null. */
+export function fragmentsV8FromSchema(schema: unknown): CompilerFragmentsV8 | null {
+  return readFragments(schema, FRAGMENT_KEYS_V8) as CompilerFragmentsV8 | null;
+}

@@ -31,12 +31,15 @@ import {
   fragmentsV5FromSchema,
   fragmentsV6FromSchema,
   fragmentsV7FromSchema,
+  fragmentsV8FromSchema,
   cleanKeepList,
   DEFAULT_FRAGMENTS_V6,
   DEFAULT_FRAGMENTS_V7,
+  DEFAULT_FRAGMENTS_V8,
   distinctConceptStyles,
   type CompilerFragmentsV6,
   type CompilerFragmentsV7,
+  type CompilerFragmentsV8,
   type ControlsOptions,
   usableReferences,
   type CompilerFragmentsV4,
@@ -612,18 +615,22 @@ export async function runWorkspaceGeneration(ctx: WorkspaceRunContext) {
   const base = draft.data;
   const n = base.concepts;
 
-  const compilerVersion: 2 | 3 | 4 | 5 | 6 | 7 =
-    params.compiler_version === 7
-      ? 7
-      : params.compiler_version === 6
-        ? 6
-        : params.compiler_version === 5
-          ? 5
-          : params.compiler_version === 4
-            ? 4
-            : params.compiler_version === 3
-              ? 3
-              : 2;
+  const compilerVersion: 2 | 3 | 4 | 5 | 6 | 7 | 8 =
+    params.compiler_version === 8
+      ? 8
+      : params.compiler_version === 7
+        ? 7
+        : params.compiler_version === 6
+          ? 6
+          : params.compiler_version === 5
+            ? 5
+            : params.compiler_version === 4
+              ? 4
+              : params.compiler_version === 3
+                ? 3
+                : 2;
+  // AIA-3: the room-type Auto styles are compiler 7's and carry on in compiler 8.
+  const autoV2 = compilerVersion >= 7;
   // The brief, Auto styles and grounding are v3's for compiler 3 and 4.
   const briefVersion: 2 | 3 = compilerVersion >= 3 ? 3 : 2;
   const regenerate = params.regenerate === true;
@@ -635,49 +642,54 @@ export async function runWorkspaceGeneration(ctx: WorkspaceRunContext) {
       SELECT schema FROM ai_prompts WHERE capability = 'room_redesign' AND version = ${ctx.promptVersion}`,
       readRoomFacts(ctx, readingRunId),
       briefVersion === 3 ? readCurrentStyles(ctx, readingRunId) : Promise.resolve([]),
-      compilerVersion === 7 && regenerate ? readProjectStyles(ctx, projectId) : Promise.resolve([]),
+      autoV2 && regenerate ? readProjectStyles(ctx, projectId) : Promise.resolve([]),
     ]);
   const checksSetting = settingsRow?.output_checks ?? DEFAULT_OUTPUT_CHECKS;
   const promptMax = settingsRow?.prompt_max_chars ?? 1000;
   const storedSchema = jsonValue(fragRow[0]?.schema ?? null);
   const stored =
-    compilerVersion === 7
-      ? fragmentsV7FromSchema(storedSchema)
-      : compilerVersion === 6
-        ? fragmentsV6FromSchema(storedSchema)
-        : compilerVersion === 5
-          ? fragmentsV5FromSchema(storedSchema)
-          : compilerVersion === 4
-            ? fragmentsV4FromSchema(storedSchema)
-            : compilerVersion === 3
-              ? fragmentsV3FromSchema(storedSchema)
-              : fragmentsFromSchema(storedSchema);
+    compilerVersion === 8
+      ? fragmentsV8FromSchema(storedSchema)
+      : compilerVersion === 7
+        ? fragmentsV7FromSchema(storedSchema)
+        : compilerVersion === 6
+          ? fragmentsV6FromSchema(storedSchema)
+          : compilerVersion === 5
+            ? fragmentsV5FromSchema(storedSchema)
+            : compilerVersion === 4
+              ? fragmentsV4FromSchema(storedSchema)
+              : compilerVersion === 3
+                ? fragmentsV3FromSchema(storedSchema)
+                : fragmentsFromSchema(storedSchema);
   const fragments:
     | CompilerFragments
     | CompilerFragmentsV3
     | CompilerFragmentsV4
     | CompilerFragmentsV5
     | CompilerFragmentsV6
-    | CompilerFragmentsV7 =
+    | CompilerFragmentsV7
+    | CompilerFragmentsV8 =
     stored ??
-    (compilerVersion === 7
-      ? DEFAULT_FRAGMENTS_V7
-      : compilerVersion === 6
-        ? DEFAULT_FRAGMENTS_V6
-        : compilerVersion === 5
-          ? DEFAULT_FRAGMENTS_V5
-          : compilerVersion === 4
-            ? DEFAULT_FRAGMENTS_V4
-            : compilerVersion === 3
-              ? DEFAULT_FRAGMENTS_V3
-              : DEFAULT_FRAGMENTS);
+    (compilerVersion === 8
+      ? DEFAULT_FRAGMENTS_V8
+      : compilerVersion === 7
+        ? DEFAULT_FRAGMENTS_V7
+        : compilerVersion === 6
+          ? DEFAULT_FRAGMENTS_V6
+          : compilerVersion === 5
+            ? DEFAULT_FRAGMENTS_V5
+            : compilerVersion === 4
+              ? DEFAULT_FRAGMENTS_V4
+              : compilerVersion === 3
+                ? DEFAULT_FRAGMENTS_V3
+                : DEFAULT_FRAGMENTS);
 
   // 1. Brief step (amendment 8: inline because the run has no spec yet).
   const brief = await briefStep(ctx, base, reading, styleName, {
     compilerVersion: briefVersion,
     currentStyles,
     // AIA-3: compiler 7 Auto (room-type picks, distinct styles, a new look on "More like this").
-    ...(compilerVersion === 7 ? { autoStyles: { avoid: shownStyles, key: projectId } } : {}),
+    ...(autoV2 ? { autoStyles: { avoid: shownStyles, key: projectId } } : {}),
   });
   const said = sanitizeUserWords(base.prompt_text, promptMax);
   const spec: GenerationSpec = {
@@ -720,8 +732,10 @@ export async function runWorkspaceGeneration(ctx: WorkspaceRunContext) {
       promptMax,
       productCount: products,
       input: { width: photo.width, height: photo.height },
-      // RR-5: the chat keep list (compilers 6 and 7 state it; earlier compilers ignore it).
+      // RR-5: the chat keep list (compilers 6 to 8 state it; earlier compilers ignore it).
       ...(compilerVersion >= 6 ? { keepList: cleanKeepList(asArray(params.keep_list)) } : {}),
+      // AIA-4: the output size (ai.workspace.output_long_edge); absent keeps the 1024 of before.
+      ...(settingsRow?.output_long_edge ? { outputLongEdge: settingsRow.output_long_edge } : {}),
     });
     await ctx.event(`compile:${i + 1}`, at, 'ok', {
       detail: {

@@ -1,0 +1,216 @@
+/*
+ * AIA-5: "Design details" for one concept, opened from the result row's More menu. A bottom sheet
+ * that loads `GET /workspace/projects/:id/concepts/:outputId/report` (a new route, so installed
+ * builds that parse the run strictly are untouched) and shows the idea in one or two sentences,
+ * the colours with their hex codes and where each goes, materials and finishes, the lighting
+ * layers, what is kept as it is and what is proposed, and practical notes. Everything comes from
+ * what the run stored (the design brief, the style library, the room reading); the phone invents
+ * nothing and shows no price. Loading, failed (with Try again) and empty states are plain words.
+ */
+
+import type { ConceptDesignReport, DesignReportLine } from '@tatva/contracts';
+import { useCallback, useEffect, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { BottomSheet } from '@/components/Overlays';
+import type { WsResult } from '@/lib/workspace';
+import { radius, size, space } from '@/theme';
+import { workspaceColor as c } from '@/theme/workspace';
+import { t } from './workspace-copy';
+import { WsButton, WsSection, WsText } from './ws-kit';
+
+type Phase =
+  { kind: 'loading' } | { kind: 'failed' } | { kind: 'ready'; report: ConceptDesignReport };
+
+export function DesignDetailsSheet({
+  visible,
+  onClose,
+  load,
+}: {
+  visible: boolean;
+  onClose: () => void;
+  /** Loads the report (the screen passes `workspaceApi.conceptReport` for the shown concept). */
+  load: (signal: AbortSignal) => Promise<WsResult<ConceptDesignReport>>;
+}) {
+  const [phase, setPhase] = useState<Phase>({ kind: 'loading' });
+  const [attempt, setAttempt] = useState(0);
+  const retry = useCallback(() => {
+    setPhase({ kind: 'loading' });
+    setAttempt((n) => n + 1);
+  }, []);
+
+  useEffect(() => {
+    if (!visible) return;
+    const ctl = new AbortController();
+    void load(ctl.signal).then((r) => {
+      if (ctl.signal.aborted) return;
+      setPhase(r.ok ? { kind: 'ready', report: r.data } : { kind: 'failed' });
+    });
+    return () => ctl.abort();
+  }, [visible, load, attempt]);
+
+  return (
+    <BottomSheet visible={visible} onClose={onClose} title={t('ws.details.title')} tabletPanel>
+      {phase.kind === 'loading' ? (
+        <WsText variant="small" tone="secondary" testID="ws-details-loading">
+          {t('ws.details.loading')}
+        </WsText>
+      ) : phase.kind === 'failed' ? (
+        <View style={s.gap} testID="ws-details-failed">
+          <WsText variant="small" tone="danger">
+            {t('ws.details.failed')}
+          </WsText>
+          <WsButton
+            testID="ws-details-retry"
+            label={t('ws.details.retry')}
+            variant="secondary"
+            small
+            onPress={retry}
+          />
+        </View>
+      ) : (
+        <DesignDetailsBody report={phase.report} />
+      )}
+    </BottomSheet>
+  );
+}
+
+/** The report itself (no loading), so tests and the web-like preview can render it directly. */
+export function DesignDetailsBody({ report }: { report: ConceptDesignReport }) {
+  const l = report.lighting;
+  const layers = [
+    { key: 'ambient', title: t('ws.details.ambient'), lines: l.ambient },
+    { key: 'task', title: t('ws.details.task'), lines: l.task },
+    { key: 'accent', title: t('ws.details.accent'), lines: l.accent },
+  ].filter((x) => x.lines.length > 0);
+  return (
+    <View style={s.body} testID="ws-details">
+      <WsSection title={t('ws.details.summary')}>
+        {report.style_name ? (
+          <WsText variant="caption" tone="secondary">
+            {report.style_name}
+          </WsText>
+        ) : null}
+        <WsText variant="small" testID="ws-details-summary">
+          {report.summary}
+        </WsText>
+      </WsSection>
+
+      {report.palette.length > 0 ? (
+        <WsSection title={t('ws.details.palette')}>
+          <View style={s.gap}>
+            {report.palette.map((p, i) => (
+              <View key={`${i}-${p.hex}`} style={s.colour} testID="ws-details-colour">
+                <View
+                  accessible
+                  accessibilityRole="image"
+                  accessibilityLabel={p.name}
+                  style={[s.swatch, { backgroundColor: p.hex }]}
+                />
+                <View style={s.flex}>
+                  <WsText variant="small">{`${cap(p.name)} ${p.hex}`}</WsText>
+                  <WsText variant="caption" tone="secondary">
+                    {p.suggested ? `${t('ws.details.palette_suggested')}: ${p.use}` : p.use}
+                  </WsText>
+                  {p.share !== null ? (
+                    <WsText variant="caption" tone="secondary">
+                      {t('ws.details.palette_share', { share: p.share })}
+                    </WsText>
+                  ) : null}
+                </View>
+              </View>
+            ))}
+          </View>
+        </WsSection>
+      ) : null}
+
+      <WsSection title={t('ws.details.materials')}>
+        <Lines lines={report.materials} testID="ws-details-material" />
+      </WsSection>
+
+      {layers.length > 0 ? (
+        <WsSection title={t('ws.details.lighting')}>
+          <View style={s.gap}>
+            {layers.map((x) => (
+              <View key={x.key} testID={`ws-details-light-${x.key}`}>
+                <WsText variant="caption" tone="secondary">
+                  {x.title}
+                </WsText>
+                {x.lines.map((line, i) => (
+                  <WsText key={`${i}-${line}`} variant="small">
+                    {line}
+                  </WsText>
+                ))}
+              </View>
+            ))}
+          </View>
+        </WsSection>
+      ) : null}
+
+      <WsSection title={t('ws.details.kept')}>
+        <Lines lines={report.kept} testID="ws-details-kept" />
+      </WsSection>
+
+      <WsSection title={t('ws.details.changes')}>
+        <Lines lines={report.changes} testID="ws-details-change" />
+      </WsSection>
+
+      {report.notes.length > 0 ? (
+        <WsSection title={t('ws.details.notes')}>
+          <View style={s.gap}>
+            {report.notes.map((n, i) => (
+              <WsText key={`${i}-${n}`} variant="small" testID="ws-details-note">
+                {n}
+              </WsText>
+            ))}
+          </View>
+        </WsSection>
+      ) : null}
+    </View>
+  );
+}
+
+/** Lines with their "Existing" or "Proposed" mark; "Nothing listed" when there are none. */
+function Lines({ lines, testID }: { lines: readonly DesignReportLine[]; testID: string }) {
+  if (lines.length === 0)
+    return (
+      <WsText variant="small" tone="secondary">
+        {t('ws.details.none')}
+      </WsText>
+    );
+  return (
+    <View style={s.gap}>
+      {lines.map((line, i) => (
+        <View key={`${i}-${line.text}`} style={s.line} testID={testID}>
+          <View style={[s.mark, line.status === 'proposed' ? s.proposed : s.existing]}>
+            <WsText variant="caption">
+              {line.status === 'proposed' ? t('ws.details.proposed') : t('ws.details.existing')}
+            </WsText>
+          </View>
+          <View style={s.flex}>
+            <WsText variant="small">{line.text}</WsText>
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+const cap = (x: string) => (x ? x[0]!.toUpperCase() + x.slice(1) : x);
+
+const s = StyleSheet.create({
+  body: { gap: space[16], paddingBottom: space[16] },
+  gap: { gap: space[8] },
+  flex: { flex: 1 },
+  colour: { flexDirection: 'row', alignItems: 'flex-start', gap: space[8] },
+  swatch: {
+    width: space[32],
+    height: space[32],
+    borderRadius: radius.tile,
+    borderWidth: size.hairline,
+    borderColor: c.borderSubtle,
+  },
+  line: { flexDirection: 'row', alignItems: 'flex-start', gap: space[8] },
+  mark: { paddingHorizontal: space[8], paddingVertical: space[2], borderRadius: radius.ctl },
+  proposed: { backgroundColor: c.selectedBg },
+  existing: { borderWidth: size.hairline, borderColor: c.borderSubtle },
+});

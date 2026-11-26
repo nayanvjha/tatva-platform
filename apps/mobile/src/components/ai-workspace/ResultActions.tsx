@@ -4,6 +4,8 @@
  * Download), "Refine with AI" (opens the Chat tab) and "More like this" (a new design with the same
  * choices, one use, never run by itself). Everything else that used to sit beside them ("Change one
  * part", "All versions", Share, Download) is in one "More" row. Nothing was removed, only grouped.
+ * AIA-5 adds "Design details" to the More row for an AI concept (palette, materials, lighting,
+ * what is kept and what is proposed).
  * The buttons only call what the screen passes in, so the server calls stay the existing ones.
  */
 
@@ -27,6 +29,7 @@ export function ResultActionRow({
   onRefine,
   onMoreLike,
   onAll,
+  onDetails,
 }: {
   actions: ResultActions;
   /** Offline or the 24 h copy: nothing that writes. */
@@ -46,12 +49,18 @@ export function ResultActionRow({
   onMoreLike: () => void;
   /** "All versions" (only once there is a version). */
   onAll?: () => void;
+  /** AIA-5: "Design details" (only for an AI concept with a stored report source). */
+  onDetails?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const closed = readOnly || review !== undefined;
   const both = actions.share && actions.download;
   const menuCount =
-    (actions.share ? 1 : 0) + (actions.download ? 1 : 0) + (edit ? 1 : 0) + (onAll ? 1 : 0);
+    (actions.share ? 1 : 0) +
+    (actions.download ? 1 : 0) +
+    (edit ? 1 : 0) +
+    (onAll ? 1 : 0) +
+    (onDetails ? 1 : 0);
   const anything = actions.save !== null || actions.refine || actions.moreLike || menuCount > 0;
   if (!anything) return null;
 
@@ -140,6 +149,15 @@ export function ResultActionRow({
       ) : null}
       {open && menuCount > 0 ? (
         <View style={s.row} accessibilityLabel={t('ws.result.menu_label')} testID="ws-more-menu">
+          {onDetails ? (
+            <WsButton
+              testID="ws-design-details"
+              label={t('ws.details.open')}
+              variant="secondary"
+              small
+              onPress={onDetails}
+            />
+          ) : null}
           {actions.share ? (
             <WsButton
               testID="ws-share"

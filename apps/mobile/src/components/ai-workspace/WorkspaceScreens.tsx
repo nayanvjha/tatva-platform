@@ -60,6 +60,7 @@ import { ReadingPanel } from './ReadingPanel';
 import { ReferenceSection } from './ReferenceSlots';
 import { useRegionEdit } from './RegionEdit';
 import { ResultActionRow } from './ResultActions';
+import { DesignDetailsSheet } from './DesignDetails';
 import { SettingsPanel, type ImproveFn } from './SettingsPanel';
 import { StageIndicator } from './StageIndicator';
 import { VersionHistory, VersionList } from './VersionList';
@@ -539,6 +540,12 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
   // member picks a tab, the sheet opens on Chat once there is a result and chat is on.
   const [tabChoice, setSheetTab] = useState<'settings' | 'chat' | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
+  // AIA-5: the concept whose "Design details" sheet is open (its output id), else null.
+  const [detailsFor, setDetailsFor] = useState<string | null>(null);
+  const loadDetails = useCallback(
+    (signal: AbortSignal) => workspaceApi.conceptReport(projectId, detailsFor ?? '', { signal }),
+    [projectId, detailsFor],
+  );
   // ARD 09: "Change one part" (region edit mode); its selection lives here, not in the sheet.
   const edit = useRegionEdit({
     ws,
@@ -845,6 +852,9 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
         }}
         onMoreLike={moreLike}
         onAll={p.versions.length > 0 ? () => setHistoryOpen(true) : undefined}
+        onDetails={
+          sel.image?.ai && target?.outputId ? () => setDetailsFor(target.outputId) : undefined
+        }
       />
     );
   const compareButton =
@@ -1145,6 +1155,9 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
           kind="image"
           onClose={() => setExporting(null)}
         />
+      ) : null}
+      {detailsFor ? (
+        <DesignDetailsSheet visible onClose={() => setDetailsFor(null)} load={loadDetails} />
       ) : null}
       <BottomSheet
         visible={historyOpen}

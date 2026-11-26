@@ -12,6 +12,7 @@ import { MEASUREMENT_RE, MONEY_RE } from '../hooks';
 import {
   AUTO_ROOM_STYLES,
   DEFAULT_EDIT_FRAGMENTS,
+  DEFAULT_EDIT_FRAGMENTS_V4,
   DEFAULT_FRAGMENTS_V6,
   DEFAULT_FRAGMENTS_V7,
   EDIT_FRAGMENT_KEYS_V4,
@@ -292,7 +293,7 @@ describe('compiler v7 preservation (AIA-2)', () => {
     };
     expect(parsed.compiler_version).toBe('e4');
     expect(Object.keys(parsed.fragments).sort()).toEqual([...EDIT_FRAGMENT_KEYS_V4].sort());
-    expect(parsed.fragments).toEqual(DEFAULT_EDIT_FRAGMENTS);
+    expect(parsed.fragments).toEqual(DEFAULT_EDIT_FRAGMENTS_V4);
     expect(editVersionFrom(parsed)).toBe('e4');
     expect(sql).not.toMatch(/—/);
     expect(sql).not.toMatch(/, true\)/);

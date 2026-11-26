@@ -2,6 +2,7 @@ import type { OpenAPIRegistry, ResponseConfig } from '@asteasolutions/zod-to-ope
 import { WorkspaceRoomTypeList } from '../room-types';
 import { WorkspaceStyleList } from '../style-specs';
 import {
+  ConceptDesignReport,
   CreateWorkspaceProject,
   GenerateConceptsRequest,
   PromptAssistRequest,
@@ -183,6 +184,20 @@ export function registerWorkspace(registry: OpenAPIRegistry, { error, requestIdH
       200: ok('The reading with the corrections and the new summary', reading),
       400: error('VALIDATION_FAILED'),
       409: error('INVALID_STATE (no finished v3 reading)'),
+      ...common,
+    },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/workspace/projects/{id}/concepts/{outputId}/report',
+    operationId: 'getWorkspaceConceptReport',
+    summary:
+      'Design details of one concept: summary, palette, materials, lighting layers, what stays and what is proposed (AIA-5)',
+    tags: ['Workspace'],
+    security: member,
+    request: { params: z.object({ id: z.uuid(), outputId: z.uuid() }) },
+    responses: {
+      200: ok('The design report', registry.register('ConceptDesignReport', ConceptDesignReport)),
       ...common,
     },
   });

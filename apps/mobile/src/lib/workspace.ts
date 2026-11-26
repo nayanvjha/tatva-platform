@@ -12,6 +12,7 @@ import {
   WorkspaceReading,
   WorkspaceRoomTypeList,
   WorkspaceRun,
+  ConceptDesignReport,
   WorkspaceStyleList,
   workspaceRoomTypeList,
   type AddWorkspaceReference,
@@ -172,6 +173,13 @@ export const workspaceApi = {
     if (r.ok) keys.release(action);
     return r;
   },
+  /** AIA-5: the "Design details" of one concept (stored data only; no AI call). */
+  conceptReport: (id: string, outputId: string, o: Opts = {}) =>
+    call(`/workspace/projects/${enc(id)}/concepts/${enc(outputId)}/report`, {
+      schema: ConceptDesignReport,
+      screenId: WS_SCREEN.project,
+      signal: o.signal,
+    }),
   /** ARD 05: start the room reading, or read again with a new nonce. */
   startReading: (id: string, body: StartWorkspaceReading, o: Opts = {}) =>
     call(`/workspace/projects/${enc(id)}/reading`, {

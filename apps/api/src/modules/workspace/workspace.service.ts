@@ -1,7 +1,13 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { aiOutputReview } from '../ai/output-review';
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { INJECTION_RE, cleanKeepList, stripPii, type AiRegistry } from '@tatva/ai';
+import {
+  INJECTION_RE,
+  buildDesignReport,
+  cleanKeepList,
+  stripPii,
+  type AiRegistry,
+} from '@tatva/ai';
 import {
   type ApproximateSceneResult,
   AiRunErrorCode,
@@ -16,6 +22,9 @@ import {
   GenerateConceptsRequest,
   GenerationSpec,
   PatchWorkspaceReading,
+  applyReadingEdits,
+  styleSpec,
+  type ConceptDesignReport,
   RoomFindingDetails,
   RoomProvenance,
   RoomReadingV3,
@@ -109,12 +118,24 @@ export const WORKSPACE_COMPILER_VERSION_V6 = 6;
  */
 export const WORKSPACE_PROMPT_VERSION_V7 = 'c7';
 export const WORKSPACE_COMPILER_VERSION_V7 = 7;
+/**
+ * Compiler 8 (v7 plus window grilles, frames and wall appliances kept, and a strict mode that still
+ * styles soft furnishings and declutters), used only while `room_redesign c8` is the active prompt
+ * row (seed 081 leaves it inactive; switching c7 back on is the undo). AIA-3 Auto styles carry on.
+ */
+export const WORKSPACE_PROMPT_VERSION_V8 = 'c8';
+export const WORKSPACE_COMPILER_VERSION_V8 = 8;
 
 /** The prompt and compiler a new workspace generation records, from the active prompt row. */
 export function workspaceCompiler(activePrompt: string | null): {
   promptVersion: string;
-  compilerVersion: 4 | 5 | 6 | 7;
+  compilerVersion: 4 | 5 | 6 | 7 | 8;
 } {
+  if (activePrompt === WORKSPACE_PROMPT_VERSION_V8)
+    return {
+      promptVersion: WORKSPACE_PROMPT_VERSION_V8,
+      compilerVersion: WORKSPACE_COMPILER_VERSION_V8,
+    };
   if (activePrompt === WORKSPACE_PROMPT_VERSION_V7)
     return {
       promptVersion: WORKSPACE_PROMPT_VERSION_V7,
@@ -505,7 +526,7 @@ export class WorkspaceService {
         references_as_words: refs.asWords,
         ...(keepList.length ? { keep_list: keepList } : {}),
         // AIA-3 (compiler 7 only): "More like this" asks the worker for a look not shown before.
-        ...(compiler.compilerVersion === WORKSPACE_COMPILER_VERSION_V7 && body.regenerate
+        ...(compiler.compilerVersion >= WORKSPACE_COMPILER_VERSION_V7 && body.regenerate
           ? { regenerate: true }
           : {}),
       },
@@ -673,6 +694,70 @@ export class WorkspaceService {
   }
 
   /** ARD 10: `GET /workspace/projects/:id/turns`. */
+  /**
+   * AIA-5: the design details of one concept, built from what the run stored (the spec direction,
+   * the style library, the room reading and the chat keep list). No AI call, no price. 404 for a
+   * concept that is not in this member's project, or while the workspace is off.
+   */
+  async conceptReport(
+    actor: UserActor,
+    projectId: string,
+    outputId: string,
+  ): Promise<ConceptDesignReport> {
+    await this.assertWorkspaceOn();
+    await this.own(actor, projectId);
+    const [row] = await this.db.sql<
+      {
+        concept_label: string | null;
+        variant_index: number;
+        params: unknown;
+        spec: unknown;
+        compiler_version: string | null;
+      }[]
+    >`
+      SELECT o.concept_label, o.variant_index, a.params, s.spec, s.compiler_version
+        FROM ai_run_outputs o
+        JOIN room_redesigns r ON r.run_id = o.run_id
+        JOIN ai_runs a ON a.id = o.run_id AND a.deleted_at IS NULL
+        LEFT JOIN workspace_specs s ON s.id = a.spec_id
+       WHERE o.id = ${outputId} AND r.project_id = ${projectId} AND r.user_id = ${actor.userId}`;
+    if (!row) throw new ApiError('NOT_FOUND');
+    const parsed = GenerationSpec.safeParse(json(row.spec));
+    const spec = parsed.success ? parsed.data : null;
+    const index = Number(row.variant_index) || 0;
+    const directions = spec?.directions ?? [];
+    const direction = directions.find((d) => d.index === index + 1) ?? directions[index];
+    const params = json<Record<string, unknown>>(row.params) ?? {};
+    return buildDesignReport({
+      outputId,
+      conceptLabel: row.concept_label,
+      spec,
+      index,
+      style: styleSpec(direction?.style_slug ?? spec?.style_slug ?? null),
+      reading: await this.specReading(actor, spec?.reading_run_id ?? null),
+      keepList: Array.isArray(params.keep_list) ? params.keep_list : [],
+      compilerVersion: Number(row.compiler_version) || null,
+    });
+  }
+
+  /** AIA-5: the member's own v3 reading a spec was made with (their corrections applied), or null. */
+  private async specReading(
+    actor: UserActor,
+    readingRunId: string | null,
+  ): Promise<RoomReadingV3 | null> {
+    if (!readingRunId) return null;
+    const [r] = await this.db.sql<{ analysis: unknown; user_edits: unknown }[]>`
+      SELECT f.analysis, f.user_edits FROM room_findings f JOIN ai_runs r ON r.id = f.run_id
+       WHERE f.run_id = ${readingRunId} AND r.user_id = ${actor.userId} AND r.deleted_at IS NULL`;
+    if (!r) return null;
+    const v3 = RoomReadingV3.safeParse(json(r.analysis));
+    if (!v3.success) return null;
+    const edits = RoomReadingV3Edits.safeParse(
+      (json<Record<string, unknown>>(r.user_edits) ?? {}).v3 ?? {},
+    );
+    return applyReadingEdits(v3.data, edits.success ? edits.data : undefined);
+  }
+
   async listTurns(actor: UserActor, projectId: string, query: unknown): Promise<WorkspaceTurnList> {
     await this.assertWorkspaceOn();
     await this.own(actor, projectId);
