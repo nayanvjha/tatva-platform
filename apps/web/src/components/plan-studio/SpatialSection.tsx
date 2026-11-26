@@ -40,6 +40,8 @@ export interface SpatialFlags {
   report: boolean;
   simulation: boolean;
   capture: boolean;
+  /** G-21 (`features.plan_input`): read DXF and PDF lines, sketch mode, confidence bands. */
+  input?: boolean;
 }
 
 /** SI-007: the simulation controls, held by the editor (it owns the overlay the canvas draws). */

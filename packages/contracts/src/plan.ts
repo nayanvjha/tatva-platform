@@ -1791,3 +1791,19 @@ export const PlanLimitsSetting = z
   })
   .strict();
 export type PlanLimitsSetting = z.infer<typeof PlanLimitsSetting>;
+
+/**
+ * G-21: `plans.input` (seed 083): the confidence band cut-offs for a plan read from a drawing, and the
+ * reading caps. Estimates set at build, to be calibrated on the spatial calibration page.
+ */
+export const PlanInputSetting = z
+  .object({
+    band_high: z.number().min(0).max(1),
+    band_low: z.number().min(0).max(1),
+    max_pdf_pages: z.number().int().min(1).max(500),
+    max_dxf_bytes: z.number().int().min(1024).max(52428800),
+    max_dxf_entities: z.number().int().min(100).max(1000000),
+  })
+  .strict()
+  .refine((s) => s.band_low < s.band_high, { message: 'band_low_below_high' });
+export type PlanInputSetting = z.infer<typeof PlanInputSetting>;

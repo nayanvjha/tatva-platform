@@ -117,6 +117,8 @@ export const FeatureFlagId = z.enum([
   'canvas_realtime',
   // G-17 (0.150.0): the canvas editor in the app (off keeps the A4 board editor).
   'canvas_phone',
+  // G-21 (0.153.0): plan input from PDF lines, images, sketches and DXF, with confidence bands.
+  'plan_input',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -922,6 +924,17 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('canvas_phone')],
     requires: ['canvas_web'],
     note: 'G-17: the app opens canvases (and A4 boards that J-56 moved into canvases) in the canvas editor: pan, zoom, select, move, resize, rotate, layers, align, comments, versions, present, offline saving. Off keeps the A4 board editor exactly as before. Off in production (seed 081).',
+  },
+  // G-21: a web flag (PLAN_INPUT); on in local and staging by the registry default, off in production.
+  {
+    id: 'plan_input',
+    title: 'Plans from drawings',
+    area: 'House plans',
+    brief: false,
+    built: true,
+    backing: [feature('plan_input')],
+    requires: ['spatial_capture'],
+    note: 'G-21: Plan Studio reads a DXF (walls from line pairs, doors and windows from cuts and blocks, room names from words), the drawn lines of a PDF page (page picker), and photos of hand sketches (sketch mode); every element shows a band (Read clearly, Check this, Not sure) and a review list. DWG answers not available yet (D-AE-07). The drawing stays in the browser. Off in production.',
   },
 ];
 

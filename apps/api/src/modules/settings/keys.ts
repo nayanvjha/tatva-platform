@@ -1,4 +1,5 @@
 import {
+  PlanInputSetting,
   CatalogueImportLimitsSetting,
   PlanCommentLimitsSetting,
   PlanReviewLimitsSetting,
@@ -362,6 +363,9 @@ export const SETTING = {
   canvasCollab: { key: 'canvas.collab', schema: CanvasCollabSetting },
   // G-16 (seed 078): live canvas editing.
   canvasRealtimeFeatures: { key: 'features.canvas_realtime', schema: FeatureSwitchSetting },
+  // G-21 (seed 083): plan input from drawings; band cut-offs and reading caps.
+  planInputFeatures: { key: 'features.plan_input', schema: FeatureSwitchSetting },
+  plansInput: { key: 'plans.input', schema: PlanInputSetting },
   realtime: { key: 'realtime', schema: RealtimeSetting },
   /** SI-002 (seed 056, Report 4; PROPOSED): the configurable index pillar weights (D-SI-04). */
   spatialWeights: { key: 'spatial.weights', schema: SpatialWeightsSetting },

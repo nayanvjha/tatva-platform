@@ -24,6 +24,8 @@ export const WEB_FLAG_VARS = {
   spatial_simulation: 'SPATIAL_SIMULATION',
   // SI-003: the confirm-geometry gate for an uploaded plan.
   spatial_capture: 'SPATIAL_CAPTURE',
+  // G-21: plan input (DXF and PDF line reading, sketch mode, confidence bands, review list).
+  plan_input: 'PLAN_INPUT',
 } as const satisfies Partial<Record<FeatureFlagId, string>>;
 
 export type WebFlag = keyof typeof WEB_FLAG_VARS;

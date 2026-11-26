@@ -219,7 +219,8 @@ describe('seeds', () => {
     // G-15 adds `features.canvas_export`, `.canvas_comments`, `.canvas_sharing`, `canvas.collab` (seed 077).
     // G-16 adds `features.canvas_realtime`, `realtime` (seed 078).
     // G-17 adds `features.canvas_phone` (seed 081).
-    expect(settingsCount?.n).toBe(146);
+    // G-21 adds `features.plan_input`, `plans.input` (seed 083).
+    expect(settingsCount?.n).toBe(148);
     expect(noticeCount?.n).toBe(3);
     const [categories] = await temp.sql<{ active: number; total: number }[]>`
       SELECT count(*) FILTER (WHERE status = 'active')::int AS active, count(*)::int AS total FROM categories`;

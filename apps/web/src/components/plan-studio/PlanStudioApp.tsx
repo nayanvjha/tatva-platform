@@ -3,8 +3,10 @@
 import type { PlanBrief, PlanScene } from '@tatva/contracts';
 import {
   applyPlanCommand,
+  applyPlanReading,
   applyPlanCommands,
   createBlankPlan,
+  UPLOAD_PRECISION_LABEL,
   parseLength,
   type VastuEngineVersion,
 } from '@tatva/design';
@@ -51,11 +53,26 @@ import { SiteSetup } from './SiteSetup';
 import styles from './studio.module.css';
 import { useAccountFlag } from './account/account-flag';
 import { ACCOUNT_PLAN_MISSING, openAccountPlan } from './account/open-account-plan';
-import { ACCEPT, type LoadedPlanImage, loadPlanFile, UNCALIBRATED_MM_PER_PX } from './upload';
+import {
+  ACCEPT,
+  ACCEPT_WITH_DXF,
+  type LoadedPlanImage,
+  loadPlanFile,
+  MAX_PDF_PAGES,
+  UNCALIBRATED_MM_PER_PX,
+} from './upload';
 
 type Screen =
   | { kind: 'home' }
-  | { kind: 'editor'; id: string; scene: PlanScene; underlayUrl: string | null }
+  | {
+      kind: 'editor';
+      id: string;
+      scene: PlanScene;
+      underlayUrl: string | null;
+      /** G-21: walls read from a PDF's lines, shown for review at once, and the reading note. */
+      found?: LoadedPlanImage['vectorWalls'];
+      note?: string;
+    }
   | { kind: 'conversation'; draft: ConversationDraft; initialText: string | null };
 type Start = null | 'choose' | 'generate' | 'upload' | 'blank' | 'import';
 
@@ -207,7 +224,7 @@ export default function PlanStudioApp({
   }, [refresh, simpleAvailable, openPlanId]);
 
   /** A new plan, saved at once; an uploaded image is kept with it (BF-080 item 5). */
-  const open = (scene: PlanScene, image: LoadedPlanImage | null = null) => {
+  const open = (scene: PlanScene, image: LoadedPlanImage | null = null, note?: string) => {
     const id = newPlanId();
     void (async () => {
       await savePlan(id, scene);
@@ -217,7 +234,14 @@ export default function PlanStudioApp({
     setStart(null);
     setAskText(null);
     setFileNotes([]);
-    setScreen({ kind: 'editor', id, scene, underlayUrl: image?.url ?? null });
+    setScreen({
+      kind: 'editor',
+      id,
+      scene,
+      underlayUrl: image?.url ?? null,
+      found: image?.vectorWalls ?? null,
+      ...(note ? { note } : {}),
+    });
   };
 
   /** A saved plan; its kept image comes back as a new object URL (BF-080 item 5). */
@@ -259,6 +283,8 @@ export default function PlanStudioApp({
         planId={screen.id}
         initial={screen.scene}
         underlayUrl={screen.underlayUrl}
+        initialFound={screen.found ?? null}
+        initialNote={screen.note ?? null}
         simpleAvailable={simpleAvailable}
         vastuEngine={vastuEngine}
         spatial={spatial}
@@ -330,7 +356,7 @@ export default function PlanStudioApp({
   // BF-021: the conversation offers "Upload a plan I have" while the plot is not known.
   const uploadModal = (
     <Modal open={start === 'upload'} onClose={() => setStart(null)} title="Upload a floor plan">
-      <UploadStart onDone={(scene, image) => open(scene, image)} />
+      <UploadStart planInput={spatial.input === true} onDone={(scene, image, note) => open(scene, image, note)} />
     </Modal>
   );
 
@@ -684,53 +710,104 @@ function PlanStudioHome({
   );
 }
 
-function UploadStart({ onDone }: { onDone: (scene: PlanScene, image: LoadedPlanImage) => void }) {
+function UploadStart({
+  onDone,
+  planInput = false,
+}: {
+  onDone: (scene: PlanScene, image: LoadedPlanImage | null, note?: string) => void;
+  planInput?: boolean;
+}) {
   const [stage, setStage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // G-21: a multi-page PDF is offered page by page; the chosen page is read again.
+  const [pdf, setPdf] = useState<{ file: File; pages: number; page: number } | null>(null);
+
+  const blank = (name: string) => ({
+    ...createBlankPlan(name.replace(/\.[a-z]+$/i, '').slice(0, 60) || 'Uploaded plan'),
+    origin: { kind: 'uploaded' as const, variant: null, seed: null, edited: false },
+  });
+
+  const load = async (f: File, page?: number) => {
+    setError(null);
+    const r = await loadPlanFile(f, setStage, { planInput, ...(page ? { page } : {}) });
+    if (!r.ok) {
+      setStage(null);
+      setError(r.reason);
+      return;
+    }
+    if ('dxf' in r) {
+      // G-21: a DXF becomes walls, doors and windows at once, in millimetres when its units are known.
+      const placed = applyPlanReading(blank(r.name), r.dxf);
+      const scale = r.dxf.mm_per_unit
+        ? ''
+        : ' The drawing did not say its units, so set the scale by marking one length you know.';
+      onDone(
+        placed.plan,
+        null,
+        `${UPLOAD_PRECISION_LABEL} Read ${placed.walls} walls and ${placed.openings} doors and windows from ${r.name}.${scale}`,
+      );
+      return;
+    }
+    if (planInput && r.image.pages && r.image.pages > 1 && !page) {
+      // Page 1 was drawn to learn the page count; the person picks the plan page first.
+      URL.revokeObjectURL(r.image.url);
+      setStage(null);
+      setPdf({ file: f, pages: Math.min(r.image.pages, MAX_PDF_PAGES), page: 1 });
+      return;
+    }
+    const scene = applyPlanCommand(blank(f.name), {
+      type: 'set_underlay',
+      underlay: {
+        file_name: r.image.name.slice(0, 200),
+        width_px: r.image.width,
+        height_px: r.image.height,
+        mm_per_px: UNCALIBRATED_MM_PER_PX,
+        calibrated: false,
+        opacity: 0.6,
+      },
+    });
+    onDone(scene, r.image, planInput ? UPLOAD_PRECISION_LABEL : undefined);
+  };
+
   return (
     <>
       <p className={styles.muted}>
-        Choose a PNG, JPG or PDF of your plan, up to 20 MB. A clear photo of a paper plan works too.
-        It stays on this device.
+        {planInput
+          ? 'Choose a PDF, PNG, JPG or DXF of your plan, up to 20 MB. A clear photo of a paper plan or a hand sketch works too. It stays on this device.'
+          : 'Choose a PNG, JPG or PDF of your plan, up to 20 MB. A clear photo of a paper plan works too. It stays on this device.'}
       </p>
       <input
         type="file"
-        accept={ACCEPT}
+        accept={planInput ? ACCEPT_WITH_DXF : ACCEPT}
         aria-label="Plan file"
         onChange={(e) =>
           void (async () => {
             const f = e.target.files?.[0];
             if (!f) return;
-            setError(null);
-            const r = await loadPlanFile(f, setStage);
-            if (!r.ok) {
-              setStage(null);
-              setError(r.reason);
-              return;
-            }
-            const scene = applyPlanCommand(
-              {
-                ...createBlankPlan(
-                  f.name.replace(/\.[a-z]+$/i, '').slice(0, 60) || 'Uploaded plan',
-                ),
-                origin: { kind: 'uploaded', variant: null, seed: null, edited: false },
-              },
-              {
-                type: 'set_underlay',
-                underlay: {
-                  file_name: r.image.name.slice(0, 200),
-                  width_px: r.image.width,
-                  height_px: r.image.height,
-                  mm_per_px: UNCALIBRATED_MM_PER_PX,
-                  calibrated: false,
-                  opacity: 0.6,
-                },
-              },
-            );
-            onDone(scene, r.image);
+            setPdf(null);
+            await load(f);
           })()
         }
       />
+      {pdf ? (
+        <div className={styles.row}>
+          <label className={styles.field}>
+            <span>{`This PDF has ${pdf.pages} pages. Which page is the plan?`}</span>
+            <select
+              aria-label="PDF page"
+              value={pdf.page}
+              onChange={(e) => setPdf({ ...pdf, page: Number(e.target.value) })}
+            >
+              {Array.from({ length: pdf.pages }, (_, i) => (
+                <option key={i + 1} value={i + 1}>{`Page ${i + 1}`}</option>
+              ))}
+            </select>
+          </label>
+          <button type="button" className={styles.btnPrimary} onClick={() => void load(pdf.file, pdf.page)}>
+            Use this page
+          </button>
+        </div>
+      ) : null}
       {stage ? (
         <p className={styles.muted} role="status">
           {stage}
@@ -738,8 +815,9 @@ function UploadStart({ onDone }: { onDone: (scene: PlanScene, image: LoadedPlanI
       ) : null}
       {error ? <p className={styles.error}>{error}</p> : null}
       <p className={styles.caption}>
-        Next: click two ends of a length printed on the plan and type it (Calibrate). Then trace
-        with the Wall tool, or try Find walls (experimental).
+        {planInput
+          ? 'A DXF opens with its walls and doors placed. A PDF drawn on a computer has its lines read; a scan or photo goes through Find walls. Then set the scale and check what is marked Check this or Not sure.'
+          : 'Next: click two ends of a length printed on the plan and type it (Calibrate). Then trace with the Wall tool, or try Find walls (experimental).'}
       </p>
     </>
   );

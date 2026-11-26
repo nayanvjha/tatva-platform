@@ -680,6 +680,20 @@
   pointer-events: none;
 }
 
+.ghost.band_high {
+  stroke: var(--tv-color-ok);
+  stroke-dasharray: none;
+}
+/* G-21: a line to check is dashed, a line not sure is dotted: the band reads without colour too. */
+.ghost.band_check {
+  stroke: var(--tv-color-warn);
+  stroke-dasharray: 8 4;
+}
+.ghost.band_low {
+  stroke: var(--tv-color-err);
+  stroke-dasharray: 2 4;
+}
+
 .ghost {
   stroke: var(--tv-color-brand);
   stroke-width: 2;

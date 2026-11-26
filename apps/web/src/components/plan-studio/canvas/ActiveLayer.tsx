@@ -11,6 +11,7 @@ import {
   type PlanAnalysis,
   type PlanCommand,
   pointAt,
+  confidenceBand,
   type WallGeom,
 } from '@tatva/design';
 import { memo } from 'react';
@@ -41,7 +42,9 @@ const DetectedLines = memo(function DetectedLines({
       {detected.map((d, i) => (
         <line
           key={`d${i}`}
-          className={styles.ghost}
+          // G-21: the band shows as colour and dash (and in words in the review list), never a number.
+          className={`${styles.ghost} ${styles[`band_${confidenceBand(d.confidence)}`] ?? ''}`}
+          data-band={confidenceBand(d.confidence)}
           x1={d.x1 * mmPerPx}
           y1={d.y1 * mmPerPx}
           x2={d.x2 * mmPerPx}

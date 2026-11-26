@@ -91,6 +91,7 @@ export default async function PlanStudioPage({
     report: webFlagOn('spatial_report', process.env),
     simulation: webFlagOn('spatial_simulation', process.env),
     capture: webFlagOn('spatial_capture', process.env),
+    input: webFlagOn('plan_input', process.env),
   };
   return (
     <PlanStudio

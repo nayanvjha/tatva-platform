@@ -67,6 +67,11 @@ import {
   zoneGrid,
   type VastuGridZone,
   REVIEW_COPY,
+  BAND_WORDS,
+  type ConfidenceBand,
+  confidenceBand,
+  DEFAULT_BAND_CUTOFFS,
+  UPLOAD_PRECISION_LABEL,
 } from '@tatva/design';
 import { Icon, type IconName } from '@tatva/icons/web';
 import { type ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
@@ -203,10 +208,16 @@ export function Editor({
   privateMode = false,
   onOpenProject,
   notes = [],
+  initialFound = null,
+  initialNote = null,
 }: {
   planId: string;
   initial: PlanScene;
   underlayUrl: string | null;
+  /** G-21: walls read from a PDF page's lines, offered for review as soon as the plan opens. */
+  initialFound?: DetectedWall[] | null;
+  /** G-21: what the reading said (the precision label and counts), shown once on open. */
+  initialNote?: string | null;
   onExit: () => void;
   /** BF-011: the server switch `PLAN_STUDIO_SIMPLE=on`. Off: the PS-1 editor, unchanged. */
   simpleAvailable?: boolean;
@@ -292,7 +303,7 @@ export function Editor({
   const [chainInfo, setChainInfo] = useState<ChainInfo | null>(null);
   const [chainTo, setChainTo] = useState<{ n: number; p: Pt }>({ n: 0, p: { x: 0, y: 0 } });
   const [hint, setHint] = useState<string | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(initialNote);
   const [saved, setSaved] = useState<string>('Saved');
   // BF-080: a failed save keeps its reason on screen; storage full also shows the notice (item 13).
   const [saveFailed, setSaveFailed] = useState(false);
@@ -319,8 +330,11 @@ export function Editor({
   } | null>(null);
   const [calibText, setCalibText] = useState('');
   const [calibError, setCalibError] = useState<string | null>(null);
-  const [detected, setDetected] = useState<DetectedWall[] | null>(null);
+  const [detected, setDetected] = useState<DetectedWall[] | null>(initialFound);
   const [minConfidence, setMinConfidence] = useState(0.7);
+  // G-21: a photo of a hand sketch reads with lighter, thinner lines (and lower confidence).
+  const [sketch, setSketch] = useState(false);
+  const planInput = spatial.input === true;
   const [finding, setFinding] = useState(false);
   const [leftOpen, setLeftOpen] = useState(false);
   const [rightOpen, setRightOpen] = useState(false);
@@ -1115,7 +1129,7 @@ export function Editor({
       'Looking for straight, dark, wall-thick lines in your image. This runs on your device.',
     );
     try {
-      const found = await findWalls(underlayUrl, underlay.width_px, underlay.height_px);
+      const found = await findWalls(underlayUrl, underlay.width_px, underlay.height_px, planInput && sketch);
       setDetected(found);
       setHint(
         found.length
@@ -1687,6 +1701,16 @@ export function Editor({
         </p>
       ) : null}
       {detected ? (
+        planInput ? (
+          <FoundReview
+            detected={detected}
+            minConfidence={minConfidence}
+            onMinConfidence={setMinConfidence}
+            onAccept={acceptDetected}
+            onClear={() => setDetected(null)}
+            onDrop={(i) => setDetected(detected.filter((_, k) => k !== i))}
+          />
+        ) : (
         <div className={styles.preview}>
           <strong>{`${detected.filter((d) => d.confidence >= minConfidence).length} of ${detected.length} wall lines shown`}</strong>
           <label className={styles.field}>
@@ -1713,6 +1737,7 @@ export function Editor({
             </button>
           </div>
         </div>
+        )
       ) : null}
       {toast ? (
         // Errors are said by the assertive region already; other toasts are a status.
@@ -2510,6 +2535,12 @@ export function Editor({
               {finding ? 'Finding' : 'Find walls'}
               <span className={styles.kbd}>beta</span>
             </button>
+            {planInput ? (
+              <label className={styles.row}>
+                <input type="checkbox" checked={sketch} onChange={(e) => setSketch(e.target.checked)} />
+                <span className={styles.muted}>Hand sketch</span>
+              </label>
+            ) : null}
           </>
         ) : null}
         <span className={styles.divider} />
@@ -2594,6 +2625,85 @@ export function Editor({
       {account.notices}
       {account.dialogs}
       {shareDialogs}
+    </div>
+  );
+}
+
+/**
+ * G-21: the review of walls read from a drawing. Every line shows its band in words (never a raw
+ * number); "Check these" lists the unsure ones first, each can be dropped before the walls are
+ * added. Added walls keep provenance `extracted` with their confidence, so the inspector's "Mark as
+ * correct" (confirm_extracted) and the SI-003 confirm gate work on them unchanged.
+ */
+function FoundReview({
+  detected,
+  minConfidence,
+  onMinConfidence,
+  onAccept,
+  onClear,
+  onDrop,
+}: {
+  detected: DetectedWall[];
+  minConfidence: number;
+  onMinConfidence: (n: number) => void;
+  onAccept: () => void;
+  onClear: () => void;
+  onDrop: (i: number) => void;
+}) {
+  const banded = detected.map((d, i) => ({ d, i, band: confidenceBand(d.confidence) }));
+  const count = (b: ConfidenceBand) => banded.filter((x) => x.band === b).length;
+  const check = banded
+    .filter((x) => x.band !== 'high')
+    .sort((a, b) => a.d.confidence - b.d.confidence)
+    .slice(0, 12);
+  // The three choices map to the band cut-offs: high only, high and check, or everything.
+  const show = minConfidence >= DEFAULT_BAND_CUTOFFS.high ? 'high' : minConfidence >= DEFAULT_BAND_CUTOFFS.low ? 'check' : 'low';
+  return (
+    <div className={styles.preview} data-testid="found-review">
+      <strong>{`${detected.length} wall lines read`}</strong>
+      <p className={styles.caption}>
+        {`${count('high')} ${BAND_WORDS.high.toLowerCase()}, ${count('check')} to check, ${count('low')} not sure.`}
+      </p>
+      <label className={styles.field}>
+        <span>Show</span>
+        <select
+          aria-label="Which walls to show"
+          value={show}
+          onChange={(e) =>
+            onMinConfidence(
+              e.target.value === 'high' ? DEFAULT_BAND_CUTOFFS.high : e.target.value === 'check' ? DEFAULT_BAND_CUTOFFS.low : 0,
+            )
+          }
+        >
+          <option value="high">{BAND_WORDS.high} only</option>
+          <option value="check">{`${BAND_WORDS.high} and ${BAND_WORDS.check.toLowerCase()}`}</option>
+          <option value="low">Everything, including not sure</option>
+        </select>
+      </label>
+      {check.length ? (
+        <div>
+          <p className={styles.caption}>Check these first</p>
+          <ul className={styles.list}>
+            {check.map((x) => (
+              <li key={x.i} className={styles.row}>
+                <span>{`Wall ${x.i + 1}: ${BAND_WORDS[x.band]}`}</span>
+                <button type="button" className={styles.btn} onClick={() => onDrop(x.i)}>
+                  Drop
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      <p className={styles.caption}>{UPLOAD_PRECISION_LABEL}</p>
+      <div className={styles.row}>
+        <button type="button" className={styles.btnPrimary} onClick={onAccept}>
+          Add these walls
+        </button>
+        <button type="button" className={styles.btn} onClick={onClear}>
+          Clear
+        </button>
+      </div>
     </div>
   );
 }

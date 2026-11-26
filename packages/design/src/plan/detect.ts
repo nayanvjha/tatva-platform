@@ -204,3 +204,29 @@ export function joinWallEnds(walls: DetectedWall[], tol: number): DetectedWall[]
   }
   return ws;
 }
+
+/**
+ * G-21 task 3: sketch mode, for a photo of a plan drawn by hand. Pencil and pen lines are lighter and
+ * thinner than printed walls, and a photo is unevenly lit, so the ink threshold is higher, single
+ * lines count as walls, and short wobbly pieces are kept. Confidence is lowered (times 0.7): a sketch
+ * reading is expected to land in "Check this" or "Not sure" and to be corrected.
+ */
+export function sketchDetectOptions(img: Pick<GreyImage, 'width' | 'height'>): DetectOptions {
+  const short = Math.min(img.width, img.height);
+  return {
+    threshold: 160,
+    minLengthPx: Math.max(15, Math.round(short * 0.03)),
+    minThicknessPx: 1,
+    maxThicknessPx: Math.max(10, Math.round(short * 0.05)),
+  };
+}
+
+export const SKETCH_CONFIDENCE_FACTOR = 0.7;
+
+/** Walls from a sketch photo: the wall finder with sketch options, lowered confidence. */
+export function detectSketchWalls(img: GreyImage): DetectedWall[] {
+  return detectWalls(img, sketchDetectOptions(img)).map((w) => ({
+    ...w,
+    confidence: Math.round(w.confidence * SKETCH_CONFIDENCE_FACTOR * 100) / 100,
+  }));
+}
