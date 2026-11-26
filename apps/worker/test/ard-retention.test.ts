@@ -229,6 +229,17 @@ describe('RR-9: AI eval pictures (LIVE-01 F-4)', () => {
     }
   });
 
+  it('a storage failure in the eval sweep is reported and does not fail the database sweep', async () => {
+    const input = await newFile(temp.sql, owner, 'ai_input', { daysOld: 9 });
+    const broken = {
+      listOlder: () => Promise.reject(new Error('storage down')),
+      remove: () => Promise.resolve(),
+    };
+    const r = await runAiRetention(temp.sql, {}, broken);
+    expect(r).toMatchObject({ evalImages: 0, evalFailed: true });
+    expect(await fileDeleted(temp.sql, input)).toBe(true);
+  });
+
   it('ai_input and unkept ai_output retention still work with the eval sweep on', async () => {
     const input = await newFile(temp.sql, owner, 'ai_input', { daysOld: 9 });
     const out = await newFile(temp.sql, owner, 'ai_output', { daysOld: 40 });

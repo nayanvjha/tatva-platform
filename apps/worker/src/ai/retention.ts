@@ -8,6 +8,8 @@ export interface RetentionResult {
   historyTrimmed: number;
   /** RR-9: AI eval pictures (`eval/` objects, no `files` row) removed from storage. */
   evalImages?: number;
+  /** RR-9: the eval sweep failed (storage list or delete); the database part still ran. */
+  evalFailed?: true;
 }
 
 /** RR-9: the storage calls the eval sweep needs (the worker's `Storage`). */
@@ -16,7 +18,10 @@ export interface EvalImageStore {
   remove(key: string): Promise<void>;
 }
 
-/** RR-9: the private-bucket prefix the room and plan eval scripts write their pictures under. */
+/**
+ * RR-9: the private-bucket prefix `apps/api/scripts/room-eval.ts` writes under. Every object there is
+ * a per-run copy (inputs are synthetic or repository samples), so nothing reusable lives there.
+ */
 export const EVAL_IMAGE_PREFIX = 'eval/';
 /** RR-9: objects removed per daily sweep at most (the rest go the next day). */
 export const EVAL_SWEEP_MAX = 500;
@@ -136,6 +141,18 @@ export async function runAiRetention(
     outputs: notMasters(outputs),
     deletedRunFiles: notMasters(deletedRunFiles),
     historyTrimmed: history.count,
-    ...(store ? { evalImages: await runEvalImageRetention(sql, store) } : {}),
+    ...(store ? await evalSweep(sql, store) : {}),
   };
+}
+
+/** The eval sweep never fails the database sweep: a storage error is reported in the result. */
+async function evalSweep(
+  sql: Sql,
+  store: EvalImageStore,
+): Promise<{ evalImages: number } | { evalImages: number; evalFailed: true }> {
+  try {
+    return { evalImages: await runEvalImageRetention(sql, store) };
+  } catch {
+    return { evalImages: 0, evalFailed: true };
+  }
 }

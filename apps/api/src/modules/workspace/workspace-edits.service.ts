@@ -279,7 +279,13 @@ export class WorkspaceEditsService {
              AND deleted_at IS NULL
            ORDER BY created_at DESC LIMIT 1`;
         if (first?.edit_id) {
-          await this.db.sql`DELETE FROM workspace_edits WHERE id = ${editId} AND run_id IS NULL`;
+          await this.db
+            .sql`DELETE FROM workspace_edits WHERE id = ${editId} AND run_id IS NULL`.catch(
+            () =>
+              this.db
+                .sql`UPDATE workspace_edits SET status = 'refused', failure_code = 'AI_RUN_IN_PROGRESS'
+                           WHERE id = ${editId}`,
+          );
           return { edit_id: first.edit_id, run_id: first.run_id, replayed: true };
         }
       }

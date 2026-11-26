@@ -24,10 +24,7 @@ const setting = (key: string, value: unknown) =>
     .sql`INSERT INTO settings (key, value, description) VALUES (${key}, ${JSON.stringify(value)}::jsonb, 'test')
            ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`;
 const post = (path: string, token: string) =>
-  request(server())
-    .post(`/api/v1${path}`)
-    .set(bearer(token))
-    .set('Idempotency-Key', randomUUID());
+  request(server()).post(`/api/v1${path}`).set(bearer(token)).set('Idempotency-Key', randomUUID());
 const nonce = () => randomUUID().replace(/-/g, '');
 
 async function file(owner: string) {
@@ -55,11 +52,8 @@ async function project(m: { token: string; userId: string }) {
     ).body,
   );
   const p = WorkspaceProject.parse(
-    (
-      await post('/workspace/projects', m.token)
-        .send({ source_photo_set_id: set.id })
-        .expect(201)
-    ).body,
+    (await post('/workspace/projects', m.token).send({ source_photo_set_id: set.id }).expect(201))
+      .body,
   );
   const [v] = await h.db.sql<{ id: string }[]>`
     INSERT INTO redesign_versions (project_id, user_id, number, kind, file_id, original_file_id, made_with_ai)
@@ -165,7 +159,11 @@ function slowPlanner(ms: number) {
 describe('RR-9: chat turns with the same nonce', () => {
   it('a retry after the answer replays the same turns and uses nothing more', async () => {
     const p = await project(ho);
-    const body = { text: 'make it Japandi with more plants', version_id: p.versionId, nonce: nonce() };
+    const body = {
+      text: 'make it Japandi with more plants',
+      version_id: p.versionId,
+      nonce: nonce(),
+    };
     const before = await designTurnUses(ho.userId);
     const a = await post(`/workspace/projects/${p.id}/turns`, ho.token).send(body).expect(200);
     const b = await post(`/workspace/projects/${p.id}/turns`, ho.token).send(body).expect(200);
@@ -177,37 +175,45 @@ describe('RR-9: chat turns with the same nonce', () => {
     expect((await designTurnUses(ho.userId)) - before).toBe(1);
   });
 
-  it('a double tap (both requests in flight together) gives one pair of turns, one run, one use', async () => {
-    const p = await project(ho);
-    const spy = slowPlanner(400);
-    const body = { text: 'make it Japandi with more plants', version_id: p.versionId, nonce: nonce() };
-    const before = await designTurnUses(ho.userId);
-    const [a, b] = await Promise.all([
-      post(`/workspace/projects/${p.id}/turns`, ho.token).send(body),
-      post(`/workspace/projects/${p.id}/turns`, ho.token).send(body),
-    ]);
-    expect([a.status, b.status]).toEqual([200, 200]);
-    const ta = CreateTurnResponse.parse(a.body);
-    const tb = CreateTurnResponse.parse(b.body);
-    expect(tb.member_turn.id).toBe(ta.member_turn.id);
-    expect(tb.assistant_turn.id).toBe(ta.assistant_turn.id);
-    expect(
-      [a.headers['idempotent-replayed'], b.headers['idempotent-replayed']].filter(Boolean),
-    ).toEqual(['true']);
-    expect(await count('turns', p.id)).toBe(2);
-    expect(await count('design_turn', p.id)).toBe(1);
-    expect(await count('room_redesign', p.id)).toBe(1);
-    expect((await designTurnUses(ho.userId)) - before).toBe(1);
-    // Only one request reached the planner.
-    expect(spy).toHaveBeenCalledTimes(1);
-  });
+  it(
+    'a double tap (both requests in flight together) gives one pair of turns, one run, one use',
+    { repeats: 3 },
+    async () => {
+      const p = await project(ho);
+      const spy = slowPlanner(400);
+      const body = {
+        text: 'make it Japandi with more plants',
+        version_id: p.versionId,
+        nonce: nonce(),
+      };
+      const before = await designTurnUses(ho.userId);
+      const [a, b] = await Promise.all([
+        post(`/workspace/projects/${p.id}/turns`, ho.token).send(body),
+        post(`/workspace/projects/${p.id}/turns`, ho.token).send(body),
+      ]);
+      expect([a.status, b.status]).toEqual([200, 200]);
+      const ta = CreateTurnResponse.parse(a.body);
+      const tb = CreateTurnResponse.parse(b.body);
+      expect(tb.member_turn.id).toBe(ta.member_turn.id);
+      expect(tb.assistant_turn.id).toBe(ta.assistant_turn.id);
+      expect(
+        [a.headers['idempotent-replayed'], b.headers['idempotent-replayed']].filter(Boolean),
+      ).toEqual(['true']);
+      expect(await count('turns', p.id)).toBe(2);
+      expect(await count('design_turn', p.id)).toBe(1);
+      expect(await count('room_redesign', p.id)).toBe(1);
+      expect((await designTurnUses(ho.userId)) - before).toBe(1);
+      // Only one request reached the planner.
+      expect(spy).toHaveBeenCalledTimes(1);
+    },
+  );
 });
 
 describe('RR-9: Generate pressed twice', () => {
   const generate = (projectId: string, body: Record<string, unknown>) =>
     post(`/workspace/projects/${projectId}/generations`, ho.token).send(body);
 
-  it('two presses in flight together answer the same run', async () => {
+  it('two presses in flight together answer the same run', { repeats: 3 }, async () => {
     const p = await project(ho);
     const body = { settings: { prompt: 'Light oak floor', preservation: 'flexible' }, concepts: 2 };
     const [a, b] = await Promise.all([generate(p.id, body), generate(p.id, body)]);
@@ -218,26 +224,30 @@ describe('RR-9: Generate pressed twice', () => {
 });
 
 describe('RR-9: Change one part pressed twice', () => {
-  it('two presses with the same nonce in flight together answer the same edit and run', async () => {
-    const p = await project(ho);
-    const body = {
-      base_version_id: p.versionId,
-      kind: 'material',
-      instruction: 'light oak floor',
-      selection: { kind: 'box', x: 0.2, y: 0.6, w: 0.6, h: 0.3, mode: 'paint' },
-      nonce: nonce(),
-    };
-    const [a, b] = await Promise.all([
-      post(`/workspace/projects/${p.id}/edits`, ho.token).send(body),
-      post(`/workspace/projects/${p.id}/edits`, ho.token).send(body),
-    ]);
-    expect([a.status, b.status]).toEqual([202, 202]);
-    const ea = a.body as { edit_id: string; run_id: string };
-    const eb = b.body as { edit_id: string; run_id: string };
-    expect(eb).toEqual(ea);
-    const [n] = await h.db.sql<{ edits: number; runs: number }[]>`
+  it(
+    'two presses with the same nonce in flight together answer the same edit and run',
+    { repeats: 3 },
+    async () => {
+      const p = await project(ho);
+      const body = {
+        base_version_id: p.versionId,
+        kind: 'material',
+        instruction: 'light oak floor',
+        selection: { kind: 'box', x: 0.2, y: 0.6, w: 0.6, h: 0.3, mode: 'paint' },
+        nonce: nonce(),
+      };
+      const [a, b] = await Promise.all([
+        post(`/workspace/projects/${p.id}/edits`, ho.token).send(body),
+        post(`/workspace/projects/${p.id}/edits`, ho.token).send(body),
+      ]);
+      expect([a.status, b.status]).toEqual([202, 202]);
+      const ea = a.body as { edit_id: string; run_id: string };
+      const eb = b.body as { edit_id: string; run_id: string };
+      expect(eb).toEqual(ea);
+      const [n] = await h.db.sql<{ edits: number; runs: number }[]>`
       SELECT (SELECT count(*)::int FROM workspace_edits WHERE project_id = ${p.id}) AS edits,
              (SELECT count(*)::int FROM ai_runs WHERE capability = 'room_edit' AND params->>'project_id' = ${p.id}) AS runs`;
-    expect(n).toEqual({ edits: 1, runs: 1 });
-  });
+      expect(n).toEqual({ edits: 1, runs: 1 });
+    },
+  );
 });
