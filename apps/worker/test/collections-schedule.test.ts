@@ -105,8 +105,8 @@ describe('J-49 collections schedule', () => {
     await temp.sql`
       UPDATE files SET variants = '{}'::jsonb
        WHERE id IN (SELECT file_id FROM collection_items_visible WHERE collection_id = ${c!.id})`;
-    const [{ n }] = await temp.sql<{ n: number }[]>`SELECT count(*)::int AS n FROM collection_items_visible WHERE collection_id = ${c!.id}`;
-    expect(n).toBe(0);
+    const [row] = await temp.sql<{ n: number }[]>`SELECT count(*)::int AS n FROM collection_items_visible WHERE collection_id = ${c!.id}`;
+    expect(row!.n).toBe(0);
     expect((await runCollectionsSchedule(temp.sql)).thin).toBe(0);
     expect(await status(c!.id)).toBe('live');
   });
