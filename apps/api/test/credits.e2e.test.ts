@@ -55,7 +55,8 @@ afterAll(async () => {
   await h?.close();
 });
 beforeEach(async () => {
-  await h.db.sql`DELETE FROM ai_runs`;
+  // The ledger is append-only, so runs it names (the refund test) stay; finished runs block nothing.
+  await h.db.sql`DELETE FROM ai_runs WHERE id NOT IN (SELECT ai_run_id FROM credit_ledger WHERE ai_run_id IS NOT NULL)`;
   await setting('ai.capabilities', { design_brief: true });
   await setting('ai.kill_switch', false);
   await setting('ai.paused_capabilities', []);
@@ -173,5 +174,28 @@ describe('refund after a takedown (G-24 gap)', () => {
     const rows = await h.db.sql<{ kind: string; amount: number }[]>`
       SELECT kind, amount FROM credit_ledger WHERE ai_run_id = ${runId} AND kind = 'refund'`;
     expect(rows).toEqual([{ kind: 'refund', amount: 2 }]);
+  });
+});
+
+describe('two paid runs at the same moment (G-27 gap, task 5)', () => {
+  it('lets one through and refuses the other when the balance covers only one', async () => {
+    await setting('features.credits', { enabled: true });
+    await setting('ai.capabilities', { design_brief: true });
+    await h.db.sql`UPDATE credit_prices SET credits = 2 WHERE capability = 'design_brief'`;
+    await h.db.sql`UPDATE credit_accounts SET balance = 3 WHERE user_id = ${ho.userId}`;
+    h.settings.invalidate();
+    const results = await Promise.allSettled([
+      gateway.createRun(actor(ho.userId), { capability: 'design_brief', inputFileIds: [], userText: 'Race brief one' }),
+      gateway.createRun(actor(ho.userId), { capability: 'design_brief', inputFileIds: [], userText: 'Race brief two' }),
+    ]);
+    const ok = results.filter((r) => r.status === 'fulfilled');
+    const refused = results.filter((r) => r.status === 'rejected') as PromiseRejectedResult[];
+    expect(ok).toHaveLength(1);
+    expect(refused).toHaveLength(1);
+    // The refusal is a credits answer or the one-active-run rule; never two runs held on 3 credits.
+    expect(['INSUFFICIENT_CREDITS', 'AI_RUN_IN_PROGRESS']).toContain((refused[0]!.reason as { code: string }).code);
+    const [held] = await h.db.sql<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM ai_runs WHERE user_id = ${ho.userId} AND credit_price IS NOT NULL AND status = 'queued'`;
+    expect(held!.n).toBe(1);
   });
 });

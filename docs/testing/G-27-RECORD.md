@@ -39,6 +39,6 @@ On the iPhone (TestFlight) and the low-end Android phone:
 ## 3. Not done (listed)
 
 - **Web form:** no Playwright journey (`journey-g.spec.ts`) and no stateful stub.
-- **Failure cases:** the extra provider failure, retry and concurrency cases (task 5) were not added. The existing suites cover the main ones: J-30 retry ladder, credits races and the gateway's one-active rule.
+- **Failure cases:** one concurrency case was added in the gaps pass: two paid runs started at the same moment with credits for one, so one is held and one refused (`apps/api/test/credits.e2e.test.ts`). The extra provider failure and retry cases (task 5) are still covered only by the existing suites: the J-30 retry ladder and the gateway's one-active rule.
 - **CI:** no CI wiring while GitHub Actions is off. The local commands are in `docs/runbooks/pre-merge-checklist.md`.
 - **Debt rows:** TD-40, TD-62 and TD-72 not updated.
