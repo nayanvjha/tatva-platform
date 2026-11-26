@@ -1,4 +1,6 @@
+import { type Queue, Worker } from 'bullmq';
 import request from 'supertest';
+import { MAINTENANCE_JOBS } from '../src/infra/infra.module';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AdminAiSpend, AdminAuditPage, AdminQueues } from '@tatva/contracts';
 import { createHarness, type Harness } from './harness';
@@ -57,6 +59,55 @@ describe('console reads (G-25)', () => {
       const next = AdminAuditPage.parse((await get(superAdmin, `/audit?limit=5&cursor=${page.next_cursor}`).set('X-Action-Reason', 'paging').expect(200)).body);
       expect(next.data.every((r) => BigInt(r.id) < BigInt(page.next_cursor!))).toBe(true);
     }
+  });
+
+  it('lists failed jobs, refuses acting while the switch is off, and discards or refuses a retry with a reason, audited', async () => {
+    const post = (path: string) =>
+      request(h.app.getHttpServer()).post(`/api/v1/admin${path}`).set('Origin', ADMIN_ORIGIN).set('Cookie', ops);
+    const [f] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO job_failures (queue, job_name, job_id, attempts, error_class, object_ref)
+      VALUES ('maintenance', 'j52-sweep', 'gone-1', 1, 'TypeError', '{"export_id":"abc"}') RETURNING id`;
+    const list = await get(ops, '/ops/job-failures').expect(200);
+    expect(list.body).toMatchObject({ enabled: false, data: [{ id: f!.id, object_ref: { export_id: 'abc' }, status: 'open' }] });
+    await get(support, '/ops/job-failures').expect(403);
+    await post(`/ops/job-failures/${f!.id}/discard`).set('X-Action-Reason', 'Known bad').expect(404);
+    await h.db.sql`INSERT INTO settings (key, value, description) VALUES ('features.admin_job_failures', '{"enabled":true}', 'test')
+                   ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`;
+    const retry = await post(`/ops/job-failures/${f!.id}/retry`).set('X-Action-Reason', 'Try again').expect(409);
+    expect(retry.body.error.code).toBe('JOB_NOT_RETRYABLE');
+    const done = await post(`/ops/job-failures/${f!.id}/discard`).set('X-Action-Reason', encodeURIComponent('The export it names was deleted')).expect(200);
+    expect(done.body).toMatchObject({ status: 'discarded' });
+    const [a] = await h.db.sql<{ reason: string }[]>`SELECT reason FROM audit_log WHERE action = 'job_failure.discard' AND entity_id = ${f!.id}`;
+    expect(a!.reason).toBe('The export it names was deleted');
+  });
+
+  it('retries a job that really failed in its queue: back to waiting, row marked retried, audited job_failure.retry', async () => {
+    const q = h.app.get<Queue>(MAINTENANCE_JOBS);
+    const name = 'g26-test-job';
+    const added = await q.add(name, { export_id: 'x1' }, { attempts: 1 });
+    const worker = new Worker(q.name, (job) => (job.name === name ? Promise.reject(new TypeError('boom')) : Promise.resolve()), {
+      connection: q.opts.connection,
+      autorun: true,
+    });
+    for (let i = 0; i < 100 && !(await added.isFailed()); i++) await new Promise((r) => setTimeout(r, 50));
+    await worker.close();
+    expect(await (await q.getJob(added.id!))!.isFailed()).toBe(true);
+    const [f] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO job_failures (queue, job_name, job_id, attempts, error_class, object_ref)
+      VALUES ('maintenance', ${name}, ${added.id!}, 1, 'TypeError', '{"export_id":"x1"}') RETURNING id`;
+    await h.db.sql`INSERT INTO settings (key, value, description) VALUES ('features.admin_job_failures', '{"enabled":true}', 'test')
+                   ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`;
+    const res = await request(h.app.getHttpServer())
+      .post(`/api/v1/admin/ops/job-failures/${f!.id}/retry`)
+      .set('Origin', ADMIN_ORIGIN)
+      .set('Cookie', ops)
+      .set('X-Action-Reason', encodeURIComponent('Valkey blip, safe to run again'))
+      .expect(200);
+    expect(res.body).toMatchObject({ status: 'retried' });
+    expect(await (await q.getJob(added.id!))!.isFailed()).toBe(false);
+    const [a] = await h.db.sql<{ reason: string }[]>`SELECT reason FROM audit_log WHERE action = 'job_failure.retry' AND entity_id = ${f!.id}`;
+    expect(a!.reason).toBe('Valkey blip, safe to run again');
+    await (await q.getJob(added.id!))?.remove();
   });
 
   it('never answers with a key value', async () => {

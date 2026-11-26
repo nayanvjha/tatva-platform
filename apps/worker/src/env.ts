@@ -35,6 +35,8 @@ export const WorkerEnv = z
       .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
       .default('info'),
     SENTRY_DSN: z.string().url().optional(),
+    /** G-26 (TD-12): the internal health listener's port; unset means no listener (tests, local runs). */
+    WORKER_HEALTH_PORT: z.coerce.number().int().min(1).max(65535).optional(),
     RELEASE: z.string().min(1).max(64).default('dev'),
     /**
      * Image moderation (10 §6.2 step 7, MVP-D-097). `staff_review` leaves every public-bound

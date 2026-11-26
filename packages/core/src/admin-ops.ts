@@ -296,6 +296,31 @@ export const ADMIN_OPS_ROUTES: readonly AdminRoute[] = [
     reason: 'R',
     audit: ['audit.query'],
   },
+  // G-26: the dead-letter list. Ops read; a retry or discard is ops or super admin, C1 reason, audited.
+  {
+    row: 110,
+    method: 'GET',
+    path: '/admin/ops/job-failures',
+    grants: { ops: 'A', support: 'D', super_admin: 'A' },
+    reason: 'none',
+    audit: [],
+  },
+  {
+    row: 110,
+    method: 'POST',
+    path: '/admin/ops/job-failures/{id}/retry',
+    grants: { ops: 'A', support: 'D', super_admin: 'A' },
+    reason: 'C1',
+    audit: ['job_failure.retry'],
+  },
+  {
+    row: 110,
+    method: 'POST',
+    path: '/admin/ops/job-failures/{id}/discard',
+    grants: { ops: 'A', support: 'D', super_admin: 'A' },
+    reason: 'C1',
+    audit: ['job_failure.discard'],
+  },
 ];
 
 export interface AdminCliCommand {

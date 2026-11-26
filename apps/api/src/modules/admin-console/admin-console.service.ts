@@ -1,5 +1,15 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { AdminAiSpend, AdminAuditPage, AdminAuditQuery, AdminQueues, AiCapability } from '@tatva/contracts';
+import type {
+  AdminAiSpend,
+  AdminAuditPage,
+  AdminAuditQuery,
+  AdminJobFailure,
+  AdminJobFailureList,
+  AdminJobFailureQuery,
+  AdminQueues,
+  AiCapability,
+} from '@tatva/contracts';
+import { ApiError } from '../../common/errors/api-error';
 import { fxBasis } from '@tatva/ai';
 import type { DbHandle } from '@tatva/db';
 import type { Queue } from 'bullmq';
@@ -154,5 +164,69 @@ export class AdminConsoleService {
         next_cursor: rows.length > q.limit ? (page[page.length - 1]?.id ?? null) : null,
       };
     });
+  }
+
+  private queueByName(name: string): Queue | null {
+    const all: Record<string, Queue> = {
+      media: this.media,
+      maintenance: this.maintenance,
+      ai: this.ai,
+      exports: this.exports,
+      'canvas-export': this.canvasExports,
+    };
+    return all[name] ?? null;
+  }
+
+  private async switchOn(): Promise<boolean> {
+    const s = await this.settings.getOptional(SETTING.adminJobFailuresFeatures.key, SETTING.adminJobFailuresFeatures.schema);
+    return s?.enabled === true;
+  }
+
+  /** G-26: the dead-letter list (ids only). Readable with the switch off; acting needs it on. */
+  async jobFailures(q: AdminJobFailureQuery): Promise<AdminJobFailureList> {
+    const rows = await this.db.sql<(Omit<AdminJobFailure, 'created_at' | 'handled_at'> & { created_at: Date | string; handled_at: Date | string | null })[]>`
+      SELECT id, queue, job_name, job_id, attempts::int AS attempts, error_class, error_code, object_ref, status, created_at, handled_at
+        FROM job_failures WHERE status = ${q.status} ORDER BY created_at DESC LIMIT ${q.limit}`;
+    return {
+      enabled: await this.switchOn(),
+      data: rows.map((r) => ({
+        ...r,
+        object_ref: (typeof r.object_ref === 'string' ? JSON.parse(r.object_ref) : r.object_ref) as Record<string, string>,
+        created_at: iso(r.created_at),
+        handled_at: r.handled_at ? iso(r.handled_at) : null,
+      })),
+    };
+  }
+
+  /** G-26: put a failed job back on its queue (BullMQ retry), audited; or discard it, audited. */
+  async handleFailure(staff: StaffActor, id: string, action: 'retry' | 'discard', reason: string): Promise<AdminJobFailure> {
+    if (!(await this.switchOn())) throw new ApiError('FEATURE_OFF');
+    const [row] = await this.db.sql<{ queue: string; job_id: string; status: string }[]>`
+      SELECT queue, job_id, status FROM job_failures WHERE id = ${id}`;
+    if (!row) throw new ApiError('NOT_FOUND');
+    if (row.status !== 'open') throw new ApiError('JOB_NOT_RETRYABLE', { status: row.status });
+    const q = this.queueByName(row.queue);
+    const job = q ? await q.getJob(row.job_id) : undefined;
+    if (action === 'retry') {
+      if (!job || !(await job.isFailed())) throw new ApiError('JOB_NOT_RETRYABLE', { reason: 'not_in_failed_set' });
+      await job.retry();
+    } else if (job && (await job.isFailed())) {
+      await job.remove();
+    }
+    await this.db.db.transaction(async (tx) => {
+      await tx.execute(sql`
+        UPDATE job_failures SET status = ${action === 'retry' ? 'retried' : 'discarded'},
+               handled_by_staff_id = ${staff.staffId}, handled_at = now() WHERE id = ${id}`);
+      await this.audit.write(tx, {
+        actor: { actorType: 'staff', actorId: staff.staffId, reason },
+        action: action === 'retry' ? 'job_failure.retry' : 'job_failure.discard',
+        entityType: 'job_failure',
+        entityId: id,
+        after: { queue: row.queue },
+      });
+    });
+    const list = await this.db.sql<{ status: string }[]>`SELECT status FROM job_failures WHERE id = ${id}`;
+    const page = await this.jobFailures({ status: list[0]!.status as AdminJobFailure['status'], limit: 100 });
+    return page.data.find((f) => f.id === id)!;
   }
 }

@@ -4145,3 +4145,19 @@ export const creditPrices = pgTable('credit_prices', {
   updatedBy: uuid('updated_by').references(() => staff.id, { onDelete: 'set null' }),
   updatedAt: tstz('updated_at').notNull().defaultNow(),
 });
+
+/** G-26 (0083): the dead-letter list every worker queue writes after a job's last attempt. */
+export const jobFailures = pgTable('job_failures', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  queue: text('queue').notNull(),
+  jobName: text('job_name').notNull(),
+  jobId: text('job_id').notNull(),
+  attempts: smallint('attempts').notNull(),
+  errorClass: text('error_class').notNull(),
+  errorCode: text('error_code'),
+  objectRef: jsonb('object_ref').notNull().default({}),
+  status: text('status').notNull().default('open'),
+  handledByStaffId: uuid('handled_by_staff_id').references(() => staff.id, { onDelete: 'set null' }),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  handledAt: tstz('handled_at'),
+});

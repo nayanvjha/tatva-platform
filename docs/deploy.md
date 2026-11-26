@@ -197,3 +197,18 @@ In Railway, open the service's Deployments and redeploy the previous successful 
 ## Restore
 
 Postgres point-in-time recovery restores into a new service next to the source (Railway Backups tab); swap the connection variables to cut over. The timed restore drill (Q5) records how long this takes against the 4-hour target.
+
+## Worker health check (G-26, prepared, not applied)
+
+The worker can answer `GET /healthz` on an internal port: set `WORKER_HEALTH_PORT` (for example `8080`) on the worker service. It answers 200 with `{"status":"ready"}` when Valkey and the database answer, 503 with `degraded` otherwise, and the last heartbeat time (written to Valkey every 30 s). To use it as Railway's health check, set the service's health check path to `/healthz` and the port to the same value. Neither the variable nor the health check is set on Railway yet; the founder applies them when wanted.
+
+## Manual deploy while CI is off
+
+GitHub Actions does not run on this account (TD-69), so Railway skips the automatic deploys. Deploy a pushed commit by hand from a clean export:
+
+1. `git archive <commit> | tar -x -C /tmp/deploy-<commit>` (a clean copy, nothing uncommitted).
+2. In that folder, for each service: `railway link --project <project id> --environment <staging|production> --service <api|worker|web>`, then `railway up --service <service> --environment <env> --detach`.
+3. Wait for each deployment to show SUCCESS (`railway deployment list --json`).
+4. Check `/api/v1/health/ready` and `/api/v1/app/features` through the edge host, then the changed pages. Staging first, then production.
+
+Never run `railway domain`: it creates a public domain.

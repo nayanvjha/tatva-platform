@@ -28,3 +28,5 @@ These are for the person running Tatva day to day, not for a developer. Each ste
 
   You need the Railway command line signed in to the Tatva project, the `staging` environment linked, and an SSH key on your Railway account (D-P6-116). A command prints a plain result. A refusal prints `CODE: message` and changes nothing.
 - **Never** ask a member for their sign-in code, a password or an ID number, and never change an account because an email asked you to.
+
+G-26 (26 Nov 2026) added: `queue-failure.md`, `provider-outage.md`, `key-rotation.md` (the staging Anthropic key expires 20 Dec 2026), `storage-restore.md`, and `pre-merge-checklist.md` (while CI is off).

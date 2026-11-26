@@ -21,6 +21,8 @@ import {
   type VerificationSlaData,
 } from '@tatva/storage';
 import { DelayedError, Queue, Worker } from 'bullmq';
+import { type FailureDeps, onFinalFailure } from './failures';
+import { startHealth } from './health';
 import { Redis } from 'ioredis';
 import pino from 'pino';
 import { loadWorkerEnv, type WorkerEnv } from './env';
@@ -146,8 +148,19 @@ async function main(): Promise<void> {
   }
 
   const db = createDb({ url: env.DATABASE_URL, max: 4, applicationName: 'tatva-worker' });
+  // G-26 (TD-13, TD-14): every queue's final failures go to `job_failures` and Sentry.
+  const failDeps: FailureDeps = {
+    sql: db.sql,
+    log,
+    capture: (err, ctx) => Sentry.withScope((scope) => {
+      scope.setTags({ queue: ctx.queue, job: ctx.job, error_class: ctx.error_class });
+      Sentry.captureException(err);
+    }),
+  };
   // BullMQ workers need maxRetriesPerRequest: null (blocking commands must not time out).
   const connection = new Redis(env.VALKEY_URL, { maxRetriesPerRequest: null });
+  // G-26 (TD-12): heartbeat and the internal /healthz listener (only when a port is set).
+  const health = env.WORKER_HEALTH_PORT ? startHealth({ redis: connection, sql: db.sql }, env.WORKER_HEALTH_PORT) : null;
 
   const storage = new Storage(env);
   if (env.APP_ENV === 'local' || env.APP_ENV === 'test') await storage.ensureBuckets();
@@ -617,8 +630,7 @@ async function main(): Promise<void> {
     { connection, concurrency: 4 },
   );
   ai.on('failed', (job, err) => {
-    log.error({ job: job?.name, err: { type: err.name } }, 'ai job failed');
-    Sentry.captureException(err);
+    void onFinalFailure(failDeps, AI_QUEUE, job, err);
   });
 
   // J-12: two files at a time keeps sharp's memory bounded on a small box.
@@ -651,13 +663,11 @@ async function main(): Promise<void> {
     { connection, concurrency: 2 },
   );
   media.on('failed', (job, err) => {
-    log.error({ job: job?.name, err: { type: err.name, message: err.message } }, 'job failed');
-    Sentry.captureException(err);
+    void onFinalFailure(failDeps, MEDIA_QUEUE, job, err);
   });
 
   worker.on('failed', (job, err) => {
-    log.error({ job: job?.name, err: { type: err.name, message: err.message } }, 'job failed');
-    Sentry.captureException(err);
+    void onFinalFailure(failDeps, QUEUE.maintenance, job, err);
   });
 
   // P11 push (P11-PLAN §6). The API writes delivery rows in the notice's transaction and NOTIFYs
@@ -722,6 +732,7 @@ async function main(): Promise<void> {
       log.warn({ job: job?.name, deliveryId: job?.id, attempt: job?.attemptsMade }, 'push retry');
       return;
     }
+    void onFinalFailure(failDeps, QUEUE.notifications, job, err);
     // P11.9-3 alarm: a dead letter, with how many the failed set now holds.
     void notifications
       .getFailedCount()
@@ -770,6 +781,11 @@ async function main(): Promise<void> {
     { connection, concurrency: 1 },
   );
 
+  // G-26 (TD-13): the exports queue had no failed handler; its final failures are recorded too.
+  exportsWorker.on('failed', (job, err) => {
+    void onFinalFailure(failDeps, EXPORT_QUEUE, job, err);
+  });
+
   // G-15: canvas exports on their own queue, one at a time (memory stays flat for large pages).
   const canvasExports = new Worker<CanvasExportData>(
     CANVAS_EXPORT_QUEUE,
@@ -786,8 +802,7 @@ async function main(): Promise<void> {
   // A job that throws past its last attempt (a crash, not a render failure the job caught) still
   // ends with its row marked failed, and Sentry hears of it (TD-13 does not repeat here).
   canvasExports.on('failed', (job, err) => {
-    log.error({ job: job?.name, err: { type: err.name } }, 'canvas export job failed');
-    Sentry.captureException(err);
+    void onFinalFailure(failDeps, CANVAS_EXPORT_QUEUE, job, err);
     if (job && job.attemptsMade >= (job.opts.attempts ?? 1))
       void markCanvasExportFailed(db.sql, job.data.export_id, 'crashed').catch(() => undefined);
   });
@@ -802,6 +817,7 @@ async function main(): Promise<void> {
 
   const shutdown = async (signal: string) => {
     log.info({ signal }, 'worker stopping');
+    health?.stop();
     await worker.close();
     await exportsWorker.close();
     await canvasExports.close();

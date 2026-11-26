@@ -317,6 +317,8 @@ export const ERROR_STATUS = {
   // G-24: a run asked for with fewer available credits than its price (`details.price`,
   // `details.available`); a revoke larger than the balance.
   INSUFFICIENT_CREDITS: 409,
+  // G-26: a failed job that is no longer in its queue's failed set (removed or already retried).
+  JOB_NOT_RETRYABLE: 409,
   CREDITS_BELOW_ZERO: 422,
   TAXONOMY_NODE_NOT_FOUND: 404,
   // The write guard on `collection_items` (0071): no displayable licence, a source not published, a

@@ -1,5 +1,14 @@
-import { Controller, Get, Header, Query } from '@nestjs/common';
-import { type AdminAiSpend, type AdminAuditPage, AdminAuditQuery, type AdminQueues } from '@tatva/contracts';
+import { Controller, Get, Header, HttpCode, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
+import {
+  type AdminAiSpend,
+  type AdminAuditPage,
+  AdminAuditQuery,
+  type AdminJobFailure,
+  type AdminJobFailureList,
+  AdminJobFailureQuery,
+  type AdminQueues,
+} from '@tatva/contracts';
+import { ApiError } from '../../common/errors/api-error';
 import { rolesFor } from '@tatva/core';
 import { Access } from '../../common/access/access.decorator';
 import { CurrentStaff, type StaffActor } from '../../common/access/current-user.decorator';
@@ -8,7 +17,9 @@ import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
 import { ZodPipe } from '../../common/validation/zod.pipe';
 import { AdminConsoleService } from './admin-console.service';
 
-const staff = (method: 'GET', path: string) => Access({ realm: 'admin', auth: 'staff', staffRoles: rolesFor(method, path) });
+const uuid = new ParseUUIDPipe({ exceptionFactory: () => new ApiError('NOT_FOUND') });
+const L_ACT = { id: 'admin.job_failures.act', limit: 60, windowS: 3600, key: 'user' } as const;
+const staff = (method: 'GET' | 'POST', path: string) => Access({ realm: 'admin', auth: 'staff', staffRoles: rolesFor(method, path) });
 const L_QUEUES = { id: 'admin.queues.read', limit: 60, windowS: 60, key: 'user' } as const;
 
 /** G-25: console reads (route matrix rows 107 to 109). Read-only; no key value in any answer. */
@@ -40,5 +51,28 @@ export class AdminConsoleController {
     @Query(new ZodPipe(AdminAuditQuery)) q: AdminAuditQuery,
   ): Promise<AdminAuditPage> {
     return this.console_.auditLog(actor, q, reason);
+  }
+
+  @Get('ops/job-failures')
+  @staff('GET', '/admin/ops/job-failures')
+  @Header('Cache-Control', 'no-store')
+  jobFailures(@Query(new ZodPipe(AdminJobFailureQuery)) q: AdminJobFailureQuery): Promise<AdminJobFailureList> {
+    return this.console_.jobFailures(q);
+  }
+
+  @Post('ops/job-failures/:id/retry')
+  @staff('POST', '/admin/ops/job-failures/{id}/retry')
+  @RateLimit(L_ACT)
+  @HttpCode(200)
+  retry(@CurrentStaff() actor: StaffActor, @Param('id', uuid) id: string, @ActionReason('C1') reason: string): Promise<AdminJobFailure> {
+    return this.console_.handleFailure(actor, id, 'retry', reason);
+  }
+
+  @Post('ops/job-failures/:id/discard')
+  @staff('POST', '/admin/ops/job-failures/{id}/discard')
+  @RateLimit(L_ACT)
+  @HttpCode(200)
+  discard(@CurrentStaff() actor: StaffActor, @Param('id', uuid) id: string, @ActionReason('C1') reason: string): Promise<AdminJobFailure> {
+    return this.console_.handleFailure(actor, id, 'discard', reason);
   }
 }

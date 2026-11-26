@@ -128,6 +128,8 @@ export const FeatureFlagId = z.enum([
   'plan_export_boq_xlsx',
   // G-24 (0.156.0): credit balances, charging and staff grants (no payments: MVP-D-002).
   'credits',
+  // G-26 (0.158.0): console retry and discard of failed background jobs.
+  'admin_job_failures',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -1010,6 +1012,16 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     requires: ['ai'],
     testingDefault: false,
     note: 'G-24 (D-G-10 default): a credit balance per member; AI runs with a price are refused when the available balance is short (409 INSUFFICIENT_CREDITS) and charged once when they finish with something stored; failed or empty runs are not charged; staff grant and revoke with a reason (super admin, audited). Prices per capability are provisional until live runs. No payments (MVP-D-002): the plans page says payments are not set up yet.',
+  },
+  // G-26: seeded off (seed 089); on in local and staging by the registry default.
+  {
+    id: 'admin_job_failures',
+    title: 'Failed background jobs in the console',
+    area: 'Web',
+    brief: false,
+    built: true,
+    backing: [feature('admin_job_failures')],
+    note: 'G-26 (TD-13, TD-14): every worker queue writes its final failures to job_failures (ids only) and Sentry; the console Queues page lists them, and Ops retry or discard with a reason (audited job_failure.retry and job_failure.discard). The list reads with the switch off; retry and discard need it on.',
   },
 ];
 

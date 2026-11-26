@@ -201,3 +201,30 @@ export const AdminAuditPage = z
   .object({ data: z.array(AdminAuditRow), next_cursor: z.string().nullable() })
   .strict();
 export type AdminAuditPage = z.infer<typeof AdminAuditPage>;
+
+// G-26: the dead-letter list (ids only; never URLs, keys or member text).
+export const AdminJobFailure = z
+  .object({
+    id: z.uuid(),
+    queue: z.string(),
+    job_name: z.string(),
+    job_id: z.string(),
+    attempts: z.number().int(),
+    error_class: z.string(),
+    error_code: z.string().nullable(),
+    object_ref: z.record(z.string(), z.string()),
+    status: z.enum(['open', 'retried', 'discarded']),
+    created_at: z.string(),
+    handled_at: z.string().nullable(),
+  })
+  .strict();
+export type AdminJobFailure = z.infer<typeof AdminJobFailure>;
+export const AdminJobFailureList = z.object({ data: z.array(AdminJobFailure), enabled: z.boolean() }).strict();
+export type AdminJobFailureList = z.infer<typeof AdminJobFailureList>;
+export const AdminJobFailureQuery = z
+  .object({ status: z.enum(['open', 'retried', 'discarded']).default('open'), limit: z.coerce.number().int().min(1).max(100).default(50) })
+  .strict();
+export type AdminJobFailureQuery = z.infer<typeof AdminJobFailureQuery>;
+
+/** `ops.job_failures` (seed 089): how long handled and open dead-letter rows are kept. */
+export const JobFailuresSetting = z.object({ retention_days: z.number().int().min(7).max(365) }).strict();
