@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable, Logger } from '@nestjs/common';
+import { cleanKeepList } from '@tatva/ai';
 import {
   AiRunStatus,
   AiStage,
@@ -142,8 +143,11 @@ export class WorkspaceEditsService {
     actor: UserActor,
     projectId: string,
     rawBody: unknown,
+    /** RR-5 (chat only, server side): what the member asked to keep unchanged (compiler e3). */
+    opts: { keepList?: string[] } = {},
   ): Promise<{ edit_id: string; run_id: string; replayed: boolean }> {
     await this.features.assertOn('ai_workspace_edits');
+    const keepList = cleanKeepList(opts.keepList);
     const body = new ZodPipe(EditRegionRequest).transform(rawBody ?? {});
     // A double press with the same nonce answers the same edit.
     const [prior] = await this.db.sql<{ edit_id: string; run_id: string }[]>`
@@ -257,6 +261,7 @@ export class WorkspaceEditsService {
             ? { reference_file_id: reference.file_id, reference_role: reference.role }
             : {}),
           feather_px: await this.feather(),
+          ...(keepList.length ? { keep_list: keepList } : {}),
         },
         nonce: body.nonce,
         baseVersionId: base.id,

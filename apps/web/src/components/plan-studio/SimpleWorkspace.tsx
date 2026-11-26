@@ -101,6 +101,13 @@ const CHOSEN_FLOW: RequirementFlowDraft = { ...emptyFlow(), readySaid: true, con
  * (`mode` comes from `PlanStudioApp`, D-BF-0115). Switching to Advanced and back keeps the undo
  * history, because the editor never unmounts.
  */
+/** SI-UI2: the Spatial Intelligence button and window. An estimate, never an assessment. */
+export const SPATIAL_PILL_COPY = {
+  label: 'Spatial score',
+  scored: 'Spatial score {score} / 10',
+  title: 'Spatial Intelligence',
+} as const;
+
 export function SimpleWorkspace({
   planId,
   doc,
@@ -128,6 +135,8 @@ export function SimpleWorkspace({
   elementNames,
   onShowOnPlan,
   vastu,
+  spatial,
+  spatialScore = null,
   vastuSettings = null,
   vastuLabel = null,
   onTurnOnVastu,
@@ -210,6 +219,13 @@ export function SimpleWorkspace({
     showOnPlan: (elementIds: string[], levelId: string | null) => void,
     say?: (words: string) => void,
   ) => ReactNode;
+  /**
+   * SI-UI2: the Spatial Intelligence panels, in their own window behind a "Spatial score" button
+   * under the checks pill. Absent when every spatial switch is off (no button then).
+   */
+  spatial?: (showOnPlan: (elementIds: string[], levelId: string | null) => void) => ReactNode;
+  /** SI-UI2: the overall estimate (0 to 10) shown on the button, or null when not scorable yet. */
+  spatialScore?: number | null;
   /** BF-194: the Vastu settings, north and facing (for Vastu edits in words). */
   vastuSettings?: VastuRequirements | null;
   /** BF-194: the plan's Vastu label (the chip shows when Vastu is on and it is not a full match). */
@@ -257,6 +273,7 @@ export function SimpleWorkspace({
   const layout = useConversationLayout();
   const nameRef = useRef<HTMLInputElement>(null);
   const [checksOpen, setChecksOpen] = useState(false);
+  const [spatialOpen, setSpatialOpen] = useState(false);
   // BF-130: "What it takes to build your home" (from the menu, the chip or the cost question).
   const [estimateOpen, setEstimateOpen] = useState(false);
   // BF-131: the rate card read, once per page load, when the estimate view first opens. The
@@ -664,6 +681,22 @@ export function SimpleWorkspace({
             {/* BF-100 (section 7 item 12): under the pill, above the plan (a phone too: a floating
                 button at the bottom could sit over the pill when the plan is short). */}
             {view2d ? see3d : null}
+            {/* SI-UI2: Spatial Intelligence gets its own entry point instead of the bottom of the
+                checks list, so a homeowner can find it. */}
+            {spatial ? (
+              <button
+                type="button"
+                className={styles.btn}
+                onClick={() => setSpatialOpen(true)}
+                disabled={!hasRooms}
+                data-testid="spatial-pill"
+              >
+                <Icon name="score" size={16} />{' '}
+                {spatialScore === null
+                  ? SPATIAL_PILL_COPY.label
+                  : SPATIAL_PILL_COPY.scored.replace('{score}', spatialScore.toFixed(1))}
+              </button>
+            ) : null}
             {no3d && view2d ? (
               <p className={styles.warnLine} role="status" data-testid="phone-3d-failed">
                 {PHONE_COPY['phone.3d_failed']}
@@ -805,6 +838,21 @@ export function SimpleWorkspace({
           }
         />
       </Modal>
+      {spatial ? (
+        <Modal
+          open={spatialOpen}
+          onClose={() => setSpatialOpen(false)}
+          title={SPATIAL_PILL_COPY.title}
+        >
+          {spatial((ids, levelId) => {
+            setSpatialOpen(false);
+            // On a phone the sheet drops to peek height first, so the plan shows.
+            if (layout === 'sheet')
+              setSheetRequest((r) => ({ height: 'peek', key: (r?.key ?? 0) + 1 }));
+            onShowOnPlan(ids, levelId);
+          })}
+        </Modal>
+      ) : null}
       <Modal
         open={estimateOpen}
         onClose={() => {

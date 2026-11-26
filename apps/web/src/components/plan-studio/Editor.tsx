@@ -69,7 +69,7 @@ import {
   REVIEW_COPY,
 } from '@tatva/design';
 import { Icon, type IconName } from '@tatva/icons/web';
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Canvas2D, type ChainInfo, type Tool } from './Canvas2D';
 import { TypedEntry } from './TypedEntry';
 import { ColumnSizeEntry, type ColumnSizeText, readColumnSize } from './ColumnSizeEntry';
@@ -429,6 +429,17 @@ export function Editor({
     const index = assembleSpatialIndex(doc, { city: requirements?.city ?? null });
     return spatialFindingsDrawing(analysis, selectFindings(index), spatialFocusRoom);
   }, [spatialOnPlan, spatial.findings, doc, requirements?.city, analysis, spatialFocusRoom]);
+  // SI-UI2: is any Spatial panel on, and the overall estimate for the simple view's button.
+  const spatialAny =
+    spatial.index ||
+    spatial.findings ||
+    spatial.recommendations ||
+    spatial.report ||
+    spatial.simulation;
+  const spatialScore = useMemo(() => {
+    if (!spatial.index) return null;
+    return assembleSpatialIndex(doc, { city: requirements?.city ?? null }).overall;
+  }, [spatial.index, doc, requirements?.city]);
   // SI-007: the simulation overlays. Labels for the sun slider match roomSunByHour's hours exactly.
   const sunHourLabels = useMemo(() => {
     const labels: string[] = [];
@@ -1895,6 +1906,51 @@ export function Editor({
     </>
   );
 
+  // SI-002/004/005/006: the read-only Spatial Intelligence panels, each per feature flag, computed
+  // in the browser on the deterministic @tatva/design engine (no server, no model). SI-UI2: one
+  // renderer, used by the simple view's own window and by the advanced editor's Checks tab.
+  const renderSpatial = (
+    show: (elementIds: string[], levelId: string | null) => void,
+  ): ReactNode => (
+    <SpatialSection
+      scene={doc}
+      city={requirements?.city ?? null}
+      flags={spatial}
+      planTitle="Your plan"
+      committedVersion={committedVersion}
+      sim={{
+        layer: spatialSimLayer,
+        onLayer: setSpatialSimLayer,
+        hour: spatialSimHour,
+        onHour: setSpatialSimHour,
+        hourLabels: sunHourLabels,
+        sunAvailable: spatialSunAvailable,
+      }}
+      // SI-008: plain-words explanations need the stored plan, so account plans only.
+      {...(account.accountPlanId
+        ? {
+            onExplain: (findingId: string) =>
+              explainSpatialFindingRemote(account.accountPlanId!, findingId),
+          }
+        : {})}
+      capture={{
+        needs: planNeedsCapture(doc),
+        state: captureState,
+        onChange: setCaptureState,
+      }}
+      showOnPlan={spatialOnPlan}
+      onToggleShowOnPlan={() => {
+        setSpatialOnPlan((on) => !on);
+        setSpatialFocusRoom(null);
+      }}
+      onShowOnPlan={(roomId, levelId) => {
+        setSpatialOnPlan(true);
+        setSpatialFocusRoom(roomId);
+        show([roomId], levelId);
+      }}
+    />
+  );
+
   if (simple) {
     // BF-060 (D-BF-0600): the simple workspace wraps the same canvas, history and selection; the
     // editor never unmounts on a mode switch, so one undo history spans both modes.
@@ -1967,48 +2023,9 @@ export function Editor({
               outline={vastuOutline}
               {...(say ? { onAlternative: say } : {})}
             />
-            {/* SI-002/004/005/006: the read-only Spatial Intelligence panels, each per feature flag.
-                Computed in the browser on the deterministic @tatva/design engine; no server, no
-                model. Shown here in the checks column alongside Vastu. */}
-            <SpatialSection
-              scene={doc}
-              city={requirements?.city ?? null}
-              flags={spatial}
-              planTitle="Your plan"
-              committedVersion={committedVersion}
-              sim={{
-                layer: spatialSimLayer,
-                onLayer: setSpatialSimLayer,
-                hour: spatialSimHour,
-                onHour: setSpatialSimHour,
-                hourLabels: sunHourLabels,
-                sunAvailable: spatialSunAvailable,
-              }}
-              // SI-008: plain-words explanations need the stored plan, so account plans only.
-              {...(account.accountPlanId
-                ? {
-                    onExplain: (findingId: string) =>
-                      explainSpatialFindingRemote(account.accountPlanId!, findingId),
-                  }
-                : {})}
-              capture={{
-                needs: planNeedsCapture(doc),
-                state: captureState,
-                onChange: setCaptureState,
-              }}
-              showOnPlan={spatialOnPlan}
-              onToggleShowOnPlan={() => {
-                setSpatialOnPlan((on) => !on);
-                setSpatialFocusRoom(null);
-              }}
-              onShowOnPlan={(roomId, levelId) => {
-                setSpatialOnPlan(true);
-                setSpatialFocusRoom(roomId);
-                show([roomId], levelId);
-              }}
-            />
           </>
         )}
+        {...(spatialAny ? { spatial: renderSpatial, spatialScore } : {})}
         // BF-194: Vastu edits in words read the same settings, north and facing as the checks.
         vastuSettings={vastuEditSettings}
         vastuLabel={vastuView.state === 'ready' ? vastuView.label : null}
@@ -2367,6 +2384,16 @@ export function Editor({
                   onShowZones={setShowZones}
                   zonesAvailable={vastuGrid !== null}
                 />
+                {/* SI-UI2: the same Spatial panels in the advanced Checks tab, after Vastu. */}
+                {spatialAny
+                  ? renderSpatial((ids, levelId) => {
+                      if (levelId) goToLevel(levelId);
+                      const sel = selectionFromIds(levelId ? focusLevel(doc, levelId) : plan, ids);
+                      if (sel.items.length) setSelection(sel);
+                      setView('2d');
+                      setHighlight((h) => ({ key: (h?.key ?? 0) + 1, ids }));
+                    })
+                  : null}
               </>
             }
             assistant={{

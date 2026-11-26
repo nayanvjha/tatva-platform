@@ -177,3 +177,26 @@ export const DEFAULT_FRAGMENTS_V5: CompilerFragmentsV5 = {
 export function fragmentsV5FromSchema(schema: unknown): CompilerFragmentsV5 | null {
   return readFragments(schema, FRAGMENT_KEYS_V5) as CompilerFragmentsV5 | null;
 }
+
+/**
+ * RR-5 (chat that remembers): the compiler v6 fragment keys (`ai_prompts ('room_redesign','c6')`):
+ * every c5 key plus the member's keep list from the chat ("keep the wall colour exactly the same").
+ * Words only.
+ */
+export const FRAGMENT_KEYS_V6 = [...FRAGMENT_KEYS_V5, 'preservation.keep_list'] as const;
+export type CompilerFragmentsV6 = CompilerFragmentsV5 & Record<'preservation.keep_list', string>;
+
+export const PRESERVATION_V6_TEXT = {
+  'preservation.keep_list':
+    'The homeowner asked to keep these exactly as they are in the room photo, with the same colour, material, pattern, shape and place: {items}. Do not change them, even if the new style would suggest it.',
+} as const;
+
+export const DEFAULT_FRAGMENTS_V6: CompilerFragmentsV6 = {
+  ...DEFAULT_FRAGMENTS_V5,
+  ...PRESERVATION_V6_TEXT,
+};
+
+/** RR-5: the c6 fragment map (every c5 key plus the keep list rule), or null. */
+export function fragmentsV6FromSchema(schema: unknown): CompilerFragmentsV6 | null {
+  return readFragments(schema, FRAGMENT_KEYS_V6) as CompilerFragmentsV6 | null;
+}

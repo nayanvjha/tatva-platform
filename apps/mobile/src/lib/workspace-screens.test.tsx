@@ -29,6 +29,7 @@ import {
   wsProject,
   wsRun,
   wsStyles,
+  wsTurn,
   wsVersion,
 } from '@/lib/testing/workspace-fixtures';
 
@@ -668,6 +669,8 @@ describe('project states (03-FLOWS-AND-STATES)', () => {
     await openProject();
     await press(screen.getByTestId('ws-compare'));
     expect(screen.getByRole('adjustable', { name: 'Before and after divider' })).toBeTruthy();
+    // RR-4: a saved design offers "Share or download" in the save place; it opens the More row.
+    await press(screen.getByTestId('ws-save-share'));
     await press(screen.getByTestId('ws-share'));
     await press(screen.getByTestId('ws-export'));
     expect(calls('POST', `/rooms/versions/${v.id}/exports`)).toHaveLength(1);
@@ -688,6 +691,8 @@ describe('project states (03-FLOWS-AND-STATES)', () => {
     const v = wsVersion(1, { is_current: true });
     serve({ project: wsProject({ versions: [v], current_version_id: v.id }) });
     await openProject();
+    // RR-4: All versions sits in the result row's More.
+    await press(screen.getByTestId('ws-more'));
     await press(screen.getByRole('button', { name: 'All versions' }));
     expect(screen.getByTestId('ws-history')).toBeTruthy();
     expect(screen.getByTestId(`ws-history-row-${v.id}`)).toBeTruthy();
@@ -736,6 +741,239 @@ describe('project states (03-FLOWS-AND-STATES)', () => {
     expect(screen.getByTestId('ws-refresh-stopped')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Check again' })).toBeTruthy();
     jest.useRealTimers();
+  });
+});
+
+describe('RR-4: the result row', () => {
+  const done = (over: Partial<Parameters<typeof wsRun>[0]> = {}) =>
+    wsRun({
+      run_id: wsId(20),
+      status: 'done',
+      stage: 'done',
+      concept: 1,
+      of: 1,
+      concepts: [wsConcept(1)],
+      ...over,
+    });
+
+  it('a new result: Save design and More like this on the main row, Compare on the picture', async () => {
+    serve({ project: wsProject({ runs: [done()] }) });
+    await openProject();
+    const row = screen.getByTestId('ws-result-actions');
+    expect(row).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Save design' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'More like this' })).toBeTruthy();
+    // Nothing to group yet (no versions, no Change one part on a concept): no More button.
+    expect(screen.queryByRole('button', { name: 'More for this design' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Compare with original' })).toBeTruthy();
+    // Grouped, not shown at first: Change one part, All versions, Share, Download.
+    expect(screen.queryByTestId('ws-more-menu')).toBeNull();
+    expect(screen.queryByTestId('ws-share')).toBeNull();
+    expect(screen.queryByTestId('ws-export')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'All versions' })).toBeNull();
+    // Not saved yet: nothing to share.
+    expect(screen.queryByTestId('ws-save-share')).toBeNull();
+  });
+
+  it('Save design calls the existing keep route once, then offers Share or download', async () => {
+    const v = wsVersion(1);
+    let resolveKeep: (p: WorkspaceProject) => void = () => undefined;
+    serve(
+      {
+        project: wsProject({
+          runs: [done({ concepts: [wsConcept(1, false, { version_id: v.id })] })],
+          versions: [v],
+        }),
+      },
+      {
+        [`POST /workspace/projects/${WS_PROJECT}/versions/`]: () =>
+          new Promise<WorkspaceProject>((r) => {
+            resolveKeep = r;
+          }),
+        [`GET /rooms/projects/${WS_PROJECT}/sharing`]: () => new Promise(() => undefined),
+        'GET /conversations': () => new Promise(() => undefined),
+        [`POST /rooms/versions/${v.id}/exports`]: () => new Promise(() => undefined),
+      },
+    );
+    await openProject();
+    await press(screen.getByTestId('ws-keep'));
+    // A second press while the first is waiting sends nothing.
+    await press(screen.getByTestId('ws-keep'));
+    expect(calls('POST', `/workspace/projects/${WS_PROJECT}/versions/`)).toHaveLength(1);
+    await act(async () => {
+      resolveKeep(
+        wsProject({
+          runs: [done({ concepts: [wsConcept(1, true, { version_id: v.id })] })],
+          versions: [v],
+        }),
+      );
+      await Promise.resolve();
+    });
+    await flush();
+    expect(screen.queryByTestId('ws-keep')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Saved. Share or download' })).toBeTruthy();
+    await press(screen.getByTestId('ws-save-share'));
+    await press(screen.getByTestId('ws-export'));
+    expect(calls('POST', `/rooms/versions/${v.id}/exports`)).toHaveLength(1);
+    expect(calls('POST', `/workspace/projects/${WS_PROJECT}/versions/`)).toHaveLength(1);
+  });
+
+  it('saved with sharing and downloads off: just Saved, no share or download anywhere', async () => {
+    const v = wsVersion(1);
+    serve({
+      flags: { ai: 'on', ai_workspace: 'on', ai_redesign: 'on' },
+      project: wsProject({
+        runs: [done({ concepts: [wsConcept(1, true, { version_id: v.id })] })],
+        versions: [v],
+      }),
+    });
+    await openProject();
+    expect(screen.getByTestId('ws-saved-mark')).toBeTruthy();
+    await press(screen.getByTestId('ws-more'));
+    expect(screen.queryByTestId('ws-share')).toBeNull();
+    expect(screen.queryByTestId('ws-export')).toBeNull();
+    expect(screen.getByRole('button', { name: 'All versions' })).toBeTruthy();
+  });
+
+  it('only sharing on: the save place shares at once', async () => {
+    const v = wsVersion(1);
+    serve(
+      {
+        flags: { ai: 'on', ai_workspace: 'on', ai_redesign: 'on', sharing: 'on' },
+        project: wsProject({
+          runs: [done({ concepts: [wsConcept(1, true, { version_id: v.id })] })],
+          versions: [v],
+        }),
+      },
+      {
+        [`GET /rooms/projects/${WS_PROJECT}/sharing`]: () => new Promise(() => undefined),
+        'GET /conversations': () => new Promise(() => undefined),
+      },
+    );
+    await openProject();
+    expect(screen.getByRole('button', { name: 'Saved. Share' })).toBeTruthy();
+    await press(screen.getByTestId('ws-save-share'));
+    expect(calls('GET', `/rooms/projects/${WS_PROJECT}/sharing`).length).toBeGreaterThan(0);
+  });
+
+  it('More like this: one new design with the same choices, a fresh key, regenerate on', async () => {
+    serve(
+      { project: wsProject({ settings: { room_type: 'living' }, runs: [done()] }) },
+      {
+        [`POST /workspace/projects/${WS_PROJECT}/generations`]: () =>
+          Promise.resolve(wsRun({ run_id: wsId(21), status: 'queued', stage: 'queued' })),
+      },
+    );
+    await openProject();
+    // Never runs by itself.
+    expect(calls('POST', `/workspace/projects/${WS_PROJECT}/generations`)).toHaveLength(0);
+    expect(screen.getByTestId('ws-more-like-line').props.children).toMatch(/^Uses 1 of 5 left/);
+    await press(screen.getByTestId('ws-more-like'));
+    const sent = calls('POST', `/workspace/projects/${WS_PROJECT}/generations`);
+    expect(sent).toHaveLength(1);
+    const [, opts] = sent[0]!;
+    expect(opts!.body).toEqual({
+      settings: { room_type: 'living', concepts: 1 },
+      concepts: 1,
+      regenerate: true,
+    });
+    expect(opts!.idempotencyKey).toMatch(/^[0-9a-f-]{36}$/);
+    expect(screen.getByTestId('ws-stage-line').props.children).toBe('Waiting to start');
+  });
+
+  it('More like this is off with its reason when no uses are left', async () => {
+    serve({
+      project: wsProject({
+        runs: [done()],
+        uses: { remaining: 0, limit: 5, reset_at: '2026-11-26T00:00:00.000Z', period_days: 7 },
+      }),
+    });
+    await openProject();
+    expect(isDisabled(screen.getByTestId('ws-more-like'))).toBe(true);
+    expect(screen.getByTestId('ws-more-like-line').props.children).toMatch(/^No uses left until/);
+  });
+
+  it('Refine with AI opens the Chat tab, only while chat is on', async () => {
+    serve({ project: wsProject({ chat_state: 'on', runs: [done()] }) });
+    await openProject();
+    await press(screen.getByTestId('ws-refine'));
+    expect(screen.getByTestId('ws-chat-input')).toBeTruthy();
+    expect(
+      (screen.getByRole('radio', { name: 'Chat' }).props as { accessibilityState: object })
+        .accessibilityState,
+    ).toMatchObject({ checked: true });
+  });
+
+  it('Refine with AI is hidden while chat is not set up or off', async () => {
+    serve({ project: wsProject({ chat_state: 'not_set_up', runs: [done()] }) });
+    await openProject();
+    expect(screen.queryByTestId('ws-refine')).toBeNull();
+  });
+
+  it('Change one part and All versions sit in More (nothing removed)', async () => {
+    const v = wsVersion(1, { is_current: true });
+    serve({
+      project: wsProject({
+        versions: [v],
+        current_version_id: v.id,
+        edits_state: 'on',
+      }),
+    });
+    await openProject();
+    expect(screen.queryByTestId('ws-edit-region')).toBeNull();
+    await press(screen.getByTestId('ws-more'));
+    expect(screen.getByTestId('ws-more-menu')).toBeTruthy();
+    expect(screen.getByTestId('ws-edit-region')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'All versions' })).toBeTruthy();
+    expect(screen.getByTestId('ws-share')).toBeTruthy();
+    expect(screen.getByTestId('ws-export')).toBeTruthy();
+  });
+
+  it.each([
+    ['stored', wsId(61), 'Your design is ready'],
+    ['not stored yet', null, ''],
+  ])('a run watched to the end with its picture %s', async (_name, fileId, line) => {
+    jest.useFakeTimers();
+    let n = 0;
+    serve(
+      {},
+      {
+        [`GET /workspace/projects/${WS_PROJECT}`]: () =>
+          Promise.resolve(
+            n++ === 0
+              ? wsProject({ runs: [wsRun({ of: 1 })] })
+              : wsProject({
+                  runs: [done({ concepts: [wsConcept(1, false, { file_id: fileId })] })],
+                }),
+          ),
+      },
+    );
+    await openProject();
+    act(() => {
+      jest.advanceTimersByTime(2000);
+    });
+    await flush();
+    const shown = screen.queryByTestId('ws-stage-line')?.props.children as string | undefined;
+    if (fileId) expect(shown).toBe(line);
+    else {
+      expect(shown).toBeUndefined();
+      expect(screen.queryByText('Your design is ready')).toBeNull();
+      expect(screen.getByTestId('ws-failure')).toBeTruthy();
+    }
+    jest.useRealTimers();
+  });
+
+  it('no success words and no Save before the concept picture is stored', async () => {
+    serve({
+      project: wsProject({
+        runs: [done({ concepts: [wsConcept(1, false, { file_id: null })] })],
+      }),
+    });
+    await openProject();
+    expect(screen.queryByText('Your design is ready')).toBeNull();
+    expect(screen.queryByText('Your designs are ready')).toBeNull();
+    expect(screen.queryByTestId('ws-keep')).toBeNull();
+    expect(screen.queryByTestId('ws-more-like')).toBeNull();
   });
 });
 
@@ -1396,5 +1634,113 @@ describe('ARD 08 inspiration pictures on the phone', () => {
     expect(screen.getByTestId('ws-generate-words-only').props.children).toBe(
       '2 references were used as words only',
     );
+  });
+});
+
+describe('RR-5: chat first on the phone', () => {
+  const done = () =>
+    wsRun({
+      run_id: wsId(20),
+      status: 'done',
+      stage: 'done',
+      concept: 1,
+      of: 1,
+      concepts: [wsConcept(1)],
+    });
+  const checked = (name: string) =>
+    (screen.getByRole('radio', { name }).props as { accessibilityState: { checked?: boolean } })
+      .accessibilityState.checked;
+
+  it('with a result and chat on, the sheet opens on Chat with the composer in the footer', async () => {
+    serve({ project: wsProject({ chat_state: 'on', runs: [done()] }) });
+    await openProject();
+    expect(checked('Chat')).toBe(true);
+    expect(screen.getByTestId('ws-chat-composer')).toBeTruthy();
+    expect(screen.getByTestId('ws-chat-input')).toBeTruthy();
+    expect(screen.queryByTestId('ws-generate-bar')).toBeNull();
+    expect(
+      screen.getByText(
+        'Keep improving this design by chatting. Each message makes a new version from the one on screen.',
+      ),
+    ).toBeTruthy();
+    // Settings is one tap away, with Generate back in the footer.
+    await press(screen.getByRole('radio', { name: 'Settings' }));
+    expect(checked('Settings')).toBe(true);
+    expect(screen.getByTestId('ws-generate-bar')).toBeTruthy();
+    expect(screen.queryByTestId('ws-chat-composer')).toBeNull();
+  });
+
+  it('before any result the sheet opens on Settings (today)', async () => {
+    serve({ project: wsProject({ chat_state: 'on' }) });
+    await openProject();
+    expect(checked('Settings')).toBe(true);
+    expect(screen.getByTestId('ws-generate-bar')).toBeTruthy();
+    // Chat still works one tap away, with the composer in the footer.
+    await press(screen.getByRole('radio', { name: 'Chat' }));
+    expect(screen.getByTestId('ws-chat-composer')).toBeTruthy();
+  });
+
+  it('while chat is not set up: Settings first and the one-piece chat (today)', async () => {
+    serve({ project: wsProject({ chat_state: 'not_set_up', runs: [done()] }) });
+    await openProject();
+    expect(checked('Settings')).toBe(true);
+    expect(screen.getByTestId('ws-generate-bar')).toBeTruthy();
+    await press(screen.getByRole('radio', { name: 'Chat' }));
+    expect(screen.getByTestId('ws-chat-not-set-up')).toBeTruthy();
+    expect(screen.getByTestId('ws-generate-bar')).toBeTruthy();
+  });
+
+  it('the composer sends the version on screen; the words typed stay across tabs', async () => {
+    const v1 = wsVersion(1, { kind: 'original', made_with_ai: false, is_current: true });
+    serve(
+      {
+        project: wsProject({
+          chat_state: 'on',
+          versions: [v1],
+          current_version_id: v1.id,
+          runs: [done()],
+        }),
+      },
+      { [`POST /workspace/projects/${WS_PROJECT}/turns`]: () => new Promise(() => undefined) },
+    );
+    await openProject();
+    fireEvent.changeText(screen.getByTestId('ws-chat-input'), 'Make the sofa beige');
+    await press(screen.getByRole('radio', { name: 'Settings' }));
+    await press(screen.getByRole('radio', { name: 'Chat' }));
+    expect(screen.getByTestId('ws-chat-input').props.value).toBe('Make the sofa beige');
+    await press(screen.getByTestId('ws-chat-send'));
+    const sent = calls('POST', `/workspace/projects/${WS_PROJECT}/turns`);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]![1]!.body).toMatchObject({ text: 'Make the sofa beige' });
+  });
+
+  it('a picture in the thread shows that version on the canvas', async () => {
+    const v1 = wsVersion(1, { kind: 'original', made_with_ai: false, is_current: true });
+    const v2 = wsVersion(2, { kind: 'ai_edit', source_version_id: v1.id });
+    serve({
+      project: wsProject({
+        chat_state: 'on',
+        versions: [v1, v2],
+        current_version_id: v1.id,
+        runs: [done()],
+        turns: [
+          wsTurn(1, { role: 'member', text: 'Make the sofa beige' }),
+          wsTurn(2, {
+            status: 'done',
+            intent: {
+              kind: 'edit',
+              target: { label: 'sofa' },
+              change: 'beige',
+              edit_kind: 'colour',
+            } as never,
+            action: { kind: 'edit', version_id: v2.id },
+          }),
+        ],
+      }),
+    });
+    await openProject();
+    expect(screen.getByRole('button', { name: 'Compare with original' })).toBeTruthy();
+    await press(screen.getByRole('button', { name: 'Version 2' }));
+    expect(screen.getByRole('button', { name: 'Compare with previous' })).toBeTruthy();
   });
 });

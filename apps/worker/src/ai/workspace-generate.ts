@@ -29,6 +29,10 @@ import {
   aspectRatioOf,
   fragmentsV4FromSchema,
   fragmentsV5FromSchema,
+  fragmentsV6FromSchema,
+  cleanKeepList,
+  DEFAULT_FRAGMENTS_V6,
+  type CompilerFragmentsV6,
   usableReferences,
   type CompilerFragmentsV4,
   type CompilerFragmentsV5,
@@ -521,6 +525,8 @@ interface ConceptOutcome {
   seed: number | null;
 }
 
+const asArray = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
+
 /** ARD 06: runs one workspace generation (see the module comment). */
 export async function runWorkspaceGeneration(ctx: WorkspaceRunContext) {
   const { deps, runId, params, route } = ctx;
@@ -547,14 +553,16 @@ export async function runWorkspaceGeneration(ctx: WorkspaceRunContext) {
   const base = draft.data;
   const n = base.concepts;
 
-  const compilerVersion: 2 | 3 | 4 | 5 =
-    params.compiler_version === 5
-      ? 5
-      : params.compiler_version === 4
-        ? 4
-        : params.compiler_version === 3
-          ? 3
-          : 2;
+  const compilerVersion: 2 | 3 | 4 | 5 | 6 =
+    params.compiler_version === 6
+      ? 6
+      : params.compiler_version === 5
+        ? 5
+        : params.compiler_version === 4
+          ? 4
+          : params.compiler_version === 3
+            ? 3
+            : 2;
   // The brief, Auto styles and grounding are v3's for compiler 3 and 4.
   const briefVersion: 2 | 3 = compilerVersion >= 3 ? 3 : 2;
   const [settingsRow, concurrency, fragRow, reading, currentStyles] = await Promise.all([
@@ -569,23 +577,31 @@ export async function runWorkspaceGeneration(ctx: WorkspaceRunContext) {
   const promptMax = settingsRow?.prompt_max_chars ?? 1000;
   const storedSchema = jsonValue(fragRow[0]?.schema ?? null);
   const stored =
-    compilerVersion === 5
-      ? fragmentsV5FromSchema(storedSchema)
-      : compilerVersion === 4
-        ? fragmentsV4FromSchema(storedSchema)
-        : compilerVersion === 3
-          ? fragmentsV3FromSchema(storedSchema)
-          : fragmentsFromSchema(storedSchema);
+    compilerVersion === 6
+      ? fragmentsV6FromSchema(storedSchema)
+      : compilerVersion === 5
+        ? fragmentsV5FromSchema(storedSchema)
+        : compilerVersion === 4
+          ? fragmentsV4FromSchema(storedSchema)
+          : compilerVersion === 3
+            ? fragmentsV3FromSchema(storedSchema)
+            : fragmentsFromSchema(storedSchema);
   const fragments:
-    CompilerFragments | CompilerFragmentsV3 | CompilerFragmentsV4 | CompilerFragmentsV5 =
+    | CompilerFragments
+    | CompilerFragmentsV3
+    | CompilerFragmentsV4
+    | CompilerFragmentsV5
+    | CompilerFragmentsV6 =
     stored ??
-    (compilerVersion === 5
-      ? DEFAULT_FRAGMENTS_V5
-      : compilerVersion === 4
-        ? DEFAULT_FRAGMENTS_V4
-        : compilerVersion === 3
-          ? DEFAULT_FRAGMENTS_V3
-          : DEFAULT_FRAGMENTS);
+    (compilerVersion === 6
+      ? DEFAULT_FRAGMENTS_V6
+      : compilerVersion === 5
+        ? DEFAULT_FRAGMENTS_V5
+        : compilerVersion === 4
+          ? DEFAULT_FRAGMENTS_V4
+          : compilerVersion === 3
+            ? DEFAULT_FRAGMENTS_V3
+            : DEFAULT_FRAGMENTS);
 
   // 1. Brief step (amendment 8: inline because the run has no spec yet).
   const brief = await briefStep(ctx, base, reading, styleName, {
@@ -633,6 +649,8 @@ export async function runWorkspaceGeneration(ctx: WorkspaceRunContext) {
       promptMax,
       productCount: products,
       input: { width: photo.width, height: photo.height },
+      // RR-5: the chat keep list (compiler 6 states it; earlier compilers ignore it).
+      ...(compilerVersion === 6 ? { keepList: cleanKeepList(asArray(params.keep_list)) } : {}),
     });
     await ctx.event(`compile:${i + 1}`, at, 'ok', {
       detail: {

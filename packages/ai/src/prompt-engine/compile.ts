@@ -12,6 +12,7 @@ import type {
   CompilerFragmentsV3,
   CompilerFragmentsV4,
   CompilerFragmentsV5,
+  CompilerFragmentsV6,
 } from './fragments';
 import { referenceImageRoles } from './sections-v4';
 import type { SectionId } from './sections';
@@ -20,13 +21,24 @@ import { compileV2, type CompileWarning } from './versions/v2';
 import { compileV3, type SectionIdV3 } from './versions/v3';
 import { compileV4 } from './versions/v4';
 import { compileV5 } from './versions/v5';
+import { compileV6 } from './versions/v6';
 
 export type { CompileWarning } from './versions/v2';
 
 export interface CompileOptions {
-  compilerVersion: 1 | 2 | 3 | 4 | 5;
-  /** Version 3 needs the c3 map (`CompilerFragmentsV3`), version 4 the c4 map, version 5 the c5 map. */
-  fragments: CompilerFragments | CompilerFragmentsV3 | CompilerFragmentsV4 | CompilerFragmentsV5;
+  compilerVersion: 1 | 2 | 3 | 4 | 5 | 6;
+  /**
+   * Version 3 needs the c3 map (`CompilerFragmentsV3`), version 4 the c4 map, version 5 the c5 map,
+   * version 6 the c6 map.
+   */
+  fragments:
+    | CompilerFragments
+    | CompilerFragmentsV3
+    | CompilerFragmentsV4
+    | CompilerFragmentsV5
+    | CompilerFragmentsV6;
+  /** RR-5, compiler 6 only: what the member asked in the chat to keep unchanged. */
+  keepList?: readonly string[] | null;
   /** 1-based concept index. */
   concept: number;
   roomFacts?: RoomReadingV3 | null;
@@ -47,7 +59,7 @@ export interface CompileResult {
   imageRoles: ImageRole[];
   sections: { id: SectionId | SectionIdV3; text: string }[];
   instruction_hash: string;
-  compiler_version: 1 | 2 | 3 | 4 | 5;
+  compiler_version: 1 | 2 | 3 | 4 | 5 | 6;
   warnings: CompileWarning[];
   /** The output the request asks for (strict and flexible keep the input aspect). */
   output?: ImageOutput;
@@ -134,24 +146,31 @@ export function compile(
     productCount: products,
   };
   const { sections, warnings } =
-    opts.compilerVersion === 5
-      ? compileV5(spec, features, {
+    opts.compilerVersion === 6
+      ? compileV6(spec, features, {
           ...common,
-          fragments: opts.fragments as CompilerFragmentsV5,
+          fragments: opts.fragments as CompilerFragmentsV6,
           referenceRoles: refRoles,
+          keepList: opts.keepList ?? null,
         })
-      : opts.compilerVersion === 4
-        ? compileV4(spec, features, {
+      : opts.compilerVersion === 5
+        ? compileV5(spec, features, {
             ...common,
-            fragments: opts.fragments as CompilerFragmentsV4,
+            fragments: opts.fragments as CompilerFragmentsV5,
             referenceRoles: refRoles,
           })
-        : opts.compilerVersion === 3
-          ? compileV3(spec, features, {
+        : opts.compilerVersion === 4
+          ? compileV4(spec, features, {
               ...common,
-              fragments: opts.fragments as CompilerFragmentsV3,
+              fragments: opts.fragments as CompilerFragmentsV4,
+              referenceRoles: refRoles,
             })
-          : compileV2(spec, features, { ...common, fragments: opts.fragments });
+          : opts.compilerVersion === 3
+            ? compileV3(spec, features, {
+                ...common,
+                fragments: opts.fragments as CompilerFragmentsV3,
+              })
+            : compileV2(spec, features, { ...common, fragments: opts.fragments });
   const instruction = sections
     .map((s) => s.text)
     .filter(Boolean)

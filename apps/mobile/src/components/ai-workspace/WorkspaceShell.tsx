@@ -18,6 +18,8 @@ import { WsText } from './ws-kit';
 
 /** The canvas share of the height on a phone (spec section 7, "about 55 percent"). */
 export const CANVAS_SHARE = 0.55;
+/** RR-4: while a generated design shows, the picture takes more of the height. */
+export const RESULT_CANVAS_SHARE = 0.62;
 /** The settings column on a tablet (02-SCREEN-SPECS section 2, design proposal). */
 const SIDE_COLUMN = 360;
 
@@ -63,20 +65,30 @@ export function WorkspaceShell({
   notes,
   settings,
   generate,
+  canvasShare = CANVAS_SHARE,
+  footerAvoidsKeyboard = false,
 }: {
   topBar: ReactNode;
   canvas: ReactNode;
-  strip?: ReactNode;
+  /** RR-4: may take the sheet controls (the result row's Refine with AI opens the sheet). */
+  strip?: ReactNode | ((controls: ShellControls) => ReactNode);
   notes?: ReactNode;
   settings: (controls: ShellControls) => ReactNode;
-  generate: ReactNode;
+  /** RR-5: may take the sheet controls (the chat composer in the footer opens the sheet). */
+  generate: ReactNode | ((controls: ShellControls) => ReactNode);
+  /** The canvas share of the phone height (RR-4: larger while a result shows). */
+  canvasShare?: number;
+  /** RR-5: the footer holds a text box (the chat composer), so it rises above the keyboard. */
+  footerAvoidsKeyboard?: boolean;
 }) {
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const [snap, setSnap] = useState<SheetSnap>('peek');
   const openFull = useCallback(() => setSnap('full'), []);
   const tablet = width >= breakpoint.md;
-  const canvasHeight = Math.round((height - insets.top - insets.bottom) * CANVAS_SHARE);
+  const canvasHeight = Math.round((height - insets.top - insets.bottom) * canvasShare);
+  const stripNode = typeof strip === 'function' ? strip({ openFull }) : strip;
+  const generateNode = typeof generate === 'function' ? generate({ openFull }) : generate;
 
   if (tablet)
     return (
@@ -92,12 +104,12 @@ export function WorkspaceShell({
               {settings({ openFull })}
             </ScrollView>
             <View style={[s.sideFooter, { paddingBottom: Math.max(space[16], insets.bottom) }]}>
-              {generate}
+              {generateNode}
             </View>
           </View>
           <View style={s.main}>
             <View style={s.flex}>{canvas}</View>
-            {strip ? <View style={s.strip}>{strip}</View> : null}
+            {stripNode ? <View style={s.strip}>{stripNode}</View> : null}
             {notes ? <View style={s.notes}>{notes}</View> : null}
           </View>
         </View>
@@ -108,11 +120,16 @@ export function WorkspaceShell({
     <View style={[s.root, { paddingTop: insets.top }]} testID="ws-shell">
       {topBar}
       <View style={{ height: canvasHeight }}>{canvas}</View>
-      {strip ? <View style={s.strip}>{strip}</View> : null}
+      {stripNode ? <View style={s.strip}>{stripNode}</View> : null}
       <ScrollView style={s.flex} contentContainerStyle={s.notes}>
         {notes}
       </ScrollView>
-      <WorkspaceSheet snap={snap} onSnap={setSnap} footer={generate}>
+      <WorkspaceSheet
+        snap={snap}
+        onSnap={setSnap}
+        footer={generateNode}
+        footerAvoidsKeyboard={footerAvoidsKeyboard}
+      >
         {settings({ openFull })}
       </WorkspaceSheet>
     </View>

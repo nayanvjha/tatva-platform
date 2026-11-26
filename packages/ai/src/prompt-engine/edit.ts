@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import type { EditKind, EditScope, MaskBounds } from '@tatva/contracts';
 import { INJECTION_RE } from '../injection';
 import { stripPii } from '../pii';
+import { cleanKeepList, keepListWords } from './keep-list';
 
 /**
  * ARD 09 (prompt 09 H.5 and H.8): the region edit instruction. Fixed fragments (stored in
@@ -14,7 +15,9 @@ import { stripPii } from '../pii';
 export const EDIT_COMPILER_VERSION = 'e1';
 /** LIVE-02 (F-2): e2 adds the sacred object rule and the camera rule to every edit. */
 export const EDIT_COMPILER_VERSION_V2 = 'e2';
-export type EditCompilerVersion = 'e1' | 'e2';
+/** RR-5: e3 is e2 plus the member's chat keep list ("keep the wall colour exactly the same"). */
+export const EDIT_COMPILER_VERSION_V3 = 'e3';
+export type EditCompilerVersion = 'e1' | 'e2' | 'e3';
 
 export const EDIT_FRAGMENT_KEYS = [
   'edit.rules',
@@ -37,7 +40,9 @@ export const EDIT_FRAGMENT_KEYS_V2 = [
   'edit.keep.sacred',
   'edit.keep.camera',
 ] as const;
-export type EditFragmentKey = (typeof EDIT_FRAGMENT_KEYS_V2)[number];
+/** RR-5: the e3 keys (every e2 key plus the keep list rule). */
+export const EDIT_FRAGMENT_KEYS_V3 = [...EDIT_FRAGMENT_KEYS_V2, 'edit.keep.list'] as const;
+export type EditFragmentKey = (typeof EDIT_FRAGMENT_KEYS_V3)[number];
 export type EditFragments = Record<EditFragmentKey, string>;
 
 export const DEFAULT_EDIT_FRAGMENTS: EditFragments = {
@@ -67,12 +72,21 @@ export const DEFAULT_EDIT_FRAGMENTS: EditFragments = {
     "Religious and devotional objects, such as deity idols, pooja items, wall niches that hold idols, pictures of gods, diyas and rangoli, stay exactly where and as they are, unless the homeowner's words below ask to change that object.",
   'edit.keep.camera':
     'Keep the camera position, angle, framing, zoom and field of view exactly; do not crop, widen or turn the picture, and keep every window and wall where it is.',
+  'edit.keep.list':
+    'The homeowner asked to keep these exactly as they are, with the same colour, material, pattern, shape and place: {items}.',
 };
 
 /** The e1 fragments only (seed 066 stores these; a test keeps them equal). */
 export const DEFAULT_EDIT_FRAGMENTS_V1: Record<(typeof EDIT_FRAGMENT_KEYS)[number], string> =
   Object.fromEntries(EDIT_FRAGMENT_KEYS.map((k) => [k, DEFAULT_EDIT_FRAGMENTS[k]])) as Record<
     (typeof EDIT_FRAGMENT_KEYS)[number],
+    string
+  >;
+
+/** LIVE-02: the e2 fragments only (seed 069 stores these; a test keeps them equal). */
+export const DEFAULT_EDIT_FRAGMENTS_V2: Record<(typeof EDIT_FRAGMENT_KEYS_V2)[number], string> =
+  Object.fromEntries(EDIT_FRAGMENT_KEYS_V2.map((k) => [k, DEFAULT_EDIT_FRAGMENTS[k]])) as Record<
+    (typeof EDIT_FRAGMENT_KEYS_V2)[number],
     string
   >;
 
@@ -89,8 +103,13 @@ export interface EditCompileInput {
   /** The role of an attached inspiration picture (material or furniture, ARD 08 roles). */
   referenceRole?: string | null;
   maxChars?: number;
-  /** The stored prompt's compiler version (`e1` when absent); `e2` adds the sacred and camera rules. */
+  /**
+   * The stored prompt's compiler version (`e1` when absent); `e2` adds the sacred and camera rules;
+   * `e3` adds the keep list too.
+   */
   version?: EditCompilerVersion;
+  /** RR-5, e3 only: what the member asked in the chat to keep unchanged. */
+  keepList?: readonly string[] | null;
 }
 
 export interface EditCompiled {
@@ -132,13 +151,16 @@ export function compileEdit(
     local && input.maskMode === 'none' && input.bounds
       ? regionWords(input.bounds, input.label)
       : null;
-  const v2 = input.version === EDIT_COMPILER_VERSION_V2;
+  const v3 = input.version === EDIT_COMPILER_VERSION_V3;
+  const v2 = input.version === EDIT_COMPILER_VERSION_V2 || v3;
+  const keep = v3 ? cleanKeepList(input.keepList) : [];
   const parts = [
     fragments['edit.rules'],
     fragments[`edit.kind.${input.kind}`],
     local ? fragments['edit.keep.local'] : fragments['edit.keep.whole'],
     v2 ? fragments['edit.keep.camera'] : '',
     v2 ? fragments['edit.keep.sacred'] : '',
+    keep.length ? fragments['edit.keep.list'].replace('{items}', keepListWords(keep)) : '',
     local && input.maskMode !== 'none' ? fragments['edit.region.mask'] : '',
     region ? fragments['edit.region.words'].replace('{region}', region) : '',
     local && input.label && input.maskMode !== 'none'
@@ -154,7 +176,11 @@ export function compileEdit(
   return {
     instruction,
     instruction_hash: createHash('sha256').update(instruction).digest('hex'),
-    compiler_version: v2 ? EDIT_COMPILER_VERSION_V2 : EDIT_COMPILER_VERSION,
+    compiler_version: v3
+      ? EDIT_COMPILER_VERSION_V3
+      : v2
+        ? EDIT_COMPILER_VERSION_V2
+        : EDIT_COMPILER_VERSION,
     injection_suspected: words.injection,
     region_words: region,
   };
@@ -167,18 +193,25 @@ export function editFragmentsFrom(schema: unknown): EditFragments {
       ? ((schema as { fragments?: Record<string, unknown> }).fragments ?? {})
       : {};
   const out = { ...DEFAULT_EDIT_FRAGMENTS };
-  for (const k of EDIT_FRAGMENT_KEYS_V2) {
+  for (const k of EDIT_FRAGMENT_KEYS_V3) {
     const v = f[k];
     if (typeof v === 'string' && v) out[k] = v;
   }
   return out;
 }
 
-/** LIVE-02: the compiler version a stored `room_edit` prompt row names (`e1` unless it says `e2`). */
+/**
+ * LIVE-02: the compiler version a stored `room_edit` prompt row names (`e1` unless it says `e2`, or
+ * RR-5 `e3`).
+ */
 export function editVersionFrom(schema: unknown): EditCompilerVersion {
   const v =
     schema && typeof schema === 'object' && 'compiler_version' in schema
       ? (schema as { compiler_version?: unknown }).compiler_version
       : undefined;
-  return v === EDIT_COMPILER_VERSION_V2 ? EDIT_COMPILER_VERSION_V2 : EDIT_COMPILER_VERSION;
+  return v === EDIT_COMPILER_VERSION_V3
+    ? EDIT_COMPILER_VERSION_V3
+    : v === EDIT_COMPILER_VERSION_V2
+      ? EDIT_COMPILER_VERSION_V2
+      : EDIT_COMPILER_VERSION;
 }

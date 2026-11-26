@@ -89,4 +89,7 @@ jest.mock('@/lib/private-link-fetch', () => ({
 }));
 
 // RR-1: picture failure reports go to the API; suites record them instead.
-jest.mock('@/lib/private-image-report', () => ({ reportImageFailure: jest.fn() }));
+jest.mock('@/lib/private-image-report', () => ({
+  reportImageFailure: jest.fn(),
+  reportImageDrawn: jest.fn(),
+}));

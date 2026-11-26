@@ -7,6 +7,7 @@ import { MEASUREMENT_RE, MONEY_RE } from '../hooks';
 import { AiRegistry, effectiveRoute } from '../registry';
 import {
   DEFAULT_EDIT_FRAGMENTS,
+  DEFAULT_EDIT_FRAGMENTS_V2,
   DEFAULT_FRAGMENTS_V4,
   DEFAULT_FRAGMENTS_V5,
   EDIT_FRAGMENT_KEYS_V2,
@@ -187,7 +188,8 @@ describe('compiler v5', () => {
     };
     expect(parsed.compiler_version).toBe('e2');
     expect(Object.keys(parsed.fragments).sort()).toEqual([...EDIT_FRAGMENT_KEYS_V2].sort());
-    expect(parsed.fragments).toEqual(DEFAULT_EDIT_FRAGMENTS);
+    // RR-5: e3 added `edit.keep.list` to the defaults; the e2 row holds the e2 keys only.
+    expect(parsed.fragments).toEqual(DEFAULT_EDIT_FRAGMENTS_V2);
     expect(editVersionFrom(parsed)).toBe('e2');
   });
 });
