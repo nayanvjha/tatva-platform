@@ -113,3 +113,91 @@ export function creditPriceLine(price: number, available: number): string {
 export const INSUFFICIENT_CREDITS_WORDS =
   'You do not have enough credits for this. Ask Tatva support for more credits.';
 export const PAYMENTS_NOT_SET_UP = 'Payments are not set up yet.';
+
+// ---------------------------------------------------------------------------------------------
+// G-25: console reads (all read-only; no key value anywhere).
+
+export const AdminAiSpend = z
+  .object({
+    month_start: z.string(),
+    envelope_paise: z.number().int().nullable(),
+    reserved_paise: z.number().int().min(0),
+    spent_paise: z.number().int().min(0),
+    by_capability: z.array(
+      z
+        .object({
+          capability: AiCapability,
+          runs: z.number().int().min(0),
+          done: z.number().int().min(0),
+          failed: z.number().int().min(0),
+          spent_paise: z.number().int().min(0),
+          credits_charged: z.number().int().min(0),
+          data_left_india: z.number().int().min(0),
+        })
+        .strict(),
+    ),
+    /** The estimate basis for every figure (adapter price lines at the settings rate). */
+    basis: z.string(),
+  })
+  .strict();
+export type AdminAiSpend = z.infer<typeof AdminAiSpend>;
+
+export const AdminQueueRow = z
+  .object({
+    name: z.string(),
+    waiting: z.number().int().min(0),
+    active: z.number().int().min(0),
+    delayed: z.number().int().min(0),
+    failed: z.number().int().min(0),
+    /** Seconds the oldest waiting job has waited; null when none waits. */
+    oldest_waiting_s: z.number().int().min(0).nullable(),
+    failed_recent: z.array(
+      z
+        .object({
+          job: z.string(),
+          attempts: z.number().int().min(0),
+          /** The error's class only (no message: it can hold data). */
+          error_class: z.string().max(80),
+          /** Ids from the job data only (keys ending in `id`). */
+          ids: z.record(z.string(), z.string()),
+          failed_at: z.string().nullable(),
+        })
+        .strict(),
+    ),
+  })
+  .strict();
+export const AdminQueues = z
+  .object({ available: z.boolean(), queues: z.array(AdminQueueRow), checked_at: z.string() })
+  .strict();
+export type AdminQueues = z.infer<typeof AdminQueues>;
+
+export const AdminAuditQuery = z
+  .object({
+    actor_id: z.uuid().optional(),
+    action: z.string().regex(/^[a-z][a-z0-9_.]{0,80}$/).optional(),
+    entity_id: z.uuid().optional(),
+    from: z.string().date().optional(),
+    to: z.string().date().optional(),
+    cursor: z.string().regex(/^\d{1,19}$/).optional(),
+    limit: z.coerce.number().int().min(1).max(100).default(50),
+  })
+  .strict();
+export type AdminAuditQuery = z.infer<typeof AdminAuditQuery>;
+
+export const AdminAuditRow = z
+  .object({
+    /** The audit row number (a bigint, newest highest); also the page cursor. */
+    id: z.string().regex(/^\d{1,19}$/),
+    created_at: z.string(),
+    actor_type: z.string(),
+    actor_id: z.uuid().nullable(),
+    action: z.string(),
+    entity_type: z.string(),
+    entity_id: z.uuid().nullable(),
+    reason: z.string().nullable(),
+  })
+  .strict();
+export const AdminAuditPage = z
+  .object({ data: z.array(AdminAuditRow), next_cursor: z.string().nullable() })
+  .strict();
+export type AdminAuditPage = z.infer<typeof AdminAuditPage>;

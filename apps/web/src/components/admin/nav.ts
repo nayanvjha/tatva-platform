@@ -264,6 +264,22 @@ export const ADMIN_NAV: AdminNavGroup[] = [
       },
     ],
   },
+  // G-25: the console reads and the credits pages (14_ADMIN sections 4, 9 and 11).
+  {
+    label: 'AI and media',
+    items: [
+      { href: '/ai/spend', label: 'AI spend', icon: 'score', screen: 'ADM-G25-1', phase: 'G-25', roles: ['ops'] },
+      { href: '/ops/queues', label: 'Queues', icon: 'layers', screen: 'ADM-G25-2', phase: 'G-25', roles: ['ops'] },
+    ],
+  },
+  {
+    label: 'People and money',
+    items: [
+      { href: '/credits', label: 'Credits', icon: 'checklist', screen: 'ADM-G25-3', phase: 'G-25', roles: ['ops'] },
+      // Super admin only: the read is itself audited.
+      { href: '/audit', label: 'Audit log', icon: 'file-missing', screen: 'ADM-G25-4', phase: 'G-25', roles: [] },
+    ],
+  },
 ];
 
 /** Sections a role may use; the others are not rendered (06 §12.6), and the API still checks. */

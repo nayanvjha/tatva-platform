@@ -39,6 +39,7 @@ import { CollectionsModule } from './modules/collections/collections.module';
 import { ProjectsModule } from './modules/projects/projects.module';
 import { CanvasDocumentsModule } from './modules/canvas-documents/canvas-documents.module';
 import { CreditsModule } from './modules/credits/credits.module';
+import { AdminConsoleModule } from './modules/admin-console/admin-console.module';
 import { EventsModule } from './modules/events/events.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { ProfessionalsModule } from './modules/professionals/professionals.module';
@@ -76,6 +77,7 @@ export const FEATURE_MODULES: Type[] = [
   ProjectsModule,
   CanvasDocumentsModule,
   CreditsModule,
+  AdminConsoleModule,
   LeadsModule,
   ConversationsModule,
   SafetyModule,

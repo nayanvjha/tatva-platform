@@ -29,7 +29,7 @@ export async function adminSend<T>(
   body: unknown,
   schema: ZodType<T>,
   reason?: string,
-  options: { accessReason?: string } = {},
+  options: { accessReason?: string; idempotencyKey?: string } = {},
 ): Promise<T> {
   const headers: Record<string, string> = {
     'content-type': 'application/json',
@@ -39,6 +39,8 @@ export async function adminSend<T>(
   if (options.accessReason !== undefined) {
     headers['x-access-reason'] = encodeURIComponent(options.accessReason);
   }
+  // G-24: a staff grant carries one key per press, so a repeated request is written once.
+  if (options.idempotencyKey !== undefined) headers['idempotency-key'] = options.idempotencyKey;
   return adminFetch(method, path, headers, JSON.stringify(body ?? {}), schema);
 }
 
@@ -49,11 +51,15 @@ export async function adminSend<T>(
 export function adminRead<T>(
   path: string,
   schema: ZodType<T>,
-  options: { accessReason?: string } = {},
+  options: { accessReason?: string; actionReason?: string } = {},
 ): Promise<T> {
   const headers: Record<string, string> = { accept: 'application/json' };
   if (options.accessReason !== undefined) {
     headers['x-access-reason'] = encodeURIComponent(options.accessReason);
+  }
+  // G-25: the audit log read is itself audited with a reason (`X-Action-Reason`).
+  if (options.actionReason !== undefined) {
+    headers['x-action-reason'] = encodeURIComponent(options.actionReason);
   }
   return adminFetch('GET', path, headers, undefined, schema);
 }

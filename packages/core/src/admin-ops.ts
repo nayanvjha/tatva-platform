@@ -270,6 +270,32 @@ export const ADMIN_OPS_ROUTES: readonly AdminRoute[] = [
     reason: 'C1',
     audit: ['credits.price_update'],
   },
+  // G-25: console reads. AI spend and the queues are ops reads (support refused: no member work
+  // there); the audit log is super admin only and its read is itself audited `audit.query`.
+  {
+    row: 107,
+    method: 'GET',
+    path: '/admin/ai/spend',
+    grants: { ops: 'A', support: 'D', super_admin: 'A' },
+    reason: 'none',
+    audit: [],
+  },
+  {
+    row: 108,
+    method: 'GET',
+    path: '/admin/ops/queues',
+    grants: { ops: 'A', support: 'D', super_admin: 'A' },
+    reason: 'none',
+    audit: [],
+  },
+  {
+    row: 109,
+    method: 'GET',
+    path: '/admin/audit',
+    grants: { ops: 'D', support: 'D', super_admin: 'A' },
+    reason: 'R',
+    audit: ['audit.query'],
+  },
 ];
 
 export interface AdminCliCommand {
