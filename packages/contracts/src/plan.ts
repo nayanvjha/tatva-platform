@@ -154,6 +154,8 @@ export const PlanRoom = z
     type: RoomType,
     anchor: planPoint,
     finishes: PlanRoomFinishes.nullable(),
+    /** G-22 (0.154.0): this room's own ceiling height; absent means the level's or plan's clear height. */
+    ceiling_height_mm: mm.min(2_100).max(6_000).optional(),
   })
   .strict();
 export type PlanRoom = z.infer<typeof PlanRoom>;
@@ -985,6 +987,26 @@ export const PlanLayer = z
   .strict();
 export type PlanLayer = z.infer<typeof PlanLayer>;
 
+/**
+ * G-22 (0.154.0): a named 3D view the person saved ("Save this view"): the 3D view's own camera (turn,
+ * tilt, distance, or where a walker stands). Positions are in plan millimetres (x and y on the sheet,
+ * z up from the floor of `level_id`). Kept with the plan version; used later by renders.
+ */
+export const PlanCamera = z
+  .object({
+    name: z.string().trim().min(1).max(40),
+    level_id: PlanId.nullable(),
+    /** Orbit turns about `target` at `distance_mm`; walk stands at `eye` (eye height included). */
+    kind: z.enum(['orbit', 'walk']),
+    target: z.object({ x_mm: coord, y_mm: coord, z_mm: z.number().min(-10_000).max(200_000) }).strict(),
+    yaw_deg: z.number().min(-3600).max(3600),
+    pitch_deg: z.number().min(-90).max(90),
+    distance_mm: z.number().min(0).max(2_000_000).nullable(),
+    eye: z.object({ x_mm: coord, y_mm: coord, z_mm: z.number().min(-10_000).max(200_000) }).strict().nullable(),
+  })
+  .strict();
+export type PlanCamera = z.infer<typeof PlanCamera>;
+
 /** The `plan-2` document (DS-006). See the version note at the top of this file. */
 export const PlanScene = z
   .object({
@@ -1018,6 +1040,8 @@ export const PlanScene = z
     origin: planOrigin,
     style: planStyle,
     reviews: z.array(PlanReview).max(20),
+    /** G-22 (0.154.0): saved 3D views; optional, so older plans read unchanged (still `plan-2`). */
+    cameras: z.array(PlanCamera).max(20).optional(),
   })
   .strict()
   .superRefine((plan, ctx) => {

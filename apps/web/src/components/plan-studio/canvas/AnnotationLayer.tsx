@@ -8,6 +8,7 @@ import {
   noteLeaderEnd,
   type PlanAnalysis,
   roomSizeLines,
+  runningDimensions,
 } from '@tatva/design';
 import { memo, useMemo } from 'react';
 import { len, type Units } from '../format';
@@ -106,6 +107,8 @@ export interface AnnotationLayerProps {
   selectedDims: ReadonlySet<string>;
   selectedNotes: ReadonlySet<string>;
   roomSizes: RoomSizes;
+  /** G-22: running dimensions along every wall and the floor's overall width and depth. */
+  runningDims?: boolean;
 }
 
 export const AnnotationLayer = memo(function AnnotationLayer({
@@ -116,6 +119,7 @@ export const AnnotationLayer = memo(function AnnotationLayer({
   selectedDims,
   selectedNotes,
   roomSizes,
+  runningDims = false,
 }: AnnotationLayerProps) {
   const hit = hitLayers(plan);
   const showDims = isLayerVisible(plan, 'dimensions');
@@ -140,8 +144,36 @@ export const AnnotationLayer = memo(function AnnotationLayer({
         : [],
     [analysis, roomSizes, showRooms],
   );
+  const running = useMemo(
+    () =>
+      runningDims && showDims
+        ? runningDimensions(analysis).map((d) => {
+            // The line sits `offset` to the left of a to b, away from the wall's centre line.
+            const L = Math.hypot(d.b.x - d.a.x, d.b.y - d.a.y) || 1;
+            const n = { x: -(d.b.y - d.a.y) / L, y: (d.b.x - d.a.x) / L };
+            return {
+              ...d,
+              la: { x: d.a.x + n.x * d.offset, y: d.a.y + n.y * d.offset },
+              lb: { x: d.b.x + n.x * d.offset, y: d.b.y + n.y * d.offset },
+            };
+          })
+        : [],
+    [analysis, runningDims, showDims],
+  );
   return (
     <>
+      {running.map((d, i) => (
+        <g key={`run-${i}`} className={styles.noHit} data-testid={`running-${d.kind}`}>
+          <DimFigure
+            a={d.la}
+            b={d.lb}
+            text={`${d.kind === 'overall' ? 'overall ' : ''}${len(d.value_mm, units)}`}
+            fontMm={fontMm}
+            className={styles.roomSizeLine}
+            textClass={styles.roomSizeText}
+          />
+        </g>
+      ))}
       {sizes.map((s) => (
         <g key={`size-${s.room_id}-${s.axis}`} className={styles.roomSize}>
           <DimFigure

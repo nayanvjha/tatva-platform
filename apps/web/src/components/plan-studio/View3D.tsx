@@ -1,9 +1,12 @@
 'use client';
 
-import type { PlanScene } from '@tatva/contracts';
+import type { PlanCamera, PlanScene } from '@tatva/contracts';
 import {
   analysePlan,
+  ceilingSlabs,
   columnPolygon,
+  doorLeafSlabs,
+  sunAt,
   compareSolids,
   DEFAULT_LIGHTING,
   expectedSolids,
@@ -38,6 +41,7 @@ import { prefersReducedMotion, WALK_STEP_M, WALK_TURN_RAD } from './a11y/motion'
 import { useFurnitureOn } from './furniture-flag';
 import { installPlan3dHook, usePlan3dTestHook } from './plan3d-test-hook';
 import styles from './studio.module.css';
+import { fromPlanCamera, toPlanCamera, View3DTools } from './3d/View3DTools';
 import { spread } from './touch';
 import { setWalkFloor, useWalkFloor, VIEW3D_COPY } from './View3DPresets';
 
@@ -87,6 +91,16 @@ export interface View3DPreset {
 }
 
 const NO_LABELS: readonly RoomLabel3D[] = [];
+
+/** G-22: the extra 3D tools, each switched by its feature flag (`plan_ceilings`, `plan_saved_cameras`). */
+export interface View3DExtras {
+  ceilings: boolean;
+  cameras: boolean;
+  saved?: readonly PlanCamera[];
+  onSaveCamera?: (c: PlanCamera) => void;
+  onDeleteCamera?: (name: string) => void;
+}
+const NO_EXTRAS: View3DExtras = { ceilings: false, cameras: false };
 
 /**
  * BF-102 (D-BF-1022): a camera shared by two views (compare in 3D). The same turn (`yaw`) and tilt
@@ -160,6 +174,7 @@ export function View3D({
   onFail,
   loadingText = VIEW3D_COPY['view3d.loading'],
   onUseIso,
+  extras = NO_EXTRAS,
 }: {
   plan: PlanScene;
   mode: Mode3D;
@@ -190,6 +205,8 @@ export function View3D({
   loadingText?: string | null;
   /** EC-013 (D-EC-1304): "Use Isometric" when the first 3D frame was slow on this device. */
   onUseIso?: () => void;
+  /** G-22: ceilings, door leaves, the sun by time of day and saved views (each behind its flag). */
+  extras?: View3DExtras;
 }) {
   const mount = useRef<HTMLDivElement>(null);
   // BF-090: generic furniture as plain boxes, only while PLAN_STUDIO_FURNITURE is on.
@@ -269,8 +286,15 @@ export function View3D({
     labels: (l: readonly RoomLabel3D[]) => void;
     follow: (c: LinkedCamera) => void;
     light: (id: LightingId) => void;
+    /** G-22: ceilings shown or hidden, the sun at an hour (null: the mood's own sun), the camera now. */
+    ceilings: (on: boolean) => void;
+    sun: (hour: number | null) => string | null;
+    snapshot: () => PresetCamera;
   } | null>(null);
   const appliedKey = useRef<number | null>(null);
+  // G-22: kept across rebuilds (a plan edit rebuilds the scene; the switches stay as set).
+  const ceilingsRef = useRef<boolean | null>(null);
+  const sunHourRef = useRef<number | null>(null);
 
   // "Building your home in 3D" shows only after one second.
   useEffect(() => {
@@ -445,6 +469,26 @@ export function View3D({
       group.add(mesh);
     }
     scene.add(group);
+
+    // G-22: open door leaves (hinged doors) and ceilings, in their own group so the view-agreement
+    // check above measures only what 2D places. Ceilings start hidden in orbit and isometric (they
+    // would hide the rooms) and shown in walk; the toolbar switch changes that.
+    const extrasGroup = new THREE.Group();
+    const ceilingGroup = new THREE.Group();
+    if (extras.ceilings) {
+      const leafMat = new THREE.MeshStandardMaterial({ color: SCENE_COLOURS.furniture, roughness: 0.7 });
+      const ceilMat = new THREE.MeshStandardMaterial({ color: wallHex, roughness: 0.9, side: THREE.DoubleSide });
+      disposables.push(leafMat, ceilMat);
+      for (const l of doorLeafSlabs(an)) extrasGroup.add(new THREE.Mesh(extrude(l.polygon, l.z0, l.z1), leafMat));
+      for (const c of ceilingSlabs(plan, an)) {
+        const m = new THREE.Mesh(extrude(c.polygon, c.z0, c.z1), ceilMat);
+        m.receiveShadow = true;
+        ceilingGroup.add(m);
+      }
+      ceilingGroup.visible = ceilingsRef.current ?? mode === 'walk';
+      extrasGroup.add(ceilingGroup);
+    }
+    scene.add(extrasGroup);
 
     // EC-013 (D-EC-1303): measure what was built and compare it with what the 2D plan places.
     group.updateMatrixWorld(true);
@@ -1028,6 +1072,22 @@ export function View3D({
     canvas.addEventListener('keyup', ku);
     canvas.addEventListener('webglcontextlost', lostCtx);
 
+    // G-22: the sun at an hour of today for this plan (null puts the mood's own sun back).
+    const moodSun = sun.position.clone();
+    const sunHour = (hour: number | null): string | null => {
+      if (hour === null) {
+        sun.position.copy(moodSun);
+        light(lightingRef.current);
+        return null;
+      }
+      const at = sunAt(plan, hour, new Date());
+      const d = Math.max(span * 2, 4);
+      sun.position.set(cx + at.dir.x * d, Math.max(0.05, at.dir.y) * d, cz + at.dir.z * d);
+      light(lightingRef.current);
+      if (at.night) sun.intensity = 0.05;
+      return at.note;
+    };
+    if (sunHourRef.current !== null) sunHour(sunHourRef.current);
     ctrl.current = {
       apply,
       turn: turnBy,
@@ -1037,6 +1097,21 @@ export function View3D({
       labels: setLabels,
       follow,
       light,
+      ceilings: (on: boolean) => {
+        ceilingsRef.current = on;
+        ceilingGroup.visible = on;
+      },
+      sun: (hour: number | null) => {
+        sunHourRef.current = hour;
+        return sunHour(hour);
+      },
+      snapshot: () => ({
+        kind: kind === 'walk' ? 'walk' : 'orbit',
+        target: { x: target.x, y: target.y, z: target.z },
+        yaw,
+        pitch,
+        ...(kind === 'walk' ? { eye: { x: eye.x, y: eye.y, z: eye.z } } : { distance: dist }),
+      }),
     };
 
     let raf = 0;
@@ -1137,6 +1212,7 @@ export function View3D({
     retry,
     ariaLabel,
     testName,
+    extras.ceilings,
   ]);
 
   // BF-100: a newly chosen preset moves the camera (the same key is not applied twice).
@@ -1253,6 +1329,22 @@ export function View3D({
           ))}
         </ul>
       ) : null}
+      {error ? null : (
+        <View3DTools
+          ceilings={extras.ceilings}
+          cameras={extras.cameras}
+          walk={mode === 'walk'}
+          saved={extras.saved ?? []}
+          onCeilings={(on) => ctrl.current?.ceilings(on)}
+          onSun={(h) => ctrl.current?.sun(h) ?? null}
+          onSave={(name) => {
+            const c = ctrl.current?.snapshot();
+            if (c) extras.onSaveCamera?.(toPlanCamera(name, shownLevel ?? null, c));
+          }}
+          onGo={(c) => ctrl.current?.apply(fromPlanCamera(c), true)}
+          onDelete={(n) => extras.onDeleteCamera?.(n)}
+        />
+      )}
       {error ? null : (
         <div className={styles.v3Controls} data-testid="view3d-controls">
           {(mode === 'walk' || preset?.camera.kind === 'walk') && shown.walls.length === 0 ? (

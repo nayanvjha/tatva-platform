@@ -137,6 +137,8 @@ export interface CanvasProps {
   warnRooms: Set<string>;
   underlayUrl: string | null;
   detected: DetectedWall[] | null;
+  /** G-22: running dimensions along every wall (the "Wall lengths" switch). */
+  runningDims?: boolean;
   fitKey: number;
   /** "Undo moves that cut off a room" (on this device). */
   snapBack: boolean;
@@ -2315,6 +2317,7 @@ export function Canvas2D(props: CanvasProps) {
           selectedDims={selectedDims}
           selectedNotes={selectedNotes}
           roomSizes={props.roomSizes ?? NO_ROOM_SIZES}
+          runningDims={props.runningDims === true}
         />
         <g aria-hidden="true">
           <ActiveLayer

@@ -119,6 +119,10 @@ export const FeatureFlagId = z.enum([
   'canvas_phone',
   // G-21 (0.153.0): plan input from PDF lines, images, sketches and DXF, with confidence bands.
   'plan_input',
+  // G-22 (0.154.0): Plan Studio tools: running dimensions, 3D ceilings with door leaves and sun, saved views.
+  'plan_tape_measure',
+  'plan_ceilings',
+  'plan_saved_cameras',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -935,6 +939,38 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('plan_input')],
     requires: ['spatial_capture'],
     note: 'G-21: Plan Studio reads a DXF (walls from line pairs, doors and windows from cuts and blocks, room names from words), the drawn lines of a PDF page (page picker), and photos of hand sketches (sketch mode); every element shows a band (Read clearly, Check this, Not sure) and a review list. DWG answers not available yet (D-AE-07). The drawing stays in the browser. Off in production.',
+  },
+  // G-22: web flags (PLAN_TAPE_MEASURE, PLAN_CEILINGS, PLAN_SAVED_CAMERAS); on in local and staging by
+  // the registry default, off in production.
+  {
+    id: 'plan_tape_measure',
+    title: 'Plan wall lengths',
+    area: 'House plans',
+    brief: false,
+    built: true,
+    backing: [feature('plan_tape_measure')],
+    requires: ['plan_generation'],
+    note: 'G-22: the "Wall lengths" switch draws a running dimension along every wall and the overall width and depth of the floor (runningDimensions in @tatva/design), on top of the DS-029 tape measure and room sizes, which already existed. Off in production.',
+  },
+  {
+    id: 'plan_ceilings',
+    title: 'Plan ceilings and sun in 3D',
+    area: 'House plans',
+    brief: false,
+    built: true,
+    backing: [feature('plan_ceilings')],
+    requires: ['plan_generation'],
+    note: 'G-22: 3D ceilings per room (optional ceiling_height_mm on PlanRoom; hidden in orbit, shown in walk; a switch changes it), hinged doors standing open at 60 degrees, and the sun at an hour of today for the plan (central India when no city is known, said in words). Off in production.',
+  },
+  {
+    id: 'plan_saved_cameras',
+    title: 'Plan saved 3D views',
+    area: 'House plans',
+    brief: false,
+    built: true,
+    backing: [feature('plan_saved_cameras')],
+    requires: ['plan_generation'],
+    note: 'G-22: "Save this view" in 3D keeps named views with the plan (optional cameras on PlanScene, still plan-2), to go back to or remove; an undoable plan change. Off in production.',
   },
 ];
 

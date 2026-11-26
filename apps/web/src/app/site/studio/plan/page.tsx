@@ -92,6 +92,9 @@ export default async function PlanStudioPage({
     simulation: webFlagOn('spatial_simulation', process.env),
     capture: webFlagOn('spatial_capture', process.env),
     input: webFlagOn('plan_input', process.env),
+    runningDims: webFlagOn('plan_tape_measure', process.env),
+    ceilings: webFlagOn('plan_ceilings', process.env),
+    cameras: webFlagOn('plan_saved_cameras', process.env),
   };
   return (
     <PlanStudio

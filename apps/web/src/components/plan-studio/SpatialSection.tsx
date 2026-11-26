@@ -42,6 +42,12 @@ export interface SpatialFlags {
   capture: boolean;
   /** G-21 (`features.plan_input`): read DXF and PDF lines, sketch mode, confidence bands. */
   input?: boolean;
+  /** G-22 (`features.plan_ceilings`): ceilings, door leaves and the sun by time of day in 3D. */
+  ceilings?: boolean;
+  /** G-22 (`features.plan_saved_cameras`): "Save this view" and the saved views list in 3D. */
+  cameras?: boolean;
+  /** G-22 (`features.plan_tape_measure`): running dimensions along every wall in 2D. */
+  runningDims?: boolean;
 }
 
 /** SI-007: the simulation controls, held by the editor (it owns the overlay the canvas draws). */

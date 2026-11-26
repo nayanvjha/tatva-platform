@@ -72,6 +72,9 @@ import {
   confidenceBand,
   DEFAULT_BAND_CUTOFFS,
   UPLOAD_PRECISION_LABEL,
+  planCameras,
+  withCamera,
+  withoutCamera,
 } from '@tatva/design';
 import { Icon, type IconName } from '@tatva/icons/web';
 import { type ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
@@ -335,6 +338,8 @@ export function Editor({
   // G-21: a photo of a hand sketch reads with lighter, thinner lines (and lower confidence).
   const [sketch, setSketch] = useState(false);
   const planInput = spatial.input === true;
+  // G-22: running dimensions along every wall, on this device only (not saved with the plan).
+  const [wallDims, setWallDims] = useState(false);
   const [finding, setFinding] = useState(false);
   const [leftOpen, setLeftOpen] = useState(false);
   const [rightOpen, setRightOpen] = useState(false);
@@ -1578,6 +1583,7 @@ export function Editor({
           }}
           menuKey={menuKey}
           roomSizes={roomSizes}
+          runningDims={spatial.runningDims === true && wallDims}
           // BF-060 (D-BF-0604): Simple labels every room with its size in the person's units,
           // without writing the per-plan room size choice (Advanced keeps the person's own).
           roomLabelSizes={simple ? personUnits : undefined}
@@ -1603,6 +1609,15 @@ export function Editor({
           selection={selectedRoomIds}
           onSelectRoom={selectRoom3d}
           onBack={() => setView('2d')}
+          // G-22: ceilings, door leaves, sun and saved views, each behind its switch. A saved view
+          // is an undoable plan change (kept with the plan version).
+          extras={{
+            ceilings: spatial.ceilings === true,
+            cameras: spatial.cameras === true,
+            saved: planCameras(doc),
+            onSaveCamera: (c) => setHistory((h) => pushDesign(h, withCamera(h.present.plan, c), h.present.locks)),
+            onDeleteCamera: (n) => setHistory((h) => pushDesign(h, withoutCamera(h.present.plan, n), h.present.locks)),
+          }}
           // EC-013 (D-EC-1304): a slow first frame offers the lighter Isometric view (Advanced
           // only: Simple has no Isometric view, so there the note says it without a button).
           {...(simple ? {} : { onUseIso: () => setView('iso') })}
@@ -2544,6 +2559,12 @@ export function Editor({
           </>
         ) : null}
         <span className={styles.divider} />
+        {spatial.runningDims ? (
+          <label className={styles.row}>
+            <input type="checkbox" checked={wallDims} onChange={(e) => setWallDims(e.target.checked)} />
+            <span className={styles.muted}>Wall lengths</span>
+          </label>
+        ) : null}
         <label className={styles.row}>
           <input type="checkbox" checked={snapOn} onChange={(e) => setSnapOn(e.target.checked)} />
           <span className={styles.muted}>Snap</span>

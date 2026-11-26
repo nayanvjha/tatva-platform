@@ -26,6 +26,10 @@ export const WEB_FLAG_VARS = {
   spatial_capture: 'SPATIAL_CAPTURE',
   // G-21: plan input (DXF and PDF line reading, sketch mode, confidence bands, review list).
   plan_input: 'PLAN_INPUT',
+  // G-22: Plan Studio tools.
+  plan_tape_measure: 'PLAN_TAPE_MEASURE',
+  plan_ceilings: 'PLAN_CEILINGS',
+  plan_saved_cameras: 'PLAN_SAVED_CAMERAS',
 } as const satisfies Partial<Record<FeatureFlagId, string>>;
 
 export type WebFlag = keyof typeof WEB_FLAG_VARS;
