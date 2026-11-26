@@ -711,3 +711,67 @@ describe('compiler 9 workspace runs (AIA-6: personal items, furniture type by mo
     }
   });
 });
+
+describe('compiler 10 workspace runs (AIA-7: doors with their covering, small wall items kept)', () => {
+  const conf = (level: 'high' | 'medium' | 'low', score: number) => ({ level, score });
+  const piece = (category: string, level: 'high' | 'medium' | 'low' = 'high') => ({
+    category,
+    material: null,
+    condition: 'good',
+    box: null,
+    confidence: conf(level, level === 'high' ? 0.9 : level === 'low' ? 0.3 : 0.6),
+  });
+  /** The staging bedroom: a flush laminate door on the back wall at the right, a low wall mirror. */
+  async function doorBedroomReading(): Promise<string> {
+    const v3 = {
+      ...FAKE_ROOM_V3,
+      room_type_guess: 'bedroom',
+      field_confidence: { ...FAKE_ROOM_V3.field_confidence, room_type: conf('high', 0.85) },
+      doors: [
+        {
+          kind: 'door',
+          wall: 'back',
+          horizontal: 'right',
+          box: null,
+          covering: 'laminate-marble-pattern',
+          confidence: conf('medium', 0.6),
+        },
+      ],
+      furniture: [piece('bed'), piece('fabric-wardrobe'), piece('wall-mirror', 'low')],
+    };
+    const id = await newRun(temp.sql, owner, 'room_analysis', { status: 'done' });
+    await temp.sql`
+      INSERT INTO room_findings (run_id, details, provenance, analysis, analysis_version)
+      VALUES (${id}, ${JSON.stringify(deriveRoomFindings(RoomReadingV3.parse(v3)))}::jsonb,
+              ${JSON.stringify({ source: 'photos', photo_count: 1, calibrated: false, measurements: 'none' })}::jsonb,
+              ${JSON.stringify(v3)}::jsonb, 3)`;
+    return id;
+  }
+
+  it('records compiler 10, reads the c10 fragments, names the door covering and the mirror', async () => {
+    await setting(temp.sql, 'ai.capabilities', { room_redesign: true, design_spec: false });
+    fake.requests = [];
+    const readingId = await doorBedroomReading();
+    const r = await workspaceRun(
+      { compiler_version: 10, reading_run_id: readingId },
+      { room_type: 'auto', prompt_text: '', colour_mood: 'auto', concepts: 1 },
+    );
+    await temp.sql`UPDATE ai_runs SET prompt_version = 'c10' WHERE id = ${r.id}`;
+    expect((await runAiJob(deps(), r.id)).status).toBe('done');
+    const [row] = await temp.sql<{ compiler_version: string; prompt_version: string }[]>`
+      SELECT s.compiler_version, s.prompt_version FROM workspace_specs s
+        JOIN ai_runs a ON a.spec_id = s.id WHERE a.id = ${r.id}`;
+    expect({ c: row!.compiler_version, p: row!.prompt_version }).toEqual({ c: '10', p: 'c10' });
+    const compile1 = (await events(r.id)).find((e) => e.step === 'compile:1')!;
+    expect((compile1.detail as { fragments: string }).fragments).toBe('c10');
+    const said = fake.requests[0]!.instruction;
+    expect(said).toContain('never a panelled door for a flush one');
+    expect(said).toContain(
+      'Each door stays as it is now: the door on the back wall at the right, with its laminate marble-pattern covering.',
+    );
+    expect(said).toContain('Small wall items stay in place, same type and size');
+    expect(said).toContain('Here they include the wall mirror.');
+    expect(said).toContain('This is a bedroom; it stays one.');
+    expect(said.length).toBeLessThanOrEqual(3800);
+  });
+});

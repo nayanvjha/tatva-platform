@@ -35,7 +35,13 @@ export const EDIT_COMPILER_VERSION_V5 = 'e5';
  * they are unless the homeowner's words ask to change one).
  */
 export const EDIT_COMPILER_VERSION_V6 = 'e6';
-export type EditCompilerVersion = 'e1' | 'e2' | 'e3' | 'e4' | 'e5' | 'e6';
+/**
+ * AIA-7: e7 is e6 plus the door rule (each door keeps its shape, panels or flush face, covering,
+ * colour and handle) and the small wall item rule (mirrors, wall clocks, wall shelves, hooks and
+ * hanging rails, switchboards stay where and as they are) unless the homeowner's words ask.
+ */
+export const EDIT_COMPILER_VERSION_V7 = 'e7';
+export type EditCompilerVersion = 'e1' | 'e2' | 'e3' | 'e4' | 'e5' | 'e6' | 'e7';
 
 export const EDIT_FRAGMENT_KEYS = [
   'edit.rules',
@@ -66,7 +72,13 @@ export const EDIT_FRAGMENT_KEYS_V4 = [...EDIT_FRAGMENT_KEYS_V3, 'edit.keep.fixed
 export const EDIT_FRAGMENT_KEYS_V5 = [...EDIT_FRAGMENT_KEYS_V4, 'edit.keep.windows'] as const;
 /** AIA-6: the e6 keys (every e5 key plus the personal item rule). */
 export const EDIT_FRAGMENT_KEYS_V6 = [...EDIT_FRAGMENT_KEYS_V5, 'edit.keep.personal'] as const;
-export type EditFragmentKey = (typeof EDIT_FRAGMENT_KEYS_V6)[number];
+/** AIA-7: the e7 keys (every e6 key plus the door and small wall item rules). */
+export const EDIT_FRAGMENT_KEYS_V7 = [
+  ...EDIT_FRAGMENT_KEYS_V6,
+  'edit.keep.doors',
+  'edit.keep.wall_items',
+] as const;
+export type EditFragmentKey = (typeof EDIT_FRAGMENT_KEYS_V7)[number];
 export type EditFragments = Record<EditFragmentKey, string>;
 
 export const DEFAULT_EDIT_FRAGMENTS: EditFragments = {
@@ -104,12 +116,23 @@ export const DEFAULT_EDIT_FRAGMENTS: EditFragments = {
     "Window grilles and bars keep their exact pattern, arched or straight, and window frames keep their material and colour; never replace a grille with a plain frame, glass or shutters. Window and wall AC units, coolers and geysers stay where and as they are, unless the homeowner's words below ask to change them.",
   'edit.keep.personal':
     "Personal and sentimental items, such as photo walls and collages, family photos, posters and banners, certificates, children's drawings, personal wall hangings and trophies, stay exactly where and as they are, unless the homeowner's words below ask to change that item.",
+  'edit.keep.doors':
+    "Every door keeps its shape, panels or flush face, covering, colour and handle; never turn a flush door into a panelled one, unless the homeowner's words below ask to change that door.",
+  'edit.keep.wall_items':
+    "Small wall-mounted and hanging items, such as mirrors, wall clocks, wall shelves, hooks and hanging rails and switchboards, stay where and as they are, unless the homeowner's words below ask to change that item.",
 };
 
 /** The e1 fragments only (seed 066 stores these; a test keeps them equal). */
 export const DEFAULT_EDIT_FRAGMENTS_V1: Record<(typeof EDIT_FRAGMENT_KEYS)[number], string> =
   Object.fromEntries(EDIT_FRAGMENT_KEYS.map((k) => [k, DEFAULT_EDIT_FRAGMENTS[k]])) as Record<
     (typeof EDIT_FRAGMENT_KEYS)[number],
+    string
+  >;
+
+/** AIA-6 (c9): the e6 fragments only (seed 084 stores these; a test keeps them equal). */
+export const DEFAULT_EDIT_FRAGMENTS_V6: Record<(typeof EDIT_FRAGMENT_KEYS_V6)[number], string> =
+  Object.fromEntries(EDIT_FRAGMENT_KEYS_V6.map((k) => [k, DEFAULT_EDIT_FRAGMENTS[k]])) as Record<
+    (typeof EDIT_FRAGMENT_KEYS_V6)[number],
     string
   >;
 
@@ -157,10 +180,10 @@ export interface EditCompileInput {
   /**
    * The stored prompt's compiler version (`e1` when absent); `e2` adds the sacred and camera rules;
    * `e3` adds the keep list too; `e4` adds the fixed-element rule; `e5` the window and appliance rule;
-   * `e6` the personal item rule.
+   * `e6` the personal item rule; `e7` the door and small wall item rules.
    */
   version?: EditCompilerVersion;
-  /** RR-5, e3 to e6: what the member asked in the chat to keep unchanged. */
+  /** RR-5, e3 to e7: what the member asked in the chat to keep unchanged. */
   keepList?: readonly string[] | null;
 }
 
@@ -203,7 +226,8 @@ export function compileEdit(
     local && input.maskMode === 'none' && input.bounds
       ? regionWords(input.bounds, input.label)
       : null;
-  const v6 = input.version === EDIT_COMPILER_VERSION_V6;
+  const v7 = input.version === EDIT_COMPILER_VERSION_V7;
+  const v6 = input.version === EDIT_COMPILER_VERSION_V6 || v7;
   const v5 = input.version === EDIT_COMPILER_VERSION_V5 || v6;
   const v4 = input.version === EDIT_COMPILER_VERSION_V4 || v5;
   const v3 = input.version === EDIT_COMPILER_VERSION_V3 || v4;
@@ -218,6 +242,8 @@ export function compileEdit(
     v4 ? fragments['edit.keep.fixed'] : '',
     v5 ? fragments['edit.keep.windows'] : '',
     v6 ? fragments['edit.keep.personal'] : '',
+    v7 ? fragments['edit.keep.doors'] : '',
+    v7 ? fragments['edit.keep.wall_items'] : '',
     keep.length ? fragments['edit.keep.list'].replace('{items}', keepListWords(keep)) : '',
     local && input.maskMode !== 'none' ? fragments['edit.region.mask'] : '',
     region ? fragments['edit.region.words'].replace('{region}', region) : '',
@@ -234,17 +260,19 @@ export function compileEdit(
   return {
     instruction,
     instruction_hash: createHash('sha256').update(instruction).digest('hex'),
-    compiler_version: v6
-      ? EDIT_COMPILER_VERSION_V6
-      : v5
-        ? EDIT_COMPILER_VERSION_V5
-        : v4
-          ? EDIT_COMPILER_VERSION_V4
-          : v3
-            ? EDIT_COMPILER_VERSION_V3
-            : v2
-              ? EDIT_COMPILER_VERSION_V2
-              : EDIT_COMPILER_VERSION,
+    compiler_version: v7
+      ? EDIT_COMPILER_VERSION_V7
+      : v6
+        ? EDIT_COMPILER_VERSION_V6
+        : v5
+          ? EDIT_COMPILER_VERSION_V5
+          : v4
+            ? EDIT_COMPILER_VERSION_V4
+            : v3
+              ? EDIT_COMPILER_VERSION_V3
+              : v2
+                ? EDIT_COMPILER_VERSION_V2
+                : EDIT_COMPILER_VERSION,
     injection_suspected: words.injection,
     region_words: region,
   };
@@ -257,7 +285,7 @@ export function editFragmentsFrom(schema: unknown): EditFragments {
       ? ((schema as { fragments?: Record<string, unknown> }).fragments ?? {})
       : {};
   const out = { ...DEFAULT_EDIT_FRAGMENTS };
-  for (const k of EDIT_FRAGMENT_KEYS_V6) {
+  for (const k of EDIT_FRAGMENT_KEYS_V7) {
     const v = f[k];
     if (typeof v === 'string' && v) out[k] = v;
   }
@@ -266,22 +294,24 @@ export function editFragmentsFrom(schema: unknown): EditFragments {
 
 /**
  * LIVE-02: the compiler version a stored `room_edit` prompt row names (`e1` unless it says `e2`, or
- * RR-5 `e3`, or AIA-2 `e4`, or `e5`, or AIA-6 `e6`).
+ * RR-5 `e3`, or AIA-2 `e4`, or `e5`, or AIA-6 `e6`, or AIA-7 `e7`).
  */
 export function editVersionFrom(schema: unknown): EditCompilerVersion {
   const v =
     schema && typeof schema === 'object' && 'compiler_version' in schema
       ? (schema as { compiler_version?: unknown }).compiler_version
       : undefined;
-  return v === EDIT_COMPILER_VERSION_V6
-    ? EDIT_COMPILER_VERSION_V6
-    : v === EDIT_COMPILER_VERSION_V5
-      ? EDIT_COMPILER_VERSION_V5
-      : v === EDIT_COMPILER_VERSION_V4
-        ? EDIT_COMPILER_VERSION_V4
-        : v === EDIT_COMPILER_VERSION_V3
-          ? EDIT_COMPILER_VERSION_V3
-          : v === EDIT_COMPILER_VERSION_V2
-            ? EDIT_COMPILER_VERSION_V2
-            : EDIT_COMPILER_VERSION;
+  return v === EDIT_COMPILER_VERSION_V7
+    ? EDIT_COMPILER_VERSION_V7
+    : v === EDIT_COMPILER_VERSION_V6
+      ? EDIT_COMPILER_VERSION_V6
+      : v === EDIT_COMPILER_VERSION_V5
+        ? EDIT_COMPILER_VERSION_V5
+        : v === EDIT_COMPILER_VERSION_V4
+          ? EDIT_COMPILER_VERSION_V4
+          : v === EDIT_COMPILER_VERSION_V3
+            ? EDIT_COMPILER_VERSION_V3
+            : v === EDIT_COMPILER_VERSION_V2
+              ? EDIT_COMPILER_VERSION_V2
+              : EDIT_COMPILER_VERSION;
 }

@@ -390,3 +390,74 @@ export const DEFAULT_FRAGMENTS_V9: CompilerFragmentsV9 = {
 export function fragmentsV9FromSchema(schema: unknown): CompilerFragmentsV9 | null {
   return readFragments(schema, FRAGMENT_KEYS_V9) as CompilerFragmentsV9 | null;
 }
+
+/**
+ * AIA-7 (compiler v10, `ai_prompts ('room_redesign','c10')`, after c9 on staging): every c9 key plus
+ * - `preservation.strict10`, `preservation.soft10` (strict), `preservation.frame10` (every mode),
+ *   `preservation.function10` (flexible) and `preservation.keepsakes10`: c9's strict, soft
+ *   furnishing, camera, function and sacred-and-personal rules in fewer words (same meaning; the
+ *   strict rule now carries the "never a sofa, daybed or TV unit" line, so strict has no separate
+ *   function rule), so the door and wall item rules fit the 3800-character instruction;
+ * - `preservation.fixed10`: the fixed-element rule for strict and flexible, with each door kept as
+ *   it is (shape, panels or flush face, covering, colour, handle; never a panelled door for a flush
+ *   one) and switchboards moved to the wall item rule (replaces `preservation.fixed.windows9`);
+ * - `preservation.doors.named10`: the doors the reading saw, by wall, side and covering, staying as
+ *   they are (strict and flexible); `preservation.doors.named10.conceptual`: their place and size
+ *   kept, the finish free (conceptual);
+ * - `preservation.wall10.strict` and `preservation.wall10.flexible`: small wall-mounted and hanging
+ *   items (mirrors, wall clocks, wall shelves, hooks, hanging rails, switchboards) stay in place;
+ *   strict restyles only their finish, flexible may replace one with the same type and size
+ *   (conceptual has no wall item rule: they may change); `preservation.wall10.named`: the ones the
+ *   reading saw, at any confidence.
+ * Words only, never a measurement.
+ */
+export const FRAGMENT_KEYS_V10 = [
+  ...FRAGMENT_KEYS_V9,
+  'preservation.strict10',
+  'preservation.function10',
+  'preservation.fixed10',
+  'preservation.doors.named10',
+  'preservation.doors.named10.conceptual',
+  'preservation.wall10.strict',
+  'preservation.wall10.flexible',
+  'preservation.wall10.named',
+  'preservation.frame10',
+  'preservation.soft10',
+  'preservation.keepsakes10',
+] as const;
+export type FragmentKeyV10 = (typeof FRAGMENT_KEYS_V10)[number];
+export type CompilerFragmentsV10 = CompilerFragmentsV9 &
+  Record<Exclude<FragmentKeyV10, keyof CompilerFragmentsV9>, string>;
+
+export const PRESERVATION_V10_TEXT = {
+  'preservation.strict10':
+    'Keep the architecture and every main piece of furniture with its type, size and place; restyle only its finish, upholstery, cover or bedding: a fabric wardrobe stays freestanding, never built-in; a bed or cot never becomes a sofa, daybed or TV unit. Style notes on furniture mean finishes, not new pieces. Still make the room look designed: refinish the walls and floor in the style.',
+  'preservation.function10':
+    'The room keeps its use: no sofa, daybed or TV unit in place of a bed, cot, desk, chair, wardrobe or screen.',
+  'preservation.fixed10':
+    'Fixed elements stay exactly as they are: each door with its shape, panels or flush face, covering, colour and handle, never a panelled door for a flush one; window frames in the same material and colour; grilles and bars in the same pattern, never a plain frame, glass or shutters; vents; AC units, coolers and geysers; ceiling fans; mounted screens and TVs; beams, columns and the ceiling profile. No false ceiling, cove or new ceiling lights unless asked.',
+  'preservation.doors.named10': 'Each door stays as it is now: {items}.',
+  'preservation.doors.named10.conceptual':
+    'The doors keep their place and size, their finish may change: {items}.',
+  'preservation.wall10.strict':
+    'Small wall items stay in place, same type and size, only their finish restyled: mirrors, wall clocks, wall shelves, hooks, hanging rails, switchboards.',
+  'preservation.wall10.flexible':
+    'Small wall items stay in place; one may be replaced only by the same type and size: mirrors, wall clocks, wall shelves, hooks, hanging rails, switchboards.',
+  'preservation.wall10.named': 'Here they include {items}.',
+  'preservation.frame10':
+    'Keep the camera exactly as in the room photo: the same position, height, angle, zoom, framing, crop and horizon; never zoom out, pull back, lower, raise, turn or widen the view; nothing new enters from outside the frame.',
+  'preservation.soft10':
+    'Restyle soft, movable things: the bed made with styled bedding, never rumpled; cushions, a throw, a rug, curtains on the existing windows, lamps, plants, art only on bare walls. Clear loose clothes, bags, cables and clutter.',
+  'preservation.keepsakes10':
+    "Religious objects and personal keepsakes stay exactly where and as they are, never removed, replaced, moved, covered or restyled: idols, murtis, pooja units and items, idol niches, pictures of gods, diyas, bells, kalash and rangoli; photo walls and collages, family photos, posters and banners, certificates, children's drawings, wall hangings and trophies.",
+} as const;
+
+export const DEFAULT_FRAGMENTS_V10: CompilerFragmentsV10 = {
+  ...DEFAULT_FRAGMENTS_V9,
+  ...PRESERVATION_V10_TEXT,
+};
+
+/** AIA-7: the c10 fragment map (every c9 key plus the door and wall item rules), or null. */
+export function fragmentsV10FromSchema(schema: unknown): CompilerFragmentsV10 | null {
+  return readFragments(schema, FRAGMENT_KEYS_V10) as CompilerFragmentsV10 | null;
+}
