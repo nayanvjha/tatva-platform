@@ -29,6 +29,7 @@ import { upgradeScene } from '@tatva/design';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { z } from 'zod';
 import { api } from './api';
+import { publicUrl } from './share';
 
 /**
  * The app's design studio data layer (26-AI-DESIGN-PLATFORM doc 03 §5). Every route but
@@ -214,7 +215,10 @@ export function useLoad<T>(load: () => Promise<T>, key: string) {
   return { data, error, reload, setData };
 }
 
-/** Link holders open this address in the app (a web page for it is a later phase, doc 07). */
+/**
+ * G-03 gap: link holders open the public web page (`/shared/design/{token}`, G-03), which works
+ * with or without the app. With no public web origin in this build, the app address is used.
+ */
 export function shareLink(token: string): string {
-  return `tatva://design/shared/${token}`;
+  return publicUrl(`/shared/design/${encodeURIComponent(token)}`) ?? `tatva://design/shared/${token}`;
 }

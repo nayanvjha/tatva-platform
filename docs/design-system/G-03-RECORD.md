@@ -62,7 +62,7 @@ Staging was not checked (no deploy asked for).
 - Prefetch is off on navigation links: on a 404 page Next retried every prefetch in a loop.
 - Header item "Studio tools" is named "Plan a house" (spec 002 section 3.3 wording) and links to the Plan Studio.
 - Supplier sign-in kept (own consent words and return rule).
-- Phone share link for designs is still `tatva://design/shared/<token>`; pointing it at the new web page is a phone change, out of scope here.
+- Phone share link for designs: BUILT in the gaps pass. The phone now shares the web page `/shared/design/<token>` (from `EXPO_PUBLIC_PUBLIC_WEB_URL`), falling back to `tatva://design/shared/<token>` when a build has no web origin. Reaches phones with the next build the founder asks for.
 - 38 Phase 2: share links (done), site-visit gate (done), web home and header (done). Left for a later prompt: "Find products" chooser flag on the phone, app sample walls.
 - Founder phone walk (acceptance 2 and 7) not done: needs a build the founder asks for.
 
