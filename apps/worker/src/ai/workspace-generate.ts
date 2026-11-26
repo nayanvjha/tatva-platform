@@ -32,14 +32,17 @@ import {
   fragmentsV6FromSchema,
   fragmentsV7FromSchema,
   fragmentsV8FromSchema,
+  fragmentsV9FromSchema,
   cleanKeepList,
   DEFAULT_FRAGMENTS_V6,
   DEFAULT_FRAGMENTS_V7,
   DEFAULT_FRAGMENTS_V8,
+  DEFAULT_FRAGMENTS_V9,
   distinctConceptStyles,
   type CompilerFragmentsV6,
   type CompilerFragmentsV7,
   type CompilerFragmentsV8,
+  type CompilerFragmentsV9,
   type ControlsOptions,
   usableReferences,
   type CompilerFragmentsV4,
@@ -615,22 +618,26 @@ export async function runWorkspaceGeneration(ctx: WorkspaceRunContext) {
   const base = draft.data;
   const n = base.concepts;
 
-  const compilerVersion: 2 | 3 | 4 | 5 | 6 | 7 | 8 =
-    params.compiler_version === 8
-      ? 8
-      : params.compiler_version === 7
-        ? 7
-        : params.compiler_version === 6
-          ? 6
-          : params.compiler_version === 5
-            ? 5
-            : params.compiler_version === 4
-              ? 4
-              : params.compiler_version === 3
-                ? 3
-                : 2;
-  // AIA-3: the room-type Auto styles are compiler 7's and carry on in compiler 8.
+  const compilerVersion: 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 =
+    params.compiler_version === 9
+      ? 9
+      : params.compiler_version === 8
+        ? 8
+        : params.compiler_version === 7
+          ? 7
+          : params.compiler_version === 6
+            ? 6
+            : params.compiler_version === 5
+              ? 5
+              : params.compiler_version === 4
+                ? 4
+                : params.compiler_version === 3
+                  ? 3
+                  : 2;
+  // AIA-3: the room-type Auto styles are compiler 7's and carry on in compiler 8. AIA-6: compiler 9
+  // uses the warmer room-type picks and the reading's room kind (the `v3` table).
   const autoV2 = compilerVersion >= 7;
+  const autoTable: 'v2' | 'v3' = compilerVersion >= 9 ? 'v3' : 'v2';
   // The brief, Auto styles and grounding are v3's for compiler 3 and 4.
   const briefVersion: 2 | 3 = compilerVersion >= 3 ? 3 : 2;
   const regenerate = params.regenerate === true;
@@ -648,19 +655,21 @@ export async function runWorkspaceGeneration(ctx: WorkspaceRunContext) {
   const promptMax = settingsRow?.prompt_max_chars ?? 1000;
   const storedSchema = jsonValue(fragRow[0]?.schema ?? null);
   const stored =
-    compilerVersion === 8
-      ? fragmentsV8FromSchema(storedSchema)
-      : compilerVersion === 7
-        ? fragmentsV7FromSchema(storedSchema)
-        : compilerVersion === 6
-          ? fragmentsV6FromSchema(storedSchema)
-          : compilerVersion === 5
-            ? fragmentsV5FromSchema(storedSchema)
-            : compilerVersion === 4
-              ? fragmentsV4FromSchema(storedSchema)
-              : compilerVersion === 3
-                ? fragmentsV3FromSchema(storedSchema)
-                : fragmentsFromSchema(storedSchema);
+    compilerVersion === 9
+      ? fragmentsV9FromSchema(storedSchema)
+      : compilerVersion === 8
+        ? fragmentsV8FromSchema(storedSchema)
+        : compilerVersion === 7
+          ? fragmentsV7FromSchema(storedSchema)
+          : compilerVersion === 6
+            ? fragmentsV6FromSchema(storedSchema)
+            : compilerVersion === 5
+              ? fragmentsV5FromSchema(storedSchema)
+              : compilerVersion === 4
+                ? fragmentsV4FromSchema(storedSchema)
+                : compilerVersion === 3
+                  ? fragmentsV3FromSchema(storedSchema)
+                  : fragmentsFromSchema(storedSchema);
   const fragments:
     | CompilerFragments
     | CompilerFragmentsV3
@@ -668,28 +677,39 @@ export async function runWorkspaceGeneration(ctx: WorkspaceRunContext) {
     | CompilerFragmentsV5
     | CompilerFragmentsV6
     | CompilerFragmentsV7
-    | CompilerFragmentsV8 =
+    | CompilerFragmentsV8
+    | CompilerFragmentsV9 =
     stored ??
-    (compilerVersion === 8
-      ? DEFAULT_FRAGMENTS_V8
-      : compilerVersion === 7
-        ? DEFAULT_FRAGMENTS_V7
-        : compilerVersion === 6
-          ? DEFAULT_FRAGMENTS_V6
-          : compilerVersion === 5
-            ? DEFAULT_FRAGMENTS_V5
-            : compilerVersion === 4
-              ? DEFAULT_FRAGMENTS_V4
-              : compilerVersion === 3
-                ? DEFAULT_FRAGMENTS_V3
-                : DEFAULT_FRAGMENTS);
+    (compilerVersion === 9
+      ? DEFAULT_FRAGMENTS_V9
+      : compilerVersion === 8
+        ? DEFAULT_FRAGMENTS_V8
+        : compilerVersion === 7
+          ? DEFAULT_FRAGMENTS_V7
+          : compilerVersion === 6
+            ? DEFAULT_FRAGMENTS_V6
+            : compilerVersion === 5
+              ? DEFAULT_FRAGMENTS_V5
+              : compilerVersion === 4
+                ? DEFAULT_FRAGMENTS_V4
+                : compilerVersion === 3
+                  ? DEFAULT_FRAGMENTS_V3
+                  : DEFAULT_FRAGMENTS);
 
   // 1. Brief step (amendment 8: inline because the run has no spec yet).
   const brief = await briefStep(ctx, base, reading, styleName, {
     compilerVersion: briefVersion,
     currentStyles,
     // AIA-3: compiler 7 Auto (room-type picks, distinct styles, a new look on "More like this").
-    ...(autoV2 ? { autoStyles: { avoid: shownStyles, key: projectId } } : {}),
+    ...(autoV2
+      ? {
+          autoStyles: {
+            avoid: shownStyles,
+            key: projectId,
+            ...(autoTable === 'v3' ? { table: autoTable } : {}),
+          },
+        }
+      : {}),
   });
   const said = sanitizeUserWords(base.prompt_text, promptMax);
   const spec: GenerationSpec = {
@@ -732,7 +752,7 @@ export async function runWorkspaceGeneration(ctx: WorkspaceRunContext) {
       promptMax,
       productCount: products,
       input: { width: photo.width, height: photo.height },
-      // RR-5: the chat keep list (compilers 6 to 8 state it; earlier compilers ignore it).
+      // RR-5: the chat keep list (compilers 6 to 9 state it; earlier compilers ignore it).
       ...(compilerVersion >= 6 ? { keepList: cleanKeepList(asArray(params.keep_list)) } : {}),
       // AIA-4: the output size (ai.workspace.output_long_edge); absent keeps the 1024 of before.
       ...(settingsRow?.output_long_edge ? { outputLongEdge: settingsRow.output_long_edge } : {}),

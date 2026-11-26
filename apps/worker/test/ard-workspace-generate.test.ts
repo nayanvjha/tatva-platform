@@ -1,5 +1,10 @@
-import { AiRegistry, FakeAdapter, resetFakeFailures } from '@tatva/ai';
-import { GenerationSpec, type ImageEditRequest } from '@tatva/contracts';
+import { AiRegistry, FAKE_ROOM_V3, FakeAdapter, resetFakeFailures } from '@tatva/ai';
+import {
+  GenerationSpec,
+  RoomReadingV3,
+  deriveRoomFindings,
+  type ImageEditRequest,
+} from '@tatva/contracts';
 import { createTempDatabase } from '@tatva/db/testing';
 import sharp from 'sharp';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -622,6 +627,87 @@ describe('compiler 8 workspace runs (windows, wall appliances, a strict that sti
       expect(fake.requests[0]!.output?.long_edge).toBe(2048);
     } finally {
       await setting(temp.sql, 'ai.workspace', before);
+    }
+  });
+});
+
+describe('compiler 9 workspace runs (AIA-6: personal items, furniture type by mode, warmer Auto)', () => {
+  const run9 = async (over: Record<string, unknown>, ctl: Record<string, unknown>) => {
+    const r = await workspaceRun({ compiler_version: 9, ...over }, ctl);
+    await temp.sql`UPDATE ai_runs SET prompt_version = 'c9' WHERE id = ${r.id}`;
+    expect((await runAiJob(deps(), r.id)).status).toBe('done');
+    return r;
+  };
+  const conf = (level: 'high' | 'medium' | 'low', score: number) => ({ level, score });
+  const piece = (category: string, level: 'high' | 'medium' | 'low' = 'high') => ({
+    category,
+    material: null,
+    condition: 'good',
+    box: null,
+    confidence: conf(level, level === 'high' ? 0.9 : level === 'low' ? 0.3 : 0.6),
+  });
+  /** A finished reading of the study-bedroom: a weak "study" guess, a bed, a desk, a photo collage. */
+  async function studyBedroomReading(): Promise<string> {
+    const v3 = {
+      ...FAKE_ROOM_V3,
+      room_type_guess: 'study',
+      field_confidence: { ...FAKE_ROOM_V3.field_confidence, room_type: conf('low', 0.3) },
+      furniture: [piece('desk'), piece('bed-frame'), piece('photo-collage', 'medium')],
+      relationships: [{ subject: 'wall-hanging', relation: 'behind', object: 'desk' }],
+    };
+    const id = await newRun(temp.sql, owner, 'room_analysis', { status: 'done' });
+    await temp.sql`
+      INSERT INTO room_findings (run_id, details, provenance, analysis, analysis_version)
+      VALUES (${id}, ${JSON.stringify(deriveRoomFindings(RoomReadingV3.parse(v3)))}::jsonb,
+              ${JSON.stringify({ source: 'photos', photo_count: 1, calibrated: false, measurements: 'none' })}::jsonb,
+              ${JSON.stringify(v3)}::jsonb, 3)`;
+    return id;
+  }
+
+  it('records compiler 9, reads the c9 fragments, keeps personal items and each piece type', async () => {
+    await setting(temp.sql, 'ai.capabilities', { room_redesign: true, design_spec: false });
+    fake.requests = [];
+    const readingId = await studyBedroomReading();
+    const r = await run9(
+      { reading_run_id: readingId },
+      { room_type: 'auto', prompt_text: '', colour_mood: 'auto', concepts: 2 },
+    );
+    const [row] = await temp.sql<
+      { spec: unknown; compiler_version: string; prompt_version: string }[]
+    >`
+      SELECT s.spec, s.compiler_version, s.prompt_version FROM workspace_specs s
+        JOIN ai_runs a ON a.spec_id = s.id WHERE a.id = ${r.id}`;
+    expect({ c: row!.compiler_version, p: row!.prompt_version }).toEqual({ c: '9', p: 'c9' });
+    const compile1 = (await events(r.id)).find((e) => e.step === 'compile:1')!;
+    expect((compile1.detail as { fragments: string }).fragments).toBe('c9');
+    const said = fake.requests[0]!.instruction;
+    expect(said).toContain('never a built-in');
+    expect(said).toContain('photo walls and collages, family photos, posters and banners');
+    expect(said).toContain('In this photo they include the photo collage and the wall hanging.');
+    expect(said).toContain('This is a bedroom; it stays one.');
+    expect(said).toContain('grilles and bars in the same pattern, arched or straight');
+    expect(said).not.toContain('nothing personal on display');
+    expect(said.length).toBeLessThanOrEqual(3800);
+    // AIA-6 Auto: the weak "study" guess with a bed is a bedroom; warm styles, two different ones.
+    const spec = GenerationSpec.parse(
+      typeof row!.spec === 'string' ? JSON.parse(row!.spec) : row!.spec,
+    );
+    const slugs = spec.directions.map((d) => d.style_slug);
+    expect(new Set(slugs).size).toBe(2);
+    expect(slugs).not.toContain('minimal');
+    expect(['transitional', 'contemporary-indian', 'japandi']).toContain(slugs[0]);
+  });
+
+  it('a bedroom with no words never leads with Minimalist under compiler 9', async () => {
+    await setting(temp.sql, 'ai.capabilities', { room_redesign: true, design_spec: false });
+    for (const room of ['bedroom_guest', 'bedroom_master'] as const) {
+      const r = await run9({}, { room_type: room, prompt_text: '', concepts: 1 });
+      const [row] = await temp.sql<{ spec: unknown }[]>`
+        SELECT s.spec FROM workspace_specs s JOIN ai_runs a ON a.spec_id = s.id WHERE a.id = ${r.id}`;
+      const spec = GenerationSpec.parse(
+        typeof row!.spec === 'string' ? JSON.parse(row!.spec) : row!.spec,
+      );
+      expect(spec.directions[0]!.style_slug, room).not.toBe('minimal');
     }
   });
 });

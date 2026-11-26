@@ -31,8 +31,13 @@ export interface V3Options {
   styleName?: string | null;
   promptMax?: number;
   productCount?: number;
-  /** ARD 08 (compiler v4) and LIVE-02 (v5): replace these sections; v3 itself never sets it. */
-  overrides?: Partial<Record<'reference_guidance' | 'provider_format' | 'preservation', string>>;
+  /**
+   * ARD 08 (compiler v4) and LIVE-02 (v5): replace these sections; v3 itself never sets it. AIA-6
+   * (compiler v9) also replaces `room_logic`.
+   */
+  overrides?: Partial<
+    Record<'reference_guidance' | 'provider_format' | 'preservation' | 'room_logic', string>
+  >;
 }
 
 /**
@@ -58,7 +63,7 @@ export function compileV3(
     const sections: { id: SectionIdV3; text: string }[] = [
       { id: 'system_rules', text: systemRules(o.fragments) },
       { id: 'room_facts', text: roomFacts(facts, withUnsure) },
-      { id: 'room_logic', text: roomLogic(o.fragments, logic) },
+      { id: 'room_logic', text: o.overrides?.room_logic ?? roomLogic(o.fragments, logic) },
       { id: 'style', text: styleV3(direction, s, o.styleName ?? null, spec, withTextures) },
       { id: 'preferences', text: preferencesSection(spec.preferences, spec, s?.slug ?? null) },
       { id: 'user_instruction', text: userInstruction(said.text) },

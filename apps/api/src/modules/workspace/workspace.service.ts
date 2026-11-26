@@ -4,6 +4,7 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   INJECTION_RE,
   buildDesignReport,
+  readingRoomKind,
   cleanKeepList,
   stripPii,
   type AiRegistry,
@@ -125,12 +126,25 @@ export const WORKSPACE_COMPILER_VERSION_V7 = 7;
  */
 export const WORKSPACE_PROMPT_VERSION_V8 = 'c8';
 export const WORKSPACE_COMPILER_VERSION_V8 = 8;
+/**
+ * AIA-6: compiler 9 (v8 plus personal and sentimental items kept like sacred objects, each piece's
+ * type kept by mode, room logic from the reading's room kind, and warmer Auto styles for bedrooms),
+ * used only while `room_redesign c9` is the active prompt row (seed 084 leaves it inactive;
+ * switching c8 back on is the undo).
+ */
+export const WORKSPACE_PROMPT_VERSION_V9 = 'c9';
+export const WORKSPACE_COMPILER_VERSION_V9 = 9;
 
 /** The prompt and compiler a new workspace generation records, from the active prompt row. */
 export function workspaceCompiler(activePrompt: string | null): {
   promptVersion: string;
-  compilerVersion: 4 | 5 | 6 | 7 | 8;
+  compilerVersion: 4 | 5 | 6 | 7 | 8 | 9;
 } {
+  if (activePrompt === WORKSPACE_PROMPT_VERSION_V9)
+    return {
+      promptVersion: WORKSPACE_PROMPT_VERSION_V9,
+      compilerVersion: WORKSPACE_COMPILER_VERSION_V9,
+    };
   if (activePrompt === WORKSPACE_PROMPT_VERSION_V8)
     return {
       promptVersion: WORKSPACE_PROMPT_VERSION_V8,
@@ -165,6 +179,15 @@ import {
 } from './workspace-sql';
 
 const PAGE = 50;
+
+/**
+ * AIA-6: a finished reading's v3 with the member's own corrections applied (the room type they
+ * set wins), or null. This is what the phone shows and what the worker compiles from.
+ */
+export function readingWithEdits(reading: WorkspaceReading | null): RoomReadingV3 | null {
+  if (!reading || reading.status !== 'done' || !reading.v3 || reading.refusal) return null;
+  return applyReadingEdits(reading.v3, reading.edits);
+}
 
 /** jsonb read through the raw client may arrive as text (sql-values.ts); this reads both. */
 function json<T>(v: unknown): T | null {
@@ -525,7 +548,7 @@ export class WorkspaceService {
         style_name: styleName,
         references_as_words: refs.asWords,
         ...(keepList.length ? { keep_list: keepList } : {}),
-        // AIA-3 (compiler 7 only): "More like this" asks the worker for a look not shown before.
+        // AIA-3 (compiler 7 and later): "More like this" asks the worker for a look not shown before.
         ...(compiler.compilerVersion >= WORKSPACE_COMPILER_VERSION_V7 && body.regenerate
           ? { regenerate: true }
           : {}),
@@ -948,6 +971,7 @@ export class WorkspaceService {
   }
 
   private async payload(actor: UserActor, row: ProjectRow): Promise<WorkspaceProject> {
+    const readingP = this.readingOf(actor, row);
     const [
       timeline,
       runs,
@@ -974,12 +998,12 @@ export class WorkspaceService {
       this.uses(actor),
       this.limits(),
       this.seedSupported(),
-      this.readingOf(actor, row),
+      readingP,
       this.gateway
         .capabilityStatus(actor, 'design_spec')
         .then((s) => s.enabled)
         .catch(() => false),
-      this.vastu(row),
+      readingP.then((r) => this.vastu(row, r)),
       this.references.state(actor),
       this.edits.state(actor),
       this.edits.list(row.id),
@@ -1015,19 +1039,31 @@ export class WorkspaceService {
     };
   }
 
-  /** ARD 07 (task 13): the Vastu panel, only when the draft says `vastu: 'on'`. */
-  private async vastu(row: ProjectRow): Promise<WorkspaceVastu | null> {
+  /**
+   * ARD 07 (task 13): the Vastu panel, only when the draft says `vastu: 'on'`. AIA-6: with room type
+   * Auto, the room comes from the project's own finished reading (any source, the member's
+   * corrections applied, a bed or cot confirming a weak bedroom guess), then the saved room's
+   * reading, then the project's stored room type. Before, only a saved room's reading counted, so
+   * a project read from its own photo had no room here.
+   */
+  private async vastu(
+    row: ProjectRow,
+    reading: WorkspaceReading | null,
+  ): Promise<WorkspaceVastu | null> {
     const draft = this.draft(row);
     if (draft.vastu !== 'on') return null;
     const roomType = draft.room_type ?? 'auto';
     let guess: RoomType | null = null;
     if (roomType === 'auto') {
+      const kind = readingRoomKind(readingWithEdits(reading));
       guess =
+        (kind && kind.kind !== 'office' ? kind.kind : null) ??
         storedRoomType(
           row.source_photo_set_id
             ? await readingRoomType(this.db.sql, row.source_photo_set_id)
             : null,
-        ) ?? storedRoomType(row.room_type);
+        ) ??
+        storedRoomType(row.room_type);
       if (guess === 'other') guess = null;
     }
     return vastuPanel(roomType, guess);

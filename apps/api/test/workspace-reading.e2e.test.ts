@@ -295,6 +295,28 @@ describe('workspace reading', () => {
     expect(kept!.user_edits).toMatchObject({ walls_visible: 'two', v3: { room_type: 'study' } });
   });
 
+  it('AIA-6: with room type Auto, Vastu follows the project reading and the member correction', async () => {
+    const p = await newProject(ho);
+    const r = WorkspaceReading.parse((await start(ho.token, p.id).expect(202)).body);
+    await finishReading(r.run_id);
+    const on = WorkspaceProject.parse(
+      (
+        await api('patch', `/workspace/projects/${p.id}`, ho.token)
+          .send({ settings: { room_type: 'auto', vastu: 'on' } })
+          .expect(200)
+      ).body,
+    );
+    // The reading saw a living room: the room type is in the payload at reading.v3.
+    expect(on.reading!.v3!.room_type_guess).toBe('living');
+    expect(on.vastu!.lines).toEqual([]);
+    await edit(ho.token, p.id, { room_type: 'kitchen' }).expect(200);
+    const kitchen = await project(ho.token, p.id);
+    expect(kitchen.reading!.edits.room_type).toBe('kitchen');
+    expect(kitchen.vastu!.lines[0]).toBe(
+      'Commonly cited in Vastu: Kitchen in the south-east part of the home.',
+    );
+  });
+
   it('answers 404 to another member and while the workspace is off', async () => {
     const p = await newProject(ho);
     await start(ho.token, p.id).expect(202);

@@ -144,9 +144,10 @@ export interface ControlsOptions {
   /**
    * AIA-3 (compiler 7 only): Auto uses `resolveAutoStylesV2` (room-type picks, one different
    * library style per concept). `avoid` holds the styles already shown on the project for "More
-   * like this"; `key` is the project id. Absent: the ARD 07 resolution, unchanged.
+   * like this"; `key` is the project id. Absent: the ARD 07 resolution, unchanged. AIA-6: `table:
+   * 'v3'` (compiler 9) uses the warmer room-type picks and the reading's room kind.
    */
-  autoStyles?: { avoid?: readonly string[]; key?: string | null } | null;
+  autoStyles?: { avoid?: readonly string[]; key?: string | null; table?: 'v2' | 'v3' } | null;
 }
 
 /** Extra names a person may use for a library style (whole words; never a bare "minimal"). */
@@ -198,6 +199,7 @@ export function candidateStyles(
       currentStyles: o.currentStyles,
       avoid: o.autoStyles.avoid,
       key: o.autoStyles.key,
+      ...(o.autoStyles.table ? { table: o.autoStyles.table } : {}),
     })
       .map((x) => styleSpec(x))
       .filter((x): x is StyleSpec => !!x);

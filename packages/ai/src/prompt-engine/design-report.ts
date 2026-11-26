@@ -1,5 +1,4 @@
 import {
-  READING_ROOM_LABELS,
   WORKSPACE_ROOM_TYPE_LABELS,
   readingWord,
   toExplanationLines,
@@ -16,6 +15,8 @@ import { sacredFromReading } from './sacred';
 import { colourWord } from './sections';
 import { asksFunctionChange } from './sections-v7';
 import { fixedFromReadingV8, furnitureFromReadingV8 } from './sections-v8';
+import { personalFromReading } from './personal';
+import { readingHasDesk, readingRoomKind, roomKindWords, type RoomKind } from './room-kind';
 
 /**
  * AIA-5: the design report of one concept, built only from what the run already stored: the
@@ -113,6 +114,77 @@ export function reportLighting(
   return out;
 }
 
+/**
+ * AIA-6: the room the report names: the member's setting, else the reading's room kind (its guess,
+ * confirmed or found by its furniture) when that is not a low-confidence guess. Null when unknown.
+ */
+export function reportRoomWords(
+  spec: GenerationSpec | null,
+  reading: RoomReadingV3 | null,
+): string | null {
+  if (spec && spec.room_type !== 'auto')
+    return WORKSPACE_ROOM_TYPE_LABELS[spec.room_type].toLowerCase();
+  const k = readingRoomKind(reading);
+  return k && k.confidence !== 'low' ? roomKindWords(k.kind) : null;
+}
+
+type TaskRoom = 'bedroom' | 'study' | 'office' | 'kitchen' | 'living' | 'bathroom' | 'dining';
+const TASK_ROOM_OF_SETTING: Partial<Record<GenerationSpec['room_type'], TaskRoom>> = {
+  bedroom_master: 'bedroom',
+  bedroom_guest: 'bedroom',
+  bedroom_kids: 'bedroom',
+  study_home_office: 'study',
+  kitchen_modular: 'kitchen',
+  living: 'living',
+  bathroom: 'bathroom',
+  dining: 'dining',
+};
+const TASK_ROOM_OF_KIND: Partial<Record<RoomKind, TaskRoom>> = {
+  bedroom: 'bedroom',
+  master_bedroom: 'bedroom',
+  kids_bedroom: 'bedroom',
+  study: 'study',
+  office: 'office',
+  kitchen: 'kitchen',
+  living: 'living',
+  bathroom: 'bathroom',
+  dining: 'dining',
+};
+const TASK_LIGHT: Record<TaskRoom, string> = {
+  bedroom: 'Suggested: a reading lamp or wall light beside the bed',
+  study: 'Suggested: a desk lamp on the desk, to the side away from your writing hand',
+  office:
+    'Suggested: even overhead light over the desks, softer near the screen so the projection stays clear',
+  kitchen: 'Suggested: under-cabinet lights over the counter',
+  living: 'Suggested: a floor or table lamp beside the seating for reading',
+  bathroom: 'Suggested: even light on both sides of the mirror',
+  dining: 'Suggested: a warm pendant light over the table',
+};
+const DESK_LIGHT = 'Suggested: a desk lamp on the desk';
+
+/**
+ * AIA-6: task lighting suggested from the room when the direction and the style name none: a
+ * reading lamp beside a bed, a desk lamp on a desk, even overhead light in a seminar room. Each
+ * line starts "Suggested:" so it is never read as part of the picture. Empty when the room is
+ * unknown.
+ */
+export function suggestedTaskLighting(
+  spec: GenerationSpec | null,
+  reading: RoomReadingV3 | null,
+): string[] {
+  const kind = readingRoomKind(reading);
+  const room =
+    spec && spec.room_type !== 'auto'
+      ? TASK_ROOM_OF_SETTING[spec.room_type]
+      : kind && kind.confidence !== 'low'
+        ? TASK_ROOM_OF_KIND[kind.kind]
+        : undefined;
+  const out: string[] = [];
+  if (room) out.push(TASK_LIGHT[room]);
+  if (room !== 'study' && room !== 'office' && readingHasDesk(reading)) out.push(DESK_LIGHT);
+  return out.slice(0, 3);
+}
+
 const MODE_KEPT: Record<GenerationSpec['preservation'], string> = {
   strict:
     'Walls, windows, doors, the ceiling, every main piece of furniture and where it stands are kept.',
@@ -135,14 +207,7 @@ export function reportKept(
   if (!spec) return out;
   add(MODE_KEPT[spec.preservation]);
   if (!asksFunctionChange(spec.prompt_text)) {
-    const room =
-      spec.room_type !== 'auto'
-        ? WORKSPACE_ROOM_TYPE_LABELS[spec.room_type].toLowerCase()
-        : reading?.room_type_guess &&
-            reading.room_type_guess !== 'other' &&
-            reading.field_confidence.room_type.level !== 'low'
-          ? READING_ROOM_LABELS[reading.room_type_guess]
-          : null;
+    const room = reportRoomWords(spec, reading);
     if (room) add(`The room stays a ${room}.`);
     for (const f of furnitureFromReadingV8(reading))
       add(
@@ -158,6 +223,7 @@ export function reportKept(
       'Doors, windows with their grilles and frames, vents, AC units, fans and switchboards, as they are',
     );
   for (const s of sacredFromReading(reading)) add(`${cap(dropThe(s))}, untouched`);
+  for (const p of personalFromReading(reading)) add(`${cap(dropThe(p))}, untouched`);
   for (const k of cleanKeepList(keepList)) add(`${cap(k)}, as you asked`);
   return out;
 }
@@ -186,6 +252,51 @@ export function reportChanges(
   return out;
 }
 
+const norm = (s: string) =>
+  s
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+
+/**
+ * AIA-6: the summary without the style name said twice. When the concept label is just the style
+ * name ("Scandinavian"), it is not repeated before "A Scandinavian design ..."; when the label
+ * already holds the style name ("Warm Japandi retreat"), the label leads ("Warm Japandi retreat
+ * for your bedroom."); otherwise "Label: A Style design for your room.". Then the direction's
+ * emphasis, else the style's summary, unless it only repeats the style name.
+ */
+export function reportSummary(
+  label: string | null,
+  styleName: string | null,
+  room: string,
+  seconds: readonly string[],
+): string {
+  const l = label?.trim() ?? '';
+  const sameAsStyle = !!styleName && norm(l) === norm(styleName);
+  const holdsStyle = !!styleName && !sameAsStyle && ` ${norm(l)} `.includes(` ${norm(styleName)} `);
+  const article = (w: string) => (/^[aeiou]/i.test(w) ? 'An' : 'A');
+  const lead = holdsStyle
+    ? `${cap(l)} for your ${room}`
+    : styleName
+      ? `${l && !sameAsStyle ? `${l}: ` : ''}${article(styleName)} ${styleName} design for your ${room}`
+      : `${l ? `${l}: ` : ''}A design for your ${room}`;
+  const second =
+    seconds
+      .map((x) => x.trim())
+      .find((x) => x && (!styleName || norm(x) !== norm(styleName)) && norm(x) !== norm(l)) ?? '';
+  return clip(`${lead}.${second ? ` ${cap(second.replace(/\.?$/, '.'))}` : ''}`, 400);
+}
+
+/** The lighting layers with suggested task light added when the task layer is empty (AIA-6). */
+function withSuggestedTask(
+  lighting: ConceptDesignReport['lighting'],
+  spec: GenerationSpec | null,
+  reading: RoomReadingV3 | null,
+): ConceptDesignReport['lighting'] {
+  if (lighting.task.length) return lighting;
+  return { ...lighting, task: suggestedTaskLighting(spec, reading).map((x) => clip(x)) };
+}
+
 /** The report of one concept (see the module note). */
 export function buildDesignReport(input: DesignReportInput): ConceptDesignReport {
   const { spec, style, reading } = input;
@@ -194,18 +305,10 @@ export function buildDesignReport(input: DesignReportInput): ConceptDesignReport
     directions.find((d) => d.index === input.index + 1) ?? directions[input.index] ?? undefined;
   const styleName = style?.display_name ?? null;
   const label = direction?.label ?? input.conceptLabel ?? null;
-  const room =
-    spec && spec.room_type !== 'auto'
-      ? WORKSPACE_ROOM_TYPE_LABELS[spec.room_type].toLowerCase()
-      : reading?.room_type_guess && reading.room_type_guess !== 'other'
-        ? READING_ROOM_LABELS[reading.room_type_guess]
-        : 'room';
-  const lead = styleName ? `A ${styleName} design for your ${room}` : `A design for your ${room}`;
-  const second = direction?.emphasis?.trim() || style?.summary || '';
-  const summary = clip(
-    `${label ? `${label}: ` : ''}${lead}.${second ? ` ${cap(second.replace(/\.?$/, '.'))}` : ''}`,
-    400,
-  );
+  const summary = reportSummary(label, styleName, reportRoomWords(spec, reading) ?? 'room', [
+    direction?.emphasis?.trim() ?? '',
+    style?.summary ?? '',
+  ]);
   const palette = reportPalette(direction);
   const materials: DesignReportLine[] = [];
   for (const m of direction?.materials ?? style?.materials ?? []) {
@@ -234,7 +337,7 @@ export function buildDesignReport(input: DesignReportInput): ConceptDesignReport
     summary,
     palette,
     materials: [...materials, ...finishes].slice(0, 10),
-    lighting: reportLighting(direction, style),
+    lighting: withSuggestedTask(reportLighting(direction, style), spec, reading),
     kept: reportKept(spec, reading, input.keepList),
     changes: reportChanges(spec, direction, palette, input.compilerVersion),
     notes: notes.slice(0, 6),
