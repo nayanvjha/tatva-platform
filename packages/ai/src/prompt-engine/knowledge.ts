@@ -38,11 +38,11 @@ export function safeLocal(local: string): string | null {
   return local;
 }
 
-/** True when the member keeps the walls (the chat keep list names them or a wall finish is set). */
+/** True when the member keeps the walls (wall setting "keep", or the chat keep list names them). */
 export function wallsLocked(spec: GenerationSpec, keepList?: readonly string[] | null): boolean {
-  if (spec.materials.walls) return true;
-  return cleanKeepList(keepList).some(
-    (k) => /\bwall/i.test(k) && !/\bwall (item|shelf|clock|mirror|hanging)/i.test(k),
+  if (spec.materials.walls === 'keep') return true;
+  return cleanKeepList(keepList).some((k) =>
+    /\b(walls|wall colou?rs?|wall paint|paint|wall finish|wallpaper|wall texture)\b/i.test(k),
   );
 }
 

@@ -201,12 +201,17 @@ describe('compiler v11: palette jobs', () => {
 
   it('when the member keeps the walls, the main colour goes on the largest surfaces except them', () => {
     expect(wallsLocked(base(), ['wall colour'])).toBe(true);
-    expect(wallsLocked(base({ materials: { floor: null, walls: 'lime-plaster' } }), [])).toBe(true);
+    expect(wallsLocked(base({ materials: { floor: null, walls: 'keep' } }), [])).toBe(true);
+    expect(wallsLocked(base({ materials: { floor: null, walls: 'paint' } }), [])).toBe(false);
     expect(wallsLocked(base(), ['the wall mirror', 'floor'])).toBe(false);
+    expect(wallsLocked(base(), ['the walls'])).toBe(true);
+    expect(wallsLocked(base(), ['the paint'])).toBe(true);
+    for (const k of ['wall shelves', 'wall art', 'the wall light', 'the door on the back wall'])
+      expect(wallsLocked(base(), [k]), k).toBe(false);
     expect(wallsLocked(base(), [])).toBe(false);
     for (const c of [
       run(11, base(), BEDROOM, { keepList: ['wall colour'] }),
-      run(11, base({ materials: { floor: null, walls: 'lime-plaster' } })),
+      run(11, base({ materials: { floor: null, walls: 'keep' } })),
     ]) {
       const st = section(c, 'style');
       expect(st).toContain('on the largest surfaces except the walls (about 60%)');
@@ -282,6 +287,33 @@ describe('compiler v11: limits and older versions', () => {
       expect(section(b, 'style')).toContain('(about 60%)');
       // At least one material is told where it goes on this room.
       expect(section(b, 'style'), `concept ${concept}`).toMatch(/Materials: [^.]* for [a-z]/);
+    }
+  });
+
+  it('an unsure room fact c10 keeps is never lost to the knowledge', () => {
+    // A smaller room than the staging bedroom, so c10 has room for the unsure fact.
+    const unsure: RoomReadingV3 = {
+      ...BEDROOM,
+      doors: [],
+      furniture: [piece('bed')],
+      windows: [
+        ...BEDROOM.windows,
+        {
+          ...FAKE_ROOM_V3.windows[0]!,
+          kind: 'window',
+          wall: 'right',
+          covering: null,
+          confidence: conf('low', 0.3),
+        },
+      ],
+    };
+    for (const concept of [1, 2, 3]) {
+      const a = run(10, base(), unsure, { concept });
+      const b = run(11, base(), unsure, { concept });
+      expect(section(a, 'room_facts')).toContain('f there is a window on the right wall, keep it');
+      expect(section(b, 'room_facts'), `concept ${concept}`).toBe(section(a, 'room_facts'));
+      expect(section(b, 'preservation'), `concept ${concept}`).toBe(section(a, 'preservation'));
+      expect(b.instruction.length).toBeLessThanOrEqual(INSTRUCTION_MAX);
     }
   });
 
