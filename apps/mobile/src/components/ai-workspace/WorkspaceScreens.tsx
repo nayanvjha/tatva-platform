@@ -47,7 +47,9 @@ import {
 import { useReadingControls } from '@/lib/workspace-reading';
 import { radius, size, space, typography } from '@/theme';
 import { workspaceColor as c } from '@/theme/workspace';
-import { ApproximateRoomEntry } from './ApproximateRoomSheet';
+import { ApproximateRoomEntry, ApproximateRoomSheet } from './ApproximateRoomSheet';
+import { sceneReading, sceneVersionId } from './approximate-model';
+import { prefilledSizes } from './plan3d-model';
 import { ChatComposer, ChatPanel, ChatThread, useChat } from './ChatPanel';
 import { chatFirst } from './chat-model';
 import { ConceptStrip } from './ConceptStrip';
@@ -557,6 +559,34 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
       })
       .finally(() => setMakingBoard(false));
   };
+  // T2-7a: "Plan this room in 3D" from the selected concept. The sheet opens once the sizes typed
+  // for this project's last room are read (prefilled), or straight away empty if that read fails.
+  const [planFor, setPlanFor] = useState<
+    | { outputId: string; ready: false }
+    | {
+        outputId: string;
+        ready: true;
+        sizes: ReturnType<typeof prefilledSizes>;
+        onSite: boolean;
+      }
+    | null
+  >(null);
+  const openPlan = (outputId: string) => {
+    setPlanFor({ outputId, ready: false });
+    void workspaceApi.sceneSizes(projectId).then((r) => {
+      const sizes = r.ok ? r.data.sizes : null;
+      setPlanFor((cur) =>
+        cur && cur.outputId === outputId
+          ? {
+              outputId,
+              ready: true,
+              sizes: prefilledSizes(sizes),
+              onSite: sizes?.on_site_confirmed ?? false,
+            }
+          : cur,
+      );
+    });
+  };
   const loadDetails = useCallback(
     (signal: AbortSignal) => workspaceApi.conceptReport(projectId, detailsFor ?? '', { signal }),
     [projectId, detailsFor],
@@ -640,6 +670,8 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
   if (!p) return null;
 
   const readOnly = offline || ws.cachedAt !== null;
+  // T2-7a: the done reading the 3D room is drawn from (null until the room is read).
+  const planReading = sceneReading(p);
   const cap = conceptCap(p, features);
   const notSetUp = notSetUpFlag(features) || refusal?.kind === 'not_set_up';
   const paused =
@@ -905,6 +937,15 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
         moodboard={
           sel.image?.ai && target?.outputId
             ? { busy: makingBoard, onMake: () => makeMoodboard(target.outputId!) }
+            : undefined
+        }
+        plan3d={
+          sel.image?.ai && target?.outputId && p.scene_state === 'on'
+            ? {
+                disabled: !planReading,
+                hint: planReading ? undefined : t('ws.plan3d.read_first'),
+                onOpen: () => openPlan(target.outputId!),
+              }
             : undefined
         }
       />
@@ -1227,6 +1268,36 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
             router.push({ pathname: '/products/[id]', params: { id } });
           }}
         />
+      ) : null}
+      {planFor && planReading ? (
+        <BottomSheet
+          visible
+          onClose={() => setPlanFor(null)}
+          title={t('ws.plan3d.title')}
+          tabletPanel
+        >
+          {planFor.ready ? (
+            <ApproximateRoomSheet
+              reading={planReading}
+              versionId={sceneVersionId(p)}
+              roomGuess={planReading.room_type_guess}
+              offline={readOnly}
+              create={ws.createScene}
+              onOpenDesigner={(id) => {
+                setPlanFor(null);
+                router.push(`/design/${id}`);
+              }}
+              sourceOutputId={planFor.outputId}
+              initialSizes={planFor.sizes}
+              initialOnSite={planFor.onSite}
+              loadCheck={(designId) => workspaceApi.sceneCheck(projectId, designId)}
+            />
+          ) : (
+            <WsText variant="small" tone="secondary" testID="plan3d-loading">
+              {t('ws.plan3d.loading')}
+            </WsText>
+          )}
+        </BottomSheet>
       ) : null}
       <BottomSheet
         visible={historyOpen}

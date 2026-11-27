@@ -21,6 +21,7 @@ import { Findings } from './Findings';
 import { LayoutCandidates } from './LayoutCandidates';
 import { PlanView } from './PlanView';
 import { RoomForm } from './RoomForm';
+import { FromThisDesignLinks } from '../ai-workspace/Plan3d';
 
 const ROOMS: RoomType[] = [
   'bedroom',
@@ -216,6 +217,10 @@ export function DesignProjectScreen({ id }: { id: string }) {
       {notice ? <Banner tone="warning" title={notice} onDismiss={() => setNotice(null)} /> : null}
       <PlanLinkBanner projectId={project.id} version={project.version} />
       <ApproximateBanner scene={project.scene} />
+      {/* T2-7d: the moodboard made from the same design as this 3D room (nothing when none). */}
+      {project.scene?.origin.kind === 'from_photo' ? (
+        <FromThisDesignLinks by={{ design_project_id: project.id }} self={project.id} />
+      ) : null}
       {project.attribution ? (
         <Text variant="caption" tone="tertiary" testID="attribution">
           {project.attribution.line}

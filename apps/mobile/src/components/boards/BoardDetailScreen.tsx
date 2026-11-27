@@ -59,6 +59,7 @@ import * as SecureStore from 'expo-secure-store';
 import { useCanvasSummary } from '@/lib/editor/canvas-summary';
 import { BoardCanvas } from '../editor/BoardCanvas';
 import { IconButton } from '../IconButton';
+import { FromThisDesignLinks } from '../ai-workspace/Plan3d';
 
 type Filter = 'all' | 'ideas' | 'notes' | 'swatches';
 const KIND_OF: Record<Exclude<Filter, 'all'>, BoardItem['kind']> = {
@@ -574,6 +575,10 @@ export function BoardDetailScreen({ id }: { id: string }) {
       ) : null}
       {/* TB-6 (D-TB-41): a board the AI made says so on its own screen. */}
       {board.tag === 'made_with_ai' ? <AITag /> : null}
+      {/* T2-7d: the 3D rooms made from the same design as this moodboard (nothing when none). */}
+      {board.tag === 'made_with_ai' && !readOnly ? (
+        <FromThisDesignLinks by={{ board_id: board.id }} self={board.id} />
+      ) : null}
       <Text variant="caption" tone="tertiary">
         {[fmt.boardMeta(roomLabel, board.item_count), shared ? BOARDS.shared : BOARDS.private].join(
           ' · ',

@@ -1,5 +1,8 @@
 import {
+  ApproximateSceneCheck,
   ApproximateSceneResult,
+  FromThisDesign,
+  WorkspaceSceneSizes,
   CreateTurnResponse,
   PromptAssistResponse,
   WorkspaceTurnList,
@@ -332,6 +335,28 @@ export const workspaceApi = {
       screenId: WS_SCREEN.project,
       signal: o.signal,
     }),
+  /** T2-7a: the sizes typed for this project's newest approximate room (to prefill the sheet). */
+  sceneSizes: (id: string, o: Opts = {}) =>
+    call(`/workspace/projects/${enc(id)}/scene-sizes`, {
+      schema: WorkspaceSceneSizes,
+      screenId: WS_SCREEN.project,
+      signal: o.signal,
+    }),
+  /** T2-7b, T2-7c: the concept's pieces in a room and up to three clearance lines (estimates). */
+  sceneCheck: (id: string, designId: string, o: Opts = {}) =>
+    call(`/workspace/projects/${enc(id)}/scenes/${enc(designId)}/check`, {
+      schema: ApproximateSceneCheck,
+      screenId: WS_SCREEN.project,
+      signal: o.signal,
+    }),
+  /** T2-7d: the 3D rooms and moodboards made from the same concept as a board or a room. */
+  fromDesign: (by: { board_id: string } | { design_project_id: string }, o: Opts = {}) =>
+    call(
+      'board_id' in by
+        ? `/workspace/from-design?board_id=${enc(by.board_id)}`
+        : `/workspace/from-design?design_project_id=${enc(by.design_project_id)}`,
+      { schema: FromThisDesign, screenId: WS_SCREEN.project, signal: o.signal },
+    ),
   /** ARD 10: older turns for "Show earlier messages" (newest first, `next` cursor). */
   turns: (id: string, q: { before?: string | null; limit?: number } = {}, o: Opts = {}) => {
     const params = [

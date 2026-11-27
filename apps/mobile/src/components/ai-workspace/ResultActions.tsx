@@ -5,7 +5,8 @@
  * choices, one use, never run by itself). Everything else that used to sit beside them ("Change one
  * part", "All versions", Share, Download) is in one "More" row. Nothing was removed, only grouped.
  * AIA-5 adds "Design details" to the More row for an AI concept (palette, materials, lighting,
- * what is kept and what is proposed).
+ * what is kept and what is proposed). T2-7a adds "Plan this room in 3D" next to "Make the
+ * moodboard": it opens the approximate room sheet with this design's furniture.
  * The buttons only call what the screen passes in, so the server calls stay the existing ones.
  */
 
@@ -31,6 +32,7 @@ export function ResultActionRow({
   onAll,
   onDetails,
   moodboard,
+  plan3d,
 }: {
   actions: ResultActions;
   /** Offline or the 24 h copy: nothing that writes. */
@@ -54,6 +56,8 @@ export function ResultActionRow({
   onDetails?: () => void;
   /** T2-3: "Make the moodboard" from this concept (an AI concept only); `busy` while it is made. */
   moodboard?: { busy: boolean; onMake: () => void };
+  /** T2-7a: "Plan this room in 3D" (an AI concept, while the approximate room is on). */
+  plan3d?: { disabled: boolean; hint?: string; onOpen: () => void };
 }) {
   const [open, setOpen] = useState(false);
   const closed = readOnly || review !== undefined;
@@ -64,7 +68,8 @@ export function ResultActionRow({
     (edit ? 1 : 0) +
     (onAll ? 1 : 0) +
     (onDetails ? 1 : 0) +
-    (moodboard ? 1 : 0);
+    (moodboard ? 1 : 0) +
+    (plan3d ? 1 : 0);
   const anything = actions.save !== null || actions.refine || actions.moreLike || menuCount > 0;
   if (!anything) return null;
 
@@ -172,6 +177,17 @@ export function ResultActionRow({
               onPress={moodboard.onMake}
             />
           ) : null}
+          {plan3d ? (
+            <WsButton
+              testID="ws-plan-3d"
+              label={t('ws.plan3d.open')}
+              variant="secondary"
+              small
+              disabled={readOnly || plan3d.disabled}
+              hint={plan3d.hint}
+              onPress={plan3d.onOpen}
+            />
+          ) : null}
           {actions.share ? (
             <WsButton
               testID="ws-share"
@@ -213,6 +229,11 @@ export function ResultActionRow({
             />
           ) : null}
         </View>
+      ) : null}
+      {open && plan3d?.disabled && plan3d.hint ? (
+        <WsText variant="caption" tone="secondary" testID="ws-plan-3d-hint">
+          {plan3d.hint}
+        </WsText>
       ) : null}
       {open && edit?.notSetUp ? (
         <WsText variant="caption" tone="secondary" testID="ws-edit-not-set-up">

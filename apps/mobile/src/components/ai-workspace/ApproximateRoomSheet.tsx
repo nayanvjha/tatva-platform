@@ -14,6 +14,7 @@
  */
 
 import type {
+  ApproximateSceneCheck,
   ApproximateSceneRequest,
   ApproximateSceneResult,
   RoomReadingV3,
@@ -31,7 +32,7 @@ import { BottomSheet } from '@/components/Overlays';
 import { Banner } from '@/components/States';
 import { Text } from '@/components/Text';
 import { TextField } from '@/components/TextField';
-import type { WsResult } from '@/lib/workspace';
+import { workspaceApi, type WsResult } from '@/lib/workspace';
 import { color, radius, size, space } from '@/theme';
 import {
   EMPTY_SIZE,
@@ -58,6 +59,7 @@ import {
   type SizeKey,
   type TypedSize,
 } from './approximate-model';
+import { FromThisDesignLinks, SceneCheckPanel } from './Plan3d';
 import { t, type WsKey } from './workspace-copy';
 import { WsButton, WsSection, WsText } from './ws-kit';
 
@@ -156,6 +158,7 @@ export function ApproximateRoomEntry({
             offline={offline}
             create={create}
             onOpenDesigner={openDesigner}
+            loadCheck={(designId) => workspaceApi.sceneCheck(project.id, designId)}
           />
         </BottomSheet>
       ) : null}
@@ -189,6 +192,13 @@ export interface ApproximateRoomSheetProps {
   offline: boolean;
   create: CreateScene;
   onOpenDesigner: (designProjectId: string) => void;
+  /** T2-7b: the design (a workspace output) whose furniture goes into the room. */
+  sourceOutputId?: string;
+  /** T2-7a: the sizes typed for the last room of this project, already in the sheet's unit (m). */
+  initialSizes?: Record<SizeKey, TypedSize> | null;
+  initialOnSite?: boolean;
+  /** T2-7c: the room's pieces and clearance lines, read once the room is made. */
+  loadCheck?: (designProjectId: string) => Promise<WsResult<ApproximateSceneCheck>>;
 }
 
 /** The steps and the result, inside the bottom sheet. */
@@ -199,6 +209,10 @@ export function ApproximateRoomSheet({
   offline,
   create,
   onOpenDesigner,
+  sourceOutputId,
+  initialSizes,
+  initialOnSite = false,
+  loadCheck,
 }: ApproximateRoomSheetProps) {
   const rooms = useMemo(
     () =>
@@ -208,15 +222,13 @@ export function ApproximateRoomSheet({
   const [roomType, setRoomType] = useState<RoomType>(roomGuess ?? 'bedroom');
   const [name, setName] = useState<string | null>(null);
   const [unit, setUnit] = useState<SceneUnit>('m');
-  const [sizes, setSizes] = useState<Record<SizeKey, TypedSize>>({
-    width: EMPTY_SIZE,
-    depth: EMPTY_SIZE,
-    height: EMPTY_SIZE,
-  });
+  const [sizes, setSizes] = useState<Record<SizeKey, TypedSize>>(
+    () => initialSizes ?? { width: EMPTY_SIZE, depth: EMPTY_SIZE, height: EMPTY_SIZE },
+  );
   const [camera, setCamera] = useState<PlanWall>('north');
   const [choices, setChoices] = useState<Record<string, OpeningChoice>>({});
   const [furnitureOff, setFurnitureOff] = useState<Set<string>>(() => new Set());
-  const [onSite, setOnSite] = useState(false);
+  const [onSite, setOnSite] = useState(initialOnSite);
   const [phase, setPhase] = useState<Phase>({ kind: 'form' });
 
   const openings = useMemo(() => openingRows(reading), [reading]);
@@ -250,7 +262,7 @@ export function ApproximateRoomSheet({
 
   const submit = async () => {
     if (reason || issue) return;
-    const body = sceneRequest({
+    const base = sceneRequest({
       versionId,
       roomType,
       name: shownName,
@@ -263,6 +275,9 @@ export function ApproximateRoomSheet({
       furnitureOff,
       onSite,
     });
+    const body: ApproximateSceneRequest = sourceOutputId
+      ? { ...base, source_output_id: sourceOutputId }
+      : base;
     setPhase({ kind: 'creating' });
     const r = await create(body);
     if (r.ok) {
@@ -305,7 +320,7 @@ export function ApproximateRoomSheet({
               {furnitureWord(furniture, ref)}
             </Text>
           ))
-        ) : (
+        ) : sourceOutputId ? null : (
           <Text variant="small" tone="secondary">
             {t('ws.scene.nothing_placed')}
           </Text>
@@ -322,6 +337,13 @@ export function ApproximateRoomSheet({
             ))}
           </>
         ) : null}
+        {loadCheck ? <SceneCheckPanel load={() => loadCheck(res.design_project_id)} /> : null}
+        {sourceOutputId ? (
+          <FromThisDesignLinks
+            by={{ design_project_id: res.design_project_id }}
+            self={res.design_project_id}
+          />
+        ) : null}
         <Button
           testID="scene-open-designer"
           label={t('ws.scene.open_designer')}
@@ -334,7 +356,7 @@ export function ApproximateRoomSheet({
   return (
     <View style={st.body} testID="scene-form">
       <Text variant="small" tone="secondary">
-        {t('ws.scene.intro')}
+        {sourceOutputId ? t('ws.plan3d.intro') : t('ws.scene.intro')}
       </Text>
 
       <Text variant="label" accessibilityRole="header">
@@ -370,6 +392,11 @@ export function ApproximateRoomSheet({
       <Text variant="small" tone="secondary">
         {t('ws.scene.sizes_help')}
       </Text>
+      {initialSizes ? (
+        <Text variant="caption" tone="secondary" testID="scene-prefilled">
+          {t('ws.plan3d.prefilled')}
+        </Text>
+      ) : null}
       <View style={st.chips} accessibilityRole="radiogroup" accessibilityLabel={t('ws.scene.unit')}>
         {SCENE_UNITS.map((u) => (
           <FilterChip
