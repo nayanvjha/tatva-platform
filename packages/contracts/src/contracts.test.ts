@@ -403,6 +403,8 @@ describe('openapi', () => {
       '/workspace/projects/{id}/concepts/{outputId}/products',
       '/workspace/projects/{id}/concepts/{outputId}/report',
       '/workspace/projects/{id}/generations',
+      '/workspace/projects/{id}/locks',
+      '/workspace/projects/{id}/locks/generations',
       '/workspace/projects/{id}/masked-edits',
       '/workspace/projects/{id}/masked-edits/{editId}',
       '/workspace/projects/{id}/prompt-assist',

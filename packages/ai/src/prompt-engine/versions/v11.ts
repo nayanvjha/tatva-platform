@@ -9,6 +9,11 @@ import type { CompileWarning } from './v2';
 
 export interface V11Options extends Omit<V10Options, 'fragments'> {
   fragments: CompilerFragmentsV11;
+  /**
+   * T2 lock elements (compiler v12): true when a lock keeps the walls of the chosen design, so the
+   * main colour goes on the largest surfaces except the walls. v11 never sets it.
+   */
+  lockedWalls?: boolean;
 }
 
 /** The material detail levels tried in order: where and local, where only, names only. */
@@ -38,7 +43,7 @@ export function compileV11(
   const direction =
     spec.directions.find((d) => d.index === o.concept) ?? spec.directions[o.concept - 1];
   const s = conceptStyle(direction, spec);
-  const lockedWalls = wallsLocked(spec, o.keepList);
+  const lockedWalls = o.lockedWalls === true || wallsLocked(spec, o.keepList);
   const run = (detail: MaterialDetail, textures: boolean) =>
     compileV10(spec, features, {
       ...o,

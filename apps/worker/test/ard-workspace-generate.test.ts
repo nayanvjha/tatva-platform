@@ -853,4 +853,31 @@ describe('compiler 11 workspace runs (T2-5: the design knowledge in the brief)',
     expect(said).toContain('This is a bedroom; it stays one.');
     expect(said.length).toBeLessThanOrEqual(3800);
   });
+  it('compiler 12 (T2 lock elements): reads the c12 fragments and states the locks after preservation', async () => {
+    await setting(temp.sql, 'ai.capabilities', { room_redesign: true, design_spec: false });
+    fake.requests = [];
+    const readingId = await bedroomReading();
+    const r = await workspaceRun(
+      {
+        compiler_version: 12,
+        reading_run_id: readingId,
+        locks: ['sofa', 'walls', 'the brass mirror'],
+      },
+      { room_type: 'auto', prompt_text: '', colour_mood: 'auto', concepts: 1 },
+    );
+    await temp.sql`UPDATE ai_runs SET prompt_version = 'c12' WHERE id = ${r.id}`;
+    expect((await runAiJob(deps(), r.id)).status).toBe('done');
+    const [row] = await temp.sql<{ compiler_version: string; prompt_version: string }[]>`
+      SELECT s.compiler_version, s.prompt_version FROM workspace_specs s
+        JOIN ai_runs a ON a.spec_id = s.id WHERE a.id = ${r.id}`;
+    expect({ c: row!.compiler_version, p: row!.prompt_version }).toEqual({ c: '12', p: 'c12' });
+    const compile1 = (await events(r.id)).find((e) => e.step === 'compile:1')!;
+    expect((compile1.detail as { fragments: string }).fragments).toBe('c12');
+    const said = fake.requests[0]!.instruction;
+    expect(said).toContain(
+      'Locked elements: the first picture is the design the member chose for this room. Keep the sofa, the wall colour and finish and "the brass mirror" exactly',
+    );
+    expect(said).toContain('on the largest surfaces except the walls (about 60%)');
+    expect(said.length).toBeLessThanOrEqual(3800);
+  });
 });

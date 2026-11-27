@@ -27,6 +27,8 @@ import {
   styleSpec,
   type ConceptDesignReport,
   type ConceptSimilarProducts,
+  UpdateWorkspaceLocks,
+  type WorkspaceLocks,
   UpdateWorkspaceRoomOptions,
   type WorkspaceRoomOptions,
   RoomFindingDetails,
@@ -94,6 +96,7 @@ import { WorkspaceTurnsService } from './workspace-turns.service';
 import { rememberKeep, storedPreferences, vastuPanel } from './preferences';
 import { ConceptProductsService } from './concept-products';
 import { ROOM_OPTION_KEYS, storedRoomOptions, wallGuidance, withBudgetWords } from './room-options';
+import { LOCKS_KEY, dedupeLocks, storedLocks } from './element-locks';
 import { WorkspaceStylesService } from './workspace-styles.service';
 import { WorkspaceEditsService, segmentLabels } from './workspace-edits.service';
 import { WorkspaceReferencesService, toWorkspaceReference } from './workspace-references.service';
@@ -157,12 +160,20 @@ export const WORKSPACE_COMPILER_VERSION_V10 = 10;
  */
 export const WORKSPACE_PROMPT_VERSION_V11 = 'c11';
 export const WORKSPACE_COMPILER_VERSION_V11 = 11;
+/** T2 lock elements: c11 plus the locks block (with no locks it sends exactly what c11 sends). */
+export const WORKSPACE_PROMPT_VERSION_V12 = 'c12';
+export const WORKSPACE_COMPILER_VERSION_V12 = 12;
 
 /** The prompt and compiler a new workspace generation records, from the active prompt row. */
 export function workspaceCompiler(activePrompt: string | null): {
   promptVersion: string;
-  compilerVersion: 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11;
+  compilerVersion: 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12;
 } {
+  if (activePrompt === WORKSPACE_PROMPT_VERSION_V12)
+    return {
+      promptVersion: WORKSPACE_PROMPT_VERSION_V12,
+      compilerVersion: WORKSPACE_COMPILER_VERSION_V12,
+    };
   if (activePrompt === WORKSPACE_PROMPT_VERSION_V11)
     return {
       promptVersion: WORKSPACE_PROMPT_VERSION_V11,
@@ -555,11 +566,14 @@ export class WorkspaceService {
     projectId: string,
     rawBody: unknown,
     /** RR-5 (chat only, server side): what the member asked to keep unchanged in the chat. */
-    opts: { keepList?: string[] } = {},
+    opts: { keepList?: string[]; locked?: boolean } = {},
   ): Promise<{ run: WorkspaceRun; replayed: boolean }> {
     await this.assertWorkspaceOn();
     const project = await this.own(actor, projectId);
     const body = parseBody(GenerateConceptsRequest, rawBody);
+    // T2 lock elements: the stored locks and their version's picture as the base (checked before
+    // the gateway, so no use is spent on a lock list that cannot run).
+    const lockBase = opts.locked ? await this.lockBase(project) : null;
     await this.gateway.preflight(actor, 'room_redesign');
     await this.checkDraft(body.settings, body.concepts);
     if (!project.source_photo_set_id) {
@@ -618,12 +632,20 @@ export class WorkspaceService {
     const keepList = cleanKeepList(opts.keepList);
     // A double press with the same settings dedupes; Try again (`regenerate`) is always new. A
     // different keep list is a different request.
+    // T2: a locked regenerate is a different request from a plain one (locks and base version).
+    const lockKey = lockBase
+      ? { locks: lockBase.elements, base_version_id: lockBase.versionId }
+      : {};
     const nonce = body.regenerate
       ? randomUUID()
       : createHash('sha256')
           .update(
             JSON.stringify(
-              sortKeys(keepList.length ? { ...content, keep_list: keepList } : content),
+              sortKeys({
+                ...content,
+                ...(keepList.length ? { keep_list: keepList } : {}),
+                ...lockKey,
+              }),
             ),
           )
           .digest('hex');
@@ -644,9 +666,13 @@ export class WorkspaceService {
     );
     const readingRunId = await this.readingRunId(project);
     const compiler = workspaceCompiler(await this.gateway.promptVersion('room_redesign'));
+    // T2: only compiler 12 states the locks; with c11 or older active the run would ignore them.
+    if (lockBase && compiler.compilerVersion < WORKSPACE_COMPILER_VERSION_V12)
+      throw new ApiError('AI_DISABLED', { reason: 'not_set_up' });
     const started = await this.redesigns.startForWorkspace(actor, {
       projectId,
       setId: project.source_photo_set_id,
+      ...(lockBase ? { inputFileIds: [lockBase.fileId] } : {}),
       workspaceParams: {
         compiler_version: compiler.compilerVersion,
         workspace: true,
@@ -656,6 +682,7 @@ export class WorkspaceService {
         style_name: styleName,
         references_as_words: refs.asWords,
         ...(keepList.length ? { keep_list: keepList } : {}),
+        ...(lockBase ? { locks: lockBase.elements, base_version_id: lockBase.versionId } : {}),
         // AIA-3 (compiler 7 and later): "More like this" asks the worker for a look not shown before.
         ...(compiler.compilerVersion >= WORKSPACE_COMPILER_VERSION_V7 && body.regenerate
           ? { regenerate: true }
@@ -867,6 +894,7 @@ export class WorkspaceService {
       style: styleSpec(direction?.style_slug ?? spec?.style_slug ?? null),
       reading: await this.specReading(actor, spec?.reading_run_id ?? null),
       keepList: Array.isArray(params.keep_list) ? params.keep_list : [],
+      locks: Array.isArray(params.locks) ? params.locks : [],
       compilerVersion: Number(row.compiler_version) || null,
     });
   }
@@ -941,7 +969,8 @@ export class WorkspaceService {
                || jsonb_strip_nulls(jsonb_build_object('reading_run_id', workspace_settings->'reading_run_id'))
                || jsonb_strip_nulls(jsonb_build_object(
                     'budget_band', workspace_settings->'budget_band',
-                    'wall_facing', workspace_settings->'wall_facing'))
+                    'wall_facing', workspace_settings->'wall_facing',
+                    ${LOCKS_KEY}::text, workspace_settings->${LOCKS_KEY}::text))
                || CASE WHEN ${keepPrefs}::boolean AND workspace_settings ? 'preferences'
                        THEN jsonb_build_object('preferences', workspace_settings->'preferences')
                        ELSE '{}'::jsonb END,
@@ -957,8 +986,12 @@ export class WorkspaceService {
   private draft(row: ProjectRow): WorkspaceSettings {
     // ARD 05: `reading_run_id` is the server-owned reading link, never part of the draft. RR-8: so
     // are the room options (budget band, wall direction).
-    const { reading_run_id: _link, ...rest } =
-      json<Record<string, unknown>>(row.workspace_settings) ?? {};
+    // T2: so are the element locks.
+    const {
+      reading_run_id: _link,
+      [LOCKS_KEY]: _locks,
+      ...rest
+    } = json<Record<string, unknown>>(row.workspace_settings) ?? {};
     const stored = Object.fromEntries(
       Object.entries(rest).filter(([k]) => !(ROOM_OPTION_KEYS as readonly string[]).includes(k)),
     );
@@ -1251,6 +1284,103 @@ export class WorkspaceService {
       vastu = wallGuidance(roomType, guess, stored.wall_facing);
     }
     return { budget_band: stored.budget_band, wall_facing: stored.wall_facing, vastu };
+  }
+
+  // ---- T2: lock elements of a chosen design --------------------------------------------------
+
+  /** `GET /workspace/projects/:id/locks`: the stored locks (none until the member sets some). */
+  async locks(actor: UserActor, projectId: string): Promise<WorkspaceLocks> {
+    await this.assertWorkspaceOn();
+    return this.locksOf(await this.own(actor, projectId));
+  }
+
+  /**
+   * `PUT /workspace/projects/:id/locks`: replaces the list (empty clears). Every lock names one
+   * generated version of this project (400 `one_source_version`, 400 `not_generated` for the
+   * original photo or a held picture, 404 for a version outside the project). The draft and every
+   * payload installed phones parse are untouched.
+   */
+  async updateLocks(
+    actor: UserActor,
+    projectId: string,
+    rawBody: unknown,
+  ): Promise<WorkspaceLocks> {
+    await this.assertWorkspaceOn();
+    await this.own(actor, projectId);
+    const body = parseBody(UpdateWorkspaceLocks, rawBody);
+    const locks = dedupeLocks(body.locks);
+    const sources = [...new Set(locks.map((l) => l.source_version_id))];
+    if (sources.length > 1)
+      throw new ApiError('VALIDATION_FAILED', {
+        issues: [{ path: '$.locks', rule: 'one_source_version' }],
+      });
+    if (sources[0]) await this.generatedVersion(projectId, sources[0]);
+    const value = locks.length
+      ? { source_version_id: sources[0], locks, updated_at: new Date().toISOString() }
+      : null;
+    await this.db.sql`
+      UPDATE design_projects
+         SET workspace_settings = CASE WHEN ${value === null}::boolean
+               THEN coalesce(workspace_settings, '{}'::jsonb) - ${LOCKS_KEY}::text
+               ELSE coalesce(workspace_settings, '{}'::jsonb)
+                    || jsonb_build_object(${LOCKS_KEY}::text, ${JSON.stringify(value)}::jsonb)
+             END,
+             updated_at = now()
+       WHERE id = ${projectId} AND owner_user_id = ${actor.userId}`;
+    return this.locksOf(await this.own(actor, projectId));
+  }
+
+  /**
+   * `POST /workspace/projects/:id/locks/generations`: as `generate`, from the locked version's
+   * picture with the locks stated (compiler 12). 400 `no_locks` with none stored; 503
+   * `AI_DISABLED` (`not_set_up`) while `room_redesign c12` is not the active row.
+   */
+  generateWithLocks(
+    actor: UserActor,
+    projectId: string,
+    rawBody: unknown,
+  ): Promise<{ run: WorkspaceRun; replayed: boolean }> {
+    return this.generate(actor, projectId, rawBody, { locked: true });
+  }
+
+  private async locksOf(row: ProjectRow): Promise<WorkspaceLocks> {
+    const stored = storedLocks(json(row.workspace_settings));
+    const compiler = workspaceCompiler(await this.gateway.promptVersion('room_redesign'));
+    return {
+      ...stored,
+      regenerate_available: compiler.compilerVersion >= WORKSPACE_COMPILER_VERSION_V12,
+    };
+  }
+
+  /** A version of this project made with AI whose picture can be a base (not held or deleted). */
+  private async generatedVersion(
+    projectId: string,
+    versionId: string,
+  ): Promise<{ id: string; file_id: string }> {
+    const [v] = await this.db.sql<
+      { id: string; file_id: string; made_with_ai: boolean; held: boolean }[]
+    >`
+      SELECT v.id, v.file_id, v.made_with_ai,
+             coalesce(f.moderation_status::text IN ('flagged', 'removed'), false) AS held
+        FROM redesign_versions v JOIN files f ON f.id = v.file_id AND f.deleted_at IS NULL
+       WHERE v.id = ${versionId} AND v.project_id = ${projectId}`;
+    if (!v) throw new ApiError('NOT_FOUND');
+    if (!v.made_with_ai || v.held)
+      throw new ApiError('VALIDATION_FAILED', {
+        issues: [{ path: '$.locks', rule: 'not_generated' }],
+      });
+    return { id: v.id, file_id: v.file_id };
+  }
+
+  /** The stored locks with their version's picture, for a locked regenerate (400 `no_locks`). */
+  private async lockBase(
+    row: ProjectRow,
+  ): Promise<{ elements: string[]; versionId: string; fileId: string }> {
+    const stored = storedLocks(json(row.workspace_settings));
+    if (!stored.source_version_id || stored.locks.length === 0)
+      throw new ApiError('VALIDATION_FAILED', { issues: [{ path: '$.locks', rule: 'no_locks' }] });
+    const v = await this.generatedVersion(row.id, stored.source_version_id);
+    return { elements: stored.locks.map((l) => l.element), versionId: v.id, fileId: v.file_id };
   }
 
   // ---- RR-7: similar real products for a concept ---------------------------------------------

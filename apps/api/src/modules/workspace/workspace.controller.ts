@@ -10,6 +10,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Put,
   Query,
   Res,
 } from '@nestjs/common';
@@ -17,6 +18,7 @@ import type {
   ApproximateSceneResult,
   ConceptDesignReport,
   ConceptSimilarProducts,
+  WorkspaceLocks,
   WorkspaceRoomOptions,
   WorkspaceProject,
   WorkspaceReading,
@@ -346,6 +348,49 @@ export class WorkspaceController {
     @Body() body: unknown,
   ): Promise<WorkspaceRoomOptions> {
     return this.workspace.updateRoomOptions(actor, id, body);
+  }
+
+  /** T2 lock elements: the elements locked from one generated version (owner only, 404 others). */
+  @Get('projects/:id/locks')
+  @Access(HOMEOWNER)
+  @WebSession()
+  @RateLimit(AI_READ)
+  locks(@CurrentUser() actor: UserActor, @Param('id', uuid) id: string): Promise<WorkspaceLocks> {
+    return this.workspace.locks(actor, id);
+  }
+
+  /** T2: replaces the lock list; every lock names the same generated version (empty clears). */
+  @Put('projects/:id/locks')
+  @Access(HOMEOWNER)
+  @WebSession()
+  @RateLimit(AI_WRITE)
+  updateLocks(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Body() body: unknown,
+  ): Promise<WorkspaceLocks> {
+    return this.workspace.updateLocks(actor, id, body);
+  }
+
+  /**
+   * T2: regenerate keeping the locks. The locked version's picture is the base; compiler 12 states
+   * the locks. 503 `AI_DISABLED` while `room_redesign c12` is off; otherwise as `generations`.
+   */
+  @Post('projects/:id/locks/generations')
+  @Access(HOMEOWNER)
+  @WebSession()
+  @RateLimit(AI_SPEND)
+  @HttpCode(202)
+  async generateWithLocks(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Body() body: unknown,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<WorkspaceRun> {
+    const { run, replayed } = await this.workspace.generateWithLocks(actor, id, body);
+    res.setHeader('Location', `/api/v1/workspace/projects/${id}`);
+    if (replayed) res.setHeader('Idempotent-Replayed', 'true');
+    return run;
   }
 
   /** ARD 10: earlier chat turns, newest first (`before` cursor, `limit` up to 50). */

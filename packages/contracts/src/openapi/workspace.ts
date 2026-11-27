@@ -18,7 +18,9 @@ import {
 import { PatchWorkspaceReading } from '../room-photos';
 import {
   ConceptSimilarProducts,
+  UpdateWorkspaceLocks,
   UpdateWorkspaceRoomOptions,
+  WorkspaceLocks,
   WorkspaceRoomOptions,
 } from '../workspace-rr';
 import { z } from '../zod';
@@ -247,6 +249,51 @@ export function registerWorkspace(registry: OpenAPIRegistry, { error, requestIdH
       200: ok('The room options', roomOptions),
       400: error('VALIDATION_FAILED'),
       ...common,
+    },
+  });
+  const locks = registry.register('WorkspaceLocks', WorkspaceLocks);
+  registry.registerPath({
+    method: 'get',
+    path: '/workspace/projects/{id}/locks',
+    operationId: 'getWorkspaceLocks',
+    summary:
+      'The elements locked from one generated version, and whether a locked regenerate is on',
+    tags: ['Workspace'],
+    security: member,
+    request: { params: projectId },
+    responses: { 200: ok('The locks', locks), ...common },
+  });
+  registry.registerPath({
+    method: 'put',
+    path: '/workspace/projects/{id}/locks',
+    operationId: 'updateWorkspaceLocks',
+    summary: 'Replace the lock list; every lock names the same generated version (empty clears)',
+    tags: ['Workspace'],
+    security: member,
+    request: { params: projectId, body: json(UpdateWorkspaceLocks) },
+    responses: {
+      200: ok('The locks', locks),
+      400: error('VALIDATION_FAILED (rule one_source_version or not_generated)'),
+      ...common,
+    },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/workspace/projects/{id}/locks/generations',
+    operationId: 'generateWorkspaceConceptsWithLocks',
+    summary:
+      'Generate concepts from the locked version, keeping the locked elements and changing the rest; one use per run',
+    tags: ['Workspace'],
+    security: member,
+    request: { params: projectId, body: json(GenerateConceptsRequest) },
+    responses: {
+      202: ok('The run', run),
+      400: error('VALIDATION_FAILED (rule no_locks)'),
+      409: error('AI_RUN_IN_PROGRESS (details.capability or details.limit)'),
+      503: error('AI_DISABLED (details.reason not_set_up while room_redesign c12 is off)'),
+      ...common,
+      403: error('AI_CONSENT_REQUIRED, FORBIDDEN or CSRF_REJECTED'),
+      429: error('AI_LIMIT_REACHED (details.reset_at) or RATE_LIMITED'),
     },
   });
   registry.registerPath({

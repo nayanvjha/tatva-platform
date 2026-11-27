@@ -99,3 +99,81 @@ export const ConceptSimilarProducts = z
   })
   .strict();
 export type ConceptSimilarProducts = z.infer<typeof ConceptSimilarProducts>;
+
+// ---- T2 lock elements: keep parts of a chosen design, change the rest ---------------------------
+
+/**
+ * T2 lock elements (0.162.0): the parts of a generated design a member can lock by name. Any other
+ * part is free text (2 to 40 characters, letters, numbers, spaces and `' - , & /`).
+ */
+export const LOCK_ELEMENTS = [
+  'sofa',
+  'bed',
+  'flooring',
+  'walls',
+  'ceiling',
+  'curtains',
+  'lighting',
+  'rug',
+  'storage',
+  'table',
+  'chairs',
+  'decor',
+] as const;
+export type LockElementName = (typeof LOCK_ELEMENTS)[number];
+
+/** At most this many locks per project. */
+export const ELEMENT_LOCKS_MAX = 8;
+/** The longest free-text element name. */
+export const LOCK_ELEMENT_TEXT_MAX = 40;
+
+/** A named element, or the member's own words for one (trimmed, lower case, spaces collapsed). */
+export const LockElement = z
+  .string()
+  .transform((s) => s.trim().replace(/\s+/g, ' ').toLowerCase())
+  .pipe(
+    z
+      .string()
+      .min(2)
+      .max(LOCK_ELEMENT_TEXT_MAX)
+      .regex(/^[\p{L}\p{N}][\p{L}\p{N} '\-,&/]*$/u),
+  );
+
+/**
+ * One lock: the element, and the generated version (a `redesign_versions` id of this project, made
+ * with AI, the same id space as `EditRegionRequest.base_version_id`) whose picture it is kept from.
+ */
+export const ElementLock = z
+  .object({
+    element: LockElement,
+    source_version_id: z.uuid(),
+  })
+  .strict();
+export type ElementLock = z.infer<typeof ElementLock>;
+
+/**
+ * `GET` and `PUT /workspace/projects/{id}/locks`. Every lock comes from one version (a regenerate
+ * keeping locks uses that one picture as its base), so `source_version_id` is that version, or
+ * null with no locks. `regenerate_available` is true while the lock-aware instruction set is on
+ * (`room_redesign c12`); while it is false, `POST .../locks/generations` answers 503.
+ */
+export const WorkspaceLocks = z
+  .object({
+    source_version_id: z.uuid().nullable(),
+    locks: z.array(ElementLock).max(ELEMENT_LOCKS_MAX),
+    regenerate_available: z.boolean(),
+    updated_at: z.iso.datetime({ offset: false }).nullable(),
+  })
+  .strict();
+export type WorkspaceLocks = z.infer<typeof WorkspaceLocks>;
+
+/**
+ * The `PUT` body: the whole lock list (an empty list clears it). Every lock names the same
+ * version (400 `one_source_version`); the same element twice is one lock.
+ */
+export const UpdateWorkspaceLocks = z
+  .object({
+    locks: z.array(ElementLock).max(ELEMENT_LOCKS_MAX),
+  })
+  .strict();
+export type UpdateWorkspaceLocks = z.infer<typeof UpdateWorkspaceLocks>;

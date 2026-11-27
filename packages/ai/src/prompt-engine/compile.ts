@@ -18,6 +18,7 @@ import type {
   CompilerFragmentsV9,
   CompilerFragmentsV10,
   CompilerFragmentsV11,
+  CompilerFragmentsV12,
 } from './fragments';
 import { referenceImageRoles } from './sections-v4';
 import type { SectionId } from './sections';
@@ -32,15 +33,16 @@ import { compileV8 } from './versions/v8';
 import { compileV9 } from './versions/v9';
 import { compileV10 } from './versions/v10';
 import { compileV11 } from './versions/v11';
+import { compileV12, type SectionIdV12 } from './versions/v12';
 
 export type { CompileWarning } from './versions/v2';
 
 export interface CompileOptions {
-  compilerVersion: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11;
+  compilerVersion: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12;
   /**
    * Version 3 needs the c3 map (`CompilerFragmentsV3`), version 4 the c4 map, version 5 the c5 map,
    * version 6 the c6 map, version 7 the c7 map, version 8 the c8 map, version 9 the c9 map, version 10 the c10 map,
-   * version 11 the c11 map.
+   * version 11 the c11 map, version 12 the c12 map.
    */
   fragments:
     | CompilerFragments
@@ -52,9 +54,15 @@ export interface CompileOptions {
     | CompilerFragmentsV8
     | CompilerFragmentsV9
     | CompilerFragmentsV10
-    | CompilerFragmentsV11;
-  /** RR-5, compiler 6 to 11 only: what the member asked in the chat to keep unchanged. */
+    | CompilerFragmentsV11
+    | CompilerFragmentsV12;
+  /** RR-5, compiler 6 to 12 only: what the member asked in the chat to keep unchanged. */
   keepList?: readonly string[] | null;
+  /**
+   * T2 lock elements, compiler 12 only: the elements kept exactly from the chosen design (the
+   * run's first picture). Earlier compilers ignore it.
+   */
+  locks?: readonly string[] | null;
   /** 1-based concept index. */
   concept: number;
   roomFacts?: RoomReadingV3 | null;
@@ -79,9 +87,9 @@ export interface CompileOptions {
 export interface CompileResult {
   instruction: string;
   imageRoles: ImageRole[];
-  sections: { id: SectionId | SectionIdV3; text: string }[];
+  sections: { id: SectionId | SectionIdV3 | SectionIdV12; text: string }[];
   instruction_hash: string;
-  compiler_version: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11;
+  compiler_version: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12;
   warnings: CompileWarning[];
   /** The output the request asks for (strict and flexible keep the input aspect). */
   output?: ImageOutput;
@@ -176,67 +184,78 @@ export function compile(
     promptMax: opts.promptMax,
     productCount: products,
   };
-  const { sections, warnings } =
-    opts.compilerVersion === 11
-      ? compileV11(spec, features, {
+  const {
+    sections,
+    warnings,
+  }: { sections: CompileResult['sections']; warnings: CompileWarning[] } =
+    opts.compilerVersion === 12
+      ? compileV12(spec, features, {
           ...common,
-          fragments: opts.fragments as CompilerFragmentsV11,
+          fragments: opts.fragments as CompilerFragmentsV12,
           referenceRoles: refRoles,
           keepList: opts.keepList ?? null,
+          locks: opts.locks ?? null,
         })
-      : opts.compilerVersion === 10
-        ? compileV10(spec, features, {
+      : opts.compilerVersion === 11
+        ? compileV11(spec, features, {
             ...common,
-            fragments: opts.fragments as CompilerFragmentsV10,
+            fragments: opts.fragments as CompilerFragmentsV11,
             referenceRoles: refRoles,
             keepList: opts.keepList ?? null,
           })
-        : opts.compilerVersion === 9
-          ? compileV9(spec, features, {
+        : opts.compilerVersion === 10
+          ? compileV10(spec, features, {
               ...common,
-              fragments: opts.fragments as CompilerFragmentsV9,
+              fragments: opts.fragments as CompilerFragmentsV10,
               referenceRoles: refRoles,
               keepList: opts.keepList ?? null,
             })
-          : opts.compilerVersion === 8
-            ? compileV8(spec, features, {
+          : opts.compilerVersion === 9
+            ? compileV9(spec, features, {
                 ...common,
-                fragments: opts.fragments as CompilerFragmentsV8,
+                fragments: opts.fragments as CompilerFragmentsV9,
                 referenceRoles: refRoles,
                 keepList: opts.keepList ?? null,
               })
-            : opts.compilerVersion === 7
-              ? compileV7(spec, features, {
+            : opts.compilerVersion === 8
+              ? compileV8(spec, features, {
                   ...common,
-                  fragments: opts.fragments as CompilerFragmentsV7,
+                  fragments: opts.fragments as CompilerFragmentsV8,
                   referenceRoles: refRoles,
                   keepList: opts.keepList ?? null,
                 })
-              : opts.compilerVersion === 6
-                ? compileV6(spec, features, {
+              : opts.compilerVersion === 7
+                ? compileV7(spec, features, {
                     ...common,
-                    fragments: opts.fragments as CompilerFragmentsV6,
+                    fragments: opts.fragments as CompilerFragmentsV7,
                     referenceRoles: refRoles,
                     keepList: opts.keepList ?? null,
                   })
-                : opts.compilerVersion === 5
-                  ? compileV5(spec, features, {
+                : opts.compilerVersion === 6
+                  ? compileV6(spec, features, {
                       ...common,
-                      fragments: opts.fragments as CompilerFragmentsV5,
+                      fragments: opts.fragments as CompilerFragmentsV6,
                       referenceRoles: refRoles,
+                      keepList: opts.keepList ?? null,
                     })
-                  : opts.compilerVersion === 4
-                    ? compileV4(spec, features, {
+                  : opts.compilerVersion === 5
+                    ? compileV5(spec, features, {
                         ...common,
-                        fragments: opts.fragments as CompilerFragmentsV4,
+                        fragments: opts.fragments as CompilerFragmentsV5,
                         referenceRoles: refRoles,
                       })
-                    : opts.compilerVersion === 3
-                      ? compileV3(spec, features, {
+                    : opts.compilerVersion === 4
+                      ? compileV4(spec, features, {
                           ...common,
-                          fragments: opts.fragments as CompilerFragmentsV3,
+                          fragments: opts.fragments as CompilerFragmentsV4,
+                          referenceRoles: refRoles,
                         })
-                      : compileV2(spec, features, { ...common, fragments: opts.fragments });
+                      : opts.compilerVersion === 3
+                        ? compileV3(spec, features, {
+                            ...common,
+                            fragments: opts.fragments as CompilerFragmentsV3,
+                          })
+                        : compileV2(spec, features, { ...common, fragments: opts.fragments });
   const instruction = sections
     .map((s) => s.text)
     .filter(Boolean)

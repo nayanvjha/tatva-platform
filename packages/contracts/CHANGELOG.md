@@ -2,6 +2,17 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## 0.162.0 (27 November 2026, Tatva 2.0 lock elements, server and compiler half)
+
+- Follows 0.161.0 (T2-3b). T2-4 landed with no contracts change, so this takes 0.162.0. Additive only;
+  `WorkspaceProject`, `WorkspaceRun`, `WorkspaceConcept`, `WorkspaceSettings` and the versions payload are unchanged
+  (installed phones parse them strictly).
+- `workspace-rr.ts` (additive): `LOCK_ELEMENTS` (sofa, bed, flooring, walls, ceiling, curtains, lighting, rug, storage,
+  table, chairs, decor), `ELEMENT_LOCKS_MAX` (8), `LOCK_ELEMENT_TEXT_MAX` (40), `LockElement` (a named element or free
+  text), `ElementLock`, `WorkspaceLocks` and `UpdateWorkspaceLocks` for the new routes `GET` and
+  `PUT /workspace/projects/{id}/locks`, and `POST /workspace/projects/{id}/locks/generations` (body
+  `GenerateConceptsRequest`, answer `WorkspaceRun`, as `.../generations`).
+
 ## 0.160.0 (27 November 2026, RR-6 to RR-8, Room Redesign v2)
 
 - Follows 0.159.0 (Track G gaps). Additive only; `WorkspaceProject`,

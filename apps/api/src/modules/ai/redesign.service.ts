@@ -287,6 +287,11 @@ export class RoomRedesignService {
       instructionHash?: string;
       /** ARD 08: member references sent as pictures (checked by the gateway's member path). */
       memberReferences?: { file_id: string; role: string }[];
+      /**
+       * T2 lock elements: the pictures sent instead of the saved room's (the locked version's
+       * picture). The set is still the member's and is still checked; the gateway checks the files.
+       */
+      inputFileIds?: string[];
     },
   ): Promise<{ redesign: RoomRedesign; replayed: boolean }> {
     const set = await this.ownSet(actor.userId, input.setId);
@@ -302,7 +307,7 @@ export class RoomRedesignService {
         area: null,
         variations: input.concepts,
       },
-      inputFileIds: set.fileIds,
+      inputFileIds: input.inputFileIds?.length ? input.inputFileIds : set.fileIds,
       setId: set.id,
       project: { id: project.id, version: Number(project.current_version), created: false },
       parentRunId: null,

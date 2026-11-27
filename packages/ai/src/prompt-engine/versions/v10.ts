@@ -55,13 +55,15 @@ export function compileV10(
     r.sections.filter((y) => y.text).reduce((n, y) => n + y.text.length + 1, -1);
   const words = (r: { sections: { id: SectionIdV3; text: string }[] }) =>
     r.sections.find((x) => x.id === 'user_instruction')?.text.length ?? 0;
+  // T2 (compiler v12): the locks block's characters are kept free (`reserve`, 0 for v10 and v11).
+  const max = INSTRUCTION_MAX - (o.reserve ?? 0);
   const full = run(0);
   if (!full.warnings.includes('trimmed')) return full;
   const last = NAMED_LEVELS_V10.length - 1;
   const tries = [full, ...Array.from({ length: last }, (_, i) => run(i + 1))];
   const most = words(tries[last]!);
-  const best = tries.find((r) => length(r) <= INSTRUCTION_MAX && words(r) >= most) ?? tries[last]!;
-  if (length(best) <= INSTRUCTION_MAX) return best;
+  const best = tries.find((r) => length(r) <= max && words(r) >= most) ?? tries[last]!;
+  if (length(best) <= max) return best;
   return {
     ...best,
     sections: best.sections.map((x) => (x.id === 'room_logic' ? { ...x, text: '' } : x)),

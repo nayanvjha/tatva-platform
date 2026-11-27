@@ -43,6 +43,11 @@ export interface V3Options {
    * textures are kept (the v3 trimming still drops them). Compilers 3 to 10 never set it.
    */
   styleSection?: (withTextures: boolean) => string;
+  /**
+   * T2 lock elements (compiler v12): characters kept free of the 3800 limit for a block added after
+   * this compiler runs (the locks). Compilers 3 to 11 never set it, so their limit stays 3800.
+   */
+  reserve?: number;
 }
 
 /**
@@ -94,13 +99,14 @@ export function compileV3(
   };
   const length = (x: { text: string }[]) =>
     x.filter((y) => y.text).reduce((n, y) => n + y.text.length + 1, -1);
+  const max = INSTRUCTION_MAX - (o.reserve ?? 0);
   let sections = build(true, true);
-  if (length(sections) > INSTRUCTION_MAX) {
+  if (length(sections) > max) {
     warnings.push('trimmed');
     sections = build(false, true);
-    if (length(sections) > INSTRUCTION_MAX) sections = build(false, false);
-    if (length(sections) > INSTRUCTION_MAX) {
-      const over = length(sections) - INSTRUCTION_MAX;
+    if (length(sections) > max) sections = build(false, false);
+    if (length(sections) > max) {
+      const over = length(sections) - max;
       sections = sections.map((x) =>
         x.id === 'user_instruction' && x.text
           ? { ...x, text: `${x.text.slice(0, Math.max(0, x.text.length - over - 1))}"` }

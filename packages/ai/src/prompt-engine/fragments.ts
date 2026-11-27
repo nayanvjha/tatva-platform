@@ -511,3 +511,66 @@ export const DEFAULT_FRAGMENTS_V11: CompilerFragmentsV11 = {
 export function fragmentsV11FromSchema(schema: unknown): CompilerFragmentsV11 | null {
   return readFragments(schema, FRAGMENT_KEYS_V11) as CompilerFragmentsV11 | null;
 }
+
+/**
+ * T2 lock elements (compiler v12, `ai_prompts ('room_redesign','c12')`): every c11 key plus the
+ * locks block, sent only when the member regenerates keeping locked elements of a chosen design:
+ * - `locks.block`: the first picture is that design; keep `{items}` exactly (shape, colour,
+ *   material, pattern, position); the locks win over the colours and materials above; change the
+ *   rest to the concept's style;
+ * - `locks.block_short`: the same rules in fewer words, used only when the room alone fills the limit;
+ * - `locks.item.<element>`: the words for each named element (free text is quoted as it is).
+ * With no locks, c12 sends exactly what c11 sends.
+ */
+export const LOCK_ITEM_KEYS = [
+  'locks.item.sofa',
+  'locks.item.bed',
+  'locks.item.flooring',
+  'locks.item.walls',
+  'locks.item.ceiling',
+  'locks.item.curtains',
+  'locks.item.lighting',
+  'locks.item.rug',
+  'locks.item.storage',
+  'locks.item.table',
+  'locks.item.chairs',
+  'locks.item.decor',
+] as const;
+export const FRAGMENT_KEYS_V12 = [
+  ...FRAGMENT_KEYS_V11,
+  'locks.block',
+  'locks.block_short',
+  ...LOCK_ITEM_KEYS,
+] as const;
+export type FragmentKeyV12 = (typeof FRAGMENT_KEYS_V12)[number];
+export type CompilerFragmentsV12 = CompilerFragmentsV11 &
+  Record<Exclude<FragmentKeyV12, keyof CompilerFragmentsV11>, string>;
+
+export const LOCKS_V12_TEXT = {
+  'locks.block':
+    'Locked elements: the first picture is the design the member chose for this room. Keep {items} exactly as they are in that picture: the same shape, colour, material, pattern and position. Do not restyle, move, resize or replace them; where the colours or materials above disagree, the locked elements win. Change everything else to fit this concept.',
+  'locks.block_short':
+    'Locked elements, kept exactly as in the first picture (the chosen design), same shape, colour, material, pattern and position: {items}. They win over the lines above; change the rest to fit this concept.',
+  'locks.item.sofa': 'the sofa',
+  'locks.item.bed': 'the bed and its bedding',
+  'locks.item.flooring': 'the flooring',
+  'locks.item.walls': 'the wall colour and finish',
+  'locks.item.ceiling': 'the ceiling and its finish',
+  'locks.item.curtains': 'the curtains',
+  'locks.item.lighting': 'the light fittings and lamps',
+  'locks.item.rug': 'the rug',
+  'locks.item.storage': 'the storage units',
+  'locks.item.table': 'the tables',
+  'locks.item.chairs': 'the chairs',
+  'locks.item.decor': 'the decor and art',
+} as const;
+
+export const DEFAULT_FRAGMENTS_V12: CompilerFragmentsV12 = {
+  ...DEFAULT_FRAGMENTS_V11,
+  ...LOCKS_V12_TEXT,
+};
+
+/** T2: the c12 fragment map (every c11 key plus the locks block words), or null. */
+export function fragmentsV12FromSchema(schema: unknown): CompilerFragmentsV12 | null {
+  return readFragments(schema, FRAGMENT_KEYS_V12) as CompilerFragmentsV12 | null;
+}

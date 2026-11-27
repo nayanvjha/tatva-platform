@@ -12,6 +12,7 @@ import {
 } from '@tatva/contracts';
 import { cleanKeepList } from './keep-list';
 import { paletteJobs, wallsLocked } from './knowledge';
+import { locksKeepWalls } from './locks';
 import { sacredFromReading } from './sacred';
 import { colourWord } from './sections';
 import { asksFunctionChange } from './sections-v7';
@@ -34,6 +35,8 @@ export interface DesignReportInput {
   style: StyleSpec | null;
   reading: RoomReadingV3 | null;
   keepList?: readonly string[] | null;
+  /** T2 (compiler 12): the elements kept from the chosen design; a walls lock keeps the walls. */
+  locks?: readonly string[] | null;
   /** The compiler that made the picture; the soft-furnishing line is compiler 8's strict rule. */
   compilerVersion?: number | null;
 }
@@ -358,7 +361,11 @@ export function buildDesignReport(input: DesignReportInput): ConceptDesignReport
   const palette = reportPalette(
     direction,
     (input.compilerVersion ?? 0) >= 11 && spec
-      ? { lockedWalls: wallsLocked(spec, input.keepList) }
+      ? {
+          lockedWalls:
+            wallsLocked(spec, input.keepList) ||
+            ((input.compilerVersion ?? 0) >= 12 && locksKeepWalls(input.locks ?? [])),
+        }
       : null,
   );
   const materials: DesignReportLine[] = [];
