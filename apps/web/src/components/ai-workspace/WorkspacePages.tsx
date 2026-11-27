@@ -21,7 +21,15 @@ import {
   type WorkspaceUses,
 } from '@tatva/contracts';
 import { useRouter } from 'next/navigation';
-import { useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import type { AiContext } from '@/components/ai-helpers/AiFrame';
 import { featureState, needsConsent } from '@/components/ai-helpers/ai-model';
 import { signInHref } from '@/components/sharing/return-path';
@@ -36,6 +44,7 @@ import { fileSrc, wallSampleSrc } from '@/components/wall-studio/paths';
 import { ChatPanel } from './ChatPanel';
 import { ApproximateRoomPanel } from './ApproximateRoomSheet';
 import { ContextPanel, type SelectionDetails } from './ContextPanel';
+import { useDesignStatuses } from './DesignStatusChip';
 import { ConceptStrip } from './ConceptStrip';
 import { StudioTools } from './StudioTools';
 import { DesignCanvas, type CanvasImage } from './DesignCanvas';
@@ -73,16 +82,13 @@ import { WORKSPACE_PATH, workspacePath, workspaceSamplePath } from './paths';
 import { WorkspaceFrame, type WorkspaceCtx } from './WorkspaceFrame';
 import { GuestHome, WorkspaceHome } from './WorkspaceHome';
 import { NARROW_QUERY, WorkspaceShell, useMedia } from './WorkspaceShell';
-import {
-  HomeProjectPicker,
-  newProjectBody,
-  pickableProjects,
-} from './HomeProjectPicker';
+import { HomeProjectPicker, newProjectBody, pickableProjects } from './HomeProjectPicker';
 import {
   createProject,
   listHomeProjects,
   newKey,
   promptAssist,
+  readDesignStatus,
   updateProject,
 } from './workspace-client';
 import { t } from './workspace-copy';
@@ -488,6 +494,14 @@ export function ProjectWorkspace({
   const ws = useWorkspaceProject(id);
   const reading = useReadingControls(ws, features, online);
   const { roomTypes, styleLoad, retryStyles } = useWorkspaceData();
+  // AI3-02: the honest status of each made concept, loaded again when the made concepts change.
+  const loadStatuses = useCallback((signal: AbortSignal) => readDesignStatus(id, { signal }), [id]);
+  const statuses = useDesignStatuses(
+    online ? loadStatuses : null,
+    (ws.project?.runs ?? [])
+      .flatMap((r) => r.concepts.filter((c) => c.file_id !== null).map((c) => c.output_id))
+      .join(','),
+  );
   const [refusal, setRefusal] = useState<Refusal | null>(null);
   const [sending, setSending] = useState(false);
   const [compare, setCompare] = useState(false);
@@ -1190,7 +1204,12 @@ export function ProjectWorkspace({
         }
         generate={
           editing ? null : (
-            <GenerateBar state={gen} onPress={press} wordsOnly={referencesAsWords(p)} credits={creditLine} />
+            <GenerateBar
+              state={gen}
+              onPress={press}
+              wordsOnly={referencesAsWords(p)}
+              credits={creditLine}
+            />
           )
         }
         banner={
@@ -1248,6 +1267,7 @@ export function ProjectWorkspace({
             readOnly={!online}
             details={details}
             why={conceptSelected?.why ?? null}
+            designStatus={conceptSelected ? (statuses.get(conceptSelected.outputId) ?? null) : null}
             keptOf={(v) => versionKept(p, v)}
             history={featureState(features, 'studio_workspace_v2') === 'on'}
             editAction={editAction}

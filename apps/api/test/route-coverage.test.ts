@@ -359,6 +359,7 @@ describe('route coverage', () => {
       'GET /api/v1/workspace/projects/:id session',
       'GET /api/v1/workspace/projects/:id/concepts/:outputId/products session',
       'GET /api/v1/workspace/projects/:id/concepts/:outputId/report session',
+      'GET /api/v1/workspace/projects/:id/design-status session',
       'GET /api/v1/workspace/projects/:id/locks session',
       'GET /api/v1/workspace/projects/:id/masked-edits/:editId session',
       'GET /api/v1/workspace/projects/:id/room-options session',

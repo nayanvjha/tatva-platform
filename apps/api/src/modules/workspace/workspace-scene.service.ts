@@ -13,7 +13,11 @@ import {
   type WorkspaceReading,
   type WorkspaceSceneProject,
   type WorkspaceSceneSizes,
+  type DesignOutputStatus,
+  type MeasurementState,
+  type WorkspaceDesignStatuses,
   applyReadingEdits,
+  deriveDesignStatus,
   styleSpec,
 } from '@tatva/contracts';
 import type { DbHandle } from '@tatva/db';
@@ -273,6 +277,40 @@ export class WorkspaceSceneService {
   }
 
   /**
+   * AI3-02: `GET /workspace/projects/:id/design-status`. Every made concept is a picture only
+   * (`visual_concept`); every room made from this project gets `roomDesignStatus`. No approval or
+   * validation record exists before AI3-10, so nothing here is above `dimensioned_design`.
+   */
+  async designStatuses(userId: string, projectId: string): Promise<WorkspaceDesignStatuses> {
+    const concepts = await this.db.sql<{ id: string }[]>`
+      SELECT o.id
+        FROM ai_run_outputs o
+        JOIN room_redesigns r ON r.run_id = o.run_id
+        JOIN ai_runs a ON a.id = o.run_id AND a.deleted_at IS NULL
+       WHERE r.project_id = ${projectId} AND r.user_id = ${userId} AND o.file_id IS NOT NULL
+       ORDER BY a.created_at DESC, o.variant_index, o.id
+       LIMIT 200`;
+    const rooms = await this.db.sql<{ id: string; scene: unknown }[]>`
+      SELECT p.id, v.scene
+        FROM design_projects p
+        LEFT JOIN design_versions v ON v.project_id = p.id AND v.version = p.current_version
+       WHERE p.source_workspace_project_id = ${projectId} AND p.owner_user_id = ${userId}
+         AND p.kind = 'design' AND p.deleted_at IS NULL
+       ORDER BY p.created_at DESC, p.id DESC
+       LIMIT 20`;
+    return {
+      concepts: concepts.map((c) => ({
+        output_id: c.id,
+        design_status: deriveDesignStatus({ hasDesign: false }),
+      })),
+      rooms: rooms.map((r) => ({
+        design_project_id: r.id,
+        design_status: roomDesignStatus(json<DesignSceneAny>(r.scene)),
+      })),
+    };
+  }
+
+  /**
    * T2-7d: the 3D rooms and moodboards made from the same concept as one board or one room. A
    * board knows its concept through its concept picture (`ai_design` item, T2-3b); a room through
    * `design_projects.source_output_id` (0087). 404 for anything not the caller's or not from a
@@ -322,6 +360,23 @@ export class WorkspaceSceneService {
       moodboards: boards.map((b) => ({ id: b.id, name: b.name.slice(0, 80) })),
     };
   }
+}
+
+/**
+ * AI3-02: the status of one room made from a concept. The room's sizes (width, depth, ceiling and
+ * every opening width) carry their own state; a piece placed from the concept picture
+ * (`concept-<n>`) has an estimated size, as `check` labels it. So a room is "Design with sizes"
+ * only when every typed size is measured on site and no concept piece is in it.
+ */
+export function roomDesignStatus(scene: DesignSceneAny | null): DesignOutputStatus {
+  if (!scene) return deriveDesignStatus({ hasDesign: true, sizes: [] });
+  const room = scene.room;
+  const sizes: MeasurementState[] = [room.width, room.depth, room.ceiling_height]
+    .filter(Boolean)
+    .map((m) => m.state);
+  for (const o of room.openings ?? []) if (o.width) sizes.push(o.width.state);
+  for (const o of scene.objects ?? []) if (/^concept-\d{1,2}$/.test(o.id)) sizes.push('estimated');
+  return deriveDesignStatus({ hasDesign: true, sizes });
 }
 
 /** The concept's pieces for a room type (the same every time, so the check matches the scene). */

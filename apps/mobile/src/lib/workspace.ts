@@ -16,6 +16,7 @@ import {
   WorkspaceRoomTypeList,
   WorkspaceRun,
   ConceptDesignReport,
+  WorkspaceDesignStatuses,
   ConceptSimilarProducts,
   SavedMoodboardBoard,
   WorkspaceRoomOptions,
@@ -243,6 +244,13 @@ export const workspaceApi = {
     return r;
   },
   /** RR-7: similar real catalogue products for one concept (empty when none match; no price). */
+  /** AI3-02: the honest status of every made concept and room of this project. */
+  designStatus: (id: string, o: Opts = {}) =>
+    call(`/workspace/projects/${enc(id)}/design-status`, {
+      schema: WorkspaceDesignStatuses,
+      screenId: WS_SCREEN.project,
+      signal: o.signal,
+    }),
   conceptProducts: (id: string, outputId: string, o: Opts = {}) =>
     call(`/workspace/projects/${enc(id)}/concepts/${enc(outputId)}/products`, {
       schema: ConceptSimilarProducts,

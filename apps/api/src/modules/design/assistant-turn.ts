@@ -3,6 +3,7 @@ import {
   ASSISTANT_MEMBER_MARKER,
   ASSISTANT_PIECES_MARKER,
   assistantIssues,
+  certificationIssues,
   stripPii,
 } from '@tatva/ai';
 import {
@@ -275,7 +276,17 @@ export async function assistantTurn(input: TurnInput): Promise<TurnOutcome> {
 
   // The reply guards (D-TB-74, D-TB-75) over the reply and any question the member will see.
   const shown = [step.reply, step.ask?.question ?? '', ...(step.ask?.suggestions ?? [])].join('\n');
-  const guarded = guardReply(shown, [...numbers, ...briefNumbers(brief)], input.memberText);
+  const phrased = guardReply(shown, [...numbers, ...briefNumbers(brief)], input.memberText);
+  // AI3-02: no claim of safety, certification or approval (the member's own words may be quoted).
+  const guarded =
+    phrased.ok && certificationIssues({ shown }, { user_text: input.memberText }).length > 0
+      ? {
+          ok: false as const,
+          reply: phrased.reply,
+          reason: 'blocked_phrase' as const,
+          detail: ['certification_claim'],
+        }
+      : phrased;
   if (!guarded.ok) {
     return {
       ...base,

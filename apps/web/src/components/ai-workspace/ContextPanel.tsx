@@ -11,9 +11,10 @@
  * colour as a dot beside the line, named in plain words ("teak brown") for screen readers.
  */
 
-import { colourName, type RedesignVersion } from '@tatva/contracts';
+import { colourName, type DesignOutputStatus, type RedesignVersion } from '@tatva/contracts';
 import { useId, useState, type ReactNode } from 'react';
 import { Tabs, tabId, tabPanelId } from '@/components/ui/Tabs';
+import { DesignStatusChip } from './DesignStatusChip';
 import { VersionList, type VersionActions } from './VersionList';
 import { t } from './workspace-copy';
 import { citedColours, type ConceptWhy } from './workspace-model';
@@ -37,6 +38,7 @@ export function ContextPanel({
   details,
   reading,
   why = null,
+  designStatus = null,
   keptOf,
   editAction = null,
   chat = null,
@@ -54,6 +56,8 @@ export function ContextPanel({
   reading?: ReactNode;
   /** ARD 06: "Why this design" for the selected concept (null: not shown). */
   why?: ConceptWhy | null;
+  /** AI3-02: the selected concept's honest status, a chip above "Why this design" (null: none). */
+  designStatus?: DesignOutputStatus | null;
   /** ARD 06: a version's Kept or Not kept tag (null: no tag). */
   keptOf?: (v: RedesignVersion) => boolean | null;
   /** ARD 09: "Change one part" on the selected version (null: not offered). */
@@ -75,6 +79,11 @@ export function ContextPanel({
     <div>
       {reading}
       {scene}
+      {designStatus ? (
+        <div className={styles.section}>
+          <DesignStatusChip status={designStatus} />
+        </div>
+      ) : null}
       {why ? <WhyThisDesign why={why} /> : null}
       {editAction ? <div className={styles.section}>{editAction}</div> : null}
       <Tabs

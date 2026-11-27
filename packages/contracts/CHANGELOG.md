@@ -2,6 +2,23 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## 0.164.0 (27 November 2026, AI3-02, design status labels and the certification guard)
+
+- Follows 0.163.0 (T2-7). Additive only; `WorkspaceProject`, `WorkspaceRun`, `WorkspaceConcept`,
+  `ConceptDesignReport`, `ApproximateSceneResult` and `ApproximateSceneCheck` are unchanged (installed phones parse
+  them strictly, so the status rides on a new route instead of a new key).
+- `design-status.ts` (new): `DesignOutputStatus` (`visual_concept`, `preliminary_design`, `dimensioned_design`,
+  `auto_checked`, `professionally_reviewed`, `approved_for_production`; named so because `DesignStatus` already
+  names the room designer's `{ enabled }` answer), `DESIGN_OUTPUT_STATUS_LABELS` and `DESIGN_OUTPUT_STATUS_HINTS`
+  (member words), `DesignApprovalScope`, `DesignApprovalDecision`, `DesignApproverRole` (the `design_approvals`
+  values for AI3-10), the pure `deriveDesignStatus` (cumulative ladder; the top two only from an approval input,
+  which nothing passes before AI3-10), `WorkspaceDesignStatuses` for the new route
+  `GET /workspace/projects/{id}/design-status`.
+- `design-status.ts`: the certification guard shared by the `@tatva/ai` hook and the chat reply guard:
+  `CERTIFICATION_CLAIM_PHRASES`, `certificationClaims` (negations and advice wording pass), the citation form
+  `[VR-<uuid>]` (`VALIDATION_RECORD_CITATION_RE`, `citedValidationRecords`), which counts only for an id the caller
+  passes as known.
+
 ## 0.163.0 (27 November 2026, T2-7a to T2-7d, plan this room in 3D)
 
 - Follows 0.162.0 (lock elements). Additive only;

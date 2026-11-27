@@ -1779,7 +1779,6 @@ span.readingChip {
   list-style: none;
 }
 
-
 /* G-12: the Studio mask layer (40 per cent of the selection colour over the picture). */
 .studioMaskStage {
   position: relative;
@@ -1802,4 +1801,24 @@ span.readingChip {
   color: var(--tv-border-selected);
   cursor: crosshair;
   touch-action: none;
+}
+
+/* AI3-02: the design status chip (neutral, small). */
+.statusRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tv-space-8);
+  margin: 0 0 var(--tv-space-12);
+}
+
+.statusChip {
+  display: inline-block;
+  padding: var(--tv-space-2) var(--tv-space-8);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  border-radius: var(--tv-radius-ctl);
+  background: var(--tv-surface-card);
+  color: var(--tv-text-primary);
+  font-size: var(--tv-type-caption-size);
+  line-height: var(--tv-type-caption-line);
 }

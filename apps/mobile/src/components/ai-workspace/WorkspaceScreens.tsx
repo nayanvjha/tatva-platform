@@ -63,6 +63,7 @@ import { ReferenceSection } from './ReferenceSlots';
 import { useRegionEdit } from './RegionEdit';
 import { ResultActionRow } from './ResultActions';
 import { DesignDetailsSheet } from './DesignDetails';
+import { DesignStatusChip, useDesignStatuses } from './DesignStatusChip';
 import { SettingsPanel, type ImproveFn } from './SettingsPanel';
 import { useRoomOptions } from './useRoomOptions';
 import { KeepPartsSheet } from './KeepPartsSheet';
@@ -598,6 +599,16 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
   const loadSimilar = useCallback(
     (signal: AbortSignal) => workspaceApi.conceptProducts(projectId, detailsFor ?? '', { signal }),
     [projectId, detailsFor],
+  );
+  // AI3-02: the honest status of each made concept (a chip on the concept and in its details);
+  // loaded again when the made concepts change. No chip when the route fails or is missing.
+  const loadStatuses = useCallback(
+    (signal: AbortSignal) => workspaceApi.designStatus(projectId, { signal }),
+    [projectId],
+  );
+  const statuses = useDesignStatuses(
+    offline ? null : loadStatuses,
+    (ws.project?.runs ?? []).flatMap((r) => madeConcepts(r).map((x) => x.output_id)).join(','),
   );
   // ARD 09: "Change one part" (region edit mode); its selection lives here, not in the sheet.
   const edit = useRegionEdit({
@@ -1200,7 +1211,10 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
               {chatShown && sheetTab === 'chat' ? null : (
                 <>
                   {conceptSelected ? (
-                    <ConceptWhy concept={conceptSelected.concept} run={conceptSelected.run} />
+                    <>
+                      <DesignStatusChip status={statuses.get(conceptSelected.concept.output_id)} />
+                      <ConceptWhy concept={conceptSelected.concept} run={conceptSelected.run} />
+                    </>
                   ) : null}
                   {readingRefused ? readingPanel : null}
                   <SettingsPanel
@@ -1317,6 +1331,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
           onClose={() => setDetailsFor(null)}
           load={loadDetails}
           loadProducts={loadSimilar}
+          status={statuses.get(detailsFor) ?? null}
           onOpenProduct={(id) => {
             // Close the sheet first so the product page never opens under a modal.
             setDetailsFor(null);
