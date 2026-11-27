@@ -71,6 +71,29 @@ describe('toStrictSchema (AI3-01)', () => {
     ).toThrow(UnsupportedSchemaError);
   });
 
+  it('turns oneOf into anyOf', () => {
+    const out = toStrictSchema({
+      type: 'object',
+      properties: { op: { oneOf: [{ type: 'string' }, { type: 'number' }] } },
+    }) as Record<string, any>;
+    expect(out.properties.op.oneOf).toBeUndefined();
+    expect(out.properties.op.anyOf).toHaveLength(2);
+  });
+
+  it('refuses an untyped property and too many unions (stays on legacy)', () => {
+    expect(() => toStrictSchema({ type: 'object', properties: { anything: {} } })).toThrow(
+      UnsupportedSchemaError,
+    );
+    const many = Object.fromEntries(
+      Array.from({ length: 17 }, (_, i) => [`p${i}`, { type: ['string', 'null'] }]),
+    );
+    expect(() => toStrictSchema({ type: 'object', properties: many })).toThrow(/17 union/);
+    const sixteen = Object.fromEntries(
+      Array.from({ length: 16 }, (_, i) => [`p${i}`, { type: ['string', 'null'] }]),
+    );
+    expect(() => toStrictSchema({ type: 'object', properties: sixteen })).not.toThrow();
+  });
+
   it('reads the per-capability switch', () => {
     expect(nativeSchemaCapabilities(undefined)).toEqual(new Set());
     expect(nativeSchemaCapabilities('room_check, design_turn')).toEqual(
@@ -168,6 +191,10 @@ describe('AnthropicAdapter native structured output (AI3-01)', () => {
     expect(out.output).toEqual({ notes: 'ok' });
     expect(bodies).toHaveLength(2);
     expect(bodies[1]!.output_config.format).toBeUndefined();
+    // The refused capability and version stay on legacy: the next run makes one call only.
+    await a.generateText(req);
+    expect(bodies).toHaveLength(3);
+    expect(bodies[2]!.output_config.format).toBeUndefined();
   });
 
   it('does not retry other failures', async () => {

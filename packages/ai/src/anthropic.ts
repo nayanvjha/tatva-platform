@@ -175,6 +175,12 @@ export class AnthropicAdapter implements AiProvider {
   readonly features = ANTHROPIC_FEATURES;
   private readonly client: Anthropic;
   private readonly native: ReadonlySet<string> | 'all';
+  /**
+   * `capability@prompt_version` pairs the API refused in native mode (for example "The compiled
+   * grammar is too large", seen for plan_edit p2 on staging, 27 Nov 2026). They stay on the legacy
+   * mode for the life of the process, so a refused schema costs one extra call, not one per run.
+   */
+  private readonly nativeRefused = new Set<string>();
 
   constructor(apiKey: string, fetchImpl: FetchLike = fetch, options: AnthropicOptions = {}) {
     this.native = nativeSchemaCapabilities(options.nativeSchema);
@@ -205,7 +211,8 @@ export class AnthropicAdapter implements AiProvider {
   }
 
   private async structured(req: StructuredRequest): Promise<StructuredResult> {
-    if (this.usesNativeSchema(req.capability)) {
+    const refusedKey = `${req.capability}@${req.prompt_version}`;
+    if (this.usesNativeSchema(req.capability) && !this.nativeRefused.has(refusedKey)) {
       let schema: Record<string, unknown> | undefined;
       try {
         schema = toStrictSchema(req.schema);
@@ -218,6 +225,7 @@ export class AnthropicAdapter implements AiProvider {
         } catch (err) {
           // A 400 in native mode is most likely the schema; the legacy mode is retried once.
           if (!(err instanceof AiProviderError) || err.kind !== 'bad_request') throw err;
+          this.nativeRefused.add(refusedKey);
         }
       }
     }

@@ -144,6 +144,12 @@ function convert(node: unknown): unknown {
       continue;
     }
     if (key === 'additionalProperties') continue; // always false below for objects
+    // `oneOf` is not supported natively; `anyOf` is the closest form (the exclusive "one of" is
+    // still checked by the business validators after parsing). Verified on staging, 27 Nov 2026.
+    if (key === 'oneOf') {
+      out.anyOf = convert(value);
+      continue;
+    }
     out[key] = convert(value);
   }
   const isObjectSchema =
@@ -161,14 +167,49 @@ function convert(node: unknown): unknown {
   return out;
 }
 
+/** The API limit on union-typed parameters (type arrays or `anyOf`), read from its 400 answer. */
+export const MAX_UNION_PARAMETERS = 16;
+
+const TYPE_KEYS = ['type', 'enum', 'const', 'anyOf', 'allOf', '$ref', 'properties', 'items'];
+
+/** Every schema node reached through `properties` or `items` (the parameters the API counts). */
+function* parameterNodes(node: unknown): Generator<Json> {
+  if (!isObject(node)) return;
+  if (isObject(node.properties))
+    for (const child of Object.values(node.properties)) {
+      if (isObject(child)) yield child;
+      yield* parameterNodes(child);
+    }
+  if (isObject(node.items)) {
+    yield node.items;
+    yield* parameterNodes(node.items);
+  }
+  for (const key of ['anyOf', 'allOf'])
+    if (Array.isArray(node[key])) for (const n of node[key] as unknown[]) yield* parameterNodes(n);
+  for (const key of ['$defs', 'definitions'])
+    if (isObject(node[key])) for (const n of Object.values(node[key])) yield* parameterNodes(n);
+}
+
 /**
  * The native-mode schema for a stored schema. Pure; never mutates its input.
- * Throws `UnsupportedSchemaError` for a recursive schema.
+ * Throws `UnsupportedSchemaError` when the API cannot take the schema, so the caller stays on the
+ * legacy mode: a recursive schema, a property with no type at all (the API refuses "any value"), or
+ * more than `MAX_UNION_PARAMETERS` union-typed parameters (staging check, 27 Nov 2026).
  */
 export function toStrictSchema(schema: Record<string, unknown>): Record<string, unknown> {
   if (!isObject(schema)) throw new UnsupportedSchemaError('not an object');
+  if (!TYPE_KEYS.some((k) => k in schema)) throw new UnsupportedSchemaError('untyped root');
   assertNotRecursive(schema);
-  return convert(schema) as Record<string, unknown>;
+  const out = convert(schema) as Record<string, unknown>;
+  let unions = 0;
+  for (const node of parameterNodes(out)) {
+    if (!TYPE_KEYS.some((k) => k in node)) throw new UnsupportedSchemaError('untyped property');
+    if ((Array.isArray(node.type) && node.type.length > 1) || Array.isArray(node.anyOf))
+      unions += 1;
+  }
+  if (unions > MAX_UNION_PARAMETERS)
+    throw new UnsupportedSchemaError(`${unions} union parameters (limit ${MAX_UNION_PARAMETERS})`);
+  return out;
 }
 
 /**
