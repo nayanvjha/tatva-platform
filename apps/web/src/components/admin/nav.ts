@@ -129,6 +129,15 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         phase: 'ARD-13',
         roles: ['ops'],
       },
+      {
+        // AI3-03: the AI rulebook; Ops drafts and tests, Super admin approves and activates.
+        href: '/ai/rules',
+        label: 'AI rulebook',
+        icon: 'document',
+        screen: 'ADM-21',
+        phase: 'AI3-03',
+        roles: ['ops'],
+      },
     ],
   },
   {

@@ -225,6 +225,7 @@ describe('AI runs list (MB-8 T18)', () => {
       'AI metrics',
       'AI settings',
       'AI prompts',
+      'AI rulebook',
     ]);
     expect(navFor('super_admin')[0]!.items.map((i) => i.href)).toContain('/ai/runs');
     expect(navFor('support').flatMap((g) => g.items.map((i) => i.label))).not.toContain('AI runs');

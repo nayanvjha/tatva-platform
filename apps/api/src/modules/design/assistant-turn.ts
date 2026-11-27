@@ -28,6 +28,7 @@ import {
   guardReply,
   runTool,
   type BriefPatchResult,
+  type RuleSet,
   type ToolContext,
 } from '@tatva/design';
 
@@ -76,6 +77,8 @@ export interface TurnInput {
   /** The member's words for this turn (PII stripped, any test plant removed): told lengths and the number guard read only this. */
   memberText: string;
   call: CallModel;
+  /** AI3-03: the live rule set for this scene (the API's rulebook); left out, the compiled defaults. */
+  rules?: RuleSet;
 }
 
 export interface TurnOutcome {
@@ -213,7 +216,12 @@ export async function assistantTurn(input: TurnInput): Promise<TurnOutcome> {
   // The tool loop, in code, from the typed step (D-TB-70). At most eight calls (D-TB-71).
   const tools: AssistantToolName[] = [];
   const numbers: AssistantNumber[] = [];
-  let ctx: ToolContext = { scene: input.scene, brief: input.brief, memberText: input.memberText };
+  let ctx: ToolContext = {
+    scene: input.scene,
+    brief: input.brief,
+    memberText: input.memberText,
+    ...(input.rules ? { rules: input.rules } : {}),
+  };
   const use = (call: AssistantToolCall) => {
     if (tools.length >= ASSISTANT_MAX_TOOL_CALLS) throw new TooManySteps();
     tools.push(call.tool);

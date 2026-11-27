@@ -13,7 +13,7 @@ Records every contract change with date and reason (08 §1.18).
 - `DesignRuleValue` and `DesignRulesResponse` for the new member route `GET /design/rules` (the active clearance
   values with a version, also the ETag; equal to the compiled defaults while the table matches seed 093).
 - Staff: `AdminAiRuleRow`, `AdminAiRuleTest`, `AdminAiRuleList`, `AdminAiRulesQuery`, `CreateAiRuleDraft`,
-  `AiRuleTransitionRequest`, `AiRuleTestRun` for `/admin/ai/rules`.
+  `AiRuleTransitionRequest`, `AiRuleTestRun`, `CreateAiRuleTest` for `/admin/ai/rules`.
 
 ## 0.164.0 (27 November 2026, AI3-02, design status labels and the certification guard)
 

@@ -15,7 +15,7 @@ import {
   type AssistantState,
   type AssistantTurnRequest,
 } from '@tatva/contracts';
-import { checkBriefConflicts, emptyBrief, proposeLayouts, rulesForScene } from '@tatva/design';
+import { checkBriefConflicts, emptyBrief, proposeLayouts } from '@tatva/design';
 import type { DbHandle } from '@tatva/db';
 import type { Sql, TransactionSql } from 'postgres';
 
@@ -37,6 +37,7 @@ import {
   type ModelCall,
   type TurnOutcome,
 } from './assistant-turn';
+import { LiveRulesService } from '../rulebook/live-rules.service';
 
 /** A turn's single model call (D-TB-81: 400 output tokens, estimate); the per-call timeout. */
 const MAX_OUTPUT_TOKENS = 400;
@@ -85,6 +86,7 @@ export class DesignOrchestratorService {
     @Inject(ENV) private readonly env: Env,
     private readonly settings: SettingsService,
     private readonly gateway: AiGatewayService,
+    private readonly live: LiveRulesService,
   ) {}
 
   private get sql(): Sql {
@@ -280,6 +282,7 @@ export class DesignOrchestratorService {
             scene,
             memberText,
             call,
+            ...(scene ? { rules: this.live.forScene(scene) } : {}),
           });
         } catch {
           providerFailed = true;
@@ -421,7 +424,7 @@ export class DesignOrchestratorService {
     return this.sql.begin(async (tx) => {
       const row = await this.sessionRow(tx, projectId, me, true);
       const session = this.toSession(projectId, row);
-      const rules = rulesForScene(scene);
+      const rules = this.live.forScene(scene);
       const conflicts = checkBriefConflicts(session.brief, scene, { rules });
       if (conflicts.length && !body.anyway) {
         throw new ApiError('DESIGN_BRIEF_CONFLICT', { conflicts });

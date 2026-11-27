@@ -34,6 +34,7 @@ import { ZodPipe } from '../../common/validation/zod.pipe';
 import { DB } from '../../infra/infra.module';
 import { DesignService } from '../design/design.service';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
+import { LiveRulesService } from '../rulebook/live-rules.service';
 
 /** jsonb read through the raw client may arrive as text; this reads both. */
 function json<T>(v: unknown): T | null {
@@ -88,6 +89,7 @@ export class WorkspaceSceneService {
     @Inject(DB) private readonly db: DbHandle,
     private readonly features: FeatureFlagsService,
     private readonly design: DesignService,
+    private readonly live: LiveRulesService,
   ) {}
 
   /** `on` when `ai_workspace_scene` resolves on (it requires `ai_workspace` and `design_canvas`). */
@@ -255,7 +257,9 @@ export class WorkspaceSceneService {
     const ids = new Set(scene.objects.map((o) => o.id));
     const pieces = concept ? piecesOf(concept, row.room_type as RoomType) : [];
     // The rule's source text quotes its working figure, so only the rule id reaches the phone.
-    const lines = clearanceLines(scene).map(({ source: _source, ...line }) => line);
+    const lines = clearanceLines(scene, this.live.base()).map(
+      ({ source: _source, ...line }) => line,
+    );
     const confirmed = [scene.room.width, scene.room.depth, scene.room.ceiling_height].every(
       (m) => m.state === 'site_verified',
     );

@@ -244,3 +244,17 @@ export const AiRuleTestRun = z
   .object({ passed: z.number().int(), failed: z.number().int(), tests: z.array(AdminAiRuleTest) })
   .strict();
 export type AiRuleTestRun = z.infer<typeof AiRuleTestRun>;
+
+/**
+ * `POST /admin/ai/rules/{id}/versions/{version}/tests`: one stored case. A constraint case is
+ * `{ scene }` (a design scene) with `{ finding: boolean }`: whether the validator, with this
+ * version's value, reports a finding for the rule. An instruction case is `{}` with
+ * `{ contains: text }`: the guidance text must contain it.
+ */
+export const CreateAiRuleTest = z
+  .object({
+    case: z.record(z.string(), z.unknown()),
+    expected: z.record(z.string(), z.unknown()),
+  })
+  .strict();
+export type CreateAiRuleTest = z.infer<typeof CreateAiRuleTest>;
