@@ -461,3 +461,53 @@ export const DEFAULT_FRAGMENTS_V10: CompilerFragmentsV10 = {
 export function fragmentsV10FromSchema(schema: unknown): CompilerFragmentsV10 | null {
   return readFragments(schema, FRAGMENT_KEYS_V10) as CompilerFragmentsV10 | null;
 }
+
+/**
+ * T2-5 (compiler v11, `ai_prompts ('room_redesign','c11')`, after c10 on staging): every c10 key
+ * plus the design knowledge words of the style section:
+ * - `style11.palette` and `style11.role.*`: each palette colour's job from the core design
+ *   knowledge (walls about 60%, curtains, upholstery and rugs about 30%, small accents about 10%,
+ *   frames and legs, small touches); `style11.role.main_walls_kept` when the member keeps the walls;
+ * - `style11.materials`, `style11.material.where` and `style11.material.local`: the concept's
+ *   materials with where each goes and the local Indian option (from the material cards).
+ * Words only, never a measurement or a price.
+ */
+export const FRAGMENT_KEYS_V11 = [
+  ...FRAGMENT_KEYS_V10,
+  'style11.palette',
+  'style11.role.main',
+  'style11.role.main_walls_kept',
+  'style11.role.secondary',
+  'style11.role.accent',
+  'style11.role.anchor',
+  'style11.role.support',
+  'style11.materials',
+  'style11.material.where',
+  'style11.material.local',
+] as const;
+export type FragmentKeyV11 = (typeof FRAGMENT_KEYS_V11)[number];
+export type CompilerFragmentsV11 = CompilerFragmentsV10 &
+  Record<Exclude<FragmentKeyV11, keyof CompilerFragmentsV10>, string>;
+
+export const STYLE_V11_TEXT = {
+  'style11.palette': 'Colours by job: {items}.',
+  'style11.role.main': 'on the walls (about 60%)',
+  'style11.role.main_walls_kept': 'on the largest surfaces except the walls (about 60%)',
+  'style11.role.secondary': 'on curtains, upholstery and rugs (about 30%)',
+  'style11.role.accent': 'as small accents (about 10%)',
+  'style11.role.anchor': 'on frames and legs',
+  'style11.role.support': 'in small touches',
+  'style11.materials': 'Materials: {items}.',
+  'style11.material.where': 'for',
+  'style11.material.local': 'as',
+} as const;
+
+export const DEFAULT_FRAGMENTS_V11: CompilerFragmentsV11 = {
+  ...DEFAULT_FRAGMENTS_V10,
+  ...STYLE_V11_TEXT,
+};
+
+/** T2-5: the c11 fragment map (every c10 key plus the design knowledge words), or null. */
+export function fragmentsV11FromSchema(schema: unknown): CompilerFragmentsV11 | null {
+  return readFragments(schema, FRAGMENT_KEYS_V11) as CompilerFragmentsV11 | null;
+}

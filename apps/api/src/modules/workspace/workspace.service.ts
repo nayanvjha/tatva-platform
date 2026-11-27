@@ -149,12 +149,25 @@ export const WORKSPACE_COMPILER_VERSION_V9 = 9;
  */
 export const WORKSPACE_PROMPT_VERSION_V10 = 'c10';
 export const WORKSPACE_COMPILER_VERSION_V10 = 10;
+/**
+ * T2-5: compiler 11 (v10 plus the design knowledge in the style section: each palette colour's
+ * job, about 60/30/10, and where each concept material goes with its local Indian option), used
+ * only while `room_redesign c11` is the active prompt row (seed 090 leaves it inactive; switching
+ * c10 back on is the undo).
+ */
+export const WORKSPACE_PROMPT_VERSION_V11 = 'c11';
+export const WORKSPACE_COMPILER_VERSION_V11 = 11;
 
 /** The prompt and compiler a new workspace generation records, from the active prompt row. */
 export function workspaceCompiler(activePrompt: string | null): {
   promptVersion: string;
-  compilerVersion: 4 | 5 | 6 | 7 | 8 | 9 | 10;
+  compilerVersion: 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11;
 } {
+  if (activePrompt === WORKSPACE_PROMPT_VERSION_V11)
+    return {
+      promptVersion: WORKSPACE_PROMPT_VERSION_V11,
+      compilerVersion: WORKSPACE_COMPILER_VERSION_V11,
+    };
   if (activePrompt === WORKSPACE_PROMPT_VERSION_V10)
     return {
       promptVersion: WORKSPACE_PROMPT_VERSION_V10,

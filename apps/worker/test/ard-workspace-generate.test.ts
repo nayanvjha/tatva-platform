@@ -803,3 +803,54 @@ describe('compiler 10 workspace runs (AIA-7: doors with their covering, small wa
     expect(sets.size).toBeGreaterThan(1);
   }, 180_000);
 });
+
+describe('compiler 11 workspace runs (T2-5: the design knowledge in the brief)', () => {
+  const conf = (level: 'high' | 'medium' | 'low', score: number) => ({ level, score });
+  const piece = (category: string) => ({
+    category,
+    material: null,
+    condition: 'good',
+    box: null,
+    confidence: conf('high', 0.9),
+  });
+  async function bedroomReading(): Promise<string> {
+    const v3 = {
+      ...FAKE_ROOM_V3,
+      room_type_guess: 'bedroom',
+      field_confidence: { ...FAKE_ROOM_V3.field_confidence, room_type: conf('high', 0.85) },
+      furniture: [piece('bed'), piece('fabric-wardrobe')],
+    };
+    const id = await newRun(temp.sql, owner, 'room_analysis', { status: 'done' });
+    await temp.sql`
+      INSERT INTO room_findings (run_id, details, provenance, analysis, analysis_version)
+      VALUES (${id}, ${JSON.stringify(deriveRoomFindings(RoomReadingV3.parse(v3)))}::jsonb,
+              ${JSON.stringify({ source: 'photos', photo_count: 1, calibrated: false, measurements: 'none' })}::jsonb,
+              ${JSON.stringify(v3)}::jsonb, 3)`;
+    return id;
+  }
+
+  it('records compiler 11, reads the c11 fragments, gives each colour its job', async () => {
+    await setting(temp.sql, 'ai.capabilities', { room_redesign: true, design_spec: false });
+    fake.requests = [];
+    const readingId = await bedroomReading();
+    const r = await workspaceRun(
+      { compiler_version: 11, reading_run_id: readingId },
+      { room_type: 'auto', prompt_text: '', colour_mood: 'auto', concepts: 1 },
+    );
+    await temp.sql`UPDATE ai_runs SET prompt_version = 'c11' WHERE id = ${r.id}`;
+    expect((await runAiJob(deps(), r.id)).status).toBe('done');
+    const [row] = await temp.sql<{ compiler_version: string; prompt_version: string }[]>`
+      SELECT s.compiler_version, s.prompt_version FROM workspace_specs s
+        JOIN ai_runs a ON a.spec_id = s.id WHERE a.id = ${r.id}`;
+    expect({ c: row!.compiler_version, p: row!.prompt_version }).toEqual({ c: '11', p: 'c11' });
+    const compile1 = (await events(r.id)).find((e) => e.step === 'compile:1')!;
+    expect((compile1.detail as { fragments: string }).fragments).toBe('c11');
+    const said = fake.requests[0]!.instruction;
+    expect(said).toContain('Colours by job: ');
+    expect(said).toContain('on the walls (about 60%)');
+    expect(said).toContain('(about 30%)');
+    expect(said).toContain('as small accents (about 10%)');
+    expect(said).toContain('This is a bedroom; it stays one.');
+    expect(said.length).toBeLessThanOrEqual(3800);
+  });
+});

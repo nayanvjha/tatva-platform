@@ -312,7 +312,9 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
   const cap = run.capability;
   const op = OPERATION[cap];
   // G-24 (TD-22): every cost estimate in this run converts at the rate in settings.
-  const [fx] = await sql<{ value: unknown }[]>`SELECT value FROM settings WHERE key = 'ai.fx.inr_per_usd'`;
+  const [fx] = await sql<
+    { value: unknown }[]
+  >`SELECT value FROM settings WHERE key = 'ai.fx.inr_per_usd'`;
   setInrPerUsd(jsonValue<{ inr_per_usd?: number }>(fx?.value)?.inr_per_usd);
   const params = jsonValue<Record<string, unknown>>(run.params) ?? {};
   const inputIds = parseUuidArray(run.input_file_ids);
@@ -373,7 +375,12 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
       // G-24: a run that ends done with something the member can use is charged its credit price,
       // once, in this transaction; anything else charges nothing.
       if (fields.status === 'done' && wasActive && !nothingMade)
-        await chargeRun(tx, { id: runId, user_id: run.user_id, capability: cap, credit_price: run.credit_price ?? null });
+        await chargeRun(tx, {
+          id: runId,
+          user_id: run.user_id,
+          capability: cap,
+          credit_price: run.credit_price ?? null,
+        });
       const baseOutput =
         fields.output === undefined ? null : (fields.output as Record<string, unknown> | null);
       const markedOutput =
@@ -832,7 +839,8 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
         params.compiler_version === 7 ||
         params.compiler_version === 8 ||
         params.compiler_version === 9 ||
-        params.compiler_version === 10)
+        params.compiler_version === 10 ||
+        params.compiler_version === 11)
     ) {
       return await runWorkspaceGeneration({
         deps,

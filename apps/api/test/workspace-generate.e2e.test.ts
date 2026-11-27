@@ -404,6 +404,33 @@ describe('workspace generate (ARD 06, compiler 2)', () => {
     }
   });
 
+  it('T2-5: with c11 the active room_redesign prompt, runs record c11 and compiler 11; seed 090 row inactive', async () => {
+    const p = await newProject(ho);
+    const was = await h.db.sql<{ version: string }[]>`
+      SELECT version FROM ai_prompts WHERE capability = 'room_redesign' AND active`;
+    const seeded = await h.db.sql<{ active: boolean }[]>`
+      SELECT active FROM ai_prompts WHERE capability = 'room_redesign' AND version = 'c11'`;
+    expect(seeded).toEqual([{ active: false }]);
+    await h.db.sql.begin(async (tx) => {
+      await tx`UPDATE ai_prompts SET active = false WHERE capability = 'room_redesign' AND active`;
+      await tx`UPDATE ai_prompts SET active = true WHERE capability = 'room_redesign' AND version = 'c11'`;
+    });
+    try {
+      const body = { settings: { preservation: 'strict' }, concepts: 1 };
+      const run = WorkspaceRun.parse((await generate(ho.token, p.id, body).expect(202)).body);
+      const [a] = await h.db.sql<{ prompt_version: string; params: unknown }[]>`
+        SELECT prompt_version, params FROM ai_runs WHERE id = ${run.run_id}`;
+      expect(a!.prompt_version).toBe('c11');
+      expect(JSON.stringify(a!.params)).toContain('"compiler_version":11');
+      await h.db.sql`UPDATE ai_runs SET status = 'cancelled' WHERE id = ${run.run_id}`;
+    } finally {
+      await h.db.sql`UPDATE ai_prompts SET active = false WHERE capability = 'room_redesign'`;
+      if (was[0])
+        await h.db.sql`UPDATE ai_prompts SET active = true
+                        WHERE capability = 'room_redesign' AND version = ${was[0].version}`;
+    }
+  });
+
   it('AIA-5: the design report of a concept, from the stored spec; 404 for another member', async () => {
     const p = await newProject(ho);
     const run = WorkspaceRun.parse(

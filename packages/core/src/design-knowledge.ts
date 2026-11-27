@@ -413,6 +413,18 @@ export function materialNote(slug: string, fallbackName: string): string {
     .slice(0, 500);
 }
 
+/**
+ * T2-5: the material card for a material word or slug ("light-oak", "walnut veneer", "carved teak"),
+ * by the card's name or key as a whole word, in card order; null when no card matches.
+ */
+export function materialCardFor(text: string): { slug: string; card: MaterialCard } | null {
+  const t = text.toLowerCase().replace(/[_-]+/g, ' ');
+  for (const [slug, card] of Object.entries(MATERIAL_CARDS)) {
+    if (new RegExp(`\\b(${card.name.toLowerCase()}|${slug})\\b`).test(t)) return { slug, card };
+  }
+  return null;
+}
+
 // The composed moodboard canvas
 
 export type NoteSection = 'palette' | 'material' | 'direction' | 'other';

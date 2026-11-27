@@ -20,6 +20,7 @@
   "dependencies": {
     "@anthropic-ai/sdk": "^1.11.0",
     "@tatva/contracts": "workspace:*",
+    "@tatva/core": "workspace:*",
     "zod": "^4.1.12"
   }
 }

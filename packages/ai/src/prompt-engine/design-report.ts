@@ -11,6 +11,7 @@ import {
   type StyleSpec,
 } from '@tatva/contracts';
 import { cleanKeepList } from './keep-list';
+import { paletteJobs, wallsLocked } from './knowledge';
 import { sacredFromReading } from './sacred';
 import { colourWord } from './sections';
 import { asksFunctionChange } from './sections-v7';
@@ -55,12 +56,17 @@ function lightness(hex: string): number {
  * The palette with where each colour goes: a why line that cites `direction.palette[i]` names the
  * use; otherwise a suggestion by lightness (lightest: walls and large surfaces; darkest: accents;
  * the rest: furniture and textiles), marked `suggested`. No 60/30/10 share: the style library
- * states none, so `share` is null.
+ * states none, so `share` is null. T2-5: compiler 11 runs pass `knowledge` and get the jobs and
+ * shares of the design knowledge instead (`reportPaletteV11`).
  */
-export function reportPalette(direction: ConceptDirection | undefined): DesignReportColour[] {
+export function reportPalette(
+  direction: ConceptDirection | undefined,
+  knowledge?: { lockedWalls: boolean } | null,
+): DesignReportColour[] {
   const palette = (direction?.palette ?? []).slice(0, 6);
   if (palette.length === 0) return [];
   const why = toExplanationLines(direction?.why);
+  if (knowledge) return reportPaletteV11(palette, why, knowledge.lockedWalls);
   const order = palette.map((h, i) => ({ h, i, l: lightness(h) })).sort((a, b) => b.l - a.l);
   const lightest = order[0]!.i;
   const darkest = order[order.length - 1]!.i;
@@ -74,6 +80,45 @@ export function reportPalette(direction: ConceptDirection | undefined): DesignRe
           ? 'Accents: cushions, art and small decor'
           : 'Furniture, textiles and rugs';
     return { hex, name: colourWord(hex), share: null, use: clip(use), suggested: !cited };
+  });
+}
+
+/** T2-5: each job's report words, the same jobs compiler v11 gave the image model. */
+const JOB_USE: Record<'main' | 'secondary' | 'accent' | 'anchor' | 'support', string> = {
+  main: 'Walls and large surfaces',
+  secondary: 'Curtains, upholstery and rugs',
+  accent: 'Small accents: cushions, art and decor',
+  anchor: 'Frames and legs',
+  support: 'Small touches',
+};
+const JOB_SHARE = { main: 60, secondary: 30, accent: 10, anchor: null, support: null } as const;
+
+/**
+ * T2-5 (compiler 11 and later): the palette by the core `paletteRoles` jobs, with the 60/30/10
+ * share of the main, secondary and accent colour (a common designer's rule of thumb, shown as
+ * "about" on screen). A why line that cites the colour still names its use; the share stays the
+ * job's. When the member keeps the walls, the main colour goes on the largest surfaces except them.
+ */
+function reportPaletteV11(
+  palette: readonly string[],
+  why: ReturnType<typeof toExplanationLines>,
+  lockedWalls: boolean,
+): DesignReportColour[] {
+  const jobs = paletteJobs(palette);
+  return jobs.map((j, i) => {
+    const cited = why.find((w) => w.cites.includes(`direction.palette[${i}]`));
+    const use = cited
+      ? cited.text
+      : j.role === 'main' && lockedWalls
+        ? 'Largest surfaces except the walls'
+        : JOB_USE[j.role];
+    return {
+      hex: j.hex,
+      name: colourWord(j.hex),
+      share: JOB_SHARE[j.role],
+      use: clip(use),
+      suggested: !cited,
+    };
   });
 }
 
@@ -309,7 +354,13 @@ export function buildDesignReport(input: DesignReportInput): ConceptDesignReport
     direction?.emphasis?.trim() ?? '',
     style?.summary ?? '',
   ]);
-  const palette = reportPalette(direction);
+  // T2-5: compiler 11 runs report the palette by the jobs the image model was given.
+  const palette = reportPalette(
+    direction,
+    (input.compilerVersion ?? 0) >= 11 && spec
+      ? { lockedWalls: wallsLocked(spec, input.keepList) }
+      : null,
+  );
   const materials: DesignReportLine[] = [];
   for (const m of direction?.materials ?? style?.materials ?? []) {
     if (materials.length >= 8) break;

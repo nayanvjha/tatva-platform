@@ -38,6 +38,11 @@ export interface V3Options {
   overrides?: Partial<
     Record<'reference_guidance' | 'provider_format' | 'preservation' | 'room_logic', string>
   >;
+  /**
+   * T2-5 (compiler v11): builds the `style` section instead of `styleV3`, given whether the style
+   * textures are kept (the v3 trimming still drops them). Compilers 3 to 10 never set it.
+   */
+  styleSection?: (withTextures: boolean) => string;
 }
 
 /**
@@ -64,7 +69,12 @@ export function compileV3(
       { id: 'system_rules', text: systemRules(o.fragments) },
       { id: 'room_facts', text: roomFacts(facts, withUnsure) },
       { id: 'room_logic', text: o.overrides?.room_logic ?? roomLogic(o.fragments, logic) },
-      { id: 'style', text: styleV3(direction, s, o.styleName ?? null, spec, withTextures) },
+      {
+        id: 'style',
+        text: o.styleSection
+          ? o.styleSection(withTextures)
+          : styleV3(direction, s, o.styleName ?? null, spec, withTextures),
+      },
       { id: 'preferences', text: preferencesSection(spec.preferences, spec, s?.slug ?? null) },
       { id: 'user_instruction', text: userInstruction(said.text) },
       {
