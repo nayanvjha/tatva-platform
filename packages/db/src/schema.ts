@@ -1832,6 +1832,8 @@ export const M41_CANVAS_TABLES = ['canvas_documents', 'canvas_elements'] as cons
 /** G-15 (0080): canvas versions, comments, read markers, exports and share links. */
 /** AI3-03 (0088): the Tatva AI rulebook and its stored test cases. */
 export const M43_AI_RULEBOOK_TABLES = ['ai_rules', 'ai_rule_tests'] as const;
+/** AI3-04 (0089): the Tatva knowledge engine. */
+export const M44_KNOWLEDGE_TABLES = ['knowledge_items'] as const;
 
 export const M42_CANVAS_COLLAB_TABLES = [
   'canvas_versions',
@@ -1896,6 +1898,7 @@ export const ALL_TABLES = [
   ...M41_CANVAS_TABLES,
   ...M42_CANVAS_COLLAB_TABLES,
   ...M43_AI_RULEBOOK_TABLES,
+  ...M44_KNOWLEDGE_TABLES,
 ] as const;
 
 // ---------------------------------------------------------------------------------------------
@@ -4247,4 +4250,53 @@ export const aiRuleTests = pgTable('ai_rule_tests', {
   lastResult: text('last_result'),
   lastRunAt: tstz('last_run_at'),
   createdAt: tstz('created_at').notNull().defaultNow(),
+});
+
+// ---------------------------------------------------------------------------------------------
+// 0089 Tatva knowledge engine (AI3-04)
+// ---------------------------------------------------------------------------------------------
+
+export const knowledgeKind = pgEnum('knowledge_kind', [
+  'material',
+  'palette',
+  'style',
+  'lighting',
+  'ceiling',
+  'wall',
+  'furniture_size',
+  'principle',
+]);
+
+const tsvector = customType<{ data: string }>({ dataType: () => 'tsvector' });
+
+/**
+ * AI3-04 (0089): one knowledge item version; one active version per (kind, key, region). `tsv` is
+ * a generated column (read only). pgvector is not added until a retrieval eval shows full-text misses.
+ */
+export const knowledgeItems = pgTable('knowledge_items', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  kind: knowledgeKind('kind').notNull(),
+  key: text('key').notNull(),
+  region: text('region'),
+  version: integer('version').notNull(),
+  title: text('title').notNull(),
+  body: text('body').notNull(),
+  value: jsonb('value').$type<Record<string, unknown>>().notNull().default({}),
+  basis: aiRuleBasis('basis').notNull(),
+  sourceId: text('source_id'),
+  tags: text('tags').array().notNull().default([]),
+  roomTypes: text('room_types').array().notNull().default([]),
+  styles: text('styles').array().notNull().default([]),
+  materials: text('materials').array().notNull().default([]),
+  budgetBand: text('budget_band'),
+  status: aiRuleStatus('status').notNull().default('draft'),
+  sourceKind: aiRuleSourceKind('source_kind').notNull().default('staff'),
+  createdBy: uuid('created_by').references(() => staff.id, { onDelete: 'set null' }),
+  reviewedBy: uuid('reviewed_by').references(() => staff.id, { onDelete: 'restrict' }),
+  reviewedAt: tstz('reviewed_at'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+  tsv: tsvector('tsv').generatedAlwaysAs(
+    sql`setweight(to_tsvector('english'::regconfig, title), 'A') || setweight(to_tsvector('english'::regconfig, body), 'B') || setweight(to_tsvector('english'::regconfig, knowledge_tags_text(tags)), 'C')`,
+  ),
 });

@@ -2,6 +2,18 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## 0.166.0 (27 November 2026, AI3-04, the Tatva knowledge engine)
+
+- Follows 0.165.0 (AI3-03). Additive only; no existing schema changed. No member route and no OpenAPI entry:
+  retrieval is internal to AI workflows and staff.
+- `knowledge.ts` (new): `KnowledgeKind` (eight kinds), `KnowledgeBasis`, `KnowledgeStatus` and
+  `KnowledgeSourceKind` (the rulebook enums reused), `KnowledgeBudgetBand`, `KnowledgeKey`, `KnowledgeRegion`;
+  the pure `knowledgeContentProblem` (no standard text, money or em dash in Tatva wording) and
+  `knowledgeTransitionProblem` (the rulebook order, one step at a time; a named reviewer to reach `approved`).
+- Retrieval: `KnowledgeSearchQuery`, `KnowledgeItem`, `KnowledgeSearchHit`, `KnowledgeSearchResult`.
+- Staff: `AdminKnowledgeRow`, `AdminKnowledgeList`, `AdminKnowledgeQuery`, `CreateKnowledgeDraft`,
+  `UpdateKnowledgeDraft`, `KnowledgeTransitionRequest` for `/admin/ai/knowledge`.
+
 ## 0.165.0 (27 November 2026, AI3-03, the Tatva AI rulebook)
 
 - Follows 0.164.0 (AI3-02). Additive only; no existing schema changed.
