@@ -29,6 +29,7 @@ import { workspaceColor as c } from '@/theme/workspace';
 import { roomChoices } from './RoomTypePicker';
 import {
   keepChoices,
+  keptInPrompt,
   openQuestions,
   withKeepSentence,
   type NeedQuestion,
@@ -78,9 +79,11 @@ export function NeedsToKnow({
     setBudgetDecided(true);
     if (budget.value === null) setOpen((q) => (q.includes('budget') ? q : [...q, 'budget']));
   }
-  const [kept, setKept] = useState<string[]>([]);
   const [full, setFull] = useState(false);
 
+  const choices = keepChoices(reading);
+  // Derived from the words, never stored apart, so a tick always means the sentence is there.
+  const kept = keptInPrompt(prompt, choices);
   const toggleKeep = (slug: string) => {
     const next = kept.includes(slug) ? kept.filter((s) => s !== slug) : [...kept, slug];
     const words = withKeepSentence(prompt, next, promptMax);
@@ -89,7 +92,6 @@ export function NeedsToKnow({
       return;
     }
     setFull(false);
-    setKept(next);
     setPrompt(words);
   };
 
@@ -137,7 +139,7 @@ export function NeedsToKnow({
       <View key="keep" style={st.row} testID="need-keep">
         <WsText variant="label">{t('ws.need.keep_q')}</WsText>
         <View style={st.chips} accessibilityLabel={t('ws.need.keep_q')}>
-          {keepChoices(reading).map((slug) => {
+          {choices.map((slug) => {
             const on = kept.includes(slug);
             const label = capital(readingWord(slug));
             return (

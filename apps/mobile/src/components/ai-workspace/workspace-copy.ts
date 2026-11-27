@@ -871,7 +871,7 @@ export const WS = {
   'ws.need.keep_q': 'Anything that must stay exactly as it is?',
   'ws.need.keep_help': 'Tatva adds one line about it to your description.',
   'ws.need.keep_full': 'Your description is full. Shorten it to add this.',
-  'ws.need.keep_sentence': 'Keep the {items} as they are.',
+  'ws.need.keep_sentence': 'Keep unchanged from the photo: {items}.',
   'ws.need.budget_q': 'A rough budget?',
 } as const;
 

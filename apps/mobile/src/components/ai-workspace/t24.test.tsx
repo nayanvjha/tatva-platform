@@ -14,6 +14,7 @@ import { SettingsPanel } from './SettingsPanel';
 import {
   hasKeepSentence,
   keepChoices,
+  keptInPrompt,
   openQuestions,
   roomUseOpen,
   understandingGroups,
@@ -128,6 +129,8 @@ describe('what Tatva needs to know: only open questions', () => {
     expect(roomUseOpen({}, unsure)).toBe(true);
     expect(roomUseOpen({ room_type: 'bedroom_master' }, unsure)).toBe(false);
     expect(roomUseOpen({}, wsReading({ edits: { room_type: 'study' } }))).toBe(false);
+    // The member said "Not sure": the question opens.
+    expect(roomUseOpen({}, wsReading({ edits: { room_type: null } }))).toBe(true);
     const low = wsReading({
       v3: {
         ...WS_READING_V3,
@@ -155,7 +158,7 @@ describe('what Tatva needs to know: only open questions', () => {
       openQuestions({
         draft: { preservation: 'strict', room_type: 'bedroom_master' },
         reading: unsure,
-        prompt: 'Brighter. Keep the bed as they are.',
+        prompt: 'Brighter. Keep unchanged from the photo: bed.',
         budget: { value: 'mid' },
       }),
     ).toEqual([]);
@@ -173,17 +176,24 @@ describe('what Tatva needs to know: only open questions', () => {
   });
 
   it('the keep sentence replaces itself, never doubles, and respects the limit', () => {
-    expect(withKeepSentence('', ['bed'], 1000)).toBe('Keep the bed as they are.');
+    expect(withKeepSentence('', ['bed'], 1000)).toBe('Keep unchanged from the photo: bed.');
     const once = withKeepSentence('Warmer light.', ['bed', 'study-desk'], 1000)!;
-    expect(once).toBe('Warmer light. Keep the bed and study desk as they are.');
+    expect(once).toBe('Warmer light. Keep unchanged from the photo: bed and study desk.');
     expect(hasKeepSentence(once)).toBe(true);
     expect(withKeepSentence(once, ['tv-unit'], 1000)).toBe(
-      'Warmer light. Keep the TV unit as they are.',
+      'Warmer light. Keep unchanged from the photo: TV unit.',
     );
     expect(withKeepSentence(once, [], 1000)).toBe('Warmer light.');
     expect(withKeepSentence('x'.repeat(990), ['wardrobe'], 1000)).toBeNull();
+    // The member's own words about keeping something are never touched.
+    const own = 'Keep the curtains as they are.';
+    expect(hasKeepSentence(own)).toBe(false);
+    expect(withKeepSentence(own, ['bed'], 1000)).toBe(`${own} Keep unchanged from the photo: bed.`);
+    // The ticks are read back from the words.
+    expect(keptInPrompt(once, ['bed', 'wardrobe', 'study-desk'])).toEqual(['bed', 'study-desk']);
+    expect(keptInPrompt('Warmer light.', ['bed'])).toEqual([]);
     // The sentence must not read as a request to change the room's use (compiler v7 rule).
-    expect(once).not.toMatch(/replace|remove|swap|instead of|into/i);
+    expect(once).not.toMatch(/replace|remove|swap|instead of|into|\bchang/i);
   });
 });
 
@@ -231,6 +241,8 @@ describe('ReadingPanel: "What Tatva understands"', () => {
 });
 
 let latest: WorkspaceSettings = {};
+const checked = (el: { props: unknown }) =>
+  (el.props as { accessibilityState: { checked?: boolean } }).accessibilityState.checked;
 function Panel({
   initial = {},
   reading = wsReading(),
@@ -320,20 +332,25 @@ describe('SettingsPanel: the two parts before Generate', () => {
       fireEvent.press(screen.getByTestId('need-keep-bed'));
       await Promise.resolve();
     });
-    expect(latest.prompt).toBe('Keep the bed as they are.');
-    expect(screen.getByTestId('ws-prompt').props.value).toBe('Keep the bed as they are.');
+    expect(latest.prompt).toBe('Keep unchanged from the photo: bed.');
+    expect(screen.getByTestId('ws-prompt').props.value).toBe('Keep unchanged from the photo: bed.');
     fireEvent.press(screen.getByTestId('need-keep-wardrobe'));
-    expect(latest.prompt).toBe('Keep the bed and wardrobe as they are.');
+    expect(latest.prompt).toBe('Keep unchanged from the photo: bed and wardrobe.');
     fireEvent.press(screen.getByTestId('need-keep-bed'));
-    expect(latest.prompt).toBe('Keep the wardrobe as they are.');
+    expect(latest.prompt).toBe('Keep unchanged from the photo: wardrobe.');
     fireEvent.press(screen.getByText('Premium'));
     expect(onBand).toHaveBeenCalledWith('premium');
+    // An idea chip replaces the words: the keep sentence is gone, so the tick goes too.
+    expect(checked(screen.getByTestId('need-keep-wardrobe'))).toBe(true);
+    fireEvent.press(screen.getByTestId('ws-idea-1'));
+    expect(latest.prompt).not.toMatch(/Keep unchanged/);
+    expect(checked(screen.getByTestId('need-keep-wardrobe'))).toBe(false);
   });
 
   it('answered settings are not asked; nothing open says so', () => {
     wrap(
       <Panel
-        initial={{ preservation: 'flexible', prompt: 'Keep the bed as they are.' }}
+        initial={{ preservation: 'flexible', prompt: 'Keep unchanged from the photo: bed.' }}
         band="simple"
       />,
     );

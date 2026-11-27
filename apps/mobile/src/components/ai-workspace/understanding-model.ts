@@ -213,9 +213,19 @@ export function keepSentence(items: readonly string[]): string {
     : '';
 }
 /** Finds a keep sentence this screen wrote (so a new pick replaces it, never doubles it). */
-const KEEP_RE = /\s*Keep the [a-z ,-]+ as they are\./i;
+const KEEP_RE = /\s*Keep unchanged from the photo: ([A-Za-z ,-]+)\./;
 export function hasKeepSentence(prompt: string): boolean {
   return KEEP_RE.test(prompt);
+}
+/**
+ * The pieces the keep sentence in the words names now (so the ticks always match what Generate
+ * sends: an idea chip, Improve, Undo or typing that drops the sentence unticks them).
+ */
+export function keptInPrompt(prompt: string, choices: readonly string[]): string[] {
+  const m = KEEP_RE.exec(prompt);
+  if (!m) return [];
+  const named = m[1]!.split(/, | and /).map((w) => w.trim().toLowerCase());
+  return choices.filter((slug) => named.includes(readingWord(slug).toLowerCase()));
 }
 /**
  * The describe words with the keep sentence for `items` (the earlier one removed), or null when
@@ -232,13 +242,16 @@ export function withKeepSentence(
   return next.length <= max ? next : null;
 }
 
-/** The furniture the keep question offers: what the reading saw (with corrections), at most eight. */
+/**
+ * The furniture the keep question offers: the pieces the Furniture group lists (with corrections,
+ * most confident first, at most six, as `readingChips`).
+ */
 export function keepChoices(reading: WorkspaceReading | null | undefined): string[] {
   if (!reading?.v3) return [];
   const v = applyReadingEdits(reading.v3, reading.edits);
   const out: string[] = [];
   for (const f of [...v.furniture].sort((a, b) => b.confidence.score - a.confidence.score)) {
-    if (out.length >= 8) break;
+    if (out.length >= 6) break;
     if (!out.includes(f.category)) out.push(f.category);
   }
   return out;
@@ -251,8 +264,9 @@ export function roomUseOpen(
 ): boolean {
   if (draft.room_type && draft.room_type !== 'auto') return false;
   if (!reading?.v3) return false;
+  // A correction wins, "Not sure" (null) included.
   const edited = reading.edits?.room_type;
-  if (edited) return edited === 'other';
+  if (edited !== undefined) return edited === null || edited === 'other';
   const guess = reading.v3.room_type_guess;
   return !guess || guess === 'other' || reading.v3.field_confidence.room_type.level === 'low';
 }
