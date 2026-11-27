@@ -165,6 +165,20 @@ describe('T2-3b concept picture on a board', () => {
     ]);
   });
 
+  it('a picture moderation has held is hidden from the owner too (D-ARD-20)', async () => {
+    const { outputId, fileId } = await aiOutput(ho.userId);
+    const { boardId, itemId } = await boardWithPicture(outputId, 'Held picture board');
+    await h.db.sql`UPDATE files SET moderation_status = 'flagged' WHERE id = ${fileId}`;
+    const detail = BoardDetail.parse(
+      (await get(ho.token, `${BOARDS}/${boardId}`).expect(200)).body,
+    );
+    expect(detail.items.find((i) => i.id === itemId)!.state).toBe('deleted_ai');
+    const pics = BoardAiPictures.parse(
+      (await get(ho.token, `${BOARDS}/${boardId}/ai-pictures`).expect(200)).body,
+    );
+    expect(pics.pictures[0]).toMatchObject({ state: 'deleted', file_id: null });
+  });
+
   it('moving the picture to a board that already has it answers BOARD_ITEM_EXISTS, not a 500', async () => {
     const { outputId } = await aiOutput(ho.userId);
     const a = await boardWithPicture(outputId, 'Board A');

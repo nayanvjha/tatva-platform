@@ -557,17 +557,8 @@ describe('workspace generate (ARD 06, compiler 2)', () => {
     const [canvas] = await h.db.sql<{ version: number; n: number }[]>`
       SELECT version, (SELECT count(*)::int FROM jsonb_array_elements(placements) e WHERE e->>'kind' = 'item') AS n
         FROM board_canvases WHERE board_id = ${boardId}`;
-    // T2-3b: one portrait page with the picture as its hero: everything but the last note fits;
-    // that one stays in the item tray (still on the board).
-    expect(canvas).toEqual({ version: 1, n: items.length - 1 });
-    const placedIds = await h.db.sql<{ id: string }[]>`
-      SELECT e->>'item_id' AS id FROM board_canvases c, jsonb_array_elements(c.placements) e
-       WHERE c.board_id = ${boardId} AND e->>'kind' = 'item'`;
-    const [tray] = await h.db.sql<{ kind: string; section: string | null }[]>`
-      SELECT kind::text AS kind, snapshot->>'section' AS section FROM board_items
-       WHERE board_id = ${boardId} AND NOT (id::text = ANY(${placedIds.map((r) => r.id)}))`;
-    expect(tray!.kind).toBe('note');
-    expect(['material', 'direction']).toContain(tray!.section);
+    // T2-3b: one portrait page with the picture as its hero (the summary beside it): every item fits.
+    expect(canvas).toEqual({ version: 1, n: items.length });
     // T2-3b: the picture sits right under the title, at its proportions.
     const [hero] = await h.db.sql<{ y: number; w: number; h: number; title_y: number }[]>`
       SELECT (e->>'y')::float AS y, (e->>'w')::float AS w, (e->>'h')::float AS h,

@@ -69,13 +69,15 @@ export interface ItemRow {
 
 /**
  * T2-3b: an `ai_design` item's concept picture is live while its run is not deleted, its file is
- * not deleted and the file belongs to the board's owner. Never depends on who is reading.
+ * not deleted, moderation has not held it (D-ARD-20: flagged or removed is hidden from the owner
+ * too) and the file belongs to the board's owner. Never depends on who is reading.
  */
 export function aiPictureLiveSql(item = 'i'): SQL {
   return sql.raw(`EXISTS (
     SELECT 1 FROM ai_run_outputs ao
       JOIN ai_runs ar ON ar.id = ao.run_id AND ar.deleted_at IS NULL
       JOIN files af ON af.id = ao.file_id AND af.deleted_at IS NULL
+                   AND af.moderation_status::text NOT IN ('flagged', 'removed')
       JOIN boards ab ON ab.id = ${item}.board_id AND ab.owner_user_id = af.owner_user_id
      WHERE ao.id = ${item}.ai_run_output_id)`);
 }

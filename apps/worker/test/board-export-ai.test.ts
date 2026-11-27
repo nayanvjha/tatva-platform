@@ -62,6 +62,7 @@ afterAll(async () => {
 /** An AI output as J-30 leaves it: a private `ai_output` file of `fileOwner` on a run of `owner`. */
 async function aiOutput(
   fileOwner: string,
+  moderation: 'approved' | 'pending' = 'approved',
 ): Promise<{ outputId: string; runId: string; key: string }> {
   const sql = temp.sql;
   const fileId = randomUUID();
@@ -72,7 +73,7 @@ async function aiOutput(
                        variants, scan_status, moderation_status, exif_stripped, upload_completed_at, source_kind)
     VALUES (${fileId}, ${fileOwner}, 'ai_output', 'private', ${key}, 'image/jpeg', ${jpeg.byteLength}, 400, 300,
             ${createHash('sha256').update(fileId).digest('hex')},
-            ${JSON.stringify({ original: key, display: key, thumb: key })}::jsonb, 'clean', 'pending', true, now(),
+            ${JSON.stringify({ original: key, display: key, thumb: key })}::jsonb, 'clean', ${moderation}, true, now(),
             'ai_output')`;
   const [run] = await sql<{ id: string }[]>`
     INSERT INTO ai_runs (user_id, capability, prompt_version, input_hash, consent_version, data_left_india)
@@ -176,6 +177,16 @@ describe('T2-3b board export with the concept picture', () => {
     const boardId = await boardWithPicture(outputId);
     reads.length = 0;
     const { total } = await exportOf(boardId);
+    expect(total).toBe(0);
+    expect(reads).not.toContain(key);
+  });
+
+  it('leaves a picture still being checked by moderation blank (D-ARD-20)', async () => {
+    const { outputId, key } = await aiOutput(owner, 'pending');
+    const boardId = await boardWithPicture(outputId);
+    reads.length = 0;
+    const { outcome, total } = await exportOf(boardId);
+    expect(outcome).toBe('ready');
     expect(total).toBe(0);
     expect(reads).not.toContain(key);
   });

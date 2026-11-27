@@ -20,7 +20,7 @@ export const AI_PICTURE = {
   title: 'Concept picture',
   private: 'Private picture',
   privateBody: 'Only the owner can see it.',
-  deleted: 'This design was deleted.',
+  deleted: 'This picture is no longer available.',
   failed: 'This picture did not load.',
   retry: 'Load again',
 } as const;

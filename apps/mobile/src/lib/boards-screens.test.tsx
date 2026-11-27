@@ -13,6 +13,7 @@ import { Text as RNText } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import CanvasTab from '@/app/(tabs)/canvas';
 import TabsLayout from '@/app/(tabs)/_layout';
+import { AiPictureOwner, clearAiPictures } from '@/components/boards/AiPicture';
 import { BoardDetailScreen } from '@/components/boards/BoardDetailScreen';
 import { BoardEditor } from '@/components/boards/BoardEditor';
 import { MyBoards } from '@/components/boards/MyBoards';
@@ -1188,5 +1189,59 @@ describe('board description (TC-6a, D-TC-92)', () => {
     routes[`GET /shared-boards/by-conversation/${CONV}/${B1}/canvas`] = fail(new Error('none'));
     await show(<SharedBoardScreen boardId={B1} conversationId={CONV} />);
     expect(screen.getByTestId('board-description')).toHaveTextContent('For the kitchen visit.');
+  });
+});
+
+describe('T2-3b the concept picture on B-02 and B-06', () => {
+  const pic: BoardItem = {
+    ...ideaItem(9),
+    kind: 'ai_design',
+    idea: null,
+    sort_order: 0,
+    snapshot: {
+      title: 'Concept picture',
+      professional_name: null,
+      placeholder_hash: null,
+      w: 1536,
+      h: 1024,
+    },
+  };
+  const PIC_FILE = uuid(0xf99);
+  beforeEach(() => clearAiPictures());
+
+  it("the owner's board grid shows the picture first, loaded through the owner's pictures route", async () => {
+    routes[`GET /boards/${B1}`] = () =>
+      detail({ items: [pic, noteItem(2, 'Keep the window seat')] });
+    routes[`GET /boards/${B1}/ai-pictures`] = () => ({
+      board_id: B1,
+      pictures: [{ item_id: pic.id, state: 'ok', file_id: PIC_FILE, width: 1536, height: 1024 }],
+    });
+    await show(
+      <AiPictureOwner>
+        <BoardDetailScreen id={B1} />
+      </AiPictureOwner>,
+    );
+    await flush();
+    expect(screen.getByTestId('ai-design-tile')).toBeTruthy();
+    expect(screen.getByTestId('ai-picture')).toBeTruthy();
+    expect(screen.queryByText('Private picture')).toBeNull();
+    expect(mockRequest.mock.calls.some((c) => c[0] === `/boards/${B1}/ai-pictures`)).toBe(true);
+  });
+
+  it('a person the board is shared with sees "Private picture" and the pictures route is never asked', async () => {
+    routes[`GET /shared-boards/by-conversation/${CONV}/${B1}`] = () => ({
+      ...card({ item_count: 2, tag: 'shared' }),
+      items: [pic, noteItem(2, 'Keep the window seat')],
+      palette,
+      read_only: true,
+      owner_name: 'Priya M.',
+      conversation_id: CONV,
+    });
+    await show(<SharedBoardScreen boardId={B1} conversationId={CONV} />);
+    await flush();
+    expect(screen.getByText('Private picture')).toBeTruthy();
+    expect(screen.queryByTestId('ai-picture')).toBeNull();
+    expect(mockRequest.mock.calls.some((c) => c[0].includes('/ai-pictures'))).toBe(false);
+    expect(mockRequest.mock.calls.some((c) => c[0].includes('/files/'))).toBe(false);
   });
 });

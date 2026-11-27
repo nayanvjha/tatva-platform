@@ -49,13 +49,14 @@ export class WorkspaceMoodboardService {
       project.room_type in BRIEF_ROOM_LABEL ? project.room_type : null
     ) as RoomType | null;
     // T2-3b: the concept's own picture, when it is still there (the run is live, the file is the
-    // caller's and not deleted). `conceptReport` above already proved the output is the caller's.
+    // caller's, not deleted and not held by moderation, D-ARD-20). `conceptReport` above already proved the output is the caller's.
     const [pic] = await this.db.sql<{ width: number | null; height: number | null }[]>`
       SELECT coalesce((f.variants_meta->'display'->>'w')::int, f.width) AS width,
              coalesce((f.variants_meta->'display'->>'h')::int, f.height) AS height
         FROM ai_run_outputs o
         JOIN ai_runs a ON a.id = o.run_id AND a.deleted_at IS NULL AND a.user_id = ${actor.userId}
         JOIN files f ON f.id = o.file_id AND f.deleted_at IS NULL AND f.owner_user_id = ${actor.userId}
+                    AND f.moderation_status::text NOT IN ('flagged', 'removed')
        WHERE o.id = ${outputId}`;
     return this.boards.createFromAiMoodboard(
       actor,

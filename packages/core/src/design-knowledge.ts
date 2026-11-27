@@ -441,7 +441,7 @@ export interface ComposeInput {
   image?: { itemId: string; aspect: number } | null;
 }
 
-/** T2-3b: the tallest the hero picture may stand, so the palette and notes still fit the page. */
+/** T2-3b: the tallest the hero picture may stand; it steps down when sections would drop off. */
 export const HERO_MAX_H = 200;
 
 /** A stable placement id `p_` plus 10 base-36 characters (D-A4-24 shape). */
@@ -497,6 +497,33 @@ const label = (
  * note that would run off the page stays in the item tray.
  */
 export function composeMoodboardCanvas(input: ComposeInput): CanvasDoc {
+  if (!input.image) return layout(input, 0);
+  // T2-3b: the tallest hero that still leaves room for every section that has something in it
+  // (at least one material card when there are materials); else the one that places the most.
+  let best: { doc: CanvasDoc; placed: number } | null = null;
+  for (const cap of HERO_STEPS) {
+    const doc = layout(input, cap);
+    const placed = doc.placements.filter((p) => p.kind === 'item').length;
+    if (sectionsShown(input, doc)) return doc;
+    if (!best || placed > best.placed) best = { doc, placed };
+  }
+  return best!.doc;
+}
+
+/** T2-3b: the hero heights tried, tallest first. */
+const HERO_STEPS = [HERO_MAX_H, 180, 160, 140];
+
+/** Whether each non-empty section has at least one of its items on the page. */
+function sectionsShown(input: ComposeInput, doc: CanvasDoc): boolean {
+  const on = new Set(doc.placements.flatMap((p) => (p.kind === 'item' ? [p.item_id] : [])));
+  const sections: NoteSection[] = ['other', 'palette', 'material', 'direction'];
+  return sections.every((sec) => {
+    const ids = input.notes.filter((n) => n.section === sec).map((n) => n.itemId);
+    return ids.length === 0 || ids.some((id) => on.has(id));
+  });
+}
+
+function layout(input: ComposeInput, heroMax: number): CanvasDoc {
   const page = PAGE.portrait;
   const m = 24;
   const w = page.w - m * 2;
@@ -504,22 +531,29 @@ export function composeMoodboardCanvas(input: ComposeInput): CanvasDoc {
   let y = m;
   out.push(label('title', input.title, { x: m, y, w, h: 44 }, 'title'));
   y += 46;
-  // T2-3b: the concept picture first, at its own proportions, centred; its caption (Made with AI,
-  // "Concept. Not to scale." in the PDF) sits under it.
-  if (input.image) {
+  const summaries = input.notes.filter((x) => x.section === 'other');
+  let summaryBeside = false;
+  // T2-3b: the concept picture first, at its own proportions; its caption (Made with AI,
+  // "Concept. Not to scale." in the PDF) sits under it. When the picture is narrower than the
+  // page and the first summary fits beside it, the summary goes to its right; else the picture
+  // is centred and the summary follows under it.
+  if (input.image && heroMax > 0) {
     const aspect =
       Number.isFinite(input.image.aspect) && input.image.aspect > 0 ? input.image.aspect : 4 / 3;
     let iw = w;
     let ih = Math.round(iw / aspect);
-    if (ih > HERO_MAX_H) {
-      ih = HERO_MAX_H;
+    if (ih > heroMax) {
+      ih = heroMax;
       iw = Math.round(ih * aspect);
     }
+    const sideW = w - iw - 12;
+    const first = summaries[0];
+    summaryBeside = first !== undefined && sideW >= 180 && noteHeight(first.text, sideW) <= ih;
     out.push({
       id: placementId(`item:${input.image.itemId}`),
       kind: 'item',
       item_id: input.image.itemId,
-      x: m + Math.round((w - iw) / 2),
+      x: summaryBeside ? m : m + Math.round((w - iw) / 2),
       y,
       w: iw,
       h: ih,
@@ -527,6 +561,20 @@ export function composeMoodboardCanvas(input: ComposeInput): CanvasDoc {
       keep_proportions: true,
       caption: true,
     });
+    if (summaryBeside) {
+      out.push({
+        id: placementId(`item:${first!.itemId}`),
+        kind: 'item',
+        item_id: first!.itemId,
+        x: m + iw + 12,
+        y,
+        w: sideW,
+        h: noteHeight(first!.text, sideW),
+        crop: null,
+        keep_proportions: false,
+        caption: false,
+      });
+    }
     y += ih + 22;
   }
   if (input.subtitle && input.subtitle.trim()) {
@@ -536,7 +584,7 @@ export function composeMoodboardCanvas(input: ComposeInput): CanvasDoc {
   y += 4;
 
   // The concept ("other" notes: the design summary) comes first, under the title.
-  for (const n of input.notes.filter((x) => x.section === 'other')) {
+  for (const n of summaryBeside ? summaries.slice(1) : summaries) {
     const h = noteHeight(n.text, w);
     if (y + h > page.h - m) break;
     out.push({
@@ -618,17 +666,25 @@ export function composeMoodboardCanvas(input: ComposeInput): CanvasDoc {
   const materials = notes('material');
   const rest = [...notes('direction')];
   if (materials.length > 0) {
-    y += 4;
-    out.push(
-      label('materials', 'MATERIALS AND WHERE THEY GO', { x: m, y, w, h: 16 }, 'eyebrow', 'bronze'),
-    );
-    y += 24;
+    const top = y + 4 + 24;
     // Two or three columns, whichever puts more notes on the page (then the shorter page).
-    const tries = [2, 3].map((cols) => grid(cols, materials, rest, y));
+    const tries = [2, 3].map((cols) => grid(cols, materials, rest, top));
     const best = tries.sort((a, b) => b.placed.length - a.placed.length || a.y - b.y)[0]!;
-    for (const p of best.placed) note(p, p.x, p.y, p.w, p.h);
-    y = best.y;
-    rest.splice(0, best.used);
+    // The heading only over a card that made it on the page (T2-3b), never on its own.
+    if (best.placed.some((p) => materials.some((mt) => mt.itemId === p.itemId))) {
+      out.push(
+        label(
+          'materials',
+          'MATERIALS AND WHERE THEY GO',
+          { x: m, y: y + 4, w, h: 16 },
+          'eyebrow',
+          'bronze',
+        ),
+      );
+      for (const p of best.placed) note(p, p.x, p.y, p.w, p.h);
+      y = best.y;
+      rest.splice(0, best.used);
+    }
   }
   for (const n of rest) full(n);
   return { orientation: 'portrait', background: 'ivory', placements: out };

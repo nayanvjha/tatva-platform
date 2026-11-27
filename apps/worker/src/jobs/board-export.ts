@@ -109,8 +109,11 @@ export async function runBoardExport(
     // T2-3b: an AI picture (`ai_design`) is the owner's own private file, read straight from
     // storage: available while its run is live, its file is not deleted and the file is the board
     // owner's (the export is the owner's only, and its PDF is a private file of theirs).
+    // D-ARD-20: an export takes only an AI picture moderation has approved; one still being
+    // checked, or held, is left blank.
     const aiLive = `(ar.id IS NOT NULL AND ar.deleted_at IS NULL AND af.id IS NOT NULL
-                     AND af.deleted_at IS NULL AND af.owner_user_id = $2)`;
+                     AND af.deleted_at IS NULL AND af.owner_user_id = $2
+                     AND af.moderation_status = 'approved')`;
     const items = (await sql.unsafe(
       `SELECT i.id, i.kind::text AS kind, i.note_text, i.swatch,
               coalesce(i.snapshot->>'title', pp.title) AS title,

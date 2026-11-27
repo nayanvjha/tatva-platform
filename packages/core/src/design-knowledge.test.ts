@@ -263,8 +263,13 @@ describe('T2-2 composed canvas', () => {
       expect(pic).toBeDefined();
       // Right under the title, before anything else on the page.
       expect(pic.y).toBe(title.y + 46);
-      const below = d.placements.filter((p) => p !== title && p !== pic);
-      for (const p of below) expect(p.y).toBeGreaterThanOrEqual(pic.y + pic.h);
+      // Everything else is under it, except the summary when it fits to its right.
+      const beside = d.placements.filter((p) => p !== title && p !== pic && p.y < pic.y + pic.h);
+      for (const p of beside) {
+        expect(p.kind === 'item' && p.item_id).toBe('sum');
+        expect(p.x).toBeGreaterThanOrEqual(pic.x + pic.w);
+        expect(p.y + p.h).toBeLessThanOrEqual(pic.y + pic.h);
+      }
       // The box keeps the picture's proportions (within a rounding point) and stays on the page.
       expect(Math.abs(pic.w / pic.h - aspect)).toBeLessThan(0.02);
       expect(pic.h).toBeLessThanOrEqual(HERO_MAX_H);
@@ -276,11 +281,32 @@ describe('T2-2 composed canvas', () => {
       // One portrait page: the summary, the palette and its why line always make it on.
       const ids = new Set(d.placements.flatMap((p) => (p.kind === 'item' ? [p.item_id] : [])));
       for (const id of ['sum', 'p', 's0', 's1', 's2', 's3']) expect(ids.has(id)).toBe(true);
+      // At least one material card, with its heading; the heading never stands alone.
+      expect(['m0', 'm1', 'm2', 'm3'].some((id) => ids.has(id))).toBe(true);
+      expect(
+        d.placements.filter((p) => p.kind === 'label' && p.text.startsWith('MATERIALS')),
+      ).toHaveLength(1);
+      expect(pic.h).toBeGreaterThanOrEqual(140);
       expect(new Set(d.placements.map((p) => p.id)).size).toBe(d.placements.length);
     }
     // Without a picture the page is exactly as before.
     expect(composeMoodboardCanvas({ ...input, image: null })).toEqual(
       composeMoodboardCanvas(input),
     );
+  });
+  it('never leaves the materials heading on its own when no card fits', () => {
+    const d = composeMoodboardCanvas({
+      title: 'T',
+      swatches: [],
+      notes: [
+        { itemId: 'long', text: 'x'.repeat(2600), section: 'other' },
+        { itemId: 'm0', text: materialNote('oak', 'oak'), section: 'material' },
+      ],
+    });
+    const ids = d.placements.flatMap((p) => (p.kind === 'item' ? [p.item_id] : []));
+    if (!ids.includes('m0'))
+      expect(d.placements.some((p) => p.kind === 'label' && p.text.startsWith('MATERIALS'))).toBe(
+        false,
+      );
   });
 });

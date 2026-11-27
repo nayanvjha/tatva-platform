@@ -98,7 +98,9 @@ describe('T2-3b concept picture', () => {
         <BoardItemTile item={second} width={160} />
       </AiPictureOwner>,
     );
-    await waitFor(() => expect(screen.getAllByText('This design was deleted.')).toHaveLength(2));
+    await waitFor(() =>
+      expect(screen.getAllByText('This picture is no longer available.')).toHaveLength(2),
+    );
     expect(uris()).toHaveLength(0);
   });
 
