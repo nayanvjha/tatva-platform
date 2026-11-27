@@ -84,10 +84,7 @@ export const AI_RULE_NEXT_STATUS: Readonly<Record<AiRuleStatus, AiRuleStatus | n
 };
 
 export type AiRuleTransitionProblem =
-  | 'not_next_step'
-  | 'tests_not_passed'
-  | 'needs_approver'
-  | 'needs_engineer_note';
+  'not_next_step' | 'tests_not_passed' | 'needs_approver' | 'needs_engineer_note';
 
 export interface AiRuleTransitionInput {
   from: AiRuleStatus;

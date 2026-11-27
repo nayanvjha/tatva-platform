@@ -4228,7 +4228,7 @@ export const aiRules = pgTable(
     status: aiRuleStatus('status').notNull().default('draft'),
     sourceKind: aiRuleSourceKind('source_kind').notNull().default('staff'),
     createdBy: uuid('created_by').references(() => staff.id, { onDelete: 'set null' }),
-    approvedBy: uuid('approved_by').references(() => staff.id, { onDelete: 'set null' }),
+    approvedBy: uuid('approved_by').references(() => staff.id, { onDelete: 'restrict' }),
     approvedAt: tstz('approved_at'),
     approverNote: text('approver_note'),
     createdAt: tstz('created_at').notNull().defaultNow(),

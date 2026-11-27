@@ -15,6 +15,7 @@ import {
   ruleValuesOf,
   validateScene,
 } from '@tatva/design';
+import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { LiveRulesService } from '../src/modules/rulebook/live-rules.service';
@@ -66,7 +67,20 @@ beforeAll(async () => {
   sup = await staffSession(h, 'founder-rulebook@tatva.test', 'super_admin');
   support = await staffSession(h, 'support-rulebook@tatva.test', 'support');
   token = (await memberFactory(h, '98724')('Asha Nair', 'homeowner')).token;
+  await h.db.sql`UPDATE settings SET value = ${JSON.stringify({ enabled: true })}::jsonb
+                  WHERE key = 'features.design_studio'`;
 });
+
+/** Saves the bedroom through the real design route; returns the BED-01 findings the API stored. */
+async function savedBedFindings(projectId: string, base: number): Promise<unknown[]> {
+  const res = await request(server())
+    .put(`/api/v1/design/projects/${projectId}/scene`)
+    .set(bearer(token))
+    .send({ base_version: base, scene: bedroomWithBed() })
+    .expect(200);
+  const body = res.body as { validation: { findings: { rule_id: string }[] } };
+  return body.validation.findings.filter((f) => f.rule_id === 'BED-01');
+}
 afterAll(async () => {
   await h?.close();
 });
@@ -129,6 +143,14 @@ describe('/admin/ai/rules', () => {
 
   it('acceptance: a new active BED-01 version changes the clearance result with no code change', async () => {
     const live = h.app.get(LiveRulesService);
+    const project = await request(server())
+      .post('/api/v1/design/projects')
+      .set(bearer(token))
+      .set('Idempotency-Key', randomUUID())
+      .send({ title: 'Bedroom', room_type: 'master_bedroom' })
+      .expect(201);
+    const projectId = (project.body as { id: string }).id;
+    expect(await savedBedFindings(projectId, 0)).toHaveLength(1);
     const before = bedFindings(live.forScene(bedroomWithBed()));
     expect(before).toHaveLength(1);
     expect(before[0]).toMatchObject({ required_mm: 600, measured_mm: 400 });
@@ -186,6 +208,8 @@ describe('/admin/ai/rules', () => {
     ]);
 
     expect(bedFindings(live.forScene(bedroomWithBed()))).toHaveLength(0);
+    // The real save route validates with the active value too.
+    expect(await savedBedFindings(projectId, 1)).toHaveLength(0);
     const served = DesignRulesResponse.parse(
       (await request(server()).get('/api/v1/design/rules').set(bearer(token)).expect(200)).body,
     );

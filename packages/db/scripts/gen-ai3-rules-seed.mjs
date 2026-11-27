@@ -5,7 +5,9 @@
 //      node packages/db/scripts/gen-ai3-rules-seed.mjs > packages/db/seeds/093_ai_rulebook.sql
 import { createRequire } from 'node:module';
 const req = createRequire(import.meta.url);
-const { RULEBOOK_CONSTRAINT_SEED, RULEBOOK_INSTRUCTION_SEED } = req('../../design/dist/rulebook.js');
+const { RULEBOOK_CONSTRAINT_SEED, RULEBOOK_INSTRUCTION_SEED } = req(
+  '../../design/dist/rulebook.js',
+);
 
 const q = (s) => `'${String(s).replace(/'/g, "''")}'`;
 const j = (v) => `${q(JSON.stringify(v))}::jsonb`;
@@ -16,7 +18,7 @@ const constraintRows = RULEBOOK_CONSTRAINT_SEED.map(
 );
 const instructionRows = RULEBOOK_INSTRUCTION_SEED.map(
   (r) =>
-    `  (${q(r.id)}, 1, ${q(r.domain)}, 'instruction', ${q(r.title)}, ${j({ text: r.text })}, ${j({})}, ${q(r.source)}, 'expert', 'low', 'draft', 'seed')`,
+    `  (${q(r.id)}, 1, ${q(r.domain)}, 'instruction', ${q(r.title)}, ${j({ text: r.text })}, ${j({})}, ${q(r.source)}, 'assumption', 'low', 'draft', 'seed')`,
 );
 
 process.stdout.write(`-- Seed 093 (AI3-03 Tatva AI rulebook, 27 Nov 2026).

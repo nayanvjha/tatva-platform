@@ -154,8 +154,7 @@ export function isDefaultRuleSet(set: RuleSet): boolean {
 /** The rule value names a constraint row may carry for a rule id, or null for an unknown id. */
 export function constraintValueNames(ruleId: string): ('value_mm' | 'preferred_mm')[] | null {
   const rule = Object.values(DEFAULT_RULES).find((r) => r.id === ruleId) as
-    | ClearanceRule
-    | undefined;
+    ClearanceRule | undefined;
   if (!rule) return null;
   return rule.preferred_mm === undefined ? ['value_mm'] : ['value_mm', 'preferred_mm'];
 }

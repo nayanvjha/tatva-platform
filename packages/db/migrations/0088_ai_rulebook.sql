@@ -35,7 +35,7 @@ CREATE TABLE ai_rules (
   status              ai_rule_status      NOT NULL DEFAULT 'draft',
   source_kind         ai_rule_source_kind NOT NULL DEFAULT 'staff',
   created_by          uuid                REFERENCES staff(id) ON DELETE SET NULL,
-  approved_by         uuid                REFERENCES staff(id) ON DELETE SET NULL,
+  approved_by         uuid                REFERENCES staff(id) ON DELETE RESTRICT,
   approved_at         timestamptz,
   approver_note       text,
   created_at          timestamptz         NOT NULL DEFAULT now(),
