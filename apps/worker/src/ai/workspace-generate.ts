@@ -822,6 +822,33 @@ export async function runWorkspaceGeneration(ctx: WorkspaceRunContext) {
     deps.log.warn({ run_id: runId }, 'workspace input not read for the change check');
   }
 
+  // T2 lock elements: a locked run's input is the chosen design. Its "changed" check compares the
+  // hash with the project's original photo and the pixels with the design (output-checks.ts).
+  const lockedRun =
+    compilerVersion >= 12 &&
+    cleanKeepList(asArray(params.locks)).length > 0 &&
+    typeof params.base_version_id === 'string';
+  let lockedBase: Buffer | null = null;
+  if (lockedRun && inputBytes) {
+    lockedBase = inputBytes;
+    inputHash = null;
+    try {
+      const [orig] = await sql<{ storage_key: string; variants: unknown }[]>`
+        SELECT f.storage_key, f.variants FROM redesign_versions v
+          JOIN files f ON f.id = v.original_file_id AND f.deleted_at IS NULL
+         WHERE v.id = ${params.base_version_id as string} AND v.project_id = ${projectId}
+           AND f.owner_user_id = ${ctx.userId}`;
+      if (orig) {
+        const v = jsonValue<Record<string, string> | null>(orig.variants) ?? {};
+        inputHash = await perceptualHash(
+          await deps.storage.read(v.display ?? orig.storage_key, 30 * 1024 * 1024),
+        );
+      }
+    } catch {
+      deps.log.warn({ run_id: runId }, 'workspace original photo not read for the locked check');
+    }
+  }
+
   // ARD 08 (task 16): the perceptual hash of every reference picture the spec uses, for the copy
   // check. A picture that cannot be read is skipped (logged), never a failed run.
   const refHashes: bigint[] = [];
@@ -921,6 +948,7 @@ export async function runWorkspaceGeneration(ctx: WorkspaceRunContext) {
           width: photo.width,
           height: photo.height,
           phash: inputHash,
+          ...(lockedBase ? { lockedBase } : {}),
           requestedAspect: aspectRatioOf(req?.output?.aspect),
         },
         spec.preservation,

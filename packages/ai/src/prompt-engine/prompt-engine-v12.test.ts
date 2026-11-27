@@ -24,6 +24,7 @@ import {
   compile,
   fragmentsV12FromSchema,
   locksBlock,
+  locksChange,
   locksKeepWalls,
   specFromControlsV3,
 } from './index';
@@ -210,7 +211,7 @@ describe('compiler v12: the locks block', () => {
     expect(ids.indexOf('locks')).toBe(ids.indexOf('preservation') + 1);
     const block = section(c, 'locks')!;
     expect(block).toBe(
-      'Locked elements: the first picture is the design the member chose for this room. Keep the sofa, the flooring and "the brass mirror" exactly as they are in that picture: the same shape, colour, material, pattern and position. Do not restyle, move, resize or replace them; where the colours or materials above disagree, the locked elements win. Change everything else to fit this concept.',
+      'Locked elements: the first picture is the member\'s chosen design for this room. Keep the sofa, the flooring and "the brass mirror" exactly as there: the same shape, colour, material, pattern and position, never restyled, moved or replaced; they win over the colours and materials above. Change everything else to fit this concept. Make the change clearly visible, never the first picture sent back: new bedding, cushions and throws, a different rug, new curtains, new lamps, new decor and wall art and a new finish on the walls.',
     );
     expect(c.instruction).toContain(block);
     expect(c.instruction.length).toBeLessThanOrEqual(INSTRUCTION_MAX);
@@ -223,6 +224,28 @@ describe('compiler v12: the locks block', () => {
       expect(b, e).not.toContain('"');
       expect(b, e).not.toContain('{items}');
     }
+  });
+
+  it('names what must change, leaving out what a lock keeps', () => {
+    const f = DEFAULT_FRAGMENTS_V12;
+    expect(locksChange(f, ['sofa'])).toBe(
+      'Make the change clearly visible, never the first picture sent back: new bedding, cushions and throws, a different rug, new curtains, new lamps, new decor and wall art and a new finish on the walls and the floor.',
+    );
+    const bw = locksChange(f, ['bed', 'walls']);
+    expect(bw).not.toContain('bedding');
+    expect(bw).toContain('a new finish on the floor');
+    expect(bw).not.toContain('the walls');
+    const many = locksChange(f, ['rug', 'curtains', 'lighting', 'decor', 'flooring']);
+    expect(many).toBe(
+      'Make the change clearly visible, never the first picture sent back: new bedding, cushions and throws and a new finish on the walls.',
+    );
+    expect(locksChange(f, ['the jute carpet', 'my floor lamp'])).not.toMatch(/rug|lamps/);
+    expect(
+      locksChange(f, ['bed', 'rug', 'curtains', 'lighting', 'decor', 'flooring', 'walls']),
+    ).toBe('');
+    // In the instruction, after the locks.
+    const c = run(12, base(), BEDROOM, { locks: ['bed', 'walls'] });
+    expect(section(c, 'locks')).toContain(bw);
   });
 
   it('free text is cleaned and quoted, never followed', () => {
@@ -369,9 +392,9 @@ describe('compiler v12: the locks block', () => {
   });
 
   it('gives way in order only as far as needed', () => {
-    // Three named locks on the staging bedroom: v11's own trimming is enough, nothing else goes.
     const c = run(12, base(), BEDROOM, { locks: ['sofa', 'flooring', 'walls'] });
-    expect(section(c, 'room_facts')).not.toBe('');
+    // The staging bedroom: the room facts give way (the first picture shows the room), nothing else.
+    expect(section(c, 'room_facts')).toBe('');
     expect(section(c, 'negative')).not.toBe('');
     expect(section(c, 'locks')).toBe(
       locksBlock(DEFAULT_FRAGMENTS_V12, ['sofa', 'flooring', 'walls']),
@@ -393,24 +416,25 @@ describe('compiler v12: the locks block', () => {
   });
 });
 
-describe('seed 091 and the c12 map', () => {
-  it('no measurement, money or em dash; seed 091 stores c12, inactive, and no edit row', () => {
+describe('seeds 091 and 092 and the c12 map', () => {
+  it('no measurement, money or em dash; seed 092 brings the inactive c12 row to the c12 map', () => {
     for (const k of FRAGMENT_KEYS_V12) {
       expect(MEASUREMENT_RE.test(DEFAULT_FRAGMENTS_V12[k]), k).toBe(false);
       expect(MONEY_RE.test(DEFAULT_FRAGMENTS_V12[k]), k).toBe(false);
       expect(DEFAULT_FRAGMENTS_V12[k]).not.toMatch(/\u2014/);
     }
     const sql = readFileSync(
-      join(__dirname, '..', '..', '..', 'db', 'seeds', '091_t2_lock_elements.sql'),
+      join(__dirname, '..', '..', '..', 'db', 'seeds', '092_t2_lock_change.sql'),
       'utf8',
     );
-    const c12 = /'c12',[\s\S]*?'(\{"kind":"compiler_fragments"[\s\S]*?\})', false\)/.exec(sql);
+    const c12 = /SET schema = '(\{"kind":"compiler_fragments"[\s\S]*?\})'::jsonb/.exec(sql);
     expect(fragmentsV12FromSchema(JSON.parse(c12![1]!.replace(/''/g, "'")))).toEqual(
       DEFAULT_FRAGMENTS_V12,
     );
     expect(sql).not.toContain("'room_edit'");
     expect(sql).not.toMatch(/\u2014/);
-    expect(sql).not.toMatch(/, true\)/);
+    expect(sql).toContain("AND version = 'c12' AND NOT active");
+    expect(sql).not.toMatch(/active\s*=\s*true/);
   });
 });
 

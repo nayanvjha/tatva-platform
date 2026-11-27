@@ -30,6 +30,33 @@ export function locksKeepWalls(locks: readonly string[]): boolean {
   );
 }
 
+const KEEPS = {
+  bedding: /\b(beds?|bedding|bedsheets?|duvets?|quilts?|cushions?|throws?)\b/i,
+  rug: /\b(rugs?|carpets?|dhurries?|durries?)\b/i,
+  curtains: /\b(curtains?|blinds?|drapes?)\b/i,
+  lamps: /\b(lighting|lamps?|lights?|pendants?|chandeliers?)\b/i,
+  decor: /\b(decor|art|wall art|paintings?|frames?|plants?)\b/i,
+  floor: /\b(flooring|floors?|tiles?)\b/i,
+} as const;
+
+/**
+ * The "what must change" sentence: bedding, rug, curtains, lamps, decor and wall art, and a new
+ * finish on the walls and floor, each left out when a lock keeps it. '' when every one is locked.
+ */
+export function locksChange(f: CompilerFragmentsV12, locks: readonly string[]): string {
+  const items = cleanLocks(locks);
+  const kept = (re: RegExp) => items.some((k) => re.test(k));
+  const parts: string[] = [];
+  for (const k of ['bedding', 'rug', 'curtains', 'lamps', 'decor'] as const)
+    if (!kept(KEEPS[k])) parts.push(f[`locks.change.${k}`]);
+  const surfaces: string[] = [];
+  if (!locksKeepWalls(items)) surfaces.push(f['locks.surface.walls']);
+  if (!kept(KEEPS.floor)) surfaces.push(f['locks.surface.floor']);
+  if (surfaces.length)
+    parts.push(f['locks.change.surfaces'].replace('{items}', keepListWords(surfaces)));
+  return parts.length ? f['locks.change'].replace('{items}', keepListWords(parts)) : '';
+}
+
 /** The locks block (`short`: the compact wording), or '' with no locks. */
 export function locksBlock(
   f: CompilerFragmentsV12,
@@ -38,8 +65,10 @@ export function locksBlock(
 ): string {
   const items = cleanLocks(locks);
   if (items.length === 0) return '';
-  return f[short ? 'locks.block_short' : 'locks.block'].replace(
+  const keep = f[short ? 'locks.block_short' : 'locks.block'].replace(
     '{items}',
     keepListWords(items.map((e) => lockWords(f, e))),
   );
+  const change = locksChange(f, items);
+  return change ? `${keep} ${change}` : keep;
 }

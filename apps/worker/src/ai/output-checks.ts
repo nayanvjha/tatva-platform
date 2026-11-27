@@ -17,6 +17,27 @@ export const DEFAULT_OUTPUT_CHECKS: AiOutputChecksSetting = {
   min_change_hamming: 3,
 };
 
+/**
+ * T2 lock elements: a locked regenerate starts from the chosen design and is meant to stay close to
+ * it, so the perceptual hash cannot tell a good locked design (0 to 2 bits from its base, the same
+ * layout) from the base sent back (a re-encode also moves 0 to 2 bits). For locked runs the hash
+ * check is made against the project's original photo instead (the protection the check was tuned
+ * for), and "sent back" is caught by pixels: the mean absolute difference of the two pictures at
+ * 64 by 64 greyscale (0 to 255) must reach this. A re-encode is well under 1; new bedding, a rug or
+ * lamps move it several points. An ESTIMATE, to be calibrated on real locked runs.
+ */
+export const LOCKED_MIN_PIXEL_CHANGE = 2;
+
+/** Mean absolute difference (0 to 255) of two pictures at 64 by 64 greyscale. */
+export async function pixelChange(a: Uint8Array, b: Uint8Array): Promise<number> {
+  const small = (x: Uint8Array) =>
+    sharp(Buffer.from(x)).resize(64, 64, { fit: 'fill' }).greyscale().raw().toBuffer();
+  const [x, y] = await Promise.all([small(a), small(b)]);
+  let sum = 0;
+  for (let i = 0; i < x.length; i++) sum += Math.abs(x[i]! - (y[i] ?? 0));
+  return sum / x.length;
+}
+
 export interface OutputCheckResult {
   checks: ConceptChecks;
   ok: boolean;
@@ -51,6 +72,12 @@ export async function checkOutput(
      * 644 by 1000 photo asked for 2:3 is 3.5 percent off its own shape by design, not a fault.
      */
     requestedAspect?: number | null;
+    /**
+     * T2 lock elements: the chosen design a locked run started from. When set, `phash` is the
+     * original photo's hash and the output must also differ from this picture by
+     * `LOCKED_MIN_PIXEL_CHANGE` (see there). Unset for every other run.
+     */
+    lockedBase?: Uint8Array | null;
   },
   mode: PreservationMode,
   s: AiOutputChecksSetting = DEFAULT_OUTPUT_CHECKS,
@@ -83,7 +110,14 @@ export async function checkOutput(
   const aspect =
     mode === 'conceptual' || Math.abs(width / height / target - 1) <= s.aspect_tolerance;
   const blank = stdev >= s.blank_stddev_min;
-  const unchanged = input.phash === null || hamming(hash, input.phash) >= s.min_change_hamming;
+  let unchanged = input.phash === null || hamming(hash, input.phash) >= s.min_change_hamming;
+  if (unchanged && input.lockedBase) {
+    try {
+      unchanged = (await pixelChange(bytes, input.lockedBase)) >= LOCKED_MIN_PIXEL_CHANGE;
+    } catch {
+      unchanged = true;
+    }
+  }
   const checks = { size, aspect, blank, unchanged };
   return { checks, ok: size && aspect && blank && unchanged, phash: hash, width, height };
 }

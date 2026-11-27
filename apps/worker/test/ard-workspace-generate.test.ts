@@ -875,10 +875,55 @@ describe('compiler 11 workspace runs (T2-5: the design knowledge in the brief)',
     expect((compile1.detail as { fragments: string }).fragments).toBe('c12');
     const said = fake.requests[0]!.instruction;
     expect(said).toContain(
-      'Locked elements: the first picture is the design the member chose for this room. Keep the sofa, the wall colour and finish and "the brass mirror" exactly',
+      'Keep the sofa, the wall colour and finish and "the brass mirror" exactly as there',
     );
     expect(said).toContain('on the largest surfaces except the walls (about 60%)');
+    expect(said).toContain('never the first picture sent back: new bedding');
+    expect((compile1.detail as { fragments: string }).fragments).toBe('c12');
     expect(said.length).toBeLessThanOrEqual(3800);
+  });
+
+  it('compiler 12: a locked run that sends the design back fails its check and gives the use back', async () => {
+    await setting(temp.sql, 'ai.capabilities', { room_redesign: true, design_spec: false });
+    const projectId = await project();
+    const first = await photo();
+    const base = await photo();
+    await temp.sql`
+      INSERT INTO redesign_versions (project_id, user_id, number, kind, file_id, original_file_id, made_with_ai)
+      VALUES (${projectId}, ${owner}, 1, 'original', ${first}, ${first}, false)`;
+    const [v] = await temp.sql<{ id: string }[]>`
+      INSERT INTO redesign_versions (project_id, user_id, number, kind, file_id, original_file_id, made_with_ai)
+      VALUES (${projectId}, ${owner}, 2, 'ai_redesign', ${base}, ${first}, true) RETURNING id`;
+    const id = await newRun(temp.sql, owner, 'room_redesign', {
+      inputs: [base],
+      params: {
+        compiler_version: 12,
+        workspace: true,
+        project_id: projectId,
+        nonce: 'c'.repeat(64),
+        concepts: 1,
+        controls: controls({ concepts: 1, prompt_text: '' }),
+        locks: ['bed', 'walls'],
+        base_version_id: v!.id,
+        test_output: { '1': 'input' },
+      },
+    });
+    await temp.sql`UPDATE ai_runs SET prompt_version = 'c12' WHERE id = ${id}`;
+    const before = await usage();
+    expect(await runAiJob(deps(), id)).toMatchObject({
+      status: 'failed',
+      error_code: 'CHECK_FAILED',
+    });
+    expect(await usage()).toBe(before);
+    const [r] = await temp.sql<
+      { progress: unknown }[]
+    >`SELECT progress FROM ai_runs WHERE id = ${id}`;
+    const progress = typeof r!.progress === 'string' ? JSON.parse(r!.progress) : r!.progress;
+    expect(progress).toMatchObject({ use_returned: true });
+    const check = (await events(id)).find((e) => e.step === 'check:1')!;
+    expect(JSON.stringify(check.detail)).toContain('"unchanged":false');
+    const made = await temp.sql`SELECT 1 FROM redesign_versions WHERE run_id = ${id}`;
+    expect(made).toHaveLength(0);
   });
 
   it('compiler 12 from a version picture: done, the new version comes from the locked one, the first photo stays "before"', async () => {

@@ -519,7 +519,10 @@ export function fragmentsV11FromSchema(schema: unknown): CompilerFragmentsV11 | 
  *   material, pattern, position); the locks win over the colours and materials above; change the
  *   rest to the concept's style;
  * - `locks.block_short`: the same rules in fewer words, used only when the room alone fills the limit;
- * - `locks.item.<element>`: the words for each named element (free text is quoted as it is).
+ * - `locks.item.<element>`: the words for each named element (free text is quoted as it is);
+ * - `locks.change` with `locks.change.*` and `locks.surface.*` (live check, 27 Nov 2026): what must
+ *   visibly change, leaving out anything a lock keeps (bedding, rug, curtains, lamps, decor and wall
+ *   art, a new finish on the walls and floor), so the model does not send the design back.
  * With no locks, c12 sends exactly what c11 sends.
  */
 export const LOCK_ITEM_KEYS = [
@@ -541,6 +544,15 @@ export const FRAGMENT_KEYS_V12 = [
   'locks.block',
   'locks.block_short',
   ...LOCK_ITEM_KEYS,
+  'locks.change',
+  'locks.change.bedding',
+  'locks.change.rug',
+  'locks.change.curtains',
+  'locks.change.lamps',
+  'locks.change.decor',
+  'locks.change.surfaces',
+  'locks.surface.walls',
+  'locks.surface.floor',
 ] as const;
 export type FragmentKeyV12 = (typeof FRAGMENT_KEYS_V12)[number];
 export type CompilerFragmentsV12 = CompilerFragmentsV11 &
@@ -548,9 +560,9 @@ export type CompilerFragmentsV12 = CompilerFragmentsV11 &
 
 export const LOCKS_V12_TEXT = {
   'locks.block':
-    'Locked elements: the first picture is the design the member chose for this room. Keep {items} exactly as they are in that picture: the same shape, colour, material, pattern and position. Do not restyle, move, resize or replace them; where the colours or materials above disagree, the locked elements win. Change everything else to fit this concept.',
+    "Locked elements: the first picture is the member's chosen design for this room. Keep {items} exactly as there: the same shape, colour, material, pattern and position, never restyled, moved or replaced; they win over the colours and materials above. Change everything else to fit this concept.",
   'locks.block_short':
-    'Locked elements, kept exactly as in the first picture (the chosen design), same shape, colour, material, pattern and position: {items}. They win over the lines above; change the rest to fit this concept.',
+    'Locked, kept exactly as in the first picture (the chosen design): {items}. They win over the lines above; change the rest.',
   'locks.item.sofa': 'the sofa',
   'locks.item.bed': 'the bed and its bedding',
   'locks.item.flooring': 'the flooring',
@@ -563,6 +575,15 @@ export const LOCKS_V12_TEXT = {
   'locks.item.table': 'the tables',
   'locks.item.chairs': 'the chairs',
   'locks.item.decor': 'the decor and art',
+  'locks.change': 'Make the change clearly visible, never the first picture sent back: {items}.',
+  'locks.change.bedding': 'new bedding, cushions and throws',
+  'locks.change.rug': 'a different rug',
+  'locks.change.curtains': 'new curtains',
+  'locks.change.lamps': 'new lamps',
+  'locks.change.decor': 'new decor and wall art',
+  'locks.change.surfaces': 'a new finish on {items}',
+  'locks.surface.walls': 'the walls',
+  'locks.surface.floor': 'the floor',
 } as const;
 
 export const DEFAULT_FRAGMENTS_V12: CompilerFragmentsV12 = {
