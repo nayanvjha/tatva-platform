@@ -138,6 +138,15 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         phase: 'AI3-03',
         roles: ['ops'],
       },
+      {
+        // AI3-04: the knowledge AI workflows look up; Ops drafts and edits, Super admin activates.
+        href: '/ai/knowledge',
+        label: 'AI knowledge',
+        icon: 'document',
+        screen: 'ADM-21',
+        phase: 'AI3-04',
+        roles: ['ops'],
+      },
     ],
   },
   {
@@ -145,11 +154,46 @@ export const ADMIN_NAV: AdminNavGroup[] = [
     // API refuses Support's writes, and the pages draw no write control for Support.
     label: COLLECTIONS_GROUP,
     items: [
-      { href: '/collections', label: 'Collections', icon: 'gallery', screen: 'ADM-C1', phase: 'G-06', roles: ['ops', 'support'] },
-      { href: '/collections/taxonomy', label: 'Taxonomy', icon: 'layers', screen: 'ADM-C2', phase: 'G-06', roles: ['ops', 'support'] },
-      { href: '/collections/ingestion', label: 'Ingestion', icon: 'file-upload', screen: 'ADM-C3', phase: 'G-06', roles: ['ops', 'support'] },
-      { href: '/collections/tagging', label: 'Tagging', icon: 'checklist', screen: 'ADM-C4', phase: 'G-06', roles: ['ops', 'support'] },
-      { href: '/collections/expiry', label: 'Expiry', icon: 'status-warning', screen: 'ADM-C5', phase: 'G-06', roles: ['ops', 'support'] },
+      {
+        href: '/collections',
+        label: 'Collections',
+        icon: 'gallery',
+        screen: 'ADM-C1',
+        phase: 'G-06',
+        roles: ['ops', 'support'],
+      },
+      {
+        href: '/collections/taxonomy',
+        label: 'Taxonomy',
+        icon: 'layers',
+        screen: 'ADM-C2',
+        phase: 'G-06',
+        roles: ['ops', 'support'],
+      },
+      {
+        href: '/collections/ingestion',
+        label: 'Ingestion',
+        icon: 'file-upload',
+        screen: 'ADM-C3',
+        phase: 'G-06',
+        roles: ['ops', 'support'],
+      },
+      {
+        href: '/collections/tagging',
+        label: 'Tagging',
+        icon: 'checklist',
+        screen: 'ADM-C4',
+        phase: 'G-06',
+        roles: ['ops', 'support'],
+      },
+      {
+        href: '/collections/expiry',
+        label: 'Expiry',
+        icon: 'status-warning',
+        screen: 'ADM-C5',
+        phase: 'G-06',
+        roles: ['ops', 'support'],
+      },
     ],
   },
   {
@@ -277,16 +321,44 @@ export const ADMIN_NAV: AdminNavGroup[] = [
   {
     label: 'AI and media',
     items: [
-      { href: '/ai/spend', label: 'AI spend', icon: 'score', screen: 'ADM-G25-1', phase: 'G-25', roles: ['ops'] },
-      { href: '/ops/queues', label: 'Queues', icon: 'layers', screen: 'ADM-G25-2', phase: 'G-25', roles: ['ops'] },
+      {
+        href: '/ai/spend',
+        label: 'AI spend',
+        icon: 'score',
+        screen: 'ADM-G25-1',
+        phase: 'G-25',
+        roles: ['ops'],
+      },
+      {
+        href: '/ops/queues',
+        label: 'Queues',
+        icon: 'layers',
+        screen: 'ADM-G25-2',
+        phase: 'G-25',
+        roles: ['ops'],
+      },
     ],
   },
   {
     label: 'People and money',
     items: [
-      { href: '/credits', label: 'Credits', icon: 'checklist', screen: 'ADM-G25-3', phase: 'G-25', roles: ['ops'] },
+      {
+        href: '/credits',
+        label: 'Credits',
+        icon: 'checklist',
+        screen: 'ADM-G25-3',
+        phase: 'G-25',
+        roles: ['ops'],
+      },
       // Super admin only: the read is itself audited.
-      { href: '/audit', label: 'Audit log', icon: 'file-missing', screen: 'ADM-G25-4', phase: 'G-25', roles: [] },
+      {
+        href: '/audit',
+        label: 'Audit log',
+        icon: 'file-missing',
+        screen: 'ADM-G25-4',
+        phase: 'G-25',
+        roles: [],
+      },
     ],
   },
 ];
@@ -296,12 +368,14 @@ export function navFor(
   role: 'ops' | 'support' | 'super_admin',
   switches: { collections?: boolean } = {},
 ): AdminNavGroup[] {
-  return ADMIN_NAV.filter((g) => g.label !== COLLECTIONS_GROUP || switches.collections === true).map((g) => ({
-    ...g,
-    items: g.items.filter(
-      (i) => role === 'super_admin' || (i.roles as readonly string[]).includes(role),
-    ),
-  })).filter((g) => g.items.length > 0);
+  return ADMIN_NAV.filter((g) => g.label !== COLLECTIONS_GROUP || switches.collections === true)
+    .map((g) => ({
+      ...g,
+      items: g.items.filter(
+        (i) => role === 'super_admin' || (i.roles as readonly string[]).includes(role),
+      ),
+    }))
+    .filter((g) => g.items.length > 0);
 }
 
 export function findNavItem(pathname: string): AdminNavItem | undefined {
