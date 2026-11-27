@@ -17,6 +17,7 @@ export * from './fake-pro';
 export * from './pro-tools';
 export * from './adapters';
 export * from './anthropic';
+export * from './strict-schema';
 export * from './gemini';
 export * from './openai-image';
 export * from './fal';

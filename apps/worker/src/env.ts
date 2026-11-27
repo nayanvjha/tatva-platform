@@ -13,6 +13,8 @@ export const WorkerEnv = z
     DATABASE_URL_AI: z.string().url().optional(),
     /** EC-009a: the Claude key (Railway variable); with it the `anthropic` adapter registers. */
     ANTHROPIC_API_KEY: z.string().min(1).optional(),
+    /** AI3-01: Claude capabilities that use native structured output (comma list or `all`). */
+    ANTHROPIC_NATIVE_SCHEMA: z.string().max(2000).optional(),
     /** Wall Studio: the Gemini key (Railway variable); with it the `gemini` image adapter registers. */
     GEMINI_API_KEY: z.string().min(1).optional(),
     /**
