@@ -632,6 +632,7 @@ export function BoardDetailScreen({ id }: { id: string }) {
         width={width}
         onOpen={item.idea ? () => openItem(item) : undefined}
         note={notes.get(item.id) ?? null}
+        madeWithAi={board?.tag === 'made_with_ai'}
         onMenu={() => setItemMenu({ title: itemTitle(item), items: itemActions(item) })}
       />
     ),

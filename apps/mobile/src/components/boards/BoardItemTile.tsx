@@ -9,6 +9,8 @@ import { SwatchChip } from '../canvas/SwatchChip';
 import { AITag } from '../ai/AITag';
 import { Avatar, SampleTag } from '../Display';
 import { OverflowButton } from '../safety/OverflowMenu';
+import { MaterialSample } from '../materials/MaterialSample';
+import { materialSampleForNote } from '../materials/material-samples';
 import { Text } from '../Text';
 import { AI_PICTURE, AiPictureView } from './AiPicture';
 import { BOARDS } from './copy';
@@ -39,7 +41,10 @@ export function BoardItemTile({
   noteCaption = BOARDS.yourNote,
   goneCaption = BOARDS.savedIdea,
   note = null,
+  madeWithAi = false,
 }: {
+  /** T2 materials: the board was made with AI, so a material note shows its shared sample. */
+  madeWithAi?: boolean;
   item: BoardItem;
   /** TC-15 (D-EV-04): the item's own note, under its caption. */
   note?: string | null;
@@ -78,9 +83,15 @@ export function BoardItemTile({
   );
 
   if (item.kind === 'note') {
+    // T2 materials (D-T2-06): a made-with-AI note about a card's material shows that card's shared
+    // sample picture under it, labelled "Illustrative sample, made with AI".
+    const sample = madeWithAi ? materialSampleForNote(item.note_text ?? '') : null;
     return (
       <View style={[styles.tile, { width }]}>
         <NoteCard text={item.note_text ?? ''} />
+        {sample ? (
+          <MaterialSample match={sample} side={Math.min(96, width)} testID="note-material-sample" />
+        ) : null}
         {caption(
           <Text variant="caption" tone="tertiary">
             {noteCaption}

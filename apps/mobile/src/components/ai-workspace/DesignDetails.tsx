@@ -25,6 +25,8 @@ import { BottomSheet } from '@/components/Overlays';
 import type { WsResult } from '@/lib/workspace';
 import { radius, size, space } from '@/theme';
 import { workspaceColor as c } from '@/theme/workspace';
+import { MaterialSample } from '../materials/MaterialSample';
+import { materialSampleFor } from '../materials/material-samples';
 import { t } from './workspace-copy';
 import { WsButton, WsSection, WsText } from './ws-kit';
 
@@ -154,7 +156,7 @@ export function DesignDetailsBody({ report }: { report: ConceptDesignReport }) {
       ) : null}
 
       <WsSection title={t('ws.details.materials')}>
-        <Lines lines={report.materials} testID="ws-details-material" />
+        <Lines lines={report.materials} testID="ws-details-material" samples />
       </WsSection>
 
       {layers.length > 0 ? (
@@ -274,7 +276,20 @@ export function SimilarProducts({
 }
 
 /** Lines with their "Existing" or "Proposed" mark; "Nothing listed" when there are none. */
-function Lines({ lines, testID }: { lines: readonly DesignReportLine[]; testID: string }) {
+/**
+ * Report lines with their Existing or Proposed mark. `samples` (the materials list only): a line
+ * whose material matches a card shows the card's shared sample picture, labelled "Illustrative
+ * sample, made with AI" (T2 materials, D-T2-06).
+ */
+function Lines({
+  lines,
+  testID,
+  samples = false,
+}: {
+  lines: readonly DesignReportLine[];
+  testID: string;
+  samples?: boolean;
+}) {
   if (lines.length === 0)
     return (
       <WsText variant="small" tone="secondary">
@@ -283,18 +298,26 @@ function Lines({ lines, testID }: { lines: readonly DesignReportLine[]; testID: 
     );
   return (
     <View style={s.gap}>
-      {lines.map((line, i) => (
-        <View key={`${i}-${line.text}`} style={s.line} testID={testID}>
-          <View style={[s.mark, line.status === 'proposed' ? s.proposed : s.existing]}>
-            <WsText variant="caption">
-              {line.status === 'proposed' ? t('ws.details.proposed') : t('ws.details.existing')}
-            </WsText>
+      {lines.map((line, i) => {
+        const sample = samples ? materialSampleFor(line.text) : null;
+        return (
+          <View key={`${i}-${line.text}`} style={s.line} testID={testID}>
+            <View style={[s.mark, line.status === 'proposed' ? s.proposed : s.existing]}>
+              <WsText variant="caption">
+                {line.status === 'proposed' ? t('ws.details.proposed') : t('ws.details.existing')}
+              </WsText>
+            </View>
+            <View style={s.flex}>
+              <WsText variant="small">{line.text}</WsText>
+              {sample ? (
+                <View style={s.sample}>
+                  <MaterialSample match={sample} testID="ws-details-material-sample" />
+                </View>
+              ) : null}
+            </View>
           </View>
-          <View style={s.flex}>
-            <WsText variant="small">{line.text}</WsText>
-          </View>
-        </View>
-      ))}
+        );
+      })}
     </View>
   );
 }
@@ -314,6 +337,7 @@ const s = StyleSheet.create({
     borderColor: c.borderSubtle,
   },
   line: { flexDirection: 'row', alignItems: 'flex-start', gap: space[8] },
+  sample: { marginTop: space[8] },
   mark: { paddingHorizontal: space[8], paddingVertical: space[2], borderRadius: radius.ctl },
   proposed: { backgroundColor: c.selectedBg },
   existing: { borderWidth: size.hairline, borderColor: c.borderSubtle },
