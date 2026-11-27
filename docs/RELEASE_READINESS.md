@@ -152,7 +152,7 @@ The founder said in chat: "MAKE EVERY FEATURE SWITCHED. ON AND LIVE IN PRODUCTIO
 - **How:** production has no staff accounts, so the console and the `settings:set` tool could not be used. The `features.flags` setting was written directly on the production database: 57 switches turned on as overrides. A system row in `audit_log` (`settings.update`) carries the founder's words as the reason; that row's `after` value is stored as text, because the first write encoded the value twice. That double encoding briefly made `GET /app/features` answer 500 until it was corrected the same minute. The website's own variables for Plan Studio and spatial views (`PLAN_INPUT`, `PLAN_TAPE_MEASURE`, `PLAN_CEILINGS`, `PLAN_SAVED_CAMERAS`, `PLAN_EXPORT_IFC`, `PLAN_EXPORT_BOQ_XLSX`, `PLAN_GENERATOR_V2`, `SPATIAL_*`) were set to `on` and the web service redeployed.
 - **Result read live:** 65 of 79 features on.
 - **Not on, and why:**
-  - **credits:** left off on purpose. With no starter amount, every priced AI run would be refused for every member. It needs the founder's starter amount first.
+  - **credits:** off. The founder decided on 27 Nov 2026 to keep credits off. With no starter amount, every priced AI run would be refused for every member.
   - **editor_3d:** not built.
   - **Not set up, missing the image AI key (D-EC-03):** ai_redesign, redesign_variations, professional_workflows, design_assistant, spatial_ai, ai_workspace_segmentation, image_edit, image_generate, image_outpaint, image_enhance, image_upscale. They switch on by themselves once the key is on the services.
   - **cost_estimation:** not set up; no published rate card.
