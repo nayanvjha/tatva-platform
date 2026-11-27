@@ -880,4 +880,41 @@ describe('compiler 11 workspace runs (T2-5: the design knowledge in the brief)',
     expect(said).toContain('on the largest surfaces except the walls (about 60%)');
     expect(said.length).toBeLessThanOrEqual(3800);
   });
+
+  it('compiler 12 from a version picture: done, the new version comes from the locked one, the first photo stays "before"', async () => {
+    await setting(temp.sql, 'ai.capabilities', { room_redesign: true, design_spec: false });
+    fake.requests = [];
+    const projectId = await project();
+    const first = await photo();
+    const base = await photo();
+    await temp.sql`
+      INSERT INTO redesign_versions (project_id, user_id, number, kind, file_id, original_file_id, made_with_ai)
+      VALUES (${projectId}, ${owner}, 1, 'original', ${first}, ${first}, false)`;
+    const [v] = await temp.sql<{ id: string }[]>`
+      INSERT INTO redesign_versions (project_id, user_id, number, kind, file_id, original_file_id, made_with_ai)
+      VALUES (${projectId}, ${owner}, 2, 'ai_redesign', ${base}, ${first}, true) RETURNING id`;
+    const id = await newRun(temp.sql, owner, 'room_redesign', {
+      inputs: [base],
+      params: {
+        compiler_version: 12,
+        workspace: true,
+        project_id: projectId,
+        nonce: 'b'.repeat(64),
+        concepts: 1,
+        controls: controls({ concepts: 1, prompt_text: '' }),
+        locks: ['sofa', 'flooring'],
+        base_version_id: v!.id,
+      },
+    });
+    await temp.sql`UPDATE ai_runs SET prompt_version = 'c12' WHERE id = ${id}`;
+    expect((await runAiJob(deps(), id)).status).toBe('done');
+    expect(fake.requests[0]!.instruction).toContain('Keep the sofa and the flooring exactly');
+    const made = await temp.sql<
+      { source_version_id: string | null; original_file_id: string; kind: string }[]
+    >`SELECT source_version_id, original_file_id, kind FROM redesign_versions
+       WHERE project_id = ${projectId} AND run_id = ${id}`;
+    expect(made).toEqual([
+      { source_version_id: v!.id, original_file_id: first, kind: 'ai_redesign' },
+    ]);
+  });
 });

@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   ConceptDesignReport,
+  type ReferenceAnalysis,
+  type SpecReference,
   ELEMENT_LOCKS_MAX,
   LOCK_ELEMENTS,
   STYLE_SPECS,
@@ -182,7 +184,7 @@ describe('compiler v12: no locks is exactly v11', () => {
           expect(b.sections).toEqual(a.sections);
           expect(b.compiler_version).toBe(12);
         }
-  });
+  }, 60_000);
 
   it('older compilers ignore locks', () => {
     for (const v of [6, 7, 8, 9, 10, 11] as const) {
@@ -296,7 +298,65 @@ describe('compiler v12: the locks block', () => {
         expect(c.instruction).not.toMatch(/\u2014/);
         expect(MEASUREMENT_RE.test(c.instruction), st.slug).toBe(false);
       }
-  });
+  }, 60_000);
+
+  it('the largest inputs: 12 keep items, 8 long locks, 3 references, preferences, longest room', () => {
+    const analysis: ReferenceAnalysis = {
+      palette: ['#c8a27a', '#8b5a2b', '#efe6d8'],
+      materials: ['teak', 'cane', 'linen'],
+      furniture: ['sofa', 'coffee-table', 'armchair'],
+      lighting: ['warm-lamps'],
+      style_words: ['warm', 'natural', 'calm'],
+      style_match: 'japandi',
+      composition: { view: 'corner', height: 'high' },
+      mood: ['cosy'],
+      contains_people: false,
+      contains_text: false,
+      contains_logo_or_brand: false,
+      refusal: null,
+      notes: [],
+      flags: { injection_suspected: false },
+    };
+    const refs: SpecReference[] = (['furniture', 'colour', 'material'] as const).map((role, i) => ({
+      reference_id: `00000000-0000-4000-8000-00000000000${i}`,
+      file_id: `00000000-0000-4000-9000-00000000000${i}`,
+      role,
+      analysis,
+      as_image: true,
+    }));
+    for (const mode of ['strict', 'flexible', 'conceptual'] as const)
+      for (const concept of [1, 2, 3]) {
+        const c = run(
+          12,
+          base({
+            preservation: mode,
+            prompt_text: WORDS,
+            references: refs,
+            preferences: {
+              liked_styles: ['japandi', 'scandinavian'],
+              disliked_styles: ['industrial', 'maximalist'],
+              liked_materials: ['cane', 'linen', 'teak'],
+              avoid_materials: ['acrylic', 'glossy-laminate'],
+              colour_mood: 'earthy',
+            },
+          }),
+          LONGEST,
+          {
+            concept,
+            keepList: Array.from({ length: 12 }, (_, i) =>
+              `the old teak cabinet by the wall no ${i}`.padEnd(40, 'z').slice(0, 40),
+            ),
+            locks: LONGEST_LOCKS,
+          },
+        );
+        expect(c.instruction.length, `${mode} ${concept}`).toBeLessThanOrEqual(INSTRUCTION_MAX);
+        for (const l of LONGEST_LOCKS) expect(section(c, 'locks')).toContain(`"${l}"`);
+        expect(section(c, 'style')).toContain('Colours by job: ');
+        expect(section(c, 'preservation')).toContain(
+          'Religious objects and personal keepsakes stay exactly',
+        );
+      }
+  }, 60_000);
 
   it('the staging bedroom with three named locks keeps the v11 door and wall item rules', () => {
     for (const concept of [1, 2, 3]) {

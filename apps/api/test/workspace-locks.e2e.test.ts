@@ -335,6 +335,29 @@ describe('T2 lock elements: the lock list', () => {
   });
 });
 
+describe('T2 lock elements: a copied project', () => {
+  it('a duplicate into a new project starts with no locks; the old project keeps its own', async () => {
+    const p = await newProject(ho);
+    await api('patch', `/workspace/projects/${p.id}`, ho.token)
+      .send({ settings: { prompt: 'Warm', preservation: 'strict' } })
+      .expect(200);
+    const v = await generatedVersion(ho.userId, p.id);
+    await putLocks(ho.token, p.id, [{ element: 'sofa', source_version_id: v }]).expect(200);
+    const copy = await api('post', `/rooms/versions/${v}/duplicate`, ho.token).send({}).expect(201);
+    const copyId = (copy.body as { project_id: string }).project_id;
+    expect(copyId).not.toBe(p.id);
+    const locks = WorkspaceLocks.parse((await getLocks(ho.token, copyId).expect(200)).body);
+    expect(locks.locks).toEqual([]);
+    const [row] = await h.db.sql<{ s: Record<string, unknown> }[]>`
+      SELECT workspace_settings AS s FROM design_projects WHERE id = ${copyId}`;
+    expect(Object.keys(row!.s)).not.toContain('element_locks');
+    expect(row!.s.prompt).toBe('Warm');
+    expect(
+      WorkspaceLocks.parse((await getLocks(ho.token, p.id).expect(200)).body).locks,
+    ).toHaveLength(1);
+  });
+});
+
 describe('T2 lock elements: regenerate keeping the locks', () => {
   it('400 no_locks with none stored; 503 while c12 is not the active prompt', async () => {
     const p = await newProject(ho);

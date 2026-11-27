@@ -1,5 +1,6 @@
 import type { GenerationSpec, ProviderFeatures } from '@tatva/contracts';
 import type { CompilerFragmentsV12 } from '../fragments';
+import { cleanKeepList, keepListWords } from '../keep-list';
 import { cleanLocks, locksBlock, locksKeepWalls } from '../locks';
 import { INSTRUCTION_MAX } from './v2';
 import { compileV11, type V11Options } from './v11';
@@ -27,10 +28,13 @@ export interface V12Options extends Omit<V11Options, 'fragments' | 'lockedWalls'
  * reserved (`reserve`), so v11's own order of giving way (design knowledge, unsure facts, textures,
  * named lists, room logic, then the member's words) makes room. When the room alone still fills the
  * 3800 characters, in order until it fits (`LOCK_TRIM_STEPS_V12`): the room facts go (the first
- * picture now shows the room), the block takes its short wording, the negative list goes, then the
- * style's light, furniture and material sentences. The architecture, doors, fixed elements, wall
- * items, sacred and personal items, the palette jobs and the locks always stay. With no locks, v12
- * is exactly v11.
+ * picture now shows the room), the block takes its short wording, the negative list goes, the
+ * style's light, furniture and material sentences, the stored preferences, the reference guidance,
+ * the style down to its name and the palette jobs, and last the chat keep list sentence (the chosen
+ * design already shows what it kept). The system rules, the architecture, doors, fixed elements,
+ * wall items, sacred and personal items, the palette jobs and the locks always stay. Tested to fit
+ * at the largest inputs the contracts allow (12 keep items, 8 locks of 40 characters, 3 references,
+ * preferences, the longest room). With no locks, v12 is exactly v11.
  */
 export function compileV12(
   spec: GenerationSpec,
@@ -52,15 +56,27 @@ export function compileV12(
     if (s.id === 'preservation') sections.push({ id: 'locks', text: block });
   }
   const warnings = [...r.warnings];
+  const keep = cleanKeepList(o.keepList);
+  // The chat keep list's exact sentence (v6 to v11 append it to the preservation section).
+  const keepSentence = keep.length
+    ? o.fragments['preservation.keep_list'].replace('{items}', keepListWords(keep))
+    : '';
   for (const step of LOCK_TRIM_STEPS_V12) {
     if (length(sections) <= INSTRUCTION_MAX) break;
     if (!warnings.includes('trimmed')) warnings.push('trimmed');
     sections = sections.map((x) => {
       if (step === 'room_facts' && x.id === 'room_facts') return { ...x, text: '' };
-      if (step === 'negative' && x.id === 'negative') return { ...x, text: '' };
+      if (
+        step === x.id &&
+        (x.id === 'negative' || x.id === 'preferences' || x.id === 'reference_guidance')
+      )
+        return { ...x, text: '' };
       if (step === 'short_block' && x.id === 'locks')
         return { ...x, text: locksBlock(o.fragments, locks, true) };
-      if (x.id === 'style' && step.startsWith('style_')) {
+      if (step === 'style_core' && x.id === 'style') return { ...x, text: styleCore(x.text) };
+      if (step === 'keep_list' && x.id === 'preservation' && keepSentence)
+        return { ...x, text: x.text.replace(keepSentence, '').replace(/\s+/g, ' ').trim() };
+      if (x.id === 'style' && step.startsWith('style_') && step !== 'style_core') {
         const label = {
           style_light: 'Light',
           style_furniture: 'Furniture',
@@ -82,10 +98,21 @@ export const LOCK_TRIM_STEPS_V12 = [
   'style_light',
   'style_furniture',
   'style_materials',
+  'preferences',
+  'reference_guidance',
+  'style_core',
+  'keep_list',
 ] as const;
 
 const length = (x: { text: string }[]) =>
   x.filter((y) => y.text).reduce((n, y) => n + y.text.length + 1, -1);
+
+/** The style section cut to the style's name and the palette jobs (always kept). */
+function styleCore(text: string): string {
+  const name = /^Style: [^.]*\./.exec(text)?.[0];
+  const palette = /Colours by job: [^.]*\./.exec(text)?.[0];
+  return [name, palette].filter(Boolean).join(' ');
+}
 
 /** The style section without its "<label>: ...." sentence. */
 function dropSentence(text: string, label: string): string {

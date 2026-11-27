@@ -132,13 +132,14 @@ export class RedesignVersionsService {
           FROM design_projects WHERE id = ${version.project_id}`;
       const title = (body.title ?? `Copy of ${source!.title}`).slice(0, 80);
       // ARD 03C: a copy of a workspace project is a workspace project with the same photo and
-      // settings draft, so it opens in the workspace and can generate.
+      // settings draft, so it opens in the workspace and can generate. T2: the element locks name
+      // versions of the old project, so the copy starts with none.
       const workspace = source!.kind === 'workspace';
       const [p] = await tx<{ id: string }[]>`
         INSERT INTO design_projects (owner_user_id, title, room_type, kind, workspace_settings,
                                      source_photo_set_id, source_file_id, last_opened_at)
         VALUES (${actor.userId}, ${title}, ${source!.room_type}::room_type, ${source!.kind},
-                ${JSON.stringify(workspace ? (source!.workspace_settings ?? {}) : {})}::jsonb,
+                ${JSON.stringify(workspace ? (source!.workspace_settings ?? {}) : {})}::jsonb - 'element_locks',
                 ${workspace ? source!.source_photo_set_id : null},
                 ${workspace ? source!.source_file_id : null}, ${workspace ? new Date().toISOString() : null})
         RETURNING id`;
