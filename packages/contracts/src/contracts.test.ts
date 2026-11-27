@@ -256,6 +256,7 @@ describe('openapi', () => {
       '/design/projects/{id}/scene',
       '/design/projects/{id}/share',
       '/design/projects/{id}/versions',
+      '/design/rules',
       '/design/shared/{token}',
       '/design/status',
       '/health',

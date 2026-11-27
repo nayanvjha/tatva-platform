@@ -2,6 +2,19 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## 0.165.0 (27 November 2026, AI3-03, the Tatva AI rulebook)
+
+- Follows 0.164.0 (AI3-02). Additive only; no existing schema changed.
+- `ai-rules.ts` (new): `AiRuleDomain` (twelve domains), `AiRuleKind`, `AiRuleBasis`, `AiRuleConfidence`,
+  `AiRuleStatus`, `AiRuleSourceKind`, `AiRuleId`, `AiRuleConstraintValue`, `AiRuleInstructionValue`; the pure
+  promotion state machine `AI_RULE_NEXT_STATUS`, `aiRuleTransitionProblem` (no skipping; passing tests to reach
+  `tested`; a named approver to reach `approved`; an approver note for engineering rules) and
+  `aiRuleInsertStatusAllowed` (AI suggestions and staff create drafts only).
+- `DesignRuleValue` and `DesignRulesResponse` for the new member route `GET /design/rules` (the active clearance
+  values with a version, also the ETag; equal to the compiled defaults while the table matches seed 093).
+- Staff: `AdminAiRuleRow`, `AdminAiRuleTest`, `AdminAiRuleList`, `AdminAiRulesQuery`, `CreateAiRuleDraft`,
+  `AiRuleTransitionRequest`, `AiRuleTestRun` for `/admin/ai/rules`.
+
 ## 0.164.0 (27 November 2026, AI3-02, design status labels and the certification guard)
 
 - Follows 0.163.0 (T2-7). Additive only; `WorkspaceProject`, `WorkspaceRun`, `WorkspaceConcept`,
