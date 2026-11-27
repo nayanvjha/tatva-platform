@@ -919,6 +919,42 @@ export const WS = {
   'ws.need.keep_full': 'Your description is full. Shorten it to add this.',
   'ws.need.keep_sentence': 'Keep unchanged from the photo: {items}.',
   'ws.need.budget_q': 'A rough budget?',
+  // T2 lock elements: keep parts of a generated design and redesign the rest.
+  'ws.lock.open': 'Keep parts and redesign the rest',
+  'ws.lock.title': 'Keep parts, redesign the rest',
+  'ws.lock.help':
+    'Tick up to {max} parts to keep exactly as they are in this design. Everything else changes.',
+  'ws.lock.kept': 'Kept: {items}',
+  'ws.lock.other_design':
+    'Your kept parts ({items}) are from another design. Saving here replaces them.',
+  'ws.lock.other_label': 'Something else to keep',
+  'ws.lock.other_placeholder': 'For example, the brass mirror',
+  'ws.lock.other_bad': 'Use 2 to 40 letters or numbers, with no full stops.',
+  'ws.lock.count': '{n} of {max} parts',
+  'ws.lock.save': 'Save kept parts',
+  'ws.lock.saved': 'Saved. These parts stay in the next redesign.',
+  'ws.lock.clear': 'Clear kept parts',
+  'ws.lock.cleared': 'Nothing is kept now.',
+  'ws.lock.redesign': 'Redesign the rest',
+  'ws.lock.pick_first': 'Tick at least one part to keep first.',
+  'ws.lock.no_locks': 'No parts are saved to keep yet. Tick at least one part and try again.',
+  'ws.lock.off': 'Redesigning around kept parts is not switched on yet. Your kept parts are saved.',
+  'ws.lock.not_generated':
+    'Parts can only be kept from a design Tatva made, not from your photo or a picture being checked.',
+  'ws.lock.gone': 'That design is no longer here. Pick the parts again on another design.',
+  'ws.lock.offline': 'You are offline. Kept parts can be changed when you are back online.',
+  'ws.lock.el.sofa': 'Sofa',
+  'ws.lock.el.bed': 'Bed',
+  'ws.lock.el.flooring': 'Flooring',
+  'ws.lock.el.walls': 'Walls',
+  'ws.lock.el.ceiling': 'Ceiling',
+  'ws.lock.el.curtains': 'Curtains',
+  'ws.lock.el.lighting': 'Lighting',
+  'ws.lock.el.rug': 'Rug',
+  'ws.lock.el.storage': 'Storage',
+  'ws.lock.el.table': 'Table',
+  'ws.lock.el.chairs': 'Chairs',
+  'ws.lock.el.decor': 'Decor',
 } as const;
 
 export type WsKey = keyof typeof WS;

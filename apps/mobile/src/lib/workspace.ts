@@ -20,6 +20,8 @@ import {
   SavedMoodboardBoard,
   WorkspaceRoomOptions,
   type UpdateWorkspaceRoomOptions,
+  WorkspaceLocks,
+  type UpdateWorkspaceLocks,
   WorkspaceStyleList,
   workspaceRoomTypeList,
   type AddWorkspaceReference,
@@ -170,6 +172,44 @@ export const workspaceApi = {
   generate: async (id: string, body: GenerateConceptsRequest, pressId: string, o: Opts = {}) => {
     const action = `ws-generate:${id}:${pressId}`;
     const r = await call(`/workspace/projects/${enc(id)}/generations`, {
+      method: 'POST',
+      body,
+      schema: WorkspaceRun,
+      idempotencyKey: keys.keyFor(action),
+      screenId: WS_SCREEN.project,
+      signal: o.signal,
+    });
+    if (r.ok) keys.release(action);
+    return r;
+  },
+  /** T2 lock elements: the parts of one design kept for the next redesign (none until set). */
+  locks: (id: string, o: Opts = {}) =>
+    call(`/workspace/projects/${enc(id)}/locks`, {
+      schema: WorkspaceLocks,
+      screenId: WS_SCREEN.project,
+      signal: o.signal,
+    }),
+  /** T2 lock elements: replaces the whole list (an empty list clears it). */
+  setLocks: (id: string, body: UpdateWorkspaceLocks, o: Opts = {}) =>
+    call(`/workspace/projects/${enc(id)}/locks`, {
+      method: 'PUT',
+      body,
+      schema: WorkspaceLocks,
+      screenId: WS_SCREEN.project,
+      signal: o.signal,
+    }),
+  /**
+   * T2 lock elements: "Redesign the rest", the Generate body from the kept design's picture with
+   * the saved locks. One idempotency key per press, as `generate`.
+   */
+  generateKeeping: async (
+    id: string,
+    body: GenerateConceptsRequest,
+    pressId: string,
+    o: Opts = {},
+  ) => {
+    const action = `ws-generate-keeping:${id}:${pressId}`;
+    const r = await call(`/workspace/projects/${enc(id)}/locks/generations`, {
       method: 'POST',
       body,
       schema: WorkspaceRun,
@@ -601,6 +641,11 @@ export interface WorkspaceProjectHook {
   saveDraft: (next: WorkspaceSettings) => void;
   setTitle: (title: string) => Promise<WsResult<WorkspaceProject>>;
   generate: (body: GenerateConceptsRequest, pressId: string) => Promise<WsResult<WorkspaceRun>>;
+  /** T2 lock elements: as `generate`, keeping the saved locks (`POST .../locks/generations`). */
+  generateKeeping: (
+    body: GenerateConceptsRequest,
+    pressId: string,
+  ) => Promise<WsResult<WorkspaceRun>>;
   keep: (outputId: string) => Promise<WsResult<WorkspaceProject>>;
   restore: (versionId: string) => Promise<WsResult<RedesignVersionList>>;
   /** ARD 10: Branch (a copy in the same project, made current and selected). */
@@ -971,11 +1016,12 @@ export function useWorkspaceProject(projectId: string): WorkspaceProjectHook {
     [projectId, write],
   );
 
-  const generate = useCallback(
-    async (body: GenerateConceptsRequest, pressId: string) => {
-      const r = await write((signal) =>
-        workspaceApi.generate(projectId, body, pressId, { signal }),
-      );
+  const startRun = useCallback(
+    async (
+      body: GenerateConceptsRequest,
+      send: (signal: AbortSignal) => Promise<WsResult<WorkspaceRun>>,
+    ) => {
+      const r = await write(send);
       if (!r.ok || !alive.current) return r;
       // The server saved the draft with the run: nothing is waiting any more.
       if (saveTimer.current) clearTimeout(saveTimer.current);
@@ -997,7 +1043,20 @@ export function useWorkspaceProject(projectId: string): WorkspaceProjectHook {
       schedule();
       return r;
     },
-    [projectId, write, apply, schedule],
+    [write, apply, schedule],
+  );
+  const generate = useCallback(
+    (body: GenerateConceptsRequest, pressId: string) =>
+      startRun(body, (signal) => workspaceApi.generate(projectId, body, pressId, { signal })),
+    [projectId, startRun],
+  );
+  // T2 lock elements: the locked route saves the draft with the run too, so the same path follows.
+  const generateKeeping = useCallback(
+    (body: GenerateConceptsRequest, pressId: string) =>
+      startRun(body, (signal) =>
+        workspaceApi.generateKeeping(projectId, body, pressId, { signal }),
+      ),
+    [projectId, startRun],
   );
 
   const keep = useCallback(
@@ -1262,6 +1321,7 @@ export function useWorkspaceProject(projectId: string): WorkspaceProjectHook {
     saveDraft,
     setTitle,
     generate,
+    generateKeeping,
     keep,
     restore,
     branch,

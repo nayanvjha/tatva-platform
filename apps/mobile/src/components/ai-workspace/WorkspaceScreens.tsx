@@ -65,6 +65,9 @@ import { ResultActionRow } from './ResultActions';
 import { DesignDetailsSheet } from './DesignDetails';
 import { SettingsPanel, type ImproveFn } from './SettingsPanel';
 import { useRoomOptions } from './useRoomOptions';
+import { KeepPartsSheet } from './KeepPartsSheet';
+import { keptLine, lockRefusalOf, type LockRefusal } from './lock-model';
+import { useLocks } from './useLocks';
 import { StageIndicator } from './StageIndicator';
 import { VersionHistory, VersionList } from './VersionList';
 import { RESULT_CANVAS_SHARE, WorkspaceShell, WorkspaceTopBar } from './WorkspaceShell';
@@ -626,6 +629,9 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
     ].join('#'),
     offline || ws.cachedAt !== null,
   );
+  // T2 lock elements: the saved locks, and the version whose "Keep parts" sheet is open.
+  const lockState = useLocks(projectId, offline || ws.cachedAt !== null || ws.project === null);
+  const [keepFor, setKeepFor] = useState<string | null>(null);
 
   const p = ws.project;
   const active = p ? activeRunOf(p) : null;
@@ -858,6 +864,46 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
     ai.withConsent(() => void doGenerate(true));
   };
 
+  // T2 lock elements: "Redesign the rest", the Generate path on the locked route (a new design
+  // asked for, as More like this). The lock route's 503 stays in the sheet: plain Generate works.
+  async function sendKeeping(): Promise<LockRefusal | null> {
+    if (!p) return null;
+    setSending(true);
+    setRefusal(null);
+    const body = generateRequest(ws.draft, {
+      cap,
+      seedSupported: p.seed_supported,
+      regenerate: true,
+      budgetBand: room.bandForRequest,
+    });
+    const r = await ws.generateKeeping(body, uuidV4());
+    setSending(false);
+    if (r.ok) {
+      setCompare(false);
+      setKeepFor(null);
+      return null;
+    }
+    if (r.aborted) return null;
+    const why = lockRefusalOf(r);
+    if (why.kind === 'generate') {
+      setRefusal(why.refusal);
+      if (why.refusal.kind === 'consent') ai.reload();
+    }
+    return why;
+  }
+  // Consent is asked with the sheet closed (one modal at a time); a refusal then shows as a note.
+  const redesignKeeping = (): Promise<LockRefusal | null> => {
+    if (ai.status !== null && !needsConsent(ai.status)) return sendKeeping();
+    setKeepFor(null);
+    ai.withConsent(
+      () =>
+        void sendKeeping().then((why) => {
+          if (why) setNote(why.text);
+        }),
+    );
+    return Promise.resolve(null);
+  };
+
   const savedLine = titleSaved
     ? t('ws.shell.title_saved')
     : ws.save === 'pending' || ws.save === 'saving'
@@ -931,6 +977,15 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
         }}
         onMoreLike={moreLike}
         onAll={p.versions.length > 0 ? () => setHistoryOpen(true) : undefined}
+        keepParts={
+          lockState.locks && sel.image?.ai && targetVersion?.made_with_ai
+            ? {
+                kept: keptLine(lockState.locks, targetVersion.id),
+                disabled: readOnly || review !== undefined,
+                onOpen: () => setKeepFor(targetVersion.id),
+              }
+            : undefined
+        }
         onDetails={
           sel.image?.ai && target?.outputId ? () => setDetailsFor(target.outputId) : undefined
         }
@@ -1323,6 +1378,18 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
           rename={ws.rename}
         />
       </BottomSheet>
+      {keepFor ? (
+        <KeepPartsSheet
+          key={keepFor}
+          visible
+          onClose={() => setKeepFor(null)}
+          versionId={keepFor}
+          locks={lockState.locks}
+          readOnly={readOnly}
+          save={lockState.save}
+          redesign={{ disabled: gen.disabled, line: gen.line, run: redesignKeeping }}
+        />
+      ) : null}
       <AIConsentSheet {...ai.sheet} />
     </>
   );

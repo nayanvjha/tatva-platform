@@ -24,6 +24,7 @@ export function ResultActionRow({
   saving,
   moreLike,
   edit,
+  keepParts,
   onSave,
   onShare,
   onDownload,
@@ -45,6 +46,11 @@ export function ResultActionRow({
   moreLike: { disabled: boolean; line: string | null };
   /** "Change one part" (only while `edits_state` is not `off`). */
   edit?: { notSetUp: boolean; onEdit: () => void };
+  /**
+   * T2 lock elements: "Keep parts and redesign the rest" (a generated version only), and `kept`,
+   * the "Kept: bed, walls" line when this design holds the saved locks.
+   */
+  keepParts?: { kept: string | null; disabled: boolean; onOpen: () => void };
   onSave: () => void;
   onShare: () => void;
   onDownload: () => void;
@@ -63,6 +69,7 @@ export function ResultActionRow({
   const closed = readOnly || review !== undefined;
   const both = actions.share && actions.download;
   const menuCount =
+    (keepParts ? 1 : 0) +
     (actions.share ? 1 : 0) +
     (actions.download ? 1 : 0) +
     (edit ? 1 : 0) +
@@ -156,6 +163,11 @@ export function ResultActionRow({
           {moreLike.line}
         </WsText>
       ) : null}
+      {keepParts?.kept ? (
+        <WsText variant="caption" tone="secondary" testID="ws-kept-line">
+          {keepParts.kept}
+        </WsText>
+      ) : null}
       {open && menuCount > 0 ? (
         <View style={s.row} accessibilityLabel={t('ws.result.menu_label')} testID="ws-more-menu">
           {onDetails ? (
@@ -165,6 +177,16 @@ export function ResultActionRow({
               variant="secondary"
               small
               onPress={onDetails}
+            />
+          ) : null}
+          {keepParts ? (
+            <WsButton
+              testID="ws-keep-parts-open"
+              label={t('ws.lock.open')}
+              variant="secondary"
+              small
+              disabled={keepParts.disabled}
+              onPress={keepParts.onOpen}
             />
           ) : null}
           {moodboard ? (

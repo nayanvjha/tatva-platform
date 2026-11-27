@@ -1949,3 +1949,175 @@ describe('T2-4: what Tatva understands and needs to know', () => {
     expect(screen.getByText('Your room')).toBeTruthy();
   });
 });
+
+describe('T2 lock elements: Keep parts and redesign the rest', () => {
+  const v = wsVersion(1);
+  const LOCKS = `/workspace/projects/${WS_PROJECT}/locks`;
+  const lockAnswer = (elements: string[], regenerate_available = true) => ({
+    source_version_id: elements.length ? v.id : null,
+    locks: elements.map((element) => ({ element, source_version_id: v.id })),
+    regenerate_available,
+    updated_at: elements.length ? '2026-11-27T08:00:00.000Z' : null,
+  });
+  const generated = () =>
+    wsProject({
+      runs: [
+        wsRun({
+          run_id: wsId(20),
+          status: 'done',
+          stage: 'done',
+          concept: 1,
+          of: 1,
+          concepts: [wsConcept(1, false, { version_id: v.id })],
+        }),
+      ],
+      versions: [v],
+    });
+
+  it('shows the saved locks as a Kept line, and Redesign the rest posts the Generate body once', async () => {
+    serve(
+      { project: generated() },
+      {
+        [`GET ${LOCKS}`]: () => Promise.resolve(lockAnswer(['bed', 'walls'])),
+        [`POST ${LOCKS}/generations`]: () =>
+          Promise.resolve(wsRun({ run_id: wsId(21), status: 'queued', stage: 'queued' })),
+      },
+    );
+    await openProject();
+    expect(screen.getByTestId('ws-kept-line').props.children).toBe('Kept: bed, walls');
+    await press(screen.getByTestId('ws-more'));
+    await press(screen.getByTestId('ws-keep-parts-open'));
+    expect(screen.getByTestId('ws-keep-parts')).toBeTruthy();
+    await press(screen.getByTestId('ws-lock-redesign'));
+    // The picks were already saved on this design: no PUT, one POST to the lock route.
+    expect(calls('PUT', LOCKS)).toHaveLength(0);
+    const posts = calls('POST', `${LOCKS}/generations`);
+    expect(posts).toHaveLength(1);
+    const [, opts] = posts[0]!;
+    expect(opts!.body).toEqual({ settings: { concepts: 1 }, concepts: 1, regenerate: true });
+    expect(opts!.idempotencyKey).toMatch(/^[0-9a-f-]{36}$/);
+    expect(calls('POST', `/workspace/projects/${WS_PROJECT}/generations`)).toHaveLength(0);
+    // The run shows like any run, and the sheet closed.
+    expect(screen.queryByTestId('ws-keep-parts')).toBeNull();
+    expect(screen.getByTestId('ws-stage-line').props.children).toBe('Waiting to start');
+  });
+
+  it('new picks are saved with PUT for the shown version before the run', async () => {
+    serve(
+      { project: generated() },
+      {
+        [`GET ${LOCKS}`]: () => Promise.resolve(lockAnswer([])),
+        [`PUT ${LOCKS}`]: (o) =>
+          Promise.resolve(
+            lockAnswer((o!.body as { locks: { element: string }[] }).locks.map((l) => l.element)),
+          ),
+        [`POST ${LOCKS}/generations`]: () =>
+          Promise.resolve(wsRun({ run_id: wsId(21), status: 'queued', stage: 'queued' })),
+      },
+    );
+    await openProject();
+    expect(screen.queryByTestId('ws-kept-line')).toBeNull();
+    await press(screen.getByTestId('ws-more'));
+    await press(screen.getByTestId('ws-keep-parts-open'));
+    await press(screen.getByTestId('ws-lock-sofa'));
+    await press(screen.getByTestId('ws-lock-redesign'));
+    const [, put] = calls('PUT', LOCKS)[0]!;
+    expect(put!.body).toEqual({ locks: [{ element: 'sofa', source_version_id: v.id }] });
+    expect(calls('POST', `${LOCKS}/generations`)).toHaveLength(1);
+    // The PUT answered before the POST was sent.
+    const order = mockRequest.mock.calls
+      .map(([path, o]) => `${o?.method ?? 'GET'} ${path}`)
+      .filter((k) => k.startsWith('PUT') || k.includes('/locks/generations'));
+    expect(order).toEqual([`PUT ${LOCKS}`, `POST ${LOCKS}/generations`]);
+  });
+
+  it('a 503 not_set_up from the lock route stays in the sheet; Generate still works', async () => {
+    serve(
+      { project: generated() },
+      {
+        [`GET ${LOCKS}`]: () => Promise.resolve(lockAnswer(['bed'])),
+        [`POST ${LOCKS}/generations`]: () =>
+          Promise.reject(new ApiError('AI_DISABLED', 503, 'r', { reason: 'not_set_up' })),
+      },
+    );
+    await openProject();
+    await press(screen.getByTestId('ws-more'));
+    await press(screen.getByTestId('ws-keep-parts-open'));
+    await press(screen.getByTestId('ws-lock-redesign'));
+    expect(screen.getByTestId('ws-lock-redesign-line').props.children).toBe(
+      'Redesigning around kept parts is not switched on yet. Your kept parts are saved.',
+    );
+    expect(isDisabled(screen.getByTestId('ws-lock-redesign'))).toBe(true);
+    expect(generateLine()).not.toBe('Not set up yet');
+  });
+
+  it('a 400 no_locks is said in plain words', async () => {
+    serve(
+      { project: generated() },
+      {
+        [`GET ${LOCKS}`]: () => Promise.resolve(lockAnswer(['bed'])),
+        [`POST ${LOCKS}/generations`]: () =>
+          Promise.reject(
+            new ApiError('VALIDATION_FAILED', 400, 'r', {
+              issues: [{ path: '$.locks', rule: 'no_locks' }],
+            }),
+          ),
+      },
+    );
+    await openProject();
+    await press(screen.getByTestId('ws-more'));
+    await press(screen.getByTestId('ws-keep-parts-open'));
+    await press(screen.getByTestId('ws-lock-redesign'));
+    expect(screen.getByTestId('ws-lock-message').props.children).toBe(
+      'No parts are saved to keep yet. Tick at least one part and try again.',
+    );
+  });
+
+  it('a 429 from the lock route shows the use limit as Generate does', async () => {
+    serve(
+      { project: generated() },
+      {
+        [`GET ${LOCKS}`]: () => Promise.resolve(lockAnswer(['bed'])),
+        [`POST ${LOCKS}/generations`]: () =>
+          Promise.reject(
+            new ApiError('AI_LIMIT_REACHED', 429, 'r', { reset_at: '2026-11-26T00:00:00.000Z' }),
+          ),
+      },
+    );
+    await openProject();
+    await press(screen.getByTestId('ws-more'));
+    await press(screen.getByTestId('ws-keep-parts-open'));
+    await press(screen.getByTestId('ws-lock-redesign'));
+    expect(screen.getByTestId('ws-lock-message').props.children).toMatch(/^No uses left until/);
+    expect(isDisabled(screen.getByTestId('ws-lock-redesign'))).toBe(true);
+    expect(screen.getByTestId('ws-limit')).toBeTruthy();
+  });
+
+  it('an older server (no locks route) shows nothing new', async () => {
+    serve({ project: generated() });
+    await openProject();
+    expect(screen.queryByTestId('ws-kept-line')).toBeNull();
+    await press(screen.getByTestId('ws-more'));
+    expect(screen.queryByTestId('ws-keep-parts-open')).toBeNull();
+  });
+
+  it('the original photo has no Keep parts entry', async () => {
+    serve({ project: wsProject() }, { [`GET ${LOCKS}`]: () => Promise.resolve(lockAnswer([])) });
+    await openProject();
+    expect(screen.queryByTestId('ws-keep-parts-open')).toBeNull();
+  });
+
+  it('offline: the cached copy shows no Keep parts entry and asks nothing', async () => {
+    mockCache.set(`ws:project:${WS_PROJECT}`, generated());
+    serve(
+      {},
+      {
+        [`GET /workspace/projects/${WS_PROJECT}`]: () =>
+          Promise.reject(new NetworkError('r', false)),
+      },
+    );
+    await openProject();
+    expect(calls('GET', LOCKS)).toHaveLength(0);
+    expect(screen.queryByTestId('ws-keep-parts-open')).toBeNull();
+  });
+});
