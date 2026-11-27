@@ -229,20 +229,31 @@ describe('compiler v12: the locks block', () => {
   it('names what must change, leaving out what a lock keeps', () => {
     const f = DEFAULT_FRAGMENTS_V12;
     expect(locksChange(f, ['sofa'])).toBe(
-      'Make the change clearly visible, never the first picture sent back: new bedding, cushions and throws, a different rug, new curtains, new lamps, new decor and wall art and a new finish on the walls and the floor.',
+      'Make the change clearly visible, never the first picture sent back: new bedding, cushions and throws, a different rug, new curtains, new lamps, new decor and wall art and a new finish on the walls.',
     );
     const bw = locksChange(f, ['bed', 'walls']);
     expect(bw).not.toContain('bedding');
-    expect(bw).toContain('a new finish on the floor');
-    expect(bw).not.toContain('the walls');
+    expect(bw).not.toContain('finish');
+    expect(bw).toBe(
+      'Make the change clearly visible, never the first picture sent back: a different rug, new curtains, new lamps and new decor and wall art.',
+    );
+    // The floor, doors, windows and built-ins are never in the change list.
+    for (const locks of [['sofa'], ['bed', 'walls'], ['flooring'], ['the brass mirror']])
+      expect(locksChange(f, locks)).not.toMatch(/floor|door|window|wardrobe|built/);
+    // Walls the member keeps (setting or chat keep list) are not asked to change either.
+    expect(locksChange(f, ['sofa'], true)).not.toContain('walls');
+    const kw = run(12, base({ materials: { floor: null, walls: 'keep' } }), BEDROOM, {
+      locks: ['sofa'],
+    });
+    expect(section(kw, 'locks')).not.toContain('a new finish on the walls');
+    const kl = run(12, base(), BEDROOM, { locks: ['sofa'], keepList: ['wall colour'] });
+    expect(section(kl, 'locks')).not.toContain('a new finish on the walls');
     const many = locksChange(f, ['rug', 'curtains', 'lighting', 'decor', 'flooring']);
     expect(many).toBe(
       'Make the change clearly visible, never the first picture sent back: new bedding, cushions and throws and a new finish on the walls.',
     );
     expect(locksChange(f, ['the jute carpet', 'my floor lamp'])).not.toMatch(/rug|lamps/);
-    expect(
-      locksChange(f, ['bed', 'rug', 'curtains', 'lighting', 'decor', 'flooring', 'walls']),
-    ).toBe('');
+    expect(locksChange(f, ['bed', 'rug', 'curtains', 'lighting', 'decor', 'walls'])).toBe('');
     // In the instruction, after the locks.
     const c = run(12, base(), BEDROOM, { locks: ['bed', 'walls'] });
     expect(section(c, 'locks')).toContain(bw);
@@ -282,8 +293,8 @@ describe('compiler v12: the locks block', () => {
         expect(c.instruction.length, `${mode} ${concept}`).toBeLessThanOrEqual(INSTRUCTION_MAX);
         const block = section(c, 'locks')!;
         expect([
-          locksBlock(DEFAULT_FRAGMENTS_V12, LONGEST_LOCKS),
-          locksBlock(DEFAULT_FRAGMENTS_V12, LONGEST_LOCKS, true),
+          locksBlock(DEFAULT_FRAGMENTS_V12, LONGEST_LOCKS, false, true),
+          locksBlock(DEFAULT_FRAGMENTS_V12, LONGEST_LOCKS, true, true),
         ]).toContain(block);
         expect(c.instruction).toContain(block);
         for (const l of LONGEST_LOCKS) expect(c.instruction).toContain(`"${l}"`);
@@ -405,7 +416,7 @@ describe('compiler v12: the locks block', () => {
       locks: LONGEST_LOCKS,
     });
     expect(section(w, 'room_facts')).toBe('');
-    expect(section(w, 'locks')).toBe(locksBlock(DEFAULT_FRAGMENTS_V12, LONGEST_LOCKS, true));
+    expect(section(w, 'locks')).toBe(locksBlock(DEFAULT_FRAGMENTS_V12, LONGEST_LOCKS, true, true));
     expect(w.warnings).toContain('trimmed');
   });
 

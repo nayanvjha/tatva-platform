@@ -1,6 +1,7 @@
 import type { GenerationSpec, ProviderFeatures } from '@tatva/contracts';
 import type { CompilerFragmentsV12 } from '../fragments';
 import { cleanKeepList, keepListWords } from '../keep-list';
+import { wallsLocked } from '../knowledge';
 import { cleanLocks, locksBlock, locksKeepWalls } from '../locks';
 import { INSTRUCTION_MAX } from './v2';
 import { compileV11, type V11Options } from './v11';
@@ -44,7 +45,8 @@ export function compileV12(
   const { locks: rawLocks, ...rest } = o;
   const locks = cleanLocks(rawLocks);
   if (locks.length === 0) return compileV11(spec, features, rest);
-  const block = locksBlock(o.fragments, locks);
+  const wallsKept = wallsLocked(spec, o.keepList);
+  const block = locksBlock(o.fragments, locks, false, wallsKept);
   const r = compileV11(spec, features, {
     ...rest,
     reserve: block.length + 1,
@@ -72,7 +74,7 @@ export function compileV12(
       )
         return { ...x, text: '' };
       if (step === 'short_block' && x.id === 'locks')
-        return { ...x, text: locksBlock(o.fragments, locks, true) };
+        return { ...x, text: locksBlock(o.fragments, locks, true, wallsKept) };
       if (step === 'style_core' && x.id === 'style') return { ...x, text: styleCore(x.text) };
       if (step === 'keep_list' && x.id === 'preservation' && keepSentence)
         return { ...x, text: x.text.replace(keepSentence, '').replace(/\s+/g, ' ').trim() };

@@ -36,24 +36,27 @@ const KEEPS = {
   curtains: /\b(curtains?|blinds?|drapes?)\b/i,
   lamps: /\b(lighting|lamps?|lights?|pendants?|chandeliers?)\b/i,
   decor: /\b(decor|art|wall art|paintings?|frames?|plants?)\b/i,
-  floor: /\b(flooring|floors?|tiles?)\b/i,
 } as const;
 
 /**
- * The "what must change" sentence: bedding, rug, curtains, lamps, decor and wall art, and a new
- * finish on the walls and floor, each left out when a lock keeps it. '' when every one is locked.
+ * The "what must change" sentence: only movable and soft things (bedding, rug, curtains, lamps,
+ * decor and wall art), each left out when a lock keeps it, and a new finish on the walls only when
+ * the walls are neither locked nor kept (`wallsKept`: the member's wall setting or chat keep list).
+ * The floor, doors, windows and built-ins are never listed: the preservation rules hold them.
+ * '' when every one is locked.
  */
-export function locksChange(f: CompilerFragmentsV12, locks: readonly string[]): string {
+export function locksChange(
+  f: CompilerFragmentsV12,
+  locks: readonly string[],
+  wallsKept = false,
+): string {
   const items = cleanLocks(locks);
   const kept = (re: RegExp) => items.some((k) => re.test(k));
   const parts: string[] = [];
   for (const k of ['bedding', 'rug', 'curtains', 'lamps', 'decor'] as const)
     if (!kept(KEEPS[k])) parts.push(f[`locks.change.${k}`]);
-  const surfaces: string[] = [];
-  if (!locksKeepWalls(items)) surfaces.push(f['locks.surface.walls']);
-  if (!kept(KEEPS.floor)) surfaces.push(f['locks.surface.floor']);
-  if (surfaces.length)
-    parts.push(f['locks.change.surfaces'].replace('{items}', keepListWords(surfaces)));
+  if (!wallsKept && !locksKeepWalls(items))
+    parts.push(f['locks.change.surfaces'].replace('{items}', f['locks.surface.walls']));
   return parts.length ? f['locks.change'].replace('{items}', keepListWords(parts)) : '';
 }
 
@@ -62,6 +65,7 @@ export function locksBlock(
   f: CompilerFragmentsV12,
   locks: readonly string[],
   short = false,
+  wallsKept = false,
 ): string {
   const items = cleanLocks(locks);
   if (items.length === 0) return '';
@@ -69,6 +73,6 @@ export function locksBlock(
     '{items}',
     keepListWords(items.map((e) => lockWords(f, e))),
   );
-  const change = locksChange(f, items);
+  const change = locksChange(f, items, wallsKept);
   return change ? `${keep} ${change}` : keep;
 }
