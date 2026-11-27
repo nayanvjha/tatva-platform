@@ -13,6 +13,7 @@ import type {
 } from '@tatva/contracts';
 import { APPROXIMATE_ROOM_BOUNDS } from '@tatva/contracts';
 import { footprint, overlaps, polygonInsideRect } from './geometry';
+import { conceptLabel, type ConceptPiece } from './from-concept';
 import { DEMO_LIBRARY } from './library';
 import { objectFromLibrary } from './commands';
 import { upgradeScene } from './outline';
@@ -186,6 +187,22 @@ export interface ApproximateSceneOutput {
   validation: ValidationReport;
   placed: string[];
   not_placed: string[];
+  /** T2-7b: concept pieces (`concept-0`) placed and not placed; empty without a concept. */
+  concept_placed: string[];
+  concept_not_placed: string[];
+  /** T2-7b: reading furniture refs left out because a concept piece of that category took its place. */
+  replaced: string[];
+}
+
+/**
+ * T2-7b: the chosen concept's pieces. `replace` (any preservation but strict) lets a concept piece
+ * take the place of the reading's piece of the same category, so the room gets one bed, the
+ * concept's. With `replace` false (strict: the furniture stays) a concept piece is only added for a
+ * category the member's included reading furniture does not already hold.
+ */
+export interface ConceptFurniture {
+  pieces: readonly ConceptPiece[];
+  replace: boolean;
 }
 
 type Dimensions = ApproximateSceneRequest['dimensions'];
@@ -285,10 +302,12 @@ function tryPlace(
   item: LibraryItem,
   id: string,
   baselineErrors: number,
+  label?: string,
 ): DesignSceneV2 | null {
   const W = scene.room.width.value_mm;
   const D = scene.room.depth.value_mm;
-  const base = objectFromLibrary(item.id, id, 0, 0);
+  const fromLibrary = objectFromLibrary(item.id, id, 0, 0);
+  const base = label ? { ...fromLibrary, label } : fromLibrary;
   // Walls without a door first, longest first (the same idea as the layout tool).
   const doorWalls = new Set(
     scene.room.openings.filter((o) => o.kind === 'door').map((o) => o.wall),
@@ -334,6 +353,7 @@ export function approximateSceneFromPhoto(
     'name' | 'room_type' | 'camera_wall' | 'openings' | 'furniture' | 'on_site_confirmed'
   > & { dimensions?: Dimensions | null },
   library: readonly LibraryItem[] = DEMO_LIBRARY,
+  concept?: ConceptFurniture,
 ): ApproximateSceneOutput {
   checkDimensions(request.dimensions);
   const d = request.dimensions;
@@ -422,9 +442,46 @@ export function approximateSceneFromPhoto(
     });
   }
 
+  // T2-7b: the included reading pieces by category, to decide which concept pieces go in.
+  const readingCategory = (ref: string): FurnitureCategory | null => {
+    const m = /^furniture-(\d+)$/.exec(ref);
+    const f = m ? reading.furniture[Number(m[1])] : undefined;
+    return f ? furnitureCategoryFor(f.category) : null;
+  };
+  const readingHas = new Set(
+    request.furniture
+      .filter((p) => p.include)
+      .map((p) => readingCategory(p.analysis_ref))
+      .filter((c): c is FurnitureCategory => c !== null),
+  );
+  const conceptPlaced: string[] = [];
+  const conceptNotPlaced: string[] = [];
+  const conceptTook = new Set<FurnitureCategory>();
+  // Concept pieces go in first: they are the design the member chose.
+  for (const piece of concept?.pieces ?? []) {
+    if (!piece.category || !piece.item) {
+      conceptNotPlaced.push(piece.ref);
+      continue;
+    }
+    // Strict: the member's own piece of this category stays; the concept piece is not added.
+    if (!concept!.replace && readingHas.has(piece.category)) {
+      conceptNotPlaced.push(piece.ref);
+      continue;
+    }
+    const next = tryPlace(scene, piece.item, piece.ref, baselineErrors, conceptLabel(piece));
+    if (next) {
+      scene = next;
+      conceptPlaced.push(piece.ref);
+      conceptTook.add(piece.category);
+    } else {
+      conceptNotPlaced.push(piece.ref);
+    }
+  }
+
   // Furniture: the first demo piece of each included category, placed only where it fits.
   const placed: string[] = [];
   const notPlaced: string[] = [];
+  const replaced: string[] = [];
   const furnitureSeen = new Set<string>();
   for (const pick of request.furniture) {
     if (!pick.include || furnitureSeen.has(pick.analysis_ref)) continue;
@@ -436,6 +493,10 @@ export function approximateSceneFromPhoto(
       continue;
     }
     const category = furnitureCategoryFor(f.category);
+    if (category && concept?.replace && conceptTook.has(category)) {
+      replaced.push(pick.analysis_ref);
+      continue;
+    }
     const item = category ? library.find((l) => l.category === category) : undefined;
     if (!item) {
       notPlaced.push(pick.analysis_ref);
@@ -460,7 +521,15 @@ export function approximateSceneFromPhoto(
     // A scene from a photo with any unconfirmed size is never more than a concept.
     throw new FromPhotoError('could_not_build', { reason: 'readiness' });
   }
-  return { scene, validation, placed, not_placed: notPlaced };
+  return {
+    scene,
+    validation,
+    placed,
+    not_placed: notPlaced,
+    concept_placed: conceptPlaced,
+    concept_not_placed: conceptNotPlaced,
+    replaced,
+  };
 }
 
 /** True while the room designer must show "Approximate layout from a photo" (ARD 11). */

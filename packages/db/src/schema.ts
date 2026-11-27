@@ -1693,6 +1693,10 @@ export const designProjects = pgTable('design_projects', {
     (): AnyPgColumn => designProjects.id,
     { onDelete: 'set null' },
   ),
+  /** T2-7 (0087): the AI concept (workspace output) an approximate room was made from. */
+  sourceOutputId: uuid('source_output_id').references((): AnyPgColumn => aiRunOutputs.id, {
+    onDelete: 'set null',
+  }),
 });
 
 /** One saved scene graph with the server's validation report (migration 0026). */
@@ -4158,7 +4162,9 @@ export const jobFailures = pgTable('job_failures', {
   errorCode: text('error_code'),
   objectRef: jsonb('object_ref').notNull().default({}),
   status: text('status').notNull().default('open'),
-  handledByStaffId: uuid('handled_by_staff_id').references(() => staff.id, { onDelete: 'set null' }),
+  handledByStaffId: uuid('handled_by_staff_id').references(() => staff.id, {
+    onDelete: 'set null',
+  }),
   createdAt: tstz('created_at').notNull().defaultNow(),
   handledAt: tstz('handled_at'),
 });

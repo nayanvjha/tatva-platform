@@ -1290,6 +1290,11 @@ export const ApproximateSceneRequest = z
       .array(z.object({ analysis_ref: AnalysisRef, include: z.boolean() }).strict())
       .max(30),
     on_site_confirmed: z.boolean().default(false),
+    /**
+     * T2-7b: the AI concept (a workspace output) whose furniture goes into the room. Optional and
+     * sent only by newer phones; a body without it is read exactly as before.
+     */
+    source_output_id: id.optional(),
   })
   .strict();
 export type ApproximateSceneRequest = z.infer<typeof ApproximateSceneRequest>;

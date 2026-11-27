@@ -2,20 +2,55 @@ import { Inject, Injectable } from '@nestjs/common';
 import {
   APPROXIMATE_ROOM_BOUNDS,
   ApproximateSceneRequest,
+  FromThisDesignQuery,
+  GenerationSpec,
+  type ApproximateSceneCheck,
   type ApproximateSceneFailure,
   type ApproximateSceneResult,
+  type DesignSceneAny,
+  type FromThisDesign,
+  type RoomType,
   type WorkspaceReading,
   type WorkspaceSceneProject,
+  type WorkspaceSceneSizes,
   applyReadingEdits,
+  styleSpec,
 } from '@tatva/contracts';
 import type { DbHandle } from '@tatva/db';
-import { FromPhotoError, approximateSceneFromPhoto } from '@tatva/design';
+import {
+  FromPhotoError,
+  approximateSceneFromPhoto,
+  clearanceLines,
+  conceptPieces,
+  type ConceptPiece,
+} from '@tatva/design';
 import type { UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
 import { ZodPipe } from '../../common/validation/zod.pipe';
 import { DB } from '../../infra/infra.module';
 import { DesignService } from '../design/design.service';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
+
+/** jsonb read through the raw client may arrive as text; this reads both. */
+function json<T>(v: unknown): T | null {
+  if (v === null || v === undefined) return null;
+  if (typeof v === 'string') {
+    try {
+      return JSON.parse(v) as T;
+    } catch {
+      return null;
+    }
+  }
+  return v as T;
+}
+
+/** T2-7b: what the scene needs from one concept: its furniture words, style and preservation. */
+export interface SceneConcept {
+  lines: string[];
+  styleSlug: string | null;
+  /** Strict keeps the member's furniture, so a concept piece only fills a missing category. */
+  strict: boolean;
+}
 
 const invalid = (reason: ApproximateSceneFailure, details: Record<string, unknown> = {}) =>
   new ApiError('WORKSPACE_SCENE_INVALID', { reason, ...details });
@@ -102,6 +137,12 @@ export class WorkspaceSceneService {
         SELECT id FROM redesign_versions WHERE id = ${body.source_version_id} AND project_id = ${projectId}`;
       if (!version) throw new ApiError('NOT_FOUND');
     }
+    // T2-7b: the chosen concept (404 unless it is a live output of this member's project).
+    const concept =
+      body.source_output_id !== undefined
+        ? await this.concept(actor.userId, projectId, body.source_output_id)
+        : null;
+    if (body.source_output_id !== undefined && !concept) throw new ApiError('NOT_FOUND');
     const r = await reading();
     if (!r || r.status !== 'done' || r.version !== 3 || !r.v3 || r.refusal) {
       throw invalid('analysis_required');
@@ -110,7 +151,12 @@ export class WorkspaceSceneService {
     const v3 = applyReadingEdits(r.v3, r.edits);
     let built: ReturnType<typeof approximateSceneFromPhoto>;
     try {
-      built = approximateSceneFromPhoto(v3, body);
+      built = concept
+        ? approximateSceneFromPhoto(v3, body, undefined, {
+            pieces: piecesOf(concept, body.room_type),
+            replace: !concept.strict,
+          })
+        : approximateSceneFromPhoto(v3, body);
     } catch (e) {
       if (e instanceof FromPhotoError) throw invalid(e.code, e.details);
       throw e;
@@ -120,6 +166,7 @@ export class WorkspaceSceneService {
       roomType: body.room_type,
       scene: built.scene,
       sourceWorkspaceProjectId: projectId,
+      sourceOutputId: concept ? body.source_output_id : null,
     });
     return {
       design_project_id: created.id,
@@ -129,4 +176,154 @@ export class WorkspaceSceneService {
       labels: { approximate: true },
     };
   }
+
+  // ---- T2-7 -----------------------------------------------------------------------------------
+
+  /**
+   * T2-7b: one concept of this member's project (the same lookup as the design report): the
+   * direction's furniture words, else the style's; null when the output is not theirs or is gone.
+   */
+  async concept(userId: string, projectId: string, outputId: string): Promise<SceneConcept | null> {
+    const [row] = await this.db.sql<{ variant_index: number; spec: unknown }[]>`
+      SELECT o.variant_index, s.spec
+        FROM ai_run_outputs o
+        JOIN room_redesigns r ON r.run_id = o.run_id
+        JOIN ai_runs a ON a.id = o.run_id AND a.deleted_at IS NULL
+        LEFT JOIN workspace_specs s ON s.id = a.spec_id
+       WHERE o.id = ${outputId} AND r.project_id = ${projectId} AND r.user_id = ${userId}`;
+    if (!row) return null;
+    const parsed = GenerationSpec.safeParse(json(row.spec));
+    const spec = parsed.success ? parsed.data : null;
+    const index = Number(row.variant_index) || 0;
+    const directions = spec?.directions ?? [];
+    const direction = directions.find((d) => d.index === index + 1) ?? directions[index];
+    const styleSlug = direction?.style_slug ?? spec?.style_slug ?? null;
+    const lines = direction?.furniture_language?.length
+      ? direction.furniture_language
+      : (styleSpec(styleSlug)?.furniture_language ?? []);
+    return { lines: [...lines], styleSlug, strict: spec?.preservation === 'strict' };
+  }
+
+  /** T2-7a: the sizes typed for the newest room made from this project (null before any). */
+  async sizes(userId: string, projectId: string): Promise<WorkspaceSceneSizes> {
+    const [row] = await this.db.sql<{ scene: unknown }[]>`
+      SELECT v.scene
+        FROM design_projects p
+        JOIN design_versions v ON v.project_id = p.id AND v.version = p.current_version
+       WHERE p.source_workspace_project_id = ${projectId} AND p.owner_user_id = ${userId}
+         AND p.kind = 'design' AND p.deleted_at IS NULL
+       ORDER BY p.created_at DESC, p.id DESC
+       LIMIT 1`;
+    const scene = json<DesignSceneAny>(row?.scene);
+    const room = scene?.room;
+    if (!room?.width || !room.depth || !room.ceiling_height) return { sizes: null };
+    const confirmed = [room.width, room.depth, room.ceiling_height].every(
+      (m) => m.state === 'site_verified',
+    );
+    return {
+      sizes: {
+        width_mm: room.width.value_mm,
+        depth_mm: room.depth.value_mm,
+        ceiling_height_mm: room.ceiling_height.value_mm,
+        on_site_confirmed: confirmed,
+      },
+    };
+  }
+
+  /**
+   * T2-7b and T2-7c: the concept's pieces in one room made from this project (placed while the
+   * piece is still in the scene) and up to three clearance lines on the room as it is now.
+   */
+  async check(userId: string, projectId: string, designId: string): Promise<ApproximateSceneCheck> {
+    const [row] = await this.db.sql<
+      { source_output_id: string | null; room_type: string; scene: unknown }[]
+    >`
+      SELECT p.source_output_id, p.room_type, v.scene
+        FROM design_projects p
+        JOIN design_versions v ON v.project_id = p.id AND v.version = p.current_version
+       WHERE p.id = ${designId} AND p.source_workspace_project_id = ${projectId}
+         AND p.owner_user_id = ${userId} AND p.kind = 'design' AND p.deleted_at IS NULL`;
+    const scene = json<DesignSceneAny>(row?.scene);
+    if (!row || !scene) throw new ApiError('NOT_FOUND');
+    const concept = row.source_output_id
+      ? await this.concept(userId, projectId, row.source_output_id)
+      : null;
+    const ids = new Set(scene.objects.map((o) => o.id));
+    const pieces = concept ? piecesOf(concept, row.room_type as RoomType) : [];
+    const lines = clearanceLines(scene);
+    const confirmed = [scene.room.width, scene.room.depth, scene.room.ceiling_height].every(
+      (m) => m.state === 'site_verified',
+    );
+    return {
+      design_project_id: designId,
+      source_output_id: row.source_output_id,
+      pieces: pieces.map((p) => ({
+        ref: p.ref,
+        words: p.phrase,
+        category: p.category,
+        state: ids.has(p.ref) ? 'placed' : 'not_placed',
+        size: 'estimated',
+      })),
+      lines,
+      labels: {
+        estimate: !confirmed || lines.some((l) => l.estimate) || pieces.some((p) => ids.has(p.ref)),
+      },
+    };
+  }
+
+  /**
+   * T2-7d: the 3D rooms and moodboards made from the same concept as one board or one room. A
+   * board knows its concept through its concept picture (`ai_design` item, T2-3b); a room through
+   * `design_projects.source_output_id` (0087). 404 for anything not the caller's or not from a
+   * concept (a board saved before T2-3b, or whose picture was held, has no link).
+   */
+  async fromDesign(userId: string, rawQuery: unknown): Promise<FromThisDesign> {
+    const q = new ZodPipe(FromThisDesignQuery).transform(rawQuery ?? {});
+    const [src] = q.board_id
+      ? await this.db.sql<{ output_id: string | null }[]>`
+          SELECT (SELECT i.ai_run_output_id FROM board_items i
+                   WHERE i.board_id = b.id AND i.kind = 'ai_design' AND i.ai_run_output_id IS NOT NULL
+                   ORDER BY i.sort_order, i.id LIMIT 1) AS output_id
+            FROM boards b
+           WHERE b.id = ${q.board_id} AND b.owner_user_id = ${userId} AND b.deleted_at IS NULL`
+      : await this.db.sql<{ output_id: string | null }[]>`
+          SELECT p.source_output_id AS output_id FROM design_projects p
+           WHERE p.id = ${q.design_project_id!} AND p.owner_user_id = ${userId}
+             AND p.kind = 'design' AND p.deleted_at IS NULL`;
+    const outputId = src?.output_id ?? null;
+    if (!outputId) throw new ApiError('NOT_FOUND');
+    const [project] = await this.db.sql<{ id: string }[]>`
+      SELECT w.id
+        FROM ai_run_outputs o
+        JOIN ai_runs a ON a.id = o.run_id AND a.deleted_at IS NULL AND a.user_id = ${userId}
+        JOIN room_redesigns r ON r.run_id = o.run_id AND r.user_id = ${userId}
+        JOIN design_projects w ON w.id = r.project_id AND w.kind = 'workspace' AND w.deleted_at IS NULL
+                              AND w.owner_user_id = ${userId}
+       WHERE o.id = ${outputId}`;
+    if (!project) throw new ApiError('NOT_FOUND');
+    const rooms = await this.db.sql<{ id: string; title: string }[]>`
+      SELECT p.id, p.title FROM design_projects p
+       WHERE p.source_output_id = ${outputId} AND p.owner_user_id = ${userId}
+         AND p.kind = 'design' AND p.deleted_at IS NULL
+       ORDER BY p.created_at DESC, p.id DESC
+       LIMIT 20`;
+    const boards = await this.db.sql<{ id: string; name: string }[]>`
+      SELECT b.id, b.name FROM boards b
+       WHERE b.owner_user_id = ${userId} AND b.deleted_at IS NULL
+         AND EXISTS (SELECT 1 FROM board_items i WHERE i.board_id = b.id AND i.kind = 'ai_design'
+                       AND i.ai_run_output_id = ${outputId})
+       ORDER BY b.created_at DESC, b.id DESC
+       LIMIT 20`;
+    return {
+      output_id: outputId,
+      workspace_project_id: project.id,
+      rooms: rooms.map((r) => ({ id: r.id, title: r.title })),
+      moodboards: boards.map((b) => ({ id: b.id, name: b.name.slice(0, 80) })),
+    };
+  }
+}
+
+/** The concept's pieces for a room type (the same every time, so the check matches the scene). */
+function piecesOf(concept: SceneConcept, roomType: RoomType): ConceptPiece[] {
+  return conceptPieces(concept.lines, roomType, concept.styleSlug);
 }

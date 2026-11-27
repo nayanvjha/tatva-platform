@@ -317,6 +317,8 @@ export class DesignService {
       roomType: RoomType;
       scene: DesignSceneV2;
       sourceWorkspaceProjectId: string;
+      /** T2-7b: the AI concept the room was made from (checked by the caller to be the member's). */
+      sourceOutputId?: string | null;
     },
   ): Promise<{ id: string; readiness: ValidationReport['readiness'] }> {
     await this.assertOn();
@@ -333,8 +335,8 @@ export class DesignService {
         throw new ApiError('DESIGN_LIMIT_REACHED', { limit: limits.projects_per_user });
       }
       const [row] = (await tx.execute(sql`
-        INSERT INTO design_projects (owner_user_id, title, room_type, source_workspace_project_id, current_version)
-        SELECT ${me}, ${input.title}, ${input.roomType}::room_type, w.id, 1
+        INSERT INTO design_projects (owner_user_id, title, room_type, source_workspace_project_id, source_output_id, current_version)
+        SELECT ${me}, ${input.title}, ${input.roomType}::room_type, w.id, ${input.sourceOutputId ?? null}, 1
           FROM design_projects w
          WHERE w.id = ${input.sourceWorkspaceProjectId} AND w.owner_user_id = ${me}
            AND w.kind = 'workspace' AND w.deleted_at IS NULL

@@ -70,6 +70,7 @@ export * from './style-specs';
 export * from './workspace';
 export * from './workspace-rr';
 export * from './workspace-mask';
+export * from './workspace-spatial';
 export * from './plan-room-links';
 export * from './catalogue';
 export * from './catalogue-supply';

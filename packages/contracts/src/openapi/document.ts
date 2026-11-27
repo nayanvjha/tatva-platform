@@ -28,6 +28,7 @@ import { registerPlanEstimate } from './plan-estimate';
 import { registerProTools } from './pro-tools';
 import { registerProjectRecord } from './project-record';
 import { registerWorkspace } from './workspace';
+import { registerWorkspaceSpatial } from './workspace-spatial';
 import { registerSite } from './site';
 import { registerCollections } from './collections';
 import { registerProjects } from './projects';
@@ -205,6 +206,7 @@ export function buildOpenApiDocument(version = '0.1.0') {
   registerImageEngine(registry, { error, requestIdHeader });
   registerCanvasDocuments(registry, { error, requestIdHeader });
   registerCanvasCollab(registry, { error, requestIdHeader });
+  registerWorkspaceSpatial(registry, { error, requestIdHeader });
 
   return new OpenApiGeneratorV31(registry.definitions).generateDocument({
     openapi: '3.1.0',

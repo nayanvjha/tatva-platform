@@ -2,6 +2,17 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## 0.163.0 (27 November 2026, T2-7a to T2-7d, plan this room in 3D)
+
+- Follows 0.162.0 (lock elements). Additive only;
+  `ApproximateSceneResult` and `WorkspaceProject` are unchanged (installed phones parse them strictly).
+- `workspace.ts` (additive): an optional, request-only `ApproximateSceneRequest.source_output_id` (the AI concept
+  whose furniture goes into the room). A body without it is read exactly as before.
+- `workspace-spatial.ts` (new): `WorkspaceSceneSizes` for `GET /workspace/projects/{id}/scene-sizes`;
+  `SceneConceptPiece`, `SceneClearanceLine` and `ApproximateSceneCheck` for
+  `GET /workspace/projects/{id}/scenes/{designId}/check` (no rule figure is sent, only the measured gap and a verdict);
+  `FromThisDesignQuery` and `FromThisDesign` for `GET /workspace/from-design`.
+
 ## 0.162.0 (27 November 2026, Tatva 2.0 lock elements, server and compiler half)
 
 - Follows 0.161.0 (T2-3b). T2-4 landed with no contracts change, so this takes 0.162.0. Additive only;

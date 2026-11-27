@@ -46,3 +46,6 @@ export * from './spatial';
 export * from './capture';
 // ARD 11: approximate room from a photo reading and typed sizes.
 export * from './from-photo';
+// T2-7b and T2-7c: the concept's furniture in the approximate room, and plain clearance lines.
+export * from './from-concept';
+export * from './clearance-lines';
