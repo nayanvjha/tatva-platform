@@ -43,6 +43,7 @@ const INTRO =
 function flat(s: string, max: number): string {
   const t = s
     .replace(/<\/?\s*tatva_knowledge\s*>/gi, ' ')
+    // eslint-disable-next-line no-control-regex -- removing control characters is the point
     .replace(/[\u0000-\u001f\u007f]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();

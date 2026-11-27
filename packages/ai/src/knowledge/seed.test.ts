@@ -12,8 +12,8 @@ const SEED = readFileSync(
 );
 
 function seedRows(): unknown[] {
-  return [...SEED.matchAll(/^ {2}\('((?:[^']|'')*)'::jsonb\),?$/gm)].map((m) =>
-    JSON.parse(m[1]!.replace(/''/g, "'")),
+  return [...SEED.matchAll(/^ {2}\('((?:[^']|'')*)'::jsonb\),?$/gm)].map(
+    (m): unknown => JSON.parse(m[1]!.replace(/''/g, "'")) as unknown,
   );
 }
 
