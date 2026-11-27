@@ -357,14 +357,23 @@ export function copyName(name: string): string {
 
 const SECTIONS: readonly NoteSection[] = ['palette', 'material', 'direction', 'other'];
 
-/** The composed page for an AI board's items (T2-2), in the items' saved order. */
+/** The composed page for an AI board's items (T2-2, T2-3b), in the items' saved order. */
 export function composed(
   title: string,
   rows: Pick<ItemRow, 'id' | 'kind' | 'swatch' | 'note_text' | 'snapshot'>[],
 ): CanvasDoc {
   const swatches: { itemId: string; hex: string; name: string }[] = [];
   const notes: { itemId: string; text: string; section: NoteSection }[] = [];
+  let image: { itemId: string; aspect: number } | null = null;
   for (const r of rows) {
+    // T2-3b: the first AI picture is the hero, at the proportions kept in its snapshot.
+    if (r.kind === 'ai_design') {
+      if (!image) {
+        const { w, h } = r.snapshot;
+        image = { itemId: r.id, aspect: w && h ? w / h : 4 / 3 };
+      }
+      continue;
+    }
     if ((r.kind === 'colour_swatch' || r.kind === 'material_swatch') && r.swatch) {
       if (swatches.length < 6)
         swatches.push({ itemId: r.id, hex: r.swatch.hex, name: r.swatch.name });
@@ -374,5 +383,5 @@ export function composed(
       notes.push({ itemId: r.id, text: r.note_text, section });
     }
   }
-  return composeMoodboardCanvas({ title, swatches, notes });
+  return composeMoodboardCanvas({ title, swatches, notes, image });
 }

@@ -24,8 +24,9 @@ function cardFor(line: string): string | null {
  * T2-3: "Make the moodboard" from one workspace concept. Built from the stored design report
  * (AIA-5: palette, materials, lighting, proposed changes) and the design knowledge module (why the
  * palette works, material cards). No AI call, no price. The board is private, marked made with
- * AI, and opens composed (T2-2), never blank. The concept picture stays in the workspace: a board
- * item for a private AI image needs a phone change (T2-3b).
+ * AI, and opens composed (T2-2), never blank. T2-3b: the concept's AI picture is the board's first
+ * item (`ai_design`), the hero of the page under the title; it stays private (the owner loads it
+ * through `GET /boards/{id}/ai-pictures` and the picture link; a share shows "Private picture").
  */
 @Injectable()
 export class WorkspaceMoodboardService {
@@ -47,6 +48,15 @@ export class WorkspaceMoodboardService {
     const roomType = (
       project.room_type in BRIEF_ROOM_LABEL ? project.room_type : null
     ) as RoomType | null;
+    // T2-3b: the concept's own picture, when it is still there (the run is live, the file is the
+    // caller's and not deleted). `conceptReport` above already proved the output is the caller's.
+    const [pic] = await this.db.sql<{ width: number | null; height: number | null }[]>`
+      SELECT coalesce((f.variants_meta->'display'->>'w')::int, f.width) AS width,
+             coalesce((f.variants_meta->'display'->>'h')::int, f.height) AS height
+        FROM ai_run_outputs o
+        JOIN ai_runs a ON a.id = o.run_id AND a.deleted_at IS NULL AND a.user_id = ${actor.userId}
+        JOIN files f ON f.id = o.file_id AND f.deleted_at IS NULL AND f.owner_user_id = ${actor.userId}
+       WHERE o.id = ${outputId}`;
     return this.boards.createFromAiMoodboard(
       actor,
       {
@@ -55,6 +65,9 @@ export class WorkspaceMoodboardService {
         colours: swatchNames(report.palette),
         notes: notesFor(report),
         source_run_id: outputId,
+        picture: pic
+          ? { output_id: outputId, width: pic.width ?? null, height: pic.height ?? null }
+          : null,
       },
       key,
     );

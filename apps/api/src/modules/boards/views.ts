@@ -1,4 +1,5 @@
 import type {
+  BoardAiPictures,
   BoardCard,
   BoardExtras,
   BoardItem,
@@ -62,6 +63,21 @@ export interface ItemRow {
   colours: WeightedColour[] | null;
   /** TC-15 (D-EV-02): a library item whose design passes `library_designs_eligible`. */
   library_ok: boolean | null;
+  /** T2-3b: an `ai_design` item whose concept picture is still there (`aiPictureLiveSql`). */
+  ai_ok?: boolean | null;
+}
+
+/**
+ * T2-3b: an `ai_design` item's concept picture is live while its run is not deleted, its file is
+ * not deleted and the file belongs to the board's owner. Never depends on who is reading.
+ */
+export function aiPictureLiveSql(item = 'i'): SQL {
+  return sql.raw(`EXISTS (
+    SELECT 1 FROM ai_run_outputs ao
+      JOIN ai_runs ar ON ar.id = ao.run_id AND ar.deleted_at IS NULL
+      JOIN files af ON af.id = ao.file_id AND af.deleted_at IS NULL
+      JOIN boards ab ON ab.id = ${item}.board_id AND ab.owner_user_id = af.owner_user_id
+     WHERE ao.id = ${item}.ai_run_output_id)`);
 }
 
 /**
@@ -82,7 +98,8 @@ export function itemColumns(): SQL {
     END AS file,
     CASE WHEN i.kind = 'idea' AND pi.id IS NOT NULL AND ${rule} THEN ff.dominant_colours END AS colours,
     (i.kind::text = 'library_design' AND EXISTS (
-       SELECT 1 FROM library_designs_eligible le WHERE le.design_id = i.studio_design_id)) AS library_ok`;
+       SELECT 1 FROM library_designs_eligible le WHERE le.design_id = i.studio_design_id)) AS library_ok,
+    (i.kind::text = 'ai_design' AND ${aiPictureLiveSql('i')}) AS ai_ok`;
 }
 
 export function itemJoins(viewer: string): SQL {
@@ -156,10 +173,16 @@ export async function toItem(
       };
     }
   }
+  // T2-3b: an AI picture that was deleted reads `deleted_ai` (the enum's own word for it); the
+  // picture itself is never in this shape (it is private), only its tile.
   const state: BoardItem['state'] =
-    (row.kind === 'idea' && !idea) || (row.kind === 'library_design' && row.library_ok !== true)
-      ? 'unavailable'
-      : 'ok';
+    row.kind === 'ai_design'
+      ? row.ai_ok === true
+        ? 'ok'
+        : 'deleted_ai'
+      : (row.kind === 'idea' && !idea) || (row.kind === 'library_design' && row.library_ok !== true)
+        ? 'unavailable'
+        : 'ok';
   return {
     id: row.id,
     board_id: row.board_id,
@@ -359,5 +382,38 @@ export async function readProducts(
         created_at: r.created_at,
       };
     }),
+  };
+}
+
+/**
+ * T2-3b: the board's AI pictures in board order, for the owner only (the caller checks). The file
+ * id goes to the owner's own `GET /files/{id}/link`; a deleted design reads `deleted`, no file.
+ */
+export async function readAiPictures(runner: Runner, boardId: string): Promise<BoardAiPictures> {
+  const rows = (await runner.execute(sql`
+    SELECT i.id AS item_id, ${aiPictureLiveSql('i')} AS live, o.file_id,
+           coalesce((f.variants_meta->'display'->>'w')::int, f.width, (i.snapshot->>'w')::int) AS width,
+           coalesce((f.variants_meta->'display'->>'h')::int, f.height, (i.snapshot->>'h')::int) AS height
+      FROM board_items i
+      LEFT JOIN ai_run_outputs o ON o.id = i.ai_run_output_id
+      LEFT JOIN files f ON f.id = o.file_id
+     WHERE i.board_id = ${boardId} AND i.kind::text = 'ai_design'
+     ORDER BY i.sort_order, i.created_at, i.id`)) as unknown as {
+    item_id: string;
+    live: boolean;
+    file_id: string | null;
+    width: number | null;
+    height: number | null;
+  }[];
+  const side = (v: number | null) => (v !== null && Number(v) >= 1 ? Math.round(Number(v)) : null);
+  return {
+    board_id: boardId,
+    pictures: rows.map((r) => ({
+      item_id: r.item_id,
+      state: r.live ? ('ok' as const) : ('deleted' as const),
+      file_id: r.live ? r.file_id : null,
+      width: side(r.width),
+      height: side(r.height),
+    })),
   };
 }

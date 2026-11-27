@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { isOutsidePage } from './canvas';
 import {
   composeMoodboardCanvas,
+  HERO_MAX_H,
   MATERIAL_CARDS,
   materialNote,
   paletteRoles,
@@ -224,5 +225,62 @@ describe('T2-2 composed canvas', () => {
     });
     for (const p of big.placements) expect(p.y + p.h).toBeLessThanOrEqual(842 - 24);
     expect(big.placements.filter((p) => p.kind === 'item').length).toBeGreaterThanOrEqual(10);
+  });
+  it('T2-3b: puts the concept picture right under the title, unstretched, and the page still fits', () => {
+    const five = [
+      { hex: '#e8dcc8', name: 'Warm Linen' },
+      { hex: '#c9a77c', name: 'Pale Oak' },
+      { hex: '#b5694a', name: 'Soft Terracotta' },
+      { hex: '#7d8467', name: 'Muted Sage' },
+    ];
+    const summary = {
+      itemId: 'sum',
+      text: 'A calm Scandinavian living room that keeps the sofa, the window and the fan. Main changes: pale oak storage; linen curtains; a jute rug.',
+      section: 'other' as const,
+    };
+    const input = {
+      title: 'Living room moodboard: Scandinavian',
+      swatches: five.map((c, i) => ({ itemId: `s${i}`, ...c })),
+      notes: [
+        summary,
+        { itemId: 'p', text: paletteWhy(five), section: 'palette' as const },
+        ...['oak', 'cane', 'terracotta', 'brass'].map((m, i) => ({
+          itemId: `m${i}`,
+          text: materialNote(m, m),
+          section: 'material' as const,
+        })),
+        {
+          itemId: 'l',
+          text: 'Lighting in layers. Ambient: warm ceiling light. Task: a reading lamp. Accent: a lamp on the shelf.',
+          section: 'direction' as const,
+        },
+      ],
+    };
+    for (const aspect of [4 / 3, 3 / 4, 16 / 9, 1]) {
+      const d = composeMoodboardCanvas({ ...input, image: { itemId: 'pic', aspect } });
+      const title = d.placements.find((p) => p.kind === 'label' && p.size === 'title')!;
+      const pic = d.placements.find((p) => p.kind === 'item' && p.item_id === 'pic')!;
+      expect(pic).toBeDefined();
+      // Right under the title, before anything else on the page.
+      expect(pic.y).toBe(title.y + 46);
+      const below = d.placements.filter((p) => p !== title && p !== pic);
+      for (const p of below) expect(p.y).toBeGreaterThanOrEqual(pic.y + pic.h);
+      // The box keeps the picture's proportions (within a rounding point) and stays on the page.
+      expect(Math.abs(pic.w / pic.h - aspect)).toBeLessThan(0.02);
+      expect(pic.h).toBeLessThanOrEqual(HERO_MAX_H);
+      expect(pic.kind === 'item' && pic.keep_proportions).toBe(true);
+      for (const p of d.placements) {
+        expect(isOutsidePage(p, d.orientation)).toBe(false);
+        expect(p.y + p.h).toBeLessThanOrEqual(842 - 24);
+      }
+      // One portrait page: the summary, the palette and its why line always make it on.
+      const ids = new Set(d.placements.flatMap((p) => (p.kind === 'item' ? [p.item_id] : [])));
+      for (const id of ['sum', 'p', 's0', 's1', 's2', 's3']) expect(ids.has(id)).toBe(true);
+      expect(new Set(d.placements.map((p) => p.id)).size).toBe(d.placements.length);
+    }
+    // Without a picture the page is exactly as before.
+    expect(composeMoodboardCanvas({ ...input, image: null })).toEqual(
+      composeMoodboardCanvas(input),
+    );
   });
 });

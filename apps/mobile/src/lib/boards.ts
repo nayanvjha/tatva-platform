@@ -1,6 +1,7 @@
 import {
   AddBoardItemResult,
   type AppFlags,
+  BoardAiPictures,
   BoardDetail,
   BoardExtras,
   BoardItem,
@@ -100,6 +101,9 @@ export const boardsApi = {
   /** EC-019 (D-EC-1902): the catalogue products saved to the board (B-02). */
   products: (id: string) =>
     api.request(`/boards/${enc(id)}/products`, { schema: BoardProducts, screenId: 'B-02' }),
+  /** T2-3b: the board's private AI pictures, owner only (B-02, B-04, B-07). */
+  aiPictures: (id: string) =>
+    api.request(`/boards/${enc(id)}/ai-pictures`, { schema: BoardAiPictures, screenId: 'B-02' }),
   /** TC-15 (D-EV-02, D-EV-04): the board's library designs and every item note (B-02). */
   extras: (id: string) =>
     api.request(`/boards/${enc(id)}/extras`, { schema: BoardExtras, screenId: 'B-02' }),

@@ -106,18 +106,30 @@ export async function runBoardExport(
     // The same source rule as B-02 for the owner: the P8 public image rule and no block either
     // way (D-A4-47: work from a professional who is no longer listed reads as unavailable).
     const visible = `(${imagePublicSql('pi', 'f', 'pp', 'pr', 'u')} AND NOT ${blockedBetweenSql('u.id', '$2')})`;
+    // T2-3b: an AI picture (`ai_design`) is the owner's own private file, read straight from
+    // storage: available while its run is live, its file is not deleted and the file is the board
+    // owner's (the export is the owner's only, and its PDF is a private file of theirs).
+    const aiLive = `(ar.id IS NOT NULL AND ar.deleted_at IS NULL AND af.id IS NOT NULL
+                     AND af.deleted_at IS NULL AND af.owner_user_id = $2)`;
     const items = (await sql.unsafe(
       `SELECT i.id, i.kind::text AS kind, i.note_text, i.swatch,
               coalesce(i.snapshot->>'title', pp.title) AS title,
-              (i.kind <> 'idea' OR (pi.id IS NOT NULL AND ${visible})) AS available,
+              CASE WHEN i.kind = 'idea' THEN (pi.id IS NOT NULL AND ${visible})
+                   WHEN i.kind = 'ai_design' THEN ${aiLive}
+                   ELSE true END AS available,
               pr.display_name AS pro_name, pr.slug AS pro_slug,
-              coalesce(f.variants->>'crop_display', f.variants->>'display') AS image_key
+              CASE WHEN i.kind = 'ai_design' THEN
+                     CASE WHEN ${aiLive} THEN coalesce(af.variants->>'display', af.storage_key) END
+                   ELSE coalesce(f.variants->>'crop_display', f.variants->>'display') END AS image_key
          FROM board_items i
          LEFT JOIN portfolio_images pi ON pi.id = i.portfolio_image_id
          LEFT JOIN files f ON f.id = pi.file_id
          LEFT JOIN portfolio_projects pp ON pp.id = pi.project_id
          LEFT JOIN professionals pr ON pr.id = pp.professional_id
          LEFT JOIN users u ON u.id = pr.user_id
+         LEFT JOIN ai_run_outputs ao ON ao.id = i.ai_run_output_id AND i.kind = 'ai_design'
+         LEFT JOIN ai_runs ar ON ar.id = ao.run_id
+         LEFT JOIN files af ON af.id = ao.file_id
         WHERE i.board_id = $1`,
       [row.board_id, board.owner_user_id],
     )) as unknown as ItemRow[];
@@ -179,8 +191,8 @@ export async function runBoardExport(
       loadFonts(),
     );
     deps.onRendered?.(result);
-    // D-A4-49: the PDF is drawn only from approved, public content and the owner's own notes,
-    // so it is stored as approved (files_not_moderated_ck allows not_applicable for 0006 purposes only).
+    // D-A4-49: the PDF is drawn only from approved, public content, the owner's own notes and
+    // (T2-3b) the owner's own AI pictures; it is private to the owner, so it is stored as approved (files_not_moderated_ck allows not_applicable for 0006 purposes only).
     const key = `exports/${row.id}.pdf`;
     await storage.write(key, Buffer.from(result.bytes), 'application/pdf');
     const [file] = await sql<{ id: string }[]>`

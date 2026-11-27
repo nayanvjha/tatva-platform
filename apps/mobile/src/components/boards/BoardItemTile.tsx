@@ -6,14 +6,16 @@ import { COPY } from '../canvas/copy';
 import { decodeThumbhashToDataUri } from '../canvas/placeholder';
 import { NoteCard } from '../canvas/NoteCard';
 import { SwatchChip } from '../canvas/SwatchChip';
+import { AITag } from '../ai/AITag';
 import { Avatar, SampleTag } from '../Display';
 import { OverflowButton } from '../safety/OverflowMenu';
 import { Text } from '../Text';
+import { AI_PICTURE, AiPictureView } from './AiPicture';
 import { BOARDS } from './copy';
 
 /** Width over height of a tile, for the masonry slot (notes and swatches are square). */
 export function aspectOf(item: BoardItem): number {
-  if (item.kind !== 'idea' && item.kind !== 'library_design') return 1;
+  if (item.kind !== 'idea' && item.kind !== 'library_design' && item.kind !== 'ai_design') return 1;
   const img = item.idea?.image;
   if (img?.width && img.height) return img.width / img.height;
   if (item.snapshot.w && item.snapshot.h) return item.snapshot.w / item.snapshot.h;
@@ -98,6 +100,25 @@ export function BoardItemTile({
   }
 
   const height = width / Math.min(4 / 3, Math.max(3 / 4, aspectOf(item)));
+  // T2-3b: the concept picture: the owner's own private picture, a "Private picture" tile for
+  // anyone else (the owner's screens say who is looking, `AiPictureOwner`).
+  if (item.kind === 'ai_design') {
+    return (
+      <View style={[styles.tile, { width }]} testID="ai-design-tile">
+        <AiPictureView item={item} style={[styles.photo, { height }]} />
+        {caption(
+          <>
+            <Text variant="label" numberOfLines={2}>
+              {item.snapshot.title ?? AI_PICTURE.title}
+            </Text>
+            <View style={styles.start}>
+              <AITag />
+            </View>
+          </>,
+        )}
+      </View>
+    );
+  }
   const idea = item.idea;
   const title = item.snapshot.title ?? '';
   const maker = idea?.professional.display_name ?? item.snapshot.professional_name ?? '';

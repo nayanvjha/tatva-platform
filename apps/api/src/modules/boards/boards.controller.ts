@@ -29,6 +29,7 @@ import {
   type BoardCanvasView,
   type BoardDetail,
   type BoardDetails,
+  type BoardAiPictures,
   type BoardExtras,
   type BoardProducts,
   type BoardExport,
@@ -162,6 +163,16 @@ export class BoardsController {
     @Param('id', boardUuid) id: string,
   ): Promise<BoardExtras> {
     return this.boards.extras(actor, id);
+  }
+
+  /** T2-3b: the board's private AI pictures, owner only; `BoardDetail` is parsed strictly. */
+  @Get(':id/ai-pictures')
+  @Access(READ)
+  aiPictures(
+    @CurrentUser() actor: UserActor,
+    @Param('id', boardUuid) id: string,
+  ): Promise<BoardAiPictures> {
+    return this.boards.aiPictures(actor, id);
   }
 
   /** EC-019 (D-EC-1902): the products saved to the board; `BoardDetail` is parsed strictly. */

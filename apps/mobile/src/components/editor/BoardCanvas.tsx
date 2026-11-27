@@ -30,6 +30,7 @@ import {
   space,
 } from '@/theme';
 import { AITag } from '../ai/AITag';
+import { AiPictureView } from '../boards/AiPicture';
 import { Text } from '../Text';
 import { EDITOR } from './copy';
 import { accessibleName, faceInfo, pageName, pagePoints, type FaceInfo } from './faces';
@@ -273,6 +274,29 @@ function Face({
         scale={scale}
         dark={dark}
       />
+    );
+  }
+  // T2-3b: the concept picture: the owner's private picture at its crop, else the private tile.
+  if (item?.kind === 'ai_design' && !info.gone && placement.kind === 'item') {
+    const c = placement.crop ?? { t: 0, r: 0, b: 0, l: 0 };
+    const fullW = w / Math.max(1 - c.l - c.r, 0.1);
+    const fullH = h / Math.max(1 - c.t - c.b, 0.1);
+    return (
+      <View testID="face-ai" style={{ width: w, height: h }}>
+        <AiPictureView
+          item={item}
+          compact={w <= AI_TAG_FULL_MIN}
+          style={{ width: w, height: h }}
+          imageStyle={{
+            position: 'absolute',
+            left: -c.l * fullW,
+            top: -c.t * fullH,
+            width: fullW,
+            height: fullH,
+          }}
+        />
+        <AiCorner w={w} />
+      </View>
     );
   }
   if (info.gone || failed || !info.image) {

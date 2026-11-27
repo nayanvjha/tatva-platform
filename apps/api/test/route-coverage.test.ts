@@ -163,6 +163,7 @@ describe('route coverage', () => {
       'GET /api/v1/blocks session',
       'GET /api/v1/boards session',
       'GET /api/v1/boards/:id session',
+      'GET /api/v1/boards/:id/ai-pictures session',
       'GET /api/v1/boards/:id/canvas session',
       'GET /api/v1/boards/:id/details session',
       'GET /api/v1/boards/:id/exports/:exportId session',

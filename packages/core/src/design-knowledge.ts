@@ -434,7 +434,15 @@ export interface ComposeInput {
   subtitle?: string | null;
   swatches: { itemId: string; hex: string; name: string }[];
   notes: { itemId: string; text: string; section: NoteSection }[];
+  /**
+   * T2-3b: the concept's AI picture, the hero of the page, right under the title. `aspect` is its
+   * width over height (the box keeps it, so the picture is never stretched).
+   */
+  image?: { itemId: string; aspect: number } | null;
 }
+
+/** T2-3b: the tallest the hero picture may stand, so the palette and notes still fit the page. */
+export const HERO_MAX_H = 200;
 
 /** A stable placement id `p_` plus 10 base-36 characters (D-A4-24 shape). */
 function placementId(seed: string): string {
@@ -484,7 +492,7 @@ const label = (
 
 /**
  * Lays a made-with-AI board out on a portrait page, so it never opens as a blank canvas: title,
- * the concept summary, palette with each colour's job, why the palette works, a card per material
+ * the concept picture when there is one (T2-3b), the concept summary, palette with each colour's job, why the palette works, a card per material
  * in two or three columns, then the direction notes. Sections with nothing in them are skipped; a
  * note that would run off the page stays in the item tray.
  */
@@ -496,6 +504,31 @@ export function composeMoodboardCanvas(input: ComposeInput): CanvasDoc {
   let y = m;
   out.push(label('title', input.title, { x: m, y, w, h: 44 }, 'title'));
   y += 46;
+  // T2-3b: the concept picture first, at its own proportions, centred; its caption (Made with AI,
+  // "Concept. Not to scale." in the PDF) sits under it.
+  if (input.image) {
+    const aspect =
+      Number.isFinite(input.image.aspect) && input.image.aspect > 0 ? input.image.aspect : 4 / 3;
+    let iw = w;
+    let ih = Math.round(iw / aspect);
+    if (ih > HERO_MAX_H) {
+      ih = HERO_MAX_H;
+      iw = Math.round(ih * aspect);
+    }
+    out.push({
+      id: placementId(`item:${input.image.itemId}`),
+      kind: 'item',
+      item_id: input.image.itemId,
+      x: m + Math.round((w - iw) / 2),
+      y,
+      w: iw,
+      h: ih,
+      crop: null,
+      keep_proportions: true,
+      caption: true,
+    });
+    y += ih + 22;
+  }
   if (input.subtitle && input.subtitle.trim()) {
     out.push(label('subtitle', input.subtitle, { x: m, y, w, h: 22 }, 'body', 'graphite'));
     y += 30;

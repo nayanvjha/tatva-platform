@@ -20,7 +20,7 @@ import {
   UpdateBoard,
   UpdateBoardItem,
 } from '../boards';
-import { BoardExtras, BoardProducts } from '../board-extras';
+import { BoardAiPictures, BoardExtras, BoardProducts } from '../board-extras';
 import {
   BoardCanvasView,
   BoardExport,
@@ -425,6 +425,19 @@ export function registerBoards(registry: OpenAPIRegistry, { error, requestIdHead
     security: session,
     request: { params: boardParams },
     responses: { 200: ok('Products on the board', products), ...common },
+  });
+  // T2-3b (0.161.0): the private AI pictures of a board, owner only, on their own path (D-FO-06).
+  const aiPictures = registry.register('BoardAiPictures', BoardAiPictures);
+  registry.registerPath({
+    method: 'get',
+    path: '/boards/{id}/ai-pictures',
+    operationId: 'getBoardAiPictures',
+    summary:
+      "The board's AI pictures (file ids for the owner's own picture link), owner only (B-02, B-04, B-07)",
+    tags,
+    security: session,
+    request: { params: boardParams },
+    responses: { 200: ok('AI pictures on the board', aiPictures), ...common },
   });
   registry.registerPath({
     method: 'get',

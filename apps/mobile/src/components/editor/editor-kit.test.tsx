@@ -26,7 +26,9 @@ describe('BoardCanvas (A4 kit)', () => {
       height: 842 * 0.4,
       backgroundColor: canvasColor.page.ivory,
     });
-    expect(screen.getAllByTestId('face-image')).toHaveLength(2);
+    // T2-3b: the AI design is a private picture, drawn by its own face (not a public image).
+    expect(screen.getAllByTestId('face-image')).toHaveLength(1);
+    expect(screen.getByTestId('face-ai')).toBeTruthy();
     expect(screen.getByTestId('face-note')).toBeTruthy();
     expect(screen.getByTestId('face-swatch')).toBeTruthy();
     expect(screen.getByText('Living room, Sector 56')).toBeTruthy();
@@ -62,7 +64,7 @@ describe('BoardCanvas (A4 kit)', () => {
     expect(within(small).queryByText('Made with AI')).toBeNull();
   });
 
-  it('keeps the AI tag on an AI placeholder while its image is missing', () => {
+  it('keeps the AI tag on an AI picture nobody but the owner may see (T2-3b)', () => {
     wrap(
       <BoardCanvas
         doc={{ ...SAMPLE_DOC, placements: [PLACED.ai] }}
@@ -72,8 +74,8 @@ describe('BoardCanvas (A4 kit)', () => {
         failed={new Set([AI.id])}
       />,
     );
-    expect(screen.getByTestId('face-failed')).toBeTruthy();
-    expect(screen.getByText("Image didn't load")).toBeTruthy();
+    expect(screen.getByTestId('ai-picture-private')).toBeTruthy();
+    expect(screen.getByText('Private picture')).toBeTruthy();
     expect(screen.getByLabelText('Made with AI')).toBeTruthy();
   });
 

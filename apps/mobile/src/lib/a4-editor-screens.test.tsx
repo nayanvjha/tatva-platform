@@ -252,7 +252,9 @@ describe('B-04 editor core (A4 11.3)', () => {
     await open();
     expect(screen.getAllByText('Living room, Sector 56')).toHaveLength(2);
     expect(screen.getByText('Saved')).toBeTruthy();
-    expect(screen.getAllByTestId('face-image')).toHaveLength(2);
+    // T2-3b: the AI design is a private picture, drawn by its own face (not a public image).
+    expect(screen.getAllByTestId('face-image')).toHaveLength(1);
+    expect(screen.getByTestId('face-ai')).toBeTruthy();
     expect(screen.getByTestId('face-note')).toBeTruthy();
     expect(screen.getByTestId('face-swatch')).toBeTruthy();
     const tools = within(screen.getByTestId('canvas-toolbar'));

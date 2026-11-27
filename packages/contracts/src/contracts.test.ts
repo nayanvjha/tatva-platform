@@ -186,6 +186,7 @@ describe('openapi', () => {
       '/boards/saved-in',
       '/boards/suggestion',
       '/boards/{id}',
+      '/boards/{id}/ai-pictures',
       '/boards/{id}/canvas',
       '/boards/{id}/copy',
       '/boards/{id}/details',

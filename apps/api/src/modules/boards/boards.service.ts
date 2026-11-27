@@ -3,6 +3,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import type {
   AddBoardItem,
   AddBoardItemResult,
+  BoardAiPictures,
   BoardCard,
   BoardDetail,
   BoardDetails,
@@ -48,6 +49,7 @@ import {
   toItem,
   type BoardRow,
   type ItemRow,
+  readAiPictures,
   readDetails,
   readExtras,
   readProducts,
@@ -307,6 +309,12 @@ export class BoardsService {
       /** T2-2: each note may carry its moodboard section, kept in the item snapshot. */
       notes: (string | { text: string; section: NoteSection })[];
       source_run_id: string;
+      /**
+       * T2-3b: the concept's AI picture (a workspace output of the caller's), saved first as the
+       * board's `ai_design` item and placed as the hero of the page. Width and height go in the
+       * snapshot for the box proportions; never a placeholder hash (the picture is private).
+       */
+      picture?: { output_id: string; width: number | null; height: number | null } | null;
     },
     key: string | undefined,
   ): Promise<{ status: number; body: { board_id: string }; replayed: boolean }> {
@@ -317,7 +325,8 @@ export class BoardsService {
     if (input.colours.length > limits.palette_colours) {
       throw new ApiError('BOARD_ITEM_LIMIT_REACHED', { limit: limits.palette_colours });
     }
-    if (input.colours.length + input.notes.length > limits.items_per_board) {
+    const pictures = input.picture ? 1 : 0;
+    if (input.colours.length + input.notes.length + pictures > limits.items_per_board) {
       throw new ApiError('BOARD_ITEM_LIMIT_REACHED', { limit: limits.items_per_board });
     }
     const notes = input.notes.map((n) =>
@@ -349,6 +358,23 @@ export class BoardsService {
           let sort = 0;
           // T2-2: the items as inserted, for the composed page written below.
           const placed: Parameters<typeof composed>[1] = [];
+          if (input.picture) {
+            const w = input.picture.width && input.picture.width > 0 ? input.picture.width : null;
+            const h =
+              input.picture.height && input.picture.height > 0 ? input.picture.height : null;
+            const snapshot = { title: 'Concept picture', made_with_ai: true, w, h };
+            const [item] =
+              (await tx.execute(sql`INSERT INTO board_items (board_id, kind, ai_run_output_id, snapshot, sort_order, added_by_user_id)
+              VALUES (${boardId}, 'ai_design', ${input.picture.output_id}, ${JSON.stringify(snapshot)}::jsonb, ${sort++}, ${me})
+              RETURNING id`)) as unknown as { id: string }[];
+            placed.push({
+              id: item!.id,
+              kind: 'ai_design',
+              swatch: null,
+              note_text: null,
+              snapshot,
+            });
+          }
           for (const c of input.colours) {
             const [item] =
               (await tx.execute(sql`INSERT INTO board_items (board_id, kind, swatch, snapshot, sort_order, added_by_user_id)
@@ -470,6 +496,13 @@ export class BoardsService {
     return readExtras(this.db, board.id, (ids) => this.library.designs(ids));
   }
 
+  /** T2-3b: the caller's board's private AI pictures (file ids for the owner's picture link). */
+  async aiPictures(actor: UserActor, id: string): Promise<BoardAiPictures> {
+    await this.access.assertOn();
+    const board = await this.access.owned(this.db, actor.userId, id);
+    return readAiPictures(this.db, board.id);
+  }
+
   /** EC-019 (D-EC-1902): the products on the caller's board, each resolved as listed or not. */
   async products(actor: UserActor, id: string): Promise<BoardProducts> {
     await this.access.assertOn();
@@ -569,7 +602,11 @@ export class BoardsService {
     me: string,
     boardId: string,
     imageId: string,
-    column: 'portfolio_image_id' | 'studio_design_id' | 'product_id' = 'portfolio_image_id',
+    column:
+      | 'portfolio_image_id'
+      | 'studio_design_id'
+      | 'product_id'
+      | 'ai_run_output_id' = 'portfolio_image_id',
   ) {
     const [dup] = (await tx.execute(sql`
       SELECT id FROM board_items
@@ -718,13 +755,14 @@ export class BoardsService {
     return this.db.transaction(async (tx) => {
       await this.access.owned(tx, me, boardId, true);
       const [item] = (await tx.execute(sql`
-        SELECT id, kind, portfolio_image_id, studio_design_id, product_id FROM board_items
+        SELECT id, kind, portfolio_image_id, studio_design_id, product_id, ai_run_output_id FROM board_items
          WHERE id = ${itemId} AND board_id = ${boardId} FOR UPDATE`)) as unknown as {
         id: string;
         kind: string;
         portfolio_image_id: string | null;
         studio_design_id: string | null;
         product_id: string | null;
+        ai_run_output_id: string | null;
       }[];
       if (!item) throw new ApiError('NOT_FOUND');
       if (itemNote !== undefined) {
@@ -767,6 +805,17 @@ export class BoardsService {
         }
         if (item.product_id) {
           const dup = await this.existing(tx, me, target, item.product_id, 'product_id');
+          if (dup) throw new ApiError('BOARD_ITEM_EXISTS', { item: dup });
+        }
+        // T2-3b: one concept picture per board (board_items_ai_uq), answered as a duplicate.
+        if (item.ai_run_output_id) {
+          const dup = await this.existing(
+            tx,
+            me,
+            target,
+            item.ai_run_output_id,
+            'ai_run_output_id',
+          );
           if (dup) throw new ApiError('BOARD_ITEM_EXISTS', { item: dup });
         }
         const c = await this.checkLimits(tx, target, item.kind);

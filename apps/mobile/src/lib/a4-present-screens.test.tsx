@@ -15,6 +15,7 @@ import {
   POLL_MS,
   PresentScreen,
   resetPresentHint,
+  sourceLineOf,
 } from '@/components/editor/PresentScreen';
 import { ToastProvider } from '@/components/Overlays';
 import type * as ApiModule from '@/lib/api';
@@ -471,5 +472,15 @@ describe('B-07 Present board (A4 11.5)', () => {
     };
     await open();
     expect(screen.getByText("We couldn't open the arrangement.")).toBeTruthy();
+  });
+});
+
+describe('T2-3b Sources line for a concept picture', () => {
+  it('reads the AI line while live (it never carries a public image) and unavailable once deleted', () => {
+    const pic = { ...IDEA, kind: 'ai_design' as const, idea: null };
+    expect(sourceLineOf(pic)).toBe(
+      'Made with AI. A concept to discuss with a professional. Not to scale.',
+    );
+    expect(sourceLineOf({ ...pic, state: 'deleted_ai' })).not.toContain('Made with AI');
   });
 });

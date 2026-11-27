@@ -9,6 +9,7 @@ import { Button } from '../Button';
 import { ChoiceCard } from '../Choice';
 import { FilterChip, Tabs } from '../Display';
 import { EmptyState } from '../EmptyState';
+import { AiPictureView } from '../boards/AiPicture';
 import { BottomSheet } from '../Overlays';
 import { Text } from '../Text';
 import { TextField } from '../TextField';
@@ -132,6 +133,8 @@ function TrayTile({
               {item.note_text}
             </Text>
           </View>
+        ) : item.kind === 'ai_design' ? (
+          <AiPictureView item={item} compact style={StyleSheet.absoluteFill} />
         ) : item.idea ? (
           <Image
             source={{ uri: item.idea.image.url }}

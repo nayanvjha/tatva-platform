@@ -22,6 +22,7 @@ import { canvasApi } from '@/lib/editor/canvas-api';
 import { readKept } from '@/lib/editor/canvas-store';
 import { canvasColor, color, radius, size, space } from '@/theme';
 import { AITag } from '../ai/AITag';
+import { AiPictureView } from '../boards/AiPicture';
 import { Button } from '../Button';
 import { Switch } from '../Choice';
 import { FilterChip, ListRow } from '../Display';
@@ -415,7 +416,9 @@ function SourcesPage({
       }
       renderItem={({ item: { item } }) => (
         <View style={styles.sourceRow}>
-          {item.idea ? (
+          {item.kind === 'ai_design' ? (
+            <AiPictureView item={item} compact style={styles.sourceThumb} />
+          ) : item.idea ? (
             <Image
               source={{ uri: item.idea.image.url }}
               style={styles.sourceThumb}
@@ -454,8 +457,8 @@ export function sourceTitle(item: BoardItem): string {
 }
 
 export function sourceLineOf(item: BoardItem): string {
-  if (item.state !== 'ok' || ((item.kind === 'idea' || item.kind === 'ai_design') && !item.idea))
-    return PRESENT.unavailable;
+  // T2-3b: an AI picture never carries `idea` (it is private); it is unavailable only when deleted.
+  if (item.state !== 'ok' || (item.kind === 'idea' && !item.idea)) return PRESENT.unavailable;
   switch (item.kind) {
     case 'idea':
       return `Work by ${item.idea!.professional.display_name}. See the live profile: tatva.in/professionals/${item.idea!.professional.slug}`;

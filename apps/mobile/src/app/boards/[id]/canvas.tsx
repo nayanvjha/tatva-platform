@@ -1,5 +1,6 @@
 import { useLocalSearchParams } from 'expo-router';
 import { BoardCanvasSwitch } from '@/components/canvas/BoardCanvasSwitch';
+import { AiPictureOwner } from '@/components/boards/AiPicture';
 
 /**
  * B-04 Board canvas editor (prompt 62.1), a full-screen modal over B-02 (A4, D-A4-29). G-17: with
@@ -7,5 +8,9 @@ import { BoardCanvasSwitch } from '@/components/canvas/BoardCanvasSwitch';
  */
 export default function BoardCanvasRoute() {
   const { id = '' } = useLocalSearchParams<{ id: string }>();
-  return <BoardCanvasSwitch boardId={id} />;
+  return (
+    <AiPictureOwner>
+      <BoardCanvasSwitch boardId={id} />
+    </AiPictureOwner>
+  );
 }

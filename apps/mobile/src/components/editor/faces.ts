@@ -68,7 +68,8 @@ export function faceInfo(p: Placement, items: ReadonlyMap<string, BoardItem>): F
     kind,
     kindWord: KIND_WORD[kind] ?? KIND_WORD.idea!,
     isAi: kind === 'ai_design',
-    gone: !item || item.state !== 'ok' || (isImageKind(kind) && !item.idea),
+    // T2-3b: an AI picture never carries `idea` (it is private); it is gone only when deleted.
+    gone: !item || item.state !== 'ok' || (isImageKind(kind) && kind !== 'ai_design' && !item.idea),
     image: item?.idea?.image ?? null,
     aspect: itemAspect(item),
     item,

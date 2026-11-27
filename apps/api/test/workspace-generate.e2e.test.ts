@@ -517,6 +517,21 @@ describe('workspace generate (ARD 06, compiler 2)', () => {
     >`
       SELECT kind::text AS kind, note_text, snapshot->>'section' AS section, swatch
         FROM board_items WHERE board_id = ${boardId} ORDER BY sort_order`;
+    // T2-3b: the concept's own picture is the first item, private, with its proportions.
+    expect(items[0]!.kind).toBe('ai_design');
+    const [pic] = await h.db.sql<
+      { ai_run_output_id: string; w: number; h: number; hash: string | null; title: string }[]
+    >`
+      SELECT ai_run_output_id, (snapshot->>'w')::int AS w, (snapshot->>'h')::int AS h,
+             snapshot->>'placeholder_hash' AS hash, snapshot->>'title' AS title
+        FROM board_items WHERE board_id = ${boardId} AND kind = 'ai_design'`;
+    expect(pic).toEqual({
+      ai_run_output_id: outputs[1],
+      w: 2000,
+      h: 1500,
+      hash: null,
+      title: 'Concept picture',
+    });
     expect(items.filter((i) => i.kind === 'colour_swatch').map((i) => i.swatch!.hex)).toEqual([
       '#efe8dc',
       '#c8a27a',
@@ -542,7 +557,27 @@ describe('workspace generate (ARD 06, compiler 2)', () => {
     const [canvas] = await h.db.sql<{ version: number; n: number }[]>`
       SELECT version, (SELECT count(*)::int FROM jsonb_array_elements(placements) e WHERE e->>'kind' = 'item') AS n
         FROM board_canvases WHERE board_id = ${boardId}`;
-    expect(canvas).toEqual({ version: 1, n: items.length });
+    // T2-3b: one portrait page with the picture as its hero: everything but the last note fits;
+    // that one stays in the item tray (still on the board).
+    expect(canvas).toEqual({ version: 1, n: items.length - 1 });
+    const placedIds = await h.db.sql<{ id: string }[]>`
+      SELECT e->>'item_id' AS id FROM board_canvases c, jsonb_array_elements(c.placements) e
+       WHERE c.board_id = ${boardId} AND e->>'kind' = 'item'`;
+    const [tray] = await h.db.sql<{ kind: string; section: string | null }[]>`
+      SELECT kind::text AS kind, snapshot->>'section' AS section FROM board_items
+       WHERE board_id = ${boardId} AND NOT (id::text = ANY(${placedIds.map((r) => r.id)}))`;
+    expect(tray!.kind).toBe('note');
+    expect(['material', 'direction']).toContain(tray!.section);
+    // T2-3b: the picture sits right under the title, at its proportions.
+    const [hero] = await h.db.sql<{ y: number; w: number; h: number; title_y: number }[]>`
+      SELECT (e->>'y')::float AS y, (e->>'w')::float AS w, (e->>'h')::float AS h,
+             (SELECT (t->>'y')::float FROM board_canvases c2, jsonb_array_elements(c2.placements) t
+               WHERE c2.board_id = ${boardId} AND t->>'size' = 'title') AS title_y
+        FROM board_canvases c, jsonb_array_elements(c.placements) e
+       WHERE c.board_id = ${boardId} AND e->>'item_id' = (
+         SELECT id::text FROM board_items WHERE board_id = ${boardId} AND kind = 'ai_design')`;
+    expect(hero!.y).toBe(hero!.title_y + 46);
+    expect(Math.abs(hero!.w / hero!.h - 4 / 3)).toBeLessThan(0.02);
     // Another member, another project or an unknown concept: 404, nothing made.
     await api('post', path, other.token).expect(404);
     const q = await newProject(ho);
