@@ -95,11 +95,14 @@ export function FromThisDesignLinks({
   by,
   self,
   load,
+  onLeave,
 }: {
   by: { board_id: string } | { design_project_id: string };
   self: string;
   /** Tests pass their own; the app reads `GET /workspace/from-design`. */
   load?: Load<FromThisDesign>;
+  /** Inside a sheet: close it first, so the next screen never opens under a modal. */
+  onLeave?: () => void;
 }) {
   const state = useOnce(load ?? (() => workspaceApi.fromDesign(by)));
   if (state.kind !== 'ready') return null;
@@ -119,7 +122,10 @@ export function FromThisDesignLinks({
             label={t('ws.plan3d.room', { title: r.title })}
             variant="secondary"
             small
-            onPress={() => router.push(`/design/${r.id}`)}
+            onPress={() => {
+              onLeave?.();
+              router.push(`/design/${r.id}`);
+            }}
           />
         ))}
         {boards.map((b) => (
@@ -129,7 +135,10 @@ export function FromThisDesignLinks({
             label={t('ws.plan3d.moodboard', { name: b.name })}
             variant="secondary"
             small
-            onPress={() => router.push({ pathname: '/boards/[id]', params: { id: b.id } })}
+            onPress={() => {
+              onLeave?.();
+              router.push({ pathname: '/boards/[id]', params: { id: b.id } });
+            }}
           />
         ))}
       </View>

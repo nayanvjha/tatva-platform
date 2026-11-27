@@ -199,6 +199,8 @@ export interface ApproximateRoomSheetProps {
   initialOnSite?: boolean;
   /** T2-7c: the room's pieces and clearance lines, read once the room is made. */
   loadCheck?: (designProjectId: string) => Promise<WsResult<ApproximateSceneCheck>>;
+  /** T2-7d: closes the sheet before "From this design" opens another screen. */
+  onLeave?: () => void;
 }
 
 /** The steps and the result, inside the bottom sheet. */
@@ -213,6 +215,7 @@ export function ApproximateRoomSheet({
   initialSizes,
   initialOnSite = false,
   loadCheck,
+  onLeave,
 }: ApproximateRoomSheetProps) {
   const rooms = useMemo(
     () =>
@@ -342,6 +345,7 @@ export function ApproximateRoomSheet({
           <FromThisDesignLinks
             by={{ design_project_id: res.design_project_id }}
             self={res.design_project_id}
+            onLeave={onLeave}
           />
         ) : null}
         <Button

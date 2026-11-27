@@ -1291,6 +1291,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
               initialSizes={planFor.sizes}
               initialOnSite={planFor.onSite}
               loadCheck={(designId) => workspaceApi.sceneCheck(projectId, designId)}
+              onLeave={() => setPlanFor(null)}
             />
           ) : (
             <WsText variant="small" tone="secondary" testID="plan3d-loading">

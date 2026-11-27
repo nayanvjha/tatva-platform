@@ -319,6 +319,8 @@ describe('T2-7b: the concept furniture in the approximate room', () => {
     expect(check.lines.length).toBeLessThanOrEqual(3);
     expect(check.lines.every((l) => l.estimate)).toBe(true);
     expect(JSON.stringify(check)).not.toMatch(/required/);
+    // The rule's source text quotes its working figure, so it is not sent either.
+    for (const l of check.lines) expect(l).not.toHaveProperty('source');
     expect(check.labels.estimate).toBe(true);
   });
 
@@ -426,6 +428,24 @@ describe('T2-7d: From this design', () => {
     );
     expect(fromBoard.rooms.map((r) => r.id)).toEqual([room.design_project_id]);
     expect(fromBoard.moodboards.map((b) => b.id)).toEqual([boardId]);
+
+    // An ordinary board that holds the same picture is not a moodboard from this design.
+    const [plainBoard] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO boards (owner_user_id, name) VALUES (${ho.userId}, 'Ideas') RETURNING id`;
+    await h.db.sql`
+      INSERT INTO board_items (board_id, kind, ai_run_output_id, snapshot, sort_order, added_by_user_id)
+      VALUES (${plainBoard!.id}, 'ai_design', ${outputId}, '{"title":"Concept picture"}'::jsonb, 0, ${ho.userId})`;
+    const again = FromThisDesign.parse(
+      (
+        await api(
+          'get',
+          `/workspace/from-design?design_project_id=${room.design_project_id}`,
+          ho.token,
+        ).expect(200)
+      ).body,
+    );
+    expect(again.moodboards.map((b) => b.id)).toEqual([boardId]);
+    await api('get', `/workspace/from-design?board_id=${plainBoard!.id}`, ho.token).expect(404);
 
     // Not the other member's, and not for a room made from the reading only.
     await api('get', `/workspace/from-design?board_id=${boardId}`, other.token).expect(404);

@@ -108,7 +108,6 @@ const line = (over: Partial<SceneClearanceLine> = {}): SceneClearanceLine => ({
   verdict: 'fine',
   estimate: true,
   rule_id: 'BED-01',
-  source: 'TATVA-DOCS/24 research/06 BED-01',
   ...over,
 });
 const CHECK: ApproximateSceneCheck = {

@@ -771,6 +771,81 @@ describe('T2-3: Make the moodboard', () => {
   });
 });
 
+describe('T2-7a: Plan this room in 3D', () => {
+  const run = () =>
+    wsRun({
+      run_id: wsId(20),
+      status: 'done',
+      stage: 'done',
+      concept: 1,
+      of: 1,
+      concepts: [wsConcept(1)],
+    });
+
+  it('two taps from the design: the sheet opens prefilled and Create sends the concept', async () => {
+    const outputId = run().concepts[0]!.output_id;
+    serve(
+      { project: wsProject({ runs: [run()], reading: wsReading(), scene_state: 'on' }) },
+      {
+        [`GET /workspace/projects/${WS_PROJECT}/scene-sizes`]: () =>
+          Promise.resolve({
+            sizes: {
+              width_mm: 3600,
+              depth_mm: 3000,
+              ceiling_height_mm: 2900,
+              on_site_confirmed: false,
+            },
+          }),
+        [`POST /workspace/projects/${WS_PROJECT}/scene`]: () =>
+          Promise.resolve({
+            design_project_id: wsId(81),
+            readiness: 'concept_only',
+            placed: [],
+            not_placed: [],
+            labels: { approximate: true },
+          }),
+        [`GET /workspace/projects/${WS_PROJECT}/scenes/`]: () =>
+          Promise.resolve({
+            design_project_id: wsId(81),
+            source_output_id: outputId,
+            pieces: [],
+            lines: [],
+            labels: { estimate: true },
+          }),
+        'GET /workspace/from-design': () => Promise.reject(new Error('older server')),
+      },
+    );
+    await openProject();
+    await press(screen.getByTestId('ws-more'));
+    await press(screen.getByTestId('ws-plan-3d'));
+    await flush();
+    expect(calls('GET', `/workspace/projects/${WS_PROJECT}/scene-sizes`)).toHaveLength(1);
+    expect(screen.getByTestId('scene-prefilled')).toBeTruthy();
+    expect(screen.getByTestId('scene-width').props.value).toBe('3.6');
+    await press(screen.getByTestId('scene-create'));
+    await flush();
+    const post = calls('POST', `/workspace/projects/${WS_PROJECT}/scene`)[0];
+    const body = post![1]!.body as { source_output_id?: string; dimensions: object };
+    expect(body.source_output_id).toBe(outputId);
+    expect(body.dimensions).toEqual({ width_mm: 3600, depth_mm: 3000, ceiling_height_mm: 2900 });
+    expect(screen.getByTestId('scene-result')).toBeTruthy();
+  });
+
+  it('is off until the room is read', async () => {
+    serve({ project: wsProject({ runs: [run()], scene_state: 'on' }) });
+    await openProject();
+    await press(screen.getByTestId('ws-more'));
+    expect(isDisabled(screen.getByTestId('ws-plan-3d'))).toBe(true);
+  });
+
+  it('is absent while scene_state is off', async () => {
+    serve({ project: wsProject({ runs: [run()], reading: wsReading(), scene_state: 'off' }) });
+    await openProject();
+    await press(screen.getByTestId('ws-more'));
+    expect(screen.queryByTestId('ws-plan-3d')).toBeNull();
+  });
+});
+
 describe('RR-4: the result row', () => {
   const done = (over: Partial<Parameters<typeof wsRun>[0]> = {}) =>
     wsRun({

@@ -294,7 +294,8 @@ export function ReferenceSlots({
                 onPress={addOff ? undefined : add}
                 style={[s.slot, s.empty, addOff && s.off]}
               >
-                <Icon name="image-add"
+                <Icon
+                  name="image-add"
                   size={size.iconMd}
                   color={addOff ? c.textDisabled : c.textPrimary}
                 />

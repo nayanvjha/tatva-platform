@@ -49,8 +49,9 @@ export type SceneConceptPiece = z.infer<typeof SceneConceptPiece>;
 
 /**
  * One clearance line. `measured_mm` (rounded down to 50 mm) comes from the member's sizes and the
- * template sizes; no standard figure is sent (the rule values are unverified assumptions). `source`
- * is the rule's cited source in the codebase, for anyone who asks.
+ * template sizes. No standard figure is sent (the rule values are unverified assumptions), and not
+ * the rule's source text either, because it quotes the figure; `rule_id` names the rule, whose cited
+ * source is in `@tatva/design` rules.
  */
 export const SceneClearanceLine = z
   .object({
@@ -61,7 +62,6 @@ export const SceneClearanceLine = z
     verdict: z.enum(['fine', 'tight']),
     estimate: z.boolean(),
     rule_id: z.string().max(20),
-    source: z.string().max(200),
   })
   .strict();
 export type SceneClearanceLine = z.infer<typeof SceneClearanceLine>;

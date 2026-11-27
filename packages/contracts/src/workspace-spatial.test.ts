@@ -48,7 +48,6 @@ describe('T2-7 contracts', () => {
       verdict: 'fine',
       estimate: true,
       rule_id: 'BED-01',
-      source: 'TATVA-DOCS/24',
     };
     const check = {
       design_project_id: U,
@@ -63,6 +62,9 @@ describe('T2-7 contracts', () => {
     ).toBe(false);
     expect(
       ApproximateSceneCheck.safeParse({ ...check, lines: [{ ...line, required_mm: 600 }] }).success,
+    ).toBe(false);
+    expect(
+      ApproximateSceneCheck.safeParse({ ...check, lines: [{ ...line, source: 'x' }] }).success,
     ).toBe(false);
   });
 

@@ -250,7 +250,8 @@ export class WorkspaceSceneService {
       : null;
     const ids = new Set(scene.objects.map((o) => o.id));
     const pieces = concept ? piecesOf(concept, row.room_type as RoomType) : [];
-    const lines = clearanceLines(scene);
+    // The rule's source text quotes its working figure, so only the rule id reaches the phone.
+    const lines = clearanceLines(scene).map(({ source: _source, ...line }) => line);
     const confirmed = [scene.room.width, scene.room.depth, scene.room.ceiling_height].every(
       (m) => m.state === 'site_verified',
     );
@@ -285,7 +286,7 @@ export class WorkspaceSceneService {
                    WHERE i.board_id = b.id AND i.kind = 'ai_design' AND i.ai_run_output_id IS NOT NULL
                    ORDER BY i.sort_order, i.id LIMIT 1) AS output_id
             FROM boards b
-           WHERE b.id = ${q.board_id} AND b.owner_user_id = ${userId} AND b.deleted_at IS NULL`
+           WHERE b.id = ${q.board_id} AND b.owner_user_id = ${userId} AND b.deleted_at IS NULL AND b.made_with_ai`
       : await this.db.sql<{ output_id: string | null }[]>`
           SELECT p.source_output_id AS output_id FROM design_projects p
            WHERE p.id = ${q.design_project_id!} AND p.owner_user_id = ${userId}
@@ -309,7 +310,7 @@ export class WorkspaceSceneService {
        LIMIT 20`;
     const boards = await this.db.sql<{ id: string; name: string }[]>`
       SELECT b.id, b.name FROM boards b
-       WHERE b.owner_user_id = ${userId} AND b.deleted_at IS NULL
+       WHERE b.owner_user_id = ${userId} AND b.deleted_at IS NULL AND b.made_with_ai
          AND EXISTS (SELECT 1 FROM board_items i WHERE i.board_id = b.id AND i.kind = 'ai_design'
                        AND i.ai_run_output_id = ${outputId})
        ORDER BY b.created_at DESC, b.id DESC
