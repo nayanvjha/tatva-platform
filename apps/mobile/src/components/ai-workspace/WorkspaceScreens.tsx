@@ -764,6 +764,11 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
   // RR-3: the reading and the approximate room sit inside "More options"; a refused photo still
   // shows its note in the open, because the member must choose another photo.
   const readingRefused = workspaceReadingState(p.reading) === 'refused';
+  // T2-4: a finished v3 reading leaves "More options" and shows in the open as "What Tatva
+  // understands", with the open questions under it.
+  const readingState = workspaceReadingState(p.reading);
+  const readingUnderstood =
+    !!p.reading?.v3 && (readingState === 'done' || readingState === 'partly_read');
   const readingPanel = (
     <ReadingPanel
       reading={p.reading}
@@ -1131,9 +1136,10 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
                     // never gets a budget it would refuse.
                     budget={room.options ? { value: room.band, onChange: room.setBand } : undefined}
                     reading={p.reading}
+                    understanding={readingUnderstood ? readingPanel : undefined}
                     more={
                       <>
-                        {readingRefused ? null : readingPanel}
+                        {readingRefused || readingUnderstood ? null : readingPanel}
                         <ApproximateRoomEntry
                           project={p}
                           offline={readOnly}

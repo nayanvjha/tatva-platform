@@ -1,6 +1,8 @@
 import {
   AUTO_STYLE_CARD,
   STYLE_SLUGS,
+  deriveRoomFindings,
+  summariseRoomReading,
   styleSpec,
   swatchLabel,
   type StyleSlug,
@@ -12,6 +14,8 @@ import {
   type WorkspaceRun,
   type WorkspaceStyleItem,
   type WorkspaceTurn,
+  type RoomReadingV3,
+  type WorkspaceReading,
 } from '@tatva/contracts';
 
 /**
@@ -203,3 +207,138 @@ export const wsTurn = (n: number, over: Partial<WorkspaceTurn> = {}): WorkspaceT
   created_at: `2026-11-24T10:${String(n).padStart(2, '0')}:00.000Z`,
   ...over,
 });
+
+const conf = (level: 'high' | 'medium' | 'low', score: number) => ({ level, score });
+
+/**
+ * T2-4: a v3 room reading of a bedroom with a study corner (TEST FIXTURE, not AI output): two
+ * windows on the left, a door, a ceiling fan and a loft, a bed, a wardrobe and a desk, a ceiling
+ * light, a painted back wall in an ivory colour, a vitrified tile floor, and a guessed ceiling.
+ */
+export const WS_READING_V3: RoomReadingV3 = {
+  room_type_guess: 'bedroom',
+  space_impression: 'medium',
+  walls: [
+    {
+      side: 'back',
+      visible: 'full',
+      finish: 'paint',
+      colour: '#f4efe3',
+      confidence: conf('high', 0.9),
+    },
+  ],
+  windows: [
+    {
+      kind: 'window',
+      wall: 'left',
+      horizontal: 'left',
+      box: null,
+      covering: null,
+      confidence: conf('high', 0.8),
+    },
+    {
+      kind: 'window',
+      wall: 'left',
+      horizontal: 'centre',
+      box: null,
+      covering: null,
+      confidence: conf('medium', 0.5),
+    },
+  ],
+  doors: [
+    {
+      kind: 'door',
+      wall: 'right',
+      horizontal: 'right',
+      box: null,
+      covering: null,
+      confidence: conf('high', 0.75),
+    },
+  ],
+  ceiling: { type: 'flat', finish: null, fixtures: [], confidence: conf('low', 0.3) },
+  floor: {
+    material: 'vitrified-tile',
+    finish: 'polished',
+    pattern: null,
+    confidence: conf('high', 0.8),
+  },
+  features: [
+    { slug: 'ceiling_fan', wall: 'unclear', box: null, confidence: conf('high', 0.85) },
+    { slug: 'loft', wall: 'right', box: null, confidence: conf('medium', 0.5) },
+  ],
+  furniture: [
+    {
+      category: 'bed',
+      material: null,
+      condition: 'good',
+      box: null,
+      confidence: conf('high', 0.9),
+    },
+    {
+      category: 'wardrobe',
+      material: null,
+      condition: 'good',
+      box: null,
+      confidence: conf('high', 0.8),
+    },
+    {
+      category: 'study-desk',
+      material: null,
+      condition: 'unclear',
+      box: null,
+      confidence: conf('medium', 0.5),
+    },
+  ],
+  materials: [{ surface: 'countertop', material: 'granite', confidence: conf('medium', 0.45) }],
+  lighting: {
+    sources: [
+      { kind: 'window', box: null },
+      { kind: 'ceiling_light', box: null },
+    ],
+    natural_light_direction: 'from_left',
+    time_of_day_guess: 'day',
+    confidence: conf('high', 0.8),
+  },
+  camera: {
+    height: 'eye_level',
+    lens: 'normal',
+    position: 'doorway',
+    horizon_y: 0.5,
+    confidence: conf('high', 0.8),
+  },
+  occlusions: [{ what: 'bed', hides: 'wardrobe', box: null }],
+  relationships: [],
+  field_confidence: {
+    room_type: conf('high', 0.85),
+    walls: conf('high', 0.8),
+    openings: conf('high', 0.8),
+    ceiling: conf('low', 0.3),
+    floor: conf('high', 0.8),
+    furniture: conf('medium', 0.6),
+    lighting: conf('high', 0.8),
+    camera: conf('high', 0.8),
+  },
+  uncertainty_notes: ['MODEL NOTE THAT MUST NEVER SHOW'],
+  extensions: { segmentation: null, depth: null },
+};
+
+/** T2-4: a finished `WorkspaceReading` around a v3 reading (TEST FIXTURE). */
+export const wsReading = (over: Partial<WorkspaceReading> = {}): WorkspaceReading => {
+  const v3 = over.v3 === undefined ? WS_READING_V3 : over.v3;
+  return {
+    run_id: wsId(70),
+    status: 'done',
+    version: 3,
+    prompt_version: 'p3',
+    v3,
+    findings: v3 ? deriveRoomFindings(v3) : null,
+    edits: {},
+    summary: v3 ? summariseRoomReading(v3) : [],
+    provenance: { source: 'photos', photo_count: 1, calibrated: false, measurements: 'none' },
+    refusal: null,
+    error_code: null,
+    use_returned: false,
+    can_retry: false,
+    ...over,
+  };
+};

@@ -137,9 +137,11 @@ const chipText = () =>
     .join(' ');
 
 describe('ReadingPanel (phone)', () => {
-  it('done: summary and chips with only the three confidence words, no digit or %', () => {
+  it('done: grouped chips with only the three confidence words, no digit or %', () => {
     show();
-    expect(screen.getByText('A living room seen at eye level from a corner.')).toBeTruthy();
+    // T2-4: the finished reading reads as "What Tatva understands" in groups.
+    expect(screen.getByText('What Tatva understands')).toBeTruthy();
+    expect(screen.getByLabelText('Living room, clearly visible')).toBeTruthy();
     const words = chipText();
     expect(words).toContain('Clearly visible');
     expect(words).toContain('Partly visible');

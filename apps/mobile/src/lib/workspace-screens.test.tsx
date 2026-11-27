@@ -30,6 +30,7 @@ import {
   wsRun,
   wsStyles,
   wsTurn,
+  wsReading,
   wsVersion,
 } from '@/lib/testing/workspace-fixtures';
 
@@ -1841,5 +1842,35 @@ describe('RR-6, RR-7, RR-8 on the project screen', () => {
     expect(restores[0]![1]!.body).toEqual({ expected_current_version_id: a.id });
     expect(calls('POST', '/rooms/versions/')).toHaveLength(1);
     expect(screen.getByText('Selected: Version 2, In use')).toBeTruthy();
+  });
+});
+
+describe('T2-4: what Tatva understands and needs to know', () => {
+  it('a finished reading shows both parts before Generate, outside More options', async () => {
+    serve(
+      { project: wsProject({ reading: wsReading() }) },
+      {
+        [`GET /workspace/projects/${WS_PROJECT}/room-options`]: () =>
+          Promise.resolve({ budget_band: null, wall_facing: null, vastu: null }),
+      },
+    );
+    await openProject();
+    expect(screen.getByText('What Tatva understands')).toBeTruthy();
+    expect(screen.getByText('What Tatva needs to know')).toBeTruthy();
+    expect(screen.getByTestId('need-budget')).toBeTruthy();
+    expect(screen.getAllByTestId('reading-panel')).toHaveLength(1);
+    await openMore();
+    // The reading is not shown a second time inside More options.
+    expect(screen.getAllByTestId('reading-panel')).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Generate' })).toBeTruthy();
+  });
+
+  it('an older server (no room options) asks no budget; an older reading stays in More options', async () => {
+    serve({ project: wsProject({ reading: wsReading({ v3: null, can_retry: true }) }) });
+    await openProject();
+    expect(screen.queryByText('What Tatva understands')).toBeNull();
+    expect(screen.queryByTestId('ws-needs')).toBeNull();
+    await openMore();
+    expect(screen.getByText('Your room')).toBeTruthy();
   });
 });

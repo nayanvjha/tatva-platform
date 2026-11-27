@@ -4,6 +4,11 @@
  * never a number or a percentage. A chip that can be corrected opens a small sheet of choices that
  * PATCHes the correction; a corrected chip says "Edited by you". Offline, the last reading shows and
  * changes are off with a note. Same words and rules as the web (`@tatva/contracts`).
+ *
+ * T2-4: a finished v3 reading reads as "What Tatva understands": short groups (room, fixed
+ * features, furniture, light, materials, current colours, what Tatva could not tell), each item a
+ * chip with its confidence word, built by `understandingGroups` from the stored reading only. The
+ * chips that could be corrected before still open the same sheets; the rest are read only.
  */
 
 import {
@@ -27,6 +32,7 @@ import { useState } from 'react';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import { radius, size, space } from '@/theme';
 import { workspaceColor as c } from '@/theme/workspace';
+import { understandingGroups, type UnderstandItem } from './understanding-model';
 import { t, type WsKey } from './workspace-copy';
 import { WsButton, WsChips, WsSection, WsText, type ChipOption } from './ws-kit';
 
@@ -247,6 +253,7 @@ export function ReadingPanel({
   const state = workspaceReadingState(reading);
   const chips = reading?.v3 ? readingChips(reading.v3, reading.edits) : [];
   const readOnly = offline;
+  const understood = hasPhoto && !!reading?.v3 && (state === 'done' || state === 'partly_read');
   const retry =
     reading?.can_retry && !offline ? (
       <WsButton
@@ -332,47 +339,52 @@ export function ReadingPanel({
   } else {
     const furniture = reading!.v3.furniture.map((f) => f.category);
     const editingChip = editing ? chips.find((x) => x.id === editing) : undefined;
+    const item = (it: UnderstandItem) => {
+      const word = it.chip ? chipWord(it.chip) : t(READING_CONFIDENCE_KEYS[it.level] as WsKey);
+      const label = t('ws.reading.chip_label', { label: it.label, word: word.toLowerCase() });
+      const can = !!it.chip?.edit && !readOnly;
+      return (
+        <Pressable
+          key={it.id}
+          testID={`reading-chip-${it.id}`}
+          accessibilityRole={can ? 'button' : 'text'}
+          accessibilityLabel={label}
+          disabled={!can}
+          onPress={() => setEditing(it.id)}
+          style={[st.chip, it.level === 'low' && !it.edited && st.chipLow]}
+        >
+          <WsText variant="label">{it.label}</WsText>
+          <WsText variant="caption" tone="secondary">
+            {word}
+          </WsText>
+        </Pressable>
+      );
+    };
+    // T2-4: the reading in short groups ("What Tatva understands"), each line from the reading.
     body = (
       <>
-        {reading!.summary.length > 0 ? (
-          <View testID="reading-summary" style={st.summary}>
-            {reading!.summary.map((line) => (
-              <WsText key={line} variant="small" tone="secondary">
-                {line}
-              </WsText>
-            ))}
-          </View>
-        ) : null}
+        <WsText variant="small" tone="secondary">
+          {t('ws.understand.help')}
+        </WsText>
         {state === 'partly_read' ? (
           <WsText variant="small" tone="secondary">
             {t('ws.reading.partly')}
           </WsText>
         ) : null}
-        <View style={st.chips} testID="reading-chips">
-          {chips.map((chip) => {
-            const word = chipWord(chip);
-            const label = t('ws.reading.chip_label', {
-              label: chip.label,
-              word: word.toLowerCase(),
-            });
-            const can = !!chip.edit && !readOnly;
-            return (
-              <Pressable
-                key={chip.id}
-                testID={`reading-chip-${chip.id}`}
-                accessibilityRole={can ? 'button' : 'text'}
-                accessibilityLabel={label}
-                disabled={!can}
-                onPress={() => setEditing(chip.id)}
-                style={[st.chip, chip.level === 'low' && !chip.edited && st.chipLow]}
-              >
-                <WsText variant="label">{chip.label}</WsText>
-                <WsText variant="caption" tone="secondary">
-                  {word}
+        <View style={st.groups} testID="reading-chips">
+          {understandingGroups(reading!).map((g) => (
+            <View key={g.id} style={st.group} testID={`understand-${g.id}`}>
+              <WsText variant="label" header>
+                {t(`ws.understand.group.${g.id}` as WsKey)}
+              </WsText>
+              {g.items.length ? <View style={st.chips}>{g.items.map(item)}</View> : null}
+              {g.notes.map((n) => (
+                <WsText key={n} variant="small" tone="secondary">
+                  {n}
                 </WsText>
-              </Pressable>
-            );
-          })}
+              ))}
+            </View>
+          ))}
         </View>
         {!readOnly ? (
           <WsButton
@@ -410,7 +422,9 @@ export function ReadingPanel({
 
   return (
     <View testID="reading-panel">
-      <WsSection title={t('ws.reading.title')}>{body}</WsSection>
+      <WsSection title={t(understood ? 'ws.understand.title' : 'ws.reading.title')}>
+        {body}
+      </WsSection>
     </View>
   );
 }
@@ -435,7 +449,8 @@ const st = StyleSheet.create({
     borderRadius: radius.ctl,
     backgroundColor: c.bgSunken,
   },
-  summary: { gap: space[4] },
+  groups: { gap: space[16] },
+  group: { gap: space[8] },
   scrim: { flex: 1, backgroundColor: c.scrim },
   sheet: {
     gap: space[12],

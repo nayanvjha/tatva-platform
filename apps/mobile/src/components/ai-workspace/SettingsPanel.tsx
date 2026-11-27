@@ -19,6 +19,9 @@
  * photo, then ONE folded "More options" holding the host's extras (reading, approximate room), What
  * stays, Fine-tune (concepts and seed included), Preferences, Vastu and Inspiration. Nothing was
  * removed and the defaults are the same (What stays is Strict); the request body is unchanged.
+ *
+ * T2-4: once the room reading is done the host passes it as `understanding`; it shows after the
+ * photo ("What Tatva understands") with `NeedsToKnow` under it, before Generate.
  */
 
 import { Icon } from '@tatva/icons/native';
@@ -42,6 +45,7 @@ import type { StyleLoad } from '@/lib/workspace';
 import { radius, size, space, typography } from '@/theme';
 import { workspaceAccent, workspaceColor as c } from '@/theme/workspace';
 import { PreferencesSection, VastuSection, type VastuFacingControl } from './DesignMemory';
+import { NeedsToKnow } from './NeedsToKnow';
 import { RoomTypePicker, roomChoices } from './RoomTypePicker';
 import { StylePicker } from './StylePicker';
 import { t, type WsKey } from './workspace-copy';
@@ -203,6 +207,7 @@ export function SettingsPanel({
   references,
   reading,
   more,
+  understanding,
   startOpen = false,
   budget,
   vastuFacing,
@@ -252,6 +257,12 @@ export function SettingsPanel({
   reading?: WorkspaceReading | null;
   /** RR-3: extra pieces shown first inside "More options" (the reading panel, the approximate room). */
   more?: ReactNode;
+  /**
+   * T2-4: the finished reading as "What Tatva understands" (the host's reading panel), shown in
+   * the open after the photo with "What Tatva needs to know" under it. Omitted until a v3 reading
+   * is done; the host then keeps the reading panel inside "More options" as before.
+   */
+  understanding?: ReactNode;
   /** RR-3: start with "More options" and the room and style pickers open (tests and tablets). */
   startOpen?: boolean;
 }) {
@@ -469,6 +480,24 @@ export function SettingsPanel({
       </View>
 
       <WsSection title={t('ws.photo.title')}>{photo}</WsSection>
+
+      {understanding && reading?.v3 ? (
+        <>
+          {understanding}
+          <NeedsToKnow
+            key={reading.run_id}
+            draft={draft}
+            onChange={onChange}
+            reading={reading}
+            roomTypes={roomTypes}
+            prompt={prompt}
+            promptMax={promptMax}
+            setPrompt={pickIdea}
+            budget={budget}
+            disabled={disabled}
+          />
+        </>
+      ) : null}
 
       <View style={k.fine}>
         <Pressable
