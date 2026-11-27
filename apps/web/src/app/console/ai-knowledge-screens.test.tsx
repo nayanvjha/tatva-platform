@@ -115,6 +115,9 @@ describe('KnowledgeCard and KnowledgeBook', () => {
     );
     expect(list).not.toContain('New draft version');
     expect(list).toContain('href="/ai/knowledge?kind=material&key=oak"');
+    expect(
+      html(<KnowledgeCard row={row({ region: 'IN-HR' })} role="ops" showVersionsLink />),
+    ).toContain('href="/ai/knowledge?kind=material&key=oak&region=IN-HR"');
   });
 
   it('is in the console navigation', () => {

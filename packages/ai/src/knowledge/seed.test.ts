@@ -49,7 +49,7 @@ describe('seed 094 equals KNOWLEDGE_SEED_ITEMS', () => {
       const { kind: _k, key: _y, ...draft } = r;
       expect(CreateKnowledgeDraft.safeParse(draft).success, `${r.kind}/${r.key}`).toBe(true);
     }
-    expect(SEED).not.toContain('—');
+    expect(SEED).not.toContain('\u2014');
   });
 
   it('keeps the 60, 30 and 10 split as "about" and the bands qualitative', () => {

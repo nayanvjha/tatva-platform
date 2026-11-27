@@ -1,4 +1,10 @@
-import { AdminKnowledgeList, KnowledgeKey, KnowledgeKind, KnowledgeStatus } from '@tatva/contracts';
+import {
+  AdminKnowledgeList,
+  KnowledgeKey,
+  KnowledgeKind,
+  KnowledgeRegion,
+  KnowledgeStatus,
+} from '@tatva/contracts';
 import type { Metadata } from 'next';
 import { KnowledgeBook } from '@/components/admin/ai/KnowledgeBook';
 import styles from '@/components/admin/console.module.css';
@@ -42,9 +48,13 @@ export default async function AiKnowledgePage({
   const kind = pick(KnowledgeKind.safeParse(param(sp.kind)));
   const status = pick(KnowledgeStatus.safeParse(param(sp.status)));
   const key = pick(KnowledgeKey.safeParse(param(sp.key)));
+  const region = pick(KnowledgeRegion.safeParse(param(sp.region)));
   const one = kind && key ? { kind, key } : null;
   const res = one
-    ? await adminGet(`/ai/knowledge/${one.kind}/${encodeURIComponent(one.key)}`, AdminKnowledgeList)
+    ? await adminGet(
+        hrefWith(`/ai/knowledge/${one.kind}/${encodeURIComponent(one.key)}`, { region }),
+        AdminKnowledgeList,
+      )
     : await adminGet(hrefWith('/ai/knowledge', { kind, status }), AdminKnowledgeList);
   if (!res.ok && res.status === 401) await signInAgain(res.ended ?? null);
   return (

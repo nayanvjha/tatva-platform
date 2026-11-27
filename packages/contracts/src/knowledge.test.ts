@@ -43,7 +43,7 @@ describe('AI3-04 knowledge review order', () => {
     expect(knowledgeContentProblem('IS:1172 says')).toBe('standard_text');
     expect(knowledgeContentProblem('About Rs 500 a sheet')).toBe('money');
     expect(knowledgeContentProblem('₹ 900')).toBe('money');
-    expect(knowledgeContentProblem('a — b')).toBe('em_dash');
+    expect(knowledgeContentProblem('a \u2014 b')).toBe('em_dash');
     expect(knowledgeContentProblem('  ')).toBe('empty');
     expect(knowledgeContentProblem('Pale wood, soft textiles; is easy to live with.')).toBeNull();
   });

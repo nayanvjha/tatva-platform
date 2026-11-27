@@ -71,7 +71,7 @@ export type KnowledgeContentProblem = 'standard_text' | 'money' | 'em_dash' | 'e
 /** Why a title or body is refused, or null (pure; the seed test and the API both use it). */
 export function knowledgeContentProblem(text: string): KnowledgeContentProblem | null {
   if (!text.trim()) return 'empty';
-  if (text.includes('—')) return 'em_dash';
+  if (text.includes('\u2014')) return 'em_dash';
   if (STANDARD_TEXT_RE.test(text)) return 'standard_text';
   if (MONEY_TEXT_RE.test(text)) return 'money';
   return null;

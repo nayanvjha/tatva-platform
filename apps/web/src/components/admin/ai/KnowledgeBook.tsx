@@ -41,7 +41,9 @@ export function KnowledgeCard({
 }) {
   const next = knowledgeNextAction(row, role);
   const filters = knowledgeFiltersText(row);
-  const versionsHref = `/ai/knowledge?kind=${row.kind}&key=${encodeURIComponent(row.key)}`;
+  const versionsHref = `/ai/knowledge?kind=${row.kind}&key=${encodeURIComponent(row.key)}${
+    row.region ? `&region=${encodeURIComponent(row.region)}` : ''
+  }`;
   return (
     <article className={styles.region} aria-label={knowledgeLabel(row)}>
       <h2 className="t-title-3">

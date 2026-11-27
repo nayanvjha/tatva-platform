@@ -66,6 +66,7 @@ function compare(a: KnowledgeContextItem, b: KnowledgeContextItem): number {
  * The prompt block for a set of items, or '' for none. At most `KNOWLEDGE_BLOCK_MAX_ITEMS` items
  * (the first in sorted order), each body cut to `KNOWLEDGE_BLOCK_MAX_BODY` characters, and lines
  * stop before the block passes `KNOWLEDGE_BLOCK_MAX_CHARS`.
+ * The caps drop by sort order, not relevance: callers trim retrieved hits by score first.
  */
 export function knowledgeContextBlock(items: readonly KnowledgeContextItem[]): string {
   const seen = new Set<string>();
