@@ -16,6 +16,8 @@ import {
 import type {
   ApproximateSceneResult,
   ConceptDesignReport,
+  ConceptSimilarProducts,
+  WorkspaceRoomOptions,
   WorkspaceProject,
   WorkspaceReading,
   WorkspaceProjectList,
@@ -304,6 +306,46 @@ export class WorkspaceController {
     @Param('outputId', uuid) outputId: string,
   ): Promise<ConceptDesignReport> {
     return this.workspace.conceptReport(actor, id, outputId);
+  }
+
+  /**
+   * RR-7: "Similar products" for one concept: approved, listed catalogue products that share its
+   * style or a material (never the demo templates; no price). Empty when none match.
+   */
+  @Get('projects/:id/concepts/:outputId/products')
+  @Access(HOMEOWNER)
+  @WebSession()
+  @RateLimit(AI_READ)
+  conceptProducts(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Param('outputId', uuid) outputId: string,
+  ): Promise<ConceptSimilarProducts> {
+    return this.workspace.conceptSimilarProducts(actor, id, outputId);
+  }
+
+  /** RR-8: the budget band, the wall direction the member gave, and Vastu guidance for that wall. */
+  @Get('projects/:id/room-options')
+  @Access(HOMEOWNER)
+  @WebSession()
+  @RateLimit(AI_READ)
+  roomOptions(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+  ): Promise<WorkspaceRoomOptions> {
+    return this.workspace.roomOptions(actor, id);
+  }
+
+  @Patch('projects/:id/room-options')
+  @Access(HOMEOWNER)
+  @WebSession()
+  @RateLimit(AI_WRITE)
+  updateRoomOptions(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Body() body: unknown,
+  ): Promise<WorkspaceRoomOptions> {
+    return this.workspace.updateRoomOptions(actor, id, body);
   }
 
   /** ARD 10: earlier chat turns, newest first (`before` cursor, `limit` up to 50). */

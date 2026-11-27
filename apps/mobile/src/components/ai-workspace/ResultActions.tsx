@@ -30,6 +30,7 @@ export function ResultActionRow({
   onMoreLike,
   onAll,
   onDetails,
+  moodboard,
 }: {
   actions: ResultActions;
   /** Offline or the 24 h copy: nothing that writes. */
@@ -51,6 +52,8 @@ export function ResultActionRow({
   onAll?: () => void;
   /** AIA-5: "Design details" (only for an AI concept with a stored report source). */
   onDetails?: () => void;
+  /** T2-3: "Make the moodboard" from this concept (an AI concept only); `busy` while it is made. */
+  moodboard?: { busy: boolean; onMake: () => void };
 }) {
   const [open, setOpen] = useState(false);
   const closed = readOnly || review !== undefined;
@@ -60,7 +63,8 @@ export function ResultActionRow({
     (actions.download ? 1 : 0) +
     (edit ? 1 : 0) +
     (onAll ? 1 : 0) +
-    (onDetails ? 1 : 0);
+    (onDetails ? 1 : 0) +
+    (moodboard ? 1 : 0);
   const anything = actions.save !== null || actions.refine || actions.moreLike || menuCount > 0;
   if (!anything) return null;
 
@@ -156,6 +160,16 @@ export function ResultActionRow({
               variant="secondary"
               small
               onPress={onDetails}
+            />
+          ) : null}
+          {moodboard ? (
+            <WsButton
+              testID="ws-make-moodboard"
+              label={moodboard.busy ? t('ws.moodboard.making') : t('ws.moodboard.make')}
+              variant="secondary"
+              small
+              disabled={readOnly || moodboard.busy}
+              onPress={moodboard.onMake}
             />
           ) : null}
           {actions.share ? (

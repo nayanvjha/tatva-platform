@@ -774,4 +774,32 @@ describe('compiler 10 workspace runs (AIA-7: doors with their covering, small wa
     expect(said).toContain('This is a bedroom; it stays one.');
     expect(said.length).toBeLessThanOrEqual(3800);
   });
+
+  it('RR-9: Auto with 3 concepts gives different style sets on different bedroom projects', async () => {
+    await setting(temp.sql, 'ai.capabilities', { room_redesign: true, design_spec: false });
+    const readingId = await doorBedroomReading();
+    const sets = new Set<string>();
+    for (let i = 0; i < 6; i += 1) {
+      const r = await workspaceRun(
+        { compiler_version: 10, reading_run_id: readingId },
+        { room_type: 'auto', prompt_text: '', colour_mood: 'auto', concepts: 3 },
+      );
+      await temp.sql`UPDATE ai_runs SET prompt_version = 'c10' WHERE id = ${r.id}`;
+      expect((await runAiJob(deps(), r.id)).status).toBe('done');
+      const [row] = await temp.sql<{ spec: unknown }[]>`
+        SELECT s.spec FROM workspace_specs s JOIN ai_runs a ON a.spec_id = s.id WHERE a.id = ${r.id}`;
+      const spec = GenerationSpec.parse(
+        typeof row!.spec === 'string' ? JSON.parse(row!.spec) : row!.spec,
+      );
+      const slugs = spec.directions.map((d) => d.style_slug!);
+      expect(slugs).toHaveLength(3);
+      expect(new Set(slugs).size).toBe(3);
+      expect(slugs).not.toContain('minimal');
+      expect(['transitional', 'contemporary-indian', 'japandi']).toContain(slugs[0]);
+      sets.add([...slugs].sort().join(','));
+    }
+    // Before RR-9 every bedroom got the same three styles (one set, three possible orders).
+    // (The first pick varying is covered across 60 projects in packages/ai auto-styles-rotation.)
+    expect(sets.size).toBeGreaterThan(1);
+  }, 180_000);
 });

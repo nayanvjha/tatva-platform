@@ -9,6 +9,7 @@ import {
 import {
   AiRun,
   type AiCapability,
+  BoardCanvasView,
   BoardDetail,
   DESIGN_BRIEF_JSON_SCHEMA,
   ErrorEnvelope,
@@ -299,14 +300,91 @@ describe('POST /ai/moodboards/{id}/save-as-board (D-TB-28, 22/10:339)', () => {
     const items = await h.db.sql<{ kind: string; note_text: string | null }[]>`
       SELECT kind::text AS kind, note_text FROM board_items WHERE board_id = ${res.body.board_id} ORDER BY sort_order`;
     expect(items.filter((i) => i.kind === 'colour_swatch')).toHaveLength(mood.colours.length);
+    // T2-2: why the palette works, a card per material, then the direction with the one line.
     expect(items.map((i) => i.note_text).filter(Boolean)).toEqual([
-      'Materials: Oak, Cane, Brass',
-      expect.stringMatching(/^Furniture direction: /),
-      mood.one_line,
+      expect.stringMatching(/^Why this palette: .*about 60, 30 and 10/),
+      expect.stringMatching(/^Oak, .*: .* Local: .* Mid budget\.$/),
+      expect.stringMatching(/^Cane, .* Economy budget\.$/),
+      expect.stringMatching(/^Brass, .* Mid budget\.$/),
+      expect.stringMatching(new RegExp(`^Furniture direction: .*${mood.one_line.slice(0, 20)}`)),
     ]);
+    const sections = await h.db.sql<{ section: string | null }[]>`
+      SELECT snapshot->>'section' AS section FROM board_items
+       WHERE board_id = ${res.body.board_id} AND kind = 'note' ORDER BY sort_order`;
+    expect(sections.map((s) => s.section)).toEqual([
+      'palette',
+      'material',
+      'material',
+      'material',
+      'direction',
+    ]);
+
+    // T2-2: the board is composed and stored as version 1, so the canvas, Present and the PDF
+    // export all start from the same laid-out page.
+    const canvasOf = async () =>
+      BoardCanvasView.parse(
+        (
+          await request(server())
+            .get(`/api/v1/boards/${res.body.board_id}/canvas`)
+            .set(bearer(ho.token))
+            .expect(200)
+        ).body,
+      );
+    const canvas = await canvasOf();
+    expect(canvas.canvas.version).toBe(1);
+    expect(canvas.canvas.orientation).toBe('portrait');
+    const placed = new Set(
+      canvas.canvas.placements.flatMap((p) => (p.kind === 'item' ? [p.item_id] : [])),
+    );
+    expect(placed.size).toBe(canvas.items.length);
+    expect(
+      canvas.canvas.placements.some(
+        (p) => p.kind === 'label' && p.text === 'Living room moodboard',
+      ),
+    ).toBe(true);
+    const [stored] = await h.db.sql<{ version: number; n: number }[]>`
+      SELECT version, jsonb_array_length(placements)::int AS n FROM board_canvases
+       WHERE board_id = ${res.body.board_id}`;
+    expect(stored).toEqual({ version: 1, n: canvas.canvas.placements.length });
+    // A member who clears the page gets an empty page back, now and on the next open.
+    const cleared = await request(server())
+      .put(`/api/v1/boards/${res.body.board_id}/canvas`)
+      .set(bearer(ho.token))
+      .send({ base_version: 1, orientation: 'portrait', background: 'ivory', placements: [] })
+      .expect(200);
+    expect(BoardCanvasView.parse(cleared.body).canvas.placements).toEqual([]);
+    expect((await canvasOf()).canvas.placements).toEqual([]);
+
+    // An older AI board (saved before T2-2: no canvas row) opens composed, without a write.
+    await h.db.sql`DELETE FROM board_canvases WHERE board_id = ${res.body.board_id}`;
+    const older = await canvasOf();
+    expect(older.canvas.version).toBe(0);
+    expect(older.canvas.placements.length).toBeGreaterThan(older.items.length);
+    const [none] = await h.db.sql<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM board_canvases WHERE board_id = ${res.body.board_id}`;
+    expect(none!.n).toBe(0);
     const [count] = await h.db.sql<{ n: number }[]>`
       SELECT count(*)::int AS n FROM boards WHERE owner_user_id = ${ho.userId} AND made_with_ai`;
     expect(count!.n).toBeGreaterThanOrEqual(1);
+  });
+
+  it('T2-2: a board the member made (not AI) still opens as an empty landscape page', async () => {
+    const made = await postJson('/boards', ho.token, { name: 'My own board' }).expect(201);
+    const boardId = (made.body as { id: string }).id;
+    await postJson(`/boards/${boardId}/items`, ho.token, {
+      kind: 'note',
+      note_text: 'Keep it calm',
+    }).expect(201);
+    const view = BoardCanvasView.parse(
+      (
+        await request(server())
+          .get(`/api/v1/boards/${boardId}/canvas`)
+          .set(bearer(ho.token))
+          .expect(200)
+      ).body,
+    );
+    expect(view.canvas.orientation).toBe('landscape');
+    expect(view.canvas.placements).toEqual([]);
   });
 
   it('keeps a custom name, respects the board limit, and is 404 for another person', async () => {

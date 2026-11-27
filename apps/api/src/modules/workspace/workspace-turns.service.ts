@@ -22,10 +22,11 @@ import {
   type WorkspaceTurnList,
 } from '@tatva/contracts';
 import type { DbHandle } from '@tatva/db';
+import type { Redis } from 'ioredis';
 import type { UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
 import { ZodPipe } from '../../common/validation/zod.pipe';
-import { DB } from '../../infra/infra.module';
+import { DB, VALKEY } from '../../infra/infra.module';
 import { AiGatewayService } from '../ai/gateway.service';
 import { AI_REGISTRY } from '../ai/registry.token';
 import { iso } from '../ai/sql-values';
@@ -57,6 +58,8 @@ export const TURN_PROMPT_VERSION = 't1';
 export const TURN_PROMPT_VERSION_T2 = 't2';
 /** One planning call never waits longer than this (ESTIMATE, as the other inline steps). */
 export const TURN_TIMEOUT_MS = 25_000;
+/** RR-9: how often a repeated turn request checks whether the first one has been answered. */
+const TURN_CLAIM_POLL_MS = 200;
 /** Output cap (ESTIMATE): one TurnStep is at most about 600 tokens. */
 export const TURN_MAX_TOKENS = 900;
 
@@ -189,6 +192,7 @@ export class WorkspaceTurnsService {
     private readonly settings: SettingsService,
     private readonly gateway: AiGatewayService,
     private readonly edits: WorkspaceEditsService,
+    @Inject(VALKEY) private readonly valkey: Redis,
   ) {}
 
   async state(actor: UserActor): Promise<NonNullable<WorkspaceProject['chat_state']>> {
@@ -361,9 +365,43 @@ export class WorkspaceTurnsService {
     const body = new ZodPipe(CreateTurnRequest).transform(rawBody ?? {});
     const me = actor.userId;
     const project = hooks.project;
-    const replayed = await this.replay(me, project.id, body.nonce);
-    if (replayed) return { response: replayed, replayed: true };
+    // RR-9: one request per nonce reaches the planner. A double tap or a network retry that lands
+    // while the first is still being answered waits for it and replays its turns (one run, one use).
+    const claim = `ws:turn:${me}:${project.id}:${body.nonce}`;
+    const deadline = Date.now() + TURN_TIMEOUT_MS + 5_000;
+    for (;;) {
+      const replayed = await this.replay(me, project.id, body.nonce);
+      if (replayed) return { response: replayed, replayed: true };
+      if (await this.claimNonce(claim)) break;
+      if (Date.now() > deadline) throw new ApiError('IDEMPOTENCY_IN_PROGRESS');
+      await new Promise((r) => setTimeout(r, TURN_CLAIM_POLL_MS));
+    }
+    try {
+      return await this.send(actor, body, hooks);
+    } catch (err) {
+      // A failed send frees the nonce, so a retry runs again.
+      await this.valkey.del(claim).catch(() => undefined);
+      throw err;
+    }
+  }
 
+  /** RR-9: claims a turn nonce for the planner call (expires on its own; fails open without Valkey). */
+  private async claimNonce(key: string): Promise<boolean> {
+    try {
+      const ok = await this.valkey.set(key, '1', 'PX', TURN_TIMEOUT_MS + 30_000, 'NX');
+      return ok === 'OK';
+    } catch {
+      return true;
+    }
+  }
+
+  private async send(
+    actor: UserActor,
+    body: CreateTurnRequest,
+    hooks: TurnHooks,
+  ): Promise<{ response: CreateTurnResponse; replayed: boolean }> {
+    const me = actor.userId;
+    const project = hooks.project;
     const { route, consentVersion } = await this.gateway.preflight(actor, 'design_turn');
     await this.gateway.assertWithinLimits(me, 'design_turn');
     const baseVersionId = body.version_id ?? project.currentVersionId;

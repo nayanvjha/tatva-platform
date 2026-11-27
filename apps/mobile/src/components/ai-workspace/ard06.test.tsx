@@ -152,7 +152,7 @@ describe('versions: Kept and Not kept', () => {
         onAll={jest.fn()}
       />,
     );
-    expect(screen.getByRole('button', { name: 'AI image 1, Kept, Current' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'AI image 1, Kept, In use' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'AI image 2, Not kept' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'AI image 3' })).toBeTruthy();
   });

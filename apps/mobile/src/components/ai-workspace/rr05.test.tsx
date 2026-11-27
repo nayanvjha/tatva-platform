@@ -80,7 +80,8 @@ describe('pictures and progress (chat model)', () => {
       p,
     );
     expect(a.pictures).toEqual([
-      { fileId: V2.file_id, label: 'Version 2', select: { kind: 'version', versionId: V2.id } },
+      // RR-6: the first design after the original photo is Version 1.
+      { fileId: V2.file_id, label: 'Version 1', select: { kind: 'version', versionId: V2.id } },
     ]);
     expect(a.working).toBe(false);
   });
@@ -96,7 +97,8 @@ describe('pictures and progress (chat model)', () => {
     expect(a.pictures).toEqual([
       {
         fileId: wsConcept(1).file_id,
-        label: 'Version 3',
+        // RR-6: numbered among the designs (this project's only one), not by the stored number.
+        label: 'Version 1',
         select: { kind: 'concept', runId: run.run_id, outputId: wsConcept(1).output_id },
       },
       {
@@ -176,7 +178,7 @@ describe('the thread (ChatPanel)', () => {
     });
     render(<ChatPanel {...props(p, { onSelect })} />);
     expect(screen.getByTestId(`thumb-${V2.file_id}`)).toBeTruthy();
-    fireEvent.press(screen.getByRole('button', { name: 'Version 2' }));
+    fireEvent.press(screen.getByRole('button', { name: 'Version 1' }));
     expect(onSelect).toHaveBeenCalledWith({ kind: 'version', versionId: V2.id });
     // "See version 2" stays for anyone who prefers the words.
     expect(screen.getByTestId('ws-chat-see-version')).toBeTruthy();

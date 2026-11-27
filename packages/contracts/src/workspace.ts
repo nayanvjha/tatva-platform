@@ -1560,11 +1560,24 @@ export const UpdateWorkspaceSettings = z
 export type UpdateWorkspaceSettings = z.infer<typeof UpdateWorkspaceSettings>;
 
 /** `POST /workspace/projects/:id/generations`: the server makes the nonce. */
+/**
+ * RR-8: an optional, qualitative budget band ("Simple", "Mid", "Premium"). Words only: no amount is
+ * ever stored or shown. It is not part of `WorkspaceSettings` (installed phones parse the project
+ * payload strictly); it rides on the generate request and in the room options route.
+ */
+export const WorkspaceBudgetBand = z.enum(['simple', 'mid', 'premium']);
+export type WorkspaceBudgetBand = z.infer<typeof WorkspaceBudgetBand>;
+
 export const GenerateConceptsRequest = z
   .object({
     settings: WorkspaceSettings,
     concepts: Concepts,
     regenerate: z.boolean().default(false),
+    /**
+     * RR-8 (optional, request only): the budget band for this generation. Absent uses the band saved
+     * in the room options (none for a request from an older app); null asks for no band.
+     */
+    budget_band: WorkspaceBudgetBand.nullable().optional(),
   })
   .strict();
 export type GenerateConceptsRequest = z.infer<typeof GenerateConceptsRequest>;

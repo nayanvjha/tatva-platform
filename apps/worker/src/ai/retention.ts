@@ -6,6 +6,47 @@ export interface RetentionResult {
   outputs: number;
   deletedRunFiles: number;
   historyTrimmed: number;
+  /** RR-9: AI eval pictures (`eval/` objects, no `files` row) removed from storage. */
+  evalImages?: number;
+  /** RR-9: the eval sweep failed (storage list or delete); the database part still ran. */
+  evalFailed?: true;
+}
+
+/** RR-9: the storage calls the eval sweep needs (the worker's `Storage`). */
+export interface EvalImageStore {
+  listOlder(prefix: string, before: Date, max?: number): Promise<string[]>;
+  remove(key: string): Promise<void>;
+}
+
+/**
+ * RR-9: the private-bucket prefix `apps/api/scripts/room-eval.ts` writes under. Every object there is
+ * a per-run copy (inputs are synthetic or repository samples), so nothing reusable lives there.
+ */
+export const EVAL_IMAGE_PREFIX = 'eval/';
+/** RR-9: objects removed per daily sweep at most (the rest go the next day). */
+export const EVAL_SWEEP_MAX = 500;
+
+/**
+ * RR-9 (LIVE-01 F-4): AI eval pictures (`scripts/room-eval.ts` writes inputs, masks and outputs to
+ * `eval/<set>/<group>/...` with no `files` row, so the file purge never sees them) are removed once
+ * older than `ai.retention_days.unkept_output_days` (30 when the setting is absent), the same window
+ * as an unkept AI output. No new setting. The eval rows (`ai_eval_runs`) stay; their pictures go.
+ */
+export async function runEvalImageRetention(
+  sql: Sql,
+  store: EvalImageStore,
+  now = new Date(),
+): Promise<number> {
+  const retention = await aiSettings.retention(sql);
+  const before = new Date(now.getTime() - retention.unkept_output_days * 86_400_000);
+  const keys = await store.listOlder(EVAL_IMAGE_PREFIX, before, EVAL_SWEEP_MAX);
+  let removed = 0;
+  for (const key of keys) {
+    if (!key.startsWith(EVAL_IMAGE_PREFIX)) continue;
+    await store.remove(key);
+    removed += 1;
+  }
+  return removed;
 }
 
 /**
@@ -30,6 +71,8 @@ function notMasters(rows: readonly object[]): number {
 export async function runAiRetention(
   sql: Sql,
   data: { runId?: string } = {},
+  /** RR-9: with a store, the daily sweep also removes old eval pictures. */
+  store?: EvalImageStore,
 ): Promise<RetentionResult> {
   if (data.runId) {
     const out = await sql`
@@ -98,5 +141,18 @@ export async function runAiRetention(
     outputs: notMasters(outputs),
     deletedRunFiles: notMasters(deletedRunFiles),
     historyTrimmed: history.count,
+    ...(store ? await evalSweep(sql, store) : {}),
   };
+}
+
+/** The eval sweep never fails the database sweep: a storage error is reported in the result. */
+async function evalSweep(
+  sql: Sql,
+  store: EvalImageStore,
+): Promise<{ evalImages: number } | { evalImages: number; evalFailed: true }> {
+  try {
+    return { evalImages: await runEvalImageRetention(sql, store) };
+  } catch {
+    return { evalImages: 0, evalFailed: true };
+  }
 }

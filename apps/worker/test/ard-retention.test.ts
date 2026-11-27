@@ -30,7 +30,13 @@ async function version(p: string, n: number, file: string, original: string): Pr
 }
 
 /** An output row for a done run, created `days` ago, with an optional master. */
-async function output(runId: string, index: number, file: string, master: string | null, days: number) {
+async function output(
+  runId: string,
+  index: number,
+  file: string,
+  master: string | null,
+  days: number,
+) {
   await temp.sql`
     INSERT INTO ai_run_outputs (run_id, variant_index, file_id, master_file_id, created_at)
     VALUES (${runId}, ${index}, ${file}, ${master}, now() - make_interval(days => ${days}))`;
@@ -127,7 +133,10 @@ describe('J-31 by reference (D-ARD-04)', () => {
     const p = await project();
     const photo = await newFile(temp.sql, owner, 'ai_input');
     await version(p, 1, photo, photo);
-    const runId = await newRun(temp.sql, owner, 'room_redesign', { status: 'done', inputs: [photo] });
+    const runId = await newRun(temp.sql, owner, 'room_redesign', {
+      status: 'done',
+      inputs: [photo],
+    });
     const used = await newFile(temp.sql, owner, 'ai_output');
     const usedMaster = await newFile(temp.sql, owner, 'ai_master');
     const loose = await newFile(temp.sql, owner, 'ai_output');
@@ -156,9 +165,88 @@ describe('J-15 guard (D-ARD-04)', () => {
     expect(r.kept).toBeGreaterThanOrEqual(1);
     expect(await fileDeleted(temp.sql, photo)).toBe(false);
     expect(storage.removed.filter((k) => k.includes(photo))).toEqual([]);
-    expect(warn).toHaveBeenCalledWith({ fileId: photo, reason: 'still_referenced' }, 'file purge skipped');
+    expect(warn).toHaveBeenCalledWith(
+      { fileId: photo, reason: 'still_referenced' },
+      'file purge skipped',
+    );
     const [gone] = await temp.sql`SELECT 1 FROM files WHERE id = ${lone}`;
     expect(gone).toBeUndefined();
     expect(storage.removed.some((k) => k.includes(lone))).toBe(true);
+  });
+});
+
+describe('RR-9: AI eval pictures (LIVE-01 F-4)', () => {
+  /** A bucket listing with ages, as the worker's `Storage.listOlder` answers it. */
+  function evalStore(objects: Record<string, number>) {
+    const now = Date.now();
+    const removed: string[] = [];
+    return {
+      removed,
+      listOlder: vi.fn((prefix: string, before: Date, max = 1000) =>
+        Promise.resolve(
+          Object.entries(objects)
+            .filter(
+              ([k, days]) => k.startsWith(prefix) && now - days * 86_400_000 < before.getTime(),
+            )
+            .map(([k]) => k)
+            .slice(0, max),
+        ),
+      ),
+      remove: vi.fn((key: string) => {
+        removed.push(key);
+        return Promise.resolve();
+      }),
+    };
+  }
+
+  it('the daily sweep removes eval pictures older than unkept_output_days, and only those', async () => {
+    const store = evalStore({
+      'eval/room-image/v1/room-eval-2026-11-25-bea100ed/slot-1/input.jpg': 31,
+      'eval/room-image/v1/room-eval-2026-11-25-bea100ed/slot-1/output-0.png': 31,
+      'eval/room-image/v1/room-eval-2026-11-26-aaaa0000/slot-1/output-0.png': 5,
+    });
+    const r = await runAiRetention(temp.sql, {}, store);
+    expect(r.evalImages).toBe(2);
+    expect(store.listOlder).toHaveBeenCalledWith('eval/', expect.any(Date), 500);
+    expect(store.removed.sort()).toEqual([
+      'eval/room-image/v1/room-eval-2026-11-25-bea100ed/slot-1/input.jpg',
+      'eval/room-image/v1/room-eval-2026-11-25-bea100ed/slot-1/output-0.png',
+    ]);
+  });
+
+  it('follows ai.retention_days; a run purge and a sweep without a store touch no eval picture', async () => {
+    await setting(temp.sql, 'ai.retention_days', { input_days: 7, unkept_output_days: 3 });
+    try {
+      const store = evalStore({ 'eval/plan/v1/x/output-0.png': 5 });
+      expect((await runAiRetention(temp.sql, {}, store)).evalImages).toBe(1);
+      const untouched = evalStore({ 'eval/plan/v1/y/output-0.png': 400 });
+      const runId = await newRun(temp.sql, owner, 'room_redesign', { status: 'done' });
+      expect((await runAiRetention(temp.sql, { runId }, untouched)).evalImages).toBeUndefined();
+      expect((await runAiRetention(temp.sql, {})).evalImages).toBeUndefined();
+      expect(untouched.remove).not.toHaveBeenCalled();
+    } finally {
+      await setting(temp.sql, 'ai.retention_days', { input_days: 7, unkept_output_days: 30 });
+    }
+  });
+
+  it('a storage failure in the eval sweep is reported and does not fail the database sweep', async () => {
+    const input = await newFile(temp.sql, owner, 'ai_input', { daysOld: 9 });
+    const broken = {
+      listOlder: () => Promise.reject(new Error('storage down')),
+      remove: () => Promise.resolve(),
+    };
+    const r = await runAiRetention(temp.sql, {}, broken);
+    expect(r).toMatchObject({ evalImages: 0, evalFailed: true });
+    expect(await fileDeleted(temp.sql, input)).toBe(true);
+  });
+
+  it('ai_input and unkept ai_output retention still work with the eval sweep on', async () => {
+    const input = await newFile(temp.sql, owner, 'ai_input', { daysOld: 9 });
+    const out = await newFile(temp.sql, owner, 'ai_output', { daysOld: 40 });
+    const runId = await newRun(temp.sql, owner, 'room_redesign', { status: 'done' });
+    await output(runId, 0, out, null, 40);
+    await runAiRetention(temp.sql, {}, evalStore({}));
+    expect(await fileDeleted(temp.sql, input)).toBe(true);
+    expect(await fileDeleted(temp.sql, out)).toBe(true);
   });
 });

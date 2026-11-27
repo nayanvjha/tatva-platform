@@ -10,6 +10,11 @@
  * or "Version N"), kind chip and time; compare any two with the existing `BeforeAfter`, restore
  * with Undo for 10 seconds, branch (a copy in the same project, then selected) and rename inline
  * (60 characters). The rules are shared with `RedesignVersions.tsx` (`lib/version-history.ts`).
+ *
+ * RR-6: names read "Original room", "Version 1: <concept label or style>" (`versionTitle`, from
+ * labels the payload already carries; the member's own name wins); the version on the canvas has
+ * a "Selected" mark and the one in use an "In use" mark; "Use this version" under the strip makes
+ * the selected one the version in use in one tap (a restore: the pointer moves, no copy is made).
  */
 
 import type {
@@ -42,6 +47,9 @@ import {
 } from './workspace-model';
 import { WsButton, WsNote, WsText } from './ws-kit';
 
+/** RR-6: a version's display name; callers pass `versionTitle` with the project's context. */
+export type VersionNamer = (v: RedesignVersion) => string;
+
 export function VersionList({
   versions,
   currentId,
@@ -50,7 +58,19 @@ export function VersionList({
   onAll,
   runs = [],
   edit,
+  nameOf = versionName,
+  use,
 }: {
+  /** RR-6: the name of each version (default: the older `versionName`). */
+  nameOf?: VersionNamer;
+  /**
+   * RR-6: "Use this version" for the selected version when it is not the one in use. `run` is the
+   * screen's restore; the button is off while it runs or when the screen is read only.
+   */
+  use?: {
+    disabled: boolean;
+    run: (versionId: string) => Promise<WsResult<RedesignVersionList>>;
+  };
   /**
    * ARD 09: "Change one part" on the selected version (only while `edits_state` is not `off`);
    * `notSetUp` shows it switched off with the reason.
@@ -66,76 +86,169 @@ export function VersionList({
   onAll?: () => void;
 }) {
   const list = versionsNewestFirst(versions);
+  const selected = list.find((v) => v.id === selectedId) ?? null;
   return (
-    <View style={s.wrap} testID="ws-versions">
-      {list.length === 0 ? (
-        <WsText variant="caption" tone="secondary">
-          {t('ws.versions.empty')}
-        </WsText>
-      ) : (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          accessibilityLabel={t('ws.versions.strip_label')}
-          contentContainerStyle={s.row}
-        >
-          {list.map((v) => {
-            const current = v.id === currentId;
-            const on = v.id === selectedId;
-            const kept = versionKept(v, runs);
-            const keptWord =
-              kept === null ? null : kept ? t('ws.canvas.kept') : t('ws.canvas.not_kept');
-            const name = [versionName(v), keptWord, current ? t('ws.versions.current') : null]
-              .filter(Boolean)
-              .join(', ');
-            return (
-              <Pressable
-                key={v.id}
-                testID={`ws-version-${v.id}`}
-                accessibilityRole="button"
-                accessibilityLabel={name}
-                accessibilityState={{ selected: on }}
-                onPress={() => onView(v)}
-                style={[s.item, on && s.itemOn]}
-              >
-                <PrivateImage fileId={v.file_id} variant="thumb" style={s.thumb} label={name} />
-                {current ? (
-                  <View style={s.badge}>
-                    <WsText variant="caption">{t('ws.versions.current')}</WsText>
-                  </View>
-                ) : null}
-                {keptWord ? (
-                  <View style={[s.keptTag, kept && s.keptTagOn]}>
-                    <WsText variant="caption" tone={kept ? 'onInverse' : 'secondary'}>
-                      {keptWord}
-                    </WsText>
-                  </View>
-                ) : null}
-              </Pressable>
-            );
-          })}
-        </ScrollView>
-      )}
-      {edit ? (
-        <View style={s.edit}>
-          <WsButton
-            testID="ws-edit-region"
-            label={t('ws.canvas.edit_region')}
-            variant="secondary"
-            small
-            disabled={edit.notSetUp}
-            hint={edit.notSetUp ? t('ws.edit.not_set_up') : undefined}
-            onPress={edit.onEdit}
-          />
-          {edit.notSetUp ? (
-            <WsText variant="caption" tone="secondary" testID="ws-edit-not-set-up">
-              {t('ws.edit.not_set_up')}
-            </WsText>
-          ) : null}
-        </View>
+    <View style={s.outer}>
+      <View style={s.wrap} testID="ws-versions">
+        {list.length === 0 ? (
+          <WsText variant="caption" tone="secondary">
+            {t('ws.versions.empty')}
+          </WsText>
+        ) : (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            accessibilityLabel={t('ws.versions.strip_label')}
+            contentContainerStyle={s.row}
+          >
+            {list.map((v) => {
+              const current = v.id === currentId;
+              const on = v.id === selectedId;
+              const kept = versionKept(v, runs);
+              const keptWord =
+                kept === null ? null : kept ? t('ws.canvas.kept') : t('ws.canvas.not_kept');
+              const name = [
+                nameOf(v),
+                keptWord,
+                current ? t('ws.versions.in_use') : null,
+                on ? t('ws.versions.selected') : null,
+              ]
+                .filter(Boolean)
+                .join(', ');
+              return (
+                <Pressable
+                  key={v.id}
+                  testID={`ws-version-${v.id}`}
+                  accessibilityRole="button"
+                  accessibilityLabel={name}
+                  accessibilityState={{ selected: on }}
+                  onPress={() => onView(v)}
+                  style={[s.item, on && s.itemOn]}
+                >
+                  <PrivateImage fileId={v.file_id} variant="thumb" style={s.thumb} label={name} />
+                  {current ? (
+                    <View style={s.badge}>
+                      <WsText variant="caption">{t('ws.versions.in_use')}</WsText>
+                    </View>
+                  ) : null}
+
+                  {keptWord ? (
+                    <View style={[s.keptTag, kept && s.keptTagOn]}>
+                      <WsText variant="caption" tone={kept ? 'onInverse' : 'secondary'}>
+                        {keptWord}
+                      </WsText>
+                    </View>
+                  ) : null}
+                  {on ? (
+                    <View style={s.selectedTag} testID={`ws-version-selected-${v.id}`}>
+                      <WsText variant="caption" tone="onInverse">
+                        {t('ws.versions.selected')}
+                      </WsText>
+                    </View>
+                  ) : null}
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        )}
+        {edit ? (
+          <View style={s.edit}>
+            <WsButton
+              testID="ws-edit-region"
+              label={t('ws.canvas.edit_region')}
+              variant="secondary"
+              small
+              disabled={edit.notSetUp}
+              hint={edit.notSetUp ? t('ws.edit.not_set_up') : undefined}
+              onPress={edit.onEdit}
+            />
+            {edit.notSetUp ? (
+              <WsText variant="caption" tone="secondary" testID="ws-edit-not-set-up">
+                {t('ws.edit.not_set_up')}
+              </WsText>
+            ) : null}
+          </View>
+        ) : null}
+        {list.length > 0 && onAll ? (
+          <WsButton label={t('ws.versions.all')} variant="tertiary" small onPress={onAll} />
+        ) : null}
+      </View>
+      {selected ? (
+        <SelectedLine
+          version={selected}
+          name={nameOf(selected)}
+          inUse={selected.id === currentId}
+          use={use}
+        />
       ) : null}
-      {list.length > 0 && onAll ? (
-        <WsButton label={t('ws.versions.all')} variant="tertiary" small onPress={onAll} />
+    </View>
+  );
+}
+
+/**
+ * RR-6: "Selected: <name>" under the strip, with "Use this version" when it is not the one in use
+ * (one tap; a second tap while it runs sends nothing).
+ */
+function SelectedLine({
+  version,
+  name,
+  inUse,
+  use,
+}: {
+  version: RedesignVersion;
+  name: string;
+  inUse: boolean;
+  use?: { disabled: boolean; run: (versionId: string) => Promise<WsResult<RedesignVersionList>> };
+}) {
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<Note | null>(null);
+  const alive = useRef(true);
+  useEffect(
+    () => () => {
+      alive.current = false;
+    },
+    [],
+  );
+  const press = async () => {
+    if (!use || busy) return;
+    setBusy(true);
+    setNote(null);
+    const r = await use.run(version.id);
+    if (!alive.current) return;
+    setBusy(false);
+    if (r.ok) setNote({ tone: 'neutral', text: t('ws.versions.use_done') });
+    else if (!r.aborted)
+      setNote(
+        isVersionConflict(r.code)
+          ? { tone: 'neutral', text: t('ws.versions.conflict') }
+          : { tone: 'danger', text: t('ws.versions.use_failed') },
+      );
+  };
+  return (
+    <View style={s.selectedLine} testID="ws-version-selected-line">
+      <WsText variant="caption" tone="secondary" live>
+        {`${t('ws.versions.selected')}: ${name}${inUse ? `, ${t('ws.versions.in_use')}` : ''}`}
+      </WsText>
+      {use && !inUse ? (
+        <WsButton
+          testID="ws-version-use"
+          label={busy ? t('ws.versions.using') : t('ws.versions.use_this')}
+          accessibilityLabel={`${t('ws.versions.use_this')}: ${name}`}
+          variant="secondary"
+          small
+          disabled={use.disabled || busy}
+          onPress={() => void press()}
+        />
+      ) : null}
+      {note ? (
+        <WsText
+          variant="caption"
+          tone={note.tone === 'danger' ? 'danger' : 'secondary'}
+          live
+          testID="ws-version-use-note"
+        >
+          {note.text}
+        </WsText>
       ) : null}
     </View>
   );
@@ -171,7 +284,10 @@ export function VersionHistory({
   restore,
   branch,
   rename,
+  nameOf = historyName,
 }: {
+  /** RR-6: the name of each version (default: "Version N" or the member's name). */
+  nameOf?: VersionNamer;
   versions: readonly RedesignVersion[];
   currentId: string | null;
   selectedId: string | null;
@@ -313,18 +429,18 @@ export function VersionHistory({
       {comparing && a && b ? (
         <View style={s.compare} testID="ws-history-pair">
           <WsText variant="label" live>
-            {t('ws.versions.compare_with', { a: historyName(a), b: historyName(b) })}
+            {t('ws.versions.compare_with', { a: nameOf(a), b: nameOf(b) })}
           </WsText>
           <BeforeAfter
             beforeId={a.file_id}
             afterId={b.file_id}
-            afterLabel={historyName(b)}
+            afterLabel={nameOf(b)}
             labels={{
-              before: historyName(a),
-              after: historyName(b),
+              before: nameOf(a),
+              after: nameOf(b),
               divider: t('ws.compare.slider'),
-              showBefore: t('ws.compare.left', { name: historyName(a) }),
-              showAfter: t('ws.compare.right', { name: historyName(b) }),
+              showBefore: t('ws.compare.left', { name: nameOf(a) }),
+              showAfter: t('ws.compare.right', { name: nameOf(b) }),
             }}
           />
         </View>
@@ -334,7 +450,7 @@ export function VersionHistory({
         const current = v.id === currentId;
         const on = v.id === selectedId;
         const picked = picks.includes(v.id);
-        const name = historyName(v);
+        const name = nameOf(v);
         const kind = t(KIND_KEY[v.kind]);
         return (
           <View
@@ -344,7 +460,12 @@ export function VersionHistory({
           >
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={[name, kind, current ? t('ws.versions.current') : null]
+              accessibilityLabel={[
+                name,
+                kind,
+                current ? t('ws.versions.in_use') : null,
+                on ? t('ws.versions.selected') : null,
+              ]
                 .filter(Boolean)
                 .join(', ')}
               accessibilityState={{ selected: on }}
@@ -360,7 +481,14 @@ export function VersionHistory({
                   </View>
                   {current ? (
                     <View style={[s.kindChip, s.currentChip]}>
-                      <WsText variant="caption">{t('ws.versions.current')}</WsText>
+                      <WsText variant="caption">{t('ws.versions.in_use')}</WsText>
+                    </View>
+                  ) : null}
+                  {on ? (
+                    <View style={[s.kindChip, s.selectedChip]}>
+                      <WsText variant="caption" tone="onInverse">
+                        {t('ws.versions.selected')}
+                      </WsText>
                     </View>
                   ) : null}
                 </View>
@@ -415,8 +543,8 @@ export function VersionHistory({
                 ) : null}
                 <WsButton
                   testID={`ws-history-restore-${v.id}`}
-                  label={t('ws.versions.restore')}
-                  accessibilityLabel={`${t('ws.versions.restore')}: ${name}`}
+                  label={t('ws.versions.use_this')}
+                  accessibilityLabel={`${t('ws.versions.use_this')}: ${name}`}
                   variant="secondary"
                   small
                   disabled={current || busy || readOnly}
@@ -473,6 +601,7 @@ const s = StyleSheet.create({
     backgroundColor: c.bgSunken,
   },
   currentChip: { backgroundColor: c.selectedBg },
+  selectedChip: { backgroundColor: c.surfaceInverse },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },
   rename: { gap: space[4] },
   field: {
@@ -493,6 +622,16 @@ const s = StyleSheet.create({
     backgroundColor: c.bgSunken,
   },
   keptTagOn: { backgroundColor: c.surfaceInverse },
+  outer: { gap: space[4] },
+  selectedLine: { gap: space[4] },
+  // Under the picture (not on it), so it never covers the Kept or In use marks.
+  selectedTag: {
+    alignItems: 'center',
+    paddingHorizontal: space[4],
+    borderBottomLeftRadius: radius.xs,
+    borderBottomRightRadius: radius.xs,
+    backgroundColor: c.surfaceInverse,
+  },
   wrap: {
     flexDirection: 'row',
     flexWrap: 'wrap',

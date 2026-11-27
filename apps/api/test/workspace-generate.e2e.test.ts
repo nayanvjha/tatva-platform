@@ -457,6 +457,80 @@ describe('workspace generate (ARD 06, compiler 2)', () => {
     ).expect(404);
   });
 
+  it('T2-3: Make the moodboard from a concept: a composed private AI board, idempotent; 404 for others', async () => {
+    await setting('features.boards', { enabled: true });
+    const p = await newProject(ho);
+    const run = WorkspaceRun.parse(
+      (
+        await generate(ho.token, p.id, {
+          settings: { preservation: 'strict' },
+          concepts: 2,
+        }).expect(202)
+      ).body,
+    );
+    const outputs = await workerResult(ho.userId, p.id, run.run_id, ['Warm Teak', 'Calm Stone']);
+    const path = `/workspace/projects/${p.id}/concepts/${outputs[1]}/moodboard`;
+    const key = randomUUID();
+    const made = await api('post', path, ho.token, key).expect(201);
+    const again = await api('post', path, ho.token, key).expect(201);
+    expect(again.body.board_id).toBe(made.body.board_id);
+    const boardId = made.body.board_id as string;
+    const [board] = await h.db.sql<{ name: string; made_with_ai: boolean; privacy: string }[]>`
+      SELECT name, made_with_ai, privacy::text AS privacy FROM boards WHERE id = ${boardId}`;
+    expect(board!.made_with_ai).toBe(true);
+    expect(board!.privacy).toBe('private');
+    expect(board!.name).toMatch(/moodboard/);
+    const items = await h.db.sql<
+      {
+        kind: string;
+        note_text: string | null;
+        section: string | null;
+        swatch: { hex: string } | null;
+      }[]
+    >`
+      SELECT kind::text AS kind, note_text, snapshot->>'section' AS section, swatch
+        FROM board_items WHERE board_id = ${boardId} ORDER BY sort_order`;
+    expect(items.filter((i) => i.kind === 'colour_swatch').map((i) => i.swatch!.hex)).toEqual([
+      '#efe8dc',
+      '#c8a27a',
+      '#111111',
+    ]);
+    const notes = items.filter((i) => i.kind === 'note');
+    // The concept summary first, then why the palette works.
+    expect(notes[0]).toMatchObject({ section: 'other' });
+    expect(notes[0]!.note_text).toContain('Calm Stone');
+    expect(notes[1]).toMatchObject({ section: 'palette' });
+    expect(notes[1]!.note_text).toMatch(/^Why this palette: /);
+    // The concept's material lines with their cards (Teak, Cane): local option and budget band.
+    const mats = notes.filter((n) => n.section === 'material').map((n) => n.note_text!);
+    expect(mats).toHaveLength(2);
+    expect(mats[0]).toMatch(/^Teak, .*: .*Local: .*Premium budget\.$/);
+    expect(mats[1]).toMatch(/^Cane, .*Economy budget\.$/);
+    expect(
+      notes.some((n) => n.note_text!.startsWith('Lighting in layers. Ambient: Warm lamps.')),
+    ).toBe(true);
+    expect(notes.some((n) => n.note_text!.includes('Low seating'))).toBe(true);
+    expect(JSON.stringify(items)).not.toMatch(/₹|Rs\.?\s?\d|\u2014/);
+    // Composed and stored as version 1: every item is on the page.
+    const [canvas] = await h.db.sql<{ version: number; n: number }[]>`
+      SELECT version, (SELECT count(*)::int FROM jsonb_array_elements(placements) e WHERE e->>'kind' = 'item') AS n
+        FROM board_canvases WHERE board_id = ${boardId}`;
+    expect(canvas).toEqual({ version: 1, n: items.length });
+    // Another member, another project or an unknown concept: 404, nothing made.
+    await api('post', path, other.token).expect(404);
+    const q = await newProject(ho);
+    await api(
+      'post',
+      `/workspace/projects/${q.id}/concepts/${outputs[1]}/moodboard`,
+      ho.token,
+    ).expect(404);
+    await api(
+      'post',
+      `/workspace/projects/${p.id}/concepts/${randomUUID()}/moodboard`,
+      ho.token,
+    ).expect(404);
+  });
+
   it('quota, consent and not set up answer before anything is written', async () => {
     const p = await newProject(other);
     await setting('ai.limits', { room_redesign: { count: 0, period_days: 7, warn_at: 0 } });

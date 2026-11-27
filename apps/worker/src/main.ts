@@ -618,7 +618,7 @@ async function main(): Promise<void> {
         return result;
       }
       if (job.name === AI_RETENTION_JOB) {
-        const result = await runAiRetention(db.sql, job.data as AiRetentionData);
+        const result = await runAiRetention(db.sql, job.data as AiRetentionData, storage);
         log.info({ job: job.name, ...result }, 'ai retention done');
         return result;
       }

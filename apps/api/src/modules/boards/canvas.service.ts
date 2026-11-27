@@ -9,7 +9,13 @@ import type {
   PutBoardCanvas,
   SharedBoardCanvas,
 } from '@tatva/contracts';
-import { cleanCanvas, screenText, type CanvasDoc } from '@tatva/core';
+import {
+  cleanCanvas,
+  composeMoodboardCanvas,
+  screenText,
+  type CanvasDoc,
+  type NoteSection,
+} from '@tatva/core';
 import type { Storage } from '@tatva/storage';
 import { sql } from 'drizzle-orm';
 import type { UserActor } from '../../common/access/current-user.decorator';
@@ -23,7 +29,7 @@ import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
 import { BoardAccess } from './board-access';
 import { SharesService } from './shares.service';
-import { loadItems, toItem, type BoardRow } from './views';
+import { loadItems, toItem, type BoardRow, type ItemRow } from './views';
 
 interface CanvasRow {
   version: number;
@@ -72,17 +78,27 @@ export class CanvasService {
     viewer: string,
     boardId: string,
     stored: CanvasRow | null,
+    composeAs: string | null = null,
   ): Promise<{ canvas: BoardCanvas; items: BoardItem[]; dropped: number }> {
     const rows = await loadItems(runner, viewer, [boardId]);
     const items: BoardItem[] = [];
     for (const r of rows) items.push(await toItem(r, this.storage));
-    const doc: CanvasDoc = stored
-      ? {
-          orientation: stored.orientation,
-          background: stored.background,
-          placements: stored.placements,
-        }
-      : { orientation: 'landscape', background: 'ivory', placements: [] };
+    // T2-2: an older made-with-AI board (saved before boards were composed at creation) opens laid
+    // out rather than blank while its page was never arranged: no row, or an empty row from the
+    // phone's first autosave (version 1 at most). Nothing is stored here; the member's next save is
+    // a normal PUT against the same version. Only `get` asks for this, so a PUT answer and the
+    // export job see exactly what is stored.
+    const empty = !stored || (stored.placements.length === 0 && stored.version <= 1);
+    const doc: CanvasDoc =
+      composeAs !== null && empty && rows.length > 0
+        ? composed(composeAs, rows)
+        : stored
+          ? {
+              orientation: stored.orientation,
+              background: stored.background,
+              placements: stored.placements,
+            }
+          : { orientation: 'landscape', background: 'ivory', placements: [] };
     const clean = cleanCanvas(doc, new Set(items.map((i) => i.id)));
     return {
       canvas: {
@@ -103,13 +119,20 @@ export class CanvasService {
     actor: UserActor,
     board: BoardRow,
     stored: CanvasRow | null,
+    compose = false,
   ): Promise<BoardCanvasView> {
     const limits = await this.access.limits();
     const exportSetting = await this.settings.get(
       SETTING.boardExport.key,
       SETTING.boardExport.schema,
     );
-    const built = await this.build(runner, actor.userId, board.id, stored);
+    const built = await this.build(
+      runner,
+      actor.userId,
+      board.id,
+      stored,
+      compose && board.made_with_ai ? board.name : null,
+    );
     return {
       canvas: built.canvas,
       board_name: board.name,
@@ -128,7 +151,7 @@ export class CanvasService {
   async get(actor: UserActor, boardId: string): Promise<BoardCanvasView> {
     await this.access.assertOn();
     const board = await this.access.owned(this.db, actor.userId, boardId);
-    return this.view(this.db, actor, board, await this.row(this.db, boardId));
+    return this.view(this.db, actor, board, await this.row(this.db, boardId), true);
   }
 
   /** Placement ids are unique within a canvas (D-A4-24); the cap is the policy number (D-A4-06). */
@@ -330,4 +353,26 @@ export function copyName(name: string): string {
   const room = NAME_MAX - COPY_SUFFIX.length;
   const base = chars.length > room ? chars.slice(0, room).join('').trimEnd() : name;
   return `${base}${COPY_SUFFIX}`;
+}
+
+const SECTIONS: readonly NoteSection[] = ['palette', 'material', 'direction', 'other'];
+
+/** The composed page for an AI board's items (T2-2), in the items' saved order. */
+export function composed(
+  title: string,
+  rows: Pick<ItemRow, 'id' | 'kind' | 'swatch' | 'note_text' | 'snapshot'>[],
+): CanvasDoc {
+  const swatches: { itemId: string; hex: string; name: string }[] = [];
+  const notes: { itemId: string; text: string; section: NoteSection }[] = [];
+  for (const r of rows) {
+    if ((r.kind === 'colour_swatch' || r.kind === 'material_swatch') && r.swatch) {
+      if (swatches.length < 6)
+        swatches.push({ itemId: r.id, hex: r.swatch.hex, name: r.swatch.name });
+    } else if (r.kind === 'note' && r.note_text) {
+      const raw = (r.snapshot as { section?: unknown }).section;
+      const section = SECTIONS.find((x) => x === raw) ?? 'other';
+      notes.push({ itemId: r.id, text: r.note_text, section });
+    }
+  }
+  return composeMoodboardCanvas({ title, swatches, notes });
 }

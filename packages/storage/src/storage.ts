@@ -5,6 +5,7 @@ import {
   GetObjectCommand,
   HeadBucketCommand,
   HeadObjectCommand,
+  ListObjectsV2Command,
   PutObjectCommand,
   S3Client,
   type S3ClientConfig,
@@ -152,6 +153,35 @@ export class Storage {
     );
   }
 
+  /**
+   * RR-9 (LIVE-01 F-4): keys under `prefix` last written before `before`, at most `max`. For sweeps
+   * of objects that have no `files` row (AI eval pictures under `eval/`).
+   */
+  async listOlder(
+    prefix: string,
+    before: Date,
+    max = 1000,
+    bucket: Bucket = 'private',
+  ): Promise<string[]> {
+    const out: string[] = [];
+    let token: string | undefined;
+    do {
+      const page = await this.client.send(
+        new ListObjectsV2Command({
+          Bucket: this.buckets[bucket],
+          Prefix: prefix,
+          ...(token ? { ContinuationToken: token } : {}),
+        }),
+      );
+      for (const o of page.Contents ?? []) {
+        if (o.Key && o.LastModified && o.LastModified < before) out.push(o.Key);
+        if (out.length >= max) return out;
+      }
+      token = page.IsTruncated ? page.NextContinuationToken : undefined;
+    } while (token);
+    return out;
+  }
+
   /** Idempotent: deleting a missing object succeeds. */
   async remove(key: string, bucket: Bucket = 'private'): Promise<void> {
     await this.client.send(new DeleteObjectCommand({ Bucket: this.buckets[bucket], Key: key }));
@@ -180,7 +210,11 @@ export class Storage {
         Key: key,
         ResponseContentType: contentType,
         ResponseCacheControl: 'private, no-store',
-        ...(attach ? { ResponseContentDisposition: attach } : contentType.startsWith('image/') ? {} : { ResponseContentDisposition: 'attachment' }),
+        ...(attach
+          ? { ResponseContentDisposition: attach }
+          : contentType.startsWith('image/')
+            ? {}
+            : { ResponseContentDisposition: 'attachment' }),
       }),
       { expiresIn: ttlSeconds },
     );

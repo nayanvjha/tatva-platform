@@ -21,6 +21,7 @@ export * from './home-continue';
 export * from './canvas';
 export * from './chip-set';
 export * from './colour';
+export * from './design-knowledge';
 export * from './csv';
 export * from './catalogue-ingest';
 /** G-13: the Creative Canvas scene model (namespaced: `scene.applyOps`, ...). */

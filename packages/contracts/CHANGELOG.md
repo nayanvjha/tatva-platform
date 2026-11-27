@@ -2,6 +2,19 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## 0.160.0 (27 November 2026, RR-6 to RR-8, Room Redesign v2)
+
+- Follows 0.159.0 (Track G gaps). Additive only; `WorkspaceProject`,
+  `WorkspaceRun`, `WorkspaceConcept`, `WorkspaceSettings` and the versions payload are unchanged (installed phones parse
+  them strictly).
+- `workspace.ts` (additive): `WorkspaceBudgetBand` (`simple`, `mid`, `premium`; words only, no amounts) and an optional,
+  request-only `GenerateConceptsRequest.budget_band` (nullable). A request without it is accepted unchanged.
+- `workspace-rr.ts` (new): `VastuWallFacing` (eight directions or `unsure`), `VASTU_INTERPRETATIONS_NOTE`,
+  `WorkspaceVastuGuidance`, `WorkspaceRoomOptions`, `UpdateWorkspaceRoomOptions` for the new routes
+  `GET` and `PATCH /workspace/projects/{id}/room-options`; `ConceptSimilarReason`, `ConceptSimilarProduct`,
+  `ConceptSimilarProducts`, `CONCEPT_SIMILAR_PRODUCTS_MAX` for the new route
+  `GET /workspace/projects/{id}/concepts/{outputId}/products` (always "similar", no price).
+
 ## 0.152.0 (26 November 2026, AIA-4 and AIA-5, AI Interior Architect)
 
 - `ai.ts` (additive): `AiWorkspaceSettings.output_long_edge` (optional, 512 to 4096; absent keeps 1024).

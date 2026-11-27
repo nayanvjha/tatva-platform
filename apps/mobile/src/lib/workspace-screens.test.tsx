@@ -744,6 +744,32 @@ describe('project states (03-FLOWS-AND-STATES)', () => {
   });
 });
 
+describe('T2-3: Make the moodboard', () => {
+  it('makes a board from the selected concept and opens it', async () => {
+    const run = wsRun({
+      run_id: wsId(20),
+      status: 'done',
+      stage: 'done',
+      concept: 1,
+      of: 1,
+      concepts: [wsConcept(1)],
+    });
+    serve(
+      { project: wsProject({ runs: [run] }) },
+      { 'POST /workspace/projects/': () => Promise.resolve({ board_id: wsId(77) }) },
+    );
+    await openProject();
+    await press(screen.getByTestId('ws-more'));
+    await press(screen.getByTestId('ws-make-moodboard'));
+    await flush();
+    const post = mockRequest.mock.calls.find(
+      ([path, o]) => o?.method === 'POST' && String(path).endsWith('/moodboard'),
+    );
+    expect(post).toBeTruthy();
+    expect(mockPush).toHaveBeenCalledWith({ pathname: '/boards/[id]', params: { id: wsId(77) } });
+  });
+});
+
 describe('RR-4: the result row', () => {
   const done = (over: Partial<Parameters<typeof wsRun>[0]> = {}) =>
     wsRun({
@@ -763,8 +789,8 @@ describe('RR-4: the result row', () => {
     expect(row).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Save design' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'More like this' })).toBeTruthy();
-    // Nothing to group yet (no versions, no Change one part on a concept): no More button.
-    expect(screen.queryByRole('button', { name: 'More for this design' })).toBeNull();
+    // AIA-5: the design report ("Design details") is grouped under More, so More shows, closed.
+    expect(screen.getByRole('button', { name: 'More for this design' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Compare with original' })).toBeTruthy();
     // Grouped, not shown at first: Change one part, All versions, Share, Download.
     expect(screen.queryByTestId('ws-more-menu')).toBeNull();
@@ -1108,6 +1134,15 @@ describe('entry points and redirects (04B)', () => {
     await flush();
     await press(screen.getByTestId('ai-start-workspace'));
     expect(mockPush).toHaveBeenCalledWith('/ai/workspace');
+  });
+
+  it('T2-1: with ai_workspace on, the hub has one way in to a room design', async () => {
+    serve();
+    show(<AiHub />);
+    await flush();
+    expect(screen.getByText('Design my room with AI')).toBeTruthy();
+    expect(screen.queryByTestId('ai-start-room-photo')).toBeNull();
+    expect(screen.queryByTestId('ai-start-wall')).toBeNull();
   });
 
   it('the AI hub hides the card while ai_workspace is off', async () => {
@@ -1740,7 +1775,71 @@ describe('RR-5: chat first on the phone', () => {
     });
     await openProject();
     expect(screen.getByRole('button', { name: 'Compare with original' })).toBeTruthy();
-    await press(screen.getByRole('button', { name: 'Version 2' }));
+    // RR-6: the first design after the original photo is "Version 1" (the strip says the same).
+    await press(screen.getByTestId('ws-chat-picture'));
     expect(screen.getByRole('button', { name: 'Compare with previous' })).toBeTruthy();
+  });
+});
+
+describe('RR-6, RR-7, RR-8 on the project screen', () => {
+  const roomOptions = {
+    budget_band: null,
+    wall_facing: null,
+    vastu: null,
+  };
+
+  it('RR-8: the budget band is saved and the next Generate carries it; nothing else changes', async () => {
+    serve(
+      {},
+      {
+        [`GET /workspace/projects/${WS_PROJECT}/room-options`]: () => Promise.resolve(roomOptions),
+        [`PATCH /workspace/projects/${WS_PROJECT}/room-options`]: (o) =>
+          Promise.resolve({ ...roomOptions, ...(o?.body as object) }),
+        [`POST /workspace/projects/${WS_PROJECT}/generations`]: () =>
+          Promise.resolve(wsRun({ run_id: wsId(21), status: 'queued', stage: 'queued' })),
+      },
+    );
+    await openProject();
+    await openMore();
+    expect(screen.getByText('Budget (optional)')).toBeTruthy();
+    expect(screen.queryByText(/₹|rupee|lakh/i)).toBeNull();
+    await press(screen.getByRole('radio', { name: 'Mid' }));
+    expect(calls('PATCH', `/workspace/projects/${WS_PROJECT}/room-options`)[0]![1]!.body).toEqual({
+      budget_band: 'mid',
+    });
+    await press(screen.getByRole('button', { name: 'Generate' }));
+    const body = calls('POST', `/workspace/projects/${WS_PROJECT}/generations`)[0]![1]!.body as {
+      budget_band?: string;
+    };
+    expect(body.budget_band).toBe('mid');
+  });
+
+  it('RR-6: "Use this version" on the strip restores the selected version (no copy is made)', async () => {
+    const photo = wsVersion(1, { kind: 'original', made_with_ai: false, run_id: null });
+    const a = wsVersion(2);
+    const b = wsVersion(3);
+    serve(
+      {
+        project: wsProject({ versions: [photo, a, b], current_version_id: a.id }),
+      },
+      {
+        [`POST /rooms/versions/${b.id}/restore`]: () =>
+          Promise.resolve({
+            project_id: WS_PROJECT,
+            project_title: 'Room',
+            current_version_id: b.id,
+            items: [photo, a, { ...b, is_current: true }],
+          }),
+      },
+    );
+    await openProject();
+    await press(screen.getByRole('button', { name: 'Version 2' }));
+    expect(screen.getByText('Selected: Version 2')).toBeTruthy();
+    await press(screen.getByTestId('ws-version-use'));
+    const restores = calls('POST', `/rooms/versions/${b.id}/restore`);
+    expect(restores).toHaveLength(1);
+    expect(restores[0]![1]!.body).toEqual({ expected_current_version_id: a.id });
+    expect(calls('POST', '/rooms/versions/')).toHaveLength(1);
+    expect(screen.getByText('Selected: Version 2, In use')).toBeTruthy();
   });
 });

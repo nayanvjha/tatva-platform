@@ -132,6 +132,20 @@ describe('ResultActionRow "Design details"', () => {
     expect(onDetails).toHaveBeenCalledTimes(1);
   });
 
+  it('T2-3: "Make the moodboard" sits in the More row, says when it is busy, and is off offline', () => {
+    const onMake = jest.fn();
+    const { rerender } = render(<ResultActionRow {...props} moodboard={{ busy: false, onMake }} />);
+    fireEvent.press(screen.getByTestId('ws-more'));
+    expect(screen.getByText('Make the moodboard')).toBeTruthy();
+    fireEvent.press(screen.getByTestId('ws-make-moodboard'));
+    expect(onMake).toHaveBeenCalledTimes(1);
+    rerender(<ResultActionRow {...props} moodboard={{ busy: true, onMake }} />);
+    expect(screen.getByText('Making the moodboard')).toBeTruthy();
+    rerender(<ResultActionRow {...props} readOnly moodboard={{ busy: false, onMake }} />);
+    fireEvent.press(screen.getByTestId('ws-make-moodboard'));
+    expect(onMake).toHaveBeenCalledTimes(1);
+  });
+
   it('is absent when the screen gives no concept to describe', () => {
     render(<ResultActionRow {...props} />);
     expect(screen.queryByTestId('ws-more')).toBeNull();

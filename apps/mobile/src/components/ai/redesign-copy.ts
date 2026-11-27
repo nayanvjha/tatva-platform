@@ -252,8 +252,15 @@ export const WALL_START = {
  * `ws.home.subtitle` from 04-COPY, the same words as the web hub row (04A `WORKSPACE_HUB_CARD`).
  */
 export const WORKSPACE_START = {
-  title: 'AI Redesign',
-  sub: 'Turn a photo of your room into designs you can refine and keep.',
+  // T2-1: the one way in to AI room design; the reading, design, moodboard and edits live there.
+  title: 'Design my room with AI',
+  sub: 'Add a photo. Tatva reads the room, explains a design and makes it for you.',
+};
+
+/** T2-1: the main action on the room reading (the founder's 26 Nov walk found it as a list row). */
+export const GENERATE_FROM_READING = {
+  label: 'Generate my design with AI',
+  sub: 'Uses this photo and what we read from it.',
 };
 
 /** ARD 13 (D-ARD-20): an AI image not yet approved by the image check, or held by it. */

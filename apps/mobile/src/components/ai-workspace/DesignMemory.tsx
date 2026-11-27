@@ -6,9 +6,20 @@
  * - "Show Vastu guidance (optional)": a switch bound to `settings.vastu`; when on, a labelled panel
  *   with the server's lines (`project.vastu`) and always its footer. No lines says "No common Vastu
  *   guidance for this room type" with "Turn off". Guidance only, never part of an image instruction.
+ * - RR-8: inside the panel, "Which way does this wall face?" (N, NE, E, SE, S, SW, W, NW or Not
+ *   sure), saved per project through the room options route and never read from the photo. The
+ *   lines then come from that route (the shared Vastu rules for this room and wall); before it
+ *   answers, or on an older server, the payload's lines show. "Vastu interpretations differ; this
+ *   is guidance, not certification." is always shown while the panel is open.
  */
 
-import { preferencesEmpty, type WorkspacePreferences, type WorkspaceVastu } from '@tatva/contracts';
+import {
+  preferencesEmpty,
+  type VastuWallFacing,
+  type WorkspacePreferences,
+  type WorkspaceVastu,
+  type WorkspaceVastuGuidance,
+} from '@tatva/contracts';
 import { Icon } from '@tatva/icons/native';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { radius, size, space } from '@/theme';
@@ -21,7 +32,28 @@ import {
   withoutChip,
   type PrefChip,
 } from './workspace-model';
-import { WsButton, WsText } from './ws-kit';
+import { WsButton, WsChips, WsText, type ChipOption } from './ws-kit';
+
+/** RR-8: the wall's direction as the member says it, with what the room options route answered. */
+export interface VastuFacingControl {
+  facing: VastuWallFacing | null;
+  /** The route's guidance for this wall (null until it answers, or on an older server). */
+  guidance: WorkspaceVastuGuidance | null;
+  onChange: (facing: VastuWallFacing) => void;
+  saving: boolean;
+  failed: boolean;
+}
+
+const NOT_CHOSEN = 'none';
+const DIRECTIONS = ['n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw'] as const;
+const facingChoices = (): ChipOption<VastuWallFacing | typeof NOT_CHOSEN>[] => [
+  ...DIRECTIONS.map((d) => ({
+    value: d,
+    label: t(`ws.vastu.dir_${d}`),
+    a11y: t(`ws.vastu.dir_${d}_long`),
+  })),
+  { value: 'unsure' as const, label: t('ws.vastu.facing_unsure') },
+];
 
 export function PreferencesSection({
   preferences,
@@ -88,13 +120,19 @@ export function VastuSection({
   onToggle,
   vastu,
   disabled,
+  facing,
 }: {
   on: boolean;
   onToggle: (on: boolean) => void;
   /** `project.vastu` (null until the server has the switch saved as on). */
   vastu: WorkspaceVastu | null | undefined;
   disabled: boolean;
+  /** RR-8: the wall's direction question; omitted (older callers) shows today's panel. */
+  facing?: VastuFacingControl;
 }) {
+  const guided = facing?.guidance ?? null;
+  const lines = guided ? guided.lines : (vastu?.lines ?? []);
+  const footer = guided ? guided.footer : (vastu?.footer ?? '');
   return (
     <View style={k.group}>
       <Pressable
@@ -123,7 +161,30 @@ export function VastuSection({
           <WsText variant="eyebrow" tone="secondary" header>
             {t('ws.vastu.title')}
           </WsText>
-          {vastu.lines.length === 0 ? (
+          {facing ? (
+            <View style={k.facing} testID="ws-vastu-facing">
+              <WsText variant="label">{t('ws.vastu.facing_q')}</WsText>
+              <WsChips
+                label={t('ws.vastu.facing_q')}
+                options={facingChoices()}
+                value={facing.facing ?? NOT_CHOSEN}
+                onChange={(v) => {
+                  if (v !== NOT_CHOSEN) facing.onChange(v);
+                }}
+                disabled={disabled || facing.saving}
+                testID="ws-vastu-facing-chips"
+              />
+              <WsText variant="caption" tone="secondary">
+                {t('ws.vastu.facing_help')}
+              </WsText>
+              {facing.failed ? (
+                <WsText variant="caption" tone="danger" live testID="ws-vastu-facing-failed">
+                  {t('ws.vastu.facing_failed')}
+                </WsText>
+              ) : null}
+            </View>
+          ) : null}
+          {lines.length === 0 ? (
             <>
               <WsText variant="small" testID="ws-vastu-none">
                 {t('ws.vastu.none')}
@@ -140,16 +201,21 @@ export function VastuSection({
               </View>
             </>
           ) : (
-            <View style={k.lines}>
-              {vastu.lines.map((line, i) => (
+            <View style={k.lines} testID="ws-vastu-lines">
+              {lines.map((line, i) => (
                 <WsText key={`${i}-${line}`} variant="small">
                   {line}
                 </WsText>
               ))}
             </View>
           )}
+          {facing ? (
+            <WsText variant="caption" tone="secondary" testID="ws-vastu-note">
+              {guided?.note ?? t('ws.vastu.note')}
+            </WsText>
+          ) : null}
           <WsText variant="caption" tone="secondary" testID="ws-vastu-footer">
-            {vastu.footer}
+            {footer}
           </WsText>
         </View>
       ) : null}
@@ -207,4 +273,5 @@ const k = StyleSheet.create({
     backgroundColor: c.surfaceCard,
   },
   lines: { gap: space[4] },
+  facing: { gap: space[4] },
 });

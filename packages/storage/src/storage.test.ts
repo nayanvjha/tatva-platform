@@ -100,3 +100,45 @@ describe('presigned uploads', () => {
     expect(upload.fields.key).toBe(key);
   });
 });
+
+describe('listOlder (RR-9, eval picture sweep)', () => {
+  it('pages through the prefix and keeps keys written before the cut-off, up to max', async () => {
+    const s = new Storage({
+      APP_ENV: 'test',
+      S3_PROVIDER: 'railway',
+      S3_REGION: 'ap-south-1',
+      S3_ENDPOINT: 'http://127.0.0.1:9002',
+      S3_FORCE_PATH_STYLE: true,
+      S3_PRIVATE_BUCKET: 'tatva-test-private',
+      S3_MEDIA_BUCKET: 'tatva-test-media',
+    });
+    const old = new Date('2026-10-01T00:00:00Z');
+    const fresh = new Date('2026-11-26T00:00:00Z');
+    const pages = [
+      {
+        Contents: [
+          { Key: 'eval/a/1.png', LastModified: old },
+          { Key: 'eval/a/2.png', LastModified: fresh },
+        ],
+        IsTruncated: true,
+        NextContinuationToken: 't1',
+      },
+      { Contents: [{ Key: 'eval/b/1.png', LastModified: old }], IsTruncated: false },
+    ];
+    const sent: { Prefix?: string; ContinuationToken?: string; Bucket?: string }[] = [];
+    (s as unknown as { client: { send: (c: { input: never }) => Promise<unknown> } }).client.send =
+      (c) => {
+        sent.push(c.input);
+        return Promise.resolve(pages[sent.length - 1]);
+      };
+    const cut = new Date('2026-10-28T00:00:00Z');
+    expect(await s.listOlder('eval/', cut)).toEqual(['eval/a/1.png', 'eval/b/1.png']);
+    expect(sent.map((x) => [x.Bucket, x.Prefix, x.ContinuationToken])).toEqual([
+      ['tatva-test-private', 'eval/', undefined],
+      ['tatva-test-private', 'eval/', 't1'],
+    ]);
+    sent.length = 0;
+    expect(await s.listOlder('eval/', cut, 1)).toEqual(['eval/a/1.png']);
+    expect(sent).toHaveLength(1);
+  });
+});

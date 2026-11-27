@@ -6,11 +6,21 @@
  * layers, what is kept as it is and what is proposed, and practical notes. Everything comes from
  * what the run stored (the design brief, the style library, the room reading); the phone invents
  * nothing and shows no price. Loading, failed (with Try again) and empty states are plain words.
+ *
+ * RR-7: "Similar products" at the end, from `GET .../concepts/:outputId/products`: real, approved
+ * catalogue products that share the concept's style or a material, each marked "Similar product"
+ * (never "this exact item"), with its photo, name and brand and a link to its product page. No
+ * price, no buying. While it loads, if it fails or when nothing matches, the section is not shown.
  */
 
-import type { ConceptDesignReport, DesignReportLine } from '@tatva/contracts';
+import type {
+  ConceptDesignReport,
+  ConceptSimilarProduct,
+  ConceptSimilarProducts,
+  DesignReportLine,
+} from '@tatva/contracts';
 import { useCallback, useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { BottomSheet } from '@/components/Overlays';
 import type { WsResult } from '@/lib/workspace';
 import { radius, size, space } from '@/theme';
@@ -25,12 +35,29 @@ export function DesignDetailsSheet({
   visible,
   onClose,
   load,
+  loadProducts,
+  onOpenProduct,
 }: {
   visible: boolean;
   onClose: () => void;
   /** Loads the report (the screen passes `workspaceApi.conceptReport` for the shown concept). */
   load: (signal: AbortSignal) => Promise<WsResult<ConceptDesignReport>>;
+  /** RR-7: loads the similar products (`workspaceApi.conceptProducts`); omitted: no section. */
+  loadProducts?: (signal: AbortSignal) => Promise<WsResult<ConceptSimilarProducts>>;
+  /** RR-7: opens a product's page (the screen closes this sheet first). */
+  onOpenProduct?: (productId: string) => void;
 }) {
+  const [products, setProducts] = useState<readonly ConceptSimilarProduct[]>([]);
+  useEffect(() => {
+    if (!visible || !loadProducts) return;
+    const ctl = new AbortController();
+    void loadProducts(ctl.signal).then((r) => {
+      if (ctl.signal.aborted) return;
+      // Nothing is shown on a failure: the section is an extra, never a placeholder.
+      setProducts(r.ok ? r.data.products : []);
+    });
+    return () => ctl.abort();
+  }, [visible, loadProducts]);
   const [phase, setPhase] = useState<Phase>({ kind: 'loading' });
   const [attempt, setAttempt] = useState(0);
   const retry = useCallback(() => {
@@ -68,7 +95,10 @@ export function DesignDetailsSheet({
           />
         </View>
       ) : (
-        <DesignDetailsBody report={phase.report} />
+        <>
+          <DesignDetailsBody report={phase.report} />
+          <SimilarProducts products={products} onOpen={onOpenProduct} />
+        </>
       )}
     </BottomSheet>
   );
@@ -169,6 +199,80 @@ export function DesignDetailsBody({ report }: { report: ConceptDesignReport }) {
   );
 }
 
+/**
+ * RR-7: the similar real products, or nothing at all when there are none. Each says "Similar
+ * product" and why (same style, same material); a tap opens the product page.
+ */
+export function SimilarProducts({
+  products,
+  onOpen,
+}: {
+  products: readonly ConceptSimilarProduct[];
+  onOpen?: (productId: string) => void;
+}) {
+  if (products.length === 0) return null;
+  return (
+    <View style={s.similar} testID="ws-details-similar">
+      <WsSection title={t('ws.details.similar_title')}>
+        <WsText variant="caption" tone="secondary">
+          {t('ws.details.similar_hint')}
+        </WsText>
+        <View style={s.gap}>
+          {products.map((item) => {
+            const card = item.product;
+            const why = item.reasons
+              .map((r) =>
+                r === 'style' ? t('ws.details.similar_style') : t('ws.details.similar_material'),
+              )
+              .join(', ');
+            return (
+              <Pressable
+                key={card.id}
+                testID={`ws-details-similar-${card.id}`}
+                accessibilityRole="link"
+                accessibilityLabel={`${t('ws.details.similar_label')}: ${card.name}, ${t(
+                  'ws.details.similar_by',
+                  { brand: card.brand },
+                )}`}
+                accessibilityHint={t('ws.details.similar_open', { name: card.name })}
+                disabled={!onOpen}
+                onPress={() => onOpen?.(card.id)}
+                style={s.product}
+              >
+                {card.cover ? (
+                  <Image
+                    source={{ uri: card.cover.image.url }}
+                    accessibilityLabel={card.cover.image.alt}
+                    style={s.photo}
+                  />
+                ) : (
+                  <View style={[s.photo, s.photoEmpty]} />
+                )}
+                <View style={s.flex}>
+                  <View style={[s.mark, s.existing, s.selfStart]}>
+                    <WsText variant="caption">{t('ws.details.similar_label')}</WsText>
+                  </View>
+                  <WsText variant="small" numberOfLines={2}>
+                    {card.name}
+                  </WsText>
+                  <WsText variant="caption" tone="secondary" numberOfLines={1}>
+                    {t('ws.details.similar_by', { brand: card.brand })}
+                  </WsText>
+                  {why ? (
+                    <WsText variant="caption" tone="secondary">
+                      {why}
+                    </WsText>
+                  ) : null}
+                </View>
+              </Pressable>
+            );
+          })}
+        </View>
+      </WsSection>
+    </View>
+  );
+}
+
 /** Lines with their "Existing" or "Proposed" mark; "Nothing listed" when there are none. */
 function Lines({ lines, testID }: { lines: readonly DesignReportLine[]; testID: string }) {
   if (lines.length === 0)
@@ -213,4 +317,19 @@ const s = StyleSheet.create({
   mark: { paddingHorizontal: space[8], paddingVertical: space[2], borderRadius: radius.ctl },
   proposed: { backgroundColor: c.selectedBg },
   existing: { borderWidth: size.hairline, borderColor: c.borderSubtle },
+  similar: { paddingBottom: space[16] },
+  product: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: space[12],
+    minHeight: size.target,
+    padding: space[8],
+    borderRadius: radius.tile,
+    borderWidth: size.hairline,
+    borderColor: c.borderSubtle,
+    backgroundColor: c.surfaceCard,
+  },
+  photo: { width: space[64], height: space[64], borderRadius: radius.img },
+  photoEmpty: { backgroundColor: c.bgSunken },
+  selfStart: { alignSelf: 'flex-start' },
 });

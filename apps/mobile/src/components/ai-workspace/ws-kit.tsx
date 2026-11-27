@@ -143,6 +143,8 @@ export function WsSection({
 export interface ChipOption<T extends string> {
   value: T;
   label: string;
+  /** RR-8: what a screen reader says when the label is short ("N" reads "North"). */
+  a11y?: string;
 }
 
 /** A single choice chip group (`radiogroup`); wraps. */
@@ -169,7 +171,7 @@ export function WsChips<T extends string>({
           <Pressable
             key={o.value}
             accessibilityRole="radio"
-            accessibilityLabel={o.label}
+            accessibilityLabel={o.a11y ?? o.label}
             accessibilityState={{ checked: on, disabled }}
             onPress={disabled ? undefined : () => onChange(o.value)}
             style={[k.chip, on && k.chipOn, disabled && k.chipOff]}

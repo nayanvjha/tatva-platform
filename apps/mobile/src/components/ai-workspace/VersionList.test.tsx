@@ -123,7 +123,7 @@ describe('VersionHistory', () => {
     expect(screen.getByRole('button', { name: 'Version 1, Photo' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Version 3, AI edit' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Sage walls, Copy' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Version 5, AI image, Current' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Version 5, AI image, In use' })).toBeTruthy();
     const indent = (id: string) =>
       (screen.getByTestId(`ws-history-row-${id}`).props.style as object[]).find(
         (x) => x && 'marginLeft' in x,
@@ -147,7 +147,7 @@ describe('VersionHistory', () => {
     jest.useFakeTimers();
     const restore = jest.fn((id: string) => Promise.resolve(ok(listOf(ALL, id))));
     render(<Harness restore={restore} />);
-    fireEvent.press(screen.getByRole('button', { name: 'Restore: Version 3' }));
+    fireEvent.press(screen.getByRole('button', { name: 'Use this version: Version 3' }));
     await flush();
     expect(restore).toHaveBeenLastCalledWith(V3.id, V5.id);
     expect(screen.getByTestId('ws-history-note')).toHaveTextContent(t('ws.versions.restored'), {
@@ -159,7 +159,7 @@ describe('VersionHistory', () => {
     expect(restore).toHaveBeenLastCalledWith(V5.id, V3.id);
     expect(screen.queryByTestId('ws-history-undo')).toBeNull();
 
-    fireEvent.press(screen.getByRole('button', { name: 'Restore: Version 2' }));
+    fireEvent.press(screen.getByRole('button', { name: 'Use this version: Version 2' }));
     await flush();
     expect(screen.getByTestId('ws-history-undo')).toBeTruthy();
     act(() => {
@@ -174,7 +174,7 @@ describe('VersionHistory', () => {
       Promise.resolve({ ok: false, status: 409, code: 'DESIGN_VERSION_CONFLICT', details: {} }),
     );
     render(<Harness restore={restore} />);
-    fireEvent.press(screen.getByRole('button', { name: 'Restore: Version 2' }));
+    fireEvent.press(screen.getByRole('button', { name: 'Use this version: Version 2' }));
     await flush();
     expect(screen.getByTestId('ws-history-note')).toHaveTextContent(t('ws.versions.conflict'));
   });
@@ -187,7 +187,7 @@ describe('VersionHistory', () => {
     await flush();
     expect(branch).toHaveBeenCalledWith(V2.id);
     expect(screen.getByTestId('ws-history-note')).toHaveTextContent(t('ws.versions.branched'));
-    expect(screen.getByRole('button', { name: 'Version 6, Copy, Current' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Version 6, Copy, In use' })).toBeTruthy();
   });
 
   it('rename inline with label: 60 characters at most, then Name saved', async () => {
@@ -209,7 +209,9 @@ describe('VersionHistory', () => {
 
   it('offline: restore, branch and rename are off', () => {
     render(<Harness readOnly />);
-    expect(isDisabled(screen.getByRole('button', { name: 'Restore: Version 2' }))).toBe(true);
+    expect(isDisabled(screen.getByRole('button', { name: 'Use this version: Version 2' }))).toBe(
+      true,
+    );
     expect(isDisabled(screen.getByRole('button', { name: 'Branch: Version 2' }))).toBe(true);
     expect(isDisabled(screen.getByRole('button', { name: 'Rename: Version 2' }))).toBe(true);
   });

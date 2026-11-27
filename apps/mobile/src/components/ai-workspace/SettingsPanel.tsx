@@ -31,6 +31,7 @@ import type {
   WorkspacePreferences,
   WorkspaceReading,
   WorkspaceRoomTypeItem,
+  WorkspaceBudgetBand,
   WorkspaceSettings,
   WorkspaceVastu,
 } from '@tatva/contracts';
@@ -40,7 +41,7 @@ import Svg, { Circle, Line, Path, Rect } from 'react-native-svg';
 import type { StyleLoad } from '@/lib/workspace';
 import { radius, size, space, typography } from '@/theme';
 import { workspaceAccent, workspaceColor as c } from '@/theme/workspace';
-import { PreferencesSection, VastuSection } from './DesignMemory';
+import { PreferencesSection, VastuSection, type VastuFacingControl } from './DesignMemory';
 import { RoomTypePicker, roomChoices } from './RoomTypePicker';
 import { StylePicker } from './StylePicker';
 import { t, type WsKey } from './workspace-copy';
@@ -57,6 +58,14 @@ import {
 import { WsButton, WsChips, WsSection, WsSegmented, WsText, type ChipOption } from './ws-kit';
 
 const AUTO = 'auto';
+/** RR-8: "Not set" in the budget band row. */
+const NO_BAND = 'none';
+const budgetChoices = (): ChipOption<WorkspaceBudgetBand | typeof NO_BAND>[] => [
+  { value: NO_BAND, label: t('ws.budget.none') },
+  { value: 'simple', label: t('ws.budget.simple') },
+  { value: 'mid', label: t('ws.budget.mid') },
+  { value: 'premium', label: t('ws.budget.premium') },
+];
 const auto = () => t('ws.settings.auto');
 
 const opts = <T extends string>(prefix: string, values: readonly T[]): ChipOption<T | 'auto'>[] => [
@@ -195,7 +204,19 @@ export function SettingsPanel({
   reading,
   more,
   startOpen = false,
+  budget,
+  vastuFacing,
 }: {
+  /**
+   * RR-8: the optional budget band in More options (words only, no amounts), saved through the
+   * room options route; omitted before the project exists (hidden).
+   */
+  budget?: {
+    value: WorkspaceBudgetBand | null;
+    onChange: (next: WorkspaceBudgetBand | null) => void;
+  };
+  /** RR-8: "Which way does this wall face?" in the Vastu panel; omitted: today's panel. */
+  vastuFacing?: VastuFacingControl;
   draft: WorkspaceSettings;
   onChange: (next: WorkspaceSettings) => void;
   roomTypes: readonly WorkspaceRoomTypeItem[];
@@ -490,6 +511,18 @@ export function SettingsPanel({
               />
               <Help>{t(`ws.stays.${preservation}_help` as WsKey)}</Help>
             </WsSection>
+            {budget ? (
+              <WsSection title={t('ws.budget.title')}>
+                <WsSegmented
+                  label={t('ws.budget.title')}
+                  options={budgetChoices()}
+                  value={budget.value ?? NO_BAND}
+                  onChange={(v) => budget.onChange(v === NO_BAND ? null : v)}
+                  disabled={disabled}
+                />
+                <Help>{t('ws.budget.help')}</Help>
+              </WsSection>
+            ) : null}
             <View style={k.fine}>
               <Pressable
                 testID="ws-fine-toggle"
@@ -509,15 +542,9 @@ export function SettingsPanel({
                     : t('ws.fine.title')}
                 </WsText>
                 {fineOpen ? (
-                  <Icon name="chevron-up"
-                    size={size.iconMd}
-                    color={c.textSecondary}
-                  />
+                  <Icon name="chevron-up" size={size.iconMd} color={c.textSecondary} />
                 ) : (
-                  <Icon name="chevron-down"
-                    size={size.iconMd}
-                    color={c.textSecondary}
-                  />
+                  <Icon name="chevron-down" size={size.iconMd} color={c.textSecondary} />
                 )}
               </Pressable>
               {fineOpen ? (
@@ -698,6 +725,7 @@ export function SettingsPanel({
                     onToggle={(on) => set({ vastu: on ? 'on' : 'off' })}
                     vastu={vastu}
                     disabled={disabled}
+                    facing={vastuFacing}
                   />
                 </View>
               ) : null}

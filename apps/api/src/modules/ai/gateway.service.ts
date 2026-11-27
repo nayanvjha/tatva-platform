@@ -484,6 +484,10 @@ export class AiGatewayService {
       });
     } catch (err) {
       if ((err as { code?: string }).code === '23505') {
+        // RR-9: a double press of the same request (same hash) that lost the race replays the run
+        // the first press just made, instead of answering 409.
+        const same = await this.recentRun(actor.userId, input.capability, hash, now);
+        if (same) return { runId: same.id, replayed: true };
         throw new ApiError('AI_RUN_IN_PROGRESS', {
           reason: 'same_capability',
           capability: input.capability,
