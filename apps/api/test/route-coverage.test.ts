@@ -358,6 +358,7 @@ describe('route coverage', () => {
       'GET /api/v1/workspace/projects/:id session',
       'GET /api/v1/workspace/projects/:id/concepts/:outputId/products session',
       'GET /api/v1/workspace/projects/:id/concepts/:outputId/report session',
+      'GET /api/v1/workspace/projects/:id/locks session',
       'GET /api/v1/workspace/projects/:id/masked-edits/:editId session',
       'GET /api/v1/workspace/projects/:id/room-options session',
       'GET /api/v1/workspace/projects/:id/turns session',
@@ -665,6 +666,7 @@ describe('route coverage', () => {
       'POST /api/v1/workspace/projects/:id/concepts/:outputId/moodboard session',
       'POST /api/v1/workspace/projects/:id/edits session',
       'POST /api/v1/workspace/projects/:id/generations session',
+      'POST /api/v1/workspace/projects/:id/locks/generations session',
       'POST /api/v1/workspace/projects/:id/masked-edits session',
       'POST /api/v1/workspace/projects/:id/prompt-assist session',
       'POST /api/v1/workspace/projects/:id/reading session',
@@ -694,6 +696,7 @@ describe('route coverage', () => {
       'PUT /api/v1/site-visits/:visitId/measurements session',
       'PUT /api/v1/studio/preferences session',
       'PUT /api/v1/supplier/profile session',
+      'PUT /api/v1/workspace/projects/:id/locks session',
     ]);
   });
 });
