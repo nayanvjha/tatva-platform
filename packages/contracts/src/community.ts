@@ -8,7 +8,7 @@ import { z } from './zod';
  * these values are the contract they must match.
  */
 
-/** What a member post is (`studio_post_kind`). `ai_concept` always carries the "AI concept" label. */
+/** What a member post is (`studio_post_kind`). `ai_concept` always carries the "Tatva AI concept" label. */
 export const StudioPostKind = z.enum([
   'photo',
   'project',

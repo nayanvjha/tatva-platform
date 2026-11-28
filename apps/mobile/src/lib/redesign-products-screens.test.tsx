@@ -119,10 +119,10 @@ describe('EC-R-05b products to use (EC-010)', () => {
     expect(screen.getByText('TEST Velvet sofa')).toBeTruthy();
     expect(screen.getByText('Matches the style')).toBeTruthy();
     expect(
-      screen.getByText("Its photo can't be changed by AI, so it will show as a similar product."),
+      screen.getByText("Its photo can't be changed by Tatva AI, so it will show as a similar product."),
     ).toBeTruthy();
     expect(
-      screen.getByText('No rugs on Tatva yet. The AI will draw one, labelled "AI approximation".'),
+      screen.getByText('No rugs on Tatva yet. Tatva AI will draw one, labelled "Tatva AI approximation".'),
     ).toBeTruthy();
     expect(screen.queryByText(/₹|Price:/)).toBeNull();
     await act(async () => {
@@ -167,7 +167,7 @@ describe('EC-R-09 products in this design (EC-010)', () => {
           category: 'rug',
           category_label: 'Rugs',
           product: null,
-          note: 'Drawn by AI. Not a real product.',
+          note: 'Drawn by Tatva AI. Not a real product.',
         },
         {
           label: 'concept',
@@ -186,10 +186,10 @@ describe('EC-R-09 products in this design (EC-010)', () => {
     serve({ [`GET /rooms/redesigns/${RUN}/products`]: () => Promise.resolve(data) });
     show(<DesignProducts runId={RUN} />);
     await flush();
-    for (const word of ['Exact product', 'Similar product', 'AI approximation', 'Custom concept'])
+    for (const word of ['Exact product', 'Similar product', 'Tatva AI approximation', 'Custom concept'])
       expect(screen.getByText(word)).toBeTruthy();
     expect(screen.getByText('Looks similar, not the same item')).toBeTruthy();
-    expect(screen.getByText('Drawn by AI. Not a real product.')).toBeTruthy();
+    expect(screen.getByText('Drawn by Tatva AI. Not a real product.')).toBeTruthy();
     expect(screen.getAllByText('Price not shown on Tatva yet')).toHaveLength(2);
     expect(
       screen.getByText(

@@ -136,7 +136,7 @@ describe('the sharing words (section 8)', () => {
     );
   });
 
-  it('never says "AI" and has no em dash', () => {
+  it('never says "Tatva AI" and has no em dash', () => {
     for (const s of [...Object.values(SHARE_COPY), ...Object.values(SHARED_VIEW_COPY)]) {
       if (typeof s !== 'string') continue;
       expect(s).not.toMatch(/\bAI\b/);

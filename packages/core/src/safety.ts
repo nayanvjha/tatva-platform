@@ -50,7 +50,7 @@ export function reportTitle(target: ReportTarget, first: string): string {
     case 'board':
       return 'Report this board';
     case 'ai_output':
-      return 'Report this AI design';
+      return 'Report this Tatva AI design';
     case 'library_design':
       return 'Report this design';
     case 'plan_comment':

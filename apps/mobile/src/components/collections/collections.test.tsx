@@ -99,12 +99,12 @@ describe('switches and segment', () => {
 });
 
 describe('cards and labels (same as the web)', () => {
-  it('speaks the title, the credit or "Made with AI", and the chips; never a price', () => {
+  it('speaks the title, the credit or "Made with Tatva AI", and the chips; never a price', () => {
     expect(lib.tileLabel(card())).toBe('Sage L-shaped kitchen, Photo: Tatva Environment, 12 x 10 ft · Estimated, Japandi');
-    expect(lib.tileLabel(card({ made_with_ai: true, credit: null, chips: [] }))).toBe('Sage L-shaped kitchen, Made with AI');
+    expect(lib.tileLabel(card({ made_with_ai: true, credit: null, chips: [] }))).toBe('Sage L-shaped kitchen, Made with Tatva AI');
   });
 
-  it('saves a library design or a professional photo; an AI concept has no save', () => {
+  it('saves a library design or a professional photo; a Tatva AI concept has no save', () => {
     expect(lib.saveTarget(card())).toMatchObject({ libraryDesignId: '00000000-0000-4000-8000-0000000000d1' });
     expect(lib.saveTarget(card({ source: 'professional', portfolio_image_id: '00000000-0000-4000-8000-0000000000e1' }))).toMatchObject({
       portfolioImageId: '00000000-0000-4000-8000-0000000000e1',
@@ -121,7 +121,7 @@ describe('filters to the query and back', () => {
     expect(lib.fromQuery(`${q}&style=Bad%20Value&max_price=9`)).toEqual({ style: ['boho', 'japandi'], colour: ['greens'], hide_ai: true, sort: 'newest' });
     expect(lib.filterCount(f)).toBe(4);
     const chips = lib.activeChips(f);
-    expect(chips.map((c) => c.label)).toEqual(['japandi', 'boho', 'greens', 'No AI images']);
+    expect(chips.map((c) => c.label)).toEqual(['japandi', 'boho', 'greens', 'No Tatva AI images']);
     expect(lib.removeChip(f, 'style', 'boho')).toMatchObject({ style: ['japandi'] });
     expect(lib.removeChip({ hide_ai: true }, 'hide_ai', 'true')).toEqual({});
   });
@@ -186,7 +186,7 @@ describe('design detail', () => {
     expect(mockReturnTo).toBe(`/designs/${card().id}`);
   });
 
-  it('an AI concept says "Made with AI" and has no Save; an empty spec draws no block', async () => {
+  it('a Tatva AI concept says "Made with Tatva AI" and has no Save; an empty spec draws no block', async () => {
     mockRequest.mockResolvedValue(detail({ item: card({ source: 'ai_concept', made_with_ai: true, credit: null }), spec: [] }));
     wrap(<DesignScreen id={card().id} />);
     await flush();

@@ -51,7 +51,7 @@ export function consentBlocks(
  * from A-18. Four labelled blocks with icons, counsel text as marked `[COUNSEL]` placeholders,
  * nothing pre-ticked, and "Agree and continue" and "Not now" as two equal full-width buttons in
  * the footer. Closing the sheet counts as "Not now". Review mode (Account, AI-10) shows the same
- * content with "AI processing is on since {date}" and "Turn off AI processing", which asks once in
+ * content with "Tatva AI processing is on since {date}" and "Turn off Tatva AI processing", which asks once in
  * a Dialog: withdrawal takes no more steps than consent. The host shows it before any camera or
  * photo permission prompt (MB-9 relies on this order).
  */

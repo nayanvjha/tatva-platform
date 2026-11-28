@@ -82,7 +82,7 @@ export function registerImageEngine(registry: OpenAPIRegistry, { error, requestI
   });
   for (const [name, body, summary] of [
     ['outpaint', OutpaintBody, 'Widen a picture to a new shape; the original area is kept (G-11)'],
-    ['enhance', EnhanceBody, 'Improve a picture: basic is a fixed adjustment with no AI, ai is an edit call (G-11)'],
+    ['enhance', EnhanceBody, 'Improve a picture: basic is a fixed adjustment with no Tatva AI, ai is an edit call (G-11)'],
     ['upscale', UpscaleBody, 'Enlarge a picture (fixed tier: enlarged, no detail added) (G-11)'],
   ] as const)
     registry.registerPath({

@@ -6,7 +6,7 @@ import { EXPORT_POLL_MS } from '@/components/ai/RedesignExportSheet';
 import type * as ApiModule from '@/lib/api';
 import { show } from '@/lib/testing/fixtures';
 
-// EC-011a download with the "Made with AI" mark (spec EC-R-11). Tests live outside src/app.
+// EC-011a download with the "Made with Tatva AI" mark (spec EC-R-11). Tests live outside src/app.
 
 type RequestOpts = { method?: string; body?: unknown };
 const mockRequest = jest.fn<Promise<unknown>, [string, RequestOpts?]>();
@@ -84,7 +84,7 @@ const exp = (over: Partial<RedesignExport> = {}): RedesignExport => ({
   width: null,
   height: null,
   byte_size: null,
-  file_name: 'Living room, version 2, Made with AI.png',
+  file_name: 'Living room, version 2, Made with Tatva AI.png',
   url: null,
   url_expires_at: null,
   failure_reason: null,
@@ -143,8 +143,8 @@ const tick = async () => {
   await flush();
 };
 
-describe('EC-R-11 download with "Made with AI" (EC-011a)', () => {
-  it('offers the two downloads on an AI version only', async () => {
+describe('EC-R-11 download with "Made with Tatva AI" (EC-011a)', () => {
+  it('offers the two downloads on a Tatva AI version only', async () => {
     serve([]);
     show(<RedesignVersions projectId={PROJECT} />);
     await flush();
@@ -175,12 +175,12 @@ describe('EC-R-11 download with "Made with AI" (EC-011a)', () => {
     });
     expect(
       screen.getByText(
-        'A PNG picture. "Made with AI" is part of the picture and cannot be removed.',
+        'A PNG picture. "Made with Tatva AI" is part of the picture and cannot be removed.',
       ),
     ).toBeTruthy();
     expect(screen.getByText('Waiting to start')).toBeTruthy();
     await tick();
-    expect(screen.getByText('Adding the "Made with AI" mark')).toBeTruthy();
+    expect(screen.getByText('Adding the "Made with Tatva AI" mark')).toBeTruthy();
     await tick();
     expect(screen.getByText('Your picture is ready')).toBeTruthy();
     expect(screen.getByText('1600 by 1200 pixels, 2.4 MB')).toBeTruthy();
@@ -192,7 +192,7 @@ describe('EC-R-11 download with "Made with AI" (EC-011a)', () => {
       expect.anything(),
     );
     expect(Sharing.shareAsync).toHaveBeenCalledWith(
-      'file:///cache/Living room, version 2, Made with AI.png',
+      'file:///cache/Living room, version 2, Made with Tatva AI.png',
       expect.objectContaining({ mimeType: 'image/png' }),
     );
     expect(mockFiles.size).toBe(0);

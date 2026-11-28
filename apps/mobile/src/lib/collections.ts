@@ -105,7 +105,7 @@ export function activeChips(f: Filters): { key: keyof Filters; value: string; la
     out.push({ key: 'room_size', value: f.room_size, label: `${f.room_size} rooms` });
   if (f.real_projects_only)
     out.push({ key: 'real_projects_only', value: 'true', label: 'Real projects only' });
-  if (f.hide_ai) out.push({ key: 'hide_ai', value: 'true', label: 'No AI images' });
+  if (f.hide_ai) out.push({ key: 'hide_ai', value: 'true', label: 'No Tatva AI images' });
   return out;
 }
 
@@ -130,9 +130,9 @@ export const designHref = (id: string) => `/designs/${id}` as const;
 export const webDesignPath = (c: Pick<CollectionItemCard, 'id' | 'slug'>) =>
   `/designs/${c.id}/${c.slug}`;
 
-/** The spoken name of a tile: title, source label, and "Made with AI" when true. */
+/** The spoken name of a tile: title, source label, and "Made with Tatva AI" when true. */
 export function tileLabel(c: CollectionItemCard): string {
-  const source = c.made_with_ai ? 'Made with AI' : (c.credit ?? '');
+  const source = c.made_with_ai ? 'Made with Tatva AI' : (c.credit ?? '');
   return [c.title, source, ...c.chips].filter(Boolean).join(', ');
 }
 

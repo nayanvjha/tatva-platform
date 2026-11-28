@@ -37,7 +37,7 @@ export const RedesignVersion = z
     file_id: id,
     /** The person's photo this version was made from: the "before" of before and after. */
     original_file_id: id,
-    /** Shown as "Made with AI" wherever the image is (and on a copy of an AI image). */
+    /** Shown as "Made with Tatva AI" wherever the image is (and on a copy of an AI image). */
     made_with_ai: z.boolean(),
     run_id: id.nullable(),
     source_version_id: id.nullable(),

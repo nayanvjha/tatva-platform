@@ -100,7 +100,7 @@ export const NTF = {
    * portfolio photos the P6 copy in `@tatva/core`. Codes are worded, never shown (12 §5.5).
    */
   contentHidden: (
-    kind: 'message' | 'board' | 'AI design',
+    kind: 'message' | 'board' | 'Tatva AI design',
     reasonCode: string,
     deepLink: string | null,
   ): InAppCopy => ({

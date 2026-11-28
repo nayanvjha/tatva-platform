@@ -31,7 +31,7 @@ export default async function AiPage() {
       {rows.length > 0 ? (
         <SiteSection page="ai" section="capabilities" className={styles.section} labelledBy="caps-title">
           <h2 id="caps-title" className="visually-hidden">
-            AI features
+            Tatva AI features
           </h2>
           <div className={styles.tableWrap}>
             <table className={styles.table} data-testid="ai-capabilities">

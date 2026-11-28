@@ -82,7 +82,7 @@ describe('viewport and gesture rules', () => {
 });
 
 describe('renderer', () => {
-  it('draws siblings in z order, frames clip their children, and AI pictures keep their mark', () => {
+  it('draws siblings in z order, frames clip their children, and Tatva AI pictures keep their mark', () => {
     const sc = scene.sceneFrom([
       el('top', { z: 5 }),
       el('frame', { type: 'frame', z: 1, w: 300, h: 300, props: { name: 'Room' } }),
@@ -94,8 +94,8 @@ describe('renderer', () => {
     expect(ids.filter((i) => ['el-bottom', 'el-frame', 'el-top'].includes(i))).toEqual(['el-bottom', 'el-frame', 'el-top']);
     const frame = screen.getByTestId('el-frame');
     expect(frame.props.style).toEqual(expect.arrayContaining([expect.objectContaining({ overflow: 'hidden' })]));
-    expect(screen.getByText('Made with AI')).toBeTruthy();
-    expect(screen.getByLabelText('Image, Made with AI, in frame Room')).toBeTruthy();
+    expect(screen.getByText('Made with Tatva AI')).toBeTruthy();
+    expect(screen.getByLabelText('Image, Made with Tatva AI, in frame Room')).toBeTruthy();
   });
 });
 

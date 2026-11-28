@@ -136,7 +136,7 @@ export const versionsApi = {
 };
 
 /**
- * EC-011a (spec EC-R-11): a version made with AI as a PNG with the "Made with AI" mark, drawn on the
+ * EC-011a (spec EC-R-11): a version made with AI as a PNG with the "Made with Tatva AI" mark, drawn on the
  * server (J-41), then handed to the share sheet and deleted.
  */
 export const redesignExportApi = {

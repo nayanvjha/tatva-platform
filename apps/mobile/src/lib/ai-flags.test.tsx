@@ -164,13 +164,13 @@ describe('features.ai off (AC-1)', () => {
     expect(screen.getByText("This part of Tatva isn't available yet.")).toBeTruthy();
   });
 
-  it('the Canvas tab has no "Design with AI" hero', async () => {
+  it('the Canvas tab has no "Design with Tatva AI" hero', async () => {
     await primeFlags(OFF);
     show(<CanvasTab />);
-    expect(screen.queryByRole('button', { name: 'Design with AI' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Design with Tatva AI' })).toBeNull();
   });
 
-  it('Account has no AI rows, for either role', async () => {
+  it('Account has no Tatva AI rows, for either role', async () => {
     for (const me of [baseMe, proMe]) {
       serve(OFF, me);
       await act(async () => {
@@ -178,8 +178,8 @@ describe('features.ai off (AC-1)', () => {
       });
       const { unmount } = show(<AccountScreen />);
       expect(await screen.findByLabelText('Privacy and consent')).toBeTruthy();
-      expect(screen.queryByLabelText('AI processing')).toBeNull();
-      expect(screen.queryByLabelText(/^My AI designs/)).toBeNull();
+      expect(screen.queryByLabelText('Tatva AI processing')).toBeNull();
+      expect(screen.queryByLabelText(/^My Tatva AI designs/)).toBeNull();
       unmount();
     }
   });
@@ -202,38 +202,38 @@ describe('features.ai on', () => {
   it('the Canvas tab shows the hero, which opens AI-01', async () => {
     await primeFlags(ON);
     show(<CanvasTab />);
-    const hero = screen.getByRole('button', { name: 'Design with AI' });
+    const hero = screen.getByRole('button', { name: 'Design with Tatva AI' });
     fireEvent.press(hero);
     expect(mockPush).toHaveBeenCalledWith('/ai');
   });
 
-  it('Account: "My AI designs" with the locality rows, "AI processing" under Privacy (70.8)', async () => {
+  it('Account: "My Tatva AI designs" with the locality rows, "Tatva AI processing" under Privacy (70.8)', async () => {
     await primeFlags(ON);
     show(<AccountScreen />);
-    expect(await screen.findByLabelText('AI processing')).toBeTruthy();
+    expect(await screen.findByLabelText('Tatva AI processing')).toBeTruthy();
     // D-A1-07: the designs row follows the locality row in "You"; processing stays with privacy.
     const labels = screen
       .getAllByRole('button')
       .map((b) => String(b.props.accessibilityLabel ?? ''));
     const at = (re: RegExp) => labels.findIndex((l) => re.test(l));
-    expect(at(/locality/)).toBeLessThan(at(/^My AI designs$/));
-    expect(at(/^My AI designs$/)).toBeLessThan(at(/^Privacy and consent$/));
-    expect(at(/^Privacy and consent$/)).toBeLessThan(at(/^AI processing$/));
-    fireEvent.press(screen.getByLabelText('My AI designs'));
+    expect(at(/locality/)).toBeLessThan(at(/^My Tatva AI designs$/));
+    expect(at(/^My Tatva AI designs$/)).toBeLessThan(at(/^Privacy and consent$/));
+    expect(at(/^Privacy and consent$/)).toBeLessThan(at(/^Tatva AI processing$/));
+    fireEvent.press(screen.getByLabelText('My Tatva AI designs'));
     expect(mockPush).toHaveBeenCalledWith('/ai/history');
   });
 
-  it('a professional reads "My AI designs and drafts"', async () => {
+  it('a professional reads "My Tatva AI designs and drafts"', async () => {
     mockAuth.state = { kind: 'signed_in', me: proMe };
     serve(ON, proMe);
     await act(async () => {
       await refreshAppFlags();
     });
     show(<AccountScreen />);
-    expect(await screen.findByLabelText('My AI designs and drafts')).toBeTruthy();
+    expect(await screen.findByLabelText('My Tatva AI designs and drafts')).toBeTruthy();
   });
 
-  it('"AI processing" opens the consent sheet in review mode', async () => {
+  it('"Tatva AI processing" opens the consent sheet in review mode', async () => {
     await primeFlags(ON);
     const given = {
       enabled: true,
@@ -253,8 +253,8 @@ describe('features.ai on', () => {
       path === '/ai/status' ? Promise.resolve(given) : base(path, opts),
     );
     show(<AccountScreen />);
-    fireEvent.press(await screen.findByLabelText('AI processing'));
-    expect(await screen.findByText('AI processing is on since Tue 29 Sep 2026')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Turn off AI processing' })).toBeTruthy();
+    fireEvent.press(await screen.findByLabelText('Tatva AI processing'));
+    expect(await screen.findByText('Tatva AI processing is on since Tue 29 Sep 2026')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Turn off Tatva AI processing' })).toBeTruthy();
   });
 });

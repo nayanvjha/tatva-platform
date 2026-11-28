@@ -28,7 +28,7 @@ function leave() {
 
 /**
  * AI-01 Design with AI, the shell (prompt 66.1, prompt 09 section 9): the hub frame with the
- * headline, the state panel host, the UsageMeter, the "My AI designs" entry and the honesty note.
+ * headline, the state panel host, the UsageMeter, the "My Tatva AI designs" entry and the honesty note.
  * The capability cards start hidden: each shows behind its own switch. "Start from a room photo"
  * (TB2.4) shows while `room_analysis` is enabled, and stays visible but says why while offline or
  * paused. On first use the AIConsentSheet opens; "Not now" leaves the declined state with its

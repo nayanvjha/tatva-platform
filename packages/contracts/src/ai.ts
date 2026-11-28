@@ -1550,5 +1550,5 @@ export const AI_COMPLETION_NOTICE = {
   room_analysis: { title: 'Your room reading is ready', body: 'Open Tatva to see it.' },
   room_redesign: { title: 'Your redesign is ready', body: 'Open Tatva to see it.' },
   design_brief: { title: 'Your brief is ready', body: 'Open Tatva to see it.' },
-  moodboard: { title: 'Your AI moodboard is ready', body: 'Open Tatva to see it.' },
+  moodboard: { title: 'Your Tatva AI moodboard is ready', body: 'Open Tatva to see it.' },
 } as const satisfies Record<AiCapabilityLive, { title: string; body: string }>;

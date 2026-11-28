@@ -24,7 +24,7 @@ export const TARGET_WORD: Record<QueueReport['target_type'], string> = {
   portfolio_project: 'Project',
   portfolio_image: 'Photo',
   board: 'Board',
-  ai_output: 'AI output',
+  ai_output: 'Tatva AI output',
   library_design: 'Library design',
   plan_comment: 'Plan comment',
 };
@@ -36,7 +36,7 @@ export const TARGET_NOUN: Record<QueueReport['target_type'], string> = {
   portfolio_project: 'project',
   portfolio_image: 'photo',
   board: 'board',
-  ai_output: 'AI output',
+  ai_output: 'Tatva AI output',
   library_design: 'library design',
   plan_comment: 'plan comment',
 };

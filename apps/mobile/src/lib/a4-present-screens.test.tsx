@@ -203,7 +203,7 @@ describe('B-07 Present board (A4 11.5)', () => {
     expect(screen.getByLabelText('Page, portrait, white, 5 items')).toBeTruthy();
   });
 
-  it('B-07 / Charcoal: charcoal ground with the AI tag unchanged', async () => {
+  it('B-07 / Charcoal: charcoal ground with Tatva AI tag unchanged', async () => {
     routes[`GET /boards/${ID}/canvas`] = () =>
       sampleView({}, { ...SAMPLE_DOC, background: 'charcoal' });
     await open();
@@ -229,7 +229,7 @@ describe('B-07 Present board (A4 11.5)', () => {
     expect(mockPush).toHaveBeenCalledWith(`/ideas/${IDEA.idea!.portfolio_image_id}`);
   });
 
-  it('B-07 / Sources page: every item is credited, AI rows carry the tag and the concept line', async () => {
+  it('B-07 / Sources page: every item is credited, Tatva AI rows carry the tag and the concept line', async () => {
     await open();
     fireEvent.press(screen.getByText('Sources'));
     expect(screen.getByText('Sources · 2 of 2')).toBeTruthy();
@@ -240,9 +240,9 @@ describe('B-07 Present board (A4 11.5)', () => {
       ),
     ).toBeTruthy();
     expect(
-      screen.getByText('Made with AI. A concept to discuss with a professional. Not to scale.'),
+      screen.getByText('Made with Tatva AI. A concept to discuss with a professional. Not to scale.'),
     ).toBeTruthy();
-    expect(screen.getAllByText('Made with AI').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Made with Tatva AI').length).toBeGreaterThan(0);
     expect(screen.getByText('Limewash sand, #EAE4D8')).toBeTruthy();
     expect(screen.getByText('A Tatva colour name, not a paint brand shade.')).toBeTruthy();
     expect(screen.queryByText(/Verified/)).toBeNull();
@@ -323,15 +323,15 @@ describe('B-07 Present board (A4 11.5)', () => {
     fireEvent.press(screen.getByLabelText('Export PDF'));
   }
 
-  it('B-07 / Export options: sources and notes on by default and the AI line is fixed text', async () => {
+  it('B-07 / Export options: sources and notes on by default and Tatva AI line is fixed text', async () => {
     await openSheet();
     expect(screen.getByText('Include sources page')).toBeTruthy();
     expect(
-      screen.getByText('Credits every professional, product and AI design on the board.'),
+      screen.getByText('Credits every professional, product and Tatva AI design on the board.'),
     ).toBeTruthy();
     expect(screen.getByText('Include notes')).toBeTruthy();
     expect(screen.getByText('Living room, Sector 56, Tatva board.pdf')).toBeTruthy();
-    expect(screen.getByText('AI designs keep their Made with AI tag in the PDF.')).toBeTruthy();
+    expect(screen.getByText('Tatva AI designs keep their Made with Tatva AI tag in the PDF.')).toBeTruthy();
   });
 
   it('B-07 / Export options, image warning: a failed image warns and Try again reloads it', async () => {
@@ -476,11 +476,11 @@ describe('B-07 Present board (A4 11.5)', () => {
 });
 
 describe('T2-3b Sources line for a concept picture', () => {
-  it('reads the AI line while live (it never carries a public image) and unavailable once deleted', () => {
+  it('reads Tatva AI line while live (it never carries a public image) and unavailable once deleted', () => {
     const pic = { ...IDEA, kind: 'ai_design' as const, idea: null };
     expect(sourceLineOf(pic)).toBe(
-      'Made with AI. A concept to discuss with a professional. Not to scale.',
+      'Made with Tatva AI. A concept to discuss with a professional. Not to scale.',
     );
-    expect(sourceLineOf({ ...pic, state: 'deleted_ai' })).not.toContain('Made with AI');
+    expect(sourceLineOf({ ...pic, state: 'deleted_ai' })).not.toContain('Made with Tatva AI');
   });
 });

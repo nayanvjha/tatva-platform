@@ -59,7 +59,7 @@ export function registerWorkspaceSpatial(
     path: '/workspace/from-design',
     operationId: 'getFromThisDesign',
     summary:
-      'The 3D rooms and moodboards made from the same AI concept as a board or a room (T2-7d)',
+      'The 3D rooms and moodboards made from the same Tatva AI concept as a board or a room (T2-7d)',
     tags: ['Workspace'],
     security: member,
     request: { query: FromThisDesignQuery },

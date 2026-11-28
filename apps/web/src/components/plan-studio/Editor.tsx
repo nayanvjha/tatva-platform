@@ -2270,8 +2270,8 @@ export function Editor({
           </button>
           {unavailableButton(
             'Render',
-            'AI render is not connected',
-            'Photo-style AI renders need a paid image model, which is a founder decision (OD-02, OD-08). Until then, the 3D view with your chosen floor and wall finishes is the honest picture of this plan, and you can download it from Export.',
+            'Tatva AI render is not connected',
+            'Photo-style Tatva AI renders need a paid image model, which is a founder decision (OD-02, OD-08). Until then, the 3D view with your chosen floor and wall finishes is the honest picture of this plan, and you can download it from Export.',
           )}
           {/* BF-140 / DS-059: Share is live where web sign-in is available; elsewhere it says why. */}
           {account.active ? (

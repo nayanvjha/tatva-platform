@@ -28,6 +28,6 @@ export function canvasColour(name: unknown, fallback: keyof typeof CANVAS_COLOUR
 export const MATCH_WORDS: Record<string, string> = {
   exact: 'Exact product',
   similar: 'Similar product',
-  ai_approximation: 'AI approximation',
+  ai_approximation: 'Tatva AI approximation',
   custom_concept: 'Custom concept',
 };

@@ -6,13 +6,13 @@ import sharp from 'sharp';
 import { tokens } from '@tatva/tokens';
 
 /**
- * The burned-in "Made with AI" corner tag and the XMP manifest for every `ai_output` derivative
+ * The burned-in "Made with Tatva AI" corner tag and the XMP manifest for every `ai_output` derivative
  * (MB-8 T11; SC section 12.5 AI rule 1; prompt 68.3 placement, OD-13 default bottom-start; OD-15
  * default fields). The tag is part of the pixels so it survives sharing and screenshots; the XMP is
  * the machine-readable label (IT Amendment Rules 2026: visible label plus embedded metadata).
  */
 
-export const AI_TAG_TEXT = 'Made with AI';
+export const AI_TAG_TEXT = 'Made with Tatva AI';
 
 /** Tag geometry relative to the image: a chip at the bottom-start corner, scaled to the short edge. */
 export function tagGeometry(width: number, height: number) {
@@ -92,7 +92,7 @@ export async function textImage(
 }
 
 /**
- * A rounded, opaque chip holding one line of words (D-EC-11A04): the "Made with AI" corner tag and
+ * A rounded, opaque chip holding one line of words (D-EC-11A04): the "Made with Tatva AI" corner tag and
  * the "Before" and "After" labels of an export. At least `minWidth` wide and never wider than
  * `maxWidth`; words that do not fit are scaled down to fit. Opaque, so the words read on any photo
  * and a chip drawn again over an older one hides it completely.

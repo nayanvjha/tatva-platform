@@ -113,7 +113,7 @@ describe('screens', () => {
     approved: true,
   };
 
-  it('shows the one version with before, after and "Made with AI"', async () => {
+  it('shows the one version with before, after and "Made with Tatva AI"', async () => {
     answer = () => json(200, design);
     await step(() =>
       root.render(<RoomShareView source={{ kind: 'token', token: 'a'.repeat(43) }} />),

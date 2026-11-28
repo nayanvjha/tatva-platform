@@ -37,9 +37,9 @@ export function dayMonthYear(iso: string): string {
   return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
 }
 
-/** "Made with AI · {model} · {date}" (prompt task 9). */
+/** "Made with Tatva AI · {model} · {date}" (prompt task 9). */
 export function aiLabel(model: string, finishedAt: string): string {
-  return `Made with AI · ${model} · ${dayMonthYear(finishedAt)}`;
+  return `Made with Tatva AI · ${model} · ${dayMonthYear(finishedAt)}`;
 }
 
 /** Why a candidate may not be shown, or null when it may. */
@@ -58,7 +58,7 @@ export function toDemo(c: DemoCandidate): SiteDemo | null {
     outputFileId: c.output_file_id,
     inputFileId: c.input_file_id!,
     label: aiLabel(c.model_id, c.finished_at),
-    alt: c.alt.startsWith('Made with AI.') ? c.alt : `Made with AI. ${c.alt}`,
+    alt: c.alt.startsWith('Made with Tatva AI.') ? c.alt : `Made with Tatva AI. ${c.alt}`,
     inputAlt: c.input_alt,
   };
 }

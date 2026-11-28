@@ -65,7 +65,7 @@ function counterpartName(c: ConversationSummary): string {
 
 /**
  * AI-05 design brief, the document (TB3.5; prompt 66.5): sections reveal as the run finishes, each
- * editable with "Restore the AI draft"; "Send to a professional" lists the homeowner's conversations
+ * editable with "Restore Tatva AI draft"; "Send to a professional" lists the homeowner's conversations
  * and confirms every time; a sent version is locked and a later change makes a new version
  * (D-TB-25). "Attach to a new enquiry" waits (D-TB-34).
  */

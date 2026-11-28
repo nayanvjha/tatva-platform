@@ -77,7 +77,7 @@ import styles from './canvas.module.css';
  * `scene`. Tools on the rail with tooltips, the keyboard map with menu equivalents, a context menu,
  * an outline for keyboard and screen-reader users, snapping guides, undo and redo, and saving as op
  * batches about 1 s after the last change. Viewport culling: only images on screen load the display
- * picture; the rest load the thumbnail. AI pictures keep a "Made with AI" badge.
+ * picture; the rest load the thumbnail. AI pictures keep a "Made with Tatva AI" badge.
  */
 const TOOLS: { tool: CanvasTool; label: string; icon: IconName; key: string }[] = [
   { tool: 'select', label: 'Select', icon: 'select', key: 'V' },
@@ -697,7 +697,7 @@ export function CanvasEditor({
           tag.add(new K.Tag({ fill: colour('inverse', 'inverse'), cornerRadius: 4 }));
           tag.add(
             new K.Text({
-              text: 'Made with AI',
+              text: 'Made with Tatva AI',
               fontSize: typePx(TYPE.caption, TYPE.body),
               padding: parseFloat(tok('--tv-space-4')) || 0,
               fill: colour('onInverse', 'onInverse'),
@@ -1028,7 +1028,7 @@ export function CanvasEditor({
         if (hit) {
           const el = docRef.current!.scene.get(hit)!;
           setAnnounce(
-            `${el.type}${el.props.made_with_ai ? ', made with AI' : ''}, at ${Math.round(el.x)}, ${Math.round(el.y)}`,
+            `${el.type}${el.props.made_with_ai ? ', made with Tatva AI' : ''}, at ${Math.round(el.x)}, ${Math.round(el.y)}`,
           );
         }
         return;

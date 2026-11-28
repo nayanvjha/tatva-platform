@@ -100,13 +100,13 @@ describe('helpers', () => {
     expect(lib.assetQuery({ kind: 'board', made_with_ai: true }, 'c1')).toBe('kind=board&made_with_ai=true&cursor=c1&limit=24');
   });
 
-  it('draws only public pictures, links only what the web can open, and labels AI and unavailable items', () => {
+  it('draws only public pictures, links only what the web can open, and labels Tatva AI and unavailable items', () => {
     expect(lib.showsPicture(asset())).toBe(true);
     expect(lib.showsPicture(asset({ kind: 'redesign_version' }))).toBe(false);
     expect(lib.showsPicture(asset({ available: false }))).toBe(false);
     expect(lib.assetHref(asset({ kind: 'plan_version' }))).toBe('/studio/plan?plan=00000000-0000-4000-8000-0000000000d1');
     expect(lib.assetHref(asset())).toBeNull();
-    expect(lib.assetMeta(asset({ made_with_ai: true, credit: null }))).toEqual(['From Collections', 'Made with AI']);
+    expect(lib.assetMeta(asset({ made_with_ai: true, credit: null }))).toEqual(['From Collections', 'Made with Tatva AI']);
     expect(lib.assetMeta(asset({ available: false }))).toEqual(['From Collections', 'Photo: Tatva Environment', 'No longer available']);
   });
 
@@ -213,13 +213,13 @@ describe('/projects/[id]', () => {
 });
 
 describe('/library', () => {
-  it('lists assets, filters by Made with AI through the API, and offers to clear an empty filter', async () => {
-    memberFetch.mockResolvedValueOnce(ok(list([asset(), asset({ id: '00000000-0000-4000-8000-0000000000b3', made_with_ai: true, credit: null, title: 'AI bedroom' })])));
+  it('lists assets, filters by Made with Tatva AI through the API, and offers to clear an empty filter', async () => {
+    memberFetch.mockResolvedValueOnce(ok(list([asset(), asset({ id: '00000000-0000-4000-8000-0000000000b3', made_with_ai: true, credit: null, title: 'Tatva AI bedroom' })])));
     await render(<SpineLibrary initial={{}} />);
     expect(host.querySelectorAll('[data-testid="asset-card"]')).toHaveLength(2);
     memberFetch.mockResolvedValueOnce(ok(list([])));
     await act(async () => {
-      [...host.querySelectorAll('button')].find((b) => b.textContent === 'Made with AI')!.click();
+      [...host.querySelectorAll('button')].find((b) => b.textContent === 'Made with Tatva AI')!.click();
       await Promise.resolve();
     });
     await act(async () => {

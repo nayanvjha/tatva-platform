@@ -84,7 +84,7 @@ export function registerLibrary(registry: OpenAPIRegistry, { error, requestIdHea
     method: 'post',
     path: `${base}/sources`,
     operationId: 'createLibrarySource',
-    summary: 'A content source (Operations, reason R); member and AI channels are refused',
+    summary: 'A content source (Operations, reason R); member and Tatva AI channels are refused',
     tags,
     security: staff,
     request: { headers: actionReason, body: json(CreateLibrarySource) },

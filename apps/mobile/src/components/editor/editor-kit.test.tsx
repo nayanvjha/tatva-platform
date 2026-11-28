@@ -19,7 +19,7 @@ const flat = (node: { props: { style?: unknown } }) =>
   StyleSheet.flatten(node.props.style as never) as Record<string, unknown>;
 
 describe('BoardCanvas (A4 kit)', () => {
-  it('draws the page on its ground with every face: image, AI image, note, swatch and label', () => {
+  it('draws the page on its ground with every face: image, Tatva AI image, note, swatch and label', () => {
     wrap(<BoardCanvas doc={SAMPLE_DOC} items={itemMap()} scale={0.4} mode="edit" />);
     expect(flat(screen.getByTestId('board-canvas'))).toMatchObject({
       width: 595 * 0.4,
@@ -36,7 +36,7 @@ describe('BoardCanvas (A4 kit)', () => {
     expect(screen.getByText('#EAE4D8')).toBeTruthy();
   });
 
-  it('pins the AI tag to the visible corner, also after a crop, and collapses it when small', () => {
+  it('pins Tatva AI tag to the visible corner, also after a crop, and collapses it when small', () => {
     const cropped = { ...PLACED.ai, crop: { t: 0, r: 0.25, b: 0, l: 0 } };
     wrap(
       <BoardCanvas
@@ -47,8 +47,8 @@ describe('BoardCanvas (A4 kit)', () => {
       />,
     );
     const tag = screen.getByTestId('ai-tag-corner');
-    expect(within(tag).getByLabelText('Made with AI')).toBeTruthy();
-    expect(within(tag).getByText('Made with AI')).toBeTruthy();
+    expect(within(tag).getByLabelText('Made with Tatva AI')).toBeTruthy();
+    expect(within(tag).getByText('Made with Tatva AI')).toBeTruthy();
     screen.unmount();
     const tiny = { ...PLACED.ai, w: 60, h: 60 };
     wrap(
@@ -60,11 +60,11 @@ describe('BoardCanvas (A4 kit)', () => {
       />,
     );
     const small = screen.getByTestId('ai-tag-corner');
-    expect(within(small).getByLabelText('Made with AI')).toBeTruthy();
-    expect(within(small).queryByText('Made with AI')).toBeNull();
+    expect(within(small).getByLabelText('Made with Tatva AI')).toBeTruthy();
+    expect(within(small).queryByText('Made with Tatva AI')).toBeNull();
   });
 
-  it('keeps the AI tag on an AI picture nobody but the owner may see (T2-3b)', () => {
+  it('keeps Tatva AI tag on a Tatva AI picture nobody but the owner may see (T2-3b)', () => {
     wrap(
       <BoardCanvas
         doc={{ ...SAMPLE_DOC, placements: [PLACED.ai] }}
@@ -76,7 +76,7 @@ describe('BoardCanvas (A4 kit)', () => {
     );
     expect(screen.getByTestId('ai-picture-private')).toBeTruthy();
     expect(screen.getByText('Private picture')).toBeTruthy();
-    expect(screen.getByLabelText('Made with AI')).toBeTruthy();
+    expect(screen.getByLabelText('Made with Tatva AI')).toBeTruthy();
   });
 
   it('shows an unavailable item as a placeholder with no source name', () => {
@@ -204,7 +204,7 @@ describe('BoardCanvas (A4 kit)', () => {
     expect(pageName(SAMPLE_DOC)).toBe('Page, portrait, ivory, 5 items');
     const name = accessibleName(PLACED.ai, SAMPLE_DOC, itemMap());
     expect(name).toBe(
-      `AI design, Warm minimal concept, Made with AI. ${positionSummary(PLACED.ai, SAMPLE_DOC)}.`,
+      `Tatva AI design, Warm minimal concept, Made with Tatva AI. ${positionSummary(PLACED.ai, SAMPLE_DOC)}.`,
     );
     expect(positionSummary(PLACED.ai, SAMPLE_DOC)).toBe(
       'Top right of the page, 200 by 200, layer 2 of 5',

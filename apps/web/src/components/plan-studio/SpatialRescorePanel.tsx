@@ -36,7 +36,7 @@ export function SpatialRescorePanel({ rescore }: { rescore: SpatialRescore }) {
       <div className={styles.head}>
         <div className={styles.overall}>
           <span className={styles.score} data-testid="si-rescore-overall">
-            {rescore.overallAfter === null ? '—' : rescore.overallAfter.toFixed(1)}
+            {rescore.overallAfter === null ? 'Not scored' : rescore.overallAfter.toFixed(1)}
           </span>
           <span className={styles.outOf}>/ 10</span>
         </div>
@@ -45,7 +45,7 @@ export function SpatialRescorePanel({ rescore }: { rescore: SpatialRescore }) {
             {arrow(rescore.overallDelta)} {signed(rescore.overallDelta)} overall
           </p>
           <p className={styles.caveat}>
-            {rescore.overallBefore === null ? '—' : rescore.overallBefore.toFixed(1)} before
+            {rescore.overallBefore === null ? 'Not scored' : rescore.overallBefore.toFixed(1)} before
             {rescore.bandBefore !== rescore.bandAfter && rescore.bandAfter
               ? ` · now ${SPATIAL_BAND_LABELS[rescore.bandAfter]}`
               : ''}

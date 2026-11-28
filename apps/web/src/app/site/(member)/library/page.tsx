@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: { absolute: 'Library | Tatva' } };
 /**
  * G-03: the library was empty until project assets existed. G-10: with `features.project_spine` on,
  * every asset across the member's projects (`GET /me/library`), filtered by kind, source and
- * "Made with AI"; the filters come from the address.
+ * "Made with Tatva AI"; the filters come from the address.
  */
 export default async function MemberLibrary({
   searchParams,

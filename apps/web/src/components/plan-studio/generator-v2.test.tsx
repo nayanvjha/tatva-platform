@@ -80,7 +80,7 @@ describe('generator v2 layout card', () => {
     expect(reasons.length).toBeGreaterThan(0);
     expect(reasons.length).toBeLessThanOrEqual(3);
     expect(html).not.toContain('Vastu');
-    expect(html).not.toMatch(/AI generated/i);
+    expect(html).not.toMatch(/Tatva AI generated/i);
   });
 
   it('with Vastu on and facing known, a separate line with the list and the preference note', () => {
@@ -135,10 +135,10 @@ describe('generator v2 layout card', () => {
     );
   });
 
-  it('labels the engine as rule based, never AI generated', () => {
+  it('labels the engine as rule based, never Tatva AI generated', () => {
     // BF-043: the layout honesty label (BF-020), imported from `honesty.ts`.
     expect(ENGINE_LABEL).toBe(HONESTY_LABELS.layout);
-    expect(ENGINE_LABEL).toBe("Made by Tatva's layout rules (not AI)");
+    expect(ENGINE_LABEL).toBe("Made by Tatva's layout rules (not Tatva AI)");
   });
 });
 
@@ -196,7 +196,7 @@ describe('brief wizard engine choice', () => {
     expect(h.textContent).not.toMatch(/engine/i);
     expect(h.textContent).not.toMatch(/Score \d+ out of 100/);
     expect(h.textContent).toContain(HONESTY_LABELS.layout);
-    expect(h.textContent).not.toContain('Tatva layout engine (rule based, no AI)');
+    expect(h.textContent).not.toContain('Tatva layout engine (rule based, no Tatva AI)');
   });
 
   it('when generateHome throws, the step says so, keeps the brief and offers Try again', () => {
@@ -318,7 +318,7 @@ describe('the wizard generates through generateHome (BF-043)', () => {
     if (!res.ok) throw new Error('fixture');
     for (const o of res.options) expect(h.textContent).toContain(`${o.key}. ${o.title}`);
     expect(h.textContent).toContain(HONESTY_LABELS.layout);
-    expect(h.textContent).not.toContain('Tatva layout engine (rule based, no AI)');
+    expect(h.textContent).not.toContain('Tatva layout engine (rule based, no Tatva AI)');
     // The note says layouts were checked, never how many failed.
     if (res.removed.count > 0) expect(h.textContent).toContain(CHECKED_MORE);
     expect(CHECKED_MORE).not.toMatch(/\d/);

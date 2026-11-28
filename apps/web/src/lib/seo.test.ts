@@ -187,7 +187,7 @@ describe('robots, sitemaps and canonical paths (SEO-005, 007, 008)', () => {
   it('turns every crawler away while indexing is off', () => {
     expect(publicRobots(false, ORIGIN)).toBe('User-agent: *\nDisallow: /\n');
   });
-  it('lists the SEO-008 rules, the AI groups and the sitemap when on', () => {
+  it('lists the SEO-008 rules, Tatva AI groups and the sitemap when on', () => {
     const r = publicRobots(true, ORIGIN);
     expect(r).toContain('Allow: /professionals/');
     // G-03 (TD-34): no /discover route exists, so it is neither allowed nor disallowed.

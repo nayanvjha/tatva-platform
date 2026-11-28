@@ -28,7 +28,7 @@ import { readSetting } from './settings';
  *   has no mask and no composite.
  * - `image_outpaint`: pad to the asked shape, a mask for the new area only, the edit call, the composite.
  * - `image_enhance`: tier `ai` is an edit call with the "improve, change nothing" template; tier
- *   `basic` is fixed (no provider): "Adjusted, no AI".
+ *   `basic` is fixed (no provider): "Adjusted, no Tatva AI".
  * - `image_upscale`: fixed Lanczos only ("Enlarged, no detail added") until an adapter is chosen.
  * - `image_generate`: text to image through `generateImage` where the adapter has it.
  *

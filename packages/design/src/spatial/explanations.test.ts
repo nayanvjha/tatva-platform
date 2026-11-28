@@ -33,7 +33,7 @@ const finding: SpatialFinding = {
   priority: 120,
 };
 
-describe('SI-008 AI guardrails', () => {
+describe('SI-008 Tatva AI guardrails', () => {
   it('the model only phrases; the engine number always wins', () => {
     // However the model "claims" a different value, the engine value is returned.
     expect(enforceEngineNumber(7.2, 9.9)).toBe(7.2);

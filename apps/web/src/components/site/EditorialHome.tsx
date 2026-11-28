@@ -195,7 +195,7 @@ export async function EditorialHome({ features }: { features: SiteFeatures }) {
           ))}
         </ul>
         <SiteCta page="home" cta="read_help" href="/help" className={styles.textLink}>
-          Read how Tatva uses AI and what the labels mean
+          Read how Tatva AI works and what the labels mean
         </SiteCta>
       </SiteSection>
 

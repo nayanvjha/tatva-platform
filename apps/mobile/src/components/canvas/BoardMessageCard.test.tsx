@@ -51,11 +51,11 @@ describe('BoardMessageCard', () => {
     expect(card.padding).toBe(12);
   });
 
-  it('shows the AITag at the end of the type line when any item is AI-made', () => {
+  it('shows the AITag at the end of the type line when any item is Tatva AI-made', () => {
     const { rerender } = wrap(<BoardMessageCard {...base} state="sent" onOpen={jest.fn()} />);
-    expect(screen.queryByLabelText('Made with AI')).toBeNull();
+    expect(screen.queryByLabelText('Made with Tatva AI')).toBeNull();
     rerender(<BoardMessageCard {...base} state="sent" madeWithAi onOpen={jest.fn()} />);
-    expect(screen.getByLabelText('Made with AI')).toBeTruthy();
+    expect(screen.getByLabelText('Made with Tatva AI')).toBeTruthy();
   });
 
   it('says Sending under the card while it goes, and Sent after', () => {

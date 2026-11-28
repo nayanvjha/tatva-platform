@@ -320,7 +320,7 @@ export class ModerationService {
           before: { file_moderation_status: o.file_status },
           after: { file_moderation_status: o.file_id ? 'removed' : null, ...(refunded ? { credits_refunded: refunded } : {}) },
           notice: {
-            copy: NTF.contentHidden('AI design', reasonCode, null),
+            copy: NTF.contentHidden('Tatva AI design', reasonCode, null),
             entity: { type: 'ai_output', id },
           },
         };

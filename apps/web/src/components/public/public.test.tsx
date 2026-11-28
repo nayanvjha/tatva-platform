@@ -93,7 +93,7 @@ describe('VerificationSection', () => {
 });
 
 describe('WorkGrid', () => {
-  it('links each project, says its room and photos, and tags AI edits', () => {
+  it('links each project, says its room and photos, and tags Tatva AI edits', () => {
     const out = html(
       <WorkGrid
         projects={SAMPLE_PROFILE.projects}

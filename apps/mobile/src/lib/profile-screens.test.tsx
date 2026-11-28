@@ -559,7 +559,7 @@ describe('H-34 project', () => {
     mockParams = { slug: 'kavya-rao', projectId: id(501), from: 'H-32' };
   });
 
-  it('title, facts, AI declaration, photos with captions, a pair block and the professional strip', async () => {
+  it('title, facts, Tatva AI declaration, photos with captions, a pair block and the professional strip', async () => {
     show(<ProjectAtWebPathRoute />);
     await flush();
     expect(screen.getByRole('header', { name: '3 BHK apartment, Golf Course Road' })).toBeTruthy();

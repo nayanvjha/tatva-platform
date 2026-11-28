@@ -1,7 +1,7 @@
 /*
  * 02-SCREEN-SPECS.md section 4.1 "Canvas" (and 4.4 "Compare") on the phone: the source photo, the
  * selected concept or version through `PrivateImage` (display variant, fitted, never cropped so the
- * burned-in "Made with AI" mark stays whole), the "AI image" chip on generated pictures, pinch to
+ * burned-in "Made with Tatva AI" mark stays whole), the "Tatva AI image" chip on generated pictures, pinch to
  * zoom and drag to pan (1x to 4x) with `Gesture.Pinch()` and `Gesture.Pan()` composed together and
  * double tap to toggle fit and 2x, and compare with `BeforeAfter`. Gestures follow
  * `editor/CanvasViewport.tsx` (`.runOnJS(true)`, no Reanimated).
@@ -20,9 +20,9 @@ import { WsText } from './ws-kit';
 export interface CanvasImage {
   fileId: string;
   label: string;
-  /** "AI image" chip (generated pictures only). */
+  /** "Tatva AI image" chip (generated pictures only). */
   ai: boolean;
-  /** ARD 09: the chip's words when not "AI image" ("AI edit" on an edited version). */
+  /** ARD 09: the chip's words when not "Tatva AI image" ("Tatva AI edit" on an edited version). */
   chip?: string;
 }
 

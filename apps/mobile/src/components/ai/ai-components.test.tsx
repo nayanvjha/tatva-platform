@@ -39,7 +39,7 @@ describe('AIConsentSheet (prompt 68.4)', () => {
 
   it('four blocks in order, each with its title, no counsel placeholder shown (EC-003)', () => {
     sheet();
-    expect(screen.getByRole('header', { name: 'Before we use AI' })).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'Before we use Tatva AI' })).toBeTruthy();
     const ids = screen
       .getAllByTestId(/^ai-consent-block-/)
       .map((b) => (b.props as { testID: string }).testID);
@@ -52,7 +52,7 @@ describe('AIConsentSheet (prompt 68.4)', () => {
     const titles = screen
       .getAllByRole('header')
       .map((h) => (h.props as { children: string }).children)
-      .filter((t) => t !== 'Before we use AI');
+      .filter((t) => t !== 'Before we use Tatva AI');
     expect(titles).toEqual([
       'What is sent',
       'Who processes it',
@@ -66,7 +66,7 @@ describe('AIConsentSheet (prompt 68.4)', () => {
     expect(screen.queryByText(/\[COUNSEL/)).toBeNull();
     expect(
       screen.getByText(
-        'You can turn this off any time in Account. You can delete anything AI made in My AI designs.',
+        'You can turn this off any time in Account. You can delete anything Tatva AI made in My Tatva AI designs.',
       ),
     ).toBeTruthy();
     // The unkept-days line waits for a real number.
@@ -107,13 +107,13 @@ describe('AIConsentSheet (prompt 68.4)', () => {
 
   it('review: the on line, then turn off asks once and withdraws', async () => {
     const props = sheet({ review: true, givenOn: 'Tue 29 Sep 2026' });
-    expect(screen.getByText('AI processing is on since Tue 29 Sep 2026')).toBeTruthy();
+    expect(screen.getByText('Tatva AI processing is on since Tue 29 Sep 2026')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Agree and continue' })).toBeNull();
-    fireEvent.press(screen.getByRole('button', { name: 'Turn off AI processing' }));
-    expect(screen.getByText('Turn off AI processing?')).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'Turn off Tatva AI processing' }));
+    expect(screen.getByText('Turn off Tatva AI processing?')).toBeTruthy();
     expect(
       screen.getByText(
-        "You won't be able to use AI designs or drafts. What was already made stays until you delete it.",
+        "You won't be able to use Tatva AI designs or drafts. What was already made stays until you delete it.",
       ),
     ).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeTruthy();
@@ -126,7 +126,7 @@ describe('AIConsentSheet (prompt 68.4)', () => {
 
   it('review without consent held offers the first-use actions again', () => {
     sheet({ review: true, givenOn: null });
-    expect(screen.queryByText(/AI processing is on since/)).toBeNull();
+    expect(screen.queryByText(/Tatva AI processing is on since/)).toBeNull();
     expect(screen.getByRole('button', { name: 'Agree and continue' })).toBeTruthy();
   });
 
@@ -155,12 +155,12 @@ describe('UsageMeter (prompt 68.6)', () => {
         status={{ enabled: true, remaining: 12, warn_at: 2, reset_at: '2026-11-01T00:00:00.000Z' }}
       />,
     );
-    expect(screen.getByText('12 AI designs left this month · Resets Sun 1 Nov 2026')).toBeTruthy();
+    expect(screen.getByText('12 Tatva AI designs left this month · Resets Sun 1 Nov 2026')).toBeTruthy();
   });
 
   it('professional wording', () => {
     render(<UsageMeter kind="drafts" status={{ enabled: true, remaining: 5 }} />);
-    expect(screen.getByText('5 AI drafts left this month')).toBeTruthy();
+    expect(screen.getByText('5 Tatva AI drafts left this month')).toBeTruthy();
   });
 
   it('low at warn_at: words plus the warning tone, no buy or upgrade control', () => {
@@ -230,14 +230,14 @@ describe('AITag (prompt 68.3, 68.12)', () => {
         <AITag variant="icon" />
       </>,
     );
-    expect(screen.getAllByLabelText('Made with AI')).toHaveLength(3);
-    expect(screen.getAllByText('Made with AI')).toHaveLength(2);
+    expect(screen.getAllByLabelText('Made with Tatva AI')).toHaveLength(3);
+    expect(screen.getAllByText('Made with Tatva AI')).toHaveLength(2);
   });
 
-  it('generated image alt text begins "Made with AI."', () => {
-    expect(AI_ALT_PREFIX).toBe('Made with AI.');
+  it('generated image alt text begins "Made with Tatva AI."', () => {
+    expect(AI_ALT_PREFIX).toBe('Made with Tatva AI.');
     expect(aiAlt('Concept of a living room. Not to scale.')).toBe(
-      'Made with AI. Concept of a living room. Not to scale.',
+      'Made with Tatva AI. Concept of a living room. Not to scale.',
     );
   });
 });

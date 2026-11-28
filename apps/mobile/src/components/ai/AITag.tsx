@@ -7,7 +7,7 @@ import { AI_TAG } from './copy';
 export type AITagVariant = 'chip' | 'scrim' | 'icon';
 
 /**
- * AITag, the one "Made with AI" label (prompt 68.3, component 69.20, CANON section 12.5.1): the
+ * AITag, the one "Made with Tatva AI" label (prompt 68.3, component 69.20, CANON section 12.5.1): the
  * `wand` icon (OD-13 default) plus the words, never the icon alone except the `icon` variant on
  * tiles under 96 wide, which keeps the accessible name. `chip` is the neutral tag beside titles and
  * on cards; `scrim` sits on a generated image. Neutral colours only, never bronze, never a gradient.

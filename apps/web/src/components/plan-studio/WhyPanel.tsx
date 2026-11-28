@@ -22,7 +22,7 @@ import styles from './studio.module.css';
 
 export const READER_LINE = {
   rules: "From Tatva's rule table",
-  model: "Worded by an AI model from Tatva's rule table",
+  model: "Worded by a Tatva AI model from Tatva's rule table",
 } as const;
 
 export function WhyPanel({

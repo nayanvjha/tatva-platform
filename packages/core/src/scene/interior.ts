@@ -106,7 +106,7 @@ export type MatchLabel = 'exact' | 'similar' | 'ai_approximation' | 'custom_conc
 export const MATCH_WORDS: Record<MatchLabel, string> = {
   exact: 'Exact product',
   similar: 'Similar product',
-  ai_approximation: 'AI approximation',
+  ai_approximation: 'Tatva AI approximation',
   custom_concept: 'Custom concept',
 };
 

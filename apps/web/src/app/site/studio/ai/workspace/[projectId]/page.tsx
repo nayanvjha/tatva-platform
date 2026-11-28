@@ -6,7 +6,7 @@ import { memberSignInOn } from '@/lib/web-features';
 
 /** AI Redesign workspace, one project (D-ARD-01, screen 2). 404 for an id that is not a uuid. */
 export const metadata: Metadata = {
-  title: { absolute: 'AI Redesign | Tatva' },
+  title: { absolute: 'Tatva AI Redesign | Tatva' },
   robots: { index: false, follow: false },
 };
 export const dynamic = 'force-dynamic';

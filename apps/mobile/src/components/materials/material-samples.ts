@@ -3,7 +3,7 @@
  * `MATERIAL_CARDS` (packages/core design-knowledge), made once with the product's own image model
  * on 27 Nov 2026 and bundled with the app (512 px JPEG each), so they cost nothing to serve, work
  * offline and are never made per design. Each is a flat texture swatch, not a real product: the
- * screens label it "Illustrative sample, made with AI". No server or contract change.
+ * screens label it "Illustrative sample, made with Tatva AI". No server or contract change.
  */
 
 import { MATERIAL_CARDS, materialCardFor, type MaterialCard } from '@tatva/core';

@@ -69,10 +69,10 @@ const people = (o: Partial<ProjectMemberList> = {}): ProjectMemberList => ({
 beforeEach(() => mockRequest.mockReset());
 
 describe('helpers (same words as the web)', () => {
-  it('needs the spine switch; labels the source, AI and availability; opens only boards and plans', () => {
+  it('needs the spine switch; labels the source, Tatva AI and availability; opens only boards and plans', () => {
     expect(lib.spineOn({ project_spine: { state: 'on', missing: [] } } as never)).toBe(true);
     expect(lib.spineOn({} as never)).toBe(false);
-    expect(lib.assetMeta(asset({ made_with_ai: true, credit: null }))).toBe('From Collections · Made with AI');
+    expect(lib.assetMeta(asset({ made_with_ai: true, credit: null }))).toBe('From Collections · Made with Tatva AI');
     expect(lib.assetMeta(asset({ available: false }))).toBe('From Collections · Photo: Tatva Environment · No longer available');
     expect(lib.assetRoute(asset({ kind: 'board' }))).toBe('/boards/00000000-0000-4000-8000-0000000000d1');
     expect(lib.assetRoute(asset())).toBeUndefined();
@@ -151,11 +151,11 @@ describe('HP-02 a project', () => {
 });
 
 describe('HP-03 Library', () => {
-  it('lists, filters by Made with AI through the API, and offers to clear an empty filter', async () => {
-    mockRequest.mockResolvedValueOnce(list([asset(), asset({ id: '00000000-0000-4000-8000-0000000000b3', made_with_ai: true, credit: null, title: 'AI bedroom' })]));
+  it('lists, filters by Made with Tatva AI through the API, and offers to clear an empty filter', async () => {
+    mockRequest.mockResolvedValueOnce(list([asset(), asset({ id: '00000000-0000-4000-8000-0000000000b3', made_with_ai: true, credit: null, title: 'Tatva AI bedroom' })]));
     wrap(<SpineLibraryScreen />);
     await flush();
-    expect(screen.getByText('AI bedroom')).toBeTruthy();
+    expect(screen.getByText('Tatva AI bedroom')).toBeTruthy();
     mockRequest.mockResolvedValueOnce(list([]));
     fireEvent.press(screen.getByTestId('made-with-ai-filter'));
     await flush();

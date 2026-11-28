@@ -5,7 +5,7 @@ import { labelFor } from './MessageList';
 
 /**
  * BF-051 (item 8, item 9): with designs on screen, sentences for new designs are `regenerate`
- * commands with quotes, read by the rule-based reader and labelled "(not AI)"; "make the living
+ * commands with quotes, read by the rule-based reader and labelled "(not Tatva AI)"; "make the living
  * room bigger" is not a regenerate; before designs exist the same words are requirements.
  */
 const ctx = { requirements: startRequirements(), designs: true };
@@ -30,7 +30,7 @@ describe('regenerate through the conversation reader', () => {
     if (r.kind !== 'commands') return;
     expect(r.reader).toBe('rule');
     expect(labelFor(r.reader)).toBe(HONESTY_LABELS.ruleReader);
-    expect(labelFor(r.reader)).toBe("Understood by Tatva's rule-based reader (not AI)");
+    expect(labelFor(r.reader)).toBe("Understood by Tatva's rule-based reader (not Tatva AI)");
     const call = r.commands[r.commands.length - 1]!;
     expect(call.name).toBe('regenerate');
     if (call.name === 'regenerate') {

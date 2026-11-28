@@ -9,7 +9,7 @@ import { memberSignInOn } from '@/lib/web-features';
  * Exists only with `WEB_MEMBER_SIGNIN=on`; never indexed.
  */
 export const metadata: Metadata = {
-  title: { absolute: 'AI Redesign | Tatva' },
+  title: { absolute: 'Tatva AI Redesign | Tatva' },
   robots: { index: false, follow: false },
 };
 export const dynamic = 'force-dynamic';

@@ -49,24 +49,24 @@ const run = (over: Partial<AdminAiRunRow> = {}): AdminAiRunRow => ({
 });
 
 describe('ADM-21 queue type (MB-8 T18)', () => {
-  it('an AI output row says "AI output" with the capability on a second line', () => {
+  it('a Tatva AI output row says "Tatva AI output" with the capability on a second line', () => {
     const out = html(<ReportTypeCell target="ai_output" capability="room_redesign" />);
     expect(out).toMatch(
-      /<span>AI output<\/span><span class="[^"]*typeSecond[^"]*">Room redesign<\/span>/,
+      /<span>Tatva AI output<\/span><span class="[^"]*typeSecond[^"]*">Room redesign<\/span>/,
     );
   });
 
   it('other targets are one line, and the capability is ignored for them', () => {
     expect(html(<ReportTypeCell target="portfolio_image" />)).toBe('Portfolio photo');
     expect(html(<ReportTypeCell target="board" capability="moodboard" />)).toBe('Board');
-    expect(model.REPORT_TARGET_LABEL.ai_output).toBe('AI output');
+    expect(model.REPORT_TARGET_LABEL.ai_output).toBe('Tatva AI output');
   });
 });
 
 describe('ADM-26 provenance block (MB-8 T18)', () => {
   it('shows feature, model, prompt version, region and data_left_india, in that order', () => {
     const out = html(<AiProvenanceBlock run={run()} />);
-    expect(out).toContain('aria-label="AI provenance"');
+    expect(out).toContain('aria-label="Tatva AI provenance"');
     const labels = [...out.matchAll(/<dt>([^<]+)<\/dt>/g)].map((m) => m[1]);
     expect(labels).toEqual(['Feature', 'Model', 'Prompt version', 'Region', 'Data left India']);
     expect(out).toContain('<dd>Room redesign</dd>');
@@ -90,7 +90,7 @@ describe('ADM-26 provenance block (MB-8 T18)', () => {
   });
 });
 
-describe('AI output behind an access reason (MB-8 T18)', () => {
+describe('Tatva AI output behind an access reason (MB-8 T18)', () => {
   it('hidden by default: the reason line and Show output; no image and no output data', () => {
     const out = html(<AiOutputGate runId={id(1)} query={{}} />);
     expect(out).toContain(OUTPUT_COPY.hidden);
@@ -127,20 +127,20 @@ describe('AI output behind an access reason (MB-8 T18)', () => {
     );
     expect(out).toContain('<img');
     expect(out).toContain('src="https://files.example/signed/9"');
-    expect(out).toContain('alt="AI output image 1"');
+    expect(out).toContain('alt="Tatva AI output image 1"');
     expect(out).toContain('Warm minimal');
     expect(out).toContain('Hide output');
     expect(out).not.toContain(OUTPUT_COPY.hidden);
   });
 
-  it('the dialog asks why, with the AI output presets and Show output', () => {
+  it('the dialog asks why, with Tatva AI output presets and Show output', () => {
     const out = html(
       <AccessReasonDialog open kind="ai_output" onConfirm={() => {}} onClose={() => {}} />,
     );
-    expect(out).toContain('Why are you opening this AI output?');
+    expect(out).toContain('Why are you opening this Tatva AI output?');
     expect(out).toContain('<option value="Report review" selected="">Report review</option>');
     expect(out).toContain('Support ticket');
-    expect(out).toContain('This is recorded with your name each time you open an AI output.');
+    expect(out).toContain('This is recorded with your name each time you open a Tatva AI output.');
   });
 
   it('output file ids are found at any depth, once each', () => {
@@ -161,7 +161,7 @@ describe('AI output behind an access reason (MB-8 T18)', () => {
   });
 });
 
-describe('AI runs list (MB-8 T18)', () => {
+describe('Tatva AI runs list (MB-8 T18)', () => {
   const table = (rows: AdminAiRunRow[]) =>
     html(
       <DataTable
@@ -216,17 +216,17 @@ describe('AI runs list (MB-8 T18)', () => {
     }
   });
 
-  it('nav: AI runs sits under Reports for Ops and Super admin, never for Support', () => {
+  it('nav: Tatva AI runs sits under Reports for Ops and Super admin, never for Support', () => {
     const ops = navFor('ops')[0]!.items.map((i) => i.label);
     expect(ops.slice(ops.indexOf('Reports'))).toEqual([
       'Reports',
-      'AI runs',
-      'AI eval',
-      'AI metrics',
-      'AI settings',
-      'AI prompts',
+      'Tatva AI runs',
+      'Tatva AI eval',
+      'Tatva AI metrics',
+      'Tatva AI settings',
+      'Tatva AI prompts',
     ]);
     expect(navFor('super_admin')[0]!.items.map((i) => i.href)).toContain('/ai/runs');
-    expect(navFor('support').flatMap((g) => g.items.map((i) => i.label))).not.toContain('AI runs');
+    expect(navFor('support').flatMap((g) => g.items.map((i) => i.label))).not.toContain('Tatva AI runs');
   });
 });

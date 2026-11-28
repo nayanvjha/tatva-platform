@@ -55,7 +55,7 @@ export const DS = {
   useLayout: 'Use this layout',
   whyPieces: 'Why these pieces',
   ruleBased:
-    'Layouts come from fixed rules that read your room size, door and window. They are not AI-generated, and a professional should review them before anything is made.',
+    'Layouts come from fixed rules that read your room size, door and window. They are not Tatva AI-generated, and a professional should review them before anything is made.',
   share: 'Share a view-only link',
   stopSharing: 'Stop sharing',
   linkCopied: 'Link copied',
@@ -205,7 +205,7 @@ export const DS = {
   showingLayouts: 'Laying out',
   layoutsTitle: 'Layouts for your brief',
   layoutsLead:
-    'Ranked by what matters to you in the brief. Layouts come from fixed rules, not from AI, and a professional should review them before anything is made.', // PROPOSED
+    'Ranked by what matters to you in the brief. Layouts come from fixed rules, not from Tatva AI, and a professional should review them before anything is made.', // PROPOSED
   whyThisOne: 'Why this one',
   whyLine: (parts: string[]) =>
     parts.length
@@ -217,7 +217,7 @@ export const DS = {
   limitReached: 'You have used the assistant a lot this week.', // PROPOSED
   limitResets: (day: string) => `You can send more from ${day}.`, // PROPOSED
   disabled: 'The assistant is resting for now. Your brief is kept; try again later.', // PROPOSED
-  consentNeeded: 'Agree to AI processing to send messages to the assistant.', // PROPOSED
+  consentNeeded: 'Agree to Tatva AI processing to send messages to the assistant.', // PROPOSED
   unavailable: 'The assistant is not available for this design.', // PROPOSED
   loadFailed: "Couldn't open the conversation.",
 };

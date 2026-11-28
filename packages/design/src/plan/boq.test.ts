@@ -340,7 +340,7 @@ describe('DS-056 bill of quantities: two rooms and doors', () => {
 });
 
 describe('DS-056 bill of quantities: provenance, furniture, errors', () => {
-  it('shows the weakest state and source counts, and cautions on AI estimates', () => {
+  it('shows the weakest state and source counts, and cautions on Tatva AI estimates', () => {
     let p = oneRoom();
     const ids = p.walls.map((w) => w.id);
     p = applyPlanCommand(p, {

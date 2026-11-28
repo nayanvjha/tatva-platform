@@ -59,7 +59,7 @@ const click = (el: Element | null | undefined) => {
 const button = (name: RegExp) =>
   [...host!.querySelectorAll('button')].find((b) => name.test(b.textContent ?? ''));
 
-/** Words outside the approved honesty labels never say "AI". */
+/** Words outside the approved honesty labels never say "Tatva AI". */
 const noAi = (s: string) => {
   let rest = s;
   for (const l of Object.values(HONESTY_LABELS)) rest = rest.split(l).join(' ');

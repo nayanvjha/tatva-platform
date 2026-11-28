@@ -73,8 +73,8 @@ function ExternalRow({ title, path, dense }: { title: string; path: string; dens
  * homeowner and the professional view: identity block, the role switch row for dual-role
  * accounts (A-07), groups You or Your profile, Role, Privacy, Help and Account, then "Log out"
  * and the version. "Blocked people" sits under Privacy with its count, none at zero (P10,
- * MVP-D-068). While `features.ai` is on, Privacy also holds "AI processing" (the AIConsentSheet
- * review mode) and "My AI designs" (AI-10, MB-8). Rows of later phases (Orders, Addresses,
+ * MVP-D-068). While `features.ai` is on, Privacy also holds "Tatva AI processing" (the AIConsentSheet
+ * review mode) and "My Tatva AI designs" (AI-10, MB-8). Rows of later phases (Orders, Addresses,
  * Notifications) are not drawn until their screens exist. A verified professional gets "My public
  * profile" (H-32) and "Copy public link"; before that, "Preview my profile" (P-07).
  */
@@ -379,7 +379,7 @@ function AccountSettings({ me }: { me: Me }) {
     <RowGroup title="Help">
       {/* EC-X-05: how Tatva uses AI and what the labels mean, in the app (also on the web). */}
       <ListRow
-        title="How Tatva uses AI and labels"
+        title="How Tatva AI works and labels"
         dense={pro}
         onPress={() => router.push('/account/help')}
       />

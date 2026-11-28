@@ -355,7 +355,7 @@ export class ProjectAssetsService {
           kind: 'ai_output',
           column: sql`ai_run_output_id`,
           value: o.id,
-          title: body.title ?? 'AI image',
+          title: body.title ?? 'Tatva AI image',
           source: 'studio',
           madeWithAi: true,
           provenance: {

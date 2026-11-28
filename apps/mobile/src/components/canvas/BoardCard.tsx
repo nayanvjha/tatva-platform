@@ -14,7 +14,7 @@ export interface BoardCover {
   placeholderHash?: string | null;
 }
 
-/** "Shared" wins over "Made with AI"; the AITag still sits on the cover corner (prompt 61.1). */
+/** "Shared" wins over "Made with Tatva AI"; the AITag still sits on the cover corner (prompt 61.1). */
 export function boardTag(shared: boolean, madeWithAi: boolean): string | null {
   if (shared) return COPY['B01.tag.shared'];
   return madeWithAi ? COPY['B01.tag.ai'] : null;
@@ -27,7 +27,7 @@ const ROW_THUMB = space[56];
  * BoardCard (component 69.14, prompt 61.1, resolution R3): a 4:5 cover (the owner's cover, else
  * the first image, else a 2 by 2 mosaic of up to four thumbnails, else the board name set in
  * Spectral on subtle ground), the name in label 15, the meta line "Living room · 9 items", the
- * privacy line every card prints ("Private" with a lock, "Shared") and the "Made with AI" Tag
+ * privacy line every card prints ("Private" with a lock, "Shared") and the "Made with Tatva AI" Tag
  * when it applies. An empty board draws sunken ground with "No items yet". `variant="row"` is the
  * C-04 and H-11 form: a 56 thumbnail, the name, the item count and a check when selected or
  * saved. Passing `checked` makes the row a checkbox (C-04 multi-board save): the check circle at

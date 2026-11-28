@@ -64,7 +64,7 @@ export const STATE_LABEL: Record<MeasurementState, string> = {
 };
 
 export const STEP_LABEL: Record<PlanStatusStep, string> = {
-  ai_generated: 'AI generated',
+  ai_generated: 'Tatva AI generated',
   user_edited: 'User edited',
   rule_checked: 'Rule checked',
   geometry_validated: 'Geometry validated',

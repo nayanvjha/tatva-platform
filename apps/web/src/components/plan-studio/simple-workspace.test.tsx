@@ -167,7 +167,7 @@ describe('the simple workspace (BF-060)', () => {
     expect(host.querySelector('[role="toolbar"][aria-label="Drawing tools"]')).toBeNull();
     expect(host.querySelector('aside')).toBeNull();
     expect(host.querySelector('[role="tablist"]')).toBeNull();
-    expect(header().textContent).not.toMatch(/AI generated|User edited/);
+    expect(header().textContent).not.toMatch(/Tatva AI generated|User edited/);
     // Three regions: the top bar, the plan and the conversation.
     expect(host.querySelector('main')).not.toBeNull();
     expect(host.querySelector('section[data-layout]')).not.toBeNull();
@@ -257,7 +257,7 @@ describe('the simple workspace (BF-060)', () => {
   it('the status ladder is hidden in Simple and shown in Advanced (BF-120)', async () => {
     mount(<Host planId="w7" />);
     await wait(20);
-    const ladder = /AI generated|User edited|Rule checked|Geometry validated/;
+    const ladder = /Tatva AI generated|User edited|Rule checked|Geometry validated/;
     expect(host.textContent).not.toMatch(ladder);
     act(() => host.querySelector<HTMLButtonElement>('[data-testid="checks-pill"]')!.click());
     expect(document.querySelector('dialog[open]')!.textContent).not.toMatch(ladder);
@@ -332,7 +332,7 @@ describe('the simple workspace (BF-060)', () => {
     );
   });
 
-  it('says "AI" only inside the exact honesty labels', async () => {
+  it('says "Tatva AI" only inside the exact honesty labels', async () => {
     mount(<Host planId="w7" />);
     await wait(20);
     const names = [...host.querySelectorAll('[aria-label],[placeholder],[title]')].flatMap((n) => [

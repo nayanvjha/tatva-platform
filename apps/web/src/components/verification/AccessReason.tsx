@@ -65,11 +65,11 @@ const DIALOG: Record<
   },
   /** MB-8 (prompt 09 section 9): an AI output in ADM-26 or the AI runs list (copy PROPOSED). */
   ai_output: {
-    title: 'Why are you opening this AI output?',
-    body: "The output can show a member's room photo and what the AI made from it.",
+    title: 'Why are you opening this Tatva AI output?',
+    body: "The output can show a member's room photo and what Tatva AI made from it.",
     confirm: 'Show output',
     presets: AI_OUTPUT_PRESETS,
-    help: `This is recorded with your name each time you open an AI output. ${NO_ID_HERE}`,
+    help: `This is recorded with your name each time you open a Tatva AI output. ${NO_ID_HERE}`,
   },
   /** ADM-25 "Access reason over a skeleton": asked before anything is read. */
   record: {

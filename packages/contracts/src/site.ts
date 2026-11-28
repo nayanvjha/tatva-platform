@@ -97,7 +97,7 @@ export type AppLimit = z.infer<typeof AppLimit>;
 /**
  * `GET /app/limits` (G-04): the public, non-personal AI limits the pricing page states, read from
  * the `ai.limits` setting at request time so no number is typed into a page. `ai_designs` is the
- * room redesign limit ("AI designs"); null when no limit row exists.
+ * room redesign limit ("Tatva AI designs"); null when no limit row exists.
  */
 export const AppLimits = z
   .object({

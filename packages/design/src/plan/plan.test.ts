@@ -239,7 +239,7 @@ describe('generatePlans (deterministic, spec §8.2)', () => {
     if (!res.ok) expect(res.suggestion).toMatch(/Remove a bedroom|depth/);
   });
 
-  it("marks interior lengths as AI estimates and the plot as the person's", () => {
+  it("marks interior lengths as Tatva AI estimates and the plot as the person's", () => {
     const res = generatePlans(briefs[1]!);
     if (!res.ok) throw new Error('no plan');
     const s = res.variants[0]!.scene;
@@ -324,7 +324,7 @@ describe('outputs', () => {
     expect(svg).toContain('not for construction');
   });
 
-  it('DXF dimensions mark an AI-estimate wall " est." and a calibrated wall without (DS-062)', () => {
+  it('DXF dimensions mark a Tatva AI-estimate wall " est." and a calibrated wall without (DS-062)', () => {
     let p = applyPlanCommand(createBlankPlan('Dims'), {
       type: 'add_rect_room',
       x_mm: 0,

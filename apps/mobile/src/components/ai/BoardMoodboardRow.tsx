@@ -6,7 +6,7 @@ import { aiApi, useAiStatus } from '@/lib/ai';
 
 export const BOARD_MOODBOARD = {
   title: 'Make a moodboard from this board',
-  sub: 'Colours and materials from what you saved. Made with AI.',
+  sub: 'Colours and materials from what you saved. Made with Tatva AI.',
   failed: "The moodboard didn't start. Try again.",
 };
 

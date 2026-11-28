@@ -64,7 +64,7 @@ export function navItems(f: SiteFeatures): NavItem[] {
 export function footerItems(f: SiteFeatures): NavItem[] {
   const extra: (NavItem | false)[] = [
     f.editorial && { key: 'product', label: 'How Tatva works', href: '/product' },
-    f.editorial && { key: 'ai', label: 'How Tatva uses AI', href: '/ai' },
+    f.editorial && { key: 'ai', label: 'How Tatva AI works', href: '/ai' },
     f.editorial && { key: 'search', label: 'Search', href: '/search' },
   ];
   return [...navItems(f), ...extra.filter((x): x is NavItem => Boolean(x))];
@@ -142,7 +142,7 @@ export function memberModules(f: SiteFeatures): (NavItem & { icon: IconName })[]
     f.products && { key: 'products', label: 'Products', href: '/products', icon: 'shop' },
     f.redesign && {
       key: 'redesign',
-      label: 'AI Redesign',
+      label: 'Tatva AI Redesign',
       href: '/studio/ai/workspace',
       icon: 'ai',
     },

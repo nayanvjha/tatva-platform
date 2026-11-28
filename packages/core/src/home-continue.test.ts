@@ -31,7 +31,7 @@ describe('hasContinuable (D-70-3, D-A1-04)', () => {
   });
 });
 
-describe('AI runs on Home', () => {
+describe('Tatva AI runs on Home', () => {
   it('treats queued, running and partial as generating', () => {
     for (const s of ['queued', 'running', 'partial']) expect(isAiGenerating(s)).toBe(true);
     for (const s of ['done', 'failed', 'cancelled']) expect(isAiGenerating(s)).toBe(false);

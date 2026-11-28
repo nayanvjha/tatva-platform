@@ -325,7 +325,7 @@ export class AiController {
     return run;
   }
 
-  /** A private board marked "Made with AI", through the boards service (D-TB-28); 201 `{board_id}`. */
+  /** A private board marked "Made with Tatva AI", through the boards service (D-TB-28); 201 `{board_id}`. */
   @Post('moodboards/:runId/save-as-board')
   @Access(HOMEOWNER)
   @RateLimit(AI_WRITE)

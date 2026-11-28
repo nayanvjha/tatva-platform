@@ -8,7 +8,7 @@ import { RedesignVersionKind } from './redesign-versions';
  *
  * Room redesigns: one chosen version shared as a view-only link that always ends (7 or 30 days,
  * D-EC-1802), or sent into one conversation with a professional (D-EC-1804). The person who opens it
- * sees that version only, with "Made with AI" kept (spec 6.11, 12.10 rule 4). Every failure to open
+ * sees that version only, with "Made with Tatva AI" kept (spec 6.11, 12.10 rule 4). Every failure to open
  * answers the same "This link is private or has expired" (spec 7.6, 12.11 rule 2). No phone number,
  * owner name or note is ever in a link holder's view; a professional sees the homeowner's first name.
  *

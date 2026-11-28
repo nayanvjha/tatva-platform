@@ -3,12 +3,12 @@ import type { Metadata } from 'next';
 import styles from './help.module.css';
 
 export const metadata: Metadata = {
-  title: 'Help: how Tatva uses AI and what the labels mean | Tatva',
-  description: 'How Tatva uses AI, and what each label on designs, products and estimates means.',
+  title: 'Help: how Tatva AI works and what the labels mean | Tatva',
+  description: 'How Tatva AI works, and what each label on designs, products and estimates means.',
 };
 
 /**
- * EC-X-05 Help on the web (EC-003): "How Tatva uses AI" and "What the labels mean", the same words
+ * EC-X-05 Help on the web (EC-003): "How Tatva AI works" and "What the labels mean", the same words
  * as the app (`ECOSYSTEM_HELP` in `@tatva/contracts`). Static; no sign-in needed.
  */
 export default function HelpPage() {

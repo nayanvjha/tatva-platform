@@ -29,7 +29,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
  * The Ideas segment follows `features.canvas` (C-01, MB-4), Products follows `catalogue` (EC-P-01),
  * Boards follows `features.boards`. With only one of them on there is no segment control. Ideas is
  * a windowed feed, so it is the screen's one list (no outer ScrollView): the C-01 hero (with
- * "Design with AI" only while `features.ai` is on, MB-8) and the segments ride in its header, and
+ * "Design with Tatva AI" only while `features.ai` is on, MB-8) and the segments ride in its header, and
  * once the hero has scrolled away the AppBar gains its rule and the centred tab word.
  */
 export default function CanvasTab() {

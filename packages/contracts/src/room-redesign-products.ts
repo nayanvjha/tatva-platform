@@ -47,7 +47,7 @@ export type ProductMatchLabel = z.infer<typeof ProductMatchLabel>;
 export const MATCH_LABEL_TEXT: Readonly<Record<ProductMatchLabel, string>> = {
   exact: 'Exact product',
   similar: 'Similar product',
-  approximation: 'AI approximation',
+  approximation: 'Tatva AI approximation',
   concept: 'Custom concept',
 };
 
@@ -55,7 +55,7 @@ export const MATCH_LABEL_TEXT: Readonly<Record<ProductMatchLabel, string>> = {
 export const MATCH_LABEL_NOTE: Readonly<Record<ProductMatchLabel, string>> = {
   exact: "This product's own photo was used to make the design.",
   similar: 'Looks similar, not the same item',
-  approximation: 'Drawn by AI. Not a real product.',
+  approximation: 'Drawn by Tatva AI. Not a real product.',
   concept: 'Made to order. Ask a professional to make this.',
 };
 

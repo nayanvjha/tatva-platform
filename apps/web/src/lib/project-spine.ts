@@ -16,7 +16,7 @@ export const KIND_LABEL: Record<ProjectAssetKind, string> = {
   studio_design: 'Designs',
   library_asset: 'Library photos',
   redesign_version: 'Room versions',
-  ai_output: 'AI images',
+  ai_output: 'Tatva AI images',
   plan_version: 'Plans',
   canvas_document: 'Canvases',
   video_job: 'Videos',
@@ -96,10 +96,10 @@ export function assetHref(a: ProjectAsset): string | null {
   return null;
 }
 
-/** "Uploaded", "From Collections" and the credit or "Made with AI", for the card and its label. */
+/** "Uploaded", "From Collections" and the credit or "Made with Tatva AI", for the card and its label. */
 export function assetMeta(a: ProjectAsset): string[] {
   const out = [SOURCE_LABEL[a.source_kind]];
-  if (a.made_with_ai) out.push('Made with AI');
+  if (a.made_with_ai) out.push('Made with Tatva AI');
   else if (a.credit) out.push(a.credit);
   if (!a.available) out.push('No longer available');
   return out;

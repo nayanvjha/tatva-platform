@@ -94,13 +94,13 @@ export const COPY = {
   'B01.card.empty': 'No items yet',
   'B01.card.offline': 'Not available offline',
   'B01.tag.shared': 'Shared',
-  'B01.tag.ai': 'Made with AI',
+  'B01.tag.ai': 'Made with Tatva AI',
   'B01.privacy.private': 'Private',
   'B01.privacy.shared': 'Shared',
 
   // B-02 Board detail (prompt 61.2, components 69.17, 69.18)
   'B02.empty.title': 'This board is empty.',
-  'B02.empty.body': 'Save ideas, products or AI designs to it, or add a note or a photo.',
+  'B02.empty.body': 'Save ideas, products or Tatva AI designs to it, or add a note or a photo.',
   'B02.empty.browse': 'Browse ideas',
   'B02.empty.note': 'Add a note',
   'B02.palette.eyebrow': 'Colours on this board',
@@ -110,7 +110,7 @@ export const COPY = {
   'B02.filter.all': 'All',
   'B02.filter.ideas': 'Ideas',
   'B02.filter.products': 'Products',
-  'B02.filter.ai': 'AI designs',
+  'B02.filter.ai': 'Tatva AI designs',
   'B02.filter.photos': 'Your photos',
   'B02.filter.notes': 'Notes',
   'B02.filter.swatches': 'Swatches',
@@ -133,7 +133,7 @@ export const COPY = {
   'B05.card.noLongerShared': 'No longer shared',
 
   // AITag (component 69.20, resolutions R6 and R7)
-  'AI.tag': 'Made with AI',
+  'AI.tag': 'Made with Tatva AI',
 } as const;
 
 export type CopyKey = keyof typeof COPY;

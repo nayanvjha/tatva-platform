@@ -1220,7 +1220,7 @@ describe('M-02 composer menus (Amendment A, D-NG-21 to D-NG-24)', () => {
       expect(screen.queryByRole('button', { name: 'Share a call link' })).toBeNull();
     });
 
-    it('boards off: Tools holds the call link only, and no AI draft rows', async () => {
+    it('boards off: Tools holds the call link only, and no Tatva AI draft rows', async () => {
       await open();
       await press('Tools');
       expect(screen.getByText('Add to this conversation')).toBeTruthy();
@@ -1229,7 +1229,7 @@ describe('M-02 composer menus (Amendment A, D-NG-21 to D-NG-24)', () => {
       expect(screen.queryByText(/^Draft a /)).toBeNull();
     });
 
-    it('AI on still draws no AI rows: drafting is not built', async () => {
+    it('Tatva AI on still draws no Tatva AI rows: drafting is not built', async () => {
       onFlags = () => ({ ...BOARDS_ON, ai: true });
       await open();
       await press('Tools');

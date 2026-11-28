@@ -43,7 +43,7 @@ jest.mock('@/lib/boards', () => ({ useAppFlags: () => mockFlags }));
 jest.mock('@/components/ai/AiProcessingReview', () => ({
   AiProcessingReview: () => {
     const { Text: MockText } = jest.requireActual<typeof RN>('react-native');
-    return <MockText>AI review open</MockText>;
+    return <MockText>Tatva AI review open</MockText>;
   },
 }));
 
@@ -149,7 +149,7 @@ describe('Privacy and consent: the ruled page', () => {
     expect(screen.queryByRole('checkbox')).toBeNull();
   });
 
-  it('features.ai on: AI processing On with its date, opening the review', async () => {
+  it('features.ai on: Tatva AI processing On with its date, opening the review', async () => {
     mockFlags = { ai: true };
     serve(
       history({
@@ -168,16 +168,16 @@ describe('Privacy and consent: the ruled page', () => {
     ).toBeTruthy();
     // EC-008 (EC-X-01): where AI photos may be processed.
     expect(
-      screen.getByText('Photos you use with Design with AI may be processed outside India.'),
+      screen.getByText('Photos you use with Design with Tatva AI may be processed outside India.'),
     ).toBeTruthy();
     // The AI notice is a choice, not a row under "What you agreed to".
     expect(screen.getAllByRole('button', { name: /accepted/ })).toHaveLength(1);
     fireEvent.press(
       screen.getByRole('button', {
-        name: 'AI processing, Used for Design with AI. Agreed Sat 3 Oct 2026, On',
+        name: 'Tatva AI processing, Used for Design with Tatva AI. Agreed Sat 3 Oct 2026, On',
       }),
     );
-    expect(screen.getByText('AI review open')).toBeTruthy();
+    expect(screen.getByText('Tatva AI review open')).toBeTruthy();
   });
 
   it('features.ai on, withdrawn: Off with the withdrawal date', async () => {
@@ -200,7 +200,7 @@ describe('Privacy and consent: the ruled page', () => {
     show(<PrivacyScreen />);
     expect(
       await screen.findByRole('button', {
-        name: 'AI processing, Withdrawn Mon 5 Oct 2026, Off',
+        name: 'Tatva AI processing, Withdrawn Mon 5 Oct 2026, Off',
       }),
     ).toBeTruthy();
   });

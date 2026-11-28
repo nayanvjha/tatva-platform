@@ -10,7 +10,7 @@ import { CanvasImage } from './CanvasImage';
  * inside their parent (boxes are relative to it); frames clip; siblings are ordered by fractional z;
  * rotation turns an element about its own box. Views rather than SVG for the whole scene because
  * private pictures need the bearer header that only `Image` sends (recorded in G-17-RECORD.md).
- * "Made with AI", match labels and credits are always drawn; a price never is.
+ * "Made with Tatva AI", match labels and credits are always drawn; a price never is.
  */
 export interface SceneViewProps {
   docId: string;
@@ -24,7 +24,7 @@ export function describe(e: scene.SceneElement, parentName?: string): string {
   const p = e.props;
   const kind = e.type === 'plan_snapshot' ? 'Plan' : e.type === 'swatch' ? 'Colour' : e.type.charAt(0).toUpperCase() + e.type.slice(1);
   const name = typeof p.name === 'string' ? p.name : typeof p.text === 'string' ? p.text.slice(0, 40) : '';
-  const parts = [kind, name, p.made_with_ai ? 'Made with AI' : '', typeof p.match === 'string' && p.from === 'design' ? (MATCH_WORDS[p.match] ?? '') : '', parentName ? `in frame ${parentName}` : ''];
+  const parts = [kind, name, p.made_with_ai ? 'Made with Tatva AI' : '', typeof p.match === 'string' && p.from === 'design' ? (MATCH_WORDS[p.match] ?? '') : '', parentName ? `in frame ${parentName}` : ''];
   return parts.filter(Boolean).join(', ');
 }
 
@@ -136,7 +136,7 @@ function Node({ e, ...props }: SceneViewProps & { e: scene.SceneElement }) {
           {p.made_with_ai === true ? (
             <View style={styles.badge}>
               <Text variant="caption" style={{ color: BADGE_FG }}>
-                Made with AI
+                Made with Tatva AI
               </Text>
             </View>
           ) : null}

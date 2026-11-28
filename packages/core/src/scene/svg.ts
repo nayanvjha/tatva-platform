@@ -14,7 +14,7 @@ type CanvasElement = SceneElement & { file_id?: string | null };
  * into PNG or JPG; PDF pages embed the PNG) and the shared viewer page. Colours come in as a palette
  * (the worker passes the light theme design values; the web its own). Pure: pictures come in as data URIs,
  * already resized and taken from the tagged display copy (never the untagged AI master). Every
- * picture made with AI keeps its "Made with AI" mark, every product card its match label and size
+ * picture made with AI keeps its "Made with Tatva AI" mark, every product card its match label and size
  * line (never a price), every imported picture its credit. Comment pins are never drawn. A picture
  * whose file has gone is a neutral tile with "Image no longer available". Rotation is drawn for the
  * element itself; a rotated group's children are drawn unrotated (recorded).
@@ -50,7 +50,7 @@ const CAPTION = 12;
 const MATCH: Record<string, string> = {
   exact: 'Exact product',
   similar: 'Similar product',
-  ai_approximation: 'AI approximation',
+  ai_approximation: 'Tatva AI approximation',
   custom_concept: 'Custom concept',
 };
 
@@ -93,7 +93,7 @@ const textBlock = (
 
 const badge = (x: number, y: number) =>
   `<g><rect x="${x + 8}" y="${y + 8}" width="${CAPTION * 7.4}" height="${CAPTION * 1.9}" rx="4" fill="${P.badgeBg}"/>` +
-  `<text x="${x + 8 + CAPTION * 0.6}" y="${y + 8 + CAPTION * 1.35}" font-family="${FONT}" font-size="${CAPTION}" fill="${P.badgeFg}">Made with AI</text></g>`;
+  `<text x="${x + 8 + CAPTION * 0.6}" y="${y + 8 + CAPTION * 1.35}" font-family="${FONT}" font-size="${CAPTION}" fill="${P.badgeFg}">Made with Tatva AI</text></g>`;
 
 /** One element at absolute position (`a`), as SVG. */
 function elementSvg(e: CanvasElement, a: Rect, images: ReadonlyMap<string, string | null>): string {

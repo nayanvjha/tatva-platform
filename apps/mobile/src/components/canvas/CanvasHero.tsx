@@ -18,7 +18,7 @@ const NARROW_MAX = 375;
 /**
  * C-01 editorial hero (tatva-canvas `hero()`): eyebrow "Ideas from real homes", the Spectral
  * display "Canvas", the one-line promise and the arch photograph flush with the end edge, then
- * "Design with AI" (filled, only while `features.ai` is on) and "Create a board" (secondary,
+ * "Design with Tatva AI" (filled, only while `features.ai` is on) and "Create a board" (secondary,
  * only while `features.boards` is on, opens B-03; a guest is asked to sign in first with "Sign in
  * to make a board" and comes back to Canvas, A2 T-G01). Under 375 wide the arch shrinks and the
  * actions stack below. Offline both actions are disabled with one reason under them. The 1 pt

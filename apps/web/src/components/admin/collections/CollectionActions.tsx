@@ -49,7 +49,7 @@ export function collectionsError(err: unknown): string {
     case 'COLLECTION_ITEM_NOT_ALLOWED':
       return 'Member posts cannot be added to collections.';
     case 'COLLECTION_ITEM_AI_LABEL':
-      return 'An AI concept must be marked "Made with AI".';
+      return 'A Tatva AI concept must be marked "Made with Tatva AI".';
     case 'COLLECTION_ITEM_EXISTS':
       return 'This design is already in the collection.';
     case 'COLLECTION_THIN':
@@ -495,7 +495,7 @@ export function specPatch(
 const STATE_WORDS: Record<SpecValue['state'], string> = {
   stated: 'Stated by the source',
   staff: 'Checked by staff',
-  ai_read: 'AI suggestion, not checked',
+  ai_read: 'Tatva AI suggestion, not checked',
 };
 
 /**

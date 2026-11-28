@@ -14,7 +14,7 @@ import { requireStaff, signInAgain } from '@/lib/admin-session';
 import { CAPABILITY_LABEL } from '@/lib/ai-model';
 import { runColumns, RUNS_COPY } from './columns';
 
-export const metadata: Metadata = { title: 'AI runs' };
+export const metadata: Metadata = { title: 'Tatva AI runs' };
 
 /** The status tabs: everything, then the outcomes staff look into. */
 const TABS: { label: string; value: AiRunStatus | undefined }[] = [
@@ -92,7 +92,7 @@ export default async function AiRunsPage({
         </section>
       ) : null}
       <FilterTabs
-        label="Filter AI runs"
+        label="Filter Tatva AI runs"
         current={status ?? 'all'}
         tabs={TABS.map((t) => ({
           href: hrefWith('/ai/runs', { status: t.value, ...filters }),

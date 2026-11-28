@@ -23,7 +23,7 @@ afterEach(() => {
 const prices = [{ capability: 'room_redesign' as const, credits: 2, provisional: true, basis: 'Provisional: estimate', updated_at: '2026-11-26T00:00:00.000Z' }];
 
 describe('G-25 console', () => {
-  it('lists AI spend and queues for ops, credits for ops, and the audit log for super admins only', () => {
+  it('lists Tatva AI spend and queues for ops, credits for ops, and the audit log for super admins only', () => {
     const items = ADMIN_NAV.flatMap((g) => g.items);
     expect(items.find((i) => i.href === '/ops/queues')?.roles).toEqual(['ops']);
     expect(items.find((i) => i.href === '/ai/spend')?.roles).toEqual(['ops']);

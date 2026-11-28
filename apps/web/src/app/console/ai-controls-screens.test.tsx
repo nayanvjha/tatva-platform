@@ -107,7 +107,7 @@ const view: AdminAiSettingsView = {
 describe('ARD 13 run detail', () => {
   it('shows provenance, the request id, the steps with request ids, outputs and links', () => {
     const out = html(<RunDetailView detail={detail} />);
-    expect(out).toContain('AI provenance');
+    expect(out).toContain('Tatva AI provenance');
     expect(out.split(REQ).length - 1).toBeGreaterThanOrEqual(2);
     expect(out).toContain('provider');
     expect(out).toContain('6.0 s');

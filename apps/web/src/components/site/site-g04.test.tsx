@@ -88,7 +88,7 @@ describe('sections with no real data render nothing (G-04)', () => {
   });
 });
 
-describe('AI demonstrations (05_WEBSITE 4.3, prompt section 7)', () => {
+describe('Tatva AI demonstrations (05_WEBSITE 4.3, prompt section 7)', () => {
   it('refuses any output from the fake adapter', async () => {
     expect(demoRefusal({ ...real, provider: 'fake' })).toBe('fake_provider');
     expect(demoRefusal({ ...real, provider: ' FAKE ' })).toBe('fake_provider');
@@ -103,11 +103,11 @@ describe('AI demonstrations (05_WEBSITE 4.3, prompt section 7)', () => {
     expect(demoRefusal(real)).toBeNull();
   });
 
-  it('labels a real output "Made with AI · {model} · {date}"', async () => {
+  it('labels a real output "Made with Tatva AI · {model} · {date}"', async () => {
     const s = await readShowcase(() => Promise.resolve({ scene: null, demos: [real] }));
-    expect(s.compare?.label).toBe('Made with AI · gemini-image-1 · 20 November 2026');
-    expect(s.compare?.alt.startsWith('Made with AI.')).toBe(true);
-    expect(aiLabel('m', '2026-01-01T00:00:00.000Z')).toBe('Made with AI · m · 1 January 2026');
+    expect(s.compare?.label).toBe('Made with Tatva AI · gemini-image-1 · 20 November 2026');
+    expect(s.compare?.alt.startsWith('Made with Tatva AI.')).toBe(true);
+    expect(aiLabel('m', '2026-01-01T00:00:00.000Z')).toBe('Made with Tatva AI · m · 1 January 2026');
   });
 });
 
@@ -174,14 +174,14 @@ describe('pricing is honest (05_WEBSITE 4.12)', () => {
   });
 
   it('states the limit as stored: daily only when the period is one day', () => {
-    expect(limitLine({ count: 3, period_days: 1 })).toBe('AI designs have a daily limit: 3 a day for each member.');
+    expect(limitLine({ count: 3, period_days: 1 })).toBe('Tatva AI designs have a daily limit: 3 a day for each member.');
     expect(limitLine({ count: 5, period_days: 7 })).toBe(
-      'AI designs have a limit: 5 every 7 days for each member.',
+      'Tatva AI designs have a limit: 5 every 7 days for each member.',
     );
   });
 });
 
-describe('product journey and AI table follow the live flags', () => {
+describe('product journey and Tatva AI table follow the live flags', () => {
   it('a step that is not built says Not set up yet; a built one links to a working page', () => {
     const s = journeyStates(F, { edits: 'on', variations: 'off', sharing: 'on' });
     expect(s.studio).toEqual({ state: 'live', href: '/studio' });
@@ -198,7 +198,7 @@ describe('product journey and AI table follow the live flags', () => {
     expect(Object.values(off).filter((x) => x.state === 'live')).toEqual([]);
   });
 
-  it('AI rows: on is Live, not set up says so, off is absent; every row is a real registry flag', () => {
+  it('Tatva AI rows: on is Live, not set up says so, off is absent; every row is a real registry flag', () => {
     const ids = new Set(FEATURE_FLAGS.map((f) => f.id));
     for (const r of AI_COPY.rows) expect(ids.has(r.flag)).toBe(true);
     const rows = capabilityRows({

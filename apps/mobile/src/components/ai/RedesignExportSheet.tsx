@@ -25,7 +25,7 @@ type State =
  * for the PNG (J-41) and shows the real step it is on. When ready it says the pixel size and file
  * size before anything is downloaded; "Share or save" then fetches the file to the phone's cache,
  * hands it to the system share sheet, deletes the cached copy and asks the server to delete its
- * copy. The "Made with AI" mark is in the picture itself and cannot be switched off.
+ * copy. The "Made with Tatva AI" mark is in the picture itself and cannot be switched off.
  */
 export function RedesignExportSheet({
   versionId,

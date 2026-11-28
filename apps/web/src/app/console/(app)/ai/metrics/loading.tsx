@@ -6,7 +6,7 @@ export default function AiMetricsLoading() {
     <>
       <PageHeader eyebrow="Waiting on us" title={AI_ADMIN_COPY.metricsTitle} />
       <p className="t-small" aria-busy="true">
-        Loading AI metrics.
+        Loading Tatva AI metrics.
       </p>
     </>
   );

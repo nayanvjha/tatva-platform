@@ -272,7 +272,7 @@ describe('the simple workspace on a phone (BF-062)', () => {
     expect(sheet().dataset.sheet).toBe('peek');
   });
 
-  it('says "AI" only inside the exact honesty labels at phone width', async () => {
+  it('says "Tatva AI" only inside the exact honesty labels at phone width', async () => {
     mount();
     await wait(20);
     act(() => button('Menu', header())!.click());

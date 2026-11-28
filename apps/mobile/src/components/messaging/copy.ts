@@ -319,7 +319,7 @@ export const H11 = {
   sourceFailed: {
     conversations: "Messages couldn't load. Try again.",
     boards: "Boards couldn't load. Try again.",
-    ai_designs: "AI designs couldn't load. Try again.",
+    ai_designs: "Tatva AI designs couldn't load. Try again.",
   },
   tryAgain: 'Try again',
   /** "Refresh failed, cached shown", under "Last updated {time}". */

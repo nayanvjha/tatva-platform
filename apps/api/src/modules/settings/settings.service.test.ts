@@ -68,7 +68,7 @@ describe('SettingsService flag overlay (EC-003, D-EC-01)', () => {
   });
 });
 
-describe('AI gateway set-up check (D-EC-02)', () => {
+describe('Tatva AI gateway set-up check (D-EC-02)', () => {
   const gateway = (appEnv: Env['APP_ENV']) =>
     new AiGatewayService(
       {} as never,

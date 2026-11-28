@@ -12,7 +12,7 @@ import { burnAiTag, chipImage, tagGeometry, textImage } from '../media/ai-tag';
 const LIMIT = { limitInputPixels: 50_000_000 } as const;
 
 /** The footer line of a before and after: says which half is AI and that it is not a plan. */
-export const PAIR_FOOTER_TEXT = 'After: Made with AI. AI image, not a plan.';
+export const PAIR_FOOTER_TEXT = 'After: Made with Tatva AI. Tatva AI image, not a plan.';
 export const BEFORE_LABEL = 'Before';
 export const AFTER_LABEL = 'After';
 
@@ -82,7 +82,7 @@ export function pairLayout(
 
 /**
  * The person's photo and the design side by side at one height, "Before" and "After" chips at the
- * top corners, the "Made with AI" tag at the bottom-start of the design half only (the photo is
+ * top corners, the "Made with Tatva AI" tag at the bottom-start of the design half only (the photo is
  * theirs), and a footer line saying which half is AI and that it is not a plan.
  */
 export async function renderBeforeAfterPng(

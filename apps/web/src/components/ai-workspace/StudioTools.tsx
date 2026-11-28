@@ -67,10 +67,10 @@ export const STUDIO_COPY = {
   extend: 'Extend frame',
   enhance: 'Enhance',
   upscale: 'Upscale',
-  enhanceLabel: 'Adjusted, no AI',
+  enhanceLabel: 'Adjusted, no Tatva AI',
   upscaleLabel: 'Enlarged, no detail added',
   variationsLabel: 'Variations are not reproducible',
-  madeWithAi: 'Made with AI',
+  madeWithAi: 'Made with Tatva AI',
   stopping: 'Stopping after the current picture',
 };
 

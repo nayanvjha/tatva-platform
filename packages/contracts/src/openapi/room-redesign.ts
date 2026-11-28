@@ -103,7 +103,7 @@ export function registerRoomRedesign(
     path: '/rooms/redesigns/{runId}/products',
     operationId: 'getRedesignProducts',
     summary:
-      'Products in a redesign, each labelled exact, similar, AI approximation or concept (EC-010)',
+      'Products in a redesign, each labelled exact, similar, Tatva AI approximation or concept (EC-010)',
     tags: ['Rooms'],
     security: member,
     request: { params: runId },

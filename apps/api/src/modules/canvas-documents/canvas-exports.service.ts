@@ -32,7 +32,7 @@ interface ExportRow {
 /**
  * G-15 (09_CANVAS section 12): canvas exports. An editor asks for a PNG, JPG or PDF of a selection,
  * frames or the whole canvas; the `canvas-export` job renders it from the document as it is when the
- * job starts (pinned by `doc_version` in the row for the record), keeping "Made with AI" marks, match
+ * job starts (pinned by `doc_version` in the row for the record), keeping "Made with Tatva AI" marks, match
  * labels and credits. One active export per canvas (409 CANVAS_EXPORT_ACTIVE). Only the person who
  * asked sees the export; the link is private, short-lived and a download.
  */

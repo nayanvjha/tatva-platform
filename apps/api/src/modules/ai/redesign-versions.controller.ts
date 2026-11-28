@@ -107,7 +107,7 @@ export class RedesignVersionsController {
   }
 
   /**
-   * EC-011a (spec EC-R-11): a PNG of a version made with AI with the "Made with AI" mark, drawn by
+   * EC-011a (spec EC-R-11): a PNG of a version made with AI with the "Made with Tatva AI" mark, drawn by
    * J-41. 201 for a new export, 200 for the one of this kind already being made.
    */
   @Post('versions/:versionId/exports')

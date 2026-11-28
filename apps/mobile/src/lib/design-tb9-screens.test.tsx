@@ -323,7 +323,7 @@ describe('the editor chip "Talk it through" (D-TB-82)', () => {
 });
 
 describe('the assistant screen', () => {
-  it('sends a turn and draws the reply on the left with the AI tag and Report', async () => {
+  it('sends a turn and draws the reply on the left with Tatva AI tag and Report', async () => {
     const t = turn({
       ask: {
         question: 'Who works at the desk?',

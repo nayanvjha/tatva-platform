@@ -26,7 +26,7 @@ describe('Sentry scrubbing (10 §10.1, MSG-018)', () => {
     }
     expect(out).toContain('/api/v1/conversations/c1/messages');
   });
-  it('drops AI prompt text, image bytes and provider JSON from an AI request (prompt 09 AC-7)', () => {
+  it('drops Tatva AI prompt text, image bytes and provider JSON from a Tatva AI request (prompt 09 AC-7)', () => {
     const event = {
       type: undefined,
       request: {

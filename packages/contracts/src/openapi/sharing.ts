@@ -80,7 +80,7 @@ export function registerSharing(registry: OpenAPIRegistry, { error, requestIdHea
     method: 'post',
     path: '/rooms/versions/{versionId}/approve',
     operationId: 'approveRedesignVersion',
-    summary: "The owner's named approval of one version; never AI (EC-018)",
+    summary: "The owner's named approval of one version; never Tatva AI (EC-018)",
     tags: ['Rooms'],
     security: member,
     request: { params: versionId, body: json(ApproveRedesignVersion) },

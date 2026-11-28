@@ -46,7 +46,7 @@ afterEach(() => {
 });
 
 describe('copy (section 16)', () => {
-  it('no Simple-path string has a rupee sign, "Rs" or "cheapest"; "AI" only in exact labels', async () => {
+  it('no Simple-path string has a rupee sign, "Rs" or "cheapest"; "Tatva AI" only in exact labels', async () => {
     const { CONV_COPY } = await import('../conversation/copy');
     const { PREFERENCE_LABELS, VASTU_TIE_BREAK_NOTE } = await import('@tatva/design');
     const all = [

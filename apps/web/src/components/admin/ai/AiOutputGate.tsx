@@ -28,8 +28,8 @@ export const OUTPUT_COPY = {
   empty: 'This run has no output.',
   gone: 'This run is no longer in the list. Reload the page and try again.',
   failed: "We couldn't open the output. Try again.",
-  forbidden: 'Opening AI outputs needs the Ops role.',
-  imageAlt: (n: number) => `AI output image ${n}`,
+  forbidden: 'Opening Tatva AI outputs needs the Ops role.',
+  imageAlt: (n: number) => `Tatva AI output image ${n}`,
 } as const;
 
 /** The refused-read line. */
@@ -59,7 +59,7 @@ export function AiOutputPanel({
   onHide?: () => void;
 }) {
   return (
-    <section aria-label="AI output" className={styles.output}>
+    <section aria-label="Tatva AI output" className={styles.output}>
       {view.kind === 'hidden' ? (
         <>
           <p className={styles.outputLine}>{OUTPUT_COPY.hidden}</p>

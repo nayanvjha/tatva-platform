@@ -207,7 +207,7 @@ describe('workspace home (02-SCREEN-SPECS 1)', () => {
     expect(screen.getByText("Let's redesign your space")).toBeTruthy();
     expect(
       screen.getByText(
-        'Upload a photo of your room and let AI help you imagine something beautiful.',
+        'Upload a photo of your room and let Tatva AI help you imagine something beautiful.',
       ),
     ).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Upload room photo' })).toBeTruthy();
@@ -264,7 +264,7 @@ describe('workspace home (02-SCREEN-SPECS 1)', () => {
     show(<WorkspaceIndexRoute />);
     await flush();
     await press(screen.getByRole('button', { name: 'Upload room photo' }));
-    expect(screen.getByText('Before we use AI')).toBeTruthy();
+    expect(screen.getByText('Before we use Tatva AI')).toBeTruthy();
   });
 
   it('lists projects with the running note and opens one', async () => {
@@ -397,7 +397,7 @@ describe('new design and samples (02-SCREEN-SPECS 3.1)', () => {
     show(<WorkspaceIndexRoute />);
     await flush();
     await press(screen.getByRole('button', { name: 'Living room wall' }));
-    expect(screen.getByText('Before we use AI')).toBeTruthy();
+    expect(screen.getByText('Before we use Tatva AI')).toBeTruthy();
     expect(mockSample).not.toHaveBeenCalled();
   });
 });
@@ -447,7 +447,7 @@ describe('project states (03-FLOWS-AND-STATES)', () => {
     expect(screen.getByTestId('ws-stage-line').props.children).toBe('Saving your design');
   });
 
-  it('success: the concept on the canvas with the AI chip, and keep calls the keep route', async () => {
+  it('success: the concept on the canvas with Tatva AI chip, and keep calls the keep route', async () => {
     const done = wsRun({
       status: 'done',
       stage: 'done',
@@ -467,7 +467,7 @@ describe('project states (03-FLOWS-AND-STATES)', () => {
       },
     );
     await openProject();
-    expect(screen.getByText('AI image')).toBeTruthy();
+    expect(screen.getByText('Tatva AI image')).toBeTruthy();
     await press(screen.getByTestId('ws-keep'));
     const keep = calls('POST', `/workspace/projects/${WS_PROJECT}/versions/`)[0]!;
     expect(keep[0]).toBe(
@@ -595,8 +595,8 @@ describe('project states (03-FLOWS-AND-STATES)', () => {
       }),
     });
     await openProject();
-    await press(screen.getByRole('button', { name: 'Allow AI to generate' }));
-    expect(screen.getByText('Before we use AI')).toBeTruthy();
+    await press(screen.getByRole('button', { name: 'Allow Tatva AI to generate' }));
+    expect(screen.getByText('Before we use Tatva AI')).toBeTruthy();
     expect(calls('POST', `/workspace/projects/${WS_PROJECT}/generations`)).toHaveLength(0);
   });
 
@@ -995,7 +995,7 @@ describe('RR-4: the result row', () => {
     expect(screen.getByTestId('ws-more-like-line').props.children).toMatch(/^No uses left until/);
   });
 
-  it('Refine with AI opens the Chat tab, only while chat is on', async () => {
+  it('Refine with Tatva AI opens the Chat tab, only while chat is on', async () => {
     serve({ project: wsProject({ chat_state: 'on', runs: [done()] }) });
     await openProject();
     await press(screen.getByTestId('ws-refine'));
@@ -1006,7 +1006,7 @@ describe('RR-4: the result row', () => {
     ).toMatchObject({ checked: true });
   });
 
-  it('Refine with AI is hidden while chat is not set up or off', async () => {
+  it('Refine with Tatva AI is hidden while chat is not set up or off', async () => {
     serve({ project: wsProject({ chat_state: 'not_set_up', runs: [done()] }) });
     await openProject();
     expect(screen.queryByTestId('ws-refine')).toBeNull();
@@ -1196,7 +1196,7 @@ describe('entry points and redirects (04B)', () => {
     expect(calls('GET', '/rooms/redesigns')).toHaveLength(0);
   });
 
-  it('AI history opens a finished or partial room redesign at /ai/redesign/<runId>', () => {
+  it('Tatva AI history opens a finished or partial room redesign at /ai/redesign/<runId>', () => {
     const row = (over: Partial<AiRunSummary>) =>
       ({ id: wsId(20), capability: 'room_redesign', status: 'done', ...over }) as AiRunSummary;
     expect(openHref(row({}))).toBe(`/ai/redesign/${wsId(20)}`);
@@ -1204,7 +1204,7 @@ describe('entry points and redirects (04B)', () => {
     expect(openHref(row({ status: 'failed' }))).toBeNull();
   });
 
-  it('the AI hub shows the AI Redesign card while ai_workspace is not off', async () => {
+  it('Tatva AI hub shows Tatva AI Redesign card while ai_workspace is not off', async () => {
     serve();
     show(<AiHub />);
     await flush();
@@ -1216,12 +1216,12 @@ describe('entry points and redirects (04B)', () => {
     serve();
     show(<AiHub />);
     await flush();
-    expect(screen.getByText('Design my room with AI')).toBeTruthy();
+    expect(screen.getByText('Design my room with Tatva AI')).toBeTruthy();
     expect(screen.queryByTestId('ai-start-room-photo')).toBeNull();
     expect(screen.queryByTestId('ai-start-wall')).toBeNull();
   });
 
-  it('the AI hub hides the card while ai_workspace is off', async () => {
+  it('Tatva AI hub hides the card while ai_workspace is off', async () => {
     serve({ flags: { ai: 'on', ai_workspace: 'off' } });
     show(<AiHub />);
     await flush();
@@ -1438,7 +1438,7 @@ describe('ARD 06 image-to-image engine on the phone', () => {
     );
     await openProject();
     await press(screen.getByTestId('ws-improve'));
-    expect(screen.getByText('Before we use AI')).toBeTruthy();
+    expect(screen.getByText('Before we use Tatva AI')).toBeTruthy();
     await press(screen.getByRole('button', { name: 'Agree and continue' }));
     expect(calls('POST', `/workspace/projects/${WS_PROJECT}/prompt-assist`)).toHaveLength(2);
     expect(screen.getByTestId('ws-prompt').props.value).toBe('Warm oak floor and linen.');

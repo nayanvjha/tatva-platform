@@ -12,10 +12,10 @@ afterEach(() => {
 });
 
 describe('boardTag (at most one tag; "Shared" wins)', () => {
-  it('gives Shared first, then Made with AI, else none', () => {
+  it('gives Shared first, then Made with Tatva AI, else none', () => {
     expect(boardTag(true, true)).toBe('Shared');
     expect(boardTag(true, false)).toBe('Shared');
-    expect(boardTag(false, true)).toBe('Made with AI');
+    expect(boardTag(false, true)).toBe('Made with Tatva AI');
     expect(boardTag(false, false)).toBeNull();
   });
 });
@@ -45,11 +45,11 @@ describe('BoardCard card variant', () => {
     expect(screen.getByText('Balcony · 1 item')).toBeTruthy();
   });
 
-  it('shared and AI-made: the privacy line says Shared and the AI tag stays', () => {
+  it('shared and Tatva AI-made: the privacy line says Shared and Tatva AI tag stays', () => {
     wrap(<BoardCard {...base} shared madeWithAi onPress={jest.fn()} />);
     expect(screen.getAllByText('Shared')).toHaveLength(1);
     expect(
-      screen.getAllByText('Made with AI', { exact: true, includeHiddenElements: true }).length,
+      screen.getAllByText('Made with Tatva AI', { exact: true, includeHiddenElements: true }).length,
     ).toBeGreaterThanOrEqual(1);
   });
 
@@ -62,11 +62,11 @@ describe('BoardCard card variant', () => {
     expect(screen.queryByText('Private')).toBeNull();
   });
 
-  it('tags an AI moodboard "Made with AI" on the cover and as the tag', () => {
+  it('tags a Tatva AI moodboard "Made with Tatva AI" on the cover and as the tag', () => {
     wrap(<BoardCard {...base} madeWithAi onPress={jest.fn()} />);
-    expect(screen.getAllByLabelText('Made with AI').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByLabelText('Made with Tatva AI').length).toBeGreaterThanOrEqual(1);
     // The Tag under the name and the AITag chip on the cover corner.
-    expect(screen.getAllByText('Made with AI')).toHaveLength(2);
+    expect(screen.getAllByText('Made with Tatva AI')).toHaveLength(2);
   });
 
   it('keeps the cover 4:5', () => {

@@ -17,7 +17,7 @@ import { publicRead } from '@/lib/public-api';
 /**
  * G-15: a canvas shared as a view-only or comment-only link. Read on the server with no sign-in; never
  * indexed; the token keeps its case and never leaves as a referrer. The canvas is drawn with the same
- * renderer as exports, so "Made with AI" marks, match labels and credits show here too; comment pins
+ * renderer as exports, so "Made with Tatva AI" marks, match labels and credits show here too; comment pins
  * are not drawn. A missing, revoked or expired link is a 404 with "This link is private or has
  * expired." (`../../not-found.tsx`). A comment link lists the threads; a signed-in member may comment.
  */
@@ -81,7 +81,7 @@ export default async function SharedCanvasRoute({
       )}
       {c.threads ? <SharedCanvasComments token={token} threads={c.threads} /> : null}
       <p className={styles.note}>
-        Pictures marked Made with AI were made with AI. Product cards show how close a product is to
+        Pictures marked Made with Tatva AI were made with Tatva AI. Product cards show how close a product is to
         the design; prices are not shown.
       </p>
       <Link href="/">Make your own on Tatva</Link>

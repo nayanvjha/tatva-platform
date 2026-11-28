@@ -5,7 +5,7 @@ import { ESTIMATE_SPOKEN, wallLabel } from './names';
 
 // BF-170 (D-BF-1703): a wall the layout rules made is spoken without the word "AI".
 describe('wallLabel', () => {
-  it('speaks an estimated length as Tatva\'s guess, never "AI"', () => {
+  it('speaks an estimated length as Tatva\'s guess, never "Tatva AI"', () => {
     const plan = cardPlan('ai_estimate');
     const an = analysePlan(plan);
     for (const w of plan.walls) {

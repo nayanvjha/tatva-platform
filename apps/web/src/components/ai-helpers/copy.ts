@@ -15,27 +15,27 @@ import {
  * (sign-in, the hub list, the professional note) are marked WEB. No string lives in JSX.
  */
 
-export const AI_TAG = 'Made with AI';
+export const AI_TAG = 'Made with Tatva AI';
 /** The "Test answer" label while every route is the fake adapter (D-TB-17). */
 export const TEST_ANSWER = 'Test answer';
 
 /** WEB: the main navigation link for signed-in members. */
-export const NAV = { label: 'Member', link: 'Design with AI' } as const;
+export const NAV = { label: 'Member', link: 'Design with Tatva AI' } as const;
 
 export const HUB = {
-  title: 'Design with AI',
+  title: 'Design with Tatva AI',
   headline: 'See your room another way.',
   lead: 'Show Tatva a photo of your room. Get concepts to discuss with a verified professional.',
   honesty:
     "Concepts are not plans. Tatva doesn't measure rooms, price work or choose a professional for you.",
-  statusFailed: "We couldn't check AI right now. Try again.",
+  statusFailed: "We couldn't check Tatva AI right now. Try again.",
   retry: 'Try again',
-  helpers: 'AI helpers', // WEB
+  helpers: 'Tatva AI helpers', // WEB
   open: 'Open', // WEB
   privacy:
     'Your photos and words may be processed outside India by an outside AI service chosen by Tatva.', // WEB, from the consent sheet's "Who processes it"
-  reviewConsent: 'Review AI consent',
-  declinedBanner: 'You chose not to use AI processing. Everything else on Tatva works as before.',
+  reviewConsent: 'Review Tatva AI consent',
+  declinedBanner: 'You chose not to use Tatva AI processing. Everything else on Tatva works as before.',
 } as const;
 
 /** WEB: the sign-in and frame states. */
@@ -49,7 +49,7 @@ export const FRAME = {
   professionalTitle: 'These helpers are for homeowners',
   professionalBody:
     'Professional drafts (client brief, quotation and client update) are made inside a conversation in the Tatva app.',
-  back: 'Back to Design with AI',
+  back: 'Back to Design with Tatva AI',
 } as const;
 
 /** One helper row on the hub. WEB titles and subs reuse the phone's start cards where they exist. */
@@ -63,7 +63,7 @@ export const HELPER = {
     sub: 'Answer a few questions and get a brief you can send to a professional.',
   },
   moodboard: {
-    title: 'AI moodboard',
+    title: 'Tatva AI moodboard',
     sub: 'Colours, materials and a furniture direction from a brief or a room reading.',
   },
   redesign: {
@@ -89,7 +89,7 @@ export const HELPER = {
     homeowners_only: 'For homeowners',
   },
   notSetUpLine:
-    "AI designs aren't switched on for this test version yet. Your photo and choices are saved, and you can continue as soon as it's ready.",
+    "Tatva AI designs aren't switched on for this test version yet. Your photo and choices are saved, and you can continue as soon as it's ready.",
 } as const;
 
 export type AiStateName =
@@ -121,21 +121,21 @@ export function stateCopy(
   switch (name) {
     case 'consent_declined':
       return {
-        title: 'AI is off for this',
-        body: 'You can do this yourself, or turn on AI processing later in Account.',
+        title: 'Tatva AI is off for this',
+        body: 'You can do this yourself, or turn on Tatva AI processing later in Account.',
         tone: 'info',
       };
     case 'not_set_up':
       return { title: 'Not set up yet', body: HELPER.notSetUpLine, tone: 'neutral' };
     case 'service_paused':
       return {
-        title: 'AI is paused for now',
-        body: "We've paused AI while we fix a problem. Your work is safe. Try again later.",
+        title: 'Tatva AI is paused for now',
+        body: "We've paused Tatva AI while we fix a problem. Your work is safe. Try again later.",
         tone: 'info',
       };
     case 'limit_reached':
       return {
-        title: "You've used this month's AI designs",
+        title: "You've used this month's Tatva AI designs",
         body: [
           vars.resetDate ? `You can make more after ${vars.resetDate}.` : null,
           'You can still save ideas, build boards and message professionals.',
@@ -146,14 +146,14 @@ export function stateCopy(
       };
     case 'account_restricted':
       return {
-        title: "AI isn't available on a suspended account",
+        title: "Tatva AI isn't available on a suspended account",
         body: 'You can still read your messages.',
         tone: 'neutral',
       };
     case 'consent_withdrawn':
       return {
-        title: 'AI processing is off',
-        body: 'Your past AI designs stay until you delete them.',
+        title: 'Tatva AI processing is off',
+        body: 'Your past Tatva AI designs stay until you delete them.',
         tone: 'info',
       };
     case 'failed':
@@ -164,7 +164,7 @@ export function stateCopy(
       };
     case 'timed_out':
       return {
-        title: 'No response from the AI service',
+        title: 'No response from Tatva AI',
         body: 'Your choices are kept. Try again in a few minutes.',
         tone: 'danger',
       };
@@ -179,7 +179,7 @@ export function stateCopy(
     case 'validation_removed':
       return {
         title: 'We removed part of the result',
-        body: "It included figures we don't allow AI to give, such as prices or measurements.",
+        body: "It included figures we don't allow Tatva AI to give, such as prices or measurements.",
         tone: 'warning',
       };
     case 'empty_output':
@@ -199,7 +199,7 @@ export function stateCopy(
 
 /** AIConsentSheet (68.4), homeowner lines. */
 export const CONSENT = {
-  title: 'Before we use AI',
+  title: 'Before we use Tatva AI',
   sentTitle: 'What is sent',
   sentHomeowner: 'The photo you choose and the choices you make.',
   sentNever: 'Photos with people or documents are not sent.',
@@ -211,10 +211,10 @@ export const CONSENT = {
   keptRetention: 'Legal text is being finalised; this is a test version.',
   choicesTitle: 'Your choices',
   choicesBody:
-    'You can turn this off any time in Account. You can delete anything AI made in My AI designs.',
+    'You can turn this off any time in Account. You can delete anything Tatva AI made in My Tatva AI designs.',
   agree: 'Agree and continue',
   notNow: 'Not now',
-  cancelIsNotNow: 'Cancel means not now. Nothing is sent to the AI service.', // WEB
+  cancelIsNotNow: 'Cancel means not now. Nothing is sent to Tatva AI.', // WEB
   agreeing: 'Saving',
   turnOn: 'Turn on',
   failed: "We couldn't save your choice. Try again.",
@@ -222,7 +222,7 @@ export const CONSENT = {
 
 export const USAGE = {
   plenty: (n: number, reset: string | null) =>
-    `${n} AI designs left this month${reset ? ` · Resets ${reset}` : ''}`,
+    `${n} Tatva AI designs left this month${reset ? ` · Resets ${reset}` : ''}`,
   low: (n: number) => `${n} left this month`,
   resets: (reset: string) => `Resets ${reset}.`,
 } as const;
@@ -232,7 +232,7 @@ export const PROGRESS = {
   checking: 'Checking the photo',
   making: 'Making it',
   finishing: 'Finishing',
-  leave: 'You can leave this page. Come back to Design with AI to find it.', // WEB: no push on the web
+  leave: 'You can leave this page. Come back to Design with Tatva AI to find it.', // WEB: no push on the web
   done: 'done',
 } as const;
 
@@ -458,10 +458,10 @@ export const BRIEF = {
   writing: 'Writing',
   readingAnswers: 'Reading your answers',
   writingBrief: 'Writing the brief',
-  infoBar: 'Made with AI from your answers. Review before sending.',
+  infoBar: 'Made with Tatva AI from your answers. Review before sending.',
   edit: (section: string) => `Edit ${section}`,
   editedByYou: 'Edited by you',
-  restore: 'Restore the AI draft',
+  restore: 'Restore Tatva AI draft',
   save: 'Save', // WEB
   saving: 'Saving', // WEB
   cancel: 'Cancel',
@@ -494,7 +494,7 @@ export const BRIEF_SECTIONS = [
 
 export const MOODBOARD = {
   title: 'Moodboard',
-  tag: 'Made with AI. A starting point to discuss with a professional.',
+  tag: 'Made with Tatva AI. A starting point to discuss with a professional.',
   colour: 'Colour',
   materials: 'Materials',
   furniture: 'Furniture direction',
@@ -519,14 +519,14 @@ export const MOODBOARD = {
 export const ERRORS = {
   NETWORK: 'You seem to be offline. Check your connection and try again.',
   RATE_LIMITED: 'That was a lot of requests in a short time. Wait a minute and try again.',
-  AI_LIMIT_REACHED: "You've used this month's AI designs.",
+  AI_LIMIT_REACHED: "You've used this month's Tatva AI designs.",
   AI_RUN_IN_PROGRESS:
-    'Another AI design is still being made. Wait for it to finish, then try again.',
-  AI_CONSENT_REQUIRED: 'Turn on AI processing first.',
+    'Another Tatva AI design is still being made. Wait for it to finish, then try again.',
+  AI_CONSENT_REQUIRED: 'Turn on Tatva AI processing first.',
   AI_BRIEF_LOCKED: 'This version was sent. Edit it as a new version.',
   AI_RUN_NOT_FOUND: 'This is no longer available.',
   AI_POLICY_BLOCKED: "We can't work with this. Try a different photo or description.",
-  AI_DISABLED: 'AI is paused for now. Your work is safe. Try again later.',
+  AI_DISABLED: 'Tatva AI is paused for now. Your work is safe. Try again later.',
   CSRF_REJECTED: 'Your sign-in needs refreshing. Reload the page and try again.',
   SESSION_EXPIRED: 'You were signed out. Sign in again to continue.',
   UNAUTHENTICATED: 'You were signed out. Sign in again to continue.',
@@ -542,7 +542,7 @@ export const ERRORS = {
  * from 04-COPY; the badges are the Wall Studio row's words, so both rows read the same.
  */
 export const WORKSPACE_HUB_CARD = {
-  title: 'AI Redesign',
+  title: 'Tatva AI Redesign',
   sub: 'Turn a photo of your room into designs you can refine and keep.',
   notOn: 'Not switched on yet',
   ready: 'Ready',

@@ -146,7 +146,7 @@ export function registerDiscovery(registry: OpenAPIRegistry, { error, requestIdH
     path: '/home/continue',
     operationId: 'getHomeContinue',
     summary:
-      'What the homeowner can pick up (H-11, A1): conversations, boards and AI designs, each answering on its own',
+      'What the homeowner can pick up (H-11, A1): conversations, boards and Tatva AI designs, each answering on its own',
     tags,
     security: [{ session: [] }],
     responses: {

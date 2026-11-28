@@ -27,7 +27,7 @@ describe('redesign export contracts', () => {
       width: null,
       height: null,
       byte_size: null,
-      file_name: 'Living room, version 2, Made with AI.png',
+      file_name: 'Living room, version 2, Made with Tatva AI.png',
       url: null,
       url_expires_at: null,
       failure_reason: null,

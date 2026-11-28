@@ -39,7 +39,7 @@ export function registerRooms(registry: OpenAPIRegistry, { error, requestIdHeade
     path: '/rooms/photo-sets',
     operationId: 'createRoomPhotoSet',
     summary:
-      'Save a room of up to 5 photos, one the main view, with checks that need no AI (EC-008)',
+      'Save a room of up to 5 photos, one the main view, with checks that need no Tatva AI (EC-008)',
     tags: ['Rooms'],
     security: member,
     request: { body: json(CreateRoomPhotoSet) },

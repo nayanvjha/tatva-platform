@@ -440,7 +440,7 @@ describe('API client', () => {
     });
   });
 
-  it('gives the AI consent on the named notice, with an idempotency key', async () => {
+  it('gives Tatva AI consent on the named notice, with an idempotency key', async () => {
     const fetcher = vi.fn((_u: string, init?: RequestInit) => {
       expect(JSON.parse(init?.body as string)).toEqual({
         action: 'given',
@@ -461,7 +461,7 @@ describe('API client', () => {
 });
 
 describe('paths, indexing and the CSP', () => {
-  it('never indexes the AI pages and allows uploads only to the storage host', () => {
+  it('never indexes Tatva AI pages and allows uploads only to the storage host', () => {
     expect(isNeverIndexed('/studio/ai')).toBe(true);
     expect(isNeverIndexed('/studio/ai/brief/new')).toBe(true);
     expect(routeId(RUN_ID)).toBe(RUN_ID);
@@ -534,7 +534,7 @@ describe('pages', () => {
     expect(host.textContent).not.toContain('inside');
   });
 
-  it('frame: the AI area switched off says it is not available', async () => {
+  it('frame: Tatva AI area switched off says it is not available', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn((u: string) => {
@@ -557,7 +557,7 @@ describe('pages', () => {
     expect(host.textContent).not.toContain('inside');
   });
 
-  it('brief: a done brief shows its sections marked Made with AI and the moodboard step', async () => {
+  it('brief: a done brief shows its sections marked Made with Tatva AI and the moodboard step', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(() => json(200, BRIEF_RUN)),

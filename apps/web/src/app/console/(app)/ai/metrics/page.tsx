@@ -10,7 +10,7 @@ import { requireStaff, signInAgain } from '@/lib/admin-session';
 import { AI_ADMIN_COPY, defaultWindow } from '@/lib/ai-admin-model';
 import { CAPABILITY_LABEL } from '@/lib/ai-model';
 
-export const metadata: Metadata = { title: 'AI metrics' };
+export const metadata: Metadata = { title: 'Tatva AI metrics' };
 
 /**
  * ARD 13 AI metrics (prompt 13 E "Observability" 4): `GET /admin/ai/metrics`, Ops and Super admin.
@@ -97,7 +97,7 @@ export default async function AiMetricsPage({
         )
       ) : (
         <PageState
-          eyebrow="AI metrics"
+          eyebrow="Tatva AI metrics"
           title={res.status === 403 ? AI_ADMIN_COPY.forbidden : AI_ADMIN_COPY.metricsFailed}
           action={{ href: '/ai/metrics', label: 'Try again' }}
           code={res.status === 403 ? 'STAFF_ROLE_REQUIRED' : 'LOAD_FAILED'}

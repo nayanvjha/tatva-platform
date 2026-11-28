@@ -183,7 +183,7 @@ describe('feature flag registry (EC-003)', () => {
     expect(r.editor_3d).toMatchObject({ on: false, state: 'off', source: 'not_built' });
   });
 
-  it('EC-010: product matching is built and needs both the catalogue and the AI redesign', () => {
+  it('EC-010: product matching is built and needs both the catalogue and Tatva AI redesign', () => {
     expect(resolveFeatureFlags(input()).product_matching).toMatchObject({ on: true });
     for (const off of ['catalogue', 'ai_redesign'] as const) {
       const r = resolveFeatureFlags(input({ overrides: { [off]: false } }));

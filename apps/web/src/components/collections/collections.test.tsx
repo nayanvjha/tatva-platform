@@ -36,10 +36,10 @@ describe('CollectionCard (07 section 5)', () => {
     expect(html).not.toMatch(/₹|price|rating|stars/i);
   });
 
-  it('marks an AI original "Made with AI" (chip and alt text) with no credit and no save button', () => {
+  it('marks a Tatva AI original "Made with Tatva AI" (chip and alt text) with no credit and no save button', () => {
     const html = renderToStaticMarkup(<CollectionCard item={card({ made_with_ai: true, source: 'ai_concept', credit: null })} saveOn />);
-    expect(html).toContain('Made with AI');
-    expect(html).toContain('alt="Made with AI. Sage');
+    expect(html).toContain('Made with Tatva AI');
+    expect(html).toContain('alt="Made with Tatva AI. Sage');
     expect(html).not.toContain('Photo: Tatva');
     expect(html).not.toContain('Save Sage');
   });

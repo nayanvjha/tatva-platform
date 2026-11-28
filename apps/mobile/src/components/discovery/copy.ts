@@ -243,11 +243,11 @@ export const HOME = {
       body: 'Real rooms by verified professionals. Save what you love to a board.',
     },
     ai: {
-      title: 'Design with AI',
+      title: 'Design with Tatva AI',
       body: 'Photograph your room and explore concepts to discuss with a professional.',
     },
   },
-  /** The Design with AI band's line when AI cannot run now (H-10 "AI unavailable", D-A1-05). */
+  /** The Design with AI band's line when AI cannot run now (H-10 "Tatva AI unavailable", D-A1-05). */
   aiUnavailable: 'Not available right now.',
   /** EC-003 (spec 7.5): AI is on for testing but no real provider is set up yet. */
   aiNotSetUp: 'Not set up yet in this test version.',

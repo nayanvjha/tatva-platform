@@ -150,7 +150,7 @@ export function WallResult({ ctx, runId }: { ctx: AiContext; runId: string }) {
 }
 
 /**
- * ARD 04A: "Continue in AI Redesign" makes (or, the second time, reopens) a workspace project from
+ * ARD 04A: "Continue in Tatva AI Redesign" makes (or, the second time, reopens) a workspace project from
  * this run (`POST /workspace/projects { from_redesign_run_id }`) and opens it.
  */
 export function ContinueInWorkspace({ runId }: { runId: string }) {

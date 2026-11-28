@@ -23,7 +23,7 @@ export interface SelectionDetails {
   name: string;
   kind: string;
   ai: boolean;
-  /** ARD 09: a region edit ("One part changed by AI"). */
+  /** ARD 09: a region edit ("One part changed by Tatva AI"). */
   edit?: boolean;
 }
 

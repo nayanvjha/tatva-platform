@@ -66,7 +66,7 @@ export const STUDIO = {
   /** ST-02 detail page (TC-5b, D-TC-79 to D-TC-87). */
   photoBy: (name: string) => `Photo by ${name}`,
   photoByHint: 'Opens their profile',
-  madeWithAi: 'Made with AI',
+  madeWithAi: 'Made with Tatva AI',
   aiLine: 'A concept to discuss with a professional. Not to scale.',
   badges: { reviewed: 'Reviewed', siteVerifiedSizes: 'Site-verified sizes' },
   shareFailed: 'Could not share. Try again.',
@@ -134,5 +134,5 @@ export const STUDIO = {
   realOnly: 'Real projects only',
   realOnlyOffline: 'Connect to change this.',
   realOnlyHelp:
-    'Completed work by verified professionals. Hides samples, licensed photos and AI concepts.',
+    'Completed work by verified professionals. Hides samples, licensed photos and Tatva AI concepts.',
 } as const;

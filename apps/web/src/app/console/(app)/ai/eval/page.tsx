@@ -7,7 +7,7 @@ import { adminGet } from '@/lib/admin-api';
 import { requireStaff, signInAgain } from '@/lib/admin-session';
 import { EVAL_COPY, evalColumns } from './columns';
 
-export const metadata: Metadata = { title: 'AI eval' };
+export const metadata: Metadata = { title: 'Tatva AI eval' };
 
 /**
  * AI eval runs (ARD 12, prompt 12 E "Staff console human review"): `GET /admin/ai/eval-runs`,

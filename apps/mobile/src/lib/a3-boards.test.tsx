@@ -571,7 +571,7 @@ describe('A3 B-02 Board detail (phase 10.2)', () => {
     expect(screen.getByLabelText(/^Share board/)).toBeDisabled();
     expect(screen.getByText('Add something to the board before sharing it.')).toBeTruthy();
     expect(screen.getByText('Save ideas to it, or add a note or a colour.')).toBeTruthy();
-    expect(screen.queryByText(/products or AI designs/)).toBeNull();
+    expect(screen.queryByText(/products or Tatva AI designs/)).toBeNull();
   });
 
   it('B-02 / Loading', async () => {

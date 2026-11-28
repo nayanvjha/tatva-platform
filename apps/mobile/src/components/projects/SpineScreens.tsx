@@ -30,7 +30,7 @@ import { Text } from '../Text';
 
 type Load<T> = { kind: 'loading' } | { kind: 'ready'; data: T } | { kind: 'gone' } | { kind: 'failed' };
 
-/** Asset rows: the kind's icon, the title, and where it came from or "Made with AI". No placeholder action. */
+/** Asset rows: the kind's icon, the title, and where it came from or "Made with Tatva AI". No placeholder action. */
 function AssetRows({ assets }: { assets: ProjectAsset[] }) {
   return (
     <View testID="asset-rows">
@@ -227,7 +227,7 @@ export function SpineProjectScreen({ id }: { id: string }) {
   );
 }
 
-/** HP-03: everything across the member's projects, by kind and "Made with AI". */
+/** HP-03: everything across the member's projects, by kind and "Made with Tatva AI". */
 export function SpineLibraryScreen() {
   const [f, setF] = useState<SpineFilters>({});
   const [state, setState] = useState<Load<ProjectAsset[]>>({ kind: 'loading' });

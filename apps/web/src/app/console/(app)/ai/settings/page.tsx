@@ -8,7 +8,7 @@ import { adminGet } from '@/lib/admin-api';
 import { requireStaff, signInAgain } from '@/lib/admin-session';
 import { AI_ADMIN_COPY } from '@/lib/ai-admin-model';
 
-export const metadata: Metadata = { title: 'AI settings' };
+export const metadata: Metadata = { title: 'Tatva AI settings' };
 
 /**
  * ARD 13 AI settings (prompt 13 E "Staff console"): `GET /admin/ai/settings` for Ops and Super
@@ -40,7 +40,7 @@ export default async function AiSettingsPage() {
         </>
       ) : (
         <PageState
-          eyebrow="AI settings"
+          eyebrow="Tatva AI settings"
           title={res.status === 403 ? AI_ADMIN_COPY.forbidden : AI_ADMIN_COPY.settingsFailed}
           action={{ href: '/ai/settings', label: 'Try again' }}
           code={res.status === 403 ? 'STAFF_ROLE_REQUIRED' : 'LOAD_FAILED'}

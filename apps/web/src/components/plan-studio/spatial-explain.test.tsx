@@ -64,14 +64,14 @@ describe('Explain in plain words (SI-008)', () => {
     expect(el.textContent).not.toContain('Explain in plain words');
   });
 
-  it('shows a model wording labelled as AI, with the numbers credited to Tatva and the caveat', async () => {
+  it('shows a model wording labelled as Tatva AI, with the numbers credited to Tatva and the caveat', async () => {
     const el = render(
       <SpatialFindingsPanel findings={[finding]} onExplain={() => Promise.resolve(result('model'))} />,
     );
     await clickExplain(el);
     const box = el.querySelector('[data-testid="si-explanation"]');
     expect(box?.textContent).toContain('Not many rooms catch the sun yet.');
-    expect(box?.textContent).toContain('Worded by an AI model');
+    expect(box?.textContent).toContain('Worded by a Tatva AI model');
     expect(box?.textContent).toContain(SPATIAL_EXPLAIN_CAVEAT);
   });
 

@@ -372,7 +372,7 @@ export function DescribeStep({
           <p className={styles.caption}>
             {result.reader === 'model' ? READER_NOTE_MODEL : READER_NOTE_GRAMMAR}
             {result.fallback_reason === 'limit_reached' && result.paused_until
-              ? `. AI reading is paused for you until ${new Date(result.paused_until).toLocaleDateString('en-IN')}; the fixed reader was used.`
+              ? `. Tatva AI reading is paused for you until ${new Date(result.paused_until).toLocaleDateString('en-IN')}; the fixed reader was used.`
               : '.'}
           </p>
           {result.reader === 'grammar' && result.fallback_reason === 'model_failed' ? (

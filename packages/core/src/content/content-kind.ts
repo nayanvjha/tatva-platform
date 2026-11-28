@@ -54,7 +54,7 @@ export function contentKind(f: ContentFacts): ContentKind | null {
 }
 
 /**
- * The tag for a kind (D-TC-77): "AI concept" always (a seed never hides it); otherwise "Sample" on
+ * The tag for a kind (D-TC-77): "Tatva AI concept" always (a seed never hides it); otherwise "Sample" on
  * any seed design; then the kind's own tag. An editorial photo is "Tatva editorial" under the same
  * rule as the served library label (`labelFor`): a Tatva editorial channel or a Tatva-owned file.
  */
