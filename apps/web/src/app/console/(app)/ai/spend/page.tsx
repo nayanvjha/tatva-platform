@@ -7,7 +7,7 @@ import { adminGet } from '@/lib/admin-api';
 import { requireStaff, signInAgain } from '@/lib/admin-session';
 import { CAPABILITY_LABEL } from '@/lib/ai-model';
 
-export const metadata: Metadata = { title: 'AI spend' };
+export const metadata: Metadata = { title: 'Tatva AI spend' };
 export const dynamic = 'force-dynamic';
 
 const rupees = (paise: number) => `₹${(paise / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
@@ -21,16 +21,16 @@ const rupees = (paise: number) => `₹${(paise / 100).toLocaleString('en-IN', { 
 export default async function AiSpendPage() {
   const me = await requireStaff();
   if (me.role === 'support')
-    return <PageState eyebrow="AI and media" title="This page is for Ops" action={{ href: '/', label: 'Back to Today' }} code="STAFF_ROLE_REQUIRED">AI spend is an Ops view.</PageState>;
+    return <PageState eyebrow="Tatva AI and media" title="This page is for Ops" action={{ href: '/', label: 'Back to Today' }} code="STAFF_ROLE_REQUIRED">Tatva AI spend is an Ops view.</PageState>;
   const res = await adminGet('/ai/spend', AdminAiSpend);
   if (!res.ok && res.status === 401) await signInAgain(res.ended ?? null);
-  if (!res.ok) return <PageState eyebrow="AI and media" title="AI spend could not be loaded" action={{ href: '/ai/spend', label: 'Try again' }} code="LOAD_FAILED">Try again in a minute.</PageState>;
+  if (!res.ok) return <PageState eyebrow="Tatva AI and media" title="Tatva AI spend could not be loaded" action={{ href: '/ai/spend', label: 'Try again' }} code="LOAD_FAILED">Try again in a minute.</PageState>;
   const s = res.data;
   return (
     <>
       <PageHeader
-        eyebrow="AI and media"
-        title="AI spend this month"
+        eyebrow="Tatva AI and media"
+        title="Tatva AI spend this month"
         description={`From ${s.month_start}. ${s.basis}`}
       />
       <p data-testid="spend-total">
@@ -38,7 +38,7 @@ export default async function AiSpendPage() {
         {s.envelope_paise === null ? 'No monthly envelope is set.' : `Monthly envelope: ${rupees(s.envelope_paise)}.`}
       </p>
       <table className={styles.table}>
-        <caption className={styles.srOnly}>AI runs and spend by capability</caption>
+        <caption className={styles.srOnly}>Tatva AI runs and spend by capability</caption>
         <thead>
           <tr>
             <th scope="col">Capability</th>
@@ -53,7 +53,7 @@ export default async function AiSpendPage() {
         <tbody>
           {s.by_capability.length === 0 ? (
             <tr>
-              <td colSpan={7}>No AI runs this month.</td>
+              <td colSpan={7}>No Tatva AI runs this month.</td>
             </tr>
           ) : null}
           {s.by_capability.map((r) => (

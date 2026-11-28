@@ -32,7 +32,7 @@ describe('tab bar hidden on tasks (70.4)', () => {
     ]);
   });
 
-  it('puts the editors and AI tasks outside the tab group', () => {
+  it('puts the editors and Tatva AI tasks outside the tab group', () => {
     for (const task of [
       'boards/new.tsx',
       'boards/[id]/edit.tsx',

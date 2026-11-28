@@ -52,7 +52,7 @@ const REPORT: ConceptDesignReport = ConceptDesignReport.parse({
     { text: 'Arched window grille, as it is', status: 'existing' },
   ],
   changes: [{ text: 'Bed made with styled bedding', status: 'proposed' }],
-  notes: ['This picture is an idea made with AI.'],
+  notes: ['This picture is an idea made with Tatva AI.'],
 });
 
 describe('DesignDetailsBody', () => {
@@ -72,7 +72,7 @@ describe('DesignDetailsBody', () => {
     expect(screen.getAllByText(t('ws.details.proposed')).length).toBeGreaterThanOrEqual(2);
     expect(screen.getAllByText(t('ws.details.existing')).length).toBe(3);
     expect(screen.getByText('Arched window grille, as it is')).toBeTruthy();
-    expect(screen.getByTestId('ws-details-note')).toHaveTextContent(/idea made with AI/);
+    expect(screen.getByTestId('ws-details-note')).toHaveTextContent(/idea made with Tatva AI/);
   });
 
   it('says so when a list is empty', () => {

@@ -52,7 +52,7 @@ describe('site features from the flags route and this server (G-03)', () => {
     expect(f).toEqual({ ...ALL_ON, productSearch: false });
   });
 
-  it('keeps the member shell and AI Redesign off without web sign-in', () => {
+  it('keeps the member shell and Tatva AI Redesign off without web sign-in', () => {
     const f = siteFeaturesFrom(flags(['ai_workspace', 'web_member_shell']), {
       APP_ENV: 'production',
     });
@@ -110,7 +110,7 @@ describe('header, home choices and member rail (G-03)', () => {
 });
 
 describe('editorial website links (G-04)', () => {
-  it('adds Studio and Pricing to the header, and How Tatva works, AI and Search to the footer, only when on', () => {
+  it('adds Studio and Pricing to the header, and How Tatva works, Tatva AI and Search to the footer, only when on', () => {
     expect(navItems(ALL_ON).map((i) => i.href)).not.toContain('/pricing');
     const on = { ...ALL_ON, editorial: true };
     expect(navItems(on).map((i) => i.key)).toEqual([

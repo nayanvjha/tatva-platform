@@ -442,7 +442,7 @@ describe('C-01 Canvas home (A2 9.2)', () => {
     const actions = screen.getByTestId('canvas-hero-actions');
     // Below the hero row, with the page gutter of its own.
     expect(actions).toHaveStyle({ paddingHorizontal: size.gutter });
-    expect(within(actions).getByLabelText('Design with AI')).toBeTruthy();
+    expect(within(actions).getByLabelText('Design with Tatva AI')).toBeTruthy();
     expect(within(actions).getByLabelText('Create a board')).toBeTruthy();
     expect(within(screen.getByTestId('canvas-hero')).getByTestId('canvas-hero-actions')).toBe(
       actions,

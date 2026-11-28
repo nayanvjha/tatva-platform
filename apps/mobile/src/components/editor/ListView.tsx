@@ -69,7 +69,7 @@ export function ListView({
         return (
           <ListRow
             title={`${f.kindWord}: ${name}`}
-            supporting={`${EDITOR.layer} ${layer}${f.isAi ? ' · Made with AI' : ''}`}
+            supporting={`${EDITOR.layer} ${layer}${f.isAi ? ' · Made with Tatva AI' : ''}`}
             onPress={() => onRow(p)}
             trailing={
               <IconButton icon="more" label={EDITOR.actionsFor(name)} onPress={() => onRow(p)} />

@@ -4,11 +4,11 @@
  * On the rule path the word "AI" may appear only inside these exact labels (D-BF-0204).
  */
 export const HONESTY_LABELS = Object.freeze({
-  ruleReader: "Understood by Tatva's rule-based reader (not AI)",
+  ruleReader: "Understood by Tatva's rule-based reader (not Tatva AI)",
   model: 'Suggested by Tatva AI. Check before applying',
   ruleTable: "From Tatva's rule table",
   modelExplained: "Explained by Tatva AI from Tatva's rule table",
-  layout: "Made by Tatva's layout rules (not AI)",
+  layout: "Made by Tatva's layout rules (not Tatva AI)",
 } as const);
 
 export type HonestyLabelKey = keyof typeof HONESTY_LABELS;

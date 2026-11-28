@@ -185,12 +185,12 @@ describe('payload and poller', () => {
     expect(a).not.toBe(b);
   });
 
-  it('objects of another version count as none asked; AI edit versions are named', () => {
+  it('objects of another version count as none asked; Tatva AI edit versions are named', () => {
     const seg = { state: 'ready' as const, run_id: wsId(230), version_id: wsId(81), items: [] };
     expect(segmentsView(seg, wsId(81))).toBe('ready');
     expect(segmentsView(seg, wsId(82))).toBe('none');
     expect(segmentsView({ ...seg, state: 'not_set_up' }, wsId(82))).toBe('not_set_up');
-    expect(versionKind(wsVersion(2, { kind: 'ai_edit' }))).toBe('AI edit');
+    expect(versionKind(wsVersion(2, { kind: 'ai_edit' }))).toBe('Tatva AI edit');
   });
 });
 

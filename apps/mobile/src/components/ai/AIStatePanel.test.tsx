@@ -13,15 +13,15 @@ const EXPECTED: Record<
   { title: string | null; body: string | null; actions: string[]; tone: string }
 > = {
   consent_needed: {
-    title: 'Before we use AI',
+    title: 'Before we use Tatva AI',
     body: null,
     actions: ['Agree and continue', 'Not now'],
     tone: 'neutral',
   },
   consent_declined: {
-    title: 'AI is off for this',
-    body: 'You can do this yourself, or turn on AI processing later in Account.',
-    actions: ['Continue without AI', 'Turn on'],
+    title: 'Tatva AI is off for this',
+    body: 'You can do this yourself, or turn on Tatva AI processing later in Account.',
+    actions: ['Continue without Tatva AI', 'Turn on'],
     tone: 'info',
   },
   uploading: { title: 'Uploading your photo', body: '62%', actions: ['Cancel'], tone: 'neutral' },
@@ -39,7 +39,7 @@ const EXPECTED: Record<
   },
   photo_refused: {
     title: "We can't use this photo",
-    body: 'Photos with people or documents are not sent to the AI service. Choose a photo of the room only.',
+    body: 'Photos with people or documents are not sent to Tatva AI. Choose a photo of the room only.',
     actions: ['Choose another'],
     tone: 'neutral',
   },
@@ -76,11 +76,11 @@ const EXPECTED: Record<
   failed: {
     title: "That didn't work",
     body: "We couldn't make this. Your photo and choices are kept.",
-    actions: ['Try again', 'Continue without AI'],
+    actions: ['Try again', 'Continue without Tatva AI'],
     tone: 'danger',
   },
   timed_out: {
-    title: 'No response from the AI service',
+    title: 'No response from Tatva AI',
     body: 'Your choices are kept. Try again in a few minutes.',
     actions: ['Try again'],
     tone: 'danger',
@@ -95,12 +95,12 @@ const EXPECTED: Record<
   content_policy: {
     title: null,
     body: "We can't work with this. Try a different photo or description.",
-    actions: ['Choose another', 'Continue without AI'],
+    actions: ['Choose another', 'Continue without Tatva AI'],
     tone: 'neutral',
   },
   validation_removed: {
     title: 'We removed part of the result',
-    body: "It included figures we don't allow AI to give, such as prices or measurements.",
+    body: "It included figures we don't allow Tatva AI to give, such as prices or measurements.",
     actions: ['Dismiss'],
     tone: 'warning',
   },
@@ -111,27 +111,27 @@ const EXPECTED: Record<
     tone: 'warning',
   },
   limit_reached: {
-    title: "You've used this month's AI designs",
+    title: "You've used this month's Tatva AI designs",
     body: 'You can make more after Sun 1 Nov 2026. You can still save ideas, build boards and message professionals.',
     actions: ['Browse ideas'],
     tone: 'neutral',
   },
   offline: {
     title: "You're offline",
-    body: 'Connect to use AI. Your photo and choices are kept here.',
+    body: 'Connect to use Tatva AI. Your photo and choices are kept here.',
     actions: [],
     tone: 'neutral',
   },
   not_set_up: {
     title: 'Not set up yet',
-    body: "AI designs aren't switched on for this test version yet. Your photo and choices are saved, and you can continue as soon as it's ready.",
-    actions: ['Continue without AI'],
+    body: "Tatva AI designs aren't switched on for this test version yet. Your photo and choices are saved, and you can continue as soon as it's ready.",
+    actions: ['Continue without Tatva AI'],
     tone: 'neutral',
   },
   service_paused: {
-    title: 'AI is paused for now',
-    body: "We've paused AI while we fix a problem. Your work is safe. Try again later.",
-    actions: ['Continue without AI'],
+    title: 'Tatva AI is paused for now',
+    body: "We've paused Tatva AI while we fix a problem. Your work is safe. Try again later.",
+    actions: ['Continue without Tatva AI'],
     tone: 'info',
   },
   input_too_long: {
@@ -147,14 +147,14 @@ const EXPECTED: Record<
     tone: 'neutral',
   },
   account_restricted: {
-    title: "AI isn't available on a suspended account",
+    title: "Tatva AI isn't available on a suspended account",
     body: 'You can still read your messages.',
     actions: ['See details'],
     tone: 'neutral',
   },
   consent_withdrawn: {
-    title: 'AI processing is off',
-    body: 'Your past AI designs stay until you delete them.',
+    title: 'Tatva AI processing is off',
+    body: 'Your past Tatva AI designs stay until you delete them.',
     actions: ['Turn on again'],
     tone: 'info',
   },
@@ -194,7 +194,7 @@ describe('AI-11 AIStatePanel (prompt 68.2)', () => {
   it('reports the pressed action by name', () => {
     const onAction = jest.fn();
     render(<AIStatePanel state="failed" onAction={onAction} />);
-    fireEvent.press(screen.getByRole('button', { name: 'Continue without AI' }));
+    fireEvent.press(screen.getByRole('button', { name: 'Continue without Tatva AI' }));
     expect(onAction).toHaveBeenCalledWith('continue_without_ai');
   });
 
@@ -216,7 +216,7 @@ describe('AI-11 AIStatePanel (prompt 68.2)', () => {
     render(<AIStatePanel state="content_policy" vars={{ policy: 'figures' }} />);
     expect(
       screen.getByText(
-        "AI on Tatva doesn't give prices, measurements or recommend professionals. You can ask professionals directly.",
+        "Tatva AI doesn't give prices, measurements or recommend professionals. You can ask professionals directly.",
       ),
     ).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Find professionals' })).toBeTruthy();

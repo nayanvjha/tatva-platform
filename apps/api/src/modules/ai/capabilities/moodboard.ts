@@ -212,7 +212,7 @@ export class MoodboardService {
     return this.boards.createFromAiMoodboard(
       actor,
       {
-        name: body.name ?? `${roomType ? BRIEF_ROOM_LABEL[roomType] : 'AI'} moodboard`,
+        name: body.name ?? `${roomType ? BRIEF_ROOM_LABEL[roomType] : 'Tatva AI'} moodboard`,
         room_type: roomType,
         colours: board.colours,
         // T2-2: the board explains itself: why the palette works, a card per material (finish,

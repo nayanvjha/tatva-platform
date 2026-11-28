@@ -153,7 +153,7 @@ describe('Not available (EC-X-04) and Not set up (spec 7.5)', () => {
     expect(screen.queryByRole('button')).toBeNull();
   });
 
-  it('the AI states include not_set_up with the spec words and no action', () => {
+  it('Tatva AI states include not_set_up with the spec words and no action', () => {
     expect(AI_STATE_NAMES).toContain('not_set_up');
     const c = aiStateCopy('not_set_up');
     expect(c.title).toBe('Not set up yet');
@@ -167,7 +167,7 @@ describe('Not available (EC-X-04) and Not set up (spec 7.5)', () => {
 });
 
 describe('Help (EC-X-05)', () => {
-  it('shows how Tatva uses AI and every label', () => {
+  it('shows how Tatva AI works and every label', () => {
     render(
       <SafeAreaProvider initialMetrics={metrics}>
         <HelpScreen />

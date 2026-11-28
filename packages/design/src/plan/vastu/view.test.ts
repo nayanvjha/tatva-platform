@@ -236,7 +236,7 @@ describe('zone lines and refusals', () => {
 });
 
 describe('words (requirement 15)', () => {
-  it('every section string passes the Vastu guard and has no "AI"', () => {
+  it('every section string passes the Vastu guard and has no "Tatva AI"', () => {
     const views = [
       vastuSectionView(vastuPlan(ALL_MATCH)),
       vastuSectionView(vastuPlan(ALL_MATCH, { facing: null })),

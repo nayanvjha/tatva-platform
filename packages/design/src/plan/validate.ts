@@ -510,7 +510,7 @@ function validateLevel(
       rule_id: 'PL-MEAS-01',
       severity: 'info',
       basis: 'geometric',
-      message: `${weak.length} wall length${weak.length === 1 ? '' : 's'} rest on an AI estimate or the wall finder. Confirm them before anything is built.`,
+      message: `${weak.length} wall length${weak.length === 1 ? '' : 's'} rest on a Tatva AI estimate or the wall finder. Confirm them before anything is built.`,
       element_ids: weak.map((w) => w.id),
       source: null,
     });
@@ -646,7 +646,7 @@ export function statusLadder(
       reason: unscaled
         ? 'Set the scale to measure traced walls.'
         : weak
-          ? 'Some lengths are AI estimates or from the wall finder: confirm or type them.'
+          ? 'Some lengths are Tatva AI estimates or from the wall finder: confirm or type them.'
           : 'Every length was entered, traced on a scaled plan or measured.',
     },
     {
@@ -665,7 +665,7 @@ export function statusLadder(
     {
       step: 'execution_approved',
       reached: review('execution_approved'),
-      reason: 'Approved for execution by a named person. AI never sets this.',
+      reason: 'Approved for execution by a named person. Tatva AI never sets this.',
     },
   ];
   // Each step needs the ones before it (the first two are independent facts).

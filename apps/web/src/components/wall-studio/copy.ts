@@ -24,11 +24,11 @@ export const WALL = {
     { title: 'Your designs', body: 'Compare them with your photo, keep one, or refine it.' },
   ],
   start: 'Start',
-  honesty: 'Designs are made with AI. They are ideas to discuss, not plans or measurements.',
+  honesty: 'Designs are made with Tatva AI. They are ideas to discuss, not plans or measurements.',
   notOnYet: 'Designs are not switched on yet. You can still look around.',
   forHomeowners: 'Design your wall is for homeowners.',
   forHomeownersBody: 'Switch to your homeowner account to use it.',
-  back: 'Back to Design with AI',
+  back: 'Back to Design with Tatva AI',
 } as const;
 
 export const START = {
@@ -89,8 +89,8 @@ export const DESIGN = {
   make: 'Make my designs',
   making: 'Starting',
   consentTitle: 'Before we start',
-  consentBody: 'Tatva needs your agreement before your photo and words go to an AI service.',
-  consentReview: 'Review AI consent',
+  consentBody: 'Tatva needs your agreement before your photo and words go to Tatva AI.',
+  consentReview: 'Review Tatva AI consent',
   notOnTitle: 'Designs are not switched on yet',
   notOnBody: 'Your photo is saved. You can come back when designs are ready.',
   another: 'Choose another photo',
@@ -109,8 +109,8 @@ export const RESULT = {
   working: 'Making your designs',
   designOf: (n: number, of: number) => `Design ${n} of ${of}`,
   leave: 'You can leave this page. Your designs are saved in your account.',
-  tag: 'Made with AI',
-  notPlan: 'AI image, not a plan',
+  tag: 'Made with Tatva AI',
+  notPlan: 'Tatva AI image, not a plan',
   before: 'Your photo',
   after: 'Design',
   compare: 'Compare your photo and the design',
@@ -132,7 +132,7 @@ export const RESULT = {
   piecesTitle: 'Pieces in this look',
   noPrices: 'Prices are not shown on Tatva yet.',
   piecesEmpty:
-    'The pieces in this design are drawn by AI. Matching Tatva products will show here when they are listed.',
+    'The pieces in this design are drawn by Tatva AI. Matching Tatva products will show here when they are listed.',
   piecesFailed: "We couldn't load the pieces right now.",
   failedTitle: "We couldn't make your designs",
   failedBody: 'Something went wrong while making them. Try again in a moment.',
@@ -153,10 +153,10 @@ export const RESULT = {
   another: 'Choose another photo',
 } as const;
 
-/** Plain words for the redesign API's error codes; anything else falls back to the AI helpers'. */
+/** Plain words for the redesign API's error codes; anything else falls back to Tatva AI helpers'. */
 export const WALL_ERRORS: Record<string, string> = {
   NETWORK: 'You seem to be offline. Check your connection and try again.',
-  AI_LIMIT_REACHED: "You've used this month's AI designs. You can make more next month.",
+  AI_LIMIT_REACHED: "You've used this month's Tatva AI designs. You can make more next month.",
   AI_RUN_IN_PROGRESS: 'Another design is still being made. Wait for it to finish, then try again.',
   AI_DISABLED: 'Designs are paused for now. Try again later.',
   NOT_FOUND: "We couldn't find this photo any more. Choose another.",
@@ -168,14 +168,14 @@ export const WALL_ERRORS: Record<string, string> = {
 /** The card on the Design with AI hub. */
 export const WALL_HUB_CARD = {
   title: 'Design your wall',
-  sub: 'A photo of one wall and a few words. See it redesigned with AI.',
+  sub: 'A photo of one wall and a few words. See it redesigned with Tatva AI.',
   notOn: 'Not switched on yet',
   ready: 'Ready',
 } as const;
 
 /** ARD 04A: the hand-off from an old result page into the AI Redesign workspace. */
 export const CONTINUE_WORKSPACE = {
-  label: 'Continue in AI Redesign',
-  opening: 'Opening AI Redesign',
-  failed: "We couldn't open AI Redesign. Try again.",
+  label: 'Continue in Tatva AI Redesign',
+  opening: 'Opening Tatva AI Redesign',
+  failed: "We couldn't open Tatva AI Redesign. Try again.",
 } as const;

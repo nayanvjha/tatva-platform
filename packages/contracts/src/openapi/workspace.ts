@@ -58,7 +58,7 @@ export function registerWorkspace(registry: OpenAPIRegistry, { error, requestIdH
     method: 'get',
     path: '/workspace/projects',
     operationId: 'listWorkspaceProjects',
-    summary: 'Your AI Redesign projects, last opened first (ARD 03C)',
+    summary: 'Your Tatva AI Redesign projects, last opened first (ARD 03C)',
     tags: ['Workspace'],
     security: member,
     request: { query: WorkspaceProjectListQuery },

@@ -15,7 +15,7 @@ export function registerSite(registry: OpenAPIRegistry, { error, requestIdHeader
     method: 'get',
     path: '/app/limits',
     operationId: 'getAppLimits',
-    summary: 'Public AI limits per member for the pricing page (G-04); never a price',
+    summary: 'Public Tatva AI limits per member for the pricing page (G-04); never a price',
     tags: ['App'],
     security: [],
     responses: {

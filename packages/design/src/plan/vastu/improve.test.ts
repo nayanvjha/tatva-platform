@@ -382,7 +382,7 @@ describe('BF-194 explanations', () => {
     expect(vastuRoomLine(plan, idOf(plan, 'Kitchen'), { vastu_mode: 'off' })).toBeNull();
   });
 
-  it('every fixed string passes the Vastu word guard and none says AI', () => {
+  it('every fixed string passes the Vastu word guard and none says Tatva AI', () => {
     for (const s of Object.values(VASTU_EDIT_COPY)) {
       expect(vastuWordingOk(s), s).toBe(true);
       expect(s).not.toMatch(/\bAI\b/);

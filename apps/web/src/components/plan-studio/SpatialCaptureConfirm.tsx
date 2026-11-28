@@ -37,7 +37,7 @@ export function SpatialCaptureConfirm({
         <h3 className={styles.sectionTitle}>Confirm the plan before scoring</h3>
         <p className={styles.lead}>
           This plan was read from your upload. Confirm a few things so the score is honest, not a
-          guess. {remaining > 0 ? `${remaining} left.` : 'All set — the score is below.'}
+          guess. {remaining > 0 ? `${remaining} left.` : 'All set. The score is below.'}
         </p>
       </div>
       <ul className={styles.list}>

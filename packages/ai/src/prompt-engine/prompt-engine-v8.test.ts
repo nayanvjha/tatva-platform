@@ -395,7 +395,7 @@ describe('AIA-5 design report', () => {
     expect(kept).toContain('Wall clock, as you asked');
     expect(r.changes.every((c) => c.status === 'proposed')).toBe(true);
     expect(r.changes.map((c) => c.text).join(' ')).toContain('styled bedding');
-    expect(r.notes.at(-1)).toContain('idea made with AI');
+    expect(r.notes.at(-1)).toContain('idea made with Tatva AI');
     // No price, measurement or em dash anywhere.
     const all = JSON.stringify(r);
     expect(MONEY_RE.test(all)).toBe(false);

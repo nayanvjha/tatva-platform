@@ -10,7 +10,7 @@ import { requireStaff, signInAgain } from '@/lib/admin-session';
 import { AI_ADMIN_COPY } from '@/lib/ai-admin-model';
 import { CAPABILITY_LABEL } from '@/lib/ai-model';
 
-export const metadata: Metadata = { title: 'AI prompts' };
+export const metadata: Metadata = { title: 'Tatva AI prompts' };
 
 /**
  * ARD 13 AI prompts (prompt 13 E "Staff console" 3): `GET /admin/ai/prompts?capability=`, Ops and
@@ -72,7 +72,7 @@ export default async function AiPromptsPage({
         )
       ) : (
         <PageState
-          eyebrow="AI prompts"
+          eyebrow="Tatva AI prompts"
           title={res.status === 403 ? AI_ADMIN_COPY.forbidden : AI_ADMIN_COPY.promptsFailed}
           action={{ href: '/ai/prompts', label: 'Try again' }}
           code={res.status === 403 ? 'STAFF_ROLE_REQUIRED' : 'LOAD_FAILED'}

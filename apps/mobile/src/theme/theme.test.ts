@@ -41,7 +41,7 @@ describe('native theme', () => {
   });
 });
 
-/** `color` as it was on main ae2edd80, before the AI Redesign workspace theme. */
+/** `color` as it was on main ae2edd80, before the Tatva AI Redesign workspace theme. */
 const BASE_COLOR = {
   bgPage: '#F9F6EE',
   bgSubtle: '#F3EEE4',

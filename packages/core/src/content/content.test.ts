@@ -14,7 +14,7 @@ import {
 const settings = { rightsAckHours: 24, rightsResolveHours: 72 };
 
 describe('rightsCompleteness', () => {
-  it('a user upload or an AI output needs no rights record', () => {
+  it('a user upload or a Tatva AI output needs no rights record', () => {
     expect(rightsCompleteness('user_upload', null)).toEqual({ complete: true, missing: [] });
     expect(rightsCompleteness('ai_output', undefined)).toEqual({ complete: true, missing: [] });
   });

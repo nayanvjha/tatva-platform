@@ -6,7 +6,7 @@ export default function AiPromptsLoading() {
     <>
       <PageHeader eyebrow="Waiting on us" title={AI_ADMIN_COPY.promptsTitle} />
       <p className="t-small" aria-busy="true">
-        Loading AI prompts.
+        Loading Tatva AI prompts.
       </p>
     </>
   );

@@ -5,14 +5,14 @@ import { Text } from '../Text';
 import type { MaterialSampleMatch } from './material-samples';
 
 /** The label every material sample carries (D-T2-06). */
-export const MATERIAL_SAMPLE_LABEL = 'Illustrative sample, made with AI';
+export const MATERIAL_SAMPLE_LABEL = 'Illustrative sample, made with Tatva AI';
 
 /** Read aloud for one sample: the material, then the label. */
 export const materialSampleA11y = (name: string) => `${name} sample. ${MATERIAL_SAMPLE_LABEL}.`;
 
 /**
  * One shared material sample (T2 materials): the bundled texture swatch for a material card,
- * square, with the small AI icon and "Illustrative sample, made with AI" under it. `side` is the
+ * square, with the small AI icon and "Illustrative sample, made with Tatva AI" under it. `side` is the
  * picture's width and height. It is a picture of the material in general, never the exact item.
  */
 export function MaterialSample({

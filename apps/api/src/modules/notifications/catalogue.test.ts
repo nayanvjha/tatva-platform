@@ -2,7 +2,7 @@ import { AiCapabilityLive } from '@tatva/contracts';
 import { describe, expect, it } from 'vitest';
 import { NTF } from './catalogue';
 
-describe('NTF-67 AI run ready (MB-8-T20)', () => {
+describe('NTF-67 Tatva AI run ready (MB-8-T20)', () => {
   it('carries generic text only: no image, no prompt, no output, no run id', () => {
     for (const capability of AiCapabilityLive.options) {
       const copy = NTF.aiRunReady(capability);

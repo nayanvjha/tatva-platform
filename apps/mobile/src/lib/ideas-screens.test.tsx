@@ -916,16 +916,16 @@ describe('C-01 hero, chips and search (canvas polish)', () => {
     expect(screen.getByText(/Rooms finished by verified professionals in Gurugram/)).toBeTruthy();
     const arch = screen.getByTestId('canvas-hero-arch');
     expect(arch).toHaveStyle({ width: 132, height: 176 });
-    expect(screen.queryByLabelText('Design with AI')).toBeNull();
+    expect(screen.queryByLabelText('Design with Tatva AI')).toBeNull();
     fireEvent.press(screen.getByLabelText('Create a board'));
     expect(mockPush).toHaveBeenCalledWith('/boards/new');
   });
 
-  it('boards off: no Create a board; ai on: Design with AI', async () => {
+  it('boards off: no Create a board; ai on: Design with Tatva AI', async () => {
     flags = Object.assign({ canvas: true, boards: false }, { ai: true });
     await show(<IdeasFeed hero />);
     expect(screen.queryByLabelText('Create a board')).toBeNull();
-    expect(screen.getByLabelText('Design with AI')).toBeTruthy();
+    expect(screen.getByLabelText('Design with Tatva AI')).toBeTruthy();
   });
 
   it('"How ideas are ordered" opens the published sentence with Done', async () => {

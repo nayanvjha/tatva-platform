@@ -13,7 +13,7 @@ export const STUDIO_COPY = {
     { title: 'Versions', body: 'Every version is kept, with the original photo.' },
   ],
   tryIt: 'Try it',
-  aiOff: "AI designs aren't switched on for this test version yet.",
+  aiOff: "Tatva AI designs aren't switched on for this test version yet.",
   demoTitle: 'A real result',
   notSetUp: 'Not set up yet',
   demoNotSetUp: 'No approved example is ready to show here yet.',

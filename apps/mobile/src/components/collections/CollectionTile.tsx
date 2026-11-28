@@ -10,7 +10,7 @@ export const TILE_ASPECT = 4 / 5;
 /**
  * G-08 task 3: one collections card as a masonry item, on the shared IdeaTile: the photo (thumb
  * variant first, so a low-end phone never fetches the display size for a tile), the title, the
- * credit line or "Made with AI" (tag and spoken name), and a 44 point save control when it can be
+ * credit line or "Made with Tatva AI" (tag and spoken name), and a 44 point save control when it can be
  * saved. Never a price or a rating.
  */
 export function collectionItem(

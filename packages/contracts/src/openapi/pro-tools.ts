@@ -31,7 +31,7 @@ export function registerProTools(registry: OpenAPIRegistry, { error, requestIdHe
   const run = registry.register('AiRunForProTool', AiRun);
   const message = registry.register('DocumentMessage', Message);
 
-  const tags = ['Professional AI'];
+  const tags = ['Professional Tatva AI'];
   const security = [{ session: [] }];
   const json = (schema: z.ZodType) => ({ content: { 'application/json': { schema } } });
   const ok = (description: string, schema: z.ZodType) => ({

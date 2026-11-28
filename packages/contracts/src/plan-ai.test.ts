@@ -47,7 +47,7 @@ const emptyDraft = {
   flags: { injection_suspected: false },
 };
 
-describe('Studio AI capabilities (DS-042)', () => {
+describe('Studio Tatva AI capabilities (DS-042)', () => {
   it('adds the four Studio values to AiCapability and leaves AiCapabilityLive unchanged', () => {
     for (const c of PlanAiCapability.options) expect(AiCapability.options).toContain(c);
     // ARD 03A adds the six engine steps (0066); SI-008 adds spatial_explain (0070); G-11 adds the

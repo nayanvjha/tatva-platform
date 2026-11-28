@@ -31,7 +31,7 @@ describe('EC-010 product-aware redesign contracts', () => {
     expect(Object.values(MATCH_LABEL_TEXT)).toEqual([
       'Exact product',
       'Similar product',
-      'AI approximation',
+      'Tatva AI approximation',
       'Custom concept',
     ]);
   });
@@ -76,13 +76,13 @@ describe('EC-010 product-aware redesign contracts', () => {
     ).toBeUndefined();
   });
 
-  it('never carries a product on an AI approximation or a concept', () => {
+  it('never carries a product on a Tatva AI approximation or a concept', () => {
     const line = {
       label: 'approximation',
       category: 'rug',
       category_label: 'Rugs',
       product: null,
-      note: 'Drawn by AI. Not a real product.',
+      note: 'Drawn by Tatva AI. Not a real product.',
     };
     expect(RedesignProductLine.safeParse(line).success).toBe(true);
     expect(RedesignProductLine.safeParse({ ...line, label: 'exact' }).success).toBe(false);

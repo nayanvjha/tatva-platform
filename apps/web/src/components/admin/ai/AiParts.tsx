@@ -11,7 +11,7 @@ import styles from './ai.module.css';
 
 /**
  * ADM-21 queue "Type" cell (prompt 09 section 9): the target in staff words; an AI output names
- * its capability on a second line ("AI output" over "Room redesign").
+ * its capability on a second line ("Tatva AI output" over "Room redesign").
  */
 export function ReportTypeCell({
   target,
@@ -50,8 +50,8 @@ export function AiProvenanceBlock({
 }) {
   const Heading = headingLevel === 2 ? 'h2' : 'h3';
   return (
-    <section aria-label="AI provenance" className={styles.typeCell}>
-      <Heading className="t-title-3">AI provenance</Heading>
+    <section aria-label="Tatva AI provenance" className={styles.typeCell}>
+      <Heading className="t-title-3">Tatva AI provenance</Heading>
       <dl className={styles.provenance}>
         {provenanceRows(run).map((r) => (
           <div key={r.label} className={styles.fact}>

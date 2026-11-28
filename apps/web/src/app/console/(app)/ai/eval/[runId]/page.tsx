@@ -35,20 +35,20 @@ export default async function AiEvalReviewPage({ params }: { params: Promise<{ r
       <PageState
         eyebrow="Waiting on us"
         title="This eval run was not found"
-        action={{ href: '/ai/eval', label: 'Back to AI eval' }}
+        action={{ href: '/ai/eval', label: 'Back to Tatva AI eval' }}
         code="NOT_FOUND"
       >
-        Check the link, or open the run from the AI eval list.
+        Check the link, or open the run from the Tatva AI eval list.
       </PageState>
     );
   }
   return (
     <>
-      <PageHeader eyebrow="AI eval" title={EVAL_COPY.reviewTitle} />
+      <PageHeader eyebrow="Tatva AI eval" title={EVAL_COPY.reviewTitle} />
       <EvalReview runId={runId} />
       <div>
         <ButtonLink href="/ai/eval" size="sm">
-          Back to AI eval
+          Back to Tatva AI eval
         </ButtonLink>
       </div>
     </>

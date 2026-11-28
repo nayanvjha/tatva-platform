@@ -102,11 +102,11 @@ export const STEP_WORDS: Readonly<Record<PlanStatusStep, string>> = {
  * file word for word (BF-151 section 12).
  */
 export const HONESTY_LABELS = Object.freeze({
-  ruleReader: "Understood by Tatva's rule-based reader (not AI)",
+  ruleReader: "Understood by Tatva's rule-based reader (not Tatva AI)",
   model: 'Suggested by Tatva AI. Check before applying',
   ruleTable: "From Tatva's rule table",
   modelExplained: "Explained by Tatva AI from Tatva's rule table",
-  layout: "Made by Tatva's layout rules (not AI)",
+  layout: "Made by Tatva's layout rules (not Tatva AI)",
 } as const);
 
 export type PhoneHonestyLabel = (typeof HONESTY_LABELS)['ruleReader' | 'ruleTable'];

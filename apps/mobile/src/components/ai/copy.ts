@@ -27,9 +27,9 @@ export function runErrorText(code: string | null | undefined): string | null {
  * finalised until counsel's notice replaces them (EC-003: no `[COUNSEL]` placeholder is shown). No string lives in JSX.
  */
 
-export const AI_TAG = 'Made with AI';
+export const AI_TAG = 'Made with Tatva AI';
 /** 68.12: every generated image's accessible name begins with this. */
-export const AI_ALT_PREFIX = 'Made with AI.';
+export const AI_ALT_PREFIX = 'Made with Tatva AI.';
 export const aiAlt = (description: string) => `${AI_ALT_PREFIX} ${description}`.trim();
 
 // ---------------------------------------------------------------------------------------------
@@ -86,7 +86,7 @@ export type AiStateAction =
 export const AI_ACTION_LABEL: Record<AiStateAction, string> = {
   agree: 'Agree and continue',
   not_now: 'Not now',
-  continue_without_ai: 'Continue without AI',
+  continue_without_ai: 'Continue without Tatva AI',
   turn_on: 'Turn on',
   cancel: 'Cancel',
   retake: 'Retake',
@@ -163,7 +163,7 @@ export const AI_REFUSAL: Record<AiRefusal, { body: string; actions: AiStateActio
     actions: ['choose_another', 'continue_without_ai'], // PROPOSED actions: 68.10 names none
   },
   document: {
-    body: "This looks like a document. We don't send documents to the AI service.",
+    body: "This looks like a document. We don't send documents to Tatva AI.",
     actions: ['choose_another', 'continue_without_ai'], // PROPOSED actions
   },
   not_room: {
@@ -179,11 +179,11 @@ export const AI_REFUSAL: Record<AiRefusal, { body: string; actions: AiStateActio
     actions: ['continue_without_ai'], // PROPOSED actions
   },
   figures: {
-    body: "AI on Tatva doesn't give prices, measurements or recommend professionals. You can ask professionals directly.",
+    body: "Tatva AI doesn't give prices, measurements or recommend professionals. You can ask professionals directly.",
     actions: ['find_professionals'],
   },
   abusive_sources: {
-    body: "Some of the messages you chose can't be sent to the AI service. Untick them or write this yourself.",
+    body: "Some of the messages you chose can't be sent to Tatva AI. Untick them or write this yourself.",
     actions: ['write_myself'], // PROPOSED actions
   },
 };
@@ -228,10 +228,10 @@ export function aiStateCopy(
     case 'consent_needed':
       // The body is the AIConsentSheet itself (68.4).
       return {
-        trigger: 'First AI use',
+        trigger: 'First Tatva AI use',
         icon: 'consent',
         tone: 'neutral',
-        title: 'Before we use AI',
+        title: 'Before we use Tatva AI',
         body: null,
         actions: ['agree', 'not_now'],
       };
@@ -240,8 +240,8 @@ export function aiStateCopy(
         trigger: '"Not now"',
         icon: 'info',
         tone: 'info',
-        title: 'AI is off for this',
-        body: 'You can do this yourself, or turn on AI processing later in Account.',
+        title: 'Tatva AI is off for this',
+        body: 'You can do this yourself, or turn on Tatva AI processing later in Account.',
         actions: ['continue_without_ai', 'turn_on'],
       };
     case 'uploading':
@@ -277,7 +277,7 @@ export function aiStateCopy(
         icon: 'shield',
         tone: 'neutral',
         title: "We can't use this photo",
-        body: 'Photos with people or documents are not sent to the AI service. Choose a photo of the room only.',
+        body: 'Photos with people or documents are not sent to Tatva AI. Choose a photo of the room only.',
         actions: ['choose_another'],
       };
     case 'generating':
@@ -345,7 +345,7 @@ export function aiStateCopy(
         trigger: 'No response in time',
         icon: 'clock',
         tone: 'danger',
-        title: 'No response from the AI service',
+        title: 'No response from Tatva AI',
         body: 'Your choices are kept. Try again in a few minutes.',
         actions: ['try_again'],
       };
@@ -375,7 +375,7 @@ export function aiStateCopy(
         icon: 'eraser',
         tone: 'warning',
         title: 'We removed part of the result',
-        body: "It included figures we don't allow AI to give, such as prices or measurements.",
+        body: "It included figures we don't allow Tatva AI to give, such as prices or measurements.",
         actions: ['dismiss'],
       };
     case 'limit_low':
@@ -392,7 +392,7 @@ export function aiStateCopy(
         trigger: '0 left',
         icon: 'gauge',
         tone: 'neutral',
-        title: "You've used this month's AI designs",
+        title: "You've used this month's Tatva AI designs",
         body: [
           vars.resetDate ? `You can make more after ${vars.resetDate}.` : null,
           pro
@@ -409,16 +409,16 @@ export function aiStateCopy(
         icon: 'wifi-off',
         tone: 'neutral',
         title: "You're offline",
-        body: 'Connect to use AI. Your photo and choices are kept here.',
+        body: 'Connect to use Tatva AI. Your photo and choices are kept here.',
         actions: [],
       };
     case 'service_paused':
       return {
-        trigger: 'Tatva turned AI off',
+        trigger: 'Tatva AI was turned off',
         icon: 'pause-circle',
         tone: 'info',
-        title: 'AI is paused for now',
-        body: "We've paused AI while we fix a problem. Your work is safe. Try again later.",
+        title: 'Tatva AI is paused for now',
+        body: "We've paused Tatva AI while we fix a problem. Your work is safe. Try again later.",
         actions: ['continue_without_ai'],
       };
     case 'input_too_long':
@@ -444,7 +444,7 @@ export function aiStateCopy(
         trigger: 'Suspended',
         icon: 'restricted',
         tone: 'neutral',
-        title: "AI isn't available on a suspended account",
+        title: "Tatva AI isn't available on a suspended account",
         body: 'You can still read your messages.',
         actions: ['see_details'],
       };
@@ -454,7 +454,7 @@ export function aiStateCopy(
         icon: 'info',
         tone: 'neutral',
         title: 'Not set up yet',
-        body: "AI designs aren't switched on for this test version yet. Your photo and choices are saved, and you can continue as soon as it's ready.",
+        body: "Tatva AI designs aren't switched on for this test version yet. Your photo and choices are saved, and you can continue as soon as it's ready.",
         actions: ['continue_without_ai'],
       };
     case 'consent_withdrawn':
@@ -462,8 +462,8 @@ export function aiStateCopy(
         trigger: 'Turned off in Account',
         icon: 'info',
         tone: 'info',
-        title: 'AI processing is off',
-        body: 'Your past AI designs stay until you delete them.',
+        title: 'Tatva AI processing is off',
+        body: 'Your past Tatva AI designs stay until you delete them.',
         actions: ['turn_on_again'],
       };
   }
@@ -473,7 +473,7 @@ export function aiStateCopy(
 // AIConsentSheet (68.4)
 
 export const CONSENT = {
-  title: 'Before we use AI',
+  title: 'Before we use Tatva AI',
   sentTitle: 'What is sent',
   sentHomeowner: 'The photo you choose and the choices you make.',
   sentProfessional: 'Only the messages, boards and notes you choose for each draft.',
@@ -492,15 +492,15 @@ export const CONSENT = {
     n === null ? null : `Results you don't keep are removed after ${n} days.`,
   choicesTitle: 'Your choices',
   choicesBody:
-    'You can turn this off any time in Account. You can delete anything AI made in My AI designs.',
+    'You can turn this off any time in Account. You can delete anything Tatva AI made in My Tatva AI designs.',
   readNotice: 'Read the full notice',
   agree: 'Agree and continue',
   notNow: 'Not now',
-  onSince: (date: string) => `AI processing is on since ${date}`,
-  turnOff: 'Turn off AI processing',
-  withdrawTitle: 'Turn off AI processing?',
+  onSince: (date: string) => `Tatva AI processing is on since ${date}`,
+  turnOff: 'Turn off Tatva AI processing',
+  withdrawTitle: 'Turn off Tatva AI processing?',
   withdrawBody:
-    "You won't be able to use AI designs or drafts. What was already made stays until you delete it.",
+    "You won't be able to use Tatva AI designs or drafts. What was already made stays until you delete it.",
   withdrawCancel: 'Cancel',
   withdrawConfirm: 'Turn off',
   withdrawing: 'Turning off', // PROPOSED
@@ -527,7 +527,7 @@ export const PROGRESS = {
 
 export const USAGE = {
   plenty: (n: number, kind: 'designs' | 'drafts', reset: string | null) =>
-    `${n} AI ${kind} left this month${reset ? ` · Resets ${reset}` : ''}`,
+    `${n} Tatva AI ${kind} left this month${reset ? ` · Resets ${reset}` : ''}`,
   low: (n: number) => `${n} left this month`,
   resets: (reset: string) => `Resets ${reset}.`,
 } as const;
@@ -536,22 +536,22 @@ export const USAGE = {
 // AI-01 (66.1) and AI-10 (68.1)
 
 export const HUB = {
-  title: 'Design with AI',
-  eyebrow: 'Design with AI',
+  title: 'Design with Tatva AI',
+  eyebrow: 'Design with Tatva AI',
   headline: 'See your room another way.',
   lead: 'Show Tatva a photo of your room. Get concepts to discuss with a verified professional.',
   honesty:
     "Concepts are not plans. Tatva doesn't measure rooms, price work or choose a professional for you.",
-  myDesigns: 'My AI designs',
-  myDesignsPro: 'My AI designs and drafts',
-  declinedBanner: 'You chose not to use AI processing. Everything else on Tatva works as before.',
-  reviewConsent: 'Review AI consent',
-  statusFailed: "We couldn't check AI right now. Try again.", // PROPOSED
+  myDesigns: 'My Tatva AI designs',
+  myDesignsPro: 'My Tatva AI designs and drafts',
+  declinedBanner: 'You chose not to use Tatva AI processing. Everything else on Tatva works as before.',
+  reviewConsent: 'Review Tatva AI consent',
+  statusFailed: "We couldn't check Tatva AI right now. Try again.", // PROPOSED
 } as const;
 
 export const HISTORY = {
-  titleHomeowner: 'My AI designs',
-  titleProfessional: 'My AI designs and drafts',
+  titleHomeowner: 'My Tatva AI designs',
+  titleProfessional: 'My Tatva AI designs and drafts',
   filterAll: 'All',
   notKept: 'Not kept yet',
   kept: 'Kept',
@@ -564,25 +564,25 @@ export const HISTORY = {
   deletedToast: 'Deleted.',
   undo: 'Undo',
   deleteBody:
-    "It will be removed from your AI designs. Copies you shared stay in those conversations, labelled Made with AI. This can't be undone.", // PROPOSED: 68.1 edge case without the board and person counts
+    "It will be removed from your Tatva AI designs. Copies you shared stay in those conversations, labelled Made with Tatva AI. This can't be undone.", // PROPOSED: 68.1 edge case without the board and person counts
   deleteCancel: 'Cancel',
   deleteFailed: "Couldn't delete. Nothing was removed. Try again.",
   keepFailed: "Couldn't keep this. Try again.", // PROPOSED
-  emptyTitle: 'Nothing made with AI yet',
+  emptyTitle: 'Nothing made with Tatva AI yet',
   emptyHomeowner: 'Redesigns, briefs and moodboards you make appear here.',
   emptyProfessional: 'Drafts you make from your conversations appear here.',
-  emptyActionHomeowner: 'Design with AI',
+  emptyActionHomeowner: 'Design with Tatva AI',
   emptyActionProfessional: 'Open messages',
   filterEmpty: (label: string) => `No ${label.toLowerCase()} yet.`, // 68.1 gives "No quotations yet."
   showAll: 'Show all',
-  loadFailedTitle: "We couldn't load your AI designs", // PROPOSED split of the 68.1 line
+  loadFailedTitle: "We couldn't load your Tatva AI designs", // PROPOSED split of the 68.1 line
   loadFailedBody: 'Check your connection and try again.',
   cachedBanner: "Couldn't refresh. Showing what we last loaded.",
   retry: 'Retry',
   offlineReason: "You're offline. Connect to make changes.",
-  withdrawnBanner: "You've turned off AI processing. You can still see and delete what was made.",
+  withdrawnBanner: "You've turned off Tatva AI processing. You can still see and delete what was made.",
   turnOnAgain: 'Turn on again',
-  consentLink: 'AI processing and your data',
+  consentLink: 'Tatva AI processing and your data',
 } as const;
 
 export const deleteTitle = (noun: string) => `Delete this ${noun}?`;
@@ -607,7 +607,7 @@ export const CAPABILITY_NAME: Record<AiCapability, { title: string; noun: string
   room_redesign: { title: 'Redesign', noun: 'redesign' },
   room_analysis: { title: 'Room reading', noun: 'room reading' },
   design_brief: { title: 'Design brief', noun: 'brief' },
-  moodboard: { title: 'AI moodboard', noun: 'moodboard' },
+  moodboard: { title: 'Tatva AI moodboard', noun: 'moodboard' },
   pro_brief: { title: 'Client brief', noun: 'brief' },
   boq_draft: { title: 'Quotation', noun: 'quotation draft' },
   client_update: { title: 'Client update', noun: 'update' },
@@ -636,18 +636,18 @@ export const CAPABILITY_NAME: Record<AiCapability, { title: string; noun: string
 };
 
 export const ACCOUNT_ROWS = {
-  processing: 'AI processing',
-  designs: 'My AI designs',
-  designsPro: 'My AI designs and drafts',
+  processing: 'Tatva AI processing',
+  designs: 'My Tatva AI designs',
+  designsPro: 'My Tatva AI designs and drafts',
 } as const;
 
 /** `/ai/designs/{id}` (prompt 70.10, A1): the link for one AI design. */
 export const DESIGN_LINK = {
-  loading: 'Opening your AI design',
-  signIn: 'Sign in to see your AI design', // PROPOSED
+  loading: 'Opening your Tatva AI design',
+  signIn: 'Sign in to see your Tatva AI design', // PROPOSED
   gone: 'This is no longer available.',
   goneBody: 'It may have been deleted, or it belongs to another account.', // PROPOSED
-  goTo: 'Go to My AI designs', // PROPOSED, the 70.10 "Go to {parent}" pattern
-  failed: "We couldn't open this AI design", // PROPOSED
+  goTo: 'Go to My Tatva AI designs', // PROPOSED, the 70.10 "Go to {parent}" pattern
+  failed: "We couldn't open this Tatva AI design", // PROPOSED
   failedBody: 'Check your connection and try again.',
 } as const;

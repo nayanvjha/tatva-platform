@@ -634,14 +634,14 @@ function ReportedItem({
     <Region title="Reported item">
       <KeyValues
         rows={[
-          ['Type', `AI output: ${t.capability.replace(/_/g, ' ')}`],
+          ['Type', `Tatva AI output: ${t.capability.replace(/_/g, ' ')}`],
           ['Made for', c.subject ? subjectLink : 'The person who reported it'],
           ...provenance,
         ]}
       />
       <AuditedNotice>{CASE_COPY.aiRead}</AuditedNotice>
       <p className={styles.caption}>
-        AI outputs are concepts, never Ideas and never portfolio work.
+        Tatva AI outputs are concepts, never Ideas and never portfolio work.
       </p>
     </Region>
   );

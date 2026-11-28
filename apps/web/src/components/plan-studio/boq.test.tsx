@@ -81,7 +81,7 @@ describe('BOQ view (By room)', () => {
     expect(prices.disabled).toBe(true);
   });
 
-  it('marks lines resting on AI estimates and lists open rooms', () => {
+  it('marks lines resting on Tatva AI estimates and lists open rooms', () => {
     let p = plan();
     p = applyPlanCommand(p, {
       type: 'set_wall_source',

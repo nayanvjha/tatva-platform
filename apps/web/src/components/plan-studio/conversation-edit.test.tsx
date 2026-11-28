@@ -291,7 +291,7 @@ describe('edits in words in the Simple workspace (BF-072)', () => {
     ).toBe(true);
   });
 
-  it('no rendered text on this path says "AI" except the label', async () => {
+  it('no rendered text on this path says "Tatva AI" except the label', async () => {
     mount(<Host planId="e7" />);
     await wait(20);
     for (const w of [

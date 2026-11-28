@@ -60,7 +60,7 @@ describe('CanvasKit (the "Canvas and boards" gallery section)', () => {
       .find((i) => (i.props.source as { uri?: string }).uri === 'file:///missing.jpg')!;
     fireEvent(broken, 'error');
     expect(screen.getByText('Tap to try again')).toBeTruthy();
-    expect(screen.getAllByLabelText('Made with AI').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByLabelText('Made with Tatva AI').length).toBeGreaterThanOrEqual(1);
     // BoardCard fallbacks.
     expect(screen.getAllByTestId('board-mosaic').length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByTestId('board-typographic-cover').length).toBeGreaterThanOrEqual(1);

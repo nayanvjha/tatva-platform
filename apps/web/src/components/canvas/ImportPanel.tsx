@@ -162,7 +162,7 @@ export function ImportPanel({
                     {c.source === 'catalogue_finish' ? c.credit : `Credit: ${c.credit}`}
                   </span>
                 ) : null}
-                {c.made_with_ai ? <span className={styles.muted}>Made with AI</span> : null}
+                {c.made_with_ai ? <span className={styles.muted}>Made with Tatva AI</span> : null}
               </button>
             </li>
           ))}

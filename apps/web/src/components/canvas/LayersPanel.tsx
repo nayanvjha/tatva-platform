@@ -107,7 +107,7 @@ export function LayersPanel({
             >
               {r.label}
               {r.locked ? ' · locked' : ''}
-              {r.ai ? ' · Made with AI' : ''}
+              {r.ai ? ' · Made with Tatva AI' : ''}
               {r.hidden ? ' · hidden' : ''}
             </button>
             {canEdit ? (

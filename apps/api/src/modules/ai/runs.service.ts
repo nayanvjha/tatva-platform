@@ -291,7 +291,7 @@ export class AiRunsService {
           SELECT id FROM boards WHERE id = ${boardId} AND owner_user_id = ${actor.userId} AND deleted_at IS NULL FOR UPDATE`;
         if (!b[0]) throw new ApiError('BOARD_NOT_FOUND');
       } else {
-        const name = body.new_board_name ?? 'My AI designs';
+        const name = body.new_board_name ?? 'My Tatva AI designs';
         const [b] = await tx<{ id: string }[]>`
           INSERT INTO boards (owner_user_id, name, made_with_ai) VALUES (${actor.userId}, ${name}, true) RETURNING id`;
         boardId = b!.id;

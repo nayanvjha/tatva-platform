@@ -434,15 +434,15 @@ describe('ST-02 library design (D-TC-77, D-TC-79)', () => {
   });
 });
 
-describe('the AI path (mocked answers; no AI concept exists, D-TC-58)', () => {
-  it('shows the AI tag, the fixed line and "Made with AI", and no person anywhere', async () => {
+describe('Tatva AI path (mocked answers; no Tatva AI concept exists, D-TC-58)', () => {
+  it('shows Tatva AI tag, the fixed line and "Made with Tatva AI", and no person anywhere', async () => {
     routes[`GET /studio/designs/${D.id}`] = () => D;
     routes[`GET /studio/designs/${D.id}/attribution`] = () =>
       attribution({ content_kind: 'ai_concept', tag: 'ai_concept', credit: { kind: 'ai' } });
     await show(<StudioDesignScreen id={D.id} />);
     // The AI tag on the photo and the footer both say it.
-    expect(screen.getAllByText('Made with AI').length).toBeGreaterThanOrEqual(2);
-    expect(screen.getByLabelText('Attribution: Made with AI')).toBeTruthy();
+    expect(screen.getAllByText('Made with Tatva AI').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByLabelText('Attribution: Made with Tatva AI')).toBeTruthy();
     expect(
       screen.getByText('A concept to discuss with a professional. Not to scale.'),
     ).toBeTruthy();

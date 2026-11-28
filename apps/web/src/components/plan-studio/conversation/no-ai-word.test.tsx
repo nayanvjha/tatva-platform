@@ -56,7 +56,7 @@ afterEach(() => {
   host?.remove();
 });
 
-describe('no "AI" word on the rule path', () => {
+describe('no "Tatva AI" word on the rule path', () => {
   for (const kind of KINDS) {
     it(`message type ${kind}`, () => {
       mount(<Harness initial={turnsFor(kind)} />);
@@ -114,8 +114,8 @@ describe('no "AI" word on the rule path', () => {
     assertNoAiWord(Object.values(CONV_COPY).join('\n'));
   });
 
-  it('the check would catch an "AI" word added to a rule-path message', () => {
+  it('the check would catch an "Tatva AI" word added to a rule-path message', () => {
     mount(<Harness initial={turnsFor('refusal')} />);
-    expect(() => assertNoAiWord(`${renderedText(host)}\nAsk the AI helper`)).toThrow(/AI helper/);
+    expect(() => assertNoAiWord(`${renderedText(host)}\nAsk Tatva AI helper`)).toThrow(/Tatva AI helper/);
   });
 });

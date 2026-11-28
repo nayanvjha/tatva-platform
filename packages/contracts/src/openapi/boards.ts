@@ -433,11 +433,11 @@ export function registerBoards(registry: OpenAPIRegistry, { error, requestIdHead
     path: '/boards/{id}/ai-pictures',
     operationId: 'getBoardAiPictures',
     summary:
-      "The board's AI pictures (file ids for the owner's own picture link), owner only (B-02, B-04, B-07)",
+      "The board's Tatva AI pictures (file ids for the owner's own picture link), owner only (B-02, B-04, B-07)",
     tags,
     security: session,
     request: { params: boardParams },
-    responses: { 200: ok('AI pictures on the board', aiPictures), ...common },
+    responses: { 200: ok('Tatva AI pictures on the board', aiPictures), ...common },
   });
   registry.registerPath({
     method: 'get',

@@ -56,7 +56,7 @@ export async function settingsSet(
   if (!key) return fail('VALIDATION_FAILED', 'A --key is required.');
   if (!SETTABLE.has(key)) {
     const hint = key.startsWith('ai.')
-      ? ' AI settings change through POST /admin/ai/settings.'
+      ? ' Tatva AI settings change through POST /admin/ai/settings.'
       : '';
     return fail('NOT_FOUND', `${key} is not a setting staff can change here.${hint}`);
   }

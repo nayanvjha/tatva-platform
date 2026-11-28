@@ -14,7 +14,7 @@ type Status = 'loading' | 'ready' | 'failed';
 
 /**
  * G-10: `/library` with the project spine on. Every item across the projects the member can view,
- * filtered by kind (chips from the counts), source and "Made with AI". The filters live in the
+ * filtered by kind (chips from the counts), source and "Made with Tatva AI". The filters live in the
  * address so Back restores them.
  */
 export function SpineLibrary({ initial }: { initial: AssetFilters }) {
@@ -75,7 +75,7 @@ export function SpineLibrary({ initial }: { initial: AssetFilters }) {
           aria-pressed={f.made_with_ai === true}
           onClick={() => apply({ ...f, made_with_ai: f.made_with_ai ? undefined : true })}
         >
-          Made with AI
+          Made with Tatva AI
         </button>
       </div>
       {status === 'loading' ? (

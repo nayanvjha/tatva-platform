@@ -5,7 +5,7 @@ import { memberSignInOn } from '@/lib/web-features';
 
 /** Web AI helpers hub (web AI-01): signed-in members only, never indexed. */
 export const metadata: Metadata = {
-  title: { absolute: 'Design with AI | Tatva' },
+  title: { absolute: 'Design with Tatva AI | Tatva' },
   robots: { index: false, follow: false },
 };
 export const dynamic = 'force-dynamic';

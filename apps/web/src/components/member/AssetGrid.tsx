@@ -38,7 +38,7 @@ export function AssetCard({
   isCover?: boolean;
 }) {
   const href = assetHref(asset);
-  const alt = asset.made_with_ai ? `Made with AI. ${asset.title}` : asset.title;
+  const alt = asset.made_with_ai ? `Made with Tatva AI. ${asset.title}` : asset.title;
   const picture = showsPicture(asset) ? (
     <SiteImage fileId={asset.file_id!} alt={alt} ratio="landscape" sizes={SIZES} />
   ) : showsMemberPicture(asset) ? (
@@ -72,7 +72,7 @@ export function AssetCard({
       )}
       <ul className={styles.meta} aria-label="About this item">
         {assetMeta(asset).map((m) => (
-          <li key={m}>{m === 'Made with AI' ? <><Icon name="ai" size={16} /> {m}</> : m}</li>
+          <li key={m}>{m === 'Made with Tatva AI' ? <><Icon name="ai" size={16} /> {m}</> : m}</li>
         ))}
       </ul>
       {isCover ? <span className={styles.muted}>Project cover</span> : null}

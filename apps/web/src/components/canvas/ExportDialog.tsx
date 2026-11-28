@@ -16,7 +16,7 @@ const fire =
 /**
  * G-15 (09_CANVAS section 12): one export dialog for the canvas. Scope (the selection, chosen frames
  * or the whole canvas), format, sharpness, and "Save to project". The export runs on the server and
- * keeps every "Made with AI" mark, match label and credit; progress shows its stage; when ready the
+ * keeps every "Made with Tatva AI" mark, match label and credit; progress shows its stage; when ready the
  * download is a short private link. TD-36 (the two older dialogs) is not merged here (recorded).
  */
 export const STAGE_WORDS: Record<string, string> = {
@@ -190,7 +190,7 @@ export function ExportDialog({
         ) : null}
       </fieldset>
       <p className={styles.muted}>
-        Made with AI marks, match labels and credits stay on every page.
+        Made with Tatva AI marks, match labels and credits stay on every page.
       </p>
       {job ? (
         <div role="status" className={styles.exportState}>

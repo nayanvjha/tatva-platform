@@ -10,7 +10,7 @@ export const NOT_SET_UP = {
   title: 'Not set up yet',
   body: {
     ai_key:
-      "AI designs aren't switched on for this test version yet. Your photo and choices are saved, and you can continue as soon as it's ready.",
+      "Tatva AI designs aren't switched on for this test version yet. Your photo and choices are saved, and you can continue as soon as it's ready.",
     rate_source:
       "Prices for labour and materials aren't set up yet. Quantities are shown; costs are not.",
     vastu_source: 'Vastu checks use three basic preferences for now.',

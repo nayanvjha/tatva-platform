@@ -32,7 +32,7 @@ export function SpatialIndexPanel({ index }: { index: SpatialIndex }) {
       <header className={styles.head}>
         <div className={styles.overall}>
           <span className={styles.score} data-testid="si-overall">
-            {index.overall === null ? '—' : index.overall.toFixed(1)}
+            {index.overall === null ? 'Not scored' : index.overall.toFixed(1)}
           </span>
           <span className={styles.outOf}>/ 10</span>
         </div>

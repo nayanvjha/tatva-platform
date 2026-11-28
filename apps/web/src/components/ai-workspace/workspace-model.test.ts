@@ -32,7 +32,7 @@ import {
   type GenInput,
 } from './workspace-model';
 
-/** ARD 04A: the workspace rules. Every run below is a TEST FIXTURE, not AI output. */
+/** ARD 04A: the workspace rules. Every run below is a TEST FIXTURE, not Tatva AI output. */
 
 const ID = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const run = (over: Partial<WorkspaceRun> = {}): WorkspaceRun => ({
@@ -193,7 +193,7 @@ describe('Generate button', () => {
       generateState({ ...base, uses: { remaining: 0, reset_at: '2026-11-30T00:00:00.000Z' } }),
     ).toMatchObject({ disabled: true });
     expect(generateState({ ...base, consentNeeded: true })).toMatchObject({
-      label: 'Allow AI to generate',
+      label: 'Allow Tatva AI to generate',
       action: 'consent',
     });
     expect(generateState({ ...base, lastFailed: true })).toMatchObject({

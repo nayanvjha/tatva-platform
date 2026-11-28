@@ -273,7 +273,7 @@ export function registerStudio(registry: OpenAPIRegistry, { error, requestIdHead
   // TC-5b (D-TC-78, D-TC-82, D-TC-86): the detail page's three reads, for both design kinds.
   const designParams = { params: z.object({ id: z.uuid() }) };
   const notFound = error(
-    'STUDIO_DESIGN_NOT_FOUND (unknown, unpublished, ineligible, blocked, expired or an AI or member kind), or Studio off',
+    'STUDIO_DESIGN_NOT_FOUND (unknown, unpublished, ineligible, blocked, expired or a Tatva AI or member kind), or Studio off',
   );
   const attribution = registry.register('StudioDesignAttribution', StudioDesignAttribution);
   registry.registerPath({

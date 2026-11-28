@@ -156,14 +156,14 @@ export const FeatureSource = z.enum([
 export type FeatureSource = z.infer<typeof FeatureSource>;
 
 export type FeatureArea =
-  | 'Room photo and AI'
+  | 'Room photo and Tatva AI'
   | 'Products'
   | 'Ideas and boards'
   | 'Room design'
   | 'House plans'
   | 'People and projects'
   | 'Web'
-  | 'AI helpers'
+  | 'Tatva AI helpers'
   | 'Design Studio';
 
 /** A stored switch a flag owns: the boolean `field` of the settings row `key`. */
@@ -197,17 +197,17 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
   {
     id: 'room_upload',
     title: 'Room photo upload',
-    area: 'Room photo and AI',
+    area: 'Room photo and Tatva AI',
     brief: true,
     built: true,
     backing: [],
     requires: ['ai'],
-    note: 'Sub-switch for AI photo uploads (POST /files purpose ai_input). Needs the AI area on.',
+    note: 'Sub-switch for Tatva AI photo uploads (POST /files purpose ai_input). Needs Tatva AI area on.',
   },
   {
     id: 'photo_analysis',
     title: 'Room photo reading',
-    area: 'Room photo and AI',
+    area: 'Room photo and Tatva AI',
     brief: true,
     built: true,
     backing: [capability('room_analysis')],
@@ -217,8 +217,8 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
   },
   {
     id: 'ai_redesign',
-    title: 'AI room redesign',
-    area: 'Room photo and AI',
+    title: 'Tatva AI room redesign',
+    area: 'Room photo and Tatva AI',
     brief: true,
     built: true,
     backing: [capability('room_redesign')],
@@ -229,7 +229,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
   {
     id: 'redesign_variations',
     title: 'Several redesign versions',
-    area: 'Room photo and AI',
+    area: 'Room photo and Tatva AI',
     brief: true,
     built: true,
     backing: [],
@@ -379,7 +379,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     brief: true,
     built: true,
     backing: [],
-    note: 'Sub-switch for sharing boards into a conversation and room design links. Prompt 018 first stage: a room redesign version as a view-only link that always ends (7 or 30 days) or sent to a professional in a conversation, with the same "private or has expired" words for every failed open; named approval of a version by its owner (never AI). Room redesign sharing also needs ai_redesign.',
+    note: 'Sub-switch for sharing boards into a conversation and room design links. Prompt 018 first stage: a room redesign version as a view-only link that always ends (7 or 30 days) or sent to a professional in a conversation, with the same "private or has expired" words for every failed open; named approval of a version by its owner (never Tatva AI). Room redesign sharing also needs ai_redesign.',
   },
   {
     id: 'supplier_onboarding',
@@ -393,7 +393,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
   },
   {
     id: 'professional_workflows',
-    title: 'Professional AI drafts',
+    title: 'Professional Tatva AI drafts',
     area: 'People and projects',
     brief: true,
     built: true,
@@ -423,17 +423,17 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
   },
   {
     id: 'ai',
-    title: 'AI area',
-    area: 'AI helpers',
+    title: 'Tatva AI area',
+    area: 'Tatva AI helpers',
     brief: false,
     built: true,
     backing: [feature('ai')],
-    note: 'Consent, AI history and every AI route (features.ai).',
+    note: 'Consent, Tatva AI history and every Tatva AI route (features.ai).',
   },
   {
     id: 'design_brief',
     title: 'Brief from words',
-    area: 'AI helpers',
+    area: 'Tatva AI helpers',
     brief: false,
     built: true,
     backing: [capability('design_brief')],
@@ -443,8 +443,8 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
   },
   {
     id: 'moodboard',
-    title: 'AI moodboard',
-    area: 'AI helpers',
+    title: 'Tatva AI moodboard',
+    area: 'Tatva AI helpers',
     brief: false,
     built: true,
     backing: [capability('moodboard')],
@@ -455,7 +455,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
   {
     id: 'design_assistant',
     title: 'Design assistant',
-    area: 'AI helpers',
+    area: 'Tatva AI helpers',
     brief: false,
     built: true,
     backing: [capability('design_assistant')],
@@ -465,8 +465,8 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
   },
   {
     id: 'plan_ai',
-    title: 'Plan AI helpers',
-    area: 'AI helpers',
+    title: 'Plan Tatva AI helpers',
+    area: 'Tatva AI helpers',
     brief: false,
     built: true,
     backing: [
@@ -634,7 +634,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
   },
   {
     id: 'spatial_ai',
-    title: 'Spatial AI explanations',
+    title: 'Spatial Tatva AI explanations',
     area: 'House plans',
     brief: false,
     built: true,
@@ -647,8 +647,8 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
   // key; Generate reads the room_redesign state (ai_redesign) and answers "not set up" without one.
   {
     id: 'ai_workspace',
-    title: 'AI Redesign workspace',
-    area: 'Room photo and AI',
+    title: 'Tatva AI Redesign workspace',
+    area: 'Room photo and Tatva AI',
     brief: false,
     built: true,
     backing: [],
@@ -658,7 +658,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
   {
     id: 'ai_workspace_references',
     title: 'Workspace reference pictures',
-    area: 'Room photo and AI',
+    area: 'Room photo and Tatva AI',
     brief: false,
     built: true,
     backing: [],
@@ -668,7 +668,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
   {
     id: 'ai_workspace_edits',
     title: 'Workspace change one part',
-    area: 'Room photo and AI',
+    area: 'Room photo and Tatva AI',
     brief: false,
     built: true,
     backing: [],
@@ -678,7 +678,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
   {
     id: 'ai_workspace_chat',
     title: 'Workspace chat',
-    area: 'Room photo and AI',
+    area: 'Room photo and Tatva AI',
     brief: false,
     built: true,
     backing: [],
@@ -688,7 +688,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
   {
     id: 'ai_workspace_segmentation',
     title: 'Workspace tap to select',
-    area: 'Room photo and AI',
+    area: 'Room photo and Tatva AI',
     brief: false,
     built: true,
     backing: [],
@@ -699,12 +699,12 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
   {
     id: 'ai_workspace_scene',
     title: 'Workspace approximate room',
-    area: 'Room photo and AI',
+    area: 'Room photo and Tatva AI',
     brief: false,
     built: true,
     backing: [],
     requires: ['ai_workspace', 'design_canvas'],
-    note: 'Make an approximate room in the room designer from the photo reading and sizes the member types (ARD 11). No AI call; labelled "Approximate layout from a photo" until the sizes are confirmed on site.',
+    note: 'Make an approximate room in the room designer from the photo reading and sizes the member types (ARD 11). No Tatva AI call; labelled "Approximate layout from a photo" until the sizes are confirmed on site.',
   },
   // G-01: the dark token set (D-G-09). Built and shipped off: the stored switch decides in every
   // environment (testingDefault false) so staging never renders dark before the founder says so.
@@ -740,7 +740,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     brief: false,
     built: true,
     backing: [feature('site_editorial')],
-    note: 'G-04: the editorial homepage and the /product, /studio, /ai, /pricing, /search and /welcome pages on the public web host. Off: the G-03 interim home stays and those pages answer 404. Sections without real data (stored captures, consented AI demonstrations) are absent, never mocked. Off in production (seed 067), on in local and staging.',
+    note: 'G-04: the editorial homepage and the /product, /studio, /ai, /pricing, /search and /welcome pages on the public web host. Off: the G-03 interim home stays and those pages answer 404. Sections without real data (stored captures, consented Tatva AI demonstrations) are absent, never mocked. Off in production (seed 067), on in local and staging.',
   }, // G-05: the public collections read routes. Seeded off (seed 068); on in local and staging.
   {
     id: 'design_collections',
@@ -786,7 +786,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
   {
     id: 'image_edit',
     title: 'Change one part of a picture',
-    area: 'Room photo and AI',
+    area: 'Room photo and Tatva AI',
     brief: false,
     built: true,
     backing: [feature('image_edit')],
@@ -800,7 +800,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
   {
     id: 'image_generate',
     title: 'New picture from words',
-    area: 'Room photo and AI',
+    area: 'Room photo and Tatva AI',
     brief: false,
     built: true,
     backing: [feature('image_generate')],
@@ -814,7 +814,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
   {
     id: 'image_outpaint',
     title: 'Extend a picture',
-    area: 'Room photo and AI',
+    area: 'Room photo and Tatva AI',
     brief: false,
     built: true,
     backing: [feature('image_outpaint')],
@@ -828,21 +828,21 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
   {
     id: 'image_enhance',
     title: 'Improve a picture',
-    area: 'Room photo and AI',
+    area: 'Room photo and Tatva AI',
     brief: false,
     built: true,
     backing: [feature('image_enhance')],
     requires: ['ai'],
     needs: ['ai_key'],
     testingDefault: false,
-    note: 'G-11: enhance (POST /ai/images/{outputId}/enhance). The basic tier is a fixed adjustment with no AI (labelled Adjusted, no AI); the ai tier is an edit call. Needs ai.capabilities.image_enhance; the ai tier also needs the image key.',
+    note: 'G-11: enhance (POST /ai/images/{outputId}/enhance). The basic tier is a fixed adjustment with no Tatva AI (labelled Adjusted, no Tatva AI); the ai tier is an edit call. Needs ai.capabilities.image_enhance; the ai tier also needs the image key.',
   },
   // G-11: seeded off (seed 073); the stored switch decides (no testingDefault would turn on spend).
   // The route also checks ai.capabilities.<capability> through the gateway (a backing would OR them).
   {
     id: 'image_upscale',
     title: 'Enlarge a picture',
-    area: 'Room photo and AI',
+    area: 'Room photo and Tatva AI',
     brief: false,
     built: true,
     backing: [feature('image_upscale')],
@@ -855,7 +855,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
   {
     id: 'studio_workspace_v2',
     title: 'Studio workspace tools',
-    area: 'Room photo and AI',
+    area: 'Room photo and Tatva AI',
     brief: false,
     built: true,
     backing: [feature('studio_workspace_v2')],
@@ -892,7 +892,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     built: true,
     backing: [feature('canvas_export')],
     requires: ['canvas_web'],
-    note: 'G-15: PNG, JPG and PDF of a selection, frames or the whole canvas on the canvas-export queue, keeping Made with AI marks, match labels and credits; optional project asset. Off answers 404 FEATURE_OFF. Off in production (seed 077).',
+    note: 'G-15: PNG, JPG and PDF of a selection, frames or the whole canvas on the canvas-export queue, keeping Made with Tatva AI marks, match labels and credits; optional project asset. Off answers 404 FEATURE_OFF. Off in production (seed 077).',
   },
   {
     id: 'canvas_comments',
@@ -1004,14 +1004,14 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
   // testers are not blocked from AI runs until staff give them credits.
   {
     id: 'credits',
-    title: 'Credits for AI runs',
-    area: 'Room photo and AI',
+    title: 'Credits for Tatva AI runs',
+    area: 'Room photo and Tatva AI',
     brief: false,
     built: true,
     backing: [feature('credits')],
     requires: ['ai'],
     testingDefault: false,
-    note: 'G-24 (D-G-10 default): a credit balance per member; AI runs with a price are refused when the available balance is short (409 INSUFFICIENT_CREDITS) and charged once when they finish with something stored; failed or empty runs are not charged; staff grant and revoke with a reason (super admin, audited). Prices per capability are provisional until live runs. No payments (MVP-D-002): the plans page says payments are not set up yet.',
+    note: 'G-24 (D-G-10 default): a credit balance per member; Tatva AI runs with a price are refused when the available balance is short (409 INSUFFICIENT_CREDITS) and charged once when they finish with something stored; failed or empty runs are not charged; staff grant and revoke with a reason (super admin, audited). Prices per capability are provisional until live runs. No payments (MVP-D-002): the plans page says payments are not set up yet.',
   },
   // G-26: seeded off (seed 089); on in local and staging by the registry default.
   {

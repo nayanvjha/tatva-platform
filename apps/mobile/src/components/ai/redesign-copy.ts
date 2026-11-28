@@ -6,7 +6,7 @@ export const REDESIGN = {
   setupTitle: 'Redesign this room',
   setupLede: 'Everything has a default. Change what you like, then make the designs.',
   entry: 'Redesign this room',
-  entrySub: 'Up to 4 AI designs from your photos',
+  entrySub: 'Up to 4 Tatva AI designs from your photos',
   style: 'Style',
   anyStyle: 'Surprise me',
   change: 'How much change?',
@@ -18,7 +18,7 @@ export const REDESIGN = {
   make: (n: number) => (n === 1 ? 'Make 1 design' : `Make ${n} designs`),
   starting: 'Starting',
   startFailed: "Couldn't start the redesign. Check your connection and try again.",
-  limit: "You've used your AI designs for now. Your photos are saved.",
+  limit: "You've used your Tatva AI designs for now. Your photos are saved.",
   generatingTitle: 'Making your designs',
   stage: {
     queued: 'Waiting to start',
@@ -27,8 +27,8 @@ export const REDESIGN = {
   },
   notify: "We'll tell you when it's ready. You can leave this screen.",
   resultsTitle: 'Your designs',
-  madeWithAi: 'Made with AI',
-  notAPlan: 'AI image, not a plan. Sizes and products are not checked.',
+  madeWithAi: 'Made with Tatva AI',
+  notAPlan: 'Tatva AI image, not a plan. Sizes and products are not checked.',
   design: (i: number) => `Design ${i}`,
   keepThis: 'Keep this one',
   kept: 'Kept in your designs',
@@ -37,7 +37,7 @@ export const REDESIGN = {
   partTitle: 'Which part?',
   partNote: 'What should change there?',
   partHint:
-    "Tatva describes the part to the AI in words, so the edge of the change won't be exact.",
+    "Tatva describes the part to Tatva AI in words, so the edge of the change won't be exact.",
   wholeNote: 'What should change?',
   send: 'Make it',
   cancel: 'Cancel',
@@ -98,9 +98,9 @@ export const VERSIONS = {
   version: (n: number) => `Version ${n}`,
   kind: {
     original: 'Your photo',
-    ai_redesign: 'AI design',
+    ai_redesign: 'Tatva AI design',
     copy: 'Copy',
-    ai_edit: 'AI edit',
+    ai_edit: 'Tatva AI edit',
   } as const,
   current: 'Current',
   selected: 'selected',
@@ -133,12 +133,12 @@ export const EXPORT = {
   heading: 'Download',
   image: 'Download this design',
   pair: 'Download before and after',
-  title: 'Download with "Made with AI"',
-  lede: 'A PNG picture. "Made with AI" is part of the picture and cannot be removed.',
+  title: 'Download with "Made with Tatva AI"',
+  lede: 'A PNG picture. "Made with Tatva AI" is part of the picture and cannot be removed.',
   stage: {
     queued: 'Waiting to start',
     reading_image: 'Reading your design',
-    adding_mark: 'Adding the "Made with AI" mark',
+    adding_mark: 'Adding the "Made with Tatva AI" mark',
     writing_file: 'Saving the picture',
     ready: 'Ready',
     failed: 'Stopped',
@@ -163,24 +163,24 @@ export const EXPORT = {
 export const PRODUCTS = {
   section: 'Products to use',
   sectionSub: (max: number) =>
-    `Real products from Tatva's catalogue. Pick up to ${max}; the AI places them in your room.`,
+    `Real products from Tatva's catalogue. Pick up to ${max}; Tatva AI places them in your room.`,
   loading: 'Finding products',
   failed: "Couldn't load products. You can still make the designs without them.",
   pickRoom: 'Which room is this? Tatva matches products to it.',
   noCategories:
-    'Nothing to match for this much change. The AI will change paint, fabrics and decor.',
+    'Nothing to match for this much change. Tatva AI will change paint, fabrics and decor.',
   none: (label: string) => `No ${label.toLowerCase()} on Tatva yet.`,
-  willDraw: 'The AI will draw one, labelled "AI approximation".',
+  willDraw: 'Tatva AI will draw one, labelled "Tatva AI approximation".',
   willConcept: 'Made to order, labelled "Custom concept".',
   use: 'Use',
   using: 'Using',
   remove: (name: string) => `Remove ${name}`,
   add: (name: string) => `Use ${name}`,
   full: (max: number) => `You've picked ${max}. Remove one to swap it.`,
-  photoOnly: "Its photo can't be changed by AI, so it will show as a similar product.",
+  photoOnly: "Its photo can't be changed by Tatva AI, so it will show as a similar product.",
   open: 'Products in this design',
   title: 'Products in this design',
-  lede: 'Each item says whether it is a real product or drawn by AI.',
+  lede: 'Each item says whether it is a real product or drawn by Tatva AI.',
   noTotal: (n: number) =>
     n === 1
       ? 'Prices are not shown on Tatva yet, so there is no total. 1 product has no price.'
@@ -194,14 +194,14 @@ export const PRODUCTS = {
 
 /**
  * EC-018 copy (spec EC-J-04 share, EC-J-07 approve, EC-M-03 send to a professional). A link always
- * ends; the person who opens it sees only this version, with "Made with AI" kept, and never the
+ * ends; the person who opens it sees only this version, with "Made with Tatva AI" kept, and never the
  * phone number, name or note. Approval is the person's own named action; AI never approves.
  */
 export const SHARE = {
   heading: 'Share and approve',
   open: 'Share this version',
   title: 'Share this version',
-  lede: 'People you share with see only this version and its "before" photo, marked "Made with AI". They never see your phone number, your name or your note.',
+  lede: 'People you share with see only this version and its "before" photo, marked "Made with Tatva AI". They never see your phone number, your name or your note.',
   linkHeading: 'View-only link',
   linkHelp: 'Anyone with the link can look. They cannot change anything.',
   life: 'How long the link works',
@@ -253,13 +253,13 @@ export const WALL_START = {
  */
 export const WORKSPACE_START = {
   // T2-1: the one way in to AI room design; the reading, design, moodboard and edits live there.
-  title: 'Design my room with AI',
+  title: 'Design my room with Tatva AI',
   sub: 'Add a photo. Tatva reads the room, explains a design and makes it for you.',
 };
 
 /** T2-1: the main action on the room reading (the founder's 26 Nov walk found it as a list row). */
 export const GENERATE_FROM_READING = {
-  label: 'Generate my design with AI',
+  label: 'Generate my design with Tatva AI',
   sub: 'Uses this photo and what we read from it.',
 };
 

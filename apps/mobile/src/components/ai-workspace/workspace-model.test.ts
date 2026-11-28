@@ -176,7 +176,7 @@ describe('Generate button', () => {
       generateState({ ...base, uses: { remaining: 0, reset_at: '2026-11-30T00:00:00.000Z' } }),
     ).toMatchObject({ disabled: true });
     expect(generateState({ ...base, consentNeeded: true })).toMatchObject({
-      label: 'Allow AI to generate',
+      label: 'Allow Tatva AI to generate',
       action: 'consent',
     });
     expect(generateState({ ...base, lastFailed: true })).toMatchObject({

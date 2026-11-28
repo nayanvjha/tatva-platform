@@ -690,7 +690,7 @@ describe('AI-03 Your room', () => {
   it('default: the reading, one AITag, the no-sizes line, and no measurement anywhere', async () => {
     await open();
     expect(screen.getByRole('header', { name: 'What we can see' })).toBeTruthy();
-    expect(screen.getAllByLabelText('Made with AI')).toHaveLength(1);
+    expect(screen.getAllByLabelText('Made with Tatva AI')).toHaveLength(1);
     expect(screen.getByText(/We don't measure rooms, so there are no sizes here/)).toBeTruthy();
     expect(screen.getByText('Living room')).toBeTruthy();
     expect(screen.getByText('Coffee table')).toBeTruthy();
@@ -708,7 +708,7 @@ describe('AI-03 Your room', () => {
     serve({}, () => status({ data_processing_regions: ['ap-south-1'] }));
     show(<RoomReading id={RUN} />);
     await flush(20);
-    expect(screen.getByLabelText('Made with AI')).toBeTruthy();
+    expect(screen.getByLabelText('Made with Tatva AI')).toBeTruthy();
     expect(screen.queryByText('Test answer')).toBeNull();
   });
 
@@ -722,7 +722,7 @@ describe('AI-03 Your room', () => {
     await open(aiRun({ status: 'running', output: null }));
     expect(screen.getByTestId('ai-room-loading')).toBeTruthy();
     expect(screen.getAllByText('Reading the room').length).toBeGreaterThan(0);
-    expect(screen.queryByLabelText('Made with AI')).toBeNull();
+    expect(screen.queryByLabelText('Made with Tatva AI')).toBeNull();
   });
 
   it('unclear photo: the room question', async () => {
@@ -760,7 +760,7 @@ describe('AI-03 Your room', () => {
     expect(screen.getByText('Edited by you')).toBeTruthy();
     expect(screen.getByText('Bookshelf')).toBeTruthy();
     expect(screen.queryByText('Coffee table')).toBeNull();
-    expect(screen.getAllByLabelText('Made with AI')).toHaveLength(1);
+    expect(screen.getAllByLabelText('Made with Tatva AI')).toHaveLength(1);
   });
 
   it('removing a piece: a toast with Undo, saved after 4 s', async () => {
@@ -806,10 +806,10 @@ describe('AI-03 Your room', () => {
   it('reading failed: no AITag; "Tell us the room" opens manual entry', async () => {
     await open(aiRun({ status: 'failed', error_code: 'TIMED_OUT' }, null));
     expect(screen.getByText("We couldn't read this photo.")).toBeTruthy();
-    expect(screen.queryByLabelText('Made with AI')).toBeNull();
+    expect(screen.queryByLabelText('Made with Tatva AI')).toBeNull();
     fireEvent.press(screen.getByRole('button', { name: 'Tell us the room' }));
-    expect(screen.getByText('Added by you. Nothing here was made with AI.')).toBeTruthy();
-    expect(screen.queryByLabelText('Made with AI')).toBeNull();
+    expect(screen.getByText('Added by you. Nothing here was made with Tatva AI.')).toBeTruthy();
+    expect(screen.queryByLabelText('Made with Tatva AI')).toBeNull();
   });
 
   it('blocked by content policy: no retry with the same photo', async () => {
@@ -996,7 +996,7 @@ describe('EC-008 room photos and findings', () => {
     await flush(20);
   }
 
-  it('T2-1: a read room has "Generate my design with AI" as the main action', async () => {
+  it('T2-1: a read room has "Generate my design with Tatva AI" as the main action', async () => {
     await openReading({
       'GET /rooms/readings/': () => Promise.resolve(findings()),
       'GET /app/features': () =>

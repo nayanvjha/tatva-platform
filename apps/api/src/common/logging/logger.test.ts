@@ -91,7 +91,7 @@ describe('request logs (08 §1.17 P-3)', () => {
     ])
       expect(lines[0]).not.toContain(secret);
   });
-  it('keep AI prompt text, image bytes and provider JSON out of the log (prompt 09 section 10 item 11)', async () => {
+  it('keep Tatva AI prompt text, image bytes and provider JSON out of the log (prompt 09 section 10 item 11)', async () => {
     const lines: string[] = [];
     const stream = { write: (line: string) => lines.push(line) };
     const params = loggerParams({ LOG_LEVEL: 'info', RELEASE: 'test', APP_ENV: 'test' } as Env)

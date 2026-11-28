@@ -91,7 +91,7 @@ export function registerCollections(registry: OpenAPIRegistry, { error, requestI
     method: 'get',
     path: '/collections/items/{id}',
     operationId: 'getCollectionItem',
-    summary: 'One item: spec block with states, credit or "Made with AI", similar by facets (07 section 8)',
+    summary: 'One item: spec block with states, credit or "Made with Tatva AI", similar by facets (07 section 8)',
     tags,
     request: { params: z.object({ id: z.uuid() }) },
     responses: { 200: ok('Item', item), 404: error('FEATURE_OFF, COLLECTION_ITEM_NOT_FOUND'), 429: limited },
@@ -127,7 +127,7 @@ export function registerCollections(registry: OpenAPIRegistry, { error, requestI
       400: error('IDEMPOTENCY_KEY_REQUIRED'),
       401: error('Signed out'),
       404: error('FEATURE_OFF, COLLECTION_ITEM_NOT_FOUND, BOARD_ITEM_SOURCE_UNAVAILABLE'),
-      422: error('BOARD_ITEM_KIND_UNAVAILABLE (AI concepts cannot be saved to boards yet)'),
+      422: error('BOARD_ITEM_KIND_UNAVAILABLE (Tatva AI concepts cannot be saved to boards yet)'),
       429: limited,
     },
   });

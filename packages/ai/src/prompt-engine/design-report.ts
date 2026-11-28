@@ -384,7 +384,7 @@ export function buildDesignReport(input: DesignReportInput): ConceptDesignReport
   for (const n of style?.indian_context ?? []) if (notes.length < 3) notes.push(clip(cap(n)));
   if (style?.avoid.length) notes.push(clip(`Avoid ${style.avoid.slice(0, 3).join('; ')}.`));
   notes.push(
-    'This picture is an idea made with AI. Check sizes, colours and materials in the room before you buy anything.',
+    'This picture is an idea made with Tatva AI. Check sizes, colours and materials in the room before you buy anything.',
   );
   return {
     output_id: input.outputId,

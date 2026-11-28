@@ -8,7 +8,7 @@ export default function AiRunsLoading() {
     <>
       <PageHeader eyebrow="Waiting on us" title={RUNS_COPY.title} />
       <DataTable
-        caption="AI runs, loading"
+        caption="Tatva AI runs, loading"
         columns={runColumns()}
         rows={[]}
         rowKey={(r) => r.id}

@@ -46,7 +46,7 @@ export async function readShare(source: RoomShareSource): Promise<State> {
  * EC-018 (spec EC-R-11, EC-J-04, 6.11; D-EC-1802, D-EC-1804): one room redesign version someone
  * shared. A link holder needs no sign-in; a professional reading a design sent into their
  * conversation signs in on the web and comes back here. One version, with its "before" photo and
- * the "Made with AI" label kept. View only: no tools, no prices, no note, no owner name for a link
+ * the "Made with Tatva AI" label kept. View only: no tools, no prices, no note, no owner name for a link
  * holder. Every failure to open says "This link is private or has expired".
  */
 export function RoomShareView({ source }: { source: RoomShareSource }) {

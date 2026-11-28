@@ -16,7 +16,7 @@ export interface StoreAiOutputInput {
   provider: string;
   model: string;
   /**
-   * G-11: false for the fixed (no AI) enhance and upscale tiers ("Adjusted, no AI", "Enlarged, no
+   * G-11: false for the fixed (no AI) enhance and upscale tiers ("Adjusted, no Tatva AI", "Enlarged, no
    * detail added"): no "Made with AI" mark and no AI manifest. Default true.
    */
   aiMade?: boolean;
@@ -95,7 +95,7 @@ export async function encodeMaster(
  * ARD 03A (D-ARD-07): before tagging, the provider's pixels are also kept as a private untagged
  * master (`purpose = 'ai_master'`, never served by `GET /files/{id}`), written in the same
  * transaction and linked by `ai_run_outputs.master_file_id`. Re-edits send the master to the
- * provider so the "Made with AI" mark never compounds; display, thumbnail and exports stay tagged.
+ * provider so the "Made with Tatva AI" mark never compounds; display, thumbnail and exports stay tagged.
  * If the transaction fails, the objects written for this output are removed (database audit 4.4).
  */
 export async function storeAiOutput(

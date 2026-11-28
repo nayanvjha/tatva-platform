@@ -136,13 +136,13 @@ export function SpatialFindingsPanel({
                   <p className={styles.reason}>{explained[f.id]!.result!.explanation}</p>
                   <p className={styles.lead}>
                     {explained[f.id]!.result!.reader === 'model'
-                      ? "Worded by an AI model from Tatva's own explanation; the numbers are Tatva's."
+                      ? "Worded by a Tatva AI model from Tatva's own explanation; the numbers are Tatva's."
                       : "Tatva's own explanation."}{' '}
                     {explained[f.id]!.result!.caveat}
                   </p>
                   {explained[f.id]!.result!.fallbackReason === 'consent_required' && (
                     <p className={styles.lead}>
-                      Agree to AI help in your account to have this reworded.
+                      Agree to Tatva AI help in your account to have this reworded.
                     </p>
                   )}
                 </div>

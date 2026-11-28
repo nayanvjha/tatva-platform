@@ -81,7 +81,7 @@ describe('multi-floor homes (DS-021)', () => {
     }
   });
 
-  it('exterior walls stack on every variant and interior lengths are AI estimates', () => {
+  it('exterior walls stack on every variant and interior lengths are Tatva AI estimates', () => {
     for (const v of g1.variants) {
       expect(exteriorWallsStack(v.scene)).toBe(true);
       expect(v.metrics.exterior_walls_stacked).toBe(true);

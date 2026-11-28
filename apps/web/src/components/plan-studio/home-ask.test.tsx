@@ -95,7 +95,7 @@ describe('home screen switch (BF-012)', () => {
     expect(buttons().some((b) => nameOf(b).startsWith('Generate from a brief'))).toBe(true);
   });
 
-  it('switch on shows "What would you like to build?" in the sheet order, with no word AI', async () => {
+  it('switch on shows "What would you like to build?" in the sheet order, with no word Tatva AI', async () => {
     await mount(<PlanStudioApp simpleAvailable />);
     expect(host.querySelectorAll('h1')).toHaveLength(1);
     expect(host.querySelector('h1')!.textContent).toBe(HOME_COPY['home.title']);

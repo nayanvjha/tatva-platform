@@ -16,9 +16,9 @@ export const ROOM_SHARE_COPY = {
   before: 'Before: their photo',
   after: 'After',
   photo: 'Their photo',
-  made_with_ai: 'Made with AI',
+  made_with_ai: 'Made with Tatva AI',
   ai_note:
-    'An idea made with AI from a photo. It is not a measured drawing or a plan to build from.',
+    'An idea made with Tatva AI from a photo. It is not a measured drawing or a plan to build from.',
   chosen: 'The owner has given this version their approval',
   failed: 'The design could not be loaded. Try again.',
   try_again: 'Try again',

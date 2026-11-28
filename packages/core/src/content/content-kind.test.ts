@@ -15,7 +15,7 @@ const facts = (o: Partial<ContentFacts>): ContentFacts => ({ ...BASE, ...o });
 const IDEA = facts({ studioSource: 'idea', fileSource: 'user_upload', projectAiEdited: false });
 
 describe('contentKind (D-TC-76)', () => {
-  it('row 1: an AI fact gives ai_concept whatever else is set', () => {
+  it('row 1: a Tatva AI fact gives ai_concept whatever else is set', () => {
     const ai: ContentFacts[] = [
       facts({ ...IDEA, fileSource: 'ai_output' }),
       facts({ studioSource: 'ai_concept' }),
@@ -27,7 +27,7 @@ describe('contentKind (D-TC-76)', () => {
     for (const f of ai) expect(contentKind(f), JSON.stringify(f)).toBe('ai_concept');
   });
 
-  it('row 2: a photo from an AI-edited project is never a completed project (null)', () => {
+  it('row 2: a photo from a Tatva AI-edited project is never a completed project (null)', () => {
     expect(contentKind(facts({ ...IDEA, projectAiEdited: true }))).toBeNull();
   });
 
@@ -77,7 +77,7 @@ describe('tagFor (D-TC-77)', () => {
     expect(tag('member_post', { studioSource: 'member_post' })).toBeNull();
   });
 
-  it('gives sample to any seed design except an AI concept', () => {
+  it('gives sample to any seed design except a Tatva AI concept', () => {
     for (const kind of [
       'completed_project',
       'editorial',

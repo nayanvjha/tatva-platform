@@ -89,7 +89,7 @@ const IMAGE_COLUMNS = sql`
  * (7 or 30 days, D-EC-1802) and the owner can stop it at once. Every failed open (no such link,
  * ended, stopped, project deleted, image gone, switch off) is the same 404, so a link cannot tell
  * anyone that a private design exists (spec 7.6, 12.11 rule 2). A link holder sees the one version,
- * its "before" photo and "Made with AI"; never the owner's name, phone number or note.
+ * its "before" photo and "Made with Tatva AI"; never the owner's name, phone number or note.
  *
  * Send to a professional (D-EC-1804): a `redesign_shares` row of kind `conversation` names the one
  * version, so the professional sees only that version (spec 12.10 rule 4); the message is the plain

@@ -430,22 +430,22 @@ describe('stage, concepts and versions', () => {
         />
       </SafeAreaProvider>,
     );
-    expect(screen.getByRole('button', { name: 'AI image 1, In use' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Tatva AI image 1, In use' })).toBeTruthy();
     fireEvent.press(screen.getByRole('button', { name: 'All versions' }));
     expect(onAll).toHaveBeenCalled();
   });
 });
 
 describe('canvas (02-SCREEN-SPECS 4.1)', () => {
-  it('shows the AI chip on a generated picture and zooms with the accessibility actions', () => {
+  it('shows Tatva AI chip on a generated picture and zooms with the accessibility actions', () => {
     wrap(
       <DesignCanvas
-        image={{ fileId: WS_PROJECT, label: 'Concept 1. Made with AI', ai: true }}
+        image={{ fileId: WS_PROJECT, label: 'Concept 1. Made with Tatva AI', ai: true }}
         beforeFileId={null}
         compare={false}
       />,
     );
-    expect(screen.getByText('AI image')).toBeTruthy();
+    expect(screen.getByText('Tatva AI image')).toBeTruthy();
     const stage = screen.getByTestId('ws-canvas-stage');
     act(() => {
       fireEvent(stage, 'accessibilityAction', { nativeEvent: { actionName: 'increment' } });

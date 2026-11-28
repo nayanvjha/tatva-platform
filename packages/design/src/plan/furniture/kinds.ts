@@ -3,7 +3,7 @@ import { GENERIC_BADGE } from './generic';
 
 /**
  * BF-092 (D-BF-0922, REVIEW): every furniture item on screen and in the plan file is exactly one
- * of three built kinds, each with one badge. The fourth kind, "AI concept, not a real product",
+ * of three built kinds, each with one badge. The fourth kind, "Tatva AI concept, not a real product",
  * is not built: it needs SD-25, OD-02, OD-03 and OD-08.
  *
  * - "Generic, not a real product": a BF-090 generic piece, and any demo template (a demo size is

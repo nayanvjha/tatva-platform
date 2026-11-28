@@ -6,14 +6,14 @@ import { CAPABILITY_LABEL, costText, NOT_RECORDED } from '@/lib/ai-model';
 
 /** The AI runs page's words (written for the build, PROPOSED). */
 export const RUNS_COPY = {
-  title: 'AI runs',
-  caption: 'AI runs, newest first',
-  forbidden: "You don't have access to AI runs",
-  forbiddenLine: 'AI runs are open to Ops and Super admin. Ask a super admin if you need access.',
-  empty: 'No AI runs yet.',
-  emptyLine: 'Each AI request a member makes appears here with its provenance.',
+  title: 'Tatva AI runs',
+  caption: 'Tatva AI runs, newest first',
+  forbidden: "You don't have access to Tatva AI runs",
+  forbiddenLine: 'Tatva AI runs are open to Ops and Super admin. Ask a super admin if you need access.',
+  empty: 'No Tatva AI runs yet.',
+  emptyLine: 'Each Tatva AI request a member makes appears here with its provenance.',
   filtered: 'No runs with this status.',
-  failed: "We couldn't load AI runs.",
+  failed: "We couldn't load Tatva AI runs.",
   details: 'Run details',
   close: 'Close details',
   open: 'Open the full run page',

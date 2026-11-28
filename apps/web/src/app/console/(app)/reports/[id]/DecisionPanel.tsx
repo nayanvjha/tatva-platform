@@ -69,7 +69,7 @@ function whatHappens(action: ReportDecisionAction, c: AdminReportCase): string[]
     }
     return c.target.type === 'ai_output'
       ? [
-          "It is removed from the person's AI designs and from any board or conversation it was saved to, straight away.",
+          "It is removed from the person's Tatva AI designs and from any board or conversation it was saved to, straight away.",
         ]
       : ['It is hidden from everyone except Tatva straight away.'];
   }

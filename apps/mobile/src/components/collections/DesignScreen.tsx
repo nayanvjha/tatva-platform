@@ -28,7 +28,7 @@ const SIZE_KEYS = new Set(['room_size', 'size', 'carpet_area']);
 
 /**
  * G-08 task 5: the design detail. The photo opens the pinch-to-zoom viewer; the title, the credit
- * line or "Made with AI"; Save (the board sheet, as boards save today) and Share (the system share
+ * line or "Made with Tatva AI"; Save (the board sheet, as boards save today) and Share (the system share
  * sheet with the public web address); the spec block with sizes marked Estimated (empty fields are
  * never shown); "Find similar products" while the catalogue is on (no product is linked to a
  * collection item yet); similar designs. Open in Studio is absent until G-12. An item that is no
@@ -94,7 +94,7 @@ export function DesignScreen({ id }: { id: string }) {
   const target = saveTarget(d.item);
   const url = publicUrl(webDesignPath(d.item));
   const uri = imageUri(d.item.file_id, 'display');
-  const alt = d.item.made_with_ai ? `Made with AI. ${d.item.title}` : d.item.title;
+  const alt = d.item.made_with_ai ? `Made with Tatva AI. ${d.item.title}` : d.item.title;
 
   return (
     <>

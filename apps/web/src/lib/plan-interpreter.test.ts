@@ -184,7 +184,7 @@ describe('readModelPathStatus', () => {
     });
   });
 
-  it('keeps the plain copy free of the word AI', () => {
+  it('keeps the plain copy free of the word Tatva AI', () => {
     for (const v of Object.values(MODEL_PATH_COPY)) expect(v).not.toMatch(/\bAI\b/);
   });
 });

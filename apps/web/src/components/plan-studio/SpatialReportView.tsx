@@ -40,7 +40,7 @@ export function SpatialReportView({ report }: { report: SpatialSnapshotReport })
       <div className={styles.head}>
         <div className={styles.overall}>
           <span className={styles.score} data-testid="si-report-overall">
-            {report.overall === null ? '—' : report.overall.toFixed(1)}
+            {report.overall === null ? 'Not scored' : report.overall.toFixed(1)}
           </span>
           <span className={styles.outOf}>/ 10</span>
         </div>

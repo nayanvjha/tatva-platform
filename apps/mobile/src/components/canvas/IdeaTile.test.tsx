@@ -92,11 +92,11 @@ describe('IdeaTile', () => {
     expect(screen.queryByText('Tap to try again')).toBeNull();
   });
 
-  it('draws the AITag only when told the image is AI-made', () => {
+  it('draws the AITag only when told the image is Tatva AI-made', () => {
     const { rerender } = wrap(<IdeaTile {...base} />);
-    expect(screen.queryByLabelText('Made with AI')).toBeNull();
+    expect(screen.queryByLabelText('Made with Tatva AI')).toBeNull();
     rerender(<IdeaTile {...base} aiTag />);
-    expect(screen.getByLabelText('Made with AI')).toBeTruthy();
+    expect(screen.getByLabelText('Made with Tatva AI')).toBeTruthy();
   });
 
   it('scales on press, and not when the phone asks for reduced motion', () => {

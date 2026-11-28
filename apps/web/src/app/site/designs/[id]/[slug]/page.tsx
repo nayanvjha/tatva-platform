@@ -39,7 +39,7 @@ export async function generateMetadata({ params }: P): Promise<Metadata> {
 const SIZE_KEYS = new Set(['room_size', 'size', 'carpet_area']);
 
 /**
- * G-07 task 6 (07 section 8.1): image, H1, credit or "Made with AI", Save and Share (Open in Studio
+ * G-07 task 6 (07 section 8.1): image, H1, credit or "Made with Tatva AI", Save and Share (Open in Studio
  * and Create variation are absent until G-12), the spec block with states (empty fields hidden),
  * products (none are linked yet, so only "Find similar products"), who made it, similar designs
  * by shared nodes, and the breadcrumb.
@@ -76,7 +76,7 @@ export default async function DesignPage({ params }: P) {
       </nav>
       <SiteImage
         fileId={d.item.file_id}
-        alt={d.item.made_with_ai ? `Made with AI. ${d.item.title}` : d.item.title}
+        alt={d.item.made_with_ai ? `Made with Tatva AI. ${d.item.title}` : d.item.title}
         ratio="landscape"
         sizes="(min-width: 1280px) 1200px, 100vw"
         priority

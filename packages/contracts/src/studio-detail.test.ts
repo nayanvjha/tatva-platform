@@ -112,7 +112,7 @@ describe('StudioDesignAttribution (D-TC-78 to D-TC-81)', () => {
     ).toBe(true);
   });
 
-  it('is strict, and an AI credit carries no person', () => {
+  it('is strict, and a Tatva AI credit carries no person', () => {
     expect(StudioDesignAttribution.safeParse(attribution({ extra: 1 })).success).toBe(false);
     expect(
       StudioDesignAttribution.safeParse(attribution({ credit: { kind: 'ai', name: 'Someone' } }))

@@ -9,7 +9,7 @@ import { adminGet } from '@/lib/admin-api';
 import { requireStaff, signInAgain } from '@/lib/admin-session';
 import { AI_ADMIN_COPY } from '@/lib/ai-admin-model';
 
-export const metadata: Metadata = { title: 'AI run' };
+export const metadata: Metadata = { title: 'Tatva AI run' };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -40,7 +40,7 @@ export default async function AiRunDetailPage({ params }: { params: Promise<{ id
     const missing = res.status === 404;
     return (
       <PageState
-        eyebrow="AI runs"
+        eyebrow="Tatva AI runs"
         title={missing ? AI_ADMIN_COPY.detailMissing : AI_ADMIN_COPY.detailFailed}
         action={{ href: '/ai/runs', label: AI_ADMIN_COPY.backToRuns }}
         code={missing ? 'NOT_FOUND' : res.status === 403 ? 'STAFF_ROLE_REQUIRED' : 'LOAD_FAILED'}
@@ -51,7 +51,7 @@ export default async function AiRunDetailPage({ params }: { params: Promise<{ id
   }
   return (
     <>
-      <PageHeader eyebrow="AI runs" title={AI_ADMIN_COPY.detailTitle} />
+      <PageHeader eyebrow="Tatva AI runs" title={AI_ADMIN_COPY.detailTitle} />
       <RunDetailView detail={res.data} />
       <RunParamsGate runId={res.data.run.id} paramKeys={res.data.param_keys} />
       <div>

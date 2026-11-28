@@ -29,7 +29,7 @@ describe('save status words with an account', () => {
     expect(SIMPLE_SAVE_TEXT.saving).toBe('Saving');
   });
 
-  it('never says "AI"', () => {
+  it('never says "Tatva AI"', () => {
     for (const s of [...Object.values(SYNC_COPY), ...Object.values(CONFLICT_COPY)])
       expect(s).not.toMatch(/\bAI\b/);
   });

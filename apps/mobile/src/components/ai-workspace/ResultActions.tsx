@@ -1,7 +1,7 @@
 /*
  * RR-4 (00-RR-ROADMAP section 3): the calm result row under the picture on the phone. At most
  * three main actions: "Save design" (the existing Keep; once saved the same place offers Share and
- * Download), "Refine with AI" (opens the Chat tab) and "More like this" (a new design with the same
+ * Download), "Refine with Tatva AI" (opens the Chat tab) and "More like this" (a new design with the same
  * choices, one use, never run by itself). Everything else that used to sit beside them ("Change one
  * part", "All versions", Share, Download) is in one "More" row. Nothing was removed, only grouped.
  * AIA-5 adds "Design details" to the More row for an AI concept (palette, materials, lighting,

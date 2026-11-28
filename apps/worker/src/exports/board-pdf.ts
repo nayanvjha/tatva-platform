@@ -7,7 +7,7 @@ import { PDFDocument, rgb, type PDFFont, type PDFImage, type PDFPage } from 'pdf
  * J-25 board PDF (A4 phase 11.5; prompt 62.2 "PDF content"; D-A4-12). Pure: the job hands in the
  * canvas, what each item is, the image bytes already cropped and resized, and the fonts; this
  * returns the PDF. Page units are A4 points, so the canvas maps one to one. Every AI item keeps
- * "Made with AI" with "Concept. Not to scale." under it; no switch removes them. No VerifiedBadge
+ * "Made with Tatva AI" with "Concept. Not to scale." under it; no switch removes them. No VerifiedBadge
  * is printed: an idea's source links the live profile, which checks status when opened.
  */
 
@@ -104,7 +104,7 @@ export function sourceLine(item: PdfItem, webOrigin: string): string {
         return 'Work from a professional no longer listed on Tatva';
       return `Work by ${item.professional.name}. See the live profile: ${webOrigin.replace(/^https?:\/\//, '')}/professionals/${item.professional.slug}`;
     case 'ai_design':
-      return 'Made with AI. A concept to discuss with a professional. Not to scale.';
+      return 'Made with Tatva AI. A concept to discuss with a professional. Not to scale.';
     case 'note':
       return item.noteText ?? '';
     case 'colour_swatch':
@@ -117,7 +117,7 @@ export function sourceLine(item: PdfItem, webOrigin: string): string {
 
 const SECTIONS: { head: string; kinds: string[] }[] = [
   { head: 'Ideas', kinds: ['idea'] },
-  { head: 'AI designs', kinds: ['ai_design'] },
+  { head: 'Tatva AI designs', kinds: ['ai_design'] },
   { head: 'Products and materials', kinds: ['product', 'material_swatch'] },
   { head: 'Your photos', kinds: ['own_photo'] },
   { head: 'Notes and colours', kinds: ['note', 'colour_swatch'] },
@@ -294,7 +294,7 @@ export async function renderBoardPdf(spec: PdfSpec, fonts: PdfFonts): Promise<Pd
 }
 
 function drawAiTag(page: PDFPage, x: number, y: number, font: PDFFont) {
-  const label = 'Made with AI';
+  const label = 'Made with Tatva AI';
   const w = font.widthOfTextAtSize(label, 8) + 12;
   page.drawRectangle({
     x,

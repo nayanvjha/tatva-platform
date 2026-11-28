@@ -175,7 +175,7 @@ describe('VastuSection', () => {
     expect(onSetNorth).toHaveBeenCalledWith(0);
   });
 
-  it('no banned word and no "AI" in any state', () => {
+  it('no banned word and no "Tatva AI" in any state', () => {
     for (const v of [
       vastuSectionView(vastuTestPlan()),
       vastuSectionView(vastuTestPlan(undefined, { facing: null })),

@@ -37,7 +37,7 @@ export function FeatureTile({
   description: string;
   icon: IconName;
   image: ImageSourcePropType;
-  /** The generated half of a before and after pair; tagged "Made with AI". */
+  /** The generated half of a before and after pair; tagged "Made with Tatva AI". */
   after?: ImageSourcePropType;
   variant: FeatureTileVariant;
   small?: boolean;

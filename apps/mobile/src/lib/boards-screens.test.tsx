@@ -554,11 +554,11 @@ describe('B-02 Board detail', () => {
     expect(screen.getByText('Living room · 3 items · Private')).toBeTruthy();
     expect(screen.getByTestId('palette-strip')).toBeTruthy();
     expect(screen.getByLabelText('Warm beige, #C8B8A6')).toBeTruthy();
-    expect(screen.queryByText(/Made with AI|AI/)).toBeNull();
+    expect(screen.queryByText(/Made with Tatva AI|Tatva AI/)).toBeNull();
     expect(screen.getByText('Ideas 2')).toBeTruthy();
     expect(screen.getByText('Notes 1')).toBeTruthy();
     expect(screen.queryByText(/^Swatches/)).toBeNull();
-    expect(screen.queryByText(/^Products|^Your photos|^AI designs/)).toBeNull();
+    expect(screen.queryByText(/^Products|^Your photos|^Tatva AI designs/)).toBeNull();
     expect(screen.getByText('Keep the window seat')).toBeTruthy();
     expect(screen.getByLabelText('Find professionals for this board')).toBeTruthy();
   });

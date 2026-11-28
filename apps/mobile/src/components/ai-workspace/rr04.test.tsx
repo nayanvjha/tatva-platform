@@ -90,7 +90,7 @@ describe('resultTarget and resultActions', () => {
     expect(resultTarget(wsProject(), { version: wsVersion(2, { kind: 'original' }) })).toBeNull();
   });
 
-  it('Refine only while chat is on and an AI picture shows', () => {
+  it('Refine only while chat is on and a Tatva AI picture shows', () => {
     const target = resultTarget(wsProject(), { concept: wsConcept(1) });
     expect(resultActions({ ...all, chatOn: false, target }).refine).toBe(false);
     expect(resultActions({ ...all, aiImage: false, target }).refine).toBe(false);
@@ -128,7 +128,7 @@ describe('ResultActionRow', () => {
         {...h}
       />,
     );
-    const main = ['Save design', 'Refine with AI', 'More like this', 'More for this design'];
+    const main = ['Save design', 'Refine with Tatva AI', 'More like this', 'More for this design'];
     for (const name of main) expect(screen.getByRole('button', { name })).toBeTruthy();
     expect(screen.getAllByRole('button')).toHaveLength(main.length);
     expect(screen.getByTestId('ws-more-like-line').props.children).toBe(

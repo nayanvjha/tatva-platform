@@ -12,7 +12,7 @@ import { plotted, stateFor } from './test-helpers';
 
 /**
  * BF-050 copy test (BF-020's `no-ai-word.test.tsx` pattern): on the Simple path no option text
- * says "AI" once the exact "(not AI)" labels are removed, and none says "score".
+ * says "AI" once the exact "(not Tatva AI)" labels are removed, and none says "score".
  */
 
 let root: Root | null = null;
@@ -34,7 +34,7 @@ const text = () =>
     ...[...host.querySelectorAll('[aria-label]')].map((e) => e.getAttribute('aria-label') ?? ''),
   ].join(' ');
 
-describe('no "AI" and no "score" on the option screens', () => {
+describe('no "Tatva AI" and no "score" on the option screens', () => {
   const req = { ...plotted(30, 40, 3), vastu_mode: 'practical' as const, facing: 'east' as const };
   const three = stateFor(req).list!;
 

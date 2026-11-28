@@ -14,7 +14,7 @@ import { AI_HUB_PATH } from './paths';
 import styles from './ai.module.css';
 
 /**
- * Web AI-01 "Design with AI": every helper with its state, behind the same switches as the phone
+ * Web AI-01 "Design with Tatva AI": every helper with its state, behind the same switches as the phone
  * app. A helper whose flag is off is not listed; one that is on but has no AI provider key says
  * "Not set up yet" and does nothing. Professionals see why the homeowner helpers are not theirs.
  */
@@ -108,7 +108,7 @@ function WallRow({ on }: { on: boolean }) {
   );
 }
 
-/** The "AI Redesign" row: it opens the workspace, which explains its own state (guest preview too). */
+/** The "Tatva AI Redesign" row: it opens the workspace, which explains its own state (guest preview too). */
 function WorkspaceRow({ on }: { on: boolean }) {
   return (
     <li className={styles.row} data-helper="workspace" data-state={on ? 'ready' : 'not_set_up'}>

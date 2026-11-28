@@ -56,7 +56,7 @@
   },
   {
    "reached": false,
-   "reason": "Approved for execution by a named person. AI never sets this.",
+   "reason": "Approved for execution by a named person. Tatva AI never sets this.",
    "step": "execution_approved"
   }
  ],

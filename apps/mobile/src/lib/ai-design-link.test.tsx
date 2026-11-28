@@ -91,7 +91,7 @@ describe('/ai/designs/{id}', () => {
     show();
     await flush();
     expect(screen.getByText('This is no longer available.')).toBeTruthy();
-    fireEvent.press(screen.getByRole('button', { name: 'Go to My AI designs' }));
+    fireEvent.press(screen.getByRole('button', { name: 'Go to My Tatva AI designs' }));
     expect(mockReplace).toHaveBeenCalledWith('/ai/history');
   });
 
@@ -100,7 +100,7 @@ describe('/ai/designs/{id}', () => {
     mockRequest.mockImplementation(() => Promise.resolve(run('done')));
     show();
     await flush();
-    expect(screen.getByText("We couldn't open this AI design")).toBeTruthy();
+    expect(screen.getByText("We couldn't open this Tatva AI design")).toBeTruthy();
     fireEvent.press(screen.getByRole('button', { name: /Try again/ }));
     await flush();
     expect(mockReplace).toHaveBeenCalledWith({ pathname: '/ai/history', params: { focus: ID } });
@@ -122,7 +122,7 @@ describe('link paths (70.10)', () => {
       expect(existsSync(join(app, file))).toBe(true);
   });
 
-  it('sign-in returns to an idea, a board and an AI design by id, and nothing else new', () => {
+  it('sign-in returns to an idea, a board and a Tatva AI design by id, and nothing else new', () => {
     expect(isReturnPath(`/ideas/${ID}`)).toBe(true);
     expect(isReturnPath(`/boards/${ID}`)).toBe(true);
     expect(isReturnPath(`/ai/designs/${ID}`)).toBe(true);

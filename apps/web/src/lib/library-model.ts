@@ -103,7 +103,7 @@ export const KIND_LABEL: Record<LibraryContentKind, string> = {
   editorial: 'Editorial',
   product_photo: 'Product photo',
   designer_concept: 'Designer concept',
-  ai_concept: 'AI concept',
+  ai_concept: 'Tatva AI concept',
 };
 /** Kinds staff may set (AI concepts are refused in this Part, D-TC-58). */
 export const ASSET_KINDS: LibraryContentKind[] = ['editorial', 'product_photo', 'designer_concept'];
@@ -177,7 +177,7 @@ const MISSING_WORDS: Record<string, string> = {
   title: 'Add a title.',
   category: 'Choose a Studio category.',
   category_not_active: 'The Studio category is not published.',
-  content_kind_refused: 'AI concepts are not accepted yet.',
+  content_kind_refused: 'Tatva AI concepts are not accepted yet.',
   checklist: 'Answer every checklist question.',
   model_release: 'People are shown and no model release is on file.',
   watermark: 'The photo has a watermark or logo.',

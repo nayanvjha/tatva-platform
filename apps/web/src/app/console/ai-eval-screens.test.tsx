@@ -62,7 +62,7 @@ const table = (rows: AdminEvalRunRow[]) =>
     />,
   );
 
-describe('AI eval list (ARD 12)', () => {
+describe('Tatva AI eval list (ARD 12)', () => {
   it('rows link to the review and label fake and real runs; no provider column', () => {
     const out = table([row(), row({ id: id(2), real: true, pair_count: 24 })]);
     expect(out).toContain(`href="/ai/eval/${id(1)}"`);
@@ -78,9 +78,9 @@ describe('AI eval list (ARD 12)', () => {
     expect(out).toContain('image provider key');
   });
 
-  it('nav: AI eval is for Ops and Super admin, never Support', () => {
+  it('nav: Tatva AI eval is for Ops and Super admin, never Support', () => {
     expect(navFor('super_admin')[0]!.items.map((i) => i.href)).toContain('/ai/eval');
-    expect(navFor('support').flatMap((g) => g.items.map((i) => i.label))).not.toContain('AI eval');
+    expect(navFor('support').flatMap((g) => g.items.map((i) => i.label))).not.toContain('Tatva AI eval');
   });
 });
 

@@ -2,7 +2,7 @@
 
 /*
  * Canvas (02-SCREEN-SPECS 4.1): the source photo, the selected concept or version, fitted with
- * `object-fit: contain` on the sunken ground so the burned-in "Made with AI" mark is never cropped.
+ * `object-fit: contain` on the sunken ground so the burned-in "Made with Tatva AI" mark is never cropped.
  * Zoom 1x to 4x (buttons, `+`, `-`, `0`, Ctrl plus wheel), pan by drag or arrow keys while zoomed,
  * double click fits. Compare shows `CompareSlider` (imported from Wall Studio) with the original
  * photo as before. Each image has its own loading skeleton, error note and "Load again".

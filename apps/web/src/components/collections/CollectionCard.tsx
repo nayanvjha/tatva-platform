@@ -11,7 +11,7 @@ export const CARD_SIZES = '(min-width: 1024px) 25vw, (min-width: 768px) 33vw, 50
 
 /**
  * G-07 task 3 (07 section 5): one image, a title of up to two lines, up to two chips, the credit or
- * the "Made with AI" chip, and a save button. The whole card is one link; save is its own stop.
+ * the "Made with Tatva AI" chip, and a save button. The whole card is one link; save is its own stop.
  * Never a price, a rating or an interstitial. Ratio: portrait on phone grids, landscape (G-01's
  * 3:2, which replaced 4:3) from 768 px; no new ratio token.
  */
@@ -21,7 +21,7 @@ export function CollectionCard({ item, priority = false, saveOn }: { item: Colle
       <Link href={designPath(item.id, item.slug)} className={styles.cardLink} prefetch={false}>
         <SiteImage
           fileId={item.file_id}
-          alt={item.made_with_ai ? `Made with AI. ${item.title}` : item.title}
+          alt={item.made_with_ai ? `Made with Tatva AI. ${item.title}` : item.title}
           ratio="portrait"
           ratioMd="landscape"
           sizes={CARD_SIZES}

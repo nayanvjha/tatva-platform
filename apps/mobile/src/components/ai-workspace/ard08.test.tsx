@@ -587,7 +587,7 @@ describe('reference rules', () => {
       'No uses left for now.',
     );
     expect(referenceErrorLine({ code: 'AI_CONSENT_REQUIRED', details: {} }, 3)).toBe(
-      'Allow AI to use your photo to make a design.',
+      'Allow Tatva AI to use your photo to make a design.',
     );
     expect(referenceErrorLine({ code: 'NOT_FOUND', details: {} }, 3)).toBe(
       'We could not find this design.',

@@ -226,7 +226,7 @@ describe('BF-130 estimate view (web)', () => {
       }
   });
 
-  it('says "price" only inside "Vendor-confirmed price", and "AI" only in honesty labels', () => {
+  it('says "price" only inside "Vendor-confirmed price", and "Tatva AI" only in honesty labels', () => {
     mount(<Panel scene={generated()} onSmaller={() => undefined} />);
     act(() => button('Change')!.click());
     const text = view().textContent;

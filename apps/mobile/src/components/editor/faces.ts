@@ -10,7 +10,7 @@ import { KIND_WORD } from './copy';
 export interface FaceInfo {
   name: string;
   kind: string;
-  /** "AI design", "Note", "Text"... (list rows, screen readers). */
+  /** "Tatva AI design", "Note", "Text"... (list rows, screen readers). */
   kindWord: string;
   isAi: boolean;
   /** The item's source is gone (Canvas rule 3), so the face is a placeholder. */
@@ -82,7 +82,7 @@ export function positionSummary(p: Placement, doc: CanvasDoc): string {
   return `${positionPhrase(p, doc.orientation)}, ${Math.round(p.w)} by ${Math.round(p.h)}, layer ${layer} of ${doc.placements.length}`;
 }
 
-/** "AI design, Warm minimal concept, Made with AI. Top right of the page, 274 by 244, layer 2 of 8." */
+/** "Tatva AI design, Warm minimal concept, Made with Tatva AI. Top right of the page, 274 by 244, layer 2 of 8." */
 export function accessibleName(
   p: Placement,
   doc: CanvasDoc,
@@ -90,7 +90,7 @@ export function accessibleName(
 ): string {
   const f = faceInfo(p, items);
   const name = f.gone ? 'No longer available on Tatva' : f.name;
-  return `${f.kindWord}, ${name}${f.isAi ? ', Made with AI' : ''}. ${positionSummary(p, doc)}.`;
+  return `${f.kindWord}, ${name}${f.isAi ? ', Made with Tatva AI' : ''}. ${positionSummary(p, doc)}.`;
 }
 
 /** "Page, portrait, ivory, 8 items" (prompt 62.1). */

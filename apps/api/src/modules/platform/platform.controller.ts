@@ -120,7 +120,7 @@ export class PlatformController {
   }
 
   /**
-   * G-04: the public AI limits the pricing page states ("AI designs have a limit", 05_WEBSITE
+   * G-04: the public AI limits the pricing page states ("Tatva AI designs have a limit", 05_WEBSITE
    * 4.12), read from `ai.limits` now so no number is typed into a page. Counts and periods only:
    * nothing personal, never a price. Cacheable 60 s.
    */

@@ -224,7 +224,7 @@ const TARGET_WORD: Record<string, string> = {
   portfolio_project: 'project',
   portfolio_image: 'photo',
   board: 'board',
-  ai_output: 'AI design',
+  ai_output: 'Tatva AI design',
 };
 
 const ACTION_WORD: Record<string, string> = {

@@ -214,7 +214,7 @@ describe('BF-091 preview pieces and helpers', () => {
 });
 
 describe('BF-091 furniture by words in the Simple workspace', () => {
-  it('add, Apply with the toast, then "turn it"; no AI word outside the label', async () => {
+  it('add, Apply with the toast, then "turn it"; no Tatva AI word outside the label', async () => {
     mount(<Host planId="fw1" furniture />);
     await wait(20);
     await say('add a double bed to bedroom 1');

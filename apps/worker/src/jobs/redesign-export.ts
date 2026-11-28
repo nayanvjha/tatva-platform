@@ -13,7 +13,7 @@ import { aiXmp } from '../media/ai-tag';
  * 2. reads only the asked version, joined to its project owned by the requester, with its image
  *    (and, for before and after, the person's photo); a version, project or image gone since the
  *    request fails with `design_gone`;
- * 3. sets stage `adding_mark` and draws the PNG with the "Made with AI" mark burned in and the AI
+ * 3. sets stage `adding_mark` and draws the PNG with the "Made with Tatva AI" mark burned in and the AI
  *    manifest (XMP) written, as every stored AI image has (MB-8 T11);
  * 4. sets stage `writing_file`, stores the PNG at `exports/redesigns/<id>.png` as a private
  *    `redesign_export` file owned by the requester, drawn from the version's image

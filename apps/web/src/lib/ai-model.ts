@@ -59,7 +59,7 @@ export const REPORT_TARGET_LABEL: Readonly<Record<ReportTarget, string>> = {
   portfolio_project: 'Portfolio project',
   portfolio_image: 'Portfolio photo',
   board: 'Board',
-  ai_output: 'AI output',
+  ai_output: 'Tatva AI output',
   library_design: 'Library design',
   // BF-140 / DS-060: a comment on a shared plan (staff decisions are DS-066).
   plan_comment: 'Plan comment',

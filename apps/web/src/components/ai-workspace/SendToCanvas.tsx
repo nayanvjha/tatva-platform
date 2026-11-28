@@ -9,7 +9,7 @@ import styles from './workspace.module.css';
 
 /**
  * G-14 (09_CANVAS section 6): "Send to Canvas" from a Studio version. The member picks a new canvas or
- * one they can edit; the version is placed there (it keeps its "Made with AI" label and a link back
+ * one they can edit; the version is placed there (it keeps its "Made with Tatva AI" label and a link back
  * through "Edit in Studio") and the canvas opens.
  */
 export function SendToCanvas({ version }: { version: RedesignVersion }) {

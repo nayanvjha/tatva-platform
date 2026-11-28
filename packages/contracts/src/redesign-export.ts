@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 /**
  * EC-011a (home design ecosystem Prompt 011a, spec EC-R-11; D-EC-11A01 to D-EC-11A08): download a
- * kept redesign version as a PNG with the "Made with AI" mark burned into the pixels, either the
+ * kept redesign version as a PNG with the "Made with Tatva AI" mark burned into the pixels, either the
  * design alone (`image`) or the person's photo and the design side by side (`before_after`). Made
  * on the server by J-41 (`j41-redesign-export` on the `exports` queue), modelled on the board PDF
  * (J-25) and the plan drawing sheets (J-39): the API answers with a `RedesignExport` whose `stage` is
@@ -61,7 +61,7 @@ export const RedesignExport = z
     width: z.number().int().positive().nullable(),
     height: z.number().int().positive().nullable(),
     byte_size: z.number().int().min(0).nullable(),
-    /** "Living room, version 3, Made with AI.png", safe for a phone's file system. */
+    /** "Living room, version 3, Made with Tatva AI.png", safe for a phone's file system. */
     file_name: z.string().min(1).max(260),
     /** Signed `image/png` link while ready; never a storage key. */
     url: z.string().url().nullable(),

@@ -21,7 +21,7 @@ const html = (ui: ReactElement) =>
 const flag = (over: Partial<AdminFeatureFlag> = {}): AdminFeatureFlag => ({
   id: 'photo_analysis',
   title: 'Room photo reading',
-  area: 'Room photo and AI',
+  area: 'Room photo and Tatva AI',
   brief: true,
   built: true,
   note: 'Reads a room photo.',
@@ -36,7 +36,7 @@ const flag = (over: Partial<AdminFeatureFlag> = {}): AdminFeatureFlag => ({
 });
 
 const byId = new Map([
-  ['ai', 'AI area'],
+  ['ai', 'Tatva AI area'],
   ['room_upload', 'Room photo upload'],
   ['design_canvas', 'Room designer'],
 ]);
@@ -71,7 +71,7 @@ describe('EC-A-01 Feature status (EC-003)', () => {
       ),
     ).toBe('Follows another feature: Room designer');
     expect(whyText(flag({ here: { state: 'off', source: 'requires', missing: [] } }), byId)).toBe(
-      'Needs a feature that is off: AI area, Room photo upload',
+      'Needs a feature that is off: Tatva AI area, Room photo upload',
     );
     expect(
       whyText(

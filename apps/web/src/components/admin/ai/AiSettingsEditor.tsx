@@ -170,7 +170,7 @@ export function AiSettingsEditor({
             disabled={!canWrite}
             onChange={(e) => setKill(e.target.checked)}
           />
-          <span>Kill switch (stops every AI feature)</span>
+          <span>Kill switch (stops every Tatva AI feature)</span>
         </label>
         <label className={styles.setRow}>
           <span>Monthly cap in rupees (blank for none)</span>
@@ -347,7 +347,7 @@ export function AiSettingsEditor({
 
       <ReasonDialog
         open={patch !== null}
-        title="Save this AI settings change?"
+        title="Save this Tatva AI settings change?"
         body={<DiffPreview rows={patch ? settingsDiff(view, patch) : []} />}
         confirmLabel="Save"
         confirmLoadingLabel="Saving"

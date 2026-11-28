@@ -35,7 +35,7 @@
    "element_ids": [
     "w5"
    ],
-   "message": "1 wall length rest on an AI estimate or the wall finder. Confirm them before anything is built.",
+   "message": "1 wall length rest on a Tatva AI estimate or the wall finder. Confirm them before anything is built.",
    "rule_id": "PL-MEAS-01",
    "severity": "info",
    "source": null
@@ -59,7 +59,7 @@
   },
   {
    "reached": false,
-   "reason": "Some lengths are AI estimates or from the wall finder: confirm or type them.",
+   "reason": "Some lengths are Tatva AI estimates or from the wall finder: confirm or type them.",
    "step": "geometry_validated"
   },
   {
@@ -74,7 +74,7 @@
   },
   {
    "reached": false,
-   "reason": "Approved for execution by a named person. AI never sets this.",
+   "reason": "Approved for execution by a named person. Tatva AI never sets this.",
    "step": "execution_approved"
   }
  ],

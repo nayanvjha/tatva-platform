@@ -175,7 +175,7 @@ describe('EC-R-05 redesign setup (EC-009)', () => {
     await flush();
     await press('Make 3 designs');
     expect(screen.getByText('Not set up yet')).toBeTruthy();
-    expect(screen.queryByText('Made with AI')).toBeNull();
+    expect(screen.queryByText('Made with Tatva AI')).toBeNull();
   });
 
   it('chosen keep items and the change level go with the request', async () => {
@@ -217,7 +217,7 @@ describe('EC-R-06 and EC-R-07 generating and results (EC-009)', () => {
     ).toBeTruthy();
   });
 
-  it('results carry the AI labels; keeping one saves that variation', async () => {
+  it('results carry Tatva AI labels; keeping one saves that variation', async () => {
     serve('on', {
       [`GET /rooms/redesigns/${RUN}`]: () => Promise.resolve(redesign()),
       [`POST /rooms/redesigns/${RUN}/save`]: () =>
@@ -225,9 +225,9 @@ describe('EC-R-06 and EC-R-07 generating and results (EC-009)', () => {
     });
     show(<RoomRedesign runId={RUN} />);
     await flush();
-    expect(screen.getByText('Made with AI')).toBeTruthy();
+    expect(screen.getByText('Made with Tatva AI')).toBeTruthy();
     expect(
-      screen.getByText('AI image, not a plan. Sizes and products are not checked.'),
+      screen.getByText('Tatva AI image, not a plan. Sizes and products are not checked.'),
     ).toBeTruthy();
     await press('Design 2');
     await press('Keep this one');
@@ -285,7 +285,7 @@ describe('EC-R-06 and EC-R-07 generating and results (EC-009)', () => {
     await press('Change one part');
     expect(
       screen.getByText(
-        "Tatva describes the part to the AI in words, so the edge of the change won't be exact.",
+        "Tatva describes the part to Tatva AI in words, so the edge of the change won't be exact.",
       ),
     ).toBeTruthy();
     await act(async () => {

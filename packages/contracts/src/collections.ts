@@ -4,7 +4,7 @@ import { z } from './zod';
  * G-05 (0.139.0): collections and the browse taxonomy (`docs/07_COLLECTIONS.md`, migration 0071).
  * Public reads only here; staff writes are G-06. Every item shown passed the one read rule
  * (`collection_items_visible`): a live collection inside its dates, a published design, a
- * displayable licence or an eligible idea, and the "Made with AI" mark on AI concepts.
+ * displayable licence or an eligible idea, and the "Made with Tatva AI" mark on AI concepts.
  */
 const id = z.uuid();
 const isoInstant = z.iso.datetime({ offset: false });
@@ -196,7 +196,7 @@ export const CollectionItemDetail = z
     nodes: z.array(z.object({ path: z.string(), title: z.string() }).strict()),
     /** Only values a person stated or staff entered; AI-read values wait for staff (G-06). */
     spec: z.array(SpecValue),
-    /** "Made with AI" for AI concepts, else the licence or professional credit. */
+    /** "Made with Tatva AI" for AI concepts, else the licence or professional credit. */
     label: z.string(),
     similar: z.array(CollectionItemCard).max(12),
   })

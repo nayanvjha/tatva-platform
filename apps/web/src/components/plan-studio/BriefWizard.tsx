@@ -1070,13 +1070,13 @@ export function BriefWizard({
                 <p className={styles.caption}>
                   Homes on two or three floors always use the new layout engine: it places one stair
                   that lines up on every floor and stacks bathrooms and kitchens where it can. Rule
-                  based, no AI.
+                  based, no Tatva AI.
                 </p>
               ) : null}
               <p className={styles.caption}>
                 {engine === 'v2'
-                  ? 'The standard engine searches many layouts by fixed rules, scores each one and says why. It also fills angled and stepped plots. Rule based, no AI.'
-                  : 'The simpler engine slices the home into bands. Rule based, no AI.'}
+                  ? 'The standard engine searches many layouts by fixed rules, scores each one and says why. It also fills angled and stepped plots. Rule based, no Tatva AI.'
+                  : 'The simpler engine slices the home into bands. Rule based, no Tatva AI.'}
               </p>
               <p className={styles.caption}>
                 Both engines check every layout the same way before showing it. You can use the

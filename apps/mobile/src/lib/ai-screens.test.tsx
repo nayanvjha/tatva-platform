@@ -188,20 +188,20 @@ describe('AI-10 My AI designs (prompt 68.1)', () => {
     serve([R1, R2, R3, R4]);
     show(<AiHistory />);
     expect(await screen.findByRole('header', { name: 'Not kept yet' })).toBeTruthy();
-    expect(screen.getByText('My AI designs')).toBeTruthy();
+    expect(screen.getByText('My Tatva AI designs')).toBeTruthy();
     const notKept = within(screen.getByTestId('ai-group-not-kept'));
     const kept = within(screen.getByTestId('ai-group-kept'));
     expect(
-      notKept.getByLabelText('Redesign, made with ai, Tue 22 Sep 2026, Not kept yet'),
+      notKept.getByLabelText('Redesign, made with tatva ai, Tue 22 Sep 2026, Not kept yet'),
     ).toBeTruthy();
-    expect(kept.getByLabelText('Design brief, made with ai, Wed 23 Sep 2026, Kept')).toBeTruthy();
-    expect(kept.getByLabelText('Redesign, made with ai, Mon 21 Sep 2026, Kept')).toBeTruthy();
+    expect(kept.getByLabelText('Design brief, made with tatva ai, Wed 23 Sep 2026, Kept')).toBeTruthy();
+    expect(kept.getByLabelText('Redesign, made with tatva ai, Mon 21 Sep 2026, Kept')).toBeTruthy();
     expect(screen.queryByTestId(`ai-run-${R4.id}`)).toBeNull();
     for (const f of ['All', 'Redesigns', 'Room readings', 'Briefs', 'Moodboards'])
       expect(screen.getByRole('radio', { name: f })).toBeTruthy();
     // Image items keep the AITag on their placeholder.
-    expect(screen.getAllByLabelText('Made with AI').length).toBe(2);
-    expect(screen.getByText('AI processing and your data')).toBeTruthy();
+    expect(screen.getAllByLabelText('Made with Tatva AI').length).toBe(2);
+    expect(screen.getByText('Tatva AI processing and your data')).toBeTruthy();
   });
 
   it('opened at one design (A1, D-A1-29): that design leads its group, drawn selected', async () => {
@@ -224,19 +224,19 @@ describe('AI-10 My AI designs (prompt 68.1)', () => {
     expect(
       await screen.findByText('Drafts you make from your conversations appear here.'),
     ).toBeTruthy();
-    expect(screen.getByText('My AI designs and drafts')).toBeTruthy();
+    expect(screen.getByText('My Tatva AI designs and drafts')).toBeTruthy();
     for (const f of ['All', 'Client briefs', 'Quotations', 'Updates'])
       expect(screen.getByRole('radio', { name: f })).toBeTruthy();
     fireEvent.press(screen.getByRole('button', { name: 'Open messages' }));
     expect(mockPush).toHaveBeenCalledWith('/messages');
   });
 
-  it('empty: the homeowner copy and "Design with AI"', async () => {
+  it('empty: the homeowner copy and "Design with Tatva AI"', async () => {
     serve([R4]);
     show(<AiHistory />);
-    expect(await screen.findByText('Nothing made with AI yet')).toBeTruthy();
+    expect(await screen.findByText('Nothing made with Tatva AI yet')).toBeTruthy();
     expect(screen.getByText('Redesigns, briefs and moodboards you make appear here.')).toBeTruthy();
-    fireEvent.press(screen.getByRole('button', { name: 'Design with AI' }));
+    fireEvent.press(screen.getByRole('button', { name: 'Design with Tatva AI' }));
     expect(mockPush).toHaveBeenCalledWith('/ai');
   });
 
@@ -303,7 +303,7 @@ describe('AI-10 My AI designs (prompt 68.1)', () => {
     expect(screen.getByText('Delete this redesign?')).toBeTruthy();
     expect(
       screen.getByText(
-        "It will be removed from your AI designs. Copies you shared stay in those conversations, labelled Made with AI. This can't be undone.",
+        "It will be removed from your Tatva AI designs. Copies you shared stay in those conversations, labelled Made with Tatva AI. This can't be undone.",
       ),
     ).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeTruthy();
@@ -314,7 +314,7 @@ describe('AI-10 My AI designs (prompt 68.1)', () => {
     await flush();
     expect(calls('DELETE', `/ai/runs/${R1.id}`)).toHaveLength(1);
     expect(screen.getByText('Deleted.')).toBeTruthy();
-    expect(screen.getByText('Nothing made with AI yet')).toBeTruthy();
+    expect(screen.getByText('Nothing made with Tatva AI yet')).toBeTruthy();
   });
 
   it('a failed delete keeps the item and says nothing was removed', async () => {
@@ -357,7 +357,7 @@ describe('AI-10 My AI designs (prompt 68.1)', () => {
   it('no cache and no answer: the error with "Try again"', async () => {
     serve([], { 'GET /ai/runs?': () => Promise.reject(new NetworkError('r', false)) });
     show(<AiHistory />);
-    expect(await screen.findByText("We couldn't load your AI designs")).toBeTruthy();
+    expect(await screen.findByText("We couldn't load your Tatva AI designs")).toBeTruthy();
     expect(screen.getByText('Check your connection and try again.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
   });
@@ -367,7 +367,7 @@ describe('AI-10 My AI designs (prompt 68.1)', () => {
     show(<AiHistory />);
     expect(
       await screen.findByText(
-        "You've turned off AI processing. You can still see and delete what was made.",
+        "You've turned off Tatva AI processing. You can still see and delete what was made.",
       ),
     ).toBeTruthy();
     expect(screen.getByTestId(`ai-run-${R1.id}`)).toBeTruthy();
@@ -380,13 +380,13 @@ describe('AI-10 My AI designs (prompt 68.1)', () => {
     show(<AiHistory />);
     await screen.findByRole('header', { name: 'Kept' });
     await flush();
-    fireEvent.press(screen.getByText('AI processing and your data'));
-    expect(screen.getByText('AI processing is on since Tue 29 Sep 2026')).toBeTruthy();
+    fireEvent.press(screen.getByText('Tatva AI processing and your data'));
+    expect(screen.getByText('Tatva AI processing is on since Tue 29 Sep 2026')).toBeTruthy();
   });
 });
 
 describe('AI-01 shell (prompt 66.1)', () => {
-  it('the hub frame: headline, My AI designs entry, honesty note; no capability yet', async () => {
+  it('the hub frame: headline, My Tatva AI designs entry, honesty note; no capability yet', async () => {
     serve([]);
     show(<AiHub />);
     expect(screen.getByRole('header', { name: 'See your room another way.' })).toBeTruthy();
@@ -396,7 +396,7 @@ describe('AI-01 shell (prompt 66.1)', () => {
       ),
     ).toBeTruthy();
     await flush();
-    fireEvent.press(screen.getByLabelText('My AI designs'));
+    fireEvent.press(screen.getByLabelText('My Tatva AI designs'));
     expect(mockPush).toHaveBeenCalledWith('/ai/history');
     expect(screen.queryByText('Start from a room photo')).toBeNull();
   });
@@ -408,8 +408,8 @@ describe('AI-01 shell (prompt 66.1)', () => {
     expect(screen.getByRole('button', { name: 'Agree and continue' })).toBeTruthy();
     fireEvent.press(screen.getByRole('button', { name: 'Not now' }));
     const panel = within(screen.getByTestId('ai-state-consent_declined'));
-    expect(panel.getByText('AI is off for this')).toBeTruthy();
-    fireEvent.press(panel.getByRole('button', { name: 'Continue without AI' }));
+    expect(panel.getByText('Tatva AI is off for this')).toBeTruthy();
+    fireEvent.press(panel.getByRole('button', { name: 'Continue without Tatva AI' }));
     expect(mockBack).toHaveBeenCalled();
   });
 
@@ -434,7 +434,7 @@ describe('AI-01 shell (prompt 66.1)', () => {
     serve([], {}, status({ paused: true }));
     show(<AiHub />);
     await flush();
-    expect(screen.getByText('AI is paused for now')).toBeTruthy();
+    expect(screen.getByText('Tatva AI is paused for now')).toBeTruthy();
   });
 
   it('suspended: the account restricted state', async () => {
@@ -445,7 +445,7 @@ describe('AI-01 shell (prompt 66.1)', () => {
     serve([]);
     show(<AiHub />);
     await flush();
-    expect(screen.getByText("AI isn't available on a suspended account")).toBeTruthy();
+    expect(screen.getByText("Tatva AI isn't available on a suspended account")).toBeTruthy();
     fireEvent.press(screen.getByRole('button', { name: 'See details' }));
     expect(mockPush).toHaveBeenCalledWith('/suspended');
   });
@@ -475,7 +475,7 @@ describe('AI-01 shell (prompt 66.1)', () => {
     );
     show(<AiHub />);
     await flush();
-    expect(screen.getByText('7 AI designs left this month · Resets Sun 1 Nov 2026')).toBeTruthy();
+    expect(screen.getByText('7 Tatva AI designs left this month · Resets Sun 1 Nov 2026')).toBeTruthy();
   });
 });
 

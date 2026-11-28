@@ -13,7 +13,7 @@ import styles from './site.module.css';
  * G-04: before and after on one consented, real redesign (the Wall Studio `CompareSlider`
  * pattern): the input under the output, cut at a divider. The control is a real range input
  * (arrow keys, screen readers) with a 44 px target. `site_compare_dragged` once per page view.
- * The "Made with AI" line sits under the frame.
+ * The "Made with Tatva AI" line sits under the frame.
  */
 export function SiteCompare({ demo, page }: { demo: SiteDemo; page: SitePageKey }) {
   const id = useId();

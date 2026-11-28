@@ -87,9 +87,9 @@ describe('every Amendment A switch off', () => {
     expect(mockRedirects).toEqual(['/']);
   });
 
-  it('no Design with AI entry', () => {
+  it('no Design with Tatva AI entry', () => {
     render(<AiCanvasHero />);
-    expect(screen.queryByText('Design with AI')).toBeNull();
+    expect(screen.queryByText('Design with Tatva AI')).toBeNull();
     expect(screen.toJSON()).toBeNull();
   });
 });

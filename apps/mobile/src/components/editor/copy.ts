@@ -67,7 +67,7 @@ export const EDITOR = {
   sendBackward: 'Send backward',
   sendToBack: 'Send to back',
   layerCaption: (layer: number, of: number) =>
-    `Layer ${layer} of ${of}. The "Made with AI" tag always stays on top of its own image.`,
+    `Layer ${layer} of ${of}. The "Made with Tatva AI" tag always stays on top of its own image.`,
 
   // Align
   toEachOther: 'To each other',
@@ -195,18 +195,18 @@ export const EDITOR = {
   smaller: 'Smaller',
   larger: 'Larger',
   sizeCaption: 'Smaller and Larger change the size by 10%.',
-  cropCaption: 'The Made with AI tag stays on the visible corner.',
+  cropCaption: 'The Made with Tatva AI tag stays on the visible corner.',
   top: 'Top',
   bottom: 'Bottom',
   moreActions: 'More actions',
   openListView: 'Open list view',
 } as const;
 
-/** Kind words for list rows and screen readers ("AI design: Warm minimal concept"). */
+/** Kind words for list rows and screen readers ("Tatva AI design: Warm minimal concept"). */
 export const KIND_WORD: Record<string, string> = {
   idea: 'Image',
   product: 'Product',
-  ai_design: 'AI design',
+  ai_design: 'Tatva AI design',
   own_photo: 'Your photo',
   note: 'Note',
   colour_swatch: 'Colour',

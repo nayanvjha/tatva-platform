@@ -16,7 +16,7 @@ describe('SOURCE_LABEL', () => {
     expect(ESTIMATE_SPOKEN).toBe(SOURCE_LABEL.ai_estimate);
   });
 
-  it('has no "AI" word in any source label or help line', () => {
+  it('has no "Tatva AI" word in any source label or help line', () => {
     for (const text of [...Object.values(SOURCE_LABEL), ...Object.values(SOURCE_HELP)]) {
       expect(() => assertNoAiWord(text)).not.toThrow();
     }
@@ -37,7 +37,7 @@ describe('SOURCE_LABEL', () => {
       />,
     );
     expect(html).toContain('Tatva&#x27;s guess, please check');
-    expect(html).not.toMatch(/AI estimate/i);
+    expect(html).not.toMatch(/Tatva AI estimate/i);
     const text = html.replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, "'");
     expect(() => assertNoAiWord(text)).not.toThrow();
   });

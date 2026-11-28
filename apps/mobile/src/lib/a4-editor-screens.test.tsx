@@ -144,7 +144,7 @@ const pressPlacement = (name: RegExp | string) =>
   });
 const action = (name: RegExp | string, actionName: string) =>
   fireEvent(screen.getByLabelText(name), 'accessibilityAction', { nativeEvent: { actionName } });
-const AI_ROW = /^AI design, Warm minimal concept, Made with AI\./;
+const AI_ROW = /^Tatva AI design, Warm minimal concept, Made with Tatva AI\./;
 const IDEA_ROW = /^Image, Living room, DLF Phase 2\./;
 const NOTE_ROW = /^Note, Keep the teak swing/;
 const COLOUR_ROW = /^Colour, Limewash sand\./;
@@ -298,7 +298,7 @@ describe('B-04 editor core (A4 11.3)', () => {
     expect(tools.queryByText('Crop')).toBeNull();
   });
 
-  it('B-04 / Crop mode, AI item: crop is non-destructive and the AITag stays on the visible corner', async () => {
+  it('B-04 / Crop mode, Tatva AI item: crop is non-destructive and the AITag stays on the visible corner', async () => {
     await open();
     pressPlacement(AI_ROW);
     fireEvent.press(screen.getByTestId('tool-crop'));
@@ -308,7 +308,7 @@ describe('B-04 editor core (A4 11.3)', () => {
     expect(screen.getByTestId('ai-tag-corner')).toBeTruthy();
   });
 
-  it('B-04 / AI item after crop: the cropped AI item keeps its tag and its crop is saved', async () => {
+  it('B-04 / Tatva AI item after crop: the cropped Tatva AI item keeps its tag and its crop is saved', async () => {
     await open();
     pressPlacement(AI_ROW);
     fireEvent.press(screen.getByTestId('tool-crop'));
@@ -371,7 +371,7 @@ describe('B-04 editor core (A4 11.3)', () => {
     fireEvent.press(screen.getByTestId('tool-arrange'));
     expect(
       screen.getByText(
-        'Layer 2 of 5. The "Made with AI" tag always stays on top of its own image.',
+        'Layer 2 of 5. The "Made with Tatva AI" tag always stays on top of its own image.',
       ),
     ).toBeTruthy();
     fireEvent.press(screen.getByText('Bring to front'));
@@ -577,12 +577,12 @@ describe('B-04 editor core (A4 11.3)', () => {
     expect(screen.getByLabelText('Page, portrait, ivory, 5 items')).toBeTruthy();
   });
 
-  it('B-04 / AI item made very small: the tag collapses to the wand and keeps the name Made with AI', async () => {
+  it('B-04 / Tatva AI item made very small: the tag collapses to the wand and keeps the name Made with Tatva AI', async () => {
     server = sampleView({}, { ...SAMPLE_DOC, placements: [{ ...PLACED.ai, w: 40, h: 40 }] });
     await open();
     const corner = within(screen.getByTestId('ai-tag-corner'));
-    expect(corner.getByLabelText('Made with AI')).toBeTruthy();
-    expect(corner.queryByText('Made with AI')).toBeNull();
+    expect(corner.getByLabelText('Made with Tatva AI')).toBeTruthy();
+    expect(corner.queryByText('Made with Tatva AI')).toBeNull();
   });
 
   it('B-04 / Suspended, read-only: the page shows with no toolbar, Undo, Redo or selection', async () => {
@@ -946,14 +946,14 @@ describe('B-04 tray, saving and list view (A4 11.4)', () => {
     expect(mockStartGated).toHaveBeenCalledWith(expect.any(String), `/boards/${ID}`);
   });
 
-  it('B-04 / List view: lists placements top layer first with Made with AI on AI rows and Page last', async () => {
+  it('B-04 / List view: lists placements top layer first with Made with Tatva AI on Tatva AI rows and Page last', async () => {
     await open();
     fireEvent.press(screen.getByLabelText('More options'));
     fireEvent.press(screen.getByText('List view'));
     expect(screen.getByText('5 items on the page, top layer first')).toBeTruthy();
     expect(screen.getByText('Text: Living room, Sector 56')).toBeTruthy();
-    expect(screen.getByText('AI design: Warm minimal concept')).toBeTruthy();
-    expect(screen.getByText('Layer 2 · Made with AI')).toBeTruthy();
+    expect(screen.getByText('Tatva AI design: Warm minimal concept')).toBeTruthy();
+    expect(screen.getByText('Layer 2 · Made with Tatva AI')).toBeTruthy();
     expect(screen.getByText('Image: Living room, DLF Phase 2')).toBeTruthy();
     expect(screen.getByText('Page')).toBeTruthy();
     expect(screen.getByText('Portrait, Ivory')).toBeTruthy();
@@ -1026,7 +1026,7 @@ describe('B-04 tray, saving and list view (A4 11.4)', () => {
       'Reset',
     ])
       expect(screen.getAllByText(t).length).toBeGreaterThan(0);
-    expect(screen.getByText('The Made with AI tag stays on the visible corner.')).toBeTruthy();
+    expect(screen.getByText('The Made with Tatva AI tag stays on the visible corner.')).toBeTruthy();
     fireEvent.press(screen.getAllByText('16:9').at(-1)!);
     await autosave();
     const ai = puts()

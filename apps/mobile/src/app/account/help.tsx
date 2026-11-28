@@ -6,7 +6,7 @@ import { Text } from '@/components/Text';
 import { space } from '@/theme';
 
 /**
- * EC-X-05 Help (EC-003): "How Tatva uses AI" and "What the labels mean", the same words as the web
+ * EC-X-05 Help (EC-003): "How Tatva AI works" and "What the labels mean", the same words as the web
  * help page (`ECOSYSTEM_HELP` in `@tatva/contracts`). Reached from Account; works offline (static).
  */
 export default function HelpScreen() {

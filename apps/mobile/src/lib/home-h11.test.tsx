@@ -294,8 +294,8 @@ function aiStatus(over: { enabled?: boolean; paused?: boolean; redesign?: object
   };
 }
 
-describe('H-10 Design with AI band (70.1, D-A1-05)', () => {
-  const band = () => screen.queryByRole('link', { name: /^Design with AI\./ });
+describe('H-10 Design with Tatva AI band (70.1, D-A1-05)', () => {
+  const band = () => screen.queryByRole('link', { name: /^Design with Tatva AI\./ });
 
   it('is absent while features.ai is off, and never asks /ai/status', async () => {
     show(<HomeownerHome />);
@@ -310,7 +310,7 @@ describe('H-10 Design with AI band (70.1, D-A1-05)', () => {
     await flush();
     const link = band()!;
     expect(link.props.accessibilityLabel).toBe(
-      'Design with AI. Photograph your room and explore concepts to discuss with a professional.. Made with AI',
+      'Design with Tatva AI. Photograph your room and explore concepts to discuss with a professional.. Made with Tatva AI',
     );
     await act(async () => {
       fireEvent.press(link);
@@ -324,12 +324,12 @@ describe('H-10 Design with AI band (70.1, D-A1-05)', () => {
     ['paused', aiStatus({ paused: true })],
     ['the redesign capability off', aiStatus({ redesign: { enabled: false } })],
     ['no redesign capability', aiStatus({ redesign: null })],
-  ])('AI unavailable (%s): "Not available right now." and the band stays', async (_why, st) => {
+  ])('Tatva AI unavailable (%s): "Not available right now." and the band stays', async (_why, st) => {
     flagsOn = { ...flagsOn, ai: true };
     onAiStatus = () => st;
     show(<HomeownerHome />);
     await flush();
-    expect(band()!.props.accessibilityLabel).toMatch(/^Design with AI\. Not available right now\./);
+    expect(band()!.props.accessibilityLabel).toMatch(/^Design with Tatva AI\. Not available right now\./);
   });
 
   it('limit reached only with a real remaining 0 and a reset date', async () => {
@@ -364,11 +364,11 @@ describe('H-10 Design with AI band (70.1, D-A1-05)', () => {
     show(<HomeownerHome />);
     await flush();
     const links = screen.getAllByRole('link').map((l) => String(l.props.accessibilityLabel));
-    const tiles = links.filter((l) => /^(Professionals|Canvas|Design with AI)\./.test(l));
+    const tiles = links.filter((l) => /^(Professionals|Canvas|Design with Tatva AI)\./.test(l));
     expect(tiles.map((l) => l.split('.')[0])).toEqual([
       'Professionals',
       'Canvas',
-      'Design with AI',
+      'Design with Tatva AI',
     ]);
   });
 });
@@ -429,9 +429,9 @@ describe('H-11 continue rows (70.2, D-70-3, D-A1-03)', () => {
     show(<HomeownerHome />);
     await flush();
     expect(screen.getByText('Saved Thu 1 Oct 2026')).toBeTruthy();
-    expect(screen.getByLabelText('Made with AI')).toBeTruthy();
+    expect(screen.getByLabelText('Made with Tatva AI')).toBeTruthy();
     await act(async () => {
-      fireEvent.press(screen.getByRole('button', { name: /^Redesign, made with AI/ }));
+      fireEvent.press(screen.getByRole('button', { name: /^Redesign, made with Tatva AI/ }));
       await Promise.resolve();
     });
     expect(mockPush).toHaveBeenCalledWith({
@@ -450,7 +450,7 @@ describe('H-11 continue rows (70.2, D-70-3, D-A1-03)', () => {
     expect(screen.getByText('Generating')).toBeTruthy();
     expect(screen.getByText("Didn't finish. Try again.")).toBeTruthy();
     await act(async () => {
-      fireEvent.press(screen.getByRole('button', { name: /^Redesign, made with AI, Generating/ }));
+      fireEvent.press(screen.getByRole('button', { name: /^Redesign, made with Tatva AI, Generating/ }));
       await Promise.resolve();
     });
     expect(mockPush).toHaveBeenCalledWith('/ai');
@@ -496,13 +496,13 @@ describe('H-11 continue rows (70.2, D-70-3, D-A1-03)', () => {
     expect(screen.getAllByText(/^Last updated /).length).toBeGreaterThan(0);
   });
 
-  it('with every switch off the server answers off, and Home has no board or AI rows', async () => {
+  it('with every switch off the server answers off, and Home has no board or Tatva AI rows', async () => {
     onContinue = () => continueOf({ conversations: { status: 'ok', items: [conversation(4)] } });
     show(<HomeownerHome />);
     await flush();
     expect(rowsOf().every((r) => r.startsWith('Kavya'))).toBe(true);
-    expect(screen.queryByLabelText('Made with AI')).toBeNull();
+    expect(screen.queryByLabelText('Made with Tatva AI')).toBeNull();
     expect(screen.queryByRole('link', { name: /^Canvas\./ })).toBeNull();
-    expect(screen.queryByRole('link', { name: /^Design with AI\./ })).toBeNull();
+    expect(screen.queryByRole('link', { name: /^Design with Tatva AI\./ })).toBeNull();
   });
 });

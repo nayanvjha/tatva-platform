@@ -384,7 +384,7 @@ export class CollectionsService {
       collection: { slug: row.slug, title: row.ctitle },
       nodes,
       spec,
-      label: card.made_with_ai ? 'Made with AI' : (card.credit ?? ''),
+      label: card.made_with_ai ? 'Made with Tatva AI' : (card.credit ?? ''),
       similar: similar.map((r) => CollectionsService.card(r)),
     };
   }

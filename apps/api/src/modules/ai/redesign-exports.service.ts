@@ -31,7 +31,7 @@ interface ExportRow {
   number: number;
 }
 
-/** "Living room, version 3, Made with AI.png", safe for a phone's or a laptop's file system. */
+/** "Living room, version 3, Made with Tatva AI.png", safe for a phone's or a laptop's file system. */
 export function redesignExportFileName(
   title: string,
   number: number,
@@ -44,7 +44,7 @@ export function redesignExportFileName(
     .trim()
     .slice(0, 120);
   const what = kind === 'before_after' ? `version ${number} before and after` : `version ${number}`;
-  return `${safe || 'Room design'}, ${what}, Made with AI.png`;
+  return `${safe || 'Room design'}, ${what}, Made with Tatva AI.png`;
 }
 
 /**

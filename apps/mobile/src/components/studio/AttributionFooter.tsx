@@ -27,7 +27,7 @@ export function footerCredit(
  * - A licence: its attribution text exactly as the licence gives it; a link only when the licence
  *   requires one, opened outside the app and never loaded as an image.
  * - A professional: "Photo by {name}", a link to their profile (44 pt target).
- * - AI: "Made with AI", never a person.
+ * - AI: "Made with Tatva AI", never a person.
  */
 export function AttributionFooter(
   props: ({ text: string; url: string | null } | { credit: AttributionCredit }) & {

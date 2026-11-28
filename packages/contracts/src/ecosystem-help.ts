@@ -1,5 +1,5 @@
 /**
- * EC-X-05 Help (EC-003): "How Tatva uses AI" and "What the labels mean", one copy set for the app
+ * EC-X-05 Help (EC-003): "How Tatva AI works" and "What the labels mean", one copy set for the app
  * and the web so both say the same words. The labels are the honesty vocabulary of the home design
  * spec (TATVA-DOCS/36-HOME-DESIGN-ECOSYSTEM/04, section 2); later prompts show them on screens and
  * must use these exact words. PROPOSED wording for the explanations.
@@ -24,13 +24,13 @@ export const ECOSYSTEM_HELP: {
 } = {
   title: 'Help',
   ai: {
-    title: 'How Tatva uses AI',
+    title: 'How Tatva AI works',
     lines: [
-      'AI helps with words and pictures: reading a room photo, turning your words into a brief, and drawing ideas for a room.',
-      'Everything AI makes is marked "Made with AI". An AI picture is an idea, not a plan: it is not measured and it is not a building drawing.',
-      "Sizes, areas, quantities and costs come from Tatva's own fixed calculations, never from AI.",
-      'AI never shows a made-up answer. If a feature is not ready in this version, it says "Not set up yet" and keeps your photo and choices.',
-      'Nothing is sent to an AI service until you agree, and you can turn AI off any time in Account.',
+      'Tatva AI helps with words and pictures: reading a room photo, turning your words into a brief, and drawing ideas for a room.',
+      'Everything Tatva AI makes is marked "Made with Tatva AI". A Tatva AI picture is an idea, not a plan: it is not measured and it is not a building drawing.',
+      "Sizes, areas, quantities and costs come from Tatva's own fixed calculations, never from Tatva AI.",
+      'Tatva AI never shows a made-up answer. If a feature is not ready in this version, it says "Not set up yet" and keeps your photo and choices.',
+      'Nothing is sent to Tatva AI until you agree, and you can turn Tatva AI off any time in Account.',
       // EC-022 (spec 12.4.5, D-EC-03): the configured AI services run outside India, so say so wherever
       // photos go to AI. The phone consent sheet and privacy page say it too.
       'Photos and words you use with AI are sent to an outside AI service and may be processed outside India.',
@@ -52,8 +52,8 @@ export const ECOSYSTEM_HELP: {
               'A real product that looks like the item in the design. Looks similar, not the same item.',
           },
           {
-            term: 'AI approximation',
-            meaning: 'Drawn by AI. Not a real product. It has no price and cannot be bought.',
+            term: 'Tatva AI approximation',
+            meaning: 'Drawn by Tatva AI. Not a real product. It has no price and cannot be bought.',
           },
           {
             term: 'Custom concept',
@@ -76,11 +76,11 @@ export const ECOSYSTEM_HELP: {
         ],
       },
       {
-        title: "AI and Tatva's own tools",
+        title: "Tatva AI and Tatva's own tools",
         terms: [
-          { term: 'Made with AI', meaning: 'An AI service made this picture or text.' },
+          { term: 'Made with Tatva AI', meaning: 'Tatva AI made this picture or text.' },
           {
-            term: 'AI image, not a plan',
+            term: 'Tatva AI image, not a plan',
             meaning: 'A picture for ideas. It is not measured and cannot be built from.',
           },
           {
@@ -89,8 +89,8 @@ export const ECOSYSTEM_HELP: {
               'The feature is switched on for testing but something it needs is missing, so it shows no result.',
           },
           {
-            term: 'Rule-based, not AI',
-            meaning: "Tatva's fixed reader worked this out from your words. No AI was used.",
+            term: 'Rule-based, not Tatva AI',
+            meaning: "Tatva's fixed reader worked this out from your words. No Tatva AI was used.",
           },
         ],
       },

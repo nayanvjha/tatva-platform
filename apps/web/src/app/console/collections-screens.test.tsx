@@ -142,7 +142,7 @@ describe('Collections screens in each state', () => {
     expect(html).toContain('2 nodes, 0 live');
   });
 
-  it('tagging: says suggestions are not set up, lists AI-read values with Confirm for Ops only', async () => {
+  it('tagging: says suggestions are not set up, lists Tatva AI-read values with Confirm for Ops only', async () => {
     const queue = {
       suggestions: 'not_set_up',
       data: [

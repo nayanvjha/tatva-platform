@@ -228,8 +228,8 @@ export function CanvasKit({ toast }: { toast: (text: string) => void }) {
         />
         <IdeaTile
           image={{ uri: PHOTO_A, width: 1200, height: 1200 }}
-          room="AI concept (kit asset)"
-          professional="Made with AI"
+          room="Tatva AI concept (kit asset)"
+          professional="Made with Tatva AI"
           width={tileWidth}
           aiTag
           saving

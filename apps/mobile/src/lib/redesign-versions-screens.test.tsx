@@ -114,17 +114,17 @@ beforeEach(() => {
 });
 
 describe('EC-R-10 versions (EC-011)', () => {
-  it('shows every version, the current one selected, with before and after and the AI labels', async () => {
+  it('shows every version, the current one selected, with before and after and Tatva AI labels', async () => {
     serve(3);
     show(<RedesignVersions projectId={PROJECT} />);
     await flush();
     expect(screen.getByRole('button', { name: 'Version 1, Your photo' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Version 2, AI design' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Version 2, Tatva AI design' })).toBeTruthy();
     expect(
-      screen.getByRole('button', { name: 'Version 3, AI design, Current, selected' }),
+      screen.getByRole('button', { name: 'Version 3, Tatva AI design, Current, selected' }),
     ).toBeTruthy();
     expect(screen.getByRole('adjustable', { name: 'Before and after divider' })).toBeTruthy();
-    expect(screen.getByText('Made with AI')).toBeTruthy();
+    expect(screen.getByText('Made with Tatva AI')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'This is the current version' })).toBeTruthy();
   });
 
@@ -144,7 +144,7 @@ describe('EC-R-10 versions (EC-011)', () => {
     expect(calls('POST', `/rooms/versions/${id(3)}/restore`)[0]![1]!.body).toEqual({
       expected_current_version_id: id(1),
     });
-    expect(screen.getByRole('button', { name: /Version 3, AI design, Current/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Version 3, Tatva AI design, Current/ })).toBeTruthy();
     await press('Redo');
     expect(calls('POST', `/rooms/versions/${id(1)}/restore`)).toHaveLength(2);
     expect(screen.getByRole('button', { name: /Version 1, Your photo, Current/ })).toBeTruthy();
@@ -162,7 +162,7 @@ describe('EC-R-10 versions (EC-011)', () => {
         'This design changed on another device. Here is the latest; nothing was changed.',
       ),
     ).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Version 2, AI design, Current/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Version 2, Tatva AI design, Current/ })).toBeTruthy();
     const undo = screen.getByRole('button', { name: 'Undo' }).props as {
       accessibilityState?: { disabled?: boolean };
     };
@@ -175,9 +175,9 @@ describe('EC-R-10 versions (EC-011)', () => {
     await flush();
     await press('Compare two versions');
     expect(screen.getByText('Pick another version to see them side by side.')).toBeTruthy();
-    await press('Version 2, AI design');
-    expect(screen.getAllByText('Version 3, AI design')).toHaveLength(1);
-    expect(screen.getAllByText('Version 2, AI design')).toHaveLength(1);
+    await press('Version 2, Tatva AI design');
+    expect(screen.getAllByText('Version 3, Tatva AI design')).toHaveLength(1);
+    expect(screen.getAllByText('Version 2, Tatva AI design')).toHaveLength(1);
     expect(screen.queryByRole('adjustable')).toBeNull();
     await press('Stop comparing');
     expect(screen.getByRole('adjustable')).toBeTruthy();

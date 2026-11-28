@@ -79,7 +79,7 @@ describe('T2-3b concept picture', () => {
     expect(spy).toHaveBeenCalledTimes(1);
     expect(spy).toHaveBeenCalledWith(BOARD);
     expect(screen.getAllByText('Concept picture')).toHaveLength(2);
-    expect(screen.getAllByLabelText('Made with AI')).toHaveLength(2);
+    expect(screen.getAllByLabelText('Made with Tatva AI')).toHaveLength(2);
   });
 
   it('a person the board is shared with sees "Private picture" and nothing is asked for', () => {
@@ -118,7 +118,7 @@ describe('T2-3b concept picture', () => {
     expect(spy).toHaveBeenCalledTimes(2);
   });
 
-  it('the canvas and Present draw it at its crop with the AI tag; a recipient sees the private face', async () => {
+  it('the canvas and Present draw it at its crop with Tatva AI tag; a recipient sees the private face', async () => {
     const i = item();
     const doc = {
       orientation: 'portrait' as const,

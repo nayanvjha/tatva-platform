@@ -258,12 +258,12 @@ describe('AI-05 the questions (D-TB-24)', () => {
 });
 
 describe('AI-05 the brief (D-TB-25, D-TB-30)', () => {
-  it('shows every section with the AI tag, the test answer and the review bar', async () => {
+  it('shows every section with Tatva AI tag, the test answer and the review bar', async () => {
     serve();
     show(<BriefDocument id={RUN} />);
     await flush();
     expect(screen.getByTestId('ai-brief-document')).toBeTruthy();
-    expect(screen.getByText('Made with AI from your answers. Review before sending.')).toBeTruthy();
+    expect(screen.getByText('Made with Tatva AI from your answers. Review before sending.')).toBeTruthy();
     expect(screen.getByText('Test answer')).toBeTruthy();
     for (const title of [
       'Summary',
@@ -281,7 +281,7 @@ describe('AI-05 the brief (D-TB-25, D-TB-30)', () => {
     expect(screen.queryByLabelText('Edit Timeline')).toBeNull();
   });
 
-  it('edits a section, refuses a phone number on the phone, and restores the AI draft', async () => {
+  it('edits a section, refuses a phone number on the phone, and restores Tatva AI draft', async () => {
     serve({ 'PATCH /ai/briefs/': () => Promise.resolve(run()) });
     show(<BriefDocument id={RUN} />);
     await flush();
@@ -294,7 +294,7 @@ describe('AI-05 the brief (D-TB-25, D-TB-30)', () => {
       screen.getByText("Tatva doesn't share phone numbers. Remove it to save this section."),
     ).toBeTruthy();
     expect(calls('PATCH', '/ai/briefs/')).toHaveLength(0);
-    fireEvent.press(screen.getByText('Restore the AI draft'));
+    fireEvent.press(screen.getByText('Restore Tatva AI draft'));
     fireEvent.changeText(screen.getByDisplayValue(SECTIONS.summary), 'A calmer room.');
     fireEvent.press(screen.getByText('Done'));
     await flush();
@@ -476,7 +476,7 @@ describe('the brief card in M-02 (D-TB-30, D-TB-31)', () => {
   });
 });
 
-describe('TB-6 boards and AI (D-TB-39, D-TB-43, D-TB-44)', () => {
+describe('TB-6 boards and Tatva AI (D-TB-39, D-TB-43, D-TB-44)', () => {
   const BOARD = '00000000-0000-4000-8000-0000000000c9';
 
   it('the optional board step sends the board, with notes only when ticked', async () => {

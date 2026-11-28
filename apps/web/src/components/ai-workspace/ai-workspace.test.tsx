@@ -316,7 +316,7 @@ describe('states from the project payload', () => {
     expect(genButton().getAttribute('aria-disabled')).toBe('true');
   });
 
-  it('success: the concept on the canvas with the AI chip, Keep and Compare', async () => {
+  it('success: the concept on the canvas with Tatva AI chip, Keep and Compare', async () => {
     await open(project({ runs: [run()] }));
     expect(text()).toContain(WS['ws.canvas.ai_chip']);
     expect(button(WS['ws.canvas.keep'])).toBeTruthy();
@@ -1141,7 +1141,7 @@ describe('ARD 06: concepts, why, stages and Improve', () => {
     expect(button(WS['ws.describe.undo'])).toBeUndefined();
   });
 
-  it('Improve asks for AI consent on 403, then tries once more', async () => {
+  it('Improve asks for Tatva AI consent on 403, then tries once more', async () => {
     let n = 0;
     const consent = vi.fn((a: () => void) => a());
     const f = await open(project({ prompt_assist: true }), {

@@ -167,7 +167,7 @@ export class AdminAiController {
         touched.add(key);
         await tx.execute(sql`
           INSERT INTO settings (key, value, description)
-          VALUES (${key}, ${JSON.stringify(value)}::jsonb, 'MB-8 staff AI setting')
+          VALUES (${key}, ${JSON.stringify(value)}::jsonb, 'MB-8 staff Tatva AI setting')
           ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`);
       };
       if (body.kill_switch !== undefined) await put(SETTING.aiKillSwitch.key, body.kill_switch);

@@ -6,7 +6,7 @@ export default function AiSettingsLoading() {
     <>
       <PageHeader eyebrow="Waiting on us" title={AI_ADMIN_COPY.settingsTitle} />
       <p className="t-small" aria-busy="true">
-        Loading AI settings.
+        Loading Tatva AI settings.
       </p>
     </>
   );

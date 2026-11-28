@@ -310,7 +310,7 @@ export class BoardsService {
       notes: (string | { text: string; section: NoteSection })[];
       source_run_id: string;
       /**
-       * T2-3b: the concept's AI picture (a workspace output of the caller's), saved first as the
+       * T2-3b: the concept's Tatva AI picture (a workspace output of the caller's), saved first as the
        * board's `ai_design` item and placed as the hero of the page. Width and height go in the
        * snapshot for the box proportions; never a placeholder hash (the picture is private).
        */

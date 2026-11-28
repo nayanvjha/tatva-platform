@@ -360,7 +360,7 @@ describe('plan as a list (DS-030)', () => {
       />,
     );
     for (const r of plan.rooms) expect(html).toContain(`>${r.name}</button>`);
-    expect(html).toContain('Status: AI generated.');
+    expect(html).toContain('Status: Tatva AI generated.');
   });
 
   it('shows markup in a room name as text, in the list and in the canvas name', () => {

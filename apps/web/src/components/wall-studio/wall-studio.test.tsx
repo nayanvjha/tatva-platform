@@ -199,7 +199,7 @@ const PRODUCTS = {
       category: 'rug',
       category_label: 'Rug',
       product: null,
-      note: 'Drawn by AI. Not a real product.',
+      note: 'Drawn by Tatva AI. Not a real product.',
     },
   ],
   priced_lines: 0,
@@ -469,7 +469,7 @@ describe('design page', () => {
     act(() => root.render(<WallDesign ctx={ctxOf()} setId={SET_ID} />));
     click(byText(DESIGN.make));
     await flush();
-    expect(host.textContent).toContain("You've used this month's AI designs");
+    expect(host.textContent).toContain("You've used this month's Tatva AI designs");
   });
 
   it('consent needed: the consent step shows first', () => {
@@ -555,13 +555,13 @@ describe('result page', () => {
 
     // Pieces with the contract's label words, and no price anywhere.
     expect(host.textContent).toContain('Similar product');
-    expect(host.textContent).toContain('AI approximation');
+    expect(host.textContent).toContain('Tatva AI approximation');
     expect(host.textContent).toContain('TEST FIXTURE oak shelf');
     expect(host.textContent).toContain(RESULT.noPrices);
     expect(host.textContent).not.toMatch(/₹|Rs\.?\s?\d|MRP|INR|\btotal\b/i);
   });
 
-  it('no matched pieces says the items are drawn by AI', async () => {
+  it('no matched pieces says the items are drawn by Tatva AI', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn((url: string) =>

@@ -24,7 +24,7 @@ function cardFor(line: string): string | null {
  * T2-3: "Make the moodboard" from one workspace concept. Built from the stored design report
  * (AIA-5: palette, materials, lighting, proposed changes) and the design knowledge module (why the
  * palette works, material cards). No AI call, no price. The board is private, marked made with
- * AI, and opens composed (T2-2), never blank. T2-3b: the concept's AI picture is the board's first
+ * AI, and opens composed (T2-2), never blank. T2-3b: the concept's Tatva AI picture is the board's first
  * item (`ai_design`), the hero of the page under the title; it stays private (the owner loads it
  * through `GET /boards/{id}/ai-pictures` and the picture link; a share shows "Private picture").
  */

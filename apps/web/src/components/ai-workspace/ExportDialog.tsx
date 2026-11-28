@@ -2,7 +2,7 @@
 
 /*
  * Download sheet (02-SCREEN-SPECS 4.9), the web port of the phone's RedesignExportSheet behaviour on
- * the EC-011a routes: a PNG of a version made with AI, with the "Made with AI" mark drawn by the
+ * the EC-011a routes: a PNG of a version made with AI, with the "Made with Tatva AI" mark drawn by the
  * worker (J-41). `POST /rooms/versions/:id/exports`, then `GET /rooms/exports/:id` until it is
  * ready (1 s, doubling to 15 s, stopping after 10 minutes), then "Save file". Only AI versions get
  * the action. Shown only while the `design_exports` flag is on.

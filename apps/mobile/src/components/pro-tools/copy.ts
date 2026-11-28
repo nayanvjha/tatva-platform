@@ -7,7 +7,7 @@ import type { ProTool, QuotationGap } from '@tatva/contracts';
  */
 
 export const TOOLS_MENU = {
-  eyebrow: 'Draft with AI',
+  eyebrow: 'Draft with Tatva AI',
   rows: {
     client_brief: {
       title: 'Client brief',
@@ -30,10 +30,10 @@ export const TOOL_TITLE: Record<ProTool, string> = {
 export const PRO = {
   forClient: (name: string) => `For ${name}`,
   scopeBrief:
-    'Only your notes and the boards you tick are sent to the AI service. No messages are read.',
+    'Only your notes and the boards you tick are sent to Tatva AI. No messages are read.',
   scopeQuotation:
-    'The AI drafts items, descriptions and units only. You enter every quantity and rate.',
-  scopeUpdate: 'Short notes are fine. Only these notes are sent to the AI service.',
+    'Tatva AI drafts items, descriptions and units only. You enter every quantity and rate.',
+  scopeUpdate: 'Short notes are fine. Only these notes are sent to Tatva AI.',
   piiLine: 'Phone numbers and email addresses are removed before sending.',
   notesLabel: 'Your notes',
   notesBriefHint: 'Add anything from calls or site visits.',
@@ -55,14 +55,14 @@ export const PRO = {
   emptyQuotation: 'Start with an empty document',
   offline: "You're offline. Connect to draft.",
   failed: "We couldn't make the draft. Your notes are kept.",
-  policy: "This content can't be sent to the AI service. Write it yourself, or change your notes.",
-  limit: 'No AI drafts left this week. You can still write it yourself.',
+  policy: "This content can't be sent to Tatva AI. Write it yourself, or change your notes.",
+  limit: 'No Tatva AI drafts left this week. You can still write it yourself.',
   tryAgain: 'Try again',
   drafts: 'Your drafts',
   continueDraft: 'Continue',
-  figuresRemoved: 'We removed figures the AI added that were not in your notes. Check the draft.',
+  figuresRemoved: 'We removed figures Tatva AI added that were not in your notes. Check the draft.',
   figuresRemovedQuote:
-    'We removed figures from the AI draft. Rates and quantities are always yours to enter.',
+    'We removed figures from Tatva AI draft. Rates and quantities are always yours to enter.',
   saved: 'Saved',
   saving: 'Saving',
   saveFailed: "Couldn't save. Your changes are kept on this phone. Try again.",
@@ -132,7 +132,7 @@ export const QUOTE = {
 
 export const REVIEW = {
   title: 'Review before sending',
-  seen: (name: string) => `${name} will see this with a "Made with AI" label and your name.`,
+  seen: (name: string) => `${name} will see this with a "Made with Tatva AI" label and your name.`,
   seenManual: (name: string) => `${name} will see this with your name.`,
   tick: {
     client_brief: 'I have checked this brief',

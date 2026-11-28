@@ -5,7 +5,7 @@ import { ConceptStrip, stripGroups } from './ConceptStrip';
 import { WS } from './workspace-copy';
 import { errorLine, reviewOf } from './workspace-model';
 
-/** ARD 13 (D-ARD-20): an AI image being checked, or held, in the web workspace. Fixtures only. */
+/** ARD 13 (D-ARD-20): an Tatva AI image being checked, or held, in the web workspace. Fixtures only. */
 
 const ID = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const concept = (n: number, over: Partial<WorkspaceConcept> = {}): WorkspaceConcept => ({

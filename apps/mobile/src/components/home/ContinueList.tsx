@@ -86,7 +86,7 @@ function AiDesignRow({ run }: { run: AiRunSummary }) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${title}, made with AI, ${line}`}
+      accessibilityLabel={`${title}, made with Tatva AI, ${line}`}
       onPress={() => openAiDesign(run)}
       style={({ pressed }) => [styles.aiRow, pressed && styles.pressed]}
     >
@@ -98,7 +98,7 @@ function AiDesignRow({ run }: { run: AiRunSummary }) {
           <Text variant="label" numberOfLines={1} style={styles.flex}>
             {title}
           </Text>
-          {/* Neutral tag on every AI row, never red for a failure (H-11 "AI generation failed"). */}
+          {/* Neutral tag on every AI row, never red for a failure (H-11 "Tatva AI generation failed"). */}
           <AITag />
         </View>
         <Text variant="caption" tone="secondary" numberOfLines={1}>

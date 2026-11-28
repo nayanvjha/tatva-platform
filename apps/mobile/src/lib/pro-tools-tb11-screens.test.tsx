@@ -12,7 +12,7 @@ import { ProToolScreen } from '@/components/pro-tools/ProToolScreen';
 import type * as ApiModule from '@/lib/api';
 
 /**
- * TB11.3 (D-TB-97 to D-TB-114, prompt 67): the composer's "Draft with AI" rows, the tool screen (notes
+ * TB11.3 (D-TB-97 to D-TB-114, prompt 67): the composer's "Draft with Tatva AI" rows, the tool screen (notes
  * and shared boards only, draft, edit, review with the tick, send), "Write it myself", the quotation's
  * send gate, and the document card. The API is mocked by path.
  */
@@ -191,14 +191,14 @@ describe('composer Tools menu (67.4, D-TB-99)', () => {
       />,
     );
   const onTool = jest.fn();
-  it('shows "Draft with AI" with the tools that are on, for the professional only', () => {
+  it('shows "Draft with Tatva AI" with the tools that are on, for the professional only', () => {
     menu(true, ['client_brief', 'quotation']);
     expect(screen.getByText(TOOLS_MENU.eyebrow.toUpperCase())).toBeTruthy();
     fireEvent.press(screen.getByTestId('tools-quotation'));
     expect(onTool).toHaveBeenCalledWith('quotation');
     expect(screen.queryByTestId('tools-client_update')).toBeNull();
   });
-  it('shows no AI rows for a homeowner or when every tool is off', () => {
+  it('shows no Tatva AI rows for a homeowner or when every tool is off', () => {
     menu(false, ['client_brief']);
     expect(screen.queryByText(TOOLS_MENU.eyebrow.toUpperCase())).toBeNull();
   });
@@ -234,7 +234,7 @@ describe('client brief (AI-07, option 2)', () => {
 });
 
 describe('write it myself and the review tick', () => {
-  it('makes a document without AI, and sends only after the tick', async () => {
+  it('makes a document without Tatva AI, and sends only after the tick', async () => {
     routes({
       [`POST /conversations/${CONV}/pro-documents`]: updateDoc,
       [`PATCH /pro-documents/${DOC}`]: updateDoc,

@@ -25,7 +25,7 @@ export const QUOTES_COPY = Object.freeze({
   error: 'Quotations could not be loaded.',
   retry: 'Try again',
   empty: 'No quotations linked to this design yet. Ask your architect or contractor for one.',
-  made_with_ai: 'Made with AI',
+  made_with_ai: 'Made with Tatva AI',
   accepted: 'You accepted this quotation',
   superseded: 'A newer quotation replaced this one',
   removed: 'The professional removed this document',

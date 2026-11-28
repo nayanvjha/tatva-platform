@@ -38,7 +38,7 @@ const STAGES = [PROGRESS.queued, BRIEF.readingAnswers, BRIEF.writingBrief, PROGR
 
 /**
  * Web AI-05 design brief, the document: progress while it is written, then the sections marked
- * Made with AI, each editable with "Restore the AI draft". A sent version is locked and a change
+ * Made with AI, each editable with "Restore Tatva AI draft". A sent version is locked and a change
  * makes a new version (D-TB-25). Sending to a professional stays in the app, where conversations
  * live. "Make a moodboard from this brief" shows while the moodboard helper is on.
  */

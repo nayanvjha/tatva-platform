@@ -121,9 +121,9 @@ describe('VersionHistory', () => {
   it('rows: name or Version N, kind chip, current mark, indented tree', () => {
     render(<Harness />);
     expect(screen.getByRole('button', { name: 'Version 1, Photo' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Version 3, AI edit' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Version 3, Tatva AI edit' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Sage walls, Copy' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Version 5, AI image, In use' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Version 5, Tatva AI image, In use' })).toBeTruthy();
     const indent = (id: string) =>
       (screen.getByTestId(`ws-history-row-${id}`).props.style as object[]).find(
         (x) => x && 'marginLeft' in x,
@@ -204,7 +204,7 @@ describe('VersionHistory', () => {
     await flush();
     expect(rename).toHaveBeenCalledWith(V2.id, 'Light oak floor');
     expect(screen.getByTestId('ws-history-note')).toHaveTextContent(t('ws.versions.renamed'));
-    expect(screen.getByRole('button', { name: 'Light oak floor, AI image' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Light oak floor, Tatva AI image' })).toBeTruthy();
   });
 
   it('offline: restore, branch and rename are off', () => {

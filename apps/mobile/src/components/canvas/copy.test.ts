@@ -24,7 +24,7 @@ describe('canvas copy', () => {
     expect(COPY['C04.guest']).toBe('Sign in to make boards and save ideas.');
     expect(COPY['B01.empty.title']).toBe('Gather a room before you build it.');
     expect(COPY['C01.thin.title']).toBe('The first finished rooms are on their way.');
-    expect(COPY['AI.tag']).toBe('Made with AI');
+    expect(COPY['AI.tag']).toBe('Made with Tatva AI');
   });
 });
 

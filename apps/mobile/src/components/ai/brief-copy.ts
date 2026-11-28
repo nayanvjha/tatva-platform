@@ -72,7 +72,7 @@ export const BRIEF = {
   noBoards: 'You have no boards yet. Skip this step.',
   noBoardChosen: 'No board',
   includeNotes: 'Include my notes',
-  includeNotesWhy: 'Off unless you tick it. Your notes go to the AI with the board.',
+  includeNotesWhy: 'Off unless you tick it. Your notes go to Tatva AI with the board.',
   optionalStep: 'Optional',
   continue: 'Continue',
   skip: 'Skip',
@@ -83,10 +83,10 @@ export const BRIEF = {
   needsConnection: 'Needs a connection',
   readingAnswers: 'Reading your answers',
   writingBrief: 'Writing the brief',
-  infoBar: 'Made with AI from your answers. Review before sending.',
+  infoBar: 'Made with Tatva AI from your answers. Review before sending.',
   edit: (section: string) => `Edit ${section}`,
   editedByYou: 'Edited by you',
-  restore: 'Restore the AI draft',
+  restore: 'Restore Tatva AI draft',
   done: 'Done',
   cancel: 'Cancel',
   send: 'Send to a professional',
@@ -95,7 +95,7 @@ export const BRIEF = {
   noConversations: 'Start a conversation with a professional first. Your brief stays here.',
   confirmTitle: (name: string) => `Send this brief to ${name}?`,
   confirmBody: (first: string) =>
-    `${first} will see the brief as you've written it, marked Made with AI, edited by you. Your phone number isn't shared.`,
+    `${first} will see the brief as you've written it, marked Made with Tatva AI, edited by you. Your phone number isn't shared.`,
   confirmSend: 'Send brief',
   sentToast: (name: string) => `Brief sent to ${name}`,
   sent: (date: string) => `Sent ${date}`,
@@ -128,7 +128,7 @@ export const BRIEF_SECTIONS = [
 export const BRIEF_CARD = {
   title: 'Design brief',
   open: 'Open brief',
-  tag: 'Made with AI, edited by the homeowner',
+  tag: 'Made with Tatva AI, edited by the homeowner',
   deleted: 'You deleted this brief. The professional still has the copy you sent.',
   hidden: 'This brief is hidden while it is reviewed.',
   report: 'Report this brief',
@@ -136,7 +136,7 @@ export const BRIEF_CARD = {
 
 export const MOODBOARD = {
   appBar: 'Moodboard',
-  tag: 'Made with AI. A starting point to discuss with a professional.',
+  tag: 'Made with Tatva AI. A starting point to discuss with a professional.',
   colour: 'COLOUR',
   materials: 'MATERIALS',
   furniture: 'FURNITURE DIRECTION',

@@ -85,7 +85,7 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         // MB-8 T18 (prompt 09 section 9): AI runs with provenance, next to Reports. The API
         // allows Ops and Super admin only, so Support is not offered the entry.
         href: '/ai/runs',
-        label: 'AI runs',
+        label: 'Tatva AI runs',
         icon: 'ai',
         screen: 'ADM-21',
         phase: 'MB-8',
@@ -95,7 +95,7 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         // ARD 12 (prompt 12 E): eval runs and the blind A/B review, next to AI runs. Ops and Super
         // admin only, as the API.
         href: '/ai/eval',
-        label: 'AI eval',
+        label: 'Tatva AI eval',
         icon: 'checklist',
         screen: 'ADM-21',
         phase: 'ARD-12',
@@ -105,7 +105,7 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         // ARD 13 (prompt 13 E "Observability" 4): AI metrics computed from the runs. Ops and Super
         // admin, as the API.
         href: '/ai/metrics',
-        label: 'AI metrics',
+        label: 'Tatva AI metrics',
         icon: 'ai',
         screen: 'ADM-21',
         phase: 'ARD-13',
@@ -114,7 +114,7 @@ export const ADMIN_NAV: AdminNavGroup[] = [
       {
         // ARD 13: AI routes, providers, features and the cap. Ops read; Super admin saves.
         href: '/ai/settings',
-        label: 'AI settings',
+        label: 'Tatva AI settings',
         icon: 'settings',
         screen: 'ADM-21',
         phase: 'ARD-13',
@@ -123,7 +123,7 @@ export const ADMIN_NAV: AdminNavGroup[] = [
       {
         // ARD 13: stored prompt versions; Super admin chooses the active one.
         href: '/ai/prompts',
-        label: 'AI prompts',
+        label: 'Tatva AI prompts',
         icon: 'document',
         screen: 'ADM-21',
         phase: 'ARD-13',
@@ -266,9 +266,9 @@ export const ADMIN_NAV: AdminNavGroup[] = [
   },
   // G-25: the console reads and the credits pages (14_ADMIN sections 4, 9 and 11).
   {
-    label: 'AI and media',
+    label: 'Tatva AI and media',
     items: [
-      { href: '/ai/spend', label: 'AI spend', icon: 'score', screen: 'ADM-G25-1', phase: 'G-25', roles: ['ops'] },
+      { href: '/ai/spend', label: 'Tatva AI spend', icon: 'score', screen: 'ADM-G25-1', phase: 'G-25', roles: ['ops'] },
       { href: '/ops/queues', label: 'Queues', icon: 'layers', screen: 'ADM-G25-2', phase: 'G-25', roles: ['ops'] },
     ],
   },

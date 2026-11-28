@@ -42,7 +42,7 @@ const TARGET_WORD: Record<QueueReport['target_type'], string> = {
   portfolio_project: 'Project',
   portfolio_image: 'Photo',
   board: 'Board',
-  ai_output: 'AI design',
+  ai_output: 'Tatva AI design',
   library_design: 'Library design',
   plan_comment: 'Plan comment',
 };
