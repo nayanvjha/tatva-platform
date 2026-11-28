@@ -2,6 +2,12 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## 0.165.0 (29 November 2026, Collections home tiles)
+
+- Follows 0.164.0. `collections.ts`: `HomeSectionKey` gains `collections` (tiles for live editorial collections,
+  path `c/{slug}`). Installed phones parse `CollectionsHome` strictly, so the app's EAS update ships first.
+- `HomeMinimumsSetting` becomes a partial record, so a stored value that lists fewer sections stays valid.
+
 ## 0.164.0 (28 November 2026, D-AIC-01, Tatva AI catalogue)
 
 - Follows 0.163.0. `studio.ts`: `LibraryDesignLabel` gains `ai_concept`, the tile label of a library design
