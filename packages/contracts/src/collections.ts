@@ -213,6 +213,8 @@ export const HomeSectionKey = z.enum([
   'featured',
   'trending',
   'recent',
+  /** 29 Nov 2026: tiles for the live editorial collections (for example the Tatva AI room sets). */
+  'collections',
   'editors_picks',
   'popular_rooms',
   'styles',
@@ -275,7 +277,8 @@ export const TrendingSetting = z
     min_items: z.number().int().min(1),
   })
   .strict();
-export const HomeMinimumsSetting = z.record(HomeSectionKey, z.number().int().min(1).max(100));
+/** Partial: a stored value that names only some sections stays valid when a section is added. */
+export const HomeMinimumsSetting = z.partialRecord(HomeSectionKey, z.number().int().min(1).max(100));
 
 /** A slug from a title for the design address (lower case, hyphens, at most 60 characters). */
 export function designSlug(title: string): string {

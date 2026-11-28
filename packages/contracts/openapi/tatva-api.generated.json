@@ -58381,6 +58381,7 @@
                     "featured",
                     "trending",
                     "recent",
+                    "collections",
                     "editors_picks",
                     "popular_rooms",
                     "styles",
@@ -66323,7 +66324,7 @@
     "/home/continue": {
       "get": {
         "operationId": "getHomeContinue",
-        "summary": "What the homeowner can pick up (H-11, A1): conversations, boards and AI designs, each answering on its own",
+        "summary": "What the homeowner can pick up (H-11, A1): conversations, boards and Tatva AI designs, each answering on its own",
         "tags": [
           "Discovery"
         ],
@@ -73242,7 +73243,7 @@
     "/boards/{id}/ai-pictures": {
       "get": {
         "operationId": "getBoardAiPictures",
-        "summary": "The board's AI pictures (file ids for the owner's own picture link), owner only (B-02, B-04, B-07)",
+        "summary": "The board's Tatva AI pictures (file ids for the owner's own picture link), owner only (B-02, B-04, B-07)",
         "tags": [
           "Boards"
         ],
@@ -73264,7 +73265,7 @@
         ],
         "responses": {
           "200": {
-            "description": "AI pictures on the board",
+            "description": "Tatva AI pictures on the board",
             "headers": {
               "X-Request-Id": {
                 "schema": {
@@ -74558,7 +74559,7 @@
     "/rooms/photo-sets": {
       "post": {
         "operationId": "createRoomPhotoSet",
-        "summary": "Save a room of up to 5 photos, one the main view, with checks that need no AI (EC-008)",
+        "summary": "Save a room of up to 5 photos, one the main view, with checks that need no Tatva AI (EC-008)",
         "tags": [
           "Rooms"
         ],
@@ -76341,7 +76342,7 @@
     "/rooms/redesigns/{runId}/products": {
       "get": {
         "operationId": "getRedesignProducts",
-        "summary": "Products in a redesign, each labelled exact, similar, AI approximation or concept (EC-010)",
+        "summary": "Products in a redesign, each labelled exact, similar, Tatva AI approximation or concept (EC-010)",
         "tags": [
           "Rooms"
         ],
@@ -77529,7 +77530,7 @@
     "/rooms/versions/{versionId}/exports": {
       "post": {
         "operationId": "createRedesignExport",
-        "summary": "Ask for a PNG of a version with the \"Made with AI\" mark (EC-011a)",
+        "summary": "Ask for a PNG of a version with the \"Made with Tatva AI\" mark (EC-011a)",
         "tags": [
           "Rooms"
         ],
@@ -77681,7 +77682,7 @@
             }
           },
           "409": {
-            "description": "REDESIGN_EXPORT_NOT_AI (the version is not made with AI)",
+            "description": "REDESIGN_EXPORT_NOT_AI (the version is not made with Tatva AI)",
             "headers": {
               "X-Request-Id": {
                 "schema": {
@@ -78338,7 +78339,7 @@
     "/rooms/versions/{versionId}/approve": {
       "post": {
         "operationId": "approveRedesignVersion",
-        "summary": "The owner's named approval of one version; never AI (EC-018)",
+        "summary": "The owner's named approval of one version; never Tatva AI (EC-018)",
         "tags": [
           "Rooms"
         ],
@@ -83494,7 +83495,7 @@
             }
           },
           "404": {
-            "description": "STUDIO_DESIGN_NOT_FOUND (unknown, unpublished, ineligible, blocked, expired or an AI or member kind), or Studio off",
+            "description": "STUDIO_DESIGN_NOT_FOUND (unknown, unpublished, ineligible, blocked, expired or a Tatva AI or member kind), or Studio off",
             "headers": {
               "X-Request-Id": {
                 "schema": {
@@ -83576,7 +83577,7 @@
             }
           },
           "404": {
-            "description": "STUDIO_DESIGN_NOT_FOUND (unknown, unpublished, ineligible, blocked, expired or an AI or member kind), or Studio off",
+            "description": "STUDIO_DESIGN_NOT_FOUND (unknown, unpublished, ineligible, blocked, expired or a Tatva AI or member kind), or Studio off",
             "headers": {
               "X-Request-Id": {
                 "schema": {
@@ -83658,7 +83659,7 @@
             }
           },
           "404": {
-            "description": "STUDIO_DESIGN_NOT_FOUND (unknown, unpublished, ineligible, blocked, expired or an AI or member kind), or Studio off",
+            "description": "STUDIO_DESIGN_NOT_FOUND (unknown, unpublished, ineligible, blocked, expired or a Tatva AI or member kind), or Studio off",
             "headers": {
               "X-Request-Id": {
                 "schema": {
@@ -89457,7 +89458,7 @@
       },
       "post": {
         "operationId": "createLibrarySource",
-        "summary": "A content source (Operations, reason R); member and AI channels are refused",
+        "summary": "A content source (Operations, reason R); member and Tatva AI channels are refused",
         "tags": [
           "Admin Studio"
         ],
@@ -108396,7 +108397,7 @@
         "operationId": "getProTools",
         "summary": "Which tools are on here, why not, the usage left, and the boards shared in this conversation",
         "tags": [
-          "Professional AI"
+          "Professional Tatva AI"
         ],
         "security": [
           {
@@ -108513,7 +108514,7 @@
         "operationId": "startProDraft",
         "summary": "Starts a draft run from notes and shared boards (never messages); follow it with GET /ai/runs/{id}",
         "tags": [
-          "Professional AI"
+          "Professional Tatva AI"
         ],
         "security": [
           {
@@ -108733,7 +108734,7 @@
         "operationId": "createProDocument",
         "summary": "A document from a done run (one per run), or blank for \"Write it myself\"",
         "tags": [
-          "Professional AI"
+          "Professional Tatva AI"
         ],
         "security": [
           {
@@ -108951,7 +108952,7 @@
         "operationId": "listProDocuments",
         "summary": "The caller's own documents in this conversation, newest first",
         "tags": [
-          "Professional AI"
+          "Professional Tatva AI"
         ],
         "security": [
           {
@@ -109068,7 +109069,7 @@
         "operationId": "getProDocument",
         "summary": "One of the caller's documents, with quotation totals from their own figures",
         "tags": [
-          "Professional AI"
+          "Professional Tatva AI"
         ],
         "security": [
           {
@@ -109183,7 +109184,7 @@
         "operationId": "patchProDocument",
         "summary": "Edits the title or body of a draft; a sent document is locked",
         "tags": [
-          "Professional AI"
+          "Professional Tatva AI"
         ],
         "security": [
           {
@@ -109567,7 +109568,7 @@
         "operationId": "deleteProDocument",
         "summary": "Deletes the document; a card already sent stays in the conversation",
         "tags": [
-          "Professional AI"
+          "Professional Tatva AI"
         ],
         "security": [
           {
@@ -109677,7 +109678,7 @@
         "operationId": "newProDocumentVersion",
         "summary": "Copies a sent document into a new draft, version n + 1",
         "tags": [
-          "Professional AI"
+          "Professional Tatva AI"
         ],
         "security": [
           {
@@ -109812,7 +109813,7 @@
         "operationId": "sendProDocument",
         "summary": "Sends the document as a `document` card; needs the review tick; idempotent on the key",
         "tags": [
-          "Professional AI"
+          "Professional Tatva AI"
         ],
         "security": [
           {
@@ -112687,7 +112688,7 @@
     "/workspace/projects": {
       "get": {
         "operationId": "listWorkspaceProjects",
-        "summary": "Your AI Redesign projects, last opened first (ARD 03C)",
+        "summary": "Your Tatva AI Redesign projects, last opened first (ARD 03C)",
         "tags": [
           "Workspace"
         ],
@@ -117242,7 +117243,7 @@
     "/app/limits": {
       "get": {
         "operationId": "getAppLimits",
-        "summary": "Public AI limits per member for the pricing page (G-04); never a price",
+        "summary": "Public Tatva AI limits per member for the pricing page (G-04); never a price",
         "tags": [
           "App"
         ],
@@ -118026,7 +118027,7 @@
     "/collections/items/{id}": {
       "get": {
         "operationId": "getCollectionItem",
-        "summary": "One item: spec block with states, credit or \"Made with AI\", similar by facets (07 section 8)",
+        "summary": "One item: spec block with states, credit or \"Made with Tatva AI\", similar by facets (07 section 8)",
         "tags": [
           "Collections"
         ],
@@ -118359,7 +118360,7 @@
             }
           },
           "422": {
-            "description": "BOARD_ITEM_KIND_UNAVAILABLE (AI concepts cannot be saved to boards yet)",
+            "description": "BOARD_ITEM_KIND_UNAVAILABLE (Tatva AI concepts cannot be saved to boards yet)",
             "headers": {
               "X-Request-Id": {
                 "schema": {
@@ -118470,7 +118471,7 @@
     "/me/library": {
       "get": {
         "operationId": "getMyLibrary",
-        "summary": "Every asset across the projects the member can view, by kind, source and Made with AI (G-10)",
+        "summary": "Every asset across the projects the member can view, by kind, source and Made with Tatva AI (G-10)",
         "tags": [
           "Projects"
         ],
@@ -119409,7 +119410,7 @@
     "/home-projects/{id}/assets/{assetId}/image": {
       "get": {
         "operationId": "readProjectAssetImage",
-        "summary": "The picture of an upload, room version or AI image, for someone on the project (view) (G-10)",
+        "summary": "The picture of an upload, room version or Tatva AI image, for someone on the project (view) (G-10)",
         "tags": [
           "Projects"
         ],
@@ -121337,7 +121338,7 @@
     "/ai/images/{outputId}/enhance": {
       "post": {
         "operationId": "enhanceImage",
-        "summary": "Improve a picture: basic is a fixed adjustment with no AI, ai is an edit call (G-11)",
+        "summary": "Improve a picture: basic is a fixed adjustment with no Tatva AI, ai is an edit call (G-11)",
         "tags": [
           "Image engine"
         ],
@@ -125282,7 +125283,7 @@
     "/workspace/from-design": {
       "get": {
         "operationId": "getFromThisDesign",
-        "summary": "The 3D rooms and moodboards made from the same AI concept as a board or a room (T2-7d)",
+        "summary": "The 3D rooms and moodboards made from the same Tatva AI concept as a board or a room (T2-7d)",
         "tags": [
           "Workspace"
         ],

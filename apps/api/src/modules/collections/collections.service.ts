@@ -416,6 +416,20 @@ export class CollectionsService {
                      WHERE cin.item_id = v.item_id AND n.status = 'live' AND n.kind = '${kind}' AND n.slug = '${slug}')`;
   }
 
+  /** Live editorial collections with their real count of visible items, newest first (path `c/{slug}`). */
+  private async editorialTiles() {
+    const rows = await this.db.sql.unsafe<{ path: string; title: string; item_count: number }[]>(
+      `SELECT 'c/' || c.slug AS path, c.title, count(DISTINCT v.design_id)::int AS item_count
+         FROM collections c
+         JOIN collection_items_visible v ON v.collection_id = c.id
+        WHERE c.status = 'live' AND c.kind = 'editorial'
+          AND (c.starts_at IS NULL OR c.starts_at <= now()) AND (c.ends_at IS NULL OR c.ends_at > now())
+        GROUP BY c.id
+        ORDER BY max(c.published_at) DESC, c.title`,
+    );
+    return rows.map((r) => ({ path: r.path, title: r.title, item_count: r.item_count }));
+  }
+
   private async tiles(kind: string, byViews: boolean) {
     // Live top-level nodes of a family with their real count of live items; rooms by real views in 30 days.
     const rows = await this.db.sql.unsafe<{ path: string; title: string; item_count: number; views: number }[]>(
@@ -455,6 +469,9 @@ export class CollectionsService {
       push('trending', 'Trending', items, [], null);
     }
     push('recent', 'Recently added', await this.cards('TRUE', [], 12, (r) => -Date.parse(r.published_at)), [], null);
+    // Every live editorial collection as a tile; shown from one collection unless a minimum is stored.
+    const editorial = await this.editorialTiles();
+    if (editorial.length >= (min.collections ?? 1)) out.push({ key: 'collections', title: 'Collections', items: [], tiles: editorial, href: null });
     push('editors_picks', "Editor's picks", await this.cards(`v.pinned AND c.kind = 'editorial'`, [], 12, (r) => -Date.parse(r.published_at)), [], null);
     push('popular_rooms', 'Popular rooms', [], await this.tiles('rooms', true), '/collections/rooms');
     push('styles', 'Styles', [], await this.tiles('styles', false), '/collections/styles');
