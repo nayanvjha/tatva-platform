@@ -325,9 +325,11 @@ describe('the rights-first reader shapes (TC3.3, D-TC-46 to D-TC-48)', () => {
     image,
   };
 
-  it('LibraryDesign is strict, carries no maker and admits only the three kind tags', () => {
+  it('LibraryDesign is strict, carries no maker and admits only the four kind tags', () => {
     expect(LibraryDesign.parse(library).label).toBe('tatva_editorial');
-    expect(LibraryDesignLabel.options).toEqual(['licensed', 'product_photo', 'tatva_editorial']);
+    // D-AIC-01: `ai_concept` joins the tags for Tatva-generated images.
+    expect(LibraryDesignLabel.options).toEqual(['licensed', 'product_photo', 'tatva_editorial', 'ai_concept']);
+    expect(LibraryDesign.parse({ ...library, label: 'ai_concept' }).label).toBe('ai_concept');
     expect(LibraryDesign.safeParse({ ...library, label: 'sample' }).success).toBe(false);
     expect(LibraryDesign.safeParse({ ...library, professional: { id: library.id } }).success).toBe(
       false,

@@ -259,9 +259,6 @@ export class LibraryAssetsService {
   // ------------------------------------------------------------------------------------------
 
   async create(staff: StaffActor, body: CreateLibraryAsset, reason: string): Promise<LibraryAsset> {
-    if (body.status === 'licensed' && body.content_kind === 'ai_concept') {
-      throw new ApiError('LIBRARY_CHANNEL_REFUSED', { reason: 'ai_concept' });
-    }
     const mover: LibraryMover = { kind: 'staff', staff };
     try {
       return await this.db.db.transaction(async (tx) => {
@@ -281,6 +278,10 @@ export class LibraryAssetsService {
           await this.records.sourceRow(tx, body.source_id);
           const licence = await this.records.licenceRow(tx, body.licence_id);
           if (licence.source_id !== body.source_id) throw new ApiError('LIBRARY_LICENCE_NOT_FOUND');
+          // D-AIC-01 (narrows D-TC-58): an AI concept only under a Tatva licence, so the file is Tatva-owned.
+          if (body.content_kind === 'ai_concept' && !TATVA_LICENCE_TYPES.has(licence.licence_type)) {
+            throw new ApiError('LIBRARY_CHANNEL_REFUSED', { reason: 'ai_concept' });
+          }
           const facts = this.baseFacts();
           facts.source = true;
           facts.licence = this.licenceFacts(licence);
@@ -651,7 +652,9 @@ export class LibraryAssetsService {
             },
       title: asset.title !== null,
       category: r.category_status === null ? null : { active: r.category_status === 'active' },
-      content_kind_refused: asset.content_kind === 'ai_concept',
+      content_kind_refused:
+        asset.content_kind === 'ai_concept' && r.file_source_kind !== 'tatva_owned',
+      tatva_ai_concept: asset.content_kind === 'ai_concept' && r.file_source_kind === 'tatva_owned',
       checklist: options.checklist ?? null,
       duplicate: Boolean(asset.quality && asset.quality.duplicate_of),
       licensed_content: Boolean(r.licensed_content),

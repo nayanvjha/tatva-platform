@@ -77,7 +77,9 @@ const jsonObject = z.record(z.string(), z.unknown());
 export const ContentSourceStatus = z.enum(['active', 'paused', 'ended']);
 export type ContentSourceStatus = z.infer<typeof ContentSourceStatus>;
 
-/** `library_assets.content_kind`. `ai_concept` is refused by the service in this Part (D-TC-58). */
+/** `library_assets.content_kind`. `ai_concept` is accepted only under a Tatva licence (tatva-commission or
+ * tatva-assignment), so the file is Tatva-owned and labelled "Made with Tatva AI" (D-AIC-01, which narrows
+ * D-TC-58); every other AI source stays refused. */
 export const LibraryContentKind = z.enum([
   'editorial',
   'product_photo',

@@ -109,8 +109,12 @@ export type StudioDesignDetail = z.infer<typeof StudioDesignDetail>;
 // kind tag, its source's name and the licence's attribution line instead.
 // ---------------------------------------------------------------------------------------------
 
-/** The one kind tag a library design carries (D-TC-48); "Sample" still wins on a seed design. */
-export const LibraryDesignLabel = z.enum(['licensed', 'product_photo', 'tatva_editorial']);
+/**
+ * The one kind tag a library design carries (D-TC-48); "Sample" still wins on a seed design.
+ * `ai_concept` (D-AIC-01, 28 Nov 2026): an image Tatva generated with AI under its own licence,
+ * always shown as "Made with Tatva AI"; it wins over every other label.
+ */
+export const LibraryDesignLabel = z.enum(['licensed', 'product_photo', 'tatva_editorial', 'ai_concept']);
 export type LibraryDesignLabel = z.infer<typeof LibraryDesignLabel>;
 
 /** One library design: a licensed, product or Tatva editorial photo published to the Studio. */

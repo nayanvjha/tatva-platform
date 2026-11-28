@@ -68,8 +68,12 @@ export interface LibraryFacts {
   title: boolean;
   /** Null when no category is set. */
   category: { active: boolean } | null;
-  /** `ai_concept` and other kinds refused in this Part (D-TC-58). */
+  /** `ai_concept` and other kinds refused in this Part (D-TC-58): an AI concept on a file that is not
+   * Tatva-owned. */
   content_kind_refused: boolean;
+  /** D-AIC-01: an `ai_concept` on a Tatva-owned file. The checklist's "not AI stock" answer is then not
+   * required, because the design is labelled "Made with Tatva AI" instead. */
+  tatva_ai_concept?: boolean;
   /** The checklist sent with the approve move. */
   checklist?: LibraryChecklist | null;
   /** `quality.duplicate_of` is set. */
@@ -146,7 +150,7 @@ const checklistFor: Check = (f) => {
   if (c.people_shown && !c.model_release) out.push('model_release');
   if (!c.no_watermark) out.push('watermark');
   if (!c.interior) out.push('not_interior');
-  if (!c.not_ai_stock) out.push('ai_stock');
+  if (!c.not_ai_stock && !f.tatva_ai_concept) out.push('ai_stock');
   return out;
 };
 

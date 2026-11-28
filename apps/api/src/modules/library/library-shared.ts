@@ -35,7 +35,9 @@ export function labelFor(
   channel: string | null,
   kind: string,
   fileKind: string | null,
-): 'product_photo' | 'tatva_editorial' | 'licensed' {
+): 'ai_concept' | 'product_photo' | 'tatva_editorial' | 'licensed' {
+  // D-AIC-01: an AI concept is always labelled as one, whatever its channel or file.
+  if (kind === 'ai_concept') return 'ai_concept';
   if (kind === 'product_photo' || channel === 'manufacturer') return 'product_photo';
   if (channel === 'tatva_editorial' || fileKind === 'tatva_owned') return 'tatva_editorial';
   return 'licensed';

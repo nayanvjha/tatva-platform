@@ -49,12 +49,22 @@ async function main(): Promise<void> {
       process.stdout.write(
         `library pilot: asset ${r.assetId} ${r.status}${r.designId ? `, design ${r.designId}` : ''}; ${r.created ? 'created' : 'already there'}, ${r.moves.length} moves\n`,
       );
+    } else if (command === 'ai-catalogue') {
+      // D-AIC-01: staging only; publishes Tatva-generated images from the directory given.
+      const dir = process.argv[3];
+      if (!dir) throw new Error('usage: cli.js ai-catalogue <dir with manifest.json>');
+      const { Storage, readStorageEnv } = await import('@tatva/storage');
+      const { runAiCatalogue } = await import('./sample-content/ai-catalogue.js');
+      const r = await runAiCatalogue(handle.sql, new Storage(readStorageEnv(process.env)), dir);
+      process.stdout.write(
+        `ai catalogue: ${r.published} published, ${r.skipped} already there, ${r.collections} collections\n`,
+      );
     } else if (command === 'status') {
       for (const m of await status(handle.sql)) {
         process.stdout.write(`${m.applied ? 'applied' : 'pending'}  ${m.version}_${m.name}\n`);
       }
     } else {
-      throw new Error('usage: cli.js migrate|seed|status|roles|library-pilot');
+      throw new Error('usage: cli.js migrate|seed|status|roles|library-pilot|ai-catalogue');
     }
   } finally {
     await handle.close();

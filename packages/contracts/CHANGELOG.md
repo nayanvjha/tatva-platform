@@ -2,6 +2,13 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## 0.164.0 (28 November 2026, D-AIC-01, Tatva AI catalogue)
+
+- Follows 0.163.0. `studio.ts`: `LibraryDesignLabel` gains `ai_concept`, the tile label of a library design
+  that Tatva generated with AI under its own licence ("Made with Tatva AI"). Installed phones parse this enum
+  strictly, so the app's EAS update that knows the new value ships before any such design is published.
+- `library.ts`: comment only; `ai_concept` is accepted under a Tatva licence and refused otherwise.
+
 ## 0.163.0 (27 November 2026, T2-7a to T2-7d, plan this room in 3D)
 
 - Follows 0.162.0 (lock elements). Additive only;
