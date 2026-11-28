@@ -85,7 +85,7 @@ export default async function DesignPage({ params }: P) {
         <h1 className="t-title-1">{d.item.title}</h1>
         {d.item.made_with_ai ? (
           <span className={styles.ai} data-testid="made-with-ai">
-            <Icon name="ai" size={16} /> Made with AI
+            <Icon name="ai" size={16} /> Made with Tatva AI
           </span>
         ) : d.item.credit ? (
           <span className={styles.credit}>{d.item.credit}</span>

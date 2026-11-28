@@ -70,7 +70,7 @@ export function Filters({ action, facets, f, showHomes }: { action: string; face
           <input type="checkbox" name="real_projects_only" value="true" defaultChecked={f.real_projects_only === true} /> Real projects only
         </label>
         <label className={styles.check}>
-          <input type="checkbox" name="hide_ai" value="true" defaultChecked={f.hide_ai === true} /> Hide AI images
+          <input type="checkbox" name="hide_ai" value="true" defaultChecked={f.hide_ai === true} /> Hide Tatva AI images
         </label>
         <label className={styles.field}>
           Sort
