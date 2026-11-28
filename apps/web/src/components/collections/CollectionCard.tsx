@@ -40,7 +40,7 @@ export function CollectionCard({ item, priority = false, saveOn }: { item: Colle
       ) : null}
       {item.made_with_ai ? (
         <span className={styles.ai}>
-          <Icon name="ai" size={16} /> Made with AI
+          <Icon name="ai" size={16} /> Made with Tatva AI
         </span>
       ) : item.credit ? (
         <span className={styles.credit}>{item.credit}</span>
