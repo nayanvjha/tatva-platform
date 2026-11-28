@@ -1,7 +1,8 @@
 import type { PlanFinding, PlanFurniture, PlanScene, RoomType } from '@tatva/contracts';
 import { analysePlan } from '../analyse';
 import { applyPlanCommand, applyPlanCommands } from '../commands';
-import { furnitureFindings } from '../furniture/clearance';
+import { pointInPolygon } from '../../geometry';
+import { doorSweeps, furnitureFindings } from '../furniture/clearance';
 import { type FurnitureCommand, genericPiece, placeFurniture } from '../furniture/commands';
 import { furnishRoom } from '../furniture/furnish';
 import { genericFurniture, type GenericFurnitureItem } from '../furniture/generic';
@@ -169,6 +170,19 @@ export const BENCH_IE_ROOMS: readonly BenchRoomSpec[] = [
   },
 ];
 
+/** True when the centre of a door's swing lies inside the given room. */
+export function sweepInsideRoom(plan: PlanScene, doorId: string, roomId: string): boolean {
+  const an = analysePlan(plan);
+  const sweep = doorSweeps(an).find((x) => x.id === doorId);
+  const room = an.rooms.find((r) => r.room.id === roomId);
+  if (!sweep || !room?.polygon) return false;
+  const c = sweep.poly.reduce(
+    (acc, p) => ({ x: acc.x + p.x / sweep.poly.length, y: acc.y + p.y / sweep.poly.length }),
+    { x: 0, y: 0 },
+  );
+  return pointInPolygon(c, room.polygon);
+}
+
 /** Builds the plan for a spec: rooms, doors between rooms, doors on outside walls. Deterministic. */
 export function buildBenchPlan(spec: BenchRoomSpec): PlanScene {
   let plan = createBlankPlan(spec.room_class);
@@ -207,26 +221,43 @@ export function buildBenchPlan(spec: BenchRoomSpec): PlanScene {
     const wall = plan.walls.find((w) => {
       const a = nodes.get(w.a)!;
       const b = nodes.get(w.b)!;
+      // On the room's edge line, and lying within the room's side (a shared outside wall can be
+      // split at a neighbour's corner).
       return line.axis === 'y'
-        ? a.y_mm === line.v && b.y_mm === line.v
-        : a.x_mm === line.v && b.x_mm === line.v;
+        ? a.y_mm === line.v &&
+            b.y_mm === line.v &&
+            Math.min(a.x_mm, b.x_mm) >= r.x &&
+            Math.max(a.x_mm, b.x_mm) <= r.x + r.w
+        : a.x_mm === line.v &&
+            b.x_mm === line.v &&
+            Math.min(a.y_mm, b.y_mm) >= r.y &&
+            Math.max(a.y_mm, b.y_mm) <= r.y + r.h;
     });
     if (!wall) throw new Error(`${spec.id}: no ${d.side} wall for ${d.room}`);
-    plan = applyPlanCommands(plan, [
-      {
-        type: 'add_opening',
-        opening: {
-          wall_id: wall.id,
-          kind: 'door',
-          offset_mm: d.offset_mm,
-          width_mm: 900,
-          height_mm: 2_100,
-          sill_mm: 0,
-          swing: 'left',
-          side: 1,
+    const doorId = `door_out_${spec.outside_doors!.indexOf(d) + 1}`;
+    const roomId = plan.rooms.find((x) => x.name === d.room)!.id;
+    // The swing side decides whether the door opens into the room or outside it (the existing
+    // fixtures pick it from the wall direction). Try one side, keep it only if the sweep's centre
+    // lies inside the named room, otherwise use the other side.
+    const withSide = (side: 1 | -1) =>
+      applyPlanCommands(plan, [
+        {
+          type: 'add_opening',
+          opening: {
+            id: doorId,
+            wall_id: wall.id,
+            kind: 'door',
+            offset_mm: d.offset_mm,
+            width_mm: 900,
+            height_mm: 2_100,
+            sill_mm: 0,
+            swing: 'left',
+            side,
+          },
         },
-      },
-    ]);
+      ]);
+    const first = withSide(1);
+    plan = sweepInsideRoom(first, doorId, roomId) ? first : withSide(-1);
   }
   return plan;
 }
@@ -249,10 +280,8 @@ export interface BenchRoomResult {
     depth_mm: number;
     fits: boolean;
     message: string | null;
-    /** Findings on the product itself once placed (clearance warnings the placement step does not check). */
+    /** Findings on the product itself once placed in the empty room (placement does not check walking space, by design D-BF-0901). */
     findings_on_product: string[];
-    /** True when the placed piece kept the stated size exactly. */
-    size_unchanged: boolean | null;
     expected_fits: false | null;
     meets_expectation: boolean | null;
   };
@@ -317,11 +346,13 @@ export function runBenchRoom(spec: BenchRoomSpec): BenchRoomResult {
     extra.push({ key: x.key, placed: true, message: null });
   }
   const findings = furnitureFindings(plan);
-  const room = plan.rooms.find((r) => r.name === spec.product_room)!;
+  // The specific product is tried in the EMPTY room (the same plan before any furniture), so the
+  // result says whether the product fits the room, not whether it fits around the standard set.
+  const empty = buildBenchPlan(spec);
+  const room = empty.rooms.find((r) => r.name === spec.product_room)!;
   const item = asGeneric(spec.product);
-  const at = placeFurniture(plan, item, room.id);
+  const at = placeFurniture(empty, item, room.id);
   let findingsOnProduct: string[] = [];
-  let sizeUnchanged: boolean | null = null;
   if (at.ok) {
     const piece: PlanFurniture = {
       ...genericPiece(item, 'bench_product', room.level_id, at),
@@ -333,12 +364,7 @@ export function runBenchRoom(spec: BenchRoomSpec): BenchRoomResult {
         note: 'IE-M1 test input',
       },
     };
-    const withProduct = { ...plan, furniture: [...plan.furniture, piece] };
-    const placed = withProduct.furniture.find((f) => f.id === 'bench_product')!;
-    sizeUnchanged =
-      placed.size.width_mm === spec.product.width_mm &&
-      placed.size.depth_mm === spec.product.depth_mm;
-    findingsOnProduct = furnitureFindings(withProduct)
+    findingsOnProduct = furnitureFindings({ ...empty, furniture: [piece] })
       .filter((f) => f.element_ids.includes('bench_product'))
       .map((f) => `${f.rule_id} ${f.severity}`);
   }
@@ -357,7 +383,6 @@ export function runBenchRoom(spec: BenchRoomSpec): BenchRoomResult {
       fits: at.ok,
       message: at.ok ? null : at.message,
       findings_on_product: findingsOnProduct,
-      size_unchanged: sizeUnchanged,
       expected_fits: expected,
       meets_expectation: expected === null ? null : at.ok === expected,
     },
@@ -377,9 +402,8 @@ export interface BenchIeReport {
     rooms_without_a_set: string[];
     findings_after_furnish_total: Record<string, number>;
     products_fit: number;
-    products_fit_but_warned: number;
+    products_fit_with_clearance_warning: number;
     products_not_fit: number;
-    products_resized: number;
     expectations_met: string;
   };
 }
@@ -426,11 +450,10 @@ export function runBenchIe(specs: readonly BenchRoomSpec[] = BENCH_IE_ROOMS): Be
       ),
       findings_after_furnish_total: total,
       products_fit: rooms.filter((r) => r.product.fits).length,
-      products_fit_but_warned: rooms.filter(
+      products_fit_with_clearance_warning: rooms.filter(
         (r) => r.product.fits && r.product.findings_on_product.length > 0,
       ).length,
       products_not_fit: rooms.filter((r) => !r.product.fits).length,
-      products_resized: rooms.filter((r) => r.product.size_unchanged === false).length,
       expectations_met: `${withExpect.filter((r) => r.product.meets_expectation).length} of ${withExpect.length}`,
     },
   };

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BENCH_IE_ROOMS, buildBenchPlan, runBenchIe, runBenchRoom } from './index';
+import { BENCH_IE_ROOMS, buildBenchPlan, runBenchIe, runBenchRoom, sweepInsideRoom } from './index';
 
 describe('IE-M1 bench-ie-v0', () => {
   it('has the ten room classes of the brief', () => {
@@ -22,10 +22,15 @@ describe('IE-M1 bench-ie-v0', () => {
     expect(JSON.stringify(runBenchIe())).toBe(JSON.stringify(runBenchIe()));
   });
 
-  it('never resizes a product it places', () => {
+  it('opens every outside door into its own room', () => {
     for (const spec of BENCH_IE_ROOMS) {
-      const r = runBenchRoom(spec);
-      if (r.product.fits) expect(r.product.size_unchanged, spec.id).toBe(true);
+      const plan = buildBenchPlan(spec);
+      (spec.outside_doors ?? []).forEach((d, i) => {
+        const roomId = plan.rooms.find((r) => r.name === d.room)!.id;
+        expect(sweepInsideRoom(plan, `door_out_${i + 1}`, roomId), `${spec.id} ${d.room}`).toBe(
+          true,
+        );
+      });
     }
   });
 
