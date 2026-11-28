@@ -50,6 +50,8 @@ export const STUDIO = {
     licensed: 'Licensed',
     product_photo: 'Product photo',
     tatva_editorial: 'Tatva editorial',
+    /** D-AIC-01: an image Tatva generated with AI under its own licence. */
+    ai_concept: 'Made with Tatva AI',
     /** A library designer concept on its detail (TC-5b, D-TC-77); its tile still says "Licensed". */
     concept: 'Concept',
   },

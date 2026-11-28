@@ -293,6 +293,19 @@ describe('libraryTransition: named missing items', () => {
     });
   });
 
+  it('accepts a Tatva-owned AI concept without the "not AI stock" answer, never another AI file (D-AIC-01)', () => {
+    const c = { people_shown: false, model_release: false, no_watermark: true, interior: true, not_ai_stock: false };
+    expect(
+      libraryTransition('under_review', 'approved', { ...ALL_GOOD, checklist: c, tatva_ai_concept: true }, 'system'),
+    ).toEqual({ ok: true });
+    expect(
+      libraryTransition('under_review', 'approved', { ...ALL_GOOD, checklist: c }, 'system'),
+    ).toEqual({ ok: false, missing: ['ai_stock'] });
+    expect(
+      libraryTransition('metadata_pending', 'under_review', { ...ALL_GOOD, content_kind_refused: true }, 'system'),
+    ).toEqual({ ok: false, missing: ['content_kind_refused'] });
+  });
+
   it('gives exactly one missing name for each publish requirement broken alone (D-TC-43)', () => {
     const cases: [Partial<LibraryFacts>, string][] = [
       [{ file: { ...file, rights_missing: ['model_release'] } }, 'rights_incomplete:model_release'],

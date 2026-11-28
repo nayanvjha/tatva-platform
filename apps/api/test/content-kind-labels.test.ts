@@ -16,7 +16,8 @@ const CHANNELS = [
   'creator_direct',
   'tatva_editorial',
 ];
-const KINDS = ['editorial', 'product_photo', 'designer_concept'] as const;
+// D-AIC-01: a Tatva-owned AI concept is now a library row too; its tile and detail both say AI.
+const KINDS = ['editorial', 'product_photo', 'designer_concept', 'ai_concept'] as const;
 const FILES = ['licensed', 'tatva_owned'] as const;
 
 describe('tagFor against labelFor', () => {
@@ -48,6 +49,6 @@ describe('tagFor against labelFor', () => {
       }
     }
     // A manufacturer concept is a product photo on both sides, so it is compared too.
-    expect(compared).toBe(22);
+    expect(compared).toBe(32);
   });
 });
