@@ -1,0 +1,55 @@
+import { describe, expect, it } from 'vitest';
+import { BENCH_IE_ROOMS, buildBenchPlan, runBenchIe, runBenchRoom } from './index';
+
+describe('IE-M1 bench-ie-v0', () => {
+  it('has the ten room classes of the brief', () => {
+    expect(BENCH_IE_ROOMS).toHaveLength(10);
+    expect(new Set(BENCH_IE_ROOMS.map((r) => r.id)).size).toBe(10);
+  });
+
+  it('builds every plan with its rooms and doors', () => {
+    for (const spec of BENCH_IE_ROOMS) {
+      const plan = buildBenchPlan(spec);
+      expect(plan.rooms.length, spec.id).toBe(spec.rooms.length);
+      const doors = plan.openings.filter((o) => o.kind === 'door').length;
+      expect(doors, spec.id).toBe(
+        (spec.doors_between?.length ?? 0) + (spec.outside_doors?.length ?? 0),
+      );
+    }
+  });
+
+  it('is deterministic: the same fixtures give the same report', () => {
+    expect(JSON.stringify(runBenchIe())).toBe(JSON.stringify(runBenchIe()));
+  });
+
+  it('never resizes a product it places', () => {
+    for (const spec of BENCH_IE_ROOMS) {
+      const r = runBenchRoom(spec);
+      if (r.product.fits) expect(r.product.size_unchanged, spec.id).toBe(true);
+    }
+  });
+
+  it('meets every expectation that arithmetic settles', () => {
+    for (const spec of BENCH_IE_ROOMS.filter((s) => s.expect_product_fits !== undefined)) {
+      const r = runBenchRoom(spec);
+      expect(r.product.fits, spec.id).toBe(spec.expect_product_fits);
+      expect(r.product.message?.length ?? 0, spec.id).toBeGreaterThan(10);
+    }
+  });
+
+  it('gives a reason for every piece it could not place', () => {
+    for (const spec of BENCH_IE_ROOMS) {
+      const r = runBenchRoom(spec);
+      for (const f of r.furnish)
+        for (const u of f.unplaced)
+          expect(u.reason.length, `${spec.id} ${u.key}`).toBeGreaterThan(10);
+    }
+  });
+
+  it('writes the report when asked (IE_BENCH_OUT)', async () => {
+    const out = process.env.IE_BENCH_OUT;
+    if (!out) return;
+    const { writeFileSync } = await import('node:fs');
+    writeFileSync(out, JSON.stringify(runBenchIe(), null, 2));
+  });
+});
