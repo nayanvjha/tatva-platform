@@ -155,7 +155,7 @@ describe('T2-3b board export with the concept picture', () => {
     expect(outcome).toBe('ready');
     expect(total).toBe(1);
     expect(reads).toContain(key);
-    expect(result.texts).toContain('Made with AI');
+    expect(result.texts).toContain('Made with Tatva AI');
     expect(result.texts).toContain('Concept. Not to scale.');
     expect(result.texts).not.toContain('No longer available on Tatva');
   });

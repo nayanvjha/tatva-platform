@@ -392,6 +392,9 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
     UPDATE execution_approvals SET reviewer_user_id = NULL, reviewer_name_snapshot = 'Former Tatva professional'
      WHERE reviewer_user_id = ${userId}`;
   await tx`UPDATE execution_approvals SET withdrawn_by = NULL WHERE withdrawn_by = ${userId}`;
+  // SI-003 (0069): a plan capture the person last changed on another member's plan stays with that
+  // plan and no longer names them (their own plans' captures cascade with the plans below).
+  await tx`UPDATE spatial_captures SET updated_by_user_id = NULL WHERE updated_by_user_id = ${userId}`;
   // Plan Studio (PS-1, D-PS-15): the person's home plans go whole, versions cascading; BF-131 /
   // DS-058 quote links and their acceptance history cascade with the plans. Any link the person
   // made on a plan that is not theirs (none should exist) goes first.
