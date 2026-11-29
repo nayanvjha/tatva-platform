@@ -352,7 +352,7 @@ describe('a redesign with products (EC-010)', () => {
       'bookshelf',
     ]);
     expect(by('similar')[0]!.note).toBe('Looks similar, not the same item');
-    expect(by('approximation')[0]!.note).toBe('Drawn by AI. Not a real product.');
+    expect(by('approximation')[0]!.note).toBe('Drawn by Tatva AI. Not a real product.');
     expect(MATCH_LABEL_TEXT.exact).toBe('Exact product');
     // Spec 12.5 rule 1: every product card is a stored, approved, active record.
     for (const l of p.lines.filter((x) => x.product)) {
