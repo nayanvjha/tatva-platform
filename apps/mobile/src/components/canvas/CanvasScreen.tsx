@@ -1,3 +1,4 @@
+/* eslint-disable react-hooks/refs -- the gesture handlers below read refs when a gesture fires, not during render */
 import { scene } from '@tatva/core';
 import { Icon } from '@tatva/icons/native';
 import type { IconName } from '@tatva/icons';
@@ -166,7 +167,6 @@ export function CanvasScreen({ id }: { id: string }) {
     .runOnJS(true)
     .minDistance(TAP_SLOP)
     .maxPointers(1)
-    // eslint-disable-next-line react-hooks/refs -- gesture handlers read refs when they fire, not during render
     .onStart((e) => {
       const sx = e.x - e.translationX;
       const sy = e.y - e.translationY;
