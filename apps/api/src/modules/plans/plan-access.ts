@@ -193,6 +193,12 @@ export const PLAN_ROUTE_NEEDS: Record<
   'GET /plans/:id/versions/:version/finish-schedule': 'read',
   // BF-141 / DS-053: the validation report, as the plan; `?version=` needs `history`.
   'GET /plans/:id/report': 'read',
+  // SI-002/003/006/008: the Spatial Intelligence routes, at the need each service checks.
+  'GET /plans/:id/spatial-index': 'read',
+  'POST /plans/:id/spatial-explain': 'read',
+  'GET /plans/:id/spatial-capture': 'read',
+  'PUT /plans/:id/spatial-capture': 'write',
+  'POST /plans/:id/exports/spatial-snapshot': 'owner',
   // BF-141 / DS-054: review requests are the owner's; reviewers use `/plan-reviews` (their own grant).
   'GET /plans/:id/review-candidates': 'owner',
   'POST /plans/:id/reviews': 'owner',

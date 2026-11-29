@@ -1,0 +1,4 @@
+# Reviewed 29 Nov 2026: false positives, not secrets (a test product key and two constant names).
+bc66ad23aaf68d90946ae359761be3bfa8a0e27b:apps/api/test/workspace-rr678.e2e.test.ts:generic-api-key:239
+49f9f9a6ee02579a0fed574fe6d4735e7fbdc249:packages/ai/src/prompt-engine/fragments.ts:generic-api-key:415
+a12a46c4441444541ade490c56cd7e4a1755a99d:packages/ai/src/prompt-engine/fragments.ts:generic-api-key:336

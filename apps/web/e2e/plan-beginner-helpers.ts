@@ -57,6 +57,8 @@ export function aiWordsOutsideLabels(texts: readonly string[]): string[] {
   for (const text of texts) {
     let rest = text;
     for (const label of labels) rest = rest.split(label).join(' ');
+    // The product name "Tatva AI" (founder naming rule, 29 Nov 2026) is not a claim; a bare "AI" is.
+    rest = rest.split('Tatva AI').join(' ');
     const m = AI_WORD.exec(rest);
     if (m) {
       const from = Math.max(0, m.index - 30);

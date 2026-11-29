@@ -1,3 +1,4 @@
+/* eslint-disable react-hooks/refs -- the gesture handlers below read refs when a gesture fires, not during render */
 import { scene } from '@tatva/core';
 import { Icon } from '@tatva/icons/native';
 import type { IconName } from '@tatva/icons';
