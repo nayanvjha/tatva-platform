@@ -43,6 +43,7 @@ test.describe('AI controls (ARD 13)', () => {
             started_at: '2026-10-26T09:30:01.000Z',
             nonce_set: true,
             reserved_paise: 0,
+            answered_model: null,
           },
           request_id: REQ,
           params: { controls: { style: 'auto' } },

@@ -1085,6 +1085,7 @@ function aiRunDetail(n: number) {
       started_at: '2026-10-26T09:30:01.000Z',
       nonce_set: true,
       reserved_paise: 0,
+      answered_model: null,
     },
     request_id: AI_REQUEST_ID,
     params: null,
