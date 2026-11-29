@@ -141,7 +141,7 @@ describe('renderer', () => {
       { x: 0, y: 0, w: 600, h: 400 },
       { scale: 1, images: new Map([[aiFile, `data:image/jpeg;base64,${pic.toString('base64')}`]]) },
     );
-    expect(svg).toContain('Made with AI');
+    expect(svg).toContain('Made with Tatva AI');
     const all = canvasSvg(els, { x: 700, y: 0, w: 600, h: 400 }, { scale: 1, images: new Map() });
     expect(all).toContain('Similar product');
     expect(all).not.toMatch(/₹|price/i);
