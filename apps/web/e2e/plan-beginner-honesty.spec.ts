@@ -51,7 +51,7 @@ test.describe('The "no AI word" check on a fake page (BF-170)', () => {
       '<img alt="AI picture" src="data:,">',
       '<input placeholder="Ask the AI">',
       "<p>Made by Tatva's layout rules (no AI)</p>",
-      "<p>Made by Tatva's layout rules (not AI).</p><p>Also AI here</p>",
+      "<p>Made by Tatva's layout rules (not Tatva AI).</p><p>Also AI here</p>",
       "<p>made by tatva's layout rules (not ai)</p>",
       "<p>Understood by Tatva's rule based reader (not AI)</p>",
       // Only the exact Help link text is allowed, never other Tatva AI wording on a plan page.
@@ -61,7 +61,7 @@ test.describe('The "no AI word" check on a fake page (BF-170)', () => {
   });
 
   test('keeps no list of its own: the labels are the product constant', () => {
-    expect(Object.values(HONESTY_LABELS)).toContain("Made by Tatva's layout rules (not AI)");
+    expect(Object.values(HONESTY_LABELS)).toContain("Made by Tatva's layout rules (not Tatva AI)");
     expect(Object.values(HONESTY_LABELS)).toHaveLength(5);
   });
 });
