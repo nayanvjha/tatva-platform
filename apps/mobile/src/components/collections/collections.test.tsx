@@ -1,3 +1,5 @@
+import { readFileSync } from 'fs';
+import { join } from 'path';
 import { fireEvent, screen } from '@testing-library/react-native';
 import type { CollectionItemCard, CollectionItemDetail, FeatureFlagId } from '@tatva/contracts';
 import { router } from 'expo-router';
@@ -81,7 +83,7 @@ const card = (o: Partial<CollectionItemCard> = {}): CollectionItemCard => ({
 });
 
 const features = (on: FeatureFlagId[]): Features =>
-  Object.fromEntries(on.map((id) => [id, { state: 'on', missing: [] }])) as unknown as Features;
+  Object.fromEntries(on.map((id) => [id, { state: 'on', missing: [] }]));
 
 beforeEach(() => {
   mockRequest.mockReset();
@@ -185,10 +187,7 @@ describe('deep links mirror the web', () => {
   });
 
   it('the design route reads the id from /designs/{id} and /designs/{id}/{slug}', () => {
-    const src = require('fs').readFileSync(
-      require('path').join(__dirname, '../../app/designs/[...path].tsx'),
-      'utf8',
-    ) as string;
+    const src = readFileSync(join(__dirname, '../../app/designs/[...path].tsx'), 'utf8');
     expect(src).toContain('Array.isArray(path) ? path[0] : path');
   });
 });

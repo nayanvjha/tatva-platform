@@ -166,6 +166,7 @@ export function CanvasScreen({ id }: { id: string }) {
     .runOnJS(true)
     .minDistance(TAP_SLOP)
     .maxPointers(1)
+    // eslint-disable-next-line react-hooks/refs -- gesture handlers read refs when they fire, not during render
     .onStart((e) => {
       const sx = e.x - e.translationX;
       const sy = e.y - e.translationY;

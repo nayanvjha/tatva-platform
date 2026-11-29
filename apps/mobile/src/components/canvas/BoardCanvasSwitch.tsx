@@ -15,6 +15,7 @@ export function BoardCanvasSwitch({ boardId }: { boardId: string }) {
   const on = featureOn(useFeatures(), 'canvas_phone');
   const [doc, setDoc] = useState<string | null | undefined>(on ? undefined : null);
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- existing behaviour since before CI returned; refactor tracked separately
     if (!on) return setDoc(null);
     let live = true;
     void canvasForBoard(boardId)
