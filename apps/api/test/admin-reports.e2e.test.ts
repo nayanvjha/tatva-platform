@@ -132,6 +132,14 @@ beforeAll(async () => {
     );
   }
   excerptFrom = [...before.slice(-5), reported, ...after.slice(0, 5)];
+  // Messages inserted back to back can share a timestamp, and the excerpt breaks ties by id, so
+  // space them one second apart in insertion order (W0.01: a CI-only flake).
+  const ordered = [...before, reported, ...after];
+  for (const [i, id] of ordered.entries()) {
+    await h.db
+      .sql`UPDATE messages SET created_at = now() - make_interval(secs => ${ordered.length - i})
+                    WHERE id = ${id}`;
+  }
 
   ids.message = await fileReport(reporters[0]!, {
     target_type: 'message',

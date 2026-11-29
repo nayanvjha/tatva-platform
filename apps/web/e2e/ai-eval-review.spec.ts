@@ -110,6 +110,6 @@ test.describe('AI eval blind review (ARD 12)', () => {
   test('support is not offered the page', async ({ page, context }) => {
     await signInStaff(context, 'support');
     await page.goto(`${ADMIN}/ai/eval`);
-    await expect(page.getByText("You don't have access to AI eval")).toBeVisible();
+    await expect(page.getByText("You don't have access to Tatva AI eval")).toBeVisible();
   });
 });
