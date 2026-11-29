@@ -18,6 +18,7 @@ import {
   offsetFor,
   outerExtents,
   outerExtentsOf,
+  planSvg,
   type PlanCommand,
   PlanCommandError,
   roomSizeLines,
@@ -500,5 +501,27 @@ describe('stored dimension lines on every output (W1.04)', () => {
       dimensions: [{ ...d, a: { type: 'node', node_id: 'gone' } }],
     };
     expect(storedDimensionLines(broken, broken, analysePlan(broken), p.levels[0]!.id)).toEqual([]);
+  });
+});
+
+describe('stored dimension text reads like the overall dimension (W1.04)', () => {
+  it('a vertical stored dimension turns -90 on the SVG (bottom to top), never +90', () => {
+    const p = box();
+    for (const [a, b] of [
+      [nodeAt(p, 0, 0), nodeAt(p, 0, 3_000)],
+      [nodeAt(p, 0, 3_000), nodeAt(p, 0, 0)],
+    ] as const) {
+      const q = applyPlanCommand(p, {
+        type: 'add_dimension',
+        a: { type: 'node', node_id: a },
+        b: { type: 'node', node_id: b },
+        offset_mm: 500,
+      });
+      const svg = planSvg(q);
+      const t = /<text class="dim-stored"[^>]*transform="rotate\((-?[\d.]+) /.exec(svg);
+      expect(t?.[1]).toBe('-90');
+      // The overall depth beside it turns the same way.
+      expect(svg).toMatch(/<text class="dim-overall"[^>]*transform="rotate\(-90 /);
+    }
   });
 });

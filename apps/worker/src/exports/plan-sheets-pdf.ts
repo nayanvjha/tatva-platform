@@ -866,8 +866,10 @@ function drawLevel(
         SOFT,
       );
     let deg = (Math.atan2(u.y, u.x) * 180) / Math.PI;
-    if (deg > 90) deg -= 180;
-    if (deg <= -90) deg += 180;
+    // The sheet's y runs down, so [-90, 90) keeps text reading left to right or bottom to top,
+    // as the overall dimension beside it and the DXF do.
+    if (deg >= 90) deg -= 180;
+    if (deg < -90) deg += 180;
     // Read from below or from the right: the text sits 2.5 pt on the upper side of the line.
     const rad = (deg * Math.PI) / 180;
     const mid = { x: (la.x + lb.x) / 2, y: (la.y + lb.y) / 2 };

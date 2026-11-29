@@ -527,8 +527,10 @@ export function planSvg(
     const ext2 = d.attached.b ? '' : ' stroke-dasharray="60 40"';
     const mid = { x: (d.la.x + d.lb.x) / 2, y: (d.la.y + d.lb.y) / 2 };
     let deg = (Math.atan2(d.lb.y - d.la.y, d.lb.x - d.la.x) * 180) / Math.PI;
-    if (deg > 90) deg -= 180;
-    if (deg <= -90) deg += 180;
+    // The sheet's y runs down, so [-90, 90) keeps text reading left to right or bottom to top,
+    // as the overall dimension beside it and the DXF do.
+    if (deg >= 90) deg -= 180;
+    if (deg < -90) deg += 180;
     const f = (v: number) => Math.round(v * 10) / 10;
     parts.push(
       `<line class="dim-stored" x1="${f(d.a.x)}" y1="${f(d.a.y)}" x2="${f(d.la.x)}" y2="${f(d.la.y)}" stroke="#5C5A54" stroke-width="10"${ext1}/>`,
