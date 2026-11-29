@@ -43,7 +43,7 @@ test.describe('Hinglish (BF-170)', () => {
     // A plot without a unit is not guessed.
     expect(lines.find((l) => l.startsWith('Plot'))).toMatch(/Not known yet/);
     await expect(page.getByRole('group', { name: /How big is your plot\?/ })).toBeVisible();
-    await expect(log(page)).toContainText("Understood by Tatva's rule-based reader (not AI)");
+    await expect(log(page)).toContainText("Understood by Tatva's rule-based reader (not Tatva AI)");
     await step(page, info, '01-understood');
     expect(model, 'no request to a model route').toEqual([]);
   });
