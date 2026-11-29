@@ -26,7 +26,7 @@ import {
 // so each change tries the prompt's sentence first and then fixed fallbacks (BF-072's approach);
 // the sentence used is written to the test's annotations and the record.
 const SENTENCE = '3BHK with a pooja room on a 40 by 50 feet plot, one floor, east facing';
-const READER = "Understood by Tatva's rule-based reader (not AI)";
+const READER = "Understood by Tatva's rule-based reader (not Tatva AI)";
 
 const CHANGES = {
   bigger: [
