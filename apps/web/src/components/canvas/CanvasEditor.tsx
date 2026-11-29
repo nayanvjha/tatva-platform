@@ -3,6 +3,7 @@
 import { scene } from '@tatva/core';
 import {
   ErrorEnvelope,
+  OUTPUT_LEVEL_LABELS,
   type CanvasImport,
   type CanvasOp,
   type CanvasThread,
@@ -701,7 +702,8 @@ export function CanvasEditor({
           tag.add(new K.Tag({ fill: colour('inverse', 'inverse'), cornerRadius: 4 }));
           tag.add(
             new K.Text({
-              text: 'Made with Tatva AI',
+              // W1.01: the level words with the mark, as in the exports and share pages.
+              text: `Made with Tatva AI\n${OUTPUT_LEVEL_LABELS[1]}`,
               fontSize: typePx(TYPE.caption, TYPE.body),
               padding: parseFloat(tok('--tv-space-4')) || 0,
               fill: colour('onInverse', 'onInverse'),
@@ -1032,7 +1034,7 @@ export function CanvasEditor({
         if (hit) {
           const el = docRef.current!.scene.get(hit)!;
           setAnnounce(
-            `${el.type}${el.props.made_with_ai ? ', made with Tatva AI' : ''}, at ${Math.round(el.x)}, ${Math.round(el.y)}`,
+            `${el.type}${el.props.made_with_ai ? `, made with Tatva AI, ${OUTPUT_LEVEL_LABELS[1]}` : ''}, at ${Math.round(el.x)}, ${Math.round(el.y)}`,
           );
         }
         return;

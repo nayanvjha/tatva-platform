@@ -1,4 +1,4 @@
-import { PlanSceneAny, type PlanStatusStep } from '@tatva/contracts';
+import { OUTPUT_LEVEL_LABELS, PlanSceneAny, type PlanStatusStep } from '@tatva/contracts';
 import { upgradePlan } from '@tatva/design';
 import type { Storage } from '@tatva/storage';
 import type { Sql } from 'postgres';
@@ -9,6 +9,7 @@ import {
   type SheetPaper,
 } from '../exports/plan-sheets-pdf';
 import { loadFonts, pdfDate } from './board-export';
+import { planVersionLevel } from '../exports/output-level';
 
 /**
  * J-39 plan drawing sheets (DS-063; D-DS-250 to D-DS-256), modelled step by step on J-25
@@ -102,12 +103,14 @@ export async function runPlanSheets(
     if (!(await stillPreparing())) return 'skipped';
 
     await sql`UPDATE plan_exports SET stage = 'drawing_sheets', updated_at = now() WHERE id = ${row.id}`;
+    const level = await planVersionLevel(sql, row.plan_id, Number(row.version), plan.status);
     const o = row.options;
     const result = await renderPlanSheets(
       {
         scene,
         planName: plan.title,
         statusLabel: PLAN_STATUS_LABEL[plan.status] ?? plan.status,
+        outputLevelLabel: OUTPUT_LEVEL_LABELS[level.output_level],
         date: pdfDate((deps.now ?? (() => new Date()))()),
         paper: o.paper === 'A3' ? 'A3' : 'A4',
         levelIds: o.levels ?? null,
@@ -147,7 +150,7 @@ export async function runPlanSheets(
     const [ok] = await sql<{ id: string }[]>`
       UPDATE plan_exports SET status = 'ready', stage = 'ready', file_id = ${file!.id},
                               page_count = ${result.pageCount}, byte_size = ${result.bytes.byteLength},
-                              updated_at = now()
+                              output_level = ${level.output_level}, updated_at = now()
        WHERE id = ${row.id} AND status = 'preparing' RETURNING id`;
     if (!ok) {
       // Cancelled while writing: nothing is kept.

@@ -1,6 +1,7 @@
 'use client';
 
-import { ReceivedRedesign, SharedRedesign } from '@tatva/contracts';
+import { AI_PICTURE_LEVEL, ReceivedRedesign, SharedRedesign } from '@tatva/contracts';
+import { OutputLevelBadge } from '@tatva/ui-web';
 import { useEffect, useState } from 'react';
 import { memberFetch } from '@/lib/member-api';
 import studio from '../plan-studio/studio.module.css';
@@ -148,6 +149,13 @@ export function RoomShareView({ source }: { source: RoomShareSource }) {
           </figcaption>
         </figure>
       </div>
+      {d.made_with_ai ? (
+        // W1.01: the server's level; a Tatva AI picture is always level 1, so the fallback is 1.
+        <OutputLevelBadge
+          level={d.output_level ?? 1}
+          reason={d.output_level_reason ?? AI_PICTURE_LEVEL.output_level_reason}
+        />
+      ) : null}
       {d.made_with_ai ? <p className={studio.caption}>{C.ai_note}</p> : null}
       <a className={studio.linkBtn} href="/">
         {C.make_own}

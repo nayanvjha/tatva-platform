@@ -60,6 +60,8 @@ export interface PlanSheetsSpec {
   planName: string;
   /** The server-computed status step label, e.g. "Rule checked". */
   statusLabel: string;
+  /** W1.01: the output level words, e.g. "Level 2: Measured layout". Absent: not printed. */
+  outputLevelLabel?: string;
   /** "12 Nov 2026" (`pdfDate`). */
   date: string;
   paper: SheetPaper;
@@ -656,7 +658,9 @@ function frame(sheet: Sheet, spec: PlanSheetsSpec, head: SheetHead, replaced: bo
   const notes = [
     SHEET_DISCLAIMER,
     SHEET_PROVENANCE_KEY,
-    `Status ladder step: ${spec.statusLabel}.`,
+    spec.outputLevelLabel
+      ? `Status ladder step: ${spec.statusLabel}. Output level: ${spec.outputLevelLabel}.`
+      : `Status ladder step: ${spec.statusLabel}.`,
     SHEET_NOT_PRICES,
   ];
   if (replaced) notes.push(SHEET_REPLACED_NOTE);

@@ -15,6 +15,7 @@ import {
   type RedesignSharing,
   type RedesignVersionKind,
   type SendRedesignVersion,
+  AI_PICTURE_LEVEL,
   type SharedRedesign,
 } from '@tatva/contracts';
 import { screenText } from '@tatva/core';
@@ -454,6 +455,10 @@ export class RedesignSharesService {
       urls_expire_at: iso(after.expiresAt),
       created_at: iso(row.created_at),
       approved: row.approved === true,
+      // W1.01: derived here, never read from a request or from Tatva AI text.
+      ...(row.made_with_ai
+        ? AI_PICTURE_LEVEL
+        : { output_level: null, output_level_reason: null }),
     };
   }
 }

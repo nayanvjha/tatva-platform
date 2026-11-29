@@ -188,6 +188,13 @@ describe('job', () => {
     const [r] = await temp.sql<{ status: string; page_count: number; key: string }[]>`
       SELECT e.status, e.page_count, f.storage_key AS key FROM canvas_exports e JOIN files f ON f.id = e.file_id WHERE e.id = ${id}`;
     expect(r).toMatchObject({ status: 'ready', page_count: 2 });
+    // W1.01 (AC-07): the level printed at issue time stays on the row, whatever changes later.
+    const level = async () =>
+      (await temp.sql<{ output_level: number }[]>`SELECT output_level FROM canvas_exports WHERE id = ${id}`)[0]!
+        .output_level;
+    expect(await level()).toBe(1);
+    await temp.sql`UPDATE canvas_elements SET props = props || '{"made_with_ai": false}'::jsonb`;
+    expect(await level()).toBe(1);
     expect((await PDFDocument.load(objects.get(r!.key)!)).getPageCount()).toBe(2);
     const png = await exportRow('png', { kind: 'board' }, 2);
     expect(await runCanvasExport({ sql: temp.sql, storage }, png)).toBe('ready');

@@ -1,8 +1,9 @@
-import { SharedCanvas } from '@tatva/contracts';
+import { AI_PICTURE_LEVEL, SharedCanvas } from '@tatva/contracts';
 import { scene } from '@tatva/core';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { OutputLevelBadge } from '@tatva/ui-web';
 import { SharedCanvasComments } from '@/components/canvas/SharedCanvasComments';
 import {
   SHARED_CANVAS_PALETTE,
@@ -62,6 +63,10 @@ export default async function SharedCanvasRoute({
           : 'Shared with you to look at. You cannot change it.'}
       </p>
       <h1 className="t-title-1">{c.title}</h1>
+      {c.elements.some((e) => e.props.made_with_ai === true) ? (
+        // W1.01: every Tatva AI picture here is level 1; the renderer prints it on each picture too.
+        <OutputLevelBadge level={1} reason={AI_PICTURE_LEVEL.output_level_reason} />
+      ) : null}
       {svg && svgDark ? (
         <div role="img" aria-label={`The canvas ${c.title}`}>
           {/* The SVG is built from escaped text by the shared renderer (no markup from the canvas passes through). */}
@@ -81,8 +86,8 @@ export default async function SharedCanvasRoute({
       )}
       {c.threads ? <SharedCanvasComments token={token} threads={c.threads} /> : null}
       <p className={styles.note}>
-        Pictures marked Made with Tatva AI were made with Tatva AI. Product cards show how close a
-        product is to the design; prices are not shown.
+        Pictures marked Made with Tatva AI were made with Tatva AI and are Level 1: Visual idea
+        only. Product cards show how close a product is to the design; prices are not shown.
       </p>
       <Link href="/">Make your own on Tatva</Link>
     </article>

@@ -14,7 +14,12 @@
  * the model that made it. A line is left out when the payload has nothing for it.
  */
 
-import { REDESIGN_LABEL_MAX, type RedesignVersion } from '@tatva/contracts';
+import {
+  OUTPUT_LEVEL_HINTS,
+  OUTPUT_LEVEL_LABELS,
+  REDESIGN_LABEL_MAX,
+  type RedesignVersion,
+} from '@tatva/contracts';
 import { useId, useState, type ReactNode } from 'react';
 import { fileSrc } from '@/components/wall-studio/paths';
 import { t } from './workspace-copy';
@@ -173,6 +178,12 @@ function VersionRow({
             <time className={styles.meta} dateTime={v.created_at}>
               {versionTime(v.created_at)}
             </time>
+            {v.made_with_ai ? (
+              // W1.01: a Tatva AI version is level 1, from the shared rule.
+              <span className={styles.badge} data-output-level={1} title={OUTPUT_LEVEL_HINTS[1]}>
+                {OUTPUT_LEVEL_LABELS[1]}
+              </span>
+            ) : null}
             {current ? (
               <span className={`${styles.badge} ${styles.badgeCurrent}`}>
                 {t('ws.versions.current')}

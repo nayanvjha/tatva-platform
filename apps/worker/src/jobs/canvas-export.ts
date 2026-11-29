@@ -211,7 +211,8 @@ export async function runCanvasExport(
       RETURNING id`;
     const [ok] = await sql<{ id: string }[]>`
       UPDATE canvas_exports SET status = 'ready', stage = NULL, progress = 100, file_id = ${file!.id},
-             page_count = ${row.format === 'pdf' ? rasters.length : 1}, finished_at = now()
+             page_count = ${row.format === 'pdf' ? rasters.length : 1}, output_level = 1,
+             finished_at = now()
        WHERE id = ${row.id} AND status IN ('preparing', 'rendering') RETURNING id`;
     if (!ok) {
       // Cancelled while writing: nothing is kept.

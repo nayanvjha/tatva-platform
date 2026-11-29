@@ -10,20 +10,27 @@
 import {
   DESIGN_OUTPUT_STATUS_HINTS,
   DESIGN_OUTPUT_STATUS_LABELS,
+  outputLevel,
   type DesignOutputStatus,
   type WorkspaceDesignStatuses,
 } from '@tatva/contracts';
+import { OutputLevelBadge } from '@tatva/ui-web';
 import { useEffect, useState } from 'react';
 import type { MemberResult } from '@/lib/member-api';
 import styles from './workspace.module.css';
 
 export function DesignStatusChip({ status }: { status: DesignOutputStatus | null | undefined }) {
   if (!status) return null;
+  // W1.01: the output level from the same status, through the one shared rule.
+  const level = outputLevel({ designStatus: status });
   return (
-    <p className={styles.statusRow} data-design-status={status}>
-      <span className={styles.statusChip}>{DESIGN_OUTPUT_STATUS_LABELS[status]}</span>
-      <span className={styles.meta}>{DESIGN_OUTPUT_STATUS_HINTS[status]}</span>
-    </p>
+    <>
+      <p className={styles.statusRow} data-design-status={status}>
+        <span className={styles.statusChip}>{DESIGN_OUTPUT_STATUS_LABELS[status]}</span>
+        <span className={styles.meta}>{DESIGN_OUTPUT_STATUS_HINTS[status]}</span>
+      </p>
+      <OutputLevelBadge level={level.output_level} reason={level.output_level_reason} />
+    </>
   );
 }
 

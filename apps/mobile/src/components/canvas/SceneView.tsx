@@ -1,4 +1,5 @@
 import { scene } from '@tatva/core';
+import { OUTPUT_LEVEL_LABELS } from '@tatva/contracts';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Line, Polygon } from 'react-native-svg';
 import { BADGE_BG, BADGE_FG, canvasColour, MATCH_WORDS } from '@/lib/canvas/palette';
@@ -34,7 +35,7 @@ export function describe(e: scene.SceneElement, parentName?: string): string {
   const parts = [
     kind,
     name,
-    p.made_with_ai ? 'Made with Tatva AI' : '',
+    p.made_with_ai ? `Made with Tatva AI, ${OUTPUT_LEVEL_LABELS[1]}` : '',
     typeof p.match === 'string' && p.from === 'design' ? (MATCH_WORDS[p.match] ?? '') : '',
     parentName ? `in frame ${parentName}` : '',
   ];
@@ -232,6 +233,10 @@ function Node({ e, ...props }: SceneViewProps & { e: scene.SceneElement }) {
             <View style={styles.badge}>
               <Text variant="caption" style={{ color: BADGE_FG }}>
                 Made with Tatva AI
+              </Text>
+              {/* W1.01: the level words with the mark, as in exports and share pages. */}
+              <Text variant="caption" style={{ color: BADGE_FG }}>
+                {OUTPUT_LEVEL_LABELS[1]}
               </Text>
             </View>
           ) : null}

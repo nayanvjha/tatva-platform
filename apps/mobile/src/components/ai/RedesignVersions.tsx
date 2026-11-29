@@ -1,4 +1,9 @@
-import type { RedesignExportKind, RedesignVersion, RedesignVersionList } from '@tatva/contracts';
+import {
+  AI_PICTURE_LEVEL,
+  type RedesignExportKind,
+  type RedesignVersion,
+  type RedesignVersionList,
+} from '@tatva/contracts';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -13,6 +18,7 @@ import { versionsApi } from '@/lib/redesign';
 import { isVersionConflict, versionDisplayName } from '@/lib/version-history';
 import { color, radius, space } from '@/theme';
 import { BeforeAfter } from './BeforeAfter';
+import { OutputLevelBadge } from './OutputLevelBadge';
 import { PrivateImage } from './PrivateImage';
 import { RedesignExportSheet } from './RedesignExportSheet';
 import { RedesignShareSheet } from './RedesignShareSheet';
@@ -228,6 +234,10 @@ export function RedesignVersions({
         <Text variant="caption" tone="secondary">
           {REDESIGN.notAPlan}
         </Text>
+      ) : null}
+      {selected?.made_with_ai ? (
+        // W1.01 (AC-01): a Tatva AI version is level 1, from the shared rule.
+        <OutputLevelBadge level={1} reason={AI_PICTURE_LEVEL.output_level_reason} />
       ) : null}
 
       <View style={s.strip}>

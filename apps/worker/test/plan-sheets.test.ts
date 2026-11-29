@@ -24,6 +24,7 @@ import {
   type PlanSheetsResult,
 } from '../src/exports/plan-sheets-pdf';
 import { loadFonts } from '../src/jobs/board-export';
+import { planVersionLevel } from '../src/exports/output-level';
 import { runPlanSheets, runPlanSheetsSweep } from '../src/jobs/plan-sheets';
 import { analysePlan } from '@tatva/design';
 
@@ -472,6 +473,18 @@ describe('runPlanSheets (J-39)', () => {
     // The server-computed status, not a claim from the browser.
     expect(drawn!.drawn[0]!.texts).toContain('Status: Rule checked');
     expect(drawn!.drawn[0]!.texts).toContain('Date: 12 Nov 2026');
+    // W1.01: the plan's own level is printed beside the ladder step and stored on the row.
+    expect(drawn!.drawn[0]!.texts).toContain(
+      'Status ladder step: Rule checked. Output level: Level 2: Measured layout.',
+    );
+    const [lv] = await temp.sql<{ output_level: number }[]>`
+      SELECT output_level FROM plan_exports WHERE id = ${id}`;
+    expect(lv!.output_level).toBe(2);
+    // AC-03: a reviewed status with no professional approval recorded is capped at level 3.
+    expect(await planVersionLevel(temp.sql, planId, 1, 'professionally_reviewed')).toEqual({
+      output_level: 3,
+      output_level_reason: 'No professional approval recorded',
+    });
 
     // The sweep: nothing older than the age is kept, whatever its state.
     await temp.sql`UPDATE plan_exports SET created_at = now() - interval '2 hours' WHERE id = ${id}`;
