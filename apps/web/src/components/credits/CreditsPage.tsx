@@ -38,6 +38,7 @@ export function CreditsPage() {
   }, []);
   useEffect(() => {
     void readCredits().then((r) => setB(r.ok ? r.data : 'failed'));
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- existing behaviour; refactor tracked separately
     void more();
   }, [more]);
 

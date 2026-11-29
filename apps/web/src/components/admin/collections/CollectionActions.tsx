@@ -57,7 +57,7 @@ export function collectionsError(err: unknown): string {
     case 'COLLECTION_ITEM_EXISTS':
       return 'This design is already in the collection.';
     case 'COLLECTION_THIN':
-      return `Not enough live items yet. It needs at least ${String(details.min_live_items ?? '')}.`;
+      return `Not enough live items yet. It needs at least ${typeof details.min_live_items === 'number' ? details.min_live_items : ''}.`;
     case 'COLLECTION_STALE':
       return 'Someone else changed this first. Reload to see their changes.';
     case 'TAXONOMY_IN_USE':

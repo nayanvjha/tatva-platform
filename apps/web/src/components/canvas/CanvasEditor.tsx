@@ -281,6 +281,7 @@ export function CanvasEditor({
   const hiddenNow = useMemo(() => (doc ? hiddenClosure(doc.scene) : new Set<string>()), [doc]);
   useEffect(() => {
     if (!hiddenNow.size) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- existing behaviour; refactor tracked separately
     setSelected((cur) =>
       cur.some((x) => hiddenNow.has(x)) ? cur.filter((x) => !hiddenNow.has(x)) : cur,
     );

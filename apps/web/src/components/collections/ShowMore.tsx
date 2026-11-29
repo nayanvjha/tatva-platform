@@ -64,6 +64,7 @@ export function ShowMoreGrid({
       '[data-testid="collection-card"] > a',
     )[focusFrom];
     link?.focus({ preventScroll: true });
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- existing behaviour; refactor tracked separately
     setFocusFrom(null);
   }, [focusFrom]);
 
