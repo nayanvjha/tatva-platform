@@ -9,6 +9,12 @@ Records every contract change with date and reason (08 §1.18).
   entry. The package version is not changed by W0.05; the version bump (0.166.0, or the next free number at merge
   time) is taken when this branch lands on main. Additive only; no existing schema changed.
 
+### W0.05 Part B, the one Tatva AI call path
+
+- `ai.ts`: `AdminAiRunDetail.run` gains `answered_model` (string or null): the model that answered
+  when a fallback route answered (`ai_runs.answered_model`, migration 0092). Staff route only; the
+  console and the API deploy together.
+
 ### AI3-04, the Tatva knowledge engine (built 27 November 2026 as branch 0.166.0)
 
 - Additive only; no existing schema changed. No member route and no OpenAPI entry:
