@@ -3592,6 +3592,23 @@ function spineStub(url: URL): { status: number; body: unknown } | null {
         max_members: 8,
       },
     };
+  // W0.03: the jobs linked to the project.
+  if (p === `/home-projects/${SPINE_PID}/jobs`)
+    return {
+      status: 200,
+      body: {
+        data: [
+          {
+            id: '00000000-0000-4000-8000-00000000a021',
+            title: 'Kitchen and living room',
+            status: 'active',
+            professional_name: 'Sharma Interiors',
+            accepted_estimate_version: 1,
+            updated_at: SPINE_T,
+          },
+        ],
+      },
+    };
   if (p === `/home-projects/${SPINE_PID}/steps`)
     return {
       status: 200,
@@ -4016,6 +4033,19 @@ function canvasStub(
   if (p === '/canvas/documents' && method === 'GET')
     return { status: 200, body: { data: [...canvasDocs].map(([id, d]) => canvasDocView(id, d)) } };
   if (p === '/canvas/documents' && method === 'POST') {
+    // W0.03: as the API, a new canvas must name its home project.
+    if (!(body as { home_project_id?: string } | null)?.home_project_id)
+      return {
+        status: 400,
+        body: {
+          error: {
+            code: 'VALIDATION_FAILED',
+            message: 'VALIDATION_FAILED',
+            details: {},
+            request_id: 'e2e',
+          },
+        },
+      };
     const id = crypto.randomUUID();
     canvasDocs.set(id, {
       title: (body as { title?: string })?.title ?? 'Untitled canvas',
