@@ -325,6 +325,11 @@ export function EstimateScreen({ id, version }: { id: string; version: number })
         error={error}
         onConfirm={() => void accept()}
         onClose={() => setSheet(null)}
+        approval={{
+          subject: ESTIMATE.approvalSubject(p.title),
+          version: e.version,
+          pins: p.design ? [ESTIMATE.approvalDesignPin(p.design.version)] : [],
+        }}
       >
         <TotalsBand totals={totalsOf(e)} gst={e} by={first} />
       </AcceptSheet>

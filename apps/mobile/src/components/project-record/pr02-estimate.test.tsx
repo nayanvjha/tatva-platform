@@ -85,6 +85,11 @@ describe('PR-02 estimate', () => {
         'Tatva records what you and Ankit Mehra agreed. Tatva does not collect, hold or release money.',
       ),
     ).toBeTruthy();
+    // W0.04: the shared approval facts name what, the version, the scope and who approves.
+    const facts = within(sheet).getByTestId('approval-facts');
+    expect(facts.props.accessibilityLabel).toMatch(
+      /^What you approve: Estimate for .+\. Version: 1\. Covers: Price and terms\. Approved by: /,
+    );
     fireEvent.press(screen.getByTestId('accept-confirm'));
     await flush();
     expect(mockRequest).toHaveBeenCalledWith(

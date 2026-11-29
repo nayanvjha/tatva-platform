@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  ApprovalList,
   HomeProjectDetail,
   HomeProjectJobList,
   HomeProjectSteps,
@@ -15,12 +16,15 @@ import {
   type SpineProject as SpineProjectRow,
 } from '@tatva/contracts';
 import { buttonClass } from '@tatva/ui-web';
+import { APPROVAL_SHEET_COPY } from '@tatva/ui-web/kit/ApprovalSheet';
 import { EmptyState } from '@tatva/ui-web/states/EmptyState';
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { memberFetch } from '@/lib/member-api';
 import { signInFor } from '@/lib/member-shell';
 import {
+  APPROVAL_KIND_LABEL,
+  APPROVER_ROLE_LABEL,
   activityLabel,
   assetQuery,
   JOB_STATUS_LABEL,
@@ -62,6 +66,7 @@ export function SpineProject({ id }: { id: string }) {
   const [steps, setSteps] = useState<HomeProjectSteps | null>(null);
   const [detail, setDetail] = useState<HomeProjectDetail | null>(null);
   const [jobs, setJobs] = useState<HomeProjectJobList | null | 'failed'>(null);
+  const [approvals, setApprovals] = useState<ApprovalList | null>(null);
   const [tick, setTick] = useState(0);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -85,6 +90,9 @@ export function SpineProject({ id }: { id: string }) {
     );
     void memberFetch(`/home-projects/${id}/jobs`, HomeProjectJobList).then(
       (r) => live && setJobs(r.ok ? r.data : 'failed'),
+    );
+    void memberFetch(`/home-projects/${id}/approvals`, ApprovalList).then(
+      (r) => live && setApprovals(r.ok ? r.data : null),
     );
     return () => {
       live = false;
@@ -238,6 +246,38 @@ export function SpineProject({ id }: { id: string }) {
           </ul>
         )}
       </section>
+
+      {approvals ? (
+        <section
+          className={styles.section}
+          aria-labelledby="approvals-title"
+          data-testid="approvals"
+        >
+          <h2 id="approvals-title" className="t-title-3">
+            Approvals
+          </h2>
+          {approvals.data.length === 0 ? (
+            <p className={styles.muted}>
+              No approvals yet. Every sign-off on this project is listed here, newest first.
+            </p>
+          ) : (
+            <ul className={styles.people}>
+              {approvals.data.map((a) => (
+                <li key={a.id} className={styles.person}>
+                  <span>
+                    {APPROVAL_KIND_LABEL[a.subject_kind]}, version {a.subject_version}.{' '}
+                    {APPROVAL_SHEET_COPY.decision[a.decision]}
+                  </span>
+                  <span className={styles.muted} title={`Hash ${a.content_hash}`}>
+                    {a.approver_name}, {APPROVER_ROLE_LABEL[a.approver_role]} ·{' '}
+                    {activityLabel(a.decided_at)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      ) : null}
 
       <section className={styles.section} aria-labelledby="assets-title">
         <h2 id="assets-title" className="t-title-3">

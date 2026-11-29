@@ -661,6 +661,55 @@ describe('EC-J-06 a home project on the phone', () => {
     expect(mockRequest.mock.calls.some(([, o]) => o?.method === 'PATCH')).toBe(true);
   });
 
+  it('W0.04: lists the approvals history in words, newest first', async () => {
+    serve({
+      [`/home-projects/${HP}/people`]: () => Promise.resolve(people),
+      [`/home-projects/${HP}/steps`]: () => Promise.resolve(steps(false)),
+      [`/home-projects/${HP}/approvals`]: () =>
+        Promise.resolve({
+          data: [
+            {
+              id: '00000000-0000-4000-8000-000000019201',
+              home_project_id: HP,
+              subject_kind: 'redesign',
+              subject_id: '00000000-0000-4000-8000-000000019202',
+              subject_version: 2,
+              scope: 'design',
+              decision: 'withdrawn',
+              approver_name: 'Priya Kapoor',
+              approver_role: 'homeowner',
+              wording_version: 'redesign-approve-v1',
+              content_hash: 'a'.repeat(64),
+              supersedes_id: '00000000-0000-4000-8000-000000019203',
+              backfilled: false,
+              decided_at: '2026-11-21T06:00:00.000Z',
+            },
+            {
+              id: '00000000-0000-4000-8000-000000019203',
+              home_project_id: HP,
+              subject_kind: 'execution',
+              subject_id: '00000000-0000-4000-8000-000000019204',
+              subject_version: 3,
+              scope: 'execution',
+              decision: 'approved',
+              approver_name: 'Ankit Sharma',
+              approver_role: 'professional',
+              wording_version: 'draft-counsel-2026-11-16',
+              content_hash: 'b'.repeat(64),
+              supersedes_id: null,
+              backfilled: false,
+              decided_at: '2026-11-20T06:00:00.000Z',
+            },
+          ],
+        }),
+    });
+    show(<HomeProjectScreen id={HP} />);
+    await flush();
+    expect(screen.getByText('Room design, version 2. Withdrawn')).toBeTruthy();
+    expect(screen.getByText('Plan ready to build, version 3. Approved')).toBeTruthy();
+    expect(screen.getByText(/^Ankit Sharma, Professional\./)).toBeTruthy();
+  });
+
   it('W0.03: no jobs yet shows the empty line', async () => {
     serve({
       [`/home-projects/${HP}/people`]: () => Promise.resolve(people),
