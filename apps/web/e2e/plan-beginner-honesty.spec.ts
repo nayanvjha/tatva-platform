@@ -38,6 +38,8 @@ test.describe('The "no AI word" check on a fake page (BF-170)', () => {
     expect(await fails(page, `<p>Kitchen, 3.0 by 2.7 metres. Said by you.</p>`)).toEqual([]);
     // Words that only contain the letters are not the word.
     expect(await fails(page, '<p>Main bedroom, said, aisle, Thai, plain</p>')).toEqual([]);
+    // The site's Help link to the Tatva AI explainer page, exactly.
+    expect(await fails(page, '<nav><a href="/help">How Tatva AI works</a></nav>')).toEqual([]);
   });
 
   test('fails on "AI" anywhere else, in any case, and on a near match', async ({ page }) => {
@@ -52,6 +54,8 @@ test.describe('The "no AI word" check on a fake page (BF-170)', () => {
       "<p>Made by Tatva's layout rules (not AI).</p><p>Also AI here</p>",
       "<p>made by tatva's layout rules (not ai)</p>",
       "<p>Understood by Tatva's rule based reader (not AI)</p>",
+      // Only the exact Help link text is allowed, never other Tatva AI wording on a plan page.
+      '<p>Tatva AI drew this plan</p>',
     ];
     for (const html of bad) expect((await fails(page, html)).length, html).toBeGreaterThan(0);
   });
