@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { canonicalJson } from '@tatva/core';
 import { Injectable } from '@nestjs/common';
 import { UUID_PATTERN } from '@tatva/contracts';
 import { schema } from '@tatva/db';
@@ -6,17 +7,10 @@ import { and, eq, sql } from 'drizzle-orm';
 import { ApiError } from '../errors/api-error';
 import type { Tx } from '../database/transaction';
 
-/** Canonical JSON: object keys sorted at every level, so key order never changes the hash. */
-export function canonicalJson(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
-  if (value && typeof value === 'object') {
-    const entries = Object.entries(value as Record<string, unknown>)
-      .filter(([, v]) => v !== undefined)
-      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-    return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${canonicalJson(v)}`).join(',')}}`;
-  }
-  return JSON.stringify(value ?? null);
-}
+/**
+ * Canonical JSON: object keys sorted at every level, so key order never changes the hash. W0.04: moved to `@tatva/core` so the API and the worker share one canonical form.
+ */
+export { canonicalJson };
 
 export function requestHash(body: unknown): string {
   return createHash('sha256').update(canonicalJson(body)).digest('hex');

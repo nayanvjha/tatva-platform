@@ -42,6 +42,7 @@ const integrity = {
   canvases_without_project_since: null,
   plans_without_project: 2,
   pinned_without_version: 0,
+  approvals_without_project: 0,
 };
 const waiting = {
   data: [

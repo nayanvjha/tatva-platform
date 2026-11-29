@@ -270,6 +270,31 @@ describe('linking (DS-058 item 7)', () => {
     await expect(
       h.db.sql`UPDATE plan_quote_acceptances SET action = 'accepted' WHERE quote_id = ${linkId}`,
     ).rejects.toThrow(/append-only/);
+    // W0.04 (AC-02, AC-09): each decision wrote exactly one approvals row; the plan's home project
+    // (or none) is the row's project, and the existing flow answered as before.
+    const [plan] = await h.db.sql<{ project_id: string | null }[]>`
+      SELECT project_id FROM home_plans WHERE id = ${planId}`;
+    const rows = await h.db.sql<
+      {
+        decision: string;
+        scope: string;
+        approver_role: string;
+        subject_version: number;
+        content_hash: string;
+        home_project_id: string | null;
+        supersedes_id: string | null;
+      }[]
+    >`
+      SELECT decision, scope, approver_role, subject_version, content_hash, home_project_id, supersedes_id
+        FROM approvals WHERE subject_kind = 'plan_quote' AND subject_id = ${linkId}
+       ORDER BY decided_at`;
+    expect(rows.map((r) => [r.decision, r.scope, r.approver_role, r.subject_version])).toEqual([
+      ['approved', 'commercial', 'homeowner', 1],
+      ['withdrawn', 'commercial', 'homeowner', 1],
+    ]);
+    expect(rows.every((r) => /^[0-9a-f]{64}$/.test(r.content_hash))).toBe(true);
+    expect(rows.every((r) => r.home_project_id === (plan!.project_id ?? null))).toBe(true);
+    expect(rows[1]!.supersedes_id).not.toBeNull();
     // The confirmation must be the fixed wording version with a tick.
     const bare = await request(server())
       .post(`${Q()}/${linkId}/accept`)

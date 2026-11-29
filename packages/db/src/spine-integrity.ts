@@ -9,6 +9,7 @@ import type { Sql } from 'postgres';
  * - canvases and plans with no project (counted; new canvases always have one, W0.03), and those of
  *   them created after `since`, when given (the moment the requirement switched on).
  * - pinned assets with no version (the CHECK forbids them; counted as a guard).
+ * - W0.04: approvals written while their subject had no home project (`home_project_id` NULL).
  */
 export interface SpineIntegrityReport {
   jobs: {
@@ -23,6 +24,8 @@ export interface SpineIntegrityReport {
   canvases_without_project_since: number | null;
   plans_without_project: number;
   pinned_without_version: number;
+  /** W0.04: approvals whose subject has no home project yet (listed, never a failure). */
+  approvals_without_project: number;
 }
 
 export async function runSpineIntegrityReport(
@@ -62,6 +65,8 @@ export async function runSpineIntegrityReport(
      WHERE pinned AND deleted_at IS NULL
        AND ((kind = 'plan_version' AND plan_version IS NULL)
          OR (kind = 'design_version' AND design_version IS NULL))`;
+  const [ap] = await sql<{ n: number }[]>`
+    SELECT count(*)::int AS n FROM approvals WHERE home_project_id IS NULL`;
   return {
     jobs: {
       total: Number(j!.total),
@@ -75,5 +80,6 @@ export async function runSpineIntegrityReport(
     canvases_without_project_since: opts.since ? Number(cv!.since) : null,
     plans_without_project: Number(pl!.n),
     pinned_without_version: Number(pa!.n),
+    approvals_without_project: Number(ap!.n),
   };
 }

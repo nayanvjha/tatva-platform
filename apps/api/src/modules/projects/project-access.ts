@@ -94,6 +94,10 @@ export const PROJECT_ROUTE_NEEDS: Record<
   // W0.03: the jobs linked to the project, the one People list and the checklist (GET
   // /home-projects/:id, the brief, is `view` too; its writes stay `owner`).
   'GET /home-projects/:id/jobs': 'view',
+  // W0.04: the Approvals history for members; the generic approval checks the owner or the
+  // professional itself (any other member gets 404).
+  'GET /home-projects/:id/approvals': 'view',
+  'POST /home-projects/:id/approvals': 'view',
   'GET /home-projects/:id/people': 'view',
   'GET /home-projects/:id/steps': 'view',
   'POST /home-projects/:id/steps': 'job',

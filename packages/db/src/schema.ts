@@ -1842,6 +1842,8 @@ export const M42_CANVAS_COLLAB_TABLES = [
   'canvas_exports',
   'canvas_shares',
 ] as const;
+/** Scenario 2 W0.04 (0093): the one append-only approvals table. */
+export const M43_APPROVAL_TABLES = ['approvals'] as const;
 
 export const ALL_TABLES = [
   ...M1_TABLES,
@@ -1896,6 +1898,7 @@ export const ALL_TABLES = [
   ...M40_PROJECT_SPINE_TABLES,
   ...M41_CANVAS_TABLES,
   ...M42_CANVAS_COLLAB_TABLES,
+  ...M43_APPROVAL_TABLES,
 ] as const;
 
 // ---------------------------------------------------------------------------------------------
@@ -4182,4 +4185,36 @@ export const jobFailures = pgTable('job_failures', {
   }),
   createdAt: tstz('created_at').notNull().defaultNow(),
   handledAt: tstz('handled_at'),
+});
+
+/**
+ * Scenario 2 W0.04 (0093): one row per human approval decision, append-only (the freeze trigger
+ * allows only the former-member name and a cleared home project). `subject_id` has no foreign key:
+ * erasure deletes the subjects and the row stays.
+ */
+export const approvals = pgTable('approvals', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  homeProjectId: uuid('home_project_id').references(() => homeProjects.id, {
+    onDelete: 'set null',
+  }),
+  subjectKind: text('subject_kind').notNull(),
+  subjectId: uuid('subject_id').notNull(),
+  subjectVersion: integer('subject_version').notNull(),
+  subjectRefId: uuid('subject_ref_id'),
+  scope: text('scope').notNull(),
+  decision: text('decision').notNull(),
+  approverUserId: uuid('approver_user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'restrict' }),
+  approverRole: text('approver_role').notNull(),
+  approverNameSnapshot: text('approver_name_snapshot').notNull(),
+  wordingVersion: text('wording_version').notNull(),
+  wording: text('wording').notNull().default(''),
+  contentHash: text('content_hash').notNull(),
+  pins: jsonb('pins').notNull().default({}),
+  supersedesId: uuid('supersedes_id').references((): AnyPgColumn => approvals.id, {
+    onDelete: 'restrict',
+  }),
+  backfilled: boolean('backfilled').notNull().default(false),
+  decidedAt: tstz('decided_at').notNull().defaultNow(),
 });

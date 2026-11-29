@@ -12,6 +12,7 @@ import {
   type QuoteAcceptance,
   type QuoteCompare,
 } from '@tatva/contracts';
+import { planQuoteSnapshot } from '@tatva/core';
 import type { DbHandle } from '@tatva/db';
 import { sql } from 'drizzle-orm';
 import type { UserActor } from '../../common/access/current-user.decorator';
@@ -24,6 +25,7 @@ import {
 import { DB } from '../../infra/infra.module';
 import { blockedBetween, type Runner } from '../conversations/conversation-views';
 import { PlansService } from '../plans/plans.service';
+import { ApprovalsService } from '../projects/approvals.service';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
 import { todayIndia } from './rate-cards.service';
@@ -80,7 +82,41 @@ export class PlanQuotesService {
     private readonly settings: SettingsService,
     private readonly idempotency: IdempotencyService,
     private readonly plans: PlansService,
+    private readonly approvals: ApprovalsService,
   ) {}
+
+  /** W0.04: the owner's decision on a linked quote, in the approvals record (scope commercial). */
+  private recordQuote(
+    tx: Runner,
+    me: string,
+    plan: { id: string; project_id: string | null },
+    row: { plan_version: number; snapshot_hash: string },
+    quoteId: string,
+    decision: 'approved' | 'withdrawn',
+    wording: string,
+  ) {
+    return this.approvals.record(tx, {
+      homeProjectId: plan.project_id,
+      subjectKind: 'plan_quote',
+      subjectId: quoteId,
+      subjectVersion: Number(row.plan_version),
+      subjectRefId: plan.id,
+      scope: 'commercial',
+      decision,
+      snapshot: planQuoteSnapshot({
+        quote_id: quoteId,
+        plan_id: plan.id,
+        plan_version: row.plan_version,
+        snapshot_hash: row.snapshot_hash,
+      }),
+      approverUserId: me,
+      approverRole: 'homeowner',
+      wordingVersion: QUOTE_ACCEPT_WORDING_VERSION,
+      wording,
+      pins: { plan: { plan_id: plan.id, version: Number(row.plan_version) } },
+      same: 'skip',
+    });
+  }
 
   private get db() {
     return this.handle.db;
@@ -95,12 +131,13 @@ export class PlanQuotesService {
   /** The plan, owned by the actor and not deleted; 404 otherwise. */
   private async ownedPlan(runner: Runner, me: string, planId: string, lock = false) {
     const [row] = (await runner.execute(sql`
-      SELECT id, title, current_version FROM home_plans
+      SELECT id, title, current_version, project_id FROM home_plans
        WHERE id = ${planId} AND owner_user_id = ${me} AND deleted_at IS NULL
        ${lock ? sql`FOR UPDATE` : sql``}`)) as unknown as {
       id: string;
       title: string;
       current_version: number;
+      project_id: string | null;
     }[];
     if (!row) throw new ApiError('NOT_FOUND');
     return row;
@@ -382,6 +419,7 @@ export class PlanQuotesService {
         VALUES (${linkId}::uuid, 'accepted', ${actor.userId}, ${QUOTE_ACCEPT_WORDING_VERSION},
                 ${wording}, ${row.snapshot_hash})
         RETURNING at`)) as unknown as { at: string | Date }[];
+      await this.recordQuote(tx, actor.userId, plan, row, linkId, 'approved', wording);
       return {
         quote_id: linkId,
         action: 'accepted',
@@ -408,7 +446,7 @@ export class PlanQuotesService {
   async withdraw(actor: UserActor, planId: string, linkId: string): Promise<QuoteAcceptance> {
     await this.assertOn();
     return this.db.transaction(async (tx) => {
-      await this.ownedPlan(tx, actor.userId, planId, true);
+      const plan = await this.ownedPlan(tx, actor.userId, planId, true);
       const row = await this.one(tx, planId, linkId);
       if (row.status !== 'accepted') throw new ApiError('PLAN_QUOTE_STATE', { reason: row.status });
       await tx.execute(sql`
@@ -419,6 +457,7 @@ export class PlanQuotesService {
         VALUES (${linkId}::uuid, 'withdrawn', ${actor.userId}, ${QUOTE_ACCEPT_WORDING_VERSION},
                 ${row.snapshot_hash})
         RETURNING at`)) as unknown as { at: string | Date }[];
+      await this.recordQuote(tx, actor.userId, plan, row, linkId, 'withdrawn', '');
       return {
         quote_id: linkId,
         action: 'withdrawn',

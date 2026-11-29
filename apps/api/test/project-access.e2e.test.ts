@@ -143,7 +143,9 @@ describe('route table', () => {
       .routes()
       .filter(
         (r) =>
-          /^\/api\/v1\/home-projects\/:id\/(assets|members|cover|jobs|people|steps)/.test(r.path) ||
+          /^\/api\/v1\/home-projects\/:id\/(assets|members|cover|jobs|people|steps|approvals)/.test(
+            r.path,
+          ) ||
           /^\/api\/v1\/me\/(project-invites|projects|library)/.test(r.path) ||
           r.path === '/api/v1/collections/items/:id/save-to-project',
       )

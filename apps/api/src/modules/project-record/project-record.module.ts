@@ -1,3 +1,4 @@
+import { ApprovalsModule } from '../projects/approvals.module';
 import { Module } from '@nestjs/common';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { ProjectRecordAdminController } from './project-record-admin.controller';
@@ -9,7 +10,7 @@ import { ProjectRecordService } from './project-record.service';
 /** Project record, Part 1 (Track A PR-1, PR1.2): projects and their versioned estimates (D-PR1-17);
  * the staff read-only view ADM-PR-01 joined in PR1.4 (D-PR1-52). */
 @Module({
-  imports: [NotificationsModule],
+  imports: [NotificationsModule, ApprovalsModule],
   controllers: [ProjectRecordController, ProjectRecordAdminController],
   providers: [ProjectRecordService, ProjectRecordAdminService, ProjectHomeLinksAdminService],
 })

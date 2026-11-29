@@ -255,6 +255,37 @@ describe('approval by name (spec 12.11 rule 3, D-EC-1806)', () => {
       { action: 'redesign_version.approve', actor_type: 'user' },
       { action: 'redesign_version.approval_withdraw', actor_type: 'user' },
     ]);
+    // W0.04: withdrawing again with nothing approved changes nothing.
+    await api('post', `/rooms/projects/${p.id}/approval/withdraw`, ho.token).expect(200);
+    const chain = await h.db.sql<{ decision: string; version: number }[]>`
+      SELECT decision, subject_version AS version FROM approvals
+       WHERE subject_kind = 'redesign' AND subject_id = ${p.id} ORDER BY decided_at`;
+    expect(chain.map((r) => [r.decision, r.version])).toEqual([
+      ['approved', 2],
+      ['withdrawn', 2],
+    ]);
+  });
+
+  it('W0.04 (AC-04): approving a newer version supersedes the old approval; both rows remain', async () => {
+    const p = await project(ho.userId);
+    const approve = (v: string) =>
+      api('post', `/rooms/versions/${v}/approve`, ho.token).send({ confirm: true }).expect(200);
+    await approve(p.v1);
+    // The same version again: no new row.
+    await approve(p.v1);
+    await approve(p.v2);
+    const rows = await h.db.sql<
+      { id: string; decision: string; version: number; supersedes_id: string | null; ref: string }[]
+    >`
+      SELECT id, decision, subject_version AS version, supersedes_id, subject_ref_id AS ref FROM approvals
+       WHERE subject_kind = 'redesign' AND subject_id = ${p.id} ORDER BY decided_at`;
+    expect(rows.map((r) => [r.decision, r.version, r.ref])).toEqual([
+      ['approved', 1, p.v1],
+      ['superseded', 1, p.v1],
+      ['approved', 2, p.v2],
+    ]);
+    expect(rows[1]!.supersedes_id).toBe(rows[0]!.id);
+    expect(rows[2]!.supersedes_id).toBe(rows[1]!.id);
   });
 });
 

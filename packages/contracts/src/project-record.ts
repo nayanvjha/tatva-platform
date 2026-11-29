@@ -703,6 +703,8 @@ export const SpineIntegrity = z
     canvases_without_project_since: count.nullable(),
     plans_without_project: count,
     pinned_without_version: count,
+    /** W0.04: approvals whose subject had no home project when they were made. */
+    approvals_without_project: count,
   })
   .strict();
 export type SpineIntegrity = z.infer<typeof SpineIntegrity>;

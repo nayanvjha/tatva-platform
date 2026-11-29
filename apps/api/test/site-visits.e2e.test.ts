@@ -332,6 +332,10 @@ describe('execution approval (DS-055, SD-11 B)', () => {
       (await as(ho.token).get(`/api/v1/plans/${planId}`).expect(200)).body,
     );
     expect(notStep.ladder.find((s) => s.step === 'execution_approved')!.reached).toBe(false);
+    // W0.04: approving the approved version again changes nothing, here or in the approvals record.
+    await as(ho.token)
+      .post(`/api/v1/plans/${planId}/execution-approval/approve`, { version: 2, confirm: true })
+      .expect(200);
     // The owner withdraws before completion, then approves again.
     await as(ho.token)
       .post(`/api/v1/plans/${planId}/execution-approval/withdraw`, { version: 2 })
@@ -357,6 +361,17 @@ describe('execution approval (DS-055, SD-11 B)', () => {
       ).body,
     );
     expect(both.completed_at).not.toBeNull();
+    // W0.04 (AC-02, AC-06): one approvals row per decision; the owner's (homeowner) and the
+    // reviewer's (professional) rows of one plan version stand side by side.
+    const rows = await h.db.sql<{ decision: string; approver_role: string; version: number }[]>`
+      SELECT decision, approver_role, subject_version AS version FROM approvals
+       WHERE subject_kind = 'execution' AND subject_id = ${planId} ORDER BY decided_at`;
+    expect(rows.map((r) => [r.approver_role, r.decision, r.version])).toEqual([
+      ['homeowner', 'approved', 2],
+      ['homeowner', 'withdrawn', 2],
+      ['homeowner', 'approved', 2],
+      ['professional', 'approved', 2],
+    ]);
     const step = PlanDetail.parse(
       (await as(ho.token).get(`/api/v1/plans/${planId}`).expect(200)).body,
     );

@@ -299,6 +299,10 @@ export const ERROR_STATUS = {
   PROJECT_NOT_FOUND: 404,
   // W0.03: a job's home project is not owned by the job's homeowner.
   PROJECT_MISMATCH: 409,
+  // W0.04: a live approval of that subject version by the same role exists; the version approved is
+  // not the subject's current one.
+  APPROVAL_CONFLICT: 409,
+  APPROVAL_STALE: 409,
   ASSET_KIND_MISMATCH: 422,
   MEMBER_LIMIT_REACHED: 422,
   // G-11: a mask with nothing to change, one that covers everything, and one whose size cannot be

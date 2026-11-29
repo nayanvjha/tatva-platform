@@ -1,3 +1,4 @@
+import { ApprovalsModule } from '../projects/approvals.module';
 import { Module } from '@nestjs/common';
 import { PlansModule } from '../plans/plans.module';
 import { PlanEstimatesController } from './plan-estimates.controller';
@@ -14,7 +15,7 @@ import { RateCardsService } from './rate-cards.service';
  * payment, ledger or contract module exists or is imported (DS-058 item 11).
  */
 @Module({
-  imports: [PlansModule],
+  imports: [PlansModule, ApprovalsModule],
   controllers: [RateCardsController, RateCardsAdminController, PlanEstimatesController],
   providers: [RateCardsService, PlanEstimatesService, PlanQuotesService],
 })
