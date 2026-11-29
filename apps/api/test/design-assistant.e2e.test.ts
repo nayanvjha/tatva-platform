@@ -14,6 +14,7 @@ import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { FAKE_PLANT } from '../src/modules/design/assistant-turn';
 import { ASSISTANT_ROOMS, type AssistantRoomName } from './assistant-rooms';
+import { FAKE_FALLBACK_MODEL, runsOf, useFallbackRoute } from './fallback-route';
 import { createHarness, type Harness } from './harness';
 import { bearer, memberFactory } from './member';
 
@@ -223,6 +224,26 @@ describe('turns (D-TB-70, D-TB-71)', () => {
     );
     expect(read.capability).toBe('design_assistant');
     expect(read.outputs).toHaveLength(1);
+  });
+
+  it('W0.05 AC-06: the primary fails, the fallback answers through callCapability, one run names it', async () => {
+    const id = await project('bedroom_3600');
+    const before = (await runsOf(h, ho.userId, 'design_assistant')).length;
+    const restore = await useFallbackRoute(h, 'design_assistant');
+    try {
+      const r = AssistantTurnResult.parse(
+        (await turn(ho.token, id, 'A bedroom with a queen bed and a wardrobe.').expect(200)).body,
+      );
+      const runs = await runsOf(h, ho.userId, 'design_assistant');
+      expect(runs).toHaveLength(before + 1);
+      expect(runs[0]).toMatchObject({
+        id: r.turn.run_id,
+        status: 'done',
+        answered_model: FAKE_FALLBACK_MODEL,
+      });
+    } finally {
+      await restore();
+    }
   });
 
   it('is idempotent on client_turn_id: the stored turn, no second run, no second count', async () => {

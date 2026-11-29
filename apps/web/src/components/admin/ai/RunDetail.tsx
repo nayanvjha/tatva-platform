@@ -17,6 +17,8 @@ export function RunFacts({ detail }: { detail: AdminAiRunDetail }) {
     { label: 'Attempts', value: String(r.attempt) },
     { label: 'Cost', value: costText(r.cost_paise) },
     { label: 'Reserved', value: costText(r.reserved_paise) },
+    // W0.05: a fallback route answered; this is the model that did (null when the primary did).
+    { label: 'Answered by fallback', value: r.answered_model ?? NONE },
     { label: 'Tokens in and out', value: `${r.tokens_in} and ${r.tokens_out}` },
     { label: 'Images out', value: String(r.images_out) },
     { label: 'Latency', value: latencyText(r.latency_ms) },

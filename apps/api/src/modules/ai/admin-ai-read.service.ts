@@ -78,7 +78,7 @@ export class AdminAiReadService {
     const [r] = await sql<Record<string, unknown>[]>`
       SELECT id, capability, status, provider, model_id, region, prompt_version, data_left_india, attempt,
              tokens_in, tokens_out, images_out, cost_paise, latency_ms, error_code, created_at, finished_at,
-             parent_run_id, started_at, nonce IS NOT NULL AS nonce_set, reserved_paise, params, spec_id
+             parent_run_id, started_at, nonce IS NOT NULL AS nonce_set, reserved_paise, answered_model, params, spec_id
         FROM ai_runs WHERE id = ${id}`;
     if (!r) throw new ApiError('NOT_FOUND');
     const events = await sql<Record<string, unknown>[]>`
@@ -146,6 +146,7 @@ export class AdminAiReadService {
         started_at: isoOrNull(r.started_at as string | null),
         nonce_set: Boolean(r.nonce_set),
         reserved_paise: n(r.reserved_paise),
+        answered_model: (r.answered_model as string | null) ?? null,
       },
       request_id: mapped.find((e) => e.request_id)?.request_id ?? null,
       params: includeParams ? params : null,

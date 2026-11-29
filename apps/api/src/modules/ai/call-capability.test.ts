@@ -74,7 +74,11 @@ describe('callCapability (W0.05)', () => {
   it('makes one call on success, with the primary model and no answered_model', async () => {
     const p = adapter('p', [{ output: { ok: true } }]);
     const f = adapter('f', []);
-    const res = await callCapability({ ...base, resolved: route(p, f), validate: Answer.parse });
+    const res = await callCapability({
+      ...base,
+      resolved: route(p, f),
+      validate: (o) => Answer.parse(o),
+    });
     expect(res.output).toEqual({ ok: true });
     expect(res.calls).toBe(1);
     expect(res.answered_model).toBeNull();
@@ -87,7 +91,11 @@ describe('callCapability (W0.05)', () => {
   it('retries once on unavailable, then falls back; answered_model names the fallback model', async () => {
     const p = adapter('p', [{ fail: 'unavailable' }, { fail: 'rate_limited' }]);
     const f = adapter('f', [{ output: { ok: true } }], 3);
-    const res = await callCapability({ ...base, resolved: route(p, f), validate: Answer.parse });
+    const res = await callCapability({
+      ...base,
+      resolved: route(p, f),
+      validate: (o) => Answer.parse(o),
+    });
     expect(p.seen).toHaveLength(2);
     expect(f.seen).toHaveLength(1);
     expect(f.seen[0]!.model_id).toBe('fallback-model');
@@ -114,7 +122,7 @@ describe('callCapability (W0.05)', () => {
       ...base,
       timeoutMs: 20,
       resolved: route(p, f),
-      validate: Answer.parse,
+      validate: (o) => Answer.parse(o),
     });
     expect(p.seen).toHaveLength(1);
     expect(res.answered_model).toBe('fallback-model');
@@ -123,7 +131,11 @@ describe('callCapability (W0.05)', () => {
   it('an answer that fails its contract is a failed attempt: the fallback answers', async () => {
     const p = adapter('p', [{ output: { ok: 'no' } }]);
     const f = adapter('f', [{ output: { ok: true } }]);
-    const res = await callCapability({ ...base, resolved: route(p, f), validate: Answer.parse });
+    const res = await callCapability({
+      ...base,
+      resolved: route(p, f),
+      validate: (o) => Answer.parse(o),
+    });
     expect(p.seen).toHaveLength(1);
     expect(res.output).toEqual({ ok: true });
     expect(res.answered_model).toBe('fallback-model');
@@ -135,7 +147,7 @@ describe('callCapability (W0.05)', () => {
     const err = await callCapability({
       ...base,
       resolved: route(p, f),
-      validate: Answer.parse,
+      validate: (o) => Answer.parse(o),
     }).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(CapabilityOutputInvalid);
     expect(err).toBeInstanceOf(AiProviderError);
