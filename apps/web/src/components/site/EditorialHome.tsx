@@ -27,7 +27,9 @@ import styles from './site.module.css';
 export const MIN_PROFESSIONALS = 3;
 
 /** The tour's modules, each with whether it is live on this version. */
-export function tourModules(f: SiteFeatures): { module: CaptureModule; title: string; live: boolean }[] {
+export function tourModules(
+  f: SiteFeatures,
+): { module: CaptureModule; title: string; live: boolean }[] {
   return [
     { module: 'studio', title: 'Studio', live: f.redesign },
     { module: 'canvas', title: 'Canvas', live: f.canvas },
@@ -53,7 +55,9 @@ export async function EditorialHome({ features }: { features: SiteFeatures }) {
     features.collections ? readHome() : Promise.resolve(null),
   ]);
   const strip =
-    collectionsHome?.kind === 'ok' ? collectionsHome.data.sections.find((s) => s.key === 'recent')?.items.slice(0, 8) ?? [] : [];
+    collectionsHome?.kind === 'ok'
+      ? (collectionsHome.data.sections.find((s) => s.key === 'recent')?.items.slice(0, 8) ?? [])
+      : [];
   const choices = homeChoices(features);
   const tour = tourModules(features).filter((t) => t.live && captureFor(t.module));
   const proList = pros.kind === 'ok' ? pros.data.data.filter((p) => !p.is_sample) : [];
@@ -66,7 +70,12 @@ export async function EditorialHome({ features }: { features: SiteFeatures }) {
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(homeGraph(publicOrigin())) }}
       />
       {showcase.scene ? (
-        <SiteSection page="home" section="scene" className={styles.section} labelledBy="scene-title">
+        <SiteSection
+          page="home"
+          section="scene"
+          className={styles.section}
+          labelledBy="scene-title"
+        >
           <h2 id="scene-title" className="visually-hidden">
             {C.scene.title}
           </h2>
@@ -81,26 +90,44 @@ export async function EditorialHome({ features }: { features: SiteFeatures }) {
                 sizes={SIZES.full}
                 priority
               />
-              <figcaption className={`${styles.credit} t-caption`}>{showcase.scene.daylight.credit}</figcaption>
+              <figcaption className={`${styles.credit} t-caption`}>
+                {showcase.scene.daylight.credit}
+              </figcaption>
             </figure>
           )}
         </SiteSection>
       ) : null}
 
-      <SiteSection page="home" section="headline" className={styles.hero} labelledBy="site-title" id="site-hero">
+      <SiteSection
+        page="home"
+        section="headline"
+        className={styles.hero}
+        labelledBy="site-title"
+        id="site-hero"
+      >
         <h1 id="site-title" className={styles.headline}>
           {C.headline}
         </h1>
         <p className={`${styles.lede} t-body-lg`}>{C.lede}</p>
         <div className={styles.actions}>
-          <SiteCta page="home" cta="start_designing" href="#start" className={buttonClass('primary', 'lg')}>
+          <SiteCta
+            page="home"
+            cta="start_designing"
+            href="#start"
+            className={buttonClass('primary', 'lg')}
+          >
             {C.primaryCta.label}
           </SiteCta>
         </div>
       </SiteSection>
 
       {showcase.compare ? (
-        <SiteSection page="home" section="compare" className={styles.section} labelledBy="compare-title">
+        <SiteSection
+          page="home"
+          section="compare"
+          className={styles.section}
+          labelledBy="compare-title"
+        >
           <div className={styles.sectionHead}>
             <h2 id="compare-title" className="t-title-1">
               {C.compare.title}
@@ -111,7 +138,13 @@ export async function EditorialHome({ features }: { features: SiteFeatures }) {
         </SiteSection>
       ) : null}
 
-      <SiteSection page="home" section="choices" className={styles.section} labelledBy="choices-title" id="start">
+      <SiteSection
+        page="home"
+        section="choices"
+        className={styles.section}
+        labelledBy="choices-title"
+        id="start"
+      >
         <h2 id="choices-title" className="t-title-1">
           {C.choices.title}
         </h2>
@@ -129,7 +162,12 @@ export async function EditorialHome({ features }: { features: SiteFeatures }) {
       </SiteSection>
 
       {strip.length > 0 ? (
-        <SiteSection page="home" section="collections" className={styles.section} labelledBy="collections-title">
+        <SiteSection
+          page="home"
+          section="collections"
+          className={styles.section}
+          labelledBy="collections-title"
+        >
           <h2 id="collections-title" className="t-title-1">
             <Link href="/collections" prefetch={false}>
               Collections
@@ -159,7 +197,12 @@ export async function EditorialHome({ features }: { features: SiteFeatures }) {
       ) : null}
 
       {proList.length >= MIN_PROFESSIONALS ? (
-        <SiteSection page="home" section="professionals" className={styles.section} labelledBy="pros-title">
+        <SiteSection
+          page="home"
+          section="professionals"
+          className={styles.section}
+          labelledBy="pros-title"
+        >
           <div className={styles.sectionHead}>
             <h2 id="pros-title" className="t-title-1">
               {C.professionals.title}
@@ -171,7 +214,12 @@ export async function EditorialHome({ features }: { features: SiteFeatures }) {
               <li key={p.id}>
                 <Link href={profilePath(p.slug)} className={styles.pro} prefetch={false}>
                   {p.cover ? (
-                    <SiteImage fileId={p.cover.file_id} alt={p.cover.alt} ratio="landscape" sizes={SIZES.third} />
+                    <SiteImage
+                      fileId={p.cover.file_id}
+                      alt={p.cover.alt}
+                      ratio="landscape"
+                      sizes={SIZES.third}
+                    />
                   ) : null}
                   <span className="t-title-3">{p.display_name}</span>
                   <span className={styles.muted}>{p.primary_category.name}</span>
@@ -179,7 +227,12 @@ export async function EditorialHome({ features }: { features: SiteFeatures }) {
               </li>
             ))}
           </ul>
-          <SiteCta page="home" cta="find_professional" href="/professionals" className={styles.textLink}>
+          <SiteCta
+            page="home"
+            cta="find_professional"
+            href="/professionals"
+            className={styles.textLink}
+          >
             {C.professionals.all}
           </SiteCta>
         </SiteSection>

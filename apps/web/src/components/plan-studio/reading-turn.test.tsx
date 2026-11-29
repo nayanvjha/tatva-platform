@@ -24,7 +24,9 @@ const box = (): PlanReading => ({
 describe('rotate step words', () => {
   it('says straight, leaning or nothing read', () => {
     expect(leanWords(0)).toBe('The walls run straight along the sheet.');
-    expect(leanWords(-7.94)).toBe('The main walls lean by about 7.9 degrees from the sheet. Straighten turns them square to it.');
+    expect(leanWords(-7.94)).toBe(
+      'The main walls lean by about 7.9 degrees from the sheet. Straighten turns them square to it.',
+    );
     expect(leanWords(null)).toMatch(/No walls/);
   });
 });
@@ -35,8 +37,13 @@ describe('ReadingTurnStep', () => {
     const host = document.createElement('div');
     document.body.appendChild(host);
     const root = createRoot(host);
-    act(() => root.render(<ReadingTurnStep reading={reading} name="plan.dxf" onUse={onUse} onCancel={() => {}} />));
-    const button = (t: string) => [...host.querySelectorAll('button')].find((b) => b.textContent === t);
+    act(() =>
+      root.render(
+        <ReadingTurnStep reading={reading} name="plan.dxf" onUse={onUse} onCancel={() => {}} />,
+      ),
+    );
+    const button = (t: string) =>
+      [...host.querySelectorAll('button')].find((b) => b.textContent === t);
     return { host, button };
   };
 
@@ -47,7 +54,8 @@ describe('ReadingTurnStep', () => {
     expect(button('Straighten')).toBeUndefined();
     act(() => button('Use this drawing')!.click());
     const placed = onUse.mock.calls[0]![0] as PlanReading;
-    for (const w of placed.walls) expect(Math.min(Math.abs(w.b.x - w.a.x), Math.abs(w.b.y - w.a.y))).toBeLessThan(1e-6);
+    for (const w of placed.walls)
+      expect(Math.min(Math.abs(w.b.x - w.a.x), Math.abs(w.b.y - w.a.y))).toBeLessThan(1e-6);
   });
 
   it('turns a straight drawing a quarter at a time and has no Straighten', () => {
@@ -69,6 +77,9 @@ describe('ceiling height input', () => {
     expect(parseCeilingInput(String(CEILING_MAX_MM))).toEqual({ ok: true, mm: CEILING_MAX_MM });
     expect(parseCeilingInput(String(CEILING_MIN_MM - 1)).ok).toBe(false);
     expect(parseCeilingInput(String(CEILING_MAX_MM + 1)).ok).toBe(false);
-    expect(parseCeilingInput('tall')).toEqual({ ok: false, message: 'Type a height such as 2700, 2.7 m or 9 ft.' });
+    expect(parseCeilingInput('tall')).toEqual({
+      ok: false,
+      message: 'Type a height such as 2700, 2.7 m or 9 ft.',
+    });
   });
 });

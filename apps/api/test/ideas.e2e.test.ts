@@ -489,6 +489,18 @@ describe('portfolio Ideas tagging (MB-4)', () => {
         'contemporary',
         'modern-indian',
         'minimal',
+        'contemporary-indian',
+        'contemporary-luxury',
+        'scandinavian',
+        'mid-century-modern',
+        'industrial',
+        'mediterranean',
+        'traditional-indian',
+        'transitional',
+        'art-deco',
+        'rustic',
+        'contemporary-classic',
+        'biophilic',
       ]);
     } finally {
       await h.db.sql`UPDATE styles SET status = 'draft'`;

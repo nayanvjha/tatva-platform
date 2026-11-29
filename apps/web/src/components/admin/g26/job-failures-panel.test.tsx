@@ -52,6 +52,7 @@ describe('JobFailuresPanel', () => {
     expect(buttons().every((b) => b.disabled)).toBe(true);
     const input = host.querySelector('input')!;
     act(() => {
+      // eslint-disable-next-line @typescript-eslint/unbound-method -- the standard way to set a React-controlled input value in a test
       const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
       set.call(input, 'stuck after outage');
       input.dispatchEvent(new Event('input', { bubbles: true }));

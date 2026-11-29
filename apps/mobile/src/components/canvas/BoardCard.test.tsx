@@ -49,7 +49,8 @@ describe('BoardCard card variant', () => {
     wrap(<BoardCard {...base} shared madeWithAi onPress={jest.fn()} />);
     expect(screen.getAllByText('Shared')).toHaveLength(1);
     expect(
-      screen.getAllByText('Made with Tatva AI', { exact: true, includeHiddenElements: true }).length,
+      screen.getAllByText('Made with Tatva AI', { exact: true, includeHiddenElements: true })
+        .length,
     ).toBeGreaterThanOrEqual(1);
   });
 

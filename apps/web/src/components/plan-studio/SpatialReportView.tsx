@@ -82,7 +82,12 @@ export function SpatialReportView({ report }: { report: SpatialSnapshotReport })
       )}
 
       <p className={styles.limitations}>{report.limitationsNote}</p>
-      <button type="button" className={styles.showBtn} disabled={busy} onClick={() => void onDownload()}>
+      <button
+        type="button"
+        className={styles.showBtn}
+        disabled={busy}
+        onClick={() => void onDownload()}
+      >
         {busy ? 'Preparing PDF…' : 'Download PDF'}
       </button>
     </section>

@@ -37,7 +37,9 @@ describe('assertNoAiWord', () => {
   it('throws on a label with one word changed', () => {
     expect(() => assertNoAiWord("Understood by Tatva's rule reader (not Tatva AI)")).toThrow();
     expect(() => assertNoAiWord('Suggested by Tatva AI. Check before using')).toThrow();
-    expect(() => assertNoAiWord("understood by Tatva's rule-based reader (not Tatva AI)")).toThrow();
+    expect(() =>
+      assertNoAiWord("understood by Tatva's rule-based reader (not Tatva AI)"),
+    ).toThrow();
   });
 
   it('throws on "(not Tatva AI)" standing alone', () => {

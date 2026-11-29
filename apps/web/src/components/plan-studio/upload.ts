@@ -23,7 +23,8 @@ export const ACCEPT = 'image/png,image/jpeg,application/pdf';
 /** G-21: with `features.plan_input` on, DXF drawings are read too (DWG is refused with a reason). */
 export const ACCEPT_WITH_DXF = `${ACCEPT},.dxf,application/dxf,image/vnd.dxf,.dwg`;
 /** G-21 (D-AE-07): DWG needs a conversion vendor, so it is not read. */
-export const DWG_NOT_AVAILABLE = 'DWG: not available yet. Save as DXF or PDF from your drawing program.';
+export const DWG_NOT_AVAILABLE =
+  'DWG: not available yet. Save as DXF or PDF from your drawing program.';
 /** G-21: multi-page PDFs are offered page by page up to this many pages (`plans.input.max_pdf_pages`). */
 export const MAX_PDF_PAGES = 50;
 /** Before calibration, one image pixel is taken as 10 mm (labelled "not scaled yet"). */
@@ -91,7 +92,10 @@ export async function loadPlanFile(
   if (opts.planInput && kind === 'dwg') return { ok: false, reason: DWG_NOT_AVAILABLE };
   if (opts.planInput && kind === 'dxf') {
     if (file.size > DXF_READ_LIMITS.maxBytes)
-      return { ok: false, reason: 'That DXF is over 10 MB. Save only the plan layers and try again.' };
+      return {
+        ok: false,
+        reason: 'That DXF is over 10 MB. Save only the plan layers and try again.',
+      };
     onStage('Reading the drawing');
     try {
       const reading = readDxfPlan(await file.text());

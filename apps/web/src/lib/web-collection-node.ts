@@ -14,7 +14,9 @@ export async function resolveNode(family: string, node: string, child?: string) 
   const path = [family, node, child].filter(Boolean).join('/');
   const retired = tree.data.retired.find((r) => r.path === path);
   if (retired?.replacement_path) permanentRedirect(`/collections/${retired.replacement_path}`);
-  const top: TaxonomyNode | undefined = tree.data.data.find((n) => n.kind === k.data && n.slug === node);
+  const top: TaxonomyNode | undefined = tree.data.data.find(
+    (n) => n.kind === k.data && n.slug === node,
+  );
   if (!top) notFound();
   const leaf = child ? top.children.find((c) => c.slug === child) : null;
   if (child && !leaf) notFound();

@@ -32,7 +32,12 @@ export async function readServerCapture(
   planId: string,
   fetcher?: Fetcher,
 ): Promise<SpatialCaptureRecord | null> {
-  const r = await memberFetch(`/plans/${enc(planId)}/spatial-capture`, SpatialCaptureRecord, {}, fetcher);
+  const r = await memberFetch(
+    `/plans/${enc(planId)}/spatial-capture`,
+    SpatialCaptureRecord,
+    {},
+    fetcher,
+  );
   return r.ok ? r.data : null;
 }
 

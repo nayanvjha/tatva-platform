@@ -43,7 +43,12 @@ describe('assembleSpatialIndex', () => {
       else expect(p.value).not.toBeNull();
     }
     // The later-phase pillars are pending, not faked.
-    for (const key of ['furniture_storage', 'privacy_acoustic', 'ventilation_comfort', 'flexibility'] as const)
+    for (const key of [
+      'furniture_storage',
+      'privacy_acoustic',
+      'ventilation_comfort',
+      'flexibility',
+    ] as const)
       expect(index.pillars.find((p) => p.key === key)?.status).toBe('pending');
     // Light and solar is assessed and estimated (Mumbai + north resolved).
     const light = index.pillars.find((p) => p.key === 'light_solar')!;
@@ -69,7 +74,8 @@ describe('weighting arithmetic', () => {
     const assessed = index.pillars.filter((p) => p.value !== null);
     const wsum = assessed.reduce((s, p) => s + p.weight, 0);
     const expected =
-      Math.round((assessed.reduce((s, p) => s + (p.value as number) * p.weight, 0) / wsum) * 10) / 10;
+      Math.round((assessed.reduce((s, p) => s + (p.value as number) * p.weight, 0) / wsum) * 10) /
+      10;
     expect(index.overall).toBeCloseTo(expected, 5);
   });
 

@@ -19,13 +19,18 @@ export const FAMILY_TITLES: Record<TaxonomyKind, string> = {
 
 export type Search = Record<string, string | string[] | undefined>;
 
-const one = (v: string | string[] | undefined) => (typeof v === 'string' ? v : Array.isArray(v) ? v[0] : undefined);
-const many = (v: string | string[] | undefined) => (v === undefined ? [] : Array.isArray(v) ? v : [v]);
+const one = (v: string | string[] | undefined) =>
+  typeof v === 'string' ? v : Array.isArray(v) ? v[0] : undefined;
+const many = (v: string | string[] | undefined) =>
+  v === undefined ? [] : Array.isArray(v) ? v : [v];
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
 /** The filters and sort from the address, validated; unknown values are dropped (prompt section 9). */
-export function filtersFromSearch(sp: Search): Omit<CollectionItemsQuery, 'cursor' | 'limit' | 'page'> {
-  const slugs = (k: string) => [...new Set(many(sp[k]).filter((x) => SLUG.test(x)))].slice(0, 12).sort();
+export function filtersFromSearch(
+  sp: Search,
+): Omit<CollectionItemsQuery, 'cursor' | 'limit' | 'page'> {
+  const slugs = (k: string) =>
+    [...new Set(many(sp[k]).filter((x) => SLUG.test(x)))].slice(0, 12).sort();
   const f: Omit<CollectionItemsQuery, 'cursor' | 'limit' | 'page'> = {};
   const node = one(sp.node);
   if (node && SLUG.test(node)) f.node = node;

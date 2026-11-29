@@ -33,9 +33,16 @@ describe('plan DXF running dimensions (G-23)', () => {
     expect(Object.keys(d.tables.layer.layers)).toEqual([...PLAN_DXF_LAYERS, 'DIMENSIONS']);
     const an = analysePlan(plan);
     const want = runningDimensionLines(an);
-    const texts = d.entities.filter((e) => e.type === 'TEXT' && e.layer === 'DIMENSIONS').map((e) => e.text!);
+    const texts = d.entities
+      .filter((e) => e.type === 'TEXT' && e.layer === 'DIMENSIONS')
+      .map((e) => e.text!);
     expect(texts).toHaveLength(want.length);
-    expect(want.filter((x) => x.kind === 'overall').map((x) => x.value_mm).sort()).toEqual([6000, 8000]);
+    expect(
+      want
+        .filter((x) => x.kind === 'overall')
+        .map((x) => x.value_mm)
+        .sort(),
+    ).toEqual([6000, 8000]);
     // The fixture's walls are estimated, so every number carries " est." as the DIMS layer does.
     for (const t of texts) expect(t).toMatch(/^\d+ est\.$/);
     // Each dimension line is the plan line flipped into the DXF frame (one line plus two ticks).

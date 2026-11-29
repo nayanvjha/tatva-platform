@@ -71,10 +71,13 @@ describe('J-55 backfill', () => {
 
   it('links the plan into its project and the design and board into "My designs"; nothing moved', async () => {
     await spine(true);
-    const before = await temp.sql`SELECT project_id, updated_at FROM home_plans WHERE id = ${planId}`;
+    const before =
+      await temp.sql`SELECT project_id, updated_at FROM home_plans WHERE id = ${planId}`;
     const r = await runProjectSpineBackfill(temp.sql);
     expect(r).toEqual({ skipped_off: false, plans: 1, designs: 1, boards: 1, projects_created: 1 });
-    const assets = await temp.sql<{ kind: string; project_id: string; name: string; provenance: { linked_by: string } }[]>`
+    const assets = await temp.sql<
+      { kind: string; project_id: string; name: string; provenance: { linked_by: string } }[]
+    >`
       SELECT a.kind, a.project_id, hp.name, a.provenance FROM project_assets a
         JOIN home_projects hp ON hp.id = a.project_id ORDER BY a.kind`;
     expect(assets.map((a) => [a.kind, a.name])).toEqual([
@@ -84,7 +87,9 @@ describe('J-55 backfill', () => {
     ]);
     expect(assets.every((a) => a.provenance.linked_by === 'backfill')).toBe(true);
     // Link, never move: the plan row is unchanged.
-    expect(await temp.sql`SELECT project_id, updated_at FROM home_plans WHERE id = ${planId}`).toEqual(before);
+    expect(
+      await temp.sql`SELECT project_id, updated_at FROM home_plans WHERE id = ${planId}`,
+    ).toEqual(before);
   });
 
   it('is idempotent: a second run links nothing and makes no second "My designs"', async () => {

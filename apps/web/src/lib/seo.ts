@@ -274,7 +274,12 @@ export function homeGraph(origin: string): Graph {
 export function breadcrumb(items: { name: string; url: string }[]): { [k: string]: Json } {
   return {
     '@type': 'BreadcrumbList',
-    itemListElement: items.map((x, i) => ({ '@type': 'ListItem', position: i + 1, name: x.name, item: x.url })),
+    itemListElement: items.map((x, i) => ({
+      '@type': 'ListItem',
+      position: i + 1,
+      name: x.name,
+      item: x.url,
+    })),
   };
 }
 
@@ -298,7 +303,12 @@ export function collectionGraph(
         mainEntity: {
           '@type': 'ItemList',
           numberOfItems: items.length,
-          itemListElement: items.map((x, i) => ({ '@type': 'ListItem', position: i + 1, name: x.name, url: `${origin}${x.path}` })),
+          itemListElement: items.map((x, i) => ({
+            '@type': 'ListItem',
+            position: i + 1,
+            name: x.name,
+            url: `${origin}${x.path}`,
+          })),
         },
         breadcrumb: breadcrumb(crumbs.map((c) => ({ name: c.name, url: `${origin}${c.path}` }))),
       },
@@ -315,7 +325,10 @@ export function designGraph(
   crumbs: { name: string; path: string }[],
 ): Graph {
   const url = `${origin}${path}`;
-  const img: { [k: string]: Json } = { '@type': 'ImageObject', contentUrl: `${origin}${imagePath(image.fileId)}` };
+  const img: { [k: string]: Json } = {
+    '@type': 'ImageObject',
+    contentUrl: `${origin}${imagePath(image.fileId)}`,
+  };
   if (image.credit) img.creditText = image.credit;
   return {
     '@context': 'https://schema.org',
@@ -325,4 +338,3 @@ export function designGraph(
     ],
   };
 }
-

@@ -55,7 +55,12 @@ export type CreditLedgerPage = z.infer<typeof CreditLedgerPage>;
 /** A staff grant (positive) or revoke (negative). Super admin only; the reason is audited. */
 export const CreditGrantCreate = z
   .object({
-    amount: z.number().int().min(-100_000).max(100_000).refine((n) => n !== 0, 'amount_not_zero'),
+    amount: z
+      .number()
+      .int()
+      .min(-100_000)
+      .max(100_000)
+      .refine((n) => n !== 0, 'amount_not_zero'),
     reason: z.string().trim().min(3).max(500),
   })
   .strict();
@@ -83,7 +88,9 @@ export const CreditPriceUpdate = z
 export type CreditPriceUpdate = z.infer<typeof CreditPriceUpdate>;
 
 /** `credits` (seed 088): a one-time grant on first AI use, off (0) until the founder sets it. */
-export const CreditsSetting = z.object({ starter_grant: z.number().int().min(0).max(10_000) }).strict();
+export const CreditsSetting = z
+  .object({ starter_grant: z.number().int().min(0).max(10_000) })
+  .strict();
 export type CreditsSetting = z.infer<typeof CreditsSetting>;
 
 /** `ai.fx.inr_per_usd` (seed 088, TD-22): the rate every adapter estimate uses, with its source. */
@@ -174,11 +181,17 @@ export type AdminQueues = z.infer<typeof AdminQueues>;
 export const AdminAuditQuery = z
   .object({
     actor_id: z.uuid().optional(),
-    action: z.string().regex(/^[a-z][a-z0-9_.]{0,80}$/).optional(),
+    action: z
+      .string()
+      .regex(/^[a-z][a-z0-9_.]{0,80}$/)
+      .optional(),
     entity_id: z.uuid().optional(),
     from: z.string().date().optional(),
     to: z.string().date().optional(),
-    cursor: z.string().regex(/^\d{1,19}$/).optional(),
+    cursor: z
+      .string()
+      .regex(/^\d{1,19}$/)
+      .optional(),
     limit: z.coerce.number().int().min(1).max(100).default(50),
   })
   .strict();
@@ -219,15 +232,22 @@ export const AdminJobFailure = z
   })
   .strict();
 export type AdminJobFailure = z.infer<typeof AdminJobFailure>;
-export const AdminJobFailureList = z.object({ data: z.array(AdminJobFailure), enabled: z.boolean() }).strict();
+export const AdminJobFailureList = z
+  .object({ data: z.array(AdminJobFailure), enabled: z.boolean() })
+  .strict();
 export type AdminJobFailureList = z.infer<typeof AdminJobFailureList>;
 export const AdminJobFailureQuery = z
-  .object({ status: z.enum(['open', 'retried', 'discarded']).default('open'), limit: z.coerce.number().int().min(1).max(100).default(50) })
+  .object({
+    status: z.enum(['open', 'retried', 'discarded']).default('open'),
+    limit: z.coerce.number().int().min(1).max(100).default(50),
+  })
   .strict();
 export type AdminJobFailureQuery = z.infer<typeof AdminJobFailureQuery>;
 
 /** `ops.job_failures` (seed 089): how long handled and open dead-letter rows are kept. */
-export const JobFailuresSetting = z.object({ retention_days: z.number().int().min(7).max(365) }).strict();
+export const JobFailuresSetting = z
+  .object({ retention_days: z.number().int().min(7).max(365) })
+  .strict();
 
 /** G-25 gap: `POST /admin/ai/providers/{name}/health`, a model lookup only; repeat clicks within a minute reuse the answer. */
 export const AdminProviderHealth = z

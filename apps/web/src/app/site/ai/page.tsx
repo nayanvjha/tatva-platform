@@ -29,7 +29,12 @@ export default async function AiPage() {
         </p>
       </header>
       {rows.length > 0 ? (
-        <SiteSection page="ai" section="capabilities" className={styles.section} labelledBy="caps-title">
+        <SiteSection
+          page="ai"
+          section="capabilities"
+          className={styles.section}
+          labelledBy="caps-title"
+        >
           <h2 id="caps-title" className="visually-hidden">
             Tatva AI features
           </h2>
@@ -52,7 +57,10 @@ export default async function AiPage() {
                     <td>{r.needs}</td>
                     <td>{r.doesNot}</td>
                     <td>
-                      <span className={styles.status} data-state={r.status === 'live' ? 'live' : 'not_set_up'}>
+                      <span
+                        className={styles.status}
+                        data-state={r.status === 'live' ? 'live' : 'not_set_up'}
+                      >
                         {r.status === 'live' ? C.live : C.notSetUp}
                       </span>
                     </td>

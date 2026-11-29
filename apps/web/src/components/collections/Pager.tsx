@@ -9,7 +9,11 @@ export function Pager({ base, page, count }: { base: string; page: number; count
       <ul className={styles.pager}>
         {Array.from({ length: count }, (_, i) => i + 1).map((n) => (
           <li key={n}>
-            <Link href={n === 1 ? base : `${base}?page=${n}`} aria-current={n === page ? 'page' : undefined} prefetch={false}>
+            <Link
+              href={n === 1 ? base : `${base}?page=${n}`}
+              aria-current={n === page ? 'page' : undefined}
+              prefetch={false}
+            >
               {n}
             </Link>
           </li>

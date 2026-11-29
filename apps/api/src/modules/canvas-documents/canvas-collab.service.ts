@@ -209,10 +209,9 @@ export class CanvasCollabService {
       const ids = new Map(snap.map((e) => [e.id, randomUUID()]));
       const fv = JSON.stringify(
         Object.fromEntries(
-          ['parent_id', 'z', 'x', 'y', 'w', 'h', 'rotation', 'props', 'locked', 'hidden'].map((f) => [
-            f,
-            next,
-          ]),
+          ['parent_id', 'z', 'x', 'y', 'w', 'h', 'rotation', 'props', 'locked', 'hidden'].map(
+            (f) => [f, next],
+          ),
         ),
       );
       // Parents first, so every parent row exists before its children.
@@ -701,7 +700,7 @@ export class CanvasCollabService {
       SELECT ${ELEMENT_COLUMNS} FROM canvas_elements WHERE document_id = ${s.document_id} AND deleted_at IS NULL`)) as unknown as ElRow[];
     // Hidden layers, and what sits inside a hidden group or frame, are not served.
     const gone = new Set(rows.filter((r) => r.hidden).map((r) => r.id));
-    for (let grew = gone.size > 0; grew; ) {
+    for (let grew = gone.size > 0; grew;) {
       grew = false;
       for (const r of rows)
         if (!gone.has(r.id) && r.parent_id && gone.has(r.parent_id)) {
@@ -709,13 +708,15 @@ export class CanvasCollabService {
           grew = true;
         }
     }
-    const elements = rows.filter((r) => !gone.has(r.id)).map((r) => {
-      const e = this.docs.element(r);
-      return {
-        ...e,
-        props: Object.fromEntries(Object.entries(e.props).filter(([k]) => !HIDDEN_PROPS.has(k))),
-      };
-    });
+    const elements = rows
+      .filter((r) => !gone.has(r.id))
+      .map((r) => {
+        const e = this.docs.element(r);
+        return {
+          ...e,
+          props: Object.fromEntries(Object.entries(e.props).filter(([k]) => !HIDDEN_PROPS.has(k))),
+        };
+      });
     const comments = s.role === 'commenter' && (await this.features.isOn('canvas_comments'));
     return {
       title: doc!.title,

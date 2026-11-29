@@ -231,6 +231,9 @@ async function seedEverything(): Promise<void> {
     VALUES (${erased}, ${homeProject!.id}, 'My flat', 1) RETURNING id`;
   await sql`INSERT INTO home_plan_versions (plan_id, version, scene, findings, errors, warnings, status, created_by)
             VALUES (${plan!.id}, 1, '{}'::jsonb, '[]'::jsonb, 0, 0, 'user_edited', ${erased})`;
+  // SI-003 (0069): the confirm-geometry record of their plan goes with the plan.
+  await sql`INSERT INTO spatial_captures (plan_id, state, updated_by_user_id)
+            VALUES (${plan!.id}, '{}'::jsonb, ${erased})`;
   // G-10 (0073): the person is an editor on another member's project and added an upload and a
   // board there; their own project has a member and a plan asset. J-10 removes every one of these.
   const [spineProject] = await sql<{ id: string }[]>`
@@ -539,7 +542,13 @@ describe('the deletion diff (D-TC-111)', () => {
 describe('G-05 collections are staff-owned (0071)', () => {
   it('no collections table holds a column that points at a member, so J-10 is not involved', async () => {
     const cols = await userColumns();
-    const tables = ['taxonomy_nodes', 'collection_spec_fields', 'collections', 'collection_items', 'collection_item_nodes'];
+    const tables = [
+      'taxonomy_nodes',
+      'collection_spec_fields',
+      'collections',
+      'collection_items',
+      'collection_item_nodes',
+    ];
     expect(cols.filter((c) => tables.includes(c.split('.')[0]!))).toEqual([]);
   });
 });

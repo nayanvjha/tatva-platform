@@ -9,7 +9,15 @@ import styles from './site.module.css';
  * G-04 (05_WEBSITE section 7): on phone widths, a bottom bar with "Start designing" once the hero
  * has scrolled away. Hidden from 768 px by CSS.
  */
-export function StickyStart({ heroId, targetId, label }: { heroId: string; targetId: string; label: string }) {
+export function StickyStart({
+  heroId,
+  targetId,
+  label,
+}: {
+  heroId: string;
+  targetId: string;
+  label: string;
+}) {
   const [show, setShow] = useState(false);
   useEffect(() => {
     const hero = document.getElementById(heroId);
@@ -23,7 +31,12 @@ export function StickyStart({ heroId, targetId, label }: { heroId: string; targe
   if (!show) return null;
   return (
     <div className={styles.sticky} data-testid="sticky-start">
-      <SiteCta page="home" cta="start_designing" href={`#${targetId}`} className={buttonClass('primary', 'lg')}>
+      <SiteCta
+        page="home"
+        cta="start_designing"
+        href={`#${targetId}`}
+        className={buttonClass('primary', 'lg')}
+      >
         {label}
       </SiteCta>
     </div>

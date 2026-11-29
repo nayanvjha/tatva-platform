@@ -8,6 +8,11 @@ export default function CanvasRoute() {
   const { id = '' } = useLocalSearchParams<{ id: string }>();
   const features = useFeatures();
   if (!featureOn(features, 'canvas_phone'))
-    return <ErrorState title="This canvas is not available on the phone yet" message="Open it on the web." />;
+    return (
+      <ErrorState
+        title="This canvas is not available on the phone yet"
+        message="Open it on the web."
+      />
+    );
   return <CanvasScreen id={id} />;
 }

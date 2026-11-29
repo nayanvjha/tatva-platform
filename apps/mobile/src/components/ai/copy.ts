@@ -544,7 +544,8 @@ export const HUB = {
     "Concepts are not plans. Tatva doesn't measure rooms, price work or choose a professional for you.",
   myDesigns: 'My Tatva AI designs',
   myDesignsPro: 'My Tatva AI designs and drafts',
-  declinedBanner: 'You chose not to use Tatva AI processing. Everything else on Tatva works as before.',
+  declinedBanner:
+    'You chose not to use Tatva AI processing. Everything else on Tatva works as before.',
   reviewConsent: 'Review Tatva AI consent',
   statusFailed: "We couldn't check Tatva AI right now. Try again.", // PROPOSED
 } as const;
@@ -580,7 +581,8 @@ export const HISTORY = {
   cachedBanner: "Couldn't refresh. Showing what we last loaded.",
   retry: 'Retry',
   offlineReason: "You're offline. Connect to make changes.",
-  withdrawnBanner: "You've turned off Tatva AI processing. You can still see and delete what was made.",
+  withdrawnBanner:
+    "You've turned off Tatva AI processing. You can still see and delete what was made.",
   turnOnAgain: 'Turn on again',
   consentLink: 'Tatva AI processing and your data',
 } as const;

@@ -476,10 +476,18 @@ export function View3D({
     const extrasGroup = new THREE.Group();
     const ceilingGroup = new THREE.Group();
     if (extras.ceilings) {
-      const leafMat = new THREE.MeshStandardMaterial({ color: SCENE_COLOURS.furniture, roughness: 0.7 });
-      const ceilMat = new THREE.MeshStandardMaterial({ color: wallHex, roughness: 0.9, side: THREE.DoubleSide });
+      const leafMat = new THREE.MeshStandardMaterial({
+        color: SCENE_COLOURS.furniture,
+        roughness: 0.7,
+      });
+      const ceilMat = new THREE.MeshStandardMaterial({
+        color: wallHex,
+        roughness: 0.9,
+        side: THREE.DoubleSide,
+      });
       disposables.push(leafMat, ceilMat);
-      for (const l of doorLeafSlabs(an)) extrasGroup.add(new THREE.Mesh(extrude(l.polygon, l.z0, l.z1), leafMat));
+      for (const l of doorLeafSlabs(an))
+        extrasGroup.add(new THREE.Mesh(extrude(l.polygon, l.z0, l.z1), leafMat));
       for (const c of ceilingSlabs(plan, an)) {
         const m = new THREE.Mesh(extrude(c.polygon, c.z0, c.z1), ceilMat);
         m.receiveShadow = true;

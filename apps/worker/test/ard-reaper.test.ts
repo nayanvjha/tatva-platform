@@ -38,7 +38,12 @@ async function usage(user: string, cap: string): Promise<number> {
 
 async function run(id: string) {
   const [r] = await temp.sql<
-    { status: string; error_code: string | null; finished: boolean; output: Record<string, unknown> | null }[]
+    {
+      status: string;
+      error_code: string | null;
+      finished: boolean;
+      output: Record<string, unknown> | null;
+    }[]
   >`SELECT status::text, error_code, finished_at IS NOT NULL AS finished, output FROM ai_runs WHERE id = ${id}`;
   return r!;
 }
@@ -71,13 +76,23 @@ describe('J-42 stuck-run reaper (D-ARD-05)', () => {
     queue.add(`j30-${id}`, 'active');
     const log = { info: vi.fn() };
     // The job is "active" but its lock is gone (its worker died).
-    const first = await runAiReaper(temp.sql, queue, { lockFresh: () => Promise.resolve(false), log });
+    const first = await runAiReaper(temp.sql, queue, {
+      lockFresh: () => Promise.resolve(false),
+      log,
+    });
     expect(first.reaped).toBe(1);
     expect(first.usageReturned).toBe(1);
-    expect(await run(id)).toMatchObject({ status: 'failed', error_code: 'STALE_RUN', finished: true });
+    expect(await run(id)).toMatchObject({
+      status: 'failed',
+      error_code: 'STALE_RUN',
+      finished: true,
+    });
     expect((await run(id)).output).toMatchObject({ usage_returned: true });
     expect(await usage(user, 'room_redesign')).toBe(1);
-    const second = await runAiReaper(temp.sql, queue, { lockFresh: () => Promise.resolve(false), log });
+    const second = await runAiReaper(temp.sql, queue, {
+      lockFresh: () => Promise.resolve(false),
+      log,
+    });
     expect(second.reaped).toBe(0);
     expect(await usage(user, 'room_redesign')).toBe(1);
     // One redacted line per reaped run: ids and codes only.
@@ -135,9 +150,13 @@ describe('J-42 stuck-run reaper (D-ARD-05)', () => {
     await temp.sql`INSERT INTO ai_run_outputs (run_id, variant_index, file_id) VALUES (${id}, 0, ${out})`;
     await runAiReaper(temp.sql, new FakeQueue());
     expect(await run(id)).toMatchObject({ status: 'failed', error_code: 'STALE_RUN' });
-    const [o] = await temp.sql<{ file_id: string }[]>`SELECT file_id FROM ai_run_outputs WHERE run_id = ${id}`;
+    const [o] = await temp.sql<
+      { file_id: string }[]
+    >`SELECT file_id FROM ai_run_outputs WHERE run_id = ${id}`;
     expect(o!.file_id).toBe(out);
-    const [f] = await temp.sql<{ d: boolean }[]>`SELECT deleted_at IS NOT NULL AS d FROM files WHERE id = ${out}`;
+    const [f] = await temp.sql<
+      { d: boolean }[]
+    >`SELECT deleted_at IS NOT NULL AS d FROM files WHERE id = ${out}`;
     expect(f!.d).toBe(false);
   });
 });

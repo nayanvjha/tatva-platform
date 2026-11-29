@@ -97,7 +97,7 @@ export function cityGeo(city: string | null | undefined): GeoPoint | null {
   const n = norm(city);
   if (!n) return null;
   const alias = ALIASES[n];
-  const exact = BY_NORM.get(n) ?? (alias ? BY_NORM.get(norm(alias)) ?? null : null);
+  const exact = BY_NORM.get(n) ?? (alias ? (BY_NORM.get(norm(alias)) ?? null) : null);
   if (exact) return exact;
   // Fall back to a contained city or alias name, longest first so "new delhi" wins over "delhi".
   const candidates = [

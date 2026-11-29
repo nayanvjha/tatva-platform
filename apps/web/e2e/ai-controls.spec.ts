@@ -75,7 +75,9 @@ test.describe('AI controls (ARD 13)', () => {
   test('an unknown run shows the not found state', async ({ page, context }) => {
     await signInStaff(context, 'ops');
     await page.goto(`${ADMIN}/ai/runs/00000000-0000-4000-8000-000000000999`);
-    await expect(page.getByRole('heading', { name: 'This AI run was not found' })).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'This Tatva AI run was not found' }),
+    ).toBeVisible();
   });
 
   test('metrics show computed tables and the accepted image definition', async ({
@@ -100,7 +102,7 @@ test.describe('AI controls (ARD 13)', () => {
     for (const path of ['/ai/metrics', '/ai/settings', '/ai/prompts']) {
       await page.goto(`${ADMIN}${path}`);
       await expect(
-        page.getByRole('heading', { name: "You don't have access to AI controls" }),
+        page.getByRole('heading', { name: "You don't have access to Tatva AI controls" }),
       ).toBeVisible();
     }
   });
@@ -132,12 +134,21 @@ test.describe('AI controls (ARD 13)', () => {
     });
     await page.goto(`${ADMIN}/ai/settings`);
     const routes = page.getByRole('region', { name: 'Routes' });
-    await routes.getByLabel('Feature').selectOption('room_edit');
-    await routes.getByLabel('Primary provider').fill('gemini');
-    await routes.getByLabel('Model id').fill('gemini-nano-banana-2.1');
-    await routes.getByLabel('Region').fill('global');
+    // Fill until every field holds its value: a fill made before hydration can be reset.
+    await expect(async () => {
+      await routes.getByLabel('Feature').selectOption('room_edit');
+      await routes.getByLabel('Primary provider').fill('gemini');
+      await routes.getByLabel('Model id').fill('gemini-nano-banana-2.1');
+      await routes.getByLabel('Region').fill('global');
+      await expect(routes.getByLabel('Feature')).toHaveValue('room_edit', { timeout: 500 });
+      await expect(routes.getByLabel('Primary provider')).toHaveValue('gemini', { timeout: 500 });
+      await expect(routes.getByLabel('Model id')).toHaveValue('gemini-nano-banana-2.1', {
+        timeout: 500,
+      });
+      await expect(routes.getByLabel('Region')).toHaveValue('global', { timeout: 500 });
+    }).toPass({ timeout: 15_000 });
     await routes.getByRole('button', { name: 'Save route' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Save this AI settings change?' });
+    const dialog = page.getByRole('dialog', { name: 'Save this Tatva AI settings change?' });
     const diff = dialog.getByRole('table', { name: 'Change preview' });
     await expect(
       diff.getByRole('row', {
@@ -176,13 +187,15 @@ test.describe('AI controls (ARD 13)', () => {
         : route.fallback(),
     );
     await page.goto(`${ADMIN}/ai/settings`);
-    await page.getByLabel('Kill switch (stops every AI feature)').check();
+    await page.getByLabel('Kill switch (stops every Tatva AI feature)').check();
     await page.getByRole('button', { name: 'Save kill switch and cap' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Save this AI settings change?' });
+    const dialog = page.getByRole('dialog', { name: 'Save this Tatva AI settings change?' });
     await expect(dialog.getByRole('row', { name: /Kill switch.*Off.*On/ })).toBeVisible();
     await dialog.getByLabel('Reason (required)').fill('Incident drill');
     await dialog.getByRole('button', { name: 'Save' }).click();
-    await expect(dialog.getByText('Only a super admin can change AI settings.')).toBeVisible();
+    await expect(
+      dialog.getByText('Only a super admin can change Tatva AI settings.'),
+    ).toBeVisible();
   });
 
   test('prompts: text is readable and Make active sends prompt_activation with a reason', async ({

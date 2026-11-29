@@ -77,7 +77,9 @@ async function libraryItem(title: string) {
             (SELECT id FROM studio_categories WHERE slug = 'modular-kitchens'), '{}'::jsonb, ${d!.id}, now())
     RETURNING id`;
   const [staff] = await h.db.sql<{ id: string }[]>`SELECT id FROM staff LIMIT 1`;
-  const [c] = await h.db.sql<{ id: string }[]>`SELECT id FROM collections WHERE slug = 'g10-kitchens'`;
+  const [c] = await h.db.sql<
+    { id: string }[]
+  >`SELECT id FROM collections WHERE slug = 'g10-kitchens'`;
   const [it] = await h.db.sql<{ id: string }[]>`
     INSERT INTO collection_items (collection_id, studio_design_id, position, added_by_staff_id)
     VALUES (${c!.id}, ${d!.id}, 0, ${staff!.id}) RETURNING id`;
@@ -168,7 +170,9 @@ describe('access matrix', () => {
   it('reads: every role views assets and members; a stranger gets 404 PROJECT_NOT_FOUND', async () => {
     for (const who of [owner, editor, commenter, viewer]) {
       await as(who.token).get(`/home-projects/${projectId}/assets`).expect(200);
-      const m = ProjectMemberList.parse((await as(who.token).get(`/home-projects/${projectId}/members`).expect(200)).body);
+      const m = ProjectMemberList.parse(
+        (await as(who.token).get(`/home-projects/${projectId}/members`).expect(200)).body,
+      );
       expect(m.owner_first_name).toBe('Asha');
       expect(m.data.every((x) => x.phone_last4 === null)).toBe(true);
     }
@@ -186,43 +190,77 @@ describe('access matrix', () => {
     const lib = await libraryItem('Sage L-shaped kitchen');
     for (const who of [commenter, viewer, stranger]) {
       const r = await as(who.token)
-        .post(`/home-projects/${projectId}/assets`, { kind: 'studio_design', studio_design_id: lib.design }, randomUUID())
+        .post(
+          `/home-projects/${projectId}/assets`,
+          { kind: 'studio_design', studio_design_id: lib.design },
+          randomUUID(),
+        )
         .expect(404);
       expect(codeOf(r.body)).toBe('PROJECT_NOT_FOUND');
     }
     const created = ProjectAsset.parse(
       (
         await as(editor.token)
-          .post(`/home-projects/${projectId}/assets`, { kind: 'studio_design', studio_design_id: lib.design }, randomUUID())
+          .post(
+            `/home-projects/${projectId}/assets`,
+            { kind: 'studio_design', studio_design_id: lib.design },
+            randomUUID(),
+          )
           .expect(201)
       ).body,
     );
     assetId = created.id;
-    expect(created).toMatchObject({ kind: 'studio_design', available: true, credit: 'Photo: Tatva Environment', made_with_ai: false });
-    expect(created.provenance).toMatchObject({ origin: 'studio', licence_id: lib.licence, rights: { allowed_display: true } });
+    expect(created).toMatchObject({
+      kind: 'studio_design',
+      available: true,
+      credit: 'Photo: Tatva Environment',
+      made_with_ai: false,
+    });
+    expect(created.provenance).toMatchObject({
+      origin: 'studio',
+      licence_id: lib.licence,
+      rights: { allowed_display: true },
+    });
     expect(created.added_by_first_name).toBe('Ravi');
     // The same design again returns the existing asset.
     const again = await as(owner.token)
-      .post(`/home-projects/${projectId}/assets`, { kind: 'studio_design', studio_design_id: lib.design }, randomUUID())
+      .post(
+        `/home-projects/${projectId}/assets`,
+        { kind: 'studio_design', studio_design_id: lib.design },
+        randomUUID(),
+      )
       .expect(200);
     expect(again.body.id).toBe(assetId);
     // Provenance and the AI label are never taken from the body.
     await as(owner.token)
       .post(
         `/home-projects/${projectId}/assets`,
-        { kind: 'studio_design', studio_design_id: lib.design, made_with_ai: true, provenance: { origin: 'upload' } },
+        {
+          kind: 'studio_design',
+          studio_design_id: lib.design,
+          made_with_ai: true,
+          provenance: { origin: 'upload' },
+        },
         randomUUID(),
       )
       .expect(400);
     // No idempotency key: refused.
-    await as(owner.token).post(`/home-projects/${projectId}/assets`, { kind: 'board', board_id: randomUUID() }).expect(400);
+    await as(owner.token)
+      .post(`/home-projects/${projectId}/assets`, { kind: 'board', board_id: randomUUID() })
+      .expect(400);
   });
 
   it('renames and removes: editor yes; commenter and viewer 404', async () => {
     for (const who of [commenter, viewer, stranger])
-      await as(who.token).patch(`/home-projects/${projectId}/assets/${assetId}`, { title: 'Mine' }).expect(404);
+      await as(who.token)
+        .patch(`/home-projects/${projectId}/assets/${assetId}`, { title: 'Mine' })
+        .expect(404);
     const r = ProjectAsset.parse(
-      (await as(editor.token).patch(`/home-projects/${projectId}/assets/${assetId}`, { title: 'Our kitchen idea' }).expect(200)).body,
+      (
+        await as(editor.token)
+          .patch(`/home-projects/${projectId}/assets/${assetId}`, { title: 'Our kitchen idea' })
+          .expect(200)
+      ).body,
     );
     expect(r.title).toBe('Our kitchen idea');
     for (const who of [commenter, viewer, stranger])
@@ -230,17 +268,29 @@ describe('access matrix', () => {
   });
 
   it('members: only the owner invites, changes roles and removes; an editor gets 404', async () => {
-    await as(editor.token).post(`/home-projects/${projectId}/members`, { phone: phoneOf(9), role: 'viewer' }).expect(404);
-    const list = ProjectMemberList.parse((await as(owner.token).get(`/home-projects/${projectId}/members`).expect(200)).body);
+    await as(editor.token)
+      .post(`/home-projects/${projectId}/members`, { phone: phoneOf(9), role: 'viewer' })
+      .expect(404);
+    const list = ProjectMemberList.parse(
+      (await as(owner.token).get(`/home-projects/${projectId}/members`).expect(200)).body,
+    );
     const kabir = list.data.find((m) => m.first_name === 'Kabir')!;
-    await as(editor.token).patch(`/home-projects/${projectId}/members/${kabir.id}`, { role: 'editor' }).expect(404);
+    await as(editor.token)
+      .patch(`/home-projects/${projectId}/members/${kabir.id}`, { role: 'editor' })
+      .expect(404);
     await as(editor.token).del(`/home-projects/${projectId}/members/${kabir.id}`).expect(404);
     expect(
       ProjectMember.parse(
-        (await as(owner.token).patch(`/home-projects/${projectId}/members/${kabir.id}`, { role: 'commenter' }).expect(200)).body,
+        (
+          await as(owner.token)
+            .patch(`/home-projects/${projectId}/members/${kabir.id}`, { role: 'commenter' })
+            .expect(200)
+        ).body,
       ).role,
     ).toBe('commenter');
-    await as(owner.token).patch(`/home-projects/${projectId}/members/${kabir.id}`, { role: 'viewer' }).expect(200);
+    await as(owner.token)
+      .patch(`/home-projects/${projectId}/members/${kabir.id}`, { role: 'viewer' })
+      .expect(200);
   });
 
   it('a deleted account loses access', async () => {
@@ -256,28 +306,61 @@ describe('save to project from collections, rights and the library', () => {
     const lib = await libraryItem('Walnut island kitchen');
     const key = randomUUID();
     const first = SaveToProjectResult.parse(
-      (await as(owner.token).post(`/collections/items/${lib.item}/save-to-project`, { project_id: projectId }, key).expect(200)).body,
+      (
+        await as(owner.token)
+          .post(`/collections/items/${lib.item}/save-to-project`, { project_id: projectId }, key)
+          .expect(200)
+      ).body,
     );
     expect(first.already_present).toBe(false);
-    const replay = await as(owner.token).post(`/collections/items/${lib.item}/save-to-project`, { project_id: projectId }, key).expect(200);
+    const replay = await as(owner.token)
+      .post(`/collections/items/${lib.item}/save-to-project`, { project_id: projectId }, key)
+      .expect(200);
     expect(replay.headers['idempotent-replayed']).toBe('true');
     const twice = SaveToProjectResult.parse(
-      (await as(owner.token).post(`/collections/items/${lib.item}/save-to-project`, { project_id: projectId }, randomUUID()).expect(200)).body,
+      (
+        await as(owner.token)
+          .post(
+            `/collections/items/${lib.item}/save-to-project`,
+            { project_id: projectId },
+            randomUUID(),
+          )
+          .expect(200)
+      ).body,
     );
     expect(twice).toEqual({ ...first, already_present: true });
-    await as(viewer.token).post(`/collections/items/${lib.item}/save-to-project`, { project_id: projectId }, randomUUID()).expect(404);
-    const list = ProjectAssetList.parse((await as(viewer.token).get(`/home-projects/${projectId}/assets?kind=studio_design`).expect(200)).body);
+    await as(viewer.token)
+      .post(
+        `/collections/items/${lib.item}/save-to-project`,
+        { project_id: projectId },
+        randomUUID(),
+      )
+      .expect(404);
+    const list = ProjectAssetList.parse(
+      (
+        await as(viewer.token)
+          .get(`/home-projects/${projectId}/assets?kind=studio_design`)
+          .expect(200)
+      ).body,
+    );
     const saved = list.data.find((a) => a.id === first.asset_id)!;
-    expect(saved.provenance).toMatchObject({ origin: 'collection', collection_item_id: lib.item, licence_id: lib.licence });
+    expect(saved.provenance).toMatchObject({
+      origin: 'collection',
+      collection_item_id: lib.item,
+      licence_id: lib.licence,
+    });
     expect(saved.source_kind).toBe('collection');
     expect(list.viewer_role).toBe('viewer');
 
     // Rights on use: the snapshot stays, the live check refuses once the asset may no longer be shown.
     expect(await mayUse(h.db.db, lib.design, 'display')).toBe(true);
     expect(await mayUse(h.db.db, lib.design, 'ai')).toBe(false);
-    await h.db.sql`UPDATE library_assets SET expires_at = now() - interval '1 minute' WHERE id = ${lib.asset}`;
+    await h.db
+      .sql`UPDATE library_assets SET expires_at = now() - interval '1 minute' WHERE id = ${lib.asset}`;
     expect(await mayUse(h.db.db, lib.design, 'display')).toBe(false);
-    const after = ProjectAssetList.parse((await as(owner.token).get(`/home-projects/${projectId}/assets`).expect(200)).body);
+    const after = ProjectAssetList.parse(
+      (await as(owner.token).get(`/home-projects/${projectId}/assets`).expect(200)).body,
+    );
     const gone = after.data.find((a) => a.id === first.asset_id)!;
     expect(gone).toMatchObject({ available: false, file_id: null, credit: null });
     expect(gone.provenance.rights?.allowed_display).toBe(true);
@@ -285,7 +368,8 @@ describe('save to project from collections, rights and the library', () => {
 
   it('a Studio version and a plan sit in the same project; the library filters by kind and "Made with AI"', async () => {
     const f = randomUUID();
-    await h.db.sql`INSERT INTO files (id, owner_user_id, purpose, storage_key, mime, size_bytes, upload_completed_at)
+    await h.db
+      .sql`INSERT INTO files (id, owner_user_id, purpose, storage_key, mime, size_bytes, upload_completed_at)
                    VALUES (${f}, ${owner.userId}, 'ai_input', ${`incoming/${f}`}, 'image/jpeg', 10, now())`;
     const [dp] = await h.db.sql<{ id: string }[]>`
       INSERT INTO design_projects (owner_user_id, title, room_type) VALUES (${owner.userId}, 'Bedroom', 'bedroom') RETURNING id`;
@@ -293,7 +377,8 @@ describe('save to project from collections, rights and the library', () => {
       INSERT INTO redesign_versions (project_id, user_id, number, kind, file_id, original_file_id, made_with_ai)
       VALUES (${dp!.id}, ${owner.userId}, 1, 'original', ${f}, ${f}, false) RETURNING id`;
     const g = randomUUID();
-    await h.db.sql`INSERT INTO files (id, owner_user_id, purpose, storage_key, mime, size_bytes, upload_completed_at)
+    await h.db
+      .sql`INSERT INTO files (id, owner_user_id, purpose, storage_key, mime, size_bytes, upload_completed_at)
                    VALUES (${g}, ${owner.userId}, 'ai_input', ${`incoming/${g}`}, 'image/jpeg', 10, now())`;
     const [ai] = await h.db.sql<{ id: string }[]>`
       INSERT INTO redesign_versions (project_id, user_id, number, kind, file_id, original_file_id, made_with_ai, source_version_id)
@@ -301,33 +386,76 @@ describe('save to project from collections, rights and the library', () => {
     const [plan] = await h.db.sql<{ id: string }[]>`
       INSERT INTO home_plans (owner_user_id, project_id, title, current_version)
       VALUES (${owner.userId}, ${projectId}, 'Ground floor', 1) RETURNING id`;
-    await h.db.sql`INSERT INTO home_plan_versions (plan_id, version, scene, findings, errors, warnings, status, created_by)
+    await h.db
+      .sql`INSERT INTO home_plan_versions (plan_id, version, scene, findings, errors, warnings, status, created_by)
                    VALUES (${plan!.id}, 1, '{}'::jsonb, '[]'::jsonb, 0, 0, 'user_edited', ${owner.userId})`;
     const version = ProjectAsset.parse(
-      (await as(owner.token).post(`/home-projects/${projectId}/assets`, { kind: 'redesign_version', redesign_version_id: ai!.id }, randomUUID()).expect(201)).body,
+      (
+        await as(owner.token)
+          .post(
+            `/home-projects/${projectId}/assets`,
+            { kind: 'redesign_version', redesign_version_id: ai!.id },
+            randomUUID(),
+          )
+          .expect(201)
+      ).body,
     );
     expect(version).toMatchObject({ made_with_ai: true, title: 'Bedroom, version 2', file_id: g });
     // Another member's version is not theirs to link.
-    await as(editor.token).post(`/home-projects/${projectId}/assets`, { kind: 'redesign_version', redesign_version_id: orig!.id }, randomUUID()).expect(404);
+    await as(editor.token)
+      .post(
+        `/home-projects/${projectId}/assets`,
+        { kind: 'redesign_version', redesign_version_id: orig!.id },
+        randomUUID(),
+      )
+      .expect(404);
     const planAsset = ProjectAsset.parse(
-      (await as(owner.token).post(`/home-projects/${projectId}/assets`, { kind: 'plan_version', plan_id: plan!.id }, randomUUID()).expect(201)).body,
+      (
+        await as(owner.token)
+          .post(
+            `/home-projects/${projectId}/assets`,
+            { kind: 'plan_version', plan_id: plan!.id },
+            randomUUID(),
+          )
+          .expect(201)
+      ).body,
     );
-    expect(planAsset).toMatchObject({ kind: 'plan_version', title: 'Ground floor', provenance: { measurement_state: 'estimated' } });
-    const kinds = ProjectAssetList.parse((await as(owner.token).get(`/home-projects/${projectId}/assets`).expect(200)).body).counts;
+    expect(planAsset).toMatchObject({
+      kind: 'plan_version',
+      title: 'Ground floor',
+      provenance: { measurement_state: 'estimated' },
+    });
+    const kinds = ProjectAssetList.parse(
+      (await as(owner.token).get(`/home-projects/${projectId}/assets`).expect(200)).body,
+    ).counts;
     expect(kinds).toMatchObject({ studio_design: 2, redesign_version: 1, plan_version: 1 });
     // Canvas and video come in G-13 and G-18.
     const no = await as(owner.token)
-      .post(`/home-projects/${projectId}/assets`, { kind: 'canvas_document', canvas_document_id: randomUUID() }, randomUUID())
+      .post(
+        `/home-projects/${projectId}/assets`,
+        { kind: 'canvas_document', canvas_document_id: randomUUID() },
+        randomUUID(),
+      )
       .expect(422);
     expect(codeOf(no.body)).toBe('ASSET_KIND_MISMATCH');
 
-    const ai1 = ProjectAssetList.parse((await as(viewer.token).get('/me/library?made_with_ai=true').expect(200)).body);
+    const ai1 = ProjectAssetList.parse(
+      (await as(viewer.token).get('/me/library?made_with_ai=true').expect(200)).body,
+    );
     expect(ai1.data.map((a) => a.id)).toEqual([version.id]);
-    const strangers = ProjectAssetList.parse((await as(stranger.token).get('/me/library').expect(200)).body);
+    const strangers = ProjectAssetList.parse(
+      (await as(stranger.token).get('/me/library').expect(200)).body,
+    );
     expect(strangers.data).toEqual([]);
     await as(stranger.token).get(`/me/library?project_id=${projectId}`).expect(404);
-    const projects = SpineProjectList.parse((await as(owner.token).get('/me/projects').expect(200)).body);
-    expect(projects.data.find((p) => p.id === projectId)).toMatchObject({ role: 'owner', name: 'Our flat', asset_count: 4 });
+    const projects = SpineProjectList.parse(
+      (await as(owner.token).get('/me/projects').expect(200)).body,
+    );
+    expect(projects.data.find((p) => p.id === projectId)).toMatchObject({
+      role: 'owner',
+      name: 'Our flat',
+      asset_count: 4,
+    });
   });
 });
 
@@ -343,8 +471,12 @@ describe('invitations, leaving and removal', () => {
     const early = ProjectMember.parse((await invite(latePhone, 'viewer').expect(201)).body);
     await h.valkey.flushdb();
     const late = await memberFactory(h, '97521')('Lata Iyer', 'homeowner');
-    const mine = SpineProjectList.parse((await as(late.token).get('/me/projects').expect(200)).body);
-    expect(mine.data).toEqual([expect.objectContaining({ id: projectId, invite_id: early.id, role: 'viewer' })]);
+    const mine = SpineProjectList.parse(
+      (await as(late.token).get('/me/projects').expect(200)).body,
+    );
+    expect(mine.data).toEqual([
+      expect.objectContaining({ id: projectId, invite_id: early.id, role: 'viewer' }),
+    ]);
     await as(late.token).get(`/home-projects/${projectId}/assets`).expect(404);
     await as(late.token).post(`/me/project-invites/${early.id}/accept`).expect(200);
     await as(late.token).get(`/home-projects/${projectId}/assets`).expect(200);
@@ -362,14 +494,17 @@ describe('invitations, leaving and removal', () => {
   it('the member limit refuses with MEMBER_LIMIT_REACHED', async () => {
     const [n] = await h.db.sql<{ n: number }[]>`
       SELECT count(*)::int AS n FROM project_members WHERE project_id = ${projectId} AND status IN ('invited', 'active')`;
-    await h.db.sql`UPDATE settings SET value = ${String(n!.n)}::jsonb WHERE key = 'projects.max_members'`;
+    await h.db
+      .sql`UPDATE settings SET value = ${String(n!.n)}::jsonb WHERE key = 'projects.max_members'`;
     const r = await invite(phoneOf(8), 'viewer').expect(422);
     expect(codeOf(r.body)).toBe('MEMBER_LIMIT_REACHED');
     await h.db.sql`UPDATE settings SET value = '10'::jsonb WHERE key = 'projects.max_members'`;
   });
 
   it('a member leaves; the owner removes another, who is told; both lose access', async () => {
-    const list = ProjectMemberList.parse((await as(owner.token).get(`/home-projects/${projectId}/members`).expect(200)).body);
+    const list = ProjectMemberList.parse(
+      (await as(owner.token).get(`/home-projects/${projectId}/members`).expect(200)).body,
+    );
     const meera = list.data.find((m) => m.first_name === 'Meera')!;
     const kabir = list.data.find((m) => m.first_name === 'Kabir')!;
     await as(commenter.token).del(`/home-projects/${projectId}/members/${kabir.id}`).expect(404);
@@ -380,22 +515,36 @@ describe('invitations, leaving and removal', () => {
     const notices = await h.db.sql<{ event_code: string; user_id: string }[]>`
       SELECT event_code, user_id FROM notifications WHERE event_code IN ('NTF-86', 'NTF-87', 'NTF-88') ORDER BY created_at`;
     expect(notices.filter((x) => x.event_code === 'NTF-86').length).toBeGreaterThanOrEqual(4);
-    expect(notices.filter((x) => x.event_code === 'NTF-87' && x.user_id === owner.userId).length).toBeGreaterThanOrEqual(4);
-    expect(notices.filter((x) => x.event_code === 'NTF-88').map((x) => x.user_id)).toContain(viewer.userId);
+    expect(
+      notices.filter((x) => x.event_code === 'NTF-87' && x.user_id === owner.userId).length,
+    ).toBeGreaterThanOrEqual(4);
+    expect(notices.filter((x) => x.event_code === 'NTF-88').map((x) => x.user_id)).toContain(
+      viewer.userId,
+    );
     const statuses = await h.db.sql<{ id: string; status: string }[]>`
       SELECT id, status FROM project_members WHERE id IN (${meera.id}, ${kabir.id}) ORDER BY status`;
     expect(statuses.map((s) => s.status)).toEqual(['left', 'removed']);
     const audit = await h.db.sql<{ action: string }[]>`
       SELECT action FROM audit_log WHERE entity_id = ${projectId} AND action LIKE 'project_member.%'`;
     expect(new Set(audit.map((a) => a.action))).toEqual(
-      new Set(['project_member.invite', 'project_member.accept', 'project_member.role_change', 'project_member.leave', 'project_member.remove']),
+      new Set([
+        'project_member.invite',
+        'project_member.accept',
+        'project_member.role_change',
+        'project_member.leave',
+        'project_member.remove',
+      ]),
     );
   });
 
   it('an invitee declines; nobody else may answer', async () => {
     const m = ProjectMember.parse((await invite(phoneOf(4), 'viewer').expect(201)).body);
     await as(editor.token).post(`/me/project-invites/${m.id}/accept`).expect(404);
-    expect(ProjectMember.parse((await as(stranger.token).post(`/me/project-invites/${m.id}/decline`).expect(200)).body).status).toBe('declined');
+    expect(
+      ProjectMember.parse(
+        (await as(stranger.token).post(`/me/project-invites/${m.id}/decline`).expect(200)).body,
+      ).status,
+    ).toBe('declined');
     await as(stranger.token).post(`/me/project-invites/${m.id}/accept`).expect(404);
   });
 });

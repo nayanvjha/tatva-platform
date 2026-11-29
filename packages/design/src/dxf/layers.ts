@@ -93,7 +93,8 @@ export const DXF_LAYER_STANDARD = [
     name: 'DIMENSIONS',
     color: 2,
     linetype: 'CONTINUOUS',
-    meaning: 'Running dimensions along every wall and the overall width and depth (plan only, on request)',
+    meaning:
+      'Running dimensions along every wall and the overall width and depth (plan only, on request)',
   },
 ] as const satisfies readonly DxfLayerDef[];
 

@@ -15,11 +15,13 @@ export const dynamic = 'force-dynamic';
  */
 export default async function CanvasLayout({ children }: { children: ReactNode }) {
   const flags = await readAppFeatures();
-  if ((flags?.flags.canvas_web?.state ?? 'off') !== 'on' || !memberSignInOn(process.env)) notFound();
+  if ((flags?.flags.canvas_web?.state ?? 'off') !== 'on' || !memberSignInOn(process.env))
+    notFound();
   const cookieHeader = (await cookies())
     .getAll()
     .map((c) => `${c.name}=${c.value}`)
     .join('; ');
-  if (!hasMemberSession(cookieHeader)) redirect(signInFor((await headers()).get('x-tatva-path') ?? '/canvas'));
+  if (!hasMemberSession(cookieHeader))
+    redirect(signInFor((await headers()).get('x-tatva-path') ?? '/canvas'));
   return <>{children}</>;
 }

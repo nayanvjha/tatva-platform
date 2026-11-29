@@ -75,7 +75,9 @@ describe('sections with no real data render nothing (G-04)', () => {
       ],
     };
     expect(captureFor('studio', m)?.source).toBe('Product capture, 24 November 2026');
-    expect(captureFor('studio', { captures: [{ ...m.captures[0], source: 'Stock photo' }] })).toBeNull();
+    expect(
+      captureFor('studio', { captures: [{ ...m.captures[0], source: 'Stock photo' }] }),
+    ).toBeNull();
   });
 
   it('the product tour lists no module that is off, and video is never live yet', () => {
@@ -92,7 +94,9 @@ describe('Tatva AI demonstrations (05_WEBSITE 4.3, prompt section 7)', () => {
   it('refuses any output from the fake adapter', async () => {
     expect(demoRefusal({ ...real, provider: 'fake' })).toBe('fake_provider');
     expect(demoRefusal({ ...real, provider: ' FAKE ' })).toBe('fake_provider');
-    const s = await readShowcase(() => Promise.resolve({ scene: null, demos: [{ ...real, provider: 'fake' }] }));
+    const s = await readShowcase(() =>
+      Promise.resolve({ scene: null, demos: [{ ...real, provider: 'fake' }] }),
+    );
     expect(s.compare).toBeNull();
   });
 
@@ -107,7 +111,9 @@ describe('Tatva AI demonstrations (05_WEBSITE 4.3, prompt section 7)', () => {
     const s = await readShowcase(() => Promise.resolve({ scene: null, demos: [real] }));
     expect(s.compare?.label).toBe('Made with Tatva AI · gemini-image-1 · 20 November 2026');
     expect(s.compare?.alt.startsWith('Made with Tatva AI.')).toBe(true);
-    expect(aiLabel('m', '2026-01-01T00:00:00.000Z')).toBe('Made with Tatva AI · m · 1 January 2026');
+    expect(aiLabel('m', '2026-01-01T00:00:00.000Z')).toBe(
+      'Made with Tatva AI · m · 1 January 2026',
+    );
   });
 });
 
@@ -126,8 +132,16 @@ describe('Daylight and Evening toggle (05_WEBSITE section 6)', () => {
   });
 
   const pair = {
-    daylight: { fileId: '00000000-0000-4000-8000-000000000c01', alt: 'The room in daylight', credit: 'Photo: Tatva' },
-    evening: { fileId: '00000000-0000-4000-8000-000000000c02', alt: 'The room in the evening', credit: 'Photo: Tatva' },
+    daylight: {
+      fileId: '00000000-0000-4000-8000-000000000c01',
+      alt: 'The room in daylight',
+      credit: 'Photo: Tatva',
+    },
+    evening: {
+      fileId: '00000000-0000-4000-8000-000000000c02',
+      alt: 'The room in the evening',
+      credit: 'Photo: Tatva',
+    },
   };
 
   it('is absent with only one image', () => {
@@ -170,11 +184,15 @@ describe('structured data and indexing (05_WEBSITE 9)', () => {
 describe('pricing is honest (05_WEBSITE 4.12)', () => {
   it('has no rupee figure, price, checkout or countdown in its words', () => {
     const words = JSON.stringify(PRICING_COPY) + limitLine({ count: 5, period_days: 7 });
-    expect(words).not.toMatch(/₹|\bRs\.?\b|\bINR\b|rupee|paise|checkout|secured by|countdown|per month|\/mo\b/i);
+    expect(words).not.toMatch(
+      /₹|\bRs\.?\b|\bINR\b|rupee|paise|checkout|secured by|countdown|per month|\/mo\b/i,
+    );
   });
 
   it('states the limit as stored: daily only when the period is one day', () => {
-    expect(limitLine({ count: 3, period_days: 1 })).toBe('Tatva AI designs have a daily limit: 3 a day for each member.');
+    expect(limitLine({ count: 3, period_days: 1 })).toBe(
+      'Tatva AI designs have a daily limit: 3 a day for each member.',
+    );
     expect(limitLine({ count: 5, period_days: 7 })).toBe(
       'Tatva AI designs have a limit: 5 every 7 days for each member.',
     );
@@ -190,11 +208,14 @@ describe('product journey and Tatva AI table follow the live flags', () => {
     expect(s.canvas).toEqual({ state: 'not_set_up' });
     expect(s.save).toEqual({ state: 'app' });
     expect(PRODUCT_COPY.steps).toHaveLength(8);
-    const off = journeyStates({ ...F, ideas: false, products: false, redesign: false }, {
-      edits: 'on',
-      variations: 'on',
-      sharing: 'off',
-    });
+    const off = journeyStates(
+      { ...F, ideas: false, products: false, redesign: false },
+      {
+        edits: 'on',
+        variations: 'on',
+        sharing: 'off',
+      },
+    );
     expect(Object.values(off).filter((x) => x.state === 'live')).toEqual([]);
   });
 
@@ -225,16 +246,29 @@ describe('search and onboarding', () => {
   it('welcome follows the phone order: consent, name, role, area or professional, done', () => {
     const base = {
       consent: { required: false, reason: null, notice_ids: [] },
-      onboarding: { name_done: true, role_done: true, homeowner_done: true, professional_step: null, professional_done: null },
+      onboarding: {
+        name_done: true,
+        role_done: true,
+        homeowner_done: true,
+        professional_step: null,
+        professional_done: null,
+      },
       roles: ['homeowner'],
     };
     const me = (o: Record<string, unknown>) => ({ ...base, ...o }) as never;
-    expect(stepFor(me({ consent: { required: true, reason: 'first_consent', notice_ids: [] } }))).toBe('consent');
+    expect(
+      stepFor(me({ consent: { required: true, reason: 'first_consent', notice_ids: [] } })),
+    ).toBe('consent');
     expect(stepFor(me({ onboarding: { ...base.onboarding, name_done: false } }))).toBe('name');
     expect(stepFor(me({ onboarding: { ...base.onboarding, role_done: false } }))).toBe('role');
     expect(stepFor(me({ onboarding: { ...base.onboarding, homeowner_done: false } }))).toBe('area');
     expect(
-      stepFor(me({ roles: ['professional'], onboarding: { ...base.onboarding, homeowner_done: null, professional_done: false } })),
+      stepFor(
+        me({
+          roles: ['professional'],
+          onboarding: { ...base.onboarding, homeowner_done: null, professional_done: false },
+        }),
+      ),
     ).toBe('pro');
     expect(stepFor(me({}))).toBe('done');
   });

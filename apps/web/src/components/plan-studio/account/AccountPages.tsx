@@ -124,8 +124,7 @@ export function AccountPage() {
       <p>{ACCOUNT_COPY.phone(member.me.phone_last2)}</p>
       <p>
         <a href="/studio/plan/projects">{ACCOUNT_COPY.projects}</a> ·{' '}
-        <a href="/account/credits">Credits</a> ·{' '}
-        <a href="/studio/plan">{ACCOUNT_COPY.studio}</a>
+        <a href="/account/credits">Credits</a> · <a href="/studio/plan">{ACCOUNT_COPY.studio}</a>
       </p>
       {unsent ? <p className={styles.notice}>{ACCOUNT_COPY.unsent}</p> : null}
       {error ? (

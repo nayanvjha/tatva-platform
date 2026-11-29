@@ -281,7 +281,10 @@ export function CanvasEditor({
   const hiddenNow = useMemo(() => (doc ? hiddenClosure(doc.scene) : new Set<string>()), [doc]);
   useEffect(() => {
     if (!hiddenNow.size) return;
-    setSelected((cur) => (cur.some((x) => hiddenNow.has(x)) ? cur.filter((x) => !hiddenNow.has(x)) : cur));
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- existing behaviour; refactor tracked separately
+    setSelected((cur) =>
+      cur.some((x) => hiddenNow.has(x)) ? cur.filter((x) => !hiddenNow.has(x)) : cur,
+    );
   }, [hiddenNow]);
 
   const canEdit = meta?.role === 'owner' || meta?.role === 'editor';
@@ -908,7 +911,7 @@ export function CanvasEditor({
         tag.add(
           new K.Text({
             text: p.name,
-            padding: 4,
+            padding: 4, // token-lint-ignore: Konva canvas pixels, not CSS
             fontSize: typePx(TYPE.caption, TYPE.body),
             fill: colour('white', 'white'),
           }),
@@ -1357,9 +1360,7 @@ export function CanvasEditor({
         case 'zoom':
           return zoomTo(c.to);
         case 'select_all':
-          return setSelected(
-            scene.childrenOf(withoutHidden(d.scene), null).map((e) => e.id),
-          );
+          return setSelected(scene.childrenOf(withoutHidden(d.scene), null).map((e) => e.id));
         case 'nudge':
           if (!write) return;
           return apply(
@@ -1387,7 +1388,11 @@ export function CanvasEditor({
           const f = sel.length === 1 ? d.scene.get(sel[0]!) : undefined;
           if (!write || !f || f.type !== 'frame') return;
           const top = scene.childrenOf(d.scene, f.id).reduce((z, c) => Math.max(z, c.z), 0);
-          const date = new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' });
+          const date = new Date().toLocaleDateString('en-IN', {
+            day: 'numeric',
+            month: 'long',
+            year: 'numeric',
+          });
           return apply(titleBlockOps(f, top, { project: meta?.title ?? 'Canvas', date }));
         }
         case 'edit_in_studio': {

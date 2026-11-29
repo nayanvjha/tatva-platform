@@ -5,7 +5,8 @@
  */
 export const PRICING_COPY = {
   metaTitle: 'Pricing: Tatva is free while we test it',
-  metaDescription: 'Tatva is free while we test it. Tatva AI designs have a limit per member, shown here as set today.',
+  metaDescription:
+    'Tatva is free while we test it. Tatva AI designs have a limit per member, shown here as set today.',
   title: 'Pricing',
   free: 'Tatva is free while we test it.',
   noPlans: 'There are no paid plans yet. Nothing on Tatva asks for a payment.',

@@ -10,10 +10,23 @@ export const metadata: Metadata = { title: 'Audit log' };
 export default async function AuditPage() {
   const me = await requireStaff();
   if (me.role !== 'super_admin')
-    return <PageState eyebrow="People and money" title="The audit log is for super admins" action={{ href: '/', label: 'Back to Today' }} code="STAFF_ROLE_REQUIRED">Ask a super admin to look something up for you.</PageState>;
+    return (
+      <PageState
+        eyebrow="People and money"
+        title="The audit log is for super admins"
+        action={{ href: '/', label: 'Back to Today' }}
+        code="STAFF_ROLE_REQUIRED"
+      >
+        Ask a super admin to look something up for you.
+      </PageState>
+    );
   return (
     <>
-      <PageHeader eyebrow="People and money" title="Audit log" description="Every staff action and private read, newest first. Your search is recorded with its reason." />
+      <PageHeader
+        eyebrow="People and money"
+        title="Audit log"
+        description="Every staff action and private read, newest first. Your search is recorded with its reason."
+      />
       <AuditSearch />
     </>
   );

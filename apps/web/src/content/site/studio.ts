@@ -7,7 +7,10 @@ export const STUDIO_COPY = {
   lede: 'Start from a photo of your room. Studio reads the room, suggests ideas and keeps your original.',
   points: [
     { title: 'Photo in', body: 'Add a photo of the room as it is today.' },
-    { title: 'Room reading', body: 'Studio reads walls, windows and furniture. Sizes from a photo are Estimated.' },
+    {
+      title: 'Room reading',
+      body: 'Studio reads walls, windows and furniture. Sizes from a photo are Estimated.',
+    },
     { title: 'Ideas', body: 'Get design ideas in the styles you choose.' },
     { title: 'Edit one part', body: 'Change one area and keep the rest of the room.' },
     { title: 'Versions', body: 'Every version is kept, with the original photo.' },

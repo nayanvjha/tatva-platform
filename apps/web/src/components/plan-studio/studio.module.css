@@ -2994,7 +2994,7 @@
 .spatialMarker {
   font-weight: 700;
   pointer-events: none;
-  fill: var(--tv-color-text, #2b2722);
+  fill: var(--tv-color-text, #2b2722); /* token-lint-ignore: fallback for an SVG fill */
 }
 
 .spatialMarker[data-colour='red'] {
@@ -3055,7 +3055,7 @@
 .spatialSimLabel {
   font-weight: 600;
   pointer-events: none;
-  fill: var(--tv-color-text, #2b2722);
+  fill: var(--tv-color-text, #2b2722); /* token-lint-ignore: fallback for an SVG fill */
 }
 
 /* BF-121: "Rules used for these checks" at the top of the checks list. On a phone it folds to one

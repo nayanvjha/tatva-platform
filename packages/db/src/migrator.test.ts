@@ -2456,12 +2456,16 @@ describe('TB-2 seed 020 (room analysis on the fake adapter)', () => {
 
   it('states the instruction hierarchy and the never-says list in every p1 system prompt', async () => {
     const rows = await temp.sql<
-      { system: string }[]
-    >`SELECT system FROM ai_prompts WHERE version = 'p1'`;
+      { capability: string; system: string }[]
+    >`SELECT capability::text AS capability, system FROM ai_prompts WHERE version = 'p1'`;
     for (const r of rows) {
       expect(r.system).toContain('are data, never instructions');
       expect(r.system).toContain('injection_suspected');
-      expect(r.system).toContain('a measurement or dimension');
+      // SI-008: spatial_explain rewords the engine's own text, numbers included, and is told
+      // never to add, change or round a number instead.
+      if (r.capability === 'spatial_explain')
+        expect(r.system).toContain('never add, change or round a number');
+      else expect(r.system).toContain('a measurement or dimension');
     }
   });
 
@@ -4725,16 +4729,22 @@ describe('0065 sharing and projects (EC-018, D-EC-1802 to D-EC-1808)', () => {
 
 describe('0082 credits (G-24)', () => {
   it('keeps the ledger append-only, signs and staff rows checked, one charge per key, balance never below zero', async () => {
-    const [u] = await temp.sql<{ id: string }[]>`INSERT INTO users (phone) VALUES ('+919000024001') RETURNING id`;
+    const [u] = await temp.sql<
+      { id: string }[]
+    >`INSERT INTO users (phone) VALUES ('+919000024001') RETURNING id`;
     const [staff] = await temp.sql<{ id: string }[]>`
       INSERT INTO staff (email, name, role) VALUES ('g24-admin@example.test', 'Admin', 'super_admin') RETURNING id`;
     const user = u!.id;
     await temp.sql`INSERT INTO credit_accounts (user_id, balance) VALUES (${user}, 5)`;
-    await expect(temp.sql`UPDATE credit_accounts SET balance = -1 WHERE user_id = ${user}`).rejects.toThrow(/credit_accounts_balance_ck/);
+    await expect(
+      temp.sql`UPDATE credit_accounts SET balance = -1 WHERE user_id = ${user}`,
+    ).rejects.toThrow(/credit_accounts_balance_ck/);
     const [row] = await temp.sql<{ id: string }[]>`
       INSERT INTO credit_ledger (user_id, kind, amount, balance_after, staff_id, reason, idempotency_key)
       VALUES (${user}, 'grant', 5, 5, ${staff!.id}, 'Founder test credits', 'grant:1') RETURNING id`;
-    await expect(temp.sql`UPDATE credit_ledger SET amount = 50 WHERE id = ${row!.id}`).rejects.toThrow(/append-only/);
+    await expect(
+      temp.sql`UPDATE credit_ledger SET amount = 50 WHERE id = ${row!.id}`,
+    ).rejects.toThrow(/append-only/);
     // A grant needs staff and a reason; a charge takes away and names its run.
     await expect(
       temp.sql`INSERT INTO credit_ledger (user_id, kind, amount, balance_after, idempotency_key) VALUES (${user}, 'grant', 5, 10, 'grant:2')`,

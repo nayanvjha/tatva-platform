@@ -33,7 +33,19 @@ const storage = {
   },
 } as unknown as Storage;
 
-const el = (o: Record<string, unknown>) => ({ type: 'shape', parent_id: null, z: 1, x: 0, y: 0, w: 100, h: 100, rotation: 0, props: { shape: 'rectangle', fill: 'sage' }, locked: false, ...o });
+const el = (o: Record<string, unknown>) => ({
+  type: 'shape',
+  parent_id: null,
+  z: 1,
+  x: 0,
+  y: 0,
+  w: 100,
+  h: 100,
+  rotation: 0,
+  props: { shape: 'rectangle', fill: 'sage' },
+  locked: false,
+  ...o,
+});
 
 async function insert(e: Record<string, unknown>): Promise<string> {
   const [r] = await temp.sql<{ id: string }[]>`
@@ -60,23 +72,59 @@ beforeAll(async () => {
   const [u] = await temp.sql<{ id: string }[]>`
     INSERT INTO users (phone, name, status, active_role) VALUES ('+919800015001', 'Asha Rao', 'active', 'homeowner') RETURNING id`;
   owner = u!.id;
-  const [p] = await temp.sql<{ id: string }[]>`INSERT INTO home_projects (owner_user_id, name) VALUES (${owner}, 'Flat') RETURNING id`;
+  const [p] = await temp.sql<
+    { id: string }[]
+  >`INSERT INTO home_projects (owner_user_id, name) VALUES (${owner}, 'Flat') RETURNING id`;
   project = p!.id;
   const [d] = await temp.sql<{ id: string }[]>`
     INSERT INTO canvas_documents (project_id, owner_user_id, title) VALUES (${project}, ${owner}, 'Living room') RETURNING id`;
   doc = d!.id;
   // A light picture (so the dark AI badge stands out), stored as the display rung.
-  const pic = await sharp({ create: { width: 400, height: 300, channels: 3, background: { r: 240, g: 236, b: 226 } } }).jpeg().toBuffer();
+  const pic = await sharp({
+    create: { width: 400, height: 300, channels: 3, background: { r: 240, g: 236, b: 226 } },
+  })
+    .jpeg()
+    .toBuffer();
   objects.set('files/ai/display.jpg', pic);
   const [f] = await temp.sql<{ id: string }[]>`
     INSERT INTO files (owner_user_id, purpose, visibility, storage_key, mime, size_bytes, width, height, sha256, scan_status, moderation_status, exif_stripped, upload_completed_at, variants)
     VALUES (${owner}, 'canvas_asset', 'private', 'files/ai/x.jpg', 'image/jpeg', 10, 400, 300, ${'d'.repeat(64)}, 'clean', 'pending', true, now(),
             '{"display":"files/ai/display.jpg"}'::jsonb) RETURNING id`;
   aiFile = f!.id;
-  frameA = await insert(el({ type: 'frame', x: 0, y: 0, w: 600, h: 400, props: { name: 'One', fill: 'white' } }));
-  frameB = await insert(el({ type: 'frame', x: 700, y: 0, w: 600, h: 400, props: { name: 'Two', fill: 'white' } }));
-  await insert(el({ type: 'image', x: 50, y: 50, w: 400, h: 300, z: 2, file_id: aiFile, props: { file_id: aiFile, made_with_ai: true } }));
-  await insert(el({ type: 'product', x: 760, y: 40, w: 240, h: 320, z: 2, props: { name: 'Teak table', match: 'similar', from: 'design', size_line: '180 x 90 cm · Estimated' } }));
+  frameA = await insert(
+    el({ type: 'frame', x: 0, y: 0, w: 600, h: 400, props: { name: 'One', fill: 'white' } }),
+  );
+  frameB = await insert(
+    el({ type: 'frame', x: 700, y: 0, w: 600, h: 400, props: { name: 'Two', fill: 'white' } }),
+  );
+  await insert(
+    el({
+      type: 'image',
+      x: 50,
+      y: 50,
+      w: 400,
+      h: 300,
+      z: 2,
+      file_id: aiFile,
+      props: { file_id: aiFile, made_with_ai: true },
+    }),
+  );
+  await insert(
+    el({
+      type: 'product',
+      x: 760,
+      y: 40,
+      w: 240,
+      h: 320,
+      z: 2,
+      props: {
+        name: 'Teak table',
+        match: 'similar',
+        from: 'design',
+        size_line: '180 x 90 cm · Estimated',
+      },
+    }),
+  );
 });
 afterAll(async () => {
   await temp?.drop();
@@ -84,16 +132,22 @@ afterAll(async () => {
 
 describe('renderer', () => {
   it('draws the Made with AI badge over an AI picture (dark pixels at the badge), the match label, never a price', async () => {
-    const els = (await temp.sql`SELECT id, type, parent_id, z, x, y, w, h, rotation, props, locked, version, file_id FROM canvas_elements WHERE document_id = ${doc}`).map(
-      (e) => ({ ...e, z: Number(e.z) }),
-    ) as never[];
+    const els = (
+      await temp.sql`SELECT id, type, parent_id, z, x, y, w, h, rotation, props, locked, version, file_id FROM canvas_elements WHERE document_id = ${doc}`
+    ).map((e) => ({ ...e, z: Number(e.z) })) as never[];
     const pic = await sharp(objects.get('files/ai/display.jpg')).jpeg().toBuffer();
-    const svg = canvasSvg(els, { x: 0, y: 0, w: 600, h: 400 }, { scale: 1, images: new Map([[aiFile, `data:image/jpeg;base64,${pic.toString('base64')}`]]) });
-    expect(svg).toContain('Made with AI');
+    const svg = canvasSvg(
+      els,
+      { x: 0, y: 0, w: 600, h: 400 },
+      { scale: 1, images: new Map([[aiFile, `data:image/jpeg;base64,${pic.toString('base64')}`]]) },
+    );
+    expect(svg).toContain('Made with Tatva AI');
     const all = canvasSvg(els, { x: 700, y: 0, w: 600, h: 400 }, { scale: 1, images: new Map() });
     expect(all).toContain('Similar product');
     expect(all).not.toMatch(/₹|price/i);
-    const { data, info } = await sharp(Buffer.from(svg)).raw().toBuffer({ resolveWithObject: true });
+    const { data, info } = await sharp(Buffer.from(svg))
+      .raw()
+      .toBuffer({ resolveWithObject: true });
     // Inside the badge (picture at 50,50; badge from 58,58): the ink background, not the light picture.
     const at = (x: number, y: number) => data[(y * info.width + x) * info.channels]!;
     expect(at(62, 62)).toBeLessThan(80);
@@ -102,7 +156,27 @@ describe('renderer', () => {
 
   it('wraps long text and draws a gone picture as a neutral tile', () => {
     expect(wrap('one two three four five six seven', 60, 16).length).toBeGreaterThan(1);
-    const svg = canvasSvg([{ id: '00000000-0000-4000-8000-000000000001', type: 'image', parent_id: null, z: 1, x: 0, y: 0, w: 100, h: 100, rotation: 0, props: { file_id: 'f' }, locked: false, version: 1, file_id: 'f' } as never], { x: 0, y: 0, w: 100, h: 100 }, { scale: 1, images: new Map([['f', null]]) });
+    const svg = canvasSvg(
+      [
+        {
+          id: '00000000-0000-4000-8000-000000000001',
+          type: 'image',
+          parent_id: null,
+          z: 1,
+          x: 0,
+          y: 0,
+          w: 100,
+          h: 100,
+          rotation: 0,
+          props: { file_id: 'f' },
+          locked: false,
+          version: 1,
+          file_id: 'f',
+        } as never,
+      ],
+      { x: 0, y: 0, w: 100, h: 100 },
+      { scale: 1, images: new Map([['f', null]]) },
+    );
     expect(svg).toContain('Image no longer available');
   });
 });
@@ -117,7 +191,9 @@ describe('job', () => {
     expect((await PDFDocument.load(objects.get(r!.key)!)).getPageCount()).toBe(2);
     const png = await exportRow('png', { kind: 'board' }, 2);
     expect(await runCanvasExport({ sql: temp.sql, storage }, png)).toBe('ready');
-    const [p] = await temp.sql<{ key: string }[]>`SELECT f.storage_key AS key FROM canvas_exports e JOIN files f ON f.id = e.file_id WHERE e.id = ${png}`;
+    const [p] = await temp.sql<
+      { key: string }[]
+    >`SELECT f.storage_key AS key FROM canvas_exports e JOIN files f ON f.id = e.file_id WHERE e.id = ${png}`;
     const meta = await sharp(objects.get(p!.key)).metadata();
     expect(meta.format).toBe('png');
     expect(meta.width).toBe((1300 + 48) * 2);
@@ -126,10 +202,14 @@ describe('job', () => {
   it('too large fails with a closed reason; the failed path marks a queued row', async () => {
     const id = await exportRow('png', { kind: 'board' }, 2);
     expect(await runCanvasExport({ sql: temp.sql, storage }, id, 1_000_000)).toBe('failed');
-    expect((await temp.sql`SELECT status, error_code FROM canvas_exports WHERE id = ${id}`)[0]).toEqual({ status: 'failed', error_code: 'too_large' });
+    expect(
+      (await temp.sql`SELECT status, error_code FROM canvas_exports WHERE id = ${id}`)[0],
+    ).toEqual({ status: 'failed', error_code: 'too_large' });
     const q = await exportRow('jpg', { kind: 'board' });
     await markFailed(temp.sql, q, 'crashed');
-    expect((await temp.sql`SELECT status FROM canvas_exports WHERE id = ${q}`)[0]).toEqual({ status: 'failed' });
+    expect((await temp.sql`SELECT status FROM canvas_exports WHERE id = ${q}`)[0]).toEqual({
+      status: 'failed',
+    });
   });
 
   it('save to project adds a file asset; the sweep keeps it and removes the rest', async () => {
@@ -155,7 +235,9 @@ describe('hidden layers', () => {
     await temp.sql`UPDATE canvas_elements SET hidden = true WHERE id IN (${g}, ${lone})`;
     const png = await exportRow('png', { kind: 'board' }, 1);
     expect(await runCanvasExport({ sql: temp.sql, storage }, png)).toBe('ready');
-    const [p] = await temp.sql<{ key: string }[]>`SELECT f.storage_key AS key FROM canvas_exports e JOIN files f ON f.id = e.file_id WHERE e.id = ${png}`;
+    const [p] = await temp.sql<
+      { key: string }[]
+    >`SELECT f.storage_key AS key FROM canvas_exports e JOIN files f ON f.id = e.file_id WHERE e.id = ${png}`;
     // Only the two frames (0 to 1300 wide) and the margin: nothing at x 3000 or beyond.
     expect((await sharp(objects.get(p!.key)).metadata()).width).toBe(1300 + 48);
     await temp.sql`UPDATE canvas_elements SET deleted_at = now() WHERE id IN (${g}, ${lone}) OR parent_id = ${g}`;

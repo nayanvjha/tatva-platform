@@ -28,11 +28,17 @@ export interface Slab {
 /** Ceiling slab thickness in millimetres: a drawing convention, not a structural size. */
 export const CEILING_SLAB_MM = 120;
 
-export function roomCeilingHeight(plan: Pick<PlanScene, 'wall_height' | 'rooms'>, roomId: string): number {
+export function roomCeilingHeight(
+  plan: Pick<PlanScene, 'wall_height' | 'rooms'>,
+  roomId: string,
+): number {
   return plan.rooms.find((x) => x.id === roomId)?.ceiling_height_mm ?? plan.wall_height.value_mm;
 }
 
-export function ceilingSlabs(plan: Pick<PlanScene, 'wall_height' | 'rooms'>, an: Pick<PlanAnalysis, 'rooms'>): Slab[] {
+export function ceilingSlabs(
+  plan: Pick<PlanScene, 'wall_height' | 'rooms'>,
+  an: Pick<PlanAnalysis, 'rooms'>,
+): Slab[] {
   return an.rooms
     .filter((r) => r.polygon && r.polygon.length >= 3)
     .map((r) => {
@@ -42,12 +48,16 @@ export function ceilingSlabs(plan: Pick<PlanScene, 'wall_height' | 'rooms'>, an:
 }
 
 /** Rooms whose ceiling sits below the head of a door in them (a check for the checks list). */
-export function lowCeilingDoors(plan: PlanScene, an: Pick<PlanAnalysis, 'openings'>): { room_id: string; opening_id: string }[] {
+export function lowCeilingDoors(
+  plan: PlanScene,
+  an: Pick<PlanAnalysis, 'openings'>,
+): { room_id: string; opening_id: string }[] {
   const out: { room_id: string; opening_id: string }[] = [];
   for (const o of an.openings) {
     const head = o.opening.sill_mm + o.opening.height_mm;
     for (const side of o.sides) {
-      if (side && roomCeilingHeight(plan, side) < head) out.push({ room_id: side, opening_id: o.opening.id });
+      if (side && roomCeilingHeight(plan, side) < head)
+        out.push({ room_id: side, opening_id: o.opening.id });
     }
   }
   return out;
@@ -61,7 +71,8 @@ export function doorLeafSlabs(an: Pick<PlanAnalysis, 'openings'>): Slab[] {
   const out: Slab[] = [];
   for (const o of an.openings) {
     const op = o.opening;
-    if (op.kind !== 'door' || (op.swing !== 'left' && op.swing !== 'right') || !o.wall || !o.centre) continue;
+    if (op.kind !== 'door' || (op.swing !== 'left' && op.swing !== 'right') || !o.wall || !o.centre)
+      continue;
     const d = o.wall.dir;
     const half = op.width_mm / 2;
     // The hinge is at the left or right jamb (seen from a to b); the leaf turns into `side`.
@@ -70,7 +81,10 @@ export function doorLeafSlabs(an: Pick<PlanAnalysis, 'openings'>): Slab[] {
     const back = { x: -d.x * s, y: -d.y * s };
     const normal = { x: -d.y * op.side, y: d.x * op.side };
     const a = (DOOR_OPEN_DEG * Math.PI) / 180;
-    const along = { x: back.x * Math.cos(a) + normal.x * Math.sin(a), y: back.y * Math.cos(a) + normal.y * Math.sin(a) };
+    const along = {
+      x: back.x * Math.cos(a) + normal.x * Math.sin(a),
+      y: back.y * Math.cos(a) + normal.y * Math.sin(a),
+    };
     const across = { x: -along.y * (DOOR_LEAF_MM / 2), y: along.x * (DOOR_LEAF_MM / 2) };
     const tip = { x: hinge.x + along.x * op.width_mm, y: hinge.y + along.y * op.width_mm };
     out.push({
@@ -105,12 +119,20 @@ export interface SunAt {
  * The sun at `hour` (local Indian time, 0 to 24) on `date` (its calendar day is used) for the plan.
  * India keeps one time zone, UTC+5:30, all year.
  */
-export function sunAt(plan: Pick<PlanScene, 'north' | 'facing'>, hour: number, date: Date, city?: string | null): SunAt {
+export function sunAt(
+  plan: Pick<PlanScene, 'north' | 'facing'>,
+  hour: number,
+  date: Date,
+  city?: string | null,
+): SunAt {
   const geo = cityGeo(city ?? null) ?? INDIA_CENTRE;
   const north = resolveNorth(plan);
   const bearing = north?.bearing_deg ?? 0;
   const h = Math.max(0, Math.min(24, hour));
-  const utc = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate(), 0, 0, 0) + (h - 5.5) * 3_600_000);
+  const utc = new Date(
+    Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate(), 0, 0, 0) +
+      (h - 5.5) * 3_600_000,
+  );
   const pos = sunPosition(geo.lat, geo.lon, utc);
   // Sheet angle clockwise from the sheet's top: north's bearing on the sheet plus the sun's azimuth.
   const t = ((bearing + pos.azimuthDeg) * Math.PI) / 180;
@@ -122,7 +144,12 @@ export function sunAt(plan: Pick<PlanScene, 'north' | 'facing'>, hour: number, d
   const parts = [`Sun at ${when} in ${geo.city}.`];
   if (!north) parts.push('North is not set, so the top of the plan is taken as north.');
   if (pos.altitudeDeg <= 0) parts.push('The sun is below the horizon.');
-  return { dir, altitude_deg: Math.round(pos.altitudeDeg * 10) / 10, night: pos.altitudeDeg <= 0, note: parts.join(' ') };
+  return {
+    dir,
+    altitude_deg: Math.round(pos.altitudeDeg * 10) / 10,
+    night: pos.altitudeDeg <= 0,
+    note: parts.join(' '),
+  };
 }
 
 export interface RunningDim {
@@ -143,14 +170,33 @@ export function runningDimensions(an: Pick<PlanAnalysis, 'walls'>, offsetMm = 60
   const ys: number[] = [];
   for (const w of an.walls.values()) {
     if (w.length_mm < 300) continue;
-    out.push({ a: w.a, b: w.b, offset: w.wall.thickness_mm / 2 + 150, value_mm: Math.round(w.length_mm), kind: 'wall', wall_id: w.wall.id });
+    out.push({
+      a: w.a,
+      b: w.b,
+      offset: w.wall.thickness_mm / 2 + 150,
+      value_mm: Math.round(w.length_mm),
+      kind: 'wall',
+      wall_id: w.wall.id,
+    });
     xs.push(w.a.x, w.b.x);
     ys.push(w.a.y, w.b.y);
   }
   if (xs.length) {
     const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
-    out.push({ a: { x: x0, y: y0 }, b: { x: x1, y: y0 }, offset: offsetMm * 2, value_mm: Math.round(x1 - x0), kind: 'overall' });
-    out.push({ a: { x: x0, y: y1 }, b: { x: x0, y: y0 }, offset: offsetMm * 2, value_mm: Math.round(y1 - y0), kind: 'overall' });
+    out.push({
+      a: { x: x0, y: y0 },
+      b: { x: x1, y: y0 },
+      offset: offsetMm * 2,
+      value_mm: Math.round(x1 - x0),
+      kind: 'overall',
+    });
+    out.push({
+      a: { x: x0, y: y1 },
+      b: { x: x0, y: y0 },
+      offset: offsetMm * 2,
+      value_mm: Math.round(y1 - y0),
+      kind: 'overall',
+    });
   }
   return out;
 }
@@ -162,7 +208,10 @@ export interface RunningDimLine extends RunningDim {
 }
 
 /** The lines `runningDimensions` describes, placed (the 2D canvas and the DXF export draw these). */
-export function runningDimensionLines(an: Pick<PlanAnalysis, 'walls'>, offsetMm = 600): RunningDimLine[] {
+export function runningDimensionLines(
+  an: Pick<PlanAnalysis, 'walls'>,
+  offsetMm = 600,
+): RunningDimLine[] {
   return runningDimensions(an, offsetMm).map((d) => {
     const L = Math.hypot(d.b.x - d.a.x, d.b.y - d.a.y) || 1;
     const n = { x: -(d.b.y - d.a.y) / L, y: (d.b.x - d.a.x) / L };
@@ -185,7 +234,11 @@ export const WALL_PICK_MM = 50;
 export const PARALLEL_TOL_DEG = 1;
 
 /** The wall whose band (centre line plus or minus half its thickness) holds `p`, nearest first. */
-export function wallUnderPoint(an: Pick<PlanAnalysis, 'walls'>, p: Point, pickMm = WALL_PICK_MM): WallGeom | null {
+export function wallUnderPoint(
+  an: Pick<PlanAnalysis, 'walls'>,
+  p: Point,
+  pickMm = WALL_PICK_MM,
+): WallGeom | null {
   let best: { g: WallGeom; d: number } | null = null;
   for (const g of an.walls.values()) {
     if (g.length_mm <= 0) continue;
@@ -199,7 +252,14 @@ export function wallUnderPoint(an: Pick<PlanAnalysis, 'walls'>, p: Point, pickMm
 }
 
 export type WallClear =
-  | { ok: true; clear_mm: number; centre_mm: number; a: Point; b: Point; wall_ids: [string, string] }
+  | {
+      ok: true;
+      clear_mm: number;
+      centre_mm: number;
+      a: Point;
+      b: Point;
+      wall_ids: [string, string];
+    }
   | { ok: false; reason: 'no_wall' | 'same_wall' | 'not_parallel' | 'no_overlap' | 'touching' };
 
 export const WALL_CLEAR_WORDS: Record<Exclude<WallClear, { ok: true }>['reason'], string> = {
@@ -221,7 +281,8 @@ export function clearBetweenWalls(an: Pick<PlanAnalysis, 'walls'>, p: Point, q: 
   if (!ga || !gb) return { ok: false, reason: 'no_wall' };
   if (ga.wall.id === gb.wall.id) return { ok: false, reason: 'same_wall' };
   const cross = ga.dir.x * gb.dir.y - ga.dir.y * gb.dir.x;
-  if (Math.abs(cross) > Math.sin((PARALLEL_TOL_DEG * Math.PI) / 180)) return { ok: false, reason: 'not_parallel' };
+  if (Math.abs(cross) > Math.sin((PARALLEL_TOL_DEG * Math.PI) / 180))
+    return { ok: false, reason: 'not_parallel' };
   const n = { x: -ga.dir.y, y: ga.dir.x };
   const along = (v: Point) => (v.x - ga.a.x) * ga.dir.x + (v.y - ga.a.y) * ga.dir.y;
   const tb = [along(gb.a), along(gb.b)];

@@ -72,7 +72,15 @@ export function AssetCard({
       )}
       <ul className={styles.meta} aria-label="About this item">
         {assetMeta(asset).map((m) => (
-          <li key={m}>{m === 'Made with Tatva AI' ? <><Icon name="ai" size={16} /> {m}</> : m}</li>
+          <li key={m}>
+            {m === 'Made with Tatva AI' ? (
+              <>
+                <Icon name="ai" size={16} /> {m}
+              </>
+            ) : (
+              m
+            )}
+          </li>
         ))}
       </ul>
       {isCover ? <span className={styles.muted}>Project cover</span> : null}
@@ -135,13 +143,23 @@ export function KindChips({
   return (
     <ul className={styles.chips} aria-label="Show">
       <li>
-        <button type="button" className={styles.chip} aria-pressed={!current} onClick={() => onPick(undefined)}>
+        <button
+          type="button"
+          className={styles.chip}
+          aria-pressed={!current}
+          onClick={() => onPick(undefined)}
+        >
           All ({total})
         </button>
       </li>
       {kinds.map((k) => (
         <li key={k}>
-          <button type="button" className={styles.chip} aria-pressed={current === k} onClick={() => onPick(k)}>
+          <button
+            type="button"
+            className={styles.chip}
+            aria-pressed={current === k}
+            onClick={() => onPick(k)}
+          >
             {KIND_LABEL[k]} ({counts[k]})
           </button>
         </li>

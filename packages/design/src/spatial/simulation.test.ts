@@ -30,8 +30,26 @@ describe('SI-007 sun-path series', () => {
 /** Two rooms side by side, north-facing, each with one window on its outer side wall. */
 function twoRoomPlanWindows(): PlanScene {
   let plan = createBlankPlan('Sim test');
-  plan = applyPlanCommand(plan, { type: 'add_rect_room', x_mm: 0, y_mm: 0, w_mm: 4_000, h_mm: 4_000, name: 'West room', room_type: 'bedroom', source: 'user' });
-  plan = applyPlanCommand(plan, { type: 'add_rect_room', x_mm: 4_000, y_mm: 0, w_mm: 4_000, h_mm: 4_000, name: 'East room', room_type: 'bedroom', source: 'user' });
+  plan = applyPlanCommand(plan, {
+    type: 'add_rect_room',
+    x_mm: 0,
+    y_mm: 0,
+    w_mm: 4_000,
+    h_mm: 4_000,
+    name: 'West room',
+    room_type: 'bedroom',
+    source: 'user',
+  });
+  plan = applyPlanCommand(plan, {
+    type: 'add_rect_room',
+    x_mm: 4_000,
+    y_mm: 0,
+    w_mm: 4_000,
+    h_mm: 4_000,
+    name: 'East room',
+    room_type: 'bedroom',
+    source: 'user',
+  });
   plan = applyPlanCommand(plan, { type: 'set_facing', facing: 'north' });
   const west = plan.rooms.find((r) => r.name === 'West room')!;
   const w = placeWindow(plan, analysePlan(plan), west, 'west');
@@ -42,7 +60,11 @@ function twoRoomPlanWindows(): PlanScene {
 describe('SI-007 per-room sun by hour', () => {
   it('the east room is lit in the morning, the west room in the afternoon', () => {
     const plan = twoRoomPlanWindows();
-    const byHour = roomSunByHour(plan, MUMBAI, 0, SUMMER, { startHour: 6, endHour: 18, stepMinutes: 60 });
+    const byHour = roomSunByHour(plan, MUMBAI, 0, SUMMER, {
+      startHour: 6,
+      endHour: 18,
+      stepMinutes: 60,
+    });
     const east = byHour.find((r) => r.roomName === 'East room')!;
     const west = byHour.find((r) => r.roomName === 'West room')!;
     const litAt = (r: typeof east, h: number) => r.hours.find((x) => x.localHour === h)!.lit;
@@ -55,7 +77,16 @@ describe('SI-007 per-room sun by hour', () => {
 describe('SI-007 ventilation estimate', () => {
   it('a room with windows on opposite walls has good cross-ventilation', () => {
     let plan = createBlankPlan('Vent');
-    plan = applyPlanCommand(plan, { type: 'add_rect_room', x_mm: 0, y_mm: 0, w_mm: 4_000, h_mm: 4_000, name: 'Room', room_type: 'bedroom', source: 'user' });
+    plan = applyPlanCommand(plan, {
+      type: 'add_rect_room',
+      x_mm: 0,
+      y_mm: 0,
+      w_mm: 4_000,
+      h_mm: 4_000,
+      name: 'Room',
+      room_type: 'bedroom',
+      source: 'user',
+    });
     const room = plan.rooms[0]!;
     const e = placeWindow(plan, analysePlan(plan), room, 'east');
     if (e.ok) plan = applyPlanCommand(plan, e.command);
@@ -71,7 +102,16 @@ describe('SI-007 ventilation estimate', () => {
 
   it('a room with one window is low cross-ventilation', () => {
     let plan = createBlankPlan('Vent1');
-    plan = applyPlanCommand(plan, { type: 'add_rect_room', x_mm: 0, y_mm: 0, w_mm: 4_000, h_mm: 4_000, name: 'Room', room_type: 'bedroom', source: 'user' });
+    plan = applyPlanCommand(plan, {
+      type: 'add_rect_room',
+      x_mm: 0,
+      y_mm: 0,
+      w_mm: 4_000,
+      h_mm: 4_000,
+      name: 'Room',
+      room_type: 'bedroom',
+      source: 'user',
+    });
     const e = placeWindow(plan, analysePlan(plan), plan.rooms[0]!, 'east');
     if (e.ok) plan = applyPlanCommand(plan, e.command);
     const vent = ventilationEstimate(plan).find((v) => v.roomName === 'Room')!;
@@ -80,7 +120,10 @@ describe('SI-007 ventilation estimate', () => {
 
   it('the index assesses ventilation when asked, else leaves it pending', () => {
     const plan = twoRoomPlanWindows();
-    const withVent = assembleSpatialIndex({ ...plan, brief: null }, { city: 'Mumbai', assessVentilation: true });
+    const withVent = assembleSpatialIndex(
+      { ...plan, brief: null },
+      { city: 'Mumbai', assessVentilation: true },
+    );
     const without = assembleSpatialIndex({ ...plan, brief: null }, { city: 'Mumbai' });
     expect(withVent.pillars.find((p) => p.key === 'ventilation_comfort')?.status).toBe('assessed');
     expect(without.pillars.find((p) => p.key === 'ventilation_comfort')?.status).toBe('pending');
@@ -91,11 +134,41 @@ describe('SI-007 circulation heatmap', () => {
   it('finds the entry room, a dead end and traffic over the door graph', () => {
     // Entry -> middle -> leaf; middle is a pinch point, leaf is a dead end.
     let plan = createBlankPlan('Circ');
-    plan = applyPlanCommand(plan, { type: 'add_rect_room', x_mm: 0, y_mm: 0, w_mm: 4_000, h_mm: 4_000, name: 'Entry', room_type: 'living', source: 'user' });
-    plan = applyPlanCommand(plan, { type: 'add_rect_room', x_mm: 4_000, y_mm: 0, w_mm: 4_000, h_mm: 4_000, name: 'Middle', room_type: 'living', source: 'user' });
-    plan = applyPlanCommand(plan, { type: 'add_rect_room', x_mm: 8_000, y_mm: 0, w_mm: 4_000, h_mm: 4_000, name: 'Leaf', room_type: 'bedroom', source: 'user' });
+    plan = applyPlanCommand(plan, {
+      type: 'add_rect_room',
+      x_mm: 0,
+      y_mm: 0,
+      w_mm: 4_000,
+      h_mm: 4_000,
+      name: 'Entry',
+      room_type: 'living',
+      source: 'user',
+    });
+    plan = applyPlanCommand(plan, {
+      type: 'add_rect_room',
+      x_mm: 4_000,
+      y_mm: 0,
+      w_mm: 4_000,
+      h_mm: 4_000,
+      name: 'Middle',
+      room_type: 'living',
+      source: 'user',
+    });
+    plan = applyPlanCommand(plan, {
+      type: 'add_rect_room',
+      x_mm: 8_000,
+      y_mm: 0,
+      w_mm: 4_000,
+      h_mm: 4_000,
+      name: 'Leaf',
+      room_type: 'bedroom',
+      source: 'user',
+    });
     const by = (n: string) => plan.rooms.find((r) => r.name === n)!;
-    for (const [a, b] of [['Entry', 'Middle'], ['Middle', 'Leaf']] as const) {
+    for (const [a, b] of [
+      ['Entry', 'Middle'],
+      ['Middle', 'Leaf'],
+    ] as const) {
       const d = placeDoorBetween(plan, analysePlan(plan), by(a), by(b), 'door');
       if (d.ok) plan = applyPlanCommand(plan, d.command);
     }

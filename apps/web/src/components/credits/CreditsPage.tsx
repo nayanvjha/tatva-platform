@@ -23,7 +23,8 @@ export const KIND_WORDS: Record<CreditLedgerEntry['kind'], string> = {
   refund: 'Given back',
 };
 
-const when = (iso: string) => new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+const when = (iso: string) =>
+  new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
 
 export function CreditsPage() {
   const [b, setB] = useState<CreditBalance | null | 'failed'>(null);
@@ -37,6 +38,7 @@ export function CreditsPage() {
   }, []);
   useEffect(() => {
     void readCredits().then((r) => setB(r.ok ? r.data : 'failed'));
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- existing behaviour; refactor tracked separately
     void more();
   }, [more]);
 
@@ -57,7 +59,9 @@ export function CreditsPage() {
   return (
     <main className={styles.accountPage} data-testid="credits-page">
       <h1 className={styles.display}>Credits</h1>
-      {!b.enabled ? <p className={styles.muted}>Designs do not use credits at the moment.</p> : null}
+      {!b.enabled ? (
+        <p className={styles.muted}>Designs do not use credits at the moment.</p>
+      ) : null}
       <p data-testid="credits-balance">
         {`You have ${b.available} ${b.available === 1 ? 'credit' : 'credits'} to use.`}
         {b.held > 0 ? ` ${b.held} more are held for designs still being made.` : ''}

@@ -18,13 +18,13 @@ const AXE = createRequire(join(process.cwd(), 'package.json')).resolve('axe-core
 const SHOTS =
   process.env.PLAN_REQUIREMENTS_OUT ??
   '../../../TATVA-DOCS/32-AI-DESIGN-STUDIO/BEGINNER-FIRST-TRANSFORMATION/records/BF-021';
-const RULE_LABEL = "Understood by Tatva's rule-based reader (not AI)";
+const RULE_LABEL = "Understood by Tatva's rule-based reader (not Tatva AI)";
 const LABELS = [
   RULE_LABEL,
   'Suggested by Tatva AI. Check before applying',
   "From Tatva's rule table",
   "Explained by Tatva AI from Tatva's rule table",
-  "Made by Tatva's layout rules (not AI)",
+  "Made by Tatva's layout rules (not Tatva AI)",
 ];
 
 interface AxeResult {

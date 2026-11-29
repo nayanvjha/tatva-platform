@@ -32,7 +32,11 @@ async function load(id: string, slug: string) {
 export async function generateMetadata({ params }: P): Promise<Metadata> {
   const { id, slug } = await params;
   const d = await load(id, slug);
-  return siteMetadata(designPath(id, d.item.slug), d.item.title, d.summary ?? `${d.item.title}, a design on Tatva.`);
+  return siteMetadata(
+    designPath(id, d.item.slug),
+    d.item.title,
+    d.summary ?? `${d.item.title}, a design on Tatva.`,
+  );
 }
 
 /** Sizes read from a photo or typed by a person are Estimated unless a site visit confirms them. */
@@ -49,11 +53,18 @@ export default async function DesignPage({ params }: P) {
   const d = await load(id, slug);
   const f = await siteFeatures();
   const path = designPath(id, d.item.slug);
-  const node = d.nodes.find((n) => !n.path.startsWith('styles/') && !n.path.startsWith('colours/')) ?? d.nodes[0];
+  const node =
+    d.nodes.find((n) => !n.path.startsWith('styles/') && !n.path.startsWith('colours/')) ??
+    d.nodes[0];
   const family = node?.path.split('/')[0] as keyof typeof FAMILY_TITLES | undefined;
   const crumbs = [
     { name: 'Collections', path: '/collections' },
-    ...(node && family ? [{ name: FAMILY_TITLES[family], path: `/collections/${family}` }, { name: node.title, path: `/collections/${node.path}` }] : []),
+    ...(node && family
+      ? [
+          { name: FAMILY_TITLES[family], path: `/collections/${family}` },
+          { name: node.title, path: `/collections/${node.path}` },
+        ]
+      : []),
     { name: d.item.title, path },
   ];
   const nonce = await cspNonce();
@@ -63,14 +74,30 @@ export default async function DesignPage({ params }: P) {
         type="application/ld+json"
         nonce={nonce}
         dangerouslySetInnerHTML={{
-          __html: serializeJsonLd(designGraph(publicOrigin(), path, d.item.title, { fileId: d.item.file_id, credit: d.item.credit }, crumbs)),
+          __html: serializeJsonLd(
+            designGraph(
+              publicOrigin(),
+              path,
+              d.item.title,
+              { fileId: d.item.file_id, credit: d.item.credit },
+              crumbs,
+            ),
+          ),
         }}
       />
       <ViewBeacon itemId={d.item.id} source={d.item.source} />
       <nav aria-label="Breadcrumb">
         <ol className={styles.crumbs}>
           {crumbs.map((c, i) => (
-            <li key={c.path}>{i === crumbs.length - 1 ? <span aria-current="page">{c.name}</span> : <Link href={c.path} prefetch={false}>{c.name}</Link>}</li>
+            <li key={c.path}>
+              {i === crumbs.length - 1 ? (
+                <span aria-current="page">{c.name}</span>
+              ) : (
+                <Link href={c.path} prefetch={false}>
+                  {c.name}
+                </Link>
+              )}
+            </li>
           ))}
         </ol>
       </nav>
@@ -93,8 +120,12 @@ export default async function DesignPage({ params }: P) {
         {d.summary ? <p className={styles.muted}>{d.summary}</p> : null}
       </header>
       <div className={styles.actions}>
-        {f.signIn ? <SaveButton itemId={d.item.id} title={d.item.title} source={d.item.source} /> : null}
-        {f.signIn && f.projectSpine ? <SaveToProject itemId={d.item.id} title={d.item.title} /> : null}
+        {f.signIn ? (
+          <SaveButton itemId={d.item.id} title={d.item.title} source={d.item.source} />
+        ) : null}
+        {f.signIn && f.projectSpine ? (
+          <SaveToProject itemId={d.item.id} title={d.item.title} />
+        ) : null}
         <ShareButton url={`${publicOrigin()}${path}`} title={d.item.title} target="design" />
       </div>
       {d.spec.length ? (

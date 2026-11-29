@@ -45,7 +45,8 @@ export function SpatialRescorePanel({ rescore }: { rescore: SpatialRescore }) {
             {arrow(rescore.overallDelta)} {signed(rescore.overallDelta)} overall
           </p>
           <p className={styles.caveat}>
-            {rescore.overallBefore === null ? 'Not scored' : rescore.overallBefore.toFixed(1)} before
+            {rescore.overallBefore === null ? 'Not scored' : rescore.overallBefore.toFixed(1)}{' '}
+            before
             {rescore.bandBefore !== rescore.bandAfter && rescore.bandAfter
               ? ` · now ${SPATIAL_BAND_LABELS[rescore.bandAfter]}`
               : ''}

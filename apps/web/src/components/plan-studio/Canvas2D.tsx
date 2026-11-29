@@ -2234,7 +2234,11 @@ export function Canvas2D(props: CanvasProps) {
           </g>
         ) : null}
         {props.spatialSimOverlay ? (
-          <g aria-hidden="true" data-testid="spatial-sim-overlay" data-kind={props.spatialSimOverlay.kind}>
+          <g
+            aria-hidden="true"
+            data-testid="spatial-sim-overlay"
+            data-kind={props.spatialSimOverlay.kind}
+          >
             {props.spatialSimOverlay.rooms.map((r) => (
               <g key={r.id}>
                 <polygon

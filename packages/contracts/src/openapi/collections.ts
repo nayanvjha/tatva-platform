@@ -24,7 +24,10 @@ interface Helpers {
  * G-05 collections (07_COLLECTIONS.md, API_PLAN section 2): public reads. Everything answers
  * 404 FEATURE_OFF while `features.design_collections` is off. Staff writes are G-06.
  */
-export function registerCollections(registry: OpenAPIRegistry, { error, requestIdHeader }: Helpers) {
+export function registerCollections(
+  registry: OpenAPIRegistry,
+  { error, requestIdHeader }: Helpers,
+) {
   const tags = ['Collections'];
   const ok = (description: string, schema: z.ZodType) => ({
     description,
@@ -71,7 +74,11 @@ export function registerCollections(registry: OpenAPIRegistry, { error, requestI
     summary: 'A live collection with its first page of items and facet counts (G-05)',
     tags,
     request: { params: slugParam, query: CollectionItemsQuery },
-    responses: { 200: ok('Collection', detail), 404: error('FEATURE_OFF, COLLECTION_NOT_FOUND'), 429: limited },
+    responses: {
+      200: ok('Collection', detail),
+      404: error('FEATURE_OFF, COLLECTION_NOT_FOUND'),
+      429: limited,
+    },
   });
   registry.registerPath({
     method: 'get',
@@ -91,10 +98,15 @@ export function registerCollections(registry: OpenAPIRegistry, { error, requestI
     method: 'get',
     path: '/collections/items/{id}',
     operationId: 'getCollectionItem',
-    summary: 'One item: spec block with states, credit or "Made with Tatva AI", similar by facets (07 section 8)',
+    summary:
+      'One item: spec block with states, credit or "Made with Tatva AI", similar by facets (07 section 8)',
     tags,
     request: { params: z.object({ id: z.uuid() }) },
-    responses: { 200: ok('Item', item), 404: error('FEATURE_OFF, COLLECTION_ITEM_NOT_FOUND'), 429: limited },
+    responses: {
+      200: ok('Item', item),
+      404: error('FEATURE_OFF, COLLECTION_ITEM_NOT_FOUND'),
+      429: limited,
+    },
   });
 
   registry.registerPath({
@@ -103,25 +115,41 @@ export function registerCollections(registry: OpenAPIRegistry, { error, requestI
     operationId: 'getCollectionsHome',
     summary: 'Collections home sections that meet their minimum, from real data only (G-07)',
     tags,
-    responses: { 200: ok('Home', registry.register('CollectionsHome', CollectionsHome)), 404: off, 429: limited },
+    responses: {
+      200: ok('Home', registry.register('CollectionsHome', CollectionsHome)),
+      404: off,
+      429: limited,
+    },
   });
   registry.registerPath({
     method: 'post',
     path: '/collections/items/{id}/views',
     operationId: 'recordDesignView',
-    summary: 'One de-duplicated detail view for Trending; a visitor sends a random session id, never an IP (G-07)',
+    summary:
+      'One de-duplicated detail view for Trending; a visitor sends a random session id, never an IP (G-07)',
     tags,
-    request: { params: z.object({ id: z.uuid() }), body: { content: { 'application/json': { schema: DesignViewRequest } } } },
-    responses: { 204: { description: 'Recorded' }, 404: error('FEATURE_OFF, COLLECTION_ITEM_NOT_FOUND'), 429: limited },
+    request: {
+      params: z.object({ id: z.uuid() }),
+      body: { content: { 'application/json': { schema: DesignViewRequest } } },
+    },
+    responses: {
+      204: { description: 'Recorded' },
+      404: error('FEATURE_OFF, COLLECTION_ITEM_NOT_FOUND'),
+      429: limited,
+    },
   });
   registry.registerPath({
     method: 'post',
     path: '/collections/items/{id}/save',
     operationId: 'saveCollectionItem',
-    summary: 'Save a design to a board (named, new, or the latest one); needs an Idempotency-Key (G-07)',
+    summary:
+      'Save a design to a board (named, new, or the latest one); needs an Idempotency-Key (G-07)',
     tags,
     security: [{ session: [] }],
-    request: { params: z.object({ id: z.uuid() }), body: { content: { 'application/json': { schema: SaveToBoardRequest } } } },
+    request: {
+      params: z.object({ id: z.uuid() }),
+      body: { content: { 'application/json': { schema: SaveToBoardRequest } } },
+    },
     responses: {
       200: ok('Saved', registry.register('SaveToBoardResult', SaveToBoardResult)),
       400: error('IDEMPOTENCY_KEY_REQUIRED'),

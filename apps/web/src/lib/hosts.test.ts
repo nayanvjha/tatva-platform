@@ -115,7 +115,11 @@ describe('G-03: every share prefix keeps its token (plan, room, design)', () => 
 
 describe('G-03: connect-src gains the error-reporting host only when a DSN is set', () => {
   it('adds the Sentry origin to connect-src and nowhere else', () => {
-    const csp = buildCsp('n', { dev: false, https: true, reportOrigin: 'https://o1.ingest.sentry.io' });
+    const csp = buildCsp('n', {
+      dev: false,
+      https: true,
+      reportOrigin: 'https://o1.ingest.sentry.io',
+    });
     const parts = csp.split('; ');
     expect(parts.find((p) => p.startsWith('connect-src'))).toBe(
       "connect-src 'self' https://o1.ingest.sentry.io",

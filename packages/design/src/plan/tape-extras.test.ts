@@ -1,6 +1,13 @@
 import { PlanRoom, PlanScene } from '@tatva/contracts';
 import { describe, expect, it } from 'vitest';
-import { analysePlan, applyPlanCommand, CEILING_MAX_MM, CEILING_MIN_MM, createBlankPlan, PlanCommandError } from './index';
+import {
+  analysePlan,
+  applyPlanCommand,
+  CEILING_MAX_MM,
+  CEILING_MIN_MM,
+  createBlankPlan,
+  PlanCommandError,
+} from './index';
 import {
   clearBetweenWalls,
   roomCeilingHeight,
@@ -13,7 +20,15 @@ import {
 
 /** G-22 gaps: the tape measure extras and the room ceiling height command. */
 const box = () =>
-  applyPlanCommand(createBlankPlan('Box'), { type: 'add_rect_room', x_mm: 0, y_mm: 0, w_mm: 4000, h_mm: 3000, name: 'Hall', room_type: 'living' });
+  applyPlanCommand(createBlankPlan('Box'), {
+    type: 'add_rect_room',
+    x_mm: 0,
+    y_mm: 0,
+    w_mm: 4000,
+    h_mm: 3000,
+    name: 'Hall',
+    room_type: 'living',
+  });
 
 describe('clear distance between two walls', () => {
   it('measures face to face between parallel walls: centre lines less half of each thickness', () => {
@@ -33,16 +48,32 @@ describe('clear distance between two walls', () => {
 
   it('says why when the walls are not parallel, the same wall or no wall at all', () => {
     const an = analysePlan(box());
-    expect(clearBetweenWalls(an, { x: 0, y: 1500 }, { x: 2000, y: 0 })).toEqual({ ok: false, reason: 'not_parallel' });
-    expect(clearBetweenWalls(an, { x: 0, y: 500 }, { x: 0, y: 2500 })).toEqual({ ok: false, reason: 'same_wall' });
-    expect(clearBetweenWalls(an, { x: 2000, y: 1500 }, { x: 0, y: 1500 })).toEqual({ ok: false, reason: 'no_wall' });
+    expect(clearBetweenWalls(an, { x: 0, y: 1500 }, { x: 2000, y: 0 })).toEqual({
+      ok: false,
+      reason: 'not_parallel',
+    });
+    expect(clearBetweenWalls(an, { x: 0, y: 500 }, { x: 0, y: 2500 })).toEqual({
+      ok: false,
+      reason: 'same_wall',
+    });
+    expect(clearBetweenWalls(an, { x: 2000, y: 1500 }, { x: 0, y: 1500 })).toEqual({
+      ok: false,
+      reason: 'no_wall',
+    });
   });
 
   it('refuses walls that do not run side by side', () => {
-    let p = applyPlanCommand(createBlankPlan('Offset'), { type: 'add_wall', a: { x: 0, y: 0 }, b: { x: 2000, y: 0 } });
+    let p = applyPlanCommand(createBlankPlan('Offset'), {
+      type: 'add_wall',
+      a: { x: 0, y: 0 },
+      b: { x: 2000, y: 0 },
+    });
     p = applyPlanCommand(p, { type: 'add_wall', a: { x: 3000, y: 2000 }, b: { x: 5000, y: 2000 } });
     const an = analysePlan(p);
-    expect(clearBetweenWalls(an, { x: 1000, y: 0 }, { x: 4000, y: 2000 })).toEqual({ ok: false, reason: 'no_overlap' });
+    expect(clearBetweenWalls(an, { x: 1000, y: 0 }, { x: 4000, y: 2000 })).toEqual({
+      ok: false,
+      reason: 'no_overlap',
+    });
     expect(wallUnderPoint(an, { x: 1000, y: 1000 })).toBeNull();
   });
 });
@@ -72,14 +103,31 @@ describe('area of a drawn shape', () => {
   });
 
   it('has no area for two points or points in a line', () => {
-    expect(shapeAreaMm2([{ x: 0, y: 0 }, { x: 1000, y: 0 }])).toBeNull();
-    expect(shapeAreaMm2([{ x: 0, y: 0 }, { x: 1000, y: 0 }, { x: 2000, y: 0 }])).toBeNull();
+    expect(
+      shapeAreaMm2([
+        { x: 0, y: 0 },
+        { x: 1000, y: 0 },
+      ]),
+    ).toBeNull();
+    expect(
+      shapeAreaMm2([
+        { x: 0, y: 0 },
+        { x: 1000, y: 0 },
+        { x: 2000, y: 0 },
+      ]),
+    ).toBeNull();
   });
 
   it('reads the weakest wall state for the precision words', () => {
     const p = box();
     expect(weakestWallState(analysePlan(p))).toBe('estimated');
-    const sure = { ...p, walls: p.walls.map((w) => ({ ...w, length: { ...w.length, source: 'site_verified' as const } })) };
+    const sure = {
+      ...p,
+      walls: p.walls.map((w) => ({
+        ...w,
+        length: { ...w.length, source: 'site_verified' as const },
+      })),
+    };
     expect(weakestWallState(analysePlan(sure))).toBe('site_verified');
     expect(weakestWallState(analysePlan(createBlankPlan('Empty')))).toBe('estimated');
   });
@@ -111,19 +159,32 @@ describe('room ceiling height (update_room)', () => {
     expect('ceiling_height_mm' in cleared.rooms[0]!).toBe(false);
     expect(roomCeilingHeight(cleared, id)).toBe(p.wall_height.value_mm);
     // Leaving it out keeps the room's own height.
-    expect(applyPlanCommand(set, { type: 'update_room', id, name: 'Lounge' }).rooms[0]!.ceiling_height_mm).toBe(2745);
+    expect(
+      applyPlanCommand(set, { type: 'update_room', id, name: 'Lounge' }).rooms[0]!
+        .ceiling_height_mm,
+    ).toBe(2745);
   });
 
   it('refuses heights outside the contract bounds, which match the schema', () => {
     const p = box();
     const id = p.rooms[0]!.id;
-    expect(() => applyPlanCommand(p, { type: 'update_room', id, ceiling_height_mm: CEILING_MIN_MM - 1 })).toThrow(PlanCommandError);
-    expect(() => applyPlanCommand(p, { type: 'update_room', id, ceiling_height_mm: CEILING_MAX_MM + 1 })).toThrow(PlanCommandError);
-    expect(() => applyPlanCommand(p, { type: 'update_room', id, ceiling_height_mm: Number.NaN })).toThrow(PlanCommandError);
+    expect(() =>
+      applyPlanCommand(p, { type: 'update_room', id, ceiling_height_mm: CEILING_MIN_MM - 1 }),
+    ).toThrow(PlanCommandError);
+    expect(() =>
+      applyPlanCommand(p, { type: 'update_room', id, ceiling_height_mm: CEILING_MAX_MM + 1 }),
+    ).toThrow(PlanCommandError);
+    expect(() =>
+      applyPlanCommand(p, { type: 'update_room', id, ceiling_height_mm: Number.NaN }),
+    ).toThrow(PlanCommandError);
     const room = p.rooms[0]!;
     expect(PlanRoom.safeParse({ ...room, ceiling_height_mm: CEILING_MIN_MM }).success).toBe(true);
     expect(PlanRoom.safeParse({ ...room, ceiling_height_mm: CEILING_MAX_MM }).success).toBe(true);
-    expect(PlanRoom.safeParse({ ...room, ceiling_height_mm: CEILING_MIN_MM - 1 }).success).toBe(false);
-    expect(PlanRoom.safeParse({ ...room, ceiling_height_mm: CEILING_MAX_MM + 1 }).success).toBe(false);
+    expect(PlanRoom.safeParse({ ...room, ceiling_height_mm: CEILING_MIN_MM - 1 }).success).toBe(
+      false,
+    );
+    expect(PlanRoom.safeParse({ ...room, ceiling_height_mm: CEILING_MAX_MM + 1 }).success).toBe(
+      false,
+    );
   });
 });

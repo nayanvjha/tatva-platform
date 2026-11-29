@@ -998,11 +998,16 @@ export const PlanCamera = z
     level_id: PlanId.nullable(),
     /** Orbit turns about `target` at `distance_mm`; walk stands at `eye` (eye height included). */
     kind: z.enum(['orbit', 'walk']),
-    target: z.object({ x_mm: coord, y_mm: coord, z_mm: z.number().min(-10_000).max(200_000) }).strict(),
+    target: z
+      .object({ x_mm: coord, y_mm: coord, z_mm: z.number().min(-10_000).max(200_000) })
+      .strict(),
     yaw_deg: z.number().min(-3600).max(3600),
     pitch_deg: z.number().min(-90).max(90),
     distance_mm: z.number().min(0).max(2_000_000).nullable(),
-    eye: z.object({ x_mm: coord, y_mm: coord, z_mm: z.number().min(-10_000).max(200_000) }).strict().nullable(),
+    eye: z
+      .object({ x_mm: coord, y_mm: coord, z_mm: z.number().min(-10_000).max(200_000) })
+      .strict()
+      .nullable(),
   })
   .strict();
 export type PlanCamera = z.infer<typeof PlanCamera>;

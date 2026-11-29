@@ -14,7 +14,13 @@ const PersonCredits = z.object({ balance: CreditBalance, ledger: z.custom<Credit
  * admins (C1 reason, one key per press, audited `credits.grant` or `credits.revoke`). Credits only,
  * never rupees for members; no payments (MVP-D-002).
  */
-export function CreditsConsole({ prices, superAdmin }: { prices: CreditPrice[]; superAdmin: boolean }) {
+export function CreditsConsole({
+  prices,
+  superAdmin,
+}: {
+  prices: CreditPrice[];
+  superAdmin: boolean;
+}) {
   const [rows, setRows] = useState(prices);
   const [userId, setUserId] = useState('');
   const [why, setWhy] = useState('');
@@ -26,30 +32,56 @@ export function CreditsConsole({ prices, superAdmin }: { prices: CreditPrice[]; 
   const load = async () => {
     setMsg(null);
     try {
-      setPerson(await adminRead(`/credits/${encodeURIComponent(userId.trim())}`, PersonCredits, { accessReason: why.trim() }));
+      setPerson(
+        await adminRead(`/credits/${encodeURIComponent(userId.trim())}`, PersonCredits, {
+          accessReason: why.trim(),
+        }),
+      );
     } catch (e) {
-      setMsg(e instanceof AdminApiError && e.code === 'NOT_FOUND' ? 'No member has that id.' : 'Their credits could not be loaded.');
+      setMsg(
+        e instanceof AdminApiError && e.code === 'NOT_FOUND'
+          ? 'No member has that id.'
+          : 'Their credits could not be loaded.',
+      );
     }
   };
   const grant = async () => {
     const n = Number(amount);
-    if (!Number.isInteger(n) || n === 0) return setMsg('Give a whole number of credits, minus to take back.');
+    if (!Number.isInteger(n) || n === 0)
+      return setMsg('Give a whole number of credits, minus to take back.');
     try {
-      const b = await adminSend('POST', `/credits/${encodeURIComponent(userId.trim())}/grants`, { amount: n, reason: note.trim() }, CreditBalance, note.trim(), {
-        idempotencyKey: crypto.randomUUID(),
-      });
+      const b = await adminSend(
+        'POST',
+        `/credits/${encodeURIComponent(userId.trim())}/grants`,
+        { amount: n, reason: note.trim() },
+        CreditBalance,
+        note.trim(),
+        {
+          idempotencyKey: crypto.randomUUID(),
+        },
+      );
       setMsg(`Done. They now have ${b.balance} credits.`);
       setAmount('');
       void load();
     } catch (e) {
-      setMsg(e instanceof AdminApiError && e.code === 'CREDITS_BELOW_ZERO' ? 'That would take them below zero.' : 'That did not go through.');
+      setMsg(
+        e instanceof AdminApiError && e.code === 'CREDITS_BELOW_ZERO'
+          ? 'That would take them below zero.'
+          : 'That did not go through.',
+      );
     }
   };
   const savePrice = async (p: CreditPrice, credits: number) => {
     const reason = window.prompt(`Why change the price of ${p.capability} to ${credits}?`);
     if (!reason || reason.trim().length < 3) return;
     try {
-      const next = await adminSend('PUT', `/credits/prices/${p.capability}`, { credits, provisional: true, basis: `Set by staff: ${reason.trim()}`.slice(0, 500) }, CreditPrice, reason.trim());
+      const next = await adminSend(
+        'PUT',
+        `/credits/prices/${p.capability}`,
+        { credits, provisional: true, basis: `Set by staff: ${reason.trim()}`.slice(0, 500) },
+        CreditPrice,
+        reason.trim(),
+      );
       setRows(rows.map((r) => (r.capability === next.capability ? next : r)));
     } catch {
       setMsg('The price could not be saved.');
@@ -118,7 +150,9 @@ export function CreditsConsole({ prices, superAdmin }: { prices: CreditPrice[]; 
           <p>{`Balance ${person.balance.balance}; held by running designs ${person.balance.held}; available ${person.balance.available}.`}</p>
           <ul>
             {person.ledger.data.map((r) => (
-              <li key={r.id}>{`${new Date(r.created_at).toLocaleDateString('en-IN')}: ${r.kind} ${r.amount > 0 ? '+' : ''}${r.amount} (now ${r.balance_after})${r.reason ? `, ${r.reason}` : ''}`}</li>
+              <li
+                key={r.id}
+              >{`${new Date(r.created_at).toLocaleDateString('en-IN')}: ${r.kind} ${r.amount > 0 ? '+' : ''}${r.amount} (now ${r.balance_after})${r.reason ? `, ${r.reason}` : ''}`}</li>
             ))}
           </ul>
           {superAdmin ? (
@@ -130,11 +164,22 @@ export function CreditsConsole({ prices, superAdmin }: { prices: CreditPrice[]; 
             >
               <label>
                 <span>Credits to give (minus to take back)</span>
-                <input type="number" value={amount} onChange={(e) => setAmount(e.target.value)} required />
+                <input
+                  type="number"
+                  value={amount}
+                  onChange={(e) => setAmount(e.target.value)}
+                  required
+                />
               </label>
               <label>
                 <span>Reason (kept in the audit log)</span>
-                <input value={note} onChange={(e) => setNote(e.target.value)} required minLength={3} maxLength={500} />
+                <input
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  required
+                  minLength={3}
+                  maxLength={500}
+                />
               </label>
               <button type="submit">Save</button>
             </form>

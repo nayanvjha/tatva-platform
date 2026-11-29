@@ -116,6 +116,8 @@ describe('no "Tatva AI" word on the rule path', () => {
 
   it('the check would catch an "Tatva AI" word added to a rule-path message', () => {
     mount(<Harness initial={turnsFor('refusal')} />);
-    expect(() => assertNoAiWord(`${renderedText(host)}\nAsk Tatva AI helper`)).toThrow(/Tatva AI helper/);
+    expect(() => assertNoAiWord(`${renderedText(host)}\nAsk Tatva AI helper`)).toThrow(
+      /Tatva AI helper/,
+    );
   });
 });

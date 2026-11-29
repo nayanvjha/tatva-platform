@@ -368,7 +368,15 @@ describe('start page', () => {
       '/wall-samples/bedroom-panelled-headboard.jpg',
     );
     click(byText(START.use));
-    await flush(30);
+    // The upload chain reads the sample file; on a slow runner it needs more than a fixed number of
+    // ticks, and a chain still running would call the next test's fetch.
+    await vi.waitFor(
+      async () => {
+        await flush();
+        expect(nav.push).toHaveBeenCalled();
+      },
+      { timeout: 5000 },
+    );
     const calls = fetch.mock.calls.map((c) => urlOf(c as unknown[]));
     expect(calls).toEqual([
       '/wall-samples/bedroom-panelled-headboard.jpg',

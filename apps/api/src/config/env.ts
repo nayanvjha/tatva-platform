@@ -443,7 +443,8 @@ export function endOfUtcDay(day: string): number | null {
  * named, a real date, not past, and at most 31 days ahead.
  */
 export function productionTestSignInProblem(until: string | undefined, now: number): string | null {
-  if (!until) return 'test sign-in is refused in production unless OTP_TEST_PRODUCTION_UNTIL is set';
+  if (!until)
+    return 'test sign-in is refused in production unless OTP_TEST_PRODUCTION_UNTIL is set';
   const end = endOfUtcDay(until);
   if (end === null) return 'OTP_TEST_PRODUCTION_UNTIL is not a real date';
   if (end <= now) return 'OTP_TEST_PRODUCTION_UNTIL has passed';

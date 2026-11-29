@@ -38,14 +38,23 @@ export function ReadingTurnStep({
   const lean = dominantWallAngle(r.walls);
   const straight = lean === null || Math.abs(lean) < STRAIGHT_TOL_DEG;
   return (
-    <div className={styles.field} role="group" aria-label="Turn the drawing" data-testid="reading-turn">
+    <div
+      className={styles.field}
+      role="group"
+      aria-label="Turn the drawing"
+      data-testid="reading-turn"
+    >
       <p className={styles.muted}>{`Read ${r.walls.length} walls from ${name}.`}</p>
       <p className={styles.caption} role="status">
         {leanWords(lean)}
       </p>
       <div className={styles.row}>
         {!straight ? (
-          <button type="button" className={styles.btn} onClick={() => setR(straightenReading(r).reading)}>
+          <button
+            type="button"
+            className={styles.btn}
+            onClick={() => setR(straightenReading(r).reading)}
+          >
             Straighten
           </button>
         ) : null}

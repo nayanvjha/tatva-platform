@@ -29,8 +29,7 @@ export const TOOL_TITLE: Record<ProTool, string> = {
 
 export const PRO = {
   forClient: (name: string) => `For ${name}`,
-  scopeBrief:
-    'Only your notes and the boards you tick are sent to Tatva AI. No messages are read.',
+  scopeBrief: 'Only your notes and the boards you tick are sent to Tatva AI. No messages are read.',
   scopeQuotation:
     'Tatva AI drafts items, descriptions and units only. You enter every quantity and rate.',
   scopeUpdate: 'Short notes are fine. Only these notes are sent to Tatva AI.',

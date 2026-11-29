@@ -27,7 +27,10 @@ export function applyPlanReading(
   const ys = reading.walls.flatMap((w) => [w.a.y, w.b.y]);
   const dx = xs.length ? margin - Math.min(...xs) : 0;
   const dy = ys.length ? margin - Math.min(...ys) : 0;
-  const at = (p: { x: number; y: number }) => ({ x: Math.round(p.x + dx), y: Math.round(p.y + dy) });
+  const at = (p: { x: number; y: number }) => ({
+    x: Math.round(p.x + dx),
+    y: Math.round(p.y + dy),
+  });
   const level = o.levelId ? { level_id: o.levelId } : {};
 
   let plan = base;
@@ -59,7 +62,10 @@ export function applyPlanReading(
     const rw = reading.walls[op.wall];
     if (!rw) continue;
     const L = Math.hypot(rw.b.x - rw.a.x, rw.b.y - rw.a.y);
-    const c = at({ x: rw.a.x + ((rw.b.x - rw.a.x) * op.offset) / L, y: rw.a.y + ((rw.b.y - rw.a.y) * op.offset) / L });
+    const c = at({
+      x: rw.a.x + ((rw.b.x - rw.a.x) * op.offset) / L,
+      y: rw.a.y + ((rw.b.y - rw.a.y) * op.offset) / L,
+    });
     const hit = nearestWall(plan, c);
     if (!hit || op.width < 300) continue;
     try {
@@ -94,7 +100,12 @@ export function applyPlanReading(
       .sort((a, b) => a.d - b.d)[0];
     if (!room || room.d > 3000) continue;
     try {
-      plan = applyPlanCommand(plan, { type: 'update_room', id: room.r.id, name: label.text.slice(0, 40), room_type: type });
+      plan = applyPlanCommand(plan, {
+        type: 'update_room',
+        id: room.r.id,
+        name: label.text.slice(0, 40),
+        room_type: type,
+      });
       named++;
     } catch {
       /* a name the plan refuses: kept as it was */
@@ -117,7 +128,10 @@ function edgeTest(reading: PlanReading) {
   };
 }
 
-function nearestWall(plan: PlanScene, p: { x: number; y: number }): { id: string; offset: number } | null {
+function nearestWall(
+  plan: PlanScene,
+  p: { x: number; y: number },
+): { id: string; offset: number } | null {
   const node = new Map(plan.nodes.map((n) => [n.id, n]));
   let best: { id: string; offset: number; d: number } | null = null;
   for (const w of plan.walls) {

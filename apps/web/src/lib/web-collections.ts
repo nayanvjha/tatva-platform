@@ -25,10 +25,17 @@ export {
 export const readHome = () => publicRead('/collections/home', CollectionsHome);
 export const readTree = () => publicRead('/taxonomy/nodes', TaxonomyNodeTree);
 export const readCollection = (slug: string, q: string) =>
-  publicRead(`/collections/${encodeURIComponent(slug)}${q ? `?${q}` : ''}`, CollectionDetailResponse);
+  publicRead(
+    `/collections/${encodeURIComponent(slug)}${q ? `?${q}` : ''}`,
+    CollectionDetailResponse,
+  );
 export const readItems = (slug: string, q: string) =>
-  publicRead(`/collections/${encodeURIComponent(slug)}/items${q ? `?${q}` : ''}`, CollectionItemsResponse);
-export const readItem = (id: string) => publicRead(`/collections/items/${encodeURIComponent(id)}`, CollectionItemDetail);
+  publicRead(
+    `/collections/${encodeURIComponent(slug)}/items${q ? `?${q}` : ''}`,
+    CollectionItemsResponse,
+  );
+export const readItem = (id: string) =>
+  publicRead(`/collections/items/${encodeURIComponent(id)}`, CollectionItemDetail);
 
 /** The taxonomy collection whose primary node is this path (a node page lists its items). */
 export async function collectionForNode(path: string) {

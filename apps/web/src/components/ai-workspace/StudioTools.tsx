@@ -191,7 +191,7 @@ export function StudioTools({
     if (!ctx) return;
     const raster = rasterise(mask.drawing ? [...mask.strokes, mask.drawing] : mask.strokes, w, h);
     const data = ctx.createImageData(w, h);
-    const colour = getComputedStyle(c).getPropertyValue('color') || 'rgb(0, 120, 255)';
+    const colour = getComputedStyle(c).getPropertyValue('color') || 'rgb(0, 120, 255)'; // token-lint-ignore: fallback when the computed colour is empty
     const [r, g, b] = (colour.match(/\d+/g) ?? ['0', '120', '255']).map(Number);
     for (let i = 0; i < raster.length; i++)
       if (raster[i]) {

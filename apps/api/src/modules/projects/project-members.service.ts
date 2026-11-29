@@ -98,7 +98,9 @@ export class ProjectMembersService {
          AND m.status IN ${owner ? sql`('invited', 'active')` : sql`('active')`}
        ORDER BY m.created_at, m.id`)) as unknown as MemberRow[];
     const [o] = (await this.db.execute(sql`
-      SELECT name FROM users WHERE id = ${head.owner_user_id}`)) as unknown as { name: string | null }[];
+      SELECT name FROM users WHERE id = ${head.owner_user_id}`)) as unknown as {
+      name: string | null;
+    }[];
     const self = rows.find((r) => r.user_id === actor.userId && r.status === 'active');
     return {
       owner_first_name: firstName(o?.name),
@@ -113,7 +115,11 @@ export class ProjectMembersService {
     };
   }
 
-  async invite(actor: UserActor, projectId: string, body: ProjectMemberInvite): Promise<ProjectMember> {
+  async invite(
+    actor: UserActor,
+    projectId: string,
+    body: ProjectMemberInvite,
+  ): Promise<ProjectMember> {
     await this.assertOn();
     const me = actor.userId;
     const phone = this.otp.normalise(body.phone);
@@ -122,17 +128,23 @@ export class ProjectMembersService {
     return this.db.transaction(async (tx) => {
       await projectAccess(tx, me, projectId, 'owner', { lock: true });
       const [owner] = (await tx.execute(sql`
-        SELECT phone, name FROM users WHERE id = ${me}`)) as unknown as { phone: string | null; name: string | null }[];
+        SELECT phone, name FROM users WHERE id = ${me}`)) as unknown as {
+        phone: string | null;
+        name: string | null;
+      }[];
       if (owner?.phone && owner.phone === phone) throw new ApiError('PLAN_INVITE_OWN_NUMBER');
       const [count] = (await tx.execute(sql`
         SELECT count(*)::int AS n FROM project_members
-         WHERE project_id = ${projectId} AND status IN ('invited', 'active')`)) as unknown as { n: number }[];
+         WHERE project_id = ${projectId} AND status IN ('invited', 'active')`)) as unknown as {
+        n: number;
+      }[];
       if (Number(count?.n ?? 0) >= max) throw new ApiError('MEMBER_LIMIT_REACHED', { limit: max });
       const [found] = (await tx.execute(sql`
         SELECT id FROM users
          WHERE phone = ${phone} AND deleted_at IS NULL AND status IN ('active', 'suspended')
          LIMIT 1`)) as unknown as { id: string }[];
-      if (found && (await blockedBetween(tx, me, found.id))) throw new ApiError('PROJECT_NOT_FOUND');
+      if (found && (await blockedBetween(tx, me, found.id)))
+        throw new ApiError('PROJECT_NOT_FOUND');
       const existing = (await tx.execute(sql`
         SELECT 1 FROM project_members
          WHERE project_id = ${projectId} AND status IN ('invited', 'active')
@@ -163,16 +175,26 @@ export class ProjectMembersService {
         entityId: projectId,
         after: { member_id: id, role: body.role, pending_account: !found },
       });
-      await this.events.write(tx, { userId: me, role: actor.activeRole }, 'project_member_invited', {
-        project_id: projectId,
-        role: body.role,
-        pending_account: !found,
-      });
+      await this.events.write(
+        tx,
+        { userId: me, role: actor.activeRole },
+        'project_member_invited',
+        {
+          project_id: projectId,
+          role: body.role,
+          pending_account: !found,
+        },
+      );
       return this.memberRow(tx, id);
     });
   }
 
-  async update(actor: UserActor, projectId: string, memberId: string, body: ProjectMemberPatch): Promise<ProjectMember> {
+  async update(
+    actor: UserActor,
+    projectId: string,
+    memberId: string,
+    body: ProjectMemberPatch,
+  ): Promise<ProjectMember> {
     await this.assertOn();
     return this.db.transaction(async (tx) => {
       await projectAccess(tx, actor.userId, projectId, 'owner', { lock: true });
@@ -233,7 +255,9 @@ export class ProjectMembersService {
    */
   async attachPending(runner: Runner, userId: string): Promise<void> {
     const [me] = (await runner.execute(sql`
-      SELECT phone FROM users WHERE id = ${userId} AND deleted_at IS NULL`)) as unknown as { phone: string | null }[];
+      SELECT phone FROM users WHERE id = ${userId} AND deleted_at IS NULL`)) as unknown as {
+      phone: string | null;
+    }[];
     if (!me?.phone) return;
     const hash = this.otp.phoneHash(me.phone);
     await runner.execute(sql`
@@ -255,11 +279,16 @@ export class ProjectMembersService {
           FROM home_projects hp
          WHERE m.id = ${memberId} AND m.user_id = ${actor.userId} AND m.status = 'invited'
            AND hp.id = m.project_id AND hp.deleted_at IS NULL
-        RETURNING m.project_id, hp.owner_user_id`)) as unknown as { project_id: string; owner_user_id: string }[];
+        RETURNING m.project_id, hp.owner_user_id`)) as unknown as {
+        project_id: string;
+        owner_user_id: string;
+      }[];
       if (!row) throw new ApiError('PROJECT_NOT_FOUND');
       if (accept) {
         const [me] = (await tx.execute(sql`
-          SELECT name FROM users WHERE id = ${actor.userId}`)) as unknown as { name: string | null }[];
+          SELECT name FROM users WHERE id = ${actor.userId}`)) as unknown as {
+          name: string | null;
+        }[];
         await this.notifications.emit(tx, {
           userId: row.owner_user_id,
           copy: NTF.projectInviteAccepted(firstName(me?.name) ?? 'Someone', row.project_id),

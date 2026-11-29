@@ -7,10 +7,7 @@ import { memberFetch } from '@/lib/member-api';
 import { signInFor } from '@/lib/member-shell';
 import styles from './member-pages.module.css';
 
-type State =
-  | { kind: 'loading' }
-  | { kind: 'ready'; list: NotificationList }
-  | { kind: 'failed' };
+type State = { kind: 'loading' } | { kind: 'ready'; list: NotificationList } | { kind: 'failed' };
 
 /**
  * G-03 task 7: the member's notices, newest first. A notice whose deep link is a phone screen only

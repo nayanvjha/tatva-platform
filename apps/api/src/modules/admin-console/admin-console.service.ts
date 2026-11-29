@@ -18,7 +18,14 @@ import type { Queue } from 'bullmq';
 import { sql } from 'drizzle-orm';
 import type { StaffActor } from '../../common/access/current-user.decorator';
 import { AuditService } from '../../common/audit/audit.service';
-import { AI_JOBS, CANVAS_EXPORT_JOBS, DB, EXPORT_JOBS, MAINTENANCE_JOBS, MEDIA_JOBS } from '../../infra/infra.module';
+import {
+  AI_JOBS,
+  CANVAS_EXPORT_JOBS,
+  DB,
+  EXPORT_JOBS,
+  MAINTENANCE_JOBS,
+  MEDIA_JOBS,
+} from '../../infra/infra.module';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
 
@@ -63,7 +70,11 @@ export class AdminConsoleService {
   /** G-25 gap: the last provider check per name, reused for a minute so repeat clicks cost nothing. */
   private readonly lastHealth = new Map<string, AdminProviderHealth & { at: number }>();
 
-  async providerHealth(staff: StaffActor, name: string, reason: string): Promise<AdminProviderHealth> {
+  async providerHealth(
+    staff: StaffActor,
+    name: string,
+    reason: string,
+  ): Promise<AdminProviderHealth> {
     const prev = this.lastHealth.get(name);
     if (prev && Date.now() - prev.at < 60_000) {
       const { at: _at, ...rest } = prev;
@@ -93,7 +104,15 @@ export class AdminConsoleService {
 
   async spend(): Promise<AdminAiSpend> {
     const rows = await this.db.sql<
-      { capability: AiCapability; runs: number; done: number; failed: number; spent: number; credits: number; left: number }[]
+      {
+        capability: AiCapability;
+        runs: number;
+        done: number;
+        failed: number;
+        spent: number;
+        credits: number;
+        left: number;
+      }[]
     >`
       SELECT capability::text AS capability, count(*)::int AS runs,
              count(*) FILTER (WHERE status = 'done')::int AS done,
@@ -107,7 +126,10 @@ export class AdminConsoleService {
       SELECT coalesce(sum(reserved_paise), 0)::int AS reserved,
              date_trunc('month', now() AT TIME ZONE 'Asia/Kolkata') AS month
         FROM ai_runs WHERE status IN ('queued', 'running', 'partial')`;
-    const envelope = await this.settings.getOptional(SETTING.aiEnvelope.key, SETTING.aiEnvelope.schema);
+    const envelope = await this.settings.getOptional(
+      SETTING.aiEnvelope.key,
+      SETTING.aiEnvelope.schema,
+    );
     return {
       month_start: iso(res!.month).slice(0, 10),
       envelope_paise: envelope ?? null,
@@ -146,7 +168,9 @@ export class AdminConsoleService {
             active: c.active ?? 0,
             delayed: c.delayed ?? 0,
             failed: c.failed ?? 0,
-            oldest_waiting_s: oldest ? Math.max(0, Math.round((Date.now() - oldest.timestamp) / 1000)) : null,
+            oldest_waiting_s: oldest
+              ? Math.max(0, Math.round((Date.now() - oldest.timestamp) / 1000))
+              : null,
             failed_recent: failed.map((j) => ({
               job: j.name,
               attempts: j.attemptsMade,
@@ -190,7 +214,14 @@ export class AdminConsoleService {
         actor: { actorType: 'staff', actorId: staff.staffId, reason },
         action: 'audit.query',
         entityType: 'audit_log',
-        after: { actor: q.actor_id ?? null, action: q.action ?? null, entity_id: q.entity_id ?? null, from: q.from ?? null, to: q.to ?? null, limit: q.limit },
+        after: {
+          actor: q.actor_id ?? null,
+          action: q.action ?? null,
+          entity_id: q.entity_id ?? null,
+          from: q.from ?? null,
+          to: q.to ?? null,
+          limit: q.limit,
+        },
       });
       const page = rows.slice(0, q.limit);
       return {
@@ -212,20 +243,30 @@ export class AdminConsoleService {
   }
 
   private async switchOn(): Promise<boolean> {
-    const s = await this.settings.getOptional(SETTING.adminJobFailuresFeatures.key, SETTING.adminJobFailuresFeatures.schema);
+    const s = await this.settings.getOptional(
+      SETTING.adminJobFailuresFeatures.key,
+      SETTING.adminJobFailuresFeatures.schema,
+    );
     return s?.enabled === true;
   }
 
   /** G-26: the dead-letter list (ids only). Readable with the switch off; acting needs it on. */
   async jobFailures(q: AdminJobFailureQuery): Promise<AdminJobFailureList> {
-    const rows = await this.db.sql<(Omit<AdminJobFailure, 'created_at' | 'handled_at'> & { created_at: Date | string; handled_at: Date | string | null })[]>`
+    const rows = await this.db.sql<
+      (Omit<AdminJobFailure, 'created_at' | 'handled_at'> & {
+        created_at: Date | string;
+        handled_at: Date | string | null;
+      })[]
+    >`
       SELECT id, queue, job_name, job_id, attempts::int AS attempts, error_class, error_code, object_ref, status, created_at, handled_at
         FROM job_failures WHERE status = ${q.status} ORDER BY created_at DESC LIMIT ${q.limit}`;
     return {
       enabled: await this.switchOn(),
       data: rows.map((r) => ({
         ...r,
-        object_ref: (typeof r.object_ref === 'string' ? JSON.parse(r.object_ref) : r.object_ref) as Record<string, string>,
+        object_ref: (typeof r.object_ref === 'string'
+          ? JSON.parse(r.object_ref)
+          : r.object_ref) as Record<string, string>,
         created_at: iso(r.created_at),
         handled_at: r.handled_at ? iso(r.handled_at) : null,
       })),
@@ -233,7 +274,12 @@ export class AdminConsoleService {
   }
 
   /** G-26: put a failed job back on its queue (BullMQ retry), audited; or discard it, audited. */
-  async handleFailure(staff: StaffActor, id: string, action: 'retry' | 'discard', reason: string): Promise<AdminJobFailure> {
+  async handleFailure(
+    staff: StaffActor,
+    id: string,
+    action: 'retry' | 'discard',
+    reason: string,
+  ): Promise<AdminJobFailure> {
     if (!(await this.switchOn())) throw new ApiError('FEATURE_OFF');
     const [row] = await this.db.sql<{ queue: string; job_id: string; status: string }[]>`
       SELECT queue, job_id, status FROM job_failures WHERE id = ${id}`;
@@ -242,7 +288,8 @@ export class AdminConsoleService {
     const q = this.queueByName(row.queue);
     const job = q ? await q.getJob(row.job_id) : undefined;
     if (action === 'retry') {
-      if (!job || !(await job.isFailed())) throw new ApiError('JOB_NOT_RETRYABLE', { reason: 'not_in_failed_set' });
+      if (!job || !(await job.isFailed()))
+        throw new ApiError('JOB_NOT_RETRYABLE', { reason: 'not_in_failed_set' });
       await job.retry();
     } else if (job && (await job.isFailed())) {
       await job.remove();
@@ -259,8 +306,13 @@ export class AdminConsoleService {
         after: { queue: row.queue },
       });
     });
-    const list = await this.db.sql<{ status: string }[]>`SELECT status FROM job_failures WHERE id = ${id}`;
-    const page = await this.jobFailures({ status: list[0]!.status as AdminJobFailure['status'], limit: 100 });
+    const list = await this.db.sql<
+      { status: string }[]
+    >`SELECT status FROM job_failures WHERE id = ${id}`;
+    const page = await this.jobFailures({
+      status: list[0]!.status as AdminJobFailure['status'],
+      limit: 100,
+    });
     return page.data.find((f) => f.id === id)!;
   }
 }

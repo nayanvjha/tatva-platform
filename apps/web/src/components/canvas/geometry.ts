@@ -156,16 +156,57 @@ export function titleBlockOps(
   const y = frame.h - margin - bandH;
   const leftW = Math.round((frame.w - margin * 3) * 0.55);
   const rightW = frame.w - margin * 3 - leftW;
-  const name = typeof frame.props.name === 'string' && frame.props.name.trim() ? frame.props.name.trim() : 'Presentation';
+  const name =
+    typeof frame.props.name === 'string' && frame.props.name.trim()
+      ? frame.props.name.trim()
+      : 'Presentation';
   const base = { parent_id: frame.id, rotation: 0, locked: false };
-  const el = (i: number, e: { type: 'text' | 'sticky'; x: number; y: number; w: number; h: number; props: Record<string, unknown> }) => ({
+  const el = (
+    i: number,
+    e: {
+      type: 'text' | 'sticky';
+      x: number;
+      y: number;
+      w: number;
+      h: number;
+      props: Record<string, unknown>;
+    },
+  ) => ({
     op: 'create' as const,
     element: { ...base, ...e, id: newId(), z: topZ + 1 + i },
   });
   return [
-    el(0, { type: 'text', x: margin, y, w: leftW, h: 40, props: { text: name.slice(0, 120), font: 'display', size: 'l', colour: 'ink' } }),
-    el(1, { type: 'text', x: margin, y: y + 48, w: leftW, h: 24, props: { text: words.project.slice(0, 120), size: 'm', colour: 'muted' } }),
-    el(2, { type: 'text', x: margin, y: y + 76, w: leftW, h: 20, props: { text: words.date, size: 's', colour: 'muted' } }),
-    el(3, { type: 'sticky', x: margin * 2 + leftW, y, w: rightW, h: bandH, props: { text: 'Notes', colour: 'sand' } }),
+    el(0, {
+      type: 'text',
+      x: margin,
+      y,
+      w: leftW,
+      h: 40,
+      props: { text: name.slice(0, 120), font: 'display', size: 'l', colour: 'ink' },
+    }),
+    el(1, {
+      type: 'text',
+      x: margin,
+      y: y + 48,
+      w: leftW,
+      h: 24,
+      props: { text: words.project.slice(0, 120), size: 'm', colour: 'muted' },
+    }),
+    el(2, {
+      type: 'text',
+      x: margin,
+      y: y + 76,
+      w: leftW,
+      h: 20,
+      props: { text: words.date, size: 's', colour: 'muted' },
+    }),
+    el(3, {
+      type: 'sticky',
+      x: margin * 2 + leftW,
+      y,
+      w: rightW,
+      h: bandH,
+      props: { text: 'Notes', colour: 'sand' },
+    }),
   ];
 }

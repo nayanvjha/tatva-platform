@@ -65,7 +65,10 @@ export async function versionMeta(sql: Sql, projectId: string): Promise<Map<stri
       instruction_summary: words,
       model:
         r.made_with_ai && r.model_id
-          ? { provider: r.provider ? r.provider.slice(0, 80) : null, model_id: r.model_id.slice(0, 160) }
+          ? {
+              provider: r.provider ? r.provider.slice(0, 80) : null,
+              model_id: r.model_id.slice(0, 160),
+            }
           : null,
     });
   }
