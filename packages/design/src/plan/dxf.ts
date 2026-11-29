@@ -11,7 +11,7 @@ import type { Point } from '../geometry';
 import { pointInPolygon } from '../geometry';
 import { analysePlan, interiorPoint, type PlanAnalysis, pointAt, type WallGeom } from './analyse';
 import { columnPolygon } from './columns';
-import { dimensionGeom, noteLeaderEnd, roomSizeLines } from './dimensions';
+import { noteLeaderEnd, roomSizeLines, storedDimensionLines } from './dimensions';
 import { levelsByElevation } from './levels';
 import { DEFAULT_LEVEL_ID, DEFAULT_LEVEL_NAME, levelView, planLevel, stateOfSource } from './model';
 import { planBounds, wallBands, type Bounds } from './outputs';
@@ -338,20 +338,10 @@ function levelEntities(
     });
     for (const l of lines) dimension(w, P(l.a), P(l.b), `${mm(l.value_mm)}${est ? ' est.' : ''}`);
   }
-  for (const d of [...scene.dimensions].filter((x) => x.level_id === level.id).sort(byId)) {
-    const g = dimensionGeom(view, d);
-    if (!g || g.value_mm <= 0) continue;
-    // A stored dimension is a measurement only when both ends sit on wall corners whose walls are
-    // all measured; otherwise its number is marked " est." (D-DS-214).
-    const nodeIds = [d.a, d.b].map((x) => (x.type === 'node' ? x.node_id : null));
-    const measured =
-      nodeIds.every((id) => id !== null) &&
-      [...an.walls.values()]
-        .filter((wg) => nodeIds.includes(wg.wall.a) || nodeIds.includes(wg.wall.b))
-        .every((wg) => !estimated(wg.wall.length.source));
+  for (const g of storedDimensionLines(scene, view, an, level.id)) {
     w.line('DIMS', P(g.a), P(g.la));
     w.line('DIMS', P(g.b), P(g.lb));
-    dimension(w, P(g.la), P(g.lb), `${mm(g.value_mm)}${measured ? '' : ' est.'}`);
+    dimension(w, P(g.la), P(g.lb), `${mm(g.value_mm)}${g.estimated ? ' est.' : ''}`);
   }
 
   // NOTES: the member's notes on this level, with leaders.

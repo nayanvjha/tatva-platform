@@ -123,7 +123,7 @@ describe('sun', () => {
 });
 
 describe('running dimensions and saved views', () => {
-  it('measures every wall and the overall width and depth', () => {
+  it('measures every wall and the overall width and depth over the outer faces', () => {
     const p = box();
     const dims = runningDimensions(analysePlan(p));
     expect(dims.filter((d) => d.kind === 'wall')).toHaveLength(4);
@@ -132,7 +132,14 @@ describe('running dimensions and saved views', () => {
         .filter((d) => d.kind === 'overall')
         .map((d) => d.value_mm)
         .sort(),
-    ).toEqual([3000, 4000]);
+    ).toEqual([3000 + p.walls[0]!.thickness_mm, 4000 + p.walls[0]!.thickness_mm]);
+    // W1.04: the overall size is the outer faces (`outerExtents`), the wall runs the centre line.
+    expect(
+      dims
+        .filter((d) => d.kind === 'wall')
+        .map((d) => d.value_mm)
+        .sort(),
+    ).toEqual([3000, 3000, 4000, 4000]);
   });
 
   it('keeps saved views by name, newest last, and removes them', () => {

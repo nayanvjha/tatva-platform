@@ -16,7 +16,8 @@ import {
   isAxisRectangle,
 } from './analyse';
 import { PlanCommandError } from './errors';
-import { nextPlanId, planLevel } from './model';
+import { wallFaces } from './faces';
+import { nextPlanId, planLevel, stateOfSource } from './model';
 
 /**
  * Dimension lines and notes (DS-029), stored in `plan-2` exactly as DS-006 defined them:
@@ -156,6 +157,93 @@ export function dimensionGeom(
     value_mm: length,
     attached: { a: d.a.type === 'node', b: d.b.type === 'node' },
   };
+}
+
+/** W1.04: the overall size of a level, measured over the outer faces of its walls. */
+export interface OuterExtents {
+  minX: number;
+  minY: number;
+  maxX: number;
+  maxY: number;
+  /** maxX - minX and maxY - minY: the overall width and depth every output prints. */
+  width_mm: number;
+  depth_mm: number;
+}
+
+/**
+ * W1.04: the level's overall extent over its joined wall face polygons (DS-014, `wallFaces`), in
+ * whole millimetres. This is the one rule for the overall width and depth on PDF sheets, SVG, the
+ * DXF running dimensions and the on-screen running dimensions: overall sizes are outer faces,
+ * wall runs stay centre-line lengths (they equal the typed length) and room sizes stay inside
+ * faces (`roomSizeLines`). Null when the level has no walls. Pass the level's analysis so the
+ * cached faces are reused.
+ */
+export function outerExtents(
+  scene: PlanScene,
+  levelId?: string | null,
+  analysis?: PlanAnalysis,
+): OuterExtents | null {
+  const an = analysis ?? analysePlan(scene, levelId);
+  return outerExtentsOf(an, scene);
+}
+
+/** `outerExtents` for an analysis already built (the scene is only needed without one). */
+export function outerExtentsOf(an: PlanAnalysis, scene?: PlanScene): OuterExtents | null {
+  let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
+  // `wallFaces` reads only the analysis when one is given.
+  for (const f of wallFaces(scene as PlanScene, an).faces)
+    for (const p of f.polygon) {
+      if (p.x < x0) x0 = p.x;
+      if (p.x > x1) x1 = p.x;
+      if (p.y < y0) y0 = p.y;
+      if (p.y > y1) y1 = p.y;
+    }
+  if (!Number.isFinite(x0)) return null;
+  const e = { minX: r(x0), minY: r(y0), maxX: r(x1), maxY: r(y1) };
+  return { ...e, width_mm: e.maxX - e.minX, depth_mm: e.maxY - e.minY };
+}
+
+/** W1.04: a stored dimension ready to draw on any output. */
+export interface StoredDimensionLine extends DimensionGeom {
+  /** The whole-millimetre number every output prints. */
+  shown_mm: number;
+  /** True when the number is marked " est." (D-DS-214). */
+  estimated: boolean;
+}
+
+/**
+ * W1.04: the member's stored dimension lines on a level, in id order, as DXF, SVG and the PDF
+ * sheets draw them (one rule for all three). A dimension whose anchor is gone or whose ends meet
+ * is skipped. A stored dimension is a measurement only when both ends sit on wall corners whose
+ * walls are all measured; otherwise its number is marked " est." (D-DS-214).
+ */
+export function storedDimensionLines(
+  scene: Pick<PlanScene, 'dimensions'>,
+  view: Pick<PlanScene, 'nodes'>,
+  an: Pick<PlanAnalysis, 'walls'>,
+  levelId: string,
+): StoredDimensionLine[] {
+  const out: StoredDimensionLine[] = [];
+  const dims = scene.dimensions
+    .filter((x) => x.level_id === levelId)
+    .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  for (const d of dims) {
+    const g = dimensionGeom(view, d);
+    if (!g || g.value_mm <= 0) continue;
+    const nodeIds = [d.a, d.b].map((x) => (x.type === 'node' ? x.node_id : null));
+    const measured =
+      nodeIds.every((id) => id !== null) &&
+      [...an.walls.values()]
+        .filter((wg) => nodeIds.includes(wg.wall.a) || nodeIds.includes(wg.wall.b))
+        .every((wg) => stateOfSource(wg.wall.length.source) !== 'estimated');
+    out.push({ ...g, shown_mm: r(g.value_mm), estimated: !measured });
+  }
+  return out;
+}
+
+/** The points a stored dimension draws through (measured points and its line), for bounds. */
+export function storedDimensionPoints(lines: readonly StoredDimensionLine[]): Point[] {
+  return lines.flatMap((l) => [l.a, l.b, l.la, l.lb]);
 }
 
 /** The signed offset of `c` from the line a to b (positive to the left of a to b on screen's

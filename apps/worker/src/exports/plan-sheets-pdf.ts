@@ -7,6 +7,7 @@ import {
   levelsByElevation,
   levelView,
   levelVoids,
+  outerExtentsOf,
   planBounds,
   planMaterial,
   planNorth,
@@ -14,8 +15,11 @@ import {
   pointInPolygon,
   stairGeometry,
   stateOfSource,
+  storedDimensionLines,
+  storedDimensionPoints,
   WALL_TYPES,
   wallBands,
+  withPoints,
   type Bounds,
   type PlanAnalysis,
   type Point,
@@ -473,6 +477,19 @@ class Sheet {
     this.texts.push(t);
     const w = font.widthOfTextAtSize(t, size);
     const dx = opts.align === 'centre' ? -w / 2 : opts.align === 'right' ? -w : 0;
+    if (opts.rotate && opts.rotate !== 90) {
+      // W1.04: any angle (anticlockwise on the page), centred along the rotated line.
+      const a = (opts.rotate * Math.PI) / 180;
+      this.page.drawText(t, {
+        x: x + dx * Math.cos(a),
+        y: this.g.h - y + dx * Math.sin(a),
+        size,
+        font,
+        color,
+        rotate: degrees(opts.rotate),
+      });
+      return;
+    }
     if (opts.rotate) {
       // Rotated 90 degrees anticlockwise about (x, y), centred along the rotated line.
       this.page.drawText(t, {
@@ -791,19 +808,20 @@ function drawLevel(
     );
   }
 
-  // Overall dimensions above and to the left, " est." when any wall on the level is estimated.
-  const xs = view.nodes.map((n) => n.x_mm);
-  const ys = view.nodes.map((n) => n.y_mm);
-  if (xs.length) {
-    const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  // W1.04: overall dimensions above and to the left over the outer wall faces (`outerExtents`, the
+  // same rule as the SVG and the running dimensions), " est." when any wall on the level is
+  // estimated.
+  const ext = outerExtentsOf(an, scene);
+  const tick = 3;
+  if (ext) {
+    const [x0, x1, y0, y1] = [ext.minX, ext.maxX, ext.minY, ext.maxY];
     const est = view.walls.some((w) => estimatedSource(w.length.source));
-    const tick = 3;
     const ya = T({ x: x0, y: y0 - 700 });
     const yb = T({ x: x1, y: y0 - 700 });
     sheet.line(ya, yb, 0.4, SOFT);
     for (const p of [ya, yb])
       sheet.line({ x: p.x, y: p.y - tick }, { x: p.x, y: p.y + tick }, 0.4, SOFT);
-    sheet.text(mmText(x1 - x0, est), (ya.x + yb.x) / 2, ya.y - 2.5, g.small, fonts.plex, INK, {
+    sheet.text(mmText(ext.width_mm, est), (ya.x + yb.x) / 2, ya.y - 2.5, g.small, fonts.plex, INK, {
       align: 'centre',
     });
     const xa = T({ x: x0 - 700, y: y0 });
@@ -811,7 +829,7 @@ function drawLevel(
     sheet.line(xa, xb, 0.4, SOFT);
     for (const p of [xa, xb])
       sheet.line({ x: p.x - tick, y: p.y }, { x: p.x + tick, y: p.y }, 0.4, SOFT);
-    sheet.text(mmText(y1 - y0, est), xa.x - 2.5, (xa.y + xb.y) / 2, g.small, fonts.plex, INK, {
+    sheet.text(mmText(ext.depth_mm, est), xa.x - 2.5, (xa.y + xb.y) / 2, g.small, fonts.plex, INK, {
       align: 'centre',
       rotate: 90,
     });
@@ -826,6 +844,43 @@ function drawLevel(
       {
         align: 'centre',
       },
+    );
+  }
+
+  // W1.04: the member's stored dimension lines (DS-029), drawn as the DXF draws them: extension
+  // lines from the measured points (dashed for an end that is a fixed point), the line with end
+  // ticks, and the number from the geometry, " est." unless both ends are measured corners.
+  for (const d of storedDimensionLines(scene, view, an, level.id)) {
+    const [a, b, la, lb] = [T(d.a), T(d.b), T(d.la), T(d.lb)];
+    sheet.line(a, la, 0.3, SOFT, d.attached.a ? undefined : [2, 1.5]);
+    sheet.line(b, lb, 0.3, SOFT, d.attached.b ? undefined : [2, 1.5]);
+    sheet.line(la, lb, 0.4, SOFT);
+    const len = Math.hypot(lb.x - la.x, lb.y - la.y) || 1;
+    const u = { x: (lb.x - la.x) / len, y: (lb.y - la.y) / len };
+    const n = { x: -u.y, y: u.x };
+    for (const p of [la, lb])
+      sheet.line(
+        { x: p.x + (n.x - u.x) * tick * 0.7, y: p.y + (n.y - u.y) * tick * 0.7 },
+        { x: p.x - (n.x - u.x) * tick * 0.7, y: p.y - (n.y - u.y) * tick * 0.7 },
+        0.4,
+        SOFT,
+      );
+    let deg = (Math.atan2(u.y, u.x) * 180) / Math.PI;
+    // The sheet's y runs down, so [-90, 90) keeps text reading left to right or bottom to top,
+    // as the overall dimension beside it and the DXF do.
+    if (deg >= 90) deg -= 180;
+    if (deg < -90) deg += 180;
+    // Read from below or from the right: the text sits 2.5 pt on the upper side of the line.
+    const rad = (deg * Math.PI) / 180;
+    const mid = { x: (la.x + lb.x) / 2, y: (la.y + lb.y) / 2 };
+    sheet.text(
+      mmText(d.shown_mm, d.estimated),
+      mid.x + Math.sin(rad) * 2.5,
+      mid.y - Math.cos(rad) * 2.5,
+      g.small,
+      fonts.plex,
+      INK,
+      { align: 'centre', rotate: -deg },
     );
   }
   return k;
@@ -948,7 +1003,16 @@ export async function renderPlanSheets(
   const levels = sheetLevels(scene, spec.levelIds);
   const analyses = new Map(spec.analyses ?? []);
   for (const l of levels) if (!analyses.has(l.id)) analyses.set(l.id, analysePlan(scene, l.id));
-  const frameBounds = planBounds(scene, FRAME_MARGIN_MM);
+  // W1.04: the frame also holds every stored dimension line on the chosen levels.
+  const frameBounds = withPoints(
+    planBounds(scene, FRAME_MARGIN_MM),
+    levels.flatMap((l) =>
+      storedDimensionPoints(
+        storedDimensionLines(scene, levelView(scene, l.id), analyses.get(l.id)!, l.id),
+      ),
+    ),
+    FRAME_MARGIN_MM / 2,
+  );
   const s = chooseScale(
     frameBounds.maxX - frameBounds.minX,
     frameBounds.maxY - frameBounds.minY,

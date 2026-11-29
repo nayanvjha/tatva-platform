@@ -3,6 +3,7 @@ import { cityGeo } from '../solar/geo';
 import { sunPosition } from '../solar/position';
 import type { Point } from '../geometry';
 import type { PlanAnalysis, WallGeom } from './analyse';
+import { outerExtentsOf } from './dimensions';
 import { stateOfSource } from './model';
 import { resolveNorth } from './vastu/north';
 
@@ -163,11 +164,11 @@ export interface RunningDim {
   wall_id?: string;
 }
 
-/** One line per wall (its centre-line length), and the floor's overall width and depth. */
-export function runningDimensions(an: Pick<PlanAnalysis, 'walls'>, offsetMm = 600): RunningDim[] {
+/** One line per wall (its centre-line length, which equals the typed length), and the floor's
+ * overall width and depth over the outer wall faces (W1.04: `outerExtents`, the same rule as the
+ * PDF sheets and the SVG). */
+export function runningDimensions(an: PlanAnalysis, offsetMm = 600): RunningDim[] {
   const out: RunningDim[] = [];
-  const xs: number[] = [];
-  const ys: number[] = [];
   for (const w of an.walls.values()) {
     if (w.length_mm < 300) continue;
     out.push({
@@ -178,23 +179,22 @@ export function runningDimensions(an: Pick<PlanAnalysis, 'walls'>, offsetMm = 60
       kind: 'wall',
       wall_id: w.wall.id,
     });
-    xs.push(w.a.x, w.b.x);
-    ys.push(w.a.y, w.b.y);
   }
-  if (xs.length) {
-    const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  const e = out.length ? outerExtentsOf(an) : null;
+  if (e) {
+    const [x0, x1, y0, y1] = [e.minX, e.maxX, e.minY, e.maxY];
     out.push({
       a: { x: x0, y: y0 },
       b: { x: x1, y: y0 },
       offset: offsetMm * 2,
-      value_mm: Math.round(x1 - x0),
+      value_mm: e.width_mm,
       kind: 'overall',
     });
     out.push({
       a: { x: x0, y: y1 },
       b: { x: x0, y: y0 },
       offset: offsetMm * 2,
-      value_mm: Math.round(y1 - y0),
+      value_mm: e.depth_mm,
       kind: 'overall',
     });
   }
@@ -208,10 +208,7 @@ export interface RunningDimLine extends RunningDim {
 }
 
 /** The lines `runningDimensions` describes, placed (the 2D canvas and the DXF export draw these). */
-export function runningDimensionLines(
-  an: Pick<PlanAnalysis, 'walls'>,
-  offsetMm = 600,
-): RunningDimLine[] {
+export function runningDimensionLines(an: PlanAnalysis, offsetMm = 600): RunningDimLine[] {
   return runningDimensions(an, offsetMm).map((d) => {
     const L = Math.hypot(d.b.x - d.a.x, d.b.y - d.a.y) || 1;
     const n = { x: -(d.b.y - d.a.y) / L, y: (d.b.x - d.a.x) / L };
