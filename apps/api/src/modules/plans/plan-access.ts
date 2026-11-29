@@ -129,6 +129,9 @@ export const PLAN_ROUTE_NEEDS: Record<
   // A viewer reads the current version's quantities only; `?version=` needs `history`.
   'GET /plans/:id/boq': 'read',
   'GET /plans/:id/boq.csv': 'read',
+  // Scenario 2 W2.08: the finish schedule of a version; another version than the current needs
+  // `history` (checked in the service, as the BOQ's `?version=`).
+  'GET /plans/:id/versions/:version/finish-schedule': 'read',
   // BF-141 / DS-053: the validation report, as the plan; `?version=` needs `history`.
   'GET /plans/:id/report': 'read',
   // BF-141 / DS-054: review requests are the owner's; reviewers use `/plan-reviews` (their own grant).

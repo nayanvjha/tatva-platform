@@ -220,11 +220,35 @@ describe('renderPlanSheets (pure)', () => {
     expect(sched).toContain('No furniture placed');
     expect(sched).toContain('Material schedule');
     expect(sched).toContain('Ivory vitrified tile');
+    expect(sched).not.toContain('Finish schedule');
     const empty = await renderPlanSheets(
       spec({ ...scene, style: { floor: '', wall: '' } }),
       loadFonts(),
     );
     expect(empty.drawn.at(-1)!.texts).toContain('Finishes not chosen');
+  });
+
+  it('prints the finish schedule with each surface area and the skirting when asked (W2.08)', async () => {
+    const scene = twoLevels();
+    const r = await renderPlanSheets(
+      {
+        ...spec(scene),
+        schedules: {
+          doors: false,
+          windows: false,
+          furniture: false,
+          materials: false,
+          finishes: true,
+        },
+      },
+      loadFonts(),
+    );
+    const texts = r.drawn.filter((d) => d.kind === 'schedules').flatMap((d) => d.texts);
+    expect(texts).toContain('Finish schedule');
+    expect(texts.some((t) => / m²$/.test(t))).toBe(true);
+    expect(texts.some((t) => / m$/.test(t))).toBe(true);
+    expect(texts.some((t) => t.startsWith('Wall '))).toBe(true);
+    for (const head of ['Rate', 'Amount', 'Price', 'Wastage']) expect(texts).not.toContain(head);
   });
 
   it('labels demo furniture as a template, not a product', async () => {

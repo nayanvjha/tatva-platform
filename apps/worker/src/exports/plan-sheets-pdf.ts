@@ -3,6 +3,7 @@ import type { PlanLevel, PlanScene, PlanSource } from '@tatva/contracts';
 import {
   analysePlan,
   columnPolygon,
+  finishSchedule,
   interiorPoint,
   levelsByElevation,
   levelView,
@@ -205,7 +206,7 @@ export function scaleBar(s: number): { metres: number; step: number } {
 // Schedules (D-DS-255)
 
 export interface ScheduleTable {
-  key: 'doors' | 'windows' | 'furniture' | 'materials';
+  key: 'doors' | 'windows' | 'furniture' | 'materials' | 'finishes';
   title: string;
   columns: { head: string; width: number }[];
   rows: string[][];
@@ -360,6 +361,50 @@ export function scheduleTables(
       rows: materials,
       empty: 'Finishes not chosen',
     });
+  if (chosen.finishes) {
+    // Scenario 2 W2.08: the finish schedule with the area of every surface, the skirting length and
+    // the dado, from the same per-surface areas as the BOQ (quantities only, no rates).
+    const sched = finishSchedule(scene, {
+      generated_at: '1970-01-01T00:00:00.000Z',
+      units: 'metric',
+      analyses,
+    });
+    const finishRows: string[][] = [];
+    for (const r of sched.rooms.filter((x) => levelIds.has(x.level_id ?? ''))) {
+      if (r.status !== 'measured') {
+        finishRows.push([r.room_name, 'Not measured', '', r.reason ?? '', '']);
+        continue;
+      }
+      for (const sf of r.surfaces) {
+        const what =
+          sf.surface === 'floor'
+            ? 'Floor'
+            : sf.surface === 'ceiling'
+              ? 'Ceiling'
+              : `Wall ${sf.wall_id ?? ''}${sf.band === 'dado' ? `, dado to ${r.dado?.height_mm.toLocaleString('en-IN') ?? ''} mm` : ''}`;
+        finishRows.push([
+          r.room_name,
+          what,
+          sf.finish_label,
+          `${sf.area.toFixed(2)} m²`,
+          sf.skirting === null ? '' : `${sf.skirting.toFixed(2)} m`,
+        ]);
+      }
+    }
+    tables.push({
+      key: 'finishes',
+      title: 'Finish schedule',
+      columns: [
+        { head: 'Room', width: 0.22 },
+        { head: 'Surface', width: 0.26 },
+        { head: 'Finish', width: 0.24 },
+        { head: 'Area', width: 0.14 },
+        { head: 'Skirting', width: 0.14 },
+      ],
+      rows: finishRows,
+      empty: 'No closed rooms to measure',
+    });
+  }
   return tables;
 }
 

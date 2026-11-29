@@ -4554,3 +4554,13 @@
 .timingTitle {
   margin: 0;
 }
+
+/* Scenario 2 W2.08: the material BOQ and finish schedule tables scroll inside their panel. */
+.tableScroll {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.subRow td {
+  padding-left: var(--tv-space-16);
+}
