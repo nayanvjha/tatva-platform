@@ -131,7 +131,7 @@ export async function runCanvasExport(
         await sql<(Omit<CanvasElement, 'z'> & { z: string })[]>`
           SELECT id, type, parent_id, z, x, y, w, h, rotation, props, locked, version, file_id FROM canvas_elements
            WHERE document_id = ${row.document_id} AND deleted_at IS NULL AND NOT hidden`
-      ).map((e) => ({ ...e, z: Number(e.z), rotation: Number(e.rotation) })) as CanvasElement[],
+      ).map((e) => ({ ...e, z: Number(e.z), rotation: Number(e.rotation) })),
     );
     if (!els.length) throw new CanvasExportError('empty');
     const scope =
