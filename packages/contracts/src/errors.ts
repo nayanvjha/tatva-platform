@@ -222,6 +222,12 @@ export const ERROR_STATUS = {
   CATALOGUE_IMPORT_INVALID: 422,
   FINISH_SLUG_TAKEN: 409,
   FINISH_MAP_LICENCE_REFUSED: 409,
+  // Scenario 2 W0.06: a design asset publish or upload whose right does not allow display or is not
+  // in force; a variant slot already holding a live upload; a 3D file the validator refused
+  // (`details.reasons`, each with the measured value and the cap).
+  RIGHTS_REQUIRED: 409,
+  SLOT_TAKEN: 409,
+  ASSET_REJECTED: 422,
   // BF-140 running DS-059 to DS-061: one answer for every shared-read failure (revoked, expired, deleted,
   // switched off, malformed), an invitation that already exists, an invitation to the owner's own
   // number, a sharing or comment limit, a comment edit after the window, a mention of someone not on

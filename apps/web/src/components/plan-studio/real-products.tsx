@@ -1,7 +1,26 @@
 'use client';
 
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { loadRealProducts, type RealProducts } from '@/lib/catalogue';
+import { CODE_FINISHES, type FinishInfo } from '@tatva/design';
+import { loadCatalogueFinishes, loadRealProducts, type RealProducts } from '@/lib/catalogue';
+
+/**
+ * Scenario 2 W0.06 (AS-3): the plan finishes read from the catalogue once per page load; the code
+ * list until the read answers, and whenever it fails.
+ */
+export function useCatalogueFinishes(): readonly FinishInfo[] {
+  const [list, setList] = useState<readonly FinishInfo[]>(CODE_FINISHES);
+  useEffect(() => {
+    let live = true;
+    void loadCatalogueFinishes().then((r) => {
+      if (live) setList(r);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+  return list;
+}
 
 /**
  * BF-092 (DS-034, DS-036): the verified products for the picker and the words path, read once

@@ -11,6 +11,8 @@ import {
   type LibraryImportData,
   MEDIA_QUEUE,
   PROCESS_FILE_JOB,
+  DESIGN_ASSET_VALIDATE_JOB,
+  type DesignAssetValidateData,
   REMOVAL_PURGE_JOB,
   type RemovalPurgeData,
   Storage,
@@ -75,6 +77,8 @@ import {
   type ImageModerator,
 } from './media/moderation';
 import { processFile } from './media/process-file';
+import { runDesignAssetValidate } from './media/design-asset-validate';
+import { FINISHES_SEED_CHECK_JOB, runFinishesSeedCheck } from './jobs/finishes-seed-check';
 import { runAiOutputModerationBackfill } from './media/ai-output-moderation';
 import {
   DisabledPushProvider,
@@ -316,6 +320,11 @@ async function main(): Promise<void> {
   const worker = new Worker(
     QUEUE.maintenance,
     async (job) => {
+      if (job.name === FINISHES_SEED_CHECK_JOB) {
+        const result = await runFinishesSeedCheck(db.sql);
+        log.info({ job: job.name, ...result }, 'finishes seed checked');
+        return result;
+      }
       if (job.name === PURGE_JOB) {
         const result = await runPurge(db.sql);
         log.info({ job: job.name, ...result }, 'purge completed');
@@ -693,7 +702,9 @@ async function main(): Promise<void> {
   });
 
   // J-12: two files at a time keeps sharp's memory bounded on a small box.
-  const media = new Worker<ProcessFileData | CropRenderData | RemovalPurgeData>(
+  const media = new Worker<
+    ProcessFileData | CropRenderData | RemovalPurgeData | DesignAssetValidateData
+  >(
     MEDIA_QUEUE,
     async (job) => {
       if (job.name === PROCESS_FILE_JOB) {
@@ -703,6 +714,12 @@ async function main(): Promise<void> {
           fileId,
         );
         log.info({ job: job.name, fileId, ...outcome }, 'file processed');
+        return outcome;
+      }
+      if (job.name === DESIGN_ASSET_VALIDATE_JOB) {
+        const { assetId } = job.data as DesignAssetValidateData;
+        const outcome = await runDesignAssetValidate({ sql: db.sql, storage, log }, assetId);
+        log.info({ job: job.name, assetId, ...outcome }, 'design asset checked');
         return outcome;
       }
       if (job.name === REMOVAL_PURGE_JOB) {
