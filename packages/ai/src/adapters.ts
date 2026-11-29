@@ -78,7 +78,13 @@ export function assertFakeAllowed(appEnv: FlagEnv): void {
 /** The adapters this environment may run. */
 export function aiAdapters(appEnv: FlagEnv, keys: AiKeys = {}): AiProvider[] {
   const real: AiProvider[] = [
-    ...(keys.ANTHROPIC_API_KEY ? [new AnthropicAdapter(keys.ANTHROPIC_API_KEY, fetch, { nativeSchema: keys.ANTHROPIC_NATIVE_SCHEMA })] : []),
+    ...(keys.ANTHROPIC_API_KEY
+      ? [
+          new AnthropicAdapter(keys.ANTHROPIC_API_KEY, fetch, {
+            nativeSchema: keys.ANTHROPIC_NATIVE_SCHEMA,
+          }),
+        ]
+      : []),
     ...(keys.GEMINI_API_KEY ? [new GeminiAdapter(keys.GEMINI_API_KEY)] : []),
     ...(keys.OPENAI_API_KEY ? [new OpenAiImageAdapter(keys.OPENAI_API_KEY)] : []),
     ...(keys.FAL_KEY ? [new FalAdapter(keys.FAL_KEY)] : []),

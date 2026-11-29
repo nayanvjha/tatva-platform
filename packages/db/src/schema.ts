@@ -2010,6 +2010,8 @@ export const aiRuns = pgTable('ai_runs', {
   creditsCharged: integer('credits_charged').notNull().default(0),
   // G-24 (0082): the credit price shown when the run was asked for; the charge uses it.
   creditPrice: integer('credit_price'),
+  // W0.05 (0092): the model that answered when a fallback route answered (callCapability).
+  answeredModel: text('answered_model'),
 });
 
 export const aiRunOutputs = pgTable('ai_run_outputs', {

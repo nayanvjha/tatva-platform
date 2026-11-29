@@ -1,12 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
-import { dataLeavesIndia, INJECTION_RE, stripPii, type AiRegistry } from '@tatva/ai';
+import { INJECTION_RE, stripPii, type AiRegistry } from '@tatva/ai';
 import {
   ASSISTANT_MAX_TURNS,
-  AiProviderError,
   AssistantBrief,
   AssistantLayoutsResult,
   AssistantSession,
+  AssistantStep,
   AssistantTurn,
   AssistantTurnResult,
   BriefConflict,
@@ -25,6 +25,7 @@ import type { UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
 import { ENV, type Env } from '../../config/env';
 import { DB } from '../../infra/infra.module';
+import { CapabilityOutputInvalid, CapabilityRun, estimateCall } from '../ai/call-capability';
 import { AiGatewayService } from '../ai/gateway.service';
 import { AI_REGISTRY } from '../ai/intake';
 import { SETTING } from '../settings/keys';
@@ -220,6 +221,8 @@ export class DesignOrchestratorService {
     const injection = INJECTION_RE.test(memberText);
 
     const started = Date.now();
+    let run: CapabilityRun | undefined;
+    let answeredModel: string | null = null;
     return this.sql
       .begin(async (tx) => {
         // One writer per session: insert the empty row once, then lock it for this turn.
@@ -241,36 +244,72 @@ export class DesignOrchestratorService {
         });
         const system = prompt?.system ?? DEFAULT_SYSTEM;
 
+        // W0.05: the usage row and the envelope reserve (W0.02 Part 5) come from callCapability, in
+        // a short transaction of their own (never this session transaction, never across a call).
+        const baseReq = {
+          capability: 'design_assistant' as const,
+          model_id: resolved.modelId,
+          prompt_version: promptVersion,
+          system,
+          user_text: userText,
+          images: [],
+          schema: {},
+          max_output_tokens: MAX_OUTPUT_TOKENS,
+        };
+        run = await CapabilityRun.start(
+          { sql: this.sql, gateway: this.gateway, settings: this.settings },
+          {
+            userId: me,
+            capability: 'design_assistant',
+            promptVersion,
+            inputHash: AiGatewayService.inputHash([], { project_id: projectId }, memberText),
+            consentVersion,
+            route,
+            estimatePaise: estimateCall(resolved, 'generateText', baseReq),
+          },
+        );
+        const capabilityRun = run;
         const call = async (attempt: number): Promise<ModelCall> => {
           const req = {
-            capability: 'design_assistant' as const,
-            model_id: resolved.modelId,
-            prompt_version: promptVersion,
+            ...baseReq,
             system: attempt === 0 ? system : `${system}${ASSISTANT_STRICTER}`,
-            user_text: userText,
-            images: [],
-            schema: {},
-            max_output_tokens: MAX_OUTPUT_TOKENS,
           };
-          let timer: NodeJS.Timeout | undefined;
-          const res = await Promise.race([
-            resolved.primary.generateText(req),
-            new Promise<never>((_, reject) => {
-              timer = setTimeout(
-                () => reject(new AiProviderError('timeout', 'assistant_timeout')),
-                CALL_TIMEOUT_MS,
-              );
-            }),
-          ]).finally(() => clearTimeout(timer));
-          return {
-            output: res.output,
-            tokens_in: res.usage.tokens_in,
-            tokens_out: res.usage.tokens_out,
-            cost_paise: resolved.primary.estimate('generateText', req).paise,
-            provider: res.provider,
-            model_id: res.model_id,
-            region: res.region,
-          };
+          try {
+            const res = await capabilityRun.call({
+              resolved,
+              op: 'generateText',
+              req,
+              timeoutMs: CALL_TIMEOUT_MS,
+              timeoutMessage: 'assistant_timeout',
+              // The step contract; the turn's own hook and stricter retry still read the answer.
+              validate: (o) => {
+                AssistantStep.parse(o);
+                return o;
+              },
+            });
+            answeredModel = res.answered_model;
+            return {
+              output: res.raw,
+              tokens_in: res.usage.tokens_in,
+              tokens_out: res.usage.tokens_out,
+              cost_paise: res.cost_paise,
+              provider: res.provider,
+              model_id: res.model_id,
+              region: res.region,
+            };
+          } catch (err) {
+            // Every route answered outside the contract: the turn reads the last answer as before.
+            if (!(err instanceof CapabilityOutputInvalid)) throw err;
+            return {
+              output: err.output,
+              tokens_in: err.answer.usage.tokens_in,
+              tokens_out: err.answer.usage.tokens_out,
+              cost_paise: err.answer.cost_paise,
+              provider: err.answer.provider,
+              model_id: err.answer.model_id,
+              region: err.answer.region,
+            };
+          }
         };
 
         let outcome: TurnOutcome | null = null;
@@ -299,6 +338,8 @@ export class DesignOrchestratorService {
           injection,
           started,
           outcome,
+          run: run,
+          answeredModel,
         });
         if (providerFailed || !outcome) {
           // Nothing is shown and the session is unchanged; the failed run is kept (as the intake check).
@@ -334,7 +375,8 @@ export class DesignOrchestratorService {
       .then((r) => {
         if ('failed' in r) throw new ApiError('AI_DISABLED', { reason: 'unavailable' });
         return r;
-      });
+      })
+      .finally(() => run?.settle());
   }
 
   /**
@@ -355,6 +397,8 @@ export class DesignOrchestratorService {
       injection: boolean;
       started: number;
       outcome: TurnOutcome | null;
+      run: CapabilityRun;
+      answeredModel: string | null;
     },
   ): Promise<string> {
     const o = r.outcome;
@@ -378,19 +422,22 @@ export class DesignOrchestratorService {
         }
       : null;
     const region = o?.region ?? r.route.region;
-    const [run] = await tx<{ id: string }[]>`
-      INSERT INTO ai_runs (user_id, capability, status, provider, model_id, region, prompt_version, input_hash,
-                           params, progress, consent_version, data_left_india, output, tokens_in, tokens_out,
-                           cost_paise, latency_ms, error_code, started_at, finished_at)
-      VALUES (${r.me}, 'design_assistant', ${status}::ai_run_status, ${o?.provider ?? r.route.primary},
-              ${o?.model_id ?? r.route.model_id}, ${region}, ${r.promptVersion}, ${hash},
-              ${JSON.stringify(params)}::jsonb, ${JSON.stringify({ stage: 'storing' })}::jsonb,
-              ${r.consentVersion}, ${dataLeavesIndia(region)}, ${output ? JSON.stringify(output) : null}::jsonb,
-              ${o?.usage.tokens_in ?? 0}, ${o?.usage.tokens_out ?? 0}, ${o?.usage.cost_paise ?? 0},
-              ${Date.now() - r.started}, ${o ? o.error_code : 'PROVIDER_UNAVAILABLE'},
-              to_timestamp(${r.started / 1000}), now())
-      RETURNING id`;
-    await tx`INSERT INTO ai_run_outputs (run_id, variant_index) VALUES (${run!.id}, 0)`;
+    const runId = await r.run.finish(tx as unknown as Sql, {
+      status: status,
+      provider: o?.provider ?? r.route.primary,
+      model_id: o?.model_id ?? r.route.model_id,
+      region,
+      answered_model: o ? r.answeredModel : null,
+      input_hash: hash,
+      params,
+      output,
+      tokens_in: o?.usage.tokens_in ?? 0,
+      tokens_out: o?.usage.tokens_out ?? 0,
+      cost_paise: o?.usage.cost_paise ?? 0,
+      error_code: o ? o.error_code : 'PROVIDER_UNAVAILABLE',
+      started: r.started,
+    });
+    await tx`INSERT INTO ai_run_outputs (run_id, variant_index) VALUES (${runId}, 0)`;
     if ((o?.calls ?? 1) > 0) {
       const limits = await this.settings.getOptional(SETTING.aiLimits.key, SETTING.aiLimits.schema);
       const periodMs = (limits?.design_assistant?.period_days ?? 30) * 86_400_000;
@@ -402,7 +449,7 @@ export class DesignOrchestratorService {
         VALUES (${r.me}, 'design_assistant', ${periodStart}::date, 1)
         ON CONFLICT (user_id, capability, period_start) DO UPDATE SET count = ai_usage.count + 1`;
     }
-    return run!.id;
+    return runId;
   }
 
   /**
