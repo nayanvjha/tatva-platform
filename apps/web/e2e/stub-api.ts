@@ -3281,6 +3281,12 @@ createServer((req, res) => {
     });
     return;
   }
+  // W0.03: a new canvas is filed under a project, so the canvas pages read the member's projects.
+  if (process.env.STUB_CANVAS === 'on' && (req.url ?? '').split('?')[0] === '/api/v1/me/projects') {
+    const r = spineStub(new URL(req.url!, 'http://stub'))!;
+    json(res, r.status, r.body);
+    return;
+  }
   if (
     process.env.STUB_CANVAS === 'on' &&
     /^\/api\/v1\/(canvas\/(documents|threads|comments|exports|shares)|shared\/canvas)/.test(
