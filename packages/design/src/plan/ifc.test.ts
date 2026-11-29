@@ -2,6 +2,7 @@ import type { PlanScene } from '@tatva/contracts';
 import { describe, expect, it } from 'vitest';
 import { type Point, pointInPolygon } from '../geometry';
 import { analysePlan } from './analyse';
+import { applyPlanCommands } from './commands';
 import { wallFaces } from './faces';
 import { angledHundredPlan, planFrom, polar, type Seg } from './fixtures/angled-plans';
 import { twoFloorsWithStair } from './fixtures/two-floor';
@@ -269,6 +270,79 @@ describe('IFC walls are the joined outlines (W1.06)', () => {
     const walls = wallFootprints(planIfc(p, O));
     expect(walls).toHaveLength(p.walls.length);
     expect(walls.find((w) => w.name === 'Wall w1')!.polygons.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('a door 100 mm from an L corner and a window in a partition keep their openings and voids (AC-05)', () => {
+    let p = exterior(
+      planFrom([
+        [0, 0, 4_000, 0],
+        [0, 0, 0, 3_000],
+        [2_000, 0, 2_000, 3_000],
+      ]),
+    );
+    p = {
+      ...p,
+      walls: p.walls.map((w) =>
+        w.id === 'w3' ? { ...w, kind: 'interior' as const, thickness_mm: 115 } : w,
+      ),
+    };
+    p = applyPlanCommands(p, [
+      {
+        type: 'add_opening',
+        opening: {
+          wall_id: 'w1',
+          kind: 'door',
+          // The door's near edge is 100 mm from the corner's outer face line.
+          offset_mm: 100 + 450,
+          width_mm: 900,
+          height_mm: 2_100,
+          sill_mm: 0,
+          swing: 'left',
+          side: 1,
+        },
+      },
+      {
+        type: 'add_opening',
+        opening: {
+          wall_id: 'w3',
+          kind: 'window',
+          offset_mm: 1_500,
+          width_mm: 1_000,
+          height_mm: 1_200,
+          sill_mm: 900,
+          swing: 'none',
+          side: 1,
+        },
+      },
+    ]);
+    expect(p.openings).toHaveLength(2);
+    const text = planIfc(p, O);
+    const e = entities(text);
+    const lines = [...e.entries()];
+    const holes = lines.filter(([, b]) => b.startsWith('IFCOPENINGELEMENT('));
+    expect(holes).toHaveLength(p.openings.length);
+    const wallOf = new Map(
+      lines
+        .filter(([, b]) => b.startsWith('IFCWALL('))
+        .map(([id, b]) => [id, args(b)[2]!.replace(/'/g, '')]),
+    );
+    const voids = lines
+      .filter(([, b]) => b.startsWith('IFCRELVOIDSELEMENT('))
+      .map(([, b]) => ({ wall: wallOf.get(args(b)[4]!), hole: args(b)[5]! }));
+    expect(voids).toHaveLength(2);
+    // Each hole voids the wall its opening sits on.
+    for (const [id, b] of holes) {
+      const opId = args(b)[2]!.replace(/'/g, '').replace('Opening ', '');
+      const op = p.openings.find((o) => o.id === opId)!;
+      expect(voids.find((v) => v.hole === id)?.wall).toBe(`Wall ${op.wall_id}`);
+    }
+    expect(lines.filter(([, b]) => b.startsWith('IFCDOOR('))).toHaveLength(1);
+    expect(lines.filter(([, b]) => b.startsWith('IFCWINDOW('))).toHaveLength(1);
+    expect(lines.filter(([, b]) => b.startsWith('IFCRELFILLSELEMENT('))).toHaveLength(2);
+    // The joined walls still meet cleanly at the corner beside the door.
+    expect(gridCheck(wallFootprints(text), { x0: -300, y0: -300, x1: 900, y1: 400 }).overlaps).toBe(
+      0,
+    );
   });
 
   it('marks an unresolvable join Join = fallback and still exports; PL-GEO-06 still raised (AC-06)', () => {
