@@ -10,7 +10,7 @@ import {
   ANGLE_STEPS,
   type AngleStep,
   DEFAULT_ANGLE_STEP,
-  pointAtLengthAndAngle,
+  typedCorner,
   tracedSource,
   analysePlan,
   assembleSpatialIndex,
@@ -306,6 +306,8 @@ export function Editor({
   const [angleStep, setAngleStep] = useState<AngleStep>(DEFAULT_ANGLE_STEP);
   const [chainInfo, setChainInfo] = useState<ChainInfo | null>(null);
   const [chainTo, setChainTo] = useState<{ n: number; p: Pt }>({ n: 0, p: { x: 0, y: 0 } });
+  /** W1.04: the last typed corner as stored and where it is exactly. */
+  const typedExact = useRef<{ at: Pt; exact: Pt } | null>(null);
   const [hint, setHint] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(initialNote);
   const [saved, setSaved] = useState<string>('Saved');
@@ -750,7 +752,15 @@ export function Editor({
     const walls = layerState(plan, 'walls');
     if (walls.locked) return fail(lockedMessage(walls.name));
     if (!walls.visible) return fail('The walls layer is hidden. Show it in Layers first.');
-    const p = pointAtLengthAndAngle(chainInfo.from, lengthMm, angleDeg);
+    // W1.04: a chain of typed corners is measured from the exact (unrounded) previous corner, so
+    // rounding to whole millimetres never builds up; a corner placed by a click starts afresh.
+    const last = typedExact.current;
+    const exactFrom =
+      last && last.at.x === chainInfo.from.x && last.at.y === chainInfo.from.y
+        ? last.exact
+        : chainInfo.from;
+    const { point: p, exact } = typedCorner(chainInfo.from, lengthMm, angleDeg, exactFrom);
+    typedExact.current = { at: p, exact };
     run({ type: 'add_wall', a: chainInfo.from, b: p, source: tracedSource(plan), snap_mm: 2 });
     setChainTo((c) => ({ n: c.n + 1, p }));
   };

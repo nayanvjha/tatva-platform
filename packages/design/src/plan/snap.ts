@@ -188,16 +188,63 @@ export function snapPlanPoint(input: SnapInput): SnapResult {
   return done(q, from ? 'none' : 'grid', null, null);
 }
 
+/** W1.04: a corner placed from a typed length and angle, and where it would be exactly. */
+export interface TypedCorner {
+  /** The corner in whole millimetres, as stored. */
+  point: Point;
+  /** The exact (unrounded) corner; the next typed corner in a chain is measured from it. */
+  exact: Point;
+}
+
 /**
- * The next corner at a typed length and angle from `from` (DS-013 sub-task 12): `deg` is the
- * D-DS-105 angle (anticlockwise on screen from +x). Whole millimetres; pure axes stay exact.
+ * W1.04: the next corner of a typed chain (DS-013 sub-task 12). `from` is the corner as stored
+ * (whole mm) and `exactFrom` where the chain really is (the previous `exact`; `from` itself for
+ * the first corner, or after any corner placed by a click). The exact corner is measured from
+ * `exactFrom`, so rounding never builds up along a chain. The stored corner is the whole-mm point
+ * nearest the exact one, among those within 1 mm of it, whose distance from `from` rounds to the
+ * typed length (so the wall reads what was typed); when none does, the point nearest the exact
+ * one. Pure axes stay exact.
  */
-export function pointAtLengthAndAngle(from: Point, lengthMm: number, deg: number): Point {
+export function typedCorner(
+  from: Point,
+  lengthMm: number,
+  deg: number,
+  exactFrom: Point = from,
+): TypedCorner {
   const rad = (deg * Math.PI) / 180;
   const c = Math.cos(rad);
   const s = Math.sin(rad);
-  return {
-    x: Math.round(from.x + (Math.abs(c) < 1e-12 ? 0 : c) * lengthMm),
-    y: Math.round(from.y - (Math.abs(s) < 1e-12 ? 0 : s) * lengthMm),
+  const exact = {
+    x: exactFrom.x + (Math.abs(c) < 1e-12 ? 0 : c) * lengthMm,
+    y: exactFrom.y - (Math.abs(s) < 1e-12 ? 0 : s) * lengthMm,
   };
+  const near = { x: Math.round(exact.x), y: Math.round(exact.y) };
+  let best: Point | null = null;
+  let bestD = Infinity;
+  for (let dx = -1; dx <= 1; dx++)
+    for (let dy = -1; dy <= 1; dy++) {
+      const p = { x: near.x + dx, y: near.y + dy };
+      const d = Math.hypot(p.x - exact.x, p.y - exact.y);
+      if (d > 1) continue;
+      if (Math.abs(Math.hypot(p.x - from.x, p.y - from.y) - lengthMm) >= 0.5) continue;
+      if (d < bestD - 1e-9) {
+        best = p;
+        bestD = d;
+      }
+    }
+  return { point: best ?? near, exact };
+}
+
+/**
+ * The next corner at a typed length and angle from `from` (DS-013 sub-task 12): `deg` is the
+ * D-DS-105 angle (anticlockwise on screen from +x). Whole millimetres; pure axes stay exact.
+ * W1.04: a chain passes the previous exact corner as `exactFrom` (see `typedCorner`).
+ */
+export function pointAtLengthAndAngle(
+  from: Point,
+  lengthMm: number,
+  deg: number,
+  exactFrom?: Point,
+): Point {
+  return typedCorner(from, lengthMm, deg, exactFrom).point;
 }
