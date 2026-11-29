@@ -2,6 +2,7 @@ import { scene } from '@tatva/core';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Line, Polygon } from 'react-native-svg';
 import { BADGE_BG, BADGE_FG, canvasColour, MATCH_WORDS } from '@/lib/canvas/palette';
+import { radius, space } from '@/theme';
 import { Text } from '../Text';
 import { CanvasImage } from './CanvasImage';
 
@@ -255,7 +256,7 @@ function Node({ e, ...props }: SceneViewProps & { e: scene.SceneElement }) {
 }
 
 const styles = StyleSheet.create({
-  pad: { padding: 8 },
+  pad: { padding: space[8] },
   card: {
     backgroundColor: canvasColour('white', 'white'),
     borderWidth: StyleSheet.hairlineWidth,
@@ -266,9 +267,9 @@ const styles = StyleSheet.create({
     left: 8,
     top: 8,
     backgroundColor: BADGE_BG,
-    borderRadius: 4,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
+    borderRadius: radius.xs,
+    paddingHorizontal: 6, // token-lint-ignore: badge inset between space[4] and space[8], kept as shipped
+    paddingVertical: space[2],
   },
   credit: { position: 'absolute', left: 4, top: '100%' },
   selected: {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { AiRunErrorCode, AiStage, AiWorkspaceSettings } from './ai';
 import {
-  ConceptDesign,
+  type ConceptDesign,
   ConceptDirection,
   DESIGN_SPEC_OUTPUT_JSON_SCHEMA,
   DESIGN_SPEC_OUTPUT_JSON_SCHEMA_P2,

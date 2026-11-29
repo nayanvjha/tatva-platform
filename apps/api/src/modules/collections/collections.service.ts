@@ -14,8 +14,6 @@ import type {
   CollectionSummary,
   DesignViewRequest,
   HomeSectionKey,
-  SaveToBoardRequest,
-  SaveToBoardResult,
   TaxonomyKind,
   TaxonomyNode,
   TaxonomyNodeTree,
@@ -402,9 +400,7 @@ export class CollectionsService {
         const v = row.spec[fd.key] as { value?: unknown; state?: unknown } | undefined;
         if (!v || typeof v.value !== 'string' || !v.value.trim()) return [];
         if (v.state !== 'stated' && v.state !== 'staff') return [];
-        return [
-          { key: fd.key, label: fd.label, value: v.value, state: v.state as 'stated' | 'staff' },
-        ];
+        return [{ key: fd.key, label: fd.label, value: v.value, state: v.state }];
       });
     const card = CollectionsService.card(row);
     // Similar by facets (07 section 8.1 item 8): shares a node, newest first, never the item itself.

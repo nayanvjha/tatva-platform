@@ -223,7 +223,7 @@ export const WS_READING_V3: RoomReadingV3 = {
       side: 'back',
       visible: 'full',
       finish: 'paint',
-      colour: '#f4efe3',
+      colour: '#f4efe3', // token-lint-ignore: test fixture of a measured wall colour, not UI
       confidence: conf('high', 0.9),
     },
   ],

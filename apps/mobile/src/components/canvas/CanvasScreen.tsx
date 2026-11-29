@@ -22,7 +22,7 @@ import {
 import { useIsOffline } from '@/lib/connection';
 import { EDGE_GUARD, HANDLE_TARGET, TAP_SLOP } from '@/lib/editor/gestures';
 import { pickImage, uploadFile } from '@/lib/upload';
-import { color, space } from '@/theme';
+import { color, radius, space } from '@/theme';
 import { Button } from '../Button';
 import { Dialog } from '../Overlays';
 import { Banner, ErrorState, Skeleton } from '../States';
@@ -579,7 +579,7 @@ const styles = StyleSheet.create({
     minHeight: 44,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 8,
+    borderRadius: radius.float,
   },
   on: { backgroundColor: color.surfaceSelected },
   dim: { opacity: 0.4 },
@@ -623,7 +623,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: space[8],
     backgroundColor: color.surfaceRaised,
-    borderRadius: 8,
+    borderRadius: radius.float,
     paddingHorizontal: space[12],
   },
 });

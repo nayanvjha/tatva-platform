@@ -118,7 +118,7 @@ describe('schema parity (0071)', () => {
         SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = ${name}`;
       expect(
         Object.values(getTableColumns(table))
-          .map((c) => c.name)
+          .map((c: { name: string }) => c.name)
           .sort(),
       ).toEqual(rows.map((r) => r.column_name).sort());
     }
