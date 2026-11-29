@@ -4246,6 +4246,8 @@ export const approvals = pgTable('approvals', {
   }),
   backfilled: boolean('backfilled').notNull().default(false),
   decidedAt: tstz('decided_at').notNull().defaultNow(),
+});
+
 // ---------------------------------------------------------------------------------------------
 // 0088 Tatva AI rulebook (AI3-03)
 // ---------------------------------------------------------------------------------------------

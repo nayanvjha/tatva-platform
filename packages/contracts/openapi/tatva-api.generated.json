@@ -61693,6 +61693,1184 @@
           "rooms"
         ],
         "additionalProperties": false
+      },
+      "AdminDesignAsset": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "model",
+              "material",
+              "environment",
+              "plan_reference"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "research_reference",
+              "awaiting_permission",
+              "permission_granted",
+              "licensed",
+              "uploaded",
+              "metadata_pending",
+              "under_review",
+              "approved",
+              "published",
+              "rejected",
+              "expired",
+              "takedown_requested",
+              "removed"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "file_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "mime": {
+            "type": "string"
+          },
+          "source_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "licence_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "permission_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "owner_kind": {
+            "type": "string",
+            "enum": [
+              "tatva",
+              "supplier",
+              "designer"
+            ]
+          },
+          "variant_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "variant_slot": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "attribution_text": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "validation": {
+            "type": "string",
+            "enum": [
+              "not_required",
+              "pending",
+              "passed",
+              "rejected"
+            ]
+          },
+          "validation_reasons": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "enum": [
+                    "too_large",
+                    "not_glb",
+                    "unreadable",
+                    "no_geometry",
+                    "too_many_triangles",
+                    "too_many_textures",
+                    "texture_too_large",
+                    "not_y_up",
+                    "wrong_units"
+                  ]
+                },
+                "message": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 300
+                },
+                "measured": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "limit": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "code",
+                "message",
+                "measured",
+                "limit"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "polygon_count": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "texture_count": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "bbox_mm": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "width_mm": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "depth_mm": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "height_mm": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "width_mm",
+              "depth_mm",
+              "height_mm"
+            ],
+            "additionalProperties": false
+          },
+          "published_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "rights": {
+            "type": "object",
+            "properties": {
+              "display": {
+                "type": "boolean"
+              },
+              "download": {
+                "type": "boolean"
+              },
+              "commercial": {
+                "type": "boolean"
+              },
+              "edit_or_transform": {
+                "type": "boolean"
+              },
+              "redistribution": {
+                "type": "boolean"
+              },
+              "ai_use": {
+                "type": "boolean"
+              },
+              "ai_training": {
+                "type": "boolean"
+              },
+              "current": {
+                "type": "boolean"
+              },
+              "attribution_text": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "rights_ref": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "display",
+              "download",
+              "commercial",
+              "edit_or_transform",
+              "redistribution",
+              "ai_use",
+              "ai_training",
+              "current",
+              "attribution_text",
+              "rights_ref"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "status",
+          "title",
+          "file_id",
+          "mime",
+          "source_id",
+          "licence_id",
+          "permission_id",
+          "owner_kind",
+          "variant_id",
+          "variant_slot",
+          "attribution_text",
+          "validation",
+          "validation_reasons",
+          "polygon_count",
+          "texture_count",
+          "bbox_mm",
+          "published_at",
+          "created_at",
+          "updated_at",
+          "rights"
+        ],
+        "additionalProperties": false
+      },
+      "AdminDesignAssetList": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "model",
+                    "material",
+                    "environment",
+                    "plan_reference"
+                  ]
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "research_reference",
+                    "awaiting_permission",
+                    "permission_granted",
+                    "licensed",
+                    "uploaded",
+                    "metadata_pending",
+                    "under_review",
+                    "approved",
+                    "published",
+                    "rejected",
+                    "expired",
+                    "takedown_requested",
+                    "removed"
+                  ]
+                },
+                "title": {
+                  "type": "string"
+                },
+                "file_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "mime": {
+                  "type": "string"
+                },
+                "source_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "licence_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "permission_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "owner_kind": {
+                  "type": "string",
+                  "enum": [
+                    "tatva",
+                    "supplier",
+                    "designer"
+                  ]
+                },
+                "variant_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "variant_slot": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "attribution_text": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "validation": {
+                  "type": "string",
+                  "enum": [
+                    "not_required",
+                    "pending",
+                    "passed",
+                    "rejected"
+                  ]
+                },
+                "validation_reasons": {
+                  "type": [
+                    "array",
+                    "null"
+                  ],
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "code": {
+                        "type": "string",
+                        "enum": [
+                          "too_large",
+                          "not_glb",
+                          "unreadable",
+                          "no_geometry",
+                          "too_many_triangles",
+                          "too_many_textures",
+                          "texture_too_large",
+                          "not_y_up",
+                          "wrong_units"
+                        ]
+                      },
+                      "message": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 300
+                      },
+                      "measured": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "limit": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "code",
+                      "message",
+                      "measured",
+                      "limit"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "polygon_count": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "texture_count": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "bbox_mm": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "width_mm": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "depth_mm": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "height_mm": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "width_mm",
+                    "depth_mm",
+                    "height_mm"
+                  ],
+                  "additionalProperties": false
+                },
+                "published_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                },
+                "created_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "updated_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "rights": {
+                  "type": "object",
+                  "properties": {
+                    "display": {
+                      "type": "boolean"
+                    },
+                    "download": {
+                      "type": "boolean"
+                    },
+                    "commercial": {
+                      "type": "boolean"
+                    },
+                    "edit_or_transform": {
+                      "type": "boolean"
+                    },
+                    "redistribution": {
+                      "type": "boolean"
+                    },
+                    "ai_use": {
+                      "type": "boolean"
+                    },
+                    "ai_training": {
+                      "type": "boolean"
+                    },
+                    "current": {
+                      "type": "boolean"
+                    },
+                    "attribution_text": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "rights_ref": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "display",
+                    "download",
+                    "commercial",
+                    "edit_or_transform",
+                    "redistribution",
+                    "ai_use",
+                    "ai_training",
+                    "current",
+                    "attribution_text",
+                    "rights_ref"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "id",
+                "kind",
+                "status",
+                "title",
+                "file_id",
+                "mime",
+                "source_id",
+                "licence_id",
+                "permission_id",
+                "owner_kind",
+                "variant_id",
+                "variant_slot",
+                "attribution_text",
+                "validation",
+                "validation_reasons",
+                "polygon_count",
+                "texture_count",
+                "bbox_mm",
+                "published_at",
+                "created_at",
+                "updated_at",
+                "rights"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 200
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "DesignAssetList": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "model",
+                    "material",
+                    "environment",
+                    "plan_reference"
+                  ]
+                },
+                "title": {
+                  "type": "string"
+                },
+                "attribution_text": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "bbox_mm": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "width_mm": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "depth_mm": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "height_mm": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "width_mm",
+                    "depth_mm",
+                    "height_mm"
+                  ],
+                  "additionalProperties": false
+                },
+                "download": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "kind",
+                "title",
+                "attribution_text",
+                "bbox_mm",
+                "download"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 200
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "DesignAssetLink": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "url",
+          "expires_at"
+        ],
+        "additionalProperties": false
+      },
+      "SupplierProductAssets": {
+        "type": "object",
+        "properties": {
+          "product_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "variants": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "code": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "model_glb": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "variant_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "slot": {
+                      "type": "string",
+                      "enum": [
+                        "model_glb"
+                      ]
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "uploading",
+                        "checking",
+                        "ready",
+                        "rejected"
+                      ]
+                    },
+                    "reasons": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": [
+                              "too_large",
+                              "not_glb",
+                              "unreadable",
+                              "no_geometry",
+                              "too_many_triangles",
+                              "too_many_textures",
+                              "texture_too_large",
+                              "not_y_up",
+                              "wrong_units"
+                            ]
+                          },
+                          "message": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 300
+                          },
+                          "measured": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "limit": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "code",
+                          "message",
+                          "measured",
+                          "limit"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "bbox_mm": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "width_mm": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "depth_mm": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "height_mm": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      },
+                      "required": [
+                        "width_mm",
+                        "depth_mm",
+                        "height_mm"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "polygon_count": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "updated_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "variant_id",
+                    "slot",
+                    "state",
+                    "reasons",
+                    "bbox_mm",
+                    "polygon_count",
+                    "updated_at"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "id",
+                "code",
+                "label",
+                "model_glb"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 100
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "source_name": {
+                  "type": "string"
+                },
+                "granted_on": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "expires_on": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date"
+                }
+              },
+              "required": [
+                "id",
+                "source_name",
+                "granted_on",
+                "expires_on"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 50
+          },
+          "limits": {
+            "type": "object",
+            "properties": {
+              "max_bytes": {
+                "type": "integer"
+              },
+              "max_triangles": {
+                "type": "integer"
+              },
+              "max_textures": {
+                "type": "integer"
+              },
+              "max_texture_px": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "max_bytes",
+              "max_triangles",
+              "max_textures",
+              "max_texture_px"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "product_id",
+          "variants",
+          "permissions",
+          "limits"
+        ],
+        "additionalProperties": false
+      },
+      "SupplierVariantAsset": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "variant_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "slot": {
+            "type": "string",
+            "enum": [
+              "model_glb"
+            ]
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "uploading",
+              "checking",
+              "ready",
+              "rejected"
+            ]
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "enum": [
+                    "too_large",
+                    "not_glb",
+                    "unreadable",
+                    "no_geometry",
+                    "too_many_triangles",
+                    "too_many_textures",
+                    "texture_too_large",
+                    "not_y_up",
+                    "wrong_units"
+                  ]
+                },
+                "message": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 300
+                },
+                "measured": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "limit": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "code",
+                "message",
+                "measured",
+                "limit"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "bbox_mm": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "width_mm": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "depth_mm": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "height_mm": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "width_mm",
+              "depth_mm",
+              "height_mm"
+            ],
+            "additionalProperties": false
+          },
+          "polygon_count": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "variant_id",
+          "slot",
+          "state",
+          "reasons",
+          "bbox_mm",
+          "polygon_count",
+          "updated_at"
+        ],
+        "additionalProperties": false
+      },
+      "SupplierVariantAssetUpload": {
+        "type": "object",
+        "properties": {
+          "asset": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "variant_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "slot": {
+                "type": "string",
+                "enum": [
+                  "model_glb"
+                ]
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "uploading",
+                  "checking",
+                  "ready",
+                  "rejected"
+                ]
+              },
+              "reasons": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "too_large",
+                        "not_glb",
+                        "unreadable",
+                        "no_geometry",
+                        "too_many_triangles",
+                        "too_many_textures",
+                        "texture_too_large",
+                        "not_y_up",
+                        "wrong_units"
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 300
+                    },
+                    "measured": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "limit": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message",
+                    "measured",
+                    "limit"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "bbox_mm": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "width_mm": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "depth_mm": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "height_mm": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "width_mm",
+                  "depth_mm",
+                  "height_mm"
+                ],
+                "additionalProperties": false
+              },
+              "polygon_count": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "updated_at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "id",
+              "variant_id",
+              "slot",
+              "state",
+              "reasons",
+              "bbox_mm",
+              "polygon_count",
+              "updated_at"
+            ],
+            "additionalProperties": false
+          },
+          "upload": {
+            "type": "object",
+            "properties": {
+              "url": {
+                "type": "string",
+                "format": "uri"
+              },
+              "fields": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                }
+              },
+              "expires_at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "url",
+              "fields",
+              "expires_at"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "asset",
+          "upload"
+        ],
+        "additionalProperties": false
       }
     },
     "parameters": {}

@@ -269,7 +269,9 @@ export class CapabilityRun {
         (await deps.gateway.monthSpend(
           now,
           tx as unknown as Parameters<AiGatewayService['monthSpend']>[1],
-        )) + estimate > envelope
+        )) +
+          estimate >
+          envelope
       )
         throw new ApiError('AI_DISABLED', { reason: 'paused' });
       const [row] = await tx<{ id: string }[]>`

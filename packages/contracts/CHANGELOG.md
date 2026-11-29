@@ -2,12 +2,17 @@
 
 Records every contract change with date and reason (08 §1.18).
 
-## Unreleased (29 November 2026, Scenario 2 W0.02, five latent defects; version bump applied at merge)
+## 0.166.0 (30 November 2026, Scenario 2 W0.01 to W0.07, W1.04 to W1.06 and W2.08 merged to main)
+
+One version for the Scenario 2 merge. Additive only. Besides the entries below: `approvals` (W0.04), the home project
+fields (W0.03), the design asset and rights shapes (W0.06) and the finish schedule and quantity shapes in `plan-boq.ts` (W2.08) are new exports.
+
+### W0.02, five latent defects
 
 - `errors.ts`: new `QUOTE_STALE` (409) with `details.quote_version` and `details.current_version`, answered by
   `POST /plans/:id/quotes/:linkId/accept` when the quote was linked to a plan version that is no longer
   current; nothing is accepted. Additive: older clients see an unknown 409 and show their generic message.
-## Unreleased (29 November 2026, W0.05, merge of ai3/foundation: AI3-01 to AI3-04)
+### W0.05, merge of ai3/foundation: AI3-01 to AI3-04
 
 - Follows 0.165.0. One entry for the merge of the Tatva AI 3 foundation branch. The branch numbered these
   changes 0.164.0 to 0.166.0, which collide with main's 0.164.0 and 0.165.0, so they are recorded here as one
